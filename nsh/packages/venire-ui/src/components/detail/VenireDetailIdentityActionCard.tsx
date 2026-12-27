@@ -7,6 +7,7 @@
  */
 
 import { Text, View } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import { VenireDetailBentoSurface } from "./VenireDetailBentoSurface";
@@ -50,7 +51,7 @@ export function VenireDetailIdentityActionCard(
   props: VenireDetailIdentityActionCardProps,
 ) {
   const accent = props.artistAccentHex ?? "#3186FF";
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const scheme = () => getDetailScheme(props.isDark(), mode());
   const heartScale = () =>
     props.heartBounceProgress

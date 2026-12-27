@@ -8,6 +8,7 @@
  */
 
 import { Canvas, Overlay, signal, Text, View, type ViewRef } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import { VENIRE_DESKTOP_FEEL } from "../../tokens/venire_theme";
 import {
   drawSearchGlyph,
@@ -39,7 +40,7 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
     Boolean(props.iconOnlyWhenDefault) &&
     (props.selectedType() === "smart" || props.selectedType() === "keyword");
 
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const palette = () => resolveSearchPalette(props.isDark(), mode());
 
   return (

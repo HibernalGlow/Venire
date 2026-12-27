@@ -9,6 +9,7 @@
  */
 
 import { Canvas, createAnimatedValue, effect, Text, View } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   drawChromeGlyph,
   evaluateVenireSpringCurve,
@@ -117,7 +118,7 @@ export function VenireSegmentedBar<T extends string = string>(
           if (w <= 0 || h <= 0) return;
 
           const dark = props.isDark();
-          const mode = props.themeMode ? props.themeMode() : "energy";
+          const mode = props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
           const palette = resolveChromePalette(dark, mode);
           const count = props.options.length;
           const segW = itemWidth();
@@ -200,7 +201,7 @@ export function VenireSegmentedBar<T extends string = string>(
             return isSelected();
           };
           const fgColor = () => {
-            const mode = props.themeMode ? props.themeMode() : "energy";
+            const mode = props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
             const p = resolveChromePalette(props.isDark(), mode);
             return isSelected() ? p.onSecondaryContainer : p.onSurfaceVariant;
           };

@@ -8,6 +8,7 @@
  */
 
 import { Text, View } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
@@ -36,7 +37,7 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
   const isChecked = () => (props.selectable ? (props.selected?.() ?? false) : false);
   const isHovered = () => props.hovered?.() ?? false;
   const isPressed = () => props.pressed?.() ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
 
   const baseRadius = () => {
     const checked = isChecked();

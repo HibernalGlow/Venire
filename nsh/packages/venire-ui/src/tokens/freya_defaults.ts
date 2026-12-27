@@ -1,9 +1,18 @@
 /**
- * Real user defaults captured from local `~/.Freya/projects/rossi/config/prefs.json`
- * and `~/.Freya/system/startup.json` (non-sensitive UI, theme, and layout keys only).
+ * Real user defaults captured from local `~/.freya/` (strictly non-sensitive UI,
+ * theme, navigation, card, reader, download, search, and quick-review settings).
  *
- * Update this snapshot whenever the user changes their local `~/.Freya` appearance
- * or workspace ordering settings.
+ * Security rule (NSH-13): NEVER copy credentials, tokens, cookies, session files
+ * (`sync-credentials.properties`, `x-session.v1.json`, `secrets.json`), or
+ * personal account IDs into this module.
+ *
+ * Sources:
+ * - Rossi: `~/.freya/projects/rossi/config/prefs.json` & `~/.freya/system/startup.json`
+ * - Ptilo: `~/.freya/projects/ptilo/database/ptilo_rust.db` (`ptilo_settings_kv`)
+ * - Ptilo Comic Reader: `~/.freya/projects/ptilo/config/comic-reader-v3/preferences.json`
+ * - Ptilo Novel Reader: `~/.freya/projects/ptilo/config/novel-reader-v1/preferences.json`
+ *
+ * Mapping reference: `nsh/migration/docs/freya_defaults_mapping.md`
  */
 
 export interface FreyaAppearanceDefaults {
@@ -86,8 +95,9 @@ export const FREYA_LAYOUT_DEFAULTS: FreyaLayoutDefaults = {
 };
 
 /**
- * Combined defaults snapshot consumed by Ptilo NSH pages,
- * grounded in `~/.Freya/projects/ptilo/database/ptilo_rust.db` (`ptilo_settings_kv`).
+ * Combined defaults snapshot consumed by Ptilo NSH pages, grounded in
+ * `~/.freya/projects/ptilo/database/ptilo_rust.db` (`ptilo_settings_kv`) and
+ * reader preferences under `~/.freya/projects/ptilo/config/`.
  * Rossi defaults remain in `FREYA_APPEARANCE_DEFAULTS` / `FREYA_LAYOUT_DEFAULTS`.
  */
 export const FREYA_PTILO_DEFAULTS = {
@@ -95,15 +105,36 @@ export const FREYA_PTILO_DEFAULTS = {
     /** Mapped from `appearance.themePackId = "material_3_expressive"` in `ptilo_rust.db`. */
     themeMode: "calm_m3e" as const,
     brightness: "dark" as const,
+    activeThemePresetId: "system",
     activePresetId: FREYA_APPEARANCE_DEFAULTS.activePresetId,
     paletteStyle: FREYA_APPEARANCE_DEFAULTS.paletteStyle,
     fixedHeroShape: "CLOVER_4_LEAF",
+    shapeMorphEnabled: true,
+    refreshStyle: "expressiveMorph",
+    blackTheme: false,
+    useDynamicColor: false,
+    themeContrastLevel: "standard",
+    sidebarMaterial: false,
+    sidebarMaterialOpacity: 15,
+    thumbnailBaseSizeDp: 40,
+    thumbnailItemShape: "morph",
+    transparentTitleBar: true,
+    transparentTitleBarFused: true,
     fontProfileFamily: FREYA_APPEARANCE_DEFAULTS.fontProfileFamily,
   },
   layout: FREYA_LAYOUT_DEFAULTS,
   navigation: {
     sideRailStyle: "FLOATING_ISLAND",
     sidebarExpanded: false,
+    sidebarAutoCompactNav: false,
+    layeredIcons: false,
+    floatingStageStyle: "sidebar",
+    searchInBubble: true,
+    pulseHubEnabled: false,
+    pulseHubAutoCarousel: false,
+    mobileBubblePlacement: "IN_TOP_BAR",
+    topNotificationPosition: "TOP_BAR_OVERLAY",
+    topBarEditorMode: "chips",
     dockTabOrder: ["recommend", "discover", "following", "search", "me", "settings"] as readonly string[],
     dockHiddenTabs: [
       "ranking",
@@ -129,6 +160,7 @@ export const FREYA_PTILO_DEFAULTS = {
   },
   topBar: {
     mergeHeaderRows: true,
+    compactTopBar: false,
     showSearchBox: true,
     tabDisplayMode: "compact" as const,
     visibleTopBarActions: ["bubble", "customize", "settings"] as readonly string[],
@@ -140,17 +172,124 @@ export const FREYA_PTILO_DEFAULTS = {
     sidebarPinned: true,
     sidebarSide: "right" as const,
     sidebarWidthDp: 444,
+    autoAdaptNarrowWidth: true,
+    narrowWidthFallbackStyle: "floatingCenter",
+    hideTopCloseButton: true,
+    mediaSpotlightDefault: false,
+    overlayActionsPlacement: "MORE_MENU",
+    overlayButtonOpacity: 0.92,
+    overlayCompactButtons: true,
+    showBubbleButton: true,
+    showStyleButton: true,
     /** From `detail.toolbarCustomization.contexts.following.moduleOrder`. */
     moduleOrder: ["identity", "tags", "comments", "artistMore", "related", "stats"] as readonly DetailModuleId[],
     visibleToolbarActions: ["pin", "bubble", "layout"] as readonly string[],
     overflowToolbarActions: ["danmaku", "close", "customize"] as readonly string[],
   },
   cards: {
+    feedLayoutMode: "masonry" as const,
     cardAspectMode: "MASONRY",
     cardCornerRadiusDp: 8,
+    cardGridSpacingDp: 12,
+    cardMinWidthDp: 210,
     cardInfoStyle: "overlay" as const,
+    cardCompactBookmarkCount: true,
+    cardShowTags: true,
     cardTagDisplayMode: "FAVORITES_ONLY",
     cardShowAiBadge: true,
+    cardDragFollow: false,
+    masonryHorizontalMode: false,
+    masonryHoverMagnifier: false,
+    masonryMultiImageCarousel: true,
+    mergeSingleImagePosts: true,
+    recommendationHistoryFeedLayout: "MASONRY",
+    recommendedArtistPreviewCount: 6,
+    socialFeedMinWidthDp: 460,
+    socialMultiColumnThresholdDp: 600,
+    socialPostColumnMode: "DOUBLE",
+  },
+  search: {
+    aiMode: "ALL",
+    r18Mode: "ALL",
+    aspect: "all",
+    resolution: "all",
+    minBookmarks: 300,
+    hideBookmarked: false,
+    applyMutes: false,
+    searchSortType: "POPULAR_DESC",
+    sort: "date_desc",
+    workType: "illust_ugoira",
+  },
+  download: {
+    concurrent: 3,
+    autoExportIllustCaption: false,
+    createIllustSubfolder: true,
+    pathTemplate: "{source}/{artist}/{id}_{title}_p{page}.{ext}",
+    saveWhileReading: {
+      coomer: true,
+      kemono: false,
+      telegram: true,
+      x: true,
+    },
+  },
+  quickReview: {
+    presentation: "masonry" as const,
+    controlConfig: {
+      placement: "dial_bottom_right",
+      buttonSize: 52.0,
+      radius: 92.0,
+      longPressDelayMs: 140,
+      hapticsEnabled: true,
+      tap: "complete_batch",
+      up: "end_batch",
+      horizontal: "previous_batch",
+      diagonal: "open_bubbles",
+      extra: "next_batch",
+    },
+  },
+  comicReader: {
+    readingMode: "Paged",
+    pageDirection: "LTR",
+    fitMode: "FitScreen",
+    flipAnim: "Slide",
+    backgroundDark: true,
+    useSystemBrightness: true,
+    customBrightness: 0.5,
+    warmFilterStrength: 0.0,
+    keepScreenOn: true,
+    immersive: true,
+    autoRotateImage: false,
+    tapZoneReversed: false,
+    landscapeTapFlip: true,
+    volumeKeyFlip: true,
+    preloadAhead: 2,
+    showPageNumber: true,
+    loadOriginal: true,
+    doubleTapZoomLevel: 2.5,
+  },
+  novelReader: {
+    mode: "scroll" as const,
+    font: "serif",
+    fontSize: 18.0,
+    lineHeight: 1.6,
+    paragraphSpacing: 0.6,
+    horizontalMargin: 24.0,
+    verticalMargin: 20.0,
+    maxWidth: 800.0,
+    letterSpacing: 0.0,
+    indent: 2,
+    weight: 400,
+    rightToLeft: false,
+    theme: "night",
+    keepScreenOn: true,
+    brightness: -1.0,
+    autoScrollSpeed: 24.0,
+    eyeBreakMinutes: 20,
+    fullscreen: true,
+  },
+  localRanking: {
+    carouselCount: 3,
+    layout: "masonry" as const,
   },
   workspaces: {
     activeWorkspaceId: "ptilo",

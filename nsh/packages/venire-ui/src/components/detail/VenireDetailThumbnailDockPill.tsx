@@ -9,6 +9,7 @@
  */
 
 import { Image, Text, View, type ImageAsset } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
@@ -33,7 +34,7 @@ export function VenireDetailThumbnailDockPill(
   const visibleCount = Math.max(1, Math.min(6, props.pageCount));
   const indices = Array.from({ length: visibleCount }, (_, i) => i);
   const scheme = () =>
-    getDetailScheme(props.isDark(), props.themeMode ? props.themeMode() : "energy");
+    getDetailScheme(props.isDark(), props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
 
   return (
     <View

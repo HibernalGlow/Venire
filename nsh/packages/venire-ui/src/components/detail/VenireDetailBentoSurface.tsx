@@ -5,6 +5,7 @@
  */
 
 import { type CanvasRenderingContext2D, Canvas, signal, Text, View } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 import {
@@ -75,7 +76,7 @@ export interface VenireDetailBentoSurfaceProps {
 export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
   const variant = props.variant ?? "standard";
   const padding = props.padding ?? 14;
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const st = () =>
     resolveDetailBentoStyle(
       variant,
@@ -111,7 +112,7 @@ export interface VenireDetailMiniPillProps {
 
 export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
   const hl = () => props.highlighted?.() ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const scheme = () =>
     getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
   return (
@@ -165,7 +166,7 @@ export interface VenireDetailBentoSectionHeaderProps {
 export function VenireDetailBentoSectionHeader(
   props: VenireDetailBentoSectionHeaderProps,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const scheme = () =>
     getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
   const accent = () => props.accentColor ?? scheme().primary;
@@ -316,7 +317,7 @@ export interface VenireDetailCollapsePillProps {
 
 export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
   const elevated = props.elevated ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const scheme = () =>
     getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
   return (
