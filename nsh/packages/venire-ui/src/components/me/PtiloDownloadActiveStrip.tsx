@@ -2,6 +2,11 @@
  * Atomic 1:1 port of `PtiloDownloadActiveStrip`
  * (`vendor/ptilo/flutter/lib/features/me/ptilo_download_active_strip.dart`, commit `f1cabe30b`).
  *
+ * Matches Flutter widget tree:
+ * `ListTile(dense: true, contentPadding: EdgeInsets.zero)` — no outer bordered card,
+ * bare leading status icon, `labelLarge` title, `labelSmall` subtitle,
+ * `SizedBox(height: 4)` + `M3EProgressIndicator.linear`, trailing `IconButton.filledTonal`.
+ *
  * Focus selection priority:
  * 1. active (`downloading` | `queued` | `running` | `paused`)
  * 2. `failed`
@@ -10,7 +15,7 @@
  */
 
 import { Canvas, Text, View } from "nsh";
-import { getMeScheme, meHexAlpha } from "./me_tokens";
+import { getMeScheme } from "./me_tokens";
 
 export type PtiloDownloadTaskStatus =
   | "downloading"
@@ -92,7 +97,7 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
 
   const clampedProgress = () => {
     const v = task()!.progress;
-    return Math.max(0.06, Math.min(1, v));
+    return Math.max(0.0, Math.min(1, v));
   };
 
   return (
@@ -102,23 +107,15 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
         const t = task()!;
         if (done() && props.onOpen) props.onOpen(t);
       }}
-      class="flex-row items-center gap-[12px] px-[14px] py-[10px]"
+      class="flex-row items-center gap-[16px] py-[8px] px-0"
       style={{
-        backgroundColor: scheme().surfaceContainerLow,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: scheme().outlineVariant,
+        minHeight: 52,
       }}
     >
-      {/* Status icon drawn via Canvas for crisp vector strokes */}
-      <View
-        class="w-[36px] h-[36px] rounded-full items-center justify-center"
-        style={{
-          backgroundColor: meHexAlpha(accent(), props.isDark() ? 0.2 : 0.12),
-        }}
-      >
+      {/* Leading glyph icon (bare, no circle container — matches ListTile.leading) */}
+      <View class="w-[24px] h-[24px] items-center justify-center">
         <Canvas
-          class="w-[20px] h-[20px]"
+          class="w-[24px] h-[24px]"
           draw={(cx, sz) => {
             const c = sz.width / 2;
             const col = accent();
@@ -129,54 +126,57 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
             cx.lineJoin = "round";
             if (failed()) {
               cx.beginPath();
-              cx.arc(c, c, 7.5, 0, Math.PI * 2);
+              cx.arc(c, c, 9, 0, Math.PI * 2);
               cx.stroke();
               cx.beginPath();
-              cx.moveTo(c, c - 3.5);
+              cx.moveTo(c, c - 4.5);
               cx.lineTo(c, c + 1);
               cx.stroke();
               cx.beginPath();
-              cx.arc(c, c + 4, 1, 0, Math.PI * 2);
+              cx.arc(c, c + 4.5, 1.1, 0, Math.PI * 2);
               cx.fill();
             } else if (done()) {
               cx.beginPath();
-              cx.moveTo(c - 5, c + 0.5);
-              cx.lineTo(c - 1.5, c + 4);
-              cx.lineTo(c + 5.5, c - 3.5);
+              cx.moveTo(c - 6, c - 1);
+              cx.lineTo(c - 1.5, c + 3.5);
+              cx.lineTo(c + 6.5, c - 5);
+              cx.moveTo(c - 6.5, c + 7.5);
+              cx.lineTo(c + 6.5, c + 7.5);
               cx.stroke();
             } else {
               cx.beginPath();
-              cx.moveTo(c, c - 5.5);
-              cx.lineTo(c, c + 2.5);
-              cx.moveTo(c - 3.5, c - 0.5);
+              cx.arc(c, c, 9, 0, Math.PI * 2);
+              cx.stroke();
+              cx.beginPath();
+              cx.moveTo(c, c - 4.5);
               cx.lineTo(c, c + 3);
-              cx.lineTo(c + 3.5, c - 0.5);
-              cx.moveTo(c - 5.5, c + 6);
-              cx.lineTo(c + 5.5, c + 6);
+              cx.moveTo(c - 3.5, c);
+              cx.lineTo(c, c + 3.5);
+              cx.lineTo(c + 3.5, c);
               cx.stroke();
             }
           }}
         />
       </View>
 
-      {/* Title, Subtitle, Linear Progress */}
-      <View class="flex-1 flex-col gap-[3px]">
+      {/* Title (labelLarge), Subtitle (labelSmall), Linear Progress (M3E 4px pill) */}
+      <View class="flex-1 flex-col gap-[2px]">
         <Text
-          class="text-[13px] leading-[17px] font-bold truncate"
+          class="text-[14px] leading-[20px] font-medium truncate"
           style={{ color: scheme().onSurface }}
         >
           {task()!.title || task()!.taskId}
         </Text>
         <Text
-          class="text-[11px] leading-[14px] truncate"
+          class="text-[11px] leading-[16px] truncate"
           style={{ color: failed() ? scheme().error : scheme().onSurfaceVariant }}
         >
           {subtitle()}
         </Text>
         {!failed() && !done() ? (
           <View
-            class="h-[5px] rounded-full overflow-hidden mt-[2px]"
-            style={{ backgroundColor: scheme().surfaceContainerHighest }}
+            class="h-[4px] rounded-full overflow-hidden mt-[4px]"
+            style={{ backgroundColor: scheme().surfaceContainerHigh }}
           >
             <View
               class="h-full rounded-full"
@@ -189,34 +189,66 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
         ) : null}
       </View>
 
-      {/* Trailing Tonal Action Button */}
+      {/* Trailing IconButton.filledTonal (40×40 circular tonal button) */}
       {failed() && props.onRetry ? (
         <View
           role="button"
+          accessibilityLabel="重试"
           onPress={() => props.onRetry?.(task()!)}
-          class="px-[12px] py-[7px] rounded-full"
-          style={{ backgroundColor: scheme().errorContainer }}
+          class="w-[40px] h-[40px] rounded-full items-center justify-center"
+          style={{ backgroundColor: scheme().secondaryContainer }}
         >
-          <Text
-            class="text-[12px] leading-[14px] font-bold"
-            style={{ color: scheme().onErrorContainer }}
-          >
-            重试
-          </Text>
+          <Canvas
+            class="w-[20px] h-[20px]"
+            draw={(cx, sz) => {
+              const c = sz.width / 2;
+              cx.strokeStyle = scheme().onSecondaryContainer;
+              cx.lineWidth = 1.8;
+              cx.lineCap = "round";
+              cx.lineJoin = "round";
+              cx.beginPath();
+              cx.arc(c, c, 6.5, -Math.PI * 0.25, Math.PI * 1.45);
+              cx.stroke();
+              cx.beginPath();
+              cx.moveTo(c + 3.8, c - 6.8);
+              cx.lineTo(c + 5.2, c - 3.6);
+              cx.lineTo(c + 1.8, c - 3.2);
+              cx.stroke();
+            }}
+          />
         </View>
       ) : done() && props.onOpen ? (
         <View
           role="button"
+          accessibilityLabel="打开"
           onPress={() => props.onOpen?.(task()!)}
-          class="px-[12px] py-[7px] rounded-full"
+          class="w-[40px] h-[40px] rounded-full items-center justify-center"
           style={{ backgroundColor: scheme().secondaryContainer }}
         >
-          <Text
-            class="text-[12px] leading-[14px] font-bold"
-            style={{ color: scheme().onSecondaryContainer }}
-          >
-            打开
-          </Text>
+          <Canvas
+            class="w-[20px] h-[20px]"
+            draw={(cx, sz) => {
+              const c = sz.width / 2;
+              cx.strokeStyle = scheme().onSecondaryContainer;
+              cx.lineWidth = 1.8;
+              cx.lineCap = "round";
+              cx.lineJoin = "round";
+              cx.beginPath();
+              cx.moveTo(c - 1.5, c - 6);
+              cx.lineTo(c - 5.5, c - 6);
+              cx.lineTo(c - 5.5, c + 5.5);
+              cx.lineTo(c + 5.5, c + 5.5);
+              cx.lineTo(c + 5.5, c + 1.5);
+              cx.stroke();
+              cx.beginPath();
+              cx.moveTo(c + 1, c - 6);
+              cx.lineTo(c + 6, c - 6);
+              cx.lineTo(c + 6, c - 1);
+              cx.moveTo(c + 6, c - 6);
+              cx.lineTo(c - 1, c + 1);
+              cx.stroke();
+            }}
+          />
         </View>
       ) : null}
     </View>

@@ -1,55 +1,73 @@
 /**
  * Exact ColorScheme tokens for Ptilo Me Account Header & Download Active Strip,
- * ported from `vendor/ptilo/flutter/lib/features/me/ptilo_me_account_header.dart`
- * and `ptilo_download_active_strip.dart` (`2026-12-13 f1cabe30b`).
+ * aligned 1:1 with `EnergyThemePack` (`flutter/packages/venire_design_system/lib/src/energy/venire_energy_theme_pack.dart`
+ * and `venire_energy_tokens.dart`) — matching the user's real `~/.Freya` default
+ * (`uiThemeStyle: "energy"`, `themePackId: "venire_energy"`).
  */
 
 export interface MeColorScheme {
+  readonly surface: string;
   readonly surfaceContainerLow: string;
+  readonly surfaceContainer: string;
+  readonly surfaceContainerHigh: string;
   readonly surfaceContainerHighest: string;
   readonly outlineVariant: string;
   readonly primary: string;
+  readonly onPrimary: string;
   readonly primaryContainer: string;
   readonly onPrimaryContainer: string;
   readonly onSurface: string;
   readonly onSurfaceVariant: string;
   readonly secondaryContainer: string;
   readonly onSecondaryContainer: string;
+  readonly tertiary: string;
   readonly error: string;
   readonly errorContainer: string;
   readonly onErrorContainer: string;
 }
 
+/** Exact `EnergyThemePack.buildTheme(brightness: Brightness.dark)` calibrated scheme. */
 export const ME_SCHEME_DARK: MeColorScheme = {
-  surfaceContainerLow: "#13161B",
-  surfaceContainerHighest: "#252932",
-  outlineVariant: "rgba(196, 200, 210, 0.28)",
-  primary: "#8AAEFF",
-  primaryContainer: "#1E3A6E",
-  onPrimaryContainer: "#D7E3FF",
+  surface: "#000000",
+  surfaceContainerLow: "#0D0E10",
+  surfaceContainer: "#151619",
+  surfaceContainerHigh: "#1E2024",
+  surfaceContainerHighest: "#282B30",
+  outlineVariant: "#26292E",
+  primary: "#F2F3F5",
+  onPrimary: "#0D0E10",
+  primaryContainer: "#23262C",
+  onPrimaryContainer: "#F5F6F8",
   onSurface: "#F2F3F5",
-  onSurfaceVariant: "#A3A9B6",
-  secondaryContainer: "#232833",
-  onSecondaryContainer: "#DCE1EC",
-  error: "#FF7893",
-  errorContainer: "#5B1A26",
-  onErrorContainer: "#FFDAD9",
+  onSurfaceVariant: "#9A9EA6",
+  secondaryContainer: "#1D1F24",
+  onSecondaryContainer: "#F2F3F5",
+  tertiary: "#8AAEFF",
+  error: "#FFB4AB",
+  errorContainer: "#93000A",
+  onErrorContainer: "#FFDAD6",
 };
 
+/** Exact `EnergyThemePack.buildTheme(brightness: Brightness.light)` calibrated scheme. */
 export const ME_SCHEME_LIGHT: MeColorScheme = {
-  surfaceContainerLow: "#F7F9FC",
-  surfaceContainerHighest: "#E4E8F0",
-  outlineVariant: "rgba(116, 120, 130, 0.28)",
-  primary: "#2B6BE6",
-  primaryContainer: "#D7E3FF",
-  onPrimaryContainer: "#001B47",
-  onSurface: "#181A1F",
+  surface: "#FFFFFF",
+  surfaceContainerLow: "#F7F8FA",
+  surfaceContainer: "#F0F2F5",
+  surfaceContainerHigh: "#E7E9EE",
+  surfaceContainerHighest: "#DDE0E7",
+  outlineVariant: "#DFE2E8",
+  primary: "#181A1F",
+  onPrimary: "#FFFFFF",
+  primaryContainer: "#E7E9EF",
+  onPrimaryContainer: "#131518",
+  onSurface: "#131518",
   onSurfaceVariant: "#5B606B",
-  secondaryContainer: "#E6EBF5",
-  onSecondaryContainer: "#1E2533",
-  error: "#C91E46",
-  errorContainer: "#FFDAD9",
-  onErrorContainer: "#41000A",
+  secondaryContainer: "#ECEEF3",
+  onSecondaryContainer: "#131518",
+  tertiary: "#2B6BE6",
+  error: "#BA1A1A",
+  errorContainer: "#FFDAD6",
+  onErrorContainer: "#410002",
 };
 
 export function getMeScheme(isDark: boolean): MeColorScheme {
