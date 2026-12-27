@@ -14,7 +14,7 @@ async function shot(
   }
 }
 
-test("VenireSidebar full state matrix + motion keyframes (220x800 & 64x800)", async () => {
+test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 & 64x800)", async () => {
   // 1. Expanded matrix (states 0..3) + Motion keyframes (states 4..8) at 220x800
   const expandedApp = await open("./SidebarShowcase.tsx", {
     platform: "macos",
@@ -22,7 +22,7 @@ test("VenireSidebar full state matrix + motion keyframes (220x800 & 64x800)", as
     height: 800,
   });
 
-  expect(expandedApp.texts()).toContain("Ptilo ★");
+  expect(expandedApp.texts()).toContain("Pixiv ★");
   expect(expandedApp.texts()).toContain("发现");
 
   const expandedPaths = [
@@ -39,10 +39,25 @@ test("VenireSidebar full state matrix + motion keyframes (220x800 & 64x800)", as
 
   for (let i = 0; i < expandedPaths.length; i++) {
     await shot(expandedApp, expandedPaths[i]);
-    await expandedApp.press("PT >> nth=0");
+    await expandedApp.press("PX >> nth=0");
   }
 
-  // 2. Collapsed matrix (states 9..12) at 64x800
+  // Advance past collapsed Energy states (9..12) to Expressive Expanded (13..14)
+  for (let i = 0; i < 4; i++) {
+    await expandedApp.press("PX >> nth=0");
+  }
+
+  await shot(
+    expandedApp,
+    "migration/screenshots/nsh_latest/venire_sidebar_expressive_dark.png",
+  );
+  await expandedApp.press("PX >> nth=0");
+  await shot(
+    expandedApp,
+    "migration/screenshots/nsh_latest/venire_sidebar_expressive_light.png",
+  );
+
+  // 2. Collapsed matrix (states 9..12) + Expressive Collapsed (15..16) at 64x800
   const collapsedApp = await open("./SidebarShowcase.tsx", {
     platform: "macos",
     width: 64,
@@ -51,7 +66,7 @@ test("VenireSidebar full state matrix + motion keyframes (220x800 & 64x800)", as
 
   // Advance to state 9
   for (let i = 0; i < 9; i++) {
-    await collapsedApp.press("PT >> nth=0");
+    await collapsedApp.press("PX >> nth=0");
   }
 
   const collapsedPaths = [
@@ -63,8 +78,20 @@ test("VenireSidebar full state matrix + motion keyframes (220x800 & 64x800)", as
 
   for (let i = 0; i < collapsedPaths.length; i++) {
     await shot(collapsedApp, collapsedPaths[i]);
-    if (i < collapsedPaths.length - 1) {
-      await collapsedApp.press("PT >> nth=0");
-    }
+    await collapsedApp.press("PX >> nth=0");
   }
+
+  // Advance past expanded Expressive states (13..14) to collapsed Expressive (15..16)
+  await collapsedApp.press("PX >> nth=0");
+  await collapsedApp.press("PX >> nth=0");
+
+  await shot(
+    collapsedApp,
+    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_expressive_dark.png",
+  );
+  await collapsedApp.press("PX >> nth=0");
+  await shot(
+    collapsedApp,
+    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_expressive_light.png",
+  );
 });

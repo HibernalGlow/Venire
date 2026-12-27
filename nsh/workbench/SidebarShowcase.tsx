@@ -1,21 +1,23 @@
 /**
  * Full state-matrix & motion-keyframe parity harness for `VenireSidebar`.
  * Covers:
- * - Expanded (220x800): Bare Dark/Light, Shapes+Overlap Dark/Light
+ * - Expanded (220x800): Energy Bare Dark/Light, Shapes+Overlap Dark/Light, Expressive Dark/Light
  * - Motion Keyframes (220x800, Energy Dark): t = 0, 60, 120, 200, 300ms
- * - Collapsed (64x800): Bare Dark/Light, Shapes+Overlap Dark/Light
+ * - Collapsed (64x800): Energy Bare Dark/Light, Shapes+Overlap Dark/Light, Expressive Dark/Light
  */
 
 import { mount, signal, View, Text } from "nsh";
 import {
+  FREYA_PTILO_DEFAULTS,
   VenireSidebar,
   type VenireSidebarDestinationSpec,
   type VenireSidebarWorkspaceSpec,
+  type VenireThemeMode,
 } from "../packages/venire-ui/src";
 import { venireStandardSpatialCurve } from "../packages/venire-ui/src/components/icons/M3EShapes";
 
-const DESTINATIONS: readonly VenireSidebarDestinationSpec[] = [
-  {
+const ALL_DESTINATIONS: Readonly<Record<string, VenireSidebarDestinationSpec>> = {
+  recommend: {
     id: "recommend",
     label: "推荐",
     glyph: "sparkle",
@@ -23,7 +25,7 @@ const DESTINATIONS: readonly VenireSidebarDestinationSpec[] = [
     family: "blue",
     layers: { back: "clover4Leaf", front: "flower", overlap: true },
   },
-  {
+  discover: {
     id: "discover",
     label: "发现",
     glyph: "apps",
@@ -31,23 +33,7 @@ const DESTINATIONS: readonly VenireSidebarDestinationSpec[] = [
     family: "blue",
     layers: { back: "clover4Leaf", front: "softBurst", overlap: true },
   },
-  {
-    id: "ranking",
-    label: "榜单",
-    glyph: "leaderboard",
-    group: "探索",
-    family: "amber",
-    layers: { back: "cookie6Sided", front: "sunny", overlap: true },
-  },
-  {
-    id: "search",
-    label: "搜索",
-    glyph: "search",
-    group: "探索",
-    family: "amber",
-    layers: { back: "gem", front: "puffy", overlap: true },
-  },
-  {
+  following: {
     id: "following",
     label: "动态",
     glyph: "layers",
@@ -55,37 +41,43 @@ const DESTINATIONS: readonly VenireSidebarDestinationSpec[] = [
     family: "cyan",
     layers: { back: "clamShell", front: "clover4Leaf", overlap: true },
   },
-  {
-    id: "library",
-    label: "收藏",
-    glyph: "heart",
+  search: {
+    id: "search",
+    label: "搜索",
+    glyph: "search",
+    group: "探索",
+    family: "amber",
+    layers: { back: "gem", front: "puffy", overlap: true },
+  },
+  me: {
+    id: "me",
+    label: "我的",
+    glyph: "user",
     group: "个人资产",
     family: "violet",
     layers: { back: "flower", front: "cookie6Sided", overlap: true },
   },
-  {
-    id: "quickReview",
-    label: "回顾",
-    glyph: "play",
+  settings: {
+    id: "settings",
+    label: "设置",
+    glyph: "settings",
     group: "个人资产",
-    family: "red",
-    layers: { back: "sunny", front: "gem", overlap: true },
-  },
-  {
-    id: "stats",
-    label: "数据",
-    glyph: "leaderboard",
-    group: "个人资产",
-    family: "cyan",
+    family: "blue",
     layers: { back: "puffy", front: "clamShell", overlap: true },
   },
-];
+};
+
+const DESTINATIONS: readonly VenireSidebarDestinationSpec[] =
+  FREYA_PTILO_DEFAULTS.navigation.dockTabOrder
+    .filter((id) => !FREYA_PTILO_DEFAULTS.navigation.dockHiddenTabs.includes(id))
+    .map((id) => ALL_DESTINATIONS[id])
+    .filter((d): d is VenireSidebarDestinationSpec => Boolean(d));
 
 const WORKSPACES: readonly VenireSidebarWorkspaceSpec[] = [
   {
-    id: "ptilo",
-    name: "Ptilo",
-    iconText: "PT",
+    id: FREYA_PTILO_DEFAULTS.workspaces.activeWorkspaceId,
+    name: FREYA_PTILO_DEFAULTS.workspaces.activeWorkspaceName,
+    iconText: FREYA_PTILO_DEFAULTS.workspaces.activeWorkspaceIcon,
     subtitle: "Pixiv 独立空间",
     accentColor: "#3186FF",
     pinned: true,
@@ -101,7 +93,7 @@ const WORKSPACES: readonly VenireSidebarWorkspaceSpec[] = [
     id: "unified",
     name: "Unified",
     iconText: "UN",
-    subtitle: "多源联合空间",
+    subtitle: "Pixiv + Booru 混合空间",
     accentColor: "#FFCA00",
   },
 ];
@@ -110,25 +102,32 @@ interface HarnessState {
   readonly isDark: boolean;
   readonly progress: number;
   readonly shapes: boolean;
+  readonly themeMode: VenireThemeMode;
 }
 
 const STATES: readonly HarnessState[] = [
-  // 0..3: Expanded 220x800 matrix
-  { isDark: true, progress: 1.0, shapes: false },
-  { isDark: false, progress: 1.0, shapes: false },
-  { isDark: true, progress: 1.0, shapes: true },
-  { isDark: false, progress: 1.0, shapes: true },
+  // 0..3: Expanded 220x800 Energy matrix
+  { isDark: true, progress: 1.0, shapes: false, themeMode: "energy" },
+  { isDark: false, progress: 1.0, shapes: false, themeMode: "energy" },
+  { isDark: true, progress: 1.0, shapes: true, themeMode: "energy" },
+  { isDark: false, progress: 1.0, shapes: true, themeMode: "energy" },
   // 4..8: Expand motion keyframes (t = 0, 60, 120, 200, 300ms over 300ms)
-  { isDark: true, progress: venireStandardSpatialCurve(0 / 300), shapes: false },
-  { isDark: true, progress: venireStandardSpatialCurve(60 / 300), shapes: false },
-  { isDark: true, progress: venireStandardSpatialCurve(120 / 300), shapes: false },
-  { isDark: true, progress: venireStandardSpatialCurve(200 / 300), shapes: false },
-  { isDark: true, progress: venireStandardSpatialCurve(300 / 300), shapes: false },
-  // 9..12: Collapsed 64x800 matrix
-  { isDark: true, progress: 0.0, shapes: false },
-  { isDark: false, progress: 0.0, shapes: false },
-  { isDark: true, progress: 0.0, shapes: true },
-  { isDark: false, progress: 0.0, shapes: true },
+  { isDark: true, progress: venireStandardSpatialCurve(0 / 300), shapes: false, themeMode: "energy" },
+  { isDark: true, progress: venireStandardSpatialCurve(60 / 300), shapes: false, themeMode: "energy" },
+  { isDark: true, progress: venireStandardSpatialCurve(120 / 300), shapes: false, themeMode: "energy" },
+  { isDark: true, progress: venireStandardSpatialCurve(200 / 300), shapes: false, themeMode: "energy" },
+  { isDark: true, progress: venireStandardSpatialCurve(300 / 300), shapes: false, themeMode: "energy" },
+  // 9..12: Collapsed 64x800 Energy matrix
+  { isDark: true, progress: 0.0, shapes: false, themeMode: "energy" },
+  { isDark: false, progress: 0.0, shapes: false, themeMode: "energy" },
+  { isDark: true, progress: 0.0, shapes: true, themeMode: "energy" },
+  { isDark: false, progress: 0.0, shapes: true, themeMode: "energy" },
+  // 13..14: Expanded 220x800 Expressive (Calm M3E) matrix
+  { isDark: true, progress: 1.0, shapes: false, themeMode: "calm_m3e" },
+  { isDark: false, progress: 1.0, shapes: false, themeMode: "calm_m3e" },
+  // 15..16: Collapsed 64x800 Expressive (Calm M3E) matrix
+  { isDark: true, progress: 0.0, shapes: false, themeMode: "calm_m3e" },
+  { isDark: false, progress: 0.0, shapes: false, themeMode: "calm_m3e" },
 ];
 
 function SidebarShowcase() {
@@ -138,10 +137,16 @@ function SidebarShowcase() {
 
   const current = () => STATES[stateIdx() % STATES.length];
 
+  const rootBg = () => {
+    const s = current();
+    if (s.themeMode === "calm_m3e") {
+      return s.isDark ? "bg-[#131823]" : "bg-[#F6F9FD]";
+    }
+    return s.isDark ? "bg-[#000000]" : "bg-[#FFFFFF]";
+  };
+
   return (
-    <View
-      class={`flex-1 relative ${current().isDark ? "bg-[#000000]" : "bg-[#FFFFFF]"}`}
-    >
+    <View class={`flex-1 relative ${rootBg()}`}>
       <VenireSidebar
         destinations={DESTINATIONS}
         selectedId={selectedId}
@@ -155,6 +160,7 @@ function SidebarShowcase() {
         onToggleExpand={() => {}}
         onCustomize={() => {}}
         isDark={() => current().isDark}
+        themeMode={() => current().themeMode}
         backgroundShapes={() => current().shapes}
         overlapShapes={() => current().shapes}
         layeredIcon={() => current().shapes}
