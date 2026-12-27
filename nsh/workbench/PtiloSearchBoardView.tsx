@@ -1,42 +1,31 @@
 /**
- * Ptilo Search Super Board ("搜索小组件看板") — 1:1 visual & structural match to
- * `vendor/ptilo/flutter/test/failures/ptilo_energy_search_dark_masterImage.png`
- * and `vendor/ptilo/flutter/lib/features/search/ptilo_search_super_board.dart`.
- *
- * Includes:
- * - Independent 3-row Search Header (`搜索 / 本地` dual segment + action strip + media lens pills)
- * - Board section header (`搜索小组件看板` + `定制布局`)
- * - 5 Bento widget cards:
- *   1. `搜索与筛选` (Energy-glow search pill + blue `搜索` button + `插画/画师/小说` + `筛选 (1)` + `仅全年龄`)
- *   2. `搜索预设` (2-col left on desktop)
- *   3. `搜索历史与置顶` (2-col right on desktop)
- *   4. `收藏标签`
- *   5. `热门标签趋势` (6 high-res artwork cards)
- * - Filtered search results view with `返回看板` button
+ * Ptilo Search Super Board ("搜索小组件看板") — 1:1 aligned to the live Flutter baselines:
+ * - `nsh/migration/screenshots/flutter_latest/ptilo/desktop/tab-search.png`
+ * - `nsh/migration/screenshots/flutter_latest/ptilo/mobile/tab-search.png`
+ * - `nsh/migration/screenshots/flutter_latest/ptilo/desktop/search-edit.png`
+ * - `nsh/migration/screenshots/flutter_latest/ptilo/desktop/search-filter.png`
  */
 
-import { Canvas, Image, Scroll, signal, Text, View } from "nsh";
+import { Canvas, Scroll, signal, Text, View } from "nsh";
+import { Input } from "nsh/base";
+import { homedir } from "os";
+import { run as runProcess } from "process";
 import {
   PtiloOverlayArtworkCard,
   type PtiloOverlayArtworkData,
 } from "../packages/venire-ui/src/components/cards";
 
-import art0 from "./assets/art_0.jpg";
-import art1 from "./assets/art_1.jpg";
-import art2 from "./assets/art_2.jpg";
-import art3 from "./assets/art_3.jpg";
-import art4 from "./assets/art_4.jpg";
-import art5 from "./assets/art_5.jpg";
-
 type SearchHeaderMode = "search" | "local";
 type SearchMediaPill = "all" | "illust" | "manga" | "ugoira" | "novel";
-type SearchCategoryTab = "illust" | "artist" | "novel";
+type SearchCategoryTab = "works" | "artist" | "novel";
 type SearchInputMode = "智能" | "精确" | "画师" | "ID";
+type GroupMode = "grouped" | "timeline";
 
 export interface PtiloSearchBoardViewProps {
   compact: boolean;
   isDark: () => boolean;
   onToggleTheme: () => void;
+  onPressBack?: () => void;
   artworks: readonly PtiloOverlayArtworkData[];
   bookmarkedIds: () => readonly string[];
   onToggleBookmark: (id: string) => void;
@@ -46,7 +35,6 @@ export interface PtiloSearchBoardViewProps {
 }
 
 const SOURCE_OPTIONS = ["Pixiv", "Danbooru", "Gelbooru", "Yande.re", "Konachan"] as const;
-const ACTION_PILLS = ["本地采集池", "图源显隐", "标签工作台", "关注与订阅"] as const;
 const MEDIA_PILLS: readonly { id: SearchMediaPill; label: string }[] = [
   { id: "all", label: "全部" },
   { id: "illust", label: "插画" },
@@ -55,57 +43,148 @@ const MEDIA_PILLS: readonly { id: SearchMediaPill; label: string }[] = [
   { id: "novel", label: "小说" },
 ];
 const CATEGORY_TABS: readonly { id: SearchCategoryTab; label: string }[] = [
-  { id: "illust", label: "插画" },
+  { id: "works", label: "作品" },
   { id: "artist", label: "画师" },
   { id: "novel", label: "小说" },
 ];
 const INPUT_MODES: readonly SearchInputMode[] = ["智能", "精确", "画师", "ID"];
 
-const TRENDING_CARDS = [
-  { id: "owl", label: "白面鸮", jp: "#フィリオプシス", count: "2.4w", image: art0, accent: "#3186FF" },
-  { id: "scenery", label: "風景", jp: "#风景", count: "18.2w", image: art1, accent: "#00B853" },
-  { id: "impasto", label: "厚涂", jp: "#厚塗り", count: "9.8w", image: art2, accent: "#A855F7" },
-  { id: "rain", label: "雨夜", jp: "#雨の夜", count: "4.6w", image: art3, accent: "#38BDF8" },
-  { id: "arknights", label: "明日方舟", jp: "#アークナイツ", count: "14.5w", image: art4, accent: "#F59E0B" },
-  { id: "orig", label: "原创", jp: "#オリジナル", count: "32.1w", image: art5, accent: "#F43F5E" },
-] as const;
+interface PresetGroup {
+  readonly category: string;
+  readonly icon: "role" | "design" | "hash";
+  readonly items: readonly { label: string; count: string }[];
+}
 
-/** Compact inline vector glyph helper for icons not in base VenireGlyphName. */
-function MiniIcon(props: {
-  kind:
-    | "search"
-    | "local"
-    | "layout"
-    | "chevron"
-    | "bolt"
-    | "chart"
-    | "palette"
-    | "book"
-    | "user"
-    | "sliders"
-    | "bookmark"
-    | "clock"
-    | "heart"
-    | "dots"
-    | "close"
-    | "back";
-  color: string;
-  size?: number;
-}) {
+const PRESET_GROUPS: readonly PresetGroup[] = [
+  {
+    category: "角色",
+    icon: "role",
+    items: [
+      { label: "白面鸮（明日方舟）", count: "2834篇" },
+      { label: "佩丽卡（终末地）", count: "1665篇" },
+    ],
+  },
+  {
+    category: "场景",
+    icon: "design",
+    items: [
+      { label: "玻璃花房 · 逆光", count: "420篇" },
+    ],
+  },
+  {
+    category: "通用",
+    icon: "hash",
+    items: [
+      { label: "厚涂 · 10000users入り", count: "2413篇" },
+      { label: "雨夜霓虹站台", count: "360篇" },
+      { label: "海岸物语 日常漫画", count: "128篇" },
+      { label: "原创风景 4K壁纸", count: "892篇" },
+    ],
+  },
+];
+
+interface HistoryGroup {
+  readonly category: string;
+  readonly icon: "role" | "anime" | "game" | "hash" | "tag";
+  readonly items: readonly { label: string; pinned?: boolean }[];
+}
+
+const INITIAL_HISTORY_GROUPS: readonly HistoryGroup[] = [
+  {
+    category: "角色",
+    icon: "role",
+    items: [{ label: "白面鸮（明日方舟）", pinned: true }],
+  },
+  {
+    category: "动画",
+    icon: "anime",
+    items: [{ label: "魔卡少女樱" }],
+  },
+  {
+    category: "游戏",
+    icon: "game",
+    items: [{ label: "蔚蓝档案" }, { label: "明日方舟：终末地" }],
+  },
+  {
+    category: "通用",
+    icon: "hash",
+    items: [{ label: "厚涂风景" }],
+  },
+  {
+    category: "未分类",
+    icon: "tag",
+    items: [
+      { label: "雨夜电车" },
+      { label: "玻璃温室" },
+      { label: "scenery [Danbooru]" },
+    ],
+  },
+];
+
+type IconKind =
+  | "clover"
+  | "search"
+  | "local"
+  | "translate"
+  | "chevron"
+  | "user"
+  | "sliders"
+  | "grid"
+  | "moreH"
+  | "globe"
+  | "category"
+  | "timeline"
+  | "layout"
+  | "bolt"
+  | "palette"
+  | "book"
+  | "clock"
+  | "bookmark"
+  | "dotsV"
+  | "close"
+  | "back"
+  | "panel"
+  | "check"
+  | "role"
+  | "design"
+  | "hash"
+  | "anime"
+  | "game"
+  | "tag";
+
+function SearchIcon(props: { kind: IconKind; color: string; size?: number }) {
   const dim = props.size ?? 14;
   return (
     <Canvas
-      class={`w-[${dim}px] h-[${dim}px]`}
+      class={`w-[${dim}px] h-[${dim}px] shrink-0`}
       draw={(cx, sz) => {
         const s = Math.min(sz.width, sz.height);
         const u = s / 24;
         cx.strokeStyle = props.color;
         cx.fillStyle = props.color;
-        cx.lineWidth = 2 * u;
+        cx.lineWidth = 1.9 * u;
         cx.lineCap = "round";
         cx.lineJoin = "round";
 
         switch (props.kind) {
+          case "clover": {
+            const pts = [
+              [12, 6.5],
+              [17.5, 12],
+              [12, 17.5],
+              [6.5, 12],
+            ];
+            for (const [px, py] of pts) {
+              cx.beginPath();
+              cx.arc(px * u, py * u, 4.4 * u, 0, Math.PI * 2);
+              cx.fill();
+            }
+            cx.fillStyle = "#10130E";
+            cx.beginPath();
+            cx.arc(12 * u, 12 * u, 2.2 * u, 0, Math.PI * 2);
+            cx.fill();
+            break;
+          }
           case "search":
             cx.beginPath();
             cx.arc(10.5 * u, 10.5 * u, 6.2 * u, 0, Math.PI * 2);
@@ -117,16 +196,25 @@ function MiniIcon(props: {
             break;
           case "local":
             cx.beginPath();
-            cx.rect(4.5 * u, 5 * u, 15 * u, 4.5 * u);
-            cx.rect(4.5 * u, 10.5 * u, 15 * u, 4.5 * u);
-            cx.rect(4.5 * u, 16 * u, 15 * u, 3 * u);
-            cx.stroke();
+            cx.rect(5 * u, 6.5 * u, 14 * u, 4 * u);
+            cx.rect(5 * u, 13.5 * u, 14 * u, 4 * u);
+            cx.fill();
             break;
-          case "layout":
+          case "translate":
             cx.beginPath();
-            cx.rect(4 * u, 4.5 * u, 16 * u, 15 * u);
-            cx.moveTo(14.5 * u, 4.5 * u);
-            cx.lineTo(14.5 * u, 19.5 * u);
+            cx.moveTo(4 * u, 7 * u);
+            cx.lineTo(13 * u, 7 * u);
+            cx.moveTo(8.5 * u, 4.5 * u);
+            cx.lineTo(8.5 * u, 7 * u);
+            cx.moveTo(11 * u, 7 * u);
+            cx.quadraticCurveTo(9.5 * u, 13 * u, 5 * u, 16 * u);
+            cx.moveTo(6.5 * u, 10 * u);
+            cx.lineTo(11.5 * u, 15 * u);
+            cx.moveTo(13.5 * u, 19 * u);
+            cx.lineTo(16.5 * u, 11 * u);
+            cx.lineTo(19.5 * u, 19 * u);
+            cx.moveTo(14.6 * u, 16.5 * u);
+            cx.lineTo(18.4 * u, 16.5 * u);
             cx.stroke();
             break;
           case "chevron":
@@ -134,6 +222,97 @@ function MiniIcon(props: {
             cx.moveTo(6.5 * u, 9.5 * u);
             cx.lineTo(12 * u, 15 * u);
             cx.lineTo(17.5 * u, 9.5 * u);
+            cx.stroke();
+            break;
+          case "user":
+            cx.beginPath();
+            cx.arc(12 * u, 12 * u, 8.2 * u, 0, Math.PI * 2);
+            cx.stroke();
+            cx.beginPath();
+            cx.arc(12 * u, 9.5 * u, 2.5 * u, 0, Math.PI * 2);
+            cx.stroke();
+            cx.beginPath();
+            cx.moveTo(7.5 * u, 17.8 * u);
+            cx.quadraticCurveTo(12 * u, 14.2 * u, 16.5 * u, 17.8 * u);
+            cx.stroke();
+            break;
+          case "sliders":
+            cx.beginPath();
+            cx.moveTo(4.5 * u, 8 * u);
+            cx.lineTo(19.5 * u, 8 * u);
+            cx.moveTo(4.5 * u, 16 * u);
+            cx.lineTo(19.5 * u, 16 * u);
+            cx.stroke();
+            cx.beginPath();
+            cx.arc(15 * u, 8 * u, 2.1 * u, 0, Math.PI * 2);
+            cx.arc(9 * u, 16 * u, 2.1 * u, 0, Math.PI * 2);
+            cx.fill();
+            break;
+          case "grid":
+            for (const gy of [7, 12, 17]) {
+              for (const gx of [7, 12, 17]) {
+                cx.beginPath();
+                cx.arc(gx * u, gy * u, 1.45 * u, 0, Math.PI * 2);
+                cx.fill();
+              }
+            }
+            break;
+          case "moreH":
+            cx.beginPath();
+            cx.arc(12 * u, 12 * u, 8.2 * u, 0, Math.PI * 2);
+            cx.stroke();
+            for (const mx of [8.5, 12, 15.5]) {
+              cx.beginPath();
+              cx.arc(mx * u, 12 * u, 1.2 * u, 0, Math.PI * 2);
+              cx.fill();
+            }
+            break;
+          case "globe":
+            cx.beginPath();
+            cx.arc(12 * u, 12 * u, 8 * u, 0, Math.PI * 2);
+            cx.stroke();
+            cx.beginPath();
+            cx.moveTo(4.5 * u, 12 * u);
+            cx.lineTo(19.5 * u, 12 * u);
+            cx.moveTo(12 * u, 4 * u);
+            cx.quadraticCurveTo(15.5 * u, 12 * u, 12 * u, 20 * u);
+            cx.moveTo(12 * u, 4 * u);
+            cx.quadraticCurveTo(8.5 * u, 12 * u, 12 * u, 20 * u);
+            cx.stroke();
+            break;
+          case "category":
+            cx.beginPath();
+            cx.moveTo(12 * u, 5 * u);
+            cx.lineTo(15.5 * u, 10.5 * u);
+            cx.lineTo(8.5 * u, 10.5 * u);
+            cx.closePath();
+            cx.stroke();
+            cx.beginPath();
+            cx.arc(8 * u, 16.5 * u, 2.5 * u, 0, Math.PI * 2);
+            cx.stroke();
+            cx.beginPath();
+            cx.rect(13.5 * u, 14 * u, 5 * u, 5 * u);
+            cx.stroke();
+            break;
+          case "timeline":
+            cx.beginPath();
+            cx.moveTo(4 * u, 16 * u);
+            cx.lineTo(9.5 * u, 10.5 * u);
+            cx.lineTo(13.5 * u, 14 * u);
+            cx.lineTo(20 * u, 7.5 * u);
+            cx.stroke();
+            break;
+          case "layout":
+            cx.beginPath();
+            cx.rect(4.5 * u, 4.5 * u, 6.2 * u, 6.2 * u);
+            cx.rect(4.5 * u, 13.3 * u, 6.2 * u, 6.2 * u);
+            cx.rect(13.3 * u, 13.3 * u, 6.2 * u, 6.2 * u);
+            cx.stroke();
+            cx.beginPath();
+            cx.moveTo(16.4 * u, 5 * u);
+            cx.lineTo(16.4 * u, 10.2 * u);
+            cx.moveTo(13.8 * u, 7.6 * u);
+            cx.lineTo(19 * u, 7.6 * u);
             cx.stroke();
             break;
           case "bolt":
@@ -147,64 +326,22 @@ function MiniIcon(props: {
             cx.closePath();
             cx.fill();
             break;
-          case "chart":
-            cx.beginPath();
-            cx.moveTo(4 * u, 17 * u);
-            cx.lineTo(9.5 * u, 11.5 * u);
-            cx.lineTo(13.5 * u, 15 * u);
-            cx.lineTo(20 * u, 7.5 * u);
-            cx.stroke();
-            cx.beginPath();
-            cx.arc(9.5 * u, 11.5 * u, 1.4 * u, 0, Math.PI * 2);
-            cx.arc(20 * u, 7.5 * u, 1.4 * u, 0, Math.PI * 2);
-            cx.fill();
-            break;
           case "palette":
             cx.beginPath();
             cx.arc(12 * u, 12 * u, 8 * u, 0, Math.PI * 2);
-            cx.stroke();
-            cx.beginPath();
-            cx.arc(9.5 * u, 9.5 * u, 1.4 * u, 0, Math.PI * 2);
-            cx.arc(14.5 * u, 9 * u, 1.4 * u, 0, Math.PI * 2);
-            cx.arc(8.5 * u, 14 * u, 1.4 * u, 0, Math.PI * 2);
             cx.fill();
-            break;
-          case "user":
+            cx.fillStyle = "#293D16";
             cx.beginPath();
-            cx.arc(12 * u, 8.2 * u, 3.6 * u, 0, Math.PI * 2);
-            cx.stroke();
-            cx.beginPath();
-            cx.moveTo(5.5 * u, 19.5 * u);
-            cx.quadraticCurveTo(12 * u, 13.5 * u, 18.5 * u, 19.5 * u);
-            cx.stroke();
+            cx.arc(9 * u, 9.5 * u, 1.4 * u, 0, Math.PI * 2);
+            cx.arc(14.5 * u, 9 * u, 1.4 * u, 0, Math.PI * 2);
+            cx.arc(9 * u, 14.5 * u, 1.4 * u, 0, Math.PI * 2);
+            cx.fill();
             break;
           case "book":
             cx.beginPath();
-            cx.rect(5 * u, 4.5 * u, 14 * u, 15 * u);
-            cx.moveTo(9 * u, 4.5 * u);
-            cx.lineTo(9 * u, 19.5 * u);
-            cx.stroke();
-            break;
-          case "sliders":
-            cx.beginPath();
-            cx.moveTo(5 * u, 8 * u);
-            cx.lineTo(19 * u, 8 * u);
-            cx.moveTo(5 * u, 16 * u);
-            cx.lineTo(19 * u, 16 * u);
-            cx.stroke();
-            cx.beginPath();
-            cx.arc(14.5 * u, 8 * u, 2.2 * u, 0, Math.PI * 2);
-            cx.arc(9.5 * u, 16 * u, 2.2 * u, 0, Math.PI * 2);
-            cx.fill();
-            break;
-          case "bookmark":
-            cx.beginPath();
-            cx.moveTo(6.5 * u, 4.5 * u);
-            cx.lineTo(17.5 * u, 4.5 * u);
-            cx.lineTo(17.5 * u, 19.5 * u);
-            cx.lineTo(12 * u, 15.2 * u);
-            cx.lineTo(6.5 * u, 19.5 * u);
-            cx.closePath();
+            cx.rect(5 * u, 5 * u, 14 * u, 14 * u);
+            cx.moveTo(9.5 * u, 5 * u);
+            cx.lineTo(9.5 * u, 19 * u);
             cx.stroke();
             break;
           case "clock":
@@ -212,27 +349,27 @@ function MiniIcon(props: {
             cx.arc(12 * u, 12 * u, 8 * u, 0, Math.PI * 2);
             cx.stroke();
             cx.beginPath();
-            cx.moveTo(12 * u, 7.2 * u);
+            cx.moveTo(12 * u, 7.5 * u);
             cx.lineTo(12 * u, 12 * u);
-            cx.lineTo(15.8 * u, 14.2 * u);
+            cx.lineTo(15.5 * u, 14.2 * u);
             cx.stroke();
             break;
-          case "heart":
+          case "bookmark":
             cx.beginPath();
-            cx.moveTo(12 * u, 19.2 * u);
-            cx.bezierCurveTo(5 * u, 14.5 * u, 4.2 * u, 8.2 * u, 8.2 * u, 6.2 * u);
-            cx.bezierCurveTo(10.5 * u, 5.2 * u, 12 * u, 7.5 * u, 12 * u, 7.5 * u);
-            cx.bezierCurveTo(12 * u, 7.5 * u, 13.5 * u, 5.2 * u, 15.8 * u, 6.2 * u);
-            cx.bezierCurveTo(19.8 * u, 8.2 * u, 19 * u, 14.5 * u, 12 * u, 19.2 * u);
+            cx.moveTo(7 * u, 4.5 * u);
+            cx.lineTo(17 * u, 4.5 * u);
+            cx.lineTo(17 * u, 19.5 * u);
+            cx.lineTo(12 * u, 15.5 * u);
+            cx.lineTo(7 * u, 19.5 * u);
             cx.closePath();
-            cx.fill();
+            cx.stroke();
             break;
-          case "dots":
-            cx.beginPath();
-            cx.arc(12 * u, 6 * u, 1.5 * u, 0, Math.PI * 2);
-            cx.arc(12 * u, 12 * u, 1.5 * u, 0, Math.PI * 2);
-            cx.arc(12 * u, 18 * u, 1.5 * u, 0, Math.PI * 2);
-            cx.fill();
+          case "dotsV":
+            for (const dy of [6, 12, 18]) {
+              cx.beginPath();
+              cx.arc(12 * u, dy * u, 1.4 * u, 0, Math.PI * 2);
+              cx.fill();
+            }
             break;
           case "close":
             cx.beginPath();
@@ -244,49 +381,81 @@ function MiniIcon(props: {
             break;
           case "back":
             cx.beginPath();
-            cx.moveTo(14.5 * u, 6 * u);
+            cx.moveTo(15 * u, 6 * u);
             cx.lineTo(8.5 * u, 12 * u);
+            cx.lineTo(15 * u, 18 * u);
+            cx.stroke();
+            break;
+          case "panel":
+            cx.beginPath();
+            cx.rect(4 * u, 5.5 * u, 16 * u, 13 * u);
+            cx.moveTo(13.5 * u, 5.5 * u);
+            cx.lineTo(13.5 * u, 18.5 * u);
+            cx.stroke();
+            break;
+          case "check":
+            cx.beginPath();
+            cx.moveTo(5.5 * u, 12.5 * u);
+            cx.lineTo(10 * u, 17 * u);
+            cx.lineTo(18.5 * u, 7.5 * u);
+            cx.stroke();
+            break;
+          case "role":
+            cx.beginPath();
+            cx.arc(9 * u, 11 * u, 4 * u, 0, Math.PI * 2);
+            cx.stroke();
+            cx.beginPath();
+            cx.arc(15.5 * u, 12.5 * u, 3.5 * u, 0, Math.PI * 2);
+            cx.stroke();
+            break;
+          case "design":
+            cx.beginPath();
+            cx.moveTo(6 * u, 18 * u);
+            cx.lineTo(18 * u, 6 * u);
+            cx.moveTo(6 * u, 6 * u);
+            cx.lineTo(18 * u, 18 * u);
+            cx.stroke();
+            break;
+          case "hash":
+            cx.beginPath();
+            cx.moveTo(9 * u, 5 * u);
+            cx.lineTo(7.5 * u, 19 * u);
+            cx.moveTo(16.5 * u, 5 * u);
+            cx.lineTo(15 * u, 19 * u);
+            cx.moveTo(5 * u, 9.5 * u);
+            cx.lineTo(19 * u, 9.5 * u);
+            cx.moveTo(4.5 * u, 14.5 * u);
+            cx.lineTo(18.5 * u, 14.5 * u);
+            cx.stroke();
+            break;
+          case "anime":
+            cx.beginPath();
+            cx.rect(4.5 * u, 6.5 * u, 15 * u, 11 * u);
+            cx.moveTo(9 * u, 4.5 * u);
+            cx.lineTo(12 * u, 6.5 * u);
+            cx.lineTo(15 * u, 4.5 * u);
+            cx.stroke();
+            break;
+          case "game":
+            cx.beginPath();
+            cx.rect(4.5 * u, 8 * u, 15 * u, 9 * u);
+            cx.moveTo(8 * u, 12.5 * u);
+            cx.lineTo(11 * u, 12.5 * u);
+            cx.moveTo(9.5 * u, 11 * u);
+            cx.lineTo(9.5 * u, 14 * u);
+            cx.stroke();
+            break;
+          case "tag":
+            cx.beginPath();
+            cx.moveTo(5 * u, 6 * u);
+            cx.lineTo(14.5 * u, 6 * u);
+            cx.lineTo(19.5 * u, 12 * u);
             cx.lineTo(14.5 * u, 18 * u);
+            cx.lineTo(5 * u, 18 * u);
+            cx.closePath();
             cx.stroke();
             break;
         }
-      }}
-    />
-  );
-}
-
-/** Multi-stop Energy halo drawn cleanly behind the search pill. */
-function EnergySearchHalo(props: { isDark: () => boolean }) {
-  return (
-    <Canvas
-      class="absolute left-0 right-0 top-[-8px] bottom-[-10px]"
-      draw={(cx, sz) => {
-        const w = sz.width;
-        const h = sz.height;
-        const dark = props.isDark();
-        const alphaScale = dark ? 1 : 0.5;
-        const rx = (frac: number) => Math.max(12, Math.min(w * 0.28, h * frac));
-
-        const gBlue = cx.createRadialGradient(w * 0.22, h * 0.62, 2, w * 0.22, h * 0.62, rx(1.05));
-        gBlue.addColorStop(0, `rgba(49, 134, 255, ${(0.38 * alphaScale).toFixed(2)})`);
-        gBlue.addColorStop(0.6, `rgba(49, 134, 255, ${(0.12 * alphaScale).toFixed(2)})`);
-        gBlue.addColorStop(1, "rgba(49, 134, 255, 0)");
-        cx.fillStyle = gBlue;
-        cx.fillRect(0, 0, w, h);
-
-        const gPink = cx.createRadialGradient(w * 0.48, h * 0.68, 2, w * 0.48, h * 0.68, rx(1.15));
-        gPink.addColorStop(0, `rgba(236, 72, 153, ${(0.32 * alphaScale).toFixed(2)})`);
-        gPink.addColorStop(0.6, `rgba(236, 72, 153, ${(0.10 * alphaScale).toFixed(2)})`);
-        gPink.addColorStop(1, "rgba(236, 72, 153, 0)");
-        cx.fillStyle = gPink;
-        cx.fillRect(0, 0, w, h);
-
-        const gViolet = cx.createRadialGradient(w * 0.72, h * 0.64, 2, w * 0.72, h * 0.64, rx(1.05));
-        gViolet.addColorStop(0, `rgba(139, 92, 246, ${(0.28 * alphaScale).toFixed(2)})`);
-        gViolet.addColorStop(0.6, `rgba(139, 92, 246, ${(0.08 * alphaScale).toFixed(2)})`);
-        gViolet.addColorStop(1, "rgba(139, 92, 246, 0)");
-        cx.fillStyle = gViolet;
-        cx.fillRect(0, 0, w, h);
       }}
     />
   );
@@ -296,37 +465,123 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const headerMode = signal<SearchHeaderMode>("search");
   const sourceIdx = signal(0);
   const mediaPill = signal<SearchMediaPill>("all");
-  const categoryTab = signal<SearchCategoryTab>("illust");
+  const categoryTab = signal<SearchCategoryTab>("works");
   const inputModeIdx = signal(0);
+  const presetGroupMode = signal<GroupMode>("grouped");
+  const historyGroupMode = signal<GroupMode>("grouped");
+  const historyHidden = signal(false);
+  const translateOn = signal(true);
+  const customizing = signal(false);
+  const filterOpen = signal(false);
+  const filterSort = signal("最新");
+  const filterUsers = signal("不限");
+  const filterBookmarks = signal("300+");
   const showResults = signal(false);
   const activeQuery = signal("");
-  const historyHidden = signal(false);
-  const activeFilters = signal<readonly string[]>(["仅全年龄"]);
-  const pinnedTags = signal<readonly string[]>(["白面鸮", "厚涂", "雨夜"]);
-  const historyTags = signal<readonly string[]>(["明日方舟", "#風景"]);
-  const favoriteTags = signal<readonly string[]>(["白面鸮", "厚涂", "風景"]);
-  const customizing = signal(false);
+  const queryDraft = signal("");
+  const presetGroups = signal<readonly PresetGroup[]>(PRESET_GROUPS);
+  const historyGroups = signal<readonly HistoryGroup[]>(INITIAL_HISTORY_GROUPS);
+  const hydratedFreya = signal(false);
+
+  // Dynamically hydrate from local ~/.freya/projects/ptilo/database/ptilo_rust.db when permitted
+  if (!hydratedFreya()) {
+    hydratedFreya.set(true);
+    try {
+      const home = homedir();
+      if (home) {
+        const dbPath = `${home}/.freya/projects/ptilo/database/ptilo_rust.db`;
+        void runProcess("sqlite3", [
+          "-readonly",
+          "-json",
+          dbPath,
+          "SELECT name, query, collectedCount FROM ptilo_search_presets ORDER BY sortOrder ASC, updatedAt DESC LIMIT 12;",
+        ])
+          .then((res) => {
+            if (res.code !== 0 || !res.stdout.trim()) return;
+            const rows = JSON.parse(res.stdout) as Array<{
+              name?: string;
+              query?: string;
+              collectedCount?: number;
+            }>;
+            if (!Array.isArray(rows) || rows.length === 0) return;
+            const mapped = rows
+              .filter((r) => (r.name || r.query || "").trim().length > 0)
+              .map((r) => ({
+                label: (r.name || r.query || "").trim(),
+                count: `${r.collectedCount ?? 0}篇`,
+              }));
+            if (mapped.length > 0) {
+              presetGroups.set([
+                { category: "本地预设", icon: "hash", items: mapped },
+              ]);
+            }
+          })
+          .catch(() => {});
+
+        void runProcess("sqlite3", [
+          "-readonly",
+          "-json",
+          dbPath,
+          "SELECT term, isPinned FROM ptilo_search_history_by_provider ORDER BY isPinned DESC, updatedAt DESC LIMIT 14;",
+        ])
+          .then((res) => {
+            if (res.code !== 0 || !res.stdout.trim()) return;
+            const rows = JSON.parse(res.stdout) as Array<{
+              term?: string;
+              isPinned?: number;
+            }>;
+            if (!Array.isArray(rows) || rows.length === 0) return;
+            const pinned = rows
+              .filter((r) => r.isPinned === 1 && (r.term || "").trim())
+              .map((r) => ({ label: (r.term || "").trim(), pinned: true }));
+            const recent = rows
+              .filter((r) => r.isPinned !== 1 && (r.term || "").trim())
+              .map((r) => ({ label: (r.term || "").trim() }));
+            const next: HistoryGroup[] = [];
+            if (pinned.length > 0) {
+              next.push({ category: "置顶", icon: "role", items: pinned });
+            }
+            if (recent.length > 0) {
+              next.push({ category: "最近搜索", icon: "tag", items: recent });
+            }
+            if (next.length > 0) {
+              historyGroups.set(next);
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Fallback to clean default presets/history when sandboxed or on mobile
+    }
+  }
+  const previewArtworkId = signal<string | null>(null);
+  const removedHistory = signal<readonly string[]>([]);
 
   const dark = () => props.isDark();
-  const rootBg = () => (dark() ? "#08090C" : "#F6F8FB");
-  const cardBg = () => (dark() ? "#101217" : "#FFFFFF");
-  const cardBorder = () => (dark() ? "#222732" : "#E2E7F0");
-  const pillBg = () => (dark() ? "#1B1F27" : "#ECEFF5");
-  const pillBorder = () => (dark() ? "#2A303C" : "#D6DCE6");
-  const inputBg = () => (dark() ? "#151820" : "#FFFFFF");
-  const inputBorder = () => (dark() ? "#2A3140" : "#D0D7E5");
-  const bluePillBg = () => (dark() ? "#1D3557" : "#E3EEFF");
-  const bluePillBorder = () => (dark() ? "#3566A8" : "#9BC2FF");
-  const bluePillText = () => (dark() ? "#A9CCFF" : "#1D5ED7");
-  const accentBlue = "#3186FF";
-  const textPrimary = () => (dark() ? "#F2F4F8" : "#14171D");
-  const textSecondary = () => (dark() ? "#9BA3B4" : "#5A6272");
-  const textMuted = () => (dark() ? "#737C8E" : "#7A8294");
-  const iconBadgeBg = () => (dark() ? "#1A2B45" : "#E6F0FF");
-  const iconBadgeColor = () => (dark() ? "#7DB2FF" : "#2563EB");
+  const rootBg = () => (dark() ? "#10130E" : "#F6F8F3");
+  const sidePaneBg = () => (dark() ? "#151912" : "#EDF2E7");
+  const pillBg = () => (dark() ? "#1E231B" : "#E8EDE3");
+  const pillBorder = () => (dark() ? "#2D3428" : "#D3DCCB");
+  const activePillBg = () => (dark() ? "#2E3D21" : "#D6E8C4");
+  const activePillText = () => (dark() ? "#C6E5A6" : "#25490F");
+  const searchCardBg = () => (dark() ? "#283D16" : "#E3F0D6");
+  const searchInputBg = () => (dark() ? "#222A1C" : "#FFFFFF");
+  const searchBtnBg = () => (dark() ? "#A7D37C" : "#3E6B1E");
+  const searchBtnText = () => (dark() ? "#142307" : "#FFFFFF");
+  const historyCardBg = () => (dark() ? "#123C3C" : "#E1F2F2");
+  const historyChipBg = () => (dark() ? "#1B2422" : "#FFFFFF");
+  const pinnedChipBg = () => (dark() ? "#39551E" : "#CBE3B2");
+  const pinnedChipText = () => (dark() ? "#D9F2BE" : "#1F3F0A");
+  const textPrimary = () => (dark() ? "#EFF3EB" : "#161B13");
+  const textSecondary = () => (dark() ? "#9DA696" : "#566050");
+  const textMuted = () => (dark() ? "#788173" : "#737D6D");
+  const accentGreen = () => (dark() ? "#A7D37C" : "#3E6B1E");
+  const catTeal = () => (dark() ? "#74C7C7" : "#1B6E6E");
 
   const runSearch = (queryText: string) => {
-    activeQuery.set(queryText.trim());
+    const trimmed = queryText.trim();
+    queryDraft.set(trimmed);
+    activeQuery.set(trimmed);
     showResults.set(true);
   };
 
@@ -347,336 +602,418 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     return hits.length > 0 ? hits : props.artworks;
   };
 
-  const renderWidgetIcon = (kind: "chart" | "bookmark" | "clock" | "heart" | "palette") => (
-    <View
-      class="w-[30px] h-[30px] rounded-[9px] items-center justify-center shrink-0"
-      style={{ backgroundColor: iconBadgeBg() }}
-    >
-      <MiniIcon kind={kind} color={iconBadgeColor()} size={15} />
-    </View>
-  );
+  const previewArtwork = () =>
+    props.artworks.find((a) => a.id === previewArtworkId()) ?? null;
 
   return (
-    <View class="flex-1 flex-col" style={{ backgroundColor: rootBg() }}>
-      {/* ============ INDEPENDENT 3-ROW SEARCH HEADER (matches golden) ============ */}
-      <View
-        class={props.compact ? "px-[14px] pb-[10px] gap-[10px]" : "px-[22px] pt-[14px] pb-[12px] gap-[10px]"}
-        style={{
-          paddingTop: props.compact ? 42 : 14,
-          backgroundColor: rootBg(),
-        }}
-      >
-        {/* Row 1: Dual Segmented `搜索 / 本地` + Right Layout Button */}
-        <View class="flex-row items-center justify-between gap-[10px]">
-          <View class="flex-row items-center rounded-full overflow-hidden" style={{ backgroundColor: pillBg() }}>
-            <View
-              role="button"
-              accessibilityLabel="搜索"
-              onPress={() => headerMode.set("search")}
-              class={props.compact ? "h-[36px] px-[22px] flex-row items-center gap-[6px] rounded-full" : "h-[38px] px-[40px] flex-row items-center gap-[8px] rounded-full"}
-              style={{
-                backgroundColor: headerMode() === "search" ? bluePillBg() : "transparent",
-                borderWidth: headerMode() === "search" ? 1 : 0,
-                borderColor: headerMode() === "search" ? bluePillBorder() : "transparent",
-              }}
-            >
-              <MiniIcon
-                kind="search"
-                color={headerMode() === "search" ? bluePillText() : textSecondary()}
-                size={14}
-              />
-              <Text
-                class="text-[13px] leading-[17px] font-bold"
-                style={{ color: headerMode() === "search" ? textPrimary() : textSecondary() }}
-              >
+    <View class="flex-1 flex-row relative" style={{ backgroundColor: rootBg() }}>
+      {/* ============ MAIN SEARCH COLUMN ============ */}
+      <View class="flex-1 flex-col overflow-hidden">
+        {/* Top Header Block matching `tab-search.png` */}
+        <View
+          class={props.compact ? "px-[14px] pb-[8px] gap-[10px]" : "px-[18px] pt-[12px] pb-[10px] gap-[10px]"}
+          style={{ paddingTop: props.compact ? 42 : 12, backgroundColor: rootBg() }}
+        >
+          {/* Row 1: Title (`搜索`) + Mobile quick actions */}
+          <View class="flex-row items-center justify-between gap-[8px]">
+            <View class="flex-row items-center gap-[10px]">
+              {props.compact ? (
+                <View
+                  role="button"
+                  onPress={() => {
+                    if (showResults() || headerMode() === "local") {
+                      showResults.set(false);
+                      headerMode.set("search");
+                    } else if (props.onPressBack) {
+                      props.onPressBack();
+                    }
+                  }}
+                  class="w-[32px] h-[32px] rounded-full items-center justify-center"
+                  style={{ backgroundColor: activePillBg() }}
+                >
+                  <SearchIcon kind="back" color={activePillText()} size={15} />
+                </View>
+              ) : (
+                <SearchIcon kind="clover" color={accentGreen()} size={22} />
+              )}
+              <Text class="text-[20px] leading-[24px] font-extrabold" style={{ color: textPrimary() }}>
                 搜索
               </Text>
             </View>
 
-            <View
-              role="button"
-              accessibilityLabel="本地"
-              onPress={() => headerMode.set("local")}
-              class={props.compact ? "h-[36px] px-[22px] flex-row items-center gap-[6px] rounded-full" : "h-[38px] px-[40px] flex-row items-center gap-[8px] rounded-full"}
-              style={{
-                backgroundColor: headerMode() === "local" ? bluePillBg() : "transparent",
-                borderWidth: headerMode() === "local" ? 1 : 0,
-                borderColor: headerMode() === "local" ? bluePillBorder() : "transparent",
-              }}
-            >
-              <MiniIcon
-                kind="local"
-                color={headerMode() === "local" ? bluePillText() : textSecondary()}
-                size={14}
-              />
-              <Text
-                class="text-[13px] leading-[17px] font-bold"
-                style={{ color: headerMode() === "local" ? textPrimary() : textSecondary() }}
-              >
-                本地
-              </Text>
-            </View>
-          </View>
-
-          <View class="flex-row items-center gap-[8px]">
             {props.compact ? (
-              <View
-                role="button"
-                onPress={props.onToggleTheme}
-                class="h-[34px] px-[10px] rounded-full items-center justify-center"
-                style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
-              >
-                <Text class="text-[12px] leading-[15px] font-bold" style={{ color: textPrimary() }}>
-                  {dark() ? "浅色" : "深色"}
-                </Text>
+              <View class="flex-row items-center gap-[6px]">
+                <View
+                  role="button"
+                  onPress={props.onToggleTheme}
+                  class="h-[30px] px-[10px] rounded-full items-center justify-center"
+                  style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+                >
+                  <Text class="text-[11.5px] leading-[15px] font-bold" style={{ color: textPrimary() }}>
+                    {dark() ? "浅色" : "深色"}
+                  </Text>
+                </View>
               </View>
             ) : null}
-            <View
-              role="button"
-              accessibilityLabel="切换布局"
-              onPress={() => customizing.update((v) => !v)}
-              class="w-[34px] h-[34px] rounded-full items-center justify-center"
-              style={{
-                backgroundColor: customizing() ? bluePillBg() : pillBg(),
-                borderWidth: 1,
-                borderColor: customizing() ? bluePillBorder() : pillBorder(),
-              }}
-            >
-              <MiniIcon
-                kind="layout"
-                color={customizing() ? bluePillText() : textSecondary()}
-                size={15}
-              />
-            </View>
           </View>
-        </View>
 
-        {/* Row 2: Action Strip (`Pixiv ▾`, `本地采集池`, `图源显隐`, `标签工作台`, `关注与订阅`) */}
-        <Scroll horizontal={true}>
-          <View class="flex-row items-center gap-[8px]">
+          {/* Row 2: Compact Icon Segmented `搜索/本地` + Right Utility Cluster (`文A ▾`, `👤`, `🎛`, `⊞`, `⋯`) */}
+          <View class="flex-row items-center justify-between gap-[8px]">
             <View
-              role="button"
-              onPress={() => sourceIdx.update((i) => (i + 1) % SOURCE_OPTIONS.length)}
-              class="h-[34px] px-[14px] rounded-full flex-row items-center gap-[6px]"
+              class="flex-row items-center rounded-full overflow-hidden"
               style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
             >
-              <Text class="text-[13px] leading-[17px] font-bold" style={{ color: textPrimary() }}>
-                {SOURCE_OPTIONS[sourceIdx()]}
-              </Text>
-              <MiniIcon kind="chevron" color={textSecondary()} size={12} />
-            </View>
-
-            {ACTION_PILLS.map((label) => (
               <View
                 role="button"
-                onPress={() => runSearch(label)}
-                class="h-[34px] px-[14px] rounded-full items-center justify-center"
+                accessibilityLabel="搜索模式"
+                onPress={() => headerMode.set("search")}
+                class="w-[42px] h-[34px] items-center justify-center rounded-full"
+                style={{ backgroundColor: headerMode() === "search" ? activePillBg() : "transparent" }}
+              >
+                <SearchIcon
+                  kind="search"
+                  color={headerMode() === "search" ? activePillText() : textSecondary()}
+                  size={15}
+                />
+              </View>
+              <View
+                role="button"
+                accessibilityLabel="本地"
+                onPress={() => headerMode.set("local")}
+                class="w-[42px] h-[34px] items-center justify-center rounded-full"
+                style={{ backgroundColor: headerMode() === "local" ? activePillBg() : "transparent" }}
+              >
+                <SearchIcon
+                  kind="local"
+                  color={headerMode() === "local" ? activePillText() : textSecondary()}
+                  size={15}
+                />
+              </View>
+            </View>
+
+            <View class="flex-row items-center gap-[8px]">
+              {/* Translate toggle + chevron */}
+              <View
+                class="flex-row items-center rounded-full overflow-hidden"
                 style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
               >
-                <Text class="text-[12.5px] leading-[16px] font-semibold" style={{ color: textPrimary() }}>
-                  {label}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </Scroll>
-
-        {/* Row 3: Media Filter Pills (`全部`, `插画`, `漫画`, `动图`, `小说`) */}
-        <Scroll horizontal={true}>
-          <View class="flex-row items-center gap-[6px]">
-            {MEDIA_PILLS.map((item) => {
-              const active = mediaPill() === item.id;
-              return (
                 <View
                   role="button"
-                  onPress={() => mediaPill.set(item.id)}
-                  class="h-[28px] px-[13px] rounded-full items-center justify-center"
-                  style={{
-                    backgroundColor: active ? bluePillBg() : pillBg(),
-                    borderWidth: 1,
-                    borderColor: active ? bluePillBorder() : pillBorder(),
-                  }}
+                  onPress={() => translateOn.update((v) => !v)}
+                  class="w-[34px] h-[34px] items-center justify-center rounded-full"
+                  style={{ backgroundColor: translateOn() ? activePillBg() : "transparent" }}
                 >
-                  <Text
-                    class="text-[12px] leading-[15px] font-bold"
-                    style={{ color: active ? bluePillText() : textSecondary() }}
-                  >
-                    {item.label}
-                  </Text>
+                  <SearchIcon
+                    kind="translate"
+                    color={translateOn() ? activePillText() : textSecondary()}
+                    size={15}
+                  />
                 </View>
-              );
-            })}
-          </View>
-        </Scroll>
-      </View>
+                <View class="w-[28px] h-[34px] items-center justify-center">
+                  <SearchIcon kind="chevron" color={textSecondary()} size={12} />
+                </View>
+              </View>
 
-      {/* ============ SCROLLABLE CONTENT: BOARD OR FILTERED RESULTS ============ */}
-      <Scroll class="flex-1">
-        {showResults() ? (
-          <View class={props.compact ? "px-[14px] pt-[8px] pb-[106px] gap-[14px]" : "px-[22px] pt-[8px] pb-[28px] gap-[14px]"}>
-            <View class="flex-row items-center justify-between gap-[10px]">
-              <View class="flex-row items-center gap-[10px]">
+              {/* Connected 4-icon utility pill */}
+              <View
+                class="flex-row items-center rounded-full overflow-hidden"
+                style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+              >
+                <View class="w-[34px] h-[34px] items-center justify-center">
+                  <SearchIcon kind="user" color={textSecondary()} size={15} />
+                </View>
                 <View
                   role="button"
-                  onPress={() => showResults.set(false)}
-                  class="h-[32px] px-[12px] rounded-full flex-row items-center gap-[4px]"
-                  style={{ backgroundColor: bluePillBg(), borderWidth: 1, borderColor: bluePillBorder() }}
+                  accessibilityLabel="打开搜索筛选"
+                  onPress={() => filterOpen.update((v) => !v)}
+                  class="w-[34px] h-[34px] items-center justify-center"
+                  style={{ backgroundColor: filterOpen() ? activePillBg() : "transparent" }}
                 >
-                  <MiniIcon kind="back" color={bluePillText()} size={13} />
-                  <Text class="text-[12px] leading-[15px] font-bold" style={{ color: bluePillText() }}>
-                    返回看板
-                  </Text>
+                  <SearchIcon
+                    kind="sliders"
+                    color={filterOpen() ? activePillText() : textSecondary()}
+                    size={15}
+                  />
                 </View>
-                <Text class="text-[15px] leading-[20px] font-extrabold" style={{ color: textPrimary() }}>
-                  {activeQuery() ? `搜索结果 · ${activeQuery()}` : "搜索结果"}
-                </Text>
+                <View class="w-[34px] h-[34px] items-center justify-center">
+                  <SearchIcon kind="grid" color={textSecondary()} size={15} />
+                </View>
+                <View class="w-[34px] h-[34px] items-center justify-center">
+                  <SearchIcon kind="moreH" color={textSecondary()} size={15} />
+                </View>
               </View>
-              <Text class="text-[11px] leading-[15px]" style={{ color: textMuted() }}>
-                {`${filteredArtworks().length} 项 · 轻触卡片打开详情`}
-              </Text>
-            </View>
-
-            <View class={props.compact ? "flex-row flex-wrap gap-[10px]" : "flex-row flex-wrap gap-[12px]"}>
-              {filteredArtworks().map((art) => (
-                <PtiloOverlayArtworkCard
-                  artwork={art}
-                  width={props.compact ? props.mobileCardWidth() : undefined}
-                  height={props.compact ? props.mobileCardHeight() : undefined}
-                  bookmarked={() => props.bookmarkedIds().includes(art.id)}
-                  isDark={props.isDark}
-                  onOpenDetail={() => props.onOpenDetail(art.id)}
-                  onToggleBookmark={() => props.onToggleBookmark(art.id)}
-                />
-              ))}
             </View>
           </View>
-        ) : (
-          <View class={props.compact ? "px-[14px] pt-[6px] pb-[110px] gap-[12px]" : "px-[22px] pt-[6px] pb-[28px] gap-[12px]"}>
-            {/* Section Title Row: Blue vertical bar + `搜索小组件看板` + `定制布局` */}
-            <View class="flex-row items-center justify-between pt-[2px] pb-[2px]">
-              <View class="flex-row items-center gap-[8px]">
-                <View class="w-[3px] h-[15px] rounded-full" style={{ backgroundColor: accentBlue }} />
-                <Text class="text-[14.5px] leading-[19px] font-bold" style={{ color: textPrimary() }}>
-                  搜索小组件看板
-                </Text>
-              </View>
+
+          {/* Row 3: Single-row Source + Media Lens Strip (`图源`, `Pixiv ▾`, `全部`, `插画`, `漫画`, `动图`, `小说`) */}
+          <Scroll horizontal={true}>
+            <View class="flex-row items-center gap-[7px]">
               <View
                 role="button"
-                onPress={() => customizing.update((v) => !v)}
-                class="h-[30px] px-[12px] rounded-full flex-row items-center gap-[6px]"
-                style={{
-                  backgroundColor: customizing() ? bluePillBg() : pillBg(),
-                  borderWidth: 1,
-                  borderColor: customizing() ? bluePillBorder() : pillBorder(),
-                }}
+                onPress={() => filterOpen.update((v) => !v)}
+                class="h-[32px] px-[12px] rounded-full flex-row items-center gap-[5px]"
+                style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
               >
-                <MiniIcon kind="layout" color={customizing() ? bluePillText() : textSecondary()} size={13} />
-                <Text
-                  class="text-[12px] leading-[15px] font-semibold"
-                  style={{ color: customizing() ? bluePillText() : textSecondary() }}
-                >
-                  定制布局
+                <SearchIcon kind="sliders" color={textSecondary()} size={13} />
+                <Text class="text-[12.5px] leading-[16px] font-semibold" style={{ color: textPrimary() }}>
+                  图源
                 </Text>
               </View>
-            </View>
 
-            {/* WIDGET 1: 搜索与筛选 */}
-            <View
-              class="rounded-[18px] p-[16px] gap-[14px]"
-              style={{ backgroundColor: cardBg(), borderWidth: 1, borderColor: cardBorder() }}
-            >
-              <View class="flex-row items-center gap-[10px]">
-                {renderWidgetIcon("chart")}
-                <View class="flex-col gap-[1px]">
-                  <Text class="text-[14px] leading-[18px] font-bold" style={{ color: textPrimary() }}>
-                    搜索与筛选
-                  </Text>
-                  <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                    关键词、分类与筛选条件
-                  </Text>
-                </View>
+              <View
+                role="button"
+                onPress={() => sourceIdx.update((i) => (i + 1) % SOURCE_OPTIONS.length)}
+                class="h-[32px] px-[13px] rounded-full flex-row items-center gap-[5px]"
+                style={{ backgroundColor: activePillBg() }}
+              >
+                <Text class="text-[12.5px] leading-[16px] font-bold" style={{ color: activePillText() }}>
+                  {SOURCE_OPTIONS[sourceIdx()]}
+                </Text>
+                <SearchIcon kind="chevron" color={activePillText()} size={11} />
               </View>
 
-              {/* Energy-glow Search Pill */}
-              <View class="relative">
-                <EnergySearchHalo isDark={props.isDark} />
+              {MEDIA_PILLS.map((item) => {
+                const active = mediaPill() === item.id;
+                return (
+                  <View
+                    role="button"
+                    onPress={() => mediaPill.set(item.id)}
+                    class="h-[32px] px-[13px] rounded-full items-center justify-center"
+                    style={{
+                      backgroundColor: active ? activePillBg() : pillBg(),
+                      borderWidth: active ? 0 : 1,
+                      borderColor: pillBorder(),
+                    }}
+                  >
+                    <Text
+                      class="text-[12.5px] leading-[16px] font-bold"
+                      style={{ color: active ? activePillText() : textPrimary() }}
+                    >
+                      {item.label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </Scroll>
+        </View>
+
+        {/* Scrollable Board / Local / Results Content */}
+        <Scroll class="flex-1">
+          {showResults() || headerMode() === "local" ? (
+            <View class={props.compact ? "px-[14px] pt-[6px] pb-[28px] gap-[12px]" : "px-[18px] pt-[6px] pb-[24px] gap-[12px]"}>
+              <View class="flex-row items-center justify-between gap-[8px]">
+                <View class="flex-row items-center gap-[8px]">
+                  <View
+                    role="button"
+                    onPress={() => {
+                      showResults.set(false);
+                      headerMode.set("search");
+                    }}
+                    class="h-[30px] px-[11px] rounded-full flex-row items-center gap-[4px]"
+                    style={{ backgroundColor: activePillBg() }}
+                  >
+                    <SearchIcon kind="back" color={activePillText()} size={13} />
+                    <Text class="text-[12px] leading-[15px] font-bold" style={{ color: activePillText() }}>
+                      返回看板
+                    </Text>
+                  </View>
+                  <Text class="text-[15px] leading-[20px] font-extrabold" style={{ color: textPrimary() }}>
+                    {headerMode() === "local"
+                      ? "本地采集池"
+                      : activeQuery()
+                        ? `搜索结果 · ${activeQuery()}`
+                        : "搜索结果"}
+                  </Text>
+                </View>
+                <Text class="text-[11px] leading-[15px]" style={{ color: textMuted() }}>
+                  {`${filteredArtworks().length} 项`}
+                </Text>
+              </View>
+
+              <View class={props.compact ? "flex-row flex-wrap gap-[10px]" : "flex-row flex-wrap gap-[12px]"}>
+                {filteredArtworks().map((art) => (
+                  <PtiloOverlayArtworkCard
+                    artwork={art}
+                    width={props.compact ? props.mobileCardWidth() : undefined}
+                    height={props.compact ? props.mobileCardHeight() : undefined}
+                    bookmarked={() => props.bookmarkedIds().includes(art.id)}
+                    isDark={props.isDark}
+                    onOpenDetail={() => {
+                      if (props.compact) {
+                        props.onOpenDetail(art.id);
+                      } else {
+                        previewArtworkId.set(art.id);
+                      }
+                    }}
+                    onToggleBookmark={() => props.onToggleBookmark(art.id)}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : (
+            <View class={props.compact ? "px-[14px] pt-[4px] pb-[28px] gap-[14px]" : "px-[18px] pt-[4px] pb-[28px] gap-[14px]"}>
+              {/* Section Header: Accent bar + `搜索小组件看板` + `定制布局` */}
+              <View class="flex-row items-center justify-between gap-[8px]">
+                <View class="flex-row items-center gap-[8px]">
+                  <View class="w-[3px] h-[16px] rounded-full" style={{ backgroundColor: accentGreen() }} />
+                  <Text class="text-[15px] leading-[20px] font-extrabold" style={{ color: textPrimary() }}>
+                    搜索小组件看板
+                  </Text>
+                </View>
+
+                {customizing() ? (
+                  <View class="flex-row items-center gap-[8px]">
+                    <View
+                      role="button"
+                      onPress={() => removedHistory.set([])}
+                      class="h-[32px] px-[12px] rounded-full items-center justify-center"
+                      style={{ borderWidth: 1, borderColor: pillBorder() }}
+                    >
+                      <Text class="text-[12px] leading-[15px] font-semibold" style={{ color: textPrimary() }}>
+                        恢复默认
+                      </Text>
+                    </View>
+                    <View
+                      role="button"
+                      onPress={() => customizing.set(false)}
+                      class="h-[32px] px-[13px] rounded-full flex-row items-center gap-[5px]"
+                      style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+                    >
+                      <SearchIcon kind="check" color={textPrimary()} size={13} />
+                      <Text class="text-[12px] leading-[15px] font-bold" style={{ color: textPrimary() }}>
+                        完成编辑
+                      </Text>
+                    </View>
+                  </View>
+                ) : (
+                  <View
+                    role="button"
+                    onPress={() => customizing.set(true)}
+                    class="h-[32px] px-[13px] rounded-full flex-row items-center gap-[6px]"
+                    style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+                  >
+                    <SearchIcon kind="layout" color={textPrimary()} size={13} />
+                    <Text class="text-[12.5px] leading-[16px] font-semibold" style={{ color: textPrimary() }}>
+                      定制布局
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* WIDGET 1: Tinted Search & Category Surface (exact match to `tab-search.png`, no outer title header) */}
+              <View
+                class="rounded-[22px] p-[14px] gap-[10px]"
+                style={{
+                  backgroundColor: searchCardBg(),
+                  borderWidth: customizing() ? 1 : 0,
+                  borderColor: accentGreen(),
+                }}
+              >
+                {customizing() ? (
+                  <View class="flex-row items-center gap-[6px]">
+                    <View
+                      class="h-[24px] px-[10px] rounded-full flex-row items-center gap-[6px]"
+                      style={{ backgroundColor: "#161B13" }}
+                    >
+                      <Text class="text-[11px] leading-[14px] font-bold" style={{ color: textPrimary() }}>
+                        搜索与筛选
+                      </Text>
+                      <Text class="text-[10.5px] leading-[13px] font-semibold" style={{ color: accentGreen() }}>
+                        4x2
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {/* Search Input Pill */}
                 <View
-                  class="h-[50px] rounded-full flex-row items-center px-[7px] gap-[8px]"
-                  style={{
-                    backgroundColor: inputBg(),
-                    borderWidth: 1,
-                    borderColor: inputBorder(),
-                  }}
+                  class="h-[48px] rounded-full flex-row items-center px-[7px] gap-[8px]"
+                  style={{ backgroundColor: searchInputBg() }}
                 >
                   <View
                     role="button"
                     onPress={() => inputModeIdx.update((i) => (i + 1) % INPUT_MODES.length)}
                     class="h-[34px] px-[11px] rounded-full flex-row items-center gap-[4px] shrink-0"
-                    style={{
-                      backgroundColor: dark() ? "#1E2635" : "#EEF3FB",
-                      borderWidth: 1,
-                      borderColor: dark() ? "#2D394F" : "#D4DFEF",
-                    }}
+                    style={{ backgroundColor: dark() ? "#2D3627" : "#EDF3E6" }}
                   >
-                    <MiniIcon kind="bolt" color={bluePillText()} size={12} />
-                    <Text class="text-[12px] leading-[15px] font-semibold" style={{ color: textPrimary() }}>
-                      {INPUT_MODES[inputModeIdx()]}
-                    </Text>
-                    <MiniIcon kind="chevron" color={textSecondary()} size={11} />
+                    <SearchIcon kind="bolt" color={accentGreen()} size={13} />
+                    {!props.compact ? (
+                      <Text class="text-[12.5px] leading-[16px] font-semibold" style={{ color: textPrimary() }}>
+                        {INPUT_MODES[inputModeIdx()]}
+                      </Text>
+                    ) : null}
+                    <SearchIcon kind="chevron" color={textSecondary()} size={11} />
                   </View>
 
-                  <View class="flex-1 overflow-hidden">
-                    <Text
-                      class="text-[13.5px] leading-[18px]"
-                      numberOfLines={1}
-                      style={{ color: activeQuery() ? textPrimary() : textMuted() }}
+                  <SearchIcon kind="search" color={textSecondary()} size={15} />
+
+                  <Input
+                    testID="ptilo-search-input"
+                    value={queryDraft()}
+                    placeholder={
+                      props.compact
+                        ? "搜索标签、作品名…"
+                        : "搜索标签、作品名或角色，或输入ID与网址..."
+                    }
+                    returnKeyType="search"
+                    onChange={(e) => queryDraft.set(e.value)}
+                    onSubmit={(e) => runSearch(e.text)}
+                    class="flex-1 text-[13.5px] leading-[18px]"
+                    style={{ color: textPrimary(), backgroundColor: "transparent" }}
+                  />
+
+                  {queryDraft().length > 0 ? (
+                    <View
+                      role="button"
+                      accessibilityLabel="清空搜索词"
+                      onPress={() => {
+                        queryDraft.set("");
+                        activeQuery.set("");
+                      }}
+                      class="w-[24px] h-[24px] rounded-full items-center justify-center shrink-0"
+                      style={{ backgroundColor: pillBg() }}
                     >
-                      {activeQuery()
-                        ? activeQuery()
-                        : props.compact
-                          ? "搜索标签、作品或ID…"
-                          : "搜索标签、作品名或角色，或输入ID与网址…"}
-                    </Text>
-                  </View>
+                      <SearchIcon kind="close" color={textSecondary()} size={11} />
+                    </View>
+                  ) : null}
 
                   <View
                     role="button"
                     accessibilityLabel="提交搜索"
-                    onPress={() => runSearch(activeQuery())}
-                    class="h-[36px] px-[20px] rounded-full items-center justify-center shrink-0"
-                    style={{ backgroundColor: accentBlue }}
+                    onPress={() => runSearch(queryDraft())}
+                    class="h-[34px] px-[18px] rounded-full items-center justify-center shrink-0"
+                    style={{ backgroundColor: searchBtnBg() }}
                   >
-                    <Text class="text-[13px] leading-[16px] font-bold" style={{ color: "#FFFFFF" }}>
+                    <Text class="text-[13px] leading-[16px] font-extrabold" style={{ color: searchBtnText() }}>
                       搜索
                     </Text>
                   </View>
                 </View>
-              </View>
 
-              {/* Full-width 3-way Segmented Tabs (`插画 / 画师 / 小说`) + Right `筛选 (1)` */}
-              <View class="flex-row items-center gap-[8px]">
-                <View class="flex-1 flex-row items-center gap-[4px]">
+                {/* Left-aligned Compact Segmented `作品 / 画师 / 小说` */}
+                <View class="flex-row items-center gap-[4px]">
                   {CATEGORY_TABS.map((tab) => {
                     const active = categoryTab() === tab.id;
                     return (
                       <View
                         role="button"
                         onPress={() => categoryTab.set(tab.id)}
-                        class="flex-1 h-[38px] rounded-full flex-row items-center justify-center gap-[6px]"
+                        class="h-[34px] px-[14px] rounded-full flex-row items-center gap-[6px]"
                         style={{
-                          backgroundColor: active ? bluePillBg() : pillBg(),
-                          borderWidth: 1,
-                          borderColor: active ? bluePillBorder() : pillBorder(),
+                          backgroundColor: active
+                            ? dark() ? "#3B5226" : "#CBE3B2"
+                            : dark() ? "#222C1B" : "#D6E6C6",
                         }}
                       >
-                        <MiniIcon
-                          kind={tab.id === "illust" ? "palette" : tab.id === "artist" ? "user" : "book"}
-                          color={active ? bluePillText() : textSecondary()}
+                        <SearchIcon
+                          kind={tab.id === "works" ? "palette" : tab.id === "artist" ? "user" : "book"}
+                          color={active ? activePillText() : textPrimary()}
                           size={14}
                         />
                         <Text
-                          class="text-[13px] leading-[16px] font-bold"
-                          style={{ color: active ? bluePillText() : textPrimary() }}
+                          class="text-[12.5px] leading-[16px] font-bold"
+                          style={{ color: active ? activePillText() : textPrimary() }}
                         >
                           {tab.label}
                         </Text>
@@ -684,317 +1021,464 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                     );
                   })}
                 </View>
-
-                <View
-                  role="button"
-                  onPress={() => {
-                    if (activeFilters().length === 0) {
-                      activeFilters.set(["仅全年龄"]);
-                    }
-                  }}
-                  class="h-[38px] px-[14px] rounded-full flex-row items-center gap-[6px] shrink-0"
-                  style={{
-                    backgroundColor: bluePillBg(),
-                    borderWidth: 1,
-                    borderColor: bluePillBorder(),
-                  }}
-                >
-                  <MiniIcon kind="sliders" color={bluePillText()} size={14} />
-                  <Text class="text-[12.5px] leading-[16px] font-bold" style={{ color: bluePillText() }}>
-                    {`筛选 (${activeFilters().length})`}
-                  </Text>
-                </View>
               </View>
 
-              {/* Active Filter Chips */}
-              {activeFilters().length > 0 ? (
-                <View class="flex-row flex-wrap items-center gap-[8px]">
-                  {activeFilters().map((f) => (
+              {/* ROW 2: Desktop 2-Column Split / Mobile Stacked (`搜索预设` + `搜索历史与置顶`) */}
+              <View class={props.compact ? "flex-col gap-[16px]" : "flex-row items-start gap-[16px]"}>
+                {/* LEFT: 搜索预设 (clean cardless surface, matching `tab-search.png`) */}
+                <View
+                  class={props.compact ? "flex-col gap-[10px]" : "flex-1 flex-col gap-[10px]"}
+                  style={{
+                    padding: customizing() ? 12 : 2,
+                    borderRadius: customizing() ? 18 : 0,
+                    borderWidth: customizing() ? 1 : 0,
+                    borderColor: accentGreen(),
+                  }}
+                >
+                  {/* Preset controls row */}
+                  <View class="flex-row flex-wrap items-center gap-[6px]">
                     <View
                       role="button"
-                      onPress={() => activeFilters.update((prev) => prev.filter((x) => x !== f))}
-                      class="h-[28px] px-[11px] rounded-full flex-row items-center gap-[6px]"
-                      style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+                      onPress={() => sourceIdx.update((i) => (i + 1) % SOURCE_OPTIONS.length)}
+                      class="h-[30px] px-[11px] rounded-full flex-row items-center gap-[5px]"
+                      style={{ backgroundColor: activePillBg() }}
                     >
-                      <Text class="text-[12px] leading-[15px] font-semibold" style={{ color: textPrimary() }}>
-                        {f}
+                      <SearchIcon kind="globe" color={activePillText()} size={13} />
+                      <Text class="text-[12px] leading-[15px] font-bold" style={{ color: activePillText() }}>
+                        {SOURCE_OPTIONS[sourceIdx()]}
                       </Text>
-                      <MiniIcon kind="close" color={textSecondary()} size={11} />
+                      <SearchIcon kind="chevron" color={activePillText()} size={11} />
+                    </View>
+
+                    <View
+                      role="button"
+                      onPress={() => presetGroupMode.set("grouped")}
+                      class="h-[28px] px-[10px] rounded-full flex-row items-center gap-[5px]"
+                      style={{
+                        backgroundColor: presetGroupMode() === "grouped" ? activePillBg() : pillBg(),
+                      }}
+                    >
+                      <SearchIcon
+                        kind="category"
+                        color={presetGroupMode() === "grouped" ? activePillText() : textSecondary()}
+                        size={12}
+                      />
+                      <Text
+                        class="text-[11.5px] leading-[15px] font-semibold"
+                        style={{
+                          color: presetGroupMode() === "grouped" ? activePillText() : textSecondary(),
+                        }}
+                      >
+                        分类中
+                      </Text>
+                    </View>
+
+                    <View
+                      role="button"
+                      onPress={() => presetGroupMode.set("timeline")}
+                      class="h-[28px] px-[10px] rounded-full flex-row items-center gap-[5px]"
+                      style={{
+                        backgroundColor: presetGroupMode() === "timeline" ? activePillBg() : pillBg(),
+                      }}
+                    >
+                      <SearchIcon
+                        kind="timeline"
+                        color={presetGroupMode() === "timeline" ? activePillText() : textSecondary()}
+                        size={12}
+                      />
+                      <Text
+                        class="text-[11.5px] leading-[15px] font-semibold"
+                        style={{
+                          color: presetGroupMode() === "timeline" ? activePillText() : textSecondary(),
+                        }}
+                      >
+                        时间线
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Categorized Preset Chips */}
+                  {presetGroups().map((group) => (
+                    <View class="gap-[6px]">
+                      <View class="flex-row items-center gap-[6px]">
+                        <SearchIcon kind={group.icon} color={catTeal()} size={13} />
+                        <Text class="text-[12px] leading-[15px] font-bold" style={{ color: catTeal() }}>
+                          {group.category}
+                        </Text>
+                        <Text class="text-[11.5px] leading-[15px]" style={{ color: textMuted() }}>
+                          {String(group.items.length)}
+                        </Text>
+                      </View>
+
+                      <View class="flex-row flex-wrap gap-[7px]">
+                        {group.items.map((item) => (
+                          <View
+                            role="button"
+                            onPress={() => runSearch(item.label.split("（")[0])}
+                            class="h-[34px] pl-[12px] pr-[8px] rounded-full flex-row items-center gap-[6px]"
+                            style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+                          >
+                            <Text class="text-[12.5px] leading-[16px] font-semibold" style={{ color: textPrimary() }}>
+                              {item.label}
+                            </Text>
+                            <SearchIcon kind="book" color={textSecondary()} size={11} />
+                            <Text class="text-[11px] leading-[14px]" style={{ color: textSecondary() }}>
+                              {item.count}
+                            </Text>
+                            <SearchIcon kind="dotsV" color={textMuted()} size={11} />
+                          </View>
+                        ))}
+                      </View>
                     </View>
                   ))}
                 </View>
-              ) : null}
-            </View>
 
-            {/* ROW 2: 2-Column Bento Split (`搜索预设` + `搜索历史与置顶`) */}
-            <View class={props.compact ? "flex-col gap-[12px]" : "flex-row gap-[12px]"}>
-              {/* WIDGET 2: 搜索预设 */}
-              <View
-                class={props.compact ? "rounded-[18px] p-[16px] gap-[14px]" : "flex-1 rounded-[18px] p-[16px] gap-[14px]"}
-                style={{ backgroundColor: cardBg(), borderWidth: 1, borderColor: cardBorder() }}
-              >
-                <View class="flex-row items-center justify-between gap-[8px]">
-                  <View class="flex-row items-center gap-[10px]">
-                    {renderWidgetIcon("bookmark")}
-                    <View class="flex-col gap-[1px]">
-                      <Text class="text-[14px] leading-[18px] font-bold" style={{ color: textPrimary() }}>
-                        搜索预设
-                      </Text>
-                      <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                        共 2 个预设 · 1 个更新
-                      </Text>
-                    </View>
-                  </View>
-                  <View
-                    class="h-[24px] px-[10px] rounded-full items-center justify-center"
-                    style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
-                  >
-                    <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: textSecondary() }}>
-                      1 更新
-                    </Text>
-                  </View>
-                </View>
-
-                <View class="flex-row flex-wrap items-center gap-[8px]">
-                  <View
-                    role="button"
-                    onPress={() => runSearch("白面鸮")}
-                    class="h-[34px] pl-[12px] pr-[8px] rounded-full flex-row items-center gap-[6px]"
-                    style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
-                  >
-                    <Text class="text-[12.5px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
-                      白面鸮 · 1000+
-                    </Text>
-                    <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                      128篇
-                    </Text>
-                    <View
-                      class="h-[20px] px-[7px] rounded-full items-center justify-center"
-                      style={{ backgroundColor: accentBlue }}
-                    >
-                      <Text class="text-[10.5px] leading-[13px] font-bold" style={{ color: "#FFFFFF" }}>
-                        +3
-                      </Text>
-                    </View>
-                    <MiniIcon kind="dots" color={textSecondary()} size={12} />
-                  </View>
-
-                  <View
-                    role="button"
-                    onPress={() => runSearch("明日方舟 风景")}
-                    class="h-[34px] pl-[12px] pr-[8px] rounded-full flex-row items-center gap-[6px]"
-                    style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
-                  >
-                    <Text class="text-[12.5px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
-                      明日方舟 风景
-                    </Text>
-                    <MiniIcon kind="dots" color={textSecondary()} size={12} />
-                  </View>
-                </View>
-              </View>
-
-              {/* WIDGET 3: 搜索历史与置顶 */}
-              <View
-                class={props.compact ? "rounded-[18px] p-[16px] gap-[12px]" : "flex-1 rounded-[18px] p-[16px] gap-[12px]"}
-                style={{ backgroundColor: cardBg(), borderWidth: 1, borderColor: cardBorder() }}
-              >
-                <View class="flex-row items-center justify-between gap-[8px]">
-                  <View class="flex-row items-center gap-[10px]">
-                    {renderWidgetIcon("clock")}
-                    <View class="flex-col gap-[1px]">
-                      <Text class="text-[14px] leading-[18px] font-bold" style={{ color: textPrimary() }}>
+                {/* RIGHT: 搜索历史与置顶 (Teal-tinted Bento card matching `tab-search.png`) */}
+                <View
+                  class={props.compact ? "rounded-[22px] p-[14px] gap-[10px]" : "flex-1 rounded-[22px] p-[14px] gap-[10px]"}
+                  style={{
+                    backgroundColor: historyCardBg(),
+                    borderWidth: customizing() ? 1 : 0,
+                    borderColor: accentGreen(),
+                  }}
+                >
+                  <View class="flex-row items-center justify-between gap-[8px]">
+                    <View class="flex-row items-center gap-[7px]">
+                      <SearchIcon kind="clock" color={catTeal()} size={15} />
+                      <Text class="text-[14px] leading-[18px] font-extrabold" style={{ color: textPrimary() }}>
                         搜索历史与置顶
                       </Text>
-                      <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                        {`置顶 ${pinnedTags().length} 条 · 历史 ${historyTags().length} 条`}
+                    </View>
+                    <View
+                      class="h-[22px] px-[9px] rounded-full items-center justify-center"
+                      style={{ backgroundColor: historyChipBg() }}
+                    >
+                      <Text class="text-[11px] leading-[14px] font-bold" style={{ color: textPrimary() }}>
+                        {`${historyGroups().reduce((acc, g) => acc + g.items.filter((i) => i.pinned).length, 0)} 置顶`}
                       </Text>
                     </View>
                   </View>
-                  <View
-                    class="h-[24px] px-[10px] rounded-full items-center justify-center"
-                    style={{ backgroundColor: bluePillBg(), borderWidth: 1, borderColor: bluePillBorder() }}
-                  >
-                    <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: bluePillText() }}>
-                      {`${pinnedTags().length} 置顶`}
-                    </Text>
-                  </View>
-                </View>
 
-                <View class="flex-row items-center justify-end gap-[6px]">
-                  <View
-                    role="button"
-                    onPress={() => historyHidden.update((v) => !v)}
-                    class="h-[24px] px-[10px] rounded-full items-center justify-center"
-                    style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
-                  >
-                    <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: textSecondary() }}>
-                      {historyHidden() ? "显示" : "显隐"}
-                    </Text>
-                  </View>
-                  <View
-                    role="button"
-                    onPress={() => historyTags.set([])}
-                    class="h-[24px] px-[10px] rounded-full items-center justify-center"
-                    style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
-                  >
-                    <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: textSecondary() }}>
-                      清空
-                    </Text>
-                  </View>
-                </View>
-
-                {!historyHidden() ? (
                   <View class="flex-row flex-wrap items-center gap-[6px]">
-                    {pinnedTags().map((tag) => (
-                      <View
-                        role="button"
-                        onPress={() => runSearch(tag)}
-                        class="h-[28px] px-[10px] rounded-full flex-row items-center gap-[5px]"
+                    <View
+                      role="button"
+                      onPress={() => historyGroupMode.set("grouped")}
+                      class="h-[26px] px-[9px] rounded-full flex-row items-center gap-[4px]"
+                      style={{
+                        backgroundColor: historyGroupMode() === "grouped" ? pinnedChipBg() : historyChipBg(),
+                      }}
+                    >
+                      <SearchIcon
+                        kind="category"
+                        color={historyGroupMode() === "grouped" ? pinnedChipText() : textSecondary()}
+                        size={11}
+                      />
+                      <Text
+                        class="text-[11px] leading-[14px] font-semibold"
                         style={{
-                          backgroundColor: bluePillBg(),
-                          borderWidth: 1,
-                          borderColor: bluePillBorder(),
+                          color: historyGroupMode() === "grouped" ? pinnedChipText() : textSecondary(),
                         }}
                       >
-                        <MiniIcon kind="bookmark" color={bluePillText()} size={11} />
-                        <Text class="text-[12px] leading-[15px] font-semibold" style={{ color: bluePillText() }}>
-                          {tag}
-                        </Text>
-                        <MiniIcon kind="close" color={bluePillText()} size={10} />
-                      </View>
-                    ))}
-                    {historyTags().map((tag) => (
-                      <View
-                        role="button"
-                        onPress={() => runSearch(tag)}
-                        class="h-[28px] px-[10px] rounded-full flex-row items-center gap-[5px]"
-                        style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+                        分类中
+                      </Text>
+                    </View>
+
+                    <View
+                      role="button"
+                      onPress={() => historyGroupMode.set("timeline")}
+                      class="h-[26px] px-[9px] rounded-full flex-row items-center gap-[4px]"
+                      style={{
+                        backgroundColor: historyGroupMode() === "timeline" ? pinnedChipBg() : historyChipBg(),
+                      }}
+                    >
+                      <SearchIcon
+                        kind="timeline"
+                        color={historyGroupMode() === "timeline" ? pinnedChipText() : textSecondary()}
+                        size={11}
+                      />
+                      <Text
+                        class="text-[11px] leading-[14px] font-semibold"
+                        style={{
+                          color: historyGroupMode() === "timeline" ? pinnedChipText() : textSecondary(),
+                        }}
                       >
-                        <Text class="text-[12px] leading-[15px] font-medium" style={{ color: textPrimary() }}>
-                          {tag}
-                        </Text>
-                        <MiniIcon kind="bookmark" color={textSecondary()} size={11} />
-                        <MiniIcon kind="close" color={textSecondary()} size={10} />
-                      </View>
-                    ))}
+                        时间线
+                      </Text>
+                    </View>
+
+                    <View
+                      role="button"
+                      onPress={() => historyHidden.update((v) => !v)}
+                      class="h-[26px] px-[9px] rounded-full items-center justify-center"
+                      style={{ backgroundColor: historyChipBg() }}
+                    >
+                      <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: textSecondary() }}>
+                        {historyHidden() ? "显示" : "显隐"}
+                      </Text>
+                    </View>
+
+                    <View
+                      role="button"
+                      onPress={() =>
+                        removedHistory.set(
+                          historyGroups().flatMap((g) => g.items.filter((i) => !i.pinned).map((i) => i.label)),
+                        )
+                      }
+                      class="h-[26px] px-[9px] rounded-full items-center justify-center"
+                      style={{ backgroundColor: historyChipBg() }}
+                    >
+                      <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: textSecondary() }}>
+                        清空
+                      </Text>
+                    </View>
                   </View>
-                ) : null}
+
+                  {!historyHidden() ? (
+                    <View class="gap-[9px]">
+                      {historyGroups().map((group) => {
+                        const visibleItems = group.items.filter(
+                          (item) => !removedHistory().includes(item.label),
+                        );
+                        if (visibleItems.length === 0) return null;
+                        return (
+                          <View class="gap-[5px]">
+                            <View class="flex-row items-center gap-[5px]">
+                              <SearchIcon kind={group.icon} color={catTeal()} size={12} />
+                              <Text class="text-[11.5px] leading-[14px] font-bold" style={{ color: catTeal() }}>
+                                {group.category}
+                              </Text>
+                              <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
+                                {String(visibleItems.length)}
+                              </Text>
+                            </View>
+                            <View class="flex-row flex-wrap gap-[6px]">
+                              {visibleItems.map((item) => (
+                                <View
+                                  role="button"
+                                  onPress={() => runSearch(item.label.split("（")[0])}
+                                  class="h-[30px] px-[10px] rounded-full flex-row items-center gap-[5px]"
+                                  style={{
+                                    backgroundColor: item.pinned ? pinnedChipBg() : historyChipBg(),
+                                  }}
+                                >
+                                  {item.pinned ? (
+                                    <SearchIcon kind="bookmark" color={pinnedChipText()} size={11} />
+                                  ) : null}
+                                  <Text
+                                    class="text-[12px] leading-[15px] font-semibold"
+                                    style={{ color: item.pinned ? pinnedChipText() : textPrimary() }}
+                                  >
+                                    {item.label}
+                                  </Text>
+                                  {!item.pinned ? (
+                                    <SearchIcon kind="bookmark" color={textSecondary()} size={11} />
+                                  ) : null}
+                                  <SearchIcon
+                                    kind="close"
+                                    color={item.pinned ? pinnedChipText() : textSecondary()}
+                                    size={10}
+                                  />
+                                </View>
+                              ))}
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            </View>
+          )}
+        </Scroll>
+      </View>
+
+      {/* ============ DESKTOP RIGHT DOCKED PREVIEW PANE (matches `desktop/tab-search.png`) ============ */}
+      {!props.compact ? (
+        <View
+          class="w-[268px] my-[10px] mr-[12px] rounded-[22px] p-[16px] items-center justify-center shrink-0"
+          style={{ backgroundColor: sidePaneBg(), borderWidth: 1, borderColor: pillBorder() }}
+        >
+          {previewArtwork() ? (
+            <View class="w-full flex-col gap-[12px]">
+              <PtiloOverlayArtworkCard
+                artwork={previewArtwork()!}
+                width={234}
+                height={312}
+                bookmarked={() => props.bookmarkedIds().includes(previewArtwork()!.id)}
+                isDark={props.isDark}
+                onOpenDetail={() => props.onOpenDetail(previewArtwork()!.id)}
+                onToggleBookmark={() => props.onToggleBookmark(previewArtwork()!.id)}
+              />
+              <View
+                role="button"
+                onPress={() => props.onOpenDetail(previewArtwork()!.id)}
+                class="h-[34px] rounded-full items-center justify-center"
+                style={{ backgroundColor: searchBtnBg() }}
+              >
+                <Text class="text-[12.5px] leading-[16px] font-bold" style={{ color: searchBtnText() }}>
+                  打开完整详情
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View class="items-center gap-[10px] px-[12px]">
+              <View
+                class="w-[46px] h-[46px] rounded-full items-center justify-center"
+                style={{ backgroundColor: activePillBg() }}
+              >
+                <SearchIcon kind="panel" color={activePillText()} size={20} />
+              </View>
+              <Text class="text-[15px] leading-[20px] font-extrabold" style={{ color: textPrimary() }}>
+                尚未选择作品
+              </Text>
+              <Text
+                class="text-[12px] leading-[17px]"
+                style={{ color: textSecondary(), textAlign: "center" }}
+              >
+                点击任意插画，就在这里查看标题、画师、标签与评论。
+              </Text>
+              <View
+                class="mt-[4px] h-[28px] px-[12px] rounded-full items-center justify-center"
+                style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+              >
+                <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: textSecondary() }}>
+                  拖拽边缘调宽 · 轻点握把收起
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+      ) : null}
+
+      {/* ============ FILTER MODAL OVERLAY (matches `search-filter.png`) ============ */}
+      {filterOpen() ? (
+        <View
+          class="absolute inset-0 items-center justify-center p-[20px]"
+          style={{ backgroundColor: "rgba(0,0,0,0.62)" }}
+        >
+          <View
+            class="w-full max-w-[540px] rounded-[24px] p-[18px] gap-[14px]"
+            style={{ backgroundColor: sidePaneBg(), borderWidth: 1, borderColor: pillBorder() }}
+          >
+            <View class="flex-row items-center justify-between">
+              <View class="flex-row items-center gap-[8px]">
+                <Text class="text-[17px] leading-[22px] font-extrabold" style={{ color: textPrimary() }}>
+                  搜索筛选
+                </Text>
+                <View class="h-[22px] px-[9px] rounded-full items-center justify-center" style={{ backgroundColor: activePillBg() }}>
+                  <Text class="text-[11px] leading-[14px] font-bold" style={{ color: activePillText() }}>
+                    已开 3 项
+                  </Text>
+                </View>
+              </View>
+              <View
+                role="button"
+                onPress={() => filterOpen.set(false)}
+                class="w-[30px] h-[30px] rounded-full items-center justify-center"
+                style={{ backgroundColor: activePillBg() }}
+              >
+                <SearchIcon kind="close" color={activePillText()} size={14} />
               </View>
             </View>
 
-            {/* WIDGET 4: 收藏标签 */}
-            <View
-              class="rounded-[18px] p-[16px] gap-[12px]"
-              style={{ backgroundColor: cardBg(), borderWidth: 1, borderColor: cardBorder() }}
-            >
-              <View class="flex-row items-center justify-between">
-                <View class="flex-row items-center gap-[10px]">
-                  {renderWidgetIcon("heart")}
-                  <Text class="text-[14px] leading-[18px] font-bold" style={{ color: textPrimary() }}>
-                    收藏标签
-                  </Text>
-                </View>
-                <View
-                  class="w-[26px] h-[24px] rounded-full items-center justify-center"
-                  style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
-                >
-                  <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: textSecondary() }}>
-                    {String(favoriteTags().length)}
-                  </Text>
-                </View>
-              </View>
-
-              <View class="flex-row flex-wrap items-center gap-[8px]">
-                {favoriteTags().map((tag) => (
+            <View class="gap-[6px]">
+              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textSecondary() }}>
+                排序方式
+              </Text>
+              <View class="flex-row flex-wrap gap-[6px]">
+                {["按热度", "最新", "最早", "男性向", "女性向"].map((opt) => (
                   <View
                     role="button"
-                    onPress={() => runSearch(tag)}
-                    class="h-[30px] px-[12px] rounded-full flex-row items-center gap-[5px]"
-                    style={{ backgroundColor: pillBg(), borderWidth: 1, borderColor: pillBorder() }}
+                    onPress={() => filterSort.set(opt)}
+                    class="h-[30px] px-[12px] rounded-full items-center justify-center"
+                    style={{ backgroundColor: filterSort() === opt ? activePillBg() : pillBg() }}
                   >
-                    <Text class="text-[12px] leading-[15px] font-bold" style={{ color: textSecondary() }}>
-                      #
-                    </Text>
-                    <Text class="text-[12px] leading-[15px] font-semibold" style={{ color: textPrimary() }}>
-                      {tag}
+                    <Text
+                      class="text-[12px] leading-[15px] font-bold"
+                      style={{ color: filterSort() === opt ? activePillText() : textPrimary() }}
+                    >
+                      {opt}
                     </Text>
                   </View>
                 ))}
               </View>
             </View>
 
-            {/* WIDGET 5: 热门标签趋势 */}
-            <View
-              class="rounded-[18px] p-[16px] gap-[12px]"
-              style={{ backgroundColor: cardBg(), borderWidth: 1, borderColor: cardBorder() }}
-            >
-              <View class="flex-row items-center justify-between gap-[8px]">
-                <View class="flex-row items-center gap-[10px]">
-                  {renderWidgetIcon("palette")}
-                  <View class="flex-col gap-[1px]">
-                    <Text class="text-[14px] leading-[18px] font-bold" style={{ color: textPrimary() }}>
-                      热门标签趋势
-                    </Text>
-                    <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                      全站实时热门标签 · 点击快速检索
+            <View class="gap-[6px]">
+              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textSecondary() }}>
+                users入り 热度门槛
+              </Text>
+              <View class="flex-row flex-wrap gap-[6px]">
+                {["不限", "1k", "5k", "10k", "50k", "100k"].map((opt) => (
+                  <View
+                    role="button"
+                    onPress={() => filterUsers.set(opt)}
+                    class="h-[30px] px-[12px] rounded-full items-center justify-center"
+                    style={{ backgroundColor: filterUsers() === opt ? activePillBg() : pillBg() }}
+                  >
+                    <Text
+                      class="text-[12px] leading-[15px] font-bold"
+                      style={{ color: filterUsers() === opt ? activePillText() : textPrimary() }}
+                    >
+                      {opt}
                     </Text>
                   </View>
-                </View>
-                <View
-                  class="h-[24px] px-[10px] rounded-full items-center justify-center"
-                  style={{ backgroundColor: bluePillBg(), borderWidth: 1, borderColor: bluePillBorder() }}
-                >
-                  <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: bluePillText() }}>
-                    6 个趋势
-                  </Text>
-                </View>
+                ))}
               </View>
+            </View>
 
-              <Scroll horizontal={true}>
-                <View class="flex-row gap-[10px]">
-                  {TRENDING_CARDS.map((card) => (
-                    <View
-                      role="button"
-                      onPress={() => runSearch(card.label)}
-                      class="w-[152px] h-[100px] rounded-[14px] overflow-hidden relative"
-                      style={{
-                        borderWidth: 1,
-                        borderColor: dark() ? "rgba(255,255,255,0.12)" : "rgba(20,23,29,0.12)",
-                      }}
+            <View class="gap-[6px]">
+              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textSecondary() }}>
+                收藏数区间
+              </Text>
+              <View class="flex-row flex-wrap gap-[6px]">
+                {["不限", "50+", "100+", "300+", "1000+"].map((opt) => (
+                  <View
+                    role="button"
+                    onPress={() => filterBookmarks.set(opt)}
+                    class="h-[30px] px-[12px] rounded-full items-center justify-center"
+                    style={{ backgroundColor: filterBookmarks() === opt ? activePillBg() : pillBg() }}
+                  >
+                    <Text
+                      class="text-[12px] leading-[15px] font-bold"
+                      style={{ color: filterBookmarks() === opt ? activePillText() : textPrimary() }}
                     >
-                      <Image
-                        src={card.image}
-                        class="w-full h-full object-cover"
-                      />
-                      <View
-                        class="absolute inset-x-0 bottom-0 px-[10px] py-[8px] flex-col gap-[1px]"
-                        style={{ backgroundColor: "rgba(8,10,15,0.68)" }}
-                      >
-                        <View class="flex-row items-center justify-between">
-                          <Text class="text-[13px] leading-[16px] font-extrabold" style={{ color: "#FFFFFF" }}>
-                            {card.label}
-                          </Text>
-                          <View
-                            class="px-[6px] py-[1px] rounded-full"
-                            style={{ backgroundColor: card.accent }}
-                          >
-                            <Text class="text-[9.5px] leading-[12px] font-bold" style={{ color: "#FFFFFF" }}>
-                              {card.count}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text class="text-[10.5px] leading-[13px]" style={{ color: "rgba(255,255,255,0.78)" }}>
-                          {card.jp}
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              </Scroll>
+                      {opt}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            <View class="flex-row items-center justify-end gap-[8px] pt-[4px]">
+              <View
+                role="button"
+                onPress={() => filterOpen.set(false)}
+                class="h-[34px] px-[16px] rounded-full items-center justify-center"
+                style={{ backgroundColor: pillBg() }}
+              >
+                <Text class="text-[12.5px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
+                  关闭
+                </Text>
+              </View>
+              <View
+                role="button"
+                onPress={() => {
+                  filterOpen.set(false);
+                  runSearch(activeQuery());
+                }}
+                class="h-[34px] px-[18px] rounded-full items-center justify-center"
+                style={{ backgroundColor: searchBtnBg() }}
+              >
+                <Text class="text-[12.5px] leading-[16px] font-extrabold" style={{ color: searchBtnText() }}>
+                  应用并搜索
+                </Text>
+              </View>
             </View>
           </View>
-        )}
-      </Scroll>
+        </View>
+      ) : null}
     </View>
   );
 }

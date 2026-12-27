@@ -181,6 +181,117 @@ function toDetailData(art: PtiloOverlayArtworkData): PtiloArtworkDetailData {
   };
 }
 
+/**
+ * Slim Expressive olive-green desktop rail matching
+ * `nsh/migration/screenshots/flutter_latest/ptilo/desktop/tab-search.png`.
+ */
+function PtiloExpressiveSlimRail(props: {
+  selectedId: () => string;
+  onSelect: (id: string) => void;
+  isDark: () => boolean;
+  onToggleTheme: () => void;
+  onOpenWorkspaceSwitcher: () => void;
+}) {
+  const dark = () => props.isDark();
+  const railBg = () => (dark() ? "#10130E" : "#EEF2E9");
+  const railBorder = () => (dark() ? "#1F251C" : "#D6DFCF");
+  const pillBg = () => (dark() ? "#1F261B" : "#DFE8D7");
+  const activeBg = () => (dark() ? "#2E3D21" : "#CBE3B2");
+  const accent = () => (dark() ? "#A7D37C" : "#2E5B12");
+  const iconIdle = () => (dark() ? "#9DA696" : "#4E5947");
+  const iconActive = () => (dark() ? "#E8F5DA" : "#1B3B08");
+
+  const items: readonly { id: string; label: string; glyph: "sparkle" | "apps" | "leaderboard" | "search" | "heart" | "sliders" }[] = [
+    { id: "recommend", label: "推荐", glyph: "sparkle" },
+    { id: "discover", label: "发现", glyph: "apps" },
+    { id: "ranking", label: "榜单", glyph: "leaderboard" },
+    { id: "search", label: "搜索", glyph: "search" },
+    { id: "library", label: "我的", glyph: "heart" },
+  ];
+
+  return (
+    <View
+      class="w-[60px] h-full flex-col items-center justify-between py-[12px] shrink-0"
+      style={{
+        backgroundColor: railBg(),
+        borderRightWidth: 1,
+        borderRightColor: railBorder(),
+      }}
+    >
+      {/* Top P emblem + primary nav items */}
+      <View class="flex-col items-center gap-[8px]">
+        <View
+          role="button"
+          accessibilityLabel="切换工作区"
+          onPress={props.onOpenWorkspaceSwitcher}
+          class="w-[38px] h-[38px] rounded-[12px] items-center justify-center mb-[6px]"
+          style={{ backgroundColor: pillBg() }}
+        >
+          <Text class="text-[19px] leading-[22px] font-extrabold" style={{ color: accent() }}>
+            P
+          </Text>
+        </View>
+
+        {items.map((item) => {
+          const active = props.selectedId() === item.id;
+          return (
+            <View
+              role="button"
+              accessibilityLabel={item.label}
+              onPress={() => props.onSelect(item.id)}
+              class="w-[46px] h-[38px] rounded-[12px] flex-row items-center justify-center relative"
+              style={{ backgroundColor: active ? activeBg() : "transparent" }}
+            >
+              {active ? (
+                <View
+                  class="absolute left-[2px] w-[3px] h-[16px] rounded-full"
+                  style={{ backgroundColor: accent() }}
+                />
+              ) : null}
+              <VenireGlyph
+                name={item.glyph}
+                size={18}
+                color={() => (active ? iconActive() : iconIdle())}
+              />
+            </View>
+          );
+        })}
+      </View>
+
+      {/* Bottom avatar + theme/layout icons */}
+      <View class="flex-col items-center gap-[10px]">
+        <View
+          role="button"
+          accessibilityLabel="切换明暗主题"
+          onPress={props.onToggleTheme}
+          class="w-[36px] h-[36px] rounded-full items-center justify-center"
+          style={{ backgroundColor: activeBg(), borderWidth: 1, borderColor: accent() }}
+        >
+          <Text class="text-[11px] leading-[14px] font-extrabold" style={{ color: accent() }}>
+            PT
+          </Text>
+        </View>
+        <View
+          role="button"
+          accessibilityLabel="外观设置"
+          onPress={props.onToggleTheme}
+          class="w-[36px] h-[34px] rounded-[10px] items-center justify-center"
+        >
+          <VenireGlyph name="sliders" size={16} color={iconIdle} />
+        </View>
+        <View
+          role="button"
+          accessibilityLabel="返回发现页"
+          onPress={() => props.onSelect("discover")}
+          class="w-[36px] h-[34px] rounded-[10px] items-center justify-center"
+        >
+          <VenireGlyph name="sidebar" size={16} color={iconIdle} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 function App() {
   // Use native OS to pick initial viewport before first onLayout callback
   const isMobileOs = platform() === "ios" || platform() === "android";
@@ -262,6 +373,7 @@ function App() {
       compact={compact}
       isDark={isDark}
       onToggleTheme={() => isDark.update((v) => !v)}
+      onPressBack={() => selectedNav.set("discover")}
       artworks={ARTWORKS}
       bookmarkedIds={bookmarkedIds}
       onToggleBookmark={(id) => toggleIn(bookmarkedIds, id)}
@@ -448,26 +560,42 @@ function App() {
           </View>
           )}
 
-          {/* Signature Floating Pill Bottom Dock + Workspace Switcher Orb */}
-          <VenireEnergyFloatingDock
-            destinations={MOBILE_DOCK_TABS}
-            activeId={selectedNav}
-            onSelect={(id) => {
-              selectedNav.set(id);
-              if (id === "recommend" || id === "discover" || id === "ranking") {
-                selectedTab.set(id);
-              }
-            }}
-            isDark={isDark}
-            workspaceShort={() => activeWorkspace().iconText}
-            workspaceAccent={() => activeWorkspace().accentColor}
-            onPressWorkspace={() => switcherOpen.update((v) => !v)}
-            bottomInset={20}
-          />
+          {/* Signature Floating Pill Bottom Dock (hidden on focused Search route to match live mobile baseline) */}
+          {selectedNav() !== "search" ? (
+            <VenireEnergyFloatingDock
+              destinations={MOBILE_DOCK_TABS}
+              activeId={selectedNav}
+              onSelect={(id) => {
+                selectedNav.set(id);
+                if (id === "recommend" || id === "discover" || id === "ranking") {
+                  selectedTab.set(id);
+                }
+              }}
+              isDark={isDark}
+              workspaceShort={() => activeWorkspace().iconText}
+              workspaceAccent={() => activeWorkspace().accentColor}
+              onPressWorkspace={() => switcherOpen.update((v) => !v)}
+              bottomInset={20}
+            />
+          ) : null}
         </View>
       ) : (
         /* ============ DESKTOP SHELL (>= 760px) ============ */
         <View class="flex-1 flex-row">
+          {selectedNav() === "search" ? (
+            <PtiloExpressiveSlimRail
+              selectedId={selectedNav}
+              onSelect={(id) => {
+                selectedNav.set(id);
+                if (id === "recommend" || id === "discover" || id === "ranking") {
+                  selectedTab.set(id);
+                }
+              }}
+              isDark={isDark}
+              onToggleTheme={() => isDark.update((v) => !v)}
+              onOpenWorkspaceSwitcher={() => switcherOpen.update((v) => !v)}
+            />
+          ) : (
           <View class="flex-col h-full">
             <View class="flex-1">
               <VenireSidebar
@@ -512,6 +640,7 @@ function App() {
               }
             />
           </View>
+          )}
 
           <View class="flex-1 flex-col overflow-hidden" style={{ backgroundColor: panelBg() }}>
             {selectedNav() === "search" ? (

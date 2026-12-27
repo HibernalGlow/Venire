@@ -75,16 +75,16 @@ test("Assembled Venire demo opens Bento PtiloSearchBoardView (desktop 1180x760 &
   });
   await desk.press("搜索");
   const deskTexts = desk.texts();
-  expect(deskTexts).toContain("本地");
+  expect(deskTexts).toContain("图源");
   expect(deskTexts).toContain("Pixiv");
   expect(deskTexts).toContain("全部");
   expect(deskTexts).toContain("搜索小组件看板");
   expect(deskTexts).toContain("定制布局");
-  expect(deskTexts).toContain("搜索与筛选");
-  expect(deskTexts).toContain("搜索预设");
+  expect(deskTexts).toContain("作品");
+  expect(deskTexts).toContain("画师");
+  expect(deskTexts).toContain("小说");
   expect(deskTexts).toContain("搜索历史与置顶");
-  expect(deskTexts).toContain("收藏标签");
-  expect(deskTexts).toContain("热门标签趋势");
+  expect(deskTexts).toContain("尚未选择作品");
   await shot(desk, "../migration/screenshots/nsh_latest/assembled_demo_search_desktop_dark.png");
 
   // Narrow / mobile responsive window
@@ -98,7 +98,8 @@ test("Assembled Venire demo opens Bento PtiloSearchBoardView (desktop 1180x760 &
   await mob.press("搜索");
   const mobSearchTexts = mob.texts();
   expect(mobSearchTexts).toContain("搜索小组件看板");
-  expect(mobSearchTexts).toContain("搜索与筛选");
-  expect(mobSearchTexts).toContain("本地");
+  expect(mobSearchTexts).toContain("图源");
+  expect(mobSearchTexts).toContain("作品");
+  expect(mobSearchTexts).toContain("搜索历史与置顶");
   await shot(mob, "../migration/screenshots/nsh_latest/assembled_demo_search_mobile_dark.png");
 });
