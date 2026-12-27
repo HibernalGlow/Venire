@@ -11,3 +11,4 @@ __pycache__/
 
 /mirror/.nsh/
 /audit/node_modules/
+/lanes/*/.nsh/
