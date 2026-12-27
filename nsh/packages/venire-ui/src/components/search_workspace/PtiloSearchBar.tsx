@@ -181,16 +181,19 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
             compact={props.compact}
           />
 
-          <View class="items-center justify-center" style={{ width: 34, height: 34 }}>
+          <View
+            class="items-center justify-center"
+            style={{ width: 41, height: 34, marginLeft: 6, paddingLeft: 12 }}
+          >
             <Canvas
-              style={{ width: 18, height: 18 }}
+              style={{ width: 20, height: 20 }}
               draw={(cx, sz) => {
                 drawSearchGlyph(
                   cx,
                   "search",
                   sz.width * 0.5,
                   sz.height * 0.5,
-                  18,
+                  20,
                   palette().onSurfaceVariant,
                 );
               }}
@@ -294,15 +297,15 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
             class="items-center justify-center rounded-full"
             style={{
               height: 34,
-              paddingLeft: 16,
-              paddingRight: 16,
+              paddingLeft: props.compact ? 14 : 16,
+              paddingRight: props.compact ? 14 : 16,
               opacity: isLoading() ? 0.55 : 1,
               cursor: isLoading() ? "default" : "pointer",
               backgroundColor: palette().primary,
             }}
           >
             <Text
-              class="text-[13px] font-semibold"
+              class="text-[14px] font-semibold"
               style={{ color: palette().onPrimary }}
             >
               {props.searchType() === "urlJump" ? "前往" : "搜索"}
@@ -517,7 +520,7 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
       <If when={shouldShowChipTray()}>
         <View
           testID="ptilo_search_chip_tray"
-          class="flex-row items-center flex-wrap pt-[10px]"
+          class="flex-row items-center flex-wrap pt-[8px]"
           style={{ gap: 6 }}
         >
           <If when={Boolean(props.onSavePreset)}>
