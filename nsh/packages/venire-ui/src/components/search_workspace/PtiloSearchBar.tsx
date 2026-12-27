@@ -4,6 +4,7 @@
  */
 
 import { Canvas, Text, View } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import { PtiloSearchTypeSwitcher } from "./PtiloSearchTypeSwitcher";
 import {
   drawSearchGlyph,
@@ -42,7 +43,8 @@ export interface PtiloSearchBarProps {
 
 export function PtiloSearchBar(props: PtiloSearchBarProps) {
   const height = props.compact ? 46 : 48;
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () =>
+    props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const palette = () => resolveSearchPalette(props.isDark(), mode());
   const isFocused = () => (props.focused ? props.focused() : true);
   const isLoading = () => (props.isLoading ? props.isLoading() : false);

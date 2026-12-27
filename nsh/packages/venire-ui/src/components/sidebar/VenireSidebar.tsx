@@ -5,6 +5,7 @@
  */
 
 import { Scroll, View } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import type { VenireGlyphName } from "../icons/VenireGlyph";
 import type { VenireNavigationLayersSpec } from "./VenireNavigationMark";
@@ -47,7 +48,8 @@ export function VenireSidebar(props: {
   overlapShapes?: () => boolean;
   layeredIcon?: () => boolean;
 }) {
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () =>
+    props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const isCalm = () => mode() === "calm_m3e";
   const effectiveProgress = () =>
     props.progress ? props.progress() : props.expanded() ? 1 : 0;

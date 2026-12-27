@@ -13,6 +13,7 @@
  */
 
 import { Canvas, Text, View } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   drawChromeGlyph,
   resolveChromePalette,
@@ -145,7 +146,8 @@ function PtiloConnectedActionGroup(props: {
 export function PtiloTopBar<T extends string = string>(
   props: PtiloTopBarProps<T>,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () =>
+    props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const palette = () => resolveChromePalette(props.isDark(), mode());
   const isEnergy = () => mode() === "energy";
   const showHorizon = () =>

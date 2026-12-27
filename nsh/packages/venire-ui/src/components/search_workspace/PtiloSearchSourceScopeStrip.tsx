@@ -10,6 +10,7 @@
  */
 
 import { Canvas, Text, View } from "nsh";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   drawSearchGlyph,
   PTILO_MEDIA_LENSES,
@@ -35,7 +36,8 @@ export interface PtiloSearchSourceScopeStripProps {
 export function PtiloSearchSourceScopeStrip(
   props: PtiloSearchSourceScopeStripProps,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : "energy");
+  const mode = () =>
+    props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const palette = () => resolveSearchPalette(props.isDark(), mode());
 
   const sourceSpec = () =>

@@ -1,13 +1,45 @@
 /**
- * Real local customization defaults snapshotted from `~/.Freya`
- * (`/Users/glow/.Freya/projects/ptilo/database/ptilo_rust.db` -> `ptilo_settings_kv`,
- * and `/Users/glow/.Freya/projects/rossi/config/prefs.json`).
+ * Real user defaults captured from local `~/.Freya/projects/rossi/config/prefs.json`
+ * and `~/.Freya/system/startup.json` (non-sensitive UI, theme, and layout keys only).
  *
- * Strictly contains non-sensitive UI ordering/layout/theme preferences only
- * (zero tokens, cookies, credentials, or session state).
+ * Update this snapshot whenever the user changes their local `~/.Freya` appearance
+ * or workspace ordering settings.
  */
 
-import type { VenireThemeMode } from "./venire_theme";
+export interface FreyaAppearanceDefaults {
+  readonly themeMode: "dark" | "light" | "system";
+  readonly themePackId: string;
+  readonly activeThemePresetId: string;
+  readonly uiThemeStyle: "energy" | "calm_m3e";
+  readonly activePresetId: string;
+  readonly paletteStyle: string;
+  readonly fixedHeroShape: string;
+  readonly blackTheme: boolean;
+  readonly useDynamicColor: boolean;
+  readonly contrastLevel: number;
+  readonly fontProfileFamily: string;
+  readonly fontProfileMode: string;
+}
+
+export interface FreyaLayoutDefaults {
+  readonly entry: "rossi" | "ptilo";
+  readonly sidebarCollapsed: boolean;
+  readonly navLayeredIcons: boolean;
+  readonly followingQuickBarMode: string;
+  readonly quickReviewFeedLayout: string;
+  readonly quickReviewAutoAdvance: boolean;
+  readonly downloadListViewMode: string;
+  readonly laneHeaderMergeRows: boolean;
+  readonly laneHeaderTabDisplayMode: string;
+  readonly laneHeaderActionDisplayMode: string;
+  readonly laneHeaderShowInlineSearch: boolean;
+  readonly novelReadingMode: string;
+  readonly novelFontSize: number;
+  readonly novelTitleFontSize: number;
+  readonly novelLineHeight: number;
+  readonly novelParagraphSpacing: number;
+  readonly novelChapterSpacing: number;
+}
 
 export type DetailModuleId =
   | "tabs"
@@ -18,88 +50,61 @@ export type DetailModuleId =
   | "related"
   | "stats";
 
-export interface FreyaPtiloDefaults {
-  readonly appearance: {
-    readonly themeMode: VenireThemeMode;
-    readonly appTheme: "dark" | "light" | "auto";
-    readonly blackTheme: boolean;
-    readonly shapeMorphEnabled: boolean;
-    readonly shapeFixedHeroPreset: string;
-  };
-  readonly navigation: {
-    readonly sideRailStyle: string;
-    readonly sidebarExpanded: boolean;
-    readonly dockTabOrder: readonly string[];
-    readonly dockHiddenTabs: readonly string[];
-    readonly mobileDockTabOrder: readonly string[];
-    readonly mobileDockHiddenTabs: readonly string[];
-  };
-  readonly topBar: {
-    readonly mergeHeaderRows: boolean;
-    readonly showSearchBox: boolean;
-    readonly tabDisplayMode: "compact" | "expanded" | "selectedOnly";
-    readonly visibleTopBarActions: readonly string[];
-    readonly visiblePageActions: readonly string[];
-    readonly overflowPageActions: readonly string[];
-  };
-  readonly detail: {
-    readonly presentationStyle: "floating_center" | "side_panel" | "dome_sheet";
-    readonly sidebarPinned: boolean;
-    readonly sidebarSide: "left" | "right";
-    readonly sidebarWidthDp: number;
-    readonly toolbarDefaultSidebarWidthDp: number;
-    readonly moduleOrder: readonly DetailModuleId[];
-    readonly visibleToolbarActions: readonly string[];
-    readonly overflowToolbarActions: readonly string[];
-    readonly contexts: Readonly<
-      Record<
-        "artist" | "following" | "quickReview" | "search",
-        {
-          readonly presentationStyle: "floating_center" | "side_panel" | "dome_sheet";
-          readonly sidebarWidthDp: number;
-          readonly tabsMode: "inline" | "module";
-          readonly moduleOrder: readonly DetailModuleId[];
-        }
-      >
-    >;
-    readonly translation: {
-      readonly automatic: boolean;
-      readonly concurrency: number;
-      readonly engine: string;
-      readonly fallbacks: readonly string[];
-      readonly model: string;
-      readonly segmentChars: number;
-    };
-  };
-  readonly workspaces: {
-    readonly activeWorkspaceId: string;
-    readonly activeWorkspaceName: string;
-    readonly activeWorkspaceIcon: string;
-    readonly pinnedIds: readonly string[];
-  };
-  readonly cards: {
-    readonly cardAspectMode: string;
-    readonly cardCornerRadiusDp: number;
-    readonly cardInfoStyle: "overlay" | "below" | "compact";
-    readonly cardTagDisplayMode: string;
-    readonly cardShowAiBadge: boolean;
-  };
-}
+export const FREYA_APPEARANCE_DEFAULTS: FreyaAppearanceDefaults = {
+  themeMode: "dark",
+  themePackId: "venire_energy",
+  activeThemePresetId: "system",
+  uiThemeStyle: "energy",
+  activePresetId: "sunset_fruit",
+  paletteStyle: "fruitSalad",
+  fixedHeroShape: "cookie12Sided",
+  blackTheme: false,
+  useDynamicColor: false,
+  contrastLevel: 0.0,
+  fontProfileFamily: "LXGW WenKai",
+  fontProfileMode: "family",
+};
 
-export const FREYA_PTILO_DEFAULTS: FreyaPtiloDefaults = {
+export const FREYA_LAYOUT_DEFAULTS: FreyaLayoutDefaults = {
+  entry: "rossi",
+  sidebarCollapsed: false,
+  navLayeredIcons: false,
+  followingQuickBarMode: "quickToggles",
+  quickReviewFeedLayout: "grid",
+  quickReviewAutoAdvance: false,
+  downloadListViewMode: "comfortable",
+  laneHeaderMergeRows: true,
+  laneHeaderTabDisplayMode: "expanded",
+  laneHeaderActionDisplayMode: "selectedLabel",
+  laneHeaderShowInlineSearch: false,
+  novelReadingMode: "paginated",
+  novelFontSize: 18.0,
+  novelTitleFontSize: 22.0,
+  novelLineHeight: 1.65,
+  novelParagraphSpacing: 0.6,
+  novelChapterSpacing: 1.0,
+};
+
+/**
+ * Combined defaults snapshot consumed by Ptilo NSH pages,
+ * grounded in `~/.Freya/projects/ptilo/database/ptilo_rust.db` (`ptilo_settings_kv`).
+ * Rossi defaults remain in `FREYA_APPEARANCE_DEFAULTS` / `FREYA_LAYOUT_DEFAULTS`.
+ */
+export const FREYA_PTILO_DEFAULTS = {
   appearance: {
-    // `appearance.themePackId = "material_3_expressive"`
-    themeMode: "calm_m3e",
-    // `appearance.appTheme = "dark"`
-    appTheme: "dark",
-    blackTheme: false,
-    shapeMorphEnabled: true,
-    shapeFixedHeroPreset: "CLOVER_4_LEAF",
+    /** Mapped from `appearance.themePackId = "material_3_expressive"` in `ptilo_rust.db`. */
+    themeMode: "calm_m3e" as const,
+    brightness: "dark" as const,
+    activePresetId: FREYA_APPEARANCE_DEFAULTS.activePresetId,
+    paletteStyle: FREYA_APPEARANCE_DEFAULTS.paletteStyle,
+    fixedHeroShape: "CLOVER_4_LEAF",
+    fontProfileFamily: FREYA_APPEARANCE_DEFAULTS.fontProfileFamily,
   },
+  layout: FREYA_LAYOUT_DEFAULTS,
   navigation: {
     sideRailStyle: "FLOATING_ISLAND",
     sidebarExpanded: false,
-    dockTabOrder: ["recommend", "discover", "following", "search", "me", "settings"],
+    dockTabOrder: ["recommend", "discover", "following", "search", "me", "settings"] as readonly string[],
     dockHiddenTabs: [
       "ranking",
       "library",
@@ -108,8 +113,8 @@ export const FREYA_PTILO_DEFAULTS: FreyaPtiloDefaults = {
       "quickReview",
       "stats",
       "downloads",
-    ],
-    mobileDockTabOrder: ["recommend", "discover", "following", "me"],
+    ] as readonly string[],
+    mobileDockTabOrder: ["recommend", "discover", "following", "me"] as readonly string[],
     mobileDockHiddenTabs: [
       "ranking",
       "search",
@@ -120,114 +125,36 @@ export const FREYA_PTILO_DEFAULTS: FreyaPtiloDefaults = {
       "stats",
       "downloads",
       "settings",
-    ],
+    ] as readonly string[],
   },
   topBar: {
     mergeHeaderRows: true,
     showSearchBox: true,
-    tabDisplayMode: "compact",
-    visibleTopBarActions: ["bubble", "customize", "settings"],
-    visiblePageActions: ["layout", "quickReview", "r18"],
-    overflowPageActions: ["history"],
+    tabDisplayMode: "compact" as const,
+    visibleTopBarActions: ["bubble", "customize", "settings"] as readonly string[],
+    visiblePageActions: ["layout", "quickReview", "r18"] as readonly string[],
+    overflowPageActions: ["history"] as readonly string[],
   },
   detail: {
-    presentationStyle: "floating_center",
+    presentationStyle: "floating_center" as const,
     sidebarPinned: true,
-    sidebarSide: "right",
-    sidebarWidthDp: 417,
-    // `detail.toolbarCustomization.default.sidebarWidth = 417`
-    toolbarDefaultSidebarWidthDp: 417,
-    // `detail.toolbarCustomization.default.moduleOrder`
-    moduleOrder: ["identity", "tags", "comments", "artistMore", "related", "stats"],
-    visibleToolbarActions: ["pin", "bubble", "layout"],
-    overflowToolbarActions: ["danmaku", "close", "customize"],
-    contexts: {
-      artist: {
-        presentationStyle: "side_panel",
-        sidebarWidthDp: 399,
-        tabsMode: "module",
-        moduleOrder: ["tabs", "identity", "tags", "comments", "artistMore", "related", "stats"],
-      },
-      following: {
-        presentationStyle: "side_panel",
-        sidebarWidthDp: 396,
-        tabsMode: "inline",
-        moduleOrder: ["identity", "tags", "comments", "artistMore", "related", "stats"],
-      },
-      quickReview: {
-        presentationStyle: "side_panel",
-        sidebarWidthDp: 470,
-        tabsMode: "inline",
-        moduleOrder: ["identity", "tags", "comments", "artistMore", "related", "stats"],
-      },
-      search: {
-        presentationStyle: "side_panel",
-        sidebarWidthDp: 408,
-        tabsMode: "module",
-        moduleOrder: ["tabs", "identity", "tags", "comments", "artistMore", "related", "stats"],
-      },
-    },
-    // `ptiloExtensions.detailTranslation`
-    translation: {
-      automatic: true,
-      concurrency: 3,
-      engine: "index_translate",
-      fallbacks: ["google"],
-      model: "Index-Translate-9B",
-      segmentChars: 320,
-    },
-  },
-  workspaces: {
-    // `__workspaces__.activeWorkspaceId`
-    activeWorkspaceId: "ptilo",
-    activeWorkspaceName: "Pixiv",
-    activeWorkspaceIcon: "PX",
-    pinnedIds: ["ptilo"],
+    sidebarSide: "right" as const,
+    sidebarWidthDp: 444,
+    /** From `detail.toolbarCustomization.contexts.following.moduleOrder`. */
+    moduleOrder: ["identity", "tags", "comments", "artistMore", "related", "stats"] as readonly DetailModuleId[],
+    visibleToolbarActions: ["pin", "bubble", "layout"] as readonly string[],
+    overflowToolbarActions: ["danmaku", "close", "customize"] as readonly string[],
   },
   cards: {
     cardAspectMode: "MASONRY",
-    cardCornerRadiusDp: 18,
-    cardInfoStyle: "overlay",
+    cardCornerRadiusDp: 8,
+    cardInfoStyle: "overlay" as const,
     cardTagDisplayMode: "FAVORITES_ONLY",
     cardShowAiBadge: true,
   },
-};
-
-export const FREYA_PTILO_DESKTOP_DOCK_PROFILE = {
-  style: "SIDE_RAIL",
-  sidebarStyle: "CLASSIC_RAIL",
-  sidebarExpanded: false,
-  labelMode: "SELECTED_ONLY",
-  vibrant: true,
-  tabOrder: [
-    "RECOMMEND",
-    "DISCOVER",
-    "SEARCH",
-    "QUICK_REVIEW",
-    "DOWNLOADS",
-    "LIBRARY",
-    "STATS",
-    "SETTINGS",
-    "FOLLOWING",
-    "ME",
-    "RANKING",
-  ],
-  hiddenTabs: [
-    "NOVELS",
-    "LIBRARY",
-    "DOWNLOADS",
-    "RANKING",
-    "SETTINGS",
-    "QUICK_REVIEW",
-    "STATS",
-  ],
-} as const;
-
-export const FREYA_ROSSI_DEFAULTS = {
-  // `flutter.md3e.uiThemeStyle = "energy"`, `flutter.venire.appearance.themePackId = "venire_energy"`
-  themeMode: "energy" as VenireThemeMode,
-  appTheme: "dark" as const,
-  activePresetId: "sunset_fruit",
-  fixedHeroShape: "cookie12Sided",
-  settingsSidebarCollapsed: false,
+  workspaces: {
+    activeWorkspaceId: "ptilo",
+    activeWorkspaceName: "Ptilo",
+    activeWorkspaceIcon: "PT",
+  },
 } as const;
