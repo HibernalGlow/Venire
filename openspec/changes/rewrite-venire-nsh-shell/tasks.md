@@ -6,6 +6,7 @@
 - [ ] 1.2 初始化 NSH 0.11 工具链并安装 `nsh-ui 0.2.x`（`nsh add nsh-ui`），在 `nsh/packages/venire-ui` 中建立唯一导出封装层与 ESLint/TS 导入限制（禁止业务包直接引用 `nsh-ui`）。
 - [ ] 1.3 将 `venire.DESIGN` 双主题（CalmUI / EnergyUI）与 `YOI-61` 桌面手感（零回弹阻尼、无波纹、无 BottomSheet）映射到 `venire-ui` 的 `nsh-ui` theme token，产出 Button / Tabs / Popover / Menu / Input 视觉对照截图，确认脱离默认 shadcn 风格。
 - [ ] 1.4 在 `nsh/hosts/desktop-gpui` 中验证 Apache Maka 模式（`nsh-platform-gpui` `AppView` 嵌入 `nsh/workbench/`），确认 NSH 0.11 与 Wulfperl 的 GPUI 版本对齐方案，以及原生 Rust 阅读视口（替代空 `MountItem::GpuView`）的同窗合成路径。
+- [ ] 1.5 完成 `nsh/spikes/reader-gpu` 小型端到端验证：使用真实 CBZ 归档，经 Rust/Wulfperl 读取和解码后在 NSH GPU view 更新纹理；覆盖页序、翻页边界和损坏归档错误，并记录 NSH GPU 与 GPUI/Swift 平台边界。
 
 ## 2. 核心工作台与多站点壳（UI-2）
 

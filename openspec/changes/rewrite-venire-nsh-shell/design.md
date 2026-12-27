@@ -62,8 +62,15 @@ Venire/
 
 Skwir 本地资产沿用 Yoin `YOI-93` 三态左侧房间（`76px` 图标轨 ↔ 拖拽 `8px` 缝隙 `264px..45%` 面板 ↔ `⌘2` 全屏库），并通过统一 Rust 契约（`MediaSource`、`MediaEntry`、`MediaPage`、`ReaderSession`、`ThumbnailRequest`、`PrefetchRequest`、`ReaderPosition`）把打开与缓存失效交给 Wulfperl，不引入第二套书库数据库。
 
+### Reader 混合实现与纹理路径
+
+- **TSX + Rust 混合模式**：TSX 负责 Reader chrome、翻页命令、焦点和四态布局。Rust nshm 持有唯一阅读会话，调用 Rossi/Wulfperl 的本地来源与解码接口，并向 NSH GPU view 提供绘制结果。页序、来源错误、取消与解码不在 TSX 重复实现。
+- **纹理所有权**：压缩包条目在 Rust 侧按需解码为受尺寸预算约束的像素缓冲，再由该 NSH GPU view 的 wgpu device 创建/更新其纹理并绘制到 view target。大块像素不序列化成 JSON 或逐帧跨 TSX bridge；页切换只传页索引/会话标识等小型控制数据。具体缓存与尺寸策略以 Wulfperl 单一来源为准。
+- **平台边界**：NSH 自带的 GPU view 是 NSH 路径的首选验证对象。GPUI 宿主的原生视口单独实现和验收，不假设 NSH wgpu texture 与 GPUI/Metal texture 可互操作。Swift/Objective-C/Java/Kotlin 仅实现文件授权、窗口/显示层等平台 API 适配，不承载页序、归档读取或阅读状态机。
+- **小型 E2E spike**：`nsh/spikes/reader-gpu` 使用真实 CBZ fixture 验证压缩包页枚举、Rust 解码、TSX 翻页控制及 GPU 纹理可见更新。该探针证明单个 NSH GPU 路径，不代表 GPUI 合成、系统 Metal 零拷贝、Flutter texture 互操作或移动端性能已验证。
+
 ## 5. 桌面 GPUI 宿主与移动端门禁
 
 - **Host 与窗口解耦（参考 Apache Maka PR #6255）**：桌面端 `hosts/desktop-gpui` 通过 `nsh-platform-gpui` 的 `AppView` 嵌入 `nsh/workbench/`；后台下载、Breeze 插件执行、Skwir 索引、AI 管线留在 Rust Host 进程，关闭窗口仅断连，重开窗口可恢复会话。
-- **原生阅读视口独立验证**：由于 NSH 0.10.1 的 GPUI 后端 `MountItem::GpuView` 为空实现，升级 NSH 0.11 后必须在 `hosts/desktop-gpui` 单独验证原生 GPU 阅读视口与 NSH 工具栏的同窗合成（以及 GPUI 0.2.2 vs 0.3.0 与 Wulfperl 的依赖对齐）。
+- **原生阅读视口独立验证**：由于 NSH 0.10.1 的 GPUI 后端 `MountItem::GpuView` 为空实现，NSH GPU view 的 CBZ→纹理 spike 不能关闭 GPUI 验收。仍须在 `hosts/desktop-gpui` 单独验证原生 Rust 阅读视口与 NSH 工具栏的同窗合成（以及 GPUI 0.2.2 vs 0.3.0 与 Wulfperl 的依赖对齐）。
 - **移动端门禁**：`nsh-ui` 尚未完成移动端官方审查，Android/iOS 过渡期维持 `flutter/` 生产路径，待 `nsh-ui` 编入 ARM64 NSH Runtime SDK 并通过真机触控、内存与 SAF/受限文件访问验收后分阶段开启。

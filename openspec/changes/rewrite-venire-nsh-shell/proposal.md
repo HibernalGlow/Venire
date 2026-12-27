@@ -19,7 +19,8 @@ ARCHITECTURE / UI-REWRITE
   3. **后期（按需纯 Rust）**：按页面收益逐步替换 TSX，零改动 Rust 核心与主题定义。
 - 优先迁移并规范化高频复用组件（Surface、Toolbar、SectionHeader、PillButton、Badge、Card、Popover、EmptyState 等），清理旧页面里的内联重复样式，确保每个界面均由标准化组件拼接而成。
 - 复用 `core/rossi_rust`（Wulfperl + 选择性抽取的 ROSIER 媒体能力）与 `bridges/ptilo_bridge` 既有 Rust/JVM 内核，不额外引入 QuickJS，不重写后端业务逻辑。
-- 桌面端参考 Apache Maka（`nsh-platform-gpui` `AppView` + Host 断连恢复），原生阅读画布单独验证；移动端过渡期继续由 `flutter/` 兜底，每个 NSH 页面保留独立回退开关。
+- Reader 采用 TSX + Rust 混合实现：TSX 管理工具栏、导航与壳层交互，Rust 管理 Rossi/Wulfperl 来源、解码、页状态及 GPU 纹理绘制；整页像素不经 TSX bridge 往返。
+- 桌面端参考 Apache Maka（`nsh-platform-gpui` `AppView` + Host 断连恢复），分别验证 NSH GPU view 与 GPUI 原生视口；Swift 等平台原生代码仅承载宿主要求的系统集成，不复制阅读业务逻辑。移动端过渡期继续由 `flutter/` 兜底，每个 NSH 页面保留独立回退开关。
 
 ## Capabilities
 
@@ -42,4 +43,5 @@ ARCHITECTURE / UI-REWRITE
 - 不额外引入新的 QuickJS 运行时（仅按需保留现有 Breeze/Ptilo 插件体系）。
 - 不开发 Rust → TS 通用代码生成器，也不开发通用 Dart → TSX 语法转译器。
 - 不强行合并 Rossi 与 Ptilo 的全部业务页面实现。
+- 本阶段不承诺 Metal/wgpu 设备间零拷贝、GPUI 与 NSH GPU 纹理共享或移动端真机性能；这些仍需独立平台验证。
 - 不在未通过真实并排截图与桥接测试前将迁移项标为 `VERIFIED`。

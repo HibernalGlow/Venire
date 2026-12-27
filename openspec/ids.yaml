@@ -2110,3 +2110,16 @@ entries:
       - vendor/rossi/docs/rosier-evaluation.md
       - vendor/rossi/docs/rosier-reuse-inventory.json
     note: 待补齐 PermissionDenied/CorruptArchive/ResourceExhausted/Unsupported(视频) 错误分类与带后端版本的缓存键失效验证。
+
+  - id: contract.venire_nsh.archive_reader_gpu_view
+    capability: venire-nsh-shell
+    requirement: NSH 阅读器呈现本地归档页面
+    design: null
+    owner: root
+    status: unknown
+    sources:
+      - openspec/changes/rewrite-venire-nsh-shell/specs/venire-nsh-shell/spec.md
+      - openspec/changes/rewrite-venire-nsh-shell/design.md
+      - nsh/spikes/reader-gpu/README.md
+      - nsh/spikes/reader-gpu/ext/reader-gpu-spike-native/src/lib.rs
+    note: NSH GPU view 与真实 CBZ 的端到端测试正在建立，GPUI/原生宿主互操作仍单独验收。
