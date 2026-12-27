@@ -3,9 +3,12 @@
  */
 
 import { Canvas } from "nsh";
+import { drawVenireGlyph } from "./drawVenireGlyph";
 
 export type VenireGlyphName =
   | "sparkle"
+  | "user"
+  | "settings"
   | "apps"
   | "leaderboard"
   | "search"
@@ -38,6 +41,10 @@ export function VenireGlyph(props: {
         cx.lineJoin = "round";
 
         switch (props.name) {
+          case "user":
+          case "settings":
+            drawVenireGlyph(cx, props.name === "user" ? "person" : "settings", s/2, s/2, s, col);
+            break;
           case "sparkle": {
             cx.beginPath();
             cx.moveTo(10.5 * u, 4.5 * u);

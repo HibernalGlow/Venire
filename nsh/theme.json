@@ -138,6 +138,9 @@
       "spring-sheet-damping": 41
     },
     "light": {
+      "ptilo-sage-on-primary-container": "#314E19",
+      "ptilo-sage-secondary-container": "#DAE7C9",
+      "ptilo-sage-on-secondary-container": "#3F4A34",
       "background": "#FFFFFF",
       "foreground": "#131518",
       "card": "#F7F8FA",
@@ -190,6 +193,9 @@
       "halo-3": "#F7B8E4B3"
     },
     "dark": {
+      "ptilo-sage-on-primary-container": "#C9EEA7",
+      "ptilo-sage-secondary-container": "#3F4A34",
+      "ptilo-sage-on-secondary-container": "#DAE7C9",
       "background": "#000000",
       "foreground": "#F2F3F5",
       "card": "#0D0E10",
