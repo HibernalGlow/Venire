@@ -31,7 +31,10 @@ created: 2026-12-27 21:50
   - `dp [16.0..48.0]` (`avg_diff=19.9`)：`WorkspaceHeader` 标题字重与展开动画 `t=060ms` 副标题换行
   - `dp [765.5..781.5]` (`avg_diff=14.1`)：`收起` 底部行纵向偏移及 `sidebar` 图标差异
 - Motion Keyframe Filmstrip：`nsh/migration/screenshots/compare/venire_sidebar_motion_filmstrip.png`（修改前均值 **92.7%**：`t000=97.2%`, `t060=91.2%`, `t120=89.7%`, `t200=92.6%`, `t300=92.6%`；已定位并修复 `t060` 时 `Pixiv 独立空间` 换行导致的头部大面积品红 diff）。
-- 测试命令与结果：`python3 nsh/migration/tools/run_sidebar_matrix_compare.py` 退出码 `0`；`nsh check --offline` 与 `SidebarShowcase.test.tsx` 受沙箱未连接 `/Users/glow/.local/zeron-cli` 阻塞，未执行。
+- 测试命令与结果：
+  - `python3 nsh/migration/tools/run_sidebar_matrix_compare.py` 退出码 `0`（基线复核见上）
+  - 通过 Zeron MCP `run_command` 调用 `nsh 0.11.1 (9b9260c)` 运行 `nsh check --offline`：`venire-ptilo-native` 构建通过（`1m 29s`），**`components/sidebar/` 与 `SidebarShowcase.{tsx,test.tsx}` 零 TS 错误**（仅无关文件 `GlyphShowcase.test.tsx` / `GlyphShowcase.tsx` 存在 2 处既有 TS 错误）
+  - `nsh test --offline SidebarShowcase.test.tsx` 当前被并行分组正在执行的 `FeedCardsShowcase.test.tsx`（PID `7517`）持有 `.nsh/rust/.describe.lock` 阻塞，未强杀对方进程；待锁释放后直接重跑即可。
 
 ## 涉及改动文件
 
