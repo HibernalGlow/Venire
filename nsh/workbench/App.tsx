@@ -352,7 +352,7 @@ function App() {
                 class="flex-row items-center gap-2.5 px-2.5 h-8 rounded-[10px]"
               >
                 <Text class={`text-xs ${p().muted}`}>≡</Text>
-                <Text class={`text-xs font-medium ${p().text}`}>Dock 与导航定制</Text>
+                <Text class={`text-xs font-medium ${p().text}`}>定制</Text>
               </View>
             ) : null}
             <View
