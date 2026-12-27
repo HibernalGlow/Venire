@@ -20,11 +20,20 @@ PAIRS = [
     ("venire_sidebar_collapsed_bare_light.png", "Collapsed Bare Light (64x800)"),
     ("venire_sidebar_collapsed_shapes_dark.png", "Collapsed Shapes+Overlap Dark (64x800)"),
     ("venire_sidebar_collapsed_shapes_light.png", "Collapsed Shapes+Overlap Light (64x800)"),
+    ("venire_sidebar_expressive_dark.png", "Expanded Expressive Dark (220x800)"),
+    ("venire_sidebar_expressive_light.png", "Expanded Expressive Light (220x800)"),
+    ("venire_sidebar_collapsed_expressive_dark.png", "Collapsed Expressive Dark (64x800)"),
+    ("venire_sidebar_collapsed_expressive_light.png", "Collapsed Expressive Light (64x800)"),
 ]
 
 for fname, title in PAIRS:
+    fl_path = f"{ROOT}/flutter_latest/{fname}"
+    ns_path = f"{ROOT}/nsh_latest/{fname}"
+    if not os.path.exists(fl_path) or not os.path.exists(ns_path):
+        print(f"[SKIP] {title} (flutter={os.path.exists(fl_path)}, nsh={os.path.exists(ns_path)})")
+        continue
     out = f"{ROOT}/compare/{fname.replace('.png', '_compare.png')}"
-    make_comparison(f"{ROOT}/flutter_latest/{fname}", f"{ROOT}/nsh_latest/{fname}", out, title)
+    make_comparison(fl_path, ns_path, out, title)
 
 TIMES = ["t000", "t060", "t120", "t200", "t300"]
 tw, th = 220, 800
