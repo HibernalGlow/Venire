@@ -81,8 +81,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
         {pageUri() ? (
           <Image
             src={pageUri()!}
-            resize="cover"
-            class="w-full h-full"
+            class="w-full h-full object-cover"
           />
         ) : (
           <View class="items-center justify-center gap-[8px]">

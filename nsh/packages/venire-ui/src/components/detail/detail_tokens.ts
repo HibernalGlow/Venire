@@ -107,7 +107,73 @@ export const VENIRE_DETAIL_SCHEME_LIGHT: VenireDetailScheme = {
   outlineVariant: "#DFE2E8",
 };
 
-export function getDetailScheme(isDark: boolean): VenireDetailScheme {
+import type { VenireThemeMode } from "../../tokens/venire_theme";
+
+export const VENIRE_DETAIL_SCHEME_CALM_DARK: VenireDetailScheme = {
+  isDark: true,
+  primary: "#68B5FF",
+  onPrimary: "#0B1929",
+  primaryContainer: "#233A57",
+  onPrimaryContainer: "#CDE5FF",
+  secondary: "#A5B4CB",
+  onSecondary: "#131823",
+  secondaryContainer: "#233A57",
+  onSecondaryContainer: "#CDE5FF",
+  tertiary: "#68B5FF",
+  onTertiary: "#0B1929",
+  tertiaryContainer: "#1E2F47",
+  onTertiaryContainer: "#D6E7FB",
+  error: "#FB7185",
+  errorContainer: "#4C1D24",
+  onErrorContainer: "#FFE4E6",
+  surface: "#131823",
+  surfaceContainerLowest: "#0D111A",
+  surfaceContainerLow: "#161C29",
+  surfaceContainer: "#1B202E",
+  surfaceContainerHigh: "#232B3E",
+  surfaceContainerHighest: "#2C364D",
+  onSurface: "#F1F5F9",
+  onSurfaceVariant: "#A5B4CB",
+  outline: "#6E7F99",
+  outlineVariant: "rgba(255,255,255,0.07)",
+};
+
+export const VENIRE_DETAIL_SCHEME_CALM_LIGHT: VenireDetailScheme = {
+  isDark: false,
+  primary: "#2B8CEE",
+  onPrimary: "#FFFFFF",
+  primaryContainer: "#D6E7FB",
+  onPrimaryContainer: "#0B3C6F",
+  secondary: "#52627A",
+  onSecondary: "#FFFFFF",
+  secondaryContainer: "#D6E7FB",
+  onSecondaryContainer: "#0B3C6F",
+  tertiary: "#2B8CEE",
+  onTertiary: "#FFFFFF",
+  tertiaryContainer: "#E4EFFC",
+  onTertiaryContainer: "#0B3C6F",
+  error: "#E11D48",
+  errorContainer: "#FFE4E6",
+  onErrorContainer: "#881337",
+  surface: "#F6F9FD",
+  surfaceContainerLowest: "#FFFFFF",
+  surfaceContainerLow: "#F6F9FD",
+  surfaceContainer: "#FFFFFF",
+  surfaceContainerHigh: "#EDF3FA",
+  surfaceContainerHighest: "#E1EAF6",
+  onSurface: "#1E293B",
+  onSurfaceVariant: "#52627A",
+  outline: "#8C9BB0",
+  outlineVariant: "rgba(15,23,42,0.06)",
+};
+
+export function getDetailScheme(
+  isDark: boolean,
+  themeMode: VenireThemeMode = "energy",
+): VenireDetailScheme {
+  if (themeMode === "calm_m3e") {
+    return isDark ? VENIRE_DETAIL_SCHEME_CALM_DARK : VENIRE_DETAIL_SCHEME_CALM_LIGHT;
+  }
   return isDark ? VENIRE_DETAIL_SCHEME_DARK : VENIRE_DETAIL_SCHEME_LIGHT;
 }
 

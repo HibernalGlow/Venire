@@ -67,8 +67,7 @@ export function VenireDetailThumbnailDockPill(
             {imgUri ? (
               <Image
                 src={imgUri}
-                resize="cover"
-                class="w-full h-full"
+                class="w-full h-full object-cover"
               />
             ) : null}
           </View>

@@ -18,7 +18,7 @@ export interface VenireDetailBentoSurfaceProps {
   readonly padding?: number;
   readonly radius?: number;
   readonly isDark: () => boolean;
-  readonly children?: unknown;
+  readonly children?: any;
 }
 
 export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
