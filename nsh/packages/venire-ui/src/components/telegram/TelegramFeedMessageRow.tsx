@@ -122,6 +122,7 @@ export function TelegramFeedMessageRow(props: {
 export function TelegramFeedStatePane(props: {
   readonly items: () => ReadonlyArray<TelegramFeedMessageItem>;
   readonly error?: string | null;
+  readonly loading?: boolean;
   readonly scheme: () => TelegramUiScheme;
   readonly onRetry?: () => void;
   readonly onOpenWork?: (item: TelegramFeedMessageItem) => void;
@@ -131,6 +132,7 @@ export function TelegramFeedStatePane(props: {
     <View style={{ flexDirection: "column", rowGap: 8, width: "100%" }}>
       <If when={props.error != null}>
         <View
+          testID="tg_feed_error_banner"
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -138,18 +140,27 @@ export function TelegramFeedStatePane(props: {
             padding: 12,
             borderRadius: 12,
             backgroundColor: props.scheme().surfaceHigh,
+            columnGap: 8,
           }}
         >
-          <Text style={{ fontSize: 12, color: props.scheme().error }}>{props.error ?? ""}</Text>
+          <Text style={{ fontSize: 12, color: props.scheme().error, flex: 1 }}>
+            {props.error ?? ""}
+          </Text>
           <If when={props.onRetry != null}>
             <View
+              testID="tg_feed_retry_btn"
               role="button"
-              onPress={() => props.onRetry?.()}
+              accessibilityLabel="重试"
+              disabled={!!props.loading}
+              onPress={() => {
+                if (!props.loading) props.onRetry?.();
+              }}
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 4,
                 borderRadius: 8,
                 backgroundColor: props.scheme().secondaryContainer,
+                opacity: props.loading ? 0.5 : 1,
               }}
             >
               <Text style={{ fontSize: 11.5, fontWeight: "600", color: props.scheme().onSecondaryContainer }}>
@@ -159,9 +170,12 @@ export function TelegramFeedStatePane(props: {
           </If>
         </View>
       </If>
-      <If when={props.items().length === 0 && props.error == null}>
-        <View style={{ padding: 20, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ fontSize: 12.5, color: props.scheme().onSurfaceVariant }}>{"还没有消息"}</Text>
+      <If when={props.items().length === 0 && props.error == null && !props.loading}>
+        <View
+          testID="tg_feed_empty"
+          style={{ padding: 20, alignItems: "center", justifyContent: "center" }}
+        >
+          <Text style={{ fontSize: 12.5, color: props.scheme().onSurfaceVariant }}>{"暂无消息"}</Text>
         </View>
       </If>
       <If when={props.items().length > 0}>

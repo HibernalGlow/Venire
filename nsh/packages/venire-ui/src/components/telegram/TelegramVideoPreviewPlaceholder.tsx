@@ -31,8 +31,8 @@ export function TelegramVideoPreviewPlaceholder(props: TelegramVideoPreviewPlace
   };
 
   const label = () => {
-    if (props.spoiler) return "查看剧透内容";
-    return `播放视频${formatTelegramDuration(props.durationMs)}`;
+    if (props.spoiler) return "剧透内容";
+    return `播放${formatTelegramDuration(props.durationMs)}`;
   };
 
   const alignBottom = () => !!props.hasCover && !props.spoiler;
