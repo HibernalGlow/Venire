@@ -1,0 +1,1156 @@
+{
+  "detail.toolbarCustomization": {
+    "contexts": {
+      "artist": {
+        "autoAdaptForNarrowWidth": true,
+        "compactButtons": true,
+        "moduleOrder": [
+          "tabs",
+          "identity",
+          "tags",
+          "comments",
+          "artistMore",
+          "related",
+          "stats"
+        ],
+        "narrowWidthFallbackStyle": "domeSheet",
+        "presentationStyle": "sidePanel",
+        "showDragHandle": true,
+        "showDragOut": false,
+        "sidebarPinned": true,
+        "sidebarSide": "right",
+        "sidebarWidth": 399,
+        "tabsMaxWidth": 176,
+        "tabsMode": "module",
+        "tabsStyle": "standard",
+        "toolbarActions": [
+          {
+            "id": "pin",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "layout",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "danmaku",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "close",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ]
+      },
+      "following": {
+        "autoAdaptForNarrowWidth": true,
+        "compactButtons": true,
+        "moduleOrder": [
+          "identity",
+          "tags",
+          "comments",
+          "artistMore",
+          "related",
+          "stats"
+        ],
+        "narrowWidthFallbackStyle": "domeSheet",
+        "presentationStyle": "sidePanel",
+        "showDragHandle": true,
+        "showDragOut": false,
+        "sidebarPinned": true,
+        "sidebarSide": "right",
+        "sidebarWidth": 396,
+        "tabsMaxWidth": 176,
+        "tabsMode": "inline",
+        "tabsStyle": "standard",
+        "toolbarActions": [
+          {
+            "id": "pin",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "layout",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "danmaku",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "close",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ]
+      },
+      "quickReview": {
+        "autoAdaptForNarrowWidth": true,
+        "compactButtons": true,
+        "moduleOrder": [
+          "identity",
+          "tags",
+          "comments",
+          "artistMore",
+          "related",
+          "stats"
+        ],
+        "narrowWidthFallbackStyle": "floatingCenter",
+        "presentationStyle": "sidePanel",
+        "showDragHandle": true,
+        "showDragOut": false,
+        "sidebarPinned": true,
+        "sidebarSide": "right",
+        "sidebarWidth": 470,
+        "tabsMaxWidth": 176,
+        "tabsMode": "inline",
+        "tabsStyle": "standard",
+        "toolbarActions": [
+          {
+            "id": "pin",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "bubble",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "layout",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "danmaku",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "close",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ]
+      },
+      "search": {
+        "autoAdaptForNarrowWidth": true,
+        "compactButtons": true,
+        "moduleOrder": [
+          "tabs",
+          "identity",
+          "tags",
+          "comments",
+          "artistMore",
+          "related",
+          "stats"
+        ],
+        "narrowWidthFallbackStyle": "floatingCenter",
+        "presentationStyle": "sidePanel",
+        "showDragHandle": true,
+        "showDragOut": false,
+        "sidebarPinned": true,
+        "sidebarSide": "right",
+        "sidebarWidth": 408,
+        "tabsMaxWidth": 176,
+        "tabsMode": "module",
+        "tabsStyle": "standard",
+        "toolbarActions": [
+          {
+            "id": "pin",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "bubble",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "layout",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "danmaku",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "close",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ]
+      }
+    },
+    "default": {
+      "autoAdaptForNarrowWidth": true,
+      "compactButtons": true,
+      "moduleOrder": [
+        "identity",
+        "tags",
+        "comments",
+        "artistMore",
+        "related",
+        "stats"
+      ],
+      "narrowWidthFallbackStyle": "floatingCenter",
+      "presentationStyle": "floatingCenter",
+      "showDragHandle": true,
+      "showDragOut": false,
+      "sidebarPinned": true,
+      "sidebarSide": "right",
+      "sidebarWidth": 417,
+      "tabsMaxWidth": 176,
+      "tabsMode": "inline",
+      "tabsStyle": "standard",
+      "toolbarActions": [
+        {
+          "id": "pin",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "bubble",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "layout",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "danmaku",
+          "placement": "overflow",
+          "shaped": false
+        },
+        {
+          "id": "close",
+          "placement": "overflow",
+          "shaped": false
+        },
+        {
+          "id": "customize",
+          "placement": "overflow",
+          "shaped": false
+        }
+      ]
+    },
+    "version": 1
+  },
+  "contextMenu.layout.ptilo_detail_more": {
+    "order": [],
+    "overrides": {
+      "detail_more.close_detail": {
+        "iconOnly": true,
+        "pin": "top",
+        "visibility": "collapsed"
+      },
+      "detail_more.handoff_related": {
+        "iconOnly": true,
+        "pin": "top",
+        "visibility": "normal"
+      },
+      "detail_more.handoff_rossi": {
+        "iconOnly": true,
+        "visibility": "normal"
+      },
+      "detail_more.open_live_settings": {
+        "pin": "none",
+        "visibility": "normal"
+      },
+      "detail_more.toggle_danmaku": {
+        "iconOnly": true,
+        "pin": "top",
+        "visibility": "normal"
+      },
+      "venire_ctx.customize": {
+        "pin": "none",
+        "visibility": "normal"
+      }
+    }
+  },
+  "navigation.topBarCustomization": {
+    "default": {
+      "mergeHeaderRows": true,
+      "pageActions": [
+        {
+          "id": "layout",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "quickReview",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "r18",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "refresh",
+          "placement": "hidden",
+          "shaped": false
+        },
+        {
+          "id": "density",
+          "placement": "hidden",
+          "shaped": false
+        },
+        {
+          "id": "history",
+          "placement": "overflow",
+          "shaped": false
+        }
+      ],
+      "showSearchBox": true,
+      "tabDisplayMode": "compact",
+      "topBarActions": [
+        {
+          "id": "bubble",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "customize",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "settings",
+          "placement": "visible",
+          "shaped": false
+        },
+        {
+          "id": "sync",
+          "placement": "hidden",
+          "shaped": false
+        },
+        {
+          "id": "uiMode",
+          "placement": "hidden",
+          "shaped": false
+        },
+        {
+          "id": "search",
+          "placement": "hidden",
+          "shaped": false
+        },
+        {
+          "id": "quickReview",
+          "placement": "hidden",
+          "shaped": false
+        }
+      ]
+    },
+    "pages": {
+      "artist": {
+        "mergeHeaderRows": true,
+        "pageActions": [
+          {
+            "id": "layout",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "filter",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "select",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "follow",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "quick_review",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "handoff_rossi",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "scoped_search",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "related",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "open_in_browser",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ],
+        "showSearchBox": true,
+        "tabDisplayMode": "selectedOnly",
+        "topBarActions": [
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "sync",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "settings",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "search",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": false
+          }
+        ]
+      },
+      "booruHome": {
+        "mergeHeaderRows": true,
+        "pageActions": [
+          {
+            "id": "layout",
+            "placement": "visible",
+            "shaped": true
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": true
+          },
+          {
+            "id": "search",
+            "placement": "visible",
+            "shaped": true
+          },
+          {
+            "id": "collect",
+            "placement": "overflow",
+            "shaped": true
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": true
+          }
+        ],
+        "showSearchBox": true,
+        "tabDisplayMode": "compact",
+        "topBarActions": [
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "settings",
+            "placement": "visible",
+            "shaped": true
+          },
+          {
+            "id": "sync",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "uiMode",
+            "placement": "hidden",
+            "shaped": true
+          },
+          {
+            "id": "search",
+            "placement": "hidden",
+            "shaped": true
+          },
+          {
+            "id": "quickReview",
+            "placement": "hidden",
+            "shaped": true
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": true
+          }
+        ]
+      },
+      "discover": {
+        "mergeHeaderRows": true,
+        "pageActions": [
+          {
+            "id": "reorder",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "search",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "feed",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ],
+        "showSearchBox": true,
+        "tabDisplayMode": "compact",
+        "topBarActions": [
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "sync",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "settings",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "search",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "uiMode",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": false
+          }
+        ]
+      },
+      "following": {
+        "mergeHeaderRows": true,
+        "pageActions": [
+          {
+            "id": "quickReview",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "reorder",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ],
+        "showSearchBox": true,
+        "tabDisplayMode": "selectedOnly",
+        "topBarActions": [
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "settings",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "sync",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "search",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "uiMode",
+            "placement": "hidden",
+            "shaped": false
+          }
+        ]
+      },
+      "library": {
+        "mergeHeaderRows": true,
+        "pageActions": [
+          {
+            "id": "layout",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "bookmarkSimilarity",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "mirrorSheet",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "profile",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "cloudMarkers",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "followingArtists",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": false
+          }
+        ],
+        "showSearchBox": true,
+        "tabDisplayMode": "compact",
+        "topBarActions": [
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "sync",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "settings",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "search",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": false
+          }
+        ]
+      },
+      "me": {
+        "mergeHeaderRows": true,
+        "pageActions": [
+          {
+            "id": "layout",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "r18",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "density",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "history",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ],
+        "showSearchBox": true,
+        "tabDisplayMode": "compact",
+        "topBarActions": [
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "settings",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "sync",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "uiMode",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "search",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ]
+      },
+      "recommend": {
+        "mergeHeaderRows": true,
+        "pageActions": [
+          {
+            "id": "layout",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "r18",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "density",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "history",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ],
+        "showSearchBox": true,
+        "tabDisplayMode": "compact",
+        "topBarActions": [
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "settings",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "sync",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "uiMode",
+            "placement": "hidden",
+            "shaped": false
+          },
+          {
+            "id": "search",
+            "placement": "hidden",
+            "shaped": false
+          }
+        ]
+      },
+      "search": {
+        "mergeHeaderRows": true,
+        "pageActions": [
+          {
+            "id": "artists",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "filter",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "localPools",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "sourceVisibility",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "tagWorkspace",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "subscriptions",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "customize",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "saveToBubble",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "hidden",
+            "shaped": false
+          }
+        ],
+        "showSearchBox": true,
+        "tabDisplayMode": "compact",
+        "topBarActions": [
+          {
+            "id": "bubble",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "sync",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "settings",
+            "placement": "overflow",
+            "shaped": false
+          },
+          {
+            "id": "quickReview",
+            "placement": "visible",
+            "shaped": false
+          },
+          {
+            "id": "refresh",
+            "placement": "overflow",
+            "shaped": false
+          }
+        ]
+      }
+    },
+    "version": 1
+  },
+  "navigation.dock": {
+    "desktopStyle": "FLOATING_BOTTOM",
+    "style": "FLOATING_BOTTOM"
+  },
+  "navigation.dockTabOrder": [
+    "recommend",
+    "discover",
+    "following",
+    "search",
+    "me",
+    "settings"
+  ],
+  "navigation.dockHiddenTabs": [
+    "ranking",
+    "library",
+    "keep",
+    "watchLater",
+    "quickReview",
+    "stats",
+    "downloads"
+  ],
+  "navigation.mobileDockTabOrder": [
+    "recommend",
+    "discover",
+    "following",
+    "me"
+  ],
+  "navigation.mobileDockHiddenTabs": [
+    "ranking",
+    "search",
+    "library",
+    "keep",
+    "watchLater",
+    "quickReview",
+    "stats",
+    "downloads",
+    "settings"
+  ],
+  "navigation.sideRailStyle": "FLOATING_ISLAND",
+  "navigation.sidebarExpanded": false,
+  "navigation.floatingStageStyle": "sidebar",
+  "navigation.layeredIcons": false,
+  "navigation.compactTopBar": false,
+  "navigation.searchInBubble": true,
+  "navigation.mobileBubblePlacement": "IN_TOP_BAR",
+  "appearance.appTheme": "dark",
+  "appearance.activeThemePresetId": "system",
+  "appearance.themePackId": "material_3_expressive",
+  "appearance.shapeFixedHeroPreset": "CLOVER_4_LEAF",
+  "appearance.shapeMorphEnabled": true,
+  "appearance.thumbnailItemShape": "morph",
+  "appearance.sidebarMaterial": false,
+  "appearance.sidebarMaterialOpacity": 15,
+  "cards.detailPresentationStyle": "floating_center",
+  "cards.detailSidebarPinned": true,
+  "cards.detailSidebarSide": "right",
+  "cards.detailSidebarWidthDp": 444,
+  "cards.detailHideTopCloseButton": true,
+  "cards.detailOverlayActionsPlacement": "MORE_MENU",
+  "cards.detailOverlayCompactButtons": true,
+  "cards.detailShowBubbleButton": true,
+  "cards.detailShowStyleButton": true,
+  "cards.feedLayoutMode": "masonry",
+  "ptiloExtensions.dockStyle": "SIDE_RAIL",
+  "ptiloExtensions.dockLabelMode": "SELECTED_ONLY",
+  "ptiloExtensions.dockTabOrder": [
+    "RECOMMEND",
+    "DISCOVER",
+    "SEARCH",
+    "LIBRARY",
+    "NOVELS",
+    "DOWNLOADS",
+    "SETTINGS",
+    "FOLLOWING",
+    "ME",
+    "RANKING"
+  ],
+  "ptiloExtensions.dockHiddenTabs": [
+    "NOVELS",
+    "LIBRARY",
+    "DOWNLOADS",
+    "RANKING",
+    "SETTINGS"
+  ],
+  "ptiloExtensions.desktopDockProfile": {
+    "hiddenTabs": [
+      "NOVELS",
+      "LIBRARY",
+      "DOWNLOADS",
+      "RANKING",
+      "SETTINGS",
+      "QUICK_REVIEW",
+      "STATS"
+    ],
+    "labelMode": "SELECTED_ONLY",
+    "mobileBubblePlacement": "FLOATING_ABOVE_DOCK",
+    "sidebarExpanded": false,
+    "sidebarStyle": "CLASSIC_RAIL",
+    "startupTab": null,
+    "style": "SIDE_RAIL",
+    "tabOrder": [
+      "RECOMMEND",
+      "DISCOVER",
+      "SEARCH",
+      "QUICK_REVIEW",
+      "DOWNLOADS",
+      "LIBRARY",
+      "STATS",
+      "SETTINGS",
+      "FOLLOWING",
+      "ME",
+      "RANKING"
+    ],
+    "vibrant": true,
+    "workspaceBubblesInBottomDock": false
+  },
+  "ptiloExtensions.mobileDockProfile": {
+    "hiddenTabs": [
+      "NOVELS",
+      "LIBRARY",
+      "RANKING",
+      "SETTINGS",
+      "QUICK_REVIEW",
+      "STATS",
+      "DOWNLOADS",
+      "SEARCH"
+    ],
+    "labelMode": "SELECTED_ONLY",
+    "mobileBubblePlacement": "IN_TOP_BAR",
+    "sidebarExpanded": false,
+    "sidebarStyle": "FLOATING_ISLANDS",
+    "startupTab": null,
+    "style": "FLOATING_BOTTOM",
+    "tabOrder": [
+      "RECOMMEND",
+      "DISCOVER",
+      "SEARCH",
+      "LIBRARY",
+      "NOVELS",
+      "DOWNLOADS",
+      "SETTINGS",
+      "FOLLOWING",
+      "ME",
+      "RANKING"
+    ],
+    "vibrant": true,
+    "workspaceBubblesInBottomDock": true
+  },
+  "ptiloExtensions.detailTranslation": {
+    "automatic": true,
+    "concurrency": 3,
+    "engine": "index_translate",
+    "fallbacks": [
+      "google"
+    ],
+    "model": "Index-Translate-9B",
+    "parallel": [],
+    "segmentChars": 320
+  },
+  "ptiloExtensions.cardInfoStyle": "OVERLAY",
+  "ptiloExtensions.cardCornerRadiusDp": 18,
+  "ptiloExtensions.cardGridSpacingDp": 12,
+  "ptiloExtensions.cardOverlayOpacity": 0.62,
+  "ptiloExtensions.cardShowTags": true,
+  "ptiloExtensions.cardShowBadges": true,
+  "ptiloExtensions.cardShowBookmarks": true,
+  "ptiloExtensions.cardShowTitle": true,
+  "ptiloExtensions.cardTitleMaxLines": 2,
+  "ptiloExtensions.cardShowQuickDownload": false
+}
