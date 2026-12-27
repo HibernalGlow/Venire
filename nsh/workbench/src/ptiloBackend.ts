@@ -4,6 +4,7 @@
  */
 
 import type { ImageAsset } from "nsh";
+import { dispatch } from "./ptilo/catalog.gen";
 import { PtiloBackend } from "venire-ptilo-native";
 import type { PtiloOverlayArtworkData } from "../../packages/venire-ui/src/components/cards";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
@@ -150,6 +151,10 @@ export async function dispatchRpc<T = unknown>(
 ): Promise<T> {
   const payload = JSON.stringify(params ?? {});
   const raw = await PtiloBackend.dispatchJson(method, payload);
+  return decodeReply<T>(method, raw);
+}
+
+function decodeReply<T>(method: string, raw: string): T {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -208,10 +213,9 @@ export async function resolveCachedImageUrl(
         !sourceId ||
         sourceId.toLowerCase() === "pixiv" ||
         clean.includes("pximg.net");
-      const res = await dispatchRpc<{ path?: string }>(
-        isPixiv ? "media.fetch_image" : "media.fetch_external_image",
-        isPixiv ? { url: clean } : { url: clean, sourceId },
-      );
+      const res = isPixiv
+        ? decodeReply<{ path?: string }>("media.fetch_image", await dispatch("media.fetch_image", {url: clean}))
+        : await dispatchRpc<{ path?: string }>("media.fetch_external_image", { url: clean, sourceId });
       if (res && typeof res.path === "string" && res.path.length > 0) {
         const fileUri = toFileUrl(res.path);
         imageUrlCache.set(clean, fileUri);
@@ -509,90 +513,72 @@ function stripHtmlCaption(html: string): string {
     .trim();
 }
 
-export async function fetchArtworkDetail(
-  art: LivePtiloArtwork,
-): Promise<PtiloArtworkDetailData> {
+export interface ArtworkDetailReply {
+  summary: RawIllustSummary;
+  pageSlots?: string[];
+  pageUrls?: string[];
+  caption?: string;
+}
+
+export function mapArtworkDetail(art: LivePtiloArtwork, result: ArtworkDetailReply) {
+  const summary = result?.summary;
+  if (!summary || Number(summary.id) !== art.illustId) throw new Error("作品 ID 不匹配");
+  // Rust compacts pageUrls (and previews), while pageSlots retains missing positions.
+  const slots = [result.pageSlots, result.pageUrls, summary.pageUrls, art.pageUrls]
+    .find((urls) => Array.isArray(urls) && urls.length > 0) ?? [];
+  if (slots.some((url) => typeof url !== "string")) throw new Error("图片地址格式错误");
   const base = buildBaseDetailData(art);
-  if (art.sourceLabel !== "Pixiv" || art.illustId <= 0) {
-    return base;
-  }
-
-  const [detailRes, commentsRes] = await Promise.allSettled([
-    dispatchRpc<{
-      summary?: RawIllustSummary;
-      pageUrls?: string[];
-      caption?: string;
-    }>("illustration.detail", { illustId: art.illustId }),
-    dispatchRpc<RawComment[] | { comments?: RawComment[]; items?: RawComment[] }>(
-      "illustration.comments",
-      { illustId: art.illustId },
-    ),
-  ]);
-
-  let caption = base.description ?? "";
-  let pageUrls: string[] = [...art.pageUrls];
-  let summary: RawIllustSummary | undefined;
-
-  if (detailRes.status === "fulfilled" && detailRes.value) {
-    summary = detailRes.value.summary;
-    if (typeof detailRes.value.caption === "string" && detailRes.value.caption.trim()) {
-      caption = stripHtmlCaption(detailRes.value.caption);
-    }
-    if (Array.isArray(detailRes.value.pageUrls) && detailRes.value.pageUrls.length > 0) {
-      pageUrls = detailRes.value.pageUrls;
-    } else if (summary?.pageUrls && summary.pageUrls.length > 0) {
-      pageUrls = summary.pageUrls;
-    }
-  }
-
-  // Resolve up to first 6 pages via Rust media cache so images display cleanly
-  const targetPages = pageUrls.slice(0, 6);
-  const resolvedPages = await Promise.all(
-    targetPages.map(async (u) => (await resolveCachedImageUrl(u)) ?? undefined),
-  );
-  const pageImages = resolvedPages.filter((u): u is string => Boolean(u));
-
-  let comments = base.comments ?? [];
-  if (commentsRes.status === "fulfilled" && commentsRes.value) {
-    const rawList = Array.isArray(commentsRes.value)
-      ? commentsRes.value
-      : Array.isArray(commentsRes.value.comments)
-        ? commentsRes.value.comments
-        : Array.isArray(commentsRes.value.items)
-          ? commentsRes.value.items
-          : [];
-    if (rawList.length > 0) {
-      comments = rawList.slice(0, 12).map((c, idx) => ({
-        id: String(c.id ?? `c-${idx}`),
-        author: c.user?.name || c.userName || c.author || "Pixiv 用户",
-        timestamp: (c.date || c.timestamp || "").slice(0, 16),
-        text: (c.comment || c.text || "").trim(),
-      }));
-    }
-  }
-
-  const width = Number(summary?.width ?? art.width ?? 0);
-  const height = Number(summary?.height ?? art.height ?? 0);
-  const createDate = (summary?.createDate ?? art.createDate ?? "").slice(0, 10);
-
-  return {
+  const width = Number(summary.width ?? art.width);
+  const height = Number(summary.height ?? art.height);
+  const artist = summary.authorName?.trim() || art.artistName;
+  const tags = summary.tagDetails?.length
+    ? summary.tagDetails.map((t) => ({label: t.name?.trim() ?? "", translatedLabel: t.translatedName?.trim() || undefined}))
+    : summary.tags?.map((name) => ({label: name.trim()}));
+  const data: PtiloArtworkDetailData = {
     ...base,
-    title: summary?.title?.trim() || base.title,
-    pageCount: Math.max(1, pageUrls.length || base.pageCount),
-    pageImages: pageImages.length > 0 ? pageImages : base.pageImages,
-    likes: Number(summary?.totalBookmarks ?? base.likes),
-    bookmarks: Number(summary?.totalBookmarks ?? base.bookmarks),
-    views: Number(summary?.totalViews ?? base.views),
-    resolution: width > 0 && height > 0 ? `${width}×${height}` : base.resolution,
-    publishDate: createDate || base.publishDate,
-    seriesTitle: summary?.seriesTitle ?? base.seriesTitle,
-    description: caption,
-    comments,
+    title: summary.title?.trim() || base.title,
+    artistName: artist,
+    artistInitial: Array.from(artist)[0] ?? "画",
+    artistHandle: summary.authorId ? "ID " + summary.authorId : base.artistHandle,
+    pixivUserId: summary.authorId ? String(summary.authorId) : base.pixivUserId,
+    tags: tags?.filter((t) => t.label) ?? base.tags,
+    pageCount: detailCount(summary.pageCount ?? base.pageCount, slots.length),
+    bookmarks: Number(summary.totalBookmarks ?? base.bookmarks),
+    views: Number(summary.totalViews ?? base.views),
+    resolution: width > 0 && height > 0 ? width + "×" + height : base.resolution,
+    publishDate: summary.createDate?.slice(0, 10) || base.publishDate,
+    seriesTitle: summary.seriesTitle ?? base.seriesTitle,
+    description: stripHtmlCaption(result.caption ?? ""),
   };
+  return {data, slots};
+}
+
+export async function fetchArtworkDetail(art: LivePtiloArtwork) {
+  const method = "illustration.detail";
+  const raw = await dispatch(method, {illustId: art.illustId});
+  return mapArtworkDetail(art, decodeReply<ArtworkDetailReply>(method, raw));
+}
+
+export async function fetchArtworkComments(art: LivePtiloArtwork) {
+  const method = "illustration.comments";
+  const raw = await dispatch(method, {illustId: art.illustId});
+  const rows = decodeReply<RawComment[]>(method, raw);
+  if (!Array.isArray(rows)) throw new Error("评论格式错误");
+  return rows.map((c, idx) => ({
+    id: String(c.id ?? "c-" + idx),
+    author: c.userName || c.user?.name || c.author || "Pixiv 用户",
+    timestamp: (c.date || c.timestamp || "").slice(0, 16),
+    text: (c.comment || c.text || "").trim(),
+  }));
+}
+
+function detailCount(count: number | undefined, length: number) {
+  return Math.min(200, Math.max(1, Math.trunc(count || 1), length));
 }
 
 export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailData {
-  const coverStr = typeof art.cover === "string" ? art.cover : undefined;
+  // A bundled feed placeholder must never stand in for an unrelated live work.
+  const cover = typeof art.cover === "string" || !art.previewUrl ? art.cover : undefined;
   return {
     id: art.id,
     title: art.title,
@@ -602,17 +588,17 @@ export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailDa
     artistAccentHex: art.artistRelation === "followed" ? "#3186FF" : "#00B853",
     pixivUserId: art.authorId > 0 ? String(art.authorId) : undefined,
     seriesTitle: art.seriesTitle,
-    pageCount: art.pageCount ?? 1,
-    likes: art.bookmarkCount,
+    pageCount: detailCount(art.pageCount, art.pageUrls.length),
+    likes: undefined,
     bookmarks: art.bookmarkCount,
-    views: art.totalViews || art.bookmarkCount * 6,
+    views: art.totalViews,
     resolution:
       art.width > 0 && art.height > 0 ? `${art.width}×${art.height}` : "加载中",
     publishDate: art.createDate ? art.createDate.slice(0, 10) : "Pixiv",
     sourceLabel: art.sourceLabel,
     description: "",
     pageColors: ["#3E513B", "#2C4E5A", "#4A5B2A"],
-    pageImages: coverStr ? [coverStr] : undefined,
+    pageImages: cover ? [cover] : undefined,
     tags: (art.tags ?? []).map((t) => ({
       label: t.name,
       tone: t.kind === "favorite" ? "favorite" : "normal",
@@ -623,18 +609,28 @@ export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailDa
 
 export async function setBookmark(illustId: number, nextBookmarked: boolean): Promise<void> {
   if (illustId <= 0) return;
-  await dispatchRpc(nextBookmarked ? "bookmark.add" : "bookmark.remove", {
-    illustId,
-    restrict: "public",
-  });
+  if (nextBookmarked) {
+    decodeReply("bookmark.add", await dispatch("bookmark.add", {illustId, restrict: "public"}));
+  } else {
+    decodeReply("bookmark.remove", await dispatch("bookmark.remove", {illustId}));
+  }
 }
 
-export async function toggleKeep(artworkId: number): Promise<void> {
-  if (artworkId <= 0) return;
-  await dispatchRpc("keep.toggle", { artworkId });
+export async function toggleKeep(artworkId: number): Promise<boolean> {
+  const accountId = (await fetchAuthStatus()).activeAccount?.userId ?? 0;
+  const method = "keep.toggle";
+  const result = decodeReply<{kept: boolean}>(method, await dispatch(method, {
+    artworkId, accountId, sourceId: "pixiv",
+  }));
+  if (typeof result?.kept !== "boolean") throw new Error("保留状态缺失");
+  return result.kept;
 }
 
 export async function setFollow(userId: number, nextFollowed: boolean): Promise<void> {
   if (userId <= 0) return;
-  await dispatchRpc(nextFollowed ? "user.follow" : "user.unfollow", { userId });
+  if (nextFollowed) {
+    decodeReply("user.follow", await dispatch("user.follow", {userId, restrict: "public"}));
+  } else {
+    decodeReply("user.unfollow", await dispatch("user.unfollow", {userId}));
+  }
 }

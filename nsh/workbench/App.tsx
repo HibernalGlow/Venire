@@ -509,7 +509,7 @@ function App() {
     void fetchArtworkDetail(art)
       .then((full) => {
         if (seq !== detailSeq || activeDetailId() !== id) return;
-        detailDataOverride.set(full);
+        detailDataOverride.set(full.data);
       })
       .catch(() => {});
   };
