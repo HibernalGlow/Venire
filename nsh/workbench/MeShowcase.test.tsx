@@ -14,20 +14,20 @@ async function shot(
   }
 }
 
-test("MeShowcase renders desktop & mobile headers and download strips", async () => {
+test("MeShowcase mirrors PtiloMePage desktop & mobile layout", async () => {
   const desktop = await open("./MeShowcase.tsx", {
     platform: "macos",
-    width: 760,
-    height: 520,
+    width: 1020,
+    height: 490,
   });
 
   const texts = desktop.texts();
+  expect(texts).toContain("我的");
   expect(texts).toContain("白面鸮工房");
-  expect(texts).toContain("已登录");
-  expect(texts).toContain("BooruFlow");
-  expect(texts).toContain("匿名浏览");
-  expect(texts).toContain("重试");
-  expect(texts).toContain("打开");
+  expect(texts).toContain("推荐历史");
+  expect(texts).toContain("收藏相似度");
+  expect(texts).toContain("我的工作台");
+  expect(texts).toContain("下载队列");
   await shot(desktop, "../migration/screenshots/nsh_latest/ptilo_me_desktop_dark.png");
 
   await desktop.press("NEXT_STATE");
@@ -36,11 +36,11 @@ test("MeShowcase renders desktop & mobile headers and download strips", async ()
   const mobile = await open("./MeShowcase.tsx", {
     platform: "macos",
     width: 390,
-    height: 580,
+    height: 670,
   });
   await mobile.press("NEXT_STATE");
   await mobile.press("NEXT_STATE");
-  expect(mobile.texts()).toContain("我的 · 移动端");
+  expect(mobile.texts()).toContain("我的工作台");
   await shot(mobile, "../migration/screenshots/nsh_latest/ptilo_me_mobile_dark.png");
 
   await mobile.press("NEXT_STATE");
