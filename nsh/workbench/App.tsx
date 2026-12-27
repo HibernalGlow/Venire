@@ -2,7 +2,8 @@
  * Assembled Venire / Ptilo NSH Responsive Desktop & Mobile Shell.
  *
  * Connected directly to Venire's original Rust backend (`ptilo-engine` /
- * `libptilo_uniffi.dylib`) via `venire-ptilo-native` + `src/ptiloBackend.ts`.
+ * `libptilo_uniffi.dylib`) via `venire-ptilo-native` + `src/ptiloBackend.ts`
+ * and `src/freyaSharedStore.ts` (single source of truth for `~/.freya/`).
  *
  * Automatically adapts via `onLayout` viewport width (`< 760px` -> Mobile, `>= 760px` -> Desktop):
  * - Desktop (`>= 760px`): `VenireSidebar` + `VenireSidebarWorkspaceBubbles` + `PtiloTopBar`
@@ -18,39 +19,34 @@ import {
   VenireSidebarWorkspaceBubbles,
   VenireWorkspaceSwitcherPopover,
   type BubbleBarVisualState,
-  type VenireSwitcherWorkspaceItem,
   type WorkspaceBubbleItem,
 } from "../packages/venire-ui/src/components/bubbles";
 import {
   PtiloOverlayArtworkCard,
   PtiloTrendingTagCard,
-  type PtiloOverlayArtworkData,
 } from "../packages/venire-ui/src/components/cards";
 import {
   PtiloTopBar,
   type PtiloTopBarActionItem,
-  type VenireSegmentOption,
 } from "../packages/venire-ui/src/components/chrome";
 import {
   PtiloImageDetailPage,
   type PtiloArtworkDetailData,
 } from "../packages/venire-ui/src/components/detail";
 import { VenireGlyph } from "../packages/venire-ui/src/components/icons/VenireGlyph";
-import {
-  VenireEnergyFloatingDock,
-  type VenireMobileDockDestination,
-} from "../packages/venire-ui/src/components/mobile";
+import { VenireEnergyFloatingDock } from "../packages/venire-ui/src/components/mobile";
 import {
   VenireSidebar,
   type VenireSidebarDestinationSpec,
 } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
-import type { VenireSidebarWorkspaceSpec } from "../packages/venire-ui/src/components/sidebar/VenireSidebarWorkspaceHeader";
 import { PtiloSearchBoardView } from "./PtiloSearchBoardView";
 import { WulfperlSkwirTabView } from "./WulfperlSkwirTabView";
+import { createFreyaSharedStore, type PtiloNavTabId } from "./src/freyaSharedStore";
 import {
   buildBaseDetailData,
   fetchArtworkDetail,
   fetchAuthStatus,
+  fetchAuxiliaryRecommendations,
   fetchFeed,
   fetchTrendingTags,
   getBackendStatus,
@@ -69,50 +65,12 @@ import tagA from "./assets/art_1.jpg";
 import tagB from "./assets/art_2.jpg";
 import tagC from "./assets/art_3.jpg";
 
-type TopTabId = "recommend" | "discover" | "ranking";
-
 const FALLBACK_COVERS = [coverMain, tagA, tagB, tagC] as const;
-
-const DESTINATIONS: readonly VenireSidebarDestinationSpec[] = [
-  { id: "recommend", label: "推荐", glyph: "sparkle", group: "探索", family: "blue" },
-  { id: "discover", label: "发现", glyph: "apps", group: "探索", family: "blue" },
-  { id: "ranking", label: "榜单", glyph: "leaderboard", group: "探索", family: "yellow" },
-  { id: "search", label: "搜索", glyph: "search", group: "探索", family: "yellow" },
-  { id: "library", label: "收藏", glyph: "heart", group: "个人资产", family: "violet" },
-  { id: "quickReview", label: "回顾", glyph: "play", group: "个人资产", family: "red" },
-  { id: "wulfperl", label: "Wulfperl", glyph: "folder", group: "个人资产", family: "green" },
-];
-
-const MOBILE_DOCK_TABS: readonly VenireMobileDockDestination[] = [
-  { id: "recommend", label: "推荐", glyph: "sparkle", family: "blue" },
-  { id: "discover", label: "发现", glyph: "apps", family: "blue" },
-  { id: "ranking", label: "榜单", glyph: "leaderboard", family: "yellow" },
-  { id: "library", label: "我的", glyph: "heart", family: "violet" },
-  { id: "wulfperl", label: "Wulfperl", glyph: "folder", family: "green" },
-];
-
-const SIDEBAR_WORKSPACES: readonly VenireSidebarWorkspaceSpec[] = [
-  { id: "ptilo", name: "Ptilo", iconText: "PT", subtitle: "Pixiv 独立空间", accentColor: "#3186FF", pinned: true },
-  { id: "booruflow", name: "BooruFlow", iconText: "BF", subtitle: "Booru 多图源空间", accentColor: "#00B853" },
-  { id: "unified", name: "Unified", iconText: "UN", subtitle: "多源联合空间", accentColor: "#FFCA00" },
-];
-
-const POPOVER_WORKSPACES: readonly VenireSwitcherWorkspaceItem[] = [
-  { id: "ptilo", name: "Ptilo", iconText: "PT", subtitle: "Pixiv 独立空间", badgeText: "1源", accentColor: "#3186FF", pinned: true },
-  { id: "booruflow", name: "BooruFlow", iconText: "BF", subtitle: "Booru 多图源空间", badgeText: "6源", accentColor: "#00B853" },
-  { id: "unified", name: "Unified", iconText: "UN", subtitle: "多源联合空间", badgeText: "联合", accentColor: "#FFCA00" },
-];
 
 const INITIAL_BUBBLES: readonly WorkspaceBubbleItem[] = [
   { workspaceId: "artist:wlop", displayTitle: "WLOP", kind: "artist", artistId: "wlop", itemCount: 42 },
   { workspaceId: "novel:rezero", displayTitle: "Re:Zero 第八章", kind: "novel", progress: 0.68 },
   { workspaceId: "special:search", displayTitle: "全局搜索", kind: "specialPanel", specialPanelKind: "search" },
-];
-
-const TOP_TABS: readonly VenireSegmentOption<TopTabId>[] = [
-  { value: "recommend", label: "推荐", glyph: "sparkle", family: "blue" },
-  { value: "discover", label: "发现", glyph: "apps", family: "blue" },
-  { value: "ranking", label: "榜单", glyph: "leaderboard", family: "yellow" },
 ];
 
 const FALLBACK_TRENDING_TAGS: readonly LiveTrendingTag[] = [
@@ -213,10 +171,12 @@ const FALLBACK_ARTWORKS: readonly LivePtiloArtwork[] = [
 ];
 
 /**
- * Slim Expressive olive-green desktop rail matching
- * `nsh/migration/screenshots/flutter_latest/ptilo/desktop/tab-search.png`.
+ * Slim Expressive olive-green desktop rail driven dynamically by `~/.freya/`
+ * navigation destinations (`sharedStore.resolveDesktopDestinations()`).
  */
 function PtiloExpressiveSlimRail(props: {
+  destinations: readonly VenireSidebarDestinationSpec[];
+  workspaceIcon: () => string;
   selectedId: () => string;
   onSelect: (id: string) => void;
   isDark: () => boolean;
@@ -231,15 +191,6 @@ function PtiloExpressiveSlimRail(props: {
   const accent = () => (dark() ? "#A7D37C" : "#2E5B12");
   const iconIdle = () => (dark() ? "#9DA696" : "#4E5947");
   const iconActive = () => (dark() ? "#E8F5DA" : "#1B3B08");
-
-  const items: readonly { id: string; label: string; glyph: "sparkle" | "apps" | "leaderboard" | "search" | "heart" | "folder" | "sliders" }[] = [
-    { id: "recommend", label: "推荐", glyph: "sparkle" },
-    { id: "discover", label: "发现", glyph: "apps" },
-    { id: "ranking", label: "榜单", glyph: "leaderboard" },
-    { id: "search", label: "搜索", glyph: "search" },
-    { id: "library", label: "我的", glyph: "heart" },
-    { id: "wulfperl", label: "Wulfperl", glyph: "folder" },
-  ];
 
   return (
     <View
@@ -258,12 +209,12 @@ function PtiloExpressiveSlimRail(props: {
           class="w-[38px] h-[38px] rounded-[12px] items-center justify-center mb-[6px]"
           style={{ backgroundColor: pillBg() }}
         >
-          <Text class="text-[19px] leading-[22px] font-extrabold" style={{ color: accent() }}>
-            P
+          <Text class="text-[16px] leading-[20px] font-extrabold" style={{ color: accent() }}>
+            {props.workspaceIcon().slice(0, 2)}
           </Text>
         </View>
 
-        {items.map((item) => {
+        {props.destinations.map((item) => {
           const active = props.selectedId() === item.id;
           return (
             <View
@@ -298,7 +249,7 @@ function PtiloExpressiveSlimRail(props: {
           style={{ backgroundColor: activeBg(), borderWidth: 1, borderColor: accent() }}
         >
           <Text class="text-[11px] leading-[14px] font-extrabold" style={{ color: accent() }}>
-            PT
+            {props.workspaceIcon().slice(0, 2)}
           </Text>
         </View>
         <View
@@ -311,8 +262,8 @@ function PtiloExpressiveSlimRail(props: {
         </View>
         <View
           role="button"
-          accessibilityLabel="返回发现页"
-          onPress={() => props.onSelect("discover")}
+          accessibilityLabel="返回首页"
+          onPress={() => props.onSelect(props.destinations[0]?.id ?? "recommend")}
           class="w-[36px] h-[34px] rounded-[10px] items-center justify-center"
         >
           <VenireGlyph name="sidebar" size={16} color={iconIdle} />
@@ -322,16 +273,35 @@ function PtiloExpressiveSlimRail(props: {
   );
 }
 
-function App() {
+function toFeedTabKey(navId: string): FeedTabKey | null {
+  if (
+    navId === "recommend" ||
+    navId === "discover" ||
+    navId === "following" ||
+    navId === "ranking" ||
+    navId === "library"
+  ) {
+    return navId;
+  }
+  if (navId === "me") return "library";
+  return null;
+}
+
+export function App() {
   const isMobileOs = platform() === "ios" || platform() === "android";
   const viewportWidth = signal(isMobileOs ? 390 : 1180);
   const isCompact = () => viewportWidth() < 760;
 
-  const isDark = signal(true);
-  const selectedNav = signal("discover");
-  const selectedTab = signal<TopTabId>("discover");
-  const sidebarExpanded = signal(true);
-  const activeWorkspaceId = signal("ptilo");
+  // Single-source-of-truth shared ~/.freya/ config store (live Rust RPCs)
+  const sharedStore = createFreyaSharedStore();
+  const isDark = () => sharedStore.isDark();
+  const sidebarExpanded = () => sharedStore.sidebarExpanded();
+  const activeWorkspaceId = () => sharedStore.activeWorkspaceId();
+  const activeWorkspace = () => sharedStore.activeWorkspace();
+
+  const initialTab = sharedStore.resolveStartupTab();
+  const selectedNav = signal<string>(initialTab);
+  const selectedTab = signal<string>(initialTab);
   const switcherOpen = signal(false);
   const bubbles = signal<readonly WorkspaceBubbleItem[]>(INITIAL_BUBBLES);
   const activeBubbleId = signal<string | null>("artist:wlop");
@@ -342,10 +312,13 @@ function App() {
   const searchArtworksCache = signal<readonly LivePtiloArtwork[]>([]);
   const trendingTags = signal<readonly LiveTrendingTag[]>(FALLBACK_TRENDING_TAGS);
   const backendReady = signal(false);
+  const activeAccountId = signal(0);
   const authLabel = signal("连接 Rust 原版后端…");
   const feedLoading = signal(false);
   const feedError = signal<string | null>(null);
   const feedSourceBadge = signal("");
+  const recommendBatchId = signal<string | null>(null);
+  const recommendHasLoaded = signal(false);
 
   const bookmarkedIds = signal<readonly string[]>(["illust:124883211", "illust:124883212"]);
   const followedArtists = signal<readonly string[]>(["白面鸮工房", "墨叶"]);
@@ -358,12 +331,20 @@ function App() {
   let feedSeq = 0;
   let detailSeq = 0;
   let booted = false;
+  let userSelectedTab = false;
 
   const bg = () => (isDark() ? "#000000" : "#FFFFFF");
   const panelBg = () => (isDark() ? "#0D0E10" : "#F7F8FA");
   const surfaceHigh = () => (isDark() ? "#1E2024" : "#E7E9EE");
   const textPrimary = () => (isDark() ? "#F2F3F5" : "#181A1F");
   const textMuted = () => (isDark() ? "#8E939D" : "#5B606B");
+
+  const desktopDestinations = () => sharedStore.resolveDesktopDestinations();
+  const mobileDockTabs = () => sharedStore.resolveMobileDockTabs();
+  const topTabs = () => sharedStore.resolveTopBarTabs();
+  const topBarConfig = () => sharedStore.resolveTopBarConfigForPage(selectedNav());
+  const sidebarWorkspaces = () => sharedStore.sidebarWorkspaces();
+  const popoverWorkspaces = () => sharedStore.popoverWorkspaces();
 
   const findArtworkById = (id: string | null): LivePtiloArtwork | null => {
     if (!id) return null;
@@ -376,9 +357,6 @@ function App() {
 
   const activeDetailArtwork = () => findArtworkById(activeDetailId());
 
-  const activeWorkspace = () =>
-    POPOVER_WORKSPACES.find((w) => w.id === activeWorkspaceId()) ?? POPOVER_WORKSPACES[0];
-
   const mobileCardWidth = () =>
     Math.max(150, Math.floor((Math.max(320, viewportWidth()) - 28 - 10) / 2));
   const mobileCardHeight = () => Math.round(mobileCardWidth() * 1.38);
@@ -390,6 +368,16 @@ function App() {
     sig.update((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
+  };
+
+  const handleToggleDarkMode = () => {
+    const next = !sharedStore.isDark();
+    void sharedStore.setDarkMode(next).catch(() => {});
+  };
+
+  const handleToggleSidebarExpanded = () => {
+    const next = !sharedStore.sidebarExpanded();
+    void sharedStore.setSidebarExpanded(next).catch(() => {});
   };
 
   const hydrateArtworkCovers = (
@@ -432,15 +420,33 @@ function App() {
     }
   };
 
-  const loadFeed = (tab: FeedTabKey) => {
+  const loadFeed = (
+    tab: FeedTabKey,
+    opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
+  ) => {
     if (!backendReady()) return;
     const seq = ++feedSeq;
     feedLoading.set(true);
     feedError.set(null);
 
-    void fetchFeed(tab, FALLBACK_COVERS)
+    const isRecommend = tab === "recommend";
+    const refresh = Boolean(opts?.refresh);
+    const restore = Boolean(opts?.restore);
+    const onEnter = Boolean(opts?.onEnter) && sharedStore.recommendRefreshOnEnter();
+
+    void fetchFeed(tab, FALLBACK_COVERS, {
+      accountId: activeAccountId(),
+      refresh,
+      restore,
+      onEnter,
+      batchId: isRecommend && !refresh ? (recommendBatchId() ?? undefined) : undefined,
+    })
       .then((res) => {
         if (seq !== feedSeq) return;
+        if (isRecommend) {
+          if (res.batchId) recommendBatchId.set(res.batchId);
+          recommendHasLoaded.set(true);
+        }
         if (res.items.length > 0) {
           artworks.set(res.items);
           feedSourceBadge.set(`${res.sourceMethod} · ${res.items.length} 项`);
@@ -464,6 +470,22 @@ function App() {
       });
   };
 
+  const triggerTabFeed = (
+    tabId: string,
+    opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
+  ) => {
+    const feedKey = toFeedTabKey(tabId);
+    if (feedKey) {
+      loadFeed(feedKey, opts);
+    }
+    if (tabId === "following" && backendReady() && activeAccountId() > 0) {
+      void fetchAuxiliaryRecommendations("artist", {
+        accountId: activeAccountId(),
+        onEnter: sharedStore.recommendedArtistsRefreshOnEnter(),
+      }).catch(() => {});
+    }
+  };
+
   const bootOriginalRustBackend = () => {
     if (booted) return;
     booted = true;
@@ -477,19 +499,43 @@ function App() {
     backendReady.set(true);
     authLabel.set("Rust 原版后端 · 已连接");
 
-    void fetchAuthStatus()
-      .then((auth) => {
-        if (auth.authenticated && auth.activeAccount) {
-          authLabel.set(`Rust 原版后端 · ${auth.activeAccount.userName}`);
-        } else {
-          authLabel.set("Rust 原版后端 · 游客模式");
-        }
-      })
-      .catch(() => {
-        authLabel.set("Rust 原版后端 · 已连接");
-      });
+    void Promise.all([
+      fetchAuthStatus().catch(() => ({
+        authenticated: false,
+        activeAccount: null,
+        totalAccounts: 0,
+      })),
+      sharedStore.hydrate().catch(() => ({
+        workspace: sharedStore.activeWorkspace(),
+        session: {},
+        startupTab: sharedStore.resolveStartupTab(),
+      })),
+    ]).then(([auth, hydratedState]) => {
+      if (auth.authenticated && auth.activeAccount) {
+        activeAccountId.set(auth.activeAccount.userId);
+        authLabel.set(`Rust 原版后端 · ${auth.activeAccount.userName}`);
+      } else {
+        activeAccountId.set(0);
+        authLabel.set("Rust 原版后端 · 游客模式");
+      }
 
-    loadFeed("discover");
+      const startupTab: PtiloNavTabId = userSelectedTab
+        ? (selectedNav() as PtiloNavTabId)
+        : hydratedState.startupTab;
+
+      if (!userSelectedTab) {
+        selectedNav.set(startupTab);
+        const browseTabs = sharedStore.resolveTopBarTabs();
+        if (browseTabs.some((t) => t.value === startupTab)) {
+          selectedTab.set(startupTab);
+        }
+      }
+
+      triggerTabFeed(startupTab, {
+        restore: startupTab === "recommend",
+        onEnter: true,
+      });
+    });
 
     void fetchTrendingTags(FALLBACK_COVERS)
       .then((tags) => {
@@ -524,7 +570,6 @@ function App() {
     const art = findArtworkById(id);
     if (backendReady() && art && art.illustId > 0) {
       void setBookmark(art.illustId, next).catch(() => {
-        // Rollback if backend rejects
         toggleIn(bookmarkedIds, id);
       });
     }
@@ -550,54 +595,101 @@ function App() {
   };
 
   const handleSelectNav = (id: string) => {
+    userSelectedTab = true;
+    const isChanging = selectedNav() !== id;
     selectedNav.set(id);
-    if (id === "recommend" || id === "discover" || id === "ranking") {
+    if (topTabs().some((t) => t.value === id)) {
       selectedTab.set(id);
-      loadFeed(id);
-    } else if (id === "library") {
-      loadFeed("library");
+    }
+    if (backendReady()) {
+      void sharedStore
+        .saveSession(sharedStore.activeWorkspaceId(), { activeTab: id })
+        .catch(() => {});
+    }
+    if (isChanging) {
+      triggerTabFeed(id, {
+        restore: id === "recommend" && !recommendHasLoaded(),
+        onEnter: true,
+      });
     }
   };
 
-  const pageTitle = () =>
-    selectedNav() === "recommend"
-      ? "推荐"
-      : selectedNav() === "ranking"
-        ? "榜单"
-        : selectedNav() === "search"
-          ? "搜索"
-          : selectedNav() === "library"
-            ? "我的"
-            : selectedNav() === "wulfperl"
-              ? "Wulfperl / Skwir"
-              : "发现";
+  const handleSwitchWorkspace = (targetWorkspaceId: string) => {
+    switcherOpen.set(false);
+    void sharedStore
+      .switchActiveWorkspace(targetWorkspaceId, { activeTab: selectedNav() })
+      .then((res) => {
+        selectedNav.set(res.targetTab);
+        if (topTabs().some((t) => t.value === res.targetTab)) {
+          selectedTab.set(res.targetTab);
+        }
+      })
+      .catch(() => {});
+  };
 
-  const actions: readonly PtiloTopBarActionItem[] = [
-    {
-      id: "theme",
-      glyph: "settings",
-      label: isDark() ? "浅色" : "深色",
-      onPress: () => isDark.update((v) => !v),
-    },
-    {
-      id: "workspace",
-      glyph: "layers",
-      selected: switcherOpen,
-      onPress: () => switcherOpen.update((v) => !v),
-    },
-    {
-      id: "search",
-      glyph: "search",
-      onPress: () => selectedNav.set("search"),
-    },
-  ];
+  const pageTitle = () => {
+    const nav = selectedNav();
+    const match = desktopDestinations().find((d) => d.id === nav);
+    if (match) return match.id === "wulfperl" ? "Wulfperl / Skwir" : match.label;
+    switch (nav) {
+      case "recommend":
+        return "推荐";
+      case "discover":
+        return "发现";
+      case "following":
+        return "动态";
+      case "ranking":
+        return "榜单";
+      case "search":
+        return "搜索";
+      case "library":
+        return "收藏";
+      case "me":
+        return "我的";
+      case "settings":
+        return "设置";
+      case "wulfperl":
+        return "Wulfperl / Skwir";
+      default:
+        return "推荐";
+    }
+  };
+
+  const actions = (): readonly PtiloTopBarActionItem[] => {
+    const cfg = topBarConfig();
+    const hiddenIds = new Set(
+      cfg.topBarActions.filter((r) => r.placement === "hidden").map((r) => r.id),
+    );
+    const items: PtiloTopBarActionItem[] = [
+      {
+        id: "theme",
+        glyph: "settings",
+        label: isDark() ? "浅色" : "深色",
+        onPress: handleToggleDarkMode,
+      },
+      {
+        id: "workspace",
+        glyph: "layers",
+        selected: switcherOpen,
+        onPress: () => switcherOpen.update((v) => !v),
+      },
+    ];
+    if (!hiddenIds.has("search") || cfg.showSearchBox) {
+      items.push({
+        id: "search",
+        glyph: "search",
+        onPress: () => handleSelectNav("search"),
+      });
+    }
+    return items;
+  };
 
   const renderSearchWorkspace = (compact: boolean) => (
     <PtiloSearchBoardView
       compact={compact}
       isDark={isDark}
-      onToggleTheme={() => isDark.update((v) => !v)}
-      onPressBack={() => selectedNav.set("discover")}
+      onToggleTheme={handleToggleDarkMode}
+      onPressBack={() => handleSelectNav(sharedStore.resolveStartupTab())}
       artworks={artworks}
       bookmarkedIds={bookmarkedIds}
       onToggleBookmark={handleToggleBookmark}
@@ -670,7 +762,7 @@ function App() {
               <WulfperlSkwirTabView
                 compact={true}
                 isDark={isDark}
-                onToggleTheme={() => isDark.update((v) => !v)}
+                onToggleTheme={handleToggleDarkMode}
               />
             </View>
           ) : (
@@ -716,7 +808,7 @@ function App() {
                 <View class="flex-row items-center gap-[8px]">
                   <View
                     role="button"
-                    onPress={() => isDark.update((v) => !v)}
+                    onPress={handleToggleDarkMode}
                     class="h-[34px] px-[11px] rounded-full items-center justify-center"
                     style={{ backgroundColor: surfaceHigh() }}
                   >
@@ -731,7 +823,7 @@ function App() {
                     role="button"
                     testID="mobile-search-btn"
                     accessibilityLabel="搜索"
-                    onPress={() => selectedNav.set("search")}
+                    onPress={() => handleSelectNav("search")}
                     class="w-[34px] h-[34px] rounded-full items-center justify-center"
                     style={{ backgroundColor: surfaceHigh() }}
                   >
@@ -760,7 +852,7 @@ function App() {
                             width={168}
                             height={88}
                             isDark={isDark}
-                            onPress={() => handleSelectNav("ranking")}
+                            onPress={() => handleSelectNav("search")}
                           />
                         ))}
                       </View>
@@ -808,12 +900,12 @@ function App() {
 
           {selectedNav() !== "search" ? (
             <VenireEnergyFloatingDock
-              destinations={MOBILE_DOCK_TABS}
+              destinations={mobileDockTabs()}
               activeId={selectedNav}
               onSelect={handleSelectNav}
               isDark={isDark}
-              workspaceShort={() => activeWorkspace().iconText}
-              workspaceAccent={() => activeWorkspace().accentColor}
+              workspaceShort={() => activeWorkspace().icon}
+              workspaceAccent={() => activeWorkspace().accentColorHex}
               onPressWorkspace={() => switcherOpen.update((v) => !v)}
               bottomInset={20}
             />
@@ -824,25 +916,27 @@ function App() {
         <View class="flex-1 flex-row">
           {selectedNav() === "search" ? (
             <PtiloExpressiveSlimRail
+              destinations={desktopDestinations()}
+              workspaceIcon={() => activeWorkspace().icon}
               selectedId={selectedNav}
               onSelect={handleSelectNav}
               isDark={isDark}
-              onToggleTheme={() => isDark.update((v) => !v)}
+              onToggleTheme={handleToggleDarkMode}
               onOpenWorkspaceSwitcher={() => switcherOpen.update((v) => !v)}
             />
           ) : (
             <View class="flex-col h-full">
               <View class="flex-1">
                 <VenireSidebar
-                  destinations={DESTINATIONS}
+                  destinations={desktopDestinations()}
                   selectedId={selectedNav}
                   onSelect={handleSelectNav}
-                  workspaces={SIDEBAR_WORKSPACES}
+                  workspaces={sidebarWorkspaces()}
                   activeWorkspaceId={activeWorkspaceId}
-                  onSelectWorkspace={(id) => activeWorkspaceId.set(id)}
+                  onSelectWorkspace={handleSwitchWorkspace}
                   onManageWorkspaces={() => switcherOpen.update((v) => !v)}
                   expanded={sidebarExpanded}
-                  onToggleExpand={() => sidebarExpanded.update((v) => !v)}
+                  onToggleExpand={handleToggleSidebarExpanded}
                   isDark={isDark}
                 />
               </View>
@@ -859,7 +953,7 @@ function App() {
                     const first = artworks()[0];
                     if (first) openDetail(first.id);
                   } else if (id === "special:search") {
-                    selectedNav.set("search");
+                    handleSelectNav("search");
                   }
                 }}
                 onDismissWorkspace={(id) =>
@@ -879,7 +973,7 @@ function App() {
               <WulfperlSkwirTabView
                 compact={false}
                 isDark={isDark}
-                onToggleTheme={() => isDark.update((v) => !v)}
+                onToggleTheme={handleToggleDarkMode}
               />
             ) : (
               <View class="flex-1 flex-col overflow-hidden">
@@ -890,7 +984,9 @@ function App() {
                       ? "search"
                       : selectedTab() === "ranking"
                         ? "leaderboard"
-                        : "apps"
+                        : selectedTab() === "recommend"
+                          ? "sparkle"
+                          : "apps"
                   }
                   badgeFamily={() =>
                     selectedNav() === "search" || selectedTab() === "ranking"
@@ -898,14 +994,10 @@ function App() {
                       : "blue"
                   }
                   isDark={isDark}
-                  tabs={TOP_TABS}
+                  tabs={topTabs()}
                   selectedTab={selectedTab}
-                  onSelectTab={(t) => {
-                    selectedTab.set(t);
-                    selectedNav.set(t);
-                    loadFeed(t);
-                  }}
-                  actions={actions}
+                  onSelectTab={(t) => handleSelectNav(t)}
+                  actions={actions()}
                 />
 
                 <Scroll class="flex-1">
@@ -935,12 +1027,8 @@ function App() {
                       <View
                         role="button"
                         onPress={() => {
-                          const nav = selectedNav();
-                          loadFeed(
-                            nav === "recommend" || nav === "ranking" || nav === "library"
-                              ? nav
-                              : "discover",
-                          );
+                          const feedKey = toFeedTabKey(selectedNav()) ?? "recommend";
+                          loadFeed(feedKey, { refresh: true });
                         }}
                         class="h-[26px] px-[10px] rounded-full items-center justify-center"
                         style={{ backgroundColor: surfaceHigh() }}
@@ -969,7 +1057,7 @@ function App() {
                             previews={tag.previews}
                             accentFamily={tag.family}
                             isDark={isDark}
-                            onPress={() => selectedNav.set("search")}
+                            onPress={() => handleSelectNav("search")}
                           />
                         ))}
                       </View>
@@ -992,7 +1080,10 @@ function App() {
                           </Text>
                         ) : null}
                       </View>
-                      <View class="flex-row flex-wrap gap-[12px]">
+                      <View
+                        class="flex-row flex-wrap"
+                        style={{ gap: sharedStore.cardGridSpacingDp() }}
+                      >
                         {artworks().map((art) => (
                           <PtiloOverlayArtworkCard
                             artwork={art}
@@ -1014,7 +1105,7 @@ function App() {
 
       {/* Workspace Switcher Anchored Popover (shared Desktop & Mobile) */}
       <VenireWorkspaceSwitcherPopover
-        workspaces={POPOVER_WORKSPACES}
+        workspaces={popoverWorkspaces()}
         activeWorkspaceId={activeWorkspaceId}
         isDark={isDark}
         open={switcherOpen}
@@ -1022,10 +1113,7 @@ function App() {
         anchorLeft={isCompact() ? 14 : 16}
         anchorTop={isCompact() ? 420 : 56}
         showScrim={true}
-        onSelectWorkspace={(id) => {
-          activeWorkspaceId.set(id);
-          switcherOpen.set(false);
-        }}
+        onSelectWorkspace={handleSwitchWorkspace}
         onDismiss={() => switcherOpen.set(false)}
       />
     </View>
