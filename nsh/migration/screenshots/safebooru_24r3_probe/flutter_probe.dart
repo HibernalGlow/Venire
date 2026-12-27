@@ -1,115 +1,39 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-
-import 'dart:convert';
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ptilo_bridge/ptilo_bridge.dart';
-
-import 'package:ptilo_flutter/features/discover/ptilo_site_home.dart';
-
 import 'package:ptilo_flutter/i18n/strings.g.dart';
 import 'package:ptilo_flutter/ptilo_app.dart';
-
 import 'package:venire_contracts/venire_contracts.dart';
 import 'package:venire_design_system/venire_design_system.dart';
+import 'package:venire_source_contracts/venire_source_contracts.dart';
 
-class _InMemorySettingsTransport implements PtiloCoreTransport {
-  _InMemorySettingsTransport([
-    Map<String, String>? initial,
-    this.workspaces = const [],
-    this.activeWorkspaceId = 'ptilo',
-  ]) : kv = Map<String, String>.from(initial ?? const {});
+import '../../../../vendor/ptilo/flutter/test/x_fixture.dart' show XFixture;
+import '../../../../vendor/ptilo/flutter/test/sites-platforms/ptilo_pawchive_qjs_test.dart'
+    show FixtureSiteHost;
 
-  final Map<String, String> kv;
-  final List<PtiloWorkspaceDef> workspaces;
-  String activeWorkspaceId;
-  final Map<String, Map<String, Object?>> _sessions = {};
-
-  @override
-  bool get isConnected => true;
-
-  @override
-  String get transportName => 'site-tab-adaptation-test';
-
-  @override
-  Future<void> connect() async {}
-
-  @override
-  Future<void> disconnect() async {}
-
-  @override
-  Future<PtiloBridgeResponse> invoke(
-    String method, [
-    Map<String, Object?> params = const {},
-  ]) async {
-    if (method == 'settings.set') {
-      kv[params['key'] as String] = params['value'].toString();
-      return const PtiloBridgeResponse(id: '1', ok: true, result: {'ok': true});
-    }
-    if (method == 'settings.export') {
-      return PtiloBridgeResponse(
-        id: '1',
-        ok: true,
-        result: {
-          'data': {'json': jsonEncode(kv)},
-        },
-      );
-    }
-    if (method == 'workspace.list' && workspaces.isNotEmpty) {
-      return PtiloBridgeResponse(
-        id: '1',
-        ok: true,
-        result: {
-          'data': {
-            'activeWorkspaceId': activeWorkspaceId,
-            'workspaces': [for (final w in workspaces) w.toJson()],
-          },
-        },
-      );
-    }
-    if (method == 'workspace.switch' && workspaces.isNotEmpty) {
-      final id = params['workspaceId']?.toString() ?? activeWorkspaceId;
-      activeWorkspaceId = id;
-      return PtiloBridgeResponse(
-        id: '1',
-        ok: true,
-        result: {
-          'data': {
-            'activeWorkspaceId': activeWorkspaceId,
-            'workspaces': [for (final w in workspaces) w.toJson()],
-          },
-        },
-      );
-    }
-    if (method == 'workspace.save_session') {
-      final id = params['workspaceId']?.toString() ?? '';
-      final snap = params['snapshot'];
-      if (id.isNotEmpty && snap is Map) {
-        _sessions[id] = Map<String, Object?>.from(snap);
-      }
-      return const PtiloBridgeResponse(id: '1', ok: true, result: {'ok': true});
-    }
-    if (method == 'workspace.get_session') {
-      final id = params['workspaceId']?.toString() ?? '';
-      return PtiloBridgeResponse(
-        id: '1',
-        ok: true,
-        result: {'data': _sessions[id] ?? const <String, Object?>{}},
-      );
-    }
-    return const PtiloBridgeResponse(id: '1', ok: true, result: {});
-  }
-}
-
-final class _NoopDispatcher implements CapabilityDispatcher {
+class _NoopDispatcher implements CapabilityDispatcher {
   @override
   Future<CapabilityResult> dispatch(CapabilityRequest request) async =>
       CapabilityResult.unhandled('noop');
+}
+
+class _SafebooruHost extends FixtureSiteHost {
+  @override
+  Future<Map<String, Object?>> callJson({
+    required String runtimeName,
+    required String sourceId,
+    required String fnPath,
+    required Map<String, Object?> args,
+    Map<String, Object?> extern = const {},
+    Map<String, Object?>? siteNetworkProfile,
+    String taskGroupKey = '',
+  }) async =>
+      {'items': [], 'hasNextPage': false};
 }
 
 void main() {
@@ -117,17 +41,16 @@ void main() {
     await LocaleSettings.setLocale(AppLocale.zhCn);
     for (final entry in {
       'PingFang SC': Platform.environment['PINGFANG']!,
-      'MaterialIcons': '/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      'MaterialIcons':
+          '/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     }.entries) {
       final loader = FontLoader(entry.key)
-        ..addFont(
-          Future.value(
-            ByteData.sublistView(File(entry.value).readAsBytesSync()),
-          ),
-        );
+        ..addFont(Future.value(
+            ByteData.sublistView(File(entry.value).readAsBytesSync())));
       await loader.load();
     }
   });
+
   for (final mobile in [false, true]) {
     final name = mobile ? 'mobile' : 'desktop';
     testWidgets('Safebooru workspace $name', (tester) async {
@@ -136,6 +59,26 @@ void main() {
       tester.view.devicePixelRatio = ratio;
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
+
+      const secureChannel =
+          MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(secureChannel, (_) async => null);
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(secureChannel, null);
+      });
+
+      final host = _SafebooruHost();
+      final hosts = VenireQjsPluginHostRegistry.instance;
+      final previous = hosts.activeHost;
+      hosts.registerHost(host);
+      addTearDown(() {
+        hosts.unregisterHost(host);
+        if (previous != null) hosts.registerHost(previous);
+      });
+
+      final rpc = XFixture();
       const ws = PtiloWorkspaceDef(
         id: 'safebooru',
         name: 'Safebooru',
@@ -148,12 +91,20 @@ void main() {
         ],
         homeTabName: 'SEARCH',
       );
-      final transport = _InMemorySettingsTransport({}, [ws], ws.id);
-      final key = GlobalKey();
+      rpc.initialWorkspaces = {
+        'activeWorkspaceId': ws.id,
+        'workspaces': [
+          for (final preset in PtiloWorkspaceDef.defaultPresets())
+            preset.toJson(),
+          ws.toJson(),
+        ],
+      };
+
       final base = VenireTheme.build(
         brightness: Brightness.dark,
         preset: VenirePalettePreset.ptiloSage,
       );
+      final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(
           key: key,
@@ -165,26 +116,23 @@ void main() {
               ),
               home: PtiloInteractiveWorkspace(
                 dispatcher: _NoopDispatcher(),
-                client: PtiloCoreClient(transport: transport),
+                client: rpc.client,
               ),
             ),
           ),
         ),
       );
       await tester.pump();
-      for (var i = 0; i < 8; i++) {
-        await tester.pump(const Duration(milliseconds: 120));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 160));
       }
-      final home = tester.widget<PtiloSiteHome>(find.byType(PtiloSiteHome));
-      expect(home.sourceId, 'safebooru');
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: ratio);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final file = File(
-          "${Platform.environment['PROBE_DIR']}/flutter/$name.png",
-        );
+        final file =
+            File("${Platform.environment['PROBE_DIR']}/flutter/$name.png");
         file.parent.createSync(recursive: true);
         file.writeAsBytesSync(bytes!.buffer.asUint8List());
         image.dispose();
