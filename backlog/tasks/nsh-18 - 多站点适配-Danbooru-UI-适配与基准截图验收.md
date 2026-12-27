@@ -1,9 +1,9 @@
 ---
 id: NSH-18
 title: '[多站点适配] Danbooru UI 适配与 Flutter 基准截图验收'
-status: To Do
+status: In Progress
 assignee:
-  - '@unassigned'
+  - '@multi-site-danbooru'
 created_date: '2026-12-27T14:35:00Z'
 labels:
   - multi-site
@@ -17,6 +17,7 @@ dependencies:
   - NSH-14
 references:
   - nsh/migration/screenshots/flutter_latest/danbooru/
+  - nsh/migration/docs/sites/danbooru_ui_audit.md
   - vendor/ptilo/flutter/lib/shell/ptilo_site_archetype.dart
   - vendor/ptilo/flutter/lib/shell/ptilo_direct_site_catalog.dart
   - vendor/ptilo/flutter/lib/site_icons/danbooru.svg
@@ -25,6 +26,8 @@ ordinal: 18000
 workflow_history:
   - at: '2026-12-27T14:35:00Z'
     status: To Do
+  - at: '2026-12-27T15:42:00Z'
+    status: In Progress
 ---
 
 ## Description
