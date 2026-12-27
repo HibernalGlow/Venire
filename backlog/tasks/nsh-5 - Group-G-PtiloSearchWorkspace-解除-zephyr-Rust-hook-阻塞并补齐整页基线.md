@@ -1,59 +1,55 @@
 ---
 id: NSH-5
-title: '[Group G] PtiloSearchWorkspace 解除 zephyr Rust hook 阻塞并补齐整页基线'
-status: In Progress
+title: '[Group G] PtiloSearchWorkspace 对齐最新实机图重构（看板/筛选/本地榜/图源可见性/分栏）'
+status: To Do
 assignee:
   - '@group-g'
 created_date: '2026-12-27T13:14:56Z'
 labels:
   - group-g
-  - real-baseline-compared
+  - search
+  - latest-baseline
 milestone: m-0
 dependencies: []
 references:
+  - nsh/migration/screenshots/flutter_latest/ptilo/desktop/tab-search.png
+  - nsh/migration/screenshots/flutter_latest/ptilo/desktop/search-edit.png
+  - nsh/migration/screenshots/flutter_latest/ptilo/desktop/search-filter.png
+  - nsh/migration/screenshots/flutter_latest/ptilo/desktop/search-local.png
+  - nsh/migration/screenshots/flutter_latest/ptilo/desktop/search-visibility.png
+  - nsh/migration/screenshots/flutter_latest/ptilo/mobile/tab-search.png
+  - nsh/workbench/PtiloSearchBoardView.tsx
   - nsh/packages/venire-ui/src/components/search_workspace/
-  - nsh/workbench/SearchWorkspaceShowcase.tsx
-  - nsh/migration/screenshots/group_g_search_real/
-priority: medium
+priority: high
 ordinal: 5000
 workflow_history:
   - at: '2026-12-27T13:14:56Z'
     status: To Do
-  - at: '2026-12-27T14:04:00Z'
-    status: In Progress
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-来源：ptilo_batch1_ledger.md（ENERGY_VERIFIED）。Energy halo 已通过，但完整 ptilo_search_*.dart 整页基线被 zephyr Rust hook 阻塞。
+原有搜索页实现仍偏向旧版复刻，且旧任务卡在 `zephyr` Rust hook 采集上。现已具备完整最新实机图基线（`nsh/migration/screenshots/flutter_latest/ptilo/{desktop,mobile}/`），直接以最新实机图与对应 Dart 源码为唯一验收标准，将 `PtiloSearchBoardView` / `search_workspace` 升级对齐最新版：
+
+1. **搜索小组件看板（`tab-search.png` / `mobile/tab-search.png`）**：
+   - 顶栏：左侧 `搜索` 标题 + 搜索/本地榜双段切换胶囊；右侧翻译切换、用户、筛选、视图、更多 Connected Action Group；次行 `图源` + `Pixiv ▾` + 媒体胶囊（`全部 / 插画 / 漫画 / 动图 / 小说`）。
+   - 看板区：`搜索小组件看板` + `定制布局`；顶部橄榄绿大卡含模式下拉（`智能 ▾`）+ 搜索输入框 + 浅绿 `搜索` 按钮 + 下方 `作品 / 画师 / 小说` 切换；下方双栏（左：按 `角色 / 设计 / 通用` 分类的搜索预设胶囊含篇数与更多菜单，支持 `Pixiv ▾ / 分类中 / 时间线`；右：青绿色 `搜索历史与置顶` 卡片，含 `N 置顶` 徽章、`分类中 / 时间线 / 显隐 / 清空`、绿色高亮置顶项与分类历史胶囊）。
+   - 桌面右侧常驻可拖拽分栏详情面板（空态：`尚未选择作品` + `拖拽边缘调宽 · 轻点握把收起`）。
+2. **看板编辑模式（`search-edit.png`）**：
+   - 顶部切换为 `恢复默认` + `完成编辑`；每个小组件（`搜索与筛选 4×2`、`搜索预设 2×1`、`搜索历史与置顶 2×1`）显示悬浮编辑条（`外观`、`↑↓`、网格尺寸切换）。
+3. **双列搜索筛选弹窗（`search-filter.png`）**：
+   - 标题 `搜索筛选` + `已开 N 项` 徽章；左列：`排序方式`（含按日期筛选时的绿色提示卡片）、`users入り 热度门槛` + `收藏数区间`、`投稿时间`（含可视化选择与起止日期）；右列：`画幅与清晰度`、`作品类别`、`内容分级与 AI`、`过滤已收藏作品` / `屏蔽疑似违规作品` 开关；底部：`最终检索词` 实时预览条 + `关闭` / `应用并搜索`。
+4. **本地热度榜模式（`search-local.png`）**：
+   - 顶部预设选择器（`标签名 · 图源 · N 篇 ▾`）+ 浅绿 `立即更新` 按钮 + 更多按钮；次行 `榜内搜索` + `收藏↓` + `全部时间` + 筛选；主体 `#1` 英雄大卡（含底部 4 键操作条：收藏/下载/AI/热度）+ 下方多列编号卡片，联动右侧分栏详情。
+5. **图源搜索入口与历史可见性弹窗（`search-visibility.png`）**：
+   - 覆盖 `pixiv`、`all_prisma`、`pawchive`、`kemono`、`coomer`、`danbooru`、`gelbooru`、`e621` 的三态分段控制（`自动跟随工作空间` / `强制显示` / `强制隐藏`）。
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 绕过或注入 zephyr Rust hook 以采集真实整页基线（已采用实机 `flutter_latest/ptilo/{desktop,mobile}/tab-search.png` 解除阻塞，无需触发 zephyr Rust hook，并裁剪出 5 份子区域基线至 `nsh/migration/screenshots/group_g_search_real/flutter/`）
-- [ ] #2 整页 4-Panel Match(<=12px) >= 95%（已完成首次真实整页对比：Desktop `56.5%` / `MAE=17.36`，Mobile `68.8%` / `MAE=17.65`，已定位主因为右侧详情面板宽度差异与演示数据差异；且沙箱无 Zeron CLI 权限无法重跑 NSH 无头截图）
+- [ ] #1 对齐 `tab-search.png`（桌面/移动）与 `search-edit.png` 完成搜索小组件看板、编辑模式与右侧可拖拽分栏
+- [ ] #2 对齐 `search-filter.png` 与 `search-visibility.png` 补齐双列筛选弹窗与 8 图源三态可见性配置弹窗
+- [ ] #3 对齐 `search-local.png` 完成本地热度榜子模式（预设条、工具栏、`#1` 英雄卡与多列榜卡）
+- [ ] #4 基于 `flutter_latest/ptilo/{desktop,mobile}/` 实机基线完成 4-Panel 对比且 `Match(<=12px) >= 95%`
 <!-- AC:END -->
-
-## Implementation Notes
-
-<!-- SECTION:NOTES:BEGIN -->
-### 2026-12-27 真实整页基线解除阻塞与源码 1:1 对齐修复
-1. **解除 `zephyr` Rust hook 阻塞**：直接使用实机采集的真实基线截图（`ptiloSage` Expressive Dark，无 mock、无 tofu 图标）：
-   - 桌面端：`nsh/migration/screenshots/flutter_latest/ptilo/desktop/tab-search.png`（`1920×1209`）
-   - 移动端：`nsh/migration/screenshots/flutter_latest/ptilo/mobile/tab-search.png`（`585×1209`）
-   - 已裁剪 5 份子区域基线至 `nsh/migration/screenshots/group_g_search_real/flutter/`：`real_search_scope_strip.png` (`750×70`), `real_search_super_board.png` (`1150×216`), `real_search_bar_crop.png` (`1110×98`), `real_search_workspace_left.png` (`1172×1209`), `real_search_mobile_bar.png` (`565×230`)。
-2. **首次真实整页 4-Panel 实测（`compare_parity.py`）**：
-   - `compare_desktop_full.png`：`MAE=17.36`, **`Match(<=12)=56.5%`**
-   - `compare_mobile_full.png`：`MAE=17.65`, **`Match(<=12)=68.8%`**
-   - 主因（经视觉检查 4-Panel Diff 图定位）：
-     - 桌面端右侧详情栏宽度差异（实机约 `580px` vs NSH 演示页约 `417px`），导致整个 `搜索小组件看板` 与 `搜索历史与置顶` 青色卡片向右偏移约 `160px`，贡献最大片品红差异块；
-     - 实机 Flutter `tab-search.png` 自身存在占位符 `TextField` 文本垂直偏下的布局瑕疵（NSH 保持垂直居中，未逆向复制 Bug）；
-     - 演示数据差异（实机含真实 `~/.freya/` 历史标签，NSH `assembled_demo` 为示例数据）。
-3. **已完成的 Dart 源码 1:1 对齐修复（`PtiloSearchBar.tsx`）**：
-   - `prefixIcon` 容器与图标：`width: 34 / icon: 18` -> `width: 41, marginLeft: 6, paddingLeft: 12 / icon: 20`（对齐 `ptilo_search_bar_and_controls.dart` L648 & L718-731）；
-   - 提交按钮字号与紧凑内边距：`text-[13px]` -> `text-[14px]`（对齐 Dart `labelLarge w600`），`paddingLeft/Right: compact ? 14 : 16`；
-   - 芯片托盘顶部间距：`pt-[10px]` -> `pt-[8px]`（对齐 Dart L911 `SizedBox(height: 8)`）。
-4. **环境阻塞（保持 `In Progress`）**：
-   - 当前沙箱内执行 `/Users/glow/.local/zeron-cli/zeron` 返回 `Operation not permitted`，无法重跑 `SearchWorkspaceShowcase.test.tsx` 与 NSH 无头截图复测修复后的得分。
-<!-- SECTION:NOTES:END -->
