@@ -10,6 +10,7 @@
  */
 
 import { mount, Scroll, signal, Text, View } from "nsh";
+import { platform } from "os";
 import {
   VenireSidebarWorkspaceBubbles,
   VenireWorkspaceSwitcherPopover,
@@ -156,16 +157,18 @@ function toDetailData(art: PtiloOverlayArtworkData): PtiloArtworkDetailData {
       "清晨五点的玻璃温室里，雾气沿着铁艺拱门缓缓散开。点击底部缩略图切换分页，或轻触标签筛选。",
     pageColors: ["#3E513B", "#2C4E5A", "#4A5B2A"],
     tags: (() => {
-      const base = (art.tags ?? []).map((t) => ({
+      const base: Array<{
+        label: string;
+        tone: "favorite" | "accent" | "normal" | "blocked";
+      }> = (art.tags ?? []).map((t) => ({
         label: t.name,
-        tone: (t.kind === "favorite" ? "favorite" : "normal") as "favorite" | "normal",
+        tone: t.kind === "favorite" ? "favorite" : "normal",
       }));
-      const seen = new Set(base.map((t) => t.label));
-      if (!seen.has("明日方舟")) {
-        base.push({ label: "明日方舟", tone: "normal" });
+      const idx = base.findIndex((t) => t.label === "明日方舟");
+      if (idx >= 0) {
+        base[idx] = { label: "明日方舟", tone: "accent" };
       } else {
-        const idx = base.findIndex((t) => t.label === "明日方舟");
-        if (idx >= 0) base[idx] = { label: "明日方舟", tone: "normal" };
+        base.push({ label: "明日方舟", tone: "accent" });
       }
       base.push({ label: "AI屏蔽", tone: "blocked" });
       return base;
@@ -178,8 +181,9 @@ function toDetailData(art: PtiloOverlayArtworkData): PtiloArtworkDetailData {
 }
 
 function App() {
-  // Default 390 keeps initial paint crisp on phones before first onLayout callback
-  const viewportWidth = signal(390);
+  // Use native OS to pick initial viewport before first onLayout callback
+  const isMobileOs = platform() === "ios" || platform() === "android";
+  const viewportWidth = signal(isMobileOs ? 390 : 1180);
   const isCompact = () => viewportWidth() < 760;
 
   const isDark = signal(true);
@@ -255,8 +259,8 @@ function App() {
       class="flex-1 relative"
       style={{ backgroundColor: bg() }}
       onLayout={(e) => {
-        if (e.bounds.width > 0 && Math.abs(e.bounds.width - viewportWidth()) > 4) {
-          viewportWidth.set(e.bounds.width);
+        if (e.bounds.size.width > 0 && Math.abs(e.bounds.size.width - viewportWidth()) > 4) {
+          viewportWidth.set(e.bounds.size.width);
         }
       }}
     >
@@ -349,7 +353,7 @@ function App() {
 
           {/* Scrollable Mobile Content Feed */}
           <Scroll class="flex-1">
-            <View class="px-[14px] pt-[14px] pb-[106px] gap-[18px]">
+            <View class="px-[14px] pt-[20px] pb-[106px] gap-[18px]">
               {/* Horizontal Trending Tags */}
               <View class="gap-[10px]">
                 <Text
