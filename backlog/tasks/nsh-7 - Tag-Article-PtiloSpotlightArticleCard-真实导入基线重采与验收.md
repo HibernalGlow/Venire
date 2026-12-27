@@ -28,6 +28,12 @@ workflow_history:
 来源：ptilo_batch1_ledger.md（NEEDS_REAL_BASELINE）。手写基线测试已删除，NSH 测试零警告，等待真实导入基线验收。
 <!-- SECTION:DESCRIPTION:END -->
 
+## Progress Notes
+
+- 2026-12-27: 已完成 `PtiloSpotlightArticleCard.tsx` 与真实 Dart 源码（`vendor/ptilo/flutter/lib/features/discover/ptilo_feed_tag_and_article_cards.dart`、`ptilo_feed_cards.dart` `_CornerBadge`、`bridges/ptilo_bridge/lib/src/ptilo_content_models.dart`）逐行核对。
+- 已修复 `_CornerBadge` 偏差：`paddingHorizontal` `8->7`、`paddingVertical` `3->2.5`、`borderRadius` `999->8`（与 Dart `BorderRadius.circular(8)` 一致）。
+- 当前沙盒未授权访问 `~/.local/zeron-cli`、`~/.pub-cache`、`/Volumes/BOX/rossi-target` 及 `nsh` 命令，已写 handoff 至 `nsh/migration/handoffs/20261227-2158_group-tag-article-to-coordinator_nsh7-corner-badge-fix-and-baseline-blocker.md`，保持 `In Progress` 待在有权限环境补采真实基线与重跑 4-Panel 对比。
+
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 采集真实导入 Dart 基线并生成 4-Panel 对比图
