@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "skwirnativeprobe-native",
+      "version": "0.1.0",
+      "path": "ext/skwirnativeprobe-native",
+      "module": "skwirnativeprobe-native"
+    }
+  ]
+}
