@@ -1,7 +1,7 @@
 ---
 id: NSH-7
 title: '[Tag & Article] PtiloSpotlightArticleCard 真实导入基线重采与验收'
-status: To Do
+status: In Progress
 assignee:
   - '@group-tag-article'
 created_date: '2026-12-27T13:14:57Z'
@@ -18,6 +18,8 @@ ordinal: 7000
 workflow_history:
   - at: '2026-12-27T13:14:57Z'
     status: To Do
+  - at: '2026-12-27T13:48:00Z'
+    status: In Progress
 ---
 
 ## Description
