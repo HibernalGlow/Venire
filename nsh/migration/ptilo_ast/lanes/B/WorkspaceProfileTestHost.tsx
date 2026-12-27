@@ -62,7 +62,7 @@ function WorkspaceProfileTestHost() {
   const muted = signal(false);
   const canOpenArtist = signal(true);
   const holdBatch = signal(false);
-  const resolveBatch = signal<(() => void) | null>(null);
+  let resolveBatch: (() => void) | null = null;
   const workLog = signal("");
   const handoffLog = signal("");
   const batchCount = signal(0);
@@ -94,8 +94,8 @@ function WorkspaceProfileTestHost() {
           <Text style={{ color: scheme().onSurface }}>holdBatch</Text>
         </View>
         <View role="button" testID="resolve_batch" onPress={() => {
-          const fn = resolveBatch();
-          resolveBatch.set(null);
+          const fn = resolveBatch;
+          resolveBatch = null;
           fn?.();
         }}>
           <Text style={{ color: scheme().onSurface }}>resolveBatch</Text>
@@ -116,7 +116,9 @@ function WorkspaceProfileTestHost() {
         onBatchDownload={async () => {
           batchCount.set(batchCount() + 1);
           if (holdBatch()) {
-            await new Promise<void>((r) => resolveBatch.set(() => r));
+            await new Promise<void>((r) => {
+              resolveBatch = r;
+            });
           }
         }}
         onRefreshRemote={async () => {
