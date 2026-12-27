@@ -1,3 +1,7 @@
+---
+id: doc-11
+title: "spec: reactive-action-glow"
+---
 # reactive-action-glow Specification
 
 ## Purpose

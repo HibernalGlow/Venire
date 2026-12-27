@@ -1,3 +1,7 @@
+---
+id: doc-9
+title: "spec: ptilo-bookmark-similarity"
+---
 # Ptilo 收藏查重
 
 ## Purpose

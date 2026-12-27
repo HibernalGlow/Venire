@@ -1,3 +1,7 @@
+---
+id: doc-12
+title: "spec: shared-data"
+---
 # shared-data Specification
 
 ## Purpose

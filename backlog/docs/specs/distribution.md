@@ -1,3 +1,7 @@
+---
+id: doc-4
+title: "spec: distribution"
+---
 # distribution Specification
 
 ## Purpose

@@ -1,3 +1,7 @@
+---
+id: doc-5
+title: "spec: module-integration"
+---
 # module-integration Specification
 
 ## Purpose

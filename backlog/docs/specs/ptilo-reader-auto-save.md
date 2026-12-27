@@ -1,3 +1,7 @@
+---
+id: doc-10
+title: "spec: ptilo-reader-auto-save"
+---
 # ptilo-reader-auto-save Specification
 
 ## Purpose

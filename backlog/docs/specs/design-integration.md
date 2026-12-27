@@ -1,3 +1,7 @@
+---
+id: doc-3
+title: "spec: design-integration"
+---
 # design-integration Specification
 
 ## Purpose

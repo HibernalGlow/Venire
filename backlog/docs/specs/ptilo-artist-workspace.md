@@ -1,3 +1,7 @@
+---
+id: doc-8
+title: "spec: ptilo-artist-workspace"
+---
 # ptilo-artist-workspace Specification
 
 ## Purpose

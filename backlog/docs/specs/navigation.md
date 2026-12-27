@@ -1,3 +1,7 @@
+---
+id: doc-7
+title: "spec: navigation"
+---
 # navigation Specification
 
 ## Purpose

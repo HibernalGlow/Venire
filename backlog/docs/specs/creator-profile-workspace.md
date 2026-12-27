@@ -1,3 +1,7 @@
+---
+id: doc-2
+title: "spec: creator-profile-workspace"
+---
 # creator-profile-workspace Specification
 
 ## Purpose

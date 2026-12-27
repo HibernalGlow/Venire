@@ -1,3 +1,7 @@
+---
+id: doc-6
+title: "spec: motion-tier-system"
+---
 # motion-tier-system Specification
 
 ## Purpose

@@ -1,3 +1,7 @@
+---
+id: doc-1
+title: "spec: backend-contracts"
+---
 # backend-contracts Specification
 
 ## Purpose
