@@ -30,6 +30,18 @@ import {
 } from "../../../../packages/venire-ui/src/components/downloads/PtiloDownloadHistoryAdapter";
 import { PtiloSaveWhileReadingSettingsSectionAdapter } from "../../../../packages/venire-ui/src/components/downloads/PtiloSaveWhileReadingAdapter";
 import {
+  PtiloDownloadNomediaEntryTileAdapter,
+  PtiloDownloadRootEntryTileAdapter,
+  PtiloDownloadSelectableOptionTileAdapter,
+  type FreyaDownloadRootEntry,
+  type FreyaNomediaEntry,
+} from "../../../../packages/venire-ui/src/components/downloads/PtiloDownloadStorageTilesAdapter";
+import {
+  DEFAULT_DOWNLOAD_AUTOMATION_CONFIG,
+  PtiloDownloadAutomationSettingsSectionAdapter,
+  type PtiloDownloadAutomationConfig,
+} from "../../../../packages/venire-ui/src/components/downloads/PtiloDownloadAutomationAdapter";
+import {
   PtiloQuickReviewControlDialAdapter,
   PtiloQuickReviewHeaderAdapter,
   PtiloQuickReviewStartCardAdapter,
@@ -223,7 +235,7 @@ function App() {
   const isDark = () => colorScheme() === "dark";
   const scheme = () => getDownloadScheme(isDark());
 
-  const activeSection = signal<"downloads" | "history" | "quick_review" | "web_media" | "gesture">("downloads");
+  const activeSection = signal<"downloads" | "history" | "storage" | "quick_review" | "web_media" | "gesture">("downloads");
   const filterIdx = signal(0);
   const grouping = signal<PtiloDownloadGrouping>("none");
   const lastEvent = signal("none");
@@ -248,6 +260,33 @@ function App() {
   const gestureArtwork = signal<PtiloGestureArtworkRef | null>(null);
   const gestureHudMsg = signal("");
   const thumbSimLocalErr = signal(false);
+  const storageMutating = signal(false);
+  const storageSelectedMode = signal<"default" | "saf">("default");
+  const storageRoots = signal<readonly FreyaDownloadRootEntry[]>([
+    {
+      rootId: "root-default",
+      label: "应用默认目录",
+      location: "/virtual/mock/downloads",
+      kind: "appDefault",
+      isActive: true,
+      permissionOk: true,
+    },
+    {
+      rootId: "root-saf-1",
+      label: "SD 卡图库",
+      location: "content://virtual.saf/tree/primary:Pictures",
+      kind: "androidSafTree",
+      isActive: false,
+      permissionOk: false,
+    },
+  ]);
+  const nomediaEntries = signal<readonly FreyaNomediaEntry[]>([
+    { id: "nm-1", label: "主下载目录", path: "/virtual/mock/downloads/.nomedia", hasNomedia: true, locked: false },
+    { id: "nm-locked", label: "系统受保护目录", path: "/virtual/mock/system/.nomedia", hasNomedia: false, locked: true },
+  ]);
+  const automationCfg = signal<PtiloDownloadAutomationConfig>({
+    ...DEFAULT_DOWNLOAD_AUTOMATION_CONFIG,
+  });
 
   const logEvent = (ev: string) => lastEvent.set(ev);
 
@@ -276,7 +315,7 @@ function App() {
     if (!handled) gestureHudMsg.set("unhandled");
   };
 
-  const tabBtn = (id: "downloads" | "history" | "quick_review" | "web_media" | "gesture", label: string) => (
+  const tabBtn = (id: "downloads" | "history" | "storage" | "quick_review" | "web_media" | "gesture", label: string) => (
     <View
       testID={`lane-g-tab-${id}`}
       role="button"
@@ -314,6 +353,7 @@ function App() {
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 6 }}>
         {tabBtn("downloads", "下载中心")}
         {tabBtn("history", "历史与边看边存")}
+        {tabBtn("storage", "存储与自动化")}
         {tabBtn("quick_review", "快速回顾")}
         {tabBtn("web_media", "网页媒体")}
         {tabBtn("gesture", "手势命令")}
@@ -674,6 +714,81 @@ function App() {
                   </View>
                 </View>
               </PtiloGestureCommandLayerAdapter>
+            </View>
+          </If>
+
+          <If when={() => activeSection() === "storage"}>
+            <View testID="lane-g-storage-panel" style={{ rowGap: 10 }}>
+              <View style={{ flexDirection: "row", columnGap: 8 }}>
+                <View
+                  testID="storage-toggle-mutating"
+                  role="button"
+                  onPress={() => storageMutating.update((v) => !v)}
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: scheme().surfaceContainerHigh }}
+                >
+                  <Text style={{ fontSize: 11, color: scheme().onSurface }}>
+                    {storageMutating() ? "状态: 变更中(禁用)" : "状态: 可操作"}
+                  </Text>
+                </View>
+              </View>
+
+              <PtiloDownloadSelectableOptionTileAdapter
+                testID="storage-opt-saf"
+                selected={() => storageSelectedMode() === "saf"}
+                icon="storage"
+                title="SAF 外部目录模式"
+                subtitle="通过系统授权读写指定目录（隔离模拟）"
+                disabled={storageMutating}
+                isDark={isDark}
+                onTap={() => {
+                  storageSelectedMode.set("saf");
+                  logEvent("storage:select:saf");
+                }}
+              />
+
+              {storageRoots().map((root) => (
+                <PtiloDownloadRootEntryTileAdapter
+                  root={() => root}
+                  mutating={storageMutating}
+                  isDark={isDark}
+                  onActivateRoot={(r) => {
+                    storageRoots.update((list) =>
+                      list.map((item) => ({ ...item, isActive: item.rootId === r.rootId })),
+                    );
+                    logEvent(`storage:activate:${r.rootId}`);
+                  }}
+                  onVerifySafHealth={(r) => {
+                    logEvent(`storage:verifySaf:${r.rootId}`);
+                  }}
+                />
+              ))}
+
+              {nomediaEntries().map((entry) => (
+                <PtiloDownloadNomediaEntryTileAdapter
+                  entry={() => entry}
+                  mutating={storageMutating}
+                  isDark={isDark}
+                  onToggleNomedia={(e) => {
+                    nomediaEntries.update((list) =>
+                      list.map((item) =>
+                        item.id === e.id ? { ...item, hasNomedia: !item.hasNomedia } : item,
+                      ),
+                    );
+                    logEvent(`storage:nomedia:${e.id}:${!e.hasNomedia}`);
+                  }}
+                />
+              ))}
+
+              <PtiloDownloadAutomationSettingsSectionAdapter
+                config={automationCfg}
+                isDark={isDark}
+                onChange={(next) => {
+                  automationCfg.set(next);
+                  logEvent(
+                    `automation:r=${next.maxRetries}:t=${next.trigger}:react=${next.autoReact}:${next.autoReactEmojiIds.join(",")}`,
+                  );
+                }}
+              />
             </View>
           </If>
         </View>

@@ -1,4 +1,10 @@
 import { expect, open, test } from "nsh/test";
+import { formatDownloadRootKindBadge } from "../../../../packages/venire-ui/src/components/downloads/PtiloDownloadStorageTilesAdapter";
+import {
+  DEFAULT_DOWNLOAD_AUTOMATION_CONFIG,
+  describePtiloDownloadAutomationSteps,
+  hasAnyDownloadPostAction,
+} from "../../../../packages/venire-ui/src/components/downloads/PtiloDownloadAutomationAdapter";
 import {
   clampDownloadProgress,
   formatDownloadHistoryTimestamp,
@@ -31,10 +37,7 @@ import {
   dispatchPtiloGestureAction,
 } from "../../../../packages/venire-ui/src/components/gesture/PtiloGestureCommandsAdapter";
 import {
-  emitLinearProgressRule,
-  emitPtiloDownloadThumbnailRule,
-  emitQuickReviewDialRule,
-  emitSaveWhileReadingRule,
+  LANE_G_RULE_DISPATCHERS,
   LANE_G_RULE_SAMPLES,
 } from "./rule_samples";
 
@@ -357,15 +360,9 @@ test("gesture command layer: 8 default bindings, active scopes, null vs active a
   expect(app.texts("id:lane-g-last-event").join("")).toBe("event:gesture:back");
 });
 
-test("standalone Lane G rule functions match all AST samples and reject non-matching kinds", () => {
-  const dispatchers = [
-    emitPtiloDownloadThumbnailRule,
-    emitSaveWhileReadingRule,
-    emitLinearProgressRule,
-    emitQuickReviewDialRule,
-  ];
+test("standalone Lane G rule functions match all 8 AST samples and reject non-matching kinds", () => {
   for (const { sample, expected } of LANE_G_RULE_SAMPLES) {
-    const matched = dispatchers.map((fn) => fn(sample)).filter((r) => r.matched);
+    const matched = LANE_G_RULE_DISPATCHERS.map((fn) => fn(sample)).filter((r) => r.matched);
     expect(matched.length).toBe(1);
     expect(matched[0]).toEqual(expected);
   }
@@ -376,7 +373,90 @@ test("standalone Lane G rule functions match all AST samples and reject non-matc
     kind: "UnknownWidget",
     args: {},
   };
-  for (const fn of dispatchers) {
+  for (const fn of LANE_G_RULE_DISPATCHERS) {
     expect(fn(unknown).matched).toBe(false);
   }
+});
+
+
+test("storage tiles & automation pure helpers: root kind badges, post-action guard, and step descriptions", () => {
+  expect(formatDownloadRootKindBadge("appDefault")).toBe("应用默认");
+  expect(formatDownloadRootKindBadge("androidSafTree")).toBe("SAF 目录");
+  expect(formatDownloadRootKindBadge("customDirectory")).toBe("自定义目录");
+
+  expect(hasAnyDownloadPostAction(DEFAULT_DOWNLOAD_AUTOMATION_CONFIG)).toBe(false);
+  expect(
+    hasAnyDownloadPostAction({
+      ...DEFAULT_DOWNLOAD_AUTOMATION_CONFIG,
+      autoReact: true,
+      autoReactEmojiIds: [],
+    }),
+  ).toBe(false);
+  expect(
+    hasAnyDownloadPostAction({
+      ...DEFAULT_DOWNLOAD_AUTOMATION_CONFIG,
+      autoReact: true,
+      autoReactEmojiIds: ["heart"],
+    }),
+  ).toBe(true);
+
+  expect(
+    describePtiloDownloadAutomationSteps({
+      ...DEFAULT_DOWNLOAD_AUTOMATION_CONFIG,
+      autoBookmark: true,
+      autoKeep: true,
+      autoReact: true,
+      autoReactEmojiIds: ["heart", "custom_id"],
+      autoWatchLater: true,
+    }),
+  ).toEqual([
+    "自动收藏作品",
+    "自动加入留存",
+    "自动打 Emoji (❤️ custom_id)",
+    "自动加入稍后再看",
+  ]);
+});
+
+test("storage tiles & automation UI: SAF verify, permission-lost, locked nomedia, mutating guard, conditional trigger & emoji picker", async () => {
+  const app = await open("./App.tsx", desktopOptions);
+  await app.press("id:lane-g-tab-storage");
+  await app.waitFor("后台下载调度与自动联动");
+
+  // Permission-lost badge & SAF verify callback
+  expect(app.texts("id:root-perm-lost-root-saf-1").join("")).toBe("权限失效");
+  await app.press("id:verify-saf-root-saf-1");
+  expect(app.texts("id:lane-g-last-event").join("")).toBe("event:storage:verifySaf:root-saf-1");
+
+  // Locked nomedia entry must NOT fire callback
+  await app.press("id:nomedia-toggle-nm-locked");
+  expect(app.texts("id:lane-g-last-event").join("")).toBe("event:storage:verifySaf:root-saf-1");
+
+  // Unlocked nomedia entry toggles cleanly
+  await app.press("id:nomedia-toggle-nm-1");
+  expect(app.texts("id:lane-g-last-event").join("")).toBe("event:storage:nomedia:nm-1:false");
+
+  // Mutating guard blocks activate & selectable option tap
+  await app.press("id:storage-toggle-mutating");
+  await app.press("id:activate-root-root-saf-1");
+  await app.press("id:storage-opt-saf");
+  expect(app.texts("id:lane-g-last-event").join("")).toBe("event:storage:nomedia:nm-1:false");
+
+  // Clear mutating guard -> activate root fires callback with rootId
+  await app.press("id:storage-toggle-mutating");
+  await app.press("id:activate-root-root-saf-1");
+  expect(app.texts("id:lane-g-last-event").join("")).toBe("event:storage:activate:root-saf-1");
+
+  // Initially no post-action -> trigger row & emoji picker hidden
+  expect(app.texts("id:dl_post_trigger_row").length).toBe(0);
+  expect(app.texts("id:dl_auto_react_emoji_picker").length).toBe(0);
+
+  // Enable autoReact via text button -> reveals trigger row & emoji picker
+  await app.press("自动打 Emoji");
+  await app.waitFor("触发时机");
+  expect(app.texts("id:dl_auto_react_emoji_picker").length).toBeGreaterThan(0);
+
+  // Change trigger timing & retries
+  await app.press("加入队列时");
+  await app.press("3次");
+  expect(app.texts("id:lane-g-last-event").join("")).toContain("automation:r=3:t=on_enqueue:react=true");
 });
