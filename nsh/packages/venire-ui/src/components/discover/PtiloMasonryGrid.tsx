@@ -1,0 +1,245 @@
+/**
+ * Reusable multi-column masonry layout — 1:1 port of
+ * `vendor/ptilo/flutter/lib/features/discover/ptilo_masonry_grid.dart`,
+ * `ptilo_social_feed_layout.dart` (`resolvePtiloWaterfallColumns` /
+ * `resolvePtiloGridSpacing`), and
+ * `flutter/packages/venire_design_system/lib/src/ui/venire_masonry_grid.dart`
+ * (`computeVenireMasonryAspectRatio` / `computeVenireAdaptiveColumnCount`).
+ *
+ * Independent adapter: does not modify shared barrels, generated stubs, or
+ * generators. Uses shortest-column greedy bucketing equivalent to
+ * `SliverMasonryGrid` / `MasonryGridView.count`.
+ */
+
+import { View, type JSX } from "nsh";
+
+export type PtiloCardAspectMode = "masonry" | "square" | "portrait" | "landscape";
+export type PtiloCardInfoStyle = "overlay" | "below" | "minimal";
+export type PtiloFeedLayoutMode = "masonry" | "grid" | "stream";
+
+export const PTILO_WATERFALL_MIN_WIDTH_MIN = 140;
+export const PTILO_WATERFALL_MIN_WIDTH_MAX = 320;
+export const PTILO_WATERFALL_MIN_WIDTH_DEFAULT = 210;
+export const PTILO_WATERFALL_SPACING_MIN = 4;
+export const PTILO_WATERFALL_SPACING_MAX = 24;
+export const PTILO_WATERFALL_SPACING_DEFAULT = 12;
+
+const K_MASONRY_MIN_ASPECT_RATIO = 0.60;
+const K_MASONRY_MAX_ASPECT_RATIO = 1.25;
+const K_MASONRY_LANDSCAPE_DAMPING = 0.32;
+const K_MASONRY_FALLBACK_ASPECT_RATIO = 0.85;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** `PtiloCardAspectMode` / `PtiloFeedLayoutMode` selectable & normalization rules. */
+export function nextPtiloFeedLayoutMode(mode: PtiloFeedLayoutMode): PtiloFeedLayoutMode {
+  return mode === "masonry" ? "stream" : "masonry";
+}
+
+export function normalizePtiloFeedLayoutMode(mode: PtiloFeedLayoutMode): PtiloFeedLayoutMode {
+  return mode === "grid" ? "masonry" : mode;
+}
+
+/** `computeVenireMasonryAspectRatio` / `computePtiloAspectRatio`. */
+export function computePtiloAspectRatio(options: {
+  readonly width: number;
+  readonly height: number;
+  readonly mode: PtiloCardAspectMode;
+}): number {
+  const { width, height, mode } = options;
+  if (mode === "square") return 1.0;
+  if (mode === "portrait") return 0.75;
+  if (mode === "landscape") return 1.33;
+  if (width <= 0 || height <= 0) return K_MASONRY_FALLBACK_ASPECT_RATIO;
+  const raw = width / height;
+  if (raw <= 1.0) return clamp(raw, K_MASONRY_MIN_ASPECT_RATIO, 1.0);
+  return clamp(
+    1.0 + (raw - 1.0) * K_MASONRY_LANDSCAPE_DAMPING,
+    1.0,
+    K_MASONRY_MAX_ASPECT_RATIO,
+  );
+}
+
+/** Unknown intrinsic size in masonry mode returns null (decode-then-fill). */
+export function computePtiloAspectRatioOrNull(options: {
+  readonly width: number;
+  readonly height: number;
+  readonly mode: PtiloCardAspectMode;
+}): number | null {
+  const { width, height, mode } = options;
+  if (mode === "masonry" && (width <= 0 || height <= 0)) return null;
+  return computePtiloAspectRatio({ width, height, mode });
+}
+
+/** `computeVenireAdaptiveColumnCount` (viewport tier fallback). */
+export function computeAdaptiveColumnCount(options: {
+  readonly viewportWidth: number;
+  readonly layoutMode: PtiloFeedLayoutMode;
+  readonly densityOffset?: number;
+}): number {
+  const { viewportWidth, layoutMode, densityOffset = 0 } = options;
+  if (layoutMode === "stream") return 1;
+  const base =
+    viewportWidth < 520 ? 2 :
+    viewportWidth < 840 ? 3 :
+    viewportWidth < 1180 ? 4 :
+    viewportWidth < 1520 ? 5 : 6;
+  return clamp(base + densityOffset, 1, 7);
+}
+
+/** `resolvePtiloGridSpacing` clamped to `cards.cardGridSpacingDp` bounds. */
+export function resolvePtiloGridSpacing(spacing: number): number {
+  return clamp(spacing, PTILO_WATERFALL_SPACING_MIN, PTILO_WATERFALL_SPACING_MAX);
+}
+
+/** `resolvePtiloWaterfallColumns` — cardMinWidthDp-driven real page columns. */
+export function resolvePtiloWaterfallColumns(options: {
+  readonly width: number;
+  readonly layoutMode: PtiloFeedLayoutMode;
+  readonly densityOffset?: number;
+  readonly cardMinWidthDp?: number;
+  readonly spacing?: number;
+}): number {
+  const {
+    width,
+    layoutMode,
+    densityOffset = 0,
+    cardMinWidthDp = PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
+    spacing = PTILO_WATERFALL_SPACING_DEFAULT,
+  } = options;
+  if (layoutMode === "stream") return 1;
+  const minWidth = clamp(
+    cardMinWidthDp,
+    PTILO_WATERFALL_MIN_WIDTH_MIN,
+    PTILO_WATERFALL_MIN_WIDTH_MAX,
+  );
+  const gap = resolvePtiloGridSpacing(spacing);
+  const raw = Math.floor((width + gap) / (minWidth + gap)) + densityOffset;
+  const minCols = width >= 300 ? 2 : 1;
+  return clamp(raw, minCols, 8);
+}
+
+export interface PtiloMasonryCellGeometry {
+  readonly index: number;
+  readonly column: number;
+  readonly width: number;
+  /** Estimated layout height used for shortest-column bucketing. */
+  readonly height: number;
+  readonly aspectRatio: number;
+}
+
+export interface PtiloMasonryColumn<T> {
+  readonly column: number;
+  readonly cells: readonly { readonly item: T; readonly geometry: PtiloMasonryCellGeometry }[];
+  readonly height: number;
+}
+
+export interface PtiloMasonryItemSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Shortest-column greedy bucketing, matching `SliverMasonryGrid` layout order.
+ * Unknown dimensions use the Flutter masonry fallback (`0.85`) for bucketing.
+ */
+export function distributePtiloMasonryColumns<T>(
+  items: readonly T[],
+  options: {
+    readonly columnCount: number;
+    readonly columnWidth: number;
+    readonly spacing: number;
+    readonly aspectMode?: PtiloCardAspectMode;
+    readonly getItemSize?: (item: T, index: number) => PtiloMasonryItemSize;
+  },
+): readonly PtiloMasonryColumn<T>[] {
+  const cols = Math.max(1, Math.floor(options.columnCount));
+  const { columnWidth, spacing, aspectMode = "masonry", getItemSize } = options;
+  const columns: { cells: { item: T; geometry: PtiloMasonryCellGeometry }[]; height: number }[] =
+    Array.from({ length: cols }, () => ({ cells: [], height: 0 }));
+
+  items.forEach((item, index) => {
+    const size = getItemSize?.(item, index);
+    const aspectRatio = computePtiloAspectRatioOrNull({
+      width: size?.width ?? 0,
+      height: size?.height ?? 0,
+      mode: aspectMode,
+    }) ?? K_MASONRY_FALLBACK_ASPECT_RATIO;
+    const height = columnWidth / aspectRatio;
+    let shortest = 0;
+    for (let c = 1; c < cols; c += 1) {
+      if (columns[c].height < columns[shortest].height) shortest = c;
+    }
+    columns[shortest].cells.push({
+      item,
+      geometry: { index, column: shortest, width: columnWidth, height, aspectRatio },
+    });
+    columns[shortest].height += height + (columns[shortest].cells.length > 1 ? spacing : 0);
+  });
+
+  return columns.map((col, column) => ({ column, cells: col.cells, height: col.height }));
+}
+
+export interface PtiloMasonryGridProps<T> {
+  readonly items: readonly T[];
+  /** Explicit column count; when omitted uses `resolvePtiloWaterfallColumns`. */
+  readonly columnCount?: number;
+  readonly viewportWidth: number;
+  readonly layoutMode?: PtiloFeedLayoutMode;
+  readonly densityOffset?: number;
+  readonly cardMinWidthDp?: number;
+  /** `cards.cardGridSpacingDp` from the live shared config store. */
+  readonly spacing?: number;
+  readonly mainAxisSpacing?: number;
+  readonly crossAxisSpacing?: number;
+  readonly aspectMode?: PtiloCardAspectMode;
+  readonly getItemSize?: (item: T, index: number) => PtiloMasonryItemSize;
+  readonly renderItem: (item: T, geometry: PtiloMasonryCellGeometry) => JSX.Element;
+  readonly testID?: string;
+}
+
+/**
+ * Reusable NSH masonry grid. Renders one flex column per bucket so variable
+ * aspect-ratio cards pack without row gaps, matching Flutter's masonry sliver.
+ */
+export function PtiloMasonryGrid<T>(props: PtiloMasonryGridProps<T>) {
+  const layoutMode = props.layoutMode ?? "masonry";
+  const spacing = resolvePtiloGridSpacing(props.spacing ?? PTILO_WATERFALL_SPACING_DEFAULT);
+  const crossAxisSpacing = props.crossAxisSpacing ?? spacing;
+  const mainAxisSpacing = props.mainAxisSpacing ?? spacing;
+  const columnCount = props.columnCount ?? resolvePtiloWaterfallColumns({
+    width: props.viewportWidth,
+    layoutMode,
+    densityOffset: props.densityOffset,
+    cardMinWidthDp: props.cardMinWidthDp,
+    spacing,
+  });
+  const columnWidth = Math.max(
+    1,
+    (props.viewportWidth - crossAxisSpacing * (columnCount - 1)) / columnCount,
+  );
+  const columns = distributePtiloMasonryColumns(props.items, {
+    columnCount,
+    columnWidth,
+    spacing: mainAxisSpacing,
+    aspectMode: props.aspectMode,
+    getItemSize: props.getItemSize,
+  });
+  if (props.items.length === 0) return null;
+  return (
+    <View
+      testID={props.testID}
+      style={{ flexDirection: "row", alignItems: "flex-start", columnGap: crossAxisSpacing }}
+    >
+      {columns.map((col) => (
+        <View
+          style={{ width: columnWidth, flexShrink: 0, rowGap: mainAxisSpacing }}
+        >
+          {col.cells.map((cell) => props.renderItem(cell.item, cell.geometry))}
+        </View>
+      ))}
+    </View>
+  );
+}
