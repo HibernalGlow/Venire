@@ -1,0 +1,13 @@
+/out/
+/preview/generated/
+/preview/.nsh/
+/preview/ext/*/target/
+/preview/ext/*/Cargo.lock
+__pycache__/
+*.log
+
+/ui/.nsh/
+/rpc/.nsh/
+
+/mirror/.nsh/
+/audit/node_modules/
