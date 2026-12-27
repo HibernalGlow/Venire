@@ -26,15 +26,15 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
   expect(expandedApp.texts()).toContain("发现");
 
   const expandedPaths = [
-    "migration/screenshots/nsh_latest/venire_sidebar_energy_dark.png",
-    "migration/screenshots/nsh_latest/venire_sidebar_energy_light.png",
-    "migration/screenshots/nsh_latest/venire_sidebar_shapes_dark.png",
-    "migration/screenshots/nsh_latest/venire_sidebar_shapes_light.png",
-    "migration/screenshots/nsh_latest/motion/sidebar_t000.png",
-    "migration/screenshots/nsh_latest/motion/sidebar_t060.png",
-    "migration/screenshots/nsh_latest/motion/sidebar_t120.png",
-    "migration/screenshots/nsh_latest/motion/sidebar_t200.png",
-    "migration/screenshots/nsh_latest/motion/sidebar_t300.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_energy_dark.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_energy_light.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_shapes_dark.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_shapes_light.png",
+    "../migration/screenshots/nsh_latest/motion/sidebar_t000.png",
+    "../migration/screenshots/nsh_latest/motion/sidebar_t060.png",
+    "../migration/screenshots/nsh_latest/motion/sidebar_t120.png",
+    "../migration/screenshots/nsh_latest/motion/sidebar_t200.png",
+    "../migration/screenshots/nsh_latest/motion/sidebar_t300.png",
   ];
 
   for (let i = 0; i < expandedPaths.length; i++) {
@@ -49,12 +49,12 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
 
   await shot(
     expandedApp,
-    "migration/screenshots/nsh_latest/venire_sidebar_expressive_dark.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_expressive_dark.png",
   );
   await expandedApp.press("PT >> nth=0");
   await shot(
     expandedApp,
-    "migration/screenshots/nsh_latest/venire_sidebar_expressive_light.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_expressive_light.png",
   );
 
   // 2. Collapsed matrix (states 9..12) + Expressive Collapsed (15..16) at 64x800
@@ -70,10 +70,10 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
   }
 
   const collapsedPaths = [
-    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_bare_dark.png",
-    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_bare_light.png",
-    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_shapes_dark.png",
-    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_shapes_light.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_bare_dark.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_bare_light.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_shapes_dark.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_shapes_light.png",
   ];
 
   for (let i = 0; i < collapsedPaths.length; i++) {
@@ -87,11 +87,11 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
 
   await shot(
     collapsedApp,
-    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_expressive_dark.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_expressive_dark.png",
   );
   await collapsedApp.press("PT >> nth=0");
   await shot(
     collapsedApp,
-    "migration/screenshots/nsh_latest/venire_sidebar_collapsed_expressive_light.png",
+    "../migration/screenshots/nsh_latest/venire_sidebar_collapsed_expressive_light.png",
   );
 });
