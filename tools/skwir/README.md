@@ -46,6 +46,8 @@ SKWIR_ARCHIVE_WORKER="$CARGO_TARGET_DIR/debug/skwir-archive-worker" \
 
 独立版输出至 `build/dist`，可通过 `SKWIR_DIST_DIR` 重定向。`--skip-build` 要求目标目录有匹配当前提交和源码树的版本戳，并检查主程序和十个辅助程序的 SHA-256 摘要。`--install` 会替换已安装应用。Xcode 调用 `embed_macos.sh`，完成后对应用的 Contents 目录运行 `verify_macos.sh`。两条路径可用 `SKWIR_TARGET_DIR` 指定 Cargo 缓存。
 
+`package_standalone_dmg.sh` 优先通过 `tools/skwir/macos_signing_from_infisical.sh` 从 Infisical 项目 `venire-macos-signing`（`prod` 环境）拉取签名证书并在临时钥匙串中签名（支持 CI 预先注入 `MACOS_CODESIGN_*` 环境变量）；未配置时回退到本地钥匙串（`Venire Local Codesign` / `Wulfperl Local Codesign` / `Developer ID Application:` / `Apple Development:`）或 ad-hoc（`-`）。每台运行应用的 Mac 首次只需执行一次 `bash tools/skwir/macos_signing_from_infisical.sh trust` 信任公钥证书（不落盘私钥），此后重打包无需重新授权文件夹权限；可用 `WULFPERL_SIGN_IDENTITY` 指定身份或 `WULFPERL_USE_INFISICAL=0` 跳过 Infisical。
+
 Xcode 嵌入完成后，可用已签名的库做原生及 Flutter 引擎离屏检查。引擎测试使用本机 Flutter SDK 和离线 pub 缓存。测试在隔离的用户目录中运行，不抢占键盘焦点。
 
 ```sh

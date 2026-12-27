@@ -61,3 +61,6 @@ flutter_*.log
 
 # Local Flutter workspace overrides
 /pubspec_overrides.yaml
+
+# Local macOS code-signing identity override (generated per machine)
+**/Signing.local.xcconfig

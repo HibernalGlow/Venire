@@ -201,9 +201,100 @@ for strings_path in sorted((app / "Contents" / "Resources").glob("*.lproj/InfoPl
     )
 PY
 
-echo "==> Ad-hoc code signing"
-codesign --force --deep --sign - "$APP_DIR"
-codesign --verify --deep --strict "$APP_DIR"
+SIGN_IDENTITY="${WULFPERL_SIGN_IDENTITY:-${SKWIR_SIGN_IDENTITY:-}}"
+SIGN_LABEL=""
+SIGNED_VIA_INFISICAL=0
+if [[ -z "$SIGN_IDENTITY" && "${WULFPERL_USE_INFISICAL:-auto}" != "0" ]]; then
+  INFISICAL_HELPER="$ROOT/tools/skwir/macos_signing_from_infisical.sh"
+  CAN_INFISICAL=0
+  if [[ -n "${MACOS_CODESIGN_P12_B64:-}" && -n "${MACOS_CODESIGN_P12_PASSWORD:-}" && -n "${MACOS_CODESIGN_CERT_NAME:-}" ]]; then
+    CAN_INFISICAL=1
+  elif [[ -x "$INFISICAL_HELPER" ]] && command -v infisical >/dev/null 2>&1; then
+    CAN_INFISICAL=1
+  fi
+  if [[ "$CAN_INFISICAL" -eq 1 ]]; then
+    WORKER_PATHS=()
+    for w in "${WORKERS[@]}"; do
+      WORKER_PATHS+=("$APP_DIR/Contents/MacOS/$w")
+    done
+    if bash "$INFISICAL_HELPER" sign "$APP_DIR" "${WORKER_PATHS[@]}"; then
+      SIGNED_VIA_INFISICAL=1
+    elif [[ "${WULFPERL_USE_INFISICAL:-auto}" == "1" ]]; then
+      echo "Infisical signing failed (WULFPERL_USE_INFISICAL=1)." >&2
+      exit 1
+    else
+      echo "    (Warning: Infisical signing unavailable, falling back to local keychain / ad-hoc.)" >&2
+    fi
+  fi
+fi
+
+if [[ "$SIGNED_VIA_INFISICAL" -eq 0 ]]; then
+  if [[ -z "$SIGN_IDENTITY" ]]; then
+    SIGN_PICK="$(python3 - << 'PY'
+import re
+import subprocess
+
+PRIORITY_EXACT = ("Venire Local Codesign", "Wulfperl Local Codesign")
+PRIORITY_PREFIX = ("Developer ID Application:", "Apple Development:")
+
+try:
+    out = subprocess.check_output(
+        ["security", "find-identity", "-v", "-p", "codesigning"],
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+except (OSError, subprocess.CalledProcessError):
+    out = ""
+
+matches = re.findall(r'^\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"([^"]+)"', out, re.M)
+selected = None
+for exact in PRIORITY_EXACT:
+    for sha, name in matches:
+        if name == exact:
+            selected = (sha, name)
+            break
+    if selected:
+        break
+if not selected:
+    for prefix in PRIORITY_PREFIX:
+        for sha, name in matches:
+            if name.startswith(prefix):
+                selected = (sha, name)
+                break
+        if selected:
+            break
+if selected:
+    print(f"{selected[0]}\t{selected[1]}")
+PY
+)"
+    if [[ -n "$SIGN_PICK" ]]; then
+      SIGN_IDENTITY="${SIGN_PICK%%$'\t'*}"
+      SIGN_LABEL="${SIGN_PICK#*$'\t'}"
+    else
+      SIGN_IDENTITY="-"
+    fi
+  fi
+
+  if [[ "$SIGN_IDENTITY" == "-" ]]; then
+    echo "==> Ad-hoc code signing"
+    echo "    (Hint: ad-hoc signing binds macOS folder permissions to cdhash, so rebuilds re-prompt."
+    echo "     Run bash tools/skwir/macos_signing_from_infisical.sh trust once on this Mac.)"
+    codesign --force --deep --sign - "$APP_DIR"
+  else
+    EFFECTIVE_LABEL="${SIGN_LABEL:-$SIGN_IDENTITY}"
+    echo "==> Code signing with $EFFECTIVE_LABEL ($SIGN_IDENTITY)"
+    SIGN_ARGS=(--force --sign "$SIGN_IDENTITY")
+    if [[ "$EFFECTIVE_LABEL" != "Developer ID Application:"* ]]; then
+      SIGN_ARGS+=(--timestamp=none)
+    fi
+    for w in "${WORKERS[@]}"; do
+      codesign "${SIGN_ARGS[@]}" "$APP_DIR/Contents/MacOS/$w"
+    done
+    codesign "${SIGN_ARGS[@]}" "$APP_DIR"
+  fi
+  codesign --verify --deep --strict "$APP_DIR"
+  codesign -d -r- "$APP_DIR" 2>&1 | sed -n 's/^designated => /==> Designated requirement: /p' || true
+fi
 
 echo "==> Creating DMG at $DMG_PATH"
 mkdir -p "$DIST_DIR"

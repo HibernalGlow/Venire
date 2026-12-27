@@ -12,3 +12,9 @@ PRODUCT_BUNDLE_IDENTIFIER = com.hibernalglow.venire
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.hibernalglow. All rights reserved.
+
+// Default ad-hoc signing; overridden locally by Signing.local.xcconfig (gitignored)
+// when installed via `tools/skwir/macos_signing_from_infisical.sh install-local`.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+#include? "Signing.local.xcconfig"
