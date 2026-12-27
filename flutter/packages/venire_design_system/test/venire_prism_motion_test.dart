@@ -52,6 +52,39 @@ void main() {
       expect(find.text('切换形态'), findsNothing);
     });
 
+    testWidgets('按面板身份保活，首次访问靠前的面板不会替换已有页面', (tester) async {
+      var inits = 0;
+      var disposes = 0;
+      Future<void> show(String selected, {bool first = false}) async {
+        await tester.pumpWidget(
+          _host(
+            VenireRetainedPanelSwitcher(
+              selectedId: selected,
+              children: {
+                if (!first) 'discover': const Text('发现'),
+                'files': _LifecycleProbe(
+                  label: '文件',
+                  onInit: () => inits++,
+                  onDispose: () => disposes++,
+                ),
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await show('files', first: true);
+      await show('discover');
+      expect(find.text('发现'), findsOneWidget);
+      expect(disposes, 0);
+      await show('files');
+      expect(find.text('文件'), findsOneWidget);
+      expect(inits, 1);
+      await show('files', first: true);
+      expect(disposes, 0);
+    });
+
     testWidgets('VenireRetainedTabSwitcher 保活标签页状态且切页动画起止零卸载重建', (
       tester,
     ) async {

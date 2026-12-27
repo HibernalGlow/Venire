@@ -80,10 +80,20 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
     Offset.zero,
   );
 
-  late int _activeIndex;
-  int? _exitingIndex;
+  // Lazily visited panels can be inserted before the current one. Key the
+  // Stack child, frozen content and transition by the same identity.
+  List<Key> _slotKeys() => [
+    for (final (index, child) in widget.children.indexed)
+      if (child.key case final key?)
+        ValueKey<Key>(key)
+      else
+        ValueKey<int>(index),
+  ];
+
+  late List<Key> _keys = _slotKeys();
+  Key? _exitingKey;
   double _direction = 1.0;
-  final Map<int, Widget> _frozenSlots = {};
+  final Map<Key, Widget> _frozenSlots = {};
 
   late final AnimationController _controller;
   late final Animation<double> _fadeIn;
@@ -103,7 +113,6 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
   @override
   void initState() {
     super.initState();
-    _activeIndex = widget.index.clamp(0, widget.children.length - 1);
     _controller = AnimationController(
       vsync: this,
       duration: VenireMotion.defaultEffects,
@@ -128,8 +137,8 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
   }
 
   void _handleStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed && _exitingIndex != null) {
-      setState(() => _exitingIndex = null);
+    if (status == AnimationStatus.completed && _exitingKey != null) {
+      setState(() => _exitingKey = null);
     }
   }
 
@@ -137,30 +146,33 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
   void didUpdateWidget(covariant VenireRetainedTabSwitcher oldWidget) {
     super.didUpdateWidget(oldWidget);
     final nextIndex = widget.index.clamp(0, widget.children.length - 1);
-    if (nextIndex == _activeIndex) return;
+    final oldIndex = oldWidget.index.clamp(0, oldWidget.children.length - 1);
+    final previous = _keys[oldIndex];
+    _keys = _slotKeys();
+    _frozenSlots.removeWhere((key, _) => !_keys.contains(key));
+    if (_keys[nextIndex] == previous) return;
+    final from = _keys.indexOf(previous);
 
     final tier = VenireMotionScope.of(context);
     final reduced =
         widget.reduceMotion ||
         tier.isOff ||
         MediaQuery.disableAnimationsOf(context);
-    if (reduced) {
+    if (reduced || from < 0) {
       _controller.value = 1.0;
-      _exitingIndex = null;
-      _activeIndex = nextIndex;
+      _exitingKey = null;
       return;
     }
 
     _controller.duration = tier.resolveDuration(VenireMotion.defaultEffects);
-    _direction = nextIndex >= _activeIndex ? 1.0 : -1.0;
+    _direction = nextIndex >= from ? 1.0 : -1.0;
     _enterSlideTween
       ..begin = _offsetFor(widget.slideFraction * _direction)
       ..end = Offset.zero;
     _exitSlideTween
       ..begin = Offset.zero
       ..end = _offsetFor(-widget.slideFraction * 0.65 * _direction);
-    _exitingIndex = _activeIndex;
-    _activeIndex = nextIndex;
+    _exitingKey = previous;
     _controller.forward(from: 0.0);
   }
 
@@ -178,33 +190,32 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
 
   @override
   Widget build(BuildContext context) {
-    _frozenSlots.removeWhere((i, _) => i >= widget.children.length);
+    final active = widget.index.clamp(0, widget.children.length - 1);
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
         children: [
           for (var i = 0; i < widget.children.length; i++)
-            _buildTabSlot(i, widget.children[i]),
+            _buildTabSlot(_keys[i], widget.children[i], i == active),
         ],
       ),
     );
   }
 
-  Widget _buildTabSlot(int index, Widget child) {
-    final isActive = index == _activeIndex;
-    final isExiting = index == _exitingIndex;
+  Widget _buildTabSlot(Key key, Widget child, bool isActive) {
+    final isExiting = key == _exitingKey;
     final isVisible = isActive || isExiting;
-    if (isVisible || !_frozenSlots.containsKey(index)) {
-      _frozenSlots[index] = child;
+    if (isVisible || !_frozenSlots.containsKey(key)) {
+      _frozenSlots[key] = child;
     }
-    final effectiveChild = _frozenSlots[index]!;
+    final effectiveChild = _frozenSlots[key]!;
 
     // 保持恒定的子树拓扑结构（SlideTransition -> FadeTransition -> RepaintBoundary），
     // 防止切页起止时改变父节点类型导致页面 State 被卸载重建，并让位移与透明度直接走
     // GPU 合成层（TransformLayer / OpacityLayer），切页期间零 Dart rebuild 与零 saveLayer 抖动。
     final Animation<Offset> position;
     final Animation<double> opacity;
-    if (isActive && _exitingIndex != null) {
+    if (isActive && _exitingKey != null) {
       position = _enterSlide;
       opacity = _fadeIn;
     } else if (isExiting) {
@@ -216,6 +227,7 @@ class _VenireRetainedTabSwitcherState extends State<VenireRetainedTabSwitcher>
     }
 
     return Offstage(
+      key: key,
       offstage: !isVisible,
       child: TickerMode(
         enabled: isActive,
