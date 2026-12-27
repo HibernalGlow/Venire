@@ -1,0 +1,331 @@
+/**
+ * Atomic 1:1 composition adapters for:
+ * - `vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_page.dart`
+ * - `vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_page_actions.dart`
+ * - `vendor/ptilo/flutter/lib/features/quick_review/ptilo_scoped_quick_review.dart`
+ */
+
+import { signal, Text, View } from "nsh";
+import { getDownloadScheme } from "../downloads/ptilo_download_models";
+import { PtiloDownloadConfirmDialog } from "../downloads/PtiloDownloadProgressAndStatus";
+import {
+  PtiloQuickReviewControlDialAdapter,
+  PtiloQuickReviewHeaderAdapter,
+  PtiloQuickReviewStartCardAdapter,
+} from "./PtiloQuickReviewChromeAdapter";
+import {
+  PtiloSpringStackReviewStageAdapter,
+  type PtiloQuickReviewArtworkItem,
+} from "./PtiloQuickReviewStageAdapter";
+import { type QuickReviewDialActionId } from "./ptilo_quick_review_models";
+
+export type QuickReviewPresentationMode = "masonry" | "social" | "stack";
+
+export interface PtiloQuickReviewPageAdapterProps {
+  readonly artworks: () => readonly PtiloQuickReviewArtworkItem[];
+  readonly hasActiveBatch: () => boolean;
+  readonly reviewedCount: () => number;
+  readonly batchIndex?: () => number;
+  readonly batchHistoryCount?: () => number;
+  readonly canGoPreviousBatch: () => boolean;
+  readonly canUndo?: () => boolean;
+  readonly busy?: () => boolean;
+  readonly ready?: () => boolean;
+  readonly error?: () => string | null;
+  readonly sourceLabel?: string | null;
+  readonly presentation?: () => QuickReviewPresentationMode;
+  readonly bubbleCount?: () => number;
+  readonly isBubble?: boolean;
+  readonly isDark: () => boolean;
+  readonly isPhone?: () => boolean;
+  readonly onStartBatch: () => void;
+  readonly onCompleteBatch: () => void;
+  readonly onNextBatch: () => void;
+  readonly onPreviousBatch: () => void;
+  readonly onEndBatchConfirmed: () => void;
+  readonly onUndo?: () => void;
+  readonly onCycleLayout?: (next: QuickReviewPresentationMode) => void;
+  readonly onOpenSettings: () => void;
+  readonly onOpenBubbles?: () => void;
+  readonly onTogglePresentation?: () => void;
+  readonly onOpenDetail?: (artwork: PtiloQuickReviewArtworkItem) => void;
+  readonly onOpenArtist?: (artistId: string, artistName: string) => void;
+  readonly onToggleBookmark?: (artwork: PtiloQuickReviewArtworkItem) => void;
+  readonly onToggleKeep?: (artwork: PtiloQuickReviewArtworkItem) => void;
+  readonly onClose?: () => void;
+  readonly testID?: string;
+}
+
+export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterProps) {
+  const scheme = () => getDownloadScheme(props.isDark());
+  const stackIndex = signal(0);
+  const confirmEndOpen = signal(false);
+  const localPresentation = signal<QuickReviewPresentationMode>("masonry");
+
+  const activePresentation = () =>
+    props.presentation ? props.presentation() : localPresentation();
+
+  const isEnabled = () =>
+    (props.ready ? props.ready() : true) && !(props.busy ? props.busy() : false);
+
+  const cycleLayout = () => {
+    const cur = activePresentation();
+    const next: QuickReviewPresentationMode =
+      cur === "masonry" ? "social" : cur === "social" ? "stack" : "masonry";
+    localPresentation.set(next);
+    props.onCycleLayout?.(next);
+  };
+
+  const dispatchDialAction = (action: QuickReviewDialActionId) => {
+    switch (action) {
+      case "complete_batch":
+        props.onCompleteBatch();
+        break;
+      case "next_batch":
+        props.onNextBatch();
+        break;
+      case "previous_batch":
+        props.onPreviousBatch();
+        break;
+      case "open_bubbles":
+        props.onOpenBubbles?.();
+        break;
+      case "end_batch":
+        confirmEndOpen.set(true);
+        break;
+      case "toggle_layout":
+        cycleLayout();
+        break;
+      case "open_settings":
+        props.onOpenSettings();
+        break;
+      case "open_emoji_reaction":
+      case "none":
+        break;
+    }
+  };
+
+  return (
+    <View
+      testID={props.testID ?? "ptilo_quick_review_page"}
+      style={{ flexDirection: "column", rowGap: 10 }}
+    >
+      <PtiloQuickReviewHeaderAdapter
+        isDark={props.isDark}
+        showBackButton={Boolean(props.onClose)}
+        onBack={props.onClose}
+        onOpenSettings={props.onOpenSettings}
+        state={() => ({
+          hasActiveBatch: props.hasActiveBatch(),
+          reviewedCount: props.reviewedCount(),
+          totalItemCount: props.artworks().length,
+          batchIndex: props.batchIndex?.() ?? 1,
+          batchHistoryCount: props.batchHistoryCount?.() ?? 1,
+          busy: Boolean(props.busy?.()),
+          hasAccount: true,
+          sourceLabel: props.sourceLabel,
+          mediaLabel: "插画",
+          preferenceSourceLabel: "推荐",
+        })}
+      />
+
+      {/* Page Actions Strip (mirrors _PtiloQuickReviewPageActions._reviewActions) */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
+        <View
+          testID="quick_review_undo"
+          role="button"
+          onPress={() => {
+            if (isEnabled() && props.canUndo?.()) props.onUndo?.();
+          }}
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 999,
+            backgroundColor: scheme().surfaceContainerHigh,
+            opacity: isEnabled() && props.canUndo?.() ? 1 : 0.45,
+          }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>撤销回顾</Text>
+        </View>
+
+        <View
+          testID="quick_review_layout_toggle"
+          role="button"
+          onPress={cycleLayout}
+          style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: scheme().surfaceContainerHigh }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>
+            {activePresentation() === "stack"
+              ? "布局：卡片栈"
+              : activePresentation() === "social"
+                ? "布局：信息流"
+                : "布局：瀑布流"}
+          </Text>
+        </View>
+
+        {props.onTogglePresentation ? (
+          <View
+            testID="quick_review_presentation_toggle"
+            role="button"
+            onPress={props.onTogglePresentation}
+            style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: scheme().surfaceContainerHigh }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>
+              {props.isBubble ? "原地打开" : "气泡打开"}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Main Content */}
+      <If when={!props.hasActiveBatch()}>
+        <PtiloQuickReviewStartCardAdapter
+          isDark={props.isDark}
+          state={() => ({
+            mediaLabel: "插画",
+            sourceLabel: props.sourceLabel,
+            preferenceSourceLabel: "推荐",
+            batchSize: 20,
+            filterRead: true,
+            includePartialImages: true,
+            hasAccount: true,
+            canGoPreviousBatch: props.canGoPreviousBatch(),
+            enabled: isEnabled(),
+            error: props.error?.() ?? null,
+          })}
+          onStart={props.onStartBatch}
+          onPreviousBatch={props.onPreviousBatch}
+          onSettings={props.onOpenSettings}
+        />
+      </If>
+
+      <If when={props.hasActiveBatch() && activePresentation() === "stack"}>
+        <PtiloSpringStackReviewStageAdapter
+          artworks={props.artworks}
+          currentIndex={stackIndex}
+          onAdvanceIndex={(idx) => stackIndex.set(idx)}
+          isDark={props.isDark}
+          onOpenDetail={props.onOpenDetail}
+          onToggleBookmark={props.onToggleBookmark}
+          onToggleKeep={props.onToggleKeep}
+          onOpenArtist={props.onOpenArtist}
+        />
+      </If>
+
+      <If when={props.hasActiveBatch() && activePresentation() !== "stack"}>
+        <View testID="quick_review_feed_list" style={{ rowGap: 8 }}>
+          <Each of={props.artworks()} key={(a) => a.id}>
+            {(art) => (
+              <View
+                testID={`qr_feed_item_${art().id}`}
+                role="button"
+                onPress={() => {
+                  if (isEnabled()) props.onOpenDetail?.(art());
+                }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: 12,
+                  borderRadius: 14,
+                  backgroundColor: scheme().surfaceContainerLow,
+                  borderWidth: 1,
+                  borderColor: scheme().outlineVariant,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSurface }}>{art().title}</Text>
+                  <Text style={{ fontSize: 11, color: scheme().onSurfaceVariant }}>{art().artistName}</Text>
+                </View>
+                <View
+                  testID={`qr_feed_artist_${art().id}`}
+                  role="button"
+                  onPress={() => props.onOpenArtist?.(art().artistId, art().artistName)}
+                  style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: scheme().secondaryContainer }}
+                >
+                  <Text style={{ fontSize: 10, fontWeight: "700", color: scheme().onSecondaryContainer }}>画师</Text>
+                </View>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
+
+      {/* End Batch Confirm Dialog */}
+      <PtiloDownloadConfirmDialog
+        testID="quick_review_end_batch_confirm"
+        open={confirmEndOpen}
+        isDark={props.isDark}
+        title="结束当前批次"
+        body="这会退出当前批次视图，已读记录与历史批次仍会保留。"
+        confirmLabel="结束批次"
+        onCancel={() => confirmEndOpen.set(false)}
+        onConfirm={() => {
+          confirmEndOpen.set(false);
+          if (isEnabled()) props.onEndBatchConfirmed();
+        }}
+      />
+
+      {/* Bottom Control Dial */}
+      <PtiloQuickReviewControlDialAdapter
+        isDark={props.isDark}
+        isPhone={() => Boolean(props.isPhone?.())}
+        enabled={isEnabled}
+        hasActiveBatch={props.hasActiveBatch}
+        canGoPreviousBatch={props.canGoPreviousBatch}
+        bubbleCount={() => props.bubbleCount?.() ?? 0}
+        onDispatchAction={dispatchDialAction}
+      />
+    </View>
+  );
+}
+
+export interface PtiloScopedQuickReviewProps {
+  readonly title: string;
+  readonly works: () => readonly PtiloQuickReviewArtworkItem[];
+  readonly isDark: () => boolean;
+  readonly onOpenDetail?: (artwork: PtiloQuickReviewArtworkItem) => void;
+  readonly onOpenArtist?: (artistId: string, artistName: string) => void;
+  readonly onClose: () => void;
+  readonly testID?: string;
+}
+
+/**
+ * 1:1 port of `_PtiloScopedQuickReviewRoute` (`ptilo_scoped_quick_review.dart`):
+ * - Guards empty `works`
+ * - Calls `onClose()` before forwarding `onOpenDetail` / `onOpenArtist` (matching Navigator.pop)
+ */
+export function PtiloScopedQuickReviewAdapter(props: PtiloScopedQuickReviewProps) {
+  const hasBatch = signal(true);
+  return (
+    <If when={props.works().length > 0}>
+      <PtiloQuickReviewPageAdapter
+        testID={props.testID ?? "ptilo_scoped_quick_review"}
+        artworks={props.works}
+        hasActiveBatch={hasBatch}
+        reviewedCount={() => 0}
+        canGoPreviousBatch={() => false}
+        sourceLabel={props.title}
+        isDark={props.isDark}
+        onStartBatch={() => hasBatch.set(true)}
+        onCompleteBatch={() => hasBatch.set(false)}
+        onNextBatch={() => {}}
+        onPreviousBatch={() => {}}
+        onEndBatchConfirmed={() => {
+          hasBatch.set(false);
+          props.onClose();
+        }}
+        onOpenSettings={() => {}}
+        onOpenDetail={(art) => {
+          props.onClose();
+          props.onOpenDetail?.(art);
+        }}
+        onOpenArtist={(artistId, artistName) => {
+          props.onClose();
+          props.onOpenArtist?.(artistId, artistName);
+        }}
+        onClose={props.onClose}
+      />
+    </If>
+  );
+}
