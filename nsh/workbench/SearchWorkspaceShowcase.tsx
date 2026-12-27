@@ -44,7 +44,7 @@ import { FREYA_PTILO_DEFAULTS } from "../packages/venire-ui/src/tokens/freya_def
 const MOTION_TIMESTAMPS = [0, 40, 80, 120, 200, 300] as const;
 
 function SearchWorkspaceShowcase() {
-  const isDark = signal(FREYA_PTILO_DEFAULTS.appearance.appTheme === "dark");
+  const isDark = signal(FREYA_PTILO_DEFAULTS.appearance.brightness === "dark");
   const themeMode = signal<VenireThemeMode>(FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const query = signal("原创 风景");
   const searchType = signal<PtiloSearchTypeId>("smart");

@@ -229,7 +229,7 @@ interface DetailState {
   readonly themeMode: "energy" | "calm_m3e";
 }
 
-const DEFAULT_IS_DARK = FREYA_PTILO_DEFAULTS.appearance.appTheme === "dark";
+const DEFAULT_IS_DARK = FREYA_PTILO_DEFAULTS.appearance.brightness === "dark";
 const DEFAULT_THEME_MODE = FREYA_PTILO_DEFAULTS.appearance.themeMode;
 
 const STATES: readonly DetailState[] = [
