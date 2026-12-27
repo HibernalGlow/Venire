@@ -1,10 +1,11 @@
 /**
  * Atomic 1:1 port of `_VenireSidebarWorkspaceQuickStrip` + `_QuickWorkspacePill`
  * (`venire_sidebar_workspace.dart`, updated 2026-12-21).
- * Pure Tailwind classes + Canvas 2D for active pill fill/border.
+ * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  */
 
 import { Canvas, Text, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceEmblem } from "./VenireWorkspaceEmblem";
 import type { VenireSidebarWorkspaceSpec } from "./VenireSidebarWorkspaceHeader";
@@ -28,9 +29,11 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
   activeId: () => string;
   progress: () => number;
   isDark: () => boolean;
+  themeMode?: () => VenireThemeMode;
   onSelect: (id: string) => void;
   onManage?: () => void;
 }) {
+  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
   const opacity = () => Math.max(0, Math.min(1, (props.progress() - 0.55) / 0.45));
   const visible = () => opacity() > 0.01 && props.workspaces.length >= 2;
   const opPct = () => Math.round(opacity() * 100);
@@ -41,9 +44,13 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
         <View class={`px-[12px] py-[4px] opacity-[${opPct()}%]`}>
           <View
             class={`h-[44px] rounded-full border flex-row items-center px-[5px] py-[4px] ${
-              props.isDark()
-                ? "bg-[#151619] border-[#26292E]"
-                : "bg-[#F0F2F5] border-[#DFE2E8]"
+              isCalm()
+                ? props.isDark()
+                  ? "bg-[#1B202E] border-[#2C364D]"
+                  : "bg-[#FFFFFF] border-[#D6E0EE]"
+                : props.isDark()
+                  ? "bg-[#151619] border-[#26292E]"
+                  : "bg-[#F0F2F5] border-[#DFE2E8]"
             }`}
           >
             <View class="flex-1 flex-row items-center">
@@ -87,7 +94,9 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                     {isActive() ? (
                       <Text
                         class={`pl-[5px] pr-[2px] text-[11px] font-bold ${
-                          props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
+                          isCalm()
+                            ? props.isDark() ? "text-[#F1F5F9]" : "text-[#1E293B]"
+                            : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
                         }`}
                       >
                         {ws.name}
@@ -102,7 +111,9 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
               <View class="flex-row items-center">
                 <View
                   class={`w-[1px] h-[18px] mx-[3px] ${
-                    props.isDark() ? "bg-[#26292E]" : "bg-[#DFE2E8]"
+                    isCalm()
+                      ? props.isDark() ? "bg-[#2C364D]" : "bg-[#D6E0EE]"
+                      : props.isDark() ? "bg-[#26292E]" : "bg-[#DFE2E8]"
                   }`}
                 />
                 <View
@@ -113,7 +124,11 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                   <VenireGlyph
                     name="plus"
                     size={16}
-                    color={() => (props.isDark() ? "#9A9EA6" : "#5B606B")}
+                    color={() =>
+                      isCalm()
+                        ? props.isDark() ? "#A5B4CB" : "#52627A"
+                        : props.isDark() ? "#9A9EA6" : "#5B606B"
+                    }
                   />
                 </View>
               </View>

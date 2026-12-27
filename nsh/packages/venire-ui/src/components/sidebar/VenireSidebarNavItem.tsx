@@ -1,10 +1,11 @@
 /**
  * Atomic 1:1 port of `_SidebarRowButton` + `_DestinationRowContent` +
  * `_VenireSelectionIndicator` + `VenireNavigationHighlight`.
- * Pure Tailwind classes + Canvas 2D (no unsupported `style={{}}`).
+ * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  */
 
 import { Canvas, Text, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { traceM3EShapePath } from "../icons/M3EShapes";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import {
@@ -103,20 +104,36 @@ export function VenireSidebarNavItem(props: {
   selected: () => boolean;
   progress: () => number;
   isDark: () => boolean;
+  themeMode?: () => VenireThemeMode;
   layers?: () => VenireNavigationLayersSpec | undefined;
   layeredIcon?: () => boolean;
   onPress: () => void;
 }) {
+  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
   const fam = ENERGY_FAMILIES[props.family];
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
   const opPct = () => Math.round(labelOpacity() * 100);
 
   const iconColor = () => {
-    if (!props.selected()) return props.isDark() ? "#9A9EA6" : "#5B606B";
-    const fg = props.isDark() ? "#F2F3F5" : "#131518";
-    const base = props.isDark() ? fam.midColor : fam.topColor;
-    return lerpHex(base, fg, props.isDark() ? 0.22 : 0.34);
+    const dark = props.isDark();
+    if (isCalm()) {
+      if (!props.selected()) return dark ? "#A5B4CB" : "#52627A";
+      return dark ? "#CDE5FF" : "#0B3C6F";
+    }
+    if (!props.selected()) return dark ? "#9A9EA6" : "#5B606B";
+    const fg = dark ? "#F2F3F5" : "#131518";
+    const base = dark ? fam.midColor : fam.topColor;
+    return lerpHex(base, fg, dark ? 0.22 : 0.34);
+  };
+
+  const labelColorClass = () => {
+    const dark = props.isDark();
+    if (isCalm()) {
+      if (props.selected()) return dark ? "text-[#CDE5FF]" : "text-[#0B3C6F]";
+      return dark ? "text-[#F1F5F9]" : "text-[#1E293B]";
+    }
+    return dark ? "text-[#F2F3F5]" : "text-[#131518]";
   };
 
   return (
@@ -124,7 +141,7 @@ export function VenireSidebarNavItem(props: {
       <View
         role="button"
         onPress={props.onPress}
-        class="relative h-[40px] rounded-[14px] flex-row items-center"
+        class={`relative h-[40px] flex-row items-center ${isCalm() ? "rounded-full" : "rounded-[14px]"}`}
       >
         {props.selected() ? (
           <Canvas
@@ -133,27 +150,34 @@ export function VenireSidebarNavItem(props: {
               const w = sz.width;
               const h = sz.height;
               const dark = props.isDark();
+              const calm = isCalm();
               const fg = dark ? "#F2F3F5" : "#131518";
 
               ctx.save();
               ctx.beginPath();
-              ctx.roundRect(0, 0, w, h, 14);
+              ctx.roundRect(0, 0, w, h, calm ? h / 2 : 14);
               ctx.clip();
 
-              // 1. Energy 3-stop selectionWash gradient
-              const grad = ctx.createLinearGradient(0, 0, w, 0);
-              grad.addColorStop(0, rgba(fam.topColor, dark ? 0.2 : 0.13));
-              grad.addColorStop(0.55, rgba(fam.highlightColor, dark ? 0.09 : 0.06));
-              grad.addColorStop(1, rgba(fg, 0.035));
-              ctx.fillStyle = grad;
-              ctx.fillRect(0, 0, w, h);
+              if (calm) {
+                // M3E Expressive flat tonal secondaryContainer pill indicator
+                ctx.fillStyle = dark ? "#233A57" : "#D6E7FB";
+                ctx.fillRect(0, 0, w, h);
+              } else {
+                // Energy 3-stop selectionWash gradient
+                const grad = ctx.createLinearGradient(0, 0, w, 0);
+                grad.addColorStop(0, rgba(fam.topColor, dark ? 0.2 : 0.13));
+                grad.addColorStop(0.55, rgba(fam.highlightColor, dark ? 0.09 : 0.06));
+                grad.addColorStop(1, rgba(fg, 0.035));
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+              }
 
-              // 2. VenireNavigationHighlight (Background shapes + Overlap)
+              // VenireNavigationHighlight (Background shapes + Overlap)
               const lyr = props.layers?.();
               if (lyr) {
                 const span = Math.min(w, h * 2.1);
                 const overlap = lyr.overlap ? 1.0 : 0.0;
-                const tint = fam.midColor;
+                const tint = calm ? (dark ? "#68B5FF" : "#2B8CEE") : fam.midColor;
                 const rearTint = lerpHex(tint, "#FFFFFF", 0.26);
                 const faceTint = tint;
 
@@ -203,11 +227,13 @@ export function VenireSidebarNavItem(props: {
                 }
               }
 
-              // 3. Left 3x16 Energy selection indicator pill
-              ctx.fillStyle = fam.topColor;
-              ctx.beginPath();
-              ctx.roundRect(0, (h - 16) / 2, 3, 16, 1.5);
-              ctx.fill();
+              if (!calm) {
+                // Left 3x16 Energy selection indicator pill (Energy mode only)
+                ctx.fillStyle = fam.topColor;
+                ctx.beginPath();
+                ctx.roundRect(0, (h - 16) / 2, 3, 16, 1.5);
+                ctx.fill();
+              }
 
               ctx.restore();
             }}
@@ -233,7 +259,7 @@ export function VenireSidebarNavItem(props: {
               <Text
                 class={`pl-[12px] text-[14px] ${
                   props.selected() ? "font-bold" : "font-medium"
-                } ${props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"}`}
+                } ${labelColorClass()}`}
               >
                 {props.label}
               </Text>

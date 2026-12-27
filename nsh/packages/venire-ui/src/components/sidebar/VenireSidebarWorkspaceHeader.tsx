@@ -1,9 +1,10 @@
 /**
  * Atomic 1:1 port of `_VenireSidebarWorkspaceHeader` (`venire_sidebar_workspace.dart`).
- * Uses pure Tailwind classes (NSH 0.11) + Canvas 2D for dynamic superellipse fill/border.
+ * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  */
 
 import { Canvas, Text, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceEmblem } from "./VenireWorkspaceEmblem";
 
@@ -48,8 +49,10 @@ export function VenireSidebarWorkspaceHeader(props: {
   workspaceIndex: () => number;
   progress: () => number;
   isDark: () => boolean;
+  themeMode?: () => VenireThemeMode;
   onPress: () => void;
 }) {
+  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showExpanded = () => labelOpacity() > 0.01;
   const opPct = () => Math.round(labelOpacity() * 100);
@@ -67,9 +70,14 @@ export function VenireSidebarWorkspaceHeader(props: {
           draw={(ctx: any, sz: { width: number; height: number }) => {
             const p = props.progress();
             const dark = props.isDark();
+            const calm = isCalm();
             const r = 14 + (18 - 14) * p;
-            const sidebarBg = dark ? "#07080B" : "#F8F9FC";
-            const expandedFill = dark ? "#151619" : "#F0F2F5";
+            const sidebarBg = calm
+              ? dark ? "#161C29" : "#EFF4FB"
+              : dark ? "#07080B" : "#F8F9FC";
+            const expandedFill = calm
+              ? dark ? "#1B202E" : "#FFFFFF"
+              : dark ? "#151619" : "#F0F2F5";
             const collapsedRgb = alphaBlend(
               props.workspace().accentColor,
               dark ? 0.14 : 0.09,
@@ -77,9 +85,13 @@ export function VenireSidebarWorkspaceHeader(props: {
             );
             const fill = lerpRgb(collapsedRgb, expandedFill, p);
             const borderA = 0.4 + 0.6 * p;
-            const border = dark
-              ? `rgba(38,41,46,${borderA.toFixed(3)})`
-              : `rgba(223,226,232,${borderA.toFixed(3)})`;
+            const border = calm
+              ? dark
+                ? `rgba(44,54,77,${borderA.toFixed(3)})`
+                : `rgba(214,224,238,${borderA.toFixed(3)})`
+              : dark
+                ? `rgba(38,41,46,${borderA.toFixed(3)})`
+                : `rgba(223,226,232,${borderA.toFixed(3)})`;
 
             ctx.beginPath();
             ctx.roundRect(0.5, 0.5, sz.width - 1, sz.height - 1, r);
@@ -107,7 +119,9 @@ export function VenireSidebarWorkspaceHeader(props: {
               <View class="flex-1 pl-[10px]">
                 <Text
                   class={`text-[14px] font-bold leading-[16px] ${
-                    props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
+                    isCalm()
+                      ? props.isDark() ? "text-[#F1F5F9]" : "text-[#1E293B]"
+                      : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
                   }`}
                 >
                   {`${props.workspace().name}${props.workspace().pinned ? " ★" : ""}`}
@@ -115,7 +129,9 @@ export function VenireSidebarWorkspaceHeader(props: {
                 {props.workspace().subtitle ? (
                   <Text
                     class={`text-[11px] leading-[13px] ${
-                      props.isDark() ? "text-[#9A9EA6]" : "text-[#5B606B]"
+                      isCalm()
+                        ? props.isDark() ? "text-[#A5B4CB]" : "text-[#52627A]"
+                        : props.isDark() ? "text-[#9A9EA6]" : "text-[#5B606B]"
                     }`}
                   >
                     {props.workspace().subtitle}
@@ -124,13 +140,19 @@ export function VenireSidebarWorkspaceHeader(props: {
               </View>
               <View
                 class={`w-[24px] h-[24px] rounded-full items-center justify-center ${
-                  props.isDark() ? "bg-[#000000]/40" : "bg-[#FFFFFF]/65"
+                  isCalm()
+                    ? props.isDark() ? "bg-[#232B3E]" : "bg-[#EDF3FA]"
+                    : props.isDark() ? "bg-[#000000]/40" : "bg-[#FFFFFF]/65"
                 }`}
               >
                 <VenireGlyph
                   name="unfold"
                   size={14}
-                  color={() => (props.isDark() ? "#9A9EA6" : "#5B606B")}
+                  color={() =>
+                    isCalm()
+                      ? props.isDark() ? "#A5B4CB" : "#52627A"
+                      : props.isDark() ? "#9A9EA6" : "#5B606B"
+                  }
                 />
               </View>
             </View>

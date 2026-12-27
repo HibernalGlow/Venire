@@ -1,9 +1,10 @@
 /**
  * Atomic 1:1 port of `_SidebarToggleRow` & `_buildCustomizeRow` (`venire_sidebar_rows.dart`).
- * Pure Tailwind classes for NSH 0.11.
+ * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  */
 
 import { Text, View } from "nsh";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 
 export function VenireSidebarFooterRow(props: {
@@ -11,9 +12,11 @@ export function VenireSidebarFooterRow(props: {
   label: string;
   progress: () => number;
   isDark: () => boolean;
+  themeMode?: () => VenireThemeMode;
   verticalPadding?: boolean;
   onPress: () => void;
 }) {
+  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
   const opPct = () => Math.round(labelOpacity() * 100);
@@ -29,13 +32,19 @@ export function VenireSidebarFooterRow(props: {
         <VenireGlyph
           name={props.glyph}
           size={24}
-          color={() => (props.isDark() ? "#9A9EA6" : "#5B606B")}
+          color={() =>
+            isCalm()
+              ? props.isDark() ? "#A5B4CB" : "#52627A"
+              : props.isDark() ? "#9A9EA6" : "#5B606B"
+          }
         />
         {showLabel() ? (
           <View class={`opacity-[${opPct()}%]`}>
             <Text
               class={`pl-[12px] text-[14px] font-medium ${
-                props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
+                isCalm()
+                  ? props.isDark() ? "text-[#F1F5F9]" : "text-[#1E293B]"
+                  : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
               }`}
             >
               {props.label}
