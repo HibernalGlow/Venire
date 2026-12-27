@@ -52,9 +52,9 @@ const DESTINATIONS: readonly VenireSidebarDestinationSpec[] = [
 ];
 
 const SIDEBAR_WORKSPACES: readonly VenireSidebarWorkspaceSpec[] = [
-  { id: "ptilo", name: "Ptilo", iconText: "PT", subtitle: "Pixiv 独立空间", accent: "#3186FF", pinned: true },
-  { id: "booruflow", name: "BooruFlow", iconText: "BF", subtitle: "Booru 多图源空间", accent: "#00B853" },
-  { id: "unified", name: "Unified", iconText: "UN", subtitle: "多源联合空间", accent: "#FFCA00" },
+  { id: "ptilo", name: "Ptilo", iconText: "PT", subtitle: "Pixiv 独立空间", accentColor: "#3186FF", pinned: true },
+  { id: "booruflow", name: "BooruFlow", iconText: "BF", subtitle: "Booru 多图源空间", accentColor: "#00B853" },
+  { id: "unified", name: "Unified", iconText: "UN", subtitle: "多源联合空间", accentColor: "#FFCA00" },
 ];
 
 const POPOVER_WORKSPACES: readonly VenireSwitcherWorkspaceItem[] = [
