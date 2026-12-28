@@ -1,0 +1,14 @@
+{
+  "extends": "./.nsh/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "nsh": ["./.nsh/types/nsh/index.d.ts"],
+      "nsh/base": ["./.nsh/types/nsh/base.d.ts"],
+      "nsh/test": ["./.nsh/types/nsh/test.d.ts"],
+      "nsh/jsx-runtime": ["./.nsh/types/nsh/jsx-runtime.d.ts"],
+      "nsh/*": ["./.nsh/types/nsh/*"],
+      "nsh-m3": ["../../../workbench/.nsh/types/nsh-m3.d.ts"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}

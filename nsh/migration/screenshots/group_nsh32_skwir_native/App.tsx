@@ -22,7 +22,7 @@ function App() {
         path="/Users/glow/Base/Code/Freya/Venire/tools/skwir"
         onEvent={(e) => {
           if (e.type === "ready" || e.type === "failed") {
-            status.set(`${e.type}:${e.reason ?? e.native ?? ""}`);
+            status.set(`${e.type}:${e.reason ?? e.native ?? ""}`.slice(0, 160));
           }
         }}
         style={{ flex: 1, width: "100%" }}

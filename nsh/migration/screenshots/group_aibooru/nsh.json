@@ -1,0 +1,9 @@
+{
+  "name": "VenireAibooruParity",
+  "id": "io.github.hibernalglow.venire.aibooru",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": "0.3.3"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "extends": "./.nsh/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "nsh": ["./.nsh/types/nsh/index.d.ts"],
+      "nsh/*": ["./.nsh/types/nsh/*.d.ts"],
+      "nsh-m3": ["../../../workbench/.nsh/types/nsh-m3.d.ts"],
+      "nsh-m3/icons/*": ["../../../workbench/.nsh/types/nsh-m3/icons/*.d.ts"],
+      "*": ["./.nsh/types/*.d.ts"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}

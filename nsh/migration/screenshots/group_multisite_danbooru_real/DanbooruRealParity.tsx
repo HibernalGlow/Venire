@@ -4,6 +4,7 @@ import {
   PtiloSiteHomeView,
   type SiteFeedWorkItem,
 } from "../../../packages/venire-ui/src/components/sites";
+import type { VenireThemeMode } from "../../../packages/venire-ui/src/tokens/venire_theme";
 import coverMain from "./assets/cover_main.png";
 import coverA from "./assets/cover_a.png";
 import coverB from "./assets/cover_b.png";
@@ -46,7 +47,7 @@ const SAMPLE_ITEMS: readonly SiteFeedWorkItem[] = [
     bookmarkCount: 8390,
     cover: coverB,
     aspectRatio: 0.72,
-    ratingBadge: "S",
+    ratingBadge: "Q",
     tags: [{ name: "lightning", kind: "normal" }],
   },
   {
@@ -64,7 +65,9 @@ const SAMPLE_ITEMS: readonly SiteFeedWorkItem[] = [
 
 function DanbooruRealParity() {
   const isDark = signal(true);
+  const themeMode = signal<VenireThemeMode>("calm_m3e");
   const isCompact = signal(false);
+  const errorMessage = signal<string | null>(null);
 
   return (
     <View style={{ flex: 1, width: "100%", height: "100%" }}>
@@ -72,11 +75,14 @@ function DanbooruRealParity() {
         preset={DANBOORU_SITE_PRESET}
         items={SAMPLE_ITEMS}
         isDark={isDark}
+        themeMode={themeMode}
         isCompact={isCompact}
+        errorMessage={errorMessage}
+        onRetry={() => errorMessage.set(null)}
         testID="danbooru-site-home"
       />
 
-      {/* Hidden test controls for theme & responsive switching */}
+      {/* Hidden test controls for theme, energy mode, responsive & error switching */}
       <View
         style={{
           position: "absolute",
@@ -89,16 +95,38 @@ function DanbooruRealParity() {
         <View
           role="button"
           testID="toggle-theme"
+          accessibilityLabel="切换明暗主题"
           onPress={() => isDark.update((v) => !v)}
         >
           <Text>toggle-theme</Text>
         </View>
         <View
           role="button"
+          testID="toggle-theme-mode"
+          accessibilityLabel="切换 Energy 主题模式"
+          onPress={() =>
+            themeMode.update((m) => (m === "calm_m3e" ? "energy" : "calm_m3e"))
+          }
+        >
+          <Text>toggle-theme-mode</Text>
+        </View>
+        <View
+          role="button"
           testID="toggle-compact"
+          accessibilityLabel="切换移动端紧凑布局"
           onPress={() => isCompact.update((v) => !v)}
         >
           <Text>toggle-compact</Text>
+        </View>
+        <View
+          role="button"
+          testID="toggle-error"
+          accessibilityLabel="切换错误状态"
+          onPress={() =>
+            errorMessage.update((e) => (e ? null : "Danbooru API 请求超时 (504)"))
+          }
+        >
+          <Text>toggle-error</Text>
         </View>
       </View>
     </View>

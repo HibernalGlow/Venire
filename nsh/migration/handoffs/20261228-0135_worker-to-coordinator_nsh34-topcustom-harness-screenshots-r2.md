@@ -20,7 +20,12 @@ nsh check --offline && nsh build --offline && nsh test --offline --target macos 
 ```
 
 - `exitCode=0`：`✓ No type errors in .`、`✓ Built App.tsx into .nsh/out (207.0 KB js, 436.4 KB bytecode, 22ms)`、`3 tests: 3 passed, 0 failed (1.8s)`。
-- 补采截图：`nsh/topcustom_desktop.png` 1920×1210、`nsh/topcustom_mobile.png` 1920×1210（同一桌面窗口中切换移动预览布局），目视确认实时预览、搜索框写回、溢出规则与形状切换正常。
+- 补采截图：`nsh/topcustom_desktop.png` 1920×1210；R2 当时的 `nsh/topcustom_mobile.png` 1920×1210 **仅为桌面 harness 内切换 `mobile` 布局的 responsive preview，不是移动端截图，不得计入移动端验收**（见下方 R3 补记）。
+
+## R3 补记（2026-12-28 02:26）
+
+- `TopCustom.test.tsx` 已改为新开真实窄视口 `292.5×604.5` 逻辑窗口（macOS DPR=2 → 586×1210 PNG）并切 `id:topcustom-layout-mobile` 后截图，覆盖 `nsh/topcustom_mobile.png`；`nsh check --offline` exit 0、`nsh test --offline --target macos TopCustom.test.tsx` 3/3 通过，实测尺寸 `desktop 1920×1210`、`mobile 586×1210`。
+- 586×1210 与 Flutter 常见 `585×1209` 仍有 1px 差（DPR2 偶数取整），正式四联图需两端同尺寸重采；未做真实 Flutter 4-Panel，保持 `PARTIAL`。
 
 ## 剩余项
 

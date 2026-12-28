@@ -11,5 +11,6 @@ test("mounts original Skwir native NSView", async () => {
     { timeout: 30000 },
   );
   expect(app.texts().some((t) => t.includes("SKWIR_NATIVE_STATUS=ready"))).toBe(true);
+  await app.wait(1500);
   await app.screenshot("nsh/skwir_native.png");
 });

@@ -4095,7 +4095,9 @@ dependencies = [
 name = "skwirnativeprobe-native"
 version = "0.1.0"
 dependencies = [
+ "dispatch2",
  "libc",
+ "log",
  "nsh-base",
  "nsh-core",
  "nsh-platform-macos",

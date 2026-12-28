@@ -1,1 +1,9 @@
-{"name":"P0ConnectedGroup","id":"io.venire.p0connectedgroup","version":"1.0.0","build":1}
+{
+  "name": "P0ConnectedGroup",
+  "id": "io.venire.p0connectedgroup",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": "0.3.3"
+  }
+}

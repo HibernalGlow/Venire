@@ -1,0 +1,22 @@
+declare module "nsh-m3/icons/rounded" {
+  export const PERSON: string;
+  export const AUTO_AWESOME: string;
+  export const CLOSE: string;
+  export const CHECK: string;
+  export const STAR: string;
+  export const FAVORITE: string;
+  export const SEARCH: string;
+  export const SETTINGS: string;
+  export const REFRESH: string;
+  export const MORE_VERT: string;
+  export const ARROW_BACK: string;
+  export const CHEVRON_RIGHT: string;
+  export const BOOKMARK: string;
+  export const PLAY_ARROW: string;
+  export const SCHEDULE: string;
+  export const LAYERS: string;
+  export const EXPLORE: string;
+  export const APPS: string;
+  export const LEADERBOARD: string;
+  export const TUNE: string;
+}

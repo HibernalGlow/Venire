@@ -150,26 +150,30 @@ test("defaults, page overrides, and shared store round-trip persistence", async 
   expect(resolveTopBarZoneForPage(cleared, "ranking").showSearchBox).toBe(true);
 });
 
-test("desktop and mobile top bar customization UI renders and captures screenshots", async () => {
+test("virtual top bar settings page renders desktop (1920x1210) and mobile (586x1210) baselines", async () => {
   const desktop = await open("./App.tsx", {
     platform: "macos",
     width: 960,
     height: 604.5,
   });
-  expect(desktop.texts()).toContain("顶部功能区");
-  await desktop.screenshot("nsh/topcustom_desktop.png");
+  expect(desktop.texts()).toContain("虚拟顶部功能区（全局默认）");
+  expect(desktop.texts()).toContain("默认布局与形态");
+  await desktop.screenshot("nsh/topcustom_desktop_r6.png");
 
-  // Toggle search box and save -> immediate re-render & writeback confirmation
+  // Verify interactive writeback updates preview & persists immediately
   await desktop.press("id:topcustom-toggle-search");
-  await desktop.press("id:topcustom-save");
-  expect(desktop.texts()).toContain("已写回共享配置");
-
-  // Switch to top bar buttons section, move refresh to overflow, toggle shaped
-  await desktop.press("id:topcustom-section-topBar");
-  await desktop.press("id:topcustom-rule-settings-overflow");
+  expect(desktop.texts()).toContain("顶栏嵌入搜索框 ✓");
   await desktop.press("id:topcustom-shape-settings");
+  await desktop.press("id:topcustom-reset");
+  expect(desktop.texts()).toContain("顶栏嵌入搜索框");
 
-  // Switch to mobile layout and capture
-  await desktop.press("id:topcustom-layout-mobile");
-  await desktop.screenshot("nsh/topcustom_mobile.png");
+  // True mobile viewport (DPR=2 -> 292.5x604.5 logical yields 586x1210 PNG)
+  const mobile = await open("./App.tsx", {
+    platform: "macos",
+    width: 292.5,
+    height: 604.5,
+  });
+  await mobile.press("id:topcustom-title");
+  expect(mobile.texts()).toContain("默认布局与形态");
+  await mobile.screenshot("nsh/topcustom_mobile_r6.png");
 });

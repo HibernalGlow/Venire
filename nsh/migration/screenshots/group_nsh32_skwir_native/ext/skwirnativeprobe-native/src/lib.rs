@@ -121,8 +121,10 @@ mod macos {
     }
 
     static EVENTS: Mutex<Option<HashMap<i64, ComponentContext>>> = Mutex::new(None);
+    static WAKE_VIEWS: Mutex<Option<HashMap<i64, (usize, Lib)>>> = Mutex::new(None);
     static NEXT_ID: AtomicI64 = AtomicI64::new(0);
     static LIB: OnceLock<Option<Lib>> = OnceLock::new();
+    static LAST_DLERROR: Mutex<Option<String>> = Mutex::new(None);
 
     extern "C" fn on_event(id: i64, text: *const c_char) {
         if text.is_null() {
@@ -141,6 +143,18 @@ mod macos {
         if let Some(ctx) = ctx {
             ctx.emit("event", payload);
         }
+    }
+
+    extern "C" fn on_wake(id: i64) {
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            let entry = WAKE_VIEWS
+                .lock()
+                .ok()
+                .and_then(|map| map.as_ref().and_then(|m| m.get(&id).copied()));
+            if let Some((raw, lib)) = entry {
+                unsafe { (lib.frame)(raw as *mut c_void, std::ptr::null_mut(), true) };
+            }
+        });
     }
 
     fn candidate_paths() -> Vec<PathBuf> {
@@ -184,16 +198,37 @@ mod macos {
 
     fn load_lib() -> Option<Lib> {
         LIB.get_or_init(|| {
-            let path = candidate_paths().into_iter().find(|p| p.is_file())?;
+            let candidates = candidate_paths();
+            let path = candidates.iter().find(|p| p.is_file())?;
+            log::info!("dev.venire/skwir: candidates={:?}", candidates);
             let cpath = CString::new(path.to_string_lossy().as_bytes()).ok()?;
             // Process-lived: GPUI registers Objective-C classes in the dylib.
             let handle = unsafe { libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
             if handle.is_null() {
-                log::error!("dev.venire/skwir: dlopen failed for {}", path.display());
+                let err = unsafe { libc::dlerror() };
+                let msg = if err.is_null() {
+                    "unknown".to_owned()
+                } else {
+                    unsafe { std::ffi::CStr::from_ptr(err) }.to_string_lossy().into_owned()
+                };
+                log::error!("dev.venire/skwir: dlopen failed for {}: {}", path.display(), msg);
+                if let Ok(mut guard) = LAST_DLERROR.lock() {
+                    *guard = Some(format!("{}: {}", path.display(), msg));
+                }
                 return None;
             }
             let some = |name: &[u8]| {
-                let sym = unsafe { libc::dlsym(handle, CString::new(name).ok()?.as_ptr()) };
+                let trimmed = name.strip_suffix(b"\0").unwrap_or(name);
+                let cname = CString::new(trimmed).ok()?;
+                let sym = unsafe { libc::dlsym(handle, cname.as_ptr()) };
+                if sym.is_null()
+                    && let Ok(mut guard) = LAST_DLERROR.lock()
+                {
+                    *guard = Some(format!(
+                        "missing symbol {}",
+                        String::from_utf8_lossy(name)
+                    ));
+                }
                 (!sym.is_null()).then_some(sym)
             };
             set_worker_env(&path);
@@ -209,6 +244,7 @@ mod macos {
             log::info!("dev.venire/skwir: loaded {}", path.display());
             Some(lib)
         })
+        .as_ref()
         .copied()
     }
 
@@ -225,7 +261,16 @@ mod macos {
         fn new(ctx: ComponentContext) -> Self {
             let mtm = MainThreadMarker::new().expect("main thread");
             let Some(lib) = load_lib() else {
-                ctx.emit("event", json!({"type": "failed", "reason": "dylib unavailable"}));
+                let candidates: Vec<String> = candidate_paths()
+                    .iter()
+                    .map(|p| format!("{}:{}", p.display(), p.is_file()))
+                    .collect();
+                let detail = LAST_DLERROR
+                    .lock()
+                    .ok()
+                    .and_then(|g| g.clone())
+                    .unwrap_or_else(|| "no file".to_owned());
+                ctx.emit("event", json!({"type": "failed", "reason": format!("dlopen: {detail} | files={}", candidates.join(",")), "candidates": candidates}));
                 return Self {
                     lib: None,
                     id: 0,
@@ -239,6 +284,9 @@ mod macos {
             if let Ok(mut guard) = EVENTS.lock() {
                 guard.get_or_insert_with(HashMap::new).insert(id, ctx.clone());
             }
+            // Set direct (self-drawn CAMetalLayer) mode before the GPUI window
+            // is created, matching SkwirFactory.swift's `lib.mode(pool != nil)`.
+            unsafe { (lib.next_target)(false) };
             let params = json!({"direct": true, "width": 960, "height": 720});
             let params_c = CString::new(params.to_string()).unwrap_or_default();
             let mut raw: *mut c_void = std::ptr::null_mut();
@@ -260,11 +308,32 @@ mod macos {
                 };
             }
             // Direct mode: GPUI's embedded NSView renders in the host window.
-            unsafe {
-                (lib.next_target)(false);
-                (lib.bind)(raw, id, None);
-                let _ = (lib.frame)(raw, std::ptr::null_mut(), true);
+            if let Ok(mut guard) = WAKE_VIEWS.lock() {
+                guard.get_or_insert_with(HashMap::new).insert(id, (raw as usize, lib));
             }
+            unsafe {
+                (lib.bind)(raw, id, Some(on_wake));
+            }
+            // NSH attaches the returned view right after the factory; ask for a
+            // frame on the next main-queue turn so the view is in a window.
+            let raw_addr = raw as usize;
+            dispatch2::DispatchQueue::main().exec_async(move || {
+                unsafe { (lib.frame)(raw_addr as *mut c_void, std::ptr::null_mut(), true) };
+                for ms in [50u64, 200, 600] {
+                    let when = dispatch2::DispatchTime::try_from(
+                        std::time::Duration::from_millis(ms),
+                    )
+                    .unwrap_or(dispatch2::DispatchTime::NOW);
+                    let _ = dispatch2::DispatchQueue::main().after(
+                        when,
+                        move || {
+                            unsafe {
+                                (lib.frame)(raw_addr as *mut c_void, std::ptr::null_mut(), true)
+                            };
+                        },
+                    );
+                }
+            });
             let view = unsafe { Retained::retain(raw as *mut NSView) }
                 .unwrap_or_else(|| NSView::new(mtm));
             ctx.emit("event", json!({"type": "ready", "native": COMPONENT_NAME}));
@@ -335,16 +404,26 @@ mod macos {
                 {
                     map.remove(&self.id);
                 }
+                if let Ok(mut guard) = WAKE_VIEWS.lock()
+                    && let Some(map) = guard.as_mut()
+                {
+                    map.remove(&self.id);
+                }
                 self.handle = std::ptr::null_mut();
             }
         }
     }
 
-    #[native_components(macos)]
-    fn register(components: &Components) {
+    pub fn register(components: &Components) {
         components.register(
             COMPONENT_NAME,
-            std::rc::Rc::new(|ctx| Box::new(SkirNativeView::new(ctx)) as Box<dyn NativeComponent>),
+            std::rc::Rc::new(|ctx| Box::new(SkwirNativeView::new(ctx)) as Box<dyn NativeComponent>),
         );
     }
+}
+
+#[cfg(target_os = "macos")]
+#[nsh_core::prelude::native_components(macos)]
+fn register_macos_native_components(components: &nsh_platform_macos::Components) {
+    macos::register(components);
 }

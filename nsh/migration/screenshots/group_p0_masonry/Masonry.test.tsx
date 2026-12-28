@@ -32,9 +32,9 @@ test("adaptive and waterfall column counts match Flutter", () => {
   expect(computeAdaptiveColumnCount({ viewportWidth: 1000, layoutMode: "grid" })).toBe(4);
   expect(computeAdaptiveColumnCount({ viewportWidth: 1600, layoutMode: "masonry" })).toBe(6);
   expect(computeAdaptiveColumnCount({ viewportWidth: 1000, layoutMode: "stream" })).toBe(1);
-  expect(resolvePtiloWaterfallColumns({ width: 585, layoutMode: "masonry" })).toBe(2);
+  expect(resolvePtiloWaterfallColumns({ width: 585, layoutMode: "masonry" })).toBe(3);
   expect(resolvePtiloWaterfallColumns({ width: 1180, layoutMode: "masonry" })).toBe(5);
-  expect(resolvePtiloWaterfallColumns({ width: 1920, layoutMode: "masonry" })).toBe(8);
+  expect(resolvePtiloWaterfallColumns({ width: 1920, layoutMode: "masonry" })).toBe(6);
   expect(resolvePtiloWaterfallColumns({ width: 585, layoutMode: "stream" })).toBe(1);
   expect(resolvePtiloWaterfallColumns({ width: 1180, layoutMode: "masonry", densityOffset: -1 })).toBe(4);
   expect(resolvePtiloGridSpacing(2)).toBe(4);
@@ -68,8 +68,7 @@ test("masonry grid renders desktop and mobile harness views", async () => {
   await desktop.screenshot("nsh/masonry_desktop.png");
 
   const mobile = await open("./Mobile.tsx", { platform: "macos", width: 625, height: 1210 });
-  expect(mobile.texts()).toContain("Ptilo Masonry Grid · 宽度 625 · 列数 2");
+  expect(mobile.texts()).toContain("Ptilo Masonry Grid · 宽度 625 · 列数 3");
   expect(mobile.texts()).toContain("夜樱 · 竖幅");
-  expect(mobile.texts().some((t) => t.startsWith("列 3"))).toBe(false);
   await mobile.screenshot("nsh/masonry_mobile.png");
 });

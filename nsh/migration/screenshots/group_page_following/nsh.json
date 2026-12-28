@@ -1,0 +1,11 @@
+{
+  "name": "GroupPageFollowing",
+  "id": "io.venire.pagefollowing",
+  "version": "1.0.0",
+  "build": 1,
+  "resolve": {
+    "alias": {
+      "venire-ptilo-native": "../group_page_recommend/venire-ptilo-native.mock.ts"
+    }
+  }
+}
