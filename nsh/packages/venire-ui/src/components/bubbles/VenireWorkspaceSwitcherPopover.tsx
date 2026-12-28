@@ -367,6 +367,15 @@ export function VenireWorkspaceSwitcherPopover(
   const dx = () => -((1 - scale()) * panelW) / 2;
   const dy = () => -((1 - scale()) * estH) / 2;
 
+  const expressive = useVenireExpressiveTheme();
+  const overlayColor = (alpha: number) =>
+    hexWithAlpha(
+      props.isDark()
+        ? expressive().colors.surfaceContainerLowest
+        : expressive().colors.onSurface,
+      alpha,
+    );
+
   return (
     <View
       class="absolute inset-0"
@@ -381,7 +390,7 @@ export function VenireWorkspaceSwitcherPopover(
           onPress={emitDismiss}
           class="absolute inset-0"
           style={{
-            backgroundColor: `rgba(0, 0, 0, ${(0.24 * enter()).toFixed(4)})`,
+            backgroundColor: overlayColor(0.24 * enter()),
           }}
         />
       ) : null}
@@ -397,7 +406,7 @@ export function VenireWorkspaceSwitcherPopover(
             height: estH + 12,
             borderRadius: 32,
             opacity: enter(),
-            backgroundColor: "rgba(0, 0, 0, 0.18)",
+            backgroundColor: overlayColor(0.18),
             transform: [{ scale: scale() }],
           }}
         />

@@ -119,60 +119,65 @@ export interface VenireEnergyBubbleScheme {
   readonly m3eTonalFg: string;
 }
 
+import {
+  VENIRE_ENERGY_HUE_PAIRS,
+  VENIRE_ENERGY_SURFACES,
+} from "../../tokens/venire_theme";
+
 export const VENIRE_ENERGY_BUBBLE_SCHEME_DARK: VenireEnergyBubbleScheme = {
   isDark: true,
-  primary: "#F2F3F5",
-  onPrimary: "#0D0E10",
-  primaryContainer: "#23262C",
-  onPrimaryContainer: "#F5F6F8",
+  primary: VENIRE_ENERGY_SURFACES.dark.neutralInk,
+  onPrimary: VENIRE_ENERGY_SURFACES.dark.surfaceLow,
+  primaryContainer: VENIRE_ENERGY_SURFACES.dark.neutralTonal,
+  onPrimaryContainer: VENIRE_ENERGY_SURFACES.dark.neutralInk,
   secondary: "#B5BAC4",
-  onSecondary: "#131518",
-  secondaryContainer: "#1D1F24",
-  onSecondaryContainer: "#F2F3F5",
-  tertiary: "#8AAEFF",
-  onTertiary: "#0E1526",
-  tertiaryContainer: "#202430",
-  onTertiaryContainer: "#D7E2FF",
-  surface: "#000000",
-  surfaceContainerLowest: "#000000",
-  surfaceContainerLow: "#0D0E10",
-  surfaceContainer: "#151619",
-  surfaceContainerHigh: "#1E2024",
-  surfaceContainerHighest: "#25282E",
-  onSurface: "#F2F3F5",
+  onSecondary: VENIRE_ENERGY_SURFACES.dark.surfaceLow,
+  secondaryContainer: VENIRE_ENERGY_SURFACES.dark.surfaceHigh,
+  onSecondaryContainer: VENIRE_ENERGY_SURFACES.dark.neutralInk,
+  tertiary: VENIRE_ENERGY_HUE_PAIRS.blue.soft,
+  onTertiary: VENIRE_ENERGY_SURFACES.dark.surfaceLow,
+  tertiaryContainer: VENIRE_ENERGY_SURFACES.dark.neutralTonal,
+  onTertiaryContainer: VENIRE_ENERGY_HUE_PAIRS.blue.shifted,
+  surface: VENIRE_ENERGY_SURFACES.dark.canvas,
+  surfaceContainerLowest: VENIRE_ENERGY_SURFACES.dark.canvas,
+  surfaceContainerLow: VENIRE_ENERGY_SURFACES.dark.surfaceLow,
+  surfaceContainer: VENIRE_ENERGY_SURFACES.dark.surfaceContainer,
+  surfaceContainerHigh: VENIRE_ENERGY_SURFACES.dark.surfaceHigh,
+  surfaceContainerHighest: VENIRE_ENERGY_SURFACES.dark.neutralTonal,
+  onSurface: VENIRE_ENERGY_SURFACES.dark.neutralInk,
   onSurfaceVariant: "#8E939D",
   outline: "#3A3E46",
-  outlineVariant: "#26292E",
-  m3eTonalBg: "#E8DEF8",
-  m3eTonalFg: "#4A4458",
+  outlineVariant: VENIRE_ENERGY_SURFACES.dark.outlineHairline,
+  m3eTonalBg: VENIRE_ENERGY_SURFACES.dark.surfaceHigh,
+  m3eTonalFg: VENIRE_ENERGY_SURFACES.dark.neutralInk,
 };
 
 export const VENIRE_ENERGY_BUBBLE_SCHEME_LIGHT: VenireEnergyBubbleScheme = {
   isDark: false,
-  primary: "#181A1F",
-  onPrimary: "#FFFFFF",
-  primaryContainer: "#E7E9EF",
-  onPrimaryContainer: "#131518",
+  primary: VENIRE_ENERGY_SURFACES.light.neutralInk,
+  onPrimary: VENIRE_ENERGY_SURFACES.light.canvas,
+  primaryContainer: VENIRE_ENERGY_SURFACES.light.neutralTonal,
+  onPrimaryContainer: VENIRE_ENERGY_SURFACES.light.neutralInk,
   secondary: "#4D525D",
-  onSecondary: "#FFFFFF",
-  secondaryContainer: "#ECEEF3",
-  onSecondaryContainer: "#181A1F",
-  tertiary: "#2B6BE6",
-  onTertiary: "#FFFFFF",
-  tertiaryContainer: "#EAEFF9",
-  onTertiaryContainer: "#1D3566",
-  surface: "#FFFFFF",
-  surfaceContainerLowest: "#FFFFFF",
-  surfaceContainerLow: "#F7F8FA",
-  surfaceContainer: "#F0F2F5",
-  surfaceContainerHigh: "#E7E9EE",
-  surfaceContainerHighest: "#E0E3EA",
-  onSurface: "#181A1F",
+  onSecondary: VENIRE_ENERGY_SURFACES.light.canvas,
+  secondaryContainer: VENIRE_ENERGY_SURFACES.light.surfaceHigh,
+  onSecondaryContainer: VENIRE_ENERGY_SURFACES.light.neutralInk,
+  tertiary: VENIRE_ENERGY_HUE_PAIRS.blue.core,
+  onTertiary: VENIRE_ENERGY_SURFACES.light.canvas,
+  tertiaryContainer: VENIRE_ENERGY_SURFACES.light.neutralTonal,
+  onTertiaryContainer: VENIRE_ENERGY_SURFACES.light.neutralInk,
+  surface: VENIRE_ENERGY_SURFACES.light.canvas,
+  surfaceContainerLowest: VENIRE_ENERGY_SURFACES.light.canvas,
+  surfaceContainerLow: VENIRE_ENERGY_SURFACES.light.surfaceLow,
+  surfaceContainer: VENIRE_ENERGY_SURFACES.light.surfaceContainer,
+  surfaceContainerHigh: VENIRE_ENERGY_SURFACES.light.surfaceHigh,
+  surfaceContainerHighest: VENIRE_ENERGY_SURFACES.light.neutralTonal,
+  onSurface: VENIRE_ENERGY_SURFACES.light.neutralInk,
   onSurfaceVariant: "#5B606B",
   outline: "#C5CBD6",
-  outlineVariant: "#DFE2E8",
-  m3eTonalBg: "#E8DEF8",
-  m3eTonalFg: "#4A4458",
+  outlineVariant: VENIRE_ENERGY_SURFACES.light.outlineHairline,
+  m3eTonalBg: VENIRE_ENERGY_SURFACES.light.surfaceHigh,
+  m3eTonalFg: VENIRE_ENERGY_SURFACES.light.neutralInk,
 };
 
 export function getEnergyBubbleScheme(isDark: boolean): VenireEnergyBubbleScheme {
@@ -456,8 +461,12 @@ export function resolveWorkspaceTonalColors(
 
   const badgeForeground = isCurrent
     ? computeLuminance(accentHex) > 0.52
-      ? "#101318"
-      : "#FFFFFF"
+      ? scheme.isDark
+        ? scheme.surfaceContainerLow
+        : scheme.onSurface
+      : scheme.isDark
+        ? scheme.onSurface
+        : scheme.surface
     : accentHex;
 
   const outline = isCurrent
