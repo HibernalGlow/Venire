@@ -153,13 +153,11 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
       testID={props.testID}
       accessibilityLabel={`${props.zh} ${props.jp}`}
       onPress={() => props.onPress?.()}
-      onPressIn={() => {
-        internalPressed.set(true);
+      onMouseEnter={() => {
+        internalHovered.set(true);
         const s = pressSpec();
         if (!s.isInstant) configureVenireLayoutSpring("microEffect", s.tier, false);
       }}
-      onPressOut={() => internalPressed.set(false)}
-      onMouseEnter={() => internalHovered.set(true)}
       onMouseLeave={() => {
         internalHovered.set(false);
         internalPressed.set(false);

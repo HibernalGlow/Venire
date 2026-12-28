@@ -303,13 +303,11 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       testID={props.testID}
       accessibilityLabel={art.title}
       onPress={() => props.onOpenDetail?.()}
-      onPressIn={() => {
-        internalPressed.set(true);
+      onMouseEnter={() => {
+        internalHovered.set(true);
         const s = pressSpec();
         if (!s.isInstant) configureVenireLayoutSpring("microEffect", s.tier, false);
       }}
-      onPressOut={() => internalPressed.set(false)}
-      onMouseEnter={() => internalHovered.set(true)}
       onMouseLeave={() => {
         internalHovered.set(false);
         internalPressed.set(false);
