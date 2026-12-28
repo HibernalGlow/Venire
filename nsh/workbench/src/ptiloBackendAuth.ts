@@ -51,12 +51,21 @@ export interface ResolveBackendAuthStateInput {
   readonly authError?: unknown;
 }
 
+export type AndroidStorageMode =
+  | "uninitialized"
+  | "private_sandbox"
+  | "shared_authorized";
+
 export interface AndroidPathInitResult {
   readonly ok: boolean;
+  readonly initialized?: boolean;
   readonly applied?: boolean;
   readonly platform?: string;
+  readonly storageMode?: AndroidStorageMode;
   readonly filesDir?: string;
   readonly freyaHome?: string;
+  readonly xdgConfigHome?: string;
+  readonly xdgDataHome?: string;
   readonly fallbackDbPath?: string;
   readonly hasStoragePermission?: boolean;
   readonly freyaInitSpec?: string;
@@ -158,7 +167,9 @@ export function initAndroidBackendPaths(
   if (typeof maybeInit !== "function") {
     return {
       ok: false,
+      initialized: false,
       applied: false,
+      storageMode: "uninitialized",
       error: "initAndroidPaths is unavailable on current native binding",
     };
   }
@@ -170,8 +181,60 @@ export function initAndroidBackendPaths(
   } catch (err) {
     return {
       ok: false,
+      initialized: false,
       applied: false,
+      storageMode: "uninitialized",
       error: String(err),
     };
   }
+}
+
+export function getAndroidBackendPathStatus(): AndroidPathInitResult {
+  const maybeStatus = (PtiloBackend as unknown as {
+    androidPathStatus?: () => string;
+  }).androidPathStatus;
+
+  if (typeof maybeStatus !== "function") {
+    return {
+      ok: false,
+      initialized: false,
+      applied: false,
+      storageMode: "uninitialized",
+      hasStoragePermission: false,
+      error: "androidPathStatus is unavailable on current native binding",
+    };
+  }
+
+  try {
+    return JSON.parse(maybeStatus()) as AndroidPathInitResult;
+  } catch (err) {
+    return {
+      ok: false,
+      initialized: false,
+      applied: false,
+      storageMode: "uninitialized",
+      hasStoragePermission: false,
+      error: String(err),
+    };
+  }
+}
+
+export interface BootstrapAndroidFreyaPathsOptions {
+  readonly filesDir: string;
+  readonly sharedRoot?: string;
+  readonly hasStoragePermission?: boolean;
+}
+
+/**
+ * Single startup entry point for injecting Android `filesDir` / `FREYA_HOME`.
+ * Defaults strictly to app-private sandbox unless user consent (`hasStoragePermission`)
+ * and a valid absolute `sharedRoot` are explicitly supplied.
+ */
+export function bootstrapAndroidFreyaPaths(
+  options: BootstrapAndroidFreyaPathsOptions,
+): AndroidPathInitResult {
+  const cleanFilesDir = options.filesDir.trim();
+  const cleanSharedRoot = (options.sharedRoot ?? "").trim();
+  const granted = options.hasStoragePermission === true && cleanSharedRoot.length > 0;
+  return initAndroidBackendPaths(cleanFilesDir, granted ? cleanSharedRoot : "", granted);
 }

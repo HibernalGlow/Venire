@@ -174,6 +174,54 @@ export function hasAnyCredential(credentials: FreyaCredentialSecret): boolean {
 const BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /**
+ * Pure-JS UTF-8 Base64 encoder (works across NSH QuickJS/Node without `btoa`/`Buffer`).
+ */
+export function encodeFreyaAuthBase64(text: string): string {
+  const bytes: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+      const next = text.charCodeAt(++i);
+      const cp = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+      bytes.push(
+        0xf0 | (cp >> 18),
+        0x80 | ((cp >> 12) & 0x3f),
+        0x80 | ((cp >> 6) & 0x3f),
+        0x80 | (cp & 0x3f),
+      );
+    } else {
+      bytes.push(
+        0xe0 | (code >> 12),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    }
+  }
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i]!;
+    const has1 = i + 1 < bytes.length;
+    const has2 = i + 2 < bytes.length;
+    const b1 = has1 ? bytes[i + 1]! : 0;
+    const b2 = has2 ? bytes[i + 2]! : 0;
+    const triplet = (b0 << 16) | (b1 << 8) | b2;
+    out += BASE64_CHARS[(triplet >> 18) & 0x3f];
+    out += BASE64_CHARS[(triplet >> 12) & 0x3f];
+    out += has1 ? BASE64_CHARS[(triplet >> 6) & 0x3f] : "=";
+    out += has2 ? BASE64_CHARS[triplet & 0x3f] : "=";
+  }
+  return out;
+}
+
+export function exportFreyaAuthBundleBase64(input: ExportFreyaAuthBundleInput): string {
+  return encodeFreyaAuthBase64(exportFreyaAuthBundle(input));
+}
+
+/**
  * Pure-JS strict Base64 decoder (works across NSH QuickJS/Node without `atob`/`Buffer`).
  * Never echoes raw input in error messages.
  */

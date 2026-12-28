@@ -51,6 +51,14 @@ import {
   type PtiloFeedLayoutMode,
 } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import {
+  applyFreyaLanguagePreference,
+  isFreyaLanguageKey,
+  normalizeLocaleTag,
+  readFreyaLanguagePreference,
+  setVenireLocale,
+  writeFreyaLanguagePreference,
+} from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import {
   DEFAULT_HIDDEN_TAB_IDS,
   OFFLINE_FALLBACK_WORKSPACES,
   TAB_BY_ID,
@@ -590,11 +598,19 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
 
   // --- Live Backend Hydration & Write-Back ---
 
+  const languagePreference = (): string => readFreyaLanguagePreference({ stringValue });
+
+  const resolvedLocale = (): string | null => normalizeLocaleTag(languagePreference());
+
   const applySnapshot = (raw: Record<string, unknown>) => {
     const clean = { ...raw };
     delete clean.ptiloAccount;
     snapshot.set(clean);
     kvCache.set(flattenKv(clean));
+    const pref = readFreyaLanguagePreference({ stringValue });
+    if (pref) {
+      applyFreyaLanguagePreference(pref);
+    }
   };
 
   const hydrate = async (): Promise<{
@@ -637,8 +653,14 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   const setSettingValue = async (key: string, value: unknown): Promise<void> => {
     snapshot.update((prev) => writeNested(prev, key, value));
     kvCache.update((prev) => ({ ...prev, [key]: encodeSettingValue(value) }));
+    if (isFreyaLanguageKey(key)) {
+      setVenireLocale(typeof value === "string" ? value : value == null ? null : String(value));
+    }
     await adapter.saveSetting(key, value);
   };
+
+  const setLanguagePreference = async (raw: string | null): Promise<string | null> =>
+    writeFreyaLanguagePreference({ stringValue, setSettingValue }, raw);
 
   const setDarkMode = async (dark: boolean): Promise<void> => {
     await setSettingValue("appearance.themeMode", dark ? "dark" : "light");
@@ -921,9 +943,12 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     sidebarWorkspaces,
     popoverWorkspaces,
     resolveStartupTab,
+    languagePreference,
+    resolvedLocale,
     applySnapshot,
     hydrate,
     setSettingValue,
+    setLanguagePreference,
     setDarkMode,
     setSidebarExpanded,
     setShapeConfig,
