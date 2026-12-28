@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_page.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -68,7 +68,7 @@ export interface PtiloQuickReviewPageProps {
  */
 export function Tree__PtiloQuickReviewPageState_build(
   props: PtiloQuickReviewPageProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const showOptions = signal(false);
@@ -251,8 +251,7 @@ export function Tree__PtiloQuickReviewPageState_build(
                 paddingBottom: 16,
               }}
             >
-              <Each items={items} key={(art) => art.id}>
-                {(art) => (
+              {items.map((art) => (
                   <Card
                     testID={`qr-feed-card-${art.id}`}
                     variant="filled"
@@ -324,8 +323,7 @@ export function Tree__PtiloQuickReviewPageState_build(
                       />
                     </View>
                   </Card>
-                )}
-              </Each>
+              ))}
             </View>
           </Scroll>
         )}

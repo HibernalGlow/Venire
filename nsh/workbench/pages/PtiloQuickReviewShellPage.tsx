@@ -6,7 +6,7 @@
  * - `ptiloExtensions.completeBatchAdvances` (boolean)
  * - `quickReview.autoEnterReview` (boolean)
  */
-import { signal, type VNode } from "nsh";
+import { signal, type JSX } from "nsh";
 import {
   DEFAULT_QUICK_REVIEW_CONTROL_CONFIG,
   parseQuickReviewControlConfig,
@@ -39,7 +39,7 @@ export interface PtiloQuickReviewShellPageProps {
 
 export function PtiloQuickReviewShellPage(
   props: PtiloQuickReviewShellPageProps,
-): VNode {
+): JSX.Element {
   const { store } = props;
 
   const fallbackConfig = parseQuickReviewControlConfig(

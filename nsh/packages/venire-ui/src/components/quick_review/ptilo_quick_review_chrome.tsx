@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_chrome.dart
-import { Each, Text, View, type VNode } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -55,7 +55,7 @@ export interface StartMetricPillProps {
  */
 export function Tree__StartMetricPill_build(
   props: StartMetricPillProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const label = props.label ?? "类型";
@@ -105,7 +105,7 @@ export function Tree__StartMetricPill_build(
  */
 export function Tree__QuickReviewExpressiveHeader_build(
   props: QuickReviewExpressiveHeaderProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
 
@@ -222,19 +222,17 @@ export function Tree__QuickReviewExpressiveHeader_build(
 
         {actions.length > 0 || props.onOpenCustomize ? (
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-            <Each items={actions} key={(a) => a.id}>
-              {(action) => (
-                <Button
-                  testID={`quick-review-action-${action.id}`}
-                  variant="tonal"
-                  size="extraSmall"
-                  label={action.label}
-                  disabled={action.enabled === false}
-                  accessibilityLabel={action.label}
-                  onPress={() => action.onPress?.()}
-                />
-              )}
-            </Each>
+            {actions.map((action) => (
+              <Button
+                testID={`quick-review-action-${action.id}`}
+                variant="tonal"
+                size="extraSmall"
+                label={action.label}
+                disabled={action.enabled === false}
+                accessibilityLabel={action.label}
+                onPress={() => action.onPress?.()}
+              />
+            ))}
             {props.onOpenCustomize ? (
               <Button
                 testID="quick-review-customize"
@@ -279,7 +277,7 @@ export function Tree__QuickReviewExpressiveHeader_build(
  */
 export function Tree__QuickReviewStartCard_build(
   props: QuickReviewStartCardProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const enabled = props.enabled ?? true;
@@ -379,7 +377,7 @@ export function Tree__QuickReviewStartCard_build(
           accessibilityLabel={`错误提示 ${props.error}`}
           style={{ paddingHorizontal: 14, paddingVertical: 10 }}
         >
-          <Text style={{ fontSize: 12.5, fontWeight: "600", color: scheme().onErrorContainer }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "600", color: scheme().error }}>
             {props.error}
           </Text>
         </Card>

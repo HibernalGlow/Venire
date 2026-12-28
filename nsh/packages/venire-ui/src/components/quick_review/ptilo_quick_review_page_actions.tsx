@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_page_actions.dart
-import { Each, Text, View, type VNode } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -35,7 +35,7 @@ export interface QuickReviewConfirmEndBatchProps {
  */
 export function Tree__PtiloQuickReviewPageActions__reviewActions(
   props: QuickReviewPageActionsProps = {},
-): VNode {
+): JSX.Element {
   const enabled = props.enabled ?? true;
   const layoutLabel =
     props.layoutMode === "grid"
@@ -95,19 +95,17 @@ export function Tree__PtiloQuickReviewPageActions__reviewActions(
         rowGap: 6,
       }}
     >
-      <Each items={items} key={(item) => item.id}>
-        {(item) => (
-          <Button
-            testID={`quick_review_action_${item.id}`}
-            variant="tonal"
-            size="extraSmall"
-            label={item.label}
-            disabled={item.enabled === false}
-            accessibilityLabel={item.label}
-            onPress={() => item.onPress?.()}
-          />
-        )}
-      </Each>
+      {items.map((item) => (
+        <Button
+          testID={`quick_review_action_${item.id}`}
+          variant="tonal"
+          size="extraSmall"
+          label={item.label}
+          disabled={item.enabled === false}
+          accessibilityLabel={item.label}
+          onPress={() => item.onPress?.()}
+        />
+      ))}
     </View>
   );
 }
@@ -117,7 +115,7 @@ export function Tree__PtiloQuickReviewPageActions__reviewActions(
  */
 export function Tree__PtiloQuickReviewPageActions__confirmEndBatch(
   props: QuickReviewConfirmEndBatchProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
 

@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_stage.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -41,7 +41,7 @@ export interface SpringStackReviewStageProps {
  */
 export function Tree__DragThresholdIndicatorPill_build(
   props: DragThresholdIndicatorPillProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const pct = Math.round(Math.max(0, Math.min(1, props.progress ?? 0)) * 100);
@@ -114,7 +114,7 @@ export function Tree__DragThresholdIndicatorPill_build(
  */
 export function Tree__PtiloSpringStackReviewStageState__buildExpandedCardsSpace(
   props: ExpandedCardsSpaceProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const items = props.artworks ?? [];
@@ -155,8 +155,7 @@ export function Tree__PtiloSpringStackReviewStageState__buildExpandedCardsSpace(
 
       <Scroll style={{ flex: 1, width: "100%" }}>
         <View style={{ rowGap: 10, paddingBottom: 16 }}>
-          <Each items={remaining} key={(item) => item.id}>
-            {(art, idx) => {
+          {remaining.map((art, idx) => {
               const isFocused = idx === 0;
               return (
                 <Card
@@ -209,8 +208,7 @@ export function Tree__PtiloSpringStackReviewStageState__buildExpandedCardsSpace(
                   </View>
                 </Card>
               );
-            }}
-          </Each>
+          })}
         </View>
       </Scroll>
     </View>
@@ -223,7 +221,7 @@ export function Tree__PtiloSpringStackReviewStageState__buildExpandedCardsSpace(
  */
 export function Tree__PtiloSpringStackReviewStageState_build(
   props: SpringStackReviewStageProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const phase = signal<StackReviewPhase>("collapsed");
