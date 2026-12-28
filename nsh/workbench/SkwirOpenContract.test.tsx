@@ -8,6 +8,12 @@ import {
   parseBookNavigation,
   resolveInitialPageIndex,
 } from "./src/skwirOpenContract";
+import {
+  SkwirReaderSessionController,
+  buildRossiReaderPages,
+  resolveSkwirEntryClickAction,
+  stepBookNavigation,
+} from "./src/skwirReaderBridge";
 
 test("parseBookNavigation parses Rossi current_index JSON and clamps bounds", () => {
   const nav = parseBookNavigation(
@@ -181,4 +187,44 @@ test("buildSkwirSetOptionsCommand omits unset fields and keeps theme palette", (
   });
 
   expect(buildSkwirSetOptionsCommand({})).toEqual({});
+});
+
+test("SkwirReaderSessionController wires click -> RossiReaderView pages -> return context", () => {
+  const siblings = [
+    { path: "/books/v1.cbz", name: "v1.cbz", isDir: false, isArchive: true, isImage: false },
+    { path: "/books/v2.cbz", name: "v2.cbz", isDir: false, isArchive: true, isImage: false },
+  ];
+  const click = resolveSkwirEntryClickAction(siblings[0]!, "/books", siblings);
+  expect(click.action).toBe("open_reader");
+
+  const session = new SkwirReaderSessionController();
+  const launch = session.beginOpen({
+    source: "/books/v1.cbz",
+    bookNavigation: click.action === "open_reader" ? click.bookNavigation : null,
+    origin: "native",
+    location: "/books",
+    selectedTag: null,
+    searchQuery: "",
+    viewMode: "grid",
+  });
+  expect(launch).not.toBeNull();
+  const src = {
+    path: "/books/v1.cbz",
+    name: "v1.cbz",
+    kind: "archive",
+    pageCount: 2,
+    totalBytes: 2048,
+    pages: [
+      { index: 0, name: "01.png", size: 1024 },
+      { index: 1, name: "02.png", size: 1024 },
+    ],
+    tags: [{ raw: "tag:a", text: "tag:a", short: "a", inSidecar: true }],
+  };
+  expect(session.completeOpen(launch!.epoch, src)).toEqual({ initialPageIndex: 0 });
+  expect(buildRossiReaderPages(src)[0]?.tags).toEqual(["a"]);
+  expect(stepBookNavigation(session.snapshot.bookNavigation, 1)?.nextPath).toBe("/books/v2.cbz");
+
+  const restore = session.closeAndBuildRestorePlan(true);
+  expect(restore?.nativeMode).toBe(true);
+  expect(restore?.syncNativeLocation).toBe("/books");
 });

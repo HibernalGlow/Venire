@@ -1,12 +1,15 @@
 /**
  * Embedded Wulfperl / Skwir sidebar tab inside Venire's NSH shell.
  *
- * - Left pane (desktop) / top strip (mobile): cross-platform roots & volumes
- *   (`wulfperl::file_tree::get_available_roots`) + Skwir local tag facets
- *   (`wulfperl::local_tags` / `skwir-core` / TagSpaces `.ts/tsi.json`).
- * - Main pane: natural-sorted folder / comic archive / image browser (grid or list)
- *   + inline Wulfperl reader (single-page / spread view, prev/next, page strip,
- *   resolution readout, and Skwir tag editor).
+ * - Desktop macOS with `libvenire_skwir_view.dylib`: mounts the original
+ *   borderless Skwir `NSView` (`dev.venire/skwir`) and routes `open` events
+ *   (images, CBZ/ZIP/CBR/RAR archives, folders) into NSH `RossiReaderView`,
+ *   restoring the exact native Skwir return context on exit.
+ * - Cross-platform / fallback browser: roots & volumes + Skwir tag facets +
+ *   natural-sorted grid/list browser with click-to-open into `RossiReaderView`,
+ *   sibling book navigation, and full return-context restoration.
+ * - Android / Ptilo builds remain 100% isolated from Skwir binaries via
+ *   `#[cfg(target_os = "macos")]` in `ext/venire-skwir-native`.
  */
 
 import {
@@ -20,6 +23,7 @@ import {
 } from "nsh";
 import { Input } from "nsh/base";
 import { SkwirNative } from "venire-skwir-native";
+import type { RossiImageDetailPayload } from "../packages/reader-kit/src/rossi";
 import { VenireGlyph } from "../packages/venire-ui/src/components/icons/VenireGlyph";
 import {
   editLocalTag,
@@ -43,10 +47,17 @@ import {
   buildSkwirThemePalette,
   dispatchSkwirEvent,
   isNavigableSkwirPath,
-  parseBookNavigation,
-  resolveInitialPageIndex,
   type SkwirBookNavigation,
 } from "./src/skwirOpenContract";
+import {
+  SkwirReaderSessionController,
+  resolveSkwirEntryClickAction,
+  type SkwirReaderLaunchRequest,
+  type SkwirReaderOrigin,
+  type SkwirReaderReturnContext,
+  type SkwirViewMode,
+} from "./src/skwirReaderBridge";
+import { WulfperlSkwirReaderPane } from "./src/WulfperlSkwirReaderPane";
 
 /** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
 const SkwirNativeView = nativeComponent<
@@ -71,6 +82,12 @@ export interface WulfperlSkwirTabViewProps {
     readonly openFolderInNewTab?: boolean;
     readonly archiveAction?: string;
   }) => void;
+  readonly onOpenReader?: (
+    request: SkwirReaderLaunchRequest,
+    source: WulfperlSourceInfo,
+  ) => void;
+  readonly onReaderClosed?: (context: SkwirReaderReturnContext) => void;
+  readonly onImageTapDetail?: (payload: RossiImageDetailPayload) => void;
 }
 
 export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
@@ -80,6 +97,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const nativeStatus = signal<"idle" | "ready" | "failed">(nativeAvailable ? "idle" : "failed");
   const nativeError = signal<string | null>(null);
   let nativeRef: NativeComponentRef | null = null;
+  let lastNativeLocation = "";
 
   const roots = signal<readonly WulfperlRootLocation[]>([]);
   const currentDir = signal("");
@@ -91,22 +109,22 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const tagIndex = signal<SkwirTagIndexResult | null>(null);
   const selectedTag = signal<string | null>(null);
   const searchQuery = signal("");
-  const viewMode = signal<"grid" | "list">("grid");
+  const viewMode = signal<SkwirViewMode>("grid");
 
-  // Embedded Wulfperl reader state
+  // Unified Skwir → NSH Reader session state (Rossi-compatible)
+  const readerSession = new SkwirReaderSessionController();
   const activeSource = signal<WulfperlSourceInfo | null>(null);
   const bookNavigation = signal<SkwirBookNavigation | null>(null);
   const currentPageIndex = signal(0);
-  const spreadMode = signal(false);
-  const primaryPage = signal<WulfperlRenderedPage | null>(null);
-  const secondaryPage = signal<WulfperlRenderedPage | null>(null);
+  const readerEpoch = signal(0);
+  const renderedPages = signal<Readonly<Record<number, WulfperlRenderedPage>>>({});
   const readerLoading = signal(false);
   const readerError = signal<string | null>(null);
   const newTagDraft = signal("");
   const tagEditFeedback = signal<string | null>(null);
+  const inFlightPages = new Set<string>();
 
   let dirSeq = 0;
-  let pageSeq = 0;
   let booted = false;
 
   const dark = () => props.isDark();
@@ -132,7 +150,6 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const openDirectory = (path: string) => {
     if (!status.available || !path) return;
     const seq = ++dirSeq;
-    activeSource.set(null);
     dirLoading.set(true);
     dirError.set(null);
     selectedTag.set(null);
@@ -154,61 +171,150 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       });
   };
 
-  const loadPageAt = (source: WulfperlSourceInfo, index: number) => {
+  const ensurePageRendered = (
+    source: WulfperlSourceInfo,
+    pageIndex: number,
+    epoch: number,
+    maxWidth = 1600,
+    isPrimary = false,
+  ) => {
     if (!status.available || source.pageCount <= 0) return;
-    const clamped = Math.max(0, Math.min(index, source.pageCount - 1));
-    currentPageIndex.set(clamped);
-    const seq = ++pageSeq;
-    readerLoading.set(true);
-    readerError.set(null);
-
-    const tasks: Promise<WulfperlRenderedPage | null>[] = [
-      renderWulfperlPage(source.path, clamped, 1600),
-    ];
-    if (spreadMode() && clamped + 1 < source.pageCount) {
-      tasks.push(renderWulfperlPage(source.path, clamped + 1, 1400));
-    } else {
-      tasks.push(Promise.resolve(null));
+    const clamped = Math.max(0, Math.min(pageIndex, source.pageCount - 1));
+    if (renderedPages()[clamped]) return;
+    const inflightKey = `${epoch}:${clamped}`;
+    if (inFlightPages.has(inflightKey)) return;
+    inFlightPages.add(inflightKey);
+    if (isPrimary) {
+      readerLoading.set(true);
+      readerError.set(null);
     }
 
-    void Promise.all(tasks)
-      .then(([first, second]) => {
-        if (seq !== pageSeq) return;
-        primaryPage.set(first);
-        secondaryPage.set(second);
+    void renderWulfperlPage(source.path, clamped, maxWidth)
+      .then((rendered) => {
+        if (!readerSession.recordRenderedPage(epoch, rendered)) return;
+        renderedPages.set(readerSession.snapshot.renderedPages);
       })
       .catch((err) => {
-        if (seq !== pageSeq) return;
-        readerError.set(err instanceof Error ? err.message : String(err));
+        if (isPrimary && epoch === readerEpoch()) {
+          readerError.set(err instanceof Error ? err.message : String(err));
+        }
       })
       .finally(() => {
-        if (seq === pageSeq) readerLoading.set(false);
+        inFlightPages.delete(inflightKey);
+        if (isPrimary && epoch === readerEpoch()) {
+          readerLoading.set(false);
+        }
       });
   };
 
-  const openReaderSource = (path: string, initialPageName?: string, bookNavigationJson?: string) => {
-    if (!status.available || !path) return;
-    bookNavigation.set(parseBookNavigation(bookNavigationJson));
+  const executeReaderLaunch = (request: SkwirReaderLaunchRequest | null) => {
+    if (!status.available || !request) return;
+    inFlightPages.clear();
+    readerEpoch.set(request.epoch);
+    bookNavigation.set(request.bookNavigation);
+    renderedPages.set({});
     readerLoading.set(true);
     readerError.set(null);
     tagEditFeedback.set(null);
-    primaryPage.set(null);
-    secondaryPage.set(null);
+    nativeMode.set(false);
 
-    void openWulfperlSource(path)
+    void openWulfperlSource(request.source)
       .then((src) => {
+        const completed = readerSession.completeOpen(
+          request.epoch,
+          src,
+          request.initialPageName,
+        );
+        if (!completed) return;
         activeSource.set(src);
+        currentPageIndex.set(completed.initialPageIndex);
+        props.onOpenReader?.(request, src);
         if (src.pageCount > 0) {
-          loadPageAt(src, resolveInitialPageIndex(src.pages, initialPageName));
+          ensurePageRendered(src, completed.initialPageIndex, request.epoch, 1600, true);
         } else {
           readerLoading.set(false);
           readerError.set("该来源没有可显示的图像页");
         }
       })
       .catch((err) => {
+        if (!readerSession.failOpen(request.epoch)) return;
         readerLoading.set(false);
         readerError.set(err instanceof Error ? err.message : String(err));
       });
+  };
+
+  const openReaderSource = (
+    path: string,
+    opts?: {
+      readonly origin?: SkwirReaderOrigin;
+      readonly initialPageName?: string;
+      readonly bookNavigation?: SkwirBookNavigation | null;
+      readonly bookNavigationJson?: string;
+    },
+  ) => {
+    const origin: SkwirReaderOrigin = opts?.origin ?? (nativeMode() ? "native" : "browser");
+    const location = origin === "native" ? lastNativeLocation || currentDir() : currentDir();
+    const request = readerSession.beginOpen({
+      source: path,
+      initialPageName: opts?.initialPageName,
+      bookNavigation: opts?.bookNavigation,
+      bookNavigationJson: opts?.bookNavigationJson,
+      origin,
+      location,
+      selectedTag: selectedTag(),
+      searchQuery: searchQuery(),
+      viewMode: viewMode(),
+    });
+    executeReaderLaunch(request);
+  };
+
+  const stepReaderBook = (delta: -1 | 1) => {
+    const request = readerSession.prepareBookStep(delta);
+    executeReaderLaunch(request);
+  };
+
+  const closeReader = () => {
+    inFlightPages.clear();
+    const plan = readerSession.closeAndBuildRestorePlan(nativeAvailable);
+    activeSource.set(null);
+    bookNavigation.set(null);
+    renderedPages.set({});
+    readerLoading.set(false);
+    readerError.set(null);
+    tagEditFeedback.set(null);
+
+    if (!plan) return;
+    selectedTag.set(plan.selectedTag);
+    searchQuery.set(plan.searchQuery);
+    viewMode.set(plan.viewMode);
+    if (plan.currentDir) {
+      currentDir.set(plan.currentDir);
+    }
+    nativeMode.set(plan.nativeMode);
+    if (plan.syncNativeLocation) {
+      nativeRef?.command("navigate", { path: plan.syncNativeLocation });
+    }
+    props.onReaderClosed?.(plan.returnContext);
+  };
+
+  const handleEntryPress = (
+    item: WulfperlFileEntry,
+    opts?: { readonly openFolderAsComic?: boolean; readonly forceEnter?: boolean },
+  ) => {
+    const decision = resolveSkwirEntryClickAction(item, currentDir(), filteredEntries(), {
+      penetrationEnabled: props.penetrationEnabled,
+      openFolderAsComic: opts?.openFolderAsComic,
+      forceEnter: opts?.forceEnter,
+    });
+    if (decision.action === "browse_directory") {
+      openDirectory(decision.path);
+    } else if (decision.action === "open_reader") {
+      openReaderSource(decision.source, {
+        origin: "browser",
+        initialPageName: decision.initialPageName,
+        bookNavigation: decision.bookNavigation,
+      });
+    }
   };
 
   const handleAddTag = () => {
@@ -254,7 +360,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         if (preferred) {
           openDirectory(preferred.path);
         } else if (list[0] && list[0].kind === "archive") {
-          openReaderSource(list[0].path);
+          openReaderSource(list[0].path, { origin: "browser" });
         }
       })
       .catch((err) => {
@@ -365,7 +471,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                       );
                     }
                     if (root.kind === "archive") {
-                      openReaderSource(root.path);
+                      openReaderSource(root.path, { origin: nativeMode() ? "native" : "browser" });
                     } else {
                       openDirectory(root.path);
                     }
@@ -430,9 +536,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                 return (
                   <View
                     role="button"
-                    onPress={() =>
-                      selectedTag.set(active ? null : facet.raw)
-                    }
+                    onPress={() => selectedTag.set(active ? null : facet.raw)}
                     class="px-[8px] py-[4px] rounded-full flex-row items-center gap-[4px]"
                     style={{
                       backgroundColor: active ? accentSoft() : surfaceHigh(),
@@ -463,199 +567,48 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
     </View>
   );
 
-  const renderReaderView = (src: WulfperlSourceInfo) => {
-    const step = spreadMode() ? 2 : 1;
-    const idx = currentPageIndex();
-    const page1 = primaryPage();
-    const page2 = secondaryPage();
-
-    return (
-      <View class="flex-1 flex-col overflow-hidden">
-        {/* Reader toolbar */}
-        <View
-          class="px-[14px] py-[10px] flex-row items-center justify-between gap-[10px] flex-wrap"
-          style={{
-            backgroundColor: cardBg(),
-            borderBottomWidth: 1,
-            borderColor: borderColor(),
-          }}
-        >
-          <View class="flex-row items-center gap-[8px]">
-            <View
-              role="button"
-              onPress={() => activeSource.set(null)}
-              class="h-[30px] px-[10px] rounded-[9px] flex-row items-center gap-[6px]"
-              style={{ backgroundColor: surfaceHigh() }}
-            >
-              <VenireGlyph name="back" size={14} color={textPrimary} />
-              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
-                返回目录
-              </Text>
-            </View>
-            <View class="flex-col">
-              <Text class="text-[13px] leading-[17px] font-extrabold" style={{ color: textPrimary() }}>
-                {src.name}
-              </Text>
-              <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                {`Wulfperl ${src.kind.toUpperCase()} · 第 ${idx + 1} / ${src.pageCount} 页${bookNavigation() && bookNavigation()!.items.length > 1 ? ` · 第 ${bookNavigation()!.currentIndex + 1}/${bookNavigation()!.items.length} 本` : ""}${page1 && page1.width > 0 ? ` · ${page1.width}×${page1.height}` : ""}`}
-              </Text>
-            </View>
-          </View>
-
-          <View class="flex-row items-center gap-[6px]">
-            <View
-              role="button"
-              onPress={() => {
-                spreadMode.update((v) => !v);
-                loadPageAt(src, idx);
-              }}
-              class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
-              style={{ backgroundColor: spreadMode() ? accentSoft() : surfaceHigh() }}
-            >
-              <Text
-                class="text-[12px] leading-[16px] font-bold"
-                style={{ color: spreadMode() ? accent() : textPrimary() }}
-              >
-                {spreadMode() ? "双页" : "单页"}
-              </Text>
-            </View>
-            <View
-              role="button"
-              onPress={() => loadPageAt(src, Math.max(0, idx - step))}
-              class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
-              style={{ backgroundColor: surfaceHigh() }}
-            >
-              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
-                上一页
-              </Text>
-            </View>
-            <View
-              role="button"
-              onPress={() => loadPageAt(src, Math.min(src.pageCount - 1, idx + step))}
-              class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
-              style={{ backgroundColor: accentSoft() }}
-            >
-              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: accent() }}>
-                下一页
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Main page viewport */}
-        <View class="flex-1 items-center justify-center p-[14px]" style={{ backgroundColor: dark() ? "#050608" : "#E8ECF2" }}>
-          {readerError() ? (
-            <Text class="text-[13px] leading-[18px] font-semibold" style={{ color: "#FF6B6B" }}>
-              {readerError()!}
-            </Text>
-          ) : readerLoading() && !page1 ? (
-            <Text class="text-[13px] leading-[18px]" style={{ color: textMuted() }}>
-              Wulfperl 正在解码页面…
-            </Text>
-          ) : page1 ? (
-            <View class="flex-1 w-full flex-row items-center justify-center gap-[8px]">
-              <Image
-                src={page1.uri}
-                class="flex-1 h-full rounded-[8px]"
-                style={{ objectFit: "contain" }}
-              />
-              {page2 ? (
-                <Image
-                  src={page2.uri}
-                  class="flex-1 h-full rounded-[8px]"
-                  style={{ objectFit: "contain" }}
-                />
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-
-        {/* Bottom page strip + Skwir tag bar */}
-        <View
-          class="px-[14px] py-[10px] gap-[8px]"
-          style={{
-            backgroundColor: cardBg(),
-            borderTopWidth: 1,
-            borderColor: borderColor(),
-          }}
-        >
-          <Scroll horizontal={true}>
-            <View class="flex-row gap-[6px]">
-              {src.pages.slice(0, 60).map((p) => {
-                const active = p.index === idx;
-                return (
-                  <View
-                    role="button"
-                    onPress={() => loadPageAt(src, p.index)}
-                    class="h-[26px] px-[9px] rounded-[8px] items-center justify-center"
-                    style={{
-                      backgroundColor: active ? accentSoft() : surfaceHigh(),
-                      borderWidth: 1,
-                      borderColor: active ? accent() : "transparent",
-                    }}
-                  >
-                    <Text
-                      class="text-[11px] leading-[14px] font-bold"
-                      style={{ color: active ? accent() : textPrimary() }}
-                    >
-                      {`${p.index + 1}. ${p.name}`}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </Scroll>
-
-          <View class="flex-row items-center gap-[8px] flex-wrap">
-            <Text class="text-[11px] leading-[14px] font-bold" style={{ color: textMuted() }}>
-              Skwir 标签:
-            </Text>
-            {src.tags.map((t) => (
-              <View
-                role="button"
-                onPress={() => handleRemoveTag(t)}
-                class="px-[8px] py-[3px] rounded-full"
-                style={{ backgroundColor: surfaceHigh() }}
-              >
-                <Text class="text-[11px] leading-[14px]" style={{ color: textPrimary() }}>
-                  {`#${t.short || t.text} ×`}
-                </Text>
-              </View>
-            ))}
-            <Input
-              value={newTagDraft()}
-              onChange={(e) => newTagDraft.set(e.value)}
-              onSubmit={handleAddTag}
-              placeholder="新增本地标签…"
-              class="h-[26px] w-[140px] px-[8px] rounded-[7px] text-[11px]"
-              style={{
-                backgroundColor: surfaceHigh(),
-                color: textPrimary(),
-              }}
-            />
-            <View
-              role="button"
-              onPress={handleAddTag}
-              class="h-[26px] px-[10px] rounded-[7px] items-center justify-center"
-              style={{ backgroundColor: accentSoft() }}
-            >
-              <Text class="text-[11px] leading-[14px] font-bold" style={{ color: accent() }}>
-                打标签
-              </Text>
-            </View>
-            {tagEditFeedback() ? (
-              <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                {tagEditFeedback()!}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      </View>
-    );
-  };
+  const renderReaderView = (src: WulfperlSourceInfo) => (
+    <WulfperlSkwirReaderPane
+      source={src}
+      currentPageIndex={currentPageIndex()}
+      epoch={readerEpoch()}
+      bookNavigation={bookNavigation()}
+      renderedPages={renderedPages()}
+      readerLoading={readerLoading()}
+      readerError={readerError()}
+      newTagDraft={newTagDraft()}
+      tagEditFeedback={tagEditFeedback()}
+      colors={{
+        cardBg: cardBg(),
+        borderColor: borderColor(),
+        surfaceHigh: surfaceHigh(),
+        textPrimary: textPrimary(),
+        textMuted: textMuted(),
+        accent: accent(),
+        accentSoft: accentSoft(),
+      }}
+      onClose={closeReader}
+      onPageChange={(nextIdx) => {
+        const clamped = readerSession.setPageIndex(nextIdx);
+        currentPageIndex.set(clamped);
+        ensurePageRendered(src, clamped, readerEpoch(), 1600, true);
+      }}
+      onPrefetchRequest={(tasks, reqEpoch) => {
+        for (const task of tasks) {
+          ensurePageRendered(src, task.pageIndex, reqEpoch, 1400, false);
+        }
+      }}
+      onStepBook={stepReaderBook}
+      onTagDraftChange={(val) => newTagDraft.set(val)}
+      onAddTag={handleAddTag}
+      onRemoveTag={handleRemoveTag}
+      onImageTapDetail={props.onImageTapDetail}
+    />
+  );
 
   const renderBrowserPane = () => {
     const items = filteredEntries();
+    const hasImagesInDir = items.some((i) => i.isImage);
     return (
       <View class="flex-1 flex-col overflow-hidden">
         {/* Top bar */}
@@ -697,10 +650,22 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                 </Text>
               </View>
             ) : null}
+            {hasImagesInDir && currentDir() ? (
+              <View
+                role="button"
+                onPress={() => openReaderSource(currentDir(), { origin: "browser" })}
+                class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
+                style={{ backgroundColor: accentSoft() }}
+              >
+                <Text class="text-[12px] leading-[16px] font-bold" style={{ color: accent() }}>
+                  阅读当前目录
+                </Text>
+              </View>
+            ) : null}
             {status.demoArchivePath ? (
               <View
                 role="button"
-                onPress={() => openReaderSource(status.demoArchivePath!)}
+                onPress={() => openReaderSource(status.demoArchivePath!, { origin: "browser" })}
                 class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
                 style={{ backgroundColor: accentSoft() }}
               >
@@ -775,15 +740,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                   return (
                     <View
                       role="button"
-                      onPress={() => {
-                        if (item.isDir) {
-                          openDirectory(item.path);
-                        } else if (item.isArchive) {
-                          openReaderSource(item.path);
-                        } else if (item.isImage) {
-                          openReaderSource(currentDir() || item.path, item.name);
-                        }
-                      }}
+                      onPress={() => handleEntryPress(item)}
                       class={props.compact ? "w-[162px] rounded-[12px] overflow-hidden" : "w-[184px] rounded-[12px] overflow-hidden"}
                       style={{
                         backgroundColor: cardBg(),
@@ -816,6 +773,19 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                             {badge.label}
                           </Text>
                         </View>
+                        {item.isDir ? (
+                          <View
+                            role="button"
+                            accessibilityLabel={`直接阅读目录 ${item.name}`}
+                            onPress={() => handleEntryPress(item, { openFolderAsComic: true })}
+                            class="absolute top-[6px] right-[6px] px-[6px] py-[2px] rounded-[6px]"
+                            style={{ backgroundColor: accentSoft() }}
+                          >
+                            <Text class="text-[10px] leading-[13px] font-bold" style={{ color: accent() }}>
+                              阅读
+                            </Text>
+                          </View>
+                        ) : null}
                       </View>
                       <View class="p-[8px] gap-[4px]">
                         <Text
@@ -853,15 +823,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                   return (
                     <View
                       role="button"
-                      onPress={() => {
-                        if (item.isDir) {
-                          openDirectory(item.path);
-                        } else if (item.isArchive) {
-                          openReaderSource(item.path);
-                        } else if (item.isImage) {
-                          openReaderSource(currentDir() || item.path, item.name);
-                        }
-                      }}
+                      onPress={() => handleEntryPress(item)}
                       class="px-[12px] py-[9px] rounded-[10px] flex-row items-center justify-between gap-[10px]"
                       style={{
                         backgroundColor: cardBg(),
@@ -880,6 +842,19 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                         </Text>
                       </View>
                       <View class="flex-row items-center gap-[8px]">
+                        {item.isDir ? (
+                          <View
+                            role="button"
+                            accessibilityLabel={`直接阅读目录 ${item.name}`}
+                            onPress={() => handleEntryPress(item, { openFolderAsComic: true })}
+                            class="px-[7px] py-[2px] rounded-[6px]"
+                            style={{ backgroundColor: accentSoft() }}
+                          >
+                            <Text class="text-[10px] leading-[13px] font-bold" style={{ color: accent() }}>
+                              阅读
+                            </Text>
+                          </View>
+                        ) : null}
                         {item.tags.slice(0, 2).map((t) => (
                           <Text class="text-[10px] leading-[13px]" style={{ color: accent() }}>
                             {`#${t.short || t.text}`}
@@ -925,12 +900,16 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
               );
             },
             onLocation: (loc) => {
+              lastNativeLocation = loc;
               if (isNavigableSkwirPath(loc)) currentDir.set(loc);
               props.onLocationChanged?.(loc);
             },
             onOpen: (source, initialPageName, bookNavigationJson) => {
-              nativeMode.set(false);
-              openReaderSource(source, initialPageName, bookNavigationJson);
+              openReaderSource(source, {
+                origin: "native",
+                initialPageName,
+                bookNavigationJson,
+              });
             },
             onToggleFavorite: (path, name, isDirectory) => {
               props.onToggleFavorite?.(path, name, isDirectory);
@@ -977,12 +956,14 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
       style={{ backgroundColor: bg(), paddingTop: props.compact ? 36 : 0 }}
     >
-      {nativeAvailable && nativeMode() ? (
+      {activeSource() ? (
+        renderReaderView(activeSource()!)
+      ) : nativeAvailable && nativeMode() ? (
         renderNativePane()
       ) : (
         <>
           {renderSidebarPane()}
-          {activeSource() ? renderReaderView(activeSource()!) : renderBrowserPane()}
+          {renderBrowserPane()}
         </>
       )}
     </View>
