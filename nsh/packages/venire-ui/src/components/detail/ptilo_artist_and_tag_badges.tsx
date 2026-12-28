@@ -2,9 +2,10 @@
 import { Image, Text, View, type ImageAsset } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   type VenireDetailScheme,
   type VenireDetailTagTone,
 } from "./detail_tokens";
@@ -55,7 +56,8 @@ export interface PtiloTagPillProps {
 }
 
 export function Tree_PtiloFollowMark_build(props: PtiloFollowMarkProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const sz = Math.max(12, Math.min(24, props.size ?? 16));
   const bg = () => (props.isPrivateFollow ? s().tertiaryContainer : s().primaryContainer);
   const fg = () => (props.isPrivateFollow ? s().onTertiaryContainer : s().onPrimaryContainer);
@@ -83,7 +85,8 @@ export function Tree_PtiloFollowMark_build(props: PtiloFollowMarkProps) {
 }
 
 export function Tree__ArtistStateMicroBadge_build(props: ArtistStateMicroBadgeProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const bg = () =>
     props.tone === "error"
       ? s().errorContainer
@@ -116,7 +119,8 @@ export function Tree__ArtistStateMicroBadge_build(props: ArtistStateMicroBadgePr
 }
 
 export function Tree_PtiloArtistIdentityRow_build(props: PtiloArtistIdentityRowProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const displayName = () => props.artistName?.trim() || "未知画师";
   const initial = () =>
     (props.artistInitial?.trim()[0] ?? displayName()[0] ?? "?").toUpperCase();
@@ -206,7 +210,8 @@ export function Tree_PtiloArtistIdentityRow_build(props: PtiloArtistIdentityRowP
 }
 
 export function Tree_PtiloFollowDecoration_build(props: PtiloFollowDecorationProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   if (!props.isFollowing) {
     return (
       <View testID="ptilo_follow_decoration" class="flex-row items-center">
@@ -243,7 +248,8 @@ export function Tree_PtiloFollowDecoration_build(props: PtiloFollowDecorationPro
 }
 
 export function Tree_PtiloTagPill_build(props: PtiloTagPillProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const raw = props.label?.trim() || "标签";
   const displayText = props.translatedLabel?.trim()
     ? `${props.prefixText ?? "#"}${raw} · ${props.translatedLabel.trim()}`

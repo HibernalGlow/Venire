@@ -10,8 +10,9 @@
  */
 
 import { Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
-import { getDetailScheme } from "./detail_tokens";
+import { detailSchemeFromExpressiveColors } from "./detail_tokens";
 
 export type PtiloTranslateEngine = "automatic" | "index_translate" | "local" | "cloud";
 
@@ -30,18 +31,20 @@ export interface PtiloDetailTranslateActionProps {
 export function PtiloDetailTranslateAction(
   props: PtiloDetailTranslateActionProps,
 ) {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
   const isActive = () => props.active?.() ?? false;
   const isBusy = () => props.busy?.() ?? false;
   const isFailed = () => props.failed?.() ?? false;
 
   const fg = () => {
-    const s = getDetailScheme(props.isDark());
+    const s = scheme();
     if (isActive() && !isFailed()) return s.onPrimaryContainer;
     if (isFailed()) return s.error;
     return s.onSurfaceVariant;
   };
   const bg = () => {
-    const s = getDetailScheme(props.isDark());
+    const s = scheme();
     if (isActive() && !isFailed()) return s.primaryContainer;
     return "transparent";
   };
@@ -86,8 +89,8 @@ export function PtiloDetailTranslateAction(
         paddingHorizontal: 12,
         borderRadius: 999,
         backgroundColor: isActive()
-          ? getDetailScheme(props.isDark()).primaryContainer
-          : getDetailScheme(props.isDark()).surfaceContainerHigh,
+          ? scheme().primaryContainer
+          : scheme().surfaceContainerHigh,
         flexDirection: "row",
         alignItems: "center",
         columnGap: 6,

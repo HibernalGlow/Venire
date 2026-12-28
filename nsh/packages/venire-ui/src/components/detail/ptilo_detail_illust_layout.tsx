@@ -1,7 +1,8 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_layout.dart
 import { Each, Scroll, Text, View } from "nsh";
 import { Card } from "nsh-m3";
-import { detailHexAlpha, getDetailScheme, type VenireDetailScheme } from "./detail_tokens";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { detailHexAlpha, detailSchemeFromExpressiveColors, type VenireDetailScheme } from "./detail_tokens";
 
 export interface PtiloIllustLayoutProps {
   readonly media?: unknown;
@@ -18,7 +19,8 @@ export function Tree__PtiloIllustLayout__buildDetailLayout_controls(props: {
   readonly controls?: unknown;
   readonly scheme?: VenireDetailScheme;
 }) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <View
       testID="ptilo_illust_layout_controls"
@@ -43,7 +45,8 @@ export function Tree__PtiloIllustLayout__buildDetailLayout_cards(props: {
   readonly gap?: number;
   readonly scheme?: VenireDetailScheme;
 }) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const cards = () => props.cards ?? [];
   const gap = props.gap ?? 12;
 
@@ -72,7 +75,8 @@ export function Tree__PtiloIllustLayout__buildDetailLayout_cards(props: {
 }
 
 export function Tree__PtiloIllustLayout__buildDetailLayout(props: PtiloIllustLayoutProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const gap = props.gap ?? 16;
   const sideWidth = Math.max(280, Math.min(520, props.sidebarWidth ?? 360));
 
@@ -111,7 +115,8 @@ export function Tree__PtiloIllustLayout__buildDetailLayout(props: PtiloIllustLay
 }
 
 export function Tree__PtiloIllustLayout__buildSideFirstLayout(props: PtiloIllustLayoutProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const gap = props.gap ?? 16;
   const sideWidth = Math.max(280, Math.min(520, props.sidebarWidth ?? 360));
 
@@ -152,7 +157,8 @@ export function Tree__PtiloIllustLayout__buildSideFirstLayout(props: PtiloIllust
 export function Tree__PtiloIllustLayout__buildStackedSpatialLayout(
   props: PtiloIllustLayoutProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const gap = props.gap ?? 12;
 
   return (

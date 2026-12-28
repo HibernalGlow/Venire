@@ -467,6 +467,15 @@ export interface DetailCommentItem {
   readonly text: string;
 }
 
+export interface DetailRelatedArtworkItem {
+  readonly id: string;
+  readonly title: string;
+  readonly artistName: string;
+  readonly coverUrl?: string;
+  readonly pageCount?: number;
+  readonly tintHex?: string;
+}
+
 export interface PtiloArtworkDetailData {
   readonly id: string;
   readonly title: string;
@@ -486,15 +495,33 @@ export interface PtiloArtworkDetailData {
   readonly description?: string;
   readonly tags: readonly DetailTagItem[];
   readonly comments?: readonly DetailCommentItem[];
+  readonly artistWorks?: readonly DetailRelatedArtworkItem[];
+  readonly relatedWorks?: readonly DetailRelatedArtworkItem[];
   readonly pageColors?: readonly string[];
   readonly pageImages?: readonly (string | import("nsh").ImageAsset | undefined)[];
 }
 
+/**
+ * Theme-derived fallback tints for multi-page artwork thumbnails when a page
+ * has neither a loaded image nor an explicit accent tint.
+ */
+export function getDetailThumbnailFallbackTints(
+  scheme: VenireDetailScheme,
+): readonly string[] {
+  return [
+    scheme.surfaceContainerHigh,
+    scheme.primaryContainer,
+    scheme.secondaryContainer,
+    scheme.tertiaryContainer,
+  ];
+}
+
+/** @deprecated Use `getDetailThumbnailFallbackTints(scheme)` for live dynamic color. */
 export const DETAIL_THUMBNAIL_FALLBACK_TINTS = [
-  "#DDE5D2",
-  "#BFE9EE",
-  "#CDE9A3",
-  "#D8E6C5",
+  VENIRE_EXPRESSIVE_SURFACES.light.surfaceHighest,
+  VENIRE_EXPRESSIVE_SURFACES.light.secondaryContainer,
+  VENIRE_EXPRESSIVE_SURFACES.light.primaryContainer,
+  VENIRE_EXPRESSIVE_SURFACES.light.surfaceContainer,
 ] as const;
 
 export function detailHeartBounceScale(t: number): number {

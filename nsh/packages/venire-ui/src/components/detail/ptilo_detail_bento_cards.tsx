@@ -2,9 +2,10 @@
 import { Each, Image, Text, View, type ImageAsset } from "nsh";
 import { Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   resolveDetailBentoStyle,
   type VenireDetailScheme,
 } from "./detail_tokens";
@@ -70,7 +71,8 @@ export interface PtiloDetailDragActionProps {
 }
 
 export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeaderBarProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <View
       testID="ptilo_detail_pane_header_bar"
@@ -150,7 +152,8 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
 export function Tree_PtiloDetailThumbnailDockPill_build(
   props: PtiloDetailThumbnailDockPillProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const thumbs = () => props.thumbnails ?? [];
   const active = () => props.activeIndex ?? 0;
   const total = () => props.totalCount ?? thumbs().length;
@@ -228,7 +231,8 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
 export function Tree__PtiloDetailIdentityActionCardState_build(
   props: PtiloDetailIdentityActionCardProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const surface = () => resolveDetailBentoStyle("hero", s());
   const artistName = () => props.artistName?.trim() || "未知画师";
   const initial = () =>
@@ -381,7 +385,8 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
 export function Tree_PtiloDetailFloatingTopMiniHeader_build(
   props: PtiloDetailFloatingTopMiniHeaderProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <View
       testID="ptilo_detail_floating_top_mini_header"
@@ -435,7 +440,8 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
 }
 
 export function Tree__PtiloDetailDragAction_build(props: PtiloDetailDragActionProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <View testID="ptilo_detail_drag_action" class="flex-row items-center" style={{ columnGap: 6 }}>
       <Button

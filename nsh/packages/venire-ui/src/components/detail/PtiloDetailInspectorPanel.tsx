@@ -39,6 +39,10 @@ import {
   type PtiloDetailToolbarActionId,
 } from "./detail_customizer_contract";
 import type { VenireDetailScheme } from "./detail_tokens";
+import {
+  PtiloDetailModuleOrderCustomizer,
+  type PtiloDetailModuleEntry,
+} from "./PtiloDetailSidebarTabsAndOrder";
 
 export const DETAIL_MODULE_LABELS: Readonly<Record<PtiloDetailModuleId, string>> = {
   tabs: "关联标签页",
@@ -86,6 +90,7 @@ export interface PtiloDetailInspectorPanelProps {
   readonly onToggleToolbarAction: (id: PtiloDetailToolbarActionId) => void;
   readonly onMoveModule: (id: PtiloDetailModuleId, delta: -1 | 1) => void;
   readonly onToggleModuleHidden: (id: PtiloDetailModuleId) => void;
+  readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
 }
 
 export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps) {
@@ -327,6 +332,35 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           );
         })}
       </Card>
+
+      {/* Sidebar module order customizer (persists to ~/.freya/) */}
+      {props.onPersistModuleOrder ? (
+        <PtiloDetailModuleOrderCustomizer
+          modules={cfg().globalZone.moduleOrder.map((id) => ({
+            id,
+            label: DETAIL_MODULE_LABELS[id],
+            visible: !cfg().globalZone.hiddenModules.includes(id),
+          }))}
+          onChange={(next, serialized) => {
+            props.onPersistModuleOrder?.(next, serialized);
+            const nextOrder = next
+              .map((entry) => entry.id)
+              .filter((id): id is PtiloDetailModuleId => id in DETAIL_MODULE_LABELS);
+            const nextHidden = next
+              .filter((entry) => !entry.visible)
+              .map((entry) => entry.id)
+              .filter((id): id is PtiloDetailModuleId => id in DETAIL_MODULE_LABELS);
+            props.onUpdateConfig({
+              ...cfg(),
+              globalZone: {
+                ...cfg().globalZone,
+                moduleOrder: nextOrder,
+                hiddenModules: nextHidden,
+              },
+            });
+          }}
+        />
+      ) : null}
 
       {/* Footer: persistence key + Reset */}
       <View class="flex-row items-center justify-between">

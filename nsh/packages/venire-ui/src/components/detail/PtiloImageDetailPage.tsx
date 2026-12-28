@@ -87,8 +87,18 @@ import {
 import { VenireDetailCollapsePill } from "./VenireDetailBentoSurface";
 import {
   detailSchemeFromExpressiveColors,
+  type DetailRelatedArtworkItem,
   type PtiloArtworkDetailData,
 } from "./detail_tokens";
+import {
+  PtiloDetailSwipeContainer,
+  type PtiloCommentFloorItem,
+} from "./PtiloDetailCommentsAndSwipe";
+import {
+  PtiloDetailSidebarModes,
+  type PtiloDetailSidebarMode,
+} from "./PtiloDetailSidebarModes";
+import type { PtiloDetailModuleEntry } from "./PtiloDetailSidebarTabsAndOrder";
 
 export interface PtiloImageDetailPageProps {
   readonly artwork: PtiloArtworkDetailData;
@@ -137,6 +147,39 @@ export interface PtiloImageDetailPageProps {
   readonly onDismiss?: () => void;
   readonly onCancel?: () => void;
   readonly onBackPress?: () => boolean;
+  // NSH-67 real wiring extensions (all optional for backwards compatibility)
+  readonly favoriteTags?: readonly string[];
+  readonly mutedTags?: readonly string[];
+  readonly onCopyTag?: (tagText: string) => void;
+  readonly onBatchSearchTags?: (query: string) => void;
+  readonly onBatchFavoriteTags?: (tags: string[]) => void;
+  readonly onBatchMuteTags?: (tags: string[]) => void;
+  readonly commentsFloors?: () => readonly PtiloCommentFloorItem[];
+  readonly localComments?: () => readonly PtiloCommentFloorItem[];
+  readonly hasMoreComments?: () => boolean;
+  readonly isLoadingMoreComments?: () => boolean;
+  readonly isSendingComment?: () => boolean;
+  readonly onSendComment?: (text: string) => void;
+  readonly onToggleCommentLike?: (commentId: string, nextLiked: boolean) => void;
+  readonly onLoadCommentReplies?: (commentId: string) => void;
+  readonly onLoadMoreComments?: () => void;
+  readonly onOpenCommentUser?: (userId: number, userName: string) => void;
+  readonly artistWorksError?: () => string | null;
+  readonly relatedWorksError?: () => string | null;
+  readonly onRetryArtistWorks?: () => void;
+  readonly onRetryRelatedWorks?: () => void;
+  readonly onOpenArtwork?: (item: DetailRelatedArtworkItem) => void;
+  readonly onPreloadPageIndices?: (indices: readonly number[]) => void;
+  readonly onRotationChange?: (deg: number) => void;
+  readonly artworkIndex?: () => number;
+  readonly artworkCount?: number;
+  readonly onStepArtwork?: (nextIndex: number) => void;
+  readonly enableSidebarModes?: boolean;
+  readonly sidebarMode?: () => PtiloDetailSidebarMode;
+  readonly sidebarExpanded?: () => boolean;
+  readonly onSidebarModeChange?: (mode: PtiloDetailSidebarMode) => void;
+  readonly onSidebarExpandedChange?: (expanded: boolean) => void;
+  readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
 }
 
 const DIAL_ACTION_SPECS: readonly VenireControlDialActionSpec<PtiloDetailDialActionId>[] = [
@@ -180,11 +223,25 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const mobilePanel = signal<"none" | "customize" | "comments">("none");
   const dialExpanded = signal(false);
   const localZoom = signal<number>(PTILO_DETAIL_ZOOM_BOUNDS.default);
+  const localRotation = signal<number>(0);
+  const localSidebarMode = signal<PtiloDetailSidebarMode>("dockedRight");
+  const localSidebarExpanded = signal<boolean>(false);
   const effectiveZoom = () => clampPtiloDetailZoom(props.zoom ? props.zoom() : localZoom());
+  const effectiveRotation = () => (props.rotationDeg ? props.rotationDeg() : localRotation());
+  const effectiveSidebarMode = () => (props.sidebarMode ? props.sidebarMode() : localSidebarMode());
+  const effectiveSidebarExpanded = () =>
+    props.sidebarExpanded ? props.sidebarExpanded() : localSidebarExpanded();
+  const handleZoomChange = (next: number) => {
+    const clamped = clampPtiloDetailZoom(next);
+    localZoom.set(clamped);
+    props.onZoomChange?.(clamped);
+  };
+  const handleRotateStep = (nextDeg: number) => {
+    localRotation.set(nextDeg);
+    props.onRotationChange?.(nextDeg);
+  };
   const toggleDoubleTapZoom = () => {
-    const z = resolvePtiloDetailDoubleTapZoom(effectiveZoom());
-    localZoom.set(z);
-    props.onZoomChange?.(z);
+    handleZoomChange(resolvePtiloDetailDoubleTapZoom(effectiveZoom()));
   };
 
   const currentConfig = (): PtiloDetailCustomizerConfig =>
@@ -318,11 +375,14 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       desktopMode={() => currentConfig().layout.desktopMode}
       mobileMode={() => currentConfig().layout.mobileMode}
       zoom={effectiveZoom}
-      rotationDeg={props.rotationDeg}
+      rotationDeg={effectiveRotation}
       coverLoadError={props.coverLoadError}
       onRetryCover={props.onRetryCover}
       onSelectPage={props.onSelectPage}
+      onPreloadPageIndices={props.onPreloadPageIndices}
       onDoubleTapZoom={toggleDoubleTapZoom}
+      onZoomChange={handleZoomChange}
+      onRotateStep={handleRotateStep}
     />
   );
 
@@ -333,6 +393,20 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       isCommentsLoading={props.isCommentsLoading}
       commentsError={props.commentsError}
       onRetryComments={props.onRetryComments}
+      commentsFloors={props.commentsFloors}
+      localComments={props.localComments}
+      hasMoreComments={props.hasMoreComments}
+      isLoadingMoreComments={props.isLoadingMoreComments}
+      isSendingComment={props.isSendingComment}
+      onSendComment={props.onSendComment}
+      onToggleCommentLike={props.onToggleCommentLike}
+      onLoadCommentReplies={props.onLoadCommentReplies}
+      onLoadMoreComments={props.onLoadMoreComments}
+      onOpenCommentUser={props.onOpenCommentUser}
+      onBackFromComments={() => {
+        if (props.wideLayout) drawerOpen.set(false);
+        else mobilePanel.set("none");
+      }}
     />
   );
 
@@ -349,6 +423,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       onToggleToolbarAction={toggleToolbarAction}
       onMoveModule={moveModule}
       onToggleModuleHidden={toggleModuleHidden}
+      onPersistModuleOrder={props.onPersistModuleOrder}
     />
   );
 
@@ -367,10 +442,27 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           isWatchLater={props.isWatchLater}
           isTranslated={props.isTranslated}
           selectedTags={props.selectedTags}
+          favoriteTags={props.favoriteTags}
+          mutedTags={props.mutedTags}
           heartBounceProgress={props.heartBounceProgress}
           isCommentsLoading={props.isCommentsLoading}
           commentsError={props.commentsError}
           onRetryComments={props.onRetryComments}
+          commentsFloors={props.commentsFloors}
+          localComments={props.localComments}
+          hasMoreComments={props.hasMoreComments}
+          isLoadingMoreComments={props.isLoadingMoreComments}
+          isSendingComment={props.isSendingComment}
+          onSendComment={props.onSendComment}
+          onToggleCommentLike={props.onToggleCommentLike}
+          onLoadCommentReplies={props.onLoadCommentReplies}
+          onLoadMoreComments={props.onLoadMoreComments}
+          onOpenCommentUser={props.onOpenCommentUser}
+          artistWorksError={props.artistWorksError}
+          relatedWorksError={props.relatedWorksError}
+          onRetryArtistWorks={props.onRetryArtistWorks}
+          onRetryRelatedWorks={props.onRetryRelatedWorks}
+          onOpenArtwork={props.onOpenArtwork}
           onToggleBookmark={props.onToggleBookmark}
           onToggleFollow={props.onToggleFollow}
           onToggleKeep={props.onToggleKeep}
@@ -380,6 +472,10 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onOpenInBrowser={props.onOpenInBrowser}
           onToggleTranslate={props.onToggleTranslate}
           onToggleTag={props.onToggleTag}
+          onCopyTag={props.onCopyTag}
+          onBatchSearchTags={props.onBatchSearchTags}
+          onBatchFavoriteTags={props.onBatchFavoriteTags}
+          onBatchMuteTags={props.onBatchMuteTags}
           onDownload={props.onDownload}
           onOpenReader={props.onOpenReader}
           onOpenCommentsInspector={() => openInspector("comments")}
@@ -544,6 +640,61 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     </View>
   );
 
+  const swipableStage =
+    props.onStepArtwork || (props.artworkCount !== undefined && props.artworkCount > 1) ? (
+      <PtiloDetailSwipeContainer
+        currentIndex={props.artworkIndex ? props.artworkIndex() : 0}
+        itemCount={props.artworkCount ?? 1}
+        unitLabel="作品"
+        onIndexChange={props.onStepArtwork}
+        onBack={handleBackClose}
+      >
+        {mainStage}
+      </PtiloDetailSwipeContainer>
+    ) : (
+      mainStage
+    );
+
+  const sidebarDrawerContent = (
+    <Scroll class="flex-1">
+      <View class="flex-col gap-[10px] pb-[16px]">
+        <ButtonGroup variant="connected" size="small">
+          <ButtonGroupItem label="自定义" selected={drawerPanel() === "customize"} onPress={() => drawerPanel.set("customize")} />
+          <ButtonGroupItem label={`评论 (${props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0)})`} selected={drawerPanel() === "comments"} onPress={() => drawerPanel.set("comments")} />
+        </ButtonGroup>
+        {drawerPanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
+      </View>
+    </Scroll>
+  );
+
+  if (props.wideLayout && props.enableSidebarModes) {
+    return (
+      <PtiloDetailSidebarModes
+        mode={effectiveSidebarMode()}
+        expanded={effectiveSidebarExpanded() || drawerOpen()}
+        availableWidth={props.viewportWidth ?? 1280}
+        availableHeight={760}
+        sidebarWidth={drawerWidth()}
+        keepPlaceholderWhenCollapsed={true}
+        background={swipableStage}
+        sidebar={sidebarDrawerContent}
+        onChangeMode={(nextMode) => {
+          localSidebarMode.set(nextMode);
+          props.onSidebarModeChange?.(nextMode);
+        }}
+        onChangeExpanded={(nextExp) => {
+          localSidebarExpanded.set(nextExp);
+          drawerOpen.set(nextExp);
+          props.onSidebarExpandedChange?.(nextExp);
+        }}
+        onChangeSidebarWidth={(w) => {
+          const cur = currentConfig();
+          updateConfig({ ...cur, sideDrawer: { ...cur.sideDrawer, width: w } });
+        }}
+      />
+    );
+  }
+
   if (props.wideLayout) {
     return (
       <VenireNonModalSideDrawer
@@ -556,23 +707,13 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         title={drawerPanel() === "customize" ? "详情页自定义" : "完整评论"}
         subtitle={`${currentConfig().sideDrawer.variant} · ${drawerWidth()}px`}
         onDismiss={() => drawerOpen.set(false)}
-        drawerContent={
-          <Scroll class="flex-1">
-            <View class="flex-col gap-[10px] pb-[16px]">
-              <ButtonGroup variant="connected" size="small">
-                <ButtonGroupItem label="自定义" selected={drawerPanel() === "customize"} onPress={() => drawerPanel.set("customize")} />
-                <ButtonGroupItem label={`评论 (${artwork.comments?.length ?? 0})`} selected={drawerPanel() === "comments"} onPress={() => drawerPanel.set("comments")} />
-              </ButtonGroup>
-              {drawerPanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
-            </View>
-          </Scroll>
-        }
+        drawerContent={sidebarDrawerContent}
       >
-        {mainStage}
+        {swipableStage}
       </VenireNonModalSideDrawer>
     );
   }
-  return mainStage;
+  return swipableStage;
 }
 
 export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {

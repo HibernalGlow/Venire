@@ -1,8 +1,9 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_detail_and_workspace_views.dart
 import { signal, Text, View } from "nsh";
 import { Card } from "nsh-m3";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   type DetailCommentItem,
   type DetailStatItem,
   type DetailTagItem,
@@ -41,7 +42,8 @@ export interface PtiloBentoDetailViewProps {
 }
 
 export function Tree__PtiloBentoDetailViewState_build(props: PtiloBentoDetailViewProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const pinned = signal(false);
   const art = () => props.artwork;
 

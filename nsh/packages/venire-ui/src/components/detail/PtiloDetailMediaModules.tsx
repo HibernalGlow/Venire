@@ -1,38 +1,99 @@
 /**
- * `PtiloDetailMediaModules` — Extracted Bento module & comments renderers for `PtiloImageDetailPage`.
+ * `PtiloDetailMediaModules` — Bento module, carousel, tag groups, comments pane,
+ * and related artwork shelf renderers for `PtiloImageDetailPage` (NSH-67).
  *
- * Keeps `PtiloImageDetailPage.tsx` well under the 650-line budget while preserving
- * identical layout, tokens, and accessibility semantics.
+ * Reuses:
+ * - `VenireGlobalCarousel` (multi-image carousel + preload + error/empty/retry)
+ * - `PtiloDetailTagGroups` (grouped collapsible tags + lang toggle + batch ops)
+ * - `PtiloDetailCommentsPane` (load/reply/like/send/load-more/empty/error)
  */
 
-import { Image, Text, View } from "nsh";
-import { Button, Card, Icon, LoadingIndicator } from "nsh-m3";
-import { LAYERS } from "nsh-m3/icons/rounded";
+import { Image, Scroll, Text, View } from "nsh";
+import { Button, Card, Icon, IconButton, LoadingIndicator } from "nsh-m3";
+import {
+  CLOSE,
+  LAYERS,
+  REFRESH,
+} from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import {
+  VenireGlobalCarousel,
+  type VenireCarouselItem,
+} from "../carousel/VenireGlobalCarousel";
+import {
+  clampPtiloDetailZoom,
   formatPtiloDetailMediaA11yLabel,
+  PTILO_DETAIL_ZOOM_BOUNDS,
+  stepPtiloDetailRotation,
   type PtiloDetailDesktopLayoutMode,
   type PtiloDetailMobileLayoutMode,
   type PtiloDetailModuleId,
 } from "./detail_customizer_contract";
 import {
-  DETAIL_THUMBNAIL_FALLBACK_TINTS,
   detailHexAlpha,
+  getDetailThumbnailFallbackTints,
+  type DetailRelatedArtworkItem,
   type PtiloArtworkDetailData,
   type VenireDetailScheme,
 } from "./detail_tokens";
+import {
+  PtiloDetailCommentsPane,
+  type PtiloCommentFloorItem,
+} from "./PtiloDetailCommentsAndSwipe";
+import {
+  PtiloDetailTagGroups,
+  type ClassifiedDetailTag,
+  type DetailTagInput,
+  type TagDisplayMode,
+} from "./PtiloDetailTagGroups";
 import {
   VenireDetailBentoSectionHeader,
   VenireDetailBentoSurface,
 } from "./VenireDetailBentoSurface";
 import { VenireDetailIdentityActionCard } from "./VenireDetailIdentityActionCard";
-import { VenireDetailTagChip } from "./VenireDetailTagChip";
-import { VenireDetailThumbnailDockPill } from "./VenireDetailThumbnailDockPill";
 
 export function formatCompactCount(n: number): string {
   if (n >= 10000) return `${(n / 10000).toFixed(1)}w`;
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
   return `${n}`;
+}
+
+function toCommentFloors(artwork: PtiloArtworkDetailData): PtiloCommentFloorItem[] {
+  return (artwork.comments ?? []).map((c, idx) => ({
+    id: c.id || `c_${idx}`,
+    userId: idx + 1,
+    userName: c.author,
+    content: c.text,
+    createdAtLabel: c.timestamp,
+    likeCount: 0,
+    liked: false,
+    replyCount: 0,
+    replies: [],
+  }));
+}
+
+export function toCarouselItems(artwork: PtiloArtworkDetailData): VenireCarouselItem[] {
+  const count = Math.max(0, Math.floor(artwork.pageCount));
+  const items: VenireCarouselItem[] = [];
+  for (let i = 0; i < count; i++) {
+    const rawImg = artwork.pageImages?.[i];
+    const imageUrl = typeof rawImg === "string" ? rawImg : undefined;
+    items.push({
+      id: `${artwork.id}_p${i + 1}`,
+      imageUrl,
+      thumbnailUrl: imageUrl,
+      title: `${artwork.title} · P${i + 1}`,
+      accessibilityLabel: `${artwork.title}，第 ${i + 1} 页，共 ${count} 页`,
+    });
+  }
+  return items;
+}
+
+function toTagGroupInputs(artwork: PtiloArtworkDetailData): DetailTagInput[] {
+  return artwork.tags.map((t) => ({
+    name: t.label,
+    translatedName: t.translatedLabel,
+  }));
 }
 
 export interface PtiloDetailCommentsListProps {
@@ -41,9 +102,49 @@ export interface PtiloDetailCommentsListProps {
   readonly isCommentsLoading?: () => boolean;
   readonly commentsError?: () => string | null;
   readonly onRetryComments?: () => void;
+  readonly commentsFloors?: () => readonly PtiloCommentFloorItem[];
+  readonly localComments?: () => readonly PtiloCommentFloorItem[];
+  readonly hasMoreComments?: () => boolean;
+  readonly isLoadingMoreComments?: () => boolean;
+  readonly isSendingComment?: () => boolean;
+  readonly onSendComment?: (text: string) => void;
+  readonly onToggleCommentLike?: (commentId: string, nextLiked: boolean) => void;
+  readonly onLoadCommentReplies?: (commentId: string) => void;
+  readonly onLoadMoreComments?: () => void;
+  readonly onOpenCommentUser?: (userId: number, userName: string) => void;
+  readonly onBackFromComments?: () => void;
 }
 
 export function PtiloDetailCommentsList(props: PtiloDetailCommentsListProps) {
+  const hasInteractive = Boolean(
+    props.commentsFloors ||
+      props.onSendComment ||
+      props.onToggleCommentLike ||
+      props.onLoadCommentReplies ||
+      props.onLoadMoreComments,
+  );
+
+  if (hasInteractive) {
+    return (
+      <PtiloDetailCommentsPane
+        comments={props.commentsFloors ? props.commentsFloors() : toCommentFloors(props.artwork)}
+        localComments={props.localComments?.()}
+        isLoading={props.isCommentsLoading?.()}
+        errorMessage={props.commentsError?.()}
+        hasMore={props.hasMoreComments?.()}
+        isLoadingMore={props.isLoadingMoreComments?.()}
+        isSending={props.isSendingComment?.()}
+        onBack={props.onBackFromComments}
+        onSendComment={props.onSendComment}
+        onToggleLike={props.onToggleCommentLike}
+        onLoadReplies={props.onLoadCommentReplies}
+        onOpenUser={props.onOpenCommentUser}
+        onRetry={props.onRetryComments}
+        onLoadMore={props.onLoadMoreComments}
+      />
+    );
+  }
+
   if (props.isCommentsLoading?.()) {
     return (
       <Card variant="outlined" style={{ padding: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -96,28 +197,117 @@ export function PtiloDetailCommentsList(props: PtiloDetailCommentsListProps) {
       {comments.map((c) => (
         <Card variant="filled" style={{ padding: 10, gap: 3 }}>
           <View class="flex-row items-center justify-between">
-            <Text
-              class="text-[12px] leading-[16px] font-bold"
-              style={{ color: props.scheme().onSurface }}
-            >
+            <Text class="text-[12px] leading-[16px] font-bold" style={{ color: props.scheme().onSurface }}>
               {c.author}
             </Text>
-            <Text
-              class="text-[10px] leading-[14px]"
-              style={{ color: props.scheme().onSurfaceVariant }}
-            >
+            <Text class="text-[10px] leading-[14px]" style={{ color: props.scheme().onSurfaceVariant }}>
               {c.timestamp}
             </Text>
           </View>
-          <Text
-            class="text-[12px] leading-[17px]"
-            style={{ color: props.scheme().onSurfaceVariant }}
-          >
+          <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().onSurfaceVariant }}>
             {c.text}
           </Text>
         </Card>
       ))}
     </View>
+  );
+}
+
+export interface PtiloDetailArtworkShelfProps {
+  readonly title: string;
+  readonly items: readonly DetailRelatedArtworkItem[];
+  readonly emptyLabel: string;
+  readonly errorText?: string | null;
+  readonly onRetry?: () => void;
+  readonly onOpenArtwork?: (item: DetailRelatedArtworkItem) => void;
+  readonly scheme: () => VenireDetailScheme;
+  readonly isDark: () => boolean;
+  readonly themeMode: () => VenireThemeMode;
+}
+
+export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
+  const tints = () => getDetailThumbnailFallbackTints(props.scheme());
+  return (
+    <VenireDetailBentoSurface
+      variant="extension"
+      padding={14}
+      isDark={props.isDark}
+      themeMode={props.themeMode}
+    >
+      <VenireDetailBentoSectionHeader
+        title={props.title}
+        countText={`${props.items.length}`}
+        accentColor={props.scheme().secondary}
+        isDark={props.isDark}
+        themeMode={props.themeMode}
+      />
+      {props.errorText ? (
+        <View class="mt-[10px] flex-row items-center justify-between gap-[8px]">
+          <Text class="text-[12px]" style={{ color: props.scheme().error, flex: 1 }}>
+            {`${props.title}加载失败：${props.errorText}`}
+          </Text>
+          {props.onRetry ? (
+            <Button variant="tonal" size="small" label="重试" onPress={props.onRetry} />
+          ) : null}
+        </View>
+      ) : props.items.length === 0 ? (
+        <Text class="mt-[10px] text-[12px]" style={{ color: props.scheme().onSurfaceVariant }}>
+          {props.emptyLabel}
+        </Text>
+      ) : (
+        <Scroll horizontal={true} class="mt-[10px] w-full">
+          <View class="flex-row gap-[8px] pb-[2px]">
+            {props.items.map((item, idx) => (
+              <View
+                role="button"
+                testID={`detail-shelf-item-${item.id}`}
+                accessibilityLabel={`打开作品：${item.title}`}
+                onPress={() => props.onOpenArtwork?.(item)}
+                style={{ width: 124, gap: 4, flexShrink: 0 }}
+              >
+                <View
+                  class="w-full overflow-hidden rounded-[12px] items-center justify-center relative"
+                  style={{
+                    height: 92,
+                    backgroundColor: item.tintHex ?? tints()[idx % tints().length],
+                    borderWidth: 1,
+                    borderColor: detailHexAlpha(props.scheme().outlineVariant, 0.25),
+                  }}
+                >
+                  {item.coverUrl ? (
+                    <Image src={item.coverUrl} class="w-full h-full object-cover" />
+                  ) : (
+                    <Icon source={LAYERS} size={20} color="onSurfaceVariant" />
+                  )}
+                  {item.pageCount && item.pageCount > 1 ? (
+                    <View
+                      class="absolute right-[4px] top-[4px] px-[5px] py-[1px] rounded-full"
+                      style={{ backgroundColor: detailHexAlpha(props.scheme().surfaceContainerHighest, 0.88) }}
+                    >
+                      <Text class="text-[10px] font-bold" style={{ color: props.scheme().onSurface }}>
+                        {`${item.pageCount}P`}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text
+                  class="text-[11px] leading-[15px] font-semibold"
+                  style={{ color: props.scheme().onSurface, textOverflow: "ellipsis" }}
+                >
+                  {item.title}
+                </Text>
+                <Text
+                  class="text-[10px] leading-[13px]"
+                  style={{ color: props.scheme().onSurfaceVariant, textOverflow: "ellipsis" }}
+                >
+                  {item.artistName}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </Scroll>
+      )}
+    </VenireDetailBentoSurface>
   );
 }
 
@@ -133,10 +323,27 @@ export interface PtiloDetailModuleCardProps {
   readonly isWatchLater?: () => boolean;
   readonly isTranslated?: () => boolean;
   readonly selectedTags?: () => readonly string[];
+  readonly favoriteTags?: readonly string[];
+  readonly mutedTags?: readonly string[];
   readonly heartBounceProgress?: () => number;
   readonly isCommentsLoading?: () => boolean;
   readonly commentsError?: () => string | null;
   readonly onRetryComments?: () => void;
+  readonly commentsFloors?: () => readonly PtiloCommentFloorItem[];
+  readonly localComments?: () => readonly PtiloCommentFloorItem[];
+  readonly hasMoreComments?: () => boolean;
+  readonly isLoadingMoreComments?: () => boolean;
+  readonly isSendingComment?: () => boolean;
+  readonly onSendComment?: (text: string) => void;
+  readonly onToggleCommentLike?: (commentId: string, nextLiked: boolean) => void;
+  readonly onLoadCommentReplies?: (commentId: string) => void;
+  readonly onLoadMoreComments?: () => void;
+  readonly onOpenCommentUser?: (userId: number, userName: string) => void;
+  readonly artistWorksError?: () => string | null;
+  readonly relatedWorksError?: () => string | null;
+  readonly onRetryArtistWorks?: () => void;
+  readonly onRetryRelatedWorks?: () => void;
+  readonly onOpenArtwork?: (item: DetailRelatedArtworkItem) => void;
   readonly onToggleBookmark: () => void;
   readonly onToggleFollow: () => void;
   readonly onToggleKeep?: () => void;
@@ -146,6 +353,10 @@ export interface PtiloDetailModuleCardProps {
   readonly onOpenInBrowser?: () => void;
   readonly onToggleTranslate?: () => void;
   readonly onToggleTag?: (tagLabel: string) => void;
+  readonly onCopyTag?: (tagText: string) => void;
+  readonly onBatchSearchTags?: (query: string) => void;
+  readonly onBatchFavoriteTags?: (tags: string[]) => void;
+  readonly onBatchMuteTags?: (tags: string[]) => void;
   readonly onDownload?: () => void;
   readonly onOpenReader?: () => void;
   readonly onOpenCommentsInspector: () => void;
@@ -185,50 +396,51 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           onOpenReader={props.onOpenReader}
         />
       );
-    case "tags":
-      return (
-        <VenireDetailBentoSurface
-          variant="tags"
-          padding={14}
-          isDark={props.isDark}
-          themeMode={props.themeMode}
-        >
-          <VenireDetailBentoSectionHeader
-            title="标签"
-            countText={`${artwork.tags.length}`}
-            accentColor={props.scheme().primary}
+    case "tags": {
+      if (artwork.tags.length === 0) {
+        return (
+          <VenireDetailBentoSurface
+            variant="tags"
+            padding={14}
             isDark={props.isDark}
             themeMode={props.themeMode}
-          />
-          {artwork.tags.length === 0 ? (
-            <Text
-              class="mt-[10px] text-[12px] leading-[17px]"
-              style={{ color: props.scheme().onSurfaceVariant }}
-            >
+          >
+            <VenireDetailBentoSectionHeader
+              title="标签"
+              countText="0"
+              accentColor={props.scheme().primary}
+              isDark={props.isDark}
+              themeMode={props.themeMode}
+            />
+            <Text class="mt-[10px] text-[12px] leading-[17px]" style={{ color: props.scheme().onSurfaceVariant }}>
               暂无标签
             </Text>
-          ) : (
-            <View class="mt-[10px] flex-row flex-wrap gap-[6px]">
-              {artwork.tags.map((tag) => (
-                <VenireDetailTagChip
-                  label={tag.translatedLabel ?? tag.label}
-                  prefixText={tag.prefixText ?? "#"}
-                  tone={tag.tone ?? "normal"}
-                  selectable={props.onToggleTag !== undefined}
-                  selected={() =>
-                    props.selectedTags
-                      ? props.selectedTags().includes(tag.label)
-                      : Boolean(tag.selected)
-                  }
-                  isDark={props.isDark}
-                  themeMode={props.themeMode}
-                  onPress={() => props.onToggleTag?.(tag.label)}
-                />
-              ))}
-            </View>
-          )}
-        </VenireDetailBentoSurface>
+          </VenireDetailBentoSurface>
+        );
+      }
+      const mode: TagDisplayMode | undefined =
+        props.isTranslated !== undefined
+          ? props.isTranslated()
+            ? "translated"
+            : "original"
+          : undefined;
+      return (
+        <PtiloDetailTagGroups
+          title="标签"
+          tags={toTagGroupInputs(artwork)}
+          favoriteTags={props.favoriteTags}
+          mutedTags={props.mutedTags}
+          displayMode={mode}
+          selectedTags={props.selectedTags?.()}
+          onDisplayModeChange={() => props.onToggleTranslate?.()}
+          onTapTag={(tag: ClassifiedDetailTag) => props.onToggleTag?.(tag.name)}
+          onCopyTag={props.onCopyTag}
+          onBatchSearch={props.onBatchSearchTags}
+          onBatchFavorite={props.onBatchFavoriteTags}
+          onBatchMute={props.onBatchMuteTags}
+        />
       );
+    }
     case "comments":
       return (
         <VenireDetailBentoSurface
@@ -239,7 +451,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
         >
           <VenireDetailBentoSectionHeader
             title="简介与评论"
-            countText={`${artwork.comments?.length ?? 0}`}
+            countText={`${props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0)}`}
             accentColor={props.scheme().secondary}
             trailingLabel="全部"
             trailingIcon="chevronRight"
@@ -248,10 +460,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
             themeMode={props.themeMode}
           />
           {artwork.description ? (
-            <Text
-              class="mt-[10px] mb-[8px] text-[13px] leading-[19px]"
-              style={{ color: props.scheme().onSurfaceVariant }}
-            >
+            <Text class="mt-[10px] mb-[8px] text-[13px] leading-[19px]" style={{ color: props.scheme().onSurfaceVariant }}>
               {artwork.description}
             </Text>
           ) : (
@@ -263,8 +472,46 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
             isCommentsLoading={props.isCommentsLoading}
             commentsError={props.commentsError}
             onRetryComments={props.onRetryComments}
+            commentsFloors={props.commentsFloors}
+            localComments={props.localComments}
+            hasMoreComments={props.hasMoreComments}
+            isLoadingMoreComments={props.isLoadingMoreComments}
+            isSendingComment={props.isSendingComment}
+            onSendComment={props.onSendComment}
+            onToggleCommentLike={props.onToggleCommentLike}
+            onLoadCommentReplies={props.onLoadCommentReplies}
+            onLoadMoreComments={props.onLoadMoreComments}
+            onOpenCommentUser={props.onOpenCommentUser}
           />
         </VenireDetailBentoSurface>
+      );
+    case "artistMore":
+      return (
+        <PtiloDetailArtworkShelf
+          title="画师更多作品"
+          items={artwork.artistWorks ?? []}
+          emptyLabel="暂无画师其他作品"
+          errorText={props.artistWorksError?.()}
+          onRetry={props.onRetryArtistWorks}
+          onOpenArtwork={props.onOpenArtwork}
+          scheme={props.scheme}
+          isDark={props.isDark}
+          themeMode={props.themeMode}
+        />
+      );
+    case "related":
+      return (
+        <PtiloDetailArtworkShelf
+          title="相关推荐"
+          items={artwork.relatedWorks ?? []}
+          emptyLabel="暂无相关推荐"
+          errorText={props.relatedWorksError?.()}
+          onRetry={props.onRetryRelatedWorks}
+          onOpenArtwork={props.onOpenArtwork}
+          scheme={props.scheme}
+          isDark={props.isDark}
+          themeMode={props.themeMode}
+        />
       );
     case "stats":
       return (
@@ -286,10 +533,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
               { label: "浏览", value: formatCompactCount(artwork.views) },
               {
                 label: "点赞",
-                value:
-                  artwork.likes !== undefined
-                    ? formatCompactCount(artwork.likes)
-                    : "—",
+                value: artwork.likes !== undefined ? formatCompactCount(artwork.likes) : "—",
               },
               { label: "收藏", value: formatCompactCount(artwork.bookmarks) },
               { label: "日期", value: artwork.publishDate },
@@ -303,16 +547,10 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
                   alignItems: "center",
                 }}
               >
-                <Text
-                  class="text-[13px] leading-[17px] font-extrabold"
-                  style={{ color: props.scheme().onSurface }}
-                >
+                <Text class="text-[13px] leading-[17px] font-extrabold" style={{ color: props.scheme().onSurface }}>
                   {stat.value}
                 </Text>
-                <Text
-                  class="mt-[2px] text-[10px] leading-[13px] font-medium"
-                  style={{ color: props.scheme().onSurfaceVariant }}
-                >
+                <Text class="mt-[2px] text-[10px] leading-[13px] font-medium" style={{ color: props.scheme().onSurfaceVariant }}>
                   {stat.label}
                 </Text>
               </Card>
@@ -340,24 +578,31 @@ export interface PtiloDetailMediaStageProps {
   readonly coverLoadError?: () => boolean;
   readonly onRetryCover?: () => void;
   readonly onSelectPage: (index: number) => void;
+  readonly onPreloadPageIndices?: (indices: readonly number[]) => void;
   readonly onDoubleTapZoom: () => void;
+  readonly onZoomChange?: (zoom: number) => void;
+  readonly onRotateStep?: (nextDeg: number) => void;
 }
 
 export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
   const { artwork } = props;
-  const pageTint = () =>
-    artwork.pageColors?.[props.safePageIndex()] ??
-    DETAIL_THUMBNAIL_FALLBACK_TINTS[props.safePageIndex() % DETAIL_THUMBNAIL_FALLBACK_TINTS.length];
-  const pageUri = () => artwork.pageImages?.[props.safePageIndex()];
+  const stageHeight = () =>
+    props.wideLayout
+      ? props.desktopMode() === "expanded"
+        ? 480
+        : 420
+      : props.mobileMode() === "immersive"
+        ? 360
+        : 280;
+  const pageTint = (idx: number) => {
+    const tints = getDetailThumbnailFallbackTints(props.scheme());
+    return artwork.pageColors?.[idx] ?? tints[idx % tints.length];
+  };
   let lastTap = 0;
 
-  return (
-    <VenireDetailBentoSurface
-      variant="gallery"
-      padding={12}
-      isDark={props.isDark}
-      themeMode={props.themeMode}
-    >
+  const renderPageCanvas = (idx: number) => {
+    const pageUri = artwork.pageImages?.[idx];
+    return (
       <View
         onPress={() => {
           const now = Date.now();
@@ -366,22 +611,20 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
         }}
         accessibilityLabel={formatPtiloDetailMediaA11yLabel({
           title: artwork.title,
-          pageIndex: props.safePageIndex(),
+          pageIndex: idx,
           pageCount: artwork.pageCount,
           zoom: props.zoom(),
           rotationDeg: props.rotationDeg?.(),
         })}
         class="w-full overflow-hidden items-center justify-center relative"
         style={{
-          height: props.wideLayout
-            ? props.desktopMode() === "expanded" ? 480 : 420
-            : props.mobileMode() === "immersive" ? 360 : 280,
+          height: stageHeight(),
           borderRadius: 20,
-          backgroundColor: pageTint(),
+          backgroundColor: pageTint(idx),
         }}
       >
-        {pageUri() && !props.coverLoadError?.() ? (
-          <Image src={pageUri()!} class="w-full h-full object-cover" />
+        {pageUri && !props.coverLoadError?.() ? (
+          <Image src={pageUri} class="w-full h-full object-cover" />
         ) : (
           <View
             testID="detail-missing-cover"
@@ -400,18 +643,18 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
             >
               {props.coverLoadError?.()
                 ? artwork.pageCount > 1
-                  ? `第 ${props.safePageIndex() + 1} / ${artwork.pageCount} 页加载失败`
+                  ? `第 ${idx + 1} / ${artwork.pageCount} 页加载失败`
                   : "封面加载失败"
-                : `${artwork.title} · P${props.safePageIndex() + 1}`}
+                : `${artwork.title} · P${idx + 1}`}
             </Text>
             {props.coverLoadError?.() && props.onRetryCover ? (
               <Button
                 variant="tonal"
                 size="small"
-                label={artwork.pageCount > 1 ? `重试第 ${props.safePageIndex() + 1} 页` : "重试封面"}
+                label={artwork.pageCount > 1 ? `重试第 ${idx + 1} 页` : "重试封面"}
                 accessibilityLabel={
                   artwork.pageCount > 1
-                    ? `重试加载第 ${props.safePageIndex() + 1} 页，共 ${artwork.pageCount} 页`
+                    ? `重试加载第 ${idx + 1} 页，共 ${artwork.pageCount} 页`
                     : "重试加载封面图片"
                 }
                 onPress={props.onRetryCover}
@@ -420,28 +663,99 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           </View>
         )}
         <View
-          accessibilityLabel={`第 ${props.safePageIndex() + 1} 页，共 ${Math.max(1, artwork.pageCount)} 页`}
+          accessibilityLabel={`第 ${idx + 1} 页，共 ${Math.max(1, artwork.pageCount)} 页`}
           class="absolute right-[10px] top-[10px] px-[8px] py-[3px] rounded-full"
           style={{ backgroundColor: detailHexAlpha(props.scheme().surfaceContainerHighest, 0.88) }}
         >
           <Text class="text-[11px] leading-[14px] font-bold" style={{ color: props.scheme().onSurface }}>
-            {`${props.safePageIndex() + 1} / ${Math.max(1, artwork.pageCount)}`}
+            {`${idx + 1} / ${Math.max(1, artwork.pageCount)}`}
           </Text>
         </View>
       </View>
+    );
+  };
+
+  return (
+    <VenireDetailBentoSurface
+      variant="gallery"
+      padding={12}
+      isDark={props.isDark}
+      themeMode={props.themeMode}
+    >
       {artwork.pageCount > 1 ? (
-        <View class="mt-[10px] items-center">
-          <VenireDetailThumbnailDockPill
-            pageCount={artwork.pageCount}
-            activePage={props.activePage}
-            pageColors={artwork.pageColors}
-            pageImages={artwork.pageImages}
-            isDark={props.isDark}
-            themeMode={props.themeMode}
-            onSelectPage={props.onSelectPage}
-          />
-        </View>
-      ) : null}
+        <VenireGlobalCarousel
+          items={toCarouselItems(artwork)}
+          activeIndex={props.safePageIndex()}
+          indicatorMode="dots"
+          showArrows={true}
+          showThumbnails={true}
+          aspectHeight={stageHeight()}
+          error={props.coverLoadError?.() ? `第 ${props.safePageIndex() + 1} / ${artwork.pageCount} 页加载失败` : null}
+          errorRetryLabel={`重试第 ${props.safePageIndex() + 1} 页`}
+          emptyLabel="暂无可预览图片"
+          accessibilityLabel={`${artwork.title} 多图轮播`}
+          renderSlide={(_item, idx) => renderPageCanvas(idx)}
+          onIndexChange={(idx) => props.onSelectPage(idx)}
+          onPreloadIndices={props.onPreloadPageIndices}
+          onRetry={props.onRetryCover}
+        />
+      ) : (
+        renderPageCanvas(props.safePageIndex())
+      )}
+
+      {/* Explicit zoom & rotation controls */}
+      <View
+        testID="detail-zoom-controls"
+        class="mt-[8px] flex-row items-center justify-center gap-[6px]"
+      >
+        <Button
+          testID="detail-zoom-out-btn"
+          variant="text"
+          size="small"
+          label="−"
+          disabled={props.zoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min}
+          accessibilityLabel="缩小图片"
+          onPress={() => props.onZoomChange?.(clampPtiloDetailZoom(props.zoom() - 0.25))}
+        />
+        <Button
+          testID="detail-zoom-reset-btn"
+          variant="tonal"
+          size="small"
+          label={`${Math.round(props.zoom() * 100)}%`}
+          accessibilityLabel="重置缩放为 100%"
+          onPress={() => props.onZoomChange?.(PTILO_DETAIL_ZOOM_BOUNDS.default)}
+        />
+        <Button
+          testID="detail-zoom-in-btn"
+          variant="text"
+          size="small"
+          label="+"
+          disabled={props.zoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max}
+          accessibilityLabel="放大图片"
+          onPress={() => props.onZoomChange?.(clampPtiloDetailZoom(props.zoom() + 0.25))}
+        />
+        {props.onRotateStep ? (
+          <IconButton
+            testID="detail-rotate-btn"
+            variant="text"
+            size="small"
+            accessibilityLabel="顺时针旋转 90°"
+            onPress={() => props.onRotateStep?.(stepPtiloDetailRotation(props.rotationDeg?.() ?? 0, 90))}
+          >
+            <Icon source={REFRESH} size={15} color="onSurfaceVariant" />
+          </IconButton>
+        ) : null}
+        {props.coverLoadError?.() && props.onRetryCover ? (
+          <IconButton
+            variant="text"
+            size="small"
+            accessibilityLabel="清除错误并重试"
+            onPress={props.onRetryCover}
+          >
+            <Icon source={CLOSE} size={14} color="error" />
+          </IconButton>
+        ) : null}
+      </View>
     </VenireDetailBentoSurface>
   );
 }

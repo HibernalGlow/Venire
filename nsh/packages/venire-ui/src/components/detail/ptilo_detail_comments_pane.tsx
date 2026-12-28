@@ -2,9 +2,10 @@
 import { Each, Input, Scroll, signal, Text, View } from "nsh";
 import { Button, Card, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   type DetailCommentItem,
   type VenireDetailScheme,
 } from "./detail_tokens";
@@ -29,7 +30,8 @@ export interface PtiloDetailFullCommentsPaneProps {
 export function Tree_PtiloDetailFullCommentsPane_build(
   props: PtiloDetailFullCommentsPaneProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const localDraft = signal(props.draft ?? "");
   const comments = () => props.comments ?? [];
   const currentDraft = () => (props.draft !== undefined ? props.draft : localDraft());

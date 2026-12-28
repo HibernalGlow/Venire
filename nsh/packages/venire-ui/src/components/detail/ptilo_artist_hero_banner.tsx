@@ -2,7 +2,8 @@
 import { Image, Text, View, type ImageAsset } from "nsh";
 import { Button, Card, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
-import { detailHexAlpha, getDetailScheme, type VenireDetailScheme } from "./detail_tokens";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { detailHexAlpha, detailSchemeFromExpressiveColors, type VenireDetailScheme } from "./detail_tokens";
 
 export interface PtiloArtistHeroBannerProps {
   readonly artistName?: string;
@@ -30,7 +31,8 @@ export interface PtiloArtistImageViewerProps {
 }
 
 export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const name = () => props.artistName?.trim() || "未知画师";
 
   return (
@@ -182,7 +184,8 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
 export function Tree__PtiloArtistImageViewerDialogState_build(
   props: PtiloArtistImageViewerProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   if (props.visible === false) return null;
 
   return (

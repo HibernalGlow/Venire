@@ -2,9 +2,10 @@
 import { Each, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   resolveDetailBentoStyle,
   type DetailCommentItem,
   type DetailStatItem,
@@ -78,7 +79,8 @@ export function Tree__DetailExpressiveTagChipState__buildFloatingCopyBubble(prop
   readonly label?: string;
   readonly scheme?: VenireDetailScheme;
 }) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <View
       testID="detail_tag_copy_bubble"
@@ -97,7 +99,8 @@ export function Tree__DetailExpressiveTagChipState__buildFloatingCopyBubble(prop
 }
 
 export function Tree__DetailExpressiveTagChipState_build(props: TagChipProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const tag = props.tag ?? { label: "标签" };
   const text = tag.translatedLabel?.trim()
     ? `${tag.prefixText ?? "#"}${tag.label} · ${tag.translatedLabel.trim()}`
@@ -130,7 +133,8 @@ export function Tree__PtiloDetailTagsBentoCardState__buildTagChip(props: TagChip
 }
 
 export function Tree__CategoryGroupHeader_build(props: CategoryGroupHeaderProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <View
       testID="detail_category_group_header"
@@ -148,7 +152,8 @@ export function Tree__CategoryGroupHeader_build(props: CategoryGroupHeaderProps)
 }
 
 export function Tree__PtiloDetailTagsBentoCardState_build(props: PtiloDetailTagsBentoCardProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const surface = () => resolveDetailBentoStyle("tags", s());
   const tags = () => props.tags ?? [];
   const groups = () => props.groupedTags ?? [];
@@ -251,7 +256,8 @@ export function Tree__PtiloDetailTagsBentoCardState_build(props: PtiloDetailTags
 export function Tree__PtiloDetailStatsCaptionCardState__buildCopyablePill(
   props: CopyablePillProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const value = props.value ?? "";
   return (
     <View
@@ -288,7 +294,8 @@ export function Tree__PtiloDetailStatsCaptionCardState__buildCopyablePill(
 export function Tree__PtiloDetailStatsCaptionCardState_build(
   props: PtiloDetailStatsCaptionCardProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const surface = () => resolveDetailBentoStyle("stats", s());
   const stats = () => props.stats ?? [];
 
@@ -340,7 +347,8 @@ export function Tree__PtiloDetailStatsCaptionCardState_build(
 export function Tree__PtiloDetailCommentsBentoCardState_build(
   props: PtiloDetailCommentsBentoCardProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const surface = () => resolveDetailBentoStyle("comments", s());
   const comments = () => props.comments ?? [];
 
@@ -419,7 +427,8 @@ export function Tree__PtiloDetailCommentsBentoCardState_build(
 }
 
 export function Tree__ExtensionInfoPill_build(props: ExtensionInfoPillProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <View
       testID="detail_extension_info_pill"
@@ -450,7 +459,8 @@ export function Tree__ExtensionInfoPill_build(props: ExtensionInfoPillProps) {
 export function Tree_PtiloDetailExtensionSlotsCard_build(
   props: PtiloDetailExtensionSlotsCardProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const surface = () => resolveDetailBentoStyle("extension", s());
   const items = () => props.items ?? [];
 

@@ -2,7 +2,8 @@
 import { Image, Text, View, type ImageAsset } from "nsh";
 import { Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
-import { detailHexAlpha, getDetailScheme, type VenireDetailScheme } from "./detail_tokens";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { detailHexAlpha, detailSchemeFromExpressiveColors, type VenireDetailScheme } from "./detail_tokens";
 
 export interface PtiloActionControlsProps {
   readonly scheme?: VenireDetailScheme;
@@ -56,7 +57,8 @@ export interface PtiloMobileRankMiniCardProps {
 }
 
 export function Tree_ptiloConnectedTabScope(props: PtiloActionControlsProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <View
       testID="ptilo_connected_tab_scope"
@@ -76,7 +78,8 @@ export function Tree_ptiloConnectedTabScope(props: PtiloActionControlsProps) {
 }
 
 export function Tree_PtiloStandaloneActionPill_build(props: PtiloStandaloneActionPillProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   return (
     <Button
       testID={props.testID ?? "ptilo_standalone_action_pill"}
@@ -100,7 +103,8 @@ export function Tree_PtiloStandaloneActionPill_build(props: PtiloStandaloneActio
 }
 
 export function Tree_PtiloStandaloneIconSquare_build(props: PtiloStandaloneIconSquareProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const iconName = props.icon ?? "sparkle";
   const boxSize = Math.max(32, Math.min(56, props.size ?? 40));
 
@@ -124,7 +128,8 @@ export function Tree_PtiloStandaloneIconSquare_build(props: PtiloStandaloneIconS
 }
 
 export function Tree_PtiloDiscoverSegments_build(props: PtiloDiscoverSegmentsProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const items = props.items ?? [];
 
   if (items.length === 0) {
@@ -166,7 +171,8 @@ export function Tree_PtiloDiscoverSegments_build(props: PtiloDiscoverSegmentsPro
 }
 
 export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCardProps) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const rankText = props.rank !== undefined ? `#${props.rank}` : "#1";
   const titleText = props.title?.trim() || "未命名作品";
   const artistText = props.artist?.trim() || "";

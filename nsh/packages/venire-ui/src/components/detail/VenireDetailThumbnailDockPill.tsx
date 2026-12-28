@@ -13,9 +13,9 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
-  DETAIL_THUMBNAIL_FALLBACK_TINTS,
   detailHexAlpha,
   detailSchemeFromExpressiveColors,
+  getDetailThumbnailFallbackTints,
 } from "./detail_tokens";
 
 export interface VenireDetailThumbnailDockPillProps {
@@ -35,6 +35,7 @@ export function VenireDetailThumbnailDockPill(
   const indices = Array.from({ length: visibleCount }, (_, i) => i);
   const theme = useVenireExpressiveTheme();
   const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const fallbackTints = () => getDetailThumbnailFallbackTints(scheme());
 
   return (
     <View
@@ -45,9 +46,9 @@ export function VenireDetailThumbnailDockPill(
     >
       {indices.map((i) => {
         const active = () => props.activePage() === i;
-        const tint =
+        const tint = () =>
           props.pageColors?.[i] ??
-          DETAIL_THUMBNAIL_FALLBACK_TINTS[i % DETAIL_THUMBNAIL_FALLBACK_TINTS.length];
+          fallbackTints()[i % fallbackTints().length];
         const imgUri = props.pageImages?.[i];
 
         return (

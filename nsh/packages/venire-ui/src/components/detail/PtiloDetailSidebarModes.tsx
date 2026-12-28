@@ -1,12 +1,22 @@
-// Hand-maintained NSH TSX component (NSH-53 R47)
+// Hand-maintained NSH TSX component (NSH-53 R47 / NSH-68 R58)
 // Reference (read-only): vendor/ptilo/flutter/lib/features/detail/ptilo_detail_presentation.dart
 //                        vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_layout.dart
 // Complete landscape persistent detail sidebar mode system:
 // floatingCenter / fullFloating / dockedLeft / dockedRight + expand/collapse + drag clamp + widescreen policy.
+// Motion: wired to unified `expressive_motion.tsx` tokens aligned against `nsh-m3@0.3.3`
+// Motion curves/springs (critically-damped zero-overshoot) with strict `reducedMotion` degradation.
 
 import { Text, View, signal } from "nsh";
 import type { JSX } from "nsh";
 import { Button, Card } from "nsh-m3";
+import {
+  configureVenireLayoutSpring,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionRole,
+  type VenireMotionSpec,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { detailHexAlpha } from "./detail_tokens";
 import {
@@ -26,19 +36,70 @@ import {
 
 export * from "./detail_sidebar_modes_contract";
 
+/** Maps each landscape detail sidebar mode to its canonical Venire semantic motion role. */
+export function resolveDetailSidebarMotionRole(
+  mode: PtiloDetailSidebarMode,
+): VenireMotionRole {
+  switch (mode) {
+    case "dockedLeft":
+    case "dockedRight":
+      return "navWorkspace";
+    case "floatingCenter":
+      return "overlayDialog";
+    case "fullFloating":
+      return "overlaySheet";
+  }
+}
+
+/**
+ * Resolves the unified critically-damped `VenireMotionSpec` for a detail sidebar mode.
+ * Under `reducedMotion` (explicit or system) or `tier === "off"`, returns an instant
+ * zero-overshoot, zero-transform spec (`durationMs: 0`, `isInstant: true`).
+ */
+export function resolveDetailSidebarMotionSpec(
+  mode: PtiloDetailSidebarMode,
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+  explicitReducedMotion = false,
+): VenireMotionSpec {
+  const role = resolveDetailSidebarMotionRole(mode);
+  return resolveVenireMotionSpec(role, tier, systemReducedMotion || explicitReducedMotion);
+}
+
+/**
+ * Computes optional subtle panel transform for floating overlays when spatial motion is allowed.
+ * Strictly returns `undefined` under `reducedMotion` / `reduced` / `off` tiers.
+ */
+export function computeDetailSidebarPanelTransform(
+  mode: PtiloDetailSidebarMode,
+  spec: VenireMotionSpec,
+): string | undefined {
+  if (spec.isInstant || !spec.enableSpatialTransform) return undefined;
+  if (mode === "floatingCenter" && spec.enterScale !== 1) {
+    return `scale(${spec.enterScale})`;
+  }
+  return undefined;
+}
+
 export interface PtiloSidebarModeSwitcherProps {
   readonly mode: PtiloDetailSidebarMode;
   readonly expanded?: boolean;
   readonly onChangeMode: (mode: PtiloDetailSidebarMode) => void;
   readonly onToggleExpanded?: () => void;
   readonly compact?: boolean;
+  readonly motionTier?: VenireMotionTier;
+  readonly reducedMotion?: boolean;
   readonly testID?: string;
 }
 
 /** Compact 4-mode switcher with optional expand/collapse trigger using `useVenireExpressiveTheme()`. */
 export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
   const c = () => theme().colors;
+  const effectiveTier = (): VenireMotionTier => props.motionTier ?? motion().tier;
+  const isReduced = (): boolean =>
+    motion().systemReducedMotion || Boolean(props.reducedMotion);
 
   return (
     <View
@@ -53,7 +114,14 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
             role="button"
             testID={`ptilo_sidebar_mode_${item.mode}`}
             accessibilityLabel={`切换侧边栏形态：${item.label}`}
-            onPress={() => props.onChangeMode(item.mode)}
+            onPress={() => {
+              configureVenireLayoutSpring(
+                resolveDetailSidebarMotionRole(item.mode),
+                effectiveTier(),
+                isReduced(),
+              );
+              props.onChangeMode(item.mode);
+            }}
             class="flex-row items-center"
             style={{
               paddingHorizontal: props.compact ? 8 : 10,
@@ -95,7 +163,10 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
           testID="ptilo_sidebar_toggle_expanded"
           variant="tonal"
           label={props.expanded === false ? "展开侧栏" : "收起侧栏"}
-          onPress={() => props.onToggleExpanded?.()}
+          onPress={() => {
+            configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
+            props.onToggleExpanded?.();
+          }}
         />
       ) : null}
     </View>
@@ -107,6 +178,8 @@ export interface PtiloSidebarResizeHandleProps {
   readonly onResizeDelta: (deltaWidth: number) => void;
   readonly onCollapse: () => void;
   readonly onResizeEnd?: () => void;
+  readonly motionTier?: VenireMotionTier;
+  readonly reducedMotion?: boolean;
 }
 
 /**
@@ -115,6 +188,7 @@ export interface PtiloSidebarResizeHandleProps {
  */
 export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
   const c = () => theme().colors;
   const dragging = signal(false);
   let lastX = 0;
@@ -126,6 +200,11 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
     if (wasDragging) {
       props.onResizeEnd?.();
     } else {
+      configureVenireLayoutSpring(
+        resolveDetailSidebarMotionRole(props.mode),
+        props.motionTier ?? motion().tier,
+        motion().systemReducedMotion || Boolean(props.reducedMotion),
+      );
       props.onCollapse();
     }
   };
@@ -165,15 +244,26 @@ export interface PtiloFloatingDragHeaderProps {
   readonly onDockRight: () => void;
   readonly onCenter: () => void;
   readonly onClose: () => void;
+  readonly motionTier?: VenireMotionTier;
+  readonly reducedMotion?: boolean;
 }
 
 /** Drag bar header for `fullFloating` mode with edge-dock snap indicator and quick actions. */
 export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
   const c = () => theme().colors;
   const dragging = signal(false);
   let lastX = 0;
   let lastY = 0;
+
+  const triggerModeMotion = (targetMode: PtiloDetailSidebarMode) => {
+    configureVenireLayoutSpring(
+      resolveDetailSidebarMotionRole(targetMode),
+      props.motionTier ?? motion().tier,
+      motion().systemReducedMotion || Boolean(props.reducedMotion),
+    );
+  };
 
   return (
     <View
@@ -215,16 +305,52 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
       </View>
 
       <View class="flex-row items-center" style={{ columnGap: 4 }}>
-        <View role="button" testID="ptilo_floating_dock_left_btn" accessibilityLabel="停靠左侧" onPress={props.onDockLeft} class="px-[6px] py-[4px] rounded-[8px]">
+        <View
+          role="button"
+          testID="ptilo_floating_dock_left_btn"
+          accessibilityLabel="停靠左侧"
+          onPress={() => {
+            triggerModeMotion("dockedLeft");
+            props.onDockLeft();
+          }}
+          class="px-[6px] py-[4px] rounded-[8px]"
+        >
           <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>◧</Text>
         </View>
-        <View role="button" testID="ptilo_floating_center_btn" accessibilityLabel="悬浮居中" onPress={props.onCenter} class="px-[6px] py-[4px] rounded-[8px]">
+        <View
+          role="button"
+          testID="ptilo_floating_center_btn"
+          accessibilityLabel="悬浮居中"
+          onPress={() => {
+            triggerModeMotion("floatingCenter");
+            props.onCenter();
+          }}
+          class="px-[6px] py-[4px] rounded-[8px]"
+        >
           <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>▣</Text>
         </View>
-        <View role="button" testID="ptilo_floating_dock_right_btn" accessibilityLabel="停靠右侧" onPress={props.onDockRight} class="px-[6px] py-[4px] rounded-[8px]">
+        <View
+          role="button"
+          testID="ptilo_floating_dock_right_btn"
+          accessibilityLabel="停靠右侧"
+          onPress={() => {
+            triggerModeMotion("dockedRight");
+            props.onDockRight();
+          }}
+          class="px-[6px] py-[4px] rounded-[8px]"
+        >
           <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>◨</Text>
         </View>
-        <View role="button" testID="ptilo_floating_close_btn" accessibilityLabel="收起侧栏" onPress={props.onClose} class="px-[6px] py-[4px] rounded-[8px]">
+        <View
+          role="button"
+          testID="ptilo_floating_close_btn"
+          accessibilityLabel="收起侧栏"
+          onPress={() => {
+            triggerModeMotion("fullFloating");
+            props.onClose();
+          }}
+          class="px-[6px] py-[4px] rounded-[8px]"
+        >
           <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>✕</Text>
         </View>
       </View>
@@ -343,6 +469,10 @@ export interface PtiloDetailSidebarModesProps {
   readonly narrowFallbackMode?: PtiloDetailSidebarMode;
   readonly keepPlaceholderWhenCollapsed?: boolean;
   readonly showModeSwitcher?: boolean;
+  /** Optional explicit motion tier override (defaults to `VenireMotionScope`). */
+  readonly motionTier?: VenireMotionTier;
+  /** Optional explicit accessibility `reducedMotion` override. */
+  readonly reducedMotion?: boolean;
   readonly background: JSX.Element;
   readonly sidebar: JSX.Element;
   readonly onChangeMode: (mode: PtiloDetailSidebarMode) => void;
@@ -362,7 +492,12 @@ export interface PtiloDetailSidebarModesProps {
  */
 export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
   const c = () => theme().colors;
+
+  const effectiveTier = (): VenireMotionTier => props.motionTier ?? motion().tier;
+  const isReducedMotion = (): boolean =>
+    motion().systemReducedMotion || Boolean(props.reducedMotion);
 
   const widthState = signal(
     clampSidebarWidth(props.sidebarWidth ?? DETAIL_SIDEBAR_DEFAULT_WIDTH, props.availableWidth),
@@ -392,6 +527,31 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
       autoAdaptForNarrowWidth: props.autoAdaptForNarrowWidth,
       narrowFallbackMode: props.narrowFallbackMode,
     });
+
+  const activeMotionSpec = () =>
+    resolveDetailSidebarMotionSpec(
+      policy().effectiveMode,
+      effectiveTier(),
+      isReducedMotion(),
+    );
+
+  const triggerModeChange = (nextMode: PtiloDetailSidebarMode) => {
+    configureVenireLayoutSpring(
+      resolveDetailSidebarMotionRole(nextMode),
+      effectiveTier(),
+      isReducedMotion(),
+    );
+    props.onChangeMode(nextMode);
+  };
+
+  const triggerExpandedChange = (nextExpanded: boolean) => {
+    configureVenireLayoutSpring(
+      resolveDetailSidebarMotionRole(policy().effectiveMode),
+      effectiveTier(),
+      isReducedMotion(),
+    );
+    props.onChangeExpanded(nextExpanded);
+  };
 
   const metrics = () =>
     computeSidebarLayoutMetrics({
@@ -434,8 +594,8 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
   const handleFloatingDragEnd = () => {
     const snap = metrics().snapHint;
     if (snap) {
-      props.onChangeMode(snap);
-      props.onChangeExpanded(true);
+      triggerModeChange(snap);
+      triggerExpandedChange(true);
     }
   };
 
@@ -469,8 +629,10 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
                 mode={policy().effectiveMode}
                 expanded={policy().expanded}
                 compact
-                onChangeMode={props.onChangeMode}
-                onToggleExpanded={() => props.onChangeExpanded(!props.expanded)}
+                motionTier={props.motionTier}
+                reducedMotion={props.reducedMotion}
+                onChangeMode={triggerModeChange}
+                onToggleExpanded={() => triggerExpandedChange(!props.expanded)}
               />
             </View>
           ) : null}
@@ -481,14 +643,16 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
           ) : (
             <PtiloSidebarPlaceholder
               side={side}
-              onExpand={() => props.onChangeExpanded(true)}
+              onExpand={() => triggerExpandedChange(true)}
             />
           )}
         </View>
         <PtiloSidebarResizeHandle
           mode={dockedMode}
+          motionTier={props.motionTier}
+          reducedMotion={props.reducedMotion}
           onResizeDelta={handleResizeDelta}
-          onCollapse={() => props.onChangeExpanded(false)}
+          onCollapse={() => triggerExpandedChange(false)}
           onResizeEnd={props.onResizeEnd}
         />
       </View>
@@ -539,7 +703,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
             testID="ptilo_sidebar_expand_edge_btn"
             variant="tonal"
             label={policy().effectiveMode === "dockedLeft" ? "展开 ›" : "‹ 展开"}
-            onPress={() => props.onChangeExpanded(true)}
+            onPress={() => triggerExpandedChange(true)}
           />
         </View>
       ) : null}
@@ -565,7 +729,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
             role="button"
             testID="ptilo_sidebar_overlay_scrim"
             accessibilityLabel="点击遮罩收起详情侧栏"
-            onPress={() => props.onChangeExpanded(false)}
+            onPress={() => triggerExpandedChange(false)}
             style={{
               position: "absolute",
               top: 0,
@@ -593,17 +757,30 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
               borderColor: detailHexAlpha(c().outlineVariant, 0.28),
               overflow: "hidden",
               flexDirection: "column",
+              ...(computeDetailSidebarPanelTransform(
+                policy().effectiveMode,
+                activeMotionSpec(),
+              )
+                ? {
+                    transform: computeDetailSidebarPanelTransform(
+                      policy().effectiveMode,
+                      activeMotionSpec(),
+                    ),
+                  }
+                : {}),
             }}
           >
             {metrics().showDragHeader ? (
               <PtiloFloatingDragHeader
                 snapHint={metrics().snapHint}
+                motionTier={props.motionTier}
+                reducedMotion={props.reducedMotion}
                 onDragDelta={handleFloatingDragDelta}
                 onDragEnd={handleFloatingDragEnd}
-                onDockLeft={() => props.onChangeMode("dockedLeft")}
-                onDockRight={() => props.onChangeMode("dockedRight")}
-                onCenter={() => props.onChangeMode("floatingCenter")}
-                onClose={() => props.onChangeExpanded(false)}
+                onDockLeft={() => triggerModeChange("dockedLeft")}
+                onDockRight={() => triggerModeChange("dockedRight")}
+                onCenter={() => triggerModeChange("floatingCenter")}
+                onClose={() => triggerExpandedChange(false)}
               />
             ) : null}
 
@@ -619,8 +796,10 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
                 <PtiloSidebarModeSwitcher
                   mode={policy().effectiveMode}
                   expanded={policy().expanded}
-                  onChangeMode={props.onChangeMode}
-                  onToggleExpanded={() => props.onChangeExpanded(false)}
+                  motionTier={props.motionTier}
+                  reducedMotion={props.reducedMotion}
+                  onChangeMode={triggerModeChange}
+                  onToggleExpanded={() => triggerExpandedChange(false)}
                 />
               </View>
             ) : null}

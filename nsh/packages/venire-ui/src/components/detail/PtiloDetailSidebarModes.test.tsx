@@ -1,5 +1,9 @@
 import { expect, test } from "nsh/test";
 import {
+  buildVenireLayoutSpring,
+  isCriticallyDamped,
+} from "../expressive/expressive_motion";
+import {
   DETAIL_CENTER_MAX_WIDTH,
   DETAIL_FLOATING_EDGE_MARGIN,
   DETAIL_FLOATING_MAX_WIDTH,
@@ -17,12 +21,15 @@ import {
   clampFloatingPosition,
   clampFloatingWidth,
   clampSidebarWidth,
+  computeDetailSidebarPanelTransform,
   computeSidebarLayoutMetrics,
   getSidebarModeMeta,
   isDockedSidebarMode,
   isFloatingSidebarMode,
   needsNarrowWidthFallback,
   resolveDetailModeFromDart,
+  resolveDetailSidebarMotionRole,
+  resolveDetailSidebarMotionSpec,
   resolveEdgeDockSnap,
   resolveSidebarModePolicy,
   toDartPresentationTuple,
@@ -209,6 +216,57 @@ test("computeSidebarLayoutMetrics computes exact rects for all 4 modes", () => {
   expect(floating.showDragHeader).toBe(true);
   expect(floating.snapHint).toBe("dockedLeft");
   expect(floating.left).toBe(DETAIL_FLOATING_EDGE_MARGIN);
+});
+
+test("detail sidebar motion roles map to critically-damped unified tokens", () => {
+  expect(resolveDetailSidebarMotionRole("dockedLeft")).toBe("navWorkspace");
+  expect(resolveDetailSidebarMotionRole("dockedRight")).toBe("navWorkspace");
+  expect(resolveDetailSidebarMotionRole("floatingCenter")).toBe("overlayDialog");
+  expect(resolveDetailSidebarMotionRole("fullFloating")).toBe("overlaySheet");
+
+  for (const mode of ["dockedLeft", "dockedRight", "floatingCenter", "fullFloating"] as const) {
+    const rich = resolveDetailSidebarMotionSpec(mode, "rich", false);
+    expect(rich.isInstant).toBe(false);
+    expect(rich.durationMs).toBeGreaterThan(0);
+    expect(rich.enableSpatialTransform).toBe(true);
+    expect(isCriticallyDamped(rich.spring)).toBe(true);
+  }
+
+  const centerRich = resolveDetailSidebarMotionSpec("floatingCenter", "rich", false);
+  expect(computeDetailSidebarPanelTransform("floatingCenter", centerRich)).toBe(
+    `scale(${centerRich.enterScale})`,
+  );
+  const dockedRich = resolveDetailSidebarMotionSpec("dockedRight", "rich", false);
+  expect(computeDetailSidebarPanelTransform("dockedRight", dockedRich)).toBe(undefined);
+});
+
+test("detail sidebar motion degrades cleanly under reduced tier and reducedMotion", () => {
+  for (const mode of ["dockedLeft", "dockedRight", "floatingCenter", "fullFloating"] as const) {
+    for (const spec of [
+      resolveDetailSidebarMotionSpec(mode, "rich", true),
+      resolveDetailSidebarMotionSpec(mode, "rich", false, true),
+      resolveDetailSidebarMotionSpec(mode, "off", false),
+    ]) {
+      expect(spec.isInstant).toBe(true);
+      expect(spec.durationMs).toBe(0);
+      expect(spec.enableSpatialTransform).toBe(false);
+      expect(spec.enterScale).toBe(1);
+      expect(spec.exitScale).toBe(1);
+      expect(spec.slideDistance).toBe(0);
+      expect(computeDetailSidebarPanelTransform(mode, spec)).toBe(undefined);
+      expect(buildVenireLayoutSpring(spec.role, spec.tier, true)).toBe(null);
+    }
+
+    const reduced = resolveDetailSidebarMotionSpec(mode, "reduced", false);
+    expect(reduced.isInstant).toBe(false);
+    expect(reduced.enableSpatialTransform).toBe(false);
+    expect(reduced.durationMs).toBeLessThanOrEqual(150);
+    expect(computeDetailSidebarPanelTransform(mode, reduced)).toBe(undefined);
+    const cfg = buildVenireLayoutSpring(reduced.role, "reduced", false);
+    expect(cfg).not.toBe(null);
+    expect(cfg?.update?.type).toBe("easeOut");
+    expect(cfg?.update?.property).toBe("opacity");
+  }
 });
 
 test("component exports remain valid without numberOfLines or inline svg", () => {

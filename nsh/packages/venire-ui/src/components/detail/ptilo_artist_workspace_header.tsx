@@ -2,7 +2,8 @@
 import { Each, Image, Scroll, Text, View, type ImageAsset } from "nsh";
 import { Button, Chip, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
-import { detailHexAlpha, getDetailScheme, type VenireDetailScheme } from "./detail_tokens";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { detailHexAlpha, detailSchemeFromExpressiveColors, type VenireDetailScheme } from "./detail_tokens";
 
 export interface ArtistWorkspaceTabOption {
   readonly id: string;
@@ -29,7 +30,8 @@ export interface PtiloArtistWorkspaceHeaderProps {
 export function Tree__PtiloArtistWorkspaceHeaderExt__header(
   props: PtiloArtistWorkspaceHeaderProps,
 ) {
-  const s = () => props.scheme ?? getDetailScheme(true);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const name = () => props.artistName?.trim() || "画师空间";
   const tabs = () => props.tabs ?? [];
 
