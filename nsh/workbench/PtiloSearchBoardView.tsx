@@ -16,6 +16,7 @@ import {
   executeLocalRankingSearch,
   executeNovelsSearch,
   executeWorksSearch,
+  formatSearchErrorMessage,
   isBackendAvailable,
   loadSearchHistory,
   loadSearchPresets,
@@ -112,6 +113,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const novelResults = signal<readonly SearchNovelResult[]>([]);
   const nextOffset = signal<number | null>(null);
   const nextPage = signal<number | null>(null);
+  const nextCursor = signal<string | null>(null);
   const hasMore = signal(false);
   const searchSourceMethod = signal<string>("");
   const searchNote = signal<string | null>(null);
@@ -123,6 +125,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
 
   let searchSeq = 0;
   let historySeq = 0;
+  let presetsSeq = 0;
   const hydrated = signal(false);
 
   const currentSource = (): SearchSource => SOURCE_OPTIONS[sourceIdx()];
@@ -143,10 +146,12 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const catTeal = () => (dark() ? "#74C7C7" : "#1B6E6E");
 
   const refreshPresets = () => {
+    const seq = ++presetsSeq;
     presetsLoading.set(true);
     presetsError.set(null);
     void loadSearchPresets()
       .then((res) => {
+        if (seq !== presetsSeq) return;
         presetGroups.set(res.groups);
         presetsError.set(res.error ?? null);
         if (res.lastLocalRankingPresetId) {
@@ -156,7 +161,9 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           if (firstPreset) activeLocalPresetId.set(firstPreset.id);
         }
       })
-      .finally(() => presetsLoading.set(false));
+      .finally(() => {
+        if (seq === presetsSeq) presetsLoading.set(false);
+      });
   };
 
   const refreshHistory = (source: SearchSource) => {
@@ -181,6 +188,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   }
 
   const runSearch = (queryText: string, append = false) => {
+    if (append && (!hasMore() || loadingMore() || searching())) return;
     const trimmed = queryText.trim();
     const seq = ++searchSeq;
     if (!append) {
@@ -195,9 +203,11 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       novelResults.set([]);
       nextOffset.set(null);
       nextPage.set(null);
+      nextCursor.set(null);
       hasMore.set(false);
       searching.set(true);
     } else {
+      searchError.set(null);
       loadingMore.set(true);
     }
 
@@ -214,27 +224,6 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     };
 
     if (!avail.ok) {
-      if (props.onSearchRemote && mode === "search" && cat === "works" && !append) {
-        void props
-          .onSearchRemote({
-            query: trimmed,
-            source,
-            mediaPill: mediaPill(),
-            sortLabel: filters().sortLabel,
-          })
-          .then((items) => {
-            if (seq !== searchSeq) return;
-            workResults.set(items);
-            searchSourceMethod.set("props.onSearchRemote");
-            hasMore.set(false);
-          })
-          .catch((err) => {
-            if (seq !== searchSeq) return;
-            searchError.set(err instanceof Error ? err.message : String(err));
-          })
-          .finally(finish);
-        return;
-      }
       searchError.set(avail.error ?? "Rust 后端未接入，无法执行真实搜索。");
       finish();
       return;
@@ -259,12 +248,13 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           workResults.set(append ? [...workResults(), ...res.items] : res.items);
           nextOffset.set(res.nextOffset);
           nextPage.set(null);
+          nextCursor.set(null);
           hasMore.set(res.hasMore);
           searchSourceMethod.set(res.sourceMethod);
         })
         .catch((err) => {
           if (seq !== searchSeq) return;
-          searchError.set(err instanceof Error ? err.message : String(err));
+          searchError.set(formatSearchErrorMessage(err));
         })
         .finally(finish);
       return;
@@ -275,6 +265,8 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         query: trimmed,
         source,
         offset: append ? (nextOffset() ?? 0) : 0,
+        cursor: append ? nextCursor() : null,
+        recordHistory: !append,
       })
         .then((res) => {
           if (seq !== searchSeq) return;
@@ -284,13 +276,14 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           }
           artistResults.set(append ? [...artistResults(), ...res.items] : res.items);
           nextOffset.set(res.nextOffset);
+          nextCursor.set(res.nextCursor ?? null);
           hasMore.set(res.hasMore);
           searchSourceMethod.set("search.users");
-          refreshHistory(source);
+          if (!append) refreshHistory(source);
         })
         .catch((err) => {
           if (seq !== searchSeq) return;
-          searchError.set(err instanceof Error ? err.message : String(err));
+          searchError.set(formatSearchErrorMessage(err));
         })
         .finally(finish);
       return;
@@ -302,6 +295,8 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         source,
         filters: filters(),
         offset: append ? (nextOffset() ?? 0) : 0,
+        cursor: append ? nextCursor() : null,
+        recordHistory: !append,
       })
         .then((res) => {
           if (seq !== searchSeq) return;
@@ -311,13 +306,14 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           }
           novelResults.set(append ? [...novelResults(), ...res.items] : res.items);
           nextOffset.set(res.nextOffset);
+          nextCursor.set(res.nextCursor ?? null);
           hasMore.set(res.hasMore);
           searchSourceMethod.set("search.novels");
-          refreshHistory(source);
+          if (!append) refreshHistory(source);
         })
         .catch((err) => {
           if (seq !== searchSeq) return;
-          searchError.set(err instanceof Error ? err.message : String(err));
+          searchError.set(formatSearchErrorMessage(err));
         })
         .finally(finish);
       return;
@@ -331,21 +327,24 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       filters: filters(),
       offset: append ? (nextOffset() ?? 0) : 0,
       page: append ? (nextPage() ?? 1) : 1,
+      cursor: append ? nextCursor() : null,
+      recordHistory: !append,
     })
       .then((res) => {
         if (seq !== searchSeq) return;
         workResults.set(append ? [...workResults(), ...res.items] : res.items);
         nextOffset.set(res.nextOffset);
         nextPage.set(res.nextPage);
+        nextCursor.set(res.nextCursor ?? null);
         hasMore.set(res.hasMore);
         searchSourceMethod.set(res.sourceMethod);
         searchNote.set(res.note ?? null);
         smartRouteHint.set(res.smartRoute ?? null);
-        refreshHistory(source);
+        if (!append) refreshHistory(source);
       })
       .catch((err) => {
         if (seq !== searchSeq) return;
-        searchError.set(err instanceof Error ? err.message : String(err));
+        searchError.set(formatSearchErrorMessage(err));
       })
       .finally(finish);
   };
@@ -719,9 +718,10 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                         size="extraSmall"
                         label="清空"
                         onPress={() => {
-                          void clearHistoryTerms(currentSource()).then(() =>
-                            refreshHistory(currentSource()),
-                          );
+                          historyError.set(null);
+                          void clearHistoryTerms(currentSource())
+                            .then(() => refreshHistory(currentSource()))
+                            .catch((err) => historyError.set(formatSearchErrorMessage(err)));
                         }}
                       />
                     </View>
@@ -759,9 +759,12 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                                 closeable={!item.pinned}
                                 onPress={() => runSearch(item.label, false)}
                                 onClose={() => {
-                                  void removeHistoryTerm(currentSource(), item.label).then(() =>
-                                    refreshHistory(currentSource()),
-                                  );
+                                  historyError.set(null);
+                                  void removeHistoryTerm(currentSource(), item.label)
+                                    .then(() => refreshHistory(currentSource()))
+                                    .catch((err) =>
+                                      historyError.set(formatSearchErrorMessage(err)),
+                                    );
                                 }}
                               />
                               <Button
@@ -769,9 +772,12 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                                 size="extraSmall"
                                 label={item.pinned ? "取消" : "置顶"}
                                 onPress={() => {
-                                  void togglePinHistoryTerm(currentSource(), item.label).then(() =>
-                                    refreshHistory(currentSource()),
-                                  );
+                                  historyError.set(null);
+                                  void togglePinHistoryTerm(currentSource(), item.label)
+                                    .then(() => refreshHistory(currentSource()))
+                                    .catch((err) =>
+                                      historyError.set(formatSearchErrorMessage(err)),
+                                    );
                                 }}
                               />
                             </View>

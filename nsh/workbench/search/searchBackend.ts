@@ -84,6 +84,7 @@ export interface SearchWorksResult {
   readonly items: PtiloOverlayArtworkData[];
   readonly nextOffset: number | null;
   readonly nextPage: number | null;
+  readonly nextCursor?: string | null;
   readonly hasMore: boolean;
   readonly sourceMethod: string;
   readonly smartRoute?: { kind: string; id: string } | null;
@@ -93,6 +94,7 @@ export interface SearchWorksResult {
 export interface SearchArtistsResult {
   readonly items: SearchArtistResult[];
   readonly nextOffset: number | null;
+  readonly nextCursor?: string | null;
   readonly hasMore: boolean;
   readonly unsupported?: boolean;
   readonly reason?: string;
@@ -101,9 +103,15 @@ export interface SearchArtistsResult {
 export interface SearchNovelsResult {
   readonly items: SearchNovelResult[];
   readonly nextOffset: number | null;
+  readonly nextCursor?: string | null;
   readonly hasMore: boolean;
   readonly unsupported?: boolean;
   readonly reason?: string;
+}
+
+export interface HistoryMutationResult {
+  readonly ok: boolean;
+  readonly error?: string;
 }
 
 export interface PresetsLoadResult {
@@ -447,15 +455,25 @@ export async function loadSearchHistory(source: SearchSource): Promise<HistoryLo
   }
 }
 
-export async function recordHistoryTerm(source: SearchSource, term: string): Promise<void> {
+export async function recordHistoryTerm(
+  source: SearchSource,
+  term: string,
+): Promise<HistoryMutationResult> {
   const clean = term.trim();
-  if (!clean) return;
+  if (!clean) return { ok: true };
+  const avail = isBackendAvailable();
+  if (!avail.ok) return { ok: false, error: avail.error };
   const providerId = sourceToProviderId(source);
-  await dispatchRpc("search.history.record", {
-    providerId,
-    term: clean,
-    maxPerProvider: 20,
-  }).catch(() => {});
+  try {
+    await dispatchRpc("search.history.record", {
+      providerId,
+      term: clean,
+      maxPerProvider: 20,
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: formatSearchErrorMessage(err) };
+  }
 }
 
 export async function removeHistoryTerm(source: SearchSource, term: string): Promise<void> {
@@ -477,6 +495,12 @@ export async function clearHistoryTerms(source: SearchSource): Promise<void> {
   await dispatchRpc("search.history.clear", { providerId });
 }
 
+function normalizeCursor(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const clean = raw.trim();
+  return clean.length > 0 ? clean : null;
+}
+
 export async function executeWorksSearch(opts: {
   query: string;
   source: SearchSource;
@@ -485,21 +509,41 @@ export async function executeWorksSearch(opts: {
   filters: SearchFilterState;
   offset?: number;
   page?: number;
+  cursor?: string | null;
   limit?: number;
+  recordHistory?: boolean;
 }): Promise<SearchWorksResult> {
   const limit = opts.limit ?? 24;
   const rawQuery = opts.query.trim();
+  const offset = opts.offset ?? 0;
+  const page = opts.page ?? 1;
+  const cursor = normalizeCursor(opts.cursor);
+  const isFirstPage = offset === 0 && page === 1 && !cursor;
   let smartRoute: { kind: string; id: string } | null = null;
 
-  if (rawQuery.length > 0 && (opts.inputMode === "智能" || opts.inputMode === "ID")) {
+  if (rawQuery.length > 0 && isFirstPage && (opts.inputMode === "智能" || opts.inputMode === "ID")) {
     smartRoute = await parseSmartSearchRoute(rawQuery).catch(() => null);
   }
 
-  if (rawQuery.length > 0) {
+  const shouldRecordHistory = opts.recordHistory ?? isFirstPage;
+  if (rawQuery.length > 0 && shouldRecordHistory) {
     void recordHistoryTerm(opts.source, rawQuery);
   }
 
   if (opts.source === "Pixiv") {
+    const effectiveQuery = applyUsersTier(rawQuery, opts.filters.usersTier, "Pixiv");
+    if (!effectiveQuery) {
+      return {
+        items: [],
+        nextOffset: null,
+        nextPage: null,
+        nextCursor: null,
+        hasMore: false,
+        sourceMethod: "search.illustrations",
+        smartRoute,
+        note: "请输入关键词或标签后再发起 Pixiv 搜索。",
+      };
+    }
     const sortMap: Record<string, string> = {
       按热度: "popular_desc",
       最新: "date_desc",
@@ -514,11 +558,9 @@ export async function executeWorksSearch(opts: {
         : opts.mediaPill === "illust"
           ? "illust"
           : undefined;
-    const effectiveQuery = applyUsersTier(rawQuery, opts.filters.usersTier, "Pixiv");
-    const offset = opts.offset ?? 0;
 
     const params: Record<string, unknown> = {
-      query: effectiveQuery || "オリジナル",
+      query: effectiveQuery,
       sort,
       searchTarget,
       aiMode: opts.filters.aiMode === "hide" ? "hide" : "all",
@@ -527,6 +569,7 @@ export async function executeWorksSearch(opts: {
       offset,
     };
     if (contentType) params.contentType = contentType;
+    if (cursor) params.cursor = cursor;
 
     const data = await dispatchRpc<{ items?: RawIllustSummary[]; nextCursor?: string | null }>(
       "search.illustrations",
@@ -542,11 +585,13 @@ export async function executeWorksSearch(opts: {
       mapped.map((m) => (typeof m.cover === "string" ? m.cover : "")),
       12,
     );
-    const hasMore = Boolean(data?.nextCursor) || rawItems.length >= limit;
+    const nextCursor = normalizeCursor(data?.nextCursor);
+    const hasMore = Boolean(nextCursor) || rawItems.length >= limit;
     return {
       items: mapped,
       nextOffset: hasMore ? offset + rawItems.length : null,
       nextPage: null,
+      nextCursor,
       hasMore,
       sourceMethod: "search.illustrations",
       smartRoute,
@@ -599,12 +644,15 @@ export async function executeArtistsSearch(opts: {
   query: string;
   source: SearchSource;
   offset?: number;
+  cursor?: string | null;
   limit?: number;
+  recordHistory?: boolean;
 }): Promise<SearchArtistsResult> {
   if (opts.source !== "Pixiv") {
     return {
       items: [],
       nextOffset: null,
+      nextCursor: null,
       hasMore: false,
       unsupported: true,
       reason: `${opts.source} 后端暂不支持画师检索，请切换至 Pixiv 或「作品」标签。`,
@@ -614,23 +662,30 @@ export async function executeArtistsSearch(opts: {
   if (!clean) {
     return { items: [], nextOffset: null, hasMore: false };
   }
-  void recordHistoryTerm(opts.source, clean);
   const offset = opts.offset ?? 0;
+  const cursor = normalizeCursor(opts.cursor);
   const limit = opts.limit ?? 24;
+  if (opts.recordHistory ?? (offset === 0 && !cursor)) {
+    void recordHistoryTerm(opts.source, clean);
+  }
+  const params: Record<string, unknown> = { query: clean, offset, limit };
+  if (cursor) params.cursor = cursor;
   const data = await dispatchRpc<{
     items?: SearchArtistResult[];
     users?: SearchArtistResult[];
     nextCursor?: string | null;
-  }>("search.users", { query: clean, offset, limit });
+  }>("search.users", params);
   const raw = Array.isArray(data?.items)
     ? data.items
     : Array.isArray(data?.users)
       ? data.users
       : [];
-  const hasMore = Boolean(data?.nextCursor) || raw.length >= limit;
+  const nextCursor = normalizeCursor(data?.nextCursor);
+  const hasMore = Boolean(nextCursor) || raw.length >= limit;
   return {
     items: raw,
     nextOffset: hasMore ? offset + raw.length : null,
+    nextCursor,
     hasMore,
   };
 }
@@ -640,12 +695,15 @@ export async function executeNovelsSearch(opts: {
   source: SearchSource;
   filters: SearchFilterState;
   offset?: number;
+  cursor?: string | null;
   limit?: number;
+  recordHistory?: boolean;
 }): Promise<SearchNovelsResult> {
   if (opts.source !== "Pixiv") {
     return {
       items: [],
       nextOffset: null,
+      nextCursor: null,
       hasMore: false,
       unsupported: true,
       reason: `${opts.source} 后端暂不支持小说检索，请切换至 Pixiv 或「作品」标签。`,
@@ -655,24 +713,29 @@ export async function executeNovelsSearch(opts: {
   if (!clean) {
     return { items: [], nextOffset: null, hasMore: false };
   }
-  void recordHistoryTerm(opts.source, clean);
+  const offset = opts.offset ?? 0;
+  const cursor = normalizeCursor(opts.cursor);
+  const limit = opts.limit ?? 24;
+  if (opts.recordHistory ?? (offset === 0 && !cursor)) {
+    void recordHistoryTerm(opts.source, clean);
+  }
   const sortMap: Record<string, string> = {
     按热度: "popular_desc",
     最新: "date_desc",
     最早: "date_asc",
   };
-  const offset = opts.offset ?? 0;
-  const limit = opts.limit ?? 24;
-  const data = await dispatchRpc<{
-    items?: Array<Record<string, unknown>>;
-    nextCursor?: string | null;
-  }>("search.novels", {
+  const params: Record<string, unknown> = {
     query: clean,
     sort: sortMap[opts.filters.sortLabel] ?? "date_desc",
     searchTarget: "partial_match_for_tags",
     offset,
     limit,
-  });
+  };
+  if (cursor) params.cursor = cursor;
+  const data = await dispatchRpc<{
+    items?: Array<Record<string, unknown>>;
+    nextCursor?: string | null;
+  }>("search.novels", params);
   const raw = Array.isArray(data?.items) ? data.items : [];
   const items: SearchNovelResult[] = raw.map((n) => ({
     id: Number(n.id ?? 0),
@@ -684,10 +747,12 @@ export async function executeNovelsSearch(opts: {
     textLength: Number(n.textLength ?? 0),
     tags: Array.isArray(n.tags) ? n.tags.map(String) : [],
   }));
-  const hasMore = Boolean(data?.nextCursor) || raw.length >= limit;
+  const nextCursor = normalizeCursor(data?.nextCursor);
+  const hasMore = Boolean(nextCursor) || raw.length >= limit;
   return {
     items,
     nextOffset: hasMore ? offset + raw.length : null,
+    nextCursor,
     hasMore,
   };
 }
