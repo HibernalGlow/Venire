@@ -9,7 +9,7 @@ import {
   View,
 } from "nsh";
 import { getDetailScheme } from "../../../../packages/venire-ui/src/components/detail/detail_tokens";
-import { PtiloShaftRankBadge } from "../../../../packages/venire-ui/src/components/shaft_rank_cards/PtiloShaftRankBadge.gen";
+import { PtiloShaftRankBadge } from "../../../../packages/venire-ui/src/components/shaft_rank_cards/PtiloShaftRankBadgeReactive";
 import {
   K_FEATURED_SHAFT_RANK_CHANNELS,
   PTILO_SHAFT_RANK_CHANNELS,
