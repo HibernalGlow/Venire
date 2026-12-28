@@ -6,7 +6,7 @@
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 use nsh_core::prelude::*;
 
@@ -21,7 +21,8 @@ struct LoadedPtiloBackend {
 
 static BACKEND: OnceLock<Result<LoadedPtiloBackend, String>> = OnceLock::new();
 #[cfg(target_os = "android")]
-static ANDROID_ENV: OnceLock<Result<AndroidFreyaEnvPlan, String>> = OnceLock::new();
+static ANDROID_PROCESS_ENV_APPLIED: OnceLock<()> = OnceLock::new();
+static ACTIVE_ANDROID_PLAN: RwLock<Option<AndroidFreyaEnvPlan>> = RwLock::new(None);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct AndroidFreyaEnvPlan {
@@ -33,6 +34,7 @@ struct AndroidFreyaEnvPlan {
     fallback_db_path: String,
     freya_init_spec: String,
     has_storage_permission: bool,
+    storage_mode: &'static str,
 }
 
 fn validate_android_abs_dir(raw: &str) -> Result<String, String> {
@@ -74,6 +76,11 @@ fn build_android_freya_env_plan(
         None
     };
     let effective_permission = effective_shared.is_some();
+    let storage_mode = if effective_permission {
+        "shared_authorized"
+    } else {
+        "private_sandbox"
+    };
 
     let freya_init_spec = match &effective_shared {
         Some(override_root) => format!(
@@ -98,13 +105,15 @@ fn build_android_freya_env_plan(
         fallback_db_path,
         freya_init_spec,
         has_storage_permission: effective_permission,
+        storage_mode,
     })
 }
 
 fn format_android_env_plan_json(plan: &AndroidFreyaEnvPlan, platform: &str, applied: bool) -> String {
     format!(
-        "{{\"ok\":true,\"applied\":{applied},\"platform\":{},\"filesDir\":{},\"freyaHome\":{},\"xdgConfigHome\":{},\"xdgDataHome\":{},\"fallbackDbPath\":{},\"hasStoragePermission\":{},\"freyaInitSpec\":{}}}",
+        "{{\"ok\":true,\"initialized\":true,\"applied\":{applied},\"platform\":{},\"storageMode\":{},\"filesDir\":{},\"freyaHome\":{},\"xdgConfigHome\":{},\"xdgDataHome\":{},\"fallbackDbPath\":{},\"hasStoragePermission\":{},\"freyaInitSpec\":{}}}",
         json_escape(platform),
+        json_escape(plan.storage_mode),
         json_escape(&plan.files_dir),
         json_escape(&plan.freya_home),
         json_escape(&plan.xdg_config_home),
@@ -115,14 +124,28 @@ fn format_android_env_plan_json(plan: &AndroidFreyaEnvPlan, platform: &str, appl
     )
 }
 
+fn store_active_android_plan(plan: AndroidFreyaEnvPlan) -> AndroidFreyaEnvPlan {
+    if let Ok(mut guard) = ACTIVE_ANDROID_PLAN.write() {
+        *guard = Some(plan.clone());
+    }
+    plan
+}
+
+fn read_active_android_plan() -> Option<AndroidFreyaEnvPlan> {
+    ACTIVE_ANDROID_PLAN
+        .read()
+        .ok()
+        .and_then(|guard| guard.clone())
+}
+
 #[cfg(target_os = "android")]
 fn apply_android_freya_env_if_unset(
     files_dir: &str,
     shared_root: &str,
     has_storage_permission: bool,
-) -> Result<&'static AndroidFreyaEnvPlan, &'static str> {
-    let res = ANDROID_ENV.get_or_init(|| {
-        let plan = build_android_freya_env_plan(files_dir, shared_root, has_storage_permission)?;
+) -> Result<AndroidFreyaEnvPlan, String> {
+    let plan = build_android_freya_env_plan(files_dir, shared_root, has_storage_permission)?;
+    ANDROID_PROCESS_ENV_APPLIED.get_or_init(|| {
         for (key, value) in [
             ("HOME", plan.home.as_str()),
             ("FREYA_HOME", plan.freya_home.as_str()),
@@ -138,12 +161,8 @@ fn apply_android_freya_env_if_unset(
                 }
             }
         }
-        Ok(plan)
     });
-    match res {
-        Ok(plan) => Ok(plan),
-        Err(err) => Err(err.as_str()),
-    }
+    Ok(store_active_android_plan(plan))
 }
 
 #[native_module("venire-ptilo-native")]
@@ -171,9 +190,10 @@ impl PtiloBackend {
         }
     }
 
-    /// Initializes Android app-private `HOME`/`FREYA_HOME` fallback paths without touching shared
-    /// storage unless `has_storage_permission` is true and `shared_root` is a valid absolute path.
-    /// Non-Android hosts validate and return the plan without mutating process env.
+    /// Initializes or updates Android app-private `HOME`/`FREYA_HOME` fallback paths without
+    /// touching shared storage unless `has_storage_permission` is true and `shared_root` is a
+    /// valid absolute path. Process env vars are applied once on Android; the active Freya init
+    /// plan can safely upgrade from `private_sandbox` to `shared_authorized` after user consent.
     pub fn init_android_paths(
         files_dir: String,
         shared_root: String,
@@ -183,16 +203,35 @@ impl PtiloBackend {
         {
             match apply_android_freya_env_if_unset(&files_dir, &shared_root, has_storage_permission)
             {
-                Ok(plan) => format_android_env_plan_json(plan, "android", true),
-                Err(err) => format!("{{\"ok\":false,\"applied\":false,\"error\":{}}}", json_escape(err)),
+                Ok(plan) => format_android_env_plan_json(&plan, "android", true),
+                Err(err) => format!("{{\"ok\":false,\"initialized\":false,\"applied\":false,\"storageMode\":\"uninitialized\",\"error\":{}}}", json_escape(&err)),
             }
         }
         #[cfg(not(target_os = "android"))]
         {
             match build_android_freya_env_plan(&files_dir, &shared_root, has_storage_permission) {
-                Ok(plan) => format_android_env_plan_json(&plan, "host", false),
-                Err(err) => format!("{{\"ok\":false,\"applied\":false,\"error\":{}}}", json_escape(&err)),
+                Ok(plan) => {
+                    let stored = store_active_android_plan(plan);
+                    format_android_env_plan_json(&stored, "host", false)
+                }
+                Err(err) => format!("{{\"ok\":false,\"initialized\":false,\"applied\":false,\"storageMode\":\"uninitialized\",\"error\":{}}}", json_escape(&err)),
             }
+        }
+    }
+
+    /// Returns the currently active Android Freya path plan without mutating environment state.
+    pub fn android_path_status() -> String {
+        let platform = if cfg!(target_os = "android") {
+            "android"
+        } else {
+            "host"
+        };
+        match read_active_android_plan() {
+            Some(plan) => format_android_env_plan_json(&plan, platform, cfg!(target_os = "android")),
+            None => format!(
+                "{{\"ok\":true,\"initialized\":false,\"applied\":false,\"platform\":{},\"storageMode\":\"uninitialized\",\"hasStoragePermission\":false}}",
+                json_escape(platform)
+            ),
         }
     }
 
@@ -489,5 +528,41 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn android_path_plan_upgrades_from_private_to_shared_and_reverts_cleanly() {
+        let priv_json = PtiloBackend::init_android_paths(
+            "/data/user/0/io.github.hibernalglow.venire/files".to_owned(),
+            "/storage/emulated/0/.freya".to_owned(),
+            false,
+        );
+        assert!(priv_json.contains("\"ok\":true"));
+        assert!(priv_json.contains("\"storageMode\":\"private_sandbox\""));
+        assert!(priv_json.contains("\"hasStoragePermission\":false"));
+
+        let status_after_priv = PtiloBackend::android_path_status();
+        assert!(status_after_priv.contains("\"initialized\":true"));
+        assert!(status_after_priv.contains("\"storageMode\":\"private_sandbox\""));
+
+        let shared_json = PtiloBackend::init_android_paths(
+            "/data/user/0/io.github.hibernalglow.venire/files".to_owned(),
+            "/storage/emulated/0/.freya".to_owned(),
+            true,
+        );
+        assert!(shared_json.contains("\"storageMode\":\"shared_authorized\""));
+        assert!(shared_json.contains("\"hasStoragePermission\":true"));
+        assert!(shared_json.contains("platformOverrideRoot"));
+
+        let status_after_shared = PtiloBackend::android_path_status();
+        assert!(status_after_shared.contains("\"storageMode\":\"shared_authorized\""));
+
+        let revoked_json = PtiloBackend::init_android_paths(
+            "/data/user/0/io.github.hibernalglow.venire/files".to_owned(),
+            "/storage/emulated/0/.freya".to_owned(),
+            false,
+        );
+        assert!(revoked_json.contains("\"storageMode\":\"private_sandbox\""));
+        assert!(!revoked_json.contains("platformOverrideRoot"));
     }
 }
