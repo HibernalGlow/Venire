@@ -1,6 +1,16 @@
 export {
+  MOBILE_DOCK_ACTIVE_PILL_HEIGHT_PX,
+  MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
+  MOBILE_DOCK_MAX_CLEARANCE_PX,
+  MOBILE_DOCK_ORB_SIZE_PX,
+  MOBILE_DOCK_OUTER_HEIGHT_PX,
+  normalizeSafeAreaBottom,
+  resolveMobileBottomPadding,
+  resolveMobileDockBottomOffset,
   VenireEnergyFloatingDock,
   type MobileDockFamily,
+  type ResolveMobileBottomPaddingOptions,
+  type SafeAreaBottomInput,
   type VenireEnergyFloatingDockProps,
   type VenireMobileDockDestination,
 } from "./VenireEnergyFloatingDock";

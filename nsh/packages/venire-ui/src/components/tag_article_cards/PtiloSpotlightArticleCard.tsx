@@ -8,6 +8,9 @@
  */
 
 import { Image, Text, View, type ImageAsset } from "nsh";
+import { Badge } from "nsh-m3";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { VenireSuperellipseSurface } from "../expressive/VenireSuperellipse";
 import { PTILO_TAG_ARTICLE_MOTION } from "./PtiloTagArticleMotion";
 
 export interface PtiloSpotlightArticleData {
@@ -31,12 +34,11 @@ export interface PtiloSpotlightArticleCardProps {
 export function PtiloSpotlightArticleCard(
   props: PtiloSpotlightArticleCardProps,
 ) {
-  const cardBg = () => (props.isDark() ? "#232730" : "#ECEFF4");
-  const onSurface = () => (props.isDark() ? "#F2F3F5" : "#181A1F");
-  const onSurfaceVariant = () => (props.isDark() ? "#9A9EA6" : "#5B606B");
-  const badgeBg = () =>
-    props.isDark() ? "rgba(79, 55, 139, 0.94)" : "rgba(234, 221, 255, 0.94)";
-  const badgeFg = () => (props.isDark() ? "#EADDFF" : "#21005D");
+  const theme = useVenireExpressiveTheme();
+  const cardBg = () => theme().colors.surfaceContainerLow;
+  const coverBg = () => theme().colors.surfaceContainerHigh;
+  const onSurface = () => theme().colors.onSurface;
+  const onSurfaceVariant = () => theme().colors.onSurfaceVariant;
 
   const w = props.width ?? 248;
   const coverH = Math.round((w * 9) / 16);
@@ -48,97 +50,97 @@ export function PtiloSpotlightArticleCard(
     <View
       role="button"
       testID={props.testID ?? "ptilo-spotlight-article-card"}
+      accessibilityLabel={`${props.article.title}，${props.article.categoryLabel || "专题"}`}
       onPress={() => props.onPress?.()}
       style={{
         width: w,
-        borderRadius: 20,
-        borderCurve: "continuous",
-        backgroundColor: cardBg(),
-        overflow: "hidden",
-        flexDirection: "column",
         cursor: "pointer",
         transform: [{ translateY: liftY() }],
       }}
     >
-      {/* 16:9 Cover + Top-Left Category Badge */}
-      <View
+      <VenireSuperellipseSurface
+        radius={20}
+        fillColor={cardBg()}
         style={{
           width: w,
-          height: coverH,
-          position: "relative",
-          backgroundColor: props.isDark() ? "#1C1F26" : "#DFE3EB",
-        }}
-      >
-        <Image
-          src={props.article.thumbnail}
-          style={{
-            width: w,
-            height: coverH,
-            objectFit: "cover",
-          }}
-        />
-        {props.article.categoryLabel ? (
-          <View
-            style={{
-              position: "absolute",
-              top: 8,
-              left: 8,
-              paddingHorizontal: 7,
-              paddingVertical: 2.5,
-              borderRadius: 8,
-              backgroundColor: badgeBg(),
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 10.5,
-                fontWeight: "700",
-                lineHeight: 14,
-                color: badgeFg(),
-              }}
-            >
-              {props.article.categoryLabel}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Body Metadata */}
-      <View
-        style={{
-          paddingTop: 10,
-          paddingBottom: 10,
-          paddingLeft: 12,
-          paddingRight: 12,
+          overflow: "hidden",
           flexDirection: "column",
         }}
       >
-        <Text
+        {/* 16:9 Cover + Top-Left Category Badge */}
+        <View
           style={{
-            fontSize: 14,
-            fontWeight: "700",
-            lineHeight: 20,
-            color: onSurface(),
-            numberOfLines: 2,
-            textOverflow: "ellipsis",
+            width: w,
+            height: coverH,
+            position: "relative",
+            backgroundColor: coverBg(),
           }}
         >
-          {props.article.title}
-        </Text>
-        {dateOnly ? (
-          <Text
+          <Image
+            src={props.article.thumbnail}
+            accessibilityLabel={props.article.title}
             style={{
-              marginTop: 4,
-              fontSize: 11,
-              fontWeight: "500",
-              lineHeight: 16,
-              color: onSurfaceVariant(),
+              width: w,
+              height: coverH,
+              objectFit: "cover",
+            }}
+          />
+          {props.article.categoryLabel ? (
+            <View
+              style={{
+                position: "absolute",
+                top: 8,
+                left: 8,
+              }}
+            >
+              <Badge
+                inline
+                label={props.article.categoryLabel}
+                containerColor="tertiaryContainer"
+                contentColor="onTertiaryContainer"
+                accessibilityLabel={`分类 ${props.article.categoryLabel}`}
+              />
+            </View>
+          ) : null}
+        </View>
+
+        {/* Body Metadata */}
+        <View
+          style={{
+            paddingTop: 10,
+            paddingBottom: 10,
+            paddingLeft: 12,
+            paddingRight: 12,
+            flexDirection: "column",
+          }}
+        >
+          <Text
+            class="line-clamp-2"
+            style={{
+              fontSize: 14,
+              fontWeight: "700",
+              lineHeight: 20,
+              color: onSurface(),
+              textOverflow: "ellipsis",
             }}
           >
-            {dateOnly}
+            {props.article.title}
           </Text>
-        ) : null}
-      </View>
+          {dateOnly ? (
+            <Text
+              style={{
+                marginTop: 4,
+                fontSize: 11,
+                fontWeight: "500",
+                lineHeight: 16,
+                color: onSurfaceVariant(),
+              }}
+            >
+              {dateOnly}
+            </Text>
+          ) : null}
+        </View>
+      </VenireSuperellipseSurface>
     </View>
   );
 }

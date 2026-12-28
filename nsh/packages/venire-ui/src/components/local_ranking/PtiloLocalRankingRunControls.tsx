@@ -2,15 +2,21 @@
  * Atomic 1:1 port of `PtiloLocalRankingRunControls`
  * (`ptilo_local_ranking_run_controls.dart`).
  *
- * - Top row: Preset selector strip (`presetName` + `total` count) + Site pill +
- *   Primary filled action button (`暂停` / `继续` / `刷新` / `开始采集`) + More menu button.
- * - Status line: `正在扫描 · 已扫描 4 页 · 新增 128 件 · 更新 16 件`.
- * - Linear progress indicator (`3px` height, rounded caps).
+ * Reuses `nsh-m3@0.3.3` `Chip` (site pill), `Button` (primary filled action &
+ * error retry), and `IconButton` (more actions), reading semantic colors from
+ * `VenireExpressiveThemeProvider`, and preserves Venire's 44px preset strip,
+ * status line, error retry row, and 3px progress bar.
  */
 
 import { Text, View } from "nsh";
+import { Button, Chip, IconButton } from "nsh-m3";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PtiloRankingGlyph } from "./PtiloLocalRankingGlyph";
-import { PTILO_LOCAL_RANKING_MOTION } from "./PtiloLocalRankingMotion";
+import {
+  createLoadMoreThrottleGuard,
+  formatPaginationEndLabel,
+  resolvePaginationFooterMode,
+} from "./PtiloLocalRankingPagination";
 
 export interface PtiloLocalRankingRunControlsProps {
   readonly presetName: string;
@@ -18,10 +24,21 @@ export interface PtiloLocalRankingRunControlsProps {
   readonly siteLabel?: string;
   readonly busy: () => boolean;
   readonly statusText?: () => string;
+  /** Optional error message; renders an inline error banner with retry action when non-empty. */
+  readonly errorText?: () => string | null;
   /** Controlled linear progress `[0..1]` for deterministic filmstrip testing. */
   readonly progress?: () => number;
   readonly onToggleRun?: () => void;
+  /** Optional dedicated callback when `totalCount === 0` and idle (`开始采集`). */
+  readonly onEmptyStart?: () => void;
+  /** Optional retry callback triggered by the inline error retry button. */
+  readonly onRetry?: () => void;
   readonly onPressMore?: () => void;
+  /** Optional pagination controls for loading more ranking entries with throttle protection. */
+  readonly hasMore?: () => boolean;
+  readonly loadingMore?: () => boolean;
+  readonly onLoadMore?: () => void;
+  readonly loadMoreThrottleMs?: number;
   readonly isDark: () => boolean;
   readonly testID?: string;
 }
@@ -29,19 +46,49 @@ export interface PtiloLocalRankingRunControlsProps {
 export function PtiloLocalRankingRunControls(
   props: PtiloLocalRankingRunControlsProps,
 ) {
-  const primary = () => (props.isDark() ? "#A8C7FA" : "#1A73E8");
-  const onPrimary = () => (props.isDark() ? "#062E6F" : "#FFFFFF");
-  const surface = () => (props.isDark() ? "#1C1F26" : "#F1F3F6");
-  const onSurface = () => (props.isDark() ? "#F2F3F5" : "#181A1F");
-  const onSurfaceVariant = () => (props.isDark() ? "#9A9EA6" : "#5B606B");
-  const trackBg = () => (props.isDark() ? "#252932" : "#DCE3EE");
-  const borderColor = () => (props.isDark() ? "#2E333D" : "#D6DAE3");
+  const theme = useVenireExpressiveTheme();
+  const primary = () => theme().colors.primary;
+  const surface = () => theme().colors.surfaceContainer;
+  const onSurface = () => theme().colors.onSurface;
+  const onSurfaceVariant = () => theme().colors.onSurfaceVariant;
+  const trackBg = () => theme().colors.surfaceContainerHighest;
+  const borderColor = () => theme().colors.outlineVariant;
+  const errorColor = () => theme().colors.error;
 
+  const isEmptyIdle = () => !props.busy() && props.totalCount <= 0;
+  const currentError = () => {
+    const raw = props.errorText?.();
+    return raw && raw.trim().length > 0 ? raw.trim() : null;
+  };
   const actionLabel = () =>
     props.busy() ? "暂停" : props.totalCount > 0 ? "刷新" : "开始采集";
-  const actionIcon = () =>
-    props.busy() ? "pause" : props.totalCount > 0 ? "refresh" : "download";
   const progressValue = () => Math.max(0.02, Math.min(1, props.progress?.() ?? 0.5));
+
+  const loadMoreGuard = createLoadMoreThrottleGuard(props.loadMoreThrottleMs);
+  const showPagingFooter = () =>
+    props.onLoadMore !== undefined || props.hasMore !== undefined;
+  const pagingMode = () =>
+    resolvePaginationFooterMode({
+      searching: props.busy(),
+      hasError: currentError() !== null,
+      loadingMore: props.loadingMore?.() ?? false,
+      hasMore: props.hasMore?.() ?? false,
+      itemCount: props.totalCount,
+    });
+
+  const handlePrimaryPress = () => {
+    if (isEmptyIdle() && props.onEmptyStart) {
+      props.onEmptyStart();
+      return;
+    }
+    props.onToggleRun?.();
+  };
+
+  const handleLoadMorePress = () => {
+    if (props.busy() || props.loadingMore?.() || !props.hasMore?.()) return;
+    if (!loadMoreGuard.tryAcquire()) return;
+    props.onLoadMore?.();
+  };
 
   return (
     <View
@@ -63,6 +110,7 @@ export function PtiloLocalRankingRunControls(
         <View
           role="button"
           testID="ptilo-local-ranking-preset-strip"
+          accessibilityLabel={`选择榜单预设 ${props.presetName}`}
           style={{
             flex: 1,
             minWidth: 0,
@@ -86,7 +134,6 @@ export function PtiloLocalRankingRunControls(
                 lineHeight: 16.5,
                 letterSpacing: 0.4,
                 color: onSurface(),
-                numberOfLines: 1,
                 textOverflow: "ellipsis",
               }}
             >
@@ -114,93 +161,85 @@ export function PtiloLocalRankingRunControls(
           </View>
         </View>
 
-        {/* Optional Site Picker Pill */}
+        {/* Optional Site Picker Pill (reusing nsh-m3 Chip) */}
         {props.siteLabel ? (
-          <View
-            role="button"
+          <Chip
             testID="ptilo-local-ranking-site-pill"
-            style={{
-              height: 40,
-              paddingHorizontal: 12,
-              borderRadius: 999,
-              backgroundColor: surface(),
-              borderWidth: 1,
-              borderColor: borderColor(),
-              flexDirection: "row",
-              alignItems: "center",
-              columnGap: 4,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12.5,
-                fontWeight: "600",
-                lineHeight: 16,
-                color: onSurface(),
-              }}
-            >
-              {props.siteLabel}
-            </Text>
-            <PtiloRankingGlyph
-              name="chevronDown"
-              size={14}
-              color={onSurfaceVariant}
-            />
-          </View>
+            variant="assist"
+            label={props.siteLabel}
+            accessibilityLabel={`当前站点 ${props.siteLabel}`}
+          />
         ) : null}
 
-        {/* Primary Collect / Pause / Refresh Button */}
-        <View
-          role="button"
+        {/* Primary Collect / Pause / Refresh Button (reusing nsh-m3 Button) */}
+        <Button
           testID="ptilo-local-ranking-primary-btn"
-          onPress={() => props.onToggleRun?.()}
-          style={{
-            height: 40,
-            paddingHorizontal: 14,
-            borderRadius: 999,
-            backgroundColor: primary(),
-            flexDirection: "row",
-            alignItems: "center",
-            columnGap: 6,
-            cursor: "pointer",
-            transitionProperty: "background-color",
-            transitionTimingFunction: PTILO_LOCAL_RANKING_MOTION.fastSpatial.curve,
-          }}
-        >
-          <PtiloRankingGlyph name={actionIcon()} size={16} color={onPrimary} />
-          <Text
-            style={{
-              fontSize: 13,
-              fontWeight: "700",
-              lineHeight: 16.5,
-              color: onPrimary(),
-            }}
-          >
-            {actionLabel()}
-          </Text>
-        </View>
+          variant="filled"
+          size="small"
+          label={actionLabel()}
+          accessibilityLabel={actionLabel()}
+          onPress={handlePrimaryPress}
+        />
 
-        {/* More Menu Button (VenireMoreMenuButton size: 44) */}
-        <View
-          role="button"
+        {/* More Menu Button (reusing nsh-m3 IconButton) */}
+        <IconButton
           testID="ptilo-local-ranking-actions"
+          variant="tonal"
+          size="small"
+          accessibilityLabel="更多榜单操作"
           onPress={() => props.onPressMore?.()}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 999,
-            backgroundColor: surface(),
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-          }}
         >
           <PtiloRankingGlyph name="more" size={18} color={onSurfaceVariant} />
-        </View>
+        </IconButton>
       </View>
 
+      {/* Inline Error Banner with Retry Callback (reusing nsh-m3 Button) */}
+      {currentError() ? (
+        <View
+          testID="ptilo-local-ranking-error-banner"
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 12,
+            borderCurve: "continuous",
+            backgroundColor: surface(),
+            borderWidth: 1,
+            borderColor: errorColor(),
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 8,
+          }}
+        >
+          <Text
+            testID="ptilo-local-ranking-error-text"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: 11.5,
+              fontWeight: "500",
+              lineHeight: 15,
+              color: errorColor(),
+              textOverflow: "ellipsis",
+            }}
+          >
+            {currentError()}
+          </Text>
+          {props.onRetry ? (
+            <Button
+              testID="ptilo-local-ranking-retry-btn"
+              variant="tonal"
+              size="extraSmall"
+              label="重试"
+              accessibilityLabel="重试加载本地榜单"
+              onPress={() => props.onRetry?.()}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
       {/* Status Detail Line (EdgeInsets.fromLTRB(6, 4, 6, 2)) */}
-      {props.statusText?.() ? (
+      {props.statusText?.() && !currentError() ? (
         <View
           style={{
             paddingHorizontal: 6,
@@ -216,7 +255,6 @@ export function PtiloLocalRankingRunControls(
               lineHeight: 15,
               letterSpacing: 0.5,
               color: props.busy() ? primary() : onSurfaceVariant(),
-              numberOfLines: 1,
               textOverflow: "ellipsis",
             }}
           >
@@ -246,6 +284,42 @@ export function PtiloLocalRankingRunControls(
               backgroundColor: primary(),
             }}
           />
+        </View>
+      ) : null}
+
+      {/* Optional Pagination Footer (throttled load more & end-of-list hint) */}
+      {showPagingFooter() && pagingMode() !== "hidden" ? (
+        <View
+          testID="ptilo-local-ranking-paging-footer"
+          style={{
+            alignItems: "center",
+            paddingTop: 6,
+            paddingBottom: 2,
+          }}
+        >
+          {pagingMode() === "end" ? (
+            <Text
+              testID="ptilo-local-ranking-end-hint"
+              style={{
+                fontSize: 11.5,
+                fontWeight: "500",
+                lineHeight: 15,
+                color: onSurfaceVariant(),
+              }}
+            >
+              {formatPaginationEndLabel(props.totalCount, "件")}
+            </Text>
+          ) : (
+            <Button
+              testID="ptilo-local-ranking-load-more-btn"
+              variant="tonal"
+              size="extraSmall"
+              label={pagingMode() === "loading_more" ? "加载中..." : "加载更多"}
+              accessibilityLabel="加载更多本地榜单作品"
+              disabled={pagingMode() === "loading_more"}
+              onPress={handleLoadMorePress}
+            />
+          )}
         </View>
       ) : null}
     </View>

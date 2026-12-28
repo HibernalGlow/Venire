@@ -21,6 +21,10 @@ export interface VenireEnergyHeaderHorizonProps {
   spectrumColors?: readonly string[];
   /** Optional explicit width class override (defaults to `w-full`). */
   class?: string;
+  /** Optional accessibility label (defaults to decorative empty string). */
+  accessibilityLabel?: string;
+  /** High-contrast mode: strengthens core ribbon visibility in both appearances. */
+  highContrast?: () => boolean;
 }
 
 export function VenireEnergyHeaderHorizon(
@@ -44,6 +48,8 @@ export function VenireEnergyHeaderHorizon(
   return (
     <View
       class={`relative ${props.class ?? "w-full"}`}
+      role={props.accessibilityLabel ? undefined : "none"}
+      accessibilityLabel={props.accessibilityLabel ?? ""}
       style={{ height: totalHeight, opacity }}
     >
       <Canvas
@@ -55,7 +61,8 @@ export function VenireEnergyHeaderHorizon(
           if (w <= 0 || h <= 0) return;
 
           const dark = props.isDark();
-          const baseAlpha = dark ? 0.92 : 0.72;
+          const hc = props.highContrast ? props.highContrast() : false;
+          const baseAlpha = hc ? 1.0 : dark ? 0.92 : 0.72;
           const sigma = (dark ? 5.0 : 4.0) * 1.12;
           const stopsCount = spectrum.length + 2;
           const centerY = h * 0.5;

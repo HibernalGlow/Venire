@@ -7,6 +7,8 @@
  * - `vendor/ptilo/flutter/lib/shell/ptilo_site_top_tabs.dart`
  * - `vendor/ptilo/flutter/lib/shell/ptilo_floating_bottom_dock.dart`
  * - `vendor/ptilo/flutter/lib/workspace/ptilo_card_settings_scope.dart`
+ * - `vendor/ptilo/flutter/lib/features/x/presenter/x_home_timeline_tabs_presenter.dart`
+ * - `vendor/ptilo/flutter/lib/features/dialogs/ptilo_dock_customization_dialog.dart`
  * - `~/.freya/projects/ptilo/database/ptilo_rust.db` (`navigation.siteDockLayouts`, strictly non-sensitive)
  *
  * Architecture rule (NSH-14 / NSH-18):
@@ -37,12 +39,33 @@ export interface SiteHomeTabSpec {
   readonly supportsDate: boolean;
 }
 
+export interface XTimelineTabSpec {
+  readonly id: "forYou" | "following" | "popular" | "bookmarks" | "likes" | "deviceFollow";
+  readonly label: string;
+}
+
 export interface SiteDockLayoutOverride {
   readonly dockTabOrder: readonly string[];
   readonly dockHiddenTabs: readonly string[];
   readonly mobileDockTabOrder: readonly string[];
   readonly mobileDockHiddenTabs: readonly string[];
 }
+
+export type SiteRatingFilter = "ALL" | "G" | "S" | "Q" | "E";
+
+export interface SiteRatingFilterOption {
+  readonly id: SiteRatingFilter;
+  readonly label: string;
+  readonly accessibilityLabel: string;
+}
+
+export const SITE_RATING_FILTER_OPTIONS: readonly SiteRatingFilterOption[] = [
+  { id: "ALL", label: "全部", accessibilityLabel: "筛选全部评级" },
+  { id: "G", label: "G", accessibilityLabel: "筛选 G 级全年龄" },
+  { id: "S", label: "S", accessibilityLabel: "筛选 S 级敏感" },
+  { id: "Q", label: "Q", accessibilityLabel: "筛选 Q 级可疑" },
+  { id: "E", label: "E", accessibilityLabel: "筛选 E 级限制" },
+];
 
 export interface SitePresetConfig {
   readonly canonicalKey: string;
@@ -55,7 +78,10 @@ export interface SitePresetConfig {
   readonly archetypeBadge: string;
   readonly topBarPageId: string;
   readonly defaultHomeTabName: string;
-  readonly accentColor: string;
+  /** Semantic color role resolved dynamically against the active theme. */
+  readonly accentRole?: "primary" | "secondary" | "tertiary";
+  /** Optional legacy override; leave unset so dynamic semantic tokens apply. */
+  readonly accentColor?: string;
   readonly homeFeeds: readonly SiteHomeFeedId[];
   readonly sorts: readonly string[];
   readonly contentTypes: readonly string[];
@@ -107,11 +133,70 @@ export const DANBOORU_SITE_PRESET: SitePresetConfig = {
   anonymousTagLimit: 2,
 };
 
+/**
+ * 1:1 port of `XHomeTimelineTabsPresenter` default tabs (`x_home_timeline_tabs_presenter.dart:54-65`).
+ */
+export const X_DEFAULT_HOME_TIMELINE_TABS: readonly XTimelineTabSpec[] = [
+  { id: "forYou", label: "推荐" },
+  { id: "following", label: "正在关注" },
+  { id: "popular", label: "热门" },
+  { id: "bookmarks", label: "书签" },
+  { id: "likes", label: "喜欢" },
+  { id: "deviceFollow", label: "特别关注" },
+];
+
+/**
+ * Standalone social preset for X (`ptilo_site_archetype.dart:53-62, 279-287`).
+ * Colors are resolved strictly from `VenireExpressiveThemeProvider` / `getXUiScheme`.
+ */
+export const X_SITE_PRESET: SitePresetConfig = {
+  canonicalKey: "x",
+  instanceId: "x",
+  providerId: "x",
+  name: "X",
+  iconText: "X",
+  subtitle: "独立社交时间线 · 媒体与会话",
+  archetype: "social",
+  archetypeBadge: "社交",
+  topBarPageId: "x",
+  defaultHomeTabName: "FEED",
+  accentColor: "",
+  homeFeeds: [],
+  sorts: [],
+  contentTypes: ["illustration", "video"],
+  booruTitleMode: "HIDDEN",
+  defaultMaxRating: "SENSITIVE",
+};
+
+export const REALBOORU_SITE_PRESET: SitePresetConfig = {
+  canonicalKey: "realbooru",
+  instanceId: "booru.realbooru",
+  providerId: "gelbooru",
+  name: "Realbooru",
+  iconText: "RB",
+  subtitle: "标签帖子流 · Gelbooru 引擎",
+  archetype: "booru",
+  archetypeBadge: "Booru",
+  topBarPageId: "booruHome",
+  defaultHomeTabName: "SEARCH",
+  accentRole: "primary",
+  homeFeeds: ["latest"],
+  sorts: ["date_desc", "date_asc", "score_desc", "updated_desc"],
+  contentTypes: ["illustration", "video"],
+  booruTitleMode: "SEMANTIC",
+  defaultMaxRating: "SENSITIVE",
+};
+
 const TAB_LABELS_ZH: Readonly<Record<string, string>> = {
   recommend: "首页",
+  home: "首页",
   discover: "发现",
   following: "关注",
   search: "搜索",
+  notifications: "通知",
+  lists: "列表",
+  dm: "私信",
+  overview: "账号",
   ranking: "榜单",
   library: "收藏",
   quickReview: "快览",
@@ -120,6 +205,25 @@ const TAB_LABELS_ZH: Readonly<Record<string, string>> = {
   me: "我的",
   settings: "设置",
 };
+
+const DEFAULT_SOCIAL_DESKTOP_TABS = [
+  "home",
+  "following",
+  "search",
+  "notifications",
+  "lists",
+  "dm",
+  "overview",
+  "settings",
+] as const;
+
+const DEFAULT_SOCIAL_MOBILE_TABS = [
+  "home",
+  "following",
+  "search",
+  "notifications",
+  "overview",
+] as const;
 
 /**
  * 1:1 port of `resolvePtiloSiteHomeTabs` (`ptilo_site_top_tabs.dart`).
@@ -230,6 +334,27 @@ export function resolveSiteDockLayout(
   readonly mobileTabs: readonly { readonly id: string; readonly label: string }[];
 } {
   const siteOverride = FREYA_SITE_DOCK_LAYOUTS[canonicalKey];
+  const labelFor = (tabId: string): string => {
+    if (tabId === "recommend") {
+      return archetype === "pixiv" ? "推荐" : "首页";
+    }
+    if (tabId === "following" && archetype === "social") {
+      return "正在关注";
+    }
+    if (tabId === "following" && archetype === "creator_archive") {
+      return "关注创作者";
+    }
+    return TAB_LABELS_ZH[tabId] ?? tabId;
+  };
+
+  // Standalone social site fallback (`kDefaultXPageIds`, `ptilo_dock_customization_dialog.dart:76-85`).
+  if (!siteOverride && archetype === "social") {
+    return {
+      desktopTabs: DEFAULT_SOCIAL_DESKTOP_TABS.map((id) => ({ id, label: labelFor(id) })),
+      mobileTabs: DEFAULT_SOCIAL_MOBILE_TABS.map((id) => ({ id, label: labelFor(id) })),
+    };
+  }
+
   const rawDesktop = siteOverride?.dockTabOrder ?? FREYA_PTILO_DEFAULTS.navigation.dockTabOrder;
   const hiddenDesktop = new Set(
     siteOverride?.dockHiddenTabs ?? FREYA_PTILO_DEFAULTS.navigation.dockHiddenTabs,
@@ -239,16 +364,6 @@ export function resolveSiteDockLayout(
   const hiddenMobile = new Set(
     siteOverride?.mobileDockHiddenTabs ?? FREYA_PTILO_DEFAULTS.navigation.mobileDockHiddenTabs,
   );
-
-  const labelFor = (tabId: string): string => {
-    if (tabId === "recommend") {
-      return archetype === "pixiv" ? "推荐" : "首页";
-    }
-    if (tabId === "following" && archetype === "creator_archive") {
-      return "关注创作者";
-    }
-    return TAB_LABELS_ZH[tabId] ?? tabId;
-  };
 
   const allowsTab = (tabId: string): boolean => {
     if (GLOBAL_SPINE_TABS.has(tabId)) return true;

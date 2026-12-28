@@ -34,6 +34,7 @@ export function PtiloShaftTrendingArtistCard(
     <View
       role="button"
       testID={props.testID}
+      accessibilityLabel={props.item.name}
       onPress={() => props.onPress?.()}
       style={{
         paddingHorizontal: 14,
@@ -87,7 +88,6 @@ export function PtiloShaftTrendingArtistCard(
             fontWeight: "800",
             lineHeight: 20,
             color: onSurface(),
-            numberOfLines: 1,
             textOverflow: "ellipsis",
           }}
         >
@@ -99,7 +99,6 @@ export function PtiloShaftTrendingArtistCard(
             fontWeight: "400",
             lineHeight: 16,
             color: muted(),
-            numberOfLines: 1,
             textOverflow: "ellipsis",
           }}
         >
