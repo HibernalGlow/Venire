@@ -1,5 +1,5 @@
 // Standalone adapter for XPostCard._ActionButton (`x_post_card.dart:604-648`).
-import { Canvas, Text, Tooltip, View } from "nsh";
+import { Canvas, Text, View } from "nsh";
 import { formatXCount } from "./x_formatters";
 import type { XUiScheme } from "./x_tokens";
 
@@ -81,12 +81,18 @@ export function XActionButton(props: XActionButtonProps) {
   };
   const label = () => formatXCount(props.count);
   const canPress = () => !props.disabled && props.onPress != null;
+  const a11yLabel = () => {
+    const base = props.tooltip || props.icon;
+    const formatted = label();
+    return formatted.length > 0 ? `${base}，${formatted}` : base;
+  };
 
   const button = (
     <View
       testID={props.testID}
       role="button"
-      accessibilityLabel={props.tooltip}
+      accessibilityLabel={a11yLabel()}
+      accessibilityState={{ selected: !!props.active, disabled: !canPress() }}
       disabled={!canPress()}
       onPress={() => {
         if (canPress()) props.onPress?.();
@@ -102,8 +108,17 @@ export function XActionButton(props: XActionButtonProps) {
       }}
     >
       <Canvas
+        accessibilityLabel={`${props.icon} 图标`}
         style={{ width: 18, height: 18 }}
-        draw={(cx, sz) => drawActionIcon(cx, Math.min(sz.width, sz.height), props.icon, effectiveColor(), !!props.active)}
+        draw={(cx, sz) =>
+          drawActionIcon(
+            cx,
+            Math.min(sz.width, sz.height),
+            props.icon,
+            effectiveColor(),
+            !!props.active,
+          )
+        }
       />
       <If when={label().length > 0}>
         <Text
@@ -120,9 +135,5 @@ export function XActionButton(props: XActionButtonProps) {
     </View>
   );
 
-  return props.tooltip.length > 0 ? (
-    <Tooltip content={<Text style={{ fontSize: 11.5 }}>{props.tooltip}</Text>}>{button}</Tooltip>
-  ) : (
-    button
-  );
+  return button;
 }

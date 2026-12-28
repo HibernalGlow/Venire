@@ -1,6 +1,8 @@
 // Standalone adapter for XDmView room list & message bubble rows (`x_dm_view.dart`).
 // Offline read-only fixtures only; never sends messages or modifies real accounts.
+// Reuses `nsh-m3@0.3.3` `Badge` and `Button`.
 import { Text, View } from "nsh";
+import { Badge, Button } from "nsh-m3";
 import { xRowIdentity } from "./x_formatters";
 import type { XUiScheme } from "./x_tokens";
 
@@ -36,6 +38,8 @@ export function XDmRoomRow(props: {
     <View
       testID={rowId()}
       role="button"
+      accessibilityLabel={`私信会话 ${title()}${props.room.unread ? "，有未读消息" : ""}`}
+      accessibilityState={{ selected: !!props.selected }}
       onPress={() => props.onSelect?.(props.room)}
       style={{
         flexDirection: "row",
@@ -50,6 +54,7 @@ export function XDmRoomRow(props: {
       }}
     >
       <View
+        accessibilityLabel={props.room.isGroup ? "群聊会话" : "单聊会话"}
         style={{
           width: 34,
           height: 34,
@@ -63,31 +68,39 @@ export function XDmRoomRow(props: {
           {props.room.isGroup ? "群" : "人"}
         </Text>
       </View>
-      <View style={{ flex: 1, flexDirection: "column", rowGap: 2 }}>
+      <View style={{ flex: 1, flexDirection: "column", rowGap: 2, minWidth: 0 }}>
         <Text
+          class="line-clamp-1"
           style={{
             fontSize: 13,
             fontWeight: "600",
             color: props.selected ? props.scheme().onSecondaryContainer : props.scheme().onSurface,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
           }}
         >
           {title()}
         </Text>
         <If when={preview().length > 0}>
-          <Text style={{ fontSize: 11.5, color: props.scheme().onSurfaceVariant }}>
+          <Text
+            class="line-clamp-1"
+            style={{
+              fontSize: 11.5,
+              color: props.scheme().onSurfaceVariant,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
             {preview()}
           </Text>
         </If>
       </View>
       <If when={!!props.room.unread}>
-        <View
+        <Badge
           testID={`${rowId()}_unread`}
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: props.scheme().primary,
-          }}
+          inline
+          accessibilityLabel="未读消息"
+          containerColor="primary"
         />
       </If>
     </View>
@@ -109,6 +122,7 @@ export function XDmMessageRow(props: {
   return (
     <View
       testID={msgId()}
+      accessibilityLabel={`${isMe() ? "我的消息" : "对方消息"}：${props.message.text}`}
       style={{
         width: "100%",
         flexDirection: "row",
@@ -129,7 +143,7 @@ export function XDmMessageRow(props: {
             : props.scheme().surfaceHighest,
         }}
       >
-        <View style={{ flexDirection: "column", rowGap: 2 }}>
+        <View style={{ flexDirection: "column", rowGap: 2, flexShrink: 1, minWidth: 0 }}>
           <Text
             style={{
               fontSize: 12.5,
@@ -145,22 +159,16 @@ export function XDmMessageRow(props: {
           </If>
         </View>
         <If when={isMe()}>
-          <View
+          <Button
             testID={`x_dm_delete_${props.message.id}`}
-            role="button"
             accessibilityLabel="删除消息"
+            variant="text"
+            size="extraSmall"
+            label="删"
             onPress={() => {
               if (props.message.id.length > 0) props.onDeleteMessage?.(props.message.id);
             }}
-            style={{
-              paddingHorizontal: 6,
-              paddingVertical: 2,
-              borderRadius: 6,
-              backgroundColor: props.scheme().surfaceHigh,
-            }}
-          >
-            <Text style={{ fontSize: 10.5, color: props.scheme().error }}>{"删"}</Text>
-          </View>
+          />
         </If>
       </View>
     </View>

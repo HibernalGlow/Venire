@@ -1,5 +1,5 @@
 // Standalone adapter for XPostMediaGallery (`x_post_media_gallery.dart`).
-// Uses offline placeholder surfaces (no network requests).
+// Uses offline placeholder surfaces (no network requests). Zero hardcoded hex.
 import { Canvas, Text, View } from "nsh";
 import {
   extractXMediaEntries,
@@ -50,13 +50,15 @@ function drawBrokenImageIcon(
 function drawPlayCircleIcon(
   cx: Parameters<NonNullable<Parameters<typeof Canvas>[0]["draw"]>>[0],
   size: number,
+  scrimColor: string,
+  iconColor: string,
 ) {
   const r = size * 0.42;
-  cx.fillStyle = "rgba(0,0,0,0.52)";
+  cx.fillStyle = scrimColor;
   cx.beginPath();
   cx.arc(size / 2, size / 2, r, 0, Math.PI * 2);
   cx.fill();
-  cx.fillStyle = "rgba(255,255,255,0.92)";
+  cx.fillStyle = iconColor;
   cx.beginPath();
   cx.moveTo(size * 0.43, size * 0.34);
   cx.lineTo(size * 0.68, size * 0.5);
@@ -81,11 +83,16 @@ function MediaTile(props: {
   const playbackUrl = (props.media.playbackUrl ?? "").trim();
   const hasUrl = previewUrl.length > 0 || playbackUrl.length > 0;
   const tileId = xRowIdentity(`x_post_media_${props.postId}`, props.index, props.index);
+  const tileA11y = () => {
+    const base = isVideo ? `视频 ${badge ?? "播放"}` : hasUrl ? `图片 ${props.index + 1}` : "媒体占位";
+    return (props.extraCount ?? 0) > 0 ? `${base}，还有 ${props.extraCount} 项` : base;
+  };
 
   return (
     <View
       testID={tileId}
       role={props.onTapMedia ? "button" : undefined}
+      accessibilityLabel={tileA11y()}
       onPress={props.onTapMedia ? () => props.onTapMedia?.(props.index) : undefined}
       style={{
         flex: 1,
@@ -100,9 +107,14 @@ function MediaTile(props: {
     >
       <If when={!hasUrl}>
         <Canvas
+          accessibilityLabel="媒体不可用占位图标"
           style={{ width: 28, height: 28 }}
           draw={(cx, sz) =>
-            drawBrokenImageIcon(cx, Math.min(sz.width, sz.height), props.scheme().onSurfaceVariant)
+            drawBrokenImageIcon(
+              cx,
+              Math.min(sz.width, sz.height),
+              props.scheme().onSurfaceVariant,
+            )
           }
         />
       </If>
@@ -119,8 +131,16 @@ function MediaTile(props: {
       </If>
       <If when={isVideo}>
         <Canvas
+          accessibilityLabel="播放视频图标"
           style={{ width: 44, height: 44 }}
-          draw={(cx, sz) => drawPlayCircleIcon(cx, Math.min(sz.width, sz.height))}
+          draw={(cx, sz) =>
+            drawPlayCircleIcon(
+              cx,
+              Math.min(sz.width, sz.height),
+              props.scheme().overlayScrim,
+              props.scheme().onOverlay,
+            )
+          }
         />
       </If>
       <If when={badge != null}>
@@ -129,13 +149,15 @@ function MediaTile(props: {
             position: "absolute",
             left: 8,
             bottom: 8,
-            backgroundColor: "rgba(0,0,0,0.65)",
+            backgroundColor: props.scheme().overlayScrim,
             borderRadius: 6,
             paddingHorizontal: 6,
             paddingVertical: 2,
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "600" }}>{badge ?? ""}</Text>
+          <Text style={{ color: props.scheme().onOverlay, fontSize: 11, fontWeight: "600" }}>
+            {badge ?? ""}
+          </Text>
         </View>
       </If>
       <If when={(props.extraCount ?? 0) > 0}>
@@ -146,12 +168,12 @@ function MediaTile(props: {
             right: 0,
             bottom: 0,
             left: 0,
-            backgroundColor: "rgba(0,0,0,0.45)",
+            backgroundColor: props.scheme().overlayMask,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "700" }}>
+          <Text style={{ color: props.scheme().onOverlay, fontSize: 22, fontWeight: "700" }}>
             {`+${props.extraCount}`}
           </Text>
         </View>
@@ -166,7 +188,10 @@ export function XPostMediaGalleryPlaceholder(props: XPostMediaGalleryPlaceholder
 
   return (
     <If when={entries().length > 0}>
-      <View style={{ width: "100%", flexDirection: "column", rowGap: 6 }}>
+      <View
+        accessibilityLabel={`媒体画廊，共 ${entries().length} 项`}
+        style={{ width: "100%", flexDirection: "column", rowGap: 6 }}
+      >
         <If when={entries().length === 1}>
           <View style={{ flexDirection: "row", width: "100%" }}>
             <MediaTile
