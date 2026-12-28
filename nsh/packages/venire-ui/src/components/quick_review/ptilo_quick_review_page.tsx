@@ -40,6 +40,8 @@ export interface PtiloQuickReviewPageProps {
   readonly canUndo?: boolean;
   readonly bubbleCount?: number;
   readonly error?: string | null;
+  readonly autoAdvance?: boolean;
+  readonly autoEnterReview?: boolean;
   readonly controlConfig?: PtiloQuickReviewControlConfig;
   readonly onStartBatch?: () => void;
   readonly onPreviousBatch?: () => void;
@@ -52,6 +54,10 @@ export interface PtiloQuickReviewPageProps {
   readonly onToggleKeep?: (item: QuickReviewArtworkItem) => void;
   readonly onAdvanceIndex?: (nextIndex: number) => void;
   readonly onChangePresentation?: (mode: "masonry" | "grid" | "social" | "stack") => void;
+  readonly onAutoAdvanceChange?: (enabled: boolean) => void;
+  readonly onAutoEnterReviewChange?: (enabled: boolean) => void;
+  readonly onConfigChange?: (next: PtiloQuickReviewControlConfig) => void;
+  readonly onResetConfig?: () => void;
   readonly onOpenBubbles?: () => void;
   readonly onDispatchDialAction?: (action: QuickReviewDialActionId) => void;
 }
@@ -177,8 +183,14 @@ export function Tree__PtiloQuickReviewPageState_build(
         <Tree_showPtiloQuickReviewOptionsSheet
           config={props.controlConfig}
           presentation={mode}
+          autoAdvance={props.autoAdvance}
+          autoEnterReview={props.autoEnterReview}
           busy={props.busy}
           onPresentationChange={setPresentation}
+          onAutoAdvanceChange={props.onAutoAdvanceChange}
+          onAutoEnterReviewChange={props.onAutoEnterReviewChange}
+          onConfigChange={props.onConfigChange}
+          onResetConfig={props.onResetConfig}
           onDismiss={() => showOptions.set(false)}
           onSave={() => showOptions.set(false)}
         />
@@ -285,7 +297,7 @@ export function Tree__PtiloQuickReviewPageState_build(
                     <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
                       {art.artistName}
                     </Text>
-                    <View style={{ flexDirection: "row", columnGap: 6, paddingTop: 4 }}>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 4, paddingTop: 4 }}>
                       <Button
                         testID={`qr-card-open-${art.id}`}
                         variant="tonal"
@@ -301,6 +313,14 @@ export function Tree__PtiloQuickReviewPageState_build(
                         label={art.bookmarked ? "已收藏" : "收藏"}
                         accessibilityLabel={`${art.bookmarked ? "取消收藏" : "收藏"} ${art.title}`}
                         onPress={() => props.onToggleBookmark?.(art)}
+                      />
+                      <Button
+                        testID={`qr-card-keep-${art.id}`}
+                        variant={art.kept ? "filled" : "text"}
+                        size="extraSmall"
+                        label={art.kept ? "已保留" : "保留"}
+                        accessibilityLabel={`${art.kept ? "取消本地保留" : "本地保留"} ${art.title}`}
+                        onPress={() => props.onToggleKeep?.(art)}
                       />
                     </View>
                   </Card>
