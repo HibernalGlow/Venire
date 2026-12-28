@@ -15,8 +15,8 @@
  * 7. 结果上限 (resultLimits)
  */
 
-import { Each, Input, Scroll, signal, Text, View, type VNode } from "nsh";
-import { Button, Card, Chip, Divider, IconButton, Switch } from "nsh-m3";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
+import { Button, Card, Chip, Divider, IconButton, Switch, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   DEFAULT_LOCAL_RANKING_CONFIG,
@@ -74,7 +74,7 @@ const MEDIA_TYPE_LABELS: Readonly<Record<MediaTypeFilter, string>> = {
 
 export function PtiloLocalRankingAdvancedSettingsPanel(
   props: PtiloLocalRankingAdvancedSettingsPanelProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
   const sources = props.availableSources ?? DEFAULT_SOURCE_OPTIONS;
@@ -153,7 +153,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
       <Switch
         checked={opts.checked()}
         accessibilityLabel={opts.title}
-        onChange={opts.onToggle}
+        onChange={(event) => opts.onToggle(event.checked)}
       />
     </Card>
   );
@@ -201,28 +201,23 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
             −
           </Text>
         </IconButton>
-        <Input
-          testID={`${opts.testID}-input`}
-          value={String(opts.value())}
-          accessibilityLabel={opts.label}
-          onChange={(raw) => {
-            const parsed = Number.parseInt(raw.trim(), 10);
-            if (Number.isFinite(parsed)) {
-              opts.onCommit(clampBound(parsed, opts.bound));
-            }
-          }}
-          style={{
-            width: 68,
-            textAlign: "center",
-            borderRadius: 999,
-            paddingHorizontal: 6,
-            paddingVertical: 5,
-            backgroundColor: colors().surfaceContainerHigh,
-            color: colors().onSurface,
-            fontSize: 12.5,
-            fontWeight: "700",
-          }}
-        />
+        <View style={{ width: 68 }}>
+          <TextField
+            testID={`${opts.testID}-input`}
+            variant="filled"
+            size="compact"
+            shape="full"
+            containerColor="surfaceContainerHigh"
+            value={String(opts.value())}
+            accessibilityLabel={opts.label}
+            onChange={(e) => {
+              const parsed = Number.parseInt(e.value.trim(), 10);
+              if (Number.isFinite(parsed)) {
+                opts.onCommit(clampBound(parsed, opts.bound));
+              }
+            }}
+          />
+        </View>
         <IconButton
           testID={`${opts.testID}-inc`}
           variant="tonal"
@@ -289,18 +284,16 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
               borderColor: hasErrors() ? colors().error : colors().outline,
             }}
           >
-            <Each items={issues()} key={(i) => `${i.severity}:${i.field}:${i.message}`}>
-              {(issue) => (
-                <Text
-                  style={{
-                    fontSize: 11.5,
-                    color: issue.severity === "error" ? colors().error : colors().onSurfaceVariant,
-                  }}
-                >
-                  {issue.severity === "error" ? `错误：${issue.message}` : `提示：${issue.message}`}
-                </Text>
-              )}
-            </Each>
+            {issues().map((issue) => (
+              <Text
+                style={{
+                  fontSize: 11.5,
+                  color: issue.severity === "error" ? colors().error : colors().onSurfaceVariant,
+                }}
+              >
+                {issue.severity === "error" ? `错误：${issue.message}` : `提示：${issue.message}`}
+              </Text>
+            ))}
           </Card>
         ) : null}
 
@@ -308,17 +301,15 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
         <View style={{ rowGap: 8 }}>
           {renderSectionTitle("1. 数据源范围", "选择参与本地采集与跨站聚合的站点（至少保留一个）")}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            <Each items={sources} key={(s) => s}>
-              {(site) => (
-                <Chip
-                  testID={`adv-cfg-source-${site}`}
-                  variant="filter"
-                  selected={draft().sourceScope.sourceIds.includes(site)}
-                  label={site}
-                  onPress={() => toggleSource(site)}
-                />
-              )}
-            </Each>
+            {sources.map((site) => (
+              <Chip
+                testID={`adv-cfg-source-${site}`}
+                variant="filter"
+                selected={draft().sourceScope.sourceIds.includes(site)}
+                label={site}
+                onPress={() => toggleSource(site)}
+              />
+            ))}
           </View>
           {renderToggleRow({
             testID: "adv-cfg-source-all-prisma",
@@ -350,65 +341,57 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
               }),
           })}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Each items={VALID_TIME_WINDOW_PRESETS} key={(p) => p}>
-              {(preset) => (
-                <Chip
-                  testID={`adv-cfg-time-preset-${preset}`}
-                  variant="filter"
-                  selected={draft().timeWindow.preset === preset}
-                  label={TIME_PRESET_LABELS[preset]}
-                  onPress={() =>
-                    commit({
-                      ...draft(),
-                      timeWindow: { ...draft().timeWindow, preset },
-                    })
-                  }
-                />
-              )}
-            </Each>
+            {VALID_TIME_WINDOW_PRESETS.map((preset) => (
+              <Chip
+                testID={`adv-cfg-time-preset-${preset}`}
+                variant="filter"
+                selected={draft().timeWindow.preset === preset}
+                label={TIME_PRESET_LABELS[preset]}
+                onPress={() =>
+                  commit({
+                    ...draft(),
+                    timeWindow: { ...draft().timeWindow, preset },
+                  })
+                }
+              />
+            ))}
           </View>
           {draft().timeWindow.preset === "custom" ? (
             <View style={{ flexDirection: "row", columnGap: 8 }}>
-              <Input
-                testID="adv-cfg-time-start"
-                value={draft().timeWindow.startDate ?? ""}
-                placeholder="起始日期 YYYY-MM-DD"
-                onChange={(v) =>
-                  commit({
-                    ...draft(),
-                    timeWindow: { ...draft().timeWindow, startDate: v.trim() || null },
-                  })
-                }
-                style={{
-                  flex: 1,
-                  borderRadius: 10,
-                  paddingHorizontal: 10,
-                  paddingVertical: 7,
-                  backgroundColor: colors().surfaceContainerHigh,
-                  color: colors().onSurface,
-                  fontSize: 12,
-                }}
-              />
-              <Input
-                testID="adv-cfg-time-end"
-                value={draft().timeWindow.endDate ?? ""}
-                placeholder="结束日期 YYYY-MM-DD"
-                onChange={(v) =>
-                  commit({
-                    ...draft(),
-                    timeWindow: { ...draft().timeWindow, endDate: v.trim() || null },
-                  })
-                }
-                style={{
-                  flex: 1,
-                  borderRadius: 10,
-                  paddingHorizontal: 10,
-                  paddingVertical: 7,
-                  backgroundColor: colors().surfaceContainerHigh,
-                  color: colors().onSurface,
-                  fontSize: 12,
-                }}
-              />
+              <View style={{ flex: 1 }}>
+                <TextField
+                  testID="adv-cfg-time-start"
+                  variant="filled"
+                  size="compact"
+                  shape="small"
+                  containerColor="surfaceContainerHigh"
+                  value={draft().timeWindow.startDate ?? ""}
+                  placeholder="起始日期 YYYY-MM-DD"
+                  onChange={(e) =>
+                    commit({
+                      ...draft(),
+                      timeWindow: { ...draft().timeWindow, startDate: e.value.trim() || null },
+                    })
+                  }
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <TextField
+                  testID="adv-cfg-time-end"
+                  variant="filled"
+                  size="compact"
+                  shape="small"
+                  containerColor="surfaceContainerHigh"
+                  value={draft().timeWindow.endDate ?? ""}
+                  placeholder="结束日期 YYYY-MM-DD"
+                  onChange={(e) =>
+                    commit({
+                      ...draft(),
+                      timeWindow: { ...draft().timeWindow, endDate: e.value.trim() || null },
+                    })
+                  }
+                />
+              </View>
             </View>
           ) : null}
           {renderStepperRow({
@@ -537,22 +520,20 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
               }),
           })}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Each items={VALID_MEDIA_TYPES} key={(m) => m}>
-              {(media) => (
-                <Chip
-                  testID={`adv-cfg-media-${media}`}
-                  variant="filter"
-                  selected={draft().dedupAndFilter.mediaType === media}
-                  label={MEDIA_TYPE_LABELS[media]}
-                  onPress={() =>
-                    commit({
-                      ...draft(),
-                      dedupAndFilter: { ...draft().dedupAndFilter, mediaType: media },
-                    })
-                  }
-                />
-              )}
-            </Each>
+            {VALID_MEDIA_TYPES.map((media) => (
+              <Chip
+                testID={`adv-cfg-media-${media}`}
+                variant="filter"
+                selected={draft().dedupAndFilter.mediaType === media}
+                label={MEDIA_TYPE_LABELS[media]}
+                onPress={() =>
+                  commit({
+                    ...draft(),
+                    dedupAndFilter: { ...draft().dedupAndFilter, mediaType: media },
+                  })
+                }
+              />
+            ))}
           </View>
           {renderStepperRow({
             testID: "adv-cfg-filter-min-bookmarks",
