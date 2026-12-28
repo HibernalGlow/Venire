@@ -7,6 +7,35 @@
 import { Text, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import {
+  configureVenireLayoutSpring,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
+
+export interface PtiloExpressiveDialogShellMotionSpec {
+  readonly role: "overlayDialog";
+  readonly m3Token: ReturnType<typeof resolveM3MotionToken>;
+  readonly durationMs: number;
+  readonly enableSpatialTransform: boolean;
+  readonly isInstant: boolean;
+}
+
+export function resolveDialogShellMotionSpec(
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+): PtiloExpressiveDialogShellMotionSpec {
+  const spec = resolveVenireMotionSpec("overlayDialog", tier, systemReducedMotion);
+  return {
+    role: "overlayDialog",
+    m3Token: resolveM3MotionToken("overlayDialog"),
+    durationMs: spec.durationMs,
+    enableSpatialTransform: spec.enableSpatialTransform,
+    isInstant: spec.isInstant,
+  };
+}
 
 export interface PtiloExpressiveDialogShellProps {
   readonly title?: string;
@@ -22,10 +51,16 @@ export function Tree_PtiloExpressiveDialogShell_build(
   props: PtiloExpressiveDialogShellProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
+  const handleClose = () => {
+    configureVenireLayoutSpring("overlayDialog", motion().tier, motion().systemReducedMotion);
+    props.onClose?.();
+  };
 
   return (
     <View
       testID={props.testID ?? "ptilo_expressive_dialog_shell"}
+      accessibilityLabel={`${props.title ?? "设置"}对话框`}
       style={{
         padding: 18,
         borderRadius: 24,
@@ -52,7 +87,7 @@ export function Tree_PtiloExpressiveDialogShell_build(
             size="extraSmall"
             shape="round"
             accessibilityLabel="关闭对话框"
-            onPress={() => props.onClose?.()}
+            onPress={handleClose}
           >
             关闭
           </Button>

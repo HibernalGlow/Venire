@@ -25,6 +25,7 @@ import {
   type JSX,
   type LayoutAnimationConfig,
 } from "nsh";
+import { M3, type LayoutSpringConfig, type MotionToken } from "nsh-m3";
 
 export type VenireMotionTier = "off" | "reduced" | "standard" | "rich";
 
@@ -328,6 +329,60 @@ export function resolveVenireMotionSpec(
         enableSpatialTransform: false,
       });
   }
+}
+
+/** All 6 canonical `nsh-m3@0.3.3` `MotionToken` keys exposed by `M3.motion` / `M3.layoutSpring`. */
+export const NSH_M3_MOTION_TOKENS: readonly MotionToken[] = [
+  "fastSpatial",
+  "defaultSpatial",
+  "slowSpatial",
+  "fastEffects",
+  "defaultEffects",
+  "slowEffects",
+] as const;
+
+/** Canonical bridge from Venire's 12 semantic motion roles to `nsh-m3@0.3.3` `MotionToken`. */
+export const VENIRE_ROLE_TO_M3_MOTION_TOKEN: Readonly<Record<VenireMotionRole, MotionToken>> = {
+  surfaceBento: "defaultSpatial",
+  surfaceCard: "defaultSpatial",
+  navTab: "defaultSpatial",
+  navWorkspace: "slowSpatial",
+  overlaySheet: "defaultSpatial",
+  overlayDialog: "fastSpatial",
+  overlayPopover: "fastSpatial",
+  contentState: "defaultEffects",
+  listItem: "defaultSpatial",
+  mediaStage: "slowSpatial",
+  mediaChrome: "fastSpatial",
+  microEffect: "fastEffects",
+};
+
+/** Returns the paired `nsh-m3@0.3.3` `MotionToken` for a Venire semantic motion role. */
+export function resolveM3MotionToken(role: VenireMotionRole): MotionToken {
+  return VENIRE_ROLE_TO_M3_MOTION_TOKEN[role];
+}
+
+/**
+ * Resolves a `LayoutAnimationConfig` bridged with `nsh-m3@0.3.3`.
+ * - Returns `null` when motion is `off` or system `reduceMotion` is active.
+ * - For non-overshooting effects roles (`fastEffects`/`defaultEffects`/`slowEffects`)
+ *   reuses `M3.layoutSpring(token)` directly.
+ * - For spatial roles, preserves Venire's critically-damped zero-overshoot contract
+ *   via `buildVenireLayoutSpring` (since `nsh-m3` spatial springs have dampingRatio 0.6/0.8).
+ */
+export function resolveBridgedM3LayoutSpring(
+  role: VenireMotionRole,
+  tier: VenireMotionTier,
+  systemDisableAnimations = false,
+): LayoutAnimationConfig | LayoutSpringConfig | null {
+  const spec = resolveVenireMotionSpec(role, tier, systemDisableAnimations);
+  if (spec.isInstant) return null;
+  const token = resolveM3MotionToken(role);
+  const isEffectsToken = token.endsWith("Effects");
+  if (isEffectsToken && tier !== "reduced") {
+    return M3.layoutSpring(token);
+  }
+  return buildVenireLayoutSpring(role, tier, systemDisableAnimations);
 }
 
 /**

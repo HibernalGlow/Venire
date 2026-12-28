@@ -12,7 +12,35 @@
 import { Text, View, type JSX } from "nsh";
 import { Divider, Icon, IconButton } from "nsh-m3";
 import { CLOSE } from "nsh-m3/icons/rounded";
-import { configureVenireLayoutSpring, useVenireMotion } from "./expressive_motion";
+import {
+  configureVenireLayoutSpring,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionTier,
+} from "./expressive_motion";
+
+export interface VenireSideDrawerMotionSpec {
+  readonly role: "overlaySheet";
+  readonly m3Token: ReturnType<typeof resolveM3MotionToken>;
+  readonly durationMs: number;
+  readonly enableSpatialTransform: boolean;
+  readonly isInstant: boolean;
+}
+
+export function resolveSideDrawerMotionSpec(
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+): VenireSideDrawerMotionSpec {
+  const spec = resolveVenireMotionSpec("overlaySheet", tier, systemReducedMotion);
+  return {
+    role: "overlaySheet",
+    m3Token: resolveM3MotionToken("overlaySheet"),
+    durationMs: spec.durationMs,
+    enableSpatialTransform: spec.enableSpatialTransform,
+    isInstant: spec.isInstant,
+  };
+}
 import { useVenireExpressiveTheme } from "./expressive_theme";
 import { VENIRE_SHAPE_TOKENS, VenireSuperellipseSurface } from "./VenireSuperellipse";
 
