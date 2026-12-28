@@ -133,7 +133,23 @@ zip -d "$WORK_APK" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/M
   zip -u -0 "$WORK_APK" "lib/$ANDROID_ABI/libptilo_uniffi.so"
 )
 
-if unzip -l "$WORK_APK" | grep -iq 'skwir'; then
+if command -v python3 >/dev/null 2>&1; then
+  if python3 - "$WORK_APK" << 'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "r") as zf:
+    hits = [n for n in zf.namelist() if "skwir" in n.lower()]
+if hits:
+    for h in hits:
+        print(h, file=sys.stderr)
+    sys.exit(1)
+PY
+  then
+    :
+  else
+    echo "error: unexpected Skwir artifact detected in Android APK!" >&2
+    exit 1
+  fi
+elif unzip -Z1 "$WORK_APK" | grep -iq 'skwir'; then
   echo "error: unexpected Skwir artifact detected in Android APK!" >&2
   exit 1
 fi
