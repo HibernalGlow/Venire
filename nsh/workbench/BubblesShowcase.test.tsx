@@ -523,3 +523,70 @@ test("V28-R43: bubble scheme contrast meets WCAG AA across dark/light/energy", (
     expect(ratio(s.onSurface, s.surface)).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test("V28-R61: BubblesShowcase dark/light/AMOLED/Energy contrast, no pure-black fallback & useVenireExpressiveTheme integration", async () => {
+  const {
+    buildVenireM3ThemeOptions,
+    resolveVenireM3ThemeSafe,
+    resolveVenireThemeColors,
+  } = await import(
+    "../packages/venire-ui/src/components/expressive/expressive_theme"
+  );
+
+  const relLum = (hex: string) => {
+    const clean = hex.replace("#", "");
+    const c = (idx: number) => {
+      const v = parseInt(clean.slice(idx, idx + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * c(0) + 0.7152 * c(2) + 0.0722 * c(4);
+  };
+  const ratio = (a: string, b: string) => {
+    const l1 = Math.max(relLum(a), relLum(b));
+    const l2 = Math.min(relLum(a), relLum(b));
+    return (l1 + 0.05) / (l2 + 0.05);
+  };
+  const isPureBlack = (hex: string) => {
+    const norm = hex.trim().toUpperCase();
+    return norm === "#000000" || norm === "#000";
+  };
+
+  const matrix = [
+    { name: "calm_light", preset: "ptiloSage" as const, mode: "calm_m3e" as const, isDark: false, amoledBlack: false },
+    { name: "calm_dark", preset: "ptiloSage" as const, mode: "calm_m3e" as const, isDark: true, amoledBlack: false },
+    { name: "amoled_dark", preset: "ptiloSage" as const, mode: "calm_m3e" as const, isDark: true, amoledBlack: true },
+    { name: "energy_dark", preset: "energy" as const, mode: "energy" as const, isDark: true, amoledBlack: false },
+    { name: "energy_light", preset: "energy" as const, mode: "energy" as const, isDark: false, amoledBlack: false },
+  ];
+
+  for (const entry of matrix) {
+    const opts = buildVenireM3ThemeOptions({
+      preset: entry.preset,
+      amoledBlack: entry.amoledBlack,
+      scheme: "tonalSpot",
+    });
+    const m3 = resolveVenireM3ThemeSafe(opts);
+    const colors = resolveVenireThemeColors(m3, entry.isDark ? "dark" : "light");
+    const scheme = getBubbleScheme(entry.isDark, entry.mode, colors);
+
+    // Expressive roles take precedence over static fallbacks
+    expect(scheme.primary).toBe(colors.primary);
+    expect(scheme.surfaceContainerLow).toBe(colors.surfaceContainerLow);
+
+    // Bottom bubbles container & row surface never fall back to pure black (#000000)
+    expect(isPureBlack(scheme.surfaceContainerLow)).toBe(false);
+    expect(isPureBlack(scheme.surfaceContainerHigh)).toBe(false);
+
+    if (entry.name === "amoled_dark") {
+      expect(scheme.surface.toUpperCase()).toBe("#000000");
+      expect(scheme.surfaceContainerLow.toUpperCase()).toBe("#0A0C0E");
+    }
+
+    // WCAG AA (>= 4.5:1) across primary bubble surfaces and containers
+    expect(ratio(scheme.onSurface, scheme.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(scheme.onSurface, scheme.surfaceContainerLow)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(scheme.onPrimaryContainer, scheme.primaryContainer)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(scheme.onSecondaryContainer, scheme.secondaryContainer)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(scheme.onTertiaryContainer, scheme.tertiaryContainer)).toBeGreaterThanOrEqual(4.5);
+  }
+});
