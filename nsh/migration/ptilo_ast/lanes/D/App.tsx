@@ -9,7 +9,7 @@ import {
   View,
 } from "nsh";
 import { getDetailScheme } from "../../../../packages/venire-ui/src/components/detail/detail_tokens";
-import { PtiloSearchArtistScopeBar } from "../../../../packages/venire-ui/src/components/search_workspace/PtiloSearchArtistScopeBar.gen";
+import { PtiloSearchArtistScopeBar } from "../../../../packages/venire-ui/src/components/search_workspace/PtiloSearchArtistScopeBar";
 import { PtiloSearchBar } from "../../../../packages/venire-ui/src/components/search_workspace/PtiloSearchBar";
 import {
   PtiloSearchModeTabs,

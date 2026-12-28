@@ -1,10 +1,10 @@
 import { mount, setColorScheme, View } from "nsh";
-import { Tree__PtiloDownloadThumbnailState_build } from "../../../../packages/venire-ui/src/components/downloads/ptilo_download_thumbnail.gen";
-import { Tree_PtiloSaveWhileReadingSettingsSection_build } from "../../../../packages/venire-ui/src/components/downloads/ptilo_save_while_reading.gen";
-import { Tree__PtiloDownloadCompactStatsBarState_build_metricPill } from "../../../../packages/venire-ui/src/components/downloads/ptilo_download_center_tools.gen";
+import { Tree__PtiloDownloadThumbnailState_build } from "../../../../packages/venire-ui/src/components/downloads/ptilo_download_thumbnail";
+import { Tree_PtiloSaveWhileReadingSettingsSection_build } from "../../../../packages/venire-ui/src/components/downloads/ptilo_save_while_reading";
+import { Tree__PtiloDownloadCompactStatsBarState_build_metricPill } from "../../../../packages/venire-ui/src/components/downloads/ptilo_download_center_tools";
 import { Tree__BrowserUnavailableState_build } from "../../../../packages/venire-ui/src/components/web_media/ptilo_web_media_browser.gen";
 import { Tree_showPtiloWebMediaRejectionDialog } from "../../../../packages/venire-ui/src/components/web_media/ptilo_web_media_models.gen";
-import { Tree_PtiloGestureCommandLayer_build } from "../../../../packages/venire-ui/src/components/gesture/ptilo_gesture_commands.gen";
+import { Tree_PtiloGestureCommandLayer_build } from "../../../../packages/venire-ui/src/components/gesture/ptilo_gesture_commands";
 import { Tree__QuickReviewExpressiveHeader_build } from "../../../../packages/venire-ui/src/components/quick_review/ptilo_quick_review_chrome.gen";
 
 // Read-only baseline audit mounting unmodified .gen.tsx structural trees
