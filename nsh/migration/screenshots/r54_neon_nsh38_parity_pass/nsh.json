@@ -1,0 +1,14 @@
+{
+  "name": "R54NeonNsh38ParityPass",
+  "id": "io.venire.r54neonparity",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": "0.3.3"
+  },
+  "resolve": {
+    "alias": {
+      "venire-ptilo-native": "./venire-ptilo-native.mock.ts"
+    }
+  }
+}
