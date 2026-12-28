@@ -153,3 +153,11 @@ workflow_history:
 - 断言补强：`MeShowcase.test.tsx`（156 行）补齐桌面端未登录->已登录（`已登录`）与空态->有数据（`收藏 30`）往返恢复断言。
 - TypeScript 校验（排除既有 `.nsh/tsconfig.json` `nsh-m3/icons/rounded` 环境级 TS2305）：**`ZERO_R38_TSC_ERRORS`** / **`ZERO_MESHOWCASE_TEST_TSC_ERRORS`**。
 - 详单：`nsh/migration/handoffs/20261228-1724_group-e-to-coordinator_v28-big-nsh9-me-tests-r38.md`。
+
+## V28-IMPL-NSH9-ME-SAFEAREA-R39 390×844 / `safeAreaBottom=34` 避让与空态按钮间距优化（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/workbench/pages/PtiloMePage.tsx`（1,539 行）：保持 `resolveMobileBottomPadding({ base: 24, fallback: 48 })`（`34`→`58px`）；优化 `me_downloads_empty_hint` 空态条（`gap: 10/12`、`padding: 8×12`、文本 `flex-1 truncate`、刷新按钮 `tonal` + `flexShrink: 0` + `accessibilityLabel`），全语义 token（`accessibilityLabel` 共 **10** 处）。
+- `nsh/workbench/pages/PtiloLibraryPage.tsx`（1,737 行）：统一 `contentPadBottom` 为 `{ base: 24, fallback: 48 }`（`34`→`58px`）；空态卡片补齐 `marginBottom: contentPadBottom()`、响应式 `padding` / `gap` 与按钮 `marginTop: 4` / `flexShrink: 0`。
+- `nsh/workbench/MeShowcase.test.tsx`（172 行）：新增 `390×844` / `safeArea: { top: 47, bottom: 34, left: 0, right: 0 }` 视口与空态断言。
+- 验证：3 文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit` → **`ZERO_R39_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1730_group-e-to-coordinator_v28-impl-nsh9-me-safearea-r39.md`。
