@@ -1,13 +1,27 @@
 /**
- * Non-generated NSH 1:1 port of Flutter's:
+ * Non-generated NSH port of Flutter's:
  * - `vendor/ptilo/flutter/lib/shell/ptilo_top_bar_customizer.dart`
  * - `vendor/ptilo/flutter/lib/shell/ptilo_virtual_top_bar_settings_page.dart`
  *
+ * Generic M3 controls (`Card`, `ButtonGroup`, `ButtonGroupItem`, `Chip`,
+ * `Badge`, `Button`, `IconButton`, `Divider`) are migrated to `nsh-m3@0.3.3`.
  * Writes directly into the shared `freyaSharedStore` (`navigation.topBarCustomization`
  * and `navigation.mobileBubblePlacement`) — never maintains a second config store.
  */
 
 import { signal, Text, View } from "nsh";
+import {
+  Badge,
+  Button,
+  ButtonGroup,
+  ButtonGroupItem,
+  Card,
+  Chip,
+  Divider,
+  Icon,
+  IconButton,
+} from "nsh-m3";
+import { ARROW_DOWNWARD, ARROW_UPWARD } from "nsh-m3/icons/rounded";
 import {
   resolveChromePalette,
   type ChromeGlyphName,
@@ -23,12 +37,14 @@ import {
   DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
   hasTopBarPageOverride,
   labelOfPtiloTopBarPage,
+  moveTopBarRule,
   normalizeTopBarRules,
   PTILO_HEADER_ITEM_PLACEMENT_LABELS,
   PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS,
   PTILO_TOP_BAR_PAGE_IDS,
   PTILO_TOP_BAR_TAB_MODE_LABELS,
   resolveTopBarZoneForPage,
+  setTopBarRulePlacement,
   withTopBarDefault,
   withTopBarPageOverride,
   type PtiloAvailableActionDescriptor,
@@ -89,40 +105,16 @@ function CompactToggleTag(props: {
   readonly label: string;
   readonly selected: () => boolean;
   readonly onPress: () => void;
-  readonly isDark: () => boolean;
-  readonly themeMode: () => VenireThemeMode;
 }) {
-  const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
   return (
-    <View
+    <Chip
       testID={props.testID}
-      role="button"
+      variant="filter"
+      label={props.selected() ? `${props.label} ✓` : props.label}
       accessibilityLabel={props.label}
+      selected={props.selected()}
       onPress={props.onPress}
-      class="flex-row items-center px-[10px] py-[6px]"
-      style={{
-        borderRadius: 12,
-        backgroundColor: props.selected()
-          ? palette().secondaryContainer
-          : palette().surfaceContainerHigh,
-        borderWidth: 1,
-        borderColor: props.selected()
-          ? palette().primary
-          : palette().outlineVariant,
-        gap: 4,
-      }}
-    >
-      <Text
-        class="text-[12px] font-semibold"
-        style={{
-          color: props.selected()
-            ? palette().onSecondaryContainer
-            : palette().onSurfaceVariant,
-        }}
-      >
-        {props.selected() ? `${props.label} ✓` : props.label}
-      </Text>
-    </View>
+    />
   );
 }
 
@@ -150,87 +142,50 @@ export function PtiloTopBarShapeToggleStrip(props: {
     nonSlotItems().length > 0 && shapedCount() === nonSlotItems().length;
 
   return (
-    <View
-      class="w-full px-[12px] py-[9px]"
-      style={{
-        borderRadius: 16,
-        backgroundColor: palette().surfaceContainer,
-        gap: 8,
-      }}
+    <Card
+      variant="filled"
+      radius={16}
+      containerColor="surfaceContainer"
+      class="w-full"
     >
-      <View class="flex-row items-center justify-between">
-        <View class="flex-row items-center" style={{ gap: 6 }}>
-          <Text
-            class="text-[12px] font-bold"
-            style={{ color: palette().onSurface }}
-          >
-            连接形状
-          </Text>
-          <View
-            class="px-[6px] py-[1px]"
-            style={{
-              borderRadius: 999,
-              backgroundColor: palette().secondaryContainer,
-            }}
-          >
+      <View class="w-full px-[12px] py-[9px]" style={{ gap: 8 }}>
+        <View class="flex-row items-center justify-between">
+          <View class="flex-row items-center" style={{ gap: 6 }}>
             <Text
-              class="text-[10px] font-bold"
-              style={{ color: palette().onSecondaryContainer }}
+              class="text-[12px] font-bold"
+              style={{ color: palette().onSurface }}
             >
-              {`${shapedCount()}/${nonSlotItems().length}`}
+              连接形状
             </Text>
+            <Badge
+              inline={true}
+              label={`${shapedCount()}/${nonSlotItems().length}`}
+              containerColor="secondaryContainer"
+              contentColor="onSecondaryContainer"
+            />
           </View>
+          <Button
+            testID="topcustom-shape-toggle-all"
+            variant="text"
+            size="extraSmall"
+            label={allShaped() ? "全独立" : "全连接"}
+            onPress={() => props.onSetAll(!allShaped())}
+          />
         </View>
-        <View
-          testID="topcustom-shape-toggle-all"
-          role="button"
-          accessibilityLabel={allShaped() ? "全独立" : "全连接"}
-          onPress={() => props.onSetAll(!allShaped())}
-          class="px-[8px] py-[2px]"
-          style={{ borderRadius: 8 }}
-        >
-          <Text
-            class="text-[11px] font-bold"
-            style={{ color: palette().primary }}
-          >
-            {allShaped() ? "全独立" : "全连接"}
-          </Text>
-        </View>
-      </View>
 
-      <View class="w-full flex-row flex-wrap items-center" style={{ gap: 6 }}>
-        {nonSlotItems().map(({ rule, meta }) => (
-          <View
-            testID={`topcustom-shape-${meta.id}`}
-            role="button"
-            accessibilityLabel={`${meta.label} 连接形状`}
-            onPress={() => props.onToggleShape(meta.id, !rule.shaped)}
-            class="px-[10px] py-[5px]"
-            style={{
-              borderRadius: rule.shaped ? 10 : 999,
-              backgroundColor: rule.shaped
-                ? palette().secondaryContainer
-                : palette().surfaceContainerHigh,
-              borderWidth: 1,
-              borderColor: rule.shaped
-                ? palette().primary
-                : palette().outlineVariant,
-            }}
-          >
-            <Text
-              class="text-[11px] font-semibold"
-              style={{
-                color: rule.shaped
-                  ? palette().onSecondaryContainer
-                  : palette().onSurfaceVariant,
-              }}
-            >
-              {meta.label}
-            </Text>
-          </View>
-        ))}
+        <View class="w-full flex-row flex-wrap items-center" style={{ gap: 6 }}>
+          {nonSlotItems().map(({ rule, meta }) => (
+            <Chip
+              testID={`topcustom-shape-${meta.id}`}
+              variant="filter"
+              label={meta.label}
+              selected={rule.shaped}
+              onPress={() => props.onToggleShape(meta.id, !rule.shaped)}
+            />
+          ))}
+        </View>
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -243,20 +198,18 @@ function ActionRuleListEditor(props: {
 }) {
   const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
   const byId = () => new Map(props.metas.map((m) => [m.id, m]));
+  const available = () => toAvailable(props.metas);
 
-  const updateRule = (idx: number, patch: Partial<PtiloHeaderItemRule>) => {
-    const next = props.rules().map((r, i) => (i === idx ? { ...r, ...patch } : { ...r }));
-    props.onChangeRules(next);
+  const updateRulePlacement = (id: string, placement: PtiloHeaderItemPlacement) => {
+    props.onChangeRules(
+      setTopBarRulePlacement(props.rules(), id, placement, available()),
+    );
   };
 
   const moveRule = (idx: number, delta: number) => {
-    const list = props.rules().map((r) => ({ ...r }));
     const target = idx + delta;
-    if (target < 0 || target >= list.length) return;
-    const tmp = list[idx];
-    list[idx] = list[target];
-    list[target] = tmp;
-    props.onChangeRules(list);
+    if (target < 0 || target >= props.rules().length) return;
+    props.onChangeRules(moveTopBarRule(props.rules(), idx, target));
   };
 
   return (
@@ -268,95 +221,63 @@ function ActionRuleListEditor(props: {
         const placements: PtiloHeaderItemPlacement[] = isSlot
           ? ["visible", "hidden"]
           : ["visible", "overflow", "hidden"];
+        const isFirst = idx === 0;
+        const isLast = idx === props.rules().length - 1;
 
         return (
-          <View
-            class="w-full flex-row items-center justify-between px-[12px] py-[8px]"
-            style={{
-              borderRadius: 14,
-              backgroundColor: palette().surfaceContainer,
-              borderWidth: 1,
-              borderColor: palette().outlineVariant,
-              gap: 8,
-            }}
+          <Card
+            variant="outlined"
+            radius={14}
+            containerColor="surfaceContainer"
+            class="w-full"
           >
-            <View class="flex-row items-center" style={{ gap: 6 }}>
-              <View class="flex-row items-center" style={{ gap: 2 }}>
-                <View
-                  role="button"
-                  accessibilityLabel={`上移 ${label}`}
-                  onPress={() => moveRule(idx, -1)}
-                  class="px-[6px] py-[2px]"
-                  style={{
-                    borderRadius: 6,
-                    backgroundColor: palette().surfaceContainerHigh,
-                  }}
-                >
-                  <Text
-                    class="text-[11px] font-bold"
-                    style={{ color: palette().onSurfaceVariant }}
+            <View
+              class="w-full flex-row flex-wrap items-center justify-between px-[12px] py-[8px]"
+              style={{ gap: 8 }}
+            >
+              <View class="flex-row items-center" style={{ gap: 6 }}>
+                <View class="flex-row items-center" style={{ gap: 2 }}>
+                  <IconButton
+                    accessibilityLabel={`上移 ${label}`}
+                    variant="tonal"
+                    size="extraSmall"
+                    shape="square"
+                    disabled={isFirst}
+                    onPress={() => moveRule(idx, -1)}
                   >
-                    {"↑"}
-                  </Text>
-                </View>
-                <View
-                  role="button"
-                  accessibilityLabel={`下移 ${label}`}
-                  onPress={() => moveRule(idx, 1)}
-                  class="px-[6px] py-[2px]"
-                  style={{
-                    borderRadius: 6,
-                    backgroundColor: palette().surfaceContainerHigh,
-                  }}
-                >
-                  <Text
-                    class="text-[11px] font-bold"
-                    style={{ color: palette().onSurfaceVariant }}
+                    <Icon source={ARROW_UPWARD} size={14} color={palette().onSurfaceVariant} />
+                  </IconButton>
+                  <IconButton
+                    accessibilityLabel={`下移 ${label}`}
+                    variant="tonal"
+                    size="extraSmall"
+                    shape="square"
+                    disabled={isLast}
+                    onPress={() => moveRule(idx, 1)}
                   >
-                    {"↓"}
-                  </Text>
+                    <Icon source={ARROW_DOWNWARD} size={14} color={palette().onSurfaceVariant} />
+                  </IconButton>
                 </View>
+                <Text
+                  class="text-[12px] font-semibold"
+                  style={{ color: palette().onSurface }}
+                >
+                  {label}
+                </Text>
               </View>
-              <Text
-                class="text-[12px] font-semibold"
-                style={{ color: palette().onSurface }}
-              >
-                {label}
-              </Text>
-            </View>
 
-            <View class="flex-row items-center" style={{ gap: 4 }}>
-              {placements.map((p) => {
-                const active = rule.placement === p;
-                return (
-                  <View
+              <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                {placements.map((p) => (
+                  <ButtonGroupItem
                     testID={`topcustom-rule-${rule.id}-${p}`}
-                    role="button"
-                    accessibilityLabel={`${label} ${PTILO_HEADER_ITEM_PLACEMENT_LABELS[p]}`}
-                    onPress={() => updateRule(idx, { placement: p })}
-                    class="px-[8px] py-[4px]"
-                    style={{
-                      borderRadius: 999,
-                      backgroundColor: active
-                        ? palette().secondaryContainer
-                        : palette().surfaceContainerHigh,
-                    }}
-                  >
-                    <Text
-                      class="text-[11px] font-semibold"
-                      style={{
-                        color: active
-                          ? palette().onSecondaryContainer
-                          : palette().onSurfaceVariant,
-                      }}
-                    >
-                      {PTILO_HEADER_ITEM_PLACEMENT_LABELS[p]}
-                    </Text>
-                  </View>
-                );
-              })}
+                    label={PTILO_HEADER_ITEM_PLACEMENT_LABELS[p]}
+                    selected={rule.placement === p}
+                    onPress={() => updateRulePlacement(rule.id, p)}
+                  />
+                ))}
+              </ButtonGroup>
             </View>
-          </View>
+          </Card>
         );
       })}
     </View>
@@ -460,429 +381,300 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
   ];
 
   return (
-    <View
-      class="w-full px-[16px] py-[14px]"
-      style={{
-        borderRadius: 22,
-        backgroundColor: palette().surfaceLow,
-        borderWidth: 1,
-        borderColor: palette().outlineVariant,
-        gap: 10,
-      }}
+    <Card
+      variant="outlined"
+      radius={22}
+      containerColor="surfaceContainerLow"
+      class="w-full"
     >
-      {/* Header + Scope Switcher */}
-      <View class="w-full flex-row items-center justify-between">
-        <Text
-          class="text-[16px] font-bold"
-          style={{ color: palette().onSurface }}
-        >
-          顶部功能区
-        </Text>
-        <View class="flex-row items-center" style={{ gap: 2 }}>
-          <View
-            testID="topcustom-scope-page"
-            role="button"
-            accessibilityLabel={`当前页 ${pageTitle()}`}
-            onPress={() => scope.set("currentPage")}
-            class="px-[10px] py-[5px]"
-            style={{
-              borderTopLeftRadius: 15,
-              borderBottomLeftRadius: 15,
-              borderTopRightRadius: 6,
-              borderBottomRightRadius: 6,
-              backgroundColor:
-                scope() === "currentPage"
-                  ? palette().secondaryContainer
-                  : palette().surfaceContainerHigh,
-            }}
-          >
-            <Text
-              class="text-[12px] font-semibold"
-              style={{
-                color:
-                  scope() === "currentPage"
-                    ? palette().onSecondaryContainer
-                    : palette().onSurfaceVariant,
-              }}
-            >
-              {pageTitle()}
-            </Text>
-          </View>
-          <View
-            testID="topcustom-scope-global"
-            role="button"
-            accessibilityLabel="全局默认"
-            onPress={() => scope.set("globalDefault")}
-            class="px-[10px] py-[5px]"
-            style={{
-              borderTopLeftRadius: 6,
-              borderBottomLeftRadius: 6,
-              borderTopRightRadius: 15,
-              borderBottomRightRadius: 15,
-              backgroundColor:
-                scope() === "globalDefault"
-                  ? palette().secondaryContainer
-                  : palette().surfaceContainerHigh,
-            }}
-          >
-            <Text
-              class="text-[12px] font-semibold"
-              style={{
-                color:
-                  scope() === "globalDefault"
-                    ? palette().onSecondaryContainer
-                    : palette().onSurfaceVariant,
-              }}
-            >
-              全局
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Override Status Strip */}
-      {scope() === "currentPage" ? (
-        <View
-          class="w-full px-[10px] py-[5px]"
-          style={{
-            borderRadius: 10,
-            backgroundColor: isOverridden()
-              ? palette().secondaryContainer
-              : palette().surfaceContainerHigh,
-          }}
-        >
+      <View class="w-full px-[16px] py-[14px]" style={{ gap: 10 }}>
+        {/* Header + Scope Switcher */}
+        <View class="w-full flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
           <Text
-            class="text-[11px] font-semibold"
+            class="text-[16px] font-bold"
+            style={{ color: palette().onSurface }}
+          >
+            顶部功能区
+          </Text>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+            <ButtonGroupItem
+              testID="topcustom-scope-page"
+              label={pageTitle()}
+              selected={scope() === "currentPage"}
+              onPress={() => scope.set("currentPage")}
+            />
+            <ButtonGroupItem
+              testID="topcustom-scope-global"
+              label="全局"
+              selected={scope() === "globalDefault"}
+              onPress={() => scope.set("globalDefault")}
+            />
+          </ButtonGroup>
+        </View>
+
+        {/* Override Status Strip */}
+        {scope() === "currentPage" ? (
+          <View
+            class="w-full px-[10px] py-[5px]"
             style={{
-              color: isOverridden()
-                ? palette().onSecondaryContainer
-                : palette().onSurfaceVariant,
+              borderRadius: 10,
+              backgroundColor: isOverridden()
+                ? palette().secondaryContainer
+                : palette().surfaceContainerHigh,
             }}
           >
-            {isOverridden()
-              ? `「${pageTitle()}」已独立覆盖`
-              : "继承全局默认，修改即自动独立覆盖"}
-          </Text>
-        </View>
-      ) : null}
+            <Text
+              class="text-[11px] font-semibold"
+              style={{
+                color: isOverridden()
+                  ? palette().onSecondaryContainer
+                  : palette().onSurfaceVariant,
+              }}
+            >
+              {isOverridden()
+                ? `「${pageTitle()}」已独立覆盖`
+                : "继承全局默认，修改即自动独立覆盖"}
+            </Text>
+          </View>
+        ) : null}
 
-      {/* Live Preview Card */}
-      <View
-        class="w-full px-[10px] py-[8px]"
-        style={{
-          borderRadius: 16,
-          backgroundColor: palette().surface,
-          borderWidth: 1,
-          borderColor: palette().outlineVariant,
-          gap: 6,
-        }}
-      >
-        <Text
-          class="text-[11px] font-semibold"
-          style={{ color: palette().primary }}
+        {/* Live Preview Card */}
+        <Card
+          variant="outlined"
+          radius={16}
+          containerColor="surface"
+          class="w-full"
         >
-          实时预览（可点击切换）
-        </Text>
-        <PtiloTopBar
-          title={() => pageTitle()}
-          badgeIcon={() => "sparkle"}
-          badgeFamily={() => "blue"}
-          isDark={props.isDark}
-          themeMode={mode}
-          tabs={props.sampleTabs}
-          selectedTab={previewTab}
-          onSelectTab={(v) => previewTab.set(v)}
-          actions={previewActions()}
-          zoneConfig={activeConfig}
-          bubblePlacement={draftBubble}
-          bubbleBadgeText={() => "+1"}
-          layout={props.previewLayout}
-          overflowOpen={previewOverflowOpen}
-          onToggleOverflow={() => previewOverflowOpen.set(!previewOverflowOpen())}
-        />
-      </View>
+          <View class="w-full px-[10px] py-[8px]" style={{ gap: 6 }}>
+            <Text
+              class="text-[11px] font-semibold"
+              style={{ color: palette().primary }}
+            >
+              实时预览（可点击切换）
+            </Text>
+            <PtiloTopBar
+              title={() => pageTitle()}
+              badgeIcon={() => "sparkle"}
+              badgeFamily={() => "blue"}
+              isDark={props.isDark}
+              themeMode={mode}
+              tabs={props.sampleTabs}
+              selectedTab={previewTab}
+              onSelectTab={(v) => previewTab.set(v)}
+              actions={previewActions()}
+              zoneConfig={activeConfig}
+              bubblePlacement={draftBubble}
+              bubbleBadgeText={() => "+1"}
+              layout={props.previewLayout}
+              overflowOpen={previewOverflowOpen}
+              onToggleOverflow={() =>
+                previewOverflowOpen.set(!previewOverflowOpen())
+              }
+            />
+          </View>
+        </Card>
 
-      {/* Section Switcher */}
-      <View class="flex-row items-center" style={{ gap: 4 }}>
-        {availableSections.map((s) => {
-          const active = section() === s.id;
-          return (
-            <View
+        {/* Section Switcher */}
+        <ButtonGroup variant="connected" size="extraSmall" spacing={4}>
+          {availableSections.map((s) => (
+            <ButtonGroupItem
               testID={`topcustom-section-${s.id}`}
-              role="button"
-              accessibilityLabel={s.label}
+              label={s.label}
+              selected={section() === s.id}
               onPress={() => section.set(s.id)}
-              class="px-[12px] py-[6px]"
-              style={{
-                borderRadius: 999,
-                backgroundColor: active
-                  ? palette().secondaryContainer
-                  : palette().surfaceContainerHigh,
-              }}
-            >
-              <Text
-                class="text-[12px] font-semibold"
-                style={{
-                  color: active
-                    ? palette().onSecondaryContainer
-                    : palette().onSurfaceVariant,
-                }}
-              >
-                {s.label}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-
-      {/* Section Content */}
-      {section() === "layout" ? (
-        <View
-          class="w-full px-[12px] py-[10px]"
-          style={{
-            borderRadius: 16,
-            backgroundColor: palette().surfaceContainer,
-            gap: 10,
-          }}
-        >
-          <View class="flex-row flex-wrap items-center" style={{ gap: 8 }}>
-            <CompactToggleTag
-              testID="topcustom-toggle-search"
-              label="顶栏嵌入搜索框"
-              selected={() => activeConfig().showSearchBox}
-              onPress={() =>
-                updateActiveConfig((c) => ({
-                  ...c,
-                  showSearchBox: !c.showSearchBox,
-                }))
-              }
-              isDark={props.isDark}
-              themeMode={mode}
             />
-            <CompactToggleTag
-              testID="topcustom-toggle-merge"
-              label="合并为单行"
-              selected={() => activeConfig().mergeHeaderRows}
-              onPress={() =>
-                updateActiveConfig((c) => ({
-                  ...c,
-                  mergeHeaderRows: !c.mergeHeaderRows,
-                }))
-              }
-              isDark={props.isDark}
-              themeMode={mode}
-            />
-          </View>
+          ))}
+        </ButtonGroup>
 
-          <View class="flex-row items-center justify-between">
-            <Text
-              class="text-[12px] font-bold"
-              style={{ color: palette().onSurface }}
-            >
-              气泡摆位
-            </Text>
-            <View class="flex-row items-center" style={{ gap: 4 }}>
-              {bubbleModes.map((bm) => (
-                <View
-                  testID={`topcustom-bubble-${bm}`}
-                  role="button"
-                  accessibilityLabel={`气泡 ${PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS[bm]}`}
-                  onPress={() => notifyDraft(draft(), bm)}
-                  class="px-[9px] py-[4px]"
-                  style={{
-                    borderRadius: 999,
-                    backgroundColor:
-                      draftBubble() === bm
-                        ? palette().secondaryContainer
-                        : palette().surfaceContainerHigh,
-                  }}
-                >
-                  <Text
-                    class="text-[11px] font-semibold"
-                    style={{
-                      color:
-                        draftBubble() === bm
-                          ? palette().onSecondaryContainer
-                          : palette().onSurfaceVariant,
-                    }}
-                  >
-                    {PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS[bm]}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          <View class="flex-row items-center justify-between">
-            <Text
-              class="text-[12px] font-bold"
-              style={{ color: palette().onSurface }}
-            >
-              Tab 样式
-            </Text>
-            <View class="flex-row items-center" style={{ gap: 4 }}>
-              {tabModes.map((tm) => (
-                <View
-                  testID={`topcustom-tabmode-${tm}`}
-                  role="button"
-                  accessibilityLabel={`Tab ${PTILO_TOP_BAR_TAB_MODE_LABELS[tm]}`}
+        {/* Section Content */}
+        {section() === "layout" ? (
+          <Card
+            variant="filled"
+            radius={16}
+            containerColor="surfaceContainer"
+            class="w-full"
+          >
+            <View class="w-full px-[12px] py-[10px]" style={{ gap: 10 }}>
+              <View class="flex-row flex-wrap items-center" style={{ gap: 8 }}>
+                <CompactToggleTag
+                  testID="topcustom-toggle-search"
+                  label="顶栏嵌入搜索框"
+                  selected={() => activeConfig().showSearchBox}
                   onPress={() =>
-                    updateActiveConfig((c) => ({ ...c, tabDisplayMode: tm }))
+                    updateActiveConfig((c) => ({
+                      ...c,
+                      showSearchBox: !c.showSearchBox,
+                    }))
                   }
-                  class="px-[9px] py-[4px]"
-                  style={{
-                    borderRadius: 999,
-                    backgroundColor:
-                      activeConfig().tabDisplayMode === tm
-                        ? palette().secondaryContainer
-                        : palette().surfaceContainerHigh,
-                  }}
+                />
+                <CompactToggleTag
+                  testID="topcustom-toggle-merge"
+                  label="合并为单行"
+                  selected={() => activeConfig().mergeHeaderRows}
+                  onPress={() =>
+                    updateActiveConfig((c) => ({
+                      ...c,
+                      mergeHeaderRows: !c.mergeHeaderRows,
+                    }))
+                  }
+                />
+              </View>
+
+              <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
+                <Text
+                  class="text-[12px] font-bold"
+                  style={{ color: palette().onSurface }}
                 >
-                  <Text
-                    class="text-[11px] font-semibold"
-                    style={{
-                      color:
-                        activeConfig().tabDisplayMode === tm
-                          ? palette().onSecondaryContainer
-                          : palette().onSurfaceVariant,
-                    }}
-                  >
-                    {PTILO_TOP_BAR_TAB_MODE_LABELS[tm]}
-                  </Text>
-                </View>
-              ))}
+                  气泡摆位
+                </Text>
+                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                  {bubbleModes.map((bm) => (
+                    <ButtonGroupItem
+                      testID={`topcustom-bubble-${bm}`}
+                      label={PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS[bm]}
+                      selected={draftBubble() === bm}
+                      onPress={() => notifyDraft(draft(), bm)}
+                    />
+                  ))}
+                </ButtonGroup>
+              </View>
+
+              <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
+                <Text
+                  class="text-[12px] font-bold"
+                  style={{ color: palette().onSurface }}
+                >
+                  Tab 样式
+                </Text>
+                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                  {tabModes.map((tm) => (
+                    <ButtonGroupItem
+                      testID={`topcustom-tabmode-${tm}`}
+                      label={PTILO_TOP_BAR_TAB_MODE_LABELS[tm]}
+                      selected={activeConfig().tabDisplayMode === tm}
+                      onPress={() =>
+                        updateActiveConfig((c) => ({ ...c, tabDisplayMode: tm }))
+                      }
+                    />
+                  ))}
+                </ButtonGroup>
+              </View>
             </View>
-          </View>
-        </View>
-      ) : null}
+          </Card>
+        ) : null}
 
-      {section() === "topBar" ? (
-        <View class="w-full" style={{ gap: 8 }}>
-          <PtiloTopBarShapeToggleStrip
-            metas={props.topBarActionMetas}
-            rules={normalizedTopRules}
-            onToggleShape={(id, shaped) =>
-              updateActiveConfig((c) => ({
-                ...c,
-                topBarActions: normalizedTopRules().map((r) =>
-                  r.id === id ? { ...r, shaped } : r,
-                ),
-              }))
-            }
-            onSetAll={(shaped) =>
-              updateActiveConfig((c) => ({
-                ...c,
-                topBarActions: normalizedTopRules().map((r) => ({ ...r, shaped })),
-              }))
-            }
-            isDark={props.isDark}
-            themeMode={mode}
-          />
-          <ActionRuleListEditor
-            metas={props.topBarActionMetas}
-            rules={normalizedTopRules}
-            onChangeRules={(next) =>
-              updateActiveConfig((c) => ({ ...c, topBarActions: next }))
-            }
-            isDark={props.isDark}
-            themeMode={mode}
-          />
-        </View>
-      ) : null}
-
-      {section() === "pageActions" && hasPageActions ? (
-        <View class="w-full" style={{ gap: 8 }}>
-          <PtiloTopBarShapeToggleStrip
-            metas={props.pageActionMetas!}
-            rules={normalizedPageRules}
-            onToggleShape={(id, shaped) =>
-              updateActiveConfig((c) => ({
-                ...c,
-                pageActions: normalizedPageRules().map((r) =>
-                  r.id === id ? { ...r, shaped } : r,
-                ),
-              }))
-            }
-            onSetAll={(shaped) =>
-              updateActiveConfig((c) => ({
-                ...c,
-                pageActions: normalizedPageRules().map((r) => ({ ...r, shaped })),
-              }))
-            }
-            isDark={props.isDark}
-            themeMode={mode}
-          />
-          <ActionRuleListEditor
-            metas={props.pageActionMetas!}
-            rules={normalizedPageRules}
-            onChangeRules={(next) =>
-              updateActiveConfig((c) => ({ ...c, pageActions: next }))
-            }
-            isDark={props.isDark}
-            themeMode={mode}
-          />
-        </View>
-      ) : null}
-
-      {/* Footer Actions */}
-      <View class="w-full flex-row items-center justify-between pt-[4px]">
-        <View
-          testID="topcustom-reset"
-          role="button"
-          accessibilityLabel={scope() === "globalDefault" ? "重置全局" : "跟随默认"}
-          onPress={handleReset}
-          class="px-[10px] py-[6px]"
-          style={{ borderRadius: 10 }}
-        >
-          <Text
-            class="text-[12px] font-semibold"
-            style={{ color: palette().primary }}
-          >
-            {scope() === "globalDefault" ? "重置全局" : "跟随默认"}
-          </Text>
-        </View>
-        <View class="flex-row items-center" style={{ gap: 8 }}>
-          {props.onCancel ? (
-            <View
-              testID="topcustom-cancel"
-              role="button"
-              accessibilityLabel="取消"
-              onPress={props.onCancel}
-              class="px-[12px] py-[7px]"
-              style={{
-                borderRadius: 999,
-                backgroundColor: palette().surfaceContainerHigh,
+        {section() === "topBar" ? (
+          <View class="w-full" style={{ gap: 8 }}>
+            <PtiloTopBarShapeToggleStrip
+              metas={props.topBarActionMetas}
+              rules={normalizedTopRules}
+              onToggleShape={(id, shaped) =>
+                updateActiveConfig((c) => ({
+                  ...c,
+                  topBarActions: normalizedTopRules().map((r) =>
+                    r.id === id ? { ...r, shaped } : r,
+                  ),
+                }))
+              }
+              onSetAll={(shaped) => {
+                const slotIds = new Set(
+                  props.topBarActionMetas
+                    .filter((m) => m.isSlotPlaceholder)
+                    .map((m) => m.id),
+                );
+                updateActiveConfig((c) => ({
+                  ...c,
+                  topBarActions: normalizedTopRules().map((r) =>
+                    slotIds.has(r.id) ? r : { ...r, shaped },
+                  ),
+                }));
               }}
-            >
-              <Text
-                class="text-[12px] font-semibold"
-                style={{ color: palette().onSurface }}
-              >
-                取消
-              </Text>
-            </View>
-          ) : null}
-          <View
-            testID="topcustom-save"
-            role="button"
-            accessibilityLabel="保存应用"
-            onPress={handleSave}
-            class="px-[14px] py-[7px]"
-            style={{
-              borderRadius: 999,
-              backgroundColor: palette().primary,
-            }}
-          >
-            <Text
-              class="text-[12px] font-bold"
-              style={{ color: palette().onPrimary }}
-            >
-              保存应用
-            </Text>
+              isDark={props.isDark}
+              themeMode={mode}
+            />
+            <ActionRuleListEditor
+              metas={props.topBarActionMetas}
+              rules={normalizedTopRules}
+              onChangeRules={(next) =>
+                updateActiveConfig((c) => ({ ...c, topBarActions: next }))
+              }
+              isDark={props.isDark}
+              themeMode={mode}
+            />
+          </View>
+        ) : null}
+
+        {section() === "pageActions" && hasPageActions ? (
+          <View class="w-full" style={{ gap: 8 }}>
+            <PtiloTopBarShapeToggleStrip
+              metas={props.pageActionMetas!}
+              rules={normalizedPageRules}
+              onToggleShape={(id, shaped) =>
+                updateActiveConfig((c) => ({
+                  ...c,
+                  pageActions: normalizedPageRules().map((r) =>
+                    r.id === id ? { ...r, shaped } : r,
+                  ),
+                }))
+              }
+              onSetAll={(shaped) => {
+                const slotIds = new Set(
+                  (props.pageActionMetas ?? [])
+                    .filter((m) => m.isSlotPlaceholder)
+                    .map((m) => m.id),
+                );
+                updateActiveConfig((c) => ({
+                  ...c,
+                  pageActions: normalizedPageRules().map((r) =>
+                    slotIds.has(r.id) ? r : { ...r, shaped },
+                  ),
+                }));
+              }}
+              isDark={props.isDark}
+              themeMode={mode}
+            />
+            <ActionRuleListEditor
+              metas={props.pageActionMetas!}
+              rules={normalizedPageRules}
+              onChangeRules={(next) =>
+                updateActiveConfig((c) => ({ ...c, pageActions: next }))
+              }
+              isDark={props.isDark}
+              themeMode={mode}
+            />
+          </View>
+        ) : null}
+
+        {/* Footer Actions */}
+        <View class="w-full flex-row items-center justify-between pt-[4px]">
+          <Button
+            testID="topcustom-reset"
+            variant="text"
+            size="small"
+            label={scope() === "globalDefault" ? "重置全局" : "跟随默认"}
+            onPress={handleReset}
+          />
+          <View class="flex-row items-center" style={{ gap: 8 }}>
+            {props.onCancel ? (
+              <Button
+                testID="topcustom-cancel"
+                variant="tonal"
+                size="small"
+                label="取消"
+                onPress={props.onCancel}
+              />
+            ) : null}
+            <Button
+              testID="topcustom-save"
+              variant="filled"
+              size="small"
+              label="保存应用"
+              onPress={handleSave}
+            />
           </View>
         </View>
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -928,75 +720,64 @@ export function PtiloVirtualTopBarSettingsPanel(
         }}
       />
 
-      <View
-        class="w-full px-[14px] py-[10px]"
-        style={{
-          borderRadius: 18,
-          backgroundColor: palette().surfaceContainer,
-          gap: 6,
-        }}
+      <Card
+        variant="filled"
+        radius={18}
+        containerColor="surfaceContainer"
+        class="w-full"
       >
-        <Text
-          class="text-[13px] font-bold"
-          style={{ color: palette().primary }}
-        >
-          各页面独立覆盖状态
-        </Text>
-        {PTILO_TOP_BAR_PAGE_IDS.slice(0, 8).map((pageId) => {
-          const overridden = () => hasTopBarPageOverride(props.customization(), pageId);
-          return (
-            <View
-              class="w-full flex-row items-center justify-between py-[4px]"
-              style={{
-                borderBottomWidth: 1,
-                borderColor: palette().outlineVariant,
-              }}
-            >
-              <View>
-                <Text
-                  class="text-[12px] font-semibold"
-                  style={{ color: palette().onSurface }}
-                >
-                  {labelOfPtiloTopBarPage(pageId)}
-                </Text>
-                <Text
-                  class="text-[10px]"
-                  style={{
-                    color: overridden()
-                      ? palette().primary
-                      : palette().onSurfaceVariant,
-                  }}
-                >
-                  {overridden() ? "已启用独立覆盖" : "跟随全局默认"}
-                </Text>
-              </View>
-              {overridden() ? (
-                <View
-                  role="button"
-                  accessibilityLabel={`恢复跟随默认 ${labelOfPtiloTopBarPage(pageId)}`}
-                  onPress={() =>
-                    props.onUpdateCustomization(
-                      clearTopBarPageOverride(props.customization(), pageId),
-                    )
-                  }
-                  class="px-[8px] py-[4px]"
-                  style={{
-                    borderRadius: 8,
-                    backgroundColor: palette().secondaryContainer,
-                  }}
-                >
-                  <Text
-                    class="text-[11px] font-semibold"
-                    style={{ color: palette().onSecondaryContainer }}
-                  >
-                    恢复跟随默认
-                  </Text>
+        <View class="w-full px-[14px] py-[10px]" style={{ gap: 6 }}>
+          <Text
+            class="text-[13px] font-bold"
+            style={{ color: palette().primary }}
+          >
+            各页面独立覆盖状态
+          </Text>
+          {PTILO_TOP_BAR_PAGE_IDS.slice(0, 8).map((pageId, idx) => {
+            const overridden = () =>
+              hasTopBarPageOverride(props.customization(), pageId);
+            return (
+              <View class="w-full">
+                <View class="w-full flex-row items-center justify-between py-[4px]">
+                  <View>
+                    <Text
+                      class="text-[12px] font-semibold"
+                      style={{ color: palette().onSurface }}
+                    >
+                      {labelOfPtiloTopBarPage(pageId)}
+                    </Text>
+                    <Text
+                      class="text-[10px]"
+                      style={{
+                        color: overridden()
+                          ? palette().primary
+                          : palette().onSurfaceVariant,
+                      }}
+                    >
+                      {overridden() ? "已启用独立覆盖" : "跟随全局默认"}
+                    </Text>
+                  </View>
+                  {overridden() ? (
+                    <Button
+                      variant="tonal"
+                      size="extraSmall"
+                      label="恢复跟随默认"
+                      onPress={() =>
+                        props.onUpdateCustomization(
+                          clearTopBarPageOverride(props.customization(), pageId),
+                        )
+                      }
+                    />
+                  ) : null}
                 </View>
-              ) : null}
-            </View>
-          );
-        })}
-      </View>
+                {idx < 7 ? (
+                  <Divider orientation="horizontal" inset="fullWidth" />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </Card>
     </View>
   );
 }

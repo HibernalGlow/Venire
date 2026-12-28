@@ -222,9 +222,166 @@ export function clearTopBarPageOverride(
   };
 }
 
+export function parseTopBarTabMode(
+  raw: unknown,
+  fallback: PtiloTopBarTabMode = "compact",
+): PtiloTopBarTabMode {
+  if (raw === "expanded" || raw === "compact" || raw === "selectedOnly") {
+    return raw;
+  }
+  return fallback;
+}
+
+export function parseHeaderItemPlacement(
+  raw: unknown,
+  fallback: PtiloHeaderItemPlacement = "visible",
+): PtiloHeaderItemPlacement {
+  if (raw === "visible" || raw === "overflow" || raw === "hidden") {
+    return raw;
+  }
+  return fallback;
+}
+
+function sanitizeTopBarRule(raw: unknown): PtiloHeaderItemRule | null {
+  if (!raw || typeof raw !== "object") return null;
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.id !== "string" || rec.id.trim().length === 0) return null;
+  return {
+    id: rec.id,
+    placement: parseHeaderItemPlacement(rec.placement, "visible"),
+    shaped: rec.shaped === true,
+  };
+}
+
+function sanitizeTopBarRuleList(
+  raw: unknown,
+  fallback: readonly PtiloHeaderItemRule[],
+): readonly PtiloHeaderItemRule[] {
+  if (!Array.isArray(raw)) return fallback.map((r) => ({ ...r }));
+  const seen = new Set<string>();
+  const out: PtiloHeaderItemRule[] = [];
+  for (const entry of raw) {
+    const rule = sanitizeTopBarRule(entry);
+    if (!rule || seen.has(rule.id)) continue;
+    seen.add(rule.id);
+    out.push(rule);
+  }
+  return out;
+}
+
+export function sanitizeTopBarZoneConfig(
+  raw: unknown,
+  fallback: PtiloTopBarZoneConfig = DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
+): PtiloTopBarZoneConfig {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      ...fallback,
+      topBarActions: fallback.topBarActions.map((r) => ({ ...r })),
+      pageActions: fallback.pageActions.map((r) => ({ ...r })),
+    };
+  }
+  const rec = raw as Record<string, unknown>;
+  return {
+    showSearchBox:
+      typeof rec.showSearchBox === "boolean"
+        ? rec.showSearchBox
+        : fallback.showSearchBox,
+    mergeHeaderRows:
+      typeof rec.mergeHeaderRows === "boolean"
+        ? rec.mergeHeaderRows
+        : fallback.mergeHeaderRows,
+    tabDisplayMode: parseTopBarTabMode(
+      rec.tabDisplayMode,
+      fallback.tabDisplayMode,
+    ),
+    topBarActions: sanitizeTopBarRuleList(
+      rec.topBarActions,
+      fallback.topBarActions,
+    ),
+    pageActions: sanitizeTopBarRuleList(rec.pageActions, fallback.pageActions),
+  };
+}
+
+export function sanitizeTopBarCustomization(
+  raw: unknown,
+): PtiloTopBarCustomization {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return EMPTY_PTILO_TOP_BAR_CUSTOMIZATION;
+  }
+  const rec = raw as Record<string, unknown>;
+  const defaultConfig = sanitizeTopBarZoneConfig(
+    rec.default,
+    DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
+  );
+  const pageOverrides: Record<string, PtiloTopBarZoneConfig> = {};
+  if (rec.pages && typeof rec.pages === "object" && !Array.isArray(rec.pages)) {
+    for (const [pageId, zoneRaw] of Object.entries(
+      rec.pages as Record<string, unknown>,
+    )) {
+      if (
+        pageId.trim().length === 0 ||
+        !zoneRaw ||
+        typeof zoneRaw !== "object" ||
+        Array.isArray(zoneRaw)
+      ) {
+        continue;
+      }
+      pageOverrides[pageId] = sanitizeTopBarZoneConfig(zoneRaw, defaultConfig);
+    }
+  }
+  return { defaultConfig, pageOverrides };
+}
+
+/**
+ * Reorder a rule list safely without mutating the input array.
+ * Returns a cloned array unchanged if indices are invalid, out of range, or equal.
+ */
+export function moveTopBarRule(
+  rules: readonly PtiloHeaderItemRule[],
+  fromIndex: number,
+  toIndex: number,
+): PtiloHeaderItemRule[] {
+  const list = rules.map((r) => ({ ...r }));
+  if (
+    !Number.isInteger(fromIndex) ||
+    !Number.isInteger(toIndex) ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= list.length ||
+    toIndex >= list.length ||
+    fromIndex === toIndex
+  ) {
+    return list;
+  }
+  const [moved] = list.splice(fromIndex, 1);
+  list.splice(toIndex, 0, moved);
+  return list;
+}
+
+/**
+ * Update a rule's placement while enforcing the `isSlotPlaceholder` invariant:
+ * slot placeholders allow `visible` / `hidden` and clamp `overflow` back to `visible`.
+ */
+export function setTopBarRulePlacement(
+  rules: readonly PtiloHeaderItemRule[],
+  id: string,
+  placement: PtiloHeaderItemPlacement,
+  available: readonly PtiloAvailableActionDescriptor[],
+): PtiloHeaderItemRule[] {
+  const isSlot = available.some((a) => a.id === id && a.isSlotPlaceholder);
+  const safePlacement = parseHeaderItemPlacement(placement, "visible");
+  const nextPlacement: PtiloHeaderItemPlacement =
+    isSlot && safePlacement === "overflow" ? "visible" : safePlacement;
+
+  return rules.map((r) =>
+    r.id === id ? { ...r, placement: nextPlacement } : { ...r },
+  );
+}
+
 /**
  * Align configured rules with the actions actually available on the current page.
- * Preserves user ordering, drops stale IDs, and appends newly available actions.
+ * Preserves user ordering, drops stale IDs, sanitizes invalid placements,
+ * and appends newly available actions.
  */
 export function normalizeTopBarRules(
   configured: readonly PtiloHeaderItemRule[],
@@ -234,16 +391,20 @@ export function normalizeTopBarRules(
   for (const r of configured) {
     if (!byId.has(r.id)) byId.set(r.id, r);
   }
-  const validIds = new Set(available.map((a) => a.id));
+  const availById = new Map(available.map((a) => [a.id, a]));
   const result: PtiloHeaderItemRule[] = [];
   const seen = new Set<string>();
 
   for (const rule of configured) {
-    if (validIds.has(rule.id) && !seen.has(rule.id)) {
+    const desc = availById.get(rule.id);
+    if (desc && !seen.has(rule.id)) {
       seen.add(rule.id);
       result.push({
         id: rule.id,
-        placement: rule.placement,
+        placement: parseHeaderItemPlacement(
+          rule.placement,
+          desc.defaultPlacement,
+        ),
         shaped: Boolean(rule.shaped),
       });
     }
@@ -254,7 +415,9 @@ export function normalizeTopBarRules(
       const prev = byId.get(item.id);
       result.push({
         id: item.id,
-        placement: prev ? prev.placement : item.defaultPlacement,
+        placement: prev
+          ? parseHeaderItemPlacement(prev.placement, item.defaultPlacement)
+          : item.defaultPlacement,
         shaped: Boolean(prev?.shaped),
       });
     }
@@ -276,12 +439,13 @@ export function partitionTopBarRules(
   const hidden: PtiloHeaderItemRule[] = [];
 
   for (const r of rules) {
-    if (r.placement === "hidden") {
-      hidden.push(r);
-    } else if (r.placement === "overflow" && !slotIds.has(r.id)) {
-      overflow.push(r);
+    const safePlacement = parseHeaderItemPlacement(r.placement, "visible");
+    if (safePlacement === "hidden") {
+      hidden.push({ ...r, placement: "hidden" });
+    } else if (safePlacement === "overflow" && !slotIds.has(r.id)) {
+      overflow.push({ ...r, placement: "overflow" });
     } else {
-      visible.push(r);
+      visible.push({ ...r, placement: "visible" });
     }
   }
   return { visible, overflow, hidden };
@@ -291,17 +455,17 @@ export function serializeTopBarCustomization(
   custom: PtiloTopBarCustomization,
 ): Record<string, unknown> {
   const serializeZone = (zone: PtiloTopBarZoneConfig) => ({
-    showSearchBox: zone.showSearchBox,
-    mergeHeaderRows: zone.mergeHeaderRows,
-    tabDisplayMode: zone.tabDisplayMode,
+    showSearchBox: Boolean(zone.showSearchBox),
+    mergeHeaderRows: Boolean(zone.mergeHeaderRows),
+    tabDisplayMode: parseTopBarTabMode(zone.tabDisplayMode, "compact"),
     topBarActions: zone.topBarActions.map((r) => ({
       id: r.id,
-      placement: r.placement,
+      placement: parseHeaderItemPlacement(r.placement, "visible"),
       shaped: Boolean(r.shaped),
     })),
     pageActions: zone.pageActions.map((r) => ({
       id: r.id,
-      placement: r.placement,
+      placement: parseHeaderItemPlacement(r.placement, "visible"),
       shaped: Boolean(r.shaped),
     })),
   });
@@ -351,6 +515,9 @@ export async function saveTopBarCustomizationToStore(
     serializeTopBarCustomization(customization),
   );
   if (bubblePlacement) {
-    await store.setSettingValue(K_PTILO_MOBILE_BUBBLE_PLACEMENT_KEY, bubblePlacement);
+    await store.setSettingValue(
+      K_PTILO_MOBILE_BUBBLE_PLACEMENT_KEY,
+      parseMobileBubblePlacement(bubblePlacement),
+    );
   }
 }
