@@ -1,34 +1,39 @@
-// Rewritten NSH TSX implementation of vendor/ptilo/flutter/lib/i18n/strings_zh_CN.g.dart
+/**
+ * Backwards-compatible `zh-CN` translation adapter backed by `nsh/i18n` (`nsh-i18n`).
+ *
+ * Original Flutter source (read-only): `vendor/ptilo/flutter/lib/i18n/strings_zh_CN.g.dart`.
+ */
 import { type JSX } from "nsh";
 import {
   TranslationProvider,
   type PtiloTranslations,
-} from "./strings.g.gen";
+} from "./strings.g";
+import { tr } from "./nsh_i18n";
 
 export const ZH_CN_TRANSLATIONS: PtiloTranslations = {
   locale: "zh-CN",
   common: {
-    ok: "确定",
-    cancel: "取消",
-    retry: "重试",
-    refresh: "刷新",
-    search: "搜索",
-    settings: "设置",
-    back: "返回",
-    close: "关闭",
-    loading: "加载中…",
-    empty: "暂无内容",
+    ok: tr("common.ok", { locale: "zh-CN" }),
+    cancel: tr("common.cancel", { locale: "zh-CN" }),
+    retry: tr("common.retry", { locale: "zh-CN" }),
+    refresh: tr("common.refresh", { locale: "zh-CN" }),
+    search: tr("common.search", { locale: "zh-CN" }),
+    settings: tr("common.settings", { locale: "zh-CN" }),
+    back: tr("common.back", { locale: "zh-CN" }),
+    close: tr("common.close", { locale: "zh-CN" }),
+    loading: tr("common.loading", { locale: "zh-CN" }),
+    empty: tr("common.empty", { locale: "zh-CN" }),
   },
   telegram: {
-    title: "Telegram",
-    chats: "会话",
-    messages: "消息",
-    account: "账号",
-    logout: "退出登录",
-    spoilerReveal: "剧透遮罩，点击查看",
-    retryMedia: "媒体加载失败",
-    videoPreview: "视频预览",
-    openInReader: "在阅读器打开",
+    title: tr("telegram.title", { locale: "zh-CN" }),
+    chats: tr("telegram.chats", { locale: "zh-CN" }),
+    messages: tr("telegram.messages", { locale: "zh-CN" }),
+    account: tr("telegram.account", { locale: "zh-CN" }),
+    logout: tr("telegram.logout", { locale: "zh-CN" }),
+    spoilerReveal: tr("telegram.spoiler_reveal", { locale: "zh-CN" }),
+    retryMedia: tr("telegram.retry_media", { locale: "zh-CN" }),
+    videoPreview: tr("telegram.video_preview", { locale: "zh-CN" }),
+    openInReader: tr("telegram.open_in_reader", { locale: "zh-CN" }),
   },
 };
 

@@ -1,5 +1,16 @@
-// Rewritten NSH TSX implementation of vendor/ptilo/flutter/lib/i18n/strings.g.dart
-import { context, type JSX } from "nsh";
+/**
+ * Backwards-compatible translation facade backed by `nsh/i18n` (`nsh-i18n`).
+ *
+ * Original Flutter source (read-only): `vendor/ptilo/flutter/lib/i18n/strings.g.dart`.
+ * Do not add manual dictionary context state here; add keys to `nsh_i18n.ts` / `locales/`.
+ */
+import { type JSX } from "nsh";
+import { addTranslations } from "nsh/i18n";
+import {
+  registerVenireTranslations,
+  setVenireLocale,
+  tr,
+} from "./nsh_i18n";
 
 export type PtiloLocale = "zh-CN" | "en";
 
@@ -30,50 +41,86 @@ export interface PtiloTranslations {
   };
 }
 
-export const DEFAULT_EN_TRANSLATIONS: PtiloTranslations = {
-  locale: "en",
-  common: {
-    ok: "OK",
-    cancel: "Cancel",
-    retry: "Retry",
-    refresh: "Refresh",
-    search: "Search",
-    settings: "Settings",
-    back: "Back",
-    close: "Close",
-    loading: "Loading…",
-    empty: "No items",
-  },
-  telegram: {
-    title: "Telegram",
-    chats: "Chats",
-    messages: "Messages",
-    account: "Account",
-    logout: "Log out",
-    spoilerReveal: "Spoiler hidden, tap to reveal",
-    retryMedia: "Media failed to load",
-    videoPreview: "Video preview",
-    openInReader: "Open in reader",
-  },
-};
+function buildTranslationsForLocale(locale?: PtiloLocale): PtiloTranslations {
+  const opts = locale ? { locale } : undefined;
+  const resolvedLocale: PtiloLocale =
+    locale ?? (tr("common.ok") === "确定" ? "zh-CN" : "en");
+  return {
+    locale: resolvedLocale,
+    common: {
+      ok: tr("common.ok", opts),
+      cancel: tr("common.cancel", opts),
+      retry: tr("common.retry", opts),
+      refresh: tr("common.refresh", opts),
+      search: tr("common.search", opts),
+      settings: tr("common.settings", opts),
+      back: tr("common.back", opts),
+      close: tr("common.close", opts),
+      loading: tr("common.loading", opts),
+      empty: tr("common.empty", opts),
+    },
+    telegram: {
+      title: tr("telegram.title", opts),
+      chats: tr("telegram.chats", opts),
+      messages: tr("telegram.messages", opts),
+      account: tr("telegram.account", opts),
+      logout: tr("telegram.logout", opts),
+      spoilerReveal: tr("telegram.spoiler_reveal", opts),
+      retryMedia: tr("telegram.retry_media", opts),
+      videoPreview: tr("telegram.video_preview", opts),
+      openInReader: tr("telegram.open_in_reader", opts),
+    },
+  };
+}
 
-export const PtiloTranslationContext = context<PtiloTranslations>(DEFAULT_EN_TRANSLATIONS);
+function flattenTranslations(value: PtiloTranslations): Record<string, string> {
+  return {
+    "common.ok": value.common.ok,
+    "common.cancel": value.common.cancel,
+    "common.retry": value.common.retry,
+    "common.refresh": value.common.refresh,
+    "common.search": value.common.search,
+    "common.settings": value.common.settings,
+    "common.back": value.common.back,
+    "common.close": value.common.close,
+    "common.loading": value.common.loading,
+    "common.empty": value.common.empty,
+    "telegram.title": value.telegram.title,
+    "telegram.chats": value.telegram.chats,
+    "telegram.messages": value.telegram.messages,
+    "telegram.account": value.telegram.account,
+    "telegram.logout": value.telegram.logout,
+    "telegram.spoiler_reveal": value.telegram.spoilerReveal,
+    "telegram.retry_media": value.telegram.retryMedia,
+    "telegram.video_preview": value.telegram.videoPreview,
+    "telegram.open_in_reader": value.telegram.openInReader,
+  };
+}
+
+export const DEFAULT_EN_TRANSLATIONS: PtiloTranslations = buildTranslationsForLocale("en");
 
 export interface TranslationProviderProps {
   readonly value: PtiloTranslations;
   readonly children?: JSX.Element;
 }
 
+/**
+ * Syncs provided translations into `nsh/i18n` and switches the active locale.
+ */
 export function TranslationProvider(props: TranslationProviderProps) {
-  return (
-    <PtiloTranslationContext.Provider value={props.value}>
-      {props.children}
-    </PtiloTranslationContext.Provider>
-  );
+  registerVenireTranslations();
+  addTranslations({
+    [props.value.locale]: flattenTranslations(props.value),
+  });
+  setVenireLocale(props.value.locale);
+  return <>{props.children}</>;
 }
 
+/**
+ * Reads the active translations reactively from `nsh/i18n`.
+ */
 export function usePtiloTranslations(): PtiloTranslations {
-  return PtiloTranslationContext();
+  return buildTranslationsForLocale();
 }
 
 export interface TreeTranslationProps {
@@ -82,11 +129,29 @@ export interface TreeTranslationProps {
 }
 
 export function Tree_TranslationProvider_of(props: TreeTranslationProps = {}) {
-  const value = props.value ?? usePtiloTranslations();
-  return <TranslationProvider value={value}>{props.children}</TranslationProvider>;
+  if (props.value) {
+    return <TranslationProvider value={props.value}>{props.children}</TranslationProvider>;
+  }
+  registerVenireTranslations();
+  return <>{props.children}</>;
 }
 
 export function Tree_BuildContextTranslationsExtension_t(props: TreeTranslationProps = {}) {
-  const value = props.value ?? usePtiloTranslations();
-  return <TranslationProvider value={value}>{props.children}</TranslationProvider>;
+  if (props.value) {
+    return <TranslationProvider value={props.value}>{props.children}</TranslationProvider>;
+  }
+  registerVenireTranslations();
+  return <>{props.children}</>;
 }
+
+export {
+  applyFreyaLanguagePreference,
+  getVenireAvailableLocales,
+  normalizeLocaleTag,
+  readFreyaLanguagePreference,
+  registerVenireTranslations,
+  setVenireLocale,
+  tr,
+  type FreyaLanguageStoreLike,
+  type VenireLocaleTag,
+} from "./nsh_i18n";

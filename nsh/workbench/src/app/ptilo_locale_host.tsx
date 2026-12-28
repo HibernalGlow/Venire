@@ -1,8 +1,13 @@
 // vendor/ptilo/flutter/lib/ptilo_locale_host.dart
-// Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-READER-APP-R44]).
+// Unified with `nsh/i18n` (`nsh-i18n`) in NSH-65.
 
 import { context, signal, View, type Accessor } from "nsh";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
+import {
+  normalizeLocaleTag,
+  registerVenireTranslations,
+  setVenireLocale,
+} from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 
 export type PtiloLocaleCode = "zh-CN" | "en-US" | "ja-JP";
 
@@ -19,9 +24,17 @@ export interface PtiloLocaleContextValue {
 
 const defaultLocaleSig = signal<PtiloLocaleCode>("zh-CN");
 
+function syncNshLocale(next: PtiloLocaleCode | string): void {
+  registerVenireTranslations();
+  setVenireLocale(normalizeLocaleTag(next));
+}
+
 export const PtiloLocaleContext = context<PtiloLocaleContextValue>({
   locale: () => defaultLocaleSig(),
-  setLocale: (next) => defaultLocaleSig.set(next),
+  setLocale: (next) => {
+    defaultLocaleSig.set(next);
+    syncNshLocale(next);
+  },
 });
 
 export function usePtiloLocale(): PtiloLocaleContextValue {
@@ -42,11 +55,14 @@ export interface PtiloLocaleHostProps {
 }
 
 /**
- * Exposes the effective Ptilo locale to the root shell and descendant widgets.
+ * Exposes the effective Ptilo locale to the root shell and descendant widgets,
+ * keeping `nsh/i18n` synchronized on mount and every locale change.
  */
 export function Tree_PtiloLocaleHost_build(props: PtiloLocaleHostProps = {}) {
   const theme = useVenireExpressiveTheme();
-  const localLocale = signal<PtiloLocaleCode>(props.initialLocale ?? "zh-CN");
+  const initial = props.initialLocale ?? "zh-CN";
+  const localLocale = signal<PtiloLocaleCode>(initial);
+  syncNshLocale(props.locale ? props.locale() : initial);
 
   const effectiveLocale: Accessor<PtiloLocaleCode> = () =>
     props.locale ? props.locale() : localLocale();
@@ -54,6 +70,7 @@ export function Tree_PtiloLocaleHost_build(props: PtiloLocaleHostProps = {}) {
   const setLocale = (next: PtiloLocaleCode) => {
     localLocale.set(next);
     defaultLocaleSig.set(next);
+    syncNshLocale(next);
     props.onLocaleChange?.(next);
   };
 
