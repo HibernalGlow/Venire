@@ -100,7 +100,6 @@ export function PtiloScoreCookieBadgeAdapter(
               lineHeight: Math.round(fontSize * 1.1),
               fontWeight: "800",
               color: fg(),
-              numberOfLines: 1,
             }}
           >
             {formatted() ?? ""}
@@ -212,7 +211,6 @@ export function PtiloReactionRatingItem(props: PtiloReactionRatingItemProps) {
           lineHeight: 16,
           fontWeight: "700",
           color: fg(),
-          numberOfLines: 1,
         }}
       >
         {label}

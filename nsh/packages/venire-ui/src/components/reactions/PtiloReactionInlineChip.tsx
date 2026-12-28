@@ -79,7 +79,6 @@ export function PtiloReactionEmojiPill(props: PtiloReactionEmojiPillProps) {
           color: isDisabled()
             ? detailHexAlpha(props.scheme().onSecondaryContainer, 0.38)
             : props.scheme().onSecondaryContainer,
-          numberOfLines: 1,
         }}
       >
         {props.emoji.label}
@@ -164,7 +163,6 @@ export function PtiloReactionFilterChip(props: PtiloReactionFilterChipProps) {
           lineHeight: 18,
           fontWeight: "600",
           color: fg(),
-          numberOfLines: 1,
         }}
       >
         {props.emoji.label}
