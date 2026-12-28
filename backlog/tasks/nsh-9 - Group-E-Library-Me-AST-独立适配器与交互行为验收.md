@@ -169,3 +169,19 @@ workflow_history:
 - `nsh/workbench/MeShowcase.test.tsx`（176 行）：在 `390×844` / `safeAreaBottom=34` 用例中补齐未登录 + 空态共存断言。
 - 验证：3 文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit` → **`ZERO_R40_TSC_ERRORS`**。
 - 详单：`nsh/migration/handoffs/20261228-1735_group-e-to-coordinator_v28-impl-nsh9-me-empty-r40.md`。
+
+## V28-IMPL-NSH9-ME-I18N-R41 中文文案统一与英文占位符清零（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/packages/venire-ui/src/components/me/PtiloMeControlWidgets.tsx`（410 行）：`THEME_MODE_LABELS.system` 由 `"Follow system"` 统一为 **`"跟随系统"`**。
+- `nsh/workbench/pages/PtiloLibraryPage.tsx`（1,774 行）：移动端搜索占位符 `"搜索标题、画..."` 修正为 **`"搜索标题、画师…"`**；`PtiloMePage.tsx`（1,587 行）全量核查无英文占位符遗留。
+- `nsh/workbench/MeShowcase.test.tsx`（177 行）：断言更新为 `toContain("跟随系统")` 并补充 `not.toContain("Follow system")` 防回归。
+- 验证：4 文件零硬编码 `#hex` / `numberOfLines` / `<svg>`，`tsc --noEmit` → **`ZERO_R41_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1740_group-e-to-coordinator_v28-impl-nsh9-me-i18n-r41.md`。
+
+## V28-IMPL-NSH9-ME-TRUNC-R42 长标题/长标签省略与宽窄屏列数切换保护（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/workbench/pages/PtiloLibraryPage.tsx`（1,782 行）：新增 `truncateTagLabel`（卡片标签 10/14 字、筛选标签 8/12 字）；加固 `resolveGridColumns`（非有限/非正宽度兜底 `390`）与 `chunkIntoColumns`（钳制 `[1, 6]` 列）；列容器补齐 `minWidth: 0, overflow: "hidden"`。
+- `nsh/workbench/pages/PtiloMePage.tsx`（1,587 行）：为快捷入口、直达磁贴、未登录/下载空态及桌面双泳道容器补齐 `minWidth: 0`；精选收藏封面回退标题补齐 `truncate` + `maxWidth: "100%"`。
+- `nsh/workbench/MeStripParityShowcase.test.tsx`（85 行）：新增 `720×290` 宽屏切换长标题保留断言。
+- 验证：3 文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit` → **`ZERO_R42_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1744_group-e-to-coordinator_v28-impl-nsh9-me-trunc-r42.md`。
