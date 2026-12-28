@@ -100,3 +100,11 @@ references:
 - 全目录 20 文件动画/定时器/焦点审计：全部 3 个含定时器文件（`VenireActionGlowLayer.tsx`、`VenireAutoMotion.tsx`、`expressive_shapes.tsx`）均已接入 `useVenireMotion` / `isInstant` 门控停表；全部 10 个交互控件均具备 `accessibilityLabel`。
 - `nsh/workbench/ExpressiveShowcase.test.tsx`（596 行，`balance=(0, 0, 0)`）新增 2 组 R32 测试：`R32 reducedMotion`（全部 12 角色在 `systemReducedMotion=true` 下强制降级为 `off` / `durationMs=0` / `isInstant=true` / `layoutSpring=null`）与 `R32 focus & three-theme boundary`（`reducedMotion: true` 下暗/亮/Energy 切换与 Dock 焦点激活验证）。
 - **阻塞**：本沙箱无权调用 `/Users/glow/.local/bin/nsh`（`Operation not permitted`），维持 `In Progress` / `PARTIAL`。
+
+## R33 导出与 API 清单收口（2026-12-28 01:02｜`[V28-BIG-NSH36-DOC-AUDIT-R33]`）
+
+- 见 handoff `nsh/migration/handoffs/20261228-0102_group-m3e-to-coordinator_nsh36-doc-audit-r33.md`。
+- 完成 `expressive/` 全目录 19 个实现文件导出提取：共 **`250`** 个导出符号，内部同名冲突 **`0`**，与 `venire-ui/src/index.ts`（含 1 层 `export *`）同名冲突 **`0`**。
+- 已产出可直接由 coordinator 合入 `venire-ui/src/index.ts` 的零冲突导出语句及完整 `nsh-m3@0.3.3` 复用/无障碍矩阵；本轮未修改 `venire-ui/src/index.ts`、未执行 `git commit`。
+
+- **R34 (2026-12-28 01:06)**: `expressive/` 全目录 22 文件（21 实现 + `index.ts`）终审通过：全部行数 `<= 1000`（`VenireActionGlowLayer.tsx` 已拆为 465/482/329 行；最大文件为 `VenireEnergyDecorators.tsx` 933 行），`#6B8E42=0`、`numberOfLines=0`、`<svg=0`、括号平衡全部通过（`VenireActionGlowPalette.ts:261` 为既有正则转义误报）；271 个导出符号内部 0 冲突、对照根 `venire-ui/src/index.ts` 0 冲突，2 个拆分模块经 `VenireActionGlowLayer.tsx` `export *` 透传；`ExpressiveShowcase.test.tsx` 扩至 653 行（`naive_bal=(0, 0, 0)`）。新增 handoff `nsh/migration/handoffs/20261228-0106_group-m3e-to-coordinator_nsh36-m3e-clean-r34.md`。未改热点文件、未 `git commit`。

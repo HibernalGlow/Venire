@@ -115,3 +115,9 @@ workflow_history:
 - `MeShowcase.test.tsx`（142 行）与 `MeStripParityShowcase.test.tsx`（61 行）：扩充加载/错误/重试恢复断言，覆盖未登录/空态/加载/错误、Dark/Light/Energy 三主题及移动端 `safeArea: { top: 47, bottom: 34, left: 0, right: 0 }`。
 - 校验：4 个文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit -p nsh/workbench/tsconfig.json` 过滤 `components/me/|MeShowcase|MeStripParityShowcase|palette` → **`ZERO_ME_OR_PALETTE_TSC_ERRORS`**。
 - 详单：`nsh/migration/handoffs/20261228-1656_group-e-to-coordinator_v28-big-nsh9-me-a11y-r32.md`。
+
+## V28-BIG-NSH9-ME-DECOMPOSE-R33 `PtiloLibraryPage.tsx` `rounded-filled` 修复与硬编码色值清零（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/workbench/pages/PtiloLibraryPage.tsx`（1705 行）：移除全仓唯一 `nsh-m3/icons/rounded-filled` 导入，7 个 `*_FILLED` 别名改为复用 `nsh-m3/icons/rounded`；`CARD_FALLBACK_TONES`（12 个硬编码 `#hex`）重构为 `resolveCardFallbackTones(theme().colors)` 语义 token 函数并更新全部 4 处调用点。
+- 审计：硬编码 `#hex` **0**、`numberOfLines` **0**、内联 `<svg>` **0**、`accessibilityLabel` **13** 处；`tsc --noEmit` 确认 `ZERO_ROUNDED_FILLED_ERRORS` 与 `ZERO_OTHER_LIBRARY_PAGE_TSC_ERRORS`（保留注记：1705 行可后续按 Section 拆分）。
+- 详单：`nsh/migration/handoffs/20261228-1702_group-e-to-coordinator_v28-big-nsh9-me-decompose-r33.md`。
