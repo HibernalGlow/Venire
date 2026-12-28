@@ -286,7 +286,10 @@ export function prefetchRemoteImages(urls: readonly string[], maxCount = 12): vo
   void dispatchRpc("media.prefetch_images", {
     urls: unique,
     maxCount: unique.length,
-  }).catch(() => {});
+  }).catch((err) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[ptiloBackend] media.prefetch_images (${unique.length} urls) failed:`, msg);
+  });
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatusResult> {
@@ -605,7 +608,10 @@ export async function searchWorks(
     void dispatchRpc("search.history.record", {
       query,
       provider: opts.source.toLowerCase(),
-    }).catch(() => {});
+    }).catch((err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[ptiloBackend] search.history.record (${opts.source}) failed:`, msg);
+    });
   }
 
   if (opts.source === "Pixiv") {

@@ -10,7 +10,13 @@ import {
   guardDarkCalmContainer,
 } from "../packages/venire-ui/src/components/expressive";
 import { resolveMobileBottomPadding } from "../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
-import { FOLLOWING_RETRY_COOLDOWN_MS } from "./pages/PtiloFollowingPage";
+import {
+  FOLLOWING_RETRY_COOLDOWN_MS,
+  K_FOLLOWING_QUICK_BAR_MODE_KEY,
+  persistFollowingQuickBarMode,
+  PtiloFollowingPage,
+} from "./pages/PtiloFollowingPage";
+import { DiscoverActionCluster } from "./pages/ptilo_discover_page_shared";
 import {
   PTILO_DISCOVER_CHANNELS,
   PTILO_DISCOVER_RANKING_PERIODS,
@@ -152,4 +158,63 @@ test("PtiloDiscoverPage and PtiloFollowingPage R42 retry cooldown contract", () 
   expect(src).toContain("discover-error-banner");
   expect(src).toContain("discover-empty-state");
   expect(src).toContain("前往搜索");
+});
+test("DiscoverActionCluster wires 更多 IconButton to nsh-m3 Menu and callbacks (R62)", () => {
+  const clusterSrc = DiscoverActionCluster.toString();
+  expect(clusterSrc).toContain("discover-more-btn");
+  expect(clusterSrc).toContain("accessibilityLabel");
+  expect(clusterSrc).toContain("onOpenChange");
+  expect(clusterSrc).toContain("onPress");
+  expect(clusterSrc).toContain("onOpenRanking");
+  expect(clusterSrc).toContain("onOpenLatest");
+  expect(clusterSrc).toContain("onOpenShaft");
+  expect(clusterSrc).toContain("onMoreOpenChange");
+
+  const pageSrc = PtiloDiscoverPage.toString();
+  expect(pageSrc).toContain("moreMenuOpen");
+  expect(pageSrc).toContain("onOpenMore");
+  expect(pageSrc).toContain("onOpenRanking");
+  expect(pageSrc).toContain("onOpenLatest");
+  expect(pageSrc).toContain("onOpenShaft");
+});
+
+test("persistFollowingQuickBarMode surfaces errors instead of silent catch (R62)", async () => {
+  const calls: Array<[string, unknown]> = [];
+  const errors: Array<string | null> = [];
+
+  const ok = await persistFollowingQuickBarMode(
+    {
+      setSettingValue: async (k, v) => {
+        calls.push([k, v]);
+      },
+    },
+    "artistsOnly",
+    (msg) => errors.push(msg),
+  );
+  expect(ok).toBe(true);
+  expect(calls).toEqual([[K_FOLLOWING_QUICK_BAR_MODE_KEY, "artistsOnly"]]);
+  expect(errors).toEqual([null]);
+
+  const failErrors: Array<string | null> = [];
+  const failed = await persistFollowingQuickBarMode(
+    {
+      setSettingValue: async () => {
+        throw new Error("disk full");
+      },
+    },
+    "quickToggles",
+    (msg) => failErrors.push(msg),
+  );
+  expect(failed).toBe(false);
+  expect(failErrors[0]).toBe(null);
+  expect(failErrors[1]).toContain("保存快捷栏偏好失败");
+  expect(failErrors[1]).toContain("disk full");
+
+  const noStore = await persistFollowingQuickBarMode(undefined, "none");
+  expect(noStore).toBe(true);
+
+  const followingSrc = PtiloFollowingPage.toString();
+  expect(followingSrc).toContain("persistFollowingQuickBarMode");
+  expect(followingSrc).toContain("following-quickbar-save-error");
+  expect(followingSrc).not.toContain(".catch(() => {})");
 });

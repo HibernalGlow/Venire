@@ -77,3 +77,39 @@ test("appBubblesController loads, selects, dismisses, and persists real bubbles"
   expect(ctrl.activeBubbleId()).toBeNull();
   expect(calls.some((c) => c.method === "bubbles.clear")).toBe(true);
 });
+
+test("appBubblesController surfaces bubbles.save and bubbles.clear errors instead of swallowing them", async () => {
+  const warnings: unknown[][] = [];
+  const origWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args);
+  };
+  try {
+    const ctrl = createAppBubblesController({
+      accountId: () => 99,
+      rpc: (async (method: string) => {
+        if (method === "bubbles.save") throw new Error("save boom");
+        if (method === "bubbles.clear") throw new Error("clear boom");
+        return null;
+      }) as never,
+    });
+
+    ctrl.openOrFocus({
+      workspaceId: "artist:777",
+      displayTitle: "Test Artist",
+      kind: "artist",
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ctrl.lastError()).toContain("bubbles.save: save boom");
+    expect(warnings.some((w) => String(w[0]).includes("bubbles.save failed"))).toBe(true);
+
+    ctrl.clear();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ctrl.lastError()).toContain("bubbles.clear: clear boom");
+    expect(warnings.some((w) => String(w[0]).includes("bubbles.clear failed"))).toBe(true);
+  } finally {
+    console.warn = origWarn;
+  }
+});

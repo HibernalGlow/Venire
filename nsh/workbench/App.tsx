@@ -115,12 +115,23 @@ export function App() {
     Math.max(150, Math.floor((Math.max(320, viewportWidth()) - 28 - 10) / 2));
   const mobileCardHeight = () => Math.round(mobileCardWidth() * 1.38);
 
+  const shellError = signal<string | null>(null);
+  const reportShellError = (action: string, err: unknown) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[App] ${action} failed:`, msg);
+    shellError.set(`${action}: ${msg}`);
+  };
+
   const handleToggleDarkMode = () => {
-    void sharedStore.setDarkMode(!sharedStore.isDark()).catch(() => {});
+    void sharedStore
+      .setDarkMode(!sharedStore.isDark())
+      .catch((err) => reportShellError("setDarkMode", err));
   };
 
   const handleToggleSidebarExpanded = () => {
-    void sharedStore.setSidebarExpanded(!sharedStore.sidebarExpanded()).catch(() => {});
+    void sharedStore
+      .setSidebarExpanded(!sharedStore.sidebarExpanded())
+      .catch((err) => reportShellError("setSidebarExpanded", err));
   };
 
   const handleSelectNav = (id: string) => {
@@ -134,7 +145,7 @@ export function App() {
     if (backend.backendReady()) {
       void sharedStore
         .saveSession(sharedStore.activeWorkspaceId(), { activeTab: normalizedId })
-        .catch(() => {});
+        .catch((err) => reportShellError("saveSession", err));
     }
     if (isChanging) {
       backend.triggerTabFeed(normalizedId, {
@@ -155,7 +166,7 @@ export function App() {
           selectedTab.set(normalizedTab);
         }
       })
-      .catch(() => {});
+      .catch((err) => reportShellError("switchActiveWorkspace", err));
   };
 
   const pageTitle = () => resolveShellPageTitle(selectedNav(), desktopDestinations());
@@ -245,6 +256,8 @@ export function App() {
     onSearchRemote: backend.handleSearchRemote,
     onOpenTopBarCustomizer: () => topCustomizerOpen.set(true),
     onToggleBubbles: bubbles.toggleBarExpanded,
+    onToggleSidebarExpanded: handleToggleSidebarExpanded,
+    onOpenMultiWindow: () => switcherOpen.update((v) => !v),
   };
 
   return (

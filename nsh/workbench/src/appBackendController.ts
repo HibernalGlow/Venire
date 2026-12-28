@@ -45,6 +45,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const authLabel = signal("连接 Rust 原版后端…");
   const feedLoading = signal(false);
   const feedError = signal<string | null>(null);
+  const auxiliaryError = signal<string | null>(null);
+  const trendingTagsError = signal<string | null>(null);
+  const detailError = signal<string | null>(null);
   const feedSourceBadge = signal("");
   const recommendBatchId = signal<string | null>(null);
   const recommendHasLoaded = signal(false);
@@ -184,10 +187,15 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     const feedKey = toFeedTabKey(tabId);
     if (feedKey) loadFeed(feedKey, opts);
     if (tabId === "following" && backendReady() && activeAccountId() > 0) {
+      auxiliaryError.set(null);
       void fetchAuxiliaryRecommendations("artist", {
         accountId: activeAccountId(),
         onEnter: deps.sharedStore.recommendedArtistsRefreshOnEnter(),
-      }).catch(() => {});
+      }).catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn("[appBackendController] fetchAuxiliaryRecommendations(artist) failed:", msg);
+        auxiliaryError.set(msg);
+      });
     }
   };
 
@@ -242,6 +250,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       });
     });
 
+    trendingTagsError.set(null);
     void fetchTrendingTags(FALLBACK_COVERS)
       .then((tags) => {
         if (tags.length > 0) {
@@ -249,13 +258,18 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
           hydrateTrendingCovers(tags);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn("[appBackendController] fetchTrendingTags failed; keeping fallback tags:", msg);
+        trendingTagsError.set(msg);
+      });
   };
 
   const openDetail = (id: string) => {
     activeDetailId.set(id);
     detailPage.set(0);
     detailDataOverride.set(null);
+    detailError.set(null);
     const art = findArtworkById(id);
     if (!art || !backendReady() || art.illustId <= 0) return;
     const seq = ++detailSeq;
@@ -264,12 +278,18 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         if (seq !== detailSeq || activeDetailId() !== id) return;
         detailDataOverride.set(full.data);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (seq !== detailSeq || activeDetailId() !== id) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[appBackendController] fetchArtworkDetail(${id}) failed; keeping base detail:`, msg);
+        detailError.set(msg);
+      });
   };
 
   const closeDetail = () => {
     activeDetailId.set(null);
     detailDataOverride.set(null);
+    detailError.set(null);
   };
 
   const handleToggleBookmark = (id: string) => {
@@ -311,6 +331,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     authLabel,
     feedLoading,
     feedError,
+    auxiliaryError,
+    trendingTagsError,
+    detailError,
     feedSourceBadge,
     recommendHasLoaded,
     bookmarkedIds,

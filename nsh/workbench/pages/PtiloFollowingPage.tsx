@@ -161,6 +161,25 @@ export interface PtiloFollowingPageProps {
 
 export const K_FOLLOWING_QUICK_BAR_MODE_KEY = "ptilo.following.quick_bar_mode";
 
+export async function persistFollowingQuickBarMode(
+  sharedStore: Pick<FreyaSharedStore, "setSettingValue"> | undefined,
+  mode: PtiloFollowingQuickBarMode,
+  onError?: (message: string | null) => void,
+): Promise<boolean> {
+  onError?.(null);
+  if (!sharedStore) return true;
+  try {
+    await sharedStore.setSettingValue(K_FOLLOWING_QUICK_BAR_MODE_KEY, mode);
+    return true;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err || "未知错误");
+    const msg = `保存快捷栏偏好失败：${detail}`;
+    console.warn("[PtiloFollowingPage]", msg);
+    onError?.(msg);
+    return false;
+  }
+}
+
 function useFollowingPalette() {
   const theme = useVenireExpressiveTheme();
   return () => {
@@ -579,6 +598,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   // Explicit backend data states
   const internalLoading = signal(false);
   const internalError = signal<string | null>(null);
+  const quickBarSaveError = signal<string | null>(null);
   const fetchedItems = signal<readonly LivePtiloArtwork[]>([]);
   const fetchedSource = signal<"live" | "walkthrough" | null>(null);
 
@@ -731,9 +751,9 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
 
   const handleSelectQuickBarMode = (mode: PtiloFollowingQuickBarMode) => {
     quickBarMode.set(mode);
-    if (props.sharedStore) {
-      void props.sharedStore.setSettingValue(K_FOLLOWING_QUICK_BAR_MODE_KEY, mode).catch(() => {});
-    }
+    void persistFollowingQuickBarMode(props.sharedStore, mode, (msg) => {
+      quickBarSaveError.set(msg);
+    });
   };
 
   const hPad = () => (isCompact() ? 12 : 24);
@@ -990,6 +1010,15 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
         </IconButton>
       </View>
       <Divider />
+      {quickBarSaveError() ? (
+        <Text
+          testID="following-quickbar-save-error"
+          class="text-[11px] font-semibold"
+          style={{ color: pal().error }}
+        >
+          {quickBarSaveError()}
+        </Text>
+      ) : null}
       {QUICK_BAR_MODE_META.map((mode) => {
         const sel = quickBarMode() === mode.id;
         return (

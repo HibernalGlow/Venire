@@ -124,6 +124,7 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
   const focusStack = signal<readonly string[]>([]);
   const windowMode = signal<PersistedWindowMode>("collapsed");
   const loaded = signal(false);
+  const lastError = signal<string | null>(null);
 
   // Keep raw persisted entries so we don't drop backend fields like `avatarUrl`, `localDetailStack`, `metadata`.
   const rawById = new Map<string, Record<string, unknown>>();
@@ -143,7 +144,11 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     void rpc("bubbles.save", {
       accountId: deps.accountId(),
       state,
-    }).catch(() => {});
+    }).catch((err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn("[appBubblesController] bubbles.save failed:", msg);
+      lastError.set(`bubbles.save: ${msg}`);
+    });
   };
 
   const load = async (accountId = deps.accountId()): Promise<void> => {
@@ -258,7 +263,11 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     windowMode.set("collapsed");
     barState.set("collapsed");
     if (isAvailable()) {
-      void rpc("bubbles.clear", { accountId: deps.accountId() }).catch(() => {});
+      void rpc("bubbles.clear", { accountId: deps.accountId() }).catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn("[appBubblesController] bubbles.clear failed:", msg);
+        lastError.set(`bubbles.clear: ${msg}`);
+      });
     }
   };
 
@@ -269,6 +278,7 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     focusStack,
     windowMode,
     loaded,
+    lastError,
     load,
     select,
     dismiss,
