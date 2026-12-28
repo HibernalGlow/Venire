@@ -4,13 +4,13 @@
  * against real `~/.freya/projects/ptilo/database/ptilo_rust.db` defaults (NSH-66).
  */
 import { expect, test } from "nsh/test";
-import { FREYA_PTILO_DEFAULTS } from "../../packages/venire-ui/src/tokens/freya_defaults";
+import { FREYA_PTILO_DEFAULTS } from "../packages/venire-ui/src/tokens/freya_defaults";
 import {
   normalizeCardInfoStyleBucket,
   parseCardInfoStyle,
   parseCustomizersImportPayload,
-} from "./freyaSharedStoreHelpers";
-import { createFreyaSharedStore, type FreyaBackendAdapter } from "./freyaSharedStore";
+} from "./src/freyaSharedStoreHelpers";
+import { createFreyaSharedStore, type FreyaBackendAdapter } from "./src/freyaSharedStore";
 
 function createMemoryAdapter(initial: Record<string, unknown> = {}): {
   adapter: FreyaBackendAdapter;
