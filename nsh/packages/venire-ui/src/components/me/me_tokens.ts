@@ -9,6 +9,8 @@
  * - `energy` (`EnergyThemePack` canonical grayscale + neutral ink)
  */
 
+import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+
 export type MeThemePalette = "ptilo_sage" | "energy";
 
 export interface MeColorScheme {
@@ -45,7 +47,7 @@ export const ME_SCHEME_SAGE_DARK: MeColorScheme = {
   surfaceContainerHigh: "#282B24",
   surfaceContainerHighest: "#33362E",
   outlineVariant: "#44483E",
-  primary: "#ACD28B",
+  primary: VENIRE_EXPRESSIVE_SURFACES.dark.primary,
   onPrimary: "#1B3704",
   primaryContainer: "#314E19",
   onPrimaryContainer: "#C9EEA7",

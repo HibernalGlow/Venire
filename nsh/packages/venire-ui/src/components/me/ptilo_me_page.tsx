@@ -1,0 +1,196 @@
+// Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_me_page.dart
+import { Each, Text, View } from "nsh";
+import { Button, Icon } from "nsh-m3";
+import { ADD, CHEVRON_RIGHT, PERSON } from "nsh-m3/icons/rounded";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { Tree__MeCompactAccountHeader_build } from "./ptilo_me_account_header";
+import { Tree_MeFollowingArtistsWidget_build } from "./ptilo_me_content_widgets";
+import {
+  Tree_MeAppearanceWidget_build,
+  Tree_MeCardStyleWidget_build,
+  Tree_MeDockNavWidget_build,
+} from "./ptilo_me_control_widgets";
+import { Tree__MeDownloadsWidgetState_build } from "./ptilo_me_downloads_widget";
+import { Tree_PtiloDownloadActiveStrip_build } from "./ptilo_download_active_strip";
+
+export interface MeDirectEntryItem {
+  readonly id: string;
+  readonly label: string;
+  readonly onPress?: () => void;
+}
+
+export interface PtiloMePageProps {
+  readonly activeSiteName?: () => string;
+  readonly activeDownloadCount?: () => number;
+  readonly slots?: () => readonly string[];
+  readonly onAddWidget?: () => void;
+  readonly onOpenInbox?: () => void;
+  readonly onOpenHistory?: () => void;
+  readonly onOpenProfile?: () => void;
+  readonly onOpenOriginSite?: () => void;
+  readonly onManageAuth?: () => void;
+  readonly testID?: string;
+}
+
+export function Tree__MeQuickActionBentoTile_build(props: {
+  readonly label: () => string;
+  readonly caption?: () => string;
+  readonly onPress?: () => void;
+}) {
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
+
+  return (
+    <View
+      role="button"
+      accessibilityLabel={props.label()}
+      onPress={props.onPress}
+      class="flex-1 rounded-[18px] p-[14px]"
+      style={{
+        backgroundColor: colors().surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: colors().outlineVariant,
+      }}
+    >
+      <Text class="text-[14px] font-bold truncate" style={{ color: colors().onSurface }}>
+        {props.label()}
+      </Text>
+      {props.caption ? (
+        <Text class="text-[11px] mt-[2px] truncate" style={{ color: colors().onSurfaceVariant }}>
+          {props.caption()}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function Tree__MeDirectEntriesStrip_build_buildEntry(props: {
+  readonly entry: MeDirectEntryItem;
+}) {
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
+
+  return (
+    <View
+      role="button"
+      accessibilityLabel={props.entry.label}
+      onPress={props.entry.onPress}
+      class="flex-1 rounded-[14px] px-[12px] py-[10px] flex-row items-center justify-between gap-[6px]"
+      style={{
+        backgroundColor: colors().surfaceContainer,
+        borderWidth: 1,
+        borderColor: colors().outlineVariant,
+      }}
+    >
+      <Text class="text-[13px] font-semibold truncate" style={{ color: colors().onSurface }}>
+        {props.entry.label}
+      </Text>
+      <Icon source={CHEVRON_RIGHT} size={16} color={colors().onSurfaceVariant} />
+    </View>
+  );
+}
+
+export function Tree__MeDirectEntriesStrip_build(props: {
+  readonly entries: readonly MeDirectEntryItem[];
+}) {
+  return (
+    <View class="flex-row gap-[8px]">
+      <Each of={() => props.entries} key={(item) => item.id}>
+        {(item) => <Tree__MeDirectEntriesStrip_build_buildEntry entry={item()} />}
+      </Each>
+    </View>
+  );
+}
+
+export function Tree__PtiloMePageState__buildWidgetForSlot(
+  slot: string,
+  props: PtiloMePageProps,
+) {
+  switch (slot) {
+    case "downloads":
+      return <Tree__MeDownloadsWidgetState_build />;
+    case "following":
+      return <Tree_MeFollowingArtistsWidget_build siteName={props.activeSiteName} />;
+    case "appearance":
+      return <Tree_MeAppearanceWidget_build />;
+    case "card_style":
+      return <Tree_MeCardStyleWidget_build />;
+    case "dock_nav":
+      return <Tree_MeDockNavWidget_build />;
+    default:
+      return (
+        <Tree__MeQuickActionBentoTile_build
+          label={() => slot}
+          caption={() => "工作台小组件"}
+        />
+      );
+  }
+}
+
+export function Tree__PtiloMePageState_build(props: PtiloMePageProps) {
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
+  const activeSite = () => (props.activeSiteName ? props.activeSiteName() : "Ptilo");
+  const slots = () =>
+    props.slots ? props.slots() : ["downloads", "following", "appearance", "card_style", "dock_nav"];
+  const directEntries: MeDirectEntryItem[] = [
+    { id: "inbox", label: "收件", onPress: props.onOpenInbox },
+    { id: "history", label: "历史", onPress: props.onOpenHistory },
+    { id: "origin", label: `打开 ${activeSite()}`, onPress: props.onOpenOriginSite },
+  ];
+
+  return (
+    <View
+      testID={props.testID ?? "ptilo-me-page"}
+      accessibilityLabel="我的工作台"
+      class="w-full flex-col gap-[12px] p-[16px]"
+      style={{ backgroundColor: colors().surface }}
+    >
+      <View class="flex-row items-center justify-between gap-[8px]">
+        <View class="flex-row items-center gap-[8px]">
+          <Icon source={PERSON} size={20} color={colors().primary} />
+          <Text class="text-[20px] font-bold" style={{ color: colors().onSurface }}>
+            我的工作台
+          </Text>
+        </View>
+        <Button
+          variant="tonal"
+          size="sm"
+          label="添加设置小组件"
+          leadingIcon={<Icon source={ADD} size={15} color={colors().onSecondaryContainer} />}
+          onPress={props.onAddWidget}
+        />
+      </View>
+
+      <Tree__MeCompactAccountHeader_build
+        siteName={activeSite}
+        onOpenProfile={props.onOpenProfile}
+        onOpenOriginSite={props.onOpenOriginSite}
+        onManageAuth={props.onManageAuth}
+      />
+
+      <Tree_PtiloDownloadActiveStrip_build activeCount={props.activeDownloadCount} />
+
+      <Tree__MeDirectEntriesStrip_build entries={directEntries} />
+
+      <View class="flex-row gap-[8px]">
+        <Tree__MeQuickActionBentoTile_build
+          label={() => "下载中心"}
+          caption={() => "队列与目录"}
+          onPress={props.onOpenHistory}
+        />
+        <Tree__MeQuickActionBentoTile_build
+          label={() => "个人主页"}
+          caption={() => "收藏与历史筛选"}
+          onPress={props.onOpenProfile}
+        />
+      </View>
+
+      <View class="flex-col gap-[10px]">
+        <Each of={slots} key={(slot) => slot}>
+          {(slot) => Tree__PtiloMePageState__buildWidgetForSlot(slot(), props)}
+        </Each>
+      </View>
+    </View>
+  );
+}

@@ -2,23 +2,38 @@
  * Atomic 1:1 port of `_MeCompactAccountHeader`
  * (`vendor/ptilo/flutter/lib/features/me/ptilo_me_account_header.dart`, commit `f1cabe30b`).
  *
- * Geometry:
- * - Outer card: `28px` radius, `surfaceContainerLow`, hairline `outlineVariant (0.28)`
- * - Background decorative `M3EShapeKind.flower` at `right: -22, top: -28`
- *   (`116x116` phone / `148x148` desktop) in `primaryContainer` at `0.24` alpha
- * - Avatar: `M3EShapeKind.cookie9Sided` (`54x54` phone / `60x60` desktop)
- * - Responsive actions: inline right Wrap on desktop, 2-col bottom row on phone
+ * Mobile adaptation (`NSH-42` / `nsh-mobile-adaptation`):
+ * - Distinguishes `authenticated`, `unauthenticated`, `expired`, and `backendUninitialized`
+ *   explicitly without hiding failures behind empty lists or fake data.
+ * - On mobile (`isPhone()`), avoids assuming `~/.freya/` is directly readable across sandboxes;
+ *   surfaces compliant SAF / JSON credential import guidance via optional `onImportCredentials`.
+ * - Reuses `nsh-m3@0.3.3` `Card`, `Button`, and `Chip` with dynamic semantic theme tokens
+ *   and supports `ptilo_sage` / `energy` palettes.
  */
 
 import { Canvas, Text, View } from "nsh";
+import { Button, Card, Chip } from "nsh-m3";
 import { VenireGlyph } from "../icons/VenireGlyph";
-import { drawMeOrganicBlob, getMeScheme, meHexAlpha } from "./me_tokens";
+import {
+  drawMeOrganicBlob,
+  getMeScheme,
+  meHexAlpha,
+  type MeThemePalette,
+} from "./me_tokens";
+
+export type PtiloMeAuthState =
+  | "authenticated"
+  | "unauthenticated"
+  | "expired"
+  | "backendUninitialized";
 
 export interface PtiloMeAccountProfile {
   readonly displayName: string;
   readonly handle?: string;
   readonly userId?: string;
   readonly authenticated: boolean;
+  /** Optional explicit auth/backend state; defaults from `authenticated`. */
+  readonly authState?: PtiloMeAuthState;
   readonly isExternal?: boolean;
   readonly externalSubtitle?: string;
   readonly credentialSummary?: string;
@@ -30,60 +45,91 @@ export interface PtiloMeAccountHeaderProps {
   readonly profile: PtiloMeAccountProfile;
   readonly isPhone?: () => boolean;
   readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
   readonly onOpenAuth?: () => void;
   readonly onOpenProfile?: () => void;
   readonly onOpenSettings?: () => void;
+  /** Optional compliant Freya credential import / SAF authorization entry. */
+  readonly onImportCredentials?: () => void;
+}
+
+export function resolveMeAuthState(profile: PtiloMeAccountProfile): PtiloMeAuthState {
+  if (profile.authState) return profile.authState;
+  return profile.authenticated ? "authenticated" : "unauthenticated";
 }
 
 export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
   const isPhone = () => (props.isPhone ? props.isPhone() : false);
-  const scheme = () => getMeScheme(props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const scheme = () => getMeScheme(props.isDark(), pal());
   const p = props.profile;
   const isExternal = !!p.isExternal;
+  const authState = () => resolveMeAuthState(p);
+  const isAuthed = () => authState() === "authenticated";
   const accent = () => p.accentHex ?? scheme().primary;
   const flowerSize = () => (isPhone() ? 116 : 148);
   const avatarSize = () => (isPhone() ? 54 : 60);
 
-  const statusLabel = isExternal
-    ? p.authenticated
-      ? "已配置凭据"
-      : "匿名浏览"
-    : p.authenticated
-      ? "已登录"
-      : "未登录";
+  const statusLabel = () => {
+    const state = authState();
+    if (state === "backendUninitialized") return "未初始化后端";
+    if (state === "expired") return "登录态已失效";
+    if (isExternal) return state === "authenticated" ? "已配置凭据" : "匿名浏览";
+    return state === "authenticated" ? "已登录" : "未登录";
+  };
 
-  const subtitleText = isExternal
-    ? `${p.externalSubtitle ?? "外部图源"} · ${p.credentialSummary ?? "匿名"}`
-    : p.authenticated
-      ? p.handle
+  const subtitleText = () => {
+    const state = authState();
+    if (state === "backendUninitialized") {
+      return isPhone()
+        ? "原生后端未就绪，请检查应用数据目录或重试初始化"
+        : "后端未初始化，暂无法读取账号与同步状态";
+    }
+    if (state === "expired") {
+      return "登录会话已过期，请重新登录或导入最新凭证包";
+    }
+    if (isExternal) {
+      return `${p.externalSubtitle ?? "外部图源"} · ${p.credentialSummary ?? "匿名"}`;
+    }
+    if (state === "authenticated") {
+      return p.handle
         ? `@${p.handle}${p.userId ? ` · UID ${p.userId}` : ""}`
         : p.userId
           ? `UID ${p.userId}`
-          : "Pixiv 用户"
+          : "Pixiv 用户";
+    }
+    return isPhone()
+      ? "移动端沙盒不共享 ~/.freya/，请登录或导入凭证包"
       : "与桌面端 CLI 共享多账号登录态";
+  };
 
   const initials =
     p.avatarInitial ??
     Array.from(p.displayName.trim()).slice(0, isExternal ? 2 : 1).join("").toUpperCase() ??
     "U";
 
-  const primaryBtnLabel = isExternal
-    ? p.authenticated
-      ? "站点凭据"
-      : "配置凭据"
-    : p.authenticated
-      ? "切换账号"
-      : "立即登录";
+  const primaryBtnLabel = () => {
+    const state = authState();
+    if (state === "backendUninitialized") return "重试初始化";
+    if (state === "expired") return "重新登录";
+    if (isExternal) return state === "authenticated" ? "站点凭据" : "配置凭据";
+    return state === "authenticated" ? "切换账号" : "立即登录";
+  };
+
+  const showImportGuide = () =>
+    Boolean(
+      props.onImportCredentials ||
+        (isPhone() && authState() !== "authenticated"),
+    );
 
   return (
-    <View
-      class="relative overflow-hidden"
-      style={{
-        backgroundColor: scheme().surfaceContainerLow,
-        borderRadius: 28,
-        borderWidth: 1,
-        borderColor: meHexAlpha(scheme().outlineVariant, 0.28),
-      }}
+    <Card
+      testID="me-account-header-card"
+      variant="outlined"
+      radius={28}
+      containerColor="surfaceContainerLow"
+      accessibilityLabel={`账号信息 ${p.displayName}，${statusLabel()}`}
+      class="w-full relative overflow-hidden"
     >
       {/* Decorative M3E flower shape (top-right bleed) */}
       <View
@@ -115,13 +161,15 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
           paddingRight: isPhone() ? 16 : 22,
           paddingTop: isPhone() ? 16 : 20,
           paddingBottom: isPhone() ? 16 : 20,
+          gap: 10,
         }}
       >
         <View class="flex-row items-center">
           {/* Cookie9Sided Avatar */}
           <View
             role="button"
-            onPress={p.authenticated ? props.onOpenProfile : props.onOpenAuth}
+            accessibilityLabel={isAuthed() ? "查看个人资料" : primaryBtnLabel()}
+            onPress={isAuthed() ? props.onOpenProfile : props.onOpenAuth}
             class="relative items-center justify-center"
             style={{ width: avatarSize(), height: avatarSize() }}
           >
@@ -150,9 +198,9 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
 
           <View style={{ width: isPhone() ? 12 : 16 }} />
 
-          {/* Name + Status Pill + Subtitle */}
-          <View class="flex-1 flex-col gap-[3px]">
-            <View class="flex-row items-center gap-[8px]">
+          {/* Name + Status Chip + Subtitle */}
+          <View class="flex-1 flex-col gap-[4px]">
+            <View class="flex-row flex-wrap items-center gap-[8px]">
               <Text
                 class="font-extrabold truncate"
                 style={{
@@ -163,32 +211,20 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
               >
                 {p.displayName}
               </Text>
-              <View
-                class="rounded-full px-[8px] py-[2px]"
-                style={{
-                  backgroundColor: p.authenticated
-                    ? scheme().primaryContainer
-                    : scheme().surfaceContainerHighest,
-                }}
-              >
-                <Text
-                  class="text-[11px] leading-[14px] font-bold"
-                  style={{
-                    color: p.authenticated
-                      ? scheme().onPrimaryContainer
-                      : scheme().onSurfaceVariant,
-                  }}
-                >
-                  {statusLabel}
-                </Text>
-              </View>
+              <Chip
+                testID="me-account-auth-status-chip"
+                variant="assist"
+                label={statusLabel()}
+                selected={isAuthed()}
+                accessibilityLabel={`登录状态：${statusLabel()}`}
+              />
             </View>
 
             <Text
               class="text-[12px] leading-[16px] truncate"
               style={{ color: scheme().onSurfaceVariant }}
             >
-              {subtitleText}
+              {subtitleText()}
             </Text>
           </View>
 
@@ -196,100 +232,104 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
           {!isPhone() ? (
             <View class="flex-row items-center gap-[8px] ml-[12px]">
               {props.onOpenSettings ? (
-                <View
-                  role="button"
+                <Button
+                  testID="me-header-settings"
+                  variant="tonal"
+                  size="small"
+                  label="设置"
+                  accessibilityLabel="打开设置"
                   onPress={props.onOpenSettings}
-                  class="flex-row items-center gap-[6px] rounded-full px-[14px] py-[9px]"
-                  style={{ backgroundColor: scheme().secondaryContainer }}
-                >
-                  <VenireGlyph
-                    name="sliders"
-                    size={15}
-                    color={() => scheme().onSecondaryContainer}
-                  />
-                  <Text
-                    class="text-[13px] leading-[16px] font-bold"
-                    style={{ color: scheme().onSecondaryContainer }}
-                  >
-                    设置
-                  </Text>
-                </View>
+                />
               ) : null}
 
-              <View
-                role="button"
+              <Button
+                testID="me-header-profile"
+                variant="tonal"
+                size="small"
+                label={isExternal ? "原站主页" : "主页"}
+                accessibilityLabel={isExternal ? "打开原站主页" : "打开个人主页"}
                 onPress={props.onOpenProfile}
-                class="flex-row items-center gap-[6px] rounded-full px-[16px] py-[9px]"
-                style={{ backgroundColor: scheme().secondaryContainer }}
-              >
-                <VenireGlyph
-                  name="apps"
-                  size={15}
-                  color={() => scheme().onSecondaryContainer}
-                />
-                <Text
-                  class="text-[13px] leading-[16px] font-bold"
-                  style={{ color: scheme().onSecondaryContainer }}
-                >
-                  {isExternal ? "原站主页" : "主页"}
-                </Text>
-              </View>
+              />
 
-              <View
-                role="button"
+              <Button
+                testID="me-header-auth"
+                variant="filled"
+                size="small"
+                label={primaryBtnLabel()}
+                accessibilityLabel={primaryBtnLabel()}
                 onPress={props.onOpenAuth}
-                class="flex-row items-center rounded-full px-[18px] py-[9px]"
-                style={{ backgroundColor: scheme().primary }}
-              >
-                <Text
-                  class="text-[13px] leading-[16px] font-bold"
-                  style={{ color: scheme().onPrimary }}
-                >
-                  {primaryBtnLabel}
-                </Text>
-              </View>
+              />
             </View>
           ) : null}
         </View>
 
-        {/* Phone 2-column Bottom Action Row */}
-        {isPhone() ? (
-          <View class="flex-row items-center gap-[10px] mt-[14px]">
-            <View
-              role="button"
-              onPress={props.onOpenProfile}
-              class="flex-1 flex-row items-center justify-center gap-[6px] rounded-full py-[10px]"
-              style={{ backgroundColor: scheme().secondaryContainer }}
-            >
+        {/* Mobile Freya credential import / sandbox guidance banner */}
+        {showImportGuide() ? (
+          <View
+            testID="me-header-freya-import-guide"
+            class="w-full flex-row flex-wrap items-center justify-between px-[12px] py-[8px]"
+            style={{
+              borderRadius: 14,
+              backgroundColor: scheme().surfaceContainerHigh,
+              borderWidth: 1,
+              borderColor: meHexAlpha(scheme().outlineVariant, 0.28),
+              gap: 8,
+            }}
+          >
+            <View class="flex-row items-center flex-1" style={{ gap: 6, minWidth: 180 }}>
               <VenireGlyph
-                name="apps"
-                size={15}
-                color={() => scheme().onSecondaryContainer}
+                name="sliders"
+                size={14}
+                color={() => scheme().onSurfaceVariant}
               />
               <Text
-                class="text-[13px] leading-[16px] font-bold"
-                style={{ color: scheme().onSecondaryContainer }}
+                class="text-[11px] leading-[15px] flex-1"
+                style={{ color: scheme().onSurfaceVariant }}
               >
-                {isExternal ? "原站主页" : "个人主页"}
+                {authState() === "backendUninitialized"
+                  ? "未检测到可用后端：请确认应用私有 filesDir 已初始化后重试"
+                  : "可通过用户授权的 SAF 目录或 JSON 凭证包导入 Freya 登录态"}
               </Text>
             </View>
+            {props.onImportCredentials ? (
+              <Button
+                testID="me-header-import-credentials"
+                variant="outlined"
+                size="extraSmall"
+                label="导入凭证"
+                accessibilityLabel="导入 Freya 凭证包"
+                onPress={props.onImportCredentials}
+              />
+            ) : null}
+          </View>
+        ) : null}
 
-            <View
-              role="button"
-              onPress={props.onOpenAuth}
-              class="flex-1 flex-row items-center justify-center rounded-full py-[10px]"
-              style={{ backgroundColor: scheme().primary }}
-            >
-              <Text
-                class="text-[13px] leading-[16px] font-bold"
-                style={{ color: scheme().onPrimary }}
-              >
-                {primaryBtnLabel}
-              </Text>
+        {/* Phone 2-column Bottom Action Row */}
+        {isPhone() ? (
+          <View class="flex-row items-center gap-[10px]">
+            <View class="flex-1">
+              <Button
+                testID="me-header-profile-mobile"
+                variant="tonal"
+                size="small"
+                label={isExternal ? "原站主页" : "个人主页"}
+                accessibilityLabel={isExternal ? "打开原站主页" : "打开个人主页"}
+                onPress={props.onOpenProfile}
+              />
+            </View>
+            <View class="flex-1">
+              <Button
+                testID="me-header-auth-mobile"
+                variant="filled"
+                size="small"
+                label={primaryBtnLabel()}
+                accessibilityLabel={primaryBtnLabel()}
+                onPress={props.onOpenAuth}
+              />
             </View>
           </View>
         ) : null}
       </View>
-    </View>
+    </Card>
   );
 }

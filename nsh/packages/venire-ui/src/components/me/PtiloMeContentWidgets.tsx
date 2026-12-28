@@ -5,8 +5,14 @@
  */
 
 import { Canvas, signal, Text, View } from "nsh";
+import { Button } from "nsh-m3";
 import { getShapeParams, type MeWidgetPlacement } from "./me_freya_board";
-import { drawMeOrganicBlob, getMeScheme, meHexAlpha } from "./me_tokens";
+import {
+  drawMeOrganicBlob,
+  getMeScheme,
+  meHexAlpha,
+  type MeThemePalette,
+} from "./me_tokens";
 import {
   PtiloDownloadActiveStrip,
   type PtiloDownloadTaskSummary,
@@ -28,16 +34,23 @@ export interface MeLibraryPreviewItem {
 
 export type MeQuickReviewLayout = "stack" | "masonry";
 
-const DEFAULT_PREVIEW_COVERS: readonly MeLibraryPreviewItem[] = [
-  { id: "preview-1", title: "晨雾花房与白面鸮", top: "#4E6A7E", bottom: "#1E2A33" },
-  { id: "preview-2", title: "雨夜霓虹站台", top: "#6A5A6E", bottom: "#27212B" },
-  { id: "preview-3", title: "海岸物语特辑", top: "#6E4B45", bottom: "#2B1E1C" },
-  { id: "preview-4", title: "玻璃回廊", top: "#3C5E5A", bottom: "#182826" },
-];
+function resolveDefaultPreviewCovers(
+  isDark: boolean,
+  palette: MeThemePalette,
+): readonly MeLibraryPreviewItem[] {
+  const s = getMeScheme(isDark, palette);
+  return [
+    { id: "preview-1", title: "晨雾花房与白面鸮", top: s.primaryContainer, bottom: s.surfaceContainerLow },
+    { id: "preview-2", title: "雨夜霓虹站台", top: s.secondaryContainer, bottom: s.surfaceContainerLow },
+    { id: "preview-3", title: "海岸物语特辑", top: s.tertiaryContainer, bottom: s.surfaceContainerLow },
+    { id: "preview-4", title: "玻璃回廊", top: s.surfaceContainerHighest, bottom: s.surfaceContainerLow },
+  ];
+}
 
 export interface MeWidgetBaseProps {
   readonly placement: MeWidgetPlacement;
   readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
 }
 
 function librarySectionForTab(tab: 0 | 1 | 2): number {
@@ -68,7 +81,8 @@ export function MeLibraryWidget(
     readonly onOpenDetail?: (item: MeLibraryPreviewItem) => void;
   },
 ) {
-  const s = () => getMeScheme(props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const s = () => getMeScheme(props.isDark(), pal());
   const activeTab = signal<0 | 1 | 2>(props.initialTab ?? 0);
   const isCompact = () => props.placement.cols === 1 && props.placement.rows === 1;
 
@@ -92,7 +106,9 @@ export function MeLibraryWidget(
   const itemsForTab = (): readonly MeLibraryPreviewItem[] => {
     const tab = activeTab();
     if (tab === 0) {
-      return props.bookmarks !== undefined ? props.bookmarks : DEFAULT_PREVIEW_COVERS;
+      return props.bookmarks !== undefined
+        ? props.bookmarks
+        : resolveDefaultPreviewCovers(props.isDark(), pal());
     }
     if (tab === 1) {
       return props.watchLater !== undefined ? props.watchLater : [];
@@ -122,6 +138,7 @@ export function MeLibraryWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onCardTap={isCompact() ? props.onOpenLibrary : undefined}
       onOpenFullView={isCompact() ? undefined : props.onOpenLibrary}
@@ -183,6 +200,7 @@ export function MeLibraryWidget(
             <View
               testID="me_library_open_section_btn"
               role="button"
+              accessibilityLabel={`打开${labelForLibraryTab(activeTab())}`}
               onPress={() => openTabSection()}
               class="w-[32px] h-[32px] rounded-full items-center justify-center"
               style={{ backgroundColor: s().surfaceContainerHigh }}
@@ -200,6 +218,7 @@ export function MeLibraryWidget(
                 <View
                   testID={`me_library_preview_${item.id}`}
                   role="button"
+                  accessibilityLabel={item.title}
                   onPress={() => props.onOpenDetail?.(item)}
                   class="flex-1 relative overflow-hidden"
                   style={{
@@ -211,7 +230,10 @@ export function MeLibraryWidget(
                     class="absolute left-0 right-0 bottom-0 px-[6px] py-[4px]"
                     style={{ backgroundColor: "rgba(0,0,0,0.68)" }}
                   >
-                    <Text class="text-[10px] leading-[12px] font-semibold truncate" style={{ color: "#FFFFFF" }}>
+                    <Text
+                      class="text-[10px] leading-[12px] font-semibold truncate"
+                      style={{ color: props.isDark() ? s().onSurface : s().surface }}
+                    >
                       {item.title}
                     </Text>
                   </View>
@@ -221,6 +243,7 @@ export function MeLibraryWidget(
                 <View
                   testID="me_library_view_all_card"
                   role="button"
+                  accessibilityLabel={`查看全部${labelForLibraryTab(activeTab())}`}
                   onPress={() => openTabSection()}
                   class="w-[64px] items-center justify-center px-[6px]"
                   style={{
@@ -255,17 +278,14 @@ export function MeLibraryWidget(
                 {emptyLabel()}
               </Text>
               <View class="flex-row">
-                <View
+                <Button
                   testID="me_library_empty_open_btn"
-                  role="button"
+                  variant="tonal"
+                  size="extraSmall"
+                  label={`打开收藏库（${labelForLibraryTab(activeTab())}）`}
+                  accessibilityLabel={`打开收藏库（${labelForLibraryTab(activeTab())}）`}
                   onPress={() => openTabSection()}
-                  class="px-[12px] py-[6px] rounded-full"
-                  style={{ backgroundColor: s().secondaryContainer }}
-                >
-                  <Text class="text-[11px] leading-[14px] font-bold" style={{ color: s().onSecondaryContainer }}>
-                    {`打开收藏库（${labelForLibraryTab(activeTab())}）`}
-                  </Text>
-                </View>
+                />
               </View>
             </View>
           )}
@@ -291,8 +311,9 @@ export function MeDownloadsWidget(
     readonly onRetryTask?: (task: PtiloDownloadTaskSummary) => void;
   },
 ) {
-  const s = () => getMeScheme(props.isDark());
-  const accent = () => resolveMeAccent("tertiary", props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const s = () => getMeScheme(props.isDark(), pal());
+  const accent = () => resolveMeAccent("tertiary", props.isDark(), pal());
   const shape = () => getShapeParams(props.placement.shapeToken);
 
   const completed = () =>
@@ -331,6 +352,7 @@ export function MeDownloadsWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onOpenFullView={props.onOpenDownloads}
     >
@@ -384,6 +406,9 @@ export function MeDownloadsWidget(
         testIDPrefix="me_downloads_strip"
         tasks={props.tasks}
         isDark={props.isDark}
+        palette={props.palette}
+        showEmptyState
+        emptyLabel="暂无下载任务"
         onOpen={props.onOpenTask}
         onRetry={props.onRetryTask}
       />
@@ -414,31 +439,28 @@ export function MeDownloadsWidget(
           ) : null}
         </View>
         <View class="flex-row items-center gap-[4px]">
-          <View
+          <Button
             testID="me_downloads_dir_btn"
-            role="button"
+            variant="tonal"
+            size="extraSmall"
+            label="目录"
+            accessibilityLabel="打开下载目录"
             onPress={() => props.onOpenDirectory?.()}
-            class="px-[9px] py-[5px] rounded-full"
-            style={{ backgroundColor: s().surfaceContainerHigh }}
-          >
-            <Text class="text-[11px] leading-[12px] font-semibold" style={{ color: s().onSurface }}>
-              目录
-            </Text>
-          </View>
-          <View
+          />
+          <Button
             testID="me_downloads_refresh_btn"
-            role="button"
+            variant="tonal"
+            size="extraSmall"
+            label="刷新"
+            accessibilityLabel="刷新下载队列"
             onPress={() => props.onRefresh?.()}
-            class="px-[9px] py-[5px] rounded-full"
-            style={{ backgroundColor: s().surfaceContainerHigh }}
-          >
-            <Text class="text-[11px] leading-[12px] font-semibold" style={{ color: s().onSurface }}>
-              刷新
-            </Text>
-          </View>
-          <View
+          />
+          <Button
             testID="me_downloads_primary_btn"
-            role="button"
+            variant="filled"
+            size="extraSmall"
+            label={failed() > 0 ? "重试" : "队列"}
+            accessibilityLabel={failed() > 0 ? "重试失败任务" : "打开下载队列"}
             onPress={() => {
               if (failed() > 0 && props.onRetryAllFailed) {
                 props.onRetryAllFailed();
@@ -446,13 +468,7 @@ export function MeDownloadsWidget(
                 props.onOpenDownloads?.();
               }
             }}
-            class="px-[11px] py-[5px] rounded-full"
-            style={{ backgroundColor: s().primary }}
-          >
-            <Text class="text-[11px] leading-[12px] font-bold" style={{ color: s().onPrimary }}>
-              {failed() > 0 ? "重试" : "队列"}
-            </Text>
-          </View>
+          />
         </View>
       </View>
     </PtiloMeWidgetCardShell>
@@ -467,8 +483,8 @@ export function MeQuickReviewWidget(
     readonly onOpenQuickReview?: () => void;
   },
 ) {
-  const s = () => getMeScheme(props.isDark());
-  const accent = () => resolveMeAccent("secondary", props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const accent = () => resolveMeAccent("secondary", props.isDark(), pal());
   const shape = () => getShapeParams(props.placement.shapeToken);
   const localLayout = signal<MeQuickReviewLayout>(props.layoutMode ?? "masonry");
   const currentLayout = () => props.layoutMode ?? localLayout();
@@ -487,6 +503,7 @@ export function MeQuickReviewWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onOpenFullView={props.onOpenQuickReview}
     >
@@ -534,17 +551,14 @@ export function MeQuickReviewWidget(
           isDark={props.isDark}
           onTap={() => selectLayout("masonry")}
         />
-        <View
+        <Button
           testID="me_quick_review_start_btn"
-          role="button"
+          variant="filled"
+          size="extraSmall"
+          label="开始"
+          accessibilityLabel="开始快速回顾"
           onPress={() => props.onOpenQuickReview?.()}
-          class="px-[12px] py-[6px] rounded-full"
-          style={{ backgroundColor: s().primary }}
-        >
-          <Text class="text-[11px] leading-[13px] font-bold" style={{ color: s().onPrimary }}>
-            开始
-          </Text>
-        </View>
+        />
       </View>
     </PtiloMeWidgetCardShell>
   );
@@ -558,7 +572,8 @@ export function MeStatisticsWidget(
     readonly onOpenStats?: () => void;
   },
 ) {
-  const accent = () => resolveMeAccent("primary", props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const accent = () => resolveMeAccent("primary", props.isDark(), pal());
 
   return (
     <PtiloMeWidgetCardShell
@@ -569,6 +584,7 @@ export function MeStatisticsWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onCardTap={props.onOpenStats}
       onOpenFullView={props.onOpenStats}
@@ -612,7 +628,8 @@ export function MeFollowingArtistsWidget(
     readonly onOpenFollowingUsers?: () => void;
   },
 ) {
-  const accent = () => resolveMeAccent("secondary", props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const accent = () => resolveMeAccent("secondary", props.isDark(), pal());
   const shape = () => getShapeParams(props.placement.shapeToken);
 
   return (
@@ -624,6 +641,7 @@ export function MeFollowingArtistsWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onCardTap={props.onOpenFollowingUsers}
       onOpenFullView={props.onOpenFollowingUsers}

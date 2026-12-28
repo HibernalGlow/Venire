@@ -34,7 +34,7 @@ const CARD_ASPECT_LABELS: Record<MeCardAspectMode, string> = {
 };
 
 const THEME_MODE_LABELS: Record<MeThemeMode, string> = {
-  system: "Follow system",
+  system: "跟随系统",
   light: "浅色",
   dark: "深色",
 };
@@ -47,7 +47,8 @@ export function MeCardStyleWidget(
     readonly onOpenCardSettings?: () => void;
   },
 ) {
-  const accent = () => resolveMeAccent("secondary", props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const accent = () => resolveMeAccent("secondary", props.isDark(), pal());
   const shape = () => getShapeParams(props.placement.shapeToken);
   const localAspect = signal<MeCardAspectMode>(props.aspectMode ?? "masonry");
   const activeAspect = () => props.aspectMode ?? localAspect();
@@ -61,12 +62,14 @@ export function MeCardStyleWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onOpenFullView={props.onOpenCardSettings}
     >
       <View
         testID="me_card_style_open_btn"
         role={props.onOpenCardSettings ? "button" : undefined}
+        accessibilityLabel="打开插画卡片设置"
         onPress={props.onOpenCardSettings}
         class="flex-row items-center gap-[8px]"
       >
@@ -115,8 +118,9 @@ export function MeAppearanceWidget(
     readonly onOpenThemeSettings?: () => void;
   },
 ) {
-  const s = () => getMeScheme(props.isDark());
-  const accent = () => resolveMeAccent("primary", props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const s = () => getMeScheme(props.isDark(), pal());
+  const accent = () => resolveMeAccent("primary", props.isDark(), pal());
   const shape = () => getShapeParams(props.placement.shapeToken);
   const localMode = signal<MeThemeMode>(props.themeMode ?? "system");
   const activeMode = () => props.themeMode ?? localMode();
@@ -130,12 +134,14 @@ export function MeAppearanceWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onOpenFullView={props.onOpenThemeSettings}
     >
       <View
         testID="me_appearance_open_btn"
         role={props.onOpenThemeSettings ? "button" : undefined}
+        accessibilityLabel="打开外观与主题设置"
         onPress={props.onOpenThemeSettings}
         class="flex-row items-center gap-[8px]"
       >
@@ -191,7 +197,8 @@ export function MeDockNavWidget(
     readonly onOpenNavSettings?: () => void;
   },
 ) {
-  const accent = () => resolveMeAccent("tertiary", props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const accent = () => resolveMeAccent("tertiary", props.isDark(), pal());
   const shape = () => getShapeParams(props.placement.shapeToken);
   const localLabelMode = signal<MeDockLabelMode>(props.labelDisplayMode ?? "always");
   const localExpanded = signal<boolean>(props.sidebarExpanded ?? false);
@@ -207,12 +214,14 @@ export function MeDockNavWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onOpenFullView={props.onOpenNavSettings}
     >
       <View
         testID="me_dock_nav_open_btn"
         role={props.onOpenNavSettings ? "button" : undefined}
+        accessibilityLabel="打开 Dock 与导航设置"
         onPress={props.onOpenNavSettings}
         class="flex-row items-center gap-[8px]"
       >
@@ -274,7 +283,8 @@ export function MeSystemQuickWidget(
     readonly onOpenNetworkSettings?: () => void;
   },
 ) {
-  const s = () => getMeScheme(props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const s = () => getMeScheme(props.isDark(), pal());
   const shape = () => getShapeParams(props.placement.shapeToken);
   const localHost = signal<MeImageHostMode>(props.imageHostMode ?? "PIXIV");
   const activeHost = () => props.imageHostMode ?? localHost();
@@ -288,12 +298,14 @@ export function MeSystemQuickWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onOpenFullView={props.onOpenNetworkSettings}
     >
       <View
         testID="me_system_quick_open_btn"
         role={props.onOpenNetworkSettings ? "button" : undefined}
+        accessibilityLabel="打开图床与网络设置"
         onPress={props.onOpenNetworkSettings}
         class="flex-row items-center gap-[6px]"
       >
@@ -348,7 +360,8 @@ export function MeFrequentSettingsWidget(
     readonly onSelectRow?: (id: string, label: string) => void;
   },
 ) {
-  const s = () => getMeScheme(props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const s = () => getMeScheme(props.isDark(), pal());
   const rows = () => (props.rows !== undefined ? props.rows : FREQUENT_SETTINGS_ROWS);
 
   return (
@@ -362,6 +375,7 @@ export function MeFrequentSettingsWidget(
       chromeMode={props.placement.chromeMode}
       shapeToken={props.placement.shapeToken}
       isDark={props.isDark}
+      palette={props.palette}
       height={props.placement.customHeightDp}
       onOpenFullView={props.onOpenSettings}
     >
@@ -371,6 +385,7 @@ export function MeFrequentSettingsWidget(
             <View
               testID={`me_frequent_row_${row.id ?? idx}`}
               role={props.onSelectRow ? "button" : undefined}
+              accessibilityLabel={`打开设置项 ${row.label}`}
               onPress={() => props.onSelectRow?.(row.id ?? String(idx), row.label)}
               class="flex-row items-center justify-between gap-[6px]"
             >

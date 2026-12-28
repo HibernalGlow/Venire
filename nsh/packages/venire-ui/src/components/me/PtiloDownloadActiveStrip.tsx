@@ -5,7 +5,7 @@
  * Matches Flutter widget tree:
  * `ListTile(dense: true, contentPadding: EdgeInsets.zero)` — no outer bordered card,
  * bare leading status icon, `labelLarge` title, `labelSmall` subtitle,
- * `SizedBox(height: 4)` + `M3EProgressIndicator.linear`, trailing `IconButton.filledTonal`.
+ * `SizedBox(height: 4)` + `nsh-m3` `LinearProgressIndicator`, trailing `IconButton.filledTonal`.
  *
  * Focus selection priority:
  * 1. active (`downloading` | `queued` | `running` | `paused`)
@@ -15,7 +15,8 @@
  */
 
 import { Canvas, Text, View } from "nsh";
-import { getMeScheme } from "./me_tokens";
+import { LinearProgressIndicator } from "nsh-m3";
+import { getMeScheme, type MeThemePalette } from "./me_tokens";
 
 export type PtiloDownloadTaskStatus =
   | "downloading"
@@ -40,6 +41,9 @@ export interface PtiloDownloadActiveStripProps {
   readonly testIDPrefix?: string;
   readonly tasks: readonly PtiloDownloadTaskSummary[];
   readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
+  readonly showEmptyState?: boolean;
+  readonly emptyLabel?: string;
   readonly onOpen?: (task: PtiloDownloadTaskSummary) => void;
   readonly onRetry?: (task: PtiloDownloadTaskSummary) => void;
 }
@@ -71,8 +75,9 @@ function formatBytes(bytes: number): string {
 
 export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
   const prefix = () => props.testIDPrefix ?? "ptilo_download_strip";
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
   const task = () => pickFocusDownloadTask(props.tasks);
-  const scheme = () => getMeScheme(props.isDark());
+  const scheme = () => getMeScheme(props.isDark(), pal());
   const failed = () => task()?.status === "failed";
   const done = () => task()?.status === "completed";
   const accent = () => (failed() ? scheme().error : scheme().primary);
@@ -108,6 +113,7 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
         <View
           testID={`${prefix()}_row`}
           role="button"
+          accessibilityLabel={`下载任务 ${task()!.title || task()!.taskId}，${subtitle()}`}
           onPress={() => {
             const t = task();
             if (t && done() && props.onOpen) props.onOpen(t);
@@ -164,7 +170,7 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
             />
           </View>
 
-          {/* Title (labelLarge), Subtitle (labelSmall), Linear Progress (M3E 4px pill) */}
+          {/* Title (labelLarge), Subtitle (labelSmall), nsh-m3 LinearProgressIndicator */}
           <View class="flex-1 flex-col gap-[2px]">
             <Text
               class="text-[14px] leading-[20px] font-medium truncate"
@@ -179,16 +185,11 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
               {subtitle()}
             </Text>
             {!failed() && !done() ? (
-              <View
-                class="h-[4px] rounded-full overflow-hidden mt-[4px]"
-                style={{ backgroundColor: scheme().surfaceContainerHigh }}
-              >
-                <View
-                  class="h-full rounded-full"
-                  style={{
-                    width: `${Math.round(clampedProgress() * 100)}%`,
-                    backgroundColor: scheme().primary,
-                  }}
+              <View class="mt-[4px]">
+                <LinearProgressIndicator
+                  value={clampedProgress()}
+                  thickness={4}
+                  accessibilityLabel={`下载进度 ${Math.round(clampedProgress() * 100)}%`}
                 />
               </View>
             ) : null}
@@ -264,6 +265,20 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
               />
             </View>
           ) : null}
+        </View>
+      ) : props.showEmptyState ? (
+        <View
+          testID={`${prefix()}_empty`}
+          accessibilityLabel={props.emptyLabel ?? "当前无活跃下载任务"}
+          class="flex-row items-center py-[8px]"
+          style={{ minHeight: 40 }}
+        >
+          <Text
+            class="text-[12px] leading-[16px]"
+            style={{ color: scheme().onSurfaceVariant }}
+          >
+            {props.emptyLabel ?? "当前无活跃下载任务"}
+          </Text>
         </View>
       ) : null}
     </>

@@ -6,6 +6,7 @@ export {
   meHexAlpha,
   type MeCanvasCtx,
   type MeColorScheme,
+  type MeThemePalette,
 } from "./me_tokens";
 
 export {
@@ -48,6 +49,8 @@ export {
   MeLibraryWidget,
   MeQuickReviewWidget,
   MeStatisticsWidget,
+  type MeLibraryPreviewItem,
+  type MeQuickReviewLayout,
   type MeWidgetBaseProps,
 } from "./PtiloMeContentWidgets";
 
@@ -57,4 +60,18 @@ export {
   MeDockNavWidget,
   MeFrequentSettingsWidget,
   MeSystemQuickWidget,
+  type MeCardAspectMode,
+  type MeDockLabelMode,
+  type MeFrequentSettingRow,
+  type MeImageHostMode,
+  type MeThemeMode,
 } from "./PtiloMeControlWidgets";
+
+export {
+  chunkMeIntoColumns,
+  resolveMeFallbackGradients,
+  resolveMeGridColumns,
+  resolveMeSafeAreaTop,
+  truncateMeLabel,
+  type MeGradientPalette,
+} from "./me_card_helpers";

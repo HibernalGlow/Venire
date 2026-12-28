@@ -1,10 +1,16 @@
 /**
  * Shared atomic shell & primitive controls for Ptilo Me workbench widgets
  * (`vendor/ptilo/flutter/lib/features/me/ptilo_me_widgets.dart`).
+ *
+ * Unified on `nsh-m3@0.3.3` (`ButtonGroup`, `ButtonGroupItem`, `Chip`, `Switch`)
+ * and `VenireSuperellipseSurface` continuous-corner geometry, while keeping the
+ * `MeTinyBadge` -> `./MeTinyBadge.gen` compatibility entry required by NSH-9 AC #1.
  */
 
 import { Canvas, Text, View } from "nsh";
-import { MeTinyBadge as GeneratedBadge } from "./MeTinyBadge.gen";
+import { ButtonGroup, ButtonGroupItem, Chip, Switch } from "nsh-m3";
+import { VenireSuperellipseSurface } from "../expressive/VenireSuperellipse";
+import { MeTinyBadge as GeneratedBadge } from "./MeTinyBadge";
 import { getShapeParams, type MeChromeMode, type MeSurfaceStyle } from "./me_freya_board";
 import {
   drawMeOrganicBlob,
@@ -73,6 +79,7 @@ export interface PtiloMeWidgetCardShellProps {
   readonly chromeMode: MeChromeMode;
   readonly shapeToken: string;
   readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
   readonly height?: number;
   readonly showChevron?: boolean;
   readonly onCardTap?: () => void;
@@ -81,8 +88,9 @@ export interface PtiloMeWidgetCardShellProps {
 }
 
 export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
-  const s = () => getMeScheme(props.isDark());
-  const accent = () => resolveMeAccent(props.accentRole, props.isDark());
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const s = () => getMeScheme(props.isDark(), pal());
+  const accent = () => resolveMeAccent(props.accentRole, props.isDark(), pal());
   const isBorderless = () => props.surfaceStyle === "borderless" || props.surfaceStyle === "transparent";
   const isExpressiveShape = () => props.surfaceStyle === "expressiveShape";
   const isTinted = () => props.surfaceStyle === "tinted";
@@ -94,50 +102,12 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
   };
 
   const borderColor = () => {
-    if (isBorderless() || isExpressiveShape() || isTinted()) return "transparent";
+    if (isBorderless() || isExpressiveShape() || isTinted()) return undefined;
     return meHexAlpha(s().outlineVariant, 0.35);
   };
 
-  return (
-    <View
-      testID={props.testID ?? `me_widget_${props.id}`}
-      role={props.onCardTap ? "button" : undefined}
-      onPress={props.onCardTap}
-      class="flex-1 flex-col relative overflow-hidden"
-      style={{
-        height: props.height,
-        backgroundColor: bg(),
-        borderRadius: isBorderless() ? 0 : isExpressiveShape() ? 28 : 24,
-        borderWidth: borderColor() === "transparent" ? 0 : 1,
-        borderColor: borderColor(),
-        padding: isBorderless() ? 0 : isExpressiveShape() ? 10 : 14,
-      }}
-    >
-      {/* Expressive shape backing canvas for 1×1 Ambient expressiveShape tiles */}
-      {isExpressiveShape() ? (
-        <Canvas
-          class="absolute left-0 top-0 w-full h-full"
-          draw={(cx, sz) => {
-            cx.fillStyle = accent().container;
-            if (props.shapeToken === "slanted") {
-              const side = Math.min(sz.width, sz.height);
-              const ox = (sz.width - side * 0.94) / 2;
-              const oy = (sz.height - side * 0.96) / 2;
-              cx.save();
-              cx.translate(ox, oy);
-              drawMeSlantedRect(cx, side * 0.94, side * 0.96, side * 0.12, side * 0.2);
-              cx.fill();
-              cx.restore();
-            } else {
-              const p = getShapeParams(props.shapeToken);
-              const r = Math.min(sz.width, sz.height) * 0.48;
-              drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, r, p.lobes, p.amplitude, p.rotationRad);
-              cx.fill();
-            }
-          }}
-        />
-      ) : null}
-
+  const innerContent = (
+    <>
       {props.chromeMode === "header" ? (
         <View class="flex-row items-center gap-[8px] mb-[8px]">
           <View class="w-[28px] h-[28px] items-center justify-center relative">
@@ -166,6 +136,7 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
             <View
               testID={`me_widget_header_open_${props.id}`}
               role="button"
+              accessibilityLabel={`打开${props.title}`}
               onPress={props.onOpenFullView ?? props.onCardTap}
               class="w-[24px] h-[24px] items-center justify-center rounded-full"
             >
@@ -181,6 +152,72 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
       ) : null}
 
       <View class="flex-1 flex-col justify-between relative">{props.children as any}</View>
+    </>
+  );
+
+  // Borderless & expressiveShape tiles manage their own contour canvas directly.
+  if (isBorderless() || isExpressiveShape()) {
+    return (
+      <View
+        testID={props.testID ?? `me_widget_${props.id}`}
+        role={props.onCardTap ? "button" : undefined}
+        accessibilityLabel={props.title}
+        onPress={props.onCardTap}
+        class="flex-1 flex-col relative overflow-hidden"
+        style={{
+          height: props.height,
+          backgroundColor: "transparent",
+          borderRadius: isBorderless() ? 0 : 28,
+          padding: isBorderless() ? 0 : 10,
+        }}
+      >
+        {isExpressiveShape() ? (
+          <Canvas
+            class="absolute left-0 top-0 w-full h-full"
+            draw={(cx, sz) => {
+              cx.fillStyle = accent().container;
+              if (props.shapeToken === "slanted") {
+                const side = Math.min(sz.width, sz.height);
+                const ox = (sz.width - side * 0.94) / 2;
+                const oy = (sz.height - side * 0.96) / 2;
+                cx.save();
+                cx.translate(ox, oy);
+                drawMeSlantedRect(cx, side * 0.94, side * 0.96, side * 0.12, side * 0.2);
+                cx.fill();
+                cx.restore();
+              } else {
+                const p = getShapeParams(props.shapeToken);
+                const r = Math.min(sz.width, sz.height) * 0.48;
+                drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, r, p.lobes, p.amplitude, p.rotationRad);
+                cx.fill();
+              }
+            }}
+          />
+        ) : null}
+        {innerContent}
+      </View>
+    );
+  }
+
+  return (
+    <View
+      testID={props.testID ?? `me_widget_${props.id}`}
+      role={props.onCardTap ? "button" : undefined}
+      accessibilityLabel={props.title}
+      onPress={props.onCardTap}
+      class="flex-1 flex-col"
+      style={{ height: props.height }}
+    >
+      <VenireSuperellipseSurface
+        radius={24}
+        fillColor={bg()}
+        borderColor={borderColor()}
+        borderWidth={borderColor() ? 1 : 0}
+        class="flex-1 flex-col overflow-hidden"
+        style={{ padding: 14 }}
+      >
+        {innerContent}
+      </VenireSuperellipseSurface>
     </View>
   );
 }
@@ -199,42 +236,29 @@ export function MeSelectablePill(props: {
   readonly text: string;
   readonly selected: boolean;
   readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
   readonly dotColor?: string;
   readonly onTap?: () => void;
   readonly onPress?: () => void;
 }) {
-  const s = () => getMeScheme(props.isDark());
   const handlePress = () => {
     props.onTap?.();
     props.onPress?.();
   };
   return (
-    <View
+    <Chip
       testID={props.testID}
-      role="button"
-      accessibilityState={{ selected: props.selected }}
+      variant="filter"
+      label={props.text}
+      selected={props.selected}
+      accessibilityLabel={props.text}
+      leadingIcon={
+        props.dotColor ? (
+          <View class="w-[8px] h-[8px] rounded-full" style={{ backgroundColor: props.dotColor }} />
+        ) : undefined
+      }
       onPress={handlePress}
-      class="flex-1 flex-row items-center justify-center gap-[5px] px-[10px] rounded-full"
-      style={{
-        height: 32,
-        backgroundColor: props.selected ? s().primaryContainer : s().surfaceContainerHigh,
-        borderWidth: props.selected ? 1 : 0,
-        borderColor: props.selected ? s().primary : "transparent",
-      }}
-    >
-      {props.dotColor ? (
-        <View class="w-[8px] h-[8px] rounded-full" style={{ backgroundColor: props.dotColor }} />
-      ) : null}
-      <Text
-        class="text-[12px] leading-[14px] truncate"
-        style={{
-          color: props.selected ? s().onPrimaryContainer : s().onSurfaceVariant,
-          fontWeight: props.selected ? "700" : "500",
-        }}
-      >
-        {props.text}
-      </Text>
-    </View>
+    />
   );
 }
 
@@ -243,44 +267,21 @@ export function MeSegmentedGroup(props: {
   readonly options: readonly { readonly value: string; readonly label: string }[];
   readonly selected: string;
   readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
   readonly onChange?: (value: string) => void;
 }) {
-  const s = () => getMeScheme(props.isDark());
   return (
-    <View class="flex-row gap-[2px]">
-      {props.options.map((opt, idx) => {
-        const isFirst = idx === 0;
-        const isLast = idx === props.options.length - 1;
-        const active = () => opt.value === props.selected;
-        return (
-          <View
-            testID={props.testIDPrefix ? `${props.testIDPrefix}_${opt.value}` : undefined}
-            role="button"
-            accessibilityState={{ selected: active() }}
-            onPress={() => props.onChange?.(opt.value)}
-            class="flex-1 items-center justify-center px-[6px]"
-            style={{
-              height: 32,
-              backgroundColor: active() ? s().secondaryContainer : s().surfaceContainerHigh,
-              borderTopLeftRadius: isFirst || active() ? 16 : 6,
-              borderBottomLeftRadius: isFirst || active() ? 16 : 6,
-              borderTopRightRadius: isLast || active() ? 16 : 6,
-              borderBottomRightRadius: isLast || active() ? 16 : 6,
-            }}
-          >
-            <Text
-              class="text-[11px] leading-[13px] truncate"
-              style={{
-                color: active() ? s().onSecondaryContainer : s().onSurfaceVariant,
-                fontWeight: active() ? "700" : "500",
-              }}
-            >
-              {opt.label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
+    <ButtonGroup variant="connected" size="extraSmall">
+      {props.options.map((opt) => (
+        <ButtonGroupItem
+          testID={props.testIDPrefix ? `${props.testIDPrefix}_${opt.value}` : undefined}
+          label={opt.label}
+          selected={opt.value === props.selected}
+          accessibilityLabel={opt.label}
+          onPress={() => props.onChange?.(opt.value)}
+        />
+      ))}
+    </ButtonGroup>
   );
 }
 
@@ -289,37 +290,16 @@ export function MeMiniToggle(props: {
   readonly label: string;
   readonly checked: boolean;
   readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
   readonly onToggle?: (checked: boolean) => void;
 }) {
-  const s = () => getMeScheme(props.isDark());
   return (
-    <View
+    <Switch
       testID={props.testID}
-      role="button"
-      accessibilityState={{ checked: props.checked }}
-      onPress={() => props.onToggle?.(!props.checked)}
-      class="flex-row items-center justify-between gap-[6px] px-[10px]"
-      style={{
-        height: 32,
-        borderRadius: 14,
-        backgroundColor: props.checked ? meHexAlpha(s().primaryContainer, 0.72) : s().surfaceContainerHigh,
-      }}
-    >
-      <Text class="text-[11px] leading-[13px] font-semibold truncate" style={{ color: s().onSurface }}>
-        {props.label}
-      </Text>
-      <View
-        class="w-[30px] h-[18px] rounded-full justify-center px-[2px]"
-        style={{
-          backgroundColor: props.checked ? s().primary : s().surfaceContainerHighest,
-          alignItems: props.checked ? "flex-end" : "flex-start",
-        }}
-      >
-        <View
-          class="w-[14px] h-[14px] rounded-full"
-          style={{ backgroundColor: props.checked ? s().onPrimary : s().onSurfaceVariant }}
-        />
-      </View>
-    </View>
+      label={props.label}
+      checked={props.checked}
+      accessibilityLabel={props.label}
+      onChange={(e) => props.onToggle?.(e.checked)}
+    />
   );
 }
