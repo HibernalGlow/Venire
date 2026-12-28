@@ -300,6 +300,8 @@ export interface VenireResolvedColors {
   readonly outlineVariant: string;
   readonly error: string;
   readonly onError: string;
+  readonly inverseOnSurface: string;
+  readonly scrim: string;
 }
 
 function pickOverrideHex(
@@ -425,6 +427,8 @@ export function resolveVenireThemeColors(
     outlineVariant: pick("m3-outline-variant", fb.borderHex),
     error: pick("m3-error", fb.error),
     onError: pick("m3-on-error", appearance === "dark" ? "#690005" : "#FFFFFF"),
+    inverseOnSurface: pick("m3-inverse-on-surface", appearance === "dark" ? "#2E312A" : "#F1F1EA"),
+    scrim: pick("m3-scrim", "#000000"),
   };
 }
 
@@ -472,6 +476,8 @@ const DEFAULT_FALLBACK_STATE: VenireExpressiveThemeState = {
     outlineVariant: VENIRE_EXPRESSIVE_SURFACES.dark.borderHex,
     error: VENIRE_EXPRESSIVE_SURFACES.dark.error,
     onError: "#690005",
+    inverseOnSurface: "#2E312A",
+    scrim: "#000000",
   },
 };
 
