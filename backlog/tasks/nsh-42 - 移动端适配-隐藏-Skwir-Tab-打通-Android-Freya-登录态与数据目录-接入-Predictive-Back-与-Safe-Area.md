@@ -92,6 +92,26 @@ priority: high
 - **静态校验**：Python 3 校验全部 10 文件 `brace_diff=0, paren_diff=0`、`exit 0`；未触碰 `App.tsx` / `theme.json` / `venire-ui/src/index.ts` / `ledger/` / `vendor/` / `flutter/`，未执行 `git commit`。
 - **阻塞**：本沙箱 `which nsh` 不存在（`nsh_not_on_path`），未伪造 `nsh check` / `nsh test` 结果；AC #3 待协调者在含 `nsh` 环境完成 `App.tsx` 接入与真机/测试运行后勾选。
 
+## V28-BIG-NSH42-APP-SHELL-R30 端到端回归清单与四合一单测（2026-12-28）
+
+- 见 handoff `20261228-1755_worker-to-coordinator_big-nsh42-app-shell-r30.md`。
+- **全量只读核查结果**：
+  - `nsh/workbench/src/freyaSharedStore.ts`（920 行）：`resolveMobileDockTabs` 默认 `includeWulfperl = false` 且严格过滤 `"wulfperl"`；**发现缺口**：`resolveDesktopDestinations` 默认仍为 `includeWulfperl = true`（L520），`workspaceAllowsTab(ws, "wulfperl")`（L247）无条件返回 `true`，导致 `resolveStartupTab` 在历史会话为 `"wulfperl"` 时会原样返回 `"wulfperl"`（需 `App.tsx` 按 R29 补丁调用 `normalizeNavId(..., skwirEnabled())` 回退 `"recommend"`）。
+  - `nsh/workbench/src/freyaAuthMigration.ts`（492 行）：schema/version/provider/expiry 校验完备，`redactSecret` 脱敏防泄漏。
+  - `nsh/workbench/PredictiveBackShowcase.tsx`（181 行）：四级返回消费顺序严格对齐 `rust-ui.md`。
+  - `nsh/workbench/Nsh42SafeArea.test.tsx`（87 行）：覆盖 `0/24/34/negative/undefined/reactive` 与 `platform: "android"` `safeArea` 渲染验证。
+- **补齐四合一组合用例**：
+  - 在 `nsh/workbench/Nsh42ShellContract.test.tsx`（273 行）新增 `Android E2E 4-in-1: no wulfperl + fallback recommend + 4-level back + safeArea (NSH-42 R30)`，单用例串联验证：1) 隐藏 `wulfperl` Tab；2) 历史 `"wulfperl"` 会话回退 `"recommend"`；3) `platform: "android"` + `safeArea: { top: 28, bottom: 24, left: 0, right: 0 }` 下 `VenireEnergyFloatingDock` 底部避让（`32` / `108`）；4) `Popover -> Detail -> SubTab -> Root(false)` 四级返回。
+- **阻塞**：本沙箱 `which nsh` 不存在（`nsh_not_on_path`），未伪造 `nsh check` / `nsh test` 结果；继续维持 `In Progress`。
+
+## V28-BIG-NSH42-ANDROID-PACK-R32 Android 打包与配置防漏审（2026-12-28）
+
+- 见 handoff `20261228-1805_worker-to-coordinator_big-nsh42-android-pack-r32.md`。
+- **`nsh/workbench/scripts/package_android_nsh.sh`**：`bash -n` 通过（`exit 0`）；默认 `ANDROID_ABI=arm64-v8a` / `RUST_TARGET=aarch64-linux-android`；仅编译 `-p ptilo-uniffi` 并以 `zip -u -0` 无压缩嵌入 `lib/arm64-v8a/libptilo_uniffi.so`；含 `grep -iq 'skwir'` 拦截门禁；**0 明文密钥**（经 `env:` 或 `infisical run` 注入）；含 `zipalign -p -f 4` 与 `apksigner verify`。
+- **`nsh/workbench/nsh.json`（发现风险项）**：虽然打包脚本有产物 grep 拦截，但 `nsh.json` 仍无条件声明 `venire-wulfperl-native` 与 `venire-skwir-native` 本地路径依赖，建议后续按 target/profile 隔离，防止未来 `nsh package --target android` 意外带入 Skwir 原生依赖。
+- **`nsh/workbench/ext/venire-ptilo-native/src/lib.rs`**：`0` 处 Skwir 引用；`init_android_paths` / `build_android_freya_env_plan` 严格校验绝对路径与 NUL 字节，默认回退私有 `filesDir`（`HOME`/`FREYA_HOME`/`XDG_CONFIG_HOME`/`XDG_DATA_HOME`），仅 `has_storage_permission == true` 且 `shared_root` 合法时设置 `platformOverrideRoot`；含 4 条 Rust 单测。待确认 Android 宿主启动时在首次 `ptilo-engine` 调用前触发 `init_android_paths`。
+- **AC 状态复核（对照 `.agents/skills/nsh-mobile-adaptation/SKILL.md`）**：AC #1–#5 均因待 `App.tsx` 合入 R29 补丁及含 `nsh` 环境实跑 `nsh check --offline` / `nsh test`，**全部维持未勾选 `[ ]`**，任务卡保持 **`In Progress`**。
+
 ## V28-BIG-NSH42-NATIVE-R26 Android `FREYA_HOME`/`HOME` 初始化辅助、`BackendAuthState` 与单测（2026-12-28）
 
 - 见 handoff `20261228-0026_group-page-me-to-coordinator_v28-big-nsh42-native-r26.md`（承接 R25 `20261228-0022_group-page-me-to-coordinator_v28-mob-nsh42-freya-r25.md`）。

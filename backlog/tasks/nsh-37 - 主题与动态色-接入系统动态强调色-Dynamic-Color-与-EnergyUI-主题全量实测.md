@@ -88,3 +88,18 @@ references:
 - **测试扩充**：`nsh/workbench/SettingsStagePreviewShowcase.test.tsx` 新增 Energy 暗/亮与 `calm_m3e` 解耦、动态色板全量遍历（`ptiloSage` / `fuyunjian` / `rossiCrimson` / `energy` / `system` / `customSeedColor`）及登录态四态元数据断言。
 - **校验与阻塞**：`python3` 全目录扫描与括号平衡校验退出码 `0`；当前沙箱 `PATH` 未暴露 `nsh` 可执行文件，待宿主机 / Zeron 复跑 `nsh check --offline` 与 `nsh test --offline SettingsStagePreviewShowcase.test.tsx`。
 - **交接记录**：`nsh/migration/handoffs/20261228-0029_group-dynamic-color-to-coordinator_v28-big-nsh37-settings-full-r26.md`
+
+## R30 主题桥梁与动态色预设全矩阵（2026-12-28 00:52｜`[V28-BIG-NSH36-TOKENS-R30]`）
+
+- 见 handoff `nsh/migration/handoffs/20261228-0052_group-dynamic-color-to-coordinator_nsh36-tokens-r30.md`。
+- 完成 8 套 `VENIRE_PALETTE_PRESETS`、种子优先级、`amoledBlack`、`energy` 表面/边框语义及 `VenireSurfaceTint` WCAG 对比度审计。
+- 实测对比度：`VENIRE_ENERGY_SURFACES` 主前景 `13.66–18.91:1`，`VENIRE_EXPRESSIVE_SURFACES` 全组合 `6.47–16.24:1`（均远超 AA `4.5:1`）。
+- `nsh/workbench/ExpressiveShowcase.test.tsx`（544 行，`balance=(0, 0, 0)`）新增 2 组 R30 全矩阵测试：全部 8 预设 hex/排序/AMOLED 覆写校验 + Energy 表面/边框与全部预设封面染色对比度护栏。
+- **阻塞**：本沙箱无权调用 `/Users/glow/.local/bin/nsh`（`Operation not permitted`），待宿主机运行 `nsh test --offline ExpressiveShowcase.test.tsx`；维持 `In Progress` / `PARTIAL`。
+
+## V28-BIG-NSH37-DYNCOLOR-TEST-R32 进展（2026-12-28，PARTIAL）
+
+- **新增动态色全矩阵自动化单测**：`nsh/workbench/DynamicColorMatrix.test.tsx`（7 组测试），覆盖 `calm_m3e`、`energy`、`ptiloSage`、自定义种子色（`#7B5EA7` / `#C87A19`）、`system` 回退与非法 hex 兜底、`amoledBlack` 纯黑覆写，横跨 `chrome_tokens.ts`、`settings_tokens.ts`、`detail_tokens.ts` 与 `expressive_theme.tsx`。
+- **静态与 WCAG 预验**：`python3` 括号平衡与 20 组核心前景/背景 WCAG 2.1 对比度预验全部通过（`exit_code: 0`，`ALL_MATRIX_PRECHECKS_PASSED`，`energy_dark` `onSurface/surface = 18.91:1`、`error/surface = 6.14:1`、`energy_light` `error/surface = 6.46:1`）。
+- **阻塞**：当前沙盒无权调用 `nsh` 可执行文件，待宿主机 / Zeron 执行 `nsh test --offline DynamicColorMatrix.test.tsx`；维持 `In Progress` / `PARTIAL`。
+- **交接记录**：`nsh/migration/handoffs/20261228-0056_group-dynamic-color-to-coordinator_v28-big-nsh37-dyncolor-test-r32.md`

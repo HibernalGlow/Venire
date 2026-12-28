@@ -120,3 +120,15 @@ workflow_history:
   - `tsc --noEmit -p nsh/workbench/tsconfig.json`（过滤 5 个目标文件）：**`NO_DETAIL_TSC_ERRORS`**（exit `0`）。
   - `nsh test --offline --target macos DetailCustomizerPreviewShowcase.test.tsx DetailParityShowcase.test.tsx`：**`error File exists (os error 17)`**（`EXIT_CODE=1`）。
 - **详单**：[`20261228-0040_group-detail-to-coordinator_nsh4-detail-r28.md`](../../nsh/migration/handoffs/20261228-0040_group-detail-to-coordinator_nsh4-detail-r28.md)。
+
+## V28-BIG-NSH4-DETAIL-ERR-R30 会话错误重试与全目录审计（2026-12-28，状态保持 `In Progress` / `PARTIAL`）
+
+- **`nsh/packages/venire-ui/src/components/detail/` 全量手写组件审计**：16 个手写文件（排除 `detail_tokens.ts` 令牌表与 `.gen.tsx`）硬编码 hex / `rgba(` / `<svg` / `numberOfLines` 扫描结果为 **`0`**（`ZERO_VIOLATIONS_EXCL_TOKENS`）。
+- **`nsh/workbench/src/ptilo/imageDetail.ts`（189 行）**：
+  - 修复 `install()` 在 `pageCount === 0` 时可能算出 `page = -1` 的边界缺陷。
+  - 修复 `loadDetail().catch()` 对 `data()!` 的非空断言风险。
+  - `retryImage(index)` 增加负索引/整数守卫与 `queue` 去重。
+  - 新增 `retrySession()` / `retryComments()` 与 `PtiloImageDetailPageProps` 1:1 对齐的派生接口：`sessionError`、`isCommentsLoading`、`commentsError`、`coverLoadError`。
+- **单测新增**：`nsh/workbench/DetailImageSession.test.tsx` 覆盖详情失败重试、评论失败重试与空评论 `[]`、封面加载失败重试、无效索引守卫及 `close()` 后过期异步响应丢弃。
+- **实测校验**：`tsc --noEmit -p nsh/workbench/tsconfig.json` 过滤 `imageDetail|DetailImageSession`（见 R30 handoff）；`nsh test --offline --target macos DetailImageSession.test.tsx` 受宿主 `error File exists (os error 17)` 阻塞。
+- **详单**：[`20261228-0052_group-detail-to-coordinator_nsh4-detail-err-r30.md`](../../nsh/migration/handoffs/20261228-0052_group-detail-to-coordinator_nsh4-detail-err-r30.md)。

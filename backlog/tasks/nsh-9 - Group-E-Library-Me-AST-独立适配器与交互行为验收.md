@@ -88,3 +88,30 @@ workflow_history:
   - `PtiloMeContentWidgets.tsx`：+8（`me_library_open_section_btn`、`me_library_preview_*`、`me_library_view_all_card`、`me_library_empty_open_btn`、`me_downloads_dir_btn`、`me_downloads_refresh_btn`、`me_downloads_primary_btn`、`me_quick_review_start_btn`）
 - 加固 `nsh/workbench/MeShowcase.test.tsx`：补充桌面亮色态（`我的工作台`/`Dock 与导航 · 收起`/`最常使用设置`）与移动端暗/亮色态（`我的工作台`/`收藏 30`/`Dock 与导航 · 收起`/`最常使用设置`）断言。
 - 新增只追加 handoff：`nsh/migration/handoffs/20261228-0015_group-e-to-coordinator_nsh9-mecard-r24.md`。
+
+## V28-BIG-NSH9-ME-FULL-R29 主题透传、空态/未登录态、safeAreaBottom 与 Showcase 扩充（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- 全部手写 `me/` 组件（`PtiloMeWidgetShell.tsx`、`PtiloMeAccountHeader.tsx`、`PtiloDownloadActiveStrip.tsx`、`PtiloMeContentWidgets.tsx`、`PtiloMeControlWidgets.tsx`）新增可选 `palette?: () => MeThemePalette`（默认 `"ptilo_sage"`，兼容 `"energy"`）。
+- `PtiloDownloadActiveStrip.tsx`：进度条切换为 `nsh-m3@0.3.3` `<LinearProgressIndicator thickness={4} />`，新增可选 `showEmptyState` 空态渲染。
+- `PtiloMeContentWidgets.tsx`：`MeLibraryWidget` 空态按钮、`MeDownloadsWidget` 三枚操作按钮（目录/刷新/队列或重试）、`MeQuickReviewWidget` 开始按钮统一复用 `nsh-m3@0.3.3` `<Button size="extraSmall" />`，嵌入式下载条默认开启空态。
+- `MeShowcase.tsx`：`MeQuickActionTile` 与 `MeDirectEntryTile` 统一改用 `VenireSuperellipseSurface`；顶部操作按钮改用 `nsh-m3` `<Button />`；移动端 `paddingTop`/`paddingBottom` 改用 `safeArea().top` / `safeArea().bottom` 动态避让；新增 `TOGGLE_ENERGY`、`TOGGLE_AUTH`（未登录态 + 凭证导入引导）、`TOGGLE_EMPTY` 状态切换。
+- `MeStripParityShowcase.tsx`：操作按钮改用 `nsh-m3` `<Button />`，新增 `TOGGLE_PALETTE`（Expressive/Energy）与 `TOGGLE_EMPTY`。
+- `MeShowcase.test.tsx` 与 `MeStripParityShowcase.test.tsx`：扩充 Dark / Light / Energy、未登录态、空态与全部 9 枚组件断言。
+- 校验：`tsc --noEmit -p nsh/workbench/tsconfig.json` 过滤 `components/me/|MeShowcase|MeStripParityShowcase` → **`ZERO_ME_TSC_ERRORS`**；手写文件内联 `<svg>` / `numberOfLines` **0**，累计 **39** 处 `accessibilityLabel`，全部文件 `<= 1000` 行。
+- 详单：`nsh/migration/handoffs/20261228-1648_group-e-to-coordinator_v28-big-nsh9-me-full-r29.md`。
+
+## V28-BIG-NSH9-ME-FIX-R31 `palette` 类型清零与硬编码色值清零（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- 复核 `PtiloMeControlWidgets.tsx`、`PtiloMeContentWidgets.tsx`、`PtiloMeWidgetShell.tsx`、`PtiloMeAccountHeader.tsx`、`PtiloDownloadActiveStrip.tsx` 全部 props 类型：`MeWidgetBaseProps` 与各组件 `palette?: () => MeThemePalette` 完全一致；`components/me/index.ts` 补导出 `type MeThemePalette`。
+- `PtiloMeContentWidgets.tsx` 清零剩余 9 处硬编码色值（`DEFAULT_PREVIEW_COVERS` → `resolveDefaultPreviewCovers(isDark, palette)`；标题遮罩前景 `#FFFFFF` → `props.isDark() ? s().onSurface : s().surface`）。
+- `MeShowcase.test.tsx` 新增桌面 Energy Light 及移动端 `safeArea: { top: 47, bottom: 34, left: 0, right: 0 }` 断言。
+- 校验：手写 `me/` 全部 8 个文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**；`tsc --noEmit -p nsh/workbench/tsconfig.json` 过滤 `components/me/|MeShowcase|MeStripParityShowcase|palette` → **`ZERO_ME_OR_PALETTE_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1653_group-e-to-coordinator_v28-big-nsh9-me-fix-r31.md`。
+
+## V28-BIG-NSH9-ME-A11Y-R32 无障碍与加载/错误/重试三态收口（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/workbench/MeShowcase.tsx`（792 行）：复用 `nsh-m3@0.3.3` `Badge`/`Button`/`Card`/`LinearProgressIndicator`，新增 `isLoading`/`hasError` 信号与 `me-loading-banner`、`me-error-banner`（含 `me-error-retry-btn` 重试恢复）；根容器 `accessibilityLabel` 携带 `bottomInset:${bottomPadding()}`；补齐标题栏与全部 7 枚测试切换按钮（含 `TOGGLE_LOADING`/`TOGGLE_ERROR`）的 `accessibilityLabel`（共 **18** 处）。
+- `nsh/workbench/MeStripParityShowcase.tsx`（205 行）：同步补齐加载/错误/重试态与 `TOGGLE_LOADING`/`TOGGLE_ERROR`（共 **12** 处 `accessibilityLabel`）。
+- `MeShowcase.test.tsx`（142 行）与 `MeStripParityShowcase.test.tsx`（61 行）：扩充加载/错误/重试恢复断言，覆盖未登录/空态/加载/错误、Dark/Light/Energy 三主题及移动端 `safeArea: { top: 47, bottom: 34, left: 0, right: 0 }`。
+- 校验：4 个文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit -p nsh/workbench/tsconfig.json` 过滤 `components/me/|MeShowcase|MeStripParityShowcase|palette` → **`ZERO_ME_OR_PALETTE_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1656_group-e-to-coordinator_v28-big-nsh9-me-a11y-r32.md`。

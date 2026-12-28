@@ -85,3 +85,18 @@ references:
   - `VenireActionGlowLayer.tsx`（1214 行）：为 `VenireActionGlowTriggerProps` 新增可选 `accessibilityLabel?: string` 并透传至触发 `<View>`。
   - `ExpressiveShowcase.test.tsx`：新增 3 组断言——`R29 keyframes`（`0/40/80/120/160/200/240ms` 临界阻尼零过冲与光晕时长常量）、`R29 themes`（Dark / Light / Energy 三主题光晕透明度上限与表面覆写）、`R29 touch feedback`（`resolveVenireTactileDockMode` 三断点与 `VenireActionGlowController` 生命周期）。
 - **阻塞**：本沙箱无权调用 `/Users/glow/.local/bin/nsh`（`Operation not permitted`），未执行 `nsh test --offline ExpressiveShowcase.test.tsx`；`status: In Progress` / `PARTIAL` 不变。
+
+## R30 主题桥梁与动态色预设全矩阵（2026-12-28 00:52｜`[V28-BIG-NSH36-TOKENS-R30]`）
+
+- 见 handoff `nsh/migration/handoffs/20261228-0052_group-dynamic-color-to-coordinator_nsh36-tokens-r30.md`。
+- 完成 8 套 `VENIRE_PALETTE_PRESETS`、种子优先级、`amoledBlack`、`energy` 表面/边框语义及 `VenireSurfaceTint` WCAG 对比度审计。
+- 实测对比度：`VENIRE_ENERGY_SURFACES` 主前景 `13.66–18.91:1`，`VENIRE_EXPRESSIVE_SURFACES` 全组合 `6.47–16.24:1`（均远超 AA `4.5:1`）。
+- `nsh/workbench/ExpressiveShowcase.test.tsx`（544 行，`balance=(0, 0, 0)`）新增 2 组 R30 全矩阵测试：全部 8 预设 hex/排序/AMOLED 覆写校验 + Energy 表面/边框与全部预设封面染色对比度护栏。
+- **阻塞**：本沙箱无权调用 `/Users/glow/.local/bin/nsh`（`Operation not permitted`），待宿主机运行 `nsh test --offline ExpressiveShowcase.test.tsx`；维持 `In Progress` / `PARTIAL`。
+
+## R32 Reduced-Motion 与焦点环强化（2026-12-28 00:57｜`[V28-BIG-NSH36-EXPRESSIVE-R32]`）
+
+- 见 handoff `nsh/migration/handoffs/20261228-0057_group-m3e-to-coordinator_nsh36-expressive-r32.md`。
+- 全目录 20 文件动画/定时器/焦点审计：全部 3 个含定时器文件（`VenireActionGlowLayer.tsx`、`VenireAutoMotion.tsx`、`expressive_shapes.tsx`）均已接入 `useVenireMotion` / `isInstant` 门控停表；全部 10 个交互控件均具备 `accessibilityLabel`。
+- `nsh/workbench/ExpressiveShowcase.test.tsx`（596 行，`balance=(0, 0, 0)`）新增 2 组 R32 测试：`R32 reducedMotion`（全部 12 角色在 `systemReducedMotion=true` 下强制降级为 `off` / `durationMs=0` / `isInstant=true` / `layoutSpring=null`）与 `R32 focus & three-theme boundary`（`reducedMotion: true` 下暗/亮/Energy 切换与 Dock 焦点激活验证）。
+- **阻塞**：本沙箱无权调用 `/Users/glow/.local/bin/nsh`（`Operation not permitted`），维持 `In Progress` / `PARTIAL`。

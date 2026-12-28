@@ -45,6 +45,24 @@ dependencies: []
 - **验证与阻塞**：括号平衡校验退出码 `0`；当前沙箱 `PATH` 未暴露 `nsh` 可执行文件，未在沙箱内执行 `nsh check --offline` 与 `nsh test --offline`（需宿主机/Zeron 复核）。因 AC #4 真实对照仍未达 95%，任务保持 `status: In Progress`。
 - **Handoff**：`nsh/migration/handoffs/20261228-0008_group-p0-topcustom-to-coordinator_v28-core-nsh34-topedit-r21.md`
 
+## R29 全闭环状态机加固与非法配置兜底（2026-12-29）
+
+- **配置层与状态机（`ptilo_top_bar_config.ts`）**：
+  - 新增运行时校验/兜底函数：`parseTopBarTabMode`（非法值回退 `"compact"`）、`parseHeaderItemPlacement`（非法值回退 `"visible"`）、`sanitizeTopBarRule`、`sanitizeTopBarZoneConfig`、`sanitizeTopBarCustomization`（过滤空/非字符串 ID、重复 ID、非布尔 `showSearchBox`/`mergeHeaderRows`、非数组规则与损坏的 `pages` 覆盖项）。
+  - 新增无副作用规则操作函数：`moveTopBarRule`（对越界/负数/非整数/`NaN`/`from === to` 均安全返回浅拷贝原序）与 `setTopBarRulePlacement`（强制保护 `isSlotPlaceholder` 不进入 `"overflow"`，自动钳制为 `"visible"`，允许 `"hidden"`）。
+  - 加固 `normalizeTopBarRules`、`partitionTopBarRules`、`serializeTopBarCustomization` 与 `saveTopBarCustomizationToStore`，确保任何非法 `placement`/`tabDisplayMode`/`bubblePlacement` 均在序列化与分区阶段被归一化兜底。
+- **编辑器与顶栏渲染（`ptilo_top_bar_editor.tsx`、`PtiloTopBar.tsx`）**：
+  - `ActionRuleListEditor` 复用 `moveTopBarRule` 与 `setTopBarRulePlacement`，首项禁用「上移」、末项禁用「下移」；`CompactToggleTag` 补齐 `accessibilityLabel`。
+  - `PtiloTopBar.tsx` 对 `activeTabMode()` 增加运行时枚举守卫，防止非法 `tabDisplayMode` 透传至分段栏。
+- **Showcase 与单元测试（`TopBarMultiStateShowcase.tsx` / `TopBarMultiStateShowcase.test.tsx`）**：
+  - `TopBarMultiStateShowcase` 新增 Energy 主题切换按钮（`calm_m3e` ↔ `energy`），内存 store 写入路径接入 `sanitizeTopBarCustomization`。
+  - 扩充单测覆盖：`moveTopBarRule` 边界与不可变性、`setTopBarRulePlacement` 槽位 `overflow` 钳制、`parseTopBarTabMode`/`parseHeaderItemPlacement`/`parseMobileBubblePlacement`、`sanitizeTopBarZoneConfig`/`sanitizeTopBarCustomization` 损坏 JSON 兜底、`normalizeTopBarRules` 非法 placement 回退及 Dark/Light/Energy 三主题 token 区分度。
+- **静态扫描与验证**：
+  - `grep -rnE "#[0-9a-fA-F]{3,8}|numberOfLines|<svg"` 覆盖 5 个目标文件 → `GREP_EXIT=1`（**0 处命中**）。
+  - 5 个目标文件括号平衡脚本校验全部 `OK`（退出码 `0`）。
+  - 当前 `client:run_command` 沙箱无法访问 `/Users/glow/.cargo/bin` 与 `/Users/glow/.local/bin`（`Operation not permitted`），`nsh check --offline` 与 `nsh test --offline --target macos --headless TopBarMultiStateShowcase.test.tsx` 均返回 `127`（`nsh: command not found`），需宿主机/Zeron 复核。任务保持 `status: In Progress` / `PARTIAL`。
+- **Handoff**：`nsh/migration/handoffs/20261229-0045_group-p0-topcustom-to-coordinator_v28-big-nsh34-topbar-full-r29.md`
+
 ## nsh-m3 设计系统基线（2026-12-28）
 
 - 按 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](../decisions/nsh-m3-vanilla-design-system.md) 使用已锁定的 `nsh-m3 0.3.3`。Flutter 组件、主题、状态与 AST 对照见 [`nsh-m3-flutter-design-system-ast-mapping.md`](../../nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md)。
