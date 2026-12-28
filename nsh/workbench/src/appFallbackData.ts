@@ -1,4 +1,3 @@
-import type { WorkspaceBubbleItem } from "../../packages/venire-ui/src/components/bubbles";
 import type { LivePtiloArtwork, LiveTrendingTag } from "./ptiloBackend";
 import coverMain from "../assets/art_0.jpg";
 import tagA from "../assets/art_1.jpg";
@@ -6,12 +5,6 @@ import tagB from "../assets/art_2.jpg";
 import tagC from "../assets/art_3.jpg";
 
 export const FALLBACK_COVERS = [coverMain, tagA, tagB, tagC] as const;
-
-export const INITIAL_BUBBLES: readonly WorkspaceBubbleItem[] = [
-  { workspaceId: "artist:wlop", displayTitle: "WLOP", kind: "artist", artistId: "wlop", itemCount: 42 },
-  { workspaceId: "novel:rezero", displayTitle: "Re:Zero 第八章", kind: "novel", progress: 0.68 },
-  { workspaceId: "special:search", displayTitle: "全局搜索", kind: "specialPanel", specialPanelKind: "search" },
-];
 
 export const FALLBACK_TRENDING_TAGS: readonly LiveTrendingTag[] = [
   { id: "orig", zh: "原创", jp: "#オリジナル", previewUrl: "", previews: [tagA, tagB, tagC], family: "blue" },

@@ -33,6 +33,7 @@ export interface AppBackendControllerDeps {
   selectedNav: { (): string; set(v: string): void };
   selectedTab: { (): string; set(v: string): void };
   hasUserSelectedTab: () => boolean;
+  onAccountReady?: (accountId: number) => void;
 }
 
 export function createAppBackendController(deps: AppBackendControllerDeps) {
@@ -221,6 +222,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         activeAccountId.set(0);
         authLabel.set("Rust 原版后端 · 游客模式");
       }
+      deps.onAccountReady?.(activeAccountId());
 
       const startupTab = normalizeNavId(
         deps.hasUserSelectedTab() ? deps.selectedNav() : hydratedState.startupTab,

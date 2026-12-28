@@ -21,12 +21,12 @@ async function ensureHomeAndSidebarExpanded(app: {
   if (app.texts().includes("搜索小组件看板")) {
     await app.press("推荐");
   }
-  if (!app.texts().includes("工作区气泡 (3)")) {
+  if (!app.texts().includes("收起")) {
     await app.press("展开");
   }
 }
 
-test("Assembled Venire demo renders desktop shell with ~/.freya/ defaults & opens Bento detail", async () => {
+test("Assembled Venire demo renders desktop shell with ~/.freya/ defaults & no fake bubbles", async () => {
   const app = await open("./App.tsx", {
     platform: "macos",
     width: 1180,
@@ -39,19 +39,14 @@ test("Assembled Venire demo renders desktop shell with ~/.freya/ defaults & open
   const texts = app.texts();
   expect(texts).toContain("推荐");
   expect(texts).toContain("发现");
-  expect(texts).toContain("工作区气泡 (3)");
+  // Hardcoded fake bubbles must be gone
+  expect(texts).not.toContain("WLOP");
+  expect(texts).not.toContain("Re:Zero 第八章");
   // Must stay on the new independent PtiloRecommendPage, never old merged fallback grid
   expect(texts).not.toContain("当前最热");
   expect(texts).not.toContain("热度标签");
 
   await shot(app, "../migration/screenshots/nsh_latest/assembled_demo_desktop_dark.png");
-
-  // Open detail via sidebar bubble shortcut
-  await app.press("WLOP");
-  const detailTexts = app.texts();
-  expect(detailTexts).toContain("作品详情");
-  expect(detailTexts).toContain("收起详情");
-  await shot(app, "../migration/screenshots/nsh_latest/assembled_demo_detail_dark.png");
 });
 
 test("Assembled Venire demo renders mobile responsive shell (390x844) without old merged grid", async () => {
@@ -94,8 +89,8 @@ test("Assembled Venire demo opens Bento PtiloSearchBoardView & keeps new sidebar
   expect(deskTexts).toContain("搜索预设");
   expect(deskTexts).toContain("搜索历史与置顶");
   expect(deskTexts).toContain("尚未选择作品");
-  // Search mode MUST keep VenireSidebar + VenireSidebarWorkspaceBubbles (no swap to old rail)
-  expect(deskTexts).toContain("工作区气泡 (3)");
+  // Search mode MUST keep VenireSidebar (no swap to old rail) and no fake bubbles
+  expect(deskTexts).not.toContain("WLOP");
   expect(deskTexts).toContain("推荐");
   expect(deskTexts).toContain("发现");
   await shot(desk, "../migration/screenshots/nsh_latest/assembled_demo_search_desktop_dark.png");

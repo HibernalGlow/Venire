@@ -22,8 +22,6 @@ import { resolvePredictiveBackStep } from "./PredictiveBackShowcase";
 import {
   VenireSidebarWorkspaceBubbles,
   VenireWorkspaceSwitcherPopover,
-  type BubbleBarVisualState,
-  type WorkspaceBubbleItem,
 } from "../packages/venire-ui/src/components/bubbles";
 import type { PtiloDetailSidebarMode } from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import { VenireEnergyFloatingDock } from "../packages/venire-ui/src/components/mobile";
@@ -36,7 +34,7 @@ import {
 } from "../packages/site-shell/src/shell/ptilo_top_bar_config";
 import { PtiloTopBarCustomizerPanel } from "../packages/site-shell/src/shell/ptilo_top_bar_editor";
 import { createFreyaSharedStore } from "./src/freyaSharedStore";
-import { INITIAL_BUBBLES } from "./src/appFallbackData";
+import { createAppBubblesController } from "./src/appBubblesController";
 import {
   TOP_CUSTOMIZER_ACTION_METAS,
   buildShellTopBarActions,
@@ -75,13 +73,11 @@ export function App() {
   const switcherOpen = signal(false);
   const topBarOverflowOpen = signal(false);
   const topCustomizerOpen = signal(false);
-  const bubbles = signal<readonly WorkspaceBubbleItem[]>(INITIAL_BUBBLES);
-  const activeBubbleId = signal<string | null>("artist:wlop");
-  const bubbleBarState = signal<BubbleBarVisualState>("collapsed");
   const detailSidebarMode = signal<PtiloDetailSidebarMode>("dockedRight");
   const detailSidebarExpanded = signal(true);
 
   let userSelectedTab = false;
+  let bubblesCtrl: ReturnType<typeof createAppBubblesController> | null = null;
 
   const backend = createAppBackendController({
     sharedStore,
@@ -89,7 +85,14 @@ export function App() {
     selectedNav,
     selectedTab,
     hasUserSelectedTab: () => userSelectedTab,
+    onAccountReady: (accountId) => {
+      void bubblesCtrl?.load(accountId);
+    },
   });
+  const bubbles = createAppBubblesController({
+    accountId: backend.activeAccountId,
+  });
+  bubblesCtrl = bubbles;
   backend.bootOriginalRustBackend();
 
   const bg = () => (isDark() ? "#000000" : "#FFFFFF");
@@ -229,7 +232,7 @@ export function App() {
     bookmarkedIds: backend.bookmarkedIds,
     keptIds: backend.keptIds,
     followedArtists: backend.followedArtists,
-    bubbleCount: () => bubbles().length,
+    bubbleCount: () => bubbles.items().length,
     backendReady: backend.backendReady,
     mobileCardWidth,
     mobileCardHeight,
@@ -241,8 +244,7 @@ export function App() {
     onLoadFeed: backend.loadFeed,
     onSearchRemote: backend.handleSearchRemote,
     onOpenTopBarCustomizer: () => topCustomizerOpen.set(true),
-    onToggleBubbles: () =>
-      bubbleBarState.update((s) => (s === "expanded" ? "collapsed" : "expanded")),
+    onToggleBubbles: bubbles.toggleBarExpanded,
   };
 
   return (
@@ -303,26 +305,42 @@ export function App() {
                 />
               </View>
               <VenireSidebarWorkspaceBubbles
-                items={bubbles()}
-                activeWorkspaceId={activeBubbleId}
-                barState={bubbleBarState}
+                items={bubbles.items()}
+                activeWorkspaceId={bubbles.activeBubbleId}
+                barState={bubbles.barState}
                 sidebarExpanded={sidebarExpanded}
                 isDark={isDark}
                 onSelectWorkspace={(id) => {
-                  activeBubbleId.set(id);
-                  if (id === "artist:wlop") {
-                    const first = backend.artworks()[0];
-                    if (first) backend.openDetail(first.id);
-                  } else if (id === "special:search") {
-                    handleSelectNav("search");
+                  const item = bubbles.select(id);
+                  if (!item) return;
+                  if (item.kind === "specialPanel") {
+                    switch (item.specialPanelKind) {
+                      case "search":
+                        handleSelectNav("search");
+                        break;
+                      case "settings":
+                        handleSelectNav("settings");
+                        break;
+                      case "quickReview":
+                        handleSelectNav("quickReview");
+                        break;
+                      case "localRanking":
+                        handleSelectNav("ranking");
+                        break;
+                      case "recommendedArtists":
+                        handleSelectNav("following");
+                        break;
+                    }
+                  } else if (item.kind === "artist" && item.artistId) {
+                    const match = backend.artworks().find(
+                      (a) => String(a.authorId) === item.artistId,
+                    );
+                    if (match) backend.openDetail(match.id);
+                    else handleSelectNav("search");
                   }
                 }}
-                onDismissWorkspace={(id) =>
-                  bubbles.update((prev) => prev.filter((b) => b.workspaceId !== id))
-                }
-                onToggleExpandedBar={() =>
-                  bubbleBarState.update((s) => (s === "expanded" ? "collapsed" : "expanded"))
-                }
+                onDismissWorkspace={(id) => bubbles.dismiss(id)}
+                onToggleExpandedBar={bubbles.toggleBarExpanded}
               />
             </View>
 
