@@ -12,9 +12,10 @@
 import { Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   type VenireDetailPalette,
 } from "../detail/detail_tokens";
 
@@ -47,9 +48,13 @@ export interface PtiloRealDetailTagsCardProps {
 }
 
 export function PtiloRealDetailTagsCard(props: PtiloRealDetailTagsCardProps) {
-  const mode = () => (props.themeMode ? props.themeMode() : "calm_m3e");
-  const palette = props.palette ?? "ptilo_sage";
-  const scheme = () => getDetailScheme(props.isDark(), mode(), palette);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      props.isDark(),
+      expressiveTheme().amoledBlack,
+    );
   const isGrouped = () => (props.grouped ? props.grouped() : true);
   const isCollapsed = () => (props.collapsed ? props.collapsed() : false);
   const isMultiSelect = () => (props.multiSelect ? props.multiSelect() : false);

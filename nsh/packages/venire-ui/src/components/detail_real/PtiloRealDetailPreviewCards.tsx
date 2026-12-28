@@ -8,9 +8,10 @@ import type { ImageAsset } from "nsh";
 import { Image, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   type VenireDetailPalette,
 } from "../detail/detail_tokens";
 
@@ -36,24 +37,26 @@ export interface PtiloRealDetailHeroCarouselProps {
 export function PtiloRealDetailHeroCarousel(
   props: PtiloRealDetailHeroCarouselProps,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : "calm_m3e");
-  const palette = props.palette ?? "ptilo_sage";
-  const scheme = () => getDetailScheme(props.isDark(), mode(), palette);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      props.isDark(),
+      expressiveTheme().amoledBlack,
+    );
   const count = Math.max(1, props.pageCount);
   const indices = Array.from({ length: count }, (_, i) => i);
-  const fallbackPalette = [
-    "#3B2618",
-    "#28323B",
-    "#2A3B28",
-    "#3B2A32",
-    "#23323C",
-    "#363022",
-    "#27362E",
-    "#33293A",
+  const fallbackPalette = () => [
+    scheme().surfaceContainerHigh,
+    scheme().primaryContainer,
+    scheme().secondaryContainer,
+    scheme().tertiaryContainer,
+    scheme().surfaceContainerHighest,
+    scheme().surfaceContainer,
   ];
 
   const colorAt = (i: number) =>
-    props.pageColors?.[i] ?? fallbackPalette[i % fallbackPalette.length];
+    props.pageColors?.[i] ?? fallbackPalette()[i % fallbackPalette().length];
   const imgAt = (i: number) => props.pageImages?.[i];
 
   const mainHeight = props.variant === "desktop" ? 216 : 210;
@@ -245,9 +248,13 @@ export interface PtiloRealDetailArtistWorksCardProps {
 export function PtiloRealDetailArtistWorksCard(
   props: PtiloRealDetailArtistWorksCardProps,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : "calm_m3e");
-  const palette = props.palette ?? "ptilo_sage";
-  const scheme = () => getDetailScheme(props.isDark(), mode(), palette);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      props.isDark(),
+      expressiveTheme().amoledBlack,
+    );
 
   return (
     <View
@@ -336,11 +343,11 @@ export function PtiloRealDetailArtistWorksCard(
             {w.pageCount && w.pageCount > 1 ? (
               <View
                 class="absolute right-[6px] top-[6px] px-[6px] py-[1px] rounded-full"
-                style={{ backgroundColor: "rgba(17, 20, 14, 0.72)" }}
+                style={{ backgroundColor: detailHexAlpha(scheme().surfaceContainerLowest, 0.8) }}
               >
                 <Text
                   class="text-[10px] leading-[13px] font-bold"
-                  style={{ color: "#FFFFFF" }}
+                  style={{ color: scheme().onSurface }}
                 >
                   {`${w.pageCount}P`}
                 </Text>
@@ -364,9 +371,13 @@ export interface PtiloRealDetailRelatedWorksCardProps {
 export function PtiloRealDetailRelatedWorksCard(
   props: PtiloRealDetailRelatedWorksCardProps,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : "calm_m3e");
-  const palette = props.palette ?? "ptilo_sage";
-  const scheme = () => getDetailScheme(props.isDark(), mode(), palette);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      props.isDark(),
+      expressiveTheme().amoledBlack,
+    );
 
   return (
     <View
@@ -465,11 +476,11 @@ export function PtiloRealDetailRelatedWorksCard(
             {w.pageCount && w.pageCount > 1 ? (
               <View
                 class="absolute right-[6px] top-[6px] px-[6px] py-[1px] rounded-full"
-                style={{ backgroundColor: "rgba(17, 20, 14, 0.72)" }}
+                style={{ backgroundColor: detailHexAlpha(scheme().surfaceContainerLowest, 0.8) }}
               >
                 <Text
                   class="text-[10px] leading-[13px] font-bold"
-                  style={{ color: "#FFFFFF" }}
+                  style={{ color: scheme().onSurface }}
                 >
                   {`${w.pageCount}P`}
                 </Text>

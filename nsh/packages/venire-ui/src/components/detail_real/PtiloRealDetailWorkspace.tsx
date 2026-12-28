@@ -10,9 +10,10 @@
 import type { ImageAsset } from "nsh";
 import { Scroll, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
 import {
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   type VenireDetailPalette,
 } from "../detail/detail_tokens";
 import {
@@ -80,9 +81,13 @@ export interface PtiloRealDetailWorkspaceProps {
 }
 
 export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
-  const mode = () => (props.themeMode ? props.themeMode() : "calm_m3e");
-  const palette = props.palette ?? "ptilo_sage";
-  const scheme = () => getDetailScheme(props.isDark(), mode(), palette);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      props.isDark(),
+      expressiveTheme().amoledBlack,
+    );
   const isMobile = () => props.layout() === "mobile";
   const isExpanded = () => props.layout() === "desktop_expanded";
 

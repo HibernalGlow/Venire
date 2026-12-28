@@ -7,9 +7,10 @@
 import { Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   type VenireDetailPalette,
 } from "../detail/detail_tokens";
 
@@ -34,9 +35,13 @@ export interface PtiloRealDetailCommentsCardProps {
 export function PtiloRealDetailCommentsCard(
   props: PtiloRealDetailCommentsCardProps,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : "calm_m3e");
-  const palette = props.palette ?? "ptilo_sage";
-  const scheme = () => getDetailScheme(props.isDark(), mode(), palette);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      props.isDark(),
+      expressiveTheme().amoledBlack,
+    );
 
   if (props.compactTeaser) {
     const first = props.comments[0];
@@ -201,9 +206,13 @@ export interface PtiloRealDetailStatsCardProps {
 }
 
 export function PtiloRealDetailStatsCard(props: PtiloRealDetailStatsCardProps) {
-  const mode = () => (props.themeMode ? props.themeMode() : "calm_m3e");
-  const palette = props.palette ?? "ptilo_sage";
-  const scheme = () => getDetailScheme(props.isDark(), mode(), palette);
+  const expressiveTheme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      props.isDark(),
+      expressiveTheme().amoledBlack,
+    );
 
   const pill = (label: string, highlighted: boolean) => (
     <View
