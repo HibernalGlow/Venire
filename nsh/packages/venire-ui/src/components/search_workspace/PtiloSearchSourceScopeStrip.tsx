@@ -43,6 +43,9 @@ export interface PtiloSearchSourceScopeStripProps {
   readonly onOpenVisibilitySettings?: () => void;
   readonly onOpenTagWorkspace?: () => void;
   readonly onOpenSubscriptions?: () => void;
+  readonly onDismiss?: () => void;
+  readonly onCancel?: () => void;
+  readonly onBackPress?: () => boolean;
 }
 
 const DEFAULT_EXTERNAL_SOURCES: readonly PtiloSearchSourceSpec[] =
@@ -103,6 +106,30 @@ export function PtiloSearchSourceScopeStrip(
   const handleToggleSourceMenu = () => {
     toolsSheetOpen.set(false);
     sourceMenuOpen.set(!sourceMenuOpen());
+  };
+
+  const closeSourceMenu = () => {
+    sourceMenuOpen.set(false);
+    props.onDismiss?.();
+  };
+
+  const closeToolsSheet = () => {
+    toolsSheetOpen.set(false);
+    props.onDismiss?.();
+  };
+
+  const handleOverlayCancel = (kind: "source" | "tools") => {
+    if (kind === "source" && sourceMenuOpen()) {
+      closeSourceMenu();
+      return;
+    }
+    if (kind === "tools" && toolsSheetOpen()) {
+      closeToolsSheet();
+      return;
+    }
+    if (props.onBackPress?.()) return;
+    props.onCancel?.();
+    props.onDismiss?.();
   };
 
   return (
@@ -301,8 +328,8 @@ export function PtiloSearchSourceScopeStrip(
           placement="bottom"
           align="start"
           offset={6}
-          onPressOutside={() => sourceMenuOpen.set(false)}
-          onCancel={() => sourceMenuOpen.set(false)}
+          onPressOutside={closeSourceMenu}
+          onCancel={() => handleOverlayCancel("source")}
         >
           <View
             testID="ptilo_source_selector_menu"
@@ -503,8 +530,8 @@ export function PtiloSearchSourceScopeStrip(
           placement="bottom"
           align="start"
           offset={6}
-          onPressOutside={() => toolsSheetOpen.set(false)}
-          onCancel={() => toolsSheetOpen.set(false)}
+          onPressOutside={closeToolsSheet}
+          onCancel={() => handleOverlayCancel("tools")}
         >
           <View
             testID="ptilo_source_scope_tools_sheet"

@@ -8,6 +8,8 @@
  */
 
 import { Canvas, Overlay, signal, Text, View, type ViewRef } from "nsh";
+import { Icon } from "nsh-m3";
+import { CHECK } from "nsh-m3/icons/rounded";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import { VENIRE_DESKTOP_FEEL } from "../../tokens/venire_theme";
 import {
@@ -26,6 +28,9 @@ export interface PtiloSearchTypeSwitcherProps {
   readonly themeMode?: () => VenireThemeMode;
   readonly iconOnlyWhenDefault?: boolean;
   readonly compact?: boolean;
+  readonly onDismiss?: () => void;
+  readonly onCancel?: () => void;
+  readonly onBackPress?: () => boolean;
 }
 
 export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
@@ -42,6 +47,22 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
 
   const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const palette = () => resolveSearchPalette(props.isDark(), mode());
+
+  const closeMenu = () => {
+    menuOpen.set(false);
+    props.onDismiss?.();
+  };
+
+  const handleOverlayCancel = () => {
+    if (menuOpen()) {
+      menuOpen.set(false);
+      props.onDismiss?.();
+      return;
+    }
+    if (props.onBackPress?.()) return;
+    props.onCancel?.();
+    props.onDismiss?.();
+  };
 
   return (
     <View style={{ position: "relative" }}>
@@ -118,8 +139,8 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
           placement="bottom"
           align="start"
           offset={6}
-          onPressOutside={() => menuOpen.set(false)}
-          onCancel={() => menuOpen.set(false)}
+          onPressOutside={closeMenu}
+          onCancel={handleOverlayCancel}
         >
           <View
             testID="ptilo_search_type_menu"
@@ -188,15 +209,11 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
                     </Text>
                   </View>
                   <If when={checked()}>
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: "700",
-                        color: palette().onSecondaryContainer,
-                      }}
-                    >
-                      {"✓"}
-                    </Text>
+                    <Icon
+                      source={CHECK}
+                      size={14}
+                      color={palette().onSecondaryContainer}
+                    />
                   </If>
                 </View>
               );

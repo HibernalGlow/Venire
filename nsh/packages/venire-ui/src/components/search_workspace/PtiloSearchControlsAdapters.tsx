@@ -216,7 +216,6 @@ export function PtiloSearchWarningsBanner(props: PtiloSearchWarningsBannerProps)
                 fontFamily: "PingFang SC",
                 fontSize: 12,
                 lineHeight: 16,
-                numberOfLines: 2,
                 textOverflow: "ellipsis",
                 color: props.scheme().onSecondaryContainer,
               }}

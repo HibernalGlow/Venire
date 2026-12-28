@@ -31,6 +31,8 @@ export interface PtiloSearchSourceScopeSheetAdapterProps {
   readonly showMediaFilter: () => boolean;
   readonly scheme: () => VenireDetailScheme;
   readonly onDismiss?: () => void;
+  readonly onCancel?: () => void;
+  readonly onBackPress?: () => boolean;
   readonly onOpenLocalPools?: () => void;
   readonly onOpenVisibilitySettings?: () => void;
   readonly onOpenTagWorkspace: () => void;

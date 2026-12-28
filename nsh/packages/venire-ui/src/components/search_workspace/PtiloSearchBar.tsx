@@ -59,6 +59,12 @@ export interface PtiloSearchBarProps {
   readonly showAutocomplete?: () => boolean;
   readonly onSelectAutocomplete?: (tagName: string) => void;
   readonly onAppendAutocomplete?: (tagName: string) => void;
+  /** Optional Predictive Back / overlay dismiss callback when dropdown closes or search exits. */
+  readonly onDismiss?: () => void;
+  /** Optional cancel callback (Escape / Android back). */
+  readonly onCancel?: () => void;
+  /** Optional back-press interceptor; return `true` when consumed. */
+  readonly onBackPress?: () => boolean;
 }
 
 export function PtiloSearchBar(props: PtiloSearchBarProps) {
@@ -320,8 +326,16 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
           placement="bottom"
           align="start"
           offset={6}
-          onPressOutside={() => dropdownOpen.set(false)}
-          onCancel={() => dropdownOpen.set(false)}
+          onPressOutside={() => {
+            dropdownOpen.set(false);
+            props.onDismiss?.();
+          }}
+          onCancel={() => {
+            if (props.onBackPress?.()) return;
+            dropdownOpen.set(false);
+            props.onDismiss?.();
+            props.onCancel?.();
+          }}
         >
           <View
             testID="ptilo_search_autocomplete_dropdown"

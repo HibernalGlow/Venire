@@ -10,7 +10,12 @@
  * - `flutter/packages/venire_design_system/lib/src/energy/venire_energy_theme.dart`
  */
 
-import type { VenireThemeMode } from "../../tokens/venire_theme";
+import {
+  VENIRE_ENERGY_HUE_PAIRS,
+  VENIRE_ENERGY_SURFACES,
+  VENIRE_EXPRESSIVE_SURFACES,
+  type VenireThemeMode,
+} from "../../tokens/venire_theme";
 
 export type { VenireThemeMode };
 
@@ -164,76 +169,56 @@ export interface VenireSearchPalette {
   readonly onSurfaceVariant: string;
 }
 
+/**
+ * Single-source search palette derived strictly from `VENIRE_EXPRESSIVE_SURFACES`,
+ * `VENIRE_ENERGY_SURFACES`, and `VENIRE_ENERGY_HUE_PAIRS` (zero duplicated hex).
+ */
 export function resolveSearchPalette(
   isDark: boolean,
   themeMode: VenireThemeMode = "energy",
 ): VenireSearchPalette {
   if (themeMode === "calm_m3e") {
-    return isDark
-      ? {
-          surface: "#11140E",
-          barBg: "#1E211A",
-          barBorder: "rgba(172,210,139,0.22)",
-          surfaceBright: "#282B24",
-          surfaceContainerHigh: "#282B24",
-          surfaceContainerHighest: "#33362E",
-          secondaryContainer: "#414B35",
-          onSecondaryContainer: "#DDEAC9",
-          primary: "#ACD28B",
-          onPrimary: "#1B3704",
-          primaryContainer: "#314E19",
-          onPrimaryContainer: "#C9EEA7",
-          onSurface: "#E2E3D8",
-          onSurfaceVariant: "#C4C8BA",
-        }
-      : {
-          surface: "#F9FAEF",
-          barBg: "#EDEFE4",
-          barBorder: "rgba(71,103,46,0.18)",
-          surfaceBright: "#E7E9DE",
-          surfaceContainerHigh: "#E7E9DE",
-          surfaceContainerHighest: "#E1E3D8",
-          secondaryContainer: "#DDEAC9",
-          onSecondaryContainer: "#161E0C",
-          primary: "#47672E",
-          onPrimary: "#FFFFFF",
-          primaryContainer: "#C9EEA7",
-          onPrimaryContainer: "#0C2000",
-          onSurface: "#191D16",
-          onSurfaceVariant: "#44483E",
-        };
+    const t = isDark
+      ? VENIRE_EXPRESSIVE_SURFACES.dark
+      : VENIRE_EXPRESSIVE_SURFACES.light;
+    return {
+      surface: t.canvas,
+      barBg: t.surfaceContainer,
+      barBorder: t.outlineHairline,
+      surfaceBright: t.surfaceHigh,
+      surfaceContainerHigh: t.surfaceHigh,
+      surfaceContainerHighest: t.surfaceHighest,
+      secondaryContainer: t.secondaryContainer,
+      onSecondaryContainer: t.onSecondaryContainer,
+      primary: t.primary,
+      onPrimary: t.onPrimary,
+      primaryContainer: t.primaryContainer,
+      onPrimaryContainer: t.onPrimaryContainer,
+      onSurface: t.onSurface,
+      onSurfaceVariant: t.onSurfaceVariant,
+    };
   }
-  return isDark
-    ? {
-        surface: "#000000",
-        barBg: "#121419",
-        barBorder: "rgba(255,255,255,0.12)",
-        surfaceBright: "#252830",
-        surfaceContainerHigh: "#1E2024",
-        surfaceContainerHighest: "#282B30",
-        secondaryContainer: "#282B30",
-        onSecondaryContainer: "#F2F3F5",
-        primary: "#F2F3F5",
-        onPrimary: "#0D0E10",
-        primaryContainer: "#233654",
-        onPrimaryContainer: "#B8D4FF",
-        onSurface: "#F2F3F5",
-        onSurfaceVariant: "#9A9EA6",
-      }
-    : {
-        surface: "#FFFFFF",
-        barBg: "#FFFFFF",
-        barBorder: "rgba(0,0,0,0.08)",
-        surfaceBright: "#F3F5F8",
-        surfaceContainerHigh: "#E7E9EE",
-        surfaceContainerHighest: "#DDE0E7",
-        secondaryContainer: "#DDE0E7",
-        onSecondaryContainer: "#131518",
-        primary: "#131518",
-        onPrimary: "#FFFFFF",
-        primaryContainer: "#D8E6FF",
-        onPrimaryContainer: "#003580",
-        onSurface: "#131518",
-        onSurfaceVariant: "#5B606B",
-      };
+  const e = isDark ? VENIRE_ENERGY_SURFACES.dark : VENIRE_ENERGY_SURFACES.light;
+  return {
+    surface: e.canvas,
+    barBg: isDark ? e.surfaceContainer : e.canvas,
+    barBorder: e.outlineHairline,
+    surfaceBright: e.surfaceHigh,
+    surfaceContainerHigh: e.surfaceHigh,
+    surfaceContainerHighest: e.neutralTonal,
+    secondaryContainer: e.neutralTonal,
+    onSecondaryContainer: e.neutralInk,
+    primary: e.neutralInk,
+    onPrimary: isDark ? e.surfaceLow : e.canvas,
+    primaryContainer: isDark
+      ? "rgba(49,134,255,0.22)"
+      : "rgba(49,134,255,0.14)",
+    onPrimaryContainer: isDark
+      ? VENIRE_ENERGY_HUE_PAIRS.blue.shifted
+      : VENIRE_ENERGY_HUE_PAIRS.blue.core,
+    onSurface: e.neutralInk,
+    onSurfaceVariant: isDark
+      ? "rgba(242,243,245,0.68)"
+      : "rgba(24,26,31,0.64)",
+  };
 }

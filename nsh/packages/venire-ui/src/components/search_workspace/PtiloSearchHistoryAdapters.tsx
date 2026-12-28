@@ -410,6 +410,7 @@ export function PtiloSearchHistoryCardAdapter(
 ) {
   const groupByCategory = signal(props.initialGroupByCategory ?? true);
   const timelineMode = signal(props.initialTimelineMode ?? false);
+  const confirmClearOpen = signal(false);
 
   const pinned = () => props.pinnedKeywords();
   const recent = () => {
@@ -620,13 +621,83 @@ export function PtiloSearchHistoryCardAdapter(
         <If when={recent().length > 0}>
           <PtiloSearchMiniDockPill
             testID="search_history_clear_btn"
-            label={() => "清空"}
-            bg={() => props.scheme().surfaceContainerHigh}
-            fg={() => props.scheme().onSurfaceVariant}
-            onTap={props.onClearSearchHistory}
+            label={() => (confirmClearOpen() ? "取消清空" : "清空")}
+            bg={() =>
+              confirmClearOpen()
+                ? props.scheme().errorContainer
+                : props.scheme().surfaceContainerHigh
+            }
+            fg={() =>
+              confirmClearOpen()
+                ? props.scheme().onErrorContainer
+                : props.scheme().onSurfaceVariant
+            }
+            onTap={() => confirmClearOpen.update((v) => !v)}
           />
         </If>
       </View>
+
+      <If when={confirmClearOpen() && recent().length > 0}>
+        <View
+          testID="search_history_clear_confirm_bar"
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 8,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            borderRadius: 12,
+            backgroundColor: props.scheme().errorContainer,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: "PingFang SC",
+              fontSize: 12,
+              lineHeight: 16,
+              fontWeight: "500",
+              color: props.scheme().onErrorContainer,
+              flexShrink: 1,
+            }}
+          >
+            {`确认清空全部 ${recent().length} 条搜索历史？置顶词条会保留。`}
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
+            <View
+              role="button"
+              testID="search_history_clear_cancel_btn"
+              accessibilityLabel="取消清空搜索历史"
+              onPress={() => confirmClearOpen.set(false)}
+              style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, cursor: "pointer" }}
+            >
+              <Text style={{ fontFamily: "PingFang SC", fontSize: 12, color: props.scheme().onErrorContainer }}>
+                {"取消"}
+              </Text>
+            </View>
+            <View
+              role="button"
+              testID="search_history_clear_confirm_btn"
+              accessibilityLabel="确认清空全部搜索历史"
+              onPress={() => {
+                confirmClearOpen.set(false);
+                props.onClearSearchHistory();
+              }}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: props.scheme().error,
+                cursor: "pointer",
+              }}
+            >
+              <Text style={{ fontFamily: "PingFang SC", fontSize: 12, fontWeight: "600", color: props.scheme().onPrimary }}>
+                {"确认清空"}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </If>
 
       {/* Body: Empty / Timeline / CategoryGrouped / Flat */}
       <If when={entries().length === 0}>
