@@ -489,7 +489,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
               {store.boolValue("cards.cardShowPageBadge", true) ? <Text style={{ fontSize: 9.5, fontWeight: "700", color: sc.onPrimary, backgroundColor: withAlpha(sc.onSurface, 0.55), paddingHorizontal: 5, paddingVertical: 1, borderRadius: 999 }}>3P</Text> : <View />}
               {store.boolValue("cards.cardShowAiBadge", true) ? <Badge inline label="AI" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" /> : null}
             </View>
-            {infoStyle !== "pure" ? (
+            {infoStyle !== "pure" && infoStyle !== "minimal" ? (
               <View style={{ rowGap: 2 }}>
                 {store.boolValue("cards.cardShowTitle", true) ? <Text style={{ fontSize: 11.5, fontWeight: "700", color: tc().onSurface }}>夏夜星轨…</Text> : null}
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -499,7 +499,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
               </View>
             ) : null}
           </View>
-          <Text style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`${infoStyle === "overlay" ? "叠层" : infoStyle === "below" ? "图下栏" : "纯图"} · 圆角 ${radius}dp · 间距 ${spacing}dp · 列宽 ${minWidth}dp`}</Text>
+          <Text style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`${infoStyle === "overlay" ? "叠层" : infoStyle === "classic" || infoStyle === "below" ? "经典" : "纯图"} · 圆角 ${radius}dp · 间距 ${spacing}dp · 列宽 ${minWidth}dp`}</Text>
         </View>
         <Card glyph="sparkle" title="角标显示" accent={tc().secondary}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
