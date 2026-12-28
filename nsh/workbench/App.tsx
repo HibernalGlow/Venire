@@ -13,8 +13,13 @@
  *   + full-screen 1:1 `PtiloImageDetailPage`
  */
 
-import { mount, Scroll, signal, Text, View } from "nsh";
+import { accentColor, mount, Scroll, signal, Text, View } from "nsh";
 import { platform } from "os";
+import {
+  VenireExpressiveThemeProvider,
+  type VenirePalettePreset,
+} from "../packages/venire-ui/src/components/expressive/expressive_theme";
+import { resolvePredictiveBackStep } from "./PredictiveBackShowcase";
 import {
   VenireSidebarWorkspaceBubbles,
   VenireWorkspaceSwitcherPopover,
@@ -33,13 +38,33 @@ import {
   PtiloImageDetailPage,
   type PtiloArtworkDetailData,
 } from "../packages/venire-ui/src/components/detail";
+import {
+  PtiloSidebarModeSwitcher,
+  type PtiloDetailSidebarMode,
+} from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import { VenireGlyph } from "../packages/venire-ui/src/components/icons/VenireGlyph";
 import { VenireEnergyFloatingDock } from "../packages/venire-ui/src/components/mobile";
 import {
   VenireSidebar,
   type VenireSidebarDestinationSpec,
 } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
+import {
+  K_PTILO_MOBILE_BUBBLE_PLACEMENT_KEY,
+  parseMobileBubblePlacement,
+  saveTopBarCustomizationToStore,
+  type PtiloMobileBubblePlacement,
+} from "../packages/site-shell/src/shell/ptilo_top_bar_config";
+import {
+  PtiloTopBarCustomizerPanel,
+  type PtiloTopBarEditorActionMeta,
+} from "../packages/site-shell/src/shell/ptilo_top_bar_editor";
 import { PtiloSearchBoardView } from "./PtiloSearchBoardView";
+import { PtiloDiscoverPage } from "./pages/PtiloDiscoverPage";
+import { PtiloFollowingPage } from "./pages/PtiloFollowingPage";
+import { PtiloLibraryPage } from "./pages/PtiloLibraryPage";
+import { PtiloMePage } from "./pages/PtiloMePage";
+import { PtiloRecommendPage } from "./pages/PtiloRecommendPage";
+import { PtiloSettingsPage } from "./pages/PtiloSettingsPage";
 import { WulfperlSkwirTabView } from "./WulfperlSkwirTabView";
 import { createFreyaSharedStore, type PtiloNavTabId } from "./src/freyaSharedStore";
 import {
@@ -273,6 +298,44 @@ function PtiloExpressiveSlimRail(props: {
   );
 }
 
+type PtiloShellNavId =
+  | "recommend"
+  | "discover"
+  | "following"
+  | "library"
+  | "me"
+  | "settings"
+  | "search"
+  | "wulfperl";
+
+function normalizeNavId(
+  raw: string | null | undefined,
+  allowWulfperl = false,
+): PtiloShellNavId {
+  switch ((raw ?? "").trim()) {
+    case "discover":
+      return "discover";
+    case "following":
+      return "following";
+    case "library":
+      return "library";
+    case "me":
+      return "me";
+    case "settings":
+      return "settings";
+    case "search":
+      return "search";
+    case "wulfperl":
+      return allowWulfperl ? "wulfperl" : "recommend";
+    case "recommend":
+    case "home":
+    case "ranking":
+    case "":
+    default:
+      return "recommend";
+  }
+}
+
 function toFeedTabKey(navId: string): FeedTabKey | null {
   if (
     navId === "recommend" ||
@@ -291,6 +354,10 @@ export function App() {
   const isMobileOs = platform() === "ios" || platform() === "android";
   const viewportWidth = signal(isMobileOs ? 390 : 1180);
   const isCompact = () => viewportWidth() < 760;
+  const safeTop = () => (isMobileOs ? 32 : 0);
+  const safeBottom = () => (isMobileOs ? 20 : 0);
+  const mobileDockBottomInset = () => Math.max(12, safeBottom());
+  const mobileDockClearance = () => mobileDockBottomInset() + 68;
 
   // Single-source-of-truth shared ~/.freya/ config store (live Rust RPCs)
   const sharedStore = createFreyaSharedStore();
@@ -298,11 +365,16 @@ export function App() {
   const sidebarExpanded = () => sharedStore.sidebarExpanded();
   const activeWorkspaceId = () => sharedStore.activeWorkspaceId();
   const activeWorkspace = () => sharedStore.activeWorkspace();
+  const skwirEnabled = () =>
+    !isMobileOs && sharedStore.boolValue("wulfperlBackend.skwirEnabled", false);
+  const resolvedSeed = () => sharedStore.resolveThemeSeedConfig(accentColor());
 
-  const initialTab = sharedStore.resolveStartupTab();
+  const initialTab = normalizeNavId(sharedStore.resolveStartupTab(), skwirEnabled());
   const selectedNav = signal<string>(initialTab);
   const selectedTab = signal<string>(initialTab);
   const switcherOpen = signal(false);
+  const topBarOverflowOpen = signal(false);
+  const topCustomizerOpen = signal(false);
   const bubbles = signal<readonly WorkspaceBubbleItem[]>(INITIAL_BUBBLES);
   const activeBubbleId = signal<string | null>("artist:wlop");
   const bubbleBarState = signal<BubbleBarVisualState>("collapsed");
@@ -327,6 +399,8 @@ export function App() {
   const detailDataOverride = signal<PtiloArtworkDetailData | null>(null);
   const detailPage = signal(0);
   const selectedDetailTags = signal<readonly string[]>([]);
+  const detailSidebarMode = signal<PtiloDetailSidebarMode>("dockedRight");
+  const detailSidebarExpanded = signal(true);
 
   let feedSeq = 0;
   let detailSeq = 0;
@@ -339,10 +413,25 @@ export function App() {
   const textPrimary = () => (isDark() ? "#F2F3F5" : "#181A1F");
   const textMuted = () => (isDark() ? "#8E939D" : "#5B606B");
 
-  const desktopDestinations = () => sharedStore.resolveDesktopDestinations();
-  const mobileDockTabs = () => sharedStore.resolveMobileDockTabs();
+  const desktopDestinations = () =>
+    sharedStore.resolveDesktopDestinations(undefined, skwirEnabled());
+  const mobileDockTabs = () =>
+    sharedStore.resolveMobileDockTabs(undefined, skwirEnabled());
   const topTabs = () => sharedStore.resolveTopBarTabs();
   const topBarConfig = () => sharedStore.resolveTopBarConfigForPage(selectedNav());
+  const topBarBubblePlacement = (): PtiloMobileBubblePlacement =>
+    parseMobileBubblePlacement(
+      sharedStore.stringValue(K_PTILO_MOBILE_BUBBLE_PLACEMENT_KEY, "floatingAboveDock"),
+    );
+  const TOP_CUSTOMIZER_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[] = [
+    { id: "bubble", label: "工作区气泡", glyph: "apps", defaultPlacement: "visible", isSlotPlaceholder: true },
+    { id: "uiMode", label: "切换模式", glyph: "apps", defaultPlacement: "visible" },
+    { id: "sync", label: "同步", glyph: "refresh", defaultPlacement: "visible" },
+    { id: "settings", label: "设置", glyph: "settings", defaultPlacement: "visible" },
+    { id: "search", label: "搜索", glyph: "search", defaultPlacement: "hidden" },
+    { id: "quickReview", label: "回顾", glyph: "play", defaultPlacement: "hidden" },
+    { id: "refresh", label: "刷新", glyph: "refresh", defaultPlacement: "hidden" },
+  ];
   const sidebarWorkspaces = () => sharedStore.sidebarWorkspaces();
   const popoverWorkspaces = () => sharedStore.popoverWorkspaces();
 
@@ -519,9 +608,10 @@ export function App() {
         authLabel.set("Rust 原版后端 · 游客模式");
       }
 
-      const startupTab: PtiloNavTabId = userSelectedTab
-        ? (selectedNav() as PtiloNavTabId)
-        : hydratedState.startupTab;
+      const startupTab = normalizeNavId(
+        userSelectedTab ? selectedNav() : hydratedState.startupTab,
+        skwirEnabled(),
+      ) as PtiloNavTabId;
 
       if (!userSelectedTab) {
         selectedNav.set(startupTab);
@@ -596,19 +686,20 @@ export function App() {
 
   const handleSelectNav = (id: string) => {
     userSelectedTab = true;
-    const isChanging = selectedNav() !== id;
-    selectedNav.set(id);
-    if (topTabs().some((t) => t.value === id)) {
-      selectedTab.set(id);
+    const normalizedId = normalizeNavId(id, skwirEnabled());
+    const isChanging = selectedNav() !== normalizedId;
+    selectedNav.set(normalizedId);
+    if (topTabs().some((t) => t.value === normalizedId)) {
+      selectedTab.set(normalizedId);
     }
     if (backendReady()) {
       void sharedStore
-        .saveSession(sharedStore.activeWorkspaceId(), { activeTab: id })
+        .saveSession(sharedStore.activeWorkspaceId(), { activeTab: normalizedId })
         .catch(() => {});
     }
     if (isChanging) {
-      triggerTabFeed(id, {
-        restore: id === "recommend" && !recommendHasLoaded(),
+      triggerTabFeed(normalizedId, {
+        restore: normalizedId === "recommend" && !recommendHasLoaded(),
         onEnter: true,
       });
     }
@@ -619,9 +710,10 @@ export function App() {
     void sharedStore
       .switchActiveWorkspace(targetWorkspaceId, { activeTab: selectedNav() })
       .then((res) => {
-        selectedNav.set(res.targetTab);
-        if (topTabs().some((t) => t.value === res.targetTab)) {
-          selectedTab.set(res.targetTab);
+        const normalizedTab = normalizeNavId(res.targetTab, skwirEnabled());
+        selectedNav.set(normalizedTab);
+        if (topTabs().some((t) => t.value === normalizedTab)) {
+          selectedTab.set(normalizedTab);
         }
       })
       .catch(() => {});
@@ -681,6 +773,12 @@ export function App() {
         onPress: () => handleSelectNav("search"),
       });
     }
+    items.push({
+      id: "customize",
+      glyph: "apps",
+      label: "定制顶栏",
+      onPress: () => topCustomizerOpen.set(true),
+    });
     return items;
   };
 
@@ -709,6 +807,106 @@ export function App() {
     />
   );
 
+  const renderDiscoverWorkspace = (compact: boolean) => (
+    <PtiloDiscoverPage
+      sharedStore={sharedStore}
+      isDark={isDark}
+      viewportWidth={() => (compact ? Math.min(viewportWidth(), 759) : viewportWidth())}
+      hotWorks={() => artworks()}
+      monthlyWorks={() =>
+        [...artworks()].sort((a, b) => b.bookmarkCount - a.bookmarkCount)
+      }
+      latestWorks={() => artworks()}
+      trendingTags={trendingTags}
+      bookmarkedIds={bookmarkedIds}
+      onOpenDetail={(art) => openDetail(art.id)}
+      onOpenTagSearch={() => handleSelectNav("search")}
+      onOpenSearch={() => handleSelectNav("search")}
+      onOpenSettings={() => handleSelectNav("settings")}
+      onRefresh={() => loadFeed("discover", { refresh: true })}
+      onToggleBookmark={handleToggleBookmark}
+    />
+  );
+
+  const renderRecommendWorkspace = (compact: boolean) => (
+    <PtiloRecommendPage
+      store={sharedStore}
+      isDark={isDark}
+      viewportWidth={() => (compact ? Math.min(viewportWidth(), 759) : viewportWidth())}
+      accountId={activeAccountId()}
+      fallbackCovers={FALLBACK_COVERS}
+      liveWorks={() => artworks()}
+      liveRankingItems={() =>
+        [...artworks()].sort((a, b) => b.bookmarkCount - a.bookmarkCount).slice(0, 12)
+      }
+      liveTrendingTags={trendingTags}
+      liveBookmarkedIds={bookmarkedIds}
+      onToggleBookmark={handleToggleBookmark}
+      onOpenDetail={(art) => openDetail(art.id)}
+      onOpenArtist={() => handleSelectNav("search")}
+      onOpenTagSearch={() => handleSelectNav("search")}
+      onOpenRanking={() => handleSelectNav("ranking")}
+      onOpenQuickReview={() => handleSelectNav("quickReview")}
+      onOpenSearch={() => handleSelectNav("search")}
+      onOpenSettings={() => handleSelectNav("settings")}
+      onRefresh={() => loadFeed("recommend", { refresh: true })}
+      onLoadMore={() => loadFeed("recommend", { refresh: false })}
+    />
+  );
+
+  const renderFollowingWorkspace = (compact: boolean) => (
+    <PtiloFollowingPage
+      sharedStore={sharedStore}
+      isDark={isDark}
+      viewportWidth={() => (compact ? Math.min(viewportWidth(), 759) : viewportWidth())}
+      items={artworks()}
+      fallbackCovers={FALLBACK_COVERS}
+      bookmarkedIds={bookmarkedIds}
+      onOpenDetail={(art) => openDetail(art.id)}
+      onOpenArtist={() => handleSelectNav("search")}
+      onToggleBookmark={handleToggleBookmark}
+      onOpenQuickReview={() => handleSelectNav("quickReview")}
+      onRefresh={() => loadFeed("following", { refresh: true })}
+      onLoadMore={() => loadFeed("following", { refresh: false })}
+    />
+  );
+
+  const renderLibraryWorkspace = (compact: boolean) => (
+    <PtiloLibraryPage
+      sharedStore={sharedStore}
+      isCompact={compact}
+      isDark={isDark()}
+      viewportWidth={compact ? Math.min(viewportWidth(), 759) : viewportWidth()}
+      onOpenDetail={(art) => openDetail(art.id)}
+      onToggleBookmark={(art) => handleToggleBookmark(art.id)}
+      onRefresh={() => loadFeed("library", { refresh: true })}
+    />
+  );
+
+  const renderMeWorkspace = (compact: boolean) => (
+    <PtiloMePage
+      store={sharedStore}
+      isDark={isDark}
+      isPhone={() => compact}
+      bookmarkItems={artworks().filter((a) => bookmarkedIds().includes(a.id))}
+      historyItems={artworks().slice(0, 8)}
+      bookmarkCount={bookmarkedIds().length}
+      keepCount={keptIds().length}
+      followingArtistCount={followedArtists().length}
+      onNavigateTab={(tab) => handleSelectNav(tab)}
+      onOpenDetail={(item) => openDetail(item.id)}
+      onOpenLibrarySection={() => handleSelectNav("library")}
+    />
+  );
+
+  const renderSettingsWorkspace = (compact: boolean) => (
+    <PtiloSettingsPage
+      store={sharedStore}
+      compact={compact}
+      onOpenTopBarCustomizer={() => topCustomizerOpen.set(true)}
+    />
+  );
+
   const currentDetailData = (): PtiloArtworkDetailData | null => {
     const art = activeDetailArtwork();
     if (!art) return null;
@@ -717,188 +915,212 @@ export function App() {
     return buildBaseDetailData(art);
   };
 
-  return (
-    <View
-      class="flex-1 relative"
-      style={{ backgroundColor: bg() }}
-      onLayout={(e) => {
-        if (e.bounds.size.width > 0 && Math.abs(e.bounds.size.width - viewportWidth()) > 4) {
-          viewportWidth.set(e.bounds.size.width);
-        }
-      }}
-    >
-      {/* Full-screen 1:1 Bento Image Detail Page (both Mobile & Desktop) */}
-      {currentDetailData() && activeDetailArtwork() ? (
-        <View class="flex-1" style={{ paddingTop: isCompact() ? 32 : 0 }}>
-          <PtiloImageDetailPage
-            artwork={currentDetailData()!}
-            activePage={detailPage}
-            isBookmarked={() => bookmarkedIds().includes(activeDetailArtwork()!.id)}
-            isFollowed={() => followedArtists().includes(activeDetailArtwork()!.artistName)}
-            isKept={() => keptIds().includes(activeDetailArtwork()!.id)}
-            selectedTags={selectedDetailTags}
-            isDark={isDark}
-            wideLayout={!isCompact()}
-            onSelectPage={(p) => detailPage.set(p)}
-            onToggleBookmark={() => handleToggleBookmark(activeDetailArtwork()!.id)}
-            onToggleFollow={() => handleToggleFollow(activeDetailArtwork()!)}
-            onToggleKeep={() => handleToggleKeep(activeDetailArtwork()!)}
-            onToggleTag={(t) => toggleIn(selectedDetailTags, t)}
-            onClose={() => {
-              activeDetailId.set(null);
-              detailDataOverride.set(null);
-            }}
+  const handleRootBackPress = (): boolean => {
+    const step = resolvePredictiveBackStep({
+      switcherOpen: switcherOpen() || topCustomizerOpen(),
+      activeDetailId: activeDetailId(),
+      selectedNav:
+        selectedNav() === "discover" ||
+        selectedNav() === "search" ||
+        selectedNav() === "me"
+          ? (selectedNav() as "discover" | "search" | "me")
+          : selectedNav() === "recommend"
+            ? "recommend"
+            : "search",
+    });
+    if (!step.consumed) return false;
+    if (step.action === "close_popover") {
+      if (topCustomizerOpen()) {
+        topCustomizerOpen.set(false);
+      } else {
+        switcherOpen.set(false);
+      }
+      return true;
+    }
+    if (step.action === "close_detail") {
+      activeDetailId.set(null);
+      detailDataOverride.set(null);
+      return true;
+    }
+    if (step.action === "return_recommend") {
+      handleSelectNav("recommend");
+      return true;
+    }
+    return false;
+  };
+
+  const closeDetail = () => {
+    activeDetailId.set(null);
+    detailDataOverride.set(null);
+  };
+
+  const renderDetailView = (wide: boolean) => {
+    const data = currentDetailData();
+    const art = activeDetailArtwork();
+    if (!data || !art) return null;
+    return (
+      <PtiloImageDetailPage
+        artwork={data}
+        activePage={detailPage}
+        isBookmarked={() => bookmarkedIds().includes(art.id)}
+        isFollowed={() => followedArtists().includes(art.artistName)}
+        isKept={() => keptIds().includes(art.id)}
+        selectedTags={selectedDetailTags}
+        isDark={isDark}
+        wideLayout={wide}
+        onSelectPage={(p) => detailPage.set(p)}
+        onToggleBookmark={() => handleToggleBookmark(art.id)}
+        onToggleFollow={() => handleToggleFollow(art)}
+        onToggleKeep={() => handleToggleKeep(art)}
+        onToggleTag={(t) => toggleIn(selectedDetailTags, t)}
+        onBackPress={() => {
+          closeDetail();
+          return true;
+        }}
+        onClose={closeDetail}
+      />
+    );
+  };
+
+  const renderDesktopDetailPanel = () => {
+    if (!currentDetailData() || !activeDetailArtwork()) return null;
+    const mode = detailSidebarMode();
+    const expanded = detailSidebarExpanded();
+    const isFloating = mode === "floatingCenter" || mode === "fullFloating";
+    const panelWidth =
+      mode === "fullFloating"
+        ? Math.min(1080, Math.max(560, viewportWidth() - 96))
+        : mode === "floatingCenter"
+          ? Math.min(820, Math.max(460, Math.round(viewportWidth() * 0.68)))
+          : expanded
+            ? Math.min(540, Math.max(380, Math.round(viewportWidth() * 0.42)))
+            : 320;
+    const panelContent = (
+      <View
+        class="flex-col overflow-hidden"
+        style={{
+          width: panelWidth,
+          height: isFloating ? Math.max(460, Math.round(viewportWidth() * 0.56)) : "100%",
+          maxHeight: isFloating ? "90%" : "100%",
+          backgroundColor: bg(),
+          borderRadius: isFloating ? 20 : 0,
+          borderLeftWidth: mode === "dockedRight" ? 1 : 0,
+          borderRightWidth: mode === "dockedLeft" ? 1 : 0,
+          borderWidth: isFloating ? 1 : undefined,
+          borderColor: isDark() ? "#2A2E35" : "#D6DAE2",
+        }}
+      >
+        <View
+          class="flex-row items-center justify-between px-[10px] py-[6px] shrink-0"
+          style={{
+            backgroundColor: panelBg(),
+            borderBottomWidth: 1,
+            borderBottomColor: isDark() ? "#22252B" : "#E1E4EC",
+          }}
+        >
+          <PtiloSidebarModeSwitcher
+            mode={mode}
+            expanded={expanded}
+            compact={true}
+            onChangeMode={(m) => detailSidebarMode.set(m)}
+            onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
           />
+          <View
+            role="button"
+            accessibilityLabel="关闭详情侧栏"
+            onPress={closeDetail}
+            class="px-[10px] py-[4px] rounded-full"
+            style={{ backgroundColor: surfaceHigh() }}
+          >
+            <Text class="text-[12px] font-semibold" style={{ color: textPrimary() }}>
+              关闭
+            </Text>
+          </View>
         </View>
-      ) : isCompact() ? (
-        /* ============ MOBILE RESPONSIVE SHELL (< 760px) ============ */
-        <View class="flex-1 flex-col relative" style={{ backgroundColor: panelBg() }}>
-          {selectedNav() === "search" ? (
-            <View class="flex-1">
-              {renderSearchWorkspace(true)}
-            </View>
-          ) : selectedNav() === "wulfperl" ? (
-            <View class="flex-1 pb-[88px]">
-              <WulfperlSkwirTabView
-                compact={true}
-                isDark={isDark}
-                onToggleTheme={handleToggleDarkMode}
-              />
-            </View>
-          ) : (
-            <View class="flex-1 flex-col">
-              <View
-                class="px-[14px] pb-[10px] flex-row items-center justify-between"
-                style={{
-                  paddingTop: 42,
-                  backgroundColor: bg(),
-                  borderBottomWidth: 1,
-                  borderBottomColor: isDark() ? "rgba(255,255,255,0.08)" : "rgba(24,26,31,0.08)",
-                }}
-              >
-                <View class="flex-row items-center gap-[10px]">
-                  <View
-                    class="w-[32px] h-[32px] rounded-[11px] items-center justify-center"
-                    style={{
-                      backgroundColor: isDark() ? "rgba(49,134,255,0.22)" : "rgba(49,134,255,0.14)",
-                    }}
-                  >
-                    <VenireGlyph
-                      name="sparkle"
-                      size={17}
-                      color={() => (isDark() ? "#8AAEFF" : "#2B6BE6")}
-                    />
-                  </View>
-                  <View class="flex-col">
-                    <Text
-                      class="text-[19px] leading-[22px] font-extrabold"
-                      style={{ color: textPrimary() }}
-                    >
-                      {pageTitle()}
-                    </Text>
-                    <Text
-                      class="text-[11px] leading-[14px]"
-                      style={{ color: textMuted() }}
-                    >
-                      {`${activeWorkspace().name} · ${authLabel()}`}
-                    </Text>
-                  </View>
-                </View>
+        <View class="flex-1 overflow-hidden">{renderDetailView(mode === "fullFloating")}</View>
+      </View>
+    );
 
-                <View class="flex-row items-center gap-[8px]">
-                  <View
-                    role="button"
-                    onPress={handleToggleDarkMode}
-                    class="h-[34px] px-[11px] rounded-full items-center justify-center"
-                    style={{ backgroundColor: surfaceHigh() }}
-                  >
-                    <Text
-                      class="text-[12px] leading-[16px] font-bold"
-                      style={{ color: textPrimary() }}
-                    >
-                      {isDark() ? "浅色" : "深色"}
-                    </Text>
-                  </View>
-                  <View
-                    role="button"
-                    testID="mobile-search-btn"
-                    accessibilityLabel="搜索"
-                    onPress={() => handleSelectNav("search")}
-                    class="w-[34px] h-[34px] rounded-full items-center justify-center"
-                    style={{ backgroundColor: surfaceHigh() }}
-                  >
-                    <VenireGlyph name="search" size={16} color={textPrimary} />
-                  </View>
-                </View>
+    if (isFloating) {
+      return (
+        <View
+          class="absolute inset-0 items-center justify-center"
+          style={{ backgroundColor: "rgba(0,0,0,0.42)", zIndex: 45 }}
+        >
+          {panelContent}
+        </View>
+      );
+    }
+    return panelContent;
+  };
+
+  return (
+    <VenireExpressiveThemeProvider
+      preset={resolvedSeed().preset as VenirePalettePreset}
+      customSeedColor={resolvedSeed().source === "customSeedColor" ? resolvedSeed().seed : null}
+      amoledBlack={sharedStore.amoledBlack()}
+      appearanceOverride={isDark() ? "dark" : "light"}
+      containerColor="surface"
+    >
+      <View
+        class="flex-1 relative"
+        style={{ backgroundColor: bg() }}
+        onLayout={(e) => {
+          if (e.bounds.size.width > 0 && Math.abs(e.bounds.size.width - viewportWidth()) > 4) {
+            viewportWidth.set(e.bounds.size.width);
+          }
+        }}
+      >
+        {/* Mobile: full-screen detail page with Predictive Back; Desktop keeps feed + adjustable detail sidebar */}
+        {isCompact() && currentDetailData() && activeDetailArtwork() ? (
+          <View class="flex-1" style={{ paddingTop: safeTop() }}>
+            {renderDetailView(false)}
+          </View>
+        ) : isCompact() ? (
+          /* ============ MOBILE RESPONSIVE SHELL (< 760px) ============ */
+          <View class="flex-1 flex-col relative" style={{ backgroundColor: panelBg() }}>
+            {selectedNav() === "search" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderSearchWorkspace(true)}
               </View>
+            ) : selectedNav() === "discover" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderDiscoverWorkspace(true)}
+              </View>
+            ) : selectedNav() === "recommend" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderRecommendWorkspace(true)}
+              </View>
+            ) : selectedNav() === "following" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderFollowingWorkspace(true)}
+              </View>
+            ) : selectedNav() === "library" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderLibraryWorkspace(true)}
+              </View>
+            ) : selectedNav() === "me" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderMeWorkspace(true)}
+              </View>
+            ) : selectedNav() === "settings" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderSettingsWorkspace(true)}
+              </View>
+            ) : skwirEnabled() && selectedNav() === "wulfperl" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                <WulfperlSkwirTabView
+                  compact={true}
+                  isDark={isDark}
+                  onToggleTheme={handleToggleDarkMode}
+                />
+              </View>
+            ) : (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderRecommendWorkspace(true)}
+              </View>
+            )}
 
-              <Scroll class="flex-1">
-                <View class="px-[14px] pt-[20px] pb-[106px] gap-[18px]">
-                  <View class="gap-[10px]">
-                    <Text
-                      class="text-[15px] leading-[20px] font-extrabold"
-                      style={{ color: textPrimary() }}
-                    >
-                      热度标签
-                    </Text>
-                    <Scroll horizontal={true}>
-                      <View class="flex-row gap-[10px] pr-[14px]">
-                        {trendingTags().map((tag) => (
-                          <PtiloTrendingTagCard
-                            zh={tag.zh}
-                            jp={tag.jp}
-                            previews={tag.previews}
-                            accentFamily={tag.family}
-                            width={168}
-                            height={88}
-                            isDark={isDark}
-                            onPress={() => handleSelectNav("search")}
-                          />
-                        ))}
-                      </View>
-                    </Scroll>
-                  </View>
-
-                  <View class="gap-[10px]">
-                    <View class="flex-row items-center justify-between">
-                      <Text
-                        class="text-[15px] leading-[20px] font-extrabold"
-                        style={{ color: textPrimary() }}
-                      >
-                        当前最热
-                      </Text>
-                      <Text
-                        class="text-[11px] leading-[15px]"
-                        style={{ color: textMuted() }}
-                      >
-                        {feedLoading()
-                          ? "正在拉取原版后端…"
-                          : feedError()
-                            ? `已回退演示数据`
-                            : feedSourceBadge() || "轻触打开 1:1 Bento 详情"}
-                      </Text>
-                    </View>
-
-                    <View class="flex-row flex-wrap gap-[10px]">
-                      {artworks().map((art) => (
-                        <PtiloOverlayArtworkCard
-                          artwork={art}
-                          width={mobileCardWidth()}
-                          height={mobileCardHeight()}
-                          bookmarked={() => bookmarkedIds().includes(art.id)}
-                          isDark={isDark}
-                          onOpenDetail={() => openDetail(art.id)}
-                          onToggleBookmark={() => handleToggleBookmark(art.id)}
-                        />
-                      ))}
-                    </View>
-                  </View>
-                </View>
-              </Scroll>
-            </View>
-          )}
-
-          {selectedNav() !== "search" ? (
             <VenireEnergyFloatingDock
               destinations={mobileDockTabs()}
               activeId={selectedNav}
@@ -907,199 +1129,81 @@ export function App() {
               workspaceShort={() => activeWorkspace().icon}
               workspaceAccent={() => activeWorkspace().accentColorHex}
               onPressWorkspace={() => switcherOpen.update((v) => !v)}
-              bottomInset={20}
+              bottomInset={mobileDockBottomInset()}
             />
-          ) : null}
-        </View>
-      ) : (
+          </View>
+        ) : (
         /* ============ DESKTOP SHELL (>= 760px) ============ */
         <View class="flex-1 flex-row">
-          {selectedNav() === "search" ? (
-            <PtiloExpressiveSlimRail
-              destinations={desktopDestinations()}
-              workspaceIcon={() => activeWorkspace().icon}
-              selectedId={selectedNav}
-              onSelect={handleSelectNav}
-              isDark={isDark}
-              onToggleTheme={handleToggleDarkMode}
-              onOpenWorkspaceSwitcher={() => switcherOpen.update((v) => !v)}
-            />
-          ) : (
-            <View class="flex-col h-full">
-              <View class="flex-1">
-                <VenireSidebar
-                  destinations={desktopDestinations()}
-                  selectedId={selectedNav}
-                  onSelect={handleSelectNav}
-                  workspaces={sidebarWorkspaces()}
-                  activeWorkspaceId={activeWorkspaceId}
-                  onSelectWorkspace={handleSwitchWorkspace}
-                  onManageWorkspaces={() => switcherOpen.update((v) => !v)}
-                  expanded={sidebarExpanded}
-                  onToggleExpand={handleToggleSidebarExpanded}
-                  isDark={isDark}
-                />
-              </View>
-
-              <VenireSidebarWorkspaceBubbles
-                items={bubbles()}
-                activeWorkspaceId={activeBubbleId}
-                barState={bubbleBarState}
-                sidebarExpanded={sidebarExpanded}
+          <View class="flex-col h-full">
+            <View class="flex-1">
+              <VenireSidebar
+                destinations={desktopDestinations()}
+                selectedId={selectedNav}
+                onSelect={handleSelectNav}
+                workspaces={sidebarWorkspaces()}
+                activeWorkspaceId={activeWorkspaceId}
+                onSelectWorkspace={handleSwitchWorkspace}
+                onManageWorkspaces={() => switcherOpen.update((v) => !v)}
+                expanded={sidebarExpanded}
+                onToggleExpand={handleToggleSidebarExpanded}
                 isDark={isDark}
-                onSelectWorkspace={(id) => {
-                  activeBubbleId.set(id);
-                  if (id === "artist:wlop") {
-                    const first = artworks()[0];
-                    if (first) openDetail(first.id);
-                  } else if (id === "special:search") {
-                    handleSelectNav("search");
-                  }
-                }}
-                onDismissWorkspace={(id) =>
-                  bubbles.update((prev) => prev.filter((b) => b.workspaceId !== id))
-                }
-                onToggleExpandedBar={() =>
-                  bubbleBarState.update((s) => (s === "expanded" ? "collapsed" : "expanded"))
-                }
               />
             </View>
-          )}
+
+            <VenireSidebarWorkspaceBubbles
+              items={bubbles()}
+              activeWorkspaceId={activeBubbleId}
+              barState={bubbleBarState}
+              sidebarExpanded={sidebarExpanded}
+              isDark={isDark}
+              onSelectWorkspace={(id) => {
+                activeBubbleId.set(id);
+                if (id === "artist:wlop") {
+                  const first = artworks()[0];
+                  if (first) openDetail(first.id);
+                } else if (id === "special:search") {
+                  handleSelectNav("search");
+                }
+              }}
+              onDismissWorkspace={(id) =>
+                bubbles.update((prev) => prev.filter((b) => b.workspaceId !== id))
+              }
+              onToggleExpandedBar={() =>
+                bubbleBarState.update((s) => (s === "expanded" ? "collapsed" : "expanded"))
+              }
+            />
+          </View>
+
+          {detailSidebarMode() === "dockedLeft" ? renderDesktopDetailPanel() : null}
 
           <View class="flex-1 flex-col overflow-hidden" style={{ backgroundColor: panelBg() }}>
             {selectedNav() === "search" ? (
               renderSearchWorkspace(false)
-            ) : selectedNav() === "wulfperl" ? (
+            ) : selectedNav() === "discover" ? (
+              renderDiscoverWorkspace(false)
+            ) : selectedNav() === "recommend" ? (
+              renderRecommendWorkspace(false)
+            ) : selectedNav() === "following" ? (
+              renderFollowingWorkspace(false)
+            ) : selectedNav() === "library" ? (
+              renderLibraryWorkspace(false)
+            ) : selectedNav() === "me" ? (
+              renderMeWorkspace(false)
+            ) : selectedNav() === "settings" ? (
+              renderSettingsWorkspace(false)
+            ) : skwirEnabled() && selectedNav() === "wulfperl" ? (
               <WulfperlSkwirTabView
                 compact={false}
                 isDark={isDark}
                 onToggleTheme={handleToggleDarkMode}
               />
             ) : (
-              <View class="flex-1 flex-col overflow-hidden">
-                <PtiloTopBar
-                  title={pageTitle}
-                  badgeIcon={() =>
-                    selectedNav() === "search"
-                      ? "search"
-                      : selectedTab() === "ranking"
-                        ? "leaderboard"
-                        : selectedTab() === "recommend"
-                          ? "sparkle"
-                          : "apps"
-                  }
-                  badgeFamily={() =>
-                    selectedNav() === "search" || selectedTab() === "ranking"
-                      ? "yellow"
-                      : "blue"
-                  }
-                  isDark={isDark}
-                  tabs={topTabs()}
-                  selectedTab={selectedTab}
-                  onSelectTab={(t) => handleSelectNav(t)}
-                  actions={actions()}
-                />
-
-                <Scroll class="flex-1">
-                  <View class="p-[16px] gap-[18px]">
-                    {/* Compact Rust backend status bar */}
-                    <View class="flex-row items-center justify-between gap-[8px]">
-                      <View class="flex-row items-center gap-[8px]">
-                        <View
-                          class="w-[8px] h-[8px] rounded-full"
-                          style={{ backgroundColor: backendReady() ? "#00B853" : "#FFCA00" }}
-                        />
-                        <Text
-                          class="text-[12px] leading-[16px] font-semibold"
-                          style={{ color: textMuted() }}
-                        >
-                          {authLabel()}
-                        </Text>
-                        {feedSourceBadge() ? (
-                          <Text
-                            class="text-[11px] leading-[15px]"
-                            style={{ color: textMuted() }}
-                          >
-                            {`· ${feedSourceBadge()}`}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View
-                        role="button"
-                        onPress={() => {
-                          const feedKey = toFeedTabKey(selectedNav()) ?? "recommend";
-                          loadFeed(feedKey, { refresh: true });
-                        }}
-                        class="h-[26px] px-[10px] rounded-full items-center justify-center"
-                        style={{ backgroundColor: surfaceHigh() }}
-                      >
-                        <Text
-                          class="text-[11px] leading-[14px] font-bold"
-                          style={{ color: textPrimary() }}
-                        >
-                          {feedLoading() ? "刷新中…" : "刷新"}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View class="gap-[10px]">
-                      <Text
-                        class="text-[15px] leading-[20px] font-extrabold"
-                        style={{ color: textPrimary() }}
-                      >
-                        热度标签
-                      </Text>
-                      <View class="flex-row flex-wrap gap-[10px]">
-                        {trendingTags().map((tag) => (
-                          <PtiloTrendingTagCard
-                            zh={tag.zh}
-                            jp={tag.jp}
-                            previews={tag.previews}
-                            accentFamily={tag.family}
-                            isDark={isDark}
-                            onPress={() => handleSelectNav("search")}
-                          />
-                        ))}
-                      </View>
-                    </View>
-
-                    <View class="gap-[10px]">
-                      <View class="flex-row items-center justify-between">
-                        <Text
-                          class="text-[15px] leading-[20px] font-extrabold"
-                          style={{ color: textPrimary() }}
-                        >
-                          当前最热
-                        </Text>
-                        {feedError() ? (
-                          <Text
-                            class="text-[11px] leading-[15px]"
-                            style={{ color: "#FF8A80" }}
-                          >
-                            {`后端提示: ${feedError()}`}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View
-                        class="flex-row flex-wrap"
-                        style={{ gap: sharedStore.cardGridSpacingDp() }}
-                      >
-                        {artworks().map((art) => (
-                          <PtiloOverlayArtworkCard
-                            artwork={art}
-                            bookmarked={() => bookmarkedIds().includes(art.id)}
-                            isDark={isDark}
-                            onOpenDetail={() => openDetail(art.id)}
-                            onToggleBookmark={() => handleToggleBookmark(art.id)}
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  </View>
-                </Scroll>
-              </View>
+              renderRecommendWorkspace(false)
             )}
           </View>
+
+          {detailSidebarMode() !== "dockedLeft" ? renderDesktopDetailPanel() : null}
         </View>
       )}
 
@@ -1116,7 +1220,36 @@ export function App() {
         onSelectWorkspace={handleSwitchWorkspace}
         onDismiss={() => switcherOpen.set(false)}
       />
-    </View>
+
+      {/* NSH-34: real top-bar customization editor writing back to ~/.freya/ */}
+      {topCustomizerOpen() ? (
+        <View
+          class="absolute inset-0"
+          style={{ backgroundColor: "rgba(0,0,0,0.68)", zIndex: 60 }}
+        >
+          <View
+            class="w-full h-full"
+            style={{ backgroundColor: bg(), paddingTop: isCompact() ? safeTop() : 0 }}
+          >
+            <PtiloTopBarCustomizerPanel
+              pageId={selectedNav()}
+              customization={sharedStore.resolveTopBarCustomization}
+              bubblePlacement={topBarBubblePlacement}
+              topBarActionMetas={TOP_CUSTOMIZER_ACTION_METAS}
+              sampleTabs={topTabs()}
+              isDark={isDark}
+              previewLayout={() => (isCompact() ? "mobile" : "desktop")}
+              onCancel={() => topCustomizerOpen.set(false)}
+              onSave={async (next, bubble) => {
+                await saveTopBarCustomizationToStore(sharedStore, next, bubble);
+                topCustomizerOpen.set(false);
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
+      </View>
+    </VenireExpressiveThemeProvider>
   );
 }
 

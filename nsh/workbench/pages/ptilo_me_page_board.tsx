@@ -1,0 +1,495 @@
+/**
+ * Extracted desktop/expanded boards & quick-control strip for `PtiloMePage`.
+ * Keeps `PtiloMePage.tsx` strictly <= 1,000 lines ([V28-IMPL-NSH9-ME-DECOMPOSE-R43]).
+ */
+
+import { Text, View } from "nsh";
+import {
+  ButtonGroup,
+  ButtonGroupItem,
+  Chip,
+  Divider,
+  Icon,
+  Switch,
+} from "nsh-m3";
+import { VenireSuperellipseSurface } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
+import { VenireCoverTintedBentoCard } from "../../packages/venire-ui/src/components/expressive/VenireCoverTintedBentoCard";
+import { ME_ICON_SVG } from "./ptilo_me_page_parts";
+import {
+  MeAppearanceWidget,
+  MeCardStyleWidget,
+  MeDockNavWidget,
+  MeDownloadsWidget,
+  MeFollowingArtistsWidget,
+  MeFrequentSettingsWidget,
+  MeLibraryWidget,
+  MeQuickReviewWidget,
+  MeStatisticsWidget,
+  MeSystemQuickWidget,
+  resolveMeFallbackGradients,
+  type MeColorScheme,
+  type MeThemePalette,
+  type MeWidgetPlacement,
+  type PtiloDownloadTaskSummary,
+} from "../../packages/venire-ui/src/components/me";
+import type {
+  MeLibraryPreviewItem,
+  MeQuickReviewLayout,
+} from "../../packages/venire-ui/src/components/me/PtiloMeContentWidgets";
+import type {
+  MeCardAspectMode,
+  MeDockLabelMode,
+  MeImageHostMode,
+  MeThemeMode,
+} from "../../packages/venire-ui/src/components/me/PtiloMeControlWidgets";
+import type { PtiloMePageProps } from "./PtiloMePage";
+
+export interface MeDesktopBoardProps {
+  isDark: () => boolean;
+  pal: () => MeThemePalette;
+  s: () => MeColorScheme;
+  pLibrary: () => MeWidgetPlacement;
+  pDownloads: () => MeWidgetPlacement;
+  pStats: () => MeWidgetPlacement;
+  pArtists: () => MeWidgetPlacement;
+  pAppearance: () => MeWidgetPlacement;
+  pFrequent: () => MeWidgetPlacement;
+  pDock: () => MeWidgetPlacement;
+  pCardStyle: () => MeWidgetPlacement;
+  pSystem: () => MeWidgetPlacement;
+  pQuickReview: () => MeWidgetPlacement;
+  bookmarkCount: () => number;
+  watchLaterCount: () => number;
+  historyCount: () => number;
+  downloadCount: () => number;
+  followingArtistCount: () => number;
+  bookmarkPreviews: () => readonly MeLibraryPreviewItem[] | undefined;
+  watchLaterPreviews: () => readonly MeLibraryPreviewItem[] | undefined;
+  historyPreviews: () => readonly MeLibraryPreviewItem[] | undefined;
+  featuredBookmark: () => NonNullable<PtiloMePageProps["bookmarkItems"]>[number] | undefined;
+  tasks: () => readonly PtiloDownloadTaskSummary[];
+  completedDownloads: () => number;
+  activeDownloads: () => number;
+  failedDownloads: () => number;
+  progressPct: () => number | undefined;
+  themeMode: () => MeThemeMode;
+  sidebarExpanded: () => boolean;
+  dockLabelMode: () => MeDockLabelMode;
+  cardAspectMode: () => MeCardAspectMode;
+  imageHostMode: () => MeImageHostMode;
+  directConnect: () => boolean;
+  quickReviewLayout: () => MeQuickReviewLayout;
+  openLibrary: (() => void | undefined) | undefined;
+  openDownloads: (() => void | undefined) | undefined;
+  openStats: (() => void | undefined) | undefined;
+  openSettings: (() => void | undefined) | undefined;
+  openQuickReview: (() => void | undefined) | undefined;
+  handleThemeModeChange: (mode: MeThemeMode) => void;
+  handleDockLabelModeChange: (mode: MeDockLabelMode) => void;
+  handleCardAspectChange: (mode: MeCardAspectMode) => void;
+  handleImageHostChange: (mode: MeImageHostMode) => void;
+  props: PtiloMePageProps;
+  navTo: (tab: any) => (() => void | undefined) | undefined;
+}
+
+export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
+  const {
+    isDark, pal, pLibrary, pDownloads, pStats, pArtists, pAppearance, pFrequent, pDock,
+    bookmarkCount, watchLaterCount, historyCount, downloadCount, followingArtistCount,
+    bookmarkPreviews, watchLaterPreviews, historyPreviews, tasks, completedDownloads,
+    activeDownloads, failedDownloads, progressPct, themeMode, sidebarExpanded, dockLabelMode,
+    openLibrary, openDownloads, openStats, openSettings, handleThemeModeChange,
+    handleDockLabelModeChange, props, navTo,
+  } = b;
+  return (
+            <View class="flex-row items-start gap-[10px]">
+              {/* Left 2-col packed lane: me_library (204dp) + me_downloads (117dp) */}
+              <View class="flex-col gap-[10px]" style={{ flex: 2, minWidth: 0 }}>
+                <MeLibraryWidget
+                  placement={{ ...pLibrary(), customHeightDp: 204 }}
+                  isDark={isDark}
+                palette={pal}
+                  bookmarkCount={bookmarkCount()}
+                  watchLaterCount={watchLaterCount()}
+                  historyCount={historyCount()}
+                  bookmarks={bookmarkPreviews()}
+                  watchLater={watchLaterPreviews()}
+                  history={historyPreviews()}
+                  onOpenLibrary={openLibrary}
+                  onOpenLibrarySection={props.onOpenLibrarySection}
+                  onOpenDetail={props.onOpenDetail}
+                />
+                <MeDownloadsWidget
+                  placement={{ ...pDownloads(), customHeightDp: 124 }}
+                  isDark={isDark}
+                palette={pal}
+                  tasks={tasks()}
+                  completedCount={completedDownloads()}
+                  activeCount={activeDownloads()}
+                  failedCount={failedDownloads()}
+                  progressPct={progressPct()}
+                  onOpenDownloads={openDownloads}
+                  onOpenDirectory={props.onOpenDownloadDirectory}
+                  onRefresh={props.onRefreshDownloads}
+                  onRetryAllFailed={props.onRetryAllFailedDownloads}
+                />
+              </View>
+
+              {/* Right 2-col packed lane: stats+artists (118dp) + appearance (96dp) + frequent+dock (112dp) = 338dp (matches left 204+10+124) */}
+              <View class="flex-col gap-[6px]" style={{ flex: 2, minWidth: 0 }}>
+                <View class="flex-row gap-[10px]">
+                  <MeStatisticsWidget
+                    placement={{ ...pStats(), customHeightDp: 118 }}
+                    isDark={isDark}
+                palette={pal}
+                    bookmarkCount={bookmarkCount()}
+                    downloadCount={downloadCount()}
+                    onOpenStats={openStats}
+                  />
+                  <MeFollowingArtistsWidget
+                    placement={{ ...pArtists(), customHeightDp: 118 }}
+                    isDark={isDark}
+                palette={pal}
+                    artistCount={followingArtistCount()}
+                    onOpenFollowingUsers={
+                      props.onOpenFollowingUsers ?? navTo("following")
+                    }
+                  />
+                </View>
+                <MeAppearanceWidget
+                  placement={{ ...pAppearance(), customHeightDp: 96 }}
+                  isDark={isDark}
+                palette={pal}
+                  themeMode={themeMode()}
+                  onChangeThemeMode={handleThemeModeChange}
+                  onOpenThemeSettings={openSettings}
+                />
+                <View class="flex-row gap-[10px]">
+                  <View style={{ flex: 1 }}>
+                    <MeFrequentSettingsWidget
+                      placement={{ ...pFrequent(), customHeightDp: 112 }}
+                      isDark={isDark}
+                palette={pal}
+                      rows={props.frequentSettings}
+                      onOpenSettings={openSettings}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <MeDockNavWidget
+                      placement={{ ...pDock(), customHeightDp: 112 }}
+                      isDark={isDark}
+                palette={pal}
+                      sidebarExpanded={sidebarExpanded()}
+                      labelDisplayMode={dockLabelMode()}
+                      onChangeLabelDisplayMode={handleDockLabelModeChange}
+                      onToggleSidebarExpanded={props.onToggleSidebarExpanded}
+                      onOpenNavSettings={openSettings}
+                    />
+                  </View>
+                </View>
+              </View>
+            </View>
+  );
+}
+
+export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
+  const {
+    isDark, pal, s, pDownloads, pFrequent, pDock, pCardStyle, pSystem, pQuickReview,
+    featuredBookmark, tasks, completedDownloads, activeDownloads, failedDownloads, progressPct,
+    cardAspectMode, imageHostMode, directConnect, quickReviewLayout, sidebarExpanded, dockLabelMode,
+    handleCardAspectChange, handleImageHostChange, handleDockLabelModeChange,
+    openSettings, openQuickReview, openDownloads, props,
+  } = b;
+  return (
+            /* Expanded settings/control panel exposing all 9 workbench widgets + Batch 2 featured Bento card */
+            <View class="flex-col gap-[10px]">
+              {featuredBookmark() ? (
+                <VenireCoverTintedBentoCard
+                  testID="me_featured_bookmark_bento"
+                  variant="rankSubCard"
+                  coverHeight={76}
+                  padding={10}
+                  title={featuredBookmark()!.title}
+                  subtitle={`最近收藏 · ID ${featuredBookmark()!.id}`}
+                  coverSeedColor={featuredBookmark()!.seedColor ?? s().primary}
+                  rankBadgeText="1"
+                  cover={
+                    <View
+                      class="w-full h-full items-center justify-center"
+                      style={{ backgroundColor: s().surfaceContainerHighest }}
+                    >
+                      <Text
+                        class="text-[11px] font-semibold truncate"
+                        style={{ color: s().onSurfaceVariant, maxWidth: "100%" }}
+                      >
+                        {featuredBookmark()!.title}
+                      </Text>
+                    </View>
+                  }
+                  onPress={
+                    props.onOpenDetail
+                      ? () =>
+                          props.onOpenDetail?.({
+                            id: featuredBookmark()!.id,
+                            title: featuredBookmark()!.title,
+                            top: resolveMeFallbackGradients(s())[0][0],
+                            bottom: resolveMeFallbackGradients(s())[0][1],
+                            coverUrl: featuredBookmark()!.previewUrl || undefined,
+                          })
+                      : undefined
+                  }
+                />
+              ) : null}
+              <View class="flex-row items-stretch gap-[10px]">
+                <View style={{ flex: 2 }}>
+                  <MeCardStyleWidget
+                    placement={{ ...pCardStyle(), customHeightDp: 100 }}
+                    isDark={isDark}
+                palette={pal}
+                    aspectMode={cardAspectMode()}
+                    onChangeAspectMode={handleCardAspectChange}
+                    onOpenCardSettings={openSettings}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <MeSystemQuickWidget
+                    placement={{ ...pSystem(), customHeightDp: 100 }}
+                    isDark={isDark}
+                palette={pal}
+                    imageHostMode={imageHostMode()}
+                    directConnect={directConnect()}
+                    onChangeImageHostMode={handleImageHostChange}
+                    onOpenNetworkSettings={openSettings}
+                  />
+                </View>
+                <View style={{ flex: 2 }}>
+                  <MeQuickReviewWidget
+                    placement={{ ...pQuickReview(), customHeightDp: 100 }}
+                    isDark={isDark}
+                palette={pal}
+                    layoutMode={quickReviewLayout()}
+                    onChangeLayout={(mode) => {
+                      if (props.store) {
+                        void props.store.setSettingValue("quickReview.layoutMode", mode);
+                      }
+                    }}
+                    onOpenQuickReview={openQuickReview}
+                  />
+                </View>
+              </View>
+              <View class="flex-row items-stretch gap-[10px]">
+                <View style={{ flex: 2 }}>
+                  <MeDownloadsWidget
+                    placement={{ ...pDownloads(), customHeightDp: 117 }}
+                    isDark={isDark}
+                palette={pal}
+                    tasks={tasks()}
+                    completedCount={completedDownloads()}
+                    activeCount={activeDownloads()}
+                    failedCount={failedDownloads()}
+                    progressPct={progressPct()}
+                    onOpenDownloads={openDownloads}
+                    onOpenDirectory={props.onOpenDownloadDirectory}
+                    onRefresh={props.onRefreshDownloads}
+                    onRetryAllFailed={props.onRetryAllFailedDownloads}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <MeFrequentSettingsWidget
+                    placement={{ ...pFrequent(), customHeightDp: 117 }}
+                    isDark={isDark}
+                palette={pal}
+                    rows={props.frequentSettings}
+                    onOpenSettings={openSettings}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <MeDockNavWidget
+                    placement={{ ...pDock(), customHeightDp: 117 }}
+                    isDark={isDark}
+                palette={pal}
+                    sidebarExpanded={sidebarExpanded()}
+                    labelDisplayMode={dockLabelMode()}
+                    onChangeLabelDisplayMode={handleDockLabelModeChange}
+                    onToggleSidebarExpanded={props.onToggleSidebarExpanded}
+                    onOpenNavSettings={openSettings}
+                  />
+                </View>
+              </View>
+            </View>
+  );
+}
+
+export interface MeControlGroupStripProps {
+  s: () => MeColorScheme;
+  languageLabel: () => string;
+  directConnect: () => boolean;
+  themeMode: () => MeThemeMode;
+  hasStore: boolean;
+  handleCycleLanguage: () => void;
+  handleToggleDirectConnect: () => void;
+  handleThemeModeChange: (mode: MeThemeMode) => void;
+}
+
+export function MeControlGroupStrip(c: MeControlGroupStripProps) {
+  const {
+    s, languageLabel, directConnect, themeMode, hasStore,
+    handleCycleLanguage, handleToggleDirectConnect, handleThemeModeChange,
+  } = c;
+  const props = { store: hasStore ? true : undefined };
+  return (
+            <VenireSuperellipseSurface
+              testID="me_control_group_strip"
+              radius={14}
+              fillColor={s().surfaceContainerLow}
+              borderColor={s().outlineVariant}
+              borderWidth={1}
+            >
+              <View class="flex-row items-center justify-between gap-[10px] px-[10px] py-[8px]">
+                <View class="flex-row items-center gap-[8px]">
+                  <Chip
+                    testID="me_quick_locale_btn"
+                    variant="assist"
+                    disabled={!props.store}
+                    label={`语言 · ${languageLabel()}`}
+                    leadingIcon={
+                      <Icon
+                        source={ME_ICON_SVG.language}
+                        size={14}
+                        color="primary"
+                      />
+                    }
+                    onPress={handleCycleLanguage}
+                  />
+                  <Switch
+                    testID="me_quick_network_btn"
+                    checked={directConnect()}
+                    disabled={!props.store}
+                    icons
+                    label="网络直连"
+                    onChange={() => handleToggleDirectConnect()}
+                  />
+                </View>
+                <Divider orientation="vertical" inset="middleInset" />
+                <ButtonGroup
+                  testID="me_quick_theme_btn"
+                  variant="connected"
+                  size="extraSmall"
+                >
+                  <ButtonGroupItem
+                    label="跟随系统"
+                    selected={themeMode() === "system"}
+                    disabled={!props.store}
+                    onPress={() => handleThemeModeChange("system")}
+                  />
+                  <ButtonGroupItem
+                    label="浅色"
+                    selected={themeMode() === "light"}
+                    disabled={!props.store}
+                    onPress={() => handleThemeModeChange("light")}
+                  />
+                  <ButtonGroupItem
+                    label="深色"
+                    selected={themeMode() === "dark"}
+                    disabled={!props.store}
+                    onPress={() => handleThemeModeChange("dark")}
+                  />
+                </ButtonGroup>
+              </View>
+            </VenireSuperellipseSurface>
+  );
+}
+
+export function MePhoneBoard(b: MeDesktopBoardProps) {
+  const {
+    isDark, pal, pLibrary, pDownloads, pStats, pArtists, pAppearance, pFrequent, pDock,
+    bookmarkCount, watchLaterCount, historyCount, downloadCount, followingArtistCount,
+    bookmarkPreviews, watchLaterPreviews, historyPreviews, tasks, completedDownloads,
+    activeDownloads, failedDownloads, progressPct, themeMode, sidebarExpanded, dockLabelMode,
+    openLibrary, openDownloads, openStats, openSettings, handleThemeModeChange,
+    handleDockLabelModeChange, props, navTo,
+  } = b;
+  return (
+            <View class="flex-col gap-[8px]">
+              <MeLibraryWidget
+                placement={{ ...pLibrary(), customHeightDp: 196 }}
+                isDark={isDark}
+                palette={pal}
+                bookmarkCount={bookmarkCount()}
+                watchLaterCount={watchLaterCount()}
+                historyCount={historyCount()}
+                bookmarks={bookmarkPreviews()}
+                watchLater={watchLaterPreviews()}
+                history={historyPreviews()}
+                isPhone
+                onOpenLibrary={openLibrary}
+                onOpenLibrarySection={props.onOpenLibrarySection}
+                onOpenDetail={props.onOpenDetail}
+              />
+              <View class="flex-row gap-[8px]">
+                <MeStatisticsWidget
+                  placement={{ ...pStats(), customHeightDp: 124 }}
+                  isDark={isDark}
+                palette={pal}
+                  bookmarkCount={bookmarkCount()}
+                  downloadCount={downloadCount()}
+                  onOpenStats={openStats}
+                />
+                <MeFollowingArtistsWidget
+                  placement={{ ...pArtists(), customHeightDp: 124 }}
+                  isDark={isDark}
+                palette={pal}
+                  artistCount={followingArtistCount()}
+                  onOpenFollowingUsers={
+                    props.onOpenFollowingUsers ?? navTo("following")
+                  }
+                />
+              </View>
+              <MeAppearanceWidget
+                placement={{ ...pAppearance(), customHeightDp: 96 }}
+                isDark={isDark}
+                palette={pal}
+                themeMode={themeMode()}
+                onChangeThemeMode={handleThemeModeChange}
+                onOpenThemeSettings={openSettings}
+              />
+              <MeDownloadsWidget
+                placement={{ ...pDownloads(), customHeightDp: 120 }}
+                isDark={isDark}
+                palette={pal}
+                tasks={tasks()}
+                completedCount={completedDownloads()}
+                activeCount={activeDownloads()}
+                failedCount={failedDownloads()}
+                progressPct={progressPct()}
+                onOpenDownloads={openDownloads}
+                onOpenDirectory={props.onOpenDownloadDirectory}
+                onRefresh={props.onRefreshDownloads}
+                onRetryAllFailed={props.onRetryAllFailedDownloads}
+              />
+              <View class="flex-row gap-[8px]">
+                <View style={{ flex: 1 }}>
+                  <MeFrequentSettingsWidget
+                    placement={{ ...pFrequent(), customHeightDp: 124 }}
+                    isDark={isDark}
+                palette={pal}
+                    rows={props.frequentSettings}
+                    onOpenSettings={openSettings}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <MeDockNavWidget
+                    placement={{ ...pDock(), customHeightDp: 124 }}
+                    isDark={isDark}
+                palette={pal}
+                    sidebarExpanded={sidebarExpanded()}
+                    labelDisplayMode={dockLabelMode()}
+                    onChangeLabelDisplayMode={handleDockLabelModeChange}
+                    onToggleSidebarExpanded={props.onToggleSidebarExpanded}
+                    onOpenNavSettings={openSettings}
+                  />
+                </View>
+              </View>
+            </View>
+  );
+}

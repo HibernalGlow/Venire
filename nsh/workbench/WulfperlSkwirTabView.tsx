@@ -9,8 +9,17 @@
  *   resolution readout, and Skwir tag editor).
  */
 
-import { Image, Scroll, signal, Text, View } from "nsh";
+import {
+  Image,
+  nativeComponent,
+  Scroll,
+  signal,
+  Text,
+  View,
+  type NativeComponentRef,
+} from "nsh";
 import { Input } from "nsh/base";
+import { SkwirNative } from "venire-skwir-native";
 import { VenireGlyph } from "../packages/venire-ui/src/components/icons/VenireGlyph";
 import {
   editLocalTag,
@@ -30,6 +39,15 @@ import {
   type WulfperlSourceInfo,
 } from "./src/wulfperlBackend";
 
+/** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
+const SkwirNativeView = nativeComponent<
+  { path?: string; theme?: Record<string, unknown> | string },
+  { event: { type: string; reason?: string; native?: string } }
+>("dev.venire/skwir", {
+  props: ["path", "theme"],
+  events: ["event"],
+});
+
 export interface WulfperlSkwirTabViewProps {
   readonly compact: boolean;
   readonly isDark: () => boolean;
@@ -38,6 +56,11 @@ export interface WulfperlSkwirTabViewProps {
 
 export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const status = getWulfperlStatus();
+  const nativeAvailable = SkwirNative.available();
+  const nativeMode = signal(nativeAvailable);
+  const nativeStatus = signal<"idle" | "ready" | "failed">(nativeAvailable ? "idle" : "failed");
+  const nativeError = signal<string | null>(null);
+  let nativeRef: NativeComponentRef | null = null;
 
   const roots = signal<readonly WulfperlRootLocation[]>([]);
   const currentDir = signal("");
@@ -76,6 +99,40 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const textMuted = () => (dark() ? "#9097A3" : "#5D6472");
   const accent = () => (dark() ? "#3AD17A" : "#0B8A42");
   const accentSoft = () => (dark() ? "rgba(58,209,122,0.16)" : "rgba(11,138,66,0.12)");
+
+  // `venire_skwir_set_theme` parses #RRGGBB hex palettes, not rgba().
+  const skwirTheme = (): Record<string, unknown> =>
+    dark()
+      ? {
+          dark: true,
+          bg: "#0B0C0E",
+          surface: "#15171B",
+          sidebar: "#101215",
+          text: "#F2F4F8",
+          textMuted: "#9097A3",
+          border: "#2A2E36",
+          outline: "#3AD17A",
+          accent: "#3AD17A",
+          accentInk: "#0B0C0E",
+          selection: "#1F4A34",
+          selectionText: "#F2F4F8",
+          error: "#FF5E7E",
+        }
+      : {
+          dark: false,
+          bg: "#F5F7FA",
+          surface: "#FFFFFF",
+          sidebar: "#EEF1F6",
+          text: "#16181D",
+          textMuted: "#5D6472",
+          border: "#D5DAE3",
+          outline: "#0B8A42",
+          accent: "#0B8A42",
+          accentInk: "#FFFFFF",
+          selection: "#D5F0E0",
+          selectionText: "#16181D",
+          error: "#D9304E",
+        };
 
   const loadTagIndex = (rootPath: string) => {
     if (!status.available || !rootPath) return;
@@ -260,6 +317,45 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         borderColor: borderColor(),
       }}
     >
+      {nativeAvailable ? (
+        <View class="flex-row gap-[6px]">
+          <View
+            role="button"
+            onPress={() => nativeMode.set(true)}
+            class="flex-1 px-[10px] py-[7px] rounded-[9px] items-center"
+            style={{
+              backgroundColor: nativeMode() ? accentSoft() : surfaceHigh(),
+              borderWidth: 1,
+              borderColor: nativeMode() ? accent() : "transparent",
+            }}
+          >
+            <Text
+              class="text-[11px] leading-[14px] font-bold"
+              style={{ color: nativeMode() ? accent() : textMuted() }}
+            >
+              原版 Skwir
+            </Text>
+          </View>
+          <View
+            role="button"
+            onPress={() => nativeMode.set(false)}
+            class="flex-1 px-[10px] py-[7px] rounded-[9px] items-center"
+            style={{
+              backgroundColor: !nativeMode() ? accentSoft() : surfaceHigh(),
+              borderWidth: 1,
+              borderColor: !nativeMode() ? accent() : "transparent",
+            }}
+          >
+            <Text
+              class="text-[11px] leading-[14px] font-bold"
+              style={{ color: !nativeMode() ? accent() : textMuted() }}
+            >
+              Wulfperl 阅读器
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
       <View class="gap-[6px]">
         <Text class="text-[11px] leading-[14px] font-bold" style={{ color: textMuted() }}>
           WULFPERL 位置与卷
@@ -273,6 +369,12 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                 <View
                   role="button"
                   onPress={() => {
+                    if (nativeMode()) {
+                      nativeRef?.command(
+                        root.kind === "archive" ? "openTab" : "navigate",
+                        { path: root.path },
+                      );
+                    }
                     if (root.kind === "archive") {
                       openReaderSource(root.path);
                     } else {
@@ -805,13 +907,62 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
     );
   };
 
+  const renderNativePane = () => (
+    <View class="flex-1 flex-col overflow-hidden" style={{ backgroundColor: bg() }}>
+      <SkwirNativeView
+        ref={(node) => {
+          nativeRef = node;
+        }}
+        testID="wulfperl-skwir-native"
+        path={currentDir() || undefined}
+        theme={skwirTheme()}
+        onEvent={(e) => {
+          if (e.type === "ready") {
+            nativeStatus.set("ready");
+            nativeError.set(null);
+          } else if (e.type === "failed") {
+            nativeStatus.set("failed");
+            nativeError.set(e.reason ?? "native view failed");
+          }
+        }}
+        style={{ flex: 1, width: "100%", height: "100%" }}
+      />
+      {nativeStatus() === "failed" ? (
+        <View
+          class="px-[10px] py-[6px] flex-row items-center justify-between"
+          style={{ backgroundColor: "#D9304E" }}
+        >
+          <Text class="text-[10px] leading-[13px]" style={{ color: "#FFFFFF" }}>
+            {`原版 Skwir 原生视图不可用：${nativeError() ?? "unknown"}`}
+          </Text>
+          <View
+            role="button"
+            onPress={() => nativeMode.set(false)}
+            class="px-[8px] py-[2px] rounded-[6px]"
+            style={{ backgroundColor: "rgba(0,0,0,0.28)" }}
+          >
+            <Text class="text-[10px] leading-[13px] font-bold" style={{ color: "#FFFFFF" }}>
+              切回回退视图
+            </Text>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+
   return (
     <View
       class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
       style={{ backgroundColor: bg(), paddingTop: props.compact ? 36 : 0 }}
     >
-      {renderSidebarPane()}
-      {activeSource() ? renderReaderView(activeSource()!) : renderBrowserPane()}
+      {nativeAvailable && nativeMode() ? (
+        renderNativePane()
+      ) : (
+        <>
+          {renderSidebarPane()}
+          {activeSource() ? renderReaderView(activeSource()!) : renderBrowserPane()}
+        </>
+      )}
     </View>
   );
 }

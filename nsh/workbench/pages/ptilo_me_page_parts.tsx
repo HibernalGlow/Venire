@@ -1,0 +1,361 @@
+/**
+ * Extracted presentational tiles and pure helpers for `PtiloMePage.tsx`.
+ * Keeps `PtiloMePage.tsx` strictly <= 1000 lines while reusing
+ * `components/me/me_card_helpers.ts` semantic helpers.
+ */
+
+import { Text, View } from "nsh";
+import { Icon, Shape, type ColorOverrides } from "nsh-m3";
+import {
+  ARROW_BACK as CHEVRON_LEFT,
+  BOOKMARK,
+  CHEVRON_RIGHT,
+  EXPLORE as LANGUAGE,
+  LAYERS as FOLDER,
+  PERSON,
+  REFRESH as SHUFFLE,
+  REFRESH as SWAP_HORIZ,
+  SCHEDULE,
+  SCHEDULE as HISTORY,
+  SETTINGS,
+  TUNE,
+} from "nsh-m3/icons/rounded";
+import { VenireSuperellipseSurface } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
+import {
+  getMeScheme,
+  resolveMeFallbackGradients,
+  type MeColorScheme,
+  type MeLibraryPreviewItem,
+  type MeThemePalette,
+  type MeWidgetPlacement,
+  type PtiloDownloadTaskSummary,
+  type PtiloMeAccountProfile,
+} from "../../packages/venire-ui/src/components/me";
+import type { PtiloMeAccountSummaryLike, PtiloMeArtworkLike } from "./PtiloMePage";
+
+export const DISCONNECTED_PROFILE: PtiloMeAccountProfile = {
+  displayName: "未登录",
+  handle: "未连接账号服务",
+  authenticated: false,
+  avatarInitial: "?",
+};
+
+export const LOADING_PROFILE: PtiloMeAccountProfile = {
+  displayName: "正在同步账号…",
+  handle: "读取登录状态",
+  authenticated: false,
+  avatarInitial: "…",
+};
+
+export const EMPTY_DOWNLOAD_TASKS: readonly PtiloDownloadTaskSummary[] = [];
+
+/** Typed `nsh-m3/icons/rounded` URI constants passed to `nsh-m3` `<Icon>`. */
+export const ME_ICON_SVG = {
+  person: PERSON,
+  history: HISTORY,
+  settings: SETTINGS,
+  similarity: SWAP_HORIZ,
+  bookmark: BOOKMARK,
+  keep: FOLDER,
+  watchLater: SCHEDULE,
+  chevronLeft: CHEVRON_LEFT,
+  chevronRight: CHEVRON_RIGHT,
+  language: LANGUAGE,
+  shuffle: SHUFFLE,
+  tune: TUNE,
+} as const;
+
+export function toM3ColorOverrides(scheme: MeColorScheme, dark: boolean): ColorOverrides {
+  return {
+    surface: scheme.surface,
+    surfaceContainerLow: scheme.surfaceContainerLow,
+    surfaceContainer: scheme.surfaceContainer,
+    surfaceContainerHigh: scheme.surfaceContainerHigh,
+    surfaceContainerHighest: scheme.surfaceContainerHighest,
+    outlineVariant: scheme.outlineVariant,
+    primary: scheme.primary,
+    onPrimary: scheme.onPrimary,
+    primaryContainer: scheme.primaryContainer,
+    onPrimaryContainer: scheme.onPrimaryContainer,
+    secondary: scheme.secondary,
+    onSecondary: scheme.onSecondary,
+    secondaryContainer: scheme.secondaryContainer,
+    onSecondaryContainer: scheme.onSecondaryContainer,
+    tertiary: scheme.tertiary,
+    onTertiary: scheme.onTertiary,
+    tertiaryContainer: scheme.tertiaryContainer,
+    onTertiaryContainer: scheme.onTertiaryContainer,
+    onSurface: scheme.onSurface,
+    onSurfaceVariant: scheme.onSurfaceVariant,
+    error: scheme.error,
+    errorContainer: scheme.errorContainer,
+    onErrorContainer: scheme.onErrorContainer,
+  };
+}
+
+export function profileFromAccount(
+  account: PtiloMeAccountSummaryLike | null | undefined,
+  loading: boolean,
+): PtiloMeAccountProfile {
+  if (loading && !account) {
+    return LOADING_PROFILE;
+  }
+  if (!account) {
+    return DISCONNECTED_PROFILE;
+  }
+  const name = account.userName || account.userAccount || "Pixiv 用户";
+  return {
+    displayName: name,
+    handle: account.userAccount || undefined,
+    userId: account.userId > 0 ? String(account.userId) : undefined,
+    authenticated: true,
+    avatarInitial: Array.from(name.trim())[0]?.toUpperCase() ?? "U",
+  };
+}
+
+export function toPreviewItems(
+  artworks: readonly PtiloMeArtworkLike[] | undefined,
+  scheme: MeColorScheme,
+): readonly MeLibraryPreviewItem[] | undefined {
+  if (!artworks) return undefined;
+  const gradients = resolveMeFallbackGradients(scheme);
+  return artworks.slice(0, 6).map((art, idx) => {
+    const [top, bottom] = gradients[idx % gradients.length];
+    return {
+      id: art.id,
+      title: art.title,
+      top,
+      bottom,
+      coverUrl: art.previewUrl || undefined,
+    };
+  });
+}
+
+export function findPlacement(
+  list: readonly MeWidgetPlacement[],
+  id: string,
+): MeWidgetPlacement {
+  return (
+    list.find((p) => p.id === id) ?? {
+      id,
+      cols: 1,
+      rows: 1,
+      customHeightDp: 118,
+      surfaceStyle: "card",
+      chromeMode: "ambient",
+      shapeToken: "cookie4Sided",
+      visible: true,
+    }
+  );
+}
+
+export function computeProgressPct(
+  explicitPct: number | undefined,
+  tasks: readonly PtiloDownloadTaskSummary[],
+): number {
+  if (explicitPct !== undefined) {
+    return Math.max(0, Math.min(100, Math.round(explicitPct)));
+  }
+  if (tasks.length === 0) return 0;
+  const total = tasks.reduce((acc, task) => acc + Math.max(0, Math.min(1, task.progress)), 0);
+  return Math.round((total / tasks.length) * 100);
+}
+
+interface QuickActionTileProps {
+  readonly testID: string;
+  readonly label: string;
+  readonly kind: "history" | "similarity" | "settings";
+  readonly isPhone: () => boolean;
+  readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
+  readonly usePrimaryContainer?: boolean;
+  readonly disconnected?: boolean;
+  readonly onPress?: () => void;
+}
+
+export function MeQuickActionTile(props: QuickActionTileProps) {
+  const s = () => getMeScheme(props.isDark(), props.palette ? props.palette() : "ptilo_sage");
+  const badgeSize = () => (props.isPhone() ? 24 : 26);
+  const iconSource = () =>
+    props.kind === "history"
+      ? ME_ICON_SVG.history
+      : props.kind === "settings"
+        ? ME_ICON_SVG.settings
+        : ME_ICON_SVG.similarity;
+
+  return (
+    <VenireSuperellipseSurface
+      radius={props.isPhone() ? 18 : 19}
+      fillColor={s().surfaceContainerLow}
+      borderColor={s().outlineVariant}
+      borderWidth={1}
+      style={{ flex: 1, opacity: props.disconnected ? 0.72 : 1 }}
+    >
+      <View
+        testID={props.testID}
+        accessibilityLabel={props.label}
+        role="button"
+        onPress={props.onPress}
+        class="flex-1 flex-row items-center"
+        style={{
+          gap: props.isPhone() ? 7 : 8,
+          paddingHorizontal: props.isPhone() ? 10 : 12,
+          paddingVertical: props.isPhone() ? 6 : 7,
+        }}
+      >
+        <Shape
+          shape="clover4Leaf"
+          size={badgeSize()}
+          containerColor={
+            props.usePrimaryContainer ? "primaryContainer" : "secondaryContainer"
+          }
+          contentColor={
+            props.usePrimaryContainer
+              ? "onPrimaryContainer"
+              : "onSecondaryContainer"
+          }
+        >
+          <Icon
+            source={iconSource()}
+            size={13}
+            color={
+              props.usePrimaryContainer
+                ? "onPrimaryContainer"
+                : "onSecondaryContainer"
+            }
+          />
+        </Shape>
+        <View class="flex-1 flex-col" style={{ minWidth: 0 }}>
+          <Text
+            class="font-bold truncate"
+            style={{
+              fontSize: props.isPhone() ? 10.5 : 11,
+              lineHeight: props.isPhone() ? 14 : 15,
+              color: s().onSurface,
+            }}
+          >
+            {props.label}
+          </Text>
+          {props.disconnected ? (
+            <Text
+              class="font-medium truncate"
+              style={{ fontSize: 8.5, lineHeight: 10, color: s().onSurfaceVariant }}
+            >
+              未接入
+            </Text>
+          ) : null}
+        </View>
+        <Icon
+          source={ME_ICON_SVG.chevronRight}
+          size={14}
+          color="onSurfaceVariant"
+        />
+      </View>
+    </VenireSuperellipseSurface>
+  );
+}
+
+interface DirectEntryProps {
+  readonly testID: string;
+  readonly label: string;
+  readonly displayCount: string;
+  readonly tone: "primary" | "secondary" | "tertiary" | "muted";
+  readonly isPhone: () => boolean;
+  readonly isDark: () => boolean;
+  readonly palette?: () => MeThemePalette;
+  readonly onPress?: () => void;
+}
+
+export function MeDirectEntryTile(props: DirectEntryProps) {
+  const s = () => getMeScheme(props.isDark(), props.palette ? props.palette() : "ptilo_sage");
+  const containerRole = () => {
+    switch (props.tone) {
+      case "primary":
+        return "primaryContainer" as const;
+      case "secondary":
+        return "secondaryContainer" as const;
+      case "tertiary":
+        return "tertiaryContainer" as const;
+      default:
+        return "surfaceContainerHighest" as const;
+    }
+  };
+  const contentRole = () => {
+    switch (props.tone) {
+      case "primary":
+        return "onPrimaryContainer" as const;
+      case "secondary":
+        return "onSecondaryContainer" as const;
+      case "tertiary":
+        return "onTertiaryContainer" as const;
+      default:
+        return "onSurfaceVariant" as const;
+    }
+  };
+  const iconSource = () => {
+    switch (props.tone) {
+      case "primary":
+        return ME_ICON_SVG.bookmark;
+      case "secondary":
+        return ME_ICON_SVG.keep;
+      case "tertiary":
+        return ME_ICON_SVG.watchLater;
+      default:
+        return ME_ICON_SVG.history;
+    }
+  };
+  const size = () => (props.isPhone() ? 22 : 26);
+
+  return (
+    <VenireSuperellipseSurface
+      radius={props.isPhone() ? 13 : 14}
+      fillColor={s().surfaceContainerHigh}
+      style={{ flex: 1 }}
+    >
+      <View
+        testID={props.testID}
+        accessibilityLabel={`${props.label} ${props.displayCount}`}
+        role="button"
+        onPress={props.onPress}
+        class="flex-1 flex-row items-center"
+        style={{
+          gap: props.isPhone() ? 6 : 8,
+          paddingHorizontal: props.isPhone() ? 8 : 10,
+          paddingVertical: props.isPhone() ? 5 : 6,
+        }}
+      >
+        <Shape
+          shape="cookie4Sided"
+          size={size()}
+          containerColor={containerRole()}
+          contentColor={contentRole()}
+        >
+          <Icon source={iconSource()} size={12} color={contentRole()} />
+        </Shape>
+        <View class="flex-1 flex-col" style={{ minWidth: 0 }}>
+          <Text
+            class="font-bold truncate"
+            style={{
+              fontSize: props.isPhone() ? 10.5 : 11,
+              lineHeight: props.isPhone() ? 13 : 14,
+              color: s().onSurface,
+            }}
+          >
+            {props.label}
+          </Text>
+          <Text
+            class="font-semibold"
+            style={{
+              fontSize: 9.5,
+              lineHeight: 11,
+              color: s().onSurfaceVariant,
+            }}
+          >
+            {props.displayCount}
+          </Text>
+        </View>
+      </View>
+    </VenireSuperellipseSurface>
+  );
+}
+
