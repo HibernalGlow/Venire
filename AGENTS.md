@@ -16,7 +16,10 @@
 
 - **文件大小**：除 `vendor/` 外，自有源码与配置文件不超过 1000 行。
 - **`nsh/workbench/App.tsx` 模块化与行数红线**：`App.tsx` 只负责顶层壳层装配、路由切换与主题 Provider 注入，**严禁把页面渲染细节、详情侧栏容器、业务状态机、示例数据或工具栏编辑器继续往 `App.tsx` 堆叠**。新增 UI/功能一律拆到 `nsh/packages/venire-ui/`（Venire 自有 TSX 组件库，复用 `nsh-m3 0.3.3` + `nsh-base` 模板，不手搓平行通用 M3 组件）或 `nsh/workbench/pages/`、`nsh/workbench/src/` 独立子模块；目标收敛至 `<= 600` 行，硬上限 `<= 1000` 行。
-- **`.gen.tsx` 重写命名规范**：重写 `bulk_emit.py` 生成的 `*.gen.tsx` 为真实 NSH TSX 后，必须重命名为不带 `.gen` 的 `*.tsx` 并同步更新引用（严禁改动真实 Rust RPC 绑定 `*.gen.ts`）。
+- **`.gen.tsx` 与 `.gen.ts` 规范**：`bulk_emit.py` 生成的 `*.gen.tsx` 占位壳必须重写为真实 NSH TSX 并重命名为不带 `.gen` 的 `*.tsx`（同步更新引用）；`rpc_catalog.py` / `rpc_codegen.dart` 生成的 `*.gen.ts`（Rust RPC 绑定）也须由智能体逐一复核类型、错误处理与契约——可通过刷新生成器或薄手写适配器完善为生产级实现，避免粗糙脚本产物长期留存。
+- **Crux 统一状态管理与 Rust-First 边界铁律（防第三次迁移重写）**：NSH 版本统一复用 `core/venire_state_core`（Crux：`Event → Model → Effect → ViewModel`，ADR-0028），**严禁在 NSH/TS 侧再造平行或分散的业务状态管理**；UI 绘制、布局、动画、视觉瞬态与热重载体验留在 **TSX**（`nsh/packages/venire-ui/`）；**凡涉及业务状态、前后端交互逻辑、数据/合并/过滤/排序/分页/手势识别/气泡状态机/采集运行控制/同步校验，能用 Rust 写一律下沉框架无关 Rust Core**，确保未来无论换任何 UI 引擎甚至切回 Flutter 均可直接复用。
+- **NSH ↔ Rust 唯一主桥接规范（`nshm`）**：纯 `core/*` 保持零 NSH、零 FRB 依赖；NSH 主桥接统一采用官方 **NSH Native Module (`nshm`)**（暴露稳定 UI Facade，如 `dispatch()` / `subscribe()` / `get_view_model()` / `execute()`），由 NSH 从 Rust 自动生成 TSX 声明，并利用 Cargo Features / `targets` 按宿主与平台条件链接（如 Skwir）；逐步淘汰 `rpc_catalog.py`、`rpc_codegen.dart` 与临时 `*.gen.ts`。旧版 Flutter 仅通过独立 `*_frb` 薄适配层复用同一套 Core；Specta / UniFFI 仅在独立外部宿主场景按需引入。
+- **NSH 国际化（`nsh-i18n`）**：NSH 侧文案与多语言切换统一接入 **`nsh-i18n`**（与 `~/.freya/` 语言偏好一致，不改删 Flutter 原有 slang 词条）。
 - **迁移验收**：按 ADR-0006 覆盖后端、桥接与 UI 测试；仅当迁移账本硬校验及要求的真实截图通过时标为 `VERIFIED`，汇报使用实测 `VERIFIED / TOTAL`。
 - **NSH 多组迁移协作与规范入口**：原 `openspec/` 已完整迁移至 `backlog/` 并移除根目录 `openspec/`——13 份长期规范位于 `backlog/docs/specs/`（`doc-1`..`doc-13`），任务、里程碑和架构决策位于 `backlog/`，历史 104 个变更与元数据归档于 `backlog/archive/openspec-changes/` 与 `backlog/archive/openspec-meta/`；`venire.DESIGN` 暂时保留。多对话并行迁移统一使用 `backlog/`（任务前缀 `NSH`，`auto_commit: false`）追踪波次、里程碑与依赖，使用 `nsh/migration/handoffs/` 作为只追加（append-only）跨组文件信箱（详见 [nsh/migration/handoffs/README.md](nsh/migration/handoffs/README.md)）。各分组仅修改所认领任务卡与各自组件目录；`nsh/theme.json`、`nsh/packages/venire-ui/src/index.ts`、`nsh/migration/ledger/` 等共享热点文件由总控（`coordinator`）统一合入。
 - **Git**：使用用户指定身份，不改身份配置、不加 Agent 署名；按单一内聚改动拆分，未获明确要求不提交。
