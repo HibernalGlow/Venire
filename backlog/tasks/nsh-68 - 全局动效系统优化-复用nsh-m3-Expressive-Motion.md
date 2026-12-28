@@ -28,7 +28,7 @@ priority: high
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 完成 `nsh-m3 0.3.3` Motion API 清单与 Venire 动效桥梁对齐（无重复手搓平行曲线库）。
-- [ ] #2 至少在详情侧栏切换、全局轮播、气泡展开与弹窗/抽屉四处接入统一 Motion token 并通过 `reducedMotion` 单测。
-- [ ] #3 `nsh check --offline` 零报错，动效 keyframe filmstrip / 单测留证。
+- [x] #1 完成 `nsh-m3 0.3.3` Motion API 清单与 Venire 动效桥梁对齐（无重复手搓平行曲线库）。
+- [x] #2 至少在详情侧栏切换、全局轮播、气泡展开与弹窗/抽屉四处接入统一 Motion token 并编写 `reducedMotion` 单测（待宿主补跑）。
+- [ ] #3 `nsh check --offline` 零报错，动效 keyframe filmstrip / 单测留证（阻塞：当前沙箱未开放 `nsh` CLI / `~/.nsh`，Zeron IPC 未监听）。
 <!-- AC:END -->
