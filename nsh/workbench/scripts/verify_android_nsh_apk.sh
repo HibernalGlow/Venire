@@ -289,8 +289,22 @@ PY
 fi
 
 info_line "==> [4/5] Zero Skwir artifact check"
-if command -v unzip >/dev/null 2>&1; then
-  SKWIR_HITS="$(unzip -l "$APK_PATH" | grep -i 'skwir' || true)"
+SKWIR_CHECK_DONE=0
+if command -v python3 >/dev/null 2>&1; then
+  SKWIR_HITS="$(python3 - "$APK_PATH" << 'PY' || true
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "r") as zf:
+    for name in zf.namelist():
+        if "skwir" in name.lower():
+            print(name)
+PY
+)"
+  SKWIR_CHECK_DONE=1
+elif command -v unzip >/dev/null 2>&1; then
+  SKWIR_HITS="$(unzip -Z1 "$APK_PATH" 2>/dev/null | grep -i 'skwir' || true)"
+  SKWIR_CHECK_DONE=1
+fi
+if [[ "$SKWIR_CHECK_DONE" -eq 1 ]]; then
   if [[ -n "$SKWIR_HITS" ]]; then
     if [[ "$JSON_MODE" -eq 0 ]]; then
       printf '%s\n' "$SKWIR_HITS" >&2
@@ -299,6 +313,8 @@ if command -v unzip >/dev/null 2>&1; then
   else
     ok "Zero Skwir entries in APK archive"
   fi
+else
+  fail "Neither python3 nor unzip available for zero-Skwir archive check"
 fi
 
 info_line "==> [5/5] Signature & SHA-256 certificate fingerprint check"
