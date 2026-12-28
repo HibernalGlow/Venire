@@ -1,0 +1,151 @@
+import type { PtiloTopBarActionItem } from "../../packages/venire-ui/src/components/chrome";
+import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
+import type { PtiloTopBarEditorActionMeta } from "../../packages/site-shell/src/shell/ptilo_top_bar_editor";
+import type { FeedTabKey } from "./ptiloBackend";
+
+export type PtiloShellNavId =
+  | "recommend"
+  | "discover"
+  | "following"
+  | "library"
+  | "me"
+  | "settings"
+  | "search"
+  | "quickReview"
+  | "wulfperl";
+
+export const TOP_CUSTOMIZER_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[] = [
+  { id: "bubble", label: "工作区气泡", glyph: "apps", defaultPlacement: "visible", isSlotPlaceholder: true },
+  { id: "uiMode", label: "切换模式", glyph: "apps", defaultPlacement: "visible" },
+  { id: "sync", label: "同步", glyph: "refresh", defaultPlacement: "visible" },
+  { id: "settings", label: "设置", glyph: "settings", defaultPlacement: "visible" },
+  { id: "search", label: "搜索", glyph: "search", defaultPlacement: "hidden" },
+  { id: "quickReview", label: "回顾", glyph: "play", defaultPlacement: "hidden" },
+  { id: "refresh", label: "刷新", glyph: "refresh", defaultPlacement: "hidden" },
+];
+
+export function normalizeNavId(
+  raw: string | null | undefined,
+  allowWulfperl = false,
+): PtiloShellNavId {
+  switch ((raw ?? "").trim()) {
+    case "discover":
+      return "discover";
+    case "following":
+      return "following";
+    case "library":
+      return "library";
+    case "me":
+      return "me";
+    case "settings":
+      return "settings";
+    case "search":
+      return "search";
+    case "quickReview":
+      return "quickReview";
+    case "wulfperl":
+      return allowWulfperl ? "wulfperl" : "recommend";
+    case "recommend":
+    case "home":
+    case "ranking":
+    case "":
+    default:
+      return "recommend";
+  }
+}
+
+export function toFeedTabKey(navId: string): FeedTabKey | null {
+  if (
+    navId === "recommend" ||
+    navId === "discover" ||
+    navId === "following" ||
+    navId === "ranking" ||
+    navId === "library"
+  ) {
+    return navId;
+  }
+  if (navId === "me") return "library";
+  return null;
+}
+
+export function resolveShellPageTitle(
+  nav: string,
+  destinations: readonly VenireSidebarDestinationSpec[],
+): string {
+  const match = destinations.find((d) => d.id === nav);
+  if (match) return match.id === "wulfperl" ? "Wulfperl / Skwir" : match.label;
+  switch (nav) {
+    case "recommend":
+      return "推荐";
+    case "discover":
+      return "发现";
+    case "following":
+      return "动态";
+    case "ranking":
+      return "榜单";
+    case "search":
+      return "搜索";
+    case "library":
+      return "收藏";
+    case "me":
+      return "我的";
+    case "settings":
+      return "设置";
+    case "quickReview":
+      return "回顾";
+    case "wulfperl":
+      return "Wulfperl / Skwir";
+    default:
+      return "推荐";
+  }
+}
+
+export interface ShellTopBarActionsOptions {
+  topBarConfig: () => {
+    topBarActions: readonly { id: string; placement: string }[];
+    showSearchBox: boolean;
+  };
+  isDark: () => boolean;
+  switcherOpen: () => boolean;
+  onToggleDarkMode: () => void;
+  onToggleSwitcher: () => void;
+  onOpenSearch: () => void;
+  onOpenCustomizer: () => void;
+}
+
+export function buildShellTopBarActions(
+  opts: ShellTopBarActionsOptions,
+): readonly PtiloTopBarActionItem[] {
+  const cfg = opts.topBarConfig();
+  const hiddenIds = new Set(
+    cfg.topBarActions.filter((r) => r.placement === "hidden").map((r) => r.id),
+  );
+  const items: PtiloTopBarActionItem[] = [
+    {
+      id: "theme",
+      glyph: "settings",
+      label: opts.isDark() ? "浅色" : "深色",
+      onPress: opts.onToggleDarkMode,
+    },
+    {
+      id: "workspace",
+      glyph: "layers",
+      selected: opts.switcherOpen,
+      onPress: opts.onToggleSwitcher,
+    },
+  ];
+  if (!hiddenIds.has("search") || cfg.showSearchBox) {
+    items.push({
+      id: "search",
+      glyph: "search",
+      onPress: opts.onOpenSearch,
+    });
+  }
+  items.push({
+    id: "customize",
+    glyph: "apps",
+    label: "定制顶栏",
+    onPress: opts.onOpenCustomizer,
+  });
+  return items;
+}

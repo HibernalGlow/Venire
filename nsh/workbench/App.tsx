@@ -64,6 +64,7 @@ import { PtiloFollowingPage } from "./pages/PtiloFollowingPage";
 import { PtiloLibraryPage } from "./pages/PtiloLibraryPage";
 import { PtiloMePage } from "./pages/PtiloMePage";
 import { PtiloRecommendPage } from "./pages/PtiloRecommendPage";
+import { PtiloQuickReviewShellPage } from "./pages/PtiloQuickReviewShellPage";
 import { PtiloSettingsPage } from "./pages/PtiloSettingsPage";
 import { WulfperlSkwirTabView } from "./WulfperlSkwirTabView";
 import { createFreyaSharedStore, type PtiloNavTabId } from "./src/freyaSharedStore";
@@ -306,6 +307,7 @@ type PtiloShellNavId =
   | "me"
   | "settings"
   | "search"
+  | "quickReview"
   | "wulfperl";
 
 function normalizeNavId(
@@ -325,6 +327,8 @@ function normalizeNavId(
       return "settings";
     case "search":
       return "search";
+    case "quickReview":
+      return "quickReview";
     case "wulfperl":
       return allowWulfperl ? "wulfperl" : "recommend";
     case "recommend":
@@ -740,6 +744,8 @@ export function App() {
         return "我的";
       case "settings":
         return "设置";
+      case "quickReview":
+        return "回顾";
       case "wulfperl":
         return "Wulfperl / Skwir";
       default:
@@ -904,6 +910,21 @@ export function App() {
       store={sharedStore}
       compact={compact}
       onOpenTopBarCustomizer={() => topCustomizerOpen.set(true)}
+    />
+  );
+
+  const renderQuickReviewWorkspace = (compact: boolean) => (
+    <PtiloQuickReviewShellPage
+      store={sharedStore}
+      isCompact={compact}
+      artworks={artworks()}
+      bookmarkedIds={bookmarkedIds()}
+      keptIds={keptIds()}
+      bubbleCount={bubbles().length}
+      onOpenDetail={openDetail}
+      onToggleBookmark={handleToggleBookmark}
+      onToggleKeep={handleToggleKeep}
+      onOpenBubbles={() => bubbleBarState.update((s) => (s === "expanded" ? "collapsed" : "expanded"))}
     />
   );
 
@@ -1107,6 +1128,10 @@ export function App() {
               <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
                 {renderSettingsWorkspace(true)}
               </View>
+            ) : selectedNav() === "quickReview" ? (
+              <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+                {renderQuickReviewWorkspace(true)}
+              </View>
             ) : skwirEnabled() && selectedNav() === "wulfperl" ? (
               <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
                 <WulfperlSkwirTabView
@@ -1192,6 +1217,8 @@ export function App() {
               renderMeWorkspace(false)
             ) : selectedNav() === "settings" ? (
               renderSettingsWorkspace(false)
+            ) : selectedNav() === "quickReview" ? (
+              renderQuickReviewWorkspace(false)
             ) : skwirEnabled() && selectedNav() === "wulfperl" ? (
               <WulfperlSkwirTabView
                 compact={false}
