@@ -185,3 +185,12 @@ workflow_history:
 - `nsh/workbench/MeStripParityShowcase.test.tsx`（85 行）：新增 `720×290` 宽屏切换长标题保留断言。
 - 验证：3 文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit` → **`ZERO_R42_TSC_ERRORS`**。
 - 详单：`nsh/migration/handoffs/20261228-1744_group-e-to-coordinator_v28-impl-nsh9-me-trunc-r42.md`。
+
+## V28-IMPL-NSH9-ME-DECOMPOSE-R43 公共卡片辅助下沉与双页 `<= 1,000` 行拆解（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- 新增公共纯辅助模块 `nsh/packages/venire-ui/src/components/me/me_card_helpers.ts`（68 行）：下沉 `MeGradientPalette`、`resolveMeFallbackGradients`、`truncateMeLabel`、`resolveMeSafeAreaTop`、`resolveMeGridColumns`、`chunkMeIntoColumns`，并在 `nsh/packages/venire-ui/src/components/me/index.ts`（77 行）统一 re-export。
+- `PtiloMePage.tsx`（1,587 → **933 行**）：拆出 `nsh/workbench/pages/ptilo_me_page_parts.tsx`（361 行：图标/类型/工具与磁贴子组件）与 `nsh/workbench/pages/ptilo_me_page_board.tsx`（490 行：`MePhoneBoard`、`MeDesktopCompactBoard`、`MeExpandedWidgetsBoard`、`MeControlGroupStrip`），通过共享 `boardProps` 对象消除重复传参。
+- `PtiloLibraryPage.tsx`（1,782 → **941 行**）：拆出 `nsh/workbench/pages/ptilo_library_page_fixtures.tsx`（392 行：默认夹具/格式化/卡片子组件）与 `nsh/workbench/pages/ptilo_library_page_sections.tsx`（605 行：`renderMirrorControlCard`、`renderCurationSection`、`renderKeepSection`、`renderHistorySection`、`renderCacheSection`）。
+- `nsh/workbench/MeShowcase.test.tsx`（189 行）：新增 R43 拆分后桌面端 9-widget 展开看板与快捷控制条往返断言（`插画卡片 · 瀑布流`、`快速回顾`、`跟随系统`）。
+- 验证：全部 8 个关联文件均 **`<= 1,000` 行**，静态扫描零活跃 `#hex` / `numberOfLines` / `<svg` / `rounded-filled`（仅 `PtiloLibraryPage.tsx:62` 注释提及），`tsc --noEmit` → **`ZERO_R43_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1753_group-e-to-coordinator_v28-impl-nsh9-me-decompose-r43.md`。
