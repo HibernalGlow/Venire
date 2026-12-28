@@ -9,6 +9,10 @@
     },
     "venire-wulfperl-native": {
       "path": "ext/venire-wulfperl-native"
-    }
+    },
+    "venire-skwir-native": {
+      "path": "ext/venire-skwir-native"
+    },
+    "nsh-m3": "0.3.3"
   }
 }
