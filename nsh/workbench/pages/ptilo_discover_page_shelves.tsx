@@ -1,0 +1,326 @@
+/**
+ * Shelf sections for `PtiloDiscoverPage`:
+ * Hot tags shelf, Pixivision spotlight shelf, and Shaft rankings entry strip.
+ */
+
+import { Image, Scroll, Text, View } from "nsh";
+import { Badge, Chip } from "nsh-m3";
+import {
+  deriveCoverTintedSurface,
+  useVenireExpressiveTheme,
+  VENIRE_SHAPE_TOKENS,
+  VenireSuperellipseSurface,
+} from "../../packages/venire-ui/src/components/expressive";
+import type { LiveTrendingTag } from "../src/ptiloBackend";
+import {
+  DiscoverIcon,
+  DiscoverShapeBadge,
+  PTILO_SHAFT_RANK_CHANNELS,
+  useDiscoverSemanticPalette,
+  WidgetEditHeader,
+  type PtiloDiscoverSpotlightArticle,
+  type PtiloShaftRankChannelId,
+} from "./ptilo_discover_page_shared";
+
+// ---------------------------------------------------------------------------
+// Bento Section 2: 热度标签 (`VenireSuperellipseSurface` 3-image collage cards)
+// ---------------------------------------------------------------------------
+
+export function DiscoverHotTagsShelf(props: {
+  tags: readonly LiveTrendingTag[];
+  isDark: () => boolean;
+  compact: boolean;
+  isEditing: boolean;
+  onOpenTag?: (tag: string) => void;
+  onOpenAll?: () => void;
+}) {
+  const p = useDiscoverSemanticPalette();
+  const cardSize = props.compact ? 116 : 132;
+
+  return (
+    <View class="flex-col" style={{ gap: 10 }}>
+      {props.isEditing ? <WidgetEditHeader title="热度标签" spanLabel="2×1" /> : null}
+      <View class="flex-row items-center justify-between">
+        <View class="flex-row items-center" style={{ gap: 8 }}>
+          <DiscoverShapeBadge
+            size={28}
+            shape="cookie6Sided"
+            containerColor="tertiary"
+            contentColor="onTertiary"
+            glyph="bookmark"
+          />
+          <Text style={{ fontSize: 16, fontWeight: "900", color: p().onSurface }}>
+            热度标签
+          </Text>
+        </View>
+        <View
+          role="button"
+          onPress={props.onOpenAll}
+          class="flex-row items-center"
+          style={{ gap: 4 }}
+        >
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: p().tealBadgeBg }}>
+            {`探索 ${Math.max(40, props.tags.length)} →`}
+          </Text>
+        </View>
+      </View>
+
+      <Scroll horizontal={true}>
+        <View class="flex-row" style={{ gap: 10, paddingRight: 10 }}>
+          {props.tags.map((tag) => {
+            const p0 = tag.previews[0];
+            const p1 = tag.previews[1];
+            const p2 = tag.previews[2];
+            const multi = Boolean(p0 && p1 && p2);
+            return (
+              <View
+                role="button"
+                onPress={() => props.onOpenTag?.(tag.jp.replace(/^#/, ""))}
+                class="flex-col"
+                style={{ width: cardSize, gap: 5 }}
+              >
+                <VenireSuperellipseSurface
+                  radius={VENIRE_SHAPE_TOKENS.large}
+                  fillColor={p().surfaceHigh}
+                  class="overflow-hidden flex-row"
+                  style={{
+                    width: cardSize,
+                    height: props.compact ? 88 : 112,
+                    borderRadius: VENIRE_SHAPE_TOKENS.large,
+                    gap: 2,
+                    overflow: "hidden",
+                  }}
+                >
+                  {multi ? (
+                    <>
+                      <Image src={p0} style={{ flex: 2, height: "100%", objectFit: "cover" }} />
+                      <View class="flex-col" style={{ flex: 1, gap: 2 }}>
+                        <Image src={p1} style={{ flex: 1, width: "100%", objectFit: "cover" }} />
+                        <Image src={p2} style={{ flex: 1, width: "100%", objectFit: "cover" }} />
+                      </View>
+                    </>
+                  ) : p0 ? (
+                    <Image src={p0} class="w-full h-full" style={{ objectFit: "cover" }} />
+                  ) : null}
+                </VenireSuperellipseSurface>
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: "800",
+                    color: p().onSurface,
+                    lineHeight: 16,
+                  }}
+                >
+                  {tag.zh}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: "500",
+                    color: p().onSurfaceVariant,
+                    lineHeight: 13,
+                  }}
+                >
+                  {tag.jp}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </Scroll>
+    </View>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Bento Section 5: 精选专题 / Pixivision 特辑 (`VenireSuperellipseSurface` + `deriveCoverTintedSurface`)
+// ---------------------------------------------------------------------------
+
+export function DiscoverPixivisionShelf(props: {
+  articles: readonly PtiloDiscoverSpotlightArticle[];
+  isDark: () => boolean;
+  height: number;
+  isEditing: boolean;
+  onOpenArticle?: (article: PtiloDiscoverSpotlightArticle) => void;
+}) {
+  const theme = useVenireExpressiveTheme();
+  if (props.articles.length === 0) return null;
+
+  return (
+    <View class="flex-col" style={{ gap: 6 }}>
+      {props.isEditing ? <WidgetEditHeader title="特辑 Pixivision" spanLabel="2×2" /> : null}
+      <Scroll horizontal={true}>
+        <View class="flex-row" style={{ height: props.height, gap: 12, paddingRight: 10 }}>
+          {props.articles.map((article, idx) => {
+            const isHero = idx === 0;
+            const cardW = isHero ? 360 : 196;
+            const coverH = Math.round(props.height * (isHero ? 0.65 : 0.44));
+            const tint = deriveCoverTintedSurface({
+              baseScheme: theme().colors,
+              coverSeed: theme().isEnergy
+                ? theme().colors.surfaceContainerHigh
+                : (isHero ? theme().colors.primary : theme().colors.tertiary),
+              isDark: props.isDark(),
+              washFraction: theme().isEnergy ? 0 : 0.30,
+            });
+            return (
+              <View
+                role="button"
+                onPress={() => props.onOpenArticle?.(article)}
+                style={{ width: cardW, height: "100%" }}
+              >
+                <VenireSuperellipseSurface
+                  radius={VENIRE_SHAPE_TOKENS.extraLarge}
+                  fillColor={tint.surface}
+                  borderColor={tint.borderColor}
+                  borderWidth={1}
+                  class="flex-col overflow-hidden h-full w-full"
+                  style={{ borderRadius: VENIRE_SHAPE_TOKENS.extraLarge, overflow: "hidden" }}
+                >
+                  <View class="relative overflow-hidden" style={{ height: coverH, width: "100%" }}>
+                    <Image
+                      src={article.thumbnail}
+                      class="w-full h-full"
+                      style={{ objectFit: "cover" }}
+                    />
+                    <View
+                      class="absolute flex-row items-center"
+                      style={{ top: 10, left: 10, gap: 6 }}
+                    >
+                      {isHero ? (
+                        <DiscoverShapeBadge
+                          size={28}
+                          shape="cookie6Sided"
+                          containerColor="primary"
+                          contentColor="onPrimary"
+                          glyph="bookmark"
+                        />
+                      ) : null}
+                      <Badge
+                        inline={true}
+                        label={article.categoryLabel}
+                        containerColor={isHero ? "primaryContainer" : "tertiaryContainer"}
+                        contentColor={isHero ? "onPrimaryContainer" : "onTertiaryContainer"}
+                      />
+                    </View>
+                  </View>
+
+                  <View class="flex-col" style={{ padding: 14, gap: 6 }}>
+                    <Text
+                      style={{
+                        fontSize: isHero ? 15 : 13.5,
+                        fontWeight: "800",
+                        lineHeight: isHero ? 21 : 19,
+                        color: tint.onSurface,
+                      }}
+                    >
+                      {article.title}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: tint.onSurfaceVariant }}>
+                      {article.publishDate.split("T")[0]}
+                    </Text>
+                  </View>
+                </VenireSuperellipseSurface>
+              </View>
+            );
+          })}
+        </View>
+      </Scroll>
+    </View>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Bento Section 6: Shaft 精选榜单入口 (`VenireSuperellipseSurface` + `deriveCoverTintedSurface`)
+// ---------------------------------------------------------------------------
+
+export function DiscoverShaftRanksBento(props: {
+  isDark: () => boolean;
+  isEditing: boolean;
+  onOpenChannel: (channel: PtiloShaftRankChannelId) => void;
+}) {
+  const theme = useVenireExpressiveTheme();
+  const p = useDiscoverSemanticPalette();
+
+  return (
+    <View class="flex-col" style={{ gap: 8 }}>
+      {props.isEditing ? <WidgetEditHeader title="Shaft 精选榜单" spanLabel="4×1" /> : null}
+      <View class="flex-row items-center justify-between">
+        <View class="flex-row items-center" style={{ gap: 8 }}>
+          <DiscoverShapeBadge
+            size={28}
+            shape="clover8Leaf"
+            containerColor="primary"
+            contentColor="onPrimary"
+            glyph="leaderboard"
+          />
+          <Text style={{ fontSize: 14.5, fontWeight: "900", color: p().onSurface }}>
+            Shaft 精选榜单 · 画师 / 系列 / 专题
+          </Text>
+        </View>
+        <Chip
+          variant="assist"
+          testID="discover-shaft-open-all"
+          accessibilityLabel={`查看全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 个精选榜单`}
+          label={`全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 榜 →`}
+          onPress={() => props.onOpenChannel("artistTotal")}
+        />
+      </View>
+
+      <Scroll horizontal={true}>
+        <View class="flex-row" style={{ gap: 8, paddingRight: 10 }}>
+          {PTILO_SHAFT_RANK_CHANNELS.map((ch) => {
+            const highlight = Boolean(ch.isArtistRank);
+            const tint = deriveCoverTintedSurface({
+              baseScheme: theme().colors,
+              coverSeed: theme().isEnergy
+                ? theme().colors.surfaceContainerHigh
+                : (highlight ? theme().colors.primary : theme().colors.secondary),
+              isDark: props.isDark(),
+              washFraction: theme().isEnergy ? 0 : (highlight ? 0.30 : 0.14),
+            });
+            return (
+              <View
+                role="button"
+                onPress={() => props.onOpenChannel(ch.id)}
+                style={{ width: 132, height: 86 }}
+              >
+                <VenireSuperellipseSurface
+                  radius={VENIRE_SHAPE_TOKENS.large}
+                  fillColor={tint.surface}
+                  borderColor={tint.borderColor}
+                  borderWidth={highlight ? 1.2 : 0.8}
+                  class="flex-col justify-between h-full w-full"
+                  style={{ paddingHorizontal: 12, paddingVertical: 10 }}
+                >
+                  <View class="flex-row items-center justify-between">
+                    <DiscoverIcon name={ch.glyph} size={17} color={tint.onSurface} />
+                    {highlight ? (
+                      <Badge
+                        inline={true}
+                        label="画师"
+                        containerColor="primary"
+                        contentColor="onPrimary"
+                      />
+                    ) : null}
+                  </View>
+                  <View class="flex-col" style={{ gap: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: "800", color: tint.onSurface }}>
+                      {ch.shortLabel}
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: tint.onSurfaceVariant }}>
+                      {ch.subtitle}
+                    </Text>
+                  </View>
+                </VenireSuperellipseSurface>
+              </View>
+            );
+          })}
+        </View>
+      </Scroll>
+    </View>
+  );
+}
+

@@ -1,0 +1,329 @@
+/**
+ * Secondary drill-down views for `PtiloDiscoverPage`:
+ * Sub-channel feed view and Shaft rankings board view.
+ */
+
+import { Image, Scroll, Text, View } from "nsh";
+import {
+  Badge,
+  ButtonGroup,
+  ButtonGroupItem,
+  Chip,
+  IconButton,
+  Tab,
+  Tabs,
+  type ColorRole,
+} from "nsh-m3";
+import {
+  deriveCoverTintedSurface,
+  useVenireExpressiveTheme,
+  VENIRE_SHAPE_TOKENS,
+  VenireSuperellipseSurface,
+} from "../../packages/venire-ui/src/components/expressive";
+import type { LivePtiloArtwork } from "../src/ptiloBackend";
+import {
+  DiscoverIcon,
+  PTILO_DISCOVER_CHANNELS,
+  PTILO_DISCOVER_RANKING_PERIODS,
+  PTILO_SHAFT_RANK_CHANNELS,
+  useDiscoverSemanticPalette,
+  type PtiloDiscoverChannel,
+  type PtiloDiscoverMediaLens,
+  type PtiloDiscoverRankingPeriod,
+  type PtiloShaftArtistRankPreview,
+  type PtiloShaftRankChannelId,
+} from "./ptilo_discover_page_shared";
+
+// ---------------------------------------------------------------------------
+// Sub-Channel View (`ptilo_discover_sub_channel.dart` using `nsh-m3` Tabs / ButtonGroup / Chip)
+// ---------------------------------------------------------------------------
+
+export function DiscoverSubChannelView(props: {
+  channel: PtiloDiscoverChannel;
+  rankingPeriod: () => PtiloDiscoverRankingPeriod;
+  mediaLens: () => PtiloDiscoverMediaLens;
+  items: readonly LivePtiloArtwork[];
+  isDark: () => boolean;
+  compact: boolean;
+  onBack: () => void;
+  onSelectChannel: (ch: PtiloDiscoverChannel) => void;
+  onSelectPeriod: (period: PtiloDiscoverRankingPeriod) => void;
+  onSelectLens: (lens: PtiloDiscoverMediaLens) => void;
+  onOpenDetail?: (art: LivePtiloArtwork) => void;
+}) {
+  const p = useDiscoverSemanticPalette();
+  const cols = props.compact ? 2 : 4;
+
+  return (
+    <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
+      <View
+        class="flex-col"
+        style={{
+          paddingHorizontal: props.compact ? 14 : 20,
+          paddingTop: 12,
+          paddingBottom: 10,
+          gap: 10,
+        }}
+      >
+        <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
+          <View class="flex-row items-center flex-1" style={{ gap: 8 }}>
+            <IconButton
+              testID="discover-subchannel-back"
+              accessibilityLabel="返回发现"
+              variant="tonal"
+              size="small"
+              onPress={props.onBack}
+            >
+              <DiscoverIcon name="back" size={18} />
+            </IconButton>
+
+            <Scroll horizontal={true} class="flex-1">
+              <Tabs variant="secondary" accessibilityLabel="发现频道">
+                {PTILO_DISCOVER_CHANNELS.map((ch) => (
+                  <Tab
+                    label={ch.label}
+                    icon={<DiscoverIcon name={ch.glyph} size={15} />}
+                    selected={props.channel === ch.id}
+                    onPress={() => props.onSelectChannel(ch.id)}
+                  />
+                ))}
+              </Tabs>
+            </Scroll>
+          </View>
+
+          {!props.compact ? (
+            <ButtonGroup variant="connected" size="extraSmall">
+              {(
+                [
+                  { id: "all", label: "全部" },
+                  { id: "illust", label: "插画·漫画" },
+                  { id: "novel", label: "小说" },
+                ] as const
+              ).map((lens) => (
+                <ButtonGroupItem
+                  label={lens.label}
+                  selected={props.mediaLens() === lens.id}
+                  onPress={() => props.onSelectLens(lens.id)}
+                />
+              ))}
+            </ButtonGroup>
+          ) : null}
+        </View>
+
+        {props.channel === "ranking" ? (
+          <Scroll horizontal={true}>
+            <View class="flex-row items-center" style={{ gap: 6 }}>
+              {PTILO_DISCOVER_RANKING_PERIODS.map((period) => (
+                <Chip
+                  variant="filter"
+                  accessibilityLabel={`榜单周期：${period.label}`}
+                  label={period.label}
+                  selected={props.rankingPeriod() === period.id}
+                  onPress={() => props.onSelectPeriod(period.id)}
+                />
+              ))}
+            </View>
+          </Scroll>
+        ) : null}
+      </View>
+
+      <Scroll class="flex-1">
+        <View
+          class="flex-row flex-wrap"
+          style={{
+            paddingHorizontal: props.compact ? 14 : 20,
+            paddingBottom: 32,
+            gap: 10,
+          }}
+        >
+          {props.items.map((art, idx) => (
+            <View
+              role="button"
+              onPress={() => props.onOpenDetail?.(art)}
+              style={{
+                width: props.compact ? "48%" : `${Math.floor(100 / cols) - 1}%`,
+                height: props.compact ? 210 : 250,
+              }}
+            >
+              <VenireSuperellipseSurface
+                radius={VENIRE_SHAPE_TOKENS.large}
+                fillColor={p().surfaceContainer}
+                class="relative overflow-hidden w-full h-full"
+                style={{ borderRadius: VENIRE_SHAPE_TOKENS.large, overflow: "hidden" }}
+              >
+                <Image src={art.cover} class="w-full h-full" style={{ objectFit: "cover" }} />
+                {props.channel === "ranking" ? (
+                  <View class="absolute" style={{ top: 8, left: 8 }}>
+                    <Badge
+                      inline={true}
+                      label={`#${idx + 1}`}
+                      containerColor={idx === 0 ? "primary" : "inverseSurface"}
+                      contentColor={idx === 0 ? "onPrimary" : "inverseOnSurface"}
+                    />
+                  </View>
+                ) : null}
+                <View
+                  class="absolute left-0 right-0 bottom-0"
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingTop: 18,
+                    paddingBottom: 8,
+                    backgroundColor: "rgba(0,0,0,0.52)",
+                  }}
+                >
+                  <Text class="text-white font-extrabold" style={{ fontSize: 12 }}>
+                    {art.title}
+                  </Text>
+                  <Text style={{ fontSize: 10.5, color: "rgba(255,255,255,0.8)" }}>
+                    {art.artistName}
+                  </Text>
+                </View>
+              </VenireSuperellipseSurface>
+            </View>
+          ))}
+        </View>
+      </Scroll>
+    </View>
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// Shaft Rankings Board View (`VenireSuperellipseSurface` + `deriveCoverTintedSurface`)
+// ---------------------------------------------------------------------------
+
+export function DiscoverShaftRankBoardView(props: {
+  activeChannel: PtiloShaftRankChannelId;
+  artists: readonly PtiloShaftArtistRankPreview[];
+  isDark: () => boolean;
+  onBack: () => void;
+  onSelectChannel: (ch: PtiloShaftRankChannelId) => void;
+  onOpenArtist?: (id: string, name: string) => void;
+}) {
+  const theme = useVenireExpressiveTheme();
+  const p = useDiscoverSemanticPalette();
+  const rankBadgeRoles = (rank: number): { container: ColorRole; content: ColorRole } => {
+    if (rank === 1) return { container: "primary", content: "onPrimary" };
+    if (rank === 2) return { container: "secondary", content: "onSecondary" };
+    if (rank === 3) return { container: "tertiary", content: "onTertiary" };
+    return { container: "secondaryContainer", content: "onSecondaryContainer" };
+  };
+
+  return (
+    <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
+      <View class="flex-col" style={{ padding: 16, gap: 10 }}>
+        <View class="flex-row items-center" style={{ gap: 10 }}>
+          <IconButton
+            testID="discover-shaft-back"
+            accessibilityLabel="返回发现"
+            variant="tonal"
+            size="small"
+            onPress={props.onBack}
+          >
+            <DiscoverIcon name="back" size={18} />
+          </IconButton>
+          <Text style={{ fontSize: 19, fontWeight: "900", color: p().onSurface }}>
+            Shaft 精选榜单
+          </Text>
+        </View>
+        <Scroll horizontal={true}>
+          <View class="flex-row" style={{ gap: 6 }}>
+            {PTILO_SHAFT_RANK_CHANNELS.map((ch) => (
+              <Chip
+                variant="filter"
+                accessibilityLabel={`榜单频道：${ch.shortLabel}`}
+                label={ch.shortLabel}
+                selected={props.activeChannel === ch.id}
+                onPress={() => props.onSelectChannel(ch.id)}
+              />
+            ))}
+          </View>
+        </Scroll>
+      </View>
+
+      <Scroll class="flex-1">
+        <View class="flex-col" style={{ paddingHorizontal: 16, paddingBottom: 32, gap: 12 }}>
+          {props.artists.map((artist, idx) => {
+            const rank = idx + 1;
+            const roles = rankBadgeRoles(rank);
+            const tint = deriveCoverTintedSurface({
+              baseScheme: theme().colors,
+              coverSeed: theme().isEnergy
+                ? theme().colors.surfaceContainerHigh
+                : (rank === 1 ? theme().colors.primary : theme().colors.secondary),
+              isDark: props.isDark(),
+              washFraction: theme().isEnergy ? 0 : 0.30,
+            });
+            return (
+              <View
+                role="button"
+                onPress={() => props.onOpenArtist?.(String(artist.userId), artist.name)}
+              >
+                <VenireSuperellipseSurface
+                  radius={VENIRE_SHAPE_TOKENS.extraLarge}
+                  fillColor={tint.surface}
+                  borderColor={tint.borderColor}
+                  borderWidth={1}
+                  class="flex-col"
+                  style={{ padding: 14, gap: 10 }}
+                >
+                  <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
+                    <View class="flex-row items-center" style={{ gap: 10 }}>
+                      <Badge
+                        inline={true}
+                        label={`#${rank}`}
+                        containerColor={roles.container}
+                        contentColor={roles.content}
+                      />
+                      <View class="flex-col">
+                        <Text style={{ fontSize: 15, fontWeight: "800", color: tint.onSurface }}>
+                          {artist.name}
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: tint.onSurfaceVariant }}>
+                          {`@${artist.account}`}
+                        </Text>
+                      </View>
+                    </View>
+                    <View class="flex-row items-center" style={{ gap: 6 }}>
+                      <Badge
+                        inline={true}
+                        label={artist.metricLabel}
+                        containerColor="primaryContainer"
+                        contentColor="onPrimaryContainer"
+                      />
+                      <Badge
+                        inline={true}
+                        label={`${artist.workCount} 作`}
+                        containerColor="surfaceContainerHigh"
+                        contentColor="onSurfaceVariant"
+                      />
+                    </View>
+                  </View>
+
+                  {artist.covers.length > 0 ? (
+                    <Scroll horizontal={true}>
+                      <View class="flex-row" style={{ gap: 8 }}>
+                        {artist.covers.map((c) => (
+                          <Image
+                            src={c}
+                            style={{
+                              width: 108,
+                              height: 124,
+                              borderRadius: VENIRE_SHAPE_TOKENS.medium,
+                              objectFit: "cover",
+                            }}
+                          />
+                        ))}
+                      </View>
+                    </Scroll>
+                  ) : null}
+                </VenireSuperellipseSurface>
+              </View>
+            );
+          })}
+        </View>
+      </Scroll>
+    </View>
+  );
+}
+
