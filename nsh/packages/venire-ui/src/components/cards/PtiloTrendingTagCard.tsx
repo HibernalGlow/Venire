@@ -6,12 +6,24 @@
  *   tiles (`radius 12`), `4px` gap.
  * - Single/empty preview: full-bleed tile (`radius 14`) with Energy fallback gradient.
  * - `5px` gap -> `zh` (`12px`, `700`, 1 line ellipsis) -> `jp` (`10px`, `onSurfaceVariant`, 1 line).
- * - Desktop hover lift: `translateY: -2px` under `VenireMotion.fastSpatial` (critically damped).
+ * - Desktop hover lift: `translateY: -2px` under unified `overlayPopover` / `fastSpatial`
+ *   (critically damped), with tactile press (`0.985`) & `reducedMotion` degradation.
  */
 
 import { Canvas, Image, signal, Text, View, type ImageAsset } from "nsh";
+import {
+  configureVenireLayoutSpring,
+  useVenireMotion,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { PTILO_CARD_NSH_SPRINGS } from "./PtiloCardMotion";
+import {
+  PTILO_CARD_NSH_SPRINGS,
+  resolvePtiloCardEnterStyle,
+  resolvePtiloCardMotionSpec,
+  resolvePtiloCardProgress,
+  resolvePtiloCardTransform,
+} from "./PtiloCardMotion";
 
 export type PtiloTagAccentFamily = "blue" | "red" | "yellow" | "green";
 
@@ -25,6 +37,14 @@ export interface PtiloTrendingTagCardProps {
   readonly isDark: () => boolean;
   /** Optional controlled hover progress `[0..1]` for parity / filmstrip testing. */
   readonly hoverProgress?: () => number;
+  /** Optional controlled enter progress `[0..1]` for waterfall stagger testing. */
+  readonly enterProgress?: () => number;
+  /** Optional waterfall card index used for capped enter stagger delay. */
+  readonly cardIndex?: number;
+  /** Optional explicit motion tier override. */
+  readonly motionTier?: () => VenireMotionTier;
+  /** Optional explicit reducedMotion override for tests & a11y preview. */
+  readonly reducedMotion?: () => boolean;
   readonly onPress?: () => void;
   readonly testID?: string;
 }
@@ -79,9 +99,48 @@ function PreviewTile(props: {
 
 export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
   const internalHovered = signal(false);
-  const hoverP = () =>
-    props.hoverProgress ? props.hoverProgress() : internalHovered() ? 1 : 0;
+  const internalPressed = signal(false);
+
+  const hoverSpec = () => {
+    const scope = motion();
+    return resolvePtiloCardMotionSpec(
+      "hover",
+      props.motionTier ? props.motionTier() : scope.tier,
+      scope.systemReducedMotion,
+      props.reducedMotion ? props.reducedMotion() : false,
+    );
+  };
+  const enterSpec = () => {
+    const scope = motion();
+    return resolvePtiloCardMotionSpec(
+      "enter",
+      props.motionTier ? props.motionTier() : scope.tier,
+      scope.systemReducedMotion,
+      props.reducedMotion ? props.reducedMotion() : false,
+    );
+  };
+  const pressSpec = () => {
+    const scope = motion();
+    return resolvePtiloCardMotionSpec(
+      "press",
+      props.motionTier ? props.motionTier() : scope.tier,
+      scope.systemReducedMotion,
+      props.reducedMotion ? props.reducedMotion() : false,
+    );
+  };
+
+  const hoverP = () => {
+    const raw = props.hoverProgress ? props.hoverProgress() : internalHovered() ? 1 : 0;
+    return resolvePtiloCardProgress(raw, raw > 0.5 ? 1 : 0, hoverSpec());
+  };
+  const enterStyle = () =>
+    resolvePtiloCardEnterStyle(
+      props.enterProgress ? props.enterProgress() : 1,
+      props.cardIndex ?? 0,
+      enterSpec(),
+    );
 
   const fallback = ACCENT_FALLBACKS[props.accentFamily ?? "blue"];
   const items = props.previews.slice(0, 3);
@@ -94,15 +153,30 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
       testID={props.testID}
       accessibilityLabel={`${props.zh} ${props.jp}`}
       onPress={() => props.onPress?.()}
+      onPressIn={() => {
+        internalPressed.set(true);
+        const s = pressSpec();
+        if (!s.isInstant) configureVenireLayoutSpring("microEffect", s.tier, false);
+      }}
+      onPressOut={() => internalPressed.set(false)}
       onMouseEnter={() => internalHovered.set(true)}
-      onMouseLeave={() => internalHovered.set(false)}
+      onMouseLeave={() => {
+        internalHovered.set(false);
+        internalPressed.set(false);
+      }}
       style={{
         width,
         height,
         flexDirection: "column",
         cursor: "pointer",
-        transform: [{ translateY: -2 * hoverP() }],
-        transitionProperty: "transform",
+        opacity: enterStyle().opacity,
+        transform: resolvePtiloCardTransform(
+          hoverP(),
+          internalPressed(),
+          hoverSpec(),
+          { liftPx: 2, hoverScaleDelta: 0.008, pressScale: 0.985 },
+        ),
+        transitionProperty: hoverSpec().isInstant || !hoverSpec().enableSpatialTransform ? "opacity" : "transform, opacity",
         transitionTimingFunction: PTILO_CARD_NSH_SPRINGS.fastSpatial,
       }}
     >

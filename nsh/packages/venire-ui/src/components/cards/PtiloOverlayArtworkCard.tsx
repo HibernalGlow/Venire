@@ -11,15 +11,27 @@
  *   - Left column: Title (`12.5px w700 lh 1.25`), classified tag chips (`9.5px`),
  *     artist identity pill (`18px` avatar + name) + semantic favorite bookmark count.
  *   - Right column: `PtiloBookmarkHeartButton` (`32×32` compact, Spring pulse).
- * - Hover lift: `translateY(-3px)` + `scale(1.012)` + soft elevation shadow (`VenireMotion.fastSpatial`).
+ * - Hover lift + press + enter stagger wired to unified `expressive_motion.tsx` / `nsh-m3@0.3.3`
+ *   Motion tokens with `reducedMotion` degradation.
  */
 
 import { Canvas, Image, signal, Text, View, type ImageAsset } from "nsh";
+import {
+  configureVenireLayoutSpring,
+  useVenireMotion,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloCardInfoStyle } from "../discover/PtiloMasonryGrid";
 import { PtiloArtworkBadgeRow } from "./PtiloArtworkBadgeRow";
 import { PtiloBookmarkHeartButton } from "./PtiloBookmarkHeartButton";
-import { PTILO_CARD_NSH_SPRINGS } from "./PtiloCardMotion";
+import {
+  PTILO_CARD_NSH_SPRINGS,
+  resolvePtiloCardEnterStyle,
+  resolvePtiloCardMotionSpec,
+  resolvePtiloCardProgress,
+  resolvePtiloCardTransform,
+} from "./PtiloCardMotion";
 
 export type PtiloTagKind = "favorite" | "blocked" | "normal";
 export type PtiloArtistRelation = "followed" | "bookmarked" | "neutral" | "blocked";
@@ -80,6 +92,14 @@ export interface PtiloOverlayArtworkCardProps {
   readonly isDark: () => boolean;
   /** Optional controlled hover progress `[0..1]` for parity & motion filmstrips. */
   readonly hoverProgress?: () => number;
+  /** Optional controlled enter progress `[0..1]` for waterfall stagger filmstrips. */
+  readonly enterProgress?: () => number;
+  /** Optional waterfall card index used for capped enter stagger delay. */
+  readonly cardIndex?: number;
+  /** Optional explicit motion tier override. */
+  readonly motionTier?: () => VenireMotionTier;
+  /** Optional explicit reducedMotion override for tests & a11y preview. */
+  readonly reducedMotion?: () => boolean;
   /** Optional controlled bookmark heart scale for motion filmstrips. */
   readonly heartScaleOverride?: () => number;
   readonly testID?: string;
@@ -127,10 +147,49 @@ function MiniFilledHeart(props: { readonly color: () => string }) {
 
 export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
   const colors = () => theme().colors;
   const internalHovered = signal(false);
-  const hoverP = () =>
-    props.hoverProgress ? props.hoverProgress() : internalHovered() ? 1 : 0;
+  const internalPressed = signal(false);
+
+  const hoverSpec = () => {
+    const scope = motion();
+    return resolvePtiloCardMotionSpec(
+      "hover",
+      props.motionTier ? props.motionTier() : scope.tier,
+      scope.systemReducedMotion,
+      props.reducedMotion ? props.reducedMotion() : false,
+    );
+  };
+  const enterSpec = () => {
+    const scope = motion();
+    return resolvePtiloCardMotionSpec(
+      "enter",
+      props.motionTier ? props.motionTier() : scope.tier,
+      scope.systemReducedMotion,
+      props.reducedMotion ? props.reducedMotion() : false,
+    );
+  };
+  const pressSpec = () => {
+    const scope = motion();
+    return resolvePtiloCardMotionSpec(
+      "press",
+      props.motionTier ? props.motionTier() : scope.tier,
+      scope.systemReducedMotion,
+      props.reducedMotion ? props.reducedMotion() : false,
+    );
+  };
+
+  const hoverP = () => {
+    const raw = props.hoverProgress ? props.hoverProgress() : internalHovered() ? 1 : 0;
+    return resolvePtiloCardProgress(raw, raw > 0.5 ? 1 : 0, hoverSpec());
+  };
+  const enterStyle = () =>
+    resolvePtiloCardEnterStyle(
+      props.enterProgress ? props.enterProgress() : 1,
+      props.cardIndex ?? 0,
+      enterSpec(),
+    );
 
   const width = props.width ?? 186;
   const height = props.height ?? 248;
@@ -244,8 +303,17 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       testID={props.testID}
       accessibilityLabel={art.title}
       onPress={() => props.onOpenDetail?.()}
+      onPressIn={() => {
+        internalPressed.set(true);
+        const s = pressSpec();
+        if (!s.isInstant) configureVenireLayoutSpring("microEffect", s.tier, false);
+      }}
+      onPressOut={() => internalPressed.set(false)}
       onMouseEnter={() => internalHovered.set(true)}
-      onMouseLeave={() => internalHovered.set(false)}
+      onMouseLeave={() => {
+        internalHovered.set(false);
+        internalPressed.set(false);
+      }}
       style={{
         width,
         height,
@@ -256,10 +324,13 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         borderColor: borderColor(),
         overflow: "hidden",
         cursor: "pointer",
-        transform: [
-          { translateY: -3 * hoverP() },
-          { scale: 1 + 0.012 * hoverP() },
-        ],
+        opacity: enterStyle().opacity,
+        transform: resolvePtiloCardTransform(
+          hoverP(),
+          internalPressed(),
+          hoverSpec(),
+          { liftPx: 3, hoverScaleDelta: 0.012, pressScale: 0.985 },
+        ),
         boxShadow:
           hoverP() > 0.01
             ? [
@@ -273,7 +344,10 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 },
               ]
             : "none",
-        transitionProperty: "transform, border-color",
+        transitionProperty:
+          hoverSpec().isInstant || !hoverSpec().enableSpatialTransform
+            ? "opacity, border-color"
+            : "transform, opacity, border-color",
         transitionTimingFunction: PTILO_CARD_NSH_SPRINGS.fastSpatial,
       }}
     >
@@ -607,6 +681,8 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             compact
             testID={props.testID ? `${props.testID}-bookmark` : undefined}
             scaleOverride={props.heartScaleOverride}
+            motionTier={props.motionTier}
+            reducedMotion={props.reducedMotion}
           />
         </View>
       </View>

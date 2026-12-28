@@ -4,11 +4,21 @@
  * - Compact `32×32` target (`16×16` icon) on overlay cards; `40×40` (`18×18`) otherwise.
  * - Unbookmarked: white70 (`rgba(255,255,255,0.70)`) outline heart.
  * - Bookmarked: `#81D4C2` filled heart + critically-damped Spring scale pulse
- *   (`1.0 -> 0.80 -> 1.24 -> 1.0` over `240ms`, `VenireMotion.defaultSpatial`).
+ *   (`1.0 -> 0.80 -> 1.24 -> 1.0` over `240ms`, unified `surfaceCard` / `defaultSpatial`).
+ * - Honors `reducedMotion` / `VenireMotionScope` (skips pulse animation when reduced/off).
  */
 
 import { Canvas, signal, View } from "nsh";
-import { evalBookmarkHeartScale, PTILO_CARD_NSH_SPRINGS } from "./PtiloCardMotion";
+import {
+  configureVenireLayoutSpring,
+  useVenireMotion,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
+import {
+  evalBookmarkHeartScale,
+  PTILO_CARD_NSH_SPRINGS,
+  resolvePtiloCardMotionSpec,
+} from "./PtiloCardMotion";
 
 export interface PtiloBookmarkHeartButtonProps {
   readonly bookmarked: () => boolean;
@@ -18,23 +28,45 @@ export interface PtiloBookmarkHeartButtonProps {
   readonly accessibilityLabel?: string;
   /** Optional deterministic scale override for keyframe filmstrip capture. */
   readonly scaleOverride?: () => number;
+  /** Optional explicit motion tier override. */
+  readonly motionTier?: () => VenireMotionTier;
+  /** Optional explicit reducedMotion override for tests & a11y preview. */
+  readonly reducedMotion?: () => boolean;
 }
 
 export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
+  const motion = useVenireMotion();
   const pulseScale = signal(1.0);
   let animTimer: ReturnType<typeof setInterval> | undefined;
+
+  const activeSpec = () => {
+    const scope = motion();
+    return resolvePtiloCardMotionSpec(
+      "bookmarkPulse",
+      props.motionTier ? props.motionTier() : scope.tier,
+      scope.systemReducedMotion,
+      props.reducedMotion ? props.reducedMotion() : false,
+    );
+  };
 
   const triggerSpringPulse = () => {
     if (animTimer !== undefined) {
       clearInterval(animTimer);
       animTimer = undefined;
     }
+    const spec = activeSpec();
+    if (spec.isInstant || !spec.enableSpatialTransform) {
+      pulseScale.set(1.0);
+      return;
+    }
+    configureVenireLayoutSpring("surfaceCard", spec.tier, spec.isInstant);
     const start = Date.now();
-    pulseScale.set(evalBookmarkHeartScale(0));
+    const duration = spec.durationMs > 0 ? spec.durationMs : 240;
+    pulseScale.set(evalBookmarkHeartScale(0, spec));
     animTimer = setInterval(() => {
       const elapsed = Date.now() - start;
-      pulseScale.set(evalBookmarkHeartScale(elapsed));
-      if (elapsed >= 240 && animTimer !== undefined) {
+      pulseScale.set(evalBookmarkHeartScale(elapsed, spec));
+      if (elapsed >= duration && animTimer !== undefined) {
         clearInterval(animTimer);
         animTimer = undefined;
         pulseScale.set(1.0);
@@ -54,8 +86,11 @@ export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
 
   const buttonSize = props.compact ? 32 : 40;
   const iconSize = props.compact ? 16 : 18;
-  const currentScale = () =>
-    props.scaleOverride ? props.scaleOverride() : pulseScale();
+  const currentScale = () => {
+    const spec = activeSpec();
+    if (spec.isInstant || !spec.enableSpatialTransform) return 1.0;
+    return props.scaleOverride ? props.scaleOverride() : pulseScale();
+  };
 
   return (
     <View
@@ -72,7 +107,7 @@ export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
         borderRadius: 999,
         cursor: "pointer",
         transform: [{ scale: currentScale() }],
-        transitionProperty: "transform",
+        transitionProperty: activeSpec().isInstant || !activeSpec().enableSpatialTransform ? "none" : "transform",
         transitionTimingFunction: PTILO_CARD_NSH_SPRINGS.defaultSpatial,
       }}
     >
