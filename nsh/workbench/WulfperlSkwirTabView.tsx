@@ -38,11 +38,20 @@ import {
   type WulfperlRootLocation,
   type WulfperlSourceInfo,
 } from "./src/wulfperlBackend";
+import {
+  buildSkwirSetOptionsCommand,
+  buildSkwirThemePalette,
+  dispatchSkwirEvent,
+  isNavigableSkwirPath,
+  parseBookNavigation,
+  resolveInitialPageIndex,
+  type SkwirBookNavigation,
+} from "./src/skwirOpenContract";
 
 /** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
 const SkwirNativeView = nativeComponent<
   { path?: string; theme?: Record<string, unknown> | string },
-  { event: { type: string; reason?: string; native?: string } }
+  { event: Record<string, unknown> }
 >("dev.venire/skwir", {
   props: ["path", "theme"],
   events: ["event"],
@@ -52,6 +61,16 @@ export interface WulfperlSkwirTabViewProps {
   readonly compact: boolean;
   readonly isDark: () => boolean;
   readonly onToggleTheme: () => void;
+  readonly locale?: string;
+  readonly penetrationEnabled?: boolean;
+  readonly openFolderInNewTab?: boolean;
+  readonly onLocationChanged?: (location: string) => void;
+  readonly onToggleFavorite?: (path: string, name: string, isDirectory: boolean) => void;
+  readonly onOptionsChanged?: (opts: {
+    readonly penetrationEnabled?: boolean;
+    readonly openFolderInNewTab?: boolean;
+    readonly archiveAction?: string;
+  }) => void;
 }
 
 export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
@@ -76,6 +95,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
 
   // Embedded Wulfperl reader state
   const activeSource = signal<WulfperlSourceInfo | null>(null);
+  const bookNavigation = signal<SkwirBookNavigation | null>(null);
   const currentPageIndex = signal(0);
   const spreadMode = signal(false);
   const primaryPage = signal<WulfperlRenderedPage | null>(null);
@@ -100,39 +120,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const accent = () => (dark() ? "#3AD17A" : "#0B8A42");
   const accentSoft = () => (dark() ? "rgba(58,209,122,0.16)" : "rgba(11,138,66,0.12)");
 
-  // `venire_skwir_set_theme` parses #RRGGBB hex palettes, not rgba().
-  const skwirTheme = (): Record<string, unknown> =>
-    dark()
-      ? {
-          dark: true,
-          bg: "#0B0C0E",
-          surface: "#15171B",
-          sidebar: "#101215",
-          text: "#F2F4F8",
-          textMuted: "#9097A3",
-          border: "#2A2E36",
-          outline: "#3AD17A",
-          accent: "#3AD17A",
-          accentInk: "#0B0C0E",
-          selection: "#1F4A34",
-          selectionText: "#F2F4F8",
-          error: "#FF5E7E",
-        }
-      : {
-          dark: false,
-          bg: "#F5F7FA",
-          surface: "#FFFFFF",
-          sidebar: "#EEF1F6",
-          text: "#16181D",
-          textMuted: "#5D6472",
-          border: "#D5DAE3",
-          outline: "#0B8A42",
-          accent: "#0B8A42",
-          accentInk: "#FFFFFF",
-          selection: "#D5F0E0",
-          selectionText: "#16181D",
-          error: "#D9304E",
-        };
+  const skwirTheme = (): Record<string, unknown> => buildSkwirThemePalette(dark());
 
   const loadTagIndex = (rootPath: string) => {
     if (!status.available || !rootPath) return;
@@ -198,8 +186,9 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       });
   };
 
-  const openReaderSource = (path: string) => {
+  const openReaderSource = (path: string, initialPageName?: string, bookNavigationJson?: string) => {
     if (!status.available || !path) return;
+    bookNavigation.set(parseBookNavigation(bookNavigationJson));
     readerLoading.set(true);
     readerError.set(null);
     tagEditFeedback.set(null);
@@ -210,7 +199,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       .then((src) => {
         activeSource.set(src);
         if (src.pageCount > 0) {
-          loadPageAt(src, 0);
+          loadPageAt(src, resolveInitialPageIndex(src.pages, initialPageName));
         } else {
           readerLoading.set(false);
           readerError.set("该来源没有可显示的图像页");
@@ -508,7 +497,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                 {src.name}
               </Text>
               <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                {`Wulfperl ${src.kind.toUpperCase()} · 第 ${idx + 1} / ${src.pageCount} 页${page1 && page1.width > 0 ? ` · ${page1.width}×${page1.height}` : ""}`}
+                {`Wulfperl ${src.kind.toUpperCase()} · 第 ${idx + 1} / ${src.pageCount} 页${bookNavigation() && bookNavigation()!.items.length > 1 ? ` · 第 ${bookNavigation()!.currentIndex + 1}/${bookNavigation()!.items.length} 本` : ""}${page1 && page1.width > 0 ? ` · ${page1.width}×${page1.height}` : ""}`}
               </Text>
             </View>
           </View>
@@ -789,8 +778,10 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                       onPress={() => {
                         if (item.isDir) {
                           openDirectory(item.path);
-                        } else if (item.isArchive || item.isImage) {
+                        } else if (item.isArchive) {
                           openReaderSource(item.path);
+                        } else if (item.isImage) {
+                          openReaderSource(currentDir() || item.path, item.name);
                         }
                       }}
                       class={props.compact ? "w-[162px] rounded-[12px] overflow-hidden" : "w-[184px] rounded-[12px] overflow-hidden"}
@@ -865,8 +856,10 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                       onPress={() => {
                         if (item.isDir) {
                           openDirectory(item.path);
-                        } else if (item.isArchive || item.isImage) {
+                        } else if (item.isArchive) {
                           openReaderSource(item.path);
+                        } else if (item.isImage) {
+                          openReaderSource(currentDir() || item.path, item.name);
                         }
                       }}
                       class="px-[12px] py-[9px] rounded-[10px] flex-row items-center justify-between gap-[10px]"
@@ -917,13 +910,42 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         path={currentDir() || undefined}
         theme={skwirTheme()}
         onEvent={(e) => {
-          if (e.type === "ready") {
-            nativeStatus.set("ready");
-            nativeError.set(null);
-          } else if (e.type === "failed") {
-            nativeStatus.set("failed");
-            nativeError.set(e.reason ?? "native view failed");
-          }
+          dispatchSkwirEvent(e, {
+            onReady: () => {
+              nativeStatus.set("ready");
+              nativeError.set(null);
+              nativeRef?.command(
+                "setOptions",
+                buildSkwirSetOptionsCommand({
+                  locale: props.locale,
+                  penetrationEnabled: props.penetrationEnabled,
+                  openFolderInNewTab: props.openFolderInNewTab,
+                  theme: skwirTheme(),
+                }),
+              );
+            },
+            onLocation: (loc) => {
+              if (isNavigableSkwirPath(loc)) currentDir.set(loc);
+              props.onLocationChanged?.(loc);
+            },
+            onOpen: (source, initialPageName, bookNavigationJson) => {
+              nativeMode.set(false);
+              openReaderSource(source, initialPageName, bookNavigationJson);
+            },
+            onToggleFavorite: (path, name, isDirectory) => {
+              props.onToggleFavorite?.(path, name, isDirectory);
+            },
+            onOptionChanged: (opts) => {
+              props.onOptionsChanged?.(opts);
+            },
+            onClose: () => {
+              nativeMode.set(false);
+            },
+            onFailed: (reason) => {
+              nativeStatus.set("failed");
+              nativeError.set(reason);
+            },
+          });
         }}
         style={{ flex: 1, width: "100%", height: "100%" }}
       />
