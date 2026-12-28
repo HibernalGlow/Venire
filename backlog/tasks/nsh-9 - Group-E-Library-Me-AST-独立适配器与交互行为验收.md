@@ -136,3 +136,20 @@ workflow_history:
 - `MeShowcase.test.tsx`（152 行）与 `MeStripParityShowcase.test.tsx`（73 行）：补齐移动端 `safeArea: { top: 47, bottom: 34, left: 0, right: 0 }` 下的空态与渲染断言。
 - 审计：4 个文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit` → **`ZERO_R36_TSC_ERRORS`**。
 - 详单：`nsh/migration/handoffs/20261228-1715_group-e-to-coordinator_v28-big-nsh9-me-card-polish-r36.md`。
+
+## V28-BIG-NSH9-ME-FINAL-R37 全模块最终质量核验（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- 核验范围：14 个手写文件（`components/me/` 8 个、`PtiloMePage.tsx`、`PtiloLibraryPage.tsx`、两套 Showcase 及其测试），合计 **6,960** 行。
+- 静态审计（排除 `me_tokens.ts` 色表与 `*.gen.tsx`）：硬编码 `#hex` **0**、`numberOfLines` **0**、内联 `<svg>` **0**、活跃 `rounded-filled` 导入 **0**。
+- 无障碍与边界：`accessibilityLabel` 合计 **86** 处；`safeAreaTop` / `safeAreaBottom` 与空态 / 未登录引导均已落地；`components/me/index.ts` 导出完整。
+- TypeScript 校验（排除既有 `.nsh/tsconfig.json` `nsh-m3/icons/rounded` 环境级 TS2305）：**`ZERO_NSH9_TSC_ERRORS`**。
+- 注记：`PtiloMePage.tsx`（1,531 行）与 `PtiloLibraryPage.tsx`（1,726 行）可后续按模块拆分；沙箱阻塞 `nsh` 无头截图，待宿主机终端补跑验收。
+- 详单：`nsh/migration/handoffs/20261228-1720_group-e-to-coordinator_v28-big-nsh9-me-final-r37.md`。
+
+## V28-BIG-NSH9-ME-TESTS-R38 三目标终审与往返断言补强（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- 核查范围：`MeShowcase.tsx/.test.tsx`、`MeStripParityShowcase.tsx/.test.tsx`、`PtiloLibraryPage.tsx`（5 文件合计 **2,952** 行）。
+- 审计结果：暗/亮/Energy 主题、空态/未登录引导全部在位；`accessibilityLabel` 合计 **45** 处（`MeShowcase` 18、`MeStripParityShowcase` 12、`PtiloLibraryPage` 15）；零硬编码 `#hex`、零 `numberOfLines`、零内联 `<svg>`、零活跃 `rounded-filled` 导入。
+- 断言补强：`MeShowcase.test.tsx`（156 行）补齐桌面端未登录->已登录（`已登录`）与空态->有数据（`收藏 30`）往返恢复断言。
+- TypeScript 校验（排除既有 `.nsh/tsconfig.json` `nsh-m3/icons/rounded` 环境级 TS2305）：**`ZERO_R38_TSC_ERRORS`** / **`ZERO_MESHOWCASE_TEST_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1724_group-e-to-coordinator_v28-big-nsh9-me-tests-r38.md`。
