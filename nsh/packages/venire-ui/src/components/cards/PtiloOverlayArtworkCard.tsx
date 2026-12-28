@@ -457,7 +457,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                         ? primaryContainer()
                         : isBlk
                           ? errorContainer()
-                          : "rgba(0, 0, 0, 0.45)",
+                          : hexWithAlpha(colors().scrim, 0.45),
                     }}
                   >
                     <Text
