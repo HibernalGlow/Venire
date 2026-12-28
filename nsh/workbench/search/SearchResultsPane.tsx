@@ -1,0 +1,412 @@
+/**
+ * Real backend search results pane for `PtiloSearchBoardView` (works, artists, novels, pagination).
+ * Zero mock items and zero silent fallback to unrelated recommend feeds.
+ */
+
+import { Text, View } from "nsh";
+import { Button, Card, CircularProgressIndicator, Divider, SearchBar, Shape } from "nsh-m3";
+import {
+  PtiloOverlayArtworkCard,
+  type PtiloOverlayArtworkData,
+} from "../../packages/venire-ui/src/components/cards";
+import {
+  createLoadMoreThrottleGuard,
+  formatPaginationEndLabel,
+  resolvePaginationFooterMode,
+} from "../../packages/venire-ui/src/components/local_ranking";
+import type {
+  SearchArtistResult,
+  SearchCategoryTab,
+  SearchHeaderMode,
+  SearchNovelResult,
+  SearchSource,
+} from "./searchBackend";
+
+export interface SearchResultsPaneProps {
+  compact: boolean;
+  isDark: () => boolean;
+  headerMode: SearchHeaderMode;
+  categoryTab: SearchCategoryTab;
+  source: SearchSource;
+  activeQuery: string;
+  queryDraft: string;
+  activeLocalPresetId: string | null;
+  searchSourceMethod: string;
+  searchNote: string | null;
+  smartRouteHint: { kind: string; id: string } | null;
+  searching: boolean;
+  loadingMore: boolean;
+  searchError: string | null;
+  hasMore: boolean;
+  workResults: readonly PtiloOverlayArtworkData[];
+  artistResults: readonly SearchArtistResult[];
+  novelResults: readonly SearchNovelResult[];
+  bookmarkedIds: () => readonly string[];
+  mobileCardWidth: () => number;
+  mobileCardHeight: () => number;
+  colors: {
+    pillBg: string;
+    pillBorder: string;
+    activePillBg: string;
+    activePillText: string;
+    textPrimary: string;
+    textSecondary: string;
+    textMuted: string;
+    accentGreen: string;
+  };
+  onBackToBoard: () => void;
+  onRefresh: () => void;
+  onDraftChange: (v: string) => void;
+  onSubmit: (v: string) => void;
+  onClear: () => void;
+  onLoadMore: () => void;
+  /** Optional cooldown (ms) to throttle rapid load-more presses. */
+  loadMoreThrottleMs?: number;
+  onOpenDetail: (id: string) => void;
+  onPreview: (id: string) => void;
+  onToggleBookmark: (id: string) => void;
+}
+
+export function SearchResultsPane(props: SearchResultsPaneProps) {
+  const c = () => props.colors;
+  const loadMoreGuard = createLoadMoreThrottleGuard(props.loadMoreThrottleMs);
+
+  const currentItemCount = () => {
+    if (props.categoryTab === "artist" && props.headerMode === "search") {
+      return props.artistResults.length;
+    }
+    if (props.categoryTab === "novel" && props.headerMode === "search") {
+      return props.novelResults.length;
+    }
+    return props.workResults.length;
+  };
+
+  const currentItemUnit = () => {
+    if (props.categoryTab === "artist" && props.headerMode === "search") {
+      return "位";
+    }
+    if (props.categoryTab === "novel" && props.headerMode === "search") {
+      return "篇";
+    }
+    return "件";
+  };
+
+  const paginationMode = () =>
+    resolvePaginationFooterMode({
+      searching: props.searching,
+      hasError: Boolean(props.searchError),
+      loadingMore: props.loadingMore,
+      hasMore: props.hasMore,
+      itemCount: currentItemCount(),
+    });
+
+  const handleLoadMore = () => {
+    if (props.searching || props.loadingMore || !props.hasMore) return;
+    if (!loadMoreGuard.tryAcquire()) return;
+    props.onLoadMore();
+  };
+
+  const renderEmptyState = (title: string, subtitle: string) => (
+    <Card
+      variant="outlined"
+      style={{
+        backgroundColor: c().pillBg,
+        borderColor: c().pillBorder,
+        borderRadius: 16,
+        padding: 20,
+        alignItems: "center",
+        rowGap: 10,
+      }}
+    >
+      <Shape shape="cookie12Sided" size={44} containerColor="secondaryContainer" />
+      <Text class="text-[13.5px] font-bold" style={{ color: c().textPrimary }}>
+        {title}
+      </Text>
+      <Text class="text-[12px]" style={{ color: c().textSecondary }}>
+        {subtitle}
+      </Text>
+      <View class="flex-row gap-[8px] pt-[4px]">
+        <Button
+          variant="tonal"
+          size="extraSmall"
+          label="清空搜索"
+          accessibilityLabel="清空搜索条件并返回输入"
+          onPress={props.onClear}
+        />
+        <Button
+          variant="text"
+          size="extraSmall"
+          label="刷新重试"
+          accessibilityLabel="刷新并重新检索"
+          onPress={props.onRefresh}
+        />
+      </View>
+    </Card>
+  );
+
+  return (
+    <View class="flex-col gap-[12px]">
+      <View class="flex-row items-center justify-between gap-[8px]" style={{ minWidth: 0 }}>
+        <View class="flex-row items-center gap-[8px] flex-1" style={{ minWidth: 0 }}>
+          <Button
+            variant="tonal"
+            size="extraSmall"
+            label="返回看板"
+            accessibilityLabel="返回搜索看板"
+            onPress={props.onBackToBoard}
+          />
+          <Text
+            class="text-[13px] font-bold flex-1"
+            style={{
+              color: c().textPrimary,
+              minWidth: 0,
+              flexShrink: 1,
+              textOverflow: "ellipsis",
+            }}
+          >
+            {props.headerMode === "local"
+              ? `本地采集 · ${props.activeLocalPresetId ?? "未选预设"}`
+              : `${props.source} · ${props.activeQuery || "热门"}`}
+            {props.searchSourceMethod ? ` · ${props.searchSourceMethod}` : ""}
+          </Text>
+        </View>
+        <Button
+          variant="text"
+          size="extraSmall"
+          label="刷新"
+          accessibilityLabel="刷新当前搜索结果"
+          onPress={props.onRefresh}
+        />
+      </View>
+
+      <SearchBar
+        value={props.queryDraft}
+        size="compact"
+        placeholder={
+          props.headerMode === "local"
+            ? "在本地采集作品中按标题/标签过滤..."
+            : `搜索 ${props.source} 标签、画师或作品 ID`
+        }
+        clearable={true}
+        onChange={(e) => props.onDraftChange(e.value)}
+        onSubmit={(e) => props.onSubmit(e.value)}
+        onClear={props.onClear}
+      />
+
+      {props.smartRouteHint ? (
+        <View
+          class="rounded-[12px] px-[12px] py-[8px] flex-row items-center justify-between gap-[8px]"
+          style={{ backgroundColor: c().activePillBg, minWidth: 0 }}
+        >
+          <Text
+            class="text-[12px] font-semibold"
+            style={{
+              color: c().activePillText,
+              flexShrink: 1,
+              minWidth: 0,
+              textOverflow: "ellipsis",
+            }}
+          >
+            识别到直达路由：{props.smartRouteHint.kind} #{props.smartRouteHint.id}
+          </Text>
+          <Button
+            variant="filled"
+            size="extraSmall"
+            label="打开详情"
+            accessibilityLabel={`打开直达详情 ${props.smartRouteHint.id}`}
+            onPress={() => {
+              if (props.smartRouteHint?.id) {
+                props.onOpenDetail(`illust:${props.smartRouteHint.id}`);
+              }
+            }}
+          />
+        </View>
+      ) : null}
+
+      {props.searchNote ? (
+        <Text class="text-[11.5px]" style={{ color: c().textSecondary }}>
+          {props.searchNote}
+        </Text>
+      ) : null}
+
+      <Divider />
+
+      {props.searching ? (
+        <View class="py-[36px] items-center justify-center gap-[10px]">
+          <CircularProgressIndicator size={32} accessibilityLabel="正在检索" />
+          <Text class="text-[12.5px]" style={{ color: c().textSecondary }}>
+            正在调用真实后端检索...
+          </Text>
+        </View>
+      ) : props.searchError ? (
+        <Card
+          variant="outlined"
+          style={{
+            backgroundColor: c().pillBg,
+            borderColor: c().pillBorder,
+            borderRadius: 16,
+            padding: 16,
+            rowGap: 10,
+          }}
+        >
+          <View class="flex-row items-center gap-[12px]">
+            <Shape shape="burst" size={40} containerColor="errorContainer" />
+            <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
+              <Text class="text-[13.5px] font-bold" style={{ color: c().textPrimary }}>
+                检索未完成
+              </Text>
+              <Text class="text-[12px]" style={{ color: c().textSecondary }}>
+                {props.searchError}
+              </Text>
+            </View>
+          </View>
+          <View class="flex-row gap-[8px] pt-[2px]">
+            <Button
+              variant="tonal"
+              size="extraSmall"
+              label="重试"
+              accessibilityLabel="重试检索"
+              onPress={props.onRefresh}
+            />
+            <Button
+              variant="text"
+              size="extraSmall"
+              label="返回看板"
+              accessibilityLabel="放弃重试并返回看板"
+              onPress={props.onBackToBoard}
+            />
+          </View>
+        </Card>
+      ) : props.categoryTab === "artist" && props.headerMode === "search" ? (
+        props.artistResults.length === 0 ? (
+          renderEmptyState("暂无匹配画师结果", "尝试缩短关键词、切换图源或清空筛选条件。")
+        ) : (
+          <View class="flex-col gap-[8px]">
+            {props.artistResults.map((u) => (
+              <Card
+                variant="outlined"
+                style={{
+                  backgroundColor: c().pillBg,
+                  borderColor: c().pillBorder,
+                  borderRadius: 14,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  columnGap: 10,
+                }}
+              >
+                <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    class="text-[13.5px] font-bold"
+                    style={{ color: c().textPrimary, textOverflow: "ellipsis" }}
+                  >
+                    {u.name || `画师 #${u.id}`}
+                  </Text>
+                  <Text
+                    class="text-[11.5px]"
+                    style={{ color: c().textSecondary, textOverflow: "ellipsis" }}
+                  >
+                    @{u.account || u.id} · ID {u.id}
+                  </Text>
+                </View>
+                <Text
+                  class="text-[11.5px] font-semibold"
+                  style={{ color: c().accentGreen, flexShrink: 0 }}
+                >
+                  {u.isFollowed ? "已关注" : "未关注"}
+                </Text>
+              </Card>
+            ))}
+          </View>
+        )
+      ) : props.categoryTab === "novel" && props.headerMode === "search" ? (
+        props.novelResults.length === 0 ? (
+          renderEmptyState("暂无匹配小说结果", "尝试调整标签关键词或刷新重新检索。")
+        ) : (
+          <View class="flex-col gap-[8px]">
+            {props.novelResults.map((n) => (
+              <Card
+                variant="outlined"
+                style={{
+                  backgroundColor: c().pillBg,
+                  borderColor: c().pillBorder,
+                  borderRadius: 14,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  rowGap: 4,
+                }}
+              >
+                <Text
+                  class="text-[13.5px] font-bold"
+                  style={{ color: c().textPrimary, textOverflow: "ellipsis" }}
+                >
+                  {n.title}
+                </Text>
+                <Text
+                  class="text-[11.5px]"
+                  style={{ color: c().textSecondary, textOverflow: "ellipsis" }}
+                >
+                  {n.authorName} · {n.textLength} 字 · 收藏 {n.totalBookmarks}
+                </Text>
+                {n.caption ? (
+                  <Text class="text-[11.5px]" style={{ color: c().textMuted }}>
+                    {n.caption.slice(0, 120)}
+                  </Text>
+                ) : null}
+              </Card>
+            ))}
+          </View>
+        )
+      ) : props.workResults.length === 0 ? (
+        renderEmptyState(
+          props.headerMode === "local" ? "当前本地预设暂无作品" : "暂无匹配作品结果",
+          props.headerMode === "local"
+            ? "请先执行本地采集或切换其他预设。"
+            : "已移除占位作品回退，请调整关键词或稍后重试。",
+        )
+      ) : (
+        <View class="flex-row flex-wrap gap-[12px]">
+          {props.workResults.map((art) => (
+            <PtiloOverlayArtworkCard
+              artwork={art}
+              width={props.compact ? props.mobileCardWidth() : 210}
+              height={props.compact ? props.mobileCardHeight() : 270}
+              isDark={props.isDark}
+              bookmarked={() => props.bookmarkedIds().includes(art.id)}
+              onToggleBookmark={() => props.onToggleBookmark(art.id)}
+              onOpenDetail={() => {
+                props.onPreview(art.id);
+                if (props.compact) props.onOpenDetail(art.id);
+              }}
+            />
+          ))}
+        </View>
+      )}
+
+      {paginationMode() === "load_more" || paginationMode() === "loading_more" ? (
+        <View class="items-center py-[10px]">
+          <Button
+            testID="search-results-load-more-btn"
+            variant="tonal"
+            label={props.loadingMore ? "加载中..." : "加载更多"}
+            accessibilityLabel="加载更多搜索结果"
+            disabled={props.loadingMore}
+            onPress={handleLoadMore}
+          />
+        </View>
+      ) : paginationMode() === "end" ? (
+        <View class="items-center py-[10px]">
+          <Text
+            testID="search-results-end-hint"
+            class="text-[11.5px]"
+            style={{ color: c().textMuted }}
+          >
+            {formatPaginationEndLabel(currentItemCount(), currentItemUnit())}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
