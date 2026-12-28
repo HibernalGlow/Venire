@@ -10,6 +10,8 @@
  * - `vendor/ptilo/flutter/lib/features/downloads/ptilo_save_while_reading.dart`
  */
 
+import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+
 export type PtiloDownloadStatusGroup =
   | "all"
   | "downloading"
@@ -174,7 +176,7 @@ export const PTILO_DOWNLOAD_SCHEME_DARK: PtiloDownloadColorScheme = {
   surfaceContainerHigh: "#282B24",
   surfaceContainerHighest: "#33362E",
   outlineVariant: "#44483E",
-  primary: "#ACD28B",
+  primary: VENIRE_EXPRESSIVE_SURFACES.dark.primary,
   onPrimary: "#1B3704",
   primaryContainer: "#314E19",
   onPrimaryContainer: "#C9EEA7",

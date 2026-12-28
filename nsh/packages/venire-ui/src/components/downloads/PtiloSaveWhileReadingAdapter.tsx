@@ -87,6 +87,7 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
               <View
                 testID={`dl_save_while_reading_${site().id}`}
                 role="button"
+                accessibilityLabel={site().id}
                 onPress={() => props.onToggle(site().id, !selected())}
                 style={{
                   flexDirection: "row",
