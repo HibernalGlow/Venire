@@ -6,17 +6,25 @@
  * Supports:
  * - Expanded row: radius `selected ? 12 : 999`, opaque/translucent fill,
  *   `1px primary@0.35` selected border, `30px` avatar, title+subtitle, `24x24` close button
- * - Collapsed item: `44x44` container, centered `38px` avatar, bottom-right `tertiary` count pill badge
+ * - Collapsed item: `44x44` container, centered `38px` avatar, bottom-right semantic corner badge
+ *   (`novel`/`manga` `%`, `novelSeries` `章/系`, `specialPanel` `特`, `instanceOrdinal`, or `itemCount`)
  */
 
 import { Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceBubbleAvatar } from "./VenireWorkspaceBubbleAvatar";
 import {
-  getEnergyBubbleScheme,
+  getBubbleScheme,
   hexWithAlpha,
   lerpHex,
+  resolveBubbleCornerBadge,
   resolveBubbleSubtitle,
+  resolveVenireInteractiveSurfaceState,
+  type BubbleCornerBadgeTone,
+  type BubbleThemeMode,
+  type VenireEnergyBubbleScheme,
+  type VenireSurfaceInteractionState,
   type WorkspaceBubbleItem,
 } from "./types";
 
@@ -27,14 +35,42 @@ export interface VenireBubbleInlineEntryProps {
   readonly selectionProgress?: () => number;
   readonly sidebarExpanded: () => boolean;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => BubbleThemeMode;
+  readonly scheme?: () => VenireEnergyBubbleScheme;
+  readonly instanceOrdinal?: number;
   readonly translucent?: boolean;
+  readonly interactionState?: () => VenireSurfaceInteractionState;
+  readonly disabled?: () => boolean;
+  readonly hovered?: () => boolean;
+  /** Optional arrow-key navigation callback (-1 prev, +1 next). */
+  readonly onNavigate?: (delta: -1 | 1) => void;
+  readonly focused?: () => boolean;
+  readonly pressed?: () => boolean;
   readonly onSelect: (workspaceId: string) => void;
   readonly onDismiss: (workspaceId: string) => void;
 }
 
+function badgeColors(scheme: VenireEnergyBubbleScheme, tone: BubbleCornerBadgeTone) {
+  switch (tone) {
+    case "primary":
+      return { bg: scheme.primary, fg: scheme.onPrimary };
+    case "secondary":
+      return { bg: scheme.secondary, fg: scheme.onSecondary };
+    case "tertiary":
+      return { bg: scheme.tertiary, fg: scheme.onTertiary };
+  }
+}
+
 export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
   const { item, onSelect, onDismiss, translucent = false } = props;
+  const expressive = useVenireExpressiveTheme();
   const subtitle = resolveBubbleSubtitle(item);
+  const cornerBadge = resolveBubbleCornerBadge(item, props.instanceOrdinal);
+
+  const scheme = (): VenireEnergyBubbleScheme =>
+    props.scheme
+      ? props.scheme()
+      : getBubbleScheme(props.isDark(), props.themeMode?.() ?? "energy", expressive().colors);
 
   const selT = () =>
     props.selectionProgress
@@ -43,31 +79,64 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
         ? 1
         : 0;
 
+  const surfaceState = () =>
+    resolveVenireInteractiveSurfaceState({
+      selected: selT() > 0.01,
+      state: props.interactionState?.(),
+      disabled: props.disabled?.(),
+      hovered: props.hovered?.(),
+      focused: props.focused?.(),
+      pressed: props.pressed?.(),
+      radius: Math.round(30 - (30 - 12) * selT()),
+      pressedRadius: 12,
+      scheme: scheme(),
+    });
+
   return (
     <View>
       {props.sidebarExpanded() ? (
         <View
           role="button"
-          onPress={() => onSelect(item.workspaceId)}
+          accessibilityLabel={`切换到 ${item.displayTitle}`}
+          onPress={() => {
+            if (surfaceState().interactive) onSelect(item.workspaceId);
+          }}
+          onKeyDown={(e) => {
+            if (!surfaceState().interactive) return;
+            if (e.key === "Enter" || e.key === " ") {
+              onSelect(item.workspaceId);
+            } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+              props.onNavigate?.(-1);
+            } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+              props.onNavigate?.(1);
+            }
+          }}
           class="flex-row items-center pl-[8px] pr-[4px]"
           style={{
             height: selT() >= 0.5 ? 62 : 60,
-            borderRadius: Math.round(30 - (30 - 12) * selT()),
+            opacity: surfaceState().contentOpacity,
+            borderRadius: surfaceState().radius,
             backgroundColor: (() => {
-              const s = getEnergyBubbleScheme(props.isDark());
+              const s = scheme();
               const t = selT();
+              const st = surfaceState();
               if (translucent) {
-                const base = s.isDark ? "rgba(242,243,245,0.06)" : "rgba(24,26,31,0.04)";
+                const base = hexWithAlpha(s.onSurface, s.isDark ? 0.06 : 0.04);
                 const sel = hexWithAlpha(s.primary, s.isDark ? 0.22 : 0.14);
                 return t >= 0.5 ? sel : base;
               }
-              return lerpHex(s.surfaceContainerHigh, s.primaryContainer, t);
+              const fill = lerpHex(s.surfaceContainerHigh, s.primaryContainer, t);
+              return st.stateLayerAlpha > 0
+                ? lerpHex(fill, s.primary, st.stateLayerAlpha)
+                : fill;
             })(),
             borderWidth: 1,
             borderColor: (() => {
-              const s = getEnergyBubbleScheme(props.isDark());
+              const s = scheme();
               const t = selT();
-              return t > 0.01 ? hexWithAlpha(s.primary, 0.35 * t) : "transparent";
+              const st = surfaceState();
+              if (st.state === "focus") return st.borderColor;
+              return t > 0.01 ? hexWithAlpha(s.primary, st.borderAlpha * t) : "transparent";
             })(),
           }}
         >
@@ -77,6 +146,8 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
             selected={props.selected}
             selectionProgress={props.selectionProgress}
             isDark={props.isDark}
+            themeMode={props.themeMode}
+            scheme={scheme}
           />
           <View class="flex-1 ml-[8px] min-w-0">
             <Text
@@ -85,7 +156,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
               }`}
               style={{
                 color: (() => {
-                  const s = getEnergyBubbleScheme(props.isDark());
+                  const s = scheme();
                   return selT() >= 0.5 ? s.onPrimaryContainer : s.onSurface;
                 })(),
               }}
@@ -95,7 +166,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
             {subtitle ? (
               <Text
                 class="text-[11px] leading-[14px] mt-[2px] truncate"
-                style={{ color: getEnergyBubbleScheme(props.isDark()).onSurfaceVariant }}
+                style={{ color: scheme().onSurfaceVariant }}
               >
                 {subtitle}
               </Text>
@@ -103,21 +174,38 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
           </View>
           <View
             role="button"
-            onPress={() => onDismiss(item.workspaceId)}
+            accessibilityLabel={`关闭 ${item.displayTitle} 工作区`}
+            onPress={() => {
+              if (surfaceState().interactive) onDismiss(item.workspaceId);
+            }}
             class="w-[24px] h-[24px] items-center justify-center rounded-full"
           >
             <VenireGlyph
               name="close"
               size={15}
-              color={() => getEnergyBubbleScheme(props.isDark()).onSurfaceVariant}
+              color={() => scheme().onSurfaceVariant}
             />
           </View>
         </View>
       ) : (
         <View
           role="button"
-          onPress={() => onSelect(item.workspaceId)}
+          accessibilityLabel={`切换到 ${item.displayTitle}`}
+          onPress={() => {
+            if (surfaceState().interactive) onSelect(item.workspaceId);
+          }}
+          onKeyDown={(e) => {
+            if (!surfaceState().interactive) return;
+            if (e.key === "Enter" || e.key === " ") {
+              onSelect(item.workspaceId);
+            } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+              props.onNavigate?.(-1);
+            } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+              props.onNavigate?.(1);
+            }
+          }}
           class="w-[44px] h-[44px] items-center justify-center relative self-center"
+          style={{ opacity: surfaceState().contentOpacity }}
         >
           <VenireWorkspaceBubbleAvatar
             item={item}
@@ -125,21 +213,23 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
             selected={props.selected}
             selectionProgress={props.selectionProgress}
             isDark={props.isDark}
+            themeMode={props.themeMode}
+            scheme={scheme}
           />
-          {(item.itemCount ?? 0) > 0 ? (
+          {cornerBadge ? (
             <View
-              class="absolute right-0 bottom-0 px-[4px] py-[1px] rounded-full"
+              class="absolute right-0 bottom-0 max-w-[36px] px-[4px] py-[1px] rounded-full overflow-hidden"
               style={{
-                backgroundColor: getEnergyBubbleScheme(props.isDark()).tertiary,
+                backgroundColor: badgeColors(scheme(), cornerBadge.tone).bg,
               }}
             >
               <Text
-                class="text-[10px] leading-[12px] font-extrabold"
+                class="text-[10px] leading-[12px] font-extrabold truncate"
                 style={{
-                  color: getEnergyBubbleScheme(props.isDark()).onTertiary,
+                  color: badgeColors(scheme(), cornerBadge.tone).fg,
                 }}
               >
-                {`${item.itemCount}`}
+                {cornerBadge.text}
               </Text>
             </View>
           ) : null}

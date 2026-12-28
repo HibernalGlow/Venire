@@ -19,6 +19,7 @@ import {
   type VenireSwitcherWorkspaceItem,
   type WorkspaceBubbleItem,
 } from "../packages/venire-ui/src/components/bubbles";
+import { VenireExpressiveThemeProvider } from "../packages/venire-ui/src/components/expressive/expressive_theme";
 import { venireStandardSpatialCurve } from "../packages/venire-ui/src/components/icons/M3EShapes";
 
 const SAMPLE_BUBBLES: readonly WorkspaceBubbleItem[] = [
@@ -139,92 +140,97 @@ function BubblesShowcase() {
   };
 
   return (
-    <View
-      class="flex-1 relative"
-      style={{ backgroundColor: scheme().surface }}
+    <VenireExpressiveThemeProvider
+      preset="energy"
+      appearanceOverride={isDark() ? "dark" : "light"}
     >
-      {/* Top row: Expanded (252px) + Collapsed (64px) SidebarWorkspaceBubbles */}
-      <View class="p-[16px]">
-        <View class="w-[328px] h-[268px] flex-row items-stretch">
-          <View
-            class="w-[252px] h-full"
-            style={{
-              backgroundColor: scheme().surfaceContainerLow,
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: scheme().outlineVariant,
-            }}
-          >
-            <VenireSidebarWorkspaceBubbles
-              items={SAMPLE_BUBBLES}
-              activeWorkspaceId={activeBubbleId}
-              itemSelectionProgress={itemSelectionProgress}
-              barState={barState}
-              barExpandProgress={barExpandProgress}
-              sidebarExpanded={() => true}
-              maxInline={3}
-              isDark={isDark}
-              onSelectWorkspace={(id) => activeBubbleId.set(id)}
-              onDismissWorkspace={() => {}}
-              onToggleExpandedBar={() =>
-                barState.update((s) => (s === "expanded" ? "collapsed" : "expanded"))
-              }
-            />
-          </View>
+      <View
+        class="flex-1 relative"
+        style={{ backgroundColor: scheme().surface }}
+      >
+        {/* Top row: Expanded (252px) + Collapsed (64px) SidebarWorkspaceBubbles */}
+        <View class="p-[16px]">
+          <View class="w-[328px] h-[268px] flex-row items-stretch">
+            <View
+              class="w-[252px] h-full"
+              style={{
+                backgroundColor: scheme().surfaceContainerLow,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: scheme().outlineVariant,
+              }}
+            >
+              <VenireSidebarWorkspaceBubbles
+                items={SAMPLE_BUBBLES}
+                activeWorkspaceId={activeBubbleId}
+                itemSelectionProgress={itemSelectionProgress}
+                barState={barState}
+                barExpandProgress={barExpandProgress}
+                sidebarExpanded={() => true}
+                maxInline={3}
+                isDark={isDark}
+                onSelectWorkspace={(id) => activeBubbleId.set(id)}
+                onDismissWorkspace={() => {}}
+                onToggleExpandedBar={() =>
+                  barState.update((s) => (s === "expanded" ? "collapsed" : "expanded"))
+                }
+              />
+            </View>
 
-          <View class="w-[12px]" />
+            <View class="w-[12px]" />
 
-          <View
-            class="w-[64px] h-full"
-            style={{
-              backgroundColor: scheme().surfaceContainerLow,
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: scheme().outlineVariant,
-            }}
-          >
-            <VenireSidebarWorkspaceBubbles
-              items={SAMPLE_BUBBLES}
-              activeWorkspaceId={activeBubbleId}
-              itemSelectionProgress={itemSelectionProgress}
-              barState={barState}
-              barExpandProgress={barExpandProgress}
-              sidebarExpanded={() => false}
-              maxInline={3}
-              isDark={isDark}
-              onSelectWorkspace={(id) => activeBubbleId.set(id)}
-              onDismissWorkspace={() => {}}
-              onToggleExpandedBar={() =>
-                barState.update((s) => (s === "expanded" ? "collapsed" : "expanded"))
-              }
-            />
+            <View
+              class="w-[64px] h-full"
+              style={{
+                backgroundColor: scheme().surfaceContainerLow,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: scheme().outlineVariant,
+              }}
+            >
+              <VenireSidebarWorkspaceBubbles
+                items={SAMPLE_BUBBLES}
+                activeWorkspaceId={activeBubbleId}
+                itemSelectionProgress={itemSelectionProgress}
+                barState={barState}
+                barExpandProgress={barExpandProgress}
+                sidebarExpanded={() => false}
+                maxInline={3}
+                isDark={isDark}
+                onSelectWorkspace={(id) => activeBubbleId.set(id)}
+                onDismissWorkspace={() => {}}
+                onToggleExpandedBar={() =>
+                  barState.update((s) => (s === "expanded" ? "collapsed" : "expanded"))
+                }
+              />
+            </View>
           </View>
         </View>
-      </View>
 
-      {/* Desktop Anchored Popover Workspace Switcher */}
-      <VenireWorkspaceSwitcherPopover
-        workspaces={SAMPLE_WORKSPACES}
-        activeWorkspaceId={activeWorkspaceId}
-        isDark={isDark}
-        panelWidth={336}
-        anchorLeft={12}
-        anchorTop={300}
-        showScrim={true}
-        enterProgress={popoverEnter}
-        onSelectWorkspace={(id) => activeWorkspaceId.set(id)}
-        onManageWorkspaces={() => {}}
-        onToggleFullscreen={() => {}}
-        onDismiss={() => {}}
-      />
+        {/* Desktop Anchored Popover Workspace Switcher */}
+        <VenireWorkspaceSwitcherPopover
+          workspaces={SAMPLE_WORKSPACES}
+          activeWorkspaceId={activeWorkspaceId}
+          isDark={isDark}
+          panelWidth={336}
+          anchorLeft={12}
+          anchorTop={300}
+          showScrim={true}
+          enterProgress={popoverEnter}
+          onSelectWorkspace={(id) => activeWorkspaceId.set(id)}
+          onManageWorkspaces={() => {}}
+          onToggleFullscreen={() => {}}
+          onDismiss={() => {}}
+        />
 
-      {/* Native Button stepper in bottom-right corner (opacity 0.01 for AppKit hit-test without visual artifacts) */}
-      <View class="absolute right-0 bottom-0" style={{ opacity: 0.01 }}>
-        <Button onPress={() => stateIdx.update((i) => (i + 1) % STATES.length)}>
-          NEXT_STATE
-        </Button>
+        {/* Native Button stepper in bottom-right corner (opacity 0.01 for AppKit hit-test without visual artifacts) */}
+        <View class="absolute right-0 bottom-0" style={{ opacity: 0.01 }}>
+          <Button onPress={() => stateIdx.update((i) => (i + 1) % STATES.length)}>
+            NEXT_STATE
+          </Button>
+        </View>
       </View>
-    </View>
+    </VenireExpressiveThemeProvider>
   );
 }
 

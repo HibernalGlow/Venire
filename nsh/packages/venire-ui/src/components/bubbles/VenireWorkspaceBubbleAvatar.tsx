@@ -10,10 +10,15 @@
  */
 
 import { Canvas, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
-  getEnergyBubbleScheme,
+  getBubbleScheme,
+  hexWithAlpha,
   lerpHex,
   resolveBubbleInitials,
+  resolveNovelProgressRing,
+  type BubbleThemeMode,
+  type VenireEnergyBubbleScheme,
   type WorkspaceBubbleItem,
 } from "./types";
 
@@ -24,6 +29,8 @@ export interface VenireWorkspaceBubbleAvatarProps {
   /** Optional 0..1 interpolation for deterministic motion keyframe capture. */
   readonly selectionProgress?: () => number;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => BubbleThemeMode;
+  readonly scheme?: () => VenireEnergyBubbleScheme;
 }
 
 function traceAsymmetricRoundRect(
@@ -106,7 +113,13 @@ function drawSearchGlyph(cx: any, centerX: number, centerY: number, iconSize: nu
 
 export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarProps) {
   const { item, size } = props;
+  const expressive = useVenireExpressiveTheme();
   const opacity = item.dormant ? 0.58 : 1.0;
+
+  const resolveScheme = (): VenireEnergyBubbleScheme =>
+    props.scheme
+      ? props.scheme()
+      : getBubbleScheme(props.isDark(), props.themeMode?.() ?? "energy", expressive().colors);
 
   return (
     <View
@@ -122,7 +135,7 @@ export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarPr
           const w = sz.width;
           const h = sz.height;
           const s = Math.min(w, h);
-          const scheme = getEnergyBubbleScheme(props.isDark());
+          const scheme = resolveScheme();
           const selT = props.selectionProgress
             ? Math.max(0, Math.min(1, props.selectionProgress()))
             : props.selected()
@@ -188,36 +201,34 @@ export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarPr
           cx.stroke();
 
           // 3. Novel / Manga progress ring (2.5px stroke, track + arc from -pi/2)
-          if (isNovel && (item.progress ?? 0) > 0) {
-            const p = Math.max(0, Math.min(1, item.progress ?? 0));
-            const ringInset = 1.25;
+          // Matches Flutter `_NovelProgressRingPainter`: draw rounded-rect track
+          // for all novel/manga items, and draw arc only when `progress > 0.005`.
+          if (isNovel) {
+            const ring = resolveNovelProgressRing(item.progress, s);
             cx.save();
-            // Track
             traceAsymmetricRoundRect(
               cx,
-              ringInset,
-              ringInset,
-              w - ringInset * 2,
-              h - ringInset * 2,
+              ring.inset,
+              ring.inset,
+              w - ring.inset * 2,
+              h - ring.inset * 2,
               10,
               10,
               10,
               10,
             );
-            cx.strokeStyle = scheme.isDark
-              ? "rgba(138, 174, 255, 0.22)"
-              : "rgba(43, 107, 230, 0.22)";
-            cx.lineWidth = 2.5;
+            cx.strokeStyle = hexWithAlpha(scheme.tertiary, 0.22);
+            cx.lineWidth = ring.strokeWidth;
             cx.stroke();
 
-            // Progress arc
-            const arcR = s / 2 - ringInset;
-            cx.beginPath();
-            cx.arc(w / 2, h / 2, arcR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
-            cx.strokeStyle = scheme.tertiary;
-            cx.lineWidth = 2.5;
-            cx.lineCap = "round";
-            cx.stroke();
+            if (ring.showArc) {
+              cx.beginPath();
+              cx.arc(w / 2, h / 2, ring.radius, ring.startAngle, ring.endAngle);
+              cx.strokeStyle = scheme.tertiary;
+              cx.lineWidth = ring.strokeWidth;
+              cx.lineCap = "round";
+              cx.stroke();
+            }
             cx.restore();
           }
 

@@ -1,7 +1,7 @@
 /**
- * Shared data contracts, EnergyUI calibrated palette tokens, tonal color blending,
- * and critically damped spring motion curves for `Venire` workspace bubbles and
- * desktop anchored workspace switcher popover.
+ * Shared data contracts, EnergyUI calibrated palette tokens, semantic expressive
+ * theme adapter, tonal color blending, and critically damped spring motion curves
+ * for `Venire` workspace bubbles and desktop anchored workspace switcher popover.
  *
  * Ported 1:1 from:
  * - `flutter/packages/venire_workspace_bubbles/lib/src/bubble_models.dart`
@@ -27,6 +27,15 @@ export type SpecialPanelKind =
 
 export type BubbleBarVisualState = "collapsed" | "expanded";
 
+export type BubbleThemeMode = "energy" | "calm_m3e";
+
+export type BubbleCornerBadgeTone = "primary" | "secondary" | "tertiary";
+
+export interface BubbleCornerBadgeSpec {
+  readonly text: string;
+  readonly tone: BubbleCornerBadgeTone;
+}
+
 export interface WorkspaceBubbleItem {
   readonly workspaceId: string;
   readonly displayTitle: string;
@@ -50,6 +59,35 @@ export interface VenireSwitcherWorkspaceItem {
   readonly accentColor: string;
   readonly badgeText?: string;
   readonly pinned?: boolean;
+}
+
+/**
+ * Minimal semantic color-role subset accepted from `VenireExpressiveThemeProvider`
+ * (`VenireResolvedColors`) without importing hardcoded theme hexes into `bubbles/`.
+ */
+export interface BubbleExpressiveColorRoles {
+  readonly primary: string;
+  readonly onPrimary: string;
+  readonly primaryContainer: string;
+  readonly onPrimaryContainer: string;
+  readonly secondary: string;
+  readonly onSecondary: string;
+  readonly secondaryContainer: string;
+  readonly onSecondaryContainer: string;
+  readonly tertiary: string;
+  readonly onTertiary: string;
+  readonly tertiaryContainer: string;
+  readonly onTertiaryContainer: string;
+  readonly surface: string;
+  readonly surfaceContainerLowest: string;
+  readonly surfaceContainerLow: string;
+  readonly surfaceContainer: string;
+  readonly surfaceContainerHigh: string;
+  readonly surfaceContainerHighest: string;
+  readonly onSurface: string;
+  readonly onSurfaceVariant: string;
+  readonly outline: string;
+  readonly outlineVariant: string;
 }
 
 export interface VenireEnergyBubbleScheme {
@@ -141,68 +179,57 @@ export function getEnergyBubbleScheme(isDark: boolean): VenireEnergyBubbleScheme
   return isDark ? VENIRE_ENERGY_BUBBLE_SCHEME_DARK : VENIRE_ENERGY_BUBBLE_SCHEME_LIGHT;
 }
 
-export const VENIRE_CALM_BUBBLE_SCHEME_DARK: VenireEnergyBubbleScheme = {
-  isDark: true,
-  primary: "#ACD28B",
-  onPrimary: "#1B3704",
-  primaryContainer: "#314E19",
-  onPrimaryContainer: "#C9EEA7",
-  secondary: "#C1CEB1",
-  onSecondary: "#2A3420",
-  secondaryContainer: "#414B35",
-  onSecondaryContainer: "#DDEAC9",
-  tertiary: "#A0CFD0",
-  onTertiary: "#003738",
-  tertiaryContainer: "#1E4E4F",
-  onTertiaryContainer: "#BCEBEC",
-  surface: "#11140E",
-  surfaceContainerLowest: "#0C0F0A",
-  surfaceContainerLow: "#1A1D16",
-  surfaceContainer: "#1E211A",
-  surfaceContainerHigh: "#282B24",
-  surfaceContainerHighest: "#33362E",
-  onSurface: "#E2E3D8",
-  onSurfaceVariant: "#C4C8BA",
-  outline: "#8E9285",
-  outlineVariant: "#44483E",
-  m3eTonalBg: "#414B35",
-  m3eTonalFg: "#DDEAC9",
-};
+/**
+ * Builds a bubble color scheme purely from semantic M3E color roles provided by
+ * `VenireExpressiveThemeProvider` (`useVenireExpressiveTheme().colors`).
+ * Eliminates all hardcoded olive/green hex literals from `bubbles/`.
+ */
+export function createBubbleSchemeFromExpressiveColors(
+  colors: BubbleExpressiveColorRoles,
+  isDark: boolean,
+): VenireEnergyBubbleScheme {
+  return {
+    isDark,
+    primary: colors.primary,
+    onPrimary: colors.onPrimary,
+    primaryContainer: colors.primaryContainer,
+    onPrimaryContainer: colors.onPrimaryContainer,
+    secondary: colors.secondary,
+    onSecondary: colors.onSecondary,
+    secondaryContainer: colors.secondaryContainer,
+    onSecondaryContainer: colors.onSecondaryContainer,
+    tertiary: colors.tertiary,
+    onTertiary: colors.onTertiary,
+    tertiaryContainer: colors.tertiaryContainer,
+    onTertiaryContainer: colors.onTertiaryContainer,
+    surface: colors.surface,
+    surfaceContainerLowest: colors.surfaceContainerLowest,
+    surfaceContainerLow: colors.surfaceContainerLow,
+    surfaceContainer: colors.surfaceContainer,
+    surfaceContainerHigh: colors.surfaceContainerHigh,
+    surfaceContainerHighest: colors.surfaceContainerHighest,
+    onSurface: colors.onSurface,
+    onSurfaceVariant: colors.onSurfaceVariant,
+    outline: colors.outline,
+    outlineVariant: colors.outlineVariant,
+    m3eTonalBg: colors.secondaryContainer,
+    m3eTonalFg: colors.onSecondaryContainer,
+  };
+}
 
-export const VENIRE_CALM_BUBBLE_SCHEME_LIGHT: VenireEnergyBubbleScheme = {
-  isDark: false,
-  primary: "#47672E",
-  onPrimary: "#FFFFFF",
-  primaryContainer: "#C9EEA7",
-  onPrimaryContainer: "#0C2000",
-  secondary: "#58624B",
-  onSecondary: "#FFFFFF",
-  secondaryContainer: "#DDEAC9",
-  onSecondaryContainer: "#161E0C",
-  tertiary: "#386667",
-  onTertiary: "#FFFFFF",
-  tertiaryContainer: "#BCEBEC",
-  onTertiaryContainer: "#002021",
-  surface: "#F9FAEF",
-  surfaceContainerLowest: "#FFFFFF",
-  surfaceContainerLow: "#F3F5EA",
-  surfaceContainer: "#EDEFE4",
-  surfaceContainerHigh: "#E7E9DE",
-  surfaceContainerHighest: "#E1E3D8",
-  onSurface: "#191D16",
-  onSurfaceVariant: "#44483E",
-  outline: "#74786D",
-  outlineVariant: "#C4C8BA",
-  m3eTonalBg: "#DDEAC9",
-  m3eTonalFg: "#161E0C",
-};
-
+/**
+ * Resolves the active bubble color scheme:
+ * - When `expressiveColors` is supplied and `themeMode === "calm_m3e"`, derives
+ *   100% from `VenireExpressiveThemeProvider` semantic roles.
+ * - Otherwise falls back to the neutral EnergyUI palette.
+ */
 export function getBubbleScheme(
   isDark: boolean,
-  themeMode: "energy" | "calm_m3e" = "energy",
+  themeMode: BubbleThemeMode = "energy",
+  expressiveColors?: BubbleExpressiveColorRoles,
 ): VenireEnergyBubbleScheme {
-  if (themeMode === "calm_m3e") {
-    return isDark ? VENIRE_CALM_BUBBLE_SCHEME_DARK : VENIRE_CALM_BUBBLE_SCHEME_LIGHT;
+  if (themeMode === "calm_m3e" && expressiveColors) {
+    return createBubbleSchemeFromExpressiveColors(expressiveColors, isDark);
   }
   return getEnergyBubbleScheme(isDark);
 }
@@ -256,10 +283,79 @@ export function resolveBubbleSubtitle(item: WorkspaceBubbleItem): string {
   return base;
 }
 
-/** Exact 2-char uppercase initials for artist bubble avatars. */
+/**
+ * Exact 1:1 port of corner badge resolution in Flutter `WorkspaceBubbleTile`
+ * (`workspace_bubble_avatar.dart`).
+ */
+export function resolveBubbleCornerBadge(
+  item: WorkspaceBubbleItem,
+  instanceOrdinal?: number,
+): BubbleCornerBadgeSpec | null {
+  if (instanceOrdinal != null) {
+    return { text: `${instanceOrdinal}`, tone: "secondary" };
+  }
+  if (item.kind === "novel" || item.kind === "manga") {
+    const pct = Math.max(0, Math.min(100, Math.floor((item.progress ?? 0) * 100)));
+    return { text: `${pct}%`, tone: "tertiary" };
+  }
+  if (item.kind === "novelSeries") {
+    return {
+      text: (item.chapterCount ?? 0) > 0 ? `${item.chapterCount}章` : "系",
+      tone: "primary",
+    };
+  }
+  if (item.kind === "specialPanel") {
+    return { text: "特", tone: "secondary" };
+  }
+  if ((item.itemCount ?? 0) > 0) {
+    return { text: `${item.itemCount}`, tone: "tertiary" };
+  }
+  return null;
+}
+
+/**
+ * Exact 1:1 port of `_NovelProgressRingPainter` geometry & threshold
+ * (`workspace_bubble_avatar.dart`).
+ */
+export interface NovelProgressRingGeometry {
+  readonly progress: number;
+  readonly showTrack: boolean;
+  readonly showArc: boolean;
+  readonly strokeWidth: number;
+  readonly inset: number;
+  readonly radius: number;
+  readonly startAngle: number;
+  readonly sweepAngle: number;
+  readonly endAngle: number;
+}
+
+export function resolveNovelProgressRing(
+  rawProgress: number | undefined,
+  size: number,
+): NovelProgressRingGeometry {
+  const safe = Number.isFinite(rawProgress) ? (rawProgress as number) : 0;
+  const progress = Math.max(0, Math.min(1, safe));
+  const strokeWidth = 2.5;
+  const inset = strokeWidth / 2;
+  const startAngle = -Math.PI / 2;
+  const sweepAngle = Math.PI * 2 * progress;
+  return {
+    progress,
+    showTrack: true,
+    showArc: progress > 0.005,
+    strokeWidth,
+    inset,
+    radius: Math.max(0, size / 2 - inset),
+    startAngle,
+    sweepAngle,
+    endAngle: startAngle + sweepAngle,
+  };
+}
+
+/** Exact 2-char uppercase initials for artist bubble avatars (fallback `'P'` matching Flutter). */
 export function resolveBubbleInitials(title: string): string {
   const trimmed = title.trim();
-  if (!trimmed) return "?";
+  if (!trimmed) return "P";
   const chars = Array.from(trimmed);
   return chars.slice(0, 2).join("").toUpperCase();
 }
@@ -397,4 +493,105 @@ export function venireEaseOutCubic(t: number): number {
   if (t <= 0) return 0;
   if (t >= 1) return 1;
   return 1 - Math.pow(1 - t, 3);
+}
+
+// ---------------------------------------------------------------------------
+// Interactive surface state-layer & single-border contract (NSH-11 R29)
+// ---------------------------------------------------------------------------
+
+export type VenireSurfaceInteractionState =
+  | "rest"
+  | "hover"
+  | "focus"
+  | "press"
+  | "disabled";
+
+export interface VenireInteractiveSurfaceStateInput {
+  readonly selected?: boolean;
+  readonly hovered?: boolean;
+  readonly focused?: boolean;
+  readonly pressed?: boolean;
+  readonly disabled?: boolean;
+  /** Optional explicit override (takes precedence over boolean flags). */
+  readonly state?: VenireSurfaceInteractionState;
+  readonly radius?: number;
+  readonly pressedRadius?: number;
+  readonly compactHitTarget?: boolean;
+  readonly scheme: VenireEnergyBubbleScheme;
+}
+
+export interface VenireSurfaceStateLayerSpec {
+  readonly state: VenireSurfaceInteractionState;
+  readonly interactive: boolean;
+  readonly stateLayerAlpha: number;
+  readonly contentOpacity: number;
+  readonly borderWidth: number;
+  readonly borderAlpha: number;
+  readonly borderColor: string;
+  readonly radius: number;
+  readonly hitTargetMinPx: number;
+}
+
+/** Canonical single-layer border alpha for selected `VenireInteractiveSurface` (never double-stacked 0.5775). */
+export const VENIRE_SURFACE_SELECTED_BORDER_ALPHA = 0.35;
+
+/**
+ * Pure state-layer resolver aligning NSH interactive surfaces with Flutter
+ * `VenireInteractiveSurface` (single-layer border, radius morph, M3 state layers,
+ * and minimum touch/compact hit targets).
+ */
+export function resolveVenireInteractiveSurfaceState(
+  input: VenireInteractiveSurfaceStateInput,
+): VenireSurfaceStateLayerSpec {
+  const state: VenireSurfaceInteractionState = input.state
+    ? input.state
+    : input.disabled
+      ? "disabled"
+      : input.pressed
+        ? "press"
+        : input.focused
+          ? "focus"
+          : input.hovered
+            ? "hover"
+            : "rest";
+
+  const restRadius = input.radius ?? 16;
+  const pressedRadius = input.pressedRadius ?? 12;
+  const interactive = state !== "disabled";
+
+  const stateLayerAlpha =
+    state === "press"
+      ? 0.12
+      : state === "focus"
+        ? 0.12
+        : state === "hover"
+          ? 0.08
+          : 0;
+
+  const contentOpacity = state === "disabled" ? 0.38 : 1;
+  const isSelected = Boolean(input.selected);
+  const borderAlpha = isSelected
+    ? state === "disabled"
+      ? VENIRE_SURFACE_SELECTED_BORDER_ALPHA * 0.38
+      : VENIRE_SURFACE_SELECTED_BORDER_ALPHA
+    : state === "focus"
+      ? 0.55
+      : 0;
+
+  const borderColor =
+    borderAlpha > 0
+      ? hexWithAlpha(input.scheme.primary, borderAlpha)
+      : "transparent";
+
+  return {
+    state,
+    interactive,
+    stateLayerAlpha,
+    contentOpacity,
+    borderWidth: 1,
+    borderAlpha,
+    borderColor,
+    radius: state === "press" ? pressedRadius : restRadius,
+    hitTargetMinPx: input.compactHitTarget ? 24 : 44,
+  };
 }

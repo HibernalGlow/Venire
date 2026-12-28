@@ -13,12 +13,15 @@
 
 import { Canvas, Text, View } from "nsh";
 import { Popover } from "nsh/base";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceEmblem } from "../sidebar/VenireWorkspaceEmblem";
 import {
-  getEnergyBubbleScheme,
+  getBubbleScheme,
   hexWithAlpha,
   resolveWorkspaceTonalColors,
+  type BubbleThemeMode,
+  type VenireEnergyBubbleScheme,
   type VenireSwitcherWorkspaceItem,
 } from "./types";
 
@@ -27,6 +30,8 @@ export interface VenireWorkspaceSwitcherPopoverProps {
   readonly activeWorkspaceId: () => string;
   readonly focusedWorkspaceId?: () => string;
   readonly isDark: () => boolean;
+  readonly themeMode?: () => BubbleThemeMode;
+  readonly scheme?: () => VenireEnergyBubbleScheme;
   readonly menuTitle?: string;
   readonly manageLabel?: string;
   readonly currentBadgeLabel?: string;
@@ -35,6 +40,10 @@ export interface VenireWorkspaceSwitcherPopoverProps {
   readonly onManageWorkspaces?: () => void;
   readonly onToggleFullscreen?: () => void;
   readonly onDismiss?: () => void;
+  /** Optional cancel callback for Escape / Android Predictive Back. */
+  readonly onCancel?: () => void;
+  /** Optional back-press interceptor; return `true` when consumed. */
+  readonly onBackPress?: () => boolean;
 
   /** Interactive NSH `<Popover>` mode: trigger element that toggles the popover. */
   readonly trigger?: unknown;
@@ -128,6 +137,12 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
   const currentBadgeLabel = props.currentBadgeLabel ?? "当前";
   const showManageAction = props.showManageAction ?? true;
   const count = props.workspaces.length;
+  const expressive = useVenireExpressiveTheme();
+
+  const scheme = (): VenireEnergyBubbleScheme =>
+    props.scheme
+      ? props.scheme()
+      : getBubbleScheme(props.isDark(), props.themeMode?.() ?? "energy", expressive().colors);
 
   return (
     <View
@@ -135,12 +150,9 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
       style={{
         width: props.panelWidth ?? 336,
         borderRadius: 26,
-        backgroundColor: getEnergyBubbleScheme(props.isDark()).surfaceContainerLow,
+        backgroundColor: scheme().surfaceContainerLow,
         borderWidth: 1,
-        borderColor: hexWithAlpha(
-          getEnergyBubbleScheme(props.isDark()).outlineVariant,
-          0.42,
-        ),
+        borderColor: hexWithAlpha(scheme().outlineVariant, 0.42),
       }}
     >
       {/* Header: 63px inner height (+1px top border +2px list pt = y=366 exact match) */}
@@ -148,20 +160,20 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
         <View class="flex-row items-center flex-1 min-w-0">
           <Text
             class="text-[14px] leading-[20px] font-semibold truncate"
-            style={{ color: getEnergyBubbleScheme(props.isDark()).onSurface }}
+            style={{ color: scheme().onSurface }}
           >
             {menuTitle}
           </Text>
           <View
             class="ml-[6px] px-[6px] py-[1.5px] rounded-full"
             style={{
-              backgroundColor: getEnergyBubbleScheme(props.isDark()).secondaryContainer,
+              backgroundColor: scheme().secondaryContainer,
             }}
           >
             <Text
-              class="text-[10px] leading-[13px] font-semibold"
+              class="text-[10px] leading-[13px] font-semibold truncate"
               style={{
-                color: getEnergyBubbleScheme(props.isDark()).onSecondaryContainer,
+                color: scheme().onSecondaryContainer,
               }}
             >
               {`${count}`}
@@ -172,15 +184,16 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
         {/* M3EIconButton xs tonal round */}
         <View
           role="button"
+          accessibilityLabel="切换全屏工作区"
           onPress={() => props.onToggleFullscreen?.()}
           class="w-[32px] h-[32px] rounded-full items-center justify-center"
           style={{
-            backgroundColor: getEnergyBubbleScheme(props.isDark()).m3eTonalBg,
+            backgroundColor: scheme().m3eTonalBg,
           }}
         >
           <FullscreenGlyph
             size={15}
-            color={() => getEnergyBubbleScheme(props.isDark()).m3eTonalFg}
+            color={() => scheme().m3eTonalFg}
           />
         </View>
       </View>
@@ -196,7 +209,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
           const tonal = () =>
             resolveWorkspaceTonalColors(
               ws.accentColor,
-              getEnergyBubbleScheme(props.isDark()),
+              scheme(),
               isCurrent(),
               isFocused(),
             );
@@ -207,6 +220,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
           return (
             <View
               role="button"
+              accessibilityLabel={`切换到工作空间 ${ws.name}`}
               onPress={() => props.onSelectWorkspace(ws.id)}
               class="flex-row items-center px-[10px]"
               style={{
@@ -232,7 +246,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
                   class={`text-[14px] leading-[17px] truncate ${
                     isCurrent() ? "font-semibold" : "font-medium"
                   }`}
-                  style={{ color: getEnergyBubbleScheme(props.isDark()).onSurface }}
+                  style={{ color: scheme().onSurface }}
                 >
                   {displayTitle}
                 </Text>
@@ -240,7 +254,7 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
                   <Text
                     class="text-[12px] leading-[16px] mt-[2px] truncate"
                     style={{
-                      color: getEnergyBubbleScheme(props.isDark()).onSurfaceVariant,
+                      color: scheme().onSurfaceVariant,
                     }}
                   >
                     {ws.subtitle}
@@ -250,13 +264,13 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
 
               {badge ? (
                 <View
-                  class="ml-[6px] px-[7px] py-[2px] rounded-full"
+                  class="ml-[6px] shrink-0 max-w-[72px] px-[7px] py-[2px] rounded-full overflow-hidden"
                   style={{
                     backgroundColor: tonal().badgeFill,
                   }}
                 >
                   <Text
-                    class="text-[11px] leading-[14px] font-semibold"
+                    class="text-[11px] leading-[14px] font-semibold truncate"
                     style={{
                       color: tonal().badgeForeground,
                     }}
@@ -275,21 +289,22 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
         <View class="pl-[8px] pr-[8px] pb-[10px]">
           <View
             role="button"
+            accessibilityLabel={manageLabel}
             onPress={() => props.onManageWorkspaces?.()}
             class="w-full h-[41px] rounded-full flex-row items-center justify-center gap-[8px]"
             style={{
-              backgroundColor: getEnergyBubbleScheme(props.isDark()).m3eTonalBg,
+              backgroundColor: scheme().m3eTonalBg,
             }}
           >
             <VenireGlyph
               name="sliders"
               size={15}
-              color={() => getEnergyBubbleScheme(props.isDark()).m3eTonalFg}
+              color={() => scheme().m3eTonalFg}
             />
             <Text
-              class="text-[13px] leading-[18px] font-medium"
+              class="text-[13px] leading-[18px] font-medium truncate"
               style={{
-                color: getEnergyBubbleScheme(props.isDark()).m3eTonalFg,
+                color: scheme().m3eTonalFg,
               }}
             >
               {manageLabel}
@@ -304,12 +319,21 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
 export function VenireWorkspaceSwitcherPopover(
   props: VenireWorkspaceSwitcherPopoverProps,
 ) {
+  const emitDismiss = () => {
+    if (props.onBackPress?.()) return;
+    props.onDismiss?.();
+    props.onCancel?.();
+  };
+
   // Mode 1: Native NSH Anchored Popover with trigger
   if (props.trigger) {
     return (
       <Popover
         open={props.open ? props.open() : undefined}
-        onOpenChange={(ev) => props.onOpenChange?.(ev.open)}
+        onOpenChange={(ev) => {
+          props.onOpenChange?.(ev.open);
+          if (!ev.open) emitDismiss();
+        }}
         placement="bottom"
         align="start"
         offset={8}
@@ -353,7 +377,8 @@ export function VenireWorkspaceSwitcherPopover(
       {props.showScrim ? (
         <View
           role="button"
-          onPress={() => props.onDismiss?.()}
+          accessibilityLabel="关闭工作区切换面板"
+          onPress={emitDismiss}
           class="absolute inset-0"
           style={{
             backgroundColor: `rgba(0, 0, 0, ${(0.24 * enter()).toFixed(4)})`,
