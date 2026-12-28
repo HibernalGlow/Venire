@@ -161,3 +161,11 @@ workflow_history:
 - `nsh/workbench/MeShowcase.test.tsx`（172 行）：新增 `390×844` / `safeArea: { top: 47, bottom: 34, left: 0, right: 0 }` 视口与空态断言。
 - 验证：3 文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit` → **`ZERO_R39_TSC_ERRORS`**。
 - 详单：`nsh/migration/handoffs/20261228-1730_group-e-to-coordinator_v28-impl-nsh9-me-safearea-r39.md`。
+
+## V28-IMPL-NSH9-ME-EMPTY-R40 未登录/无收藏/无历史三态空卡片强化（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/workbench/pages/PtiloMePage.tsx`（1,587 行）：`me_downloads_empty_hint` 升级为 `nsh-m3` `Card`；新增 `me_signed_out_empty_card` 未登录引导卡片（`Card` + `filled` `Button` `me_signed_out_login_btn`），`accessibilityLabel` 共 **12** 处。
+- `nsh/workbench/pages/PtiloLibraryPage.tsx`（1,774 行）：强化 `lib-bookmarks-empty-card` 引导副文案；强化 `lib-history-empty-card`（`HISTORY` 图标 + 主副文案 + 筛选态 `lib-history-empty-reset-btn`「查看全部时间」），`accessibilityLabel` 共 **18** 处。
+- `nsh/workbench/MeShowcase.test.tsx`（176 行）：在 `390×844` / `safeAreaBottom=34` 用例中补齐未登录 + 空态共存断言。
+- 验证：3 文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit` → **`ZERO_R40_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1735_group-e-to-coordinator_v28-impl-nsh9-me-empty-r40.md`。
