@@ -1,0 +1,177 @@
+/**
+ * Backend authentication state resolution & Android path initialization helpers,
+ * extracted from `ptiloBackend.ts` (`V28-BIG-NSH40-LINECOUNT-R32`).
+ */
+
+import { PtiloBackend } from "venire-ptilo-native";
+
+export interface BackendStatusInfo {
+  readonly ok: boolean;
+  readonly available: boolean;
+  readonly libPath?: string;
+  readonly error?: string;
+}
+
+export interface AuthAccountSummary {
+  readonly userId: number;
+  readonly userName: string;
+  readonly userAccount: string;
+  readonly avatarUrl?: string;
+  readonly isPremium?: boolean;
+}
+
+export interface AuthStatusResult {
+  readonly authenticated: boolean;
+  readonly activeAccount: AuthAccountSummary | null;
+  readonly totalAccounts: number;
+}
+
+export type BackendAuthStateKind =
+  | "uninitialized"
+  | "not_logged_in"
+  | "expired"
+  | "ready";
+
+export interface BackendAuthState {
+  readonly kind: BackendAuthStateKind;
+  readonly reason: string;
+  readonly activeAccount: AuthAccountSummary | null;
+  readonly totalAccounts: number;
+  readonly libPath?: string;
+}
+
+export interface ResolveBackendAuthStateInput {
+  readonly backendStatus: Pick<BackendStatusInfo, "ok" | "available" | "libPath" | "error">;
+  readonly authStatus?: (Partial<AuthStatusResult> & {
+    readonly expired?: boolean;
+    readonly sessionExpired?: boolean;
+    readonly error?: string | null;
+    readonly errorCode?: string | null;
+  }) | null;
+  readonly authError?: unknown;
+}
+
+export interface AndroidPathInitResult {
+  readonly ok: boolean;
+  readonly applied?: boolean;
+  readonly platform?: string;
+  readonly filesDir?: string;
+  readonly freyaHome?: string;
+  readonly fallbackDbPath?: string;
+  readonly hasStoragePermission?: boolean;
+  readonly freyaInitSpec?: string;
+  readonly error?: string;
+}
+
+const SESSION_EXPIRED_PATTERN =
+  /(expired|session_expired|token_expired|invalid_grant|invalid_token|unauthorized|\b401\b|已过期|已失效)/i;
+
+export function resolveBackendAuthState(
+  input: ResolveBackendAuthStateInput,
+): BackendAuthState {
+  const { backendStatus, authStatus, authError } = input;
+  const activeAccount = authStatus?.activeAccount ?? null;
+  const totalAccounts =
+    typeof authStatus?.totalAccounts === "number" ? authStatus.totalAccounts : 0;
+
+  if (!backendStatus.ok || !backendStatus.available) {
+    return {
+      kind: "uninitialized",
+      reason: backendStatus.error?.trim() || "Rust backend is not initialized or unavailable",
+      activeAccount: null,
+      totalAccounts: 0,
+      libPath: backendStatus.libPath,
+    };
+  }
+
+  const errorText = [
+    authStatus?.errorCode,
+    authStatus?.error,
+    authError instanceof Error ? authError.message : authError ? String(authError) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const explicitlyExpired =
+    authStatus?.expired === true || authStatus?.sessionExpired === true;
+  const errorIndicatesExpiry =
+    errorText.length > 0 && SESSION_EXPIRED_PATTERN.test(errorText);
+  const accountLostAuth = totalAccounts > 0 && authStatus?.authenticated === false;
+
+  if (explicitlyExpired || errorIndicatesExpiry || accountLostAuth) {
+    return {
+      kind: "expired",
+      reason: errorText || "Saved account session expired or requires re-authentication",
+      activeAccount,
+      totalAccounts,
+      libPath: backendStatus.libPath,
+    };
+  }
+
+  if (authStatus?.authenticated === true) {
+    return {
+      kind: "ready",
+      reason: activeAccount?.userName
+        ? `Authenticated as ${activeAccount.userName}`
+        : "Authenticated",
+      activeAccount,
+      totalAccounts: Math.max(totalAccounts, activeAccount ? 1 : 0),
+      libPath: backendStatus.libPath,
+    };
+  }
+
+  return {
+    kind: "not_logged_in",
+    reason: "No active account configured",
+    activeAccount: null,
+    totalAccounts: 0,
+    libPath: backendStatus.libPath,
+  };
+}
+
+export function formatBackendAuthStateLabel(state: BackendAuthState): string {
+  switch (state.kind) {
+    case "uninitialized":
+      return "未初始化后端";
+    case "not_logged_in":
+      return "未登录";
+    case "expired":
+      return "登录态已失效";
+    case "ready":
+      return "已登录";
+  }
+}
+
+export function initAndroidBackendPaths(
+  filesDir: string,
+  sharedRoot = "",
+  hasStoragePermission = false,
+): AndroidPathInitResult {
+  const maybeInit = (PtiloBackend as unknown as {
+    initAndroidPaths?: (
+      filesDir: string,
+      sharedRoot: string,
+      hasStoragePermission: boolean,
+    ) => string;
+  }).initAndroidPaths;
+
+  if (typeof maybeInit !== "function") {
+    return {
+      ok: false,
+      applied: false,
+      error: "initAndroidPaths is unavailable on current native binding",
+    };
+  }
+
+  try {
+    return JSON.parse(
+      maybeInit(filesDir, sharedRoot, hasStoragePermission),
+    ) as AndroidPathInitResult;
+  } catch (err) {
+    return {
+      ok: false,
+      applied: false,
+      error: String(err),
+    };
+  }
+}

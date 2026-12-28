@@ -9,26 +9,8 @@ import { PtiloBackend } from "venire-ptilo-native";
 import type { PtiloOverlayArtworkData } from "../../packages/venire-ui/src/components/cards";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
 
-export interface BackendStatusInfo {
-  readonly ok: boolean;
-  readonly available: boolean;
-  readonly libPath?: string;
-  readonly error?: string;
-}
-
-export interface AuthAccountSummary {
-  readonly userId: number;
-  readonly userName: string;
-  readonly userAccount: string;
-  readonly avatarUrl?: string;
-  readonly isPremium?: boolean;
-}
-
-export interface AuthStatusResult {
-  readonly authenticated: boolean;
-  readonly activeAccount: AuthAccountSummary | null;
-  readonly totalAccounts: number;
-}
+export * from "./ptiloBackendAuth";
+import type { AuthStatusResult, BackendStatusInfo } from "./ptiloBackendAuth";
 
 export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly illustId: number;

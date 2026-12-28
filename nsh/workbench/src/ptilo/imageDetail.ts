@@ -72,9 +72,9 @@ export function createImageDetail(client: typeof native = native) {
   function install(next: PtiloArtworkDetailData, urls: readonly string[]) {
     revision++;
     slots = urls;
-    const count = next.pageCount;
+    const count = Math.max(0, next.pageCount);
     data.set(next);
-    page.set(Math.min(page(), count - 1));
+    page.set(count === 0 ? 0 : Math.max(0, Math.min(page(), count - 1)));
     pages.set(Array.from({ length: count }, (_, i): Page => {
       const url = next.pageImages?.[i];
       const load = connected && urls[i]?.trim();
@@ -97,7 +97,8 @@ export function createImageDetail(client: typeof native = native) {
     }).catch(() => {
       if (session !== generation) return;
       detail.set("failed");
-      if (!slots.length) install(data()!, work.pageUrls);
+      const current = data();
+      if (!slots.length && current) install(current, work.pageUrls);
     });
   }
 
@@ -157,17 +158,32 @@ export function createImageDetail(client: typeof native = native) {
   }
 
   function retryImage(index: number) {
-    if (!pages()[index]) return;
+    if (!Number.isInteger(index) || index < 0 || !pages()[index]) return;
     if (!slots[index]) return loadDetail();
     update(index, {state: "idle"});
-    queue.unshift(index);
+    queue = [index, ...queue.filter((item) => item !== index)];
     pump();
+  }
+
+  function retrySession() {
+    actionError.set("");
+    if (detail() === "failed" || detail() === "idle") loadDetail();
+    if (comments() === "failed") loadComments();
+  }
+
+  function retryComments() {
+    actionError.set("");
+    loadComments();
   }
 
   return {
     art, data, page, tags, reader, detail, comments, actionError,
-    open, close, select, loadDetail, loadComments, retryImage,
+    open, close, select, loadDetail, loadComments, retryImage, retrySession, retryComments,
     image: (index: number) => pages()[index]?.url,
     failed: (index: number) => detail() !== "pending" && pages()[index]?.state === "failed",
+    sessionError: () => actionError() || (detail() === "failed" ? "详情加载失败" : null),
+    isCommentsLoading: () => comments() === "pending",
+    commentsError: () => (comments() === "failed" ? "评论加载失败" : null),
+    coverLoadError: () => detail() !== "pending" && pages()[page()]?.state === "failed",
   };
 }

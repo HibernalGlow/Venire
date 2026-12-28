@@ -13,13 +13,11 @@
  */
 
 import { signal } from "nsh";
-import type { VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import type { VenireMobileDockDestination } from "../../packages/venire-ui/src/components/mobile";
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import type { VenireSidebarWorkspaceSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebarWorkspaceHeader";
 import type { VenireSwitcherWorkspaceItem } from "../../packages/venire-ui/src/components/bubbles";
 import type { VenireSegmentOption } from "../../packages/venire-ui/src/components/chrome";
-import type { EnergyFamilyName } from "../../packages/venire-ui/src/components/sidebar/VenireSidebarNavItem";
 import {
   FREYA_PTILO_DEFAULTS,
   type DetailModuleId,
@@ -30,7 +28,6 @@ import {
   fetchSetting,
   fetchWorkspaces,
   fetchWorkspaceSession,
-  normalizeWorkspaceRecord,
   saveSetting,
   saveWorkspaceSession,
   switchWorkspace,
@@ -38,42 +35,54 @@ import {
   type WorkspaceRegistryPayload,
   type WorkspaceSessionSnapshot,
 } from "./ptiloBackend";
+import {
+  DEFAULT_VENIRE_SHAPE_CONFIG,
+  createVenireShapeConfigFromKeyValues,
+  type VenireShapeConfig,
+} from "../../packages/venire-ui/src/components/expressive";
+import {
+  PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
+  PTILO_WATERFALL_MIN_WIDTH_MAX,
+  PTILO_WATERFALL_MIN_WIDTH_MIN,
+  normalizePtiloFeedLayoutMode,
+  resolvePtiloGridSpacing,
+  type PtiloCardAspectMode,
+  type PtiloCardInfoStyle,
+  type PtiloFeedLayoutMode,
+} from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import {
+  DEFAULT_HIDDEN_TAB_IDS,
+  OFFLINE_FALLBACK_WORKSPACES,
+  TAB_BY_ID,
+  TAB_CATALOG,
+  THEME_PRESET_SEEDS,
+  clampInt,
+  decodeJsonObject,
+  decodeStringList,
+  flattenKv,
+  normalizeHexSeed,
+  parseBubblePlacement,
+  parseCardAspectMode,
+  parseCardInfoStyle,
+  parseCustomizersImportPayload,
+  parseFeedLayoutMode,
+  parseTopBarZoneConfig,
+  readNested,
+  toTopBarGlyph,
+  workspaceAllowsTab,
+  writeNested,
+  type PtiloNavTabId,
+  type TopBarCustomizationConfig,
+  type TopBarHeaderItemRule,
+  type TopBarZoneConfig,
+} from "./freyaSharedStoreHelpers";
 
-export type PtiloNavTabId =
-  | "recommend"
-  | "discover"
-  | "ranking"
-  | "following"
-  | "search"
-  | "library"
-  | "keep"
-  | "watchLater"
-  | "quickReview"
-  | "stats"
-  | "me"
-  | "downloads"
-  | "settings"
-  | "browser"
-  | "wulfperl";
-
-export interface TopBarHeaderItemRule {
-  readonly id: string;
-  readonly placement: "visible" | "overflow" | "hidden";
-  readonly shaped?: boolean;
-}
-
-export interface TopBarZoneConfig {
-  readonly showSearchBox: boolean;
-  readonly mergeHeaderRows: boolean;
-  readonly tabDisplayMode: "expanded" | "compact" | "selectedOnly";
-  readonly topBarActions: readonly TopBarHeaderItemRule[];
-  readonly pageActions: readonly TopBarHeaderItemRule[];
-}
-
-export interface TopBarCustomizationConfig {
-  readonly defaultConfig: TopBarZoneConfig;
-  readonly pageOverrides: Readonly<Record<string, TopBarZoneConfig>>;
-}
+export type {
+  PtiloNavTabId,
+  TopBarHeaderItemRule,
+  TopBarZoneConfig,
+  TopBarCustomizationConfig,
+};
 
 export interface FreyaBackendAdapter {
   exportSettingsSnapshot(includeAccount?: boolean): Promise<Record<string, unknown>>;
@@ -94,212 +103,6 @@ const DEFAULT_ADAPTER: FreyaBackendAdapter = {
   fetchWorkspaceSession,
   saveWorkspaceSession,
 };
-
-type TabEnergyFamily = "blue" | "red" | "yellow" | "green" | "violet" | "cyan";
-
-interface TabCatalogEntry {
-  readonly id: PtiloNavTabId;
-  readonly label: string;
-  readonly glyph: VenireGlyphName;
-  readonly group: string;
-  readonly family: TabEnergyFamily;
-  readonly isTopBrowseTab?: boolean;
-}
-
-const TAB_CATALOG: readonly TabCatalogEntry[] = [
-  { id: "recommend", label: "推荐", glyph: "sparkle", group: "探索", family: "blue", isTopBrowseTab: true },
-  { id: "discover", label: "发现", glyph: "apps", group: "探索", family: "red", isTopBrowseTab: true },
-  { id: "ranking", label: "榜单", glyph: "leaderboard", group: "探索", family: "yellow", isTopBrowseTab: true },
-  { id: "following", label: "动态", glyph: "sparkle", group: "个人资产", family: "cyan", isTopBrowseTab: true },
-  { id: "search", label: "搜索", glyph: "search", group: "探索", family: "yellow" },
-  { id: "library", label: "收藏", glyph: "heart", group: "个人资产", family: "violet" },
-  { id: "keep", label: "留存", glyph: "bookmark", group: "个人资产", family: "green" },
-  { id: "watchLater", label: "收件", glyph: "clock", group: "个人资产", family: "yellow" },
-  { id: "quickReview", label: "回顾", glyph: "play", group: "个人资产", family: "red" },
-  { id: "stats", label: "数据", glyph: "leaderboard", group: "个人资产", family: "cyan" },
-  { id: "me", label: "我的", glyph: "person", group: "个人资产", family: "violet" },
-  { id: "downloads", label: "下载", glyph: "download", group: "工具", family: "green" },
-  { id: "settings", label: "设置", glyph: "settings", group: "工具", family: "blue" },
-  { id: "browser", label: "浏览器", glyph: "compass", group: "工具", family: "cyan" },
-  { id: "wulfperl", label: "Wulfperl", glyph: "folder", group: "个人资产", family: "green" },
-];
-
-const TAB_BY_ID: Readonly<Record<string, TabCatalogEntry>> = Object.fromEntries(
-  TAB_CATALOG.map((entry) => [entry.id, entry]),
-);
-
-const DEFAULT_HIDDEN_TAB_IDS = new Set<string>(["browser"]);
-
-const OFFLINE_FALLBACK_WORKSPACES: readonly WorkspaceDefRecord[] = [
-  normalizeWorkspaceRecord({
-    id: "ptilo",
-    name: "Pixiv",
-    icon: "PX",
-    subtitle: "Pixiv 独立空间",
-    providers: [{ providerId: "pixiv", instanceId: "pixiv", enabled: true }],
-    features: [
-      "GALLERY",
-      "DETAIL",
-      "SEARCH",
-      "TAG_EXPLORER",
-      "COLLECTION",
-      "DOWNLOAD",
-      "HISTORY",
-      "PIXIV_FOLLOWING",
-      "PIXIV_RANKING",
-      "PIXIV_NOVEL",
-    ],
-    navigation: { visibleTabNames: [], homeTabName: "RECOMMEND" },
-    preferences: {
-      defaultGalleryScope: "SINGLE",
-      defaultSearchInstanceId: "pixiv",
-      accentColorArgb: 0xff3186ff,
-    },
-    builtIn: true,
-    pinned: true,
-  }),
-];
-
-function decodeStringList(raw: unknown): string[] {
-  if (Array.isArray(raw)) {
-    return raw.filter((v) => v !== null && v !== undefined).map((v) => String(v).trim()).filter(Boolean);
-  }
-  if (typeof raw === "string") {
-    const trimmed = raw.trim();
-    if (!trimmed) return [];
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (Array.isArray(parsed)) {
-        return parsed.filter((v) => v !== null && v !== undefined).map((v) => String(v).trim()).filter(Boolean);
-      }
-    } catch {
-      return trimmed.split(",").map((s) => s.trim()).filter(Boolean);
-    }
-  }
-  return [];
-}
-
-function decodeJsonObject(raw: unknown): Record<string, unknown> | null {
-  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-    return raw as Record<string, unknown>;
-  }
-  if (typeof raw === "string" && raw.trim().startsWith("{")) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
-      }
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-function readNested(snapshot: Record<string, unknown>, dottedKey: string): unknown {
-  if (dottedKey in snapshot) return snapshot[dottedKey];
-  const parts = dottedKey.split(".");
-  let cur: unknown = snapshot;
-  for (const part of parts) {
-    if (typeof cur === "string" && cur.trimStart().startsWith("{")) {
-      cur = decodeJsonObject(cur);
-    }
-    if (cur && typeof cur === "object" && !Array.isArray(cur) && part in (cur as Record<string, unknown>)) {
-      cur = (cur as Record<string, unknown>)[part];
-    } else {
-      return undefined;
-    }
-  }
-  return cur;
-}
-
-function writeNested(snapshot: Record<string, unknown>, dottedKey: string, value: unknown): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...snapshot };
-  delete next[dottedKey];
-  const parts = dottedKey.split(".");
-  if (parts.length === 0) return next;
-  let cur: Record<string, unknown> = next;
-  for (let i = 0; i < parts.length - 1; i++) {
-    const k = parts[i];
-    const existing = cur[k];
-    const child =
-      existing && typeof existing === "object" && !Array.isArray(existing)
-        ? { ...(existing as Record<string, unknown>) }
-        : {};
-    cur[k] = child;
-    cur = child;
-  }
-  cur[parts[parts.length - 1]] = value;
-  return next;
-}
-
-function flattenKv(map: Record<string, unknown>, prefix = "", out: Record<string, string> = {}): Record<string, string> {
-  for (const [k, val] of Object.entries(map)) {
-    if (val === null || val === undefined || k === "ptiloAccount") continue;
-    const key = prefix ? `${prefix}.${k}` : k;
-    if (val && typeof val === "object" && !Array.isArray(val)) {
-      flattenKv(val as Record<string, unknown>, key, out);
-    } else if (key.includes(".")) {
-      out[key] = encodeSettingValue(val);
-    }
-  }
-  return out;
-}
-
-function workspaceAllowsTab(ws: WorkspaceDefRecord | null, tabId: string): boolean {
-  if (tabId === "wulfperl") return true;
-  if (!ws) return true;
-  const upper = tabId.toUpperCase();
-  if (ws.visibleTabNames.length > 0) {
-    return ws.visibleTabNames.some((t) => t.toUpperCase() === upper);
-  }
-  if (ws.features.length > 0) {
-    const hasFeature = (f: string) => ws.features.some((x) => x.toUpperCase() === f);
-    if (upper === "RANKING") return hasFeature("PIXIV_RANKING");
-    if (upper === "FOLLOWING") return hasFeature("PIXIV_FOLLOWING");
-    if (upper === "SEARCH") return hasFeature("SEARCH");
-    if (upper === "LIBRARY") return hasFeature("COLLECTION");
-    if (upper === "DOWNLOADS") return hasFeature("DOWNLOAD");
-  }
-  return true;
-}
-
-function parseTopBarZoneConfig(raw: unknown): TopBarZoneConfig {
-  const obj = decodeJsonObject(raw) ?? {};
-  const parseRules = (listRaw: unknown): TopBarHeaderItemRule[] => {
-    if (!Array.isArray(listRaw)) return [];
-    const seen = new Set<string>();
-    const out: TopBarHeaderItemRule[] = [];
-    for (const item of listRaw) {
-      if (!item || typeof item !== "object") continue;
-      const rec = item as Record<string, unknown>;
-      const id = String(rec.id ?? "").trim();
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      const placementRaw = String(rec.placement ?? "visible");
-      const placement =
-        placementRaw === "overflow" || placementRaw === "hidden" ? placementRaw : "visible";
-      out.push({ id, placement, shaped: Boolean(rec.shaped) });
-    }
-    return out;
-  };
-  const modeRaw = String(obj.tabDisplayMode ?? FREYA_PTILO_DEFAULTS.topBar.tabDisplayMode);
-  const tabDisplayMode =
-    modeRaw === "expanded" || modeRaw === "selectedOnly" ? modeRaw : "compact";
-  return {
-    showSearchBox:
-      typeof obj.showSearchBox === "boolean"
-        ? obj.showSearchBox
-        : FREYA_PTILO_DEFAULTS.topBar.showSearchBox,
-    mergeHeaderRows:
-      typeof obj.mergeHeaderRows === "boolean"
-        ? obj.mergeHeaderRows
-        : FREYA_PTILO_DEFAULTS.topBar.mergeHeaderRows,
-    tabDisplayMode,
-    topBarActions: parseRules(obj.topBarActions),
-    pageActions: parseRules(obj.pageActions),
-  };
-}
 
 export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_ADAPTER) {
   const snapshot = signal<Record<string, unknown>>({});
@@ -410,14 +213,132 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     return FREYA_PTILO_DEFAULTS.appearance.themeMode;
   };
 
+  const useDynamicColor = (): boolean =>
+    boolValue("appearance.useDynamicColor", FREYA_PTILO_DEFAULTS.appearance.useDynamicColor);
+
+  const themePreset = (): string =>
+    stringValue("appearance.activeThemePresetId", FREYA_PTILO_DEFAULTS.appearance.activeThemePresetId);
+
+  const customSeedColor = (): string | null =>
+    normalizeHexSeed(stringValue("appearance.customSeedColor", ""));
+
+  const amoledBlack = (): boolean =>
+    boolValue("appearance.blackTheme", FREYA_PTILO_DEFAULTS.appearance.blackTheme);
+
+  /**
+   * Resolves dynamic color seed following Venire priority:
+   * `customSeedColor > explicit preset (non-system) > systemAccent > ptiloSage (#5D7A44)`.
+   */
+  const resolveThemeSeedConfig = (systemAccent?: string | null) => {
+    const isEnergy = uiThemeStyle() === "energy";
+    const rawPreset = themePreset().trim();
+    const dynamicEnabled = useDynamicColor();
+    const preset = isEnergy
+      ? "energy"
+      : dynamicEnabled || rawPreset === "system"
+        ? "system"
+        : rawPreset in THEME_PRESET_SEEDS
+          ? rawPreset
+          : "ptiloSage";
+    const custom = customSeedColor();
+    const sys = normalizeHexSeed(systemAccent);
+    const seed = custom
+      ? custom
+      : preset !== "system"
+        ? (THEME_PRESET_SEEDS[preset] ?? "#5D7A44")
+        : sys
+          ? sys
+          : "#5D7A44";
+    const source: "customSeedColor" | "preset" | "systemAccent" | "ptiloSage" = custom
+      ? "customSeedColor"
+      : preset !== "system"
+        ? "preset"
+        : sys
+          ? "systemAccent"
+          : "ptiloSage";
+    return {
+      preset,
+      seed,
+      source,
+      customSeedColor: custom,
+      useDynamicColor: dynamicEnabled,
+      amoledBlack: amoledBlack(),
+      isEnergy,
+      isDark: isDark(),
+    };
+  };
+
   const sidebarExpanded = (): boolean =>
     boolValue("navigation.sidebarExpanded", FREYA_PTILO_DEFAULTS.navigation.sidebarExpanded);
 
+  // --- Shape system (`appearance.shape*`) reactive getters ---
+
+  const shapeConfig = (
+    options: { readonly launchSeed?: number; readonly periodicTick?: number } = {},
+  ): VenireShapeConfig =>
+    createVenireShapeConfigFromKeyValues({
+      readBool: (k, fb) => boolValue(k, fb),
+      readString: (k, fb) => stringValue(k, fb),
+      readInt: (k, fb) => Math.round(numberValue(k, fb)),
+      launchSeed: options.launchSeed,
+      periodicTick: options.periodicTick,
+    });
+
+  const shapeMorphEnabled = (): boolean => shapeConfig().morphEnabled;
+  const shapeRandomTrigger = () => shapeConfig().randomTrigger;
+  const shapeRandomIntervalSeconds = (): number => shapeConfig().randomIntervalSeconds;
+  const shapeFixedHeroPreset = () => shapeConfig().fixedHeroPreset;
+
+  // --- Card density & layout (`cards.*`) reactive getters ---
+
   const cardCornerRadiusDp = (): number =>
-    numberValue("cards.cardCornerRadiusDp", FREYA_PTILO_DEFAULTS.cards.cardCornerRadiusDp);
+    clampInt(
+      numberValue("cards.cardCornerRadiusDp", FREYA_PTILO_DEFAULTS.cards.cardCornerRadiusDp),
+      0,
+      32,
+    );
 
   const cardGridSpacingDp = (): number =>
-    numberValue("cards.cardGridSpacingDp", FREYA_PTILO_DEFAULTS.cards.cardGridSpacingDp);
+    resolvePtiloGridSpacing(
+      numberValue("cards.cardGridSpacingDp", FREYA_PTILO_DEFAULTS.cards.cardGridSpacingDp),
+    );
+
+  const cardLayoutMode = (): PtiloFeedLayoutMode =>
+    parseFeedLayoutMode(stringValue("cards.feedLayoutMode", "masonry"));
+
+  const cardAspectMode = (): PtiloCardAspectMode =>
+    parseCardAspectMode(
+      stringValue(
+        "cards.aspectMode",
+        stringValue("cards.cardAspectMode", FREYA_PTILO_DEFAULTS.cards.cardAspectMode),
+      ),
+    );
+
+  const cardInfoStyle = (): PtiloCardInfoStyle => {
+    const raw = stringValue("cards.infoStyle", "overlay");
+    if (raw === "below" || raw === "minimal") return raw;
+    return "overlay";
+  };
+
+  const cardDensityOffset = (): number =>
+    clampInt(numberValue("cards.densityOffset", 0), -1, 2);
+
+  const cardMinWidthDp = (): number =>
+    clampInt(
+      numberValue("cards.cardMinWidthDp", PTILO_WATERFALL_MIN_WIDTH_DEFAULT),
+      PTILO_WATERFALL_MIN_WIDTH_MIN,
+      PTILO_WATERFALL_MIN_WIDTH_MAX,
+    );
+
+  const cardDensityConfig = () => ({
+    layoutMode: cardLayoutMode(),
+    aspectMode: cardAspectMode(),
+    infoStyle: cardInfoStyle(),
+    densityOffset: cardDensityOffset(),
+    cornerRadiusDp: cardCornerRadiusDp(),
+    gridSpacingDp: cardGridSpacingDp(),
+    cardMinWidthDp: cardMinWidthDp(),
+  });
 
   const detailSidebarWidthDp = (): number =>
     numberValue("detail.sidebarWidthDp", FREYA_PTILO_DEFAULTS.detail.sidebarWidthDp);
@@ -484,6 +405,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     const orderedIds: string[] = [];
     const seen = new Set<string>();
     const pushIfAllowed = (id: string) => {
+      if (id === "wulfperl" && !includeWulfperl) return;
       if (!TAB_BY_ID[id] || seen.has(id) || hiddenSet.has(id)) return;
       if (!workspaceAllowsTab(ws, id)) return;
       seen.add(id);
@@ -517,7 +439,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
 
   const resolveMobileDockTabs = (
     ws: WorkspaceDefRecord = activeWorkspace(),
-    includeWulfperl = true,
+    includeWulfperl = false,
   ): readonly VenireMobileDockDestination[] => {
     const siteLayout = siteDockLayoutFor(ws);
     const scoped = usesSiteScopedDockLayout(ws);
@@ -554,6 +476,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     const orderedIds: string[] = [];
     const seen = new Set<string>();
     const pushIfAllowed = (id: string) => {
+      if (id === "wulfperl" && !includeWulfperl) return;
       if (!TAB_BY_ID[id] || seen.has(id) || hiddenSet.has(id)) return;
       if (!workspaceAllowsTab(ws, id)) return;
       seen.add(id);
@@ -602,22 +525,6 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   const resolveTopBarConfigForPage = (pageId: string): TopBarZoneConfig => {
     const custom = resolveTopBarCustomization();
     return custom.pageOverrides[pageId] ?? custom.defaultConfig;
-  };
-
-  const toTopBarGlyph = (id: string): VenireSegmentOption<string>["glyph"] => {
-    switch (id) {
-      case "recommend":
-      case "following":
-        return "sparkle";
-      case "ranking":
-        return "leaderboard";
-      case "search":
-        return "search";
-      case "settings":
-        return "settings";
-      default:
-        return "apps";
-    }
   };
 
   const resolveTopBarTabs = (
@@ -741,6 +648,127 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     await setSettingValue("navigation.sidebarExpanded", expanded);
   };
 
+  const setShapeConfig = async (
+    next: Partial<VenireShapeConfig>,
+  ): Promise<void> => {
+    const writes: Promise<void>[] = [];
+    if (next.morphEnabled !== undefined) {
+      writes.push(
+        setSettingValue("appearance.shapeMorphEnabled", Boolean(next.morphEnabled)),
+      );
+    }
+    if (next.randomTrigger !== undefined) {
+      writes.push(
+        setSettingValue("appearance.shapeRandomTrigger", next.randomTrigger),
+      );
+    }
+    if (next.randomIntervalSeconds !== undefined) {
+      writes.push(
+        setSettingValue(
+          "appearance.shapeRandomIntervalSeconds",
+          clampInt(next.randomIntervalSeconds, 5, 300),
+        ),
+      );
+    }
+    if (next.fixedHeroPreset !== undefined) {
+      writes.push(
+        setSettingValue("appearance.shapeFixedHeroPreset", next.fixedHeroPreset),
+      );
+    }
+    if (next.applyAvatars !== undefined) {
+      writes.push(
+        setSettingValue("appearance.shapeApplyAvatars", Boolean(next.applyAvatars)),
+      );
+    }
+    if (next.applyHero !== undefined) {
+      writes.push(
+        setSettingValue("appearance.shapeApplyHero", Boolean(next.applyHero)),
+      );
+    }
+    if (next.applyEmptyStates !== undefined) {
+      writes.push(
+        setSettingValue(
+          "appearance.shapeApplyEmptyStates",
+          Boolean(next.applyEmptyStates),
+        ),
+      );
+    }
+    if (next.applyBadges !== undefined) {
+      writes.push(
+        setSettingValue("appearance.shapeApplyBadges", Boolean(next.applyBadges)),
+      );
+    }
+    if (next.applyMediaAccents !== undefined) {
+      writes.push(
+        setSettingValue(
+          "appearance.shapeApplyMediaAccents",
+          Boolean(next.applyMediaAccents),
+        ),
+      );
+    }
+    await Promise.all(writes);
+  };
+
+  const resetShapeConfig = async (): Promise<void> => {
+    await setShapeConfig(DEFAULT_VENIRE_SHAPE_CONFIG);
+  };
+
+  const setCardCornerRadiusDp = async (value: number): Promise<void> => {
+    await setSettingValue("cards.cardCornerRadiusDp", clampInt(value, 0, 32));
+  };
+
+  const setCardGridSpacingDp = async (value: number): Promise<void> => {
+    await setSettingValue("cards.cardGridSpacingDp", resolvePtiloGridSpacing(value));
+  };
+
+  const setCardLayoutMode = async (mode: PtiloFeedLayoutMode): Promise<void> => {
+    await setSettingValue(
+      "cards.feedLayoutMode",
+      normalizePtiloFeedLayoutMode(parseFeedLayoutMode(mode)),
+    );
+  };
+
+  const setCardAspectMode = async (mode: PtiloCardAspectMode): Promise<void> => {
+    await setSettingValue("cards.aspectMode", parseCardAspectMode(mode));
+  };
+
+  const setCardInfoStyle = async (style: PtiloCardInfoStyle): Promise<void> => {
+    await setSettingValue("cards.infoStyle", parseCardInfoStyle(style));
+  };
+
+  const setCardDensityOffset = async (offset: number): Promise<void> => {
+    await setSettingValue("cards.densityOffset", clampInt(offset, -1, 2));
+  };
+
+  const setCardMinWidthDp = async (widthDp: number): Promise<void> => {
+    await setSettingValue(
+      "cards.cardMinWidthDp",
+      clampInt(widthDp, PTILO_WATERFALL_MIN_WIDTH_MIN, PTILO_WATERFALL_MIN_WIDTH_MAX),
+    );
+  };
+
+  const setCardDensityConfig = async (
+    patch: Partial<{
+      readonly layoutMode: PtiloFeedLayoutMode;
+      readonly aspectMode: PtiloCardAspectMode;
+      readonly infoStyle: PtiloCardInfoStyle;
+      readonly densityOffset: number;
+      readonly cornerRadiusDp: number;
+      readonly gridSpacingDp: number;
+      readonly cardMinWidthDp: number;
+    }>,
+  ): Promise<void> => {
+    const writes: Promise<void>[] = [];
+    if (patch.layoutMode !== undefined) writes.push(setCardLayoutMode(patch.layoutMode));
+    if (patch.aspectMode !== undefined) writes.push(setCardAspectMode(patch.aspectMode));
+    if (patch.infoStyle !== undefined) writes.push(setCardInfoStyle(patch.infoStyle));
+    if (patch.densityOffset !== undefined) writes.push(setCardDensityOffset(patch.densityOffset));
+    if (patch.cornerRadiusDp !== undefined) writes.push(setCardCornerRadiusDp(patch.cornerRadiusDp));
+    if (patch.gridSpacingDp !== undefined) writes.push(setCardGridSpacingDp(patch.gridSpacingDp));
+    if (patch.cardMinWidthDp !== undefined) writes.push(setCardMinWidthDp(patch.cardMinWidthDp));
+    await Promise.all(writes);
+  };
+
   const saveSession = async (
     workspaceId: string,
     patch: WorkspaceSessionSnapshot,
@@ -797,6 +825,55 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     };
   };
 
+  // --- Versioned Customizers Export / Import (Schema v1) ---
+
+  const exportCustomizersSnapshot = () => {
+    const custom = resolveTopBarCustomization();
+    return {
+      schemaVersion: 1 as const,
+      topBar: {
+        version: 1,
+        default: custom.defaultConfig,
+        pages: custom.pageOverrides,
+      },
+      bubblePlacement: parseBubblePlacement(
+        stringValue(
+          "navigation.mobileBubblePlacement",
+          FREYA_PTILO_DEFAULTS.navigation.mobileBubblePlacement,
+        ),
+      ),
+      dock: {
+        mobileDockTabOrder: decodeStringList(
+          readNested(snapshot(), "navigation.mobileDockTabOrder") ??
+            kvCache()["navigation.mobileDockTabOrder"] ??
+            [...FREYA_PTILO_DEFAULTS.navigation.mobileDockTabOrder],
+        ),
+        mobileDockHiddenTabs: decodeStringList(
+          readNested(snapshot(), "navigation.mobileDockHiddenTabs") ??
+            kvCache()["navigation.mobileDockHiddenTabs"] ??
+            [...FREYA_PTILO_DEFAULTS.navigation.mobileDockHiddenTabs],
+        ),
+        labelMode: stringValue("navigation.mobileDockLabelMode", "selectedOnly"),
+        collapsed: boolValue("navigation.mobileDockCollapsed", false),
+        showHub: boolValue("navigation.mobileDockShowHub", true),
+      },
+      shape: shapeConfig(),
+      cards: cardDensityConfig(),
+    };
+  };
+
+  const importCustomizersSnapshot = async (
+    raw: unknown,
+  ): Promise<{ migratedFromVersion: number; appliedKeys: string[] }> => {
+    const { migratedFromVersion, updates } = parseCustomizersImportPayload(raw);
+    const appliedKeys: string[] = [];
+    for (const u of updates) {
+      await setSettingValue(u.key, u.value);
+      appliedKeys.push(u.key);
+    }
+    return { migratedFromVersion, appliedKeys };
+  };
+
   return {
     hydrated,
     snapshot,
@@ -812,9 +889,25 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     hasKey,
     isDark,
     uiThemeStyle,
+    useDynamicColor,
+    themePreset,
+    customSeedColor,
+    amoledBlack,
+    resolveThemeSeedConfig,
     sidebarExpanded,
+    shapeConfig,
+    shapeMorphEnabled,
+    shapeRandomTrigger,
+    shapeRandomIntervalSeconds,
+    shapeFixedHeroPreset,
     cardCornerRadiusDp,
     cardGridSpacingDp,
+    cardLayoutMode,
+    cardAspectMode,
+    cardInfoStyle,
+    cardDensityOffset,
+    cardMinWidthDp,
+    cardDensityConfig,
     detailSidebarWidthDp,
     detailModuleOrder,
     autoLoadMoreRecommendations,
@@ -833,6 +926,18 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     setSettingValue,
     setDarkMode,
     setSidebarExpanded,
+    setShapeConfig,
+    resetShapeConfig,
+    setCardCornerRadiusDp,
+    setCardGridSpacingDp,
+    setCardLayoutMode,
+    setCardAspectMode,
+    setCardInfoStyle,
+    setCardDensityOffset,
+    setCardMinWidthDp,
+    setCardDensityConfig,
+    exportCustomizersSnapshot,
+    importCustomizersSnapshot,
     saveSession,
     switchActiveWorkspace,
   };
