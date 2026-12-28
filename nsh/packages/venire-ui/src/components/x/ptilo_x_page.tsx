@@ -22,12 +22,17 @@ export interface PtiloXPageSectionItem {
 export interface PtiloXPageProps {
   readonly activeSection?: PtiloXSectionId;
   readonly busy?: boolean;
+  readonly loading?: boolean;
   readonly compact?: boolean;
   readonly topChromeCollapsed?: boolean;
   readonly showTopBar?: boolean;
   readonly showMobileSectionSwitch?: boolean;
   readonly showSidebar?: boolean;
   readonly errorCode?: string | null;
+  readonly errorMessage?: string | null;
+  readonly dataSourceReady?: boolean;
+  readonly emptyTitle?: string;
+  readonly emptyDescription?: string;
   readonly notice?: string | null;
   readonly sectionTitle?: string;
   readonly accountHandle?: string | null;
@@ -42,6 +47,7 @@ export interface PtiloXPageProps {
   readonly detailSlot?: VNode;
   readonly onSelectSection?: (section: PtiloXSectionId) => void;
   readonly onRefresh?: () => void;
+  readonly onRetry?: () => void;
   readonly onOpenCompose?: () => void;
   readonly onOpenDiscover?: () => void;
   readonly onOpenHistory?: () => void;
@@ -92,7 +98,11 @@ export function Tree__PtiloXPageState_build(
 
   const activeSection = () => props.activeSection ?? localSection();
   const busy = props.busy ?? false;
+  const loading = props.loading ?? false;
   const compact = props.compact ?? false;
+  const retryHandler = props.onRetry ?? props.onRefresh;
+  const currentTitle = () => props.sectionTitle ?? sectionDisplayTitle(activeSection());
+  const isUnwired = props.dataSourceReady !== true;
   const collapsed = compact && (props.topChromeCollapsed ?? false) && activeSection() !== "dm";
   const showTopBar = props.showTopBar ?? true;
   const showMobileSwitch = props.showMobileSectionSwitch ?? !props.showSidebar;
@@ -325,16 +335,115 @@ export function Tree__PtiloXPageState_build(
               flex: 1,
               alignItems: "center",
               justifyContent: "center",
-              padding: 24,
-              rowGap: 8,
+              padding: compact ? 16 : 24,
             }}
           >
-            <Text style={{ fontSize: 15, fontWeight: "700", color: scheme().onSurface }}>
-              {sectionDisplayTitle(activeSection())}
-            </Text>
-            <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant, textAlign: "center" }}>
-              当前分区尚未接入数据源，请通过 bodySlot 传入视图内容或点击刷新。
-            </Text>
+            {loading || busy ? (
+              <Card
+                testID="x_page_loading_state"
+                variant="filled"
+                shape="large"
+                containerColor="surfaceContainerLow"
+                accessibilityLabel={`${currentTitle()}正在加载`}
+                style={{
+                  width: "100%",
+                  maxWidth: 420,
+                  padding: 20,
+                  alignItems: "center",
+                  rowGap: 10,
+                }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: "700", color: scheme().onSurface }}>
+                  {`${currentTitle()}正在加载`}
+                </Text>
+                <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant, textAlign: "center" }}>
+                  正在同步当前分区内容，请稍候。
+                </Text>
+                <Button
+                  testID="x_page_loading_btn"
+                  variant="tonal"
+                  size="small"
+                  label="加载中…"
+                  accessibilityLabel="正在加载当前 X 分区"
+                  disabled
+                />
+              </Card>
+            ) : props.errorCode || props.errorMessage ? (
+              <Card
+                testID="x_page_error_state"
+                variant="filled"
+                shape="large"
+                containerColor="errorContainer"
+                accessibilityLabel={`${currentTitle()}加载失败`}
+                style={{
+                  width: "100%",
+                  maxWidth: 420,
+                  padding: 20,
+                  alignItems: "center",
+                  rowGap: 10,
+                }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: "700", color: scheme().onErrorContainer }}>
+                  {`${currentTitle()}加载失败`}
+                </Text>
+                <Text style={{ fontSize: 12.5, color: scheme().onErrorContainer, textAlign: "center" }}>
+                  {props.errorMessage || `错误代码：${props.errorCode}`}
+                </Text>
+                <Button
+                  testID="x_page_retry_btn"
+                  variant="filled"
+                  size="small"
+                  label="重试"
+                  accessibilityLabel="重试加载当前 X 分区"
+                  disabled={!retryHandler}
+                  onPress={() => retryHandler?.()}
+                />
+              </Card>
+            ) : (
+              <Card
+                testID="x_page_empty_state"
+                variant="outlined"
+                shape="large"
+                containerColor="surfaceContainerLow"
+                accessibilityLabel={
+                  props.emptyTitle ?? (isUnwired ? `${currentTitle()}未接入数据源` : `${currentTitle()}暂无内容`)
+                }
+                style={{
+                  width: "100%",
+                  maxWidth: 420,
+                  padding: 20,
+                  alignItems: "center",
+                  rowGap: 10,
+                }}
+              >
+                <Badge
+                  inline
+                  testID="x_page_empty_badge"
+                  label={isUnwired ? "待接入数据源" : "空列表"}
+                  accessibilityLabel={isUnwired ? "当前分区尚未接入数据源" : "当前分区为空列表"}
+                  containerColor={isUnwired ? "secondaryContainer" : "surfaceContainerHigh"}
+                  contentColor={isUnwired ? "onSecondaryContainer" : "onSurfaceVariant"}
+                />
+                <Text style={{ fontSize: 15, fontWeight: "700", color: scheme().onSurface }}>
+                  {props.emptyTitle ?? (isUnwired ? `${currentTitle()}未接入数据源` : `${currentTitle()}暂无内容`)}
+                </Text>
+                <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant, textAlign: "center" }}>
+                  {props.emptyDescription ??
+                    (isUnwired
+                      ? "当前分区尚未接入数据源，请通过 bodySlot 传入视图内容或接入后端数据源后刷新。"
+                      : "当前分区暂时没有可展示的数据，你可以稍后刷新重试。")}
+                </Text>
+                <Button
+                  testID="x_page_empty_retry_btn"
+                  variant="tonal"
+                  size="small"
+                  label={isUnwired ? "刷新检查" : "重新加载"}
+                  accessibilityLabel={isUnwired ? "刷新检查当前分区数据源" : "重新加载当前分区"}
+                  disabled={!retryHandler}
+                  onPress={() => retryHandler?.()}
+                />
+              </Card>
+            )}
           </View>
         )}
       </View>
