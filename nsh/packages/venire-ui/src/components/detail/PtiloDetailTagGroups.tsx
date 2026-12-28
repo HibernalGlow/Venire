@@ -1,9 +1,9 @@
 // vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_sections.dart
 // vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
-import { Each, Text, View, signal } from "nsh";
+import { Text, View, signal } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { VenireGlyph } from "../icons/VenireGlyph";
+import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 
 export type TagGroupCategory =
   | "character"
@@ -228,7 +228,7 @@ export interface PtiloDetailTagGroupsProps {
   readonly onClearSelection?: () => void;
 }
 
-function categoryIconName(category: TagGroupCategory): string {
+function categoryIconName(category: TagGroupCategory): VenireGlyphName {
   switch (category) {
     case "character":
       return "person";
@@ -352,12 +352,12 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
 
     const bg = () => {
       if (isFav) return c().tertiaryContainer;
-      if (isBlocked) return c().errorContainer;
+      if (isBlocked) return c().error;
       return isSelected() ? c().primaryContainer : c().surfaceContainerHigh;
     };
     const fg = () => {
       if (isFav) return c().onTertiaryContainer;
-      if (isBlocked) return c().onErrorContainer;
+      if (isBlocked) return c().onError;
       return isSelected() ? c().onPrimaryContainer : c().onSurfaceVariant;
     };
     const borderColor = () => {
@@ -391,7 +391,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
         <VenireGlyph
           name={isFav ? "heart" : isBlocked ? "block" : "tag"}
           size={12}
-          color={fg()}
+          color={fg}
         />
         <Text
           style={{
@@ -403,7 +403,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
           {label()}
         </Text>
         {isSelected() ? (
-          <VenireGlyph name="check" size={12} color={fg()} />
+          <VenireGlyph name="check" size={12} color={fg} />
         ) : null}
       </View>
     );
@@ -486,7 +486,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
             <VenireGlyph
               name="check"
               size={13}
-              color={c().onSecondaryContainer}
+              color={() => c().onSecondaryContainer}
             />
             <Text
               style={{
@@ -501,13 +501,12 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
             </Text>
             <IconButton
               accessibilityLabel="关闭提示"
-              variant="standard"
               onPress={() => localCopiedTag.set(null)}
             >
               <VenireGlyph
                 name="close"
                 size={12}
-                color={c().onSecondaryContainer}
+                color={() => c().onSecondaryContainer}
               />
             </IconButton>
           </View>
@@ -517,84 +516,75 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
         {!localCardCollapsed() ? (
           grouped() ? (
             <View style={{ rowGap: 10 }}>
-              <Each of={sections()} key={(sec) => `tag-group-${sec.category}`}>
-                {(sec) => {
-                  const isCollapsed = () =>
-                    localCollapsedGroups().has(sec().category);
-                  return (
-                    <View style={{ rowGap: 6 }}>
-                      <View
-                        testID={`detail-tag-group-header-${sec().category}`}
-                        role="button"
-                        onPress={() =>
-                          localCollapsedGroups.set(
-                            toggleGroupCollapsed(
-                              localCollapsedGroups(),
-                              sec().category,
-                            ),
-                          )
-                        }
+              {sections().map((sec) => {
+                const isCollapsed = () =>
+                  localCollapsedGroups().has(sec.category);
+                return (
+                  <View style={{ rowGap: 6 }}>
+                    <View
+                      testID={`detail-tag-group-header-${sec.category}`}
+                      role="button"
+                      onPress={() =>
+                        localCollapsedGroups.set(
+                          toggleGroupCollapsed(
+                            localCollapsedGroups(),
+                            sec.category,
+                          ),
+                        )
+                      }
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        columnGap: 6,
+                        paddingVertical: 2,
+                      }}
+                    >
+                      <VenireGlyph
+                        name={categoryIconName(sec.category)}
+                        size={14}
+                        color={() => c().primary}
+                      />
+                      <Text
                         style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          columnGap: 6,
-                          paddingVertical: 2,
+                          fontSize: 12.5,
+                          fontWeight: "700",
+                          color: c().primary,
                         }}
                       >
-                        <VenireGlyph
-                          name={categoryIconName(sec().category)}
-                          size={14}
-                          color={c().primary}
-                        />
-                        <Text
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: "700",
-                            color: c().primary,
-                          }}
-                        >
-                          {sec().label}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 11.5,
-                            color: c().onSurfaceVariant,
-                          }}
-                        >
-                          {`${sec().items.length}`}
-                        </Text>
-                        <VenireGlyph
-                          name={isCollapsed() ? "chevron_down" : "chevron_up"}
-                          size={14}
-                          color={c().onSurfaceVariant}
-                        />
-                      </View>
-                      {!isCollapsed() ? (
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            flexWrap: "wrap",
-                            gap: 6,
-                          }}
-                        >
-                          <Each
-                            of={sec().items}
-                            key={(item) => `tg-${sec().category}-${item.key}`}
-                          >
-                            {(item) => renderChip(item())}
-                          </Each>
-                        </View>
-                      ) : null}
+                        {sec.label}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          color: c().onSurfaceVariant,
+                        }}
+                      >
+                        {`${sec.items.length}`}
+                      </Text>
+                      <VenireGlyph
+                        name={isCollapsed() ? "chevronDown" : "chevronUp"}
+                        size={14}
+                        color={() => c().onSurfaceVariant}
+                      />
                     </View>
-                  );
-                }}
-              </Each>
+                    {!isCollapsed() ? (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                          gap: 6,
+                        }}
+                      >
+                        {sec.items.map((item) => renderChip(item))}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
             </View>
           ) : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              <Each of={flatItems()} key={(item) => `tg-flat-${item.key}`}>
-                {(item) => renderChip(item())}
-              </Each>
+              {flatItems().map((item) => renderChip(item))}
             </View>
           )
         ) : null}
