@@ -3,11 +3,11 @@
  *
  * Prepared for Neon's dynamic-stage refactor:
  * - Unified 3-state view model (`callout` / `canvas` / `list`: 引线 / 画布 / 列表)
- * - Registry of all 20 settings sections with live-stage status & reference `.gen.tsx` stages
+ * - Registry of all 20 settings sections with live-stage status & reference `.tsx` stages
  * - Canonical `freyaSharedStore` (`~/.freya/`) read/write key mapping and safe defaults
  *
  * Grounded in `nsh/workbench/pages/PtiloSettingsPage.tsx` and
- * `nsh/packages/venire-ui/src/components/settings/ptilo_settings_*_live_stage.gen.tsx`.
+ * `nsh/packages/venire-ui/src/components/settings/ptilo_settings_*_live_stage.tsx`.
  */
 
 /** Three-state dynamic stage presentation mode matching Flutter's `VenireSettingsLivePreview`. */
@@ -163,7 +163,7 @@ export const SETTINGS_DYNAMIC_STAGE_REGISTRY: Readonly<
     subtitle: "圆角 8dp · 智能瀑布流",
     state: "dualColumnStage",
     supportsCalloutLines: true,
-    referenceStageFile: "ptilo_settings_cards_live_stage.gen.tsx",
+    referenceStageFile: "ptilo_settings_cards_live_stage.tsx",
     storeBindings: [
       { key: "cards.cardInfoStyle", kind: "string", defaultValue: "overlay", description: "信息栏风格：below / overlay / pure。" },
       { key: "cards.feedLayoutMode", kind: "string", defaultValue: "masonry", description: "瀑布流或信息流布局。" },
@@ -208,7 +208,7 @@ export const SETTINGS_DYNAMIC_STAGE_REGISTRY: Readonly<
     subtitle: "工作区侧栏、Dock 与顶栏定制",
     state: "dualColumnStage",
     supportsCalloutLines: true,
-    referenceStageFile: "ptilo_settings_navigation_live_stage.gen.tsx",
+    referenceStageFile: "ptilo_settings_navigation_live_stage.tsx",
     storeBindings: [
       { key: "navigation.activeWorkspace", kind: "string", defaultValue: "ptilo", description: "当前激活工作区：ptilo / rossi。" },
       { key: "navigation.dockStyle", kind: "string", defaultValue: "pill", description: "Dock 形态：pill / rail / minimal。" },
@@ -224,7 +224,7 @@ export const SETTINGS_DYNAMIC_STAGE_REGISTRY: Readonly<
     subtitle: "界面语言、作品详情打开方式与动效",
     state: "dualColumnStage",
     supportsCalloutLines: true,
-    referenceStageFile: "ptilo_settings_appearance_live_stage.gen.tsx",
+    referenceStageFile: "ptilo_settings_appearance_live_stage.tsx",
     storeBindings: [
       { key: "appearance.language", kind: "string", defaultValue: "zh-CN", description: "界面语言：zh-CN / en-US / ja-JP。" },
       { key: "appearance.motionTier", kind: "string", defaultValue: "rich", description: "动效等级：off / reduced / standard / rich。" },
@@ -284,7 +284,7 @@ export const SETTINGS_DYNAMIC_STAGE_REGISTRY: Readonly<
     subtitle: "足迹历史与瀑布流记忆",
     state: "singleSwitchFallback",
     supportsCalloutLines: false,
-    referenceStageFile: "ptilo_settings_browse_stage.gen.tsx",
+    referenceStageFile: "ptilo_settings_browse_stage.tsx",
     storeBindings: [
       { key: "sections.browse.enabled", kind: "boolean", defaultValue: true, description: "启用浏览与过滤。" },
     ],
@@ -295,7 +295,7 @@ export const SETTINGS_DYNAMIC_STAGE_REGISTRY: Readonly<
     subtitle: "端侧/云端翻译引擎",
     state: "singleSwitchFallback",
     supportsCalloutLines: true,
-    referenceStageFile: "ptilo_settings_ai_translate_live_stage.gen.tsx",
+    referenceStageFile: "ptilo_settings_ai_translate_live_stage.tsx",
     storeBindings: [
       { key: "sections.aiTranslate.enabled", kind: "boolean", defaultValue: true, description: "启用翻译与 AI。" },
     ],
@@ -306,7 +306,7 @@ export const SETTINGS_DYNAMIC_STAGE_REGISTRY: Readonly<
     subtitle: "屏蔽标签/画师/作品规则",
     state: "singleSwitchFallback",
     supportsCalloutLines: false,
-    referenceStageFile: "ptilo_settings_mute_live_stage.gen.tsx",
+    referenceStageFile: "ptilo_settings_mute_live_stage.tsx",
     storeBindings: [
       { key: "sections.mute.enabled", kind: "boolean", defaultValue: true, description: "启用收藏与屏蔽。" },
     ],
@@ -332,7 +332,7 @@ export const SETTINGS_DYNAMIC_STAGE_REGISTRY: Readonly<
     subtitle: "下载与存储 · 目录、命名模板与并发",
     state: "dualColumnStage",
     supportsCalloutLines: true,
-    referenceStageFile: "ptilo_settings_download_live_stage.gen.tsx",
+    referenceStageFile: "ptilo_settings_download_live_stage.tsx",
     storeBindings: [
       { key: "download.concurrent", kind: "number", defaultValue: 3, description: "并发下载线程数（1–8）。" },
       { key: "download.conflictStrategy", kind: "string", defaultValue: "overwrite", description: "同名文件策略：skip / overwrite / rename。" },

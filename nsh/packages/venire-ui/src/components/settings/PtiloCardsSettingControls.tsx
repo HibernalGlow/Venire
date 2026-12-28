@@ -1,14 +1,14 @@
 /**
  * Independent NSH adapter for `vendor/ptilo/flutter/lib/features/settings/ptilo_cards_setting_controls.dart`.
  *
- * Reuses the strictly generated `PtiloMiniBadgePill` (`PtiloMiniBadgePill.gen.tsx`)
+ * Reuses the strictly generated `PtiloMiniBadgePill` (`PtiloMiniBadgePill.tsx`)
  * and implements all sibling leaf controls with exact Dart defaults, disabled
  * guards, clamping, and single-callback semantics.
  */
 import { Canvas, Text, View } from "nsh";
 import { Button, Slider } from "nsh/base";
 import { Badge } from "nsh-m3";
-import { PtiloMiniBadgePill, type PtiloMiniBadgePillProps } from "./PtiloMiniBadgePill.gen";
+import { PtiloMiniBadgePill, type PtiloMiniBadgePillProps } from "./PtiloMiniBadgePill";
 import { SettingsGlyph, type SettingsGlyphName } from "./SettingsGlyph";
 import {
   SETTINGS_FONT_SANS,
