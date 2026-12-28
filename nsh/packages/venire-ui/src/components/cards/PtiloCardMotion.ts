@@ -68,7 +68,7 @@ export const PTILO_CARD_SPRINGS = {
   },
 } as const satisfies Record<string, VenireSpringSpec>;
 
-function formatNshSpring(spec: ExpressiveSpringSpec): string {
+function formatNshSpring(spec: ExpressiveSpringSpec): `spring(${string})` {
   return `spring(${spec.stiffness}, ${spec.damping}, ${spec.mass})`;
 }
 
