@@ -6,9 +6,20 @@
  * Displays up to `maxInline` (default 3) active workspace bubbles in the sidebar
  * (expanded row list or collapsed 44x44 avatar rail) with top hairline divider,
  * section header `'工作区气泡 (N)'`, and overflow toggle pill (`'+N 展开'` / `'+N'`).
+ *
+ * Motion: wired to unified `expressive_motion.tsx` tokens aligned against `nsh-m3@0.3.3`
+ * Motion curves/springs (critically-damped zero-overshoot) with strict `reducedMotion`
+ * accessibility degradation.
  */
 
 import { Text, View } from "nsh";
+import {
+  configureVenireLayoutSpring,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionSpec,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireBubbleInlineEntry } from "./VenireBubbleInlineEntry";
 import {
@@ -20,6 +31,34 @@ import {
   type VenireEnergyBubbleScheme,
   type WorkspaceBubbleItem,
 } from "./types";
+
+/**
+ * Resolves unified Venire motion specs aligned with `nsh-m3@0.3.3` Motion tokens
+ * (critically-damped zero-overshoot springs) for workspace bubbles.
+ */
+export function resolveSidebarBubbleMotionSpec(
+  target: "bar" | "item",
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+  explicitReducedMotion = false,
+): VenireMotionSpec {
+  const role = target === "bar" ? "navWorkspace" : "microEffect";
+  return resolveVenireMotionSpec(role, tier, systemReducedMotion || explicitReducedMotion);
+}
+
+/**
+ * Clamps or snaps 0..1 interpolation progress according to the active motion spec.
+ * Under `reducedMotion` / `off`, snaps strictly to `targetState` (0 or 1) with zero
+ * intermediate spatial interpolation.
+ */
+export function resolveSidebarBubbleProgress(
+  rawProgress: number | undefined,
+  targetState: 0 | 1,
+  spec: VenireMotionSpec,
+): number {
+  if (spec.isInstant || rawProgress === undefined) return targetState;
+  return Math.max(0, Math.min(1, rawProgress));
+}
 
 export interface VenireSidebarWorkspaceBubblesProps {
   readonly items: readonly WorkspaceBubbleItem[];
@@ -35,6 +74,10 @@ export interface VenireSidebarWorkspaceBubblesProps {
   readonly themeMode?: () => BubbleThemeMode;
   readonly scheme?: () => VenireEnergyBubbleScheme;
   readonly translucent?: boolean;
+  /** Optional explicit motion tier override (defaults to `VenireMotionScope`). */
+  readonly motionTier?: () => VenireMotionTier;
+  /** Optional explicit accessibility `reducedMotion` override. */
+  readonly reducedMotion?: () => boolean;
   readonly onSelectWorkspace: (workspaceId: string) => void;
   readonly onDismissWorkspace: (workspaceId: string) => void;
   /** Optional placeholder shown when items is empty (hidden by default). */
@@ -49,6 +92,23 @@ export function VenireSidebarWorkspaceBubbles(
   const visibleItems = props.items.slice(0, maxInline);
   const overflowCount = Math.max(0, props.items.length - maxInline);
   const expressive = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
+
+  const effectiveTier = (): VenireMotionTier =>
+    props.motionTier?.() ?? motion().tier;
+  const isReducedMotion = (): boolean =>
+    motion().systemReducedMotion || (props.reducedMotion?.() ?? false);
+  const barMotionSpec = () =>
+    resolveSidebarBubbleMotionSpec("bar", effectiveTier(), isReducedMotion());
+  const itemMotionSpec = () =>
+    resolveSidebarBubbleMotionSpec("item", effectiveTier(), isReducedMotion());
+
+  const triggerBarMotion = () => {
+    configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReducedMotion());
+  };
+  const triggerItemMotion = () => {
+    configureVenireLayoutSpring("microEffect", effectiveTier(), isReducedMotion());
+  };
 
   const scheme = (): VenireEnergyBubbleScheme =>
     props.scheme
@@ -59,12 +119,14 @@ export function VenireSidebarWorkspaceBubbles(
           expressive().colors,
         );
 
-  const barT = () =>
-    props.barExpandProgress
-      ? Math.max(0, Math.min(1, props.barExpandProgress()))
-      : props.barState() === "expanded"
-        ? 1
-        : 0;
+  const barT = () => {
+    const targetState: 0 | 1 = props.barState() === "expanded" ? 1 : 0;
+    return resolveSidebarBubbleProgress(
+      props.barExpandProgress?.(),
+      targetState,
+      barMotionSpec(),
+    );
+  };
 
   if (props.items.length === 0) {
     if (!props.emptyLabel) return null;
@@ -123,7 +185,10 @@ export function VenireSidebarWorkspaceBubbles(
             <View
               role="button"
               accessibilityLabel={`展开其余 ${overflowCount} 个工作区气泡`}
-              onPress={() => props.onToggleExpandedBar?.()}
+              onPress={() => {
+                triggerBarMotion();
+                props.onToggleExpandedBar?.();
+              }}
               class="px-[8px] py-[3px] rounded-full"
               style={{
                 backgroundColor: (() => {
@@ -160,7 +225,12 @@ export function VenireSidebarWorkspaceBubbles(
             selected={() => props.activeWorkspaceId() === item.workspaceId}
             selectionProgress={
               props.itemSelectionProgress
-                ? () => props.itemSelectionProgress!(item.workspaceId)
+                ? () =>
+                    resolveSidebarBubbleProgress(
+                      props.itemSelectionProgress!(item.workspaceId),
+                      props.activeWorkspaceId() === item.workspaceId ? 1 : 0,
+                      itemMotionSpec(),
+                    )
                 : undefined
             }
             sidebarExpanded={props.sidebarExpanded}
@@ -168,8 +238,14 @@ export function VenireSidebarWorkspaceBubbles(
             themeMode={props.themeMode}
             scheme={scheme}
             translucent={props.translucent}
-            onSelect={props.onSelectWorkspace}
-            onDismiss={props.onDismissWorkspace}
+            onSelect={(id) => {
+              triggerItemMotion();
+              props.onSelectWorkspace(id);
+            }}
+            onDismiss={(id) => {
+              triggerItemMotion();
+              props.onDismissWorkspace(id);
+            }}
           />
         ))}
       </View>
@@ -182,7 +258,10 @@ export function VenireSidebarWorkspaceBubbles(
             accessibilityLabel={
               overflowCount > 0 ? `展开其余 ${overflowCount} 个工作区气泡` : "切换气泡栏"
             }
-            onPress={() => props.onToggleExpandedBar?.()}
+            onPress={() => {
+              triggerBarMotion();
+              props.onToggleExpandedBar?.();
+            }}
             class="max-w-[48px] px-[10px] py-[4px] rounded-full overflow-hidden"
             style={{
               backgroundColor: (() => {
