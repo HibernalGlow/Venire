@@ -121,3 +121,10 @@ workflow_history:
 - `nsh/workbench/pages/PtiloLibraryPage.tsx`（1705 行）：移除全仓唯一 `nsh-m3/icons/rounded-filled` 导入，7 个 `*_FILLED` 别名改为复用 `nsh-m3/icons/rounded`；`CARD_FALLBACK_TONES`（12 个硬编码 `#hex`）重构为 `resolveCardFallbackTones(theme().colors)` 语义 token 函数并更新全部 4 处调用点。
 - 审计：硬编码 `#hex` **0**、`numberOfLines` **0**、内联 `<svg>` **0**、`accessibilityLabel` **13** 处；`tsc --noEmit` 确认 `ZERO_ROUNDED_FILLED_ERRORS` 与 `ZERO_OTHER_LIBRARY_PAGE_TSC_ERRORS`（保留注记：1705 行可后续按 Section 拆分）。
 - 详单：`nsh/migration/handoffs/20261228-1702_group-e-to-coordinator_v28-big-nsh9-me-decompose-r33.md`。
+
+## V28-BIG-NSH9-ME-WIDGETS-R35 `components/me/` 导出收口与 `PtiloMePage.tsx` 清零（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/packages/venire-ui/src/components/me/index.ts`（68 行）：补齐 `MeLibraryPreviewItem`、`MeQuickReviewLayout`、`MeCardAspectMode`、`MeDockLabelMode`、`MeFrequentSettingRow`、`MeImageHostMode`、`MeThemeMode` 类型重导出。
+- `nsh/workbench/pages/PtiloMePage.tsx`（1520 行）：`FALLBACK_GRADIENTS`（4 组 8 个硬编码 `#hex`）重构为 `resolveFallbackGradients(scheme)` 语义 token；新增可选 `palette?: () => MeThemePalette` 并全量透传至全部 **36** 处子组件调用点。
+- 审计：5 个目标文件全部 **`ZERO_HEX_NUMBEROFLINES_SVG_ROUNDED_FILLED`**，`tsc --noEmit` → **`ZERO_ME_WIDGETS_TSC_ERRORS`**（备注：`PtiloMePage.tsx` 1520 行后续可按布局拆分）。
+- 详单：`nsh/migration/handoffs/20261228-1710_group-e-to-coordinator_v28-big-nsh9-me-widgets-r35.md`。
