@@ -399,9 +399,14 @@ function FollowingArtworkCard(props: {
           <View
             class="absolute left-0 right-0 bottom-0 p-[9px] gap-[4px] overflow-hidden"
             style={{
-              backgroundColor: props.isDark
-                ? "rgba(0,0,0,0.78)"
-                : "rgba(0,0,0,0.72)",
+              backgroundColor: (() => {
+                const hex = theme().colors.scrim.replace("#", "").trim();
+                const full = hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex.slice(0, 6);
+                const n = Number.parseInt(full, 16);
+                const alpha = props.isDark ? 0.78 : 0.72;
+                if (Number.isNaN(n)) return `rgba(18, 18, 18, ${alpha})`;
+                return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+              })(),
             }}
           >
             <Text

@@ -224,7 +224,9 @@ function resolveTagSeedColor(family: string, palette: SagePalette): string {
 
 const INFO_STYLE_LABELS: Readonly<Record<PtiloCardInfoStyle, string>> = {
   overlay: "浮层信息",
+  classic: "经典信息栏",
   below: "下方信息栏",
+  pure: "纯图极简",
   minimal: "纯图极简",
 };
 
@@ -537,6 +539,10 @@ function RecommendArtworkCard(props: {
   imageHeight: number;
   cornerRadius: number;
   infoStyle: PtiloCardInfoStyle;
+  showTags?: boolean;
+  showAiBadge?: boolean;
+  enableMultiCarousel?: boolean;
+  scrimColor?: string;
   palette: SagePalette;
   bookmarked: () => boolean;
   onOpenDetail: () => void;
@@ -545,7 +551,7 @@ function RecommendArtworkCard(props: {
   onTagPress: (tag: string) => void;
 }) {
   const { artwork: art, width, imageHeight, cornerRadius, infoStyle, palette } = props;
-  const isMultiPage = (art.pageCount ?? 1) > 1;
+  const isMultiPage = (art.pageCount ?? 1) > 1 && props.enableMultiCarousel !== false;
   const peekWidth = isMultiPage && width >= 170 ? Math.min(34, Math.round(width * 0.14)) : 0;
   const artistInitial = art.artistName.length > 0 ? art.artistName.slice(0, 1) : "?";
   const topTag = art.tags && art.tags.length > 0 ? art.tags[0] : null;
@@ -598,9 +604,12 @@ function RecommendArtworkCard(props: {
             }}
             draw={(ctx, sz) => {
               const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
-              grad.addColorStop(0.38, "rgba(0, 0, 0, 0)");
-              grad.addColorStop(0.74, "rgba(0, 0, 0, 0.56)");
-              grad.addColorStop(1.0, "rgba(0, 0, 0, 0.90)");
+              const hex = (props.scrimColor ?? "#121212").replace("#", "").trim();
+              const n = Number.parseInt(hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex.slice(0, 6), 16);
+              const rgb = Number.isNaN(n) ? "18, 18, 18" : `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+              grad.addColorStop(0.38, `rgba(${rgb}, 0)`);
+              grad.addColorStop(0.74, `rgba(${rgb}, 0.56)`);
+              grad.addColorStop(1.0, `rgba(${rgb}, 0.90)`);
               ctx.fillStyle = grad;
               ctx.fillRect(0, 0, sz.width, sz.height);
             }}
@@ -620,7 +629,7 @@ function RecommendArtworkCard(props: {
               contentColor="inverseOnSurface"
             />
           ) : null}
-          {art.isAi ? (
+          {art.isAi && props.showAiBadge !== false ? (
             <Badge
               inline={true}
               label="AI"
@@ -663,7 +672,7 @@ function RecommendArtworkCard(props: {
                 {art.title}
               </Text>
 
-              {topTag ? (
+              {topTag && props.showTags !== false ? (
                 <View class="flex-row">
                   <View
                     role="button"
@@ -781,7 +790,7 @@ function RecommendArtworkCard(props: {
     >
       {coverFrame}
 
-      {infoStyle === "below" ? (
+      {infoStyle === "below" || infoStyle === "classic" ? (
         <View
           style={{
             paddingHorizontal: 6,
@@ -845,14 +854,28 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   const gridSpacing = () =>
     resolvePtiloGridSpacing(props.store ? props.store.cardGridSpacingDp() : 12);
   const cornerRadius = () =>
-    Math.max(12, props.store ? props.store.cardCornerRadiusDp() : 18);
+    props.store ? props.store.cardCornerRadiusDp() : 8;
+  const cardMinWidth = () =>
+    props.store ? props.store.cardMinWidthDp() : 210;
+  const showTags = () =>
+    props.store ? props.store.cardShowTags() : true;
+  const showAiBadge = () =>
+    props.store ? props.store.cardShowAiBadge() : true;
+  const enableMultiCarousel = () =>
+    props.store ? props.store.masonryMultiImageCarousel() : true;
   const autoLoadMore = () =>
     props.store ? props.store.autoLoadMoreRecommendations() : false;
 
   const activePageTab = signal<0 | 1>(0);
-  const layoutMode = signal<PtiloFeedLayoutMode>("masonry");
-  const infoStyle = signal<PtiloCardInfoStyle>("overlay");
-  const aspectMode = signal<PtiloCardAspectMode>("masonry");
+  const layoutMode = signal<PtiloFeedLayoutMode>(
+    props.store ? props.store.cardLayoutMode() : "masonry",
+  );
+  const infoStyle = signal<PtiloCardInfoStyle>(
+    props.store ? props.store.cardInfoStyle() : "overlay",
+  );
+  const aspectMode = signal<PtiloCardAspectMode>(
+    props.store ? props.store.cardAspectMode() : "masonry",
+  );
   const densityOffset = signal<number>(0);
   const mediaLens = signal<RecommendMediaLens>("all");
   const showDensityPopover = signal(false);
@@ -1682,6 +1705,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                     viewportWidth={contentWidth()}
                     columnCount={resolvedColumns()}
                     layoutMode={normalizePtiloFeedLayoutMode(layoutMode())}
+                    cardMinWidthDp={cardMinWidth()}
                     spacing={gridSpacing()}
                     aspectMode={aspectMode()}
                     getItemSize={(art) => ({ width: art.width, height: art.height })}
@@ -1698,7 +1722,11 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                           width={geometry.width}
                           imageHeight={imgH}
                           cornerRadius={cornerRadius()}
-                          infoStyle={infoStyle()}
+                          infoStyle={props.store ? props.store.cardInfoStyle() : infoStyle()}
+                          showTags={showTags()}
+                          showAiBadge={showAiBadge()}
+                          enableMultiCarousel={enableMultiCarousel()}
+                          scrimColor={themeState().colors.scrim}
                           palette={palette()}
                           bookmarked={() => isArtworkBookmarked(art.id)}
                           onOpenDetail={() => props.onOpenDetail?.(art)}

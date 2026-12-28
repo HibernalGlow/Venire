@@ -257,9 +257,9 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
       ? resolveMobileBottomPadding(props.safeAreaBottom, { base: 24, fallback: 48 })
       : 40;
   const cardRadius = () =>
-    props.sharedStore ? Math.max(12, props.sharedStore.cardCornerRadiusDp()) : 16;
+    props.sharedStore ? props.sharedStore.cardCornerRadiusDp() : 8;
   const gridGap = () =>
-    props.sharedStore ? Math.max(6, props.sharedStore.cardGridSpacingDp()) : 8;
+    props.sharedStore ? Math.max(4, props.sharedStore.cardGridSpacingDp()) : 12;
   const siteName = () => props.activeSiteName ?? "Pixiv";
   const mirrorStats = () => props.mirrorStats ?? DEFAULT_MIRROR_STATS;
 

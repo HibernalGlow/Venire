@@ -317,26 +317,49 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   const cardAspectMode = (): PtiloCardAspectMode =>
     parseCardAspectMode(
       stringValue(
-        "cards.aspectMode",
-        stringValue("cards.cardAspectMode", FREYA_PTILO_DEFAULTS.cards.cardAspectMode),
+        "cards.cardAspectMode",
+        stringValue("cards.aspectMode", FREYA_PTILO_DEFAULTS.cards.cardAspectMode),
       ),
     );
 
-  const cardInfoStyle = (): PtiloCardInfoStyle => {
-    const raw = stringValue("cards.infoStyle", "overlay");
-    if (raw === "below" || raw === "minimal") return raw;
-    return "overlay";
-  };
+  const cardInfoStyle = (): PtiloCardInfoStyle =>
+    parseCardInfoStyle(
+      stringValue(
+        "cards.cardInfoStyle",
+        stringValue("cards.infoStyle", FREYA_PTILO_DEFAULTS.cards.cardInfoStyle),
+      ),
+    );
 
   const cardDensityOffset = (): number =>
     clampInt(numberValue("cards.densityOffset", 0), -1, 2);
 
   const cardMinWidthDp = (): number =>
     clampInt(
-      numberValue("cards.cardMinWidthDp", PTILO_WATERFALL_MIN_WIDTH_DEFAULT),
+      numberValue("cards.cardMinWidthDp", FREYA_PTILO_DEFAULTS.cards.cardMinWidthDp),
       PTILO_WATERFALL_MIN_WIDTH_MIN,
       PTILO_WATERFALL_MIN_WIDTH_MAX,
     );
+
+  const cardShowTags = (): boolean =>
+    boolValue("cards.cardShowTags", FREYA_PTILO_DEFAULTS.cards.cardShowTags);
+
+  const cardTagDisplayMode = (): string =>
+    stringValue("cards.cardTagDisplayMode", FREYA_PTILO_DEFAULTS.cards.cardTagDisplayMode);
+
+  const cardShowAiBadge = (): boolean =>
+    boolValue("cards.cardShowAiBadge", FREYA_PTILO_DEFAULTS.cards.cardShowAiBadge);
+
+  const cardCompactBookmarkCount = (): boolean =>
+    boolValue("cards.cardCompactBookmarkCount", FREYA_PTILO_DEFAULTS.cards.cardCompactBookmarkCount);
+
+  const masonryMultiImageCarousel = (): boolean =>
+    boolValue("cards.masonryMultiImageCarousel", FREYA_PTILO_DEFAULTS.cards.masonryMultiImageCarousel);
+
+  const masonryHorizontalMode = (): boolean =>
+    boolValue("cards.masonryHorizontalMode", FREYA_PTILO_DEFAULTS.cards.masonryHorizontalMode);
+
+  const masonrySwipeStepScroll = (): boolean =>
+    boolValue("cards.masonrySwipeStepScroll", FREYA_PTILO_DEFAULTS.cards.masonrySwipeStepScroll);
 
   const cardDensityConfig = () => ({
     layoutMode: cardLayoutMode(),
@@ -346,6 +369,13 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     cornerRadiusDp: cardCornerRadiusDp(),
     gridSpacingDp: cardGridSpacingDp(),
     cardMinWidthDp: cardMinWidthDp(),
+    cardShowTags: cardShowTags(),
+    cardTagDisplayMode: cardTagDisplayMode(),
+    cardShowAiBadge: cardShowAiBadge(),
+    cardCompactBookmarkCount: cardCompactBookmarkCount(),
+    masonryMultiImageCarousel: masonryMultiImageCarousel(),
+    masonryHorizontalMode: masonryHorizontalMode(),
+    masonrySwipeStepScroll: masonrySwipeStepScroll(),
   });
 
   const detailSidebarWidthDp = (): number =>
@@ -751,11 +781,11 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   };
 
   const setCardAspectMode = async (mode: PtiloCardAspectMode): Promise<void> => {
-    await setSettingValue("cards.aspectMode", parseCardAspectMode(mode));
+    await setSettingValue("cards.cardAspectMode", parseCardAspectMode(mode).toUpperCase());
   };
 
   const setCardInfoStyle = async (style: PtiloCardInfoStyle): Promise<void> => {
-    await setSettingValue("cards.infoStyle", parseCardInfoStyle(style));
+    await setSettingValue("cards.cardInfoStyle", parseCardInfoStyle(style));
   };
 
   const setCardDensityOffset = async (offset: number): Promise<void> => {
@@ -769,6 +799,34 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     );
   };
 
+  const setCardShowTags = async (show: boolean): Promise<void> => {
+    await setSettingValue("cards.cardShowTags", Boolean(show));
+  };
+
+  const setCardTagDisplayMode = async (mode: string): Promise<void> => {
+    await setSettingValue("cards.cardTagDisplayMode", mode.trim().toUpperCase() || "FAVORITES_ONLY");
+  };
+
+  const setCardShowAiBadge = async (show: boolean): Promise<void> => {
+    await setSettingValue("cards.cardShowAiBadge", Boolean(show));
+  };
+
+  const setCardCompactBookmarkCount = async (compact: boolean): Promise<void> => {
+    await setSettingValue("cards.cardCompactBookmarkCount", Boolean(compact));
+  };
+
+  const setMasonryMultiImageCarousel = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("cards.masonryMultiImageCarousel", Boolean(enabled));
+  };
+
+  const setMasonryHorizontalMode = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("cards.masonryHorizontalMode", Boolean(enabled));
+  };
+
+  const setMasonrySwipeStepScroll = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("cards.masonrySwipeStepScroll", Boolean(enabled));
+  };
+
   const setCardDensityConfig = async (
     patch: Partial<{
       readonly layoutMode: PtiloFeedLayoutMode;
@@ -778,6 +836,13 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       readonly cornerRadiusDp: number;
       readonly gridSpacingDp: number;
       readonly cardMinWidthDp: number;
+      readonly cardShowTags: boolean;
+      readonly cardTagDisplayMode: string;
+      readonly cardShowAiBadge: boolean;
+      readonly cardCompactBookmarkCount: boolean;
+      readonly masonryMultiImageCarousel: boolean;
+      readonly masonryHorizontalMode: boolean;
+      readonly masonrySwipeStepScroll: boolean;
     }>,
   ): Promise<void> => {
     const writes: Promise<void>[] = [];
@@ -788,6 +853,13 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     if (patch.cornerRadiusDp !== undefined) writes.push(setCardCornerRadiusDp(patch.cornerRadiusDp));
     if (patch.gridSpacingDp !== undefined) writes.push(setCardGridSpacingDp(patch.gridSpacingDp));
     if (patch.cardMinWidthDp !== undefined) writes.push(setCardMinWidthDp(patch.cardMinWidthDp));
+    if (patch.cardShowTags !== undefined) writes.push(setCardShowTags(patch.cardShowTags));
+    if (patch.cardTagDisplayMode !== undefined) writes.push(setCardTagDisplayMode(patch.cardTagDisplayMode));
+    if (patch.cardShowAiBadge !== undefined) writes.push(setCardShowAiBadge(patch.cardShowAiBadge));
+    if (patch.cardCompactBookmarkCount !== undefined) writes.push(setCardCompactBookmarkCount(patch.cardCompactBookmarkCount));
+    if (patch.masonryMultiImageCarousel !== undefined) writes.push(setMasonryMultiImageCarousel(patch.masonryMultiImageCarousel));
+    if (patch.masonryHorizontalMode !== undefined) writes.push(setMasonryHorizontalMode(patch.masonryHorizontalMode));
+    if (patch.masonrySwipeStepScroll !== undefined) writes.push(setMasonrySwipeStepScroll(patch.masonrySwipeStepScroll));
     await Promise.all(writes);
   };
 
@@ -929,6 +1001,13 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     cardInfoStyle,
     cardDensityOffset,
     cardMinWidthDp,
+    cardShowTags,
+    cardTagDisplayMode,
+    cardShowAiBadge,
+    cardCompactBookmarkCount,
+    masonryMultiImageCarousel,
+    masonryHorizontalMode,
+    masonrySwipeStepScroll,
     cardDensityConfig,
     detailSidebarWidthDp,
     detailModuleOrder,
@@ -960,6 +1039,13 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     setCardInfoStyle,
     setCardDensityOffset,
     setCardMinWidthDp,
+    setCardShowTags,
+    setCardTagDisplayMode,
+    setCardShowAiBadge,
+    setCardCompactBookmarkCount,
+    setMasonryMultiImageCarousel,
+    setMasonryHorizontalMode,
+    setMasonrySwipeStepScroll,
     setCardDensityConfig,
     exportCustomizersSnapshot,
     importCustomizersSnapshot,

@@ -505,6 +505,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             <Chip label="3P" active={store.boolValue("cards.cardShowPageBadge", true)} onPress={() => toggleBool("cards.cardShowPageBadge", true)} />
             <Chip label="AI" active={store.boolValue("cards.cardShowAiBadge", true)} onPress={() => toggleBool("cards.cardShowAiBadge", true)} />
+            <Chip label="多图预览" active={store.boolValue("cards.masonryMultiImageCarousel", true)} onPress={() => toggleBool("cards.masonryMultiImageCarousel", true)} />
             <Chip label="#1" active={store.boolValue("cards.cardShowRankBadge", true)} onPress={() => toggleBool("cards.cardShowRankBadge", true)} />
             <Chip label="R-18" active={store.boolValue("cards.cardShowR18Badge", true)} onPress={() => toggleBool("cards.cardShowR18Badge", true)} />
           </View>
@@ -526,9 +527,9 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
       <>
         <Card glyph="dashboard" title="画框信息栏与质感" accent={tc().primary}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Pill label="图下栏" active={infoStyle === "below"} onPress={() => writeSetting("cards.cardInfoStyle", "below")} />
+            <Pill label="经典" active={infoStyle === "classic" || infoStyle === "below"} onPress={() => writeSetting("cards.cardInfoStyle", "classic")} />
             <Pill label="叠层" active={infoStyle === "overlay"} onPress={() => writeSetting("cards.cardInfoStyle", "overlay")} />
-            <Pill label="纯图" active={infoStyle === "pure"} onPress={() => writeSetting("cards.cardInfoStyle", "pure")} />
+            <Pill label="纯图" active={infoStyle === "pure" || infoStyle === "minimal"} onPress={() => writeSetting("cards.cardInfoStyle", "pure")} />
           </View>
           <Stepper testID="card-radius" label="圆角半径" valueText={`${radius}dp`} value={radius} min={0} max={28} step={2} onValue={(n) => writeSetting("cards.cardCornerRadiusDp", n)} onDec={() => stepNumber("cards.cardCornerRadiusDp", 8, -2, 0, 28)} onInc={() => stepNumber("cards.cardCornerRadiusDp", 8, 2, 0, 28)} />
           <View style={{ flexDirection: "row", columnGap: 10 }}>
@@ -554,7 +555,8 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
             <Chip label="收藏数" active={store.boolValue("cards.cardShowBookmarks", true)} onPress={() => toggleBool("cards.cardShowBookmarks", true)} />
             <Chip label="画师名" active={store.boolValue("cards.cardShowAuthor", true)} onPress={() => toggleBool("cards.cardShowAuthor", true)} />
             <Chip label="头像" active={store.boolValue("cards.cardShowAuthorAvatar", true)} onPress={() => toggleBool("cards.cardShowAuthorAvatar", true)} />
-            <Chip label="标签" active={store.boolValue("cards.cardShowTags", false)} onPress={() => toggleBool("cards.cardShowTags", false)} />
+            <Chip label="标签" active={store.boolValue("cards.cardShowTags", true)} onPress={() => toggleBool("cards.cardShowTags", true)} />
+            <Chip label="仅收藏标签" active={store.stringValue("cards.cardTagDisplayMode", "FAVORITES_ONLY") === "FAVORITES_ONLY"} onPress={() => writeSetting("cards.cardTagDisplayMode", store.stringValue("cards.cardTagDisplayMode", "FAVORITES_ONLY") === "FAVORITES_ONLY" ? "ALL" : "FAVORITES_ONLY")} />
           </View>
         </Card>
       </>,

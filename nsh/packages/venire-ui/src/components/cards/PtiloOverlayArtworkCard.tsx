@@ -16,6 +16,7 @@
 
 import { Canvas, Image, signal, Text, View, type ImageAsset } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import type { PtiloCardInfoStyle } from "../discover/PtiloMasonryGrid";
 import { PtiloArtworkBadgeRow } from "./PtiloArtworkBadgeRow";
 import { PtiloBookmarkHeartButton } from "./PtiloBookmarkHeartButton";
 import { PTILO_CARD_NSH_SPRINGS } from "./PtiloCardMotion";
@@ -58,8 +59,18 @@ export interface PtiloOverlayArtworkCardProps {
   readonly onOpenArtist?: () => void;
   readonly width?: number;
   readonly height?: number;
-  /** Optional continuous corner radius override (defaults to `16`). */
+  /** Optional continuous corner radius override (defaults to `8` from `~/.freya/`). */
   readonly cornerRadius?: number;
+  /** Info presentation style (`overlay` / `classic` / `below` / `pure` / `minimal`). */
+  readonly infoStyle?: PtiloCardInfoStyle;
+  /** Whether to show tag chips (`cards.cardShowTags`). */
+  readonly showTags?: boolean;
+  /** Tag display policy (`cards.cardTagDisplayMode`, e.g. `FAVORITES_ONLY` / `ALL`). */
+  readonly tagDisplayMode?: string;
+  /** Whether to show AI badge (`cards.cardShowAiBadge`). */
+  readonly showAiBadge?: boolean;
+  /** Whether to compact bookmark counts (`cards.cardCompactBookmarkCount`). */
+  readonly compactBookmarkCount?: boolean;
   /** Optional explicit width (px) for the right-side next-page peek slice; defaults to Flutter `[8, 2]` flex ratio. */
   readonly peekWidth?: number;
   /** Enables Flutter `[8, 2]` multi-page peek preview & `1/NP` badge format. */
@@ -149,8 +160,27 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const overlayRight = isTight ? 6 : 8;
   const identityRowWidth = width - overlayLeft - overlayRight - 4 - 32;
   const showBookmarkCount = identityRowWidth >= 96;
-  const tags = art.tags ?? [];
-  const cardRadius = props.cornerRadius ?? 16;
+  const rawStyle = props.infoStyle ?? "overlay";
+  const normalizedInfoStyle =
+    rawStyle === "classic" || rawStyle === "below"
+      ? "classic"
+      : rawStyle === "pure" || rawStyle === "minimal"
+        ? "pure"
+        : "overlay";
+  const showTags = props.showTags !== false;
+  const tagDisplayMode = (props.tagDisplayMode ?? "FAVORITES_ONLY").toUpperCase();
+  const rawTags = art.tags ?? [];
+  const filteredTags = !showTags
+    ? []
+    : tagDisplayMode === "FAVORITES_ONLY"
+      ? rawTags.filter((t) => t.kind === "favorite")
+      : rawTags;
+  const tags = filteredTags;
+  const cardRadius = props.cornerRadius ?? 8;
+  const compactCount = props.compactBookmarkCount !== false;
+  const formattedCount = compactCount
+    ? formatBookmarkCount(art.bookmarkCount)
+    : String(art.bookmarkCount);
   const previewUrls =
     art.pagePreviewUrls && art.pagePreviewUrls.length > 0
       ? art.pagePreviewUrls
@@ -322,10 +352,12 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           pointerEvents: "none",
         }}
         draw={(ctx, size) => {
+          if (normalizedInfoStyle !== "overlay") return;
           const grad = ctx.createLinearGradient(0, 0, 0, size.height);
-          grad.addColorStop(overlayTopStop, "rgba(12, 15, 11, 0)");
-          grad.addColorStop(0.74, "rgba(12, 15, 11, 0.60)");
-          grad.addColorStop(1.0, "rgba(10, 13, 9, 0.91)");
+          const scrimHex = colors().scrim;
+          grad.addColorStop(overlayTopStop, hexWithAlpha(scrimHex, 0));
+          grad.addColorStop(0.74, hexWithAlpha(scrimHex, 0.60));
+          grad.addColorStop(1.0, hexWithAlpha(scrimHex, 0.91));
           ctx.fillStyle = grad;
           ctx.fillRect(0, 0, size.width, size.height);
         }}
@@ -347,8 +379,10 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           pageCount={pageCount}
           activePage={activePage()}
           useCarousel={useCarousel}
+          showMultiImageBadge={props.enableMultiCarousel !== false}
           hasSeries={art.hasSeries}
           isAi={art.isAi}
+          showAiBadge={props.showAiBadge !== false}
           isR18={art.isR18}
           metaBadge={art.metaBadge}
           compact={isTight}
@@ -357,24 +391,39 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       </View>
 
       {/* Layer 4: Bottom Overlay Metadata + Bookmark Action */}
+      {normalizedInfoStyle === "pure" ? null : (
       <View
-        style={{
-          position: "absolute",
-          left: overlayLeft,
-          right: overlayRight,
-          bottom: isTight ? 6 : 10,
-          maxHeight: maxOverlayHeight,
-          overflow: "hidden",
-          flexDirection: "row",
-          alignItems: "flex-end",
-        }}
+        style={
+          normalizedInfoStyle === "classic"
+            ? {
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                paddingHorizontal: overlayLeft,
+                paddingVertical: isTight ? 5 : 7,
+                backgroundColor: colors().surfaceContainerLow,
+                flexDirection: "row",
+                alignItems: "flex-end",
+              }
+            : {
+                position: "absolute",
+                left: overlayLeft,
+                right: overlayRight,
+                bottom: isTight ? 6 : 10,
+                maxHeight: maxOverlayHeight,
+                overflow: "hidden",
+                flexDirection: "row",
+                alignItems: "flex-end",
+              }
+        }
       >
         {/* Left Metadata Column */}
         <View style={{ flex: 1, minWidth: 0 }}>
           {/* Title */}
           <Text
             style={{
-              color: "rgba(255, 255, 255, 1)",
+              color: normalizedInfoStyle === "classic" ? colors().onSurface : "rgba(255, 255, 255, 1)",
               fontSize: 12.5,
               fontWeight: "700",
               lineHeight: 15.6,
@@ -514,7 +563,9 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                   fontWeight: isFollowed ? "600" : "400",
                   color: isFollowed
                     ? onPrimaryContainer()
-                    : "rgba(255, 255, 255, 0.78)",
+                    : normalizedInfoStyle === "classic"
+                      ? colors().onSurfaceVariant
+                      : "rgba(255, 255, 255, 0.78)",
                   textOverflow: "ellipsis",
                 }}
               >
@@ -541,7 +592,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                     lineHeight: 13,
                   }}
                 >
-                  {formatBookmarkCount(art.bookmarkCount)}
+                  {formattedCount}
                 </Text>
               </View>
             ) : null}
@@ -559,6 +610,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           />
         </View>
       </View>
+      )}
     </View>
   );
 }

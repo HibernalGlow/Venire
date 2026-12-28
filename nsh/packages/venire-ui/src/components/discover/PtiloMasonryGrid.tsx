@@ -14,7 +14,7 @@
 import { View, type JSX } from "nsh";
 
 export type PtiloCardAspectMode = "masonry" | "square" | "portrait" | "landscape";
-export type PtiloCardInfoStyle = "overlay" | "below" | "minimal";
+export type PtiloCardInfoStyle = "overlay" | "below" | "classic" | "pure" | "minimal";
 export type PtiloFeedLayoutMode = "masonry" | "grid" | "stream";
 
 export const PTILO_WATERFALL_MIN_WIDTH_MIN = 140;

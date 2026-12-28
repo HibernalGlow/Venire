@@ -167,7 +167,18 @@ export function parseCardAspectMode(raw: unknown): PtiloCardAspectMode {
 }
 
 export function parseCardInfoStyle(raw: unknown): PtiloCardInfoStyle {
-  return raw === "below" || raw === "minimal" ? raw : "overlay";
+  const normalized = String(raw ?? "").trim().toLowerCase();
+  if (normalized === "classic") return "classic";
+  if (normalized === "below") return "below";
+  if (normalized === "pure") return "pure";
+  if (normalized === "minimal") return "minimal";
+  return "overlay";
+}
+
+export function normalizeCardInfoStyleBucket(style: PtiloCardInfoStyle): "overlay" | "classic" | "pure" {
+  if (style === "classic" || style === "below") return "classic";
+  if (style === "pure" || style === "minimal") return "pure";
+  return "overlay";
 }
 
 export function parseBubblePlacement(raw: unknown): MobileBubblePlacement {
@@ -482,10 +493,14 @@ export function parseCustomizersImportPayload(raw: unknown): CustomizersImportRe
     }
     const rawAspect = cardsObj.aspectMode ?? cardsObj.cardAspectMode;
     if (typeof rawAspect === "string") {
-      updates.push({ key: "cards.aspectMode", value: parseCardAspectMode(rawAspect) });
+      updates.push({
+        key: "cards.cardAspectMode",
+        value: parseCardAspectMode(rawAspect).toUpperCase(),
+      });
     }
-    if (typeof cardsObj.infoStyle === "string") {
-      updates.push({ key: "cards.infoStyle", value: parseCardInfoStyle(cardsObj.infoStyle) });
+    const rawInfoStyle = cardsObj.cardInfoStyle ?? cardsObj.infoStyle;
+    if (typeof rawInfoStyle === "string") {
+      updates.push({ key: "cards.cardInfoStyle", value: parseCardInfoStyle(rawInfoStyle) });
     }
     if (typeof cardsObj.densityOffset === "number" && Number.isFinite(cardsObj.densityOffset)) {
       updates.push({ key: "cards.densityOffset", value: clampInt(cardsObj.densityOffset, -1, 2) });
@@ -503,6 +518,25 @@ export function parseCustomizersImportPayload(raw: unknown): CustomizersImportRe
       updates.push({
         key: "cards.cardMinWidthDp",
         value: clampInt(rawMinW, PTILO_WATERFALL_MIN_WIDTH_MIN, PTILO_WATERFALL_MIN_WIDTH_MAX),
+      });
+    }
+    const cardBoolFields: ReadonlyArray<[string, string]> = [
+      ["cardShowTags", "cards.cardShowTags"],
+      ["cardShowAiBadge", "cards.cardShowAiBadge"],
+      ["cardCompactBookmarkCount", "cards.cardCompactBookmarkCount"],
+      ["masonryMultiImageCarousel", "cards.masonryMultiImageCarousel"],
+      ["masonryHorizontalMode", "cards.masonryHorizontalMode"],
+      ["masonrySwipeStepScroll", "cards.masonrySwipeStepScroll"],
+    ];
+    for (const [field, key] of cardBoolFields) {
+      if (typeof cardsObj[field] === "boolean") {
+        updates.push({ key, value: cardsObj[field] });
+      }
+    }
+    if (typeof cardsObj.cardTagDisplayMode === "string" && cardsObj.cardTagDisplayMode.trim()) {
+      updates.push({
+        key: "cards.cardTagDisplayMode",
+        value: cardsObj.cardTagDisplayMode.trim().toUpperCase(),
       });
     }
   }

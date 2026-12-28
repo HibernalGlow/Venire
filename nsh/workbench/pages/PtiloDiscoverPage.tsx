@@ -259,8 +259,12 @@ function useDiscoverSemanticPalette() {
     const t = theme();
     const c = t.colors;
     const dark = t.isDark;
-    const tealCardBg = guardDarkCalmContainer(c.tertiaryContainer, dark);
-    const monthlyCardBg = guardDarkCalmContainer(c.secondaryContainer, dark);
+    const tealCardBg = t.isEnergy
+      ? c.surfaceContainer
+      : guardDarkCalmContainer(c.tertiaryContainer, dark);
+    const monthlyCardBg = t.isEnergy
+      ? c.surfaceContainer
+      : guardDarkCalmContainer(c.secondaryContainer, dark);
     return {
       canvas: c.surface,
       surfaceLow: c.surfaceContainerLow,
@@ -278,12 +282,12 @@ function useDiscoverSemanticPalette() {
       outlineHairline: c.outlineVariant,
       error: c.error,
       tealCardBg,
-      tealCardFg: pickContrastInk(tealCardBg, c.onTertiaryContainer),
-      tealBadgeBg: c.tertiary,
+      tealCardFg: t.isEnergy ? c.onSurface : pickContrastInk(tealCardBg, c.onTertiaryContainer),
+      tealBadgeBg: t.isEnergy ? c.onSurface : c.tertiary,
       monthlyCardBg,
-      monthlyCardFg: pickContrastInk(monthlyCardBg, c.onSecondaryContainer),
-      monthlyBadgeBg: c.secondary,
-      monthlyBadgeFg: pickContrastInk(c.secondary, c.onSecondary),
+      monthlyCardFg: t.isEnergy ? c.onSurface : pickContrastInk(monthlyCardBg, c.onSecondaryContainer),
+      monthlyBadgeBg: t.isEnergy ? c.surfaceContainerHigh : c.secondary,
+      monthlyBadgeFg: t.isEnergy ? c.onSurface : pickContrastInk(c.secondary, c.onSecondary),
       articleCardBg: c.surfaceContainerLow,
     };
   };
@@ -468,7 +472,7 @@ function DiscoverHottestHeroBento(props: {
           <VenireCoverTintedBentoCard
             testID="discover-hot-hero-card"
             variant="rankHero"
-            coverSeedColor={theme().colors.primary}
+            coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.primary}
             rankBadgeText="#1"
             durationBadgeText={(hero.pageCount ?? 1) > 1 ? `${hero.pageCount}P` : "当前最热"}
             title={hero.title}
@@ -507,7 +511,7 @@ function DiscoverHottestHeroBento(props: {
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-2"
               variant="rankSubCard"
-              coverSeedColor={theme().colors.secondary}
+              coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.secondary}
               rankBadgeText="#2"
               title={second.title}
               subtitle={second.artistName}
@@ -526,7 +530,7 @@ function DiscoverHottestHeroBento(props: {
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-3"
               variant="rankSubCard"
-              coverSeedColor={theme().colors.tertiary}
+              coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.tertiary}
               rankBadgeText="#3"
               title={third.title}
               subtitle={third.artistName}
@@ -1032,8 +1036,11 @@ function DiscoverPixivisionShelf(props: {
             const coverH = Math.round(props.height * (isHero ? 0.65 : 0.44));
             const tint = deriveCoverTintedSurface({
               baseScheme: theme().colors,
-              coverSeed: isHero ? theme().colors.primary : theme().colors.tertiary,
+              coverSeed: theme().isEnergy
+                ? theme().colors.surfaceContainerHigh
+                : (isHero ? theme().colors.primary : theme().colors.tertiary),
               isDark: props.isDark(),
+              washFraction: theme().isEnergy ? 0 : 0.30,
             });
             return (
               <View
@@ -1145,11 +1152,11 @@ function DiscoverShaftRanksBento(props: {
             const highlight = Boolean(ch.isArtistRank);
             const tint = deriveCoverTintedSurface({
               baseScheme: theme().colors,
-              coverSeed: highlight
-                ? theme().colors.primary
-                : theme().colors.secondary,
+              coverSeed: theme().isEnergy
+                ? theme().colors.surfaceContainerHigh
+                : (highlight ? theme().colors.primary : theme().colors.secondary),
               isDark: props.isDark(),
-              washFraction: highlight ? 0.30 : 0.14,
+              washFraction: theme().isEnergy ? 0 : (highlight ? 0.30 : 0.14),
             });
             return (
               <View
@@ -1437,8 +1444,11 @@ function DiscoverShaftRankBoardView(props: {
             const roles = rankBadgeRoles(rank);
             const tint = deriveCoverTintedSurface({
               baseScheme: theme().colors,
-              coverSeed: rank === 1 ? theme().colors.primary : theme().colors.secondary,
+              coverSeed: theme().isEnergy
+                ? theme().colors.surfaceContainerHigh
+                : (rank === 1 ? theme().colors.primary : theme().colors.secondary),
               isDark: props.isDark(),
+              washFraction: theme().isEnergy ? 0 : 0.30,
             });
             return (
               <View
@@ -1995,7 +2005,7 @@ export function PtiloDiscoverPage(props: PtiloDiscoverPageProps) {
       preset={resolvedPreset()}
       customSeedColor={resolvedCustomSeed()}
       amoledBlack={resolvedAmoled()}
-      scheme="expressive"
+      scheme="tonalSpot"
       appearanceOverride={isDark() ? "dark" : "light"}
     >
       <PtiloDiscoverPageInner {...props} />
