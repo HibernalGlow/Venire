@@ -145,13 +145,21 @@ export function Tree_BuildContextTranslationsExtension_t(props: TreeTranslationP
 }
 
 export {
+  FREYA_LANGUAGE_ALIAS_KEYS,
+  FREYA_LANGUAGE_PRIMARY_KEY,
   applyFreyaLanguagePreference,
+  currentVenireLocale,
   getVenireAvailableLocales,
+  isFreyaLanguageKey,
   normalizeLocaleTag,
   readFreyaLanguagePreference,
   registerVenireTranslations,
   setVenireLocale,
+  toFreyaLanguageValue,
+  toSettingsLanguageTag,
   tr,
+  writeFreyaLanguagePreference,
   type FreyaLanguageStoreLike,
+  type FreyaLanguageWritableStoreLike,
   type VenireLocaleTag,
 } from "./nsh_i18n";

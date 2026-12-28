@@ -5,10 +5,12 @@
  * - `vendor/ptilo/flutter/lib/i18n/en_US.i18n.json`
  * - `vendor/ptilo/flutter/lib/i18n/zh_CN.i18n.json`
  *
- * Reads the user's `~/.freya/` language preference using the same field names
- * as legacy Flutter (`ui.language`) and NSH workbench settings
- * (`appearance.language`, `appearance.locale`). Does NOT modify Flutter slang.
+ * Reads and writes the user's `~/.freya/` language preference using the same
+ * field names as legacy Flutter (`ui.language`: `"zh"` / `"en"` / `"ja"` / `"system"`)
+ * and NSH workbench settings (`appearance.language`, `appearance.locale`).
+ * Does NOT modify or delete Flutter slang files.
  */
+import { signal } from "nsh";
 import {
   addTranslations,
   availableLocales,
@@ -18,9 +20,31 @@ import {
 
 export type VenireLocaleTag = "zh-CN" | "en" | "ja-JP";
 
+/** Canonical Flutter `~/.freya/` language key (`ptilo_settings_l10n.dart`). */
+export const FREYA_LANGUAGE_PRIMARY_KEY = "ui.language" as const;
+
+/** Secondary NSH settings aliases kept synchronized with `ui.language`. */
+export const FREYA_LANGUAGE_ALIAS_KEYS = [
+  "appearance.language",
+  "appearance.locale",
+] as const;
+
+export function isFreyaLanguageKey(key: string): boolean {
+  return (
+    key === FREYA_LANGUAGE_PRIMARY_KEY ||
+    key === "appearance.language" ||
+    key === "appearance.locale"
+  );
+}
+
 /** Minimal structural subset of `FreyaSharedStore` for reading language preference. */
 export interface FreyaLanguageStoreLike {
   stringValue(key: string, fallback: string): string;
+}
+
+/** Structural subset of `FreyaSharedStore` supporting `~/.freya/` write-back. */
+export interface FreyaLanguageWritableStoreLike extends FreyaLanguageStoreLike {
+  setSettingValue(key: string, value: unknown): Promise<void>;
 }
 
 /**
@@ -144,6 +168,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<Record<"en" | "zh-CN", Readonly<Re
 };
 
 let registered = false;
+const activeLocaleSig = signal<string | null>(null);
 
 /**
  * Normalizes a persisted Flutter/NSH language value into a BCP 47 tag for `nsh/i18n`.
@@ -169,6 +194,34 @@ export function normalizeLocaleTag(raw?: string | null): string | null {
 }
 
 /**
+ * Maps any locale input to legacy Flutter's `~/.freya/` canonical `ui.language` value
+ * (`"zh"` | `"en"` | `"ja"` | `"system"`).
+ */
+export function toFreyaLanguageValue(raw?: string | null): "zh" | "en" | "ja" | "system" {
+  const tag = normalizeLocaleTag(raw);
+  if (tag === "zh-CN") return "zh";
+  if (tag === "en") return "en";
+  if (tag === "ja-JP") return "ja";
+  return "system";
+}
+
+/**
+ * Maps any locale input to the settings-page BCP 47 form (`"zh-CN"` | `"en-US"` | `"ja-JP"` | `"system"`).
+ */
+export function toSettingsLanguageTag(raw?: string | null): "zh-CN" | "en-US" | "ja-JP" | "system" {
+  const tag = normalizeLocaleTag(raw);
+  if (tag === "zh-CN") return "zh-CN";
+  if (tag === "en") return "en-US";
+  if (tag === "ja-JP") return "ja-JP";
+  return "system";
+}
+
+/** Returns the reactive normalized locale currently applied to `nsh/i18n` (`null` = follow OS). */
+export function currentVenireLocale(): string | null {
+  return activeLocaleSig();
+}
+
+/**
  * Registers the aligned Venire dictionary into `nsh/i18n` once per surface.
  * Safe to call repeatedly (idempotent unless `force` is true).
  */
@@ -186,7 +239,7 @@ export function registerVenireTranslations(force = false): void {
  * Priority matches Flutter canonical key (`ui.language`) before NSH aliases.
  */
 export function readFreyaLanguagePreference(store: FreyaLanguageStoreLike): string {
-  const fromFlutter = store.stringValue("ui.language", "").trim();
+  const fromFlutter = store.stringValue(FREYA_LANGUAGE_PRIMARY_KEY, "").trim();
   if (fromFlutter) return fromFlutter;
   const fromSettings = store.stringValue("appearance.language", "").trim();
   if (fromSettings) return fromSettings;
@@ -200,6 +253,7 @@ export function setVenireLocale(raw?: string | null): string | null {
   registerVenireTranslations();
   const tag = normalizeLocaleTag(raw);
   setNshLocale(tag);
+  activeLocaleSig.set(tag);
   return tag;
 }
 
@@ -215,6 +269,26 @@ export function applyFreyaLanguagePreference(
       ? source
       : readFreyaLanguagePreference(source);
   return setVenireLocale(raw);
+}
+
+/**
+ * Switches `nsh/i18n` immediately and persists the language preference to `~/.freya/`
+ * under Flutter's canonical `ui.language` key plus NSH `appearance.language` / `appearance.locale`.
+ */
+export async function writeFreyaLanguagePreference(
+  store: FreyaLanguageWritableStoreLike,
+  raw?: string | null,
+): Promise<string | null> {
+  const tag = setVenireLocale(raw);
+  const freyaVal = toFreyaLanguageValue(raw);
+  const settingsTag = toSettingsLanguageTag(raw);
+  const localeAlias = tag === "ja-JP" ? "ja" : (tag ?? "system");
+  await Promise.all([
+    store.setSettingValue(FREYA_LANGUAGE_PRIMARY_KEY, freyaVal),
+    store.setSettingValue("appearance.language", settingsTag),
+    store.setSettingValue("appearance.locale", localeAlias),
+  ]);
+  return tag;
 }
 
 /** Returns sorted BCP 47 locale tags currently loaded in `nsh/i18n`. */
