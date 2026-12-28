@@ -64,7 +64,6 @@ export function PtiloShaftRankMetricPill(props: PtiloShaftRankMetricPillProps) {
           letterSpacing: 0.5,
           fontWeight: "800",
           color: fg(),
-          numberOfLines: 1,
         }}
       >
         {props.label()}
@@ -133,7 +132,6 @@ export function PtiloShaftChannelTab(props: PtiloShaftChannelTabProps) {
           letterSpacing: 0.1,
           fontWeight: "600",
           color: fg(),
-          numberOfLines: 1,
         }}
       >
         {props.channel.shortLabel}
@@ -215,7 +213,6 @@ export function PtiloShaftBentoHeader(props: PtiloShaftBentoHeaderProps) {
           letterSpacing: 0.1,
           fontWeight: "900",
           color: props.scheme().onSecondaryContainer,
-          numberOfLines: 1,
           textOverflow: "ellipsis",
         }}
       >
@@ -335,7 +332,6 @@ export function PtiloShaftBentoChannelChip(
             lineHeight: 20,
             fontWeight: "800",
             color: fg(),
-            numberOfLines: 1,
             textOverflow: "ellipsis",
           }}
         >
@@ -347,7 +343,6 @@ export function PtiloShaftBentoChannelChip(
             fontSize: 11,
             lineHeight: 16,
             color: shaftHexAlpha(fg(), 0.72),
-            numberOfLines: 1,
             textOverflow: "ellipsis",
           }}
         >

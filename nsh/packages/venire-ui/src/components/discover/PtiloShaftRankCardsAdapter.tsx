@@ -109,7 +109,6 @@ export function PtiloShaftTrendingArtistRankCard(
             lineHeight: 24,
             fontWeight: "800",
             color: props.scheme().onSurface,
-            numberOfLines: 1,
             textOverflow: "ellipsis",
           }}
         >
@@ -122,7 +121,6 @@ export function PtiloShaftTrendingArtistRankCard(
               fontSize: 12,
               lineHeight: 16,
               color: props.scheme().onSurfaceVariant,
-              numberOfLines: 1,
               textOverflow: "ellipsis",
             }}
           >
@@ -234,7 +232,6 @@ export function PtiloShaftArtistRankCardAdapter(
               lineHeight: 24,
               fontWeight: "800",
               color: props.scheme().onSurface,
-              numberOfLines: 1,
               textOverflow: "ellipsis",
             }}
           >
@@ -247,7 +244,6 @@ export function PtiloShaftArtistRankCardAdapter(
                 fontSize: 12,
                 lineHeight: 16,
                 color: props.scheme().onSurfaceVariant,
-                numberOfLines: 1,
                 textOverflow: "ellipsis",
               }}
             >
@@ -296,6 +292,7 @@ export function PtiloShaftArtistRankCardAdapter(
                 <View
                   role="button"
                   testID={`shaft_artist_preview_${art().id}`}
+                  accessibilityLabel={art().title || `画师作品预览 ${art().id}`}
                   onPress={() => props.onOpenDetail(art())}
                   style={{
                     width: 109,
@@ -451,7 +448,6 @@ export function PtiloShaftSeriesRankCardAdapter<
             lineHeight: 24,
             fontWeight: "800",
             color: props.scheme().onSurface,
-            numberOfLines: 2,
             textOverflow: "ellipsis",
           }}
         >
@@ -482,7 +478,6 @@ export function PtiloShaftSeriesRankCardAdapter<
                 lineHeight: 16,
                 fontWeight: "700",
                 color: props.scheme().primary,
-                numberOfLines: 1,
                 textOverflow: "ellipsis",
               }}
             >
