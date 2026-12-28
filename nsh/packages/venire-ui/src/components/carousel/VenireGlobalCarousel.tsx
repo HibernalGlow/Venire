@@ -7,6 +7,13 @@
 import { Each, If, Image, Pressable, ScrollView, Text, View, computed, effect, signal } from "nsh";
 import { Button, Card, Chip, IconButton, LinearProgressIndicator } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import {
+  configureVenireLayoutSpring,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 
 export type VenireCarouselIndicatorMode = "dots" | "counter" | "both" | "none";
 
@@ -123,8 +130,33 @@ export function resolveCarouselKeyAction(key: string): VenireCarouselKeyAction {
   }
 }
 
+export interface VenireCarouselTransitionSpec {
+  readonly role: "mediaStage";
+  readonly m3Token: ReturnType<typeof resolveM3MotionToken>;
+  readonly durationMs: number;
+  readonly enableSpatialTransform: boolean;
+  readonly enableSharedFlight: boolean;
+  readonly isInstant: boolean;
+}
+
+export function resolveCarouselTransitionSpec(
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+): VenireCarouselTransitionSpec {
+  const spec = resolveVenireMotionSpec("mediaStage", tier, systemReducedMotion);
+  return {
+    role: "mediaStage",
+    m3Token: resolveM3MotionToken("mediaStage"),
+    durationMs: spec.durationMs,
+    enableSpatialTransform: spec.enableSpatialTransform,
+    enableSharedFlight: spec.enableSharedFlight,
+    isInstant: spec.isInstant,
+  };
+}
+
 export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
   const [internalIndex, setInternalIndex] = signal(
     clampCarouselIndex(props.initialIndex ?? 0, props.items.length),
   );
@@ -158,6 +190,7 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
     const len = count();
     if (len <= 0) return;
     const next = clampCarouselIndex(nextRaw, len);
+    configureVenireLayoutSpring("mediaStage", motion().tier, motion().systemReducedMotion);
     if (props.activeIndex === undefined) {
       setInternalIndex(next);
     }
