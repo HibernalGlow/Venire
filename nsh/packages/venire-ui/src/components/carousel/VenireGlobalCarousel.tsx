@@ -4,8 +4,9 @@
 // - vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_modes.dart
 // - vendor/ptilo/flutter/lib/features/discover/ptilo_discover_shelf_list.dart
 
-import { Each, If, Image, Pressable, ScrollView, Text, View, computed, effect, signal } from "nsh";
+import { Image, Scroll, Text, View, computed, effect, signal, type JSX } from "nsh";
 import { Button, Card, Chip, IconButton, LinearProgressIndicator } from "nsh-m3";
+import { VenireGlyph } from "../icons/VenireGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   configureVenireLayoutSpring,
@@ -157,10 +158,10 @@ export function resolveCarouselTransitionSpec(
 export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
-  const [internalIndex, setInternalIndex] = signal(
+  const internalIndex = signal(
     clampCarouselIndex(props.initialIndex ?? 0, props.items.length),
   );
-  const [dragStartX, setDragStartX] = signal<number | null>(null);
+  const dragStartX = signal<number | null>(null);
 
   const count = computed(() => props.items.length);
   const loop = computed(() => Boolean(props.loop));
@@ -192,7 +193,7 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
     const next = clampCarouselIndex(nextRaw, len);
     configureVenireLayoutSpring("mediaStage", motion().tier, motion().systemReducedMotion);
     if (props.activeIndex === undefined) {
-      setInternalIndex(next);
+      internalIndex.set(next);
     }
     const item = props.items[next];
     if (item) {
@@ -232,12 +233,12 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
   };
 
   const handleDragStart = (clientX: number) => {
-    setDragStartX(clientX);
+    dragStartX.set(clientX);
   };
 
   const handleDragEnd = (clientX: number) => {
     const start = dragStartX();
-    setDragStartX(null);
+    dragStartX.set(null);
     if (start === null) return;
     const delta = clientX - start;
     if (Math.abs(delta) >= swipeThreshold()) {
@@ -261,7 +262,7 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
       accessibilityLabel={props.accessibilityLabel ?? "全局轮播图"}
       onKeyDown={handleKeyDown}
     >
-      <If when={() => Boolean(props.loading)}>
+      {props.loading ? (
         <Card variant="outlined" radius={18} containerColor="surfaceContainerLow">
           <View
             class="items-center justify-center p-[24px] gap-[12px]"
@@ -274,9 +275,9 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
             </Text>
           </View>
         </Card>
-      </If>
+      ) : null}
 
-      <If when={() => !props.loading && Boolean(props.error)}>
+      {!props.loading && props.error ? (
         <Card variant="filled" radius={18} containerColor="errorContainer">
           <View
             class="items-center justify-center p-[24px] gap-[10px]"
@@ -285,23 +286,22 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
           >
             <Text
               class="text-[13px] font-medium"
-              numberOfLines={3}
-              style={{ color: theme().colors.onErrorContainer }}
+              style={{ color: theme().colors.onError }}
             >
               {props.error ?? "加载失败"}
             </Text>
-            <If when={() => Boolean(props.onRetry)}>
+            {props.onRetry ? (
               <Button
                 variant="tonal"
                 label={props.errorRetryLabel ?? "重试"}
                 onPress={() => props.onRetry?.()}
               />
-            </If>
+            ) : null}
           </View>
         </Card>
-      </If>
+      ) : null}
 
-      <If when={() => !props.loading && !props.error && count() === 0}>
+      {!props.loading && !props.error && count() === 0 ? (
         <Card variant="outlined" radius={18} containerColor="surfaceContainerLow">
           <View
             class="items-center justify-center p-[24px] gap-[10px]"
@@ -311,18 +311,18 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
             <Text class="text-[13px]" style={{ color: theme().colors.onSurfaceVariant }}>
               {props.emptyLabel ?? "暂无图片或推荐内容"}
             </Text>
-            <If when={() => Boolean(props.onEmptyAction)}>
+            {props.onEmptyAction ? (
               <Button
                 variant="outlined"
                 label={props.emptyActionLabel ?? "刷新"}
                 onPress={() => props.onEmptyAction?.()}
               />
-            </If>
+            ) : null}
           </View>
         </Card>
-      </If>
+      ) : null}
 
-      <If when={() => !props.loading && !props.error && count() > 0}>
+      {!props.loading && !props.error && count() > 0 ? (
         <View class="gap-[10px]">
           <Card variant="outlined" radius={20} containerColor="surfaceContainerLow">
             <View
@@ -331,104 +331,99 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
                 minHeight: slideHeight(),
                 backgroundColor: theme().colors.surfaceContainerHigh,
               }}
-              onPointerDown={(e: { clientX?: number }) => {
-                if (typeof e.clientX === "number") handleDragStart(e.clientX);
-              }}
-              onPointerUp={(e: { clientX?: number }) => {
-                if (typeof e.clientX === "number") handleDragEnd(e.clientX);
-              }}
             >
-              <If when={() => Boolean(activeItem())}>
-                {() => {
-                  const item = activeItem() as VenireCarouselItem;
-                  const idx = currentIndex();
-                  if (props.renderSlide) {
-                    return props.renderSlide(item, idx, true);
-                  }
-                  return (
-                    <Pressable
-                      accessibilityLabel={
-                        item.accessibilityLabel ??
-                        item.title ??
-                        `第 ${idx + 1} 张，共 ${count()} 张`
-                      }
-                      onPress={() => props.onItemPress?.(idx, item)}
-                    >
-                      <View class="relative w-full" style={{ height: slideHeight() }}>
-                        <If when={() => Boolean(item.imageUrl)}>
-                          <Image src={item.imageUrl ?? ""} class="w-full h-full" />
-                        </If>
-                        <If when={() => !item.imageUrl}>
-                          <View
-                            class="w-full h-full items-center justify-center p-[20px]"
-                            style={{ backgroundColor: theme().colors.secondaryContainer }}
-                          >
-                            <Text
-                              class="text-[15px] font-semibold"
-                              numberOfLines={2}
-                              style={{ color: theme().colors.onSecondaryContainer }}
+              {activeItem()
+                ? (() => {
+                    const item = activeItem() as VenireCarouselItem;
+                    const idx = currentIndex();
+                    if (props.renderSlide) {
+                      return props.renderSlide(item, idx, true) as JSX.Element;
+                    }
+                    return (
+                      <View
+                        role="button"
+                        accessibilityLabel={
+                          item.accessibilityLabel ??
+                          item.title ??
+                          `第 ${idx + 1} 张，共 ${count()} 张`
+                        }
+                        onPress={() => props.onItemPress?.(idx, item)}
+                      >
+                        <View class="relative w-full" style={{ height: slideHeight() }}>
+                          {item.imageUrl ? (
+                            <Image src={item.imageUrl ?? ""} class="w-full h-full" />
+                          ) : (
+                            <View
+                              class="w-full h-full items-center justify-center p-[20px]"
+                              style={{ backgroundColor: theme().colors.secondaryContainer }}
                             >
-                              {item.title ?? `第 ${idx + 1} 页`}
-                            </Text>
-                          </View>
-                        </If>
-
-                        <If when={() => Boolean(item.title || item.subtitle || item.badge)}>
-                          <View
-                            class="absolute bottom-0 left-0 right-0 p-[14px] gap-[4px]"
-                            style={{ backgroundColor: theme().colors.scrim, opacity: 0.82 }}
-                          >
-                            <View class="flex-row items-center gap-[8px]">
-                              <If when={() => Boolean(item.badge)}>
-                                <Chip label={item.badge ?? ""} selected={false} />
-                              </If>
-                              <If when={() => Boolean(item.title)}>
-                                <Text
-                                  class="text-[14px] font-semibold flex-1"
-                                  numberOfLines={1}
-                                  style={{ color: theme().colors.surface }}
-                                >
-                                  {item.title}
-                                </Text>
-                              </If>
-                            </View>
-                            <If when={() => Boolean(item.subtitle)}>
                               <Text
-                                class="text-[12px]"
-                                numberOfLines={2}
-                                style={{ color: theme().colors.surfaceVariant }}
+                                class="text-[15px] font-semibold"
+                                style={{ color: theme().colors.onSecondaryContainer }}
                               >
-                                {item.subtitle}
+                                {item.title ?? `第 ${idx + 1} 页`}
                               </Text>
-                            </If>
-                          </View>
-                        </If>
+                            </View>
+                          )}
+
+                          {item.title || item.subtitle || item.badge ? (
+                            <View
+                              class="absolute bottom-0 left-0 right-0 p-[14px] gap-[4px]"
+                              style={{ backgroundColor: theme().colors.scrim, opacity: 0.82 }}
+                            >
+                              <View class="flex-row items-center gap-[8px]">
+                                {item.badge ? (
+                                  <Chip label={item.badge ?? ""} selected={false} />
+                                ) : null}
+                                {item.title ? (
+                                  <Text
+                                    class="text-[14px] font-semibold flex-1"
+                                    style={{ color: theme().colors.surface }}
+                                  >
+                                    {item.title}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              {item.subtitle ? (
+                                <Text
+                                  class="text-[12px]"
+                                  style={{ color: theme().colors.onSurfaceVariant }}
+                                >
+                                  {item.subtitle}
+                                </Text>
+                              ) : null}
+                            </View>
+                          ) : null}
+                        </View>
                       </View>
-                    </Pressable>
-                  );
-                }}
-              </If>
+                    );
+                  })()
+                : null}
 
-              <If when={() => showArrows() && count() > 1}>
-                <View class="absolute left-[8px] top-0 bottom-0 justify-center">
-                  <IconButton
-                    icon="chevron_left"
-                    disabled={!canGoPrev()}
-                    accessibilityLabel="上一张"
-                    onPress={() => goBy(-1)}
-                  />
-                </View>
-                <View class="absolute right-[8px] top-0 bottom-0 justify-center">
-                  <IconButton
-                    icon="chevron_right"
-                    disabled={!canGoNext()}
-                    accessibilityLabel="下一张"
-                    onPress={() => goBy(1)}
-                  />
-                </View>
-              </If>
+              {showArrows() && count() > 1 ? (
+                <>
+                  <View class="absolute left-[8px] top-0 bottom-0 justify-center">
+                    <IconButton
+                      disabled={!canGoPrev()}
+                      accessibilityLabel="上一张"
+                      onPress={() => goBy(-1)}
+                    >
+                      <VenireGlyph name="back" size={18} color={() => theme().colors.onSurface} />
+                    </IconButton>
+                  </View>
+                  <View class="absolute right-[8px] top-0 bottom-0 justify-center">
+                    <IconButton
+                      disabled={!canGoNext()}
+                      accessibilityLabel="下一张"
+                      onPress={() => goBy(1)}
+                    >
+                      <VenireGlyph name="chevronRight" size={18} color={() => theme().colors.onSurface} />
+                    </IconButton>
+                  </View>
+                </>
+              ) : null}
 
-              <If when={() => showCounter()}>
+              {showCounter() ? (
                 <View
                   class="absolute top-[10px] right-[10px] px-[10px] py-[4px] rounded-[999px]"
                   style={{ backgroundColor: theme().colors.scrim, opacity: 0.78 }}
@@ -438,87 +433,84 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
                     {resolveCarouselIndicatorText(currentIndex(), count())}
                   </Text>
                 </View>
-              </If>
+              ) : null}
             </View>
           </Card>
 
-          <If when={() => showDots()}>
+          {showDots() ? (
             <View class="flex-row items-center justify-center gap-[6px]">
-              <Each items={() => props.items} key={(item) => item.id}>
-                {(item, idx) => {
-                  const isActive = computed(() => idx() === currentIndex());
+              {props.items.map((item, idx) => {
+                const isActive = () => idx === currentIndex();
+                return (
+                  <View
+                    role="button"
+                    accessibilityLabel={`切换到第 ${idx + 1} 张：${item.title ?? item.id}`}
+                    onPress={() => commitIndex(idx)}
+                  >
+                    <View
+                      style={{
+                        width: isActive() ? 20 : 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: isActive()
+                          ? theme().colors.primary
+                          : theme().colors.outlineVariant,
+                      }}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {showThumbnails() && count() > 1 ? (
+            <Scroll horizontal class="w-full">
+              <View class="flex-row items-center gap-[8px] py-[2px]">
+                {props.items.map((item, idx) => {
+                  const isActive = () => idx === currentIndex();
                   return (
-                    <Pressable
-                      accessibilityLabel={`切换到第 ${idx() + 1} 张：${item().title ?? item().id}`}
-                      onPress={() => commitIndex(idx())}
+                    <View
+                      role="button"
+                      accessibilityLabel={`缩略图 ${idx + 1}：${item.title ?? item.id}`}
+                      onPress={() => commitIndex(idx)}
                     >
                       <View
+                        class="overflow-hidden rounded-[10px]"
                         style={{
-                          width: isActive() ? 20 : 8,
-                          height: 8,
-                          borderRadius: 4,
-                          backgroundColor: isActive()
+                          width: thumbnailSize(),
+                          height: thumbnailSize(),
+                          borderWidth: isActive() ? 2 : 1,
+                          borderColor: isActive()
                             ? theme().colors.primary
                             : theme().colors.outlineVariant,
+                          backgroundColor: theme().colors.surfaceContainerHigh,
+                          opacity: isActive() ? 1 : 0.72,
                         }}
-                      />
-                    </Pressable>
-                  );
-                }}
-              </Each>
-            </View>
-          </If>
-
-          <If when={() => showThumbnails() && count() > 1}>
-            <ScrollView horizontal class="w-full">
-              <View class="flex-row items-center gap-[8px] py-[2px]">
-                <Each items={() => props.items} key={(item) => `thumb-${item.id}`}>
-                  {(item, idx) => {
-                    const isActive = computed(() => idx() === currentIndex());
-                    return (
-                      <Pressable
-                        accessibilityLabel={`缩略图 ${idx() + 1}：${item().title ?? item().id}`}
-                        onPress={() => commitIndex(idx())}
                       >
-                        <View
-                          class="overflow-hidden rounded-[10px]"
-                          style={{
-                            width: thumbnailSize(),
-                            height: thumbnailSize(),
-                            borderWidth: isActive() ? 2 : 1,
-                            borderColor: isActive()
-                              ? theme().colors.primary
-                              : theme().colors.outlineVariant,
-                            backgroundColor: theme().colors.surfaceContainerHigh,
-                            opacity: isActive() ? 1 : 0.72,
-                          }}
-                        >
-                          <If when={() => Boolean(item().thumbnailUrl || item().imageUrl)}>
-                            <Image
-                              src={item().thumbnailUrl ?? item().imageUrl ?? ""}
-                              class="w-full h-full"
-                            />
-                          </If>
-                          <If when={() => !(item().thumbnailUrl || item().imageUrl)}>
-                            <View class="w-full h-full items-center justify-center">
-                              <Text
-                                class="text-[11px] font-medium"
-                                style={{ color: theme().colors.onSurfaceVariant }}
-                              >
-                                {`${idx() + 1}`}
-                              </Text>
-                            </View>
-                          </If>
-                        </View>
-                      </Pressable>
-                    );
-                  }}
-                </Each>
+                        {item.thumbnailUrl || item.imageUrl ? (
+                          <Image
+                            src={item.thumbnailUrl ?? item.imageUrl ?? ""}
+                            class="w-full h-full"
+                          />
+                        ) : (
+                          <View class="w-full h-full items-center justify-center">
+                            <Text
+                              class="text-[11px] font-medium"
+                              style={{ color: theme().colors.onSurfaceVariant }}
+                            >
+                              {`${idx + 1}`}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })}
               </View>
-            </ScrollView>
-          </If>
+            </Scroll>
+          ) : null}
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
