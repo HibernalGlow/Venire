@@ -339,6 +339,95 @@ describe("SkwirReaderSessionController end-to-end call chain & return context", 
   });
 });
 
+describe("SkwirReaderSessionController edge cases & metadata completeness", () => {
+  test("beginOpen rejects empty source and failOpen respects epoch isolation", () => {
+    const controller = new SkwirReaderSessionController();
+    expect(
+      controller.beginOpen({
+        source: "",
+        origin: "browser",
+        location: "/books",
+        selectedTag: null,
+        searchQuery: "",
+        viewMode: "grid",
+      }),
+    ).toBeNull();
+
+    const first = controller.beginOpen({
+      source: "/books/a.cbz",
+      origin: "browser",
+      location: "/books",
+      selectedTag: null,
+      searchQuery: "",
+      viewMode: "grid",
+    });
+    expect(first).not.toBeNull();
+
+    // Stale epoch failOpen is ignored
+    expect(controller.failOpen(first!.epoch + 99)).toBe(false);
+    expect(controller.snapshot.phase).toBe("opening");
+
+    // Matching epoch transitions back to idle while preserving returnContext for error-banner close
+    expect(controller.failOpen(first!.epoch)).toBe(true);
+    expect(controller.snapshot.phase).toBe("idle");
+    const errorClosePlan = controller.closeAndBuildRestorePlan(true);
+    expect(errorClosePlan?.currentDir).toBe("/books");
+    expect(errorClosePlan?.nativeMode).toBe(false);
+    // Subsequent close when already cleared returns null
+    expect(controller.closeAndBuildRestorePlan(true)).toBeNull();
+  });
+
+  test("setPageIndex clamps bounds and buildRossiReaderPages handles unrendered pages & missing extensions", () => {
+    const controller = new SkwirReaderSessionController();
+    const launch = controller.beginOpen({
+      source: "/books/raw",
+      origin: "browser",
+      location: "/books",
+      selectedTag: null,
+      searchQuery: "",
+      viewMode: "grid",
+    });
+    const src: WulfperlSourceInfo = {
+      path: "/books/raw",
+      name: "raw",
+      kind: "folder",
+      pageCount: 2,
+      totalBytes: 0,
+      pages: [
+        { index: 0, name: "cover", size: 0 },
+        { index: 1, name: "002.avif", size: 2048 },
+      ],
+      tags: [{ raw: "", text: "", short: "", inSidecar: false }],
+    };
+    controller.completeOpen(launch!.epoch, src);
+    expect(controller.setPageIndex(-5)).toBe(0);
+    expect(controller.setPageIndex(99)).toBe(1);
+    expect(controller.prepareBookStep(1)).toBeNull();
+
+    const pages = buildRossiReaderPages(src);
+    expect(pages[0]).toEqual({
+      id: "/books/raw#0",
+      index: 0,
+      title: "cover",
+      fileName: "cover",
+      caption: "cover",
+      src: undefined,
+      thumbnailUrl: undefined,
+      width: undefined,
+      height: undefined,
+      fileSizeBytes: undefined,
+      format: undefined,
+      tags: [],
+      sourceUrl: "/books/raw",
+    });
+    expect(pages[1]).toMatchObject({
+      format: "AVIF",
+      fileSizeBytes: 2048,
+      sourceUrl: "/books/raw",
+    });
+  });
+});
+
 describe("Android / Ptilo zero-Skwir isolation guard", () => {
   test("pure Skwir contract and reader bridge modules contain zero native macOS/Skwir imports", () => {
     const contractSrc = readFileSync(join(import.meta.dir, "skwirOpenContract.ts"), "utf8");
