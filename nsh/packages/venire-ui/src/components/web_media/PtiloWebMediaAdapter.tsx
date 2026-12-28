@@ -5,7 +5,8 @@
  * - `vendor/ptilo/flutter/lib/features/web_media/ptilo_browser_tab_view.dart` (`PtiloBrowserTabView`)
  */
 
-import { effect, signal, Text, View } from "nsh";
+import { effect, signal, Text, View, type VNode } from "nsh";
+import { Badge, Button, Card } from "nsh-m3";
 import { DownloadGlyph } from "../downloads/DownloadGlyph";
 import { getDownloadScheme } from "../downloads/ptilo_download_models";
 import {
@@ -14,51 +15,266 @@ import {
   type PtiloWebMediaScanResultModel,
 } from "./ptilo_web_media_models";
 
+export type OtobanHostPlatform =
+  | "macos"
+  | "windows"
+  | "linux"
+  | "android"
+  | "ios"
+  | "web"
+  | "unknown";
+
+export type OtobanHostUnavailableReason =
+  | "extension_not_integrated"
+  | "platform_unsupported"
+  | "runtime_disabled"
+  | "probe_error";
+
+export interface OtobanWebViewCapability {
+  readonly available: boolean;
+  readonly hostPlatform: OtobanHostPlatform;
+  readonly runtimeVersion?: string | null;
+  readonly reason?: OtobanHostUnavailableReason | null;
+  readonly detail?: string | null;
+  readonly supportsExternalOpen?: boolean;
+  readonly checkedAtMs?: number;
+}
+
+export interface OtobanWebViewHostProbe {
+  readonly probe: () => OtobanWebViewCapability;
+}
+
+export type OtobanHostProbeInput =
+  | OtobanWebViewHostProbe
+  | (() => OtobanWebViewCapability);
+
+/** Default safe host probe used until a native Otoban WebView extension registers itself. */
+export const DEFAULT_OTOBAN_HOST_PROBE: OtobanWebViewHostProbe = {
+  probe: () => ({
+    available: false,
+    hostPlatform: "unknown",
+    runtimeVersion: null,
+    reason: "extension_not_integrated",
+    detail: "当前宿主尚未接入 Otoban WebView 扩展，可在已集成环境使用或通过系统浏览器打开。",
+    supportsExternalOpen: true,
+    checkedAtMs: Date.now(),
+  }),
+};
+
+/**
+ * Safely executes an Otoban host capability probe.
+ * Guarantees a structured fallback result even when a host adapter throws.
+ */
+export function probeOtobanWebViewCapability(
+  probeInput?: OtobanHostProbeInput | null,
+): OtobanWebViewCapability {
+  try {
+    const raw =
+      typeof probeInput === "function"
+        ? probeInput()
+        : (probeInput ?? DEFAULT_OTOBAN_HOST_PROBE).probe();
+    const available = Boolean(raw.available);
+    const reason: OtobanHostUnavailableReason | null = available
+      ? null
+      : (raw.reason ?? "extension_not_integrated");
+    return {
+      available,
+      hostPlatform: raw.hostPlatform ?? "unknown",
+      runtimeVersion: raw.runtimeVersion ?? null,
+      reason,
+      detail: raw.detail ?? null,
+      supportsExternalOpen: raw.supportsExternalOpen !== false,
+      checkedAtMs: raw.checkedAtMs ?? Date.now(),
+    };
+  } catch (err) {
+    const message = err instanceof Error && err.message.trim().length > 0
+      ? `宿主能力探测异常：${err.message.trim()}`
+      : "宿主能力探测异常，请稍后重试或通过系统浏览器打开。";
+    return {
+      available: false,
+      hostPlatform: "unknown",
+      runtimeVersion: null,
+      reason: "probe_error",
+      detail: message,
+      supportsExternalOpen: true,
+      checkedAtMs: Date.now(),
+    };
+  }
+}
+
+/** Resolves localized fallback UX copy for an unavailable Otoban WebView capability snapshot. */
+export function resolveOtobanUnavailableCopy(
+  capability?: OtobanWebViewCapability | null,
+): { readonly badge: string; readonly title: string; readonly detail: string } {
+  const reason: OtobanHostUnavailableReason =
+    capability?.reason ?? "extension_not_integrated";
+  const customDetail = capability?.detail?.trim() ?? "";
+
+  switch (reason) {
+    case "platform_unsupported":
+      return {
+        badge: "平台暂不支持",
+        title: "当前平台暂不支持内置浏览器",
+        detail:
+          customDetail ||
+          "Otoban WebView 扩展暂未适配当前运行平台，可通过系统浏览器继续打开链接。",
+      };
+    case "runtime_disabled":
+      return {
+        badge: "运行时已停用",
+        title: "内置浏览器运行时已停用",
+        detail:
+          customDetail ||
+          "当前宿主的 Otoban WebView 运行时处于禁用状态，可在设置中重新启用后重试探测。",
+      };
+    case "probe_error":
+      return {
+        badge: "探测异常",
+        title: "内置浏览器状态检测失败",
+        detail:
+          customDetail ||
+          "无法读取当前宿主的 Otoban WebView 能力状态，请稍后重试或改用系统浏览器。",
+      };
+    case "extension_not_integrated":
+    default:
+      return {
+        badge: "WebView 未集成",
+        title: "内置浏览器暂不可用",
+        detail:
+          customDetail ||
+          "当前宿主尚未接入 Otoban WebView 扩展，可在桌面或已集成环境使用，或通过系统浏览器打开。",
+      };
+  }
+}
+
 export interface PtiloBrowserUnavailableStateProps {
   readonly isDark: () => boolean;
   readonly title?: string;
   readonly detail?: string;
+  readonly capability?: OtobanWebViewCapability | null;
+  readonly probing?: boolean;
+  readonly onRetryProbe?: () => void;
+  readonly onOpenExternal?: () => void;
+  readonly externalOpenLabel?: string;
   readonly testID?: string;
 }
 
-/** 1:1 port of `_BrowserUnavailableState` (`ptilo_web_media_browser.dart` L51-81). */
+/** 1:1 upgraded port of `_BrowserUnavailableState` (`ptilo_web_media_browser.dart` L51-81). */
 export function PtiloBrowserUnavailableStateAdapter(props: PtiloBrowserUnavailableStateProps) {
   const scheme = () => getDownloadScheme(props.isDark());
+  const copy = () => resolveOtobanUnavailableCopy(props.capability);
+  const canOpenExternal = () =>
+    Boolean(props.onOpenExternal) && props.capability?.supportsExternalOpen !== false;
+
   return (
     <View
       testID={props.testID ?? "web_media_browser_unavailable"}
+      accessibilityLabel="内置浏览器暂不可用"
       style={{
         alignItems: "center",
         justifyContent: "center",
-        padding: 24,
-        borderRadius: 16,
-        backgroundColor: scheme().surfaceContainerLow,
+        padding: 16,
       }}
     >
-      <View style={{ flexDirection: "column", alignItems: "center" }}>
+      <Card
+        variant="outlined"
+        shape="large"
+        containerColor="surfaceContainerLow"
+        accessibilityLabel="Otoban WebView 降级提示卡片"
+        style={{
+          width: "100%",
+          maxWidth: 440,
+          padding: 24,
+          alignItems: "center",
+          rowGap: 10,
+          backgroundColor: scheme().surfaceContainerLow,
+          borderColor: scheme().outlineVariant,
+        }}
+      >
         <DownloadGlyph name="globe" size={40} color={() => scheme().primary} />
-        <View style={{ height: 16 }} />
+        <Badge
+          inline
+          accessibilityLabel={copy().badge}
+          label={copy().badge}
+          containerColor={
+            props.capability?.reason === "probe_error"
+              ? "errorContainer"
+              : "secondaryContainer"
+          }
+          contentColor={
+            props.capability?.reason === "probe_error"
+              ? "onErrorContainer"
+              : "onSecondaryContainer"
+          }
+        />
         <Text
           style={{
             fontSize: 15,
             lineHeight: 21,
             fontWeight: "700",
             color: scheme().onSurface,
+            textAlign: "center",
           }}
         >
-          {props.title ?? "内置浏览器暂不可用"}
+          {props.title ?? copy().title}
         </Text>
-        <View style={{ height: 8 }} />
         <Text
           style={{
             fontSize: 12,
             lineHeight: 18,
             color: scheme().onSurfaceVariant,
+            textAlign: "center",
           }}
         >
-          {props.detail ?? "当前宿主尚未接入 Otoban WebView 扩展，可在桌面或已集成环境使用。"}
+          {props.detail ?? copy().detail}
         </Text>
-      </View>
+        {props.capability?.hostPlatform && props.capability.hostPlatform !== "unknown" ? (
+          <Text
+            testID="web_media_browser_platform_hint"
+            style={{
+              fontSize: 11,
+              lineHeight: 16,
+              color: scheme().onSurfaceVariant,
+              textAlign: "center",
+            }}
+          >
+            {`宿主平台：${props.capability.hostPlatform}${props.capability.runtimeVersion ? ` · 运行时 ${props.capability.runtimeVersion}` : ""}`}
+          </Text>
+        ) : null}
+        {props.onRetryProbe || canOpenExternal() ? (
+          <View
+            testID="web_media_browser_fallback_actions"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              columnGap: 8,
+              paddingTop: 6,
+            }}
+          >
+            {props.onRetryProbe ? (
+              <Button
+                testID="web_media_browser_retry_probe"
+                variant="tonal"
+                size="small"
+                label={props.probing ? "正在检测…" : "重新检测"}
+                accessibilityLabel="重新检测 Otoban WebView 宿主能力"
+                onPress={props.onRetryProbe}
+              />
+            ) : null}
+            {canOpenExternal() ? (
+              <Button
+                testID="web_media_browser_open_external"
+                variant="outlined"
+                size="small"
+                label={props.externalOpenLabel ?? "系统浏览器打开"}
+                accessibilityLabel="在系统浏览器中打开当前链接"
+                onPress={props.onOpenExternal}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </Card>
     </View>
   );
 }
@@ -160,9 +376,18 @@ export interface PtiloBrowserTabViewProps {
   readonly active: () => boolean;
   readonly isDark: () => boolean;
   readonly initialUrl?: string | null;
+  readonly hostProbe?: OtobanHostProbeInput | null;
   readonly onOpenTransferableUrls?: (urls: readonly string[]) => void;
   readonly onRejectedItems?: (items: readonly PtiloWebMediaItemModel[]) => void;
+  readonly onOpenExternal?: (url: string | null) => void;
   readonly onExitBrowser?: () => void;
+  readonly renderBrowser?: (opts: {
+    readonly initialUrl: string | null;
+    readonly capability: OtobanWebViewCapability;
+    readonly onRequestExitBrowser?: () => void;
+    readonly onOpenTransferableUrls?: (urls: readonly string[]) => void;
+    readonly onRejectedItems?: (items: readonly PtiloWebMediaItemModel[]) => void;
+  }) => VNode;
   readonly testID?: string;
 }
 
@@ -170,20 +395,38 @@ export interface PtiloBrowserTabViewProps {
  * 1:1 behavioral port of `PtiloBrowserTabView` (`ptilo_browser_tab_view.dart`):
  * - Lazily mounts only when `active()` becomes true for the first time
  * - Retains mounted state across subsequent tab switches (`active() === false`)
+ * - Probes Otoban WebView host capability on mount and supports manual re-probe
  * - Guards against invalid initial URLs (`userInfo`, non-http schemes)
  * - Releases transient headers whenever scan results are rejected or inactive
  */
 export function PtiloBrowserTabViewAdapter(props: PtiloBrowserTabViewProps) {
   const scheme = () => getDownloadScheme(props.isDark());
   const hasMountedOnce = signal(false);
+  const probing = signal(false);
+  const capability = signal<OtobanWebViewCapability>(
+    probeOtobanWebViewCapability(props.hostProbe),
+  );
+
+  const runProbe = () => {
+    probing.set(true);
+    try {
+      capability.set(probeOtobanWebViewCapability(props.hostProbe));
+    } finally {
+      probing.set(false);
+    }
+  };
 
   effect(() => {
     if (props.active() && !hasMountedOnce()) {
       hasMountedOnce.set(true);
+      runProbe();
     }
   });
 
   const urlValid = () => isValidPtiloBrowserInitialUrl(props.initialUrl);
+  const safeInitialUrl = () => (urlValid() ? (props.initialUrl?.trim() || null) : null);
+  const canRenderInjectedBrowser = () =>
+    urlValid() && capability().available && typeof props.renderBrowser === "function";
 
   return (
     <View testID={props.testID ?? "ptilo_browser_tab_view"}>
@@ -223,7 +466,27 @@ export function PtiloBrowserTabViewAdapter(props: PtiloBrowserTabViewProps) {
               </View>
             ) : null}
           </View>
-          <PtiloBrowserUnavailableStateAdapter isDark={props.isDark} />
+          {canRenderInjectedBrowser() && props.renderBrowser ? (
+            props.renderBrowser({
+              initialUrl: safeInitialUrl(),
+              capability: capability(),
+              onRequestExitBrowser: props.onExitBrowser,
+              onOpenTransferableUrls: props.onOpenTransferableUrls,
+              onRejectedItems: props.onRejectedItems,
+            })
+          ) : (
+            <PtiloBrowserUnavailableStateAdapter
+              isDark={props.isDark}
+              capability={capability()}
+              probing={probing()}
+              onRetryProbe={runProbe}
+              onOpenExternal={
+                props.onOpenExternal && urlValid()
+                  ? () => props.onOpenExternal?.(safeInitialUrl())
+                  : undefined
+              }
+            />
+          )}
         </View>
       </If>
     </View>
