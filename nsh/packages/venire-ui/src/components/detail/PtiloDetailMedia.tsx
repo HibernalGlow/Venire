@@ -1,0 +1,283 @@
+// Rewritten NSH TSX media stage & thumbnail strip for `PtiloImageDetailPage`.
+// Source: ptilo_detail_illust_modes.dart:574 + venire_detail_media_view.dart + venire_detail_thumbnail_strip.dart:239
+import { effect, Image, Scroll, signal, Text, View, type ImageAsset, type ScrollRef } from "nsh";
+import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
+import { detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
+
+export const detailPageLimit = 200;
+const BASE_THUMB_SIZE = 40;
+const THUMB_GAP = 6;
+const ACTIVE_GROW = 4;
+
+export interface DetailMediaProps {
+  readonly count: number;
+  readonly active: () => number;
+  readonly scheme: () => VenireDetailScheme;
+  readonly image: (index: number) => string | ImageAsset | undefined;
+  readonly select: (index: number) => void;
+  readonly open: () => void;
+  readonly showGrid: () => void;
+  readonly failed?: (index: number) => boolean;
+  readonly retry?: (index: number) => void;
+  readonly height: number;
+  readonly reader?: boolean;
+}
+
+function pageLabel(i: number): string {
+  return `第 ${i + 1} 页`;
+}
+
+export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
+  let scroll: ScrollRef | undefined;
+  const count = Math.max(0, Math.min(detailPageLimit, p.count));
+  const indices = Array.from({ length: count }, (_, i) => i);
+  const dim = Math.max(BASE_THUMB_SIZE - 2, 32);
+  const size = (i: number) => (p.active() === i ? BASE_THUMB_SIZE + ACTIVE_GROW : BASE_THUMB_SIZE);
+  const left = () => Math.max(0, p.active() - 1) * (BASE_THUMB_SIZE + THUMB_GAP);
+
+  effect(() => {
+    const x = left();
+    scroll?.scrollTo({ x, animated: true });
+  });
+
+  return (
+    <If when={count > 1}>
+      <View
+        testID="venire_side_detail_thumbnail_strip"
+        class="flex-row items-center rounded-full overflow-hidden"
+        style={{
+          paddingHorizontal: 8,
+          paddingVertical: 6,
+          columnGap: 8,
+          maxWidth: "100%",
+          backgroundColor: p.scheme().surfaceContainer,
+          borderWidth: 1,
+          borderColor: detailHexAlpha(p.scheme().outlineVariant, 0.22),
+        }}
+      >
+        <Scroll
+          horizontal
+          scrollbar={false}
+          ref={(ref) => {
+            scroll = ref;
+          }}
+          onLayout={() => scroll?.scrollTo({ x: left(), animated: false })}
+          style={{
+            flexShrink: 1,
+            height: BASE_THUMB_SIZE + ACTIVE_GROW,
+            width: indices.length * (BASE_THUMB_SIZE + THUMB_GAP) + ACTIVE_GROW - THUMB_GAP,
+          }}
+        >
+          <View class="flex-row items-center" style={{ columnGap: THUMB_GAP }}>
+            {indices.map((i) => (
+              <View
+                role="button"
+                testID={`venire_side_detail_thumb_${i}`}
+                accessibilityLabel={pageLabel(i)}
+                accessibilityState={{ selected: p.active() === i }}
+                onPress={() => p.select(i)}
+                class="overflow-hidden items-center justify-center"
+                style={{
+                  width: size(i),
+                  height: size(i),
+                  borderRadius: p.active() === i ? size(i) / 2 : size(i) * 0.3,
+                  backgroundColor:
+                    p.active() === i
+                      ? p.scheme().primaryContainer
+                      : p.scheme().surfaceContainerHigh,
+                  borderColor:
+                    p.active() === i ? p.scheme().primary : p.scheme().outlineVariant,
+                  borderWidth: p.active() === i ? 2 : 1,
+                }}
+              >
+                <If
+                  when={p.image(i)}
+                  else={
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        lineHeight: 16,
+                        fontWeight: p.active() === i ? "bold" : "normal",
+                        color:
+                          p.active() === i
+                            ? p.scheme().onPrimaryContainer
+                            : p.scheme().onSurfaceVariant,
+                      }}
+                    >
+                      {i + 1}
+                    </Text>
+                  }
+                >
+                  {(url) => <Image src={url()} class="w-full h-full object-cover" />}
+                </If>
+              </View>
+            ))}
+          </View>
+        </Scroll>
+        <View
+          role="button"
+          testID="venire_side_detail_strip_indicator"
+          accessibilityLabel={`共 ${count} 页，点击打开网格总览`}
+          onPress={p.showGrid}
+          class="rounded-full items-center justify-center overflow-hidden"
+          style={{
+            width: dim,
+            height: dim,
+            backgroundColor: p.scheme().primaryContainer,
+            borderWidth: 1,
+            borderColor: detailHexAlpha(p.scheme().primary, 0.25),
+          }}
+        >
+          <Text
+            style={{
+              fontSize: Math.floor(BASE_THUMB_SIZE * 0.28),
+              lineHeight: 16,
+              color: p.scheme().onPrimaryContainer,
+            }}
+          >
+            {`${p.active() + 1}/${count}`}
+          </Text>
+        </View>
+      </View>
+    </If>
+  );
+}
+
+export function PtiloDetailMedia(p: DetailMediaProps) {
+  const width = signal(0);
+  const tabs = () => !p.reader && width() >= 640;
+  const count = Math.max(1, Math.min(detailPageLimit, p.count));
+  const indices = Array.from({ length: count }, (_, i) => i);
+
+  const select = (i: number) => {
+    const next = Math.max(0, Math.min(count - 1, i));
+    if (next !== p.active()) p.select(next);
+  };
+
+  const tile = (i: number) => (
+    <View
+      testID={`ptilo_detail_image_${i}`}
+      role="button"
+      accessibilityLabel={pageLabel(i)}
+      onPress={() => (i === p.active() ? p.open() : select(i))}
+      class="flex-1 w-full overflow-hidden items-center justify-center"
+      style={{
+        borderRadius: p.reader ? 0 : 24,
+        borderWidth: p.reader ? 0 : 1,
+        borderColor: detailHexAlpha(
+          p.scheme().outlineVariant,
+          i === p.active() && count > 1 ? 0.26 : 0.14,
+        ),
+        backgroundColor: p.reader
+          ? p.scheme().surfaceContainerLowest
+          : count > 1
+            ? detailHexAlpha(p.scheme().surfaceContainer, 0.78)
+            : detailHexAlpha(p.scheme().surfaceContainerHigh, 0.56),
+      }}
+    >
+      <If when={p.image(i)}>
+        {(url) => (
+          <Image
+            src={url()}
+            class={
+              count > 1 && !p.reader
+                ? "w-full h-full object-cover"
+                : "w-full h-full object-contain"
+            }
+          />
+        )}
+      </If>
+      <If
+        when={p.failed?.(i) && p.retry}
+        else={
+          <If when={!p.image(i)}>
+            <Text style={{ color: p.scheme().onSurfaceVariant }}>{pageLabel(i)}</Text>
+          </If>
+        }
+      >
+        <View
+          class="absolute px-3 py-2 rounded-full"
+          role="button"
+          accessibilityLabel={`重试加载${pageLabel(i)}`}
+          testID={`detail_retry_${i}`}
+          onPress={() => p.retry?.(i)}
+          style={{ backgroundColor: p.scheme().surfaceContainerHigh }}
+        >
+          <Text style={{ color: p.scheme().onSurface }}>图片加载失败，重试</Text>
+        </View>
+      </If>
+    </View>
+  );
+
+  return (
+    <View class="w-full" onLayout={(e) => width.set(e.bounds.size.width)}>
+      <View class="relative w-full" style={{ height: p.height }}>
+        <If when={count > 1} else={tile(0)}>
+          <Carousel
+            testID="ptilo_detail_media_pager"
+            class="flex-1"
+            index={p.active()}
+            accessibilityLabel="作品图片"
+            onChange={(event) => select(event.index)}
+          >
+            <CarouselContent
+              class="flex-1"
+              style={{ paddingHorizontal: p.reader ? 0 : width() * 0.1 }}
+            >
+              {indices.map((i) => (
+                <CarouselItem
+                  class="w-full h-full"
+                  style={{ paddingHorizontal: p.reader ? 0 : 5 }}
+                >
+                  {tile(i)}
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </Carousel>
+          <If when={tabs()}>
+            <View
+              class="absolute top-[8px] left-[12px] right-[12px] rounded-full overflow-hidden"
+              style={{
+                backgroundColor: detailHexAlpha(p.scheme().surfaceContainerHigh, 0.86),
+              }}
+            >
+              <Scroll horizontal scrollbar={false} testID="venire_side_detail_tabs">
+                <View class="flex-row">
+                  {indices.map((i) => (
+                    <View
+                      class="h-[34px] px-[12px] justify-center"
+                      role="button"
+                      onPress={() => select(i)}
+                      testID={`detail_tab_${i}`}
+                      accessibilityLabel={pageLabel(i)}
+                      accessibilityState={{ selected: p.active() === i }}
+                      style={{
+                        borderBottomWidth: 2,
+                        borderBottomColor:
+                          p.active() === i ? p.scheme().primary : "transparent",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color:
+                            p.active() === i ? p.scheme().primary : p.scheme().onSurface,
+                        }}
+                      >
+                        {pageLabel(i)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </Scroll>
+            </View>
+          </If>
+        </If>
+      </View>
+      <If when={!tabs() && count > 1}>
+        <View class="items-center mt-[8px]">
+          <VenireDetailThumbnailStrip {...p} count={count} select={select} />
+        </View>
+      </If>
+    </View>
+  );
+}
