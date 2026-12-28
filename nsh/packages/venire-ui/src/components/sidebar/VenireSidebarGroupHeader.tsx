@@ -4,7 +4,10 @@
  */
 
 import { Text, View } from "nsh";
+import { Divider } from "nsh-m3";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { resolveSidebarPalette, rgbaColor } from "./sidebar_theme";
 
 export function VenireSidebarGroupHeader(props: {
   title: string;
@@ -12,34 +15,32 @@ export function VenireSidebarGroupHeader(props: {
   isDark: () => boolean;
   themeMode?: () => VenireThemeMode;
 }) {
+  const theme = useVenireExpressiveTheme();
   const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
   const showText = () => props.progress() >= 0.35;
-  const textOpacityPct = () =>
-    Math.round(Math.max(0, Math.min(1, (props.progress() - 0.35) / 0.65)) * 100);
+  const textOpacity = () =>
+    Math.max(0, Math.min(1, (props.progress() - 0.35) / 0.65));
 
   return (
     <View class="h-[28px] justify-center">
       {showText() ? (
-        <View class={`pl-[18px] pr-[12px] pt-[8px] pb-[4px] opacity-[${textOpacityPct()}%]`}>
+        <View
+          class="pl-[18px] pr-[12px] pt-[8px] pb-[4px] min-w-0"
+          style={{ opacity: textOpacity() }}
+        >
           <Text
-            class={`text-[11px] font-bold tracking-[0.4px] ${
-              isCalm()
-                ? props.isDark() ? "text-[#C4C8BA]/85" : "text-[#44483E]/85"
-                : props.isDark() ? "text-[#9A9EA6]/80" : "text-[#5B606B]/80"
-            }`}
+            class="text-[11px] font-bold tracking-[0.4px] truncate"
+            style={{
+              color: rgbaColor(palette().onSurfaceVariant, isCalm() ? 0.85 : 0.8),
+            }}
           >
             {props.title}
           </Text>
         </View>
       ) : (
         <View class="px-[22px] items-center justify-center">
-          <View
-            class={`w-full h-[1px] ${
-              isCalm()
-                ? props.isDark() ? "bg-[#44483E]/60" : "bg-[#C4C8BA]/60"
-                : props.isDark() ? "bg-[#26292E]/40" : "bg-[#DFE2E8]/40"
-            }`}
-          />
+          <Divider orientation="horizontal" thickness={1} />
         </View>
       )}
     </View>

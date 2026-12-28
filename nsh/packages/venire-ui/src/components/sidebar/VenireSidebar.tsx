@@ -1,13 +1,15 @@
 /**
  * Atomic 1:1 composition of `VenireSidebar` (`venire_sidebar_panes.dart`).
  * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
- * Pure Tailwind classes (NSH 0.11) — zero `style={{}}` props.
+ * Colors resolve through `resolveSidebarPalette` (`nsh-m3@0.3.3` + `venire_theme.ts`).
  */
 
 import { Scroll, View } from "nsh";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { VenireGlyphName } from "../icons/VenireGlyph";
+import { resolveSidebarPalette } from "./sidebar_theme";
 import type { VenireNavigationLayersSpec } from "./VenireNavigationMark";
 import { VenireSidebarFooterRow } from "./VenireSidebarFooterRow";
 import { VenireSidebarGroupHeader } from "./VenireSidebarGroupHeader";
@@ -48,11 +50,13 @@ export function VenireSidebar(props: {
   overlapShapes?: () => boolean;
   layeredIcon?: () => boolean;
 }) {
+  const theme = useVenireExpressiveTheme();
   const mode = () =>
     props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const isCalm = () => mode() === "calm_m3e";
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
   const effectiveProgress = () =>
-    props.progress ? props.progress() : props.expanded() ? 1 : 0;
+    Math.max(0, Math.min(1, props.progress ? props.progress() : props.expanded() ? 1 : 0));
   const paneWidth = () => Math.round(64 + (220 - 64) * effectiveProgress());
 
   const activeWs = () =>
@@ -71,33 +75,31 @@ export function VenireSidebar(props: {
     else groups.push({ title: d.group, items: [d] });
   }
 
-  const paneToneClass = () => {
-    if (isCalm()) {
-      return props.isDark()
-        ? "bg-[#1E211A] border-[#44483E]"
-        : "bg-[#EDEFE4] border-[#C4C8BA]";
-    }
-    return props.isDark()
-      ? "bg-[#07080B] border-[#26292E]"
-      : "bg-[#F8F9FC] border-[#DFE2E8]";
-  };
-
   return (
     <View
-      class={`w-[${paneWidth()}px] h-full border-r overflow-hidden ${paneToneClass()}`}
+      testID="venire-sidebar"
+      accessibilityLabel={effectiveProgress() >= 0.5 ? "侧边导航栏（已展开）" : "侧边导航栏（已收起）"}
+      class="h-full border-r overflow-hidden"
+      style={{
+        width: paneWidth(),
+        backgroundColor: palette().paneBg,
+        borderColor: palette().paneBorder,
+      }}
     >
       {/* Top vertical inset: 4px (_kSidebarVerticalInset) */}
       <View class="h-[4px]" />
 
-      {/* Workspace Header Card */}
-      <VenireSidebarWorkspaceHeader
-        workspace={activeWs}
-        workspaceIndex={activeWsIndex}
-        progress={effectiveProgress}
-        isDark={props.isDark}
-        themeMode={mode}
-        onPress={() => props.onManageWorkspaces?.()}
-      />
+      {/* Workspace Header Card (guarded against empty workspaces) */}
+      {props.workspaces.length > 0 ? (
+        <VenireSidebarWorkspaceHeader
+          workspace={activeWs}
+          workspaceIndex={activeWsIndex}
+          progress={effectiveProgress}
+          isDark={props.isDark}
+          themeMode={mode}
+          onPress={() => props.onManageWorkspaces?.()}
+        />
+      ) : null}
 
       {/* Scrollable Destination List */}
       <Scroll class="flex-1">
@@ -162,15 +164,20 @@ export function VenireSidebar(props: {
       <View class="h-[8px]" />
 
       {/* Collapse/Expand Toggle Row */}
-      <VenireSidebarFooterRow
-        glyph="sidebar"
-        label={effectiveProgress() >= 0.5 ? "收起" : "展开"}
-        progress={effectiveProgress}
-        isDark={props.isDark}
-        themeMode={mode}
-        verticalPadding={false}
-        onPress={props.onToggleExpand}
-      />
+      <View
+        testID="sidebar-toggle-expand"
+        accessibilityLabel={effectiveProgress() >= 0.5 ? "收起侧边导航栏" : "展开侧边导航栏"}
+      >
+        <VenireSidebarFooterRow
+          glyph="sidebar"
+          label={effectiveProgress() >= 0.5 ? "收起" : "展开"}
+          progress={effectiveProgress}
+          isDark={props.isDark}
+          themeMode={mode}
+          verticalPadding={false}
+          onPress={props.onToggleExpand}
+        />
+      </View>
 
       {/* Bottom vertical inset: 4px (_kSidebarVerticalInset) */}
       <View class="h-[4px]" />

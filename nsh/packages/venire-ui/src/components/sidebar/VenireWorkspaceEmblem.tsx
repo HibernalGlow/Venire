@@ -1,32 +1,16 @@
 /**
  * Atomic 1:1 port of `VenireWorkspaceEmblem` (`venire_workspace_emblem.dart`).
- * Uses pure Tailwind classes (NSH 0.11) + Canvas 2D for all 8 `M3EShapeKind` silhouettes.
+ * Uses Canvas 2D for all 8 `M3EShapeKind` silhouettes and theme semantic tokens.
  */
 
 import { Canvas, Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   resolveWorkspaceShapeKind,
   traceM3EShapePath,
   type M3EShapeKind,
 } from "../icons/M3EShapes";
-
-function parseHex(hex: string): [number, number, number] {
-  const h = hex.replace("#", "");
-  return [
-    parseInt(h.slice(0, 2), 16),
-    parseInt(h.slice(2, 4), 16),
-    parseInt(h.slice(4, 6), 16),
-  ];
-}
-
-function alphaBlend(fgHex: string, alpha: number, bgHex: string): string {
-  const [fr, fg, fb] = parseHex(fgHex);
-  const [br, bg, bb] = parseHex(bgHex);
-  const r = Math.round(fr * alpha + br * (1 - alpha));
-  const g = Math.round(fg * alpha + bg * (1 - alpha));
-  const b = Math.round(fb * alpha + bb * (1 - alpha));
-  return `rgb(${r},${g},${b})`;
-}
+import { alphaBlendCss, resolveSidebarPalette } from "./sidebar_theme";
 
 export function VenireWorkspaceEmblem(props: {
   id: string;
@@ -38,6 +22,7 @@ export function VenireWorkspaceEmblem(props: {
   isActive: () => boolean;
   isDark: () => boolean;
 }) {
+  const theme = useVenireExpressiveTheme();
   const size = props.size ?? 32;
   const label = props.iconText.slice(0, 2).toUpperCase();
   const fontSize = Math.max(11, Math.min(22, Math.round(size * 0.36)));
@@ -45,11 +30,15 @@ export function VenireWorkspaceEmblem(props: {
 
   const fillColor = () => {
     if (props.isActive()) return props.accentColor;
-    const surfHighest = props.isDark() ? "#25282E" : "#E0E3EA";
-    return alphaBlend(props.accentColor, props.isDark() ? 0.24 : 0.14, surfHighest);
+    const pal = resolveSidebarPalette(false, props.isDark(), theme());
+    return alphaBlendCss(props.accentColor, props.isDark() ? 0.24 : 0.14, pal.surfaceHighest);
   };
 
-  const fgHex = () => (props.isActive() ? "#FFFFFF" : props.accentColor);
+  const fgColor = () => {
+    if (!props.isActive()) return props.accentColor;
+    const pal = resolveSidebarPalette(true, false, theme());
+    return pal.onPrimary;
+  };
 
   return (
     <View
@@ -67,7 +56,8 @@ export function VenireWorkspaceEmblem(props: {
         }}
       />
       <Text
-        class={`font-extrabold text-[${fontSize}px] text-[${fgHex()}]`}
+        class={`font-extrabold text-[${fontSize}px]`}
+        style={{ color: fgColor() }}
       >
         {label}
       </Text>

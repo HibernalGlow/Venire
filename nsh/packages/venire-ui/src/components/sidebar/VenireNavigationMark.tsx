@@ -6,8 +6,15 @@
  */
 
 import { Canvas, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { traceM3EShapePath, type M3EShapeKind } from "../icons/M3EShapes";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
+import {
+  colorLuminance,
+  lerpColorCss,
+  resolveSidebarPalette,
+  rgbaColor,
+} from "./sidebar_theme";
 
 export interface VenireNavigationLayersSpec {
   readonly back: M3EShapeKind;
@@ -22,50 +29,6 @@ export interface EnergyFamilyColors {
   readonly highlightColor: string;
 }
 
-function parseHex(hex: string): [number, number, number] {
-  const h = hex.replace("#", "");
-  return [
-    parseInt(h.slice(0, 2), 16),
-    parseInt(h.slice(2, 4), 16),
-    parseInt(h.slice(4, 6), 16),
-  ];
-}
-
-function lerpHex(a: string, b: string, t: number): string {
-  const [ar, ag, ab] = parseHex(a);
-  const [br, bg, bb] = parseHex(b);
-  const r = Math.round(ar + (br - ar) * t);
-  const g = Math.round(ag + (bg - ag) * t);
-  const bl = Math.round(ab + (bb - ab) * t);
-  return `rgb(${r},${g},${bl})`;
-}
-
-function rgbaHex(hex: string, alpha: number): string {
-  const [r, g, b] = parseHex(hex);
-  return `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-}
-
-function luminance(hexOrRgb: string): number {
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  if (hexOrRgb.startsWith("#")) {
-    [r, g, b] = parseHex(hexOrRgb);
-  } else {
-    const m = hexOrRgb.match(/\d+/g);
-    if (m) {
-      r = Number(m[0]);
-      g = Number(m[1]);
-      b = Number(m[2]);
-    }
-  }
-  const lin = (c: number) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
-
 export function VenireNavigationMark(props: {
   layers: VenireNavigationLayersSpec;
   family: EnergyFamilyColors;
@@ -74,20 +37,24 @@ export function VenireNavigationMark(props: {
   isDark: () => boolean;
   size?: number;
 }) {
+  const theme = useVenireExpressiveTheme();
   const size = props.size ?? 24;
   const bleed = 8;
   const canvasDim = size + bleed * 2;
   const selection = () => (props.selected() ? 1.0 : 0.0);
 
   const frontColor = () => {
-    const surfHigh = props.isDark() ? "#1E2024" : "#E7E9EE";
-    const rest = lerpHex(surfHigh, props.family.midColor, 0.36);
+    const pal = resolveSidebarPalette(false, props.isDark(), theme());
+    const rest = lerpColorCss(pal.surfaceHigh, props.family.midColor, 0.36);
     if (selection() >= 0.5) return props.family.topColor;
     return rest;
   };
 
-  const inkColor = () =>
-    luminance(frontColor()) > 0.24 ? "#11131A" : "#FFFFFF";
+  const inkColor = () => {
+    const darkPal = resolveSidebarPalette(false, true, theme());
+    const lightPal = resolveSidebarPalette(false, false, theme());
+    return colorLuminance(frontColor()) > 0.24 ? lightPal.onSurface : darkPal.onSurface;
+  };
 
   const glyphSize = () => Math.round(size * (0.68 + 0.035 * selection()));
   const offsetX = () => Math.round((0.135 + selection() * 0.018) * size);
@@ -108,6 +75,7 @@ export function VenireNavigationMark(props: {
           const backHex = props.family.basePlane;
           const frontStr = frontColor();
           const jointHex = props.family.highlightColor;
+          const lightPal = resolveSidebarPalette(true, false, theme());
 
           const posBack = () => {
             ctx.translate(-0.2, -0.18);
@@ -128,7 +96,7 @@ export function VenireNavigationMark(props: {
           ctx.save();
           posBack();
           traceM3EShapePath(ctx, props.layers.back);
-          ctx.fillStyle = rgbaHex(backHex, 0.62 + t * 0.38);
+          ctx.fillStyle = rgbaColor(backHex, 0.62 + t * 0.38);
           ctx.fill();
           ctx.restore();
 
@@ -151,8 +119,8 @@ export function VenireNavigationMark(props: {
           posFront();
           traceM3EShapePath(ctx, props.layers.front);
           const grad = ctx.createRadialGradient(0.12, 0.165, 0, 0.12, 0.165, 0.84);
-          grad.addColorStop(0, lerpHex(jointHex, "#FFFFFF", 0.25));
-          grad.addColorStop(0.5, lerpHex(jointHex, props.family.topColor, 0.6));
+          grad.addColorStop(0, lerpColorCss(jointHex, lightPal.onPrimary, 0.25));
+          grad.addColorStop(0.5, lerpColorCss(jointHex, props.family.topColor, 0.6));
           grad.addColorStop(1, frontStr);
           ctx.fillStyle = grad;
           ctx.fill();

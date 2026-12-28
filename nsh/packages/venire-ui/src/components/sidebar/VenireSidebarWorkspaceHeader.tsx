@@ -4,8 +4,16 @@
  */
 
 import { Canvas, Text, View } from "nsh";
+import { Icon } from "nsh-m3";
+import { STAR } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
+import {
+  alphaBlendRgb,
+  lerpTupleToCss,
+  resolveSidebarPalette,
+} from "./sidebar_theme";
 import { VenireWorkspaceEmblem } from "./VenireWorkspaceEmblem";
 
 export interface VenireSidebarWorkspaceSpec {
@@ -17,33 +25,6 @@ export interface VenireSidebarWorkspaceSpec {
   readonly pinned?: boolean;
 }
 
-function parseHex(hex: string): [number, number, number] {
-  const h = hex.replace("#", "");
-  return [
-    parseInt(h.slice(0, 2), 16),
-    parseInt(h.slice(2, 4), 16),
-    parseInt(h.slice(4, 6), 16),
-  ];
-}
-
-function alphaBlend(fgHex: string, alpha: number, bgHex: string): [number, number, number] {
-  const [fr, fg, fb] = parseHex(fgHex);
-  const [br, bg, bb] = parseHex(bgHex);
-  return [
-    Math.round(fr * alpha + br * (1 - alpha)),
-    Math.round(fg * alpha + bg * (1 - alpha)),
-    Math.round(fb * alpha + bb * (1 - alpha)),
-  ];
-}
-
-function lerpRgb(a: [number, number, number], bHex: string, t: number): string {
-  const [br, bg, bb] = parseHex(bHex);
-  const r = Math.round(a[0] + (br - a[0]) * t);
-  const g = Math.round(a[1] + (bg - a[1]) * t);
-  const bl = Math.round(a[2] + (bb - a[2]) * t);
-  return `rgb(${r},${g},${bl})`;
-}
-
 export function VenireSidebarWorkspaceHeader(props: {
   workspace: () => VenireSidebarWorkspaceSpec;
   workspaceIndex: () => number;
@@ -52,7 +33,9 @@ export function VenireSidebarWorkspaceHeader(props: {
   themeMode?: () => VenireThemeMode;
   onPress: () => void;
 }) {
+  const theme = useVenireExpressiveTheme();
   const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showExpanded = () => labelOpacity() > 0.01;
   const opPct = () => Math.round(labelOpacity() * 100);
@@ -61,37 +44,27 @@ export function VenireSidebarWorkspaceHeader(props: {
     <View class="px-[12px] pt-[4px] pb-[6px]">
       <View
         role="button"
+        accessibilityLabel={props.workspace().name}
         onPress={props.onPress}
         class="relative h-[48px] flex-row items-center"
       >
-        {/* Dynamic fill + border + radius via Canvas (matches Flutter RoundedSuperellipseBorder) */}
+        {/* Dynamic fill + border + superellipse radius via Canvas */}
         <Canvas
           class="absolute inset-0"
           draw={(ctx: any, sz: { width: number; height: number }) => {
             const p = props.progress();
             const dark = props.isDark();
-            const calm = isCalm();
+            const pal = palette();
             const r = 14 + (18 - 14) * p;
-            const sidebarBg = calm
-              ? dark ? "#1E211A" : "#EDEFE4"
-              : dark ? "#07080B" : "#F8F9FC";
-            const expandedFill = calm
-              ? dark ? "#1E211A" : "#FFFFFF"
-              : dark ? "#151619" : "#F0F2F5";
-            const collapsedRgb = alphaBlend(
+            const collapsedRgb = alphaBlendRgb(
               props.workspace().accentColor,
               dark ? 0.14 : 0.09,
-              sidebarBg,
+              pal.paneBg,
             );
-            const fill = lerpRgb(collapsedRgb, expandedFill, p);
+            const fill = lerpTupleToCss(collapsedRgb, pal.headerFillExpanded, p);
             const borderA = 0.4 + 0.6 * p;
-            const border = calm
-              ? dark
-                ? `rgba(44,54,77,${borderA.toFixed(3)})`
-                : `rgba(214,224,238,${borderA.toFixed(3)})`
-              : dark
-                ? `rgba(38,41,46,${borderA.toFixed(3)})`
-                : `rgba(223,226,232,${borderA.toFixed(3)})`;
+            const [br, bg, bb] = pal.borderRgbTuple;
+            const border = `rgba(${br},${bg},${bb},${borderA.toFixed(3)})`;
 
             ctx.beginPath();
             ctx.roundRect(0.5, 0.5, sz.width - 1, sz.height - 1, r);
@@ -115,44 +88,43 @@ export function VenireSidebarWorkspaceHeader(props: {
           />
 
           {showExpanded() ? (
-            <View class={`flex-1 flex-row items-center opacity-[${opPct()}%]`}>
-              <View class="flex-1 pl-[10px] overflow-hidden">
-                <Text
-                  class={`text-[14px] font-extrabold leading-[16px] whitespace-nowrap ${
-                    isCalm()
-                      ? props.isDark() ? "text-[#E2E3D8]" : "text-[#191D16]"
-                      : props.isDark() ? "text-[#F2F3F5]" : "text-[#131518]"
-                  }`}
-                >
-                  {`${props.workspace().name}${props.workspace().pinned ? " ★" : ""}`}
-                </Text>
+            <View
+              class="flex-1 flex-row items-center min-w-0"
+              style={{ opacity: labelOpacity() }}
+            >
+              <View class="flex-1 pl-[10px] min-w-0 overflow-hidden">
+                <View class="flex-row items-center gap-[3px] min-w-0">
+                  <Text
+                    class="flex-1 min-w-0 text-[14px] font-extrabold leading-[16px] whitespace-nowrap truncate"
+                    style={{ color: palette().onSurface }}
+                  >
+                    {props.workspace().name}
+                  </Text>
+                  {props.workspace().pinned ? (
+                    <Icon
+                      source={STAR}
+                      size={12}
+                      color={isCalm() ? palette().primary : palette().onSurface}
+                    />
+                  ) : null}
+                </View>
                 {props.workspace().subtitle ? (
                   <Text
-                    class={`text-[11px] leading-[13px] whitespace-nowrap ${
-                      isCalm()
-                        ? props.isDark() ? "text-[#C4C8BA]" : "text-[#44483E]"
-                        : props.isDark() ? "text-[#9A9EA6]" : "text-[#5B606B]"
-                    }`}
+                    class="text-[11px] leading-[13px] whitespace-nowrap truncate"
+                    style={{ color: palette().onSurfaceVariant }}
                   >
                     {props.workspace().subtitle}
                   </Text>
                 ) : null}
               </View>
               <View
-                class={`w-[24px] h-[24px] rounded-full items-center justify-center ${
-                  isCalm()
-                    ? props.isDark() ? "bg-[#282B24]" : "bg-[#E7E9DE]"
-                    : props.isDark() ? "bg-[#000000]/40" : "bg-[#FFFFFF]/65"
-                }`}
+                class="w-[24px] h-[24px] rounded-full items-center justify-center"
+                style={{ backgroundColor: palette().unfoldBg }}
               >
                 <VenireGlyph
                   name="unfold"
                   size={14}
-                  color={() =>
-                    isCalm()
-                      ? props.isDark() ? "#C4C8BA" : "#44483E"
-                      : props.isDark() ? "#9A9EA6" : "#5B606B"
-                  }
+                  color={() => palette().onSurfaceVariant}
                 />
               </View>
             </View>

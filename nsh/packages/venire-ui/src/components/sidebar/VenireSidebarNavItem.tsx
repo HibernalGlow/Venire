@@ -6,8 +6,14 @@
 
 import { Canvas, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { traceM3EShapePath } from "../icons/M3EShapes";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
+import {
+  lerpColorCss,
+  resolveSidebarPalette,
+  rgbaColor,
+} from "./sidebar_theme";
 import {
   VenireNavigationMark,
   type EnergyFamilyColors,
@@ -67,36 +73,6 @@ export const ENERGY_FAMILIES = {
 
 export type EnergyFamilyName = keyof typeof ENERGY_FAMILIES;
 
-function parseHex(hex: string): [number, number, number] {
-  const h = hex.replace("#", "");
-  return [
-    parseInt(h.slice(0, 2), 16),
-    parseInt(h.slice(2, 4), 16),
-    parseInt(h.slice(4, 6), 16),
-  ];
-}
-
-function rgba(hex: string, alpha: number): string {
-  const [r, g, b] = parseHex(hex);
-  return `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-}
-
-function lerpHex(a: string, b: string, t: number): string {
-  const [ar, ag, ab] = parseHex(a);
-  const [br, bg, bb] = parseHex(b);
-  const r = Math.round(ar + (br - ar) * t);
-  const g = Math.round(ag + (bg - ag) * t);
-  const bl = Math.round(ab + (bb - ab) * t);
-  return `rgb(${r},${g},${bl})`;
-}
-
-function rgbaRgb(rgbOrHex: string, alpha: number): string {
-  if (rgbOrHex.startsWith("#")) return rgba(rgbOrHex, alpha);
-  const m = rgbOrHex.match(/\d+/g);
-  if (!m) return `rgba(66,133,244,${alpha.toFixed(3)})`;
-  return `rgba(${m[0]},${m[1]},${m[2]},${alpha.toFixed(3)})`;
-}
-
 export function VenireSidebarNavItem(props: {
   glyph: VenireGlyphName;
   label: string;
@@ -109,31 +85,30 @@ export function VenireSidebarNavItem(props: {
   layeredIcon?: () => boolean;
   onPress: () => void;
 }) {
+  const theme = useVenireExpressiveTheme();
   const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
   const fam = ENERGY_FAMILIES[props.family];
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
-  const opPct = () => Math.round(labelOpacity() * 100);
 
   const iconColor = () => {
+    const p = palette();
     const dark = props.isDark();
     if (isCalm()) {
-      if (!props.selected()) return dark ? "#C4C8BA" : "#44483E";
-      return dark ? "#DDEAC9" : "#161E0C";
+      return props.selected() ? p.onSecondaryContainer : p.onSurfaceVariant;
     }
-    if (!props.selected()) return dark ? "#9A9EA6" : "#5B606B";
-    const fg = dark ? "#F2F3F5" : "#131518";
+    if (!props.selected()) return p.onSurfaceVariant;
     const base = dark ? fam.midColor : fam.topColor;
-    return lerpHex(base, fg, dark ? 0.22 : 0.34);
+    return lerpColorCss(base, p.onSurface, dark ? 0.22 : 0.34);
   };
 
-  const labelColorClass = () => {
-    const dark = props.isDark();
+  const labelColor = () => {
+    const p = palette();
     if (isCalm()) {
-      if (props.selected()) return dark ? "text-[#DDEAC9]" : "text-[#161E0C]";
-      return dark ? "text-[#E2E3D8]" : "text-[#191D16]";
+      return props.selected() ? p.onSecondaryContainer : p.onSurface;
     }
-    return dark ? "text-[#F2F3F5]" : "text-[#131518]";
+    return p.onSurface;
   };
 
   return (
@@ -152,7 +127,7 @@ export function VenireSidebarNavItem(props: {
               const h = sz.height;
               const dark = props.isDark();
               const calm = isCalm();
-              const fg = dark ? "#F2F3F5" : "#131518";
+              const p = palette();
 
               ctx.save();
               ctx.beginPath();
@@ -160,15 +135,15 @@ export function VenireSidebarNavItem(props: {
               ctx.clip();
 
               if (calm) {
-                // M3E Expressive flat tonal secondaryContainer pill indicator (`ptiloSage`)
-                ctx.fillStyle = dark ? "#414B35" : "#DDEAC9";
+                // M3E Expressive flat tonal secondaryContainer pill indicator
+                ctx.fillStyle = p.secondaryContainer;
                 ctx.fillRect(0, 0, w, h);
               } else {
                 // Energy 3-stop selectionWash gradient
                 const grad = ctx.createLinearGradient(0, 0, w, 0);
-                grad.addColorStop(0, rgba(fam.topColor, dark ? 0.2 : 0.13));
-                grad.addColorStop(0.55, rgba(fam.highlightColor, dark ? 0.09 : 0.06));
-                grad.addColorStop(1, rgba(fg, 0.035));
+                grad.addColorStop(0, rgbaColor(fam.topColor, dark ? 0.2 : 0.13));
+                grad.addColorStop(0.55, rgbaColor(fam.highlightColor, dark ? 0.09 : 0.06));
+                grad.addColorStop(1, rgbaColor(p.onSurface, 0.035));
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, w, h);
               }
@@ -178,8 +153,8 @@ export function VenireSidebarNavItem(props: {
               if (lyr) {
                 const span = Math.min(w, h * 2.1);
                 const overlap = lyr.overlap ? 1.0 : 0.0;
-                const tint = calm ? (dark ? "#ACD28B" : "#47672E") : fam.midColor;
-                const rearTint = lerpHex(tint, "#FFFFFF", 0.26);
+                const tint = calm ? p.primary : fam.midColor;
+                const rearTint = lerpColorCss(tint, p.onPrimary, 0.26);
                 const faceTint = tint;
 
                 const drawSil = (
@@ -198,7 +173,7 @@ export function VenireSidebarNavItem(props: {
                   ctx.scale(sw, sh);
                   ctx.translate(-0.5, -0.5);
                   traceM3EShapePath(ctx, kind);
-                  ctx.fillStyle = rgbaRgb(color, opacity);
+                  ctx.fillStyle = rgbaColor(color, opacity);
                   ctx.fill();
                   ctx.restore();
                 };
@@ -256,11 +231,12 @@ export function VenireSidebarNavItem(props: {
           )}
 
           {showLabel() ? (
-            <View class={`opacity-[${opPct()}%]`}>
+            <View class="flex-1 min-w-0" style={{ opacity: labelOpacity() }}>
               <Text
-                class={`pl-[12px] text-[14px] ${
+                class={`pl-[12px] text-[14px] truncate ${
                   props.selected() ? "font-bold" : "font-medium"
-                } ${labelColorClass()}`}
+                }`}
+                style={{ color: labelColor() }}
               >
                 {props.label}
               </Text>

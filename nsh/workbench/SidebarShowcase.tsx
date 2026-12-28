@@ -14,6 +14,7 @@ import {
   type VenireSidebarWorkspaceSpec,
   type VenireThemeMode,
 } from "../packages/venire-ui/src";
+import { VENIRE_ENERGY_SURFACES, VENIRE_EXPRESSIVE_SURFACES } from "../packages/venire-ui/src/tokens/venire_theme";
 import { venireStandardSpatialCurve } from "../packages/venire-ui/src/components/icons/M3EShapes";
 
 const ALL_DESTINATIONS: Readonly<Record<string, VenireSidebarDestinationSpec>> = {
@@ -139,14 +140,15 @@ function SidebarShowcase() {
 
   const rootBg = () => {
     const s = current();
+    const mode = s.isDark ? "dark" : "light";
     if (s.themeMode === "calm_m3e") {
-      return s.isDark ? "bg-[#11140E]" : "bg-[#F9FAEF]";
+      return VENIRE_EXPRESSIVE_SURFACES[mode].canvas;
     }
-    return s.isDark ? "bg-[#000000]" : "bg-[#FFFFFF]";
+    return VENIRE_ENERGY_SURFACES[mode].canvas;
   };
 
   return (
-    <View class={`flex-1 relative ${rootBg()}`}>
+    <View class="flex-1 relative" style={{ backgroundColor: rootBg() }}>
       <VenireSidebar
         destinations={DESTINATIONS}
         selectedId={selectedId}
