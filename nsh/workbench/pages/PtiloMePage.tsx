@@ -89,6 +89,10 @@ import {
   type PtiloDownloadTaskSummary,
   type PtiloMeAccountProfile,
 } from "../../packages/venire-ui/src/components/me";
+import {
+  projectVenireDownloadQueue,
+  type VenireDownloadQueueView,
+} from "../../packages/venire-ui/src/components/me/download_queue_adapter";
 import type {
   MeLibraryPreviewItem,
   MeQuickReviewLayout,
@@ -192,6 +196,10 @@ export interface PtiloMePageProps {
   readonly followingArtistCount?: number;
   /** Download tasks for `MeDownloadsWidget` and active strip. */
   readonly downloadTasks?: readonly PtiloDownloadTaskSummary[];
+  /** Optional `venire_state_core::domain::download::DownloadQueueView` projection. */
+  readonly downloadQueueView?: VenireDownloadQueueView | null;
+  /** Optional error message when reading the live download queue fails. */
+  readonly downloadQueueError?: string | null;
   readonly completedDownloadCount?: number;
   readonly activeDownloadCount?: number;
   readonly failedDownloadCount?: number;
@@ -248,8 +256,12 @@ function PtiloMePageInner(props: PtiloMePageProps) {
     props.watchLaterCount !== undefined || props.watchLaterItems !== undefined;
   const hasHistorySource = () =>
     props.historyCount !== undefined || props.historyItems !== undefined;
+  const projectedQueue = () =>
+    props.downloadQueueView ? projectVenireDownloadQueue(props.downloadQueueView) : null;
+
   const hasDownloadSource = () =>
     props.downloadTasks !== undefined ||
+    (props.downloadQueueView !== undefined && props.downloadQueueView !== null) ||
     props.downloadCount !== undefined ||
     props.completedDownloadCount !== undefined;
 
@@ -257,7 +269,8 @@ function PtiloMePageInner(props: PtiloMePageProps) {
   const keepCount = () => props.keepCount ?? 0;
   const watchLaterCount = () => props.watchLaterCount ?? props.watchLaterItems?.length ?? 0;
   const historyCount = () => props.historyCount ?? props.historyItems?.length ?? 0;
-  const downloadCount = () => props.downloadCount ?? props.completedDownloadCount ?? 0;
+  const downloadCount = () =>
+    props.downloadCount ?? props.completedDownloadCount ?? projectedQueue()?.completedCount ?? 0;
   const followingArtistCount = () => props.followingArtistCount ?? 0;
 
   const formatEntryCount = (hasSource: boolean, value: number): string => {
@@ -266,9 +279,10 @@ function PtiloMePageInner(props: PtiloMePageProps) {
     return String(value);
   };
 
-  const tasks = () => props.downloadTasks ?? EMPTY_DOWNLOAD_TASKS;
+  const tasks = () => props.downloadTasks ?? projectedQueue()?.tasks ?? EMPTY_DOWNLOAD_TASKS;
   const activeDownloads = () =>
     props.activeDownloadCount ??
+    projectedQueue()?.activeCount ??
     tasks().filter(
       (t) =>
         t.status === "downloading" ||
@@ -279,13 +293,18 @@ function PtiloMePageInner(props: PtiloMePageProps) {
 
   const completedDownloads = () =>
     props.completedDownloadCount ??
+    projectedQueue()?.completedCount ??
     tasks().filter((t) => t.status === "completed").length;
 
   const failedDownloads = () =>
     props.failedDownloadCount ??
+    projectedQueue()?.failedCount ??
     tasks().filter((t) => t.status === "failed").length;
 
-  const progressPct = () => computeProgressPct(props.downloadProgressPct, tasks());
+  const progressPct = () =>
+    props.downloadProgressPct !== undefined
+      ? computeProgressPct(props.downloadProgressPct, tasks())
+      : (projectedQueue()?.progressPct ?? computeProgressPct(undefined, tasks()));
 
   // Bind control widget values directly to FreyaSharedStore when mounted live
   const themeMode = (): MeThemeMode => {
@@ -704,25 +723,27 @@ function PtiloMePageInner(props: PtiloMePageProps) {
             </View>
           )}
 
-          {/* Active Download Strip (`nsh-m3` Badge + wavy LinearProgressIndicator) OR explicit empty/loading state */}
-          {activeDownloads() > 0 ? (
+          {/* Active/Failed Download Strip (`nsh-m3` Badge + wavy LinearProgressIndicator) OR explicit empty/loading/error state */}
+          {activeDownloads() > 0 || failedDownloads() > 0 ? (
             <View class="flex-col gap-[4px]">
-              <View class="flex-row items-center gap-[8px] px-[4px]">
-                <Badge
-                  inline
-                  count={activeDownloads()}
-                  containerColor="primary"
-                  contentColor="onPrimary"
-                />
-                <View class="flex-1">
-                  <LinearProgressIndicator
-                    value={Math.max(0, Math.min(1, progressPct() / 100))}
-                    wavy
-                    thickness={3}
-                    accessibilityLabel="下载进度"
+              {activeDownloads() > 0 ? (
+                <View class="flex-row items-center gap-[8px] px-[4px]">
+                  <Badge
+                    inline
+                    count={activeDownloads()}
+                    containerColor="primary"
+                    contentColor="onPrimary"
                   />
+                  <View class="flex-1">
+                    <LinearProgressIndicator
+                      value={Math.max(0, Math.min(1, progressPct() / 100))}
+                      wavy
+                      thickness={3}
+                      accessibilityLabel="下载进度"
+                    />
+                  </View>
                 </View>
-              </View>
+              ) : null}
               <PtiloDownloadActiveStrip
                 testIDPrefix="me_active_download_banner"
                 tasks={tasks()}
@@ -732,7 +753,43 @@ function PtiloMePageInner(props: PtiloMePageProps) {
                 onRetry={props.onRetryAllFailedDownloads}
               />
             </View>
-          ) : !hasDownloadSource() && tasks().length === 0 ? (
+          ) : props.downloadQueueError ? (
+            <Card
+              testID="me_downloads_error_hint"
+              variant="outlined"
+              radius={12}
+              containerColor="surfaceContainerLow"
+              accessibilityLabel="下载队列错误提示"
+            >
+              <View
+                class="flex-row items-center justify-between"
+                style={{
+                  gap: isPhone() ? 10 : 12,
+                  paddingHorizontal: isPhone() ? 12 : 10,
+                  paddingVertical: isPhone() ? 8 : 6,
+                }}
+              >
+                <Text
+                  class="flex-1 font-medium truncate"
+                  style={{ fontSize: isPhone() ? 10.5 : 10, lineHeight: 14, minWidth: 0, color: s().error }}
+                >
+                  {`下载队列读取失败 · ${props.downloadQueueError}`}
+                </Text>
+                {props.onRetryAllFailedDownloads || props.onRefreshDownloads ? (
+                  <View style={{ flexShrink: 0 }}>
+                    <Button
+                      testID="me_downloads_error_retry_btn"
+                      variant="tonal"
+                      size="extraSmall"
+                      label="重试"
+                      accessibilityLabel="重试读取下载队列"
+                      onPress={props.onRetryAllFailedDownloads ?? props.onRefreshDownloads}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            </Card>
+          ) : !hasDownloadSource() || tasks().length === 0 ? (
             <Card
               testID="me_downloads_empty_hint"
               variant="outlined"
@@ -752,9 +809,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
                   class="flex-1 font-medium truncate"
                   style={{ fontSize: isPhone() ? 10.5 : 10, lineHeight: 14, minWidth: 0, color: s().onSurfaceVariant }}
                 >
-                  {isLoading()
-                    ? "正在读取下载队列…"
-                    : "暂无下载任务 · 未接入实时下载队列"}
+                  {isLoading() ? "正在读取下载队列…" : "暂无下载任务"}
                 </Text>
                 {props.onRefreshDownloads ? (
                   <View style={{ flexShrink: 0 }}>
