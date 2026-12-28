@@ -1,26 +1,32 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_control_dial.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   addDialRadialSlot,
+  applyQuickReviewSensitivityPreset,
+  computeDialSensitivityLabel,
   computeQuickReviewDialInwardAngles,
   DEFAULT_QUICK_REVIEW_CONTROL_CONFIG,
   isQuickReviewDialActionAvailable,
   isQuickReviewDialMode,
   isQuickReviewRightAnchored,
   moveDialRadialSlot,
+  moveDialSlotMemory,
   QUICK_REVIEW_BAR_DISPLAY_MODES,
   QUICK_REVIEW_DIAL_ACTIONS,
   QUICK_REVIEW_MAX_RADIAL_SLOTS,
   QUICK_REVIEW_MIN_RADIAL_SLOTS,
   QUICK_REVIEW_PLACEMENT_OPTIONS,
+  QUICK_REVIEW_SENSITIVITY_PRESETS,
   quickReviewDialActionLabel,
   removeDialRadialSlot,
   resolveQuickReviewDialPlacement,
+  resolveQuickReviewSensitivityPreset,
   setDialCenterTapAction,
   toggleDialSlotVisibility,
   updateDialRadialSlot,
+  updateDialTuning,
   type PtiloQuickReviewControlConfig,
   type QuickReviewDialActionId,
   type QuickReviewPresentationMode,
@@ -84,7 +90,7 @@ function slotAngleLabel(index: number, angles: readonly number[]): string {
  */
 export function Tree_PtiloQuickReviewControlDial_build(
   props: PtiloQuickReviewControlDialProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const config = props.config ?? DEFAULT_QUICK_REVIEW_CONTROL_CONFIG;
@@ -143,28 +149,26 @@ export function Tree_PtiloQuickReviewControlDial_build(
           rowGap: 6,
         }}
       >
-        <Each items={slots} key={(s) => `${s.slot}-${s.action}`}>
-          {(s) => {
-            const isAvailable = isQuickReviewDialActionAvailable(s.action, avail);
-            const fullLabel = quickReviewDialActionLabel(s.action);
-            const displayLabel = showIconOnly ? fullLabel.slice(0, 1) : fullLabel;
-            const badge =
-              s.action === "open_bubbles" && (props.bubbleCount ?? 0) > 0
-                ? ` (${props.bubbleCount})`
-                : "";
-            return (
-              <Button
-                testID={`qr-dial-slot-${s.slot}`}
-                variant={s.slot === "tap" ? "filled" : "tonal"}
-                size="extraSmall"
-                label={`${displayLabel}${badge}`}
-                disabled={!isAvailable}
-                accessibilityLabel={`${fullLabel}${isAvailable ? "" : "（当前不可用）"}`}
-                onPress={() => props.onDispatchAction?.(s.action)}
-              />
-            );
-          }}
-        </Each>
+        {slots.map((s) => {
+          const isAvailable = isQuickReviewDialActionAvailable(s.action, avail);
+          const fullLabel = quickReviewDialActionLabel(s.action);
+          const displayLabel = showIconOnly ? fullLabel.slice(0, 1) : fullLabel;
+          const badge =
+            s.action === "open_bubbles" && (props.bubbleCount ?? 0) > 0
+              ? ` (${props.bubbleCount})`
+              : "";
+          return (
+            <Button
+              testID={`qr-dial-slot-${s.slot}`}
+              variant={s.slot === "tap" ? "filled" : "tonal"}
+              size="extraSmall"
+              label={`${displayLabel}${badge}`}
+              disabled={!isAvailable}
+              accessibilityLabel={`${fullLabel}${isAvailable ? "" : "（当前不可用）"}`}
+              onPress={() => props.onDispatchAction?.(s.action)}
+            />
+          );
+        })}
         <Badge
           inline
           accessibilityLabel={`停靠模式 ${placement}`}
@@ -187,7 +191,7 @@ export function Tree_PtiloQuickReviewControlDial_build(
  */
 export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
   props: PtiloQuickReviewControlDialCustomizerProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const config = props.config ?? DEFAULT_QUICK_REVIEW_CONTROL_CONFIG;
@@ -196,6 +200,36 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
   const canRemove = config.radialActions.length > QUICK_REVIEW_MIN_RADIAL_SLOTS;
   const isDialOnPhone = isQuickReviewDialMode(config.placement, true);
   const activeCount = config.radialActions.filter((a) => a !== "none").length;
+  const activePreset = resolveQuickReviewSensitivityPreset(config.longPressDelayMs);
+  const expandedSlotIndex = signal<number | null>(null);
+  const hiddenActionMemory = signal<Record<number, QuickReviewDialActionId>>({});
+
+  const handleToggleSlotVisibility = (idx: number) => {
+    const current = config.radialActions[idx];
+    if (!current) return;
+    if (current !== "none") {
+      hiddenActionMemory.update((prev) => ({ ...prev, [idx]: current }));
+      props.onChanged?.(toggleDialSlotVisibility(config, idx));
+    } else {
+      const remembered = hiddenActionMemory()[idx] ?? "open_settings";
+      hiddenActionMemory.update((prev) => {
+        const next = { ...prev };
+        delete next[idx];
+        return next;
+      });
+      props.onChanged?.(toggleDialSlotVisibility(config, idx, remembered));
+    }
+  };
+
+  const handleMoveSlot = (idx: number, delta: number) => {
+    hiddenActionMemory.update((prev) =>
+      moveDialSlotMemory(prev, config.radialActions.length, idx, delta),
+    );
+    const open = expandedSlotIndex();
+    if (open === idx) expandedSlotIndex.set(idx + delta);
+    else if (open === idx + delta) expandedSlotIndex.set(idx);
+    props.onChanged?.(moveDialRadialSlot(config, idx, delta));
+  };
 
   return (
     <Card
@@ -276,18 +310,16 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
         </View>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each items={QUICK_REVIEW_PLACEMENT_OPTIONS} key={(opt) => opt.id}>
-            {(opt) => (
-              <Chip
-                variant="filter"
-                testID={`qr-dial-placement-${opt.id}`}
-                label={opt.shortLabel}
-                selected={config.placement === opt.id}
-                accessibilityLabel={opt.label}
-                onPress={() => props.onChanged?.({ ...config, placement: opt.id })}
-              />
-            )}
-          </Each>
+          {QUICK_REVIEW_PLACEMENT_OPTIONS.map((opt) => (
+            <Chip
+              variant="filter"
+              testID={`qr-dial-placement-${opt.id}`}
+              label={opt.shortLabel}
+              selected={config.placement === opt.id}
+              accessibilityLabel={opt.label}
+              onPress={() => props.onChanged?.({ ...config, placement: opt.id })}
+            />
+          ))}
         </View>
       </View>
 
@@ -297,18 +329,16 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
           操作条按钮显示模式
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each items={QUICK_REVIEW_BAR_DISPLAY_MODES} key={(m) => m.id}>
-            {(m) => (
-              <Chip
-                variant="filter"
-                testID={`qr-dial-bar-mode-${m.id}`}
-                label={m.label}
-                selected={config.barDisplayMode === m.id}
-                accessibilityLabel={`操作条显示模式：${m.label}`}
-                onPress={() => props.onChanged?.({ ...config, barDisplayMode: m.id })}
-              />
-            )}
-          </Each>
+          {QUICK_REVIEW_BAR_DISPLAY_MODES.map((m) => (
+            <Chip
+              variant="filter"
+              testID={`qr-dial-bar-mode-${m.id}`}
+              label={m.label}
+              selected={config.barDisplayMode === m.id}
+              accessibilityLabel={`操作条显示模式：${m.label}`}
+              onPress={() => props.onChanged?.({ ...config, barDisplayMode: m.id })}
+            />
+          ))}
         </View>
       </View>
 
@@ -320,18 +350,16 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
           单击中心主动作
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each items={QUICK_REVIEW_DIAL_ACTIONS} key={(a) => a.storageKey}>
-            {(a) => (
-              <Chip
-                variant="assist"
-                testID={`qr-dial-tap-${a.storageKey}`}
-                label={a.label}
-                selected={config.tapAction === a.storageKey}
-                accessibilityLabel={`将中心单击绑定为 ${a.label}`}
-                onPress={() => props.onChanged?.(setDialCenterTapAction(config, a.storageKey))}
-              />
-            )}
-          </Each>
+          {QUICK_REVIEW_DIAL_ACTIONS.map((a) => (
+            <Chip
+              variant="assist"
+              testID={`qr-dial-tap-${a.storageKey}`}
+              label={a.label}
+              selected={config.tapAction === a.storageKey}
+              accessibilityLabel={`将中心单击绑定为 ${a.label}`}
+              onPress={() => props.onChanged?.(setDialCenterTapAction(config, a.storageKey))}
+            />
+          ))}
         </View>
       </View>
 
@@ -352,89 +380,151 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
           />
         </View>
 
-        <Each items={config.radialActions} key={(action, idx) => `slot-${idx}-${action}`}>
-          {(action, idx) => {
+        {config.radialActions.map((action, idx) => {
             const hidden = action === "none";
+            const pickerOpen = expandedSlotIndex() === idx;
             return (
-              <View
-                testID={`qr-dial-slot-row-${idx}`}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  columnGap: 6,
-                  rowGap: 4,
-                }}
-              >
-                <Text
+              <View style={{ rowGap: 4 }}>
+                <View
+                  testID={`qr-dial-slot-row-${idx}`}
                   style={{
-                    flex: 1,
-                    minWidth: 120,
-                    fontSize: 12,
-                    fontWeight: "600",
-                    color: hidden ? scheme().onSurfaceVariant : scheme().onSurface,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    columnGap: 6,
+                    rowGap: 4,
                   }}
                 >
-                  {slotAngleLabel(idx, angles)}
-                </Text>
-                <Button
-                  testID={`qr-dial-slot-bind-${idx}`}
-                  variant={hidden ? "outlined" : "tonal"}
-                  size="extraSmall"
-                  label={quickReviewDialActionLabel(action)}
-                  accessibilityLabel={`切换扇叶 ${idx + 1} 绑定动作`}
-                  onPress={() =>
-                    props.onChanged?.(updateDialRadialSlot(config, idx, cycleNextAction(action)))
-                  }
-                />
-                <Button
-                  testID={`qr-dial-slot-vis-${idx}`}
-                  variant="text"
-                  size="extraSmall"
-                  label={hidden ? "显示" : "隐藏"}
-                  accessibilityLabel={hidden ? `显示扇叶 ${idx + 1}` : `隐藏扇叶 ${idx + 1}`}
-                  onPress={() => props.onChanged?.(toggleDialSlotVisibility(config, idx))}
-                />
-                <Button
-                  testID={`qr-dial-slot-up-${idx}`}
-                  variant="text"
-                  size="extraSmall"
-                  label="↑"
-                  disabled={idx === 0}
-                  accessibilityLabel={`上移扇叶 ${idx + 1}`}
-                  onPress={() => props.onChanged?.(moveDialRadialSlot(config, idx, -1))}
-                />
-                <Button
-                  testID={`qr-dial-slot-down-${idx}`}
-                  variant="text"
-                  size="extraSmall"
-                  label="↓"
-                  disabled={idx >= config.radialActions.length - 1}
-                  accessibilityLabel={`下移扇叶 ${idx + 1}`}
-                  onPress={() => props.onChanged?.(moveDialRadialSlot(config, idx, 1))}
-                />
-                <Button
-                  testID={`qr-dial-slot-remove-${idx}`}
-                  variant="text"
-                  size="extraSmall"
-                  label="×"
-                  disabled={!canRemove}
-                  accessibilityLabel={`移除扇叶 ${idx + 1}`}
-                  onPress={() => props.onChanged?.(removeDialRadialSlot(config, idx))}
-                />
+                  <Text
+                    style={{
+                      flex: 1,
+                      minWidth: 120,
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: hidden ? scheme().onSurfaceVariant : scheme().onSurface,
+                    }}
+                  >
+                    {slotAngleLabel(idx, angles)}
+                  </Text>
+                  <Button
+                    testID={`qr-dial-slot-bind-${idx}`}
+                    variant={hidden ? "outlined" : "tonal"}
+                    size="extraSmall"
+                    label={`${quickReviewDialActionLabel(action)}${pickerOpen ? " ▴" : " ▾"}`}
+                    accessibilityLabel={`选择扇叶 ${idx + 1} 绑定动作`}
+                    onPress={() => expandedSlotIndex.set(pickerOpen ? null : idx)}
+                  />
+                  <Button
+                    testID={`qr-dial-slot-cycle-${idx}`}
+                    variant="text"
+                    size="extraSmall"
+                    label="切换"
+                    accessibilityLabel={`轮换扇叶 ${idx + 1} 绑定动作`}
+                    onPress={() =>
+                      props.onChanged?.(updateDialRadialSlot(config, idx, cycleNextAction(action)))
+                    }
+                  />
+                  <Button
+                    testID={`qr-dial-slot-vis-${idx}`}
+                    variant="text"
+                    size="extraSmall"
+                    label={hidden ? "显示" : "隐藏"}
+                    accessibilityLabel={hidden ? `显示扇叶 ${idx + 1}` : `隐藏扇叶 ${idx + 1}`}
+                    onPress={() => handleToggleSlotVisibility(idx)}
+                  />
+                  <Button
+                    testID={`qr-dial-slot-up-${idx}`}
+                    variant="text"
+                    size="extraSmall"
+                    label="↑"
+                    disabled={idx === 0}
+                    accessibilityLabel={`上移扇叶 ${idx + 1}`}
+                    onPress={() => handleMoveSlot(idx, -1)}
+                  />
+                  <Button
+                    testID={`qr-dial-slot-down-${idx}`}
+                    variant="text"
+                    size="extraSmall"
+                    label="↓"
+                    disabled={idx >= config.radialActions.length - 1}
+                    accessibilityLabel={`下移扇叶 ${idx + 1}`}
+                    onPress={() => handleMoveSlot(idx, 1)}
+                  />
+                  <Button
+                    testID={`qr-dial-slot-remove-${idx}`}
+                    variant="text"
+                    size="extraSmall"
+                    label="×"
+                    disabled={!canRemove}
+                    accessibilityLabel={`移除扇叶 ${idx + 1}`}
+                    onPress={() => {
+                      expandedSlotIndex.set(null);
+                      props.onChanged?.(removeDialRadialSlot(config, idx));
+                    }}
+                  />
+                </View>
+                {pickerOpen ? (
+                  <View
+                    testID={`qr-dial-slot-picker-${idx}`}
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      columnGap: 6,
+                      rowGap: 6,
+                      paddingLeft: 8,
+                      paddingVertical: 4,
+                    }}
+                  >
+                    {QUICK_REVIEW_DIAL_ACTIONS.map((a) => (
+                      <Chip
+                        variant="filter"
+                        testID={`qr-dial-slot-${idx}-pick-${a.storageKey}`}
+                        label={a.label}
+                        selected={action === a.storageKey}
+                        accessibilityLabel={`将扇叶 ${idx + 1} 绑定为 ${a.label}`}
+                        onPress={() => {
+                          expandedSlotIndex.set(null);
+                          props.onChanged?.(updateDialRadialSlot(config, idx, a.storageKey));
+                        }}
+                      />
+                    ))}
+                  </View>
+                ) : null}
               </View>
             );
-          }}
-        </Each>
+        })}
       </View>
 
       {/* Tuning controls */}
       {props.showTuningControls !== false ? (
         <View style={{ rowGap: 8 }}>
           <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
-          <Text style={{ fontSize: 12.5, fontWeight: "700", color: scheme().onSurface }}>
-            轮盘手感与尺寸
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: scheme().onSurface }}>
+              轮盘手感、灵敏度与尺寸
+            </Text>
+            <Badge
+              inline
+              accessibilityLabel={`触发灵敏度 ${computeDialSensitivityLabel(config.longPressDelayMs)}`}
+              label={computeDialSensitivityLabel(config.longPressDelayMs)}
+              containerColor="tertiaryContainer"
+              contentColor="onTertiaryContainer"
+            />
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
+            {QUICK_REVIEW_SENSITIVITY_PRESETS.map((p) => (
+              <Chip
+                variant="filter"
+                testID={`qr-dial-sensitivity-${p.id}`}
+                label={p.label}
+                selected={activePreset === p.id}
+                accessibilityLabel={`设置轮盘灵敏度为 ${p.label}`}
+                onPress={() =>
+                  props.onChanged?.(applyQuickReviewSensitivityPreset(config, p.id))
+                }
+              />
+            ))}
+          </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 6 }}>
             <Badge
               inline
@@ -450,7 +540,7 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
               label="-4"
               accessibilityLabel="减小展开半径"
               onPress={() =>
-                props.onChanged?.({ ...config, radius: Math.max(72, config.radius - 4) })
+                props.onChanged?.(updateDialTuning(config, { radius: config.radius - 4 }))
               }
             />
             <Button
@@ -460,7 +550,7 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
               label="+4"
               accessibilityLabel="增大展开半径"
               onPress={() =>
-                props.onChanged?.({ ...config, radius: Math.min(128, config.radius + 4) })
+                props.onChanged?.(updateDialTuning(config, { radius: config.radius + 4 }))
               }
             />
             <Badge
@@ -477,7 +567,7 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
               label="-2"
               accessibilityLabel="减小按键尺寸"
               onPress={() =>
-                props.onChanged?.({ ...config, buttonSize: Math.max(42, config.buttonSize - 2) })
+                props.onChanged?.(updateDialTuning(config, { buttonSize: config.buttonSize - 2 }))
               }
             />
             <Button
@@ -487,7 +577,7 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
               label="+2"
               accessibilityLabel="增大按键尺寸"
               onPress={() =>
-                props.onChanged?.({ ...config, buttonSize: Math.min(64, config.buttonSize + 2) })
+                props.onChanged?.(updateDialTuning(config, { buttonSize: config.buttonSize + 2 }))
               }
             />
             <Badge
@@ -504,10 +594,9 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
               label="-20"
               accessibilityLabel="缩短长按延迟"
               onPress={() =>
-                props.onChanged?.({
-                  ...config,
-                  longPressDelayMs: Math.max(60, config.longPressDelayMs - 20),
-                })
+                props.onChanged?.(
+                  updateDialTuning(config, { longPressDelayMs: config.longPressDelayMs - 20 }),
+                )
               }
             />
             <Button
@@ -517,10 +606,9 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
               label="+20"
               accessibilityLabel="延长长按延迟"
               onPress={() =>
-                props.onChanged?.({
-                  ...config,
-                  longPressDelayMs: Math.min(400, config.longPressDelayMs + 20),
-                })
+                props.onChanged?.(
+                  updateDialTuning(config, { longPressDelayMs: config.longPressDelayMs + 20 }),
+                )
               }
             />
             <Chip
@@ -530,7 +618,9 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
               selected={config.hapticsEnabled}
               accessibilityLabel="切换轮盘触觉反馈"
               onPress={() =>
-                props.onChanged?.({ ...config, hapticsEnabled: !config.hapticsEnabled })
+                props.onChanged?.(
+                  updateDialTuning(config, { hapticsEnabled: !config.hapticsEnabled }),
+                )
               }
             />
           </View>
@@ -545,7 +635,7 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
  */
 export function Tree__PtiloQuickReviewUnifiedOptionsBody_build(
   props: PtiloQuickReviewOptionsBodyProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const presentation = props.presentation ?? "masonry";
@@ -567,18 +657,16 @@ export function Tree__PtiloQuickReviewUnifiedOptionsBody_build(
           视图与批次行为
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each items={modes} key={(m) => m.id}>
-            {(m) => (
-              <Chip
-                variant="filter"
-                testID={`qr-presentation-${m.id}`}
-                label={m.label}
-                selected={presentation === m.id}
-                accessibilityLabel={`切换为${m.label}视图`}
-                onPress={() => props.onPresentationChange?.(m.id)}
-              />
-            )}
-          </Each>
+          {modes.map((m) => (
+            <Chip
+              variant="filter"
+              testID={`qr-presentation-${m.id}`}
+              label={m.label}
+              selected={presentation === m.id}
+              accessibilityLabel={`切换为${m.label}视图`}
+              onPress={() => props.onPresentationChange?.(m.id)}
+            />
+          ))}
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 6 }}>
           <Chip
@@ -641,7 +729,7 @@ export function Tree__PtiloQuickReviewUnifiedOptionsBody_build(
  */
 export function Tree_showPtiloQuickReviewOptionsSheet(
   props: PtiloQuickReviewOptionsBodyProps = {},
-): VNode {
+): JSX.Element {
   return (
     <Card
       testID="qr-options-sheet"

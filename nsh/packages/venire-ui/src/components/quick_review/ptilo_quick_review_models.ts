@@ -343,6 +343,73 @@ export function serializeQuickReviewControlConfig(
   return out;
 }
 
+export const QUICK_REVIEW_SENSITIVITY_PRESETS: readonly {
+  readonly id: "sensitive" | "balanced" | "careful";
+  readonly label: string;
+  readonly longPressDelayMs: number;
+}[] = [
+  { id: "sensitive", label: "灵敏 (90ms)", longPressDelayMs: 90 },
+  { id: "balanced", label: "标准 (140ms)", longPressDelayMs: 140 },
+  { id: "careful", label: "防误触 (240ms)", longPressDelayMs: 240 },
+];
+
+export type QuickReviewSensitivityPresetId = "sensitive" | "balanced" | "careful" | "custom";
+
+export function resolveQuickReviewSensitivityPreset(
+  longPressDelayMs: number,
+): QuickReviewSensitivityPresetId {
+  const hit = QUICK_REVIEW_SENSITIVITY_PRESETS.find(
+    (p) => p.longPressDelayMs === Math.round(longPressDelayMs),
+  );
+  return hit ? hit.id : "custom";
+}
+
+export function applyQuickReviewSensitivityPreset(
+  config: PtiloQuickReviewControlConfig,
+  presetId: "sensitive" | "balanced" | "careful",
+): PtiloQuickReviewControlConfig {
+  const preset = QUICK_REVIEW_SENSITIVITY_PRESETS.find((p) => p.id === presetId);
+  if (!preset) return config;
+  return { ...config, longPressDelayMs: preset.longPressDelayMs };
+}
+
+export function computeDialSensitivityLabel(longPressDelayMs: number): string {
+  const ms = Math.round(longPressDelayMs);
+  if (ms <= 100) return `灵敏 · ${ms}ms`;
+  if (ms <= 180) return `标准 · ${ms}ms`;
+  return `防误触 · ${ms}ms`;
+}
+
+export interface QuickReviewDialTuningPatch {
+  readonly radius?: number;
+  readonly buttonSize?: number;
+  readonly longPressDelayMs?: number;
+  readonly hapticsEnabled?: boolean;
+}
+
+export function updateDialTuning(
+  config: PtiloQuickReviewControlConfig,
+  patch: QuickReviewDialTuningPatch,
+): PtiloQuickReviewControlConfig {
+  return {
+    ...config,
+    radius:
+      patch.radius !== undefined
+        ? clampNum(patch.radius, config.radius, 72.0, 128.0)
+        : config.radius,
+    buttonSize:
+      patch.buttonSize !== undefined
+        ? clampNum(patch.buttonSize, config.buttonSize, 42.0, 64.0)
+        : config.buttonSize,
+    longPressDelayMs:
+      patch.longPressDelayMs !== undefined
+        ? Math.round(clampNum(patch.longPressDelayMs, config.longPressDelayMs, 60, 400))
+        : config.longPressDelayMs,
+    hapticsEnabled:
+      patch.hapticsEnabled !== undefined ? patch.hapticsEnabled : config.hapticsEnabled,
+  };
+}
+
 /** Pure helpers for customizing radial dial slots (bind, add, remove, reorder, hide/show). */
 export function updateDialRadialSlot(
   config: PtiloQuickReviewControlConfig,
@@ -392,6 +459,30 @@ export function moveDialRadialSlot(
   const [moved] = next.splice(index, 1);
   next.splice(target, 0, moved);
   return buildConfigWithRadial(config, next);
+}
+
+export function moveDialSlotMemory(
+  memory: Readonly<Record<number, QuickReviewDialActionId>>,
+  length: number,
+  index: number,
+  delta: number,
+): Record<number, QuickReviewDialActionId> {
+  const target = index + delta;
+  if (index < 0 || index >= length || target < 0 || target >= length) {
+    return { ...memory };
+  }
+  const arr: (QuickReviewDialActionId | undefined)[] = Array.from(
+    { length },
+    (_, i) => memory[i],
+  );
+  const [moved] = arr.splice(index, 1);
+  arr.splice(target, 0, moved);
+  const out: Record<number, QuickReviewDialActionId> = {};
+  for (let i = 0; i < arr.length; i++) {
+    const item = arr[i];
+    if (item !== undefined) out[i] = item;
+  }
+  return out;
 }
 
 export function setDialCenterTapAction(

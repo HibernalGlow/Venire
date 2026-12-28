@@ -1,21 +1,27 @@
 import { expect, test } from "nsh/test";
 import {
   addDialRadialSlot,
+  applyQuickReviewSensitivityPreset,
+  computeDialSensitivityLabel,
   computeQuickReviewDialInwardAngles,
   DEFAULT_QUICK_REVIEW_CONTROL_CONFIG,
   isQuickReviewDialActionAvailable,
   moveDialRadialSlot,
+  moveDialSlotMemory,
   parseQuickReviewControlConfig,
   QUICK_REVIEW_MAX_RADIAL_SLOTS,
+  QUICK_REVIEW_SENSITIVITY_PRESETS,
   QUICK_REVIEW_STORAGE_KEYS,
   removeDialRadialSlot,
   resolveQuickReviewDialPlacement,
   resolveQuickReviewKeyboardAction,
   resolveQuickReviewPresentation,
+  resolveQuickReviewSensitivityPreset,
   serializeQuickReviewControlConfig,
   setDialCenterTapAction,
   toggleDialSlotVisibility,
   updateDialRadialSlot,
+  updateDialTuning,
 } from "../packages/venire-ui/src/components/quick_review/ptilo_quick_review_models";
 import { FREYA_PTILO_DEFAULTS } from "../packages/venire-ui/src/tokens/freya_defaults";
 
@@ -211,4 +217,90 @@ test("canonical storage keys & presentation fallback match Flutter Dart", () => 
       (k) => k === "ptiloExtensions.quickReviewUseStackMode",
     ),
   ).toBe("stack");
+});
+
+test("sensitivity presets, tuning clamping, and label formatting", () => {
+  expect(QUICK_REVIEW_SENSITIVITY_PRESETS.length).toBe(3);
+  expect(resolveQuickReviewSensitivityPreset(90)).toBe("sensitive");
+  expect(resolveQuickReviewSensitivityPreset(140)).toBe("balanced");
+  expect(resolveQuickReviewSensitivityPreset(240)).toBe("careful");
+  expect(resolveQuickReviewSensitivityPreset(180)).toBe("custom");
+
+  const fast = applyQuickReviewSensitivityPreset(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG, "sensitive");
+  expect(fast.longPressDelayMs).toBe(90);
+  expect(computeDialSensitivityLabel(90)).toBe("灵敏 · 90ms");
+  expect(computeDialSensitivityLabel(140)).toBe("标准 · 140ms");
+  expect(computeDialSensitivityLabel(240)).toBe("防误触 · 240ms");
+
+  const clamped = updateDialTuning(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG, {
+    radius: 500,
+    buttonSize: 12,
+    longPressDelayMs: 999,
+    hapticsEnabled: false,
+  });
+  expect(clamped.radius).toBe(128.0);
+  expect(clamped.buttonSize).toBe(42.0);
+  expect(clamped.longPressDelayMs).toBe(400);
+  expect(clamped.hapticsEnabled).toBe(false);
+});
+
+test("hidden slot memory tracks reorder and serializes as 'none' for Flutter compat", () => {
+  let cfg = DEFAULT_QUICK_REVIEW_CONTROL_CONFIG;
+  const orig = cfg.radialActions[1]; // open_bubbles
+  let mem: Record<number, typeof orig> = { 1: orig };
+
+  cfg = toggleDialSlotVisibility(cfg, 1);
+  expect(cfg.radialActions[1]).toBe("none");
+
+  const serialized = serializeQuickReviewControlConfig(cfg);
+  expect(serialized.diagonal).toBe("none");
+  expect((serialized.radialActions as string[])[1]).toBe("none");
+
+  // Move hidden slot 1 -> 2 and verify memory follows it
+  cfg = moveDialRadialSlot(cfg, 1, 1);
+  mem = moveDialSlotMemory(mem, cfg.radialActions.length, 1, 1);
+  expect(cfg.radialActions[2]).toBe("none");
+  expect(mem[2]).toBe(orig);
+
+  // Restore restores exact prior action
+  cfg = toggleDialSlotVisibility(cfg, 2, mem[2]);
+  expect(cfg.radialActions[2]).toBe(orig);
+});
+
+test("~/.freya/ exact key schema & malformed JSON fallback", () => {
+  const full = serializeQuickReviewControlConfig(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG, {
+    includeLegacySlots: true,
+  });
+  expect(Object.keys(full).sort()).toEqual([
+    "barDisplayMode",
+    "buttonSize",
+    "diagonal",
+    "extra",
+    "hapticsEnabled",
+    "horizontal",
+    "longPressDelayMs",
+    "placement",
+    "radialActions",
+    "radius",
+    "tap",
+    "up",
+  ]);
+
+  const compact = serializeQuickReviewControlConfig(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG, {
+    includeLegacySlots: false,
+  });
+  expect(Object.keys(compact).sort()).toEqual([
+    "barDisplayMode",
+    "buttonSize",
+    "hapticsEnabled",
+    "longPressDelayMs",
+    "placement",
+    "radialActions",
+    "radius",
+    "tap",
+  ]);
+
+  expect(parseQuickReviewControlConfig("{bad json")).toEqual(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG);
+  expect(parseQuickReviewControlConfig("[]")).toEqual(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG);
+  expect(parseQuickReviewControlConfig("")).toEqual(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG);
 });
