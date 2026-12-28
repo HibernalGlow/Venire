@@ -111,6 +111,7 @@ export interface PtiloImageDetailPageProps {
   readonly selectedTags?: () => readonly string[];
   readonly heartBounceProgress?: () => number;
   readonly isDark: () => boolean;
+  readonly amoledBlack?: boolean;
   readonly themeMode?: () => VenireThemeMode;
   readonly preset?: VenirePalettePreset;
   readonly customSeedColor?: string | null;
@@ -718,8 +719,12 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
 export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
   // Inherit the enclosing VenireExpressiveThemeProvider (live dynamic color / preset)
-  // unless a caller explicitly requests an isolated preset or custom seed override.
-  if (props.preset === undefined && props.customSeedColor === undefined) {
+  // unless a caller explicitly requests an isolated preset, custom seed, or AMOLED override.
+  if (
+    props.preset === undefined &&
+    props.customSeedColor === undefined &&
+    props.amoledBlack === undefined
+  ) {
     return <PtiloImageDetailPageBody {...props} />;
   }
 
@@ -735,6 +740,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
     <VenireExpressiveThemeProvider
       preset={resolvedPreset()}
       customSeedColor={props.customSeedColor ?? null}
+      amoledBlack={props.amoledBlack ?? false}
       appearanceOverride={props.isDark() ? "dark" : "light"}
     >
       <PtiloImageDetailPageBody {...props} />
