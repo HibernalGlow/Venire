@@ -125,3 +125,150 @@ test("NSH-44: venire-state-nshm facade dispatch/subscribe/getViewModel/execute w
   expect(vmAfterSync.data.library_guard.bookmarked_count).toBe(1);
   expect(vmAfterSync.data.library_guard.kept_count).toBe(1);
 });
+
+test("NSH-44: bookmark/keep trim, remove_account fallback, sync_status clamping, and lightweight projection schema", async () => {
+  const resetRes = JSON.parse(
+    await StateFacade.execute(JSON.stringify({ kind: "reset_for_test" })),
+  );
+  expect(resetRes.ok).toBe(true);
+  expect(resetRes.revision).toBe(0);
+
+  // Register A (auto-activates) and B (inactive)
+  JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "account_sync",
+        payload: {
+          type: "register_account",
+          profile: { account_id: "acct_1", display_name: "One", provider: "pixiv" },
+          activate: false,
+        },
+      }),
+    ),
+  );
+  JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "account_sync",
+        payload: {
+          type: "register_account",
+          profile: { account_id: "acct_2", display_name: "Two", provider: "booru" },
+          activate: false,
+        },
+      }),
+    ),
+  );
+  const vmInit = JSON.parse(StateFacade.getViewModel());
+  expect(vmInit.revision).toBe(2);
+  expect(vmInit.data.account_sync.active_account_id).toBe("acct_1");
+
+  // Blank bookmark/keep rejected atomically without incrementing revision
+  const blankBm = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "library_guard",
+        payload: { type: "set_bookmarked", artwork_id: "   ", bookmarked: true },
+      }),
+    ),
+  );
+  expect(blankBm.ok).toBe(false);
+  expect(blankBm.revision).toBe(2);
+
+  const blankKeep = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "library_guard",
+        payload: { type: "set_kept", key: " ", kept: true },
+      }),
+    ),
+  );
+  expect(blankKeep.ok).toBe(false);
+  expect(blankKeep.revision).toBe(2);
+
+  // Whitespace-trimmed bookmark, keep, and lowercased muted tag
+  const bmTrim = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "library_guard",
+        payload: { type: "set_bookmarked", artwork_id: "  pixiv:99  ", bookmarked: true },
+      }),
+    ),
+  );
+  expect(bmTrim.ok).toBe(true);
+  expect(bmTrim.revision).toBe(3);
+
+  const keepTrim = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "library_guard",
+        payload: { type: "set_kept", key: "  yandere:7  ", kept: true },
+      }),
+    ),
+  );
+  expect(keepTrim.ok).toBe(true);
+  expect(keepTrim.revision).toBe(4);
+
+  const muteRes = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "library_guard",
+        payload: { type: "add_muted_tag", tag: "  SPOILER  " },
+      }),
+    ),
+  );
+  expect(muteRes.ok).toBe(true);
+  expect(muteRes.revision).toBe(5);
+
+  // Clamped sync status progress
+  const statusRes = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "account_sync",
+        payload: { type: "update_sync_status", status: { kind: "syncing", progress: 2.5 } },
+      }),
+    ),
+  );
+  expect(statusRes.ok).toBe(true);
+  expect(statusRes.revision).toBe(6);
+
+  const vm1 = JSON.parse(StateFacade.getViewModel());
+  expect(Object.keys(vm1).sort()).toEqual(["data", "revision"]);
+  expect(Object.keys(vm1.data).sort()).toEqual(["account_sync", "library_guard"]);
+  expect(vm1.data.account_sync.sync_status.progress).toBe(1);
+  expect(vm1.data.library_guard.bookmarked_ids).toEqual(["pixiv:99"]);
+  expect(vm1.data.library_guard.kept_keys).toEqual(["yandere:7"]);
+  expect(vm1.data.library_guard.muted_tags).toEqual(["spoiler"]);
+
+  // Removing active account falls back to remaining account with clean library guard
+  const rmRes = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "account_sync",
+        payload: { type: "remove_account", account_id: "acct_1" },
+      }),
+    ),
+  );
+  expect(rmRes.ok).toBe(true);
+  expect(rmRes.revision).toBe(7);
+
+  const subDelta = JSON.parse(StateFacade.subscribe(6));
+  expect(subDelta.changed).toBe(true);
+  expect(subDelta.view_model.data.account_sync.active_account_id).toBe("acct_2");
+  expect(subDelta.view_model.data.account_sync.sync_status.kind).toBe("idle");
+  expect(subDelta.view_model.data.library_guard.bookmarked_count).toBe(0);
+  expect(subDelta.view_model.data.library_guard.kept_count).toBe(0);
+  expect(subDelta.view_model.data.library_guard.muted_tag_count).toBe(0);
+
+  // Removing non-existent account is no-op
+  const rmNoop = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "account_sync",
+        payload: { type: "remove_account", account_id: "acct_missing" },
+      }),
+    ),
+  );
+  expect(rmNoop.ok).toBe(true);
+  expect(rmNoop.changed).toBe(false);
+  expect(rmNoop.revision).toBe(7);
+});

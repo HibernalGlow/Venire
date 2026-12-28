@@ -534,3 +534,295 @@ impl StateFacade {
             .unwrap_or_else(|_| "{\"ok\":false,\"command\":\"serialize\",\"revision\":0,\"error\":\"serialize_failed\"}".to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile(id: &str, name: &str, provider: &str) -> AccountProfile {
+        AccountProfile {
+            account_id: id.to_string(),
+            display_name: name.to_string(),
+            provider: provider.to_string(),
+        }
+    }
+
+    #[test]
+    fn bookmark_projection_tracks_trimmed_ids_idempotency_and_removal() {
+        let mut s = StateStore::default();
+        assert_eq!(s.snapshot().revision, 0);
+
+        // Reject before active account
+        assert!(s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "pixiv:101".to_string(),
+                bookmarked: true,
+            }))
+            .is_err());
+        assert_eq!(s.revision, 0);
+
+        s.apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+            profile: profile("acct_a", "Alice", "pixiv"),
+            activate: true,
+        }))
+        .unwrap();
+        assert_eq!(s.revision, 1);
+
+        // Reject blank identifier atomically
+        assert!(s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "   ".to_string(),
+                bookmarked: true,
+            }))
+            .is_err());
+        assert_eq!(s.revision, 1);
+
+        // Add with surrounding whitespace -> trimmed & sorted projection
+        assert!(s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "  pixiv:202  ".to_string(),
+                bookmarked: true,
+            }))
+            .unwrap());
+        assert!(s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "booru:10".to_string(),
+                bookmarked: true,
+            }))
+            .unwrap());
+        assert_eq!(s.revision, 3);
+
+        // Duplicate insert is a no-op and preserves revision
+        assert!(!s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "pixiv:202".to_string(),
+                bookmarked: true,
+            }))
+            .unwrap());
+        assert_eq!(s.revision, 3);
+
+        let snap = s.snapshot();
+        assert_eq!(snap.data.library_guard.bookmarked_count, 2);
+        assert_eq!(
+            snap.data.library_guard.bookmarked_ids,
+            vec!["booru:10".to_string(), "pixiv:202".to_string()]
+        );
+
+        // Remove existing & duplicate remove no-op
+        assert!(s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "pixiv:202".to_string(),
+                bookmarked: false,
+            }))
+            .unwrap());
+        assert_eq!(s.revision, 4);
+        assert!(!s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "pixiv:202".to_string(),
+                bookmarked: false,
+            }))
+            .unwrap());
+        assert_eq!(s.revision, 4);
+        assert_eq!(s.snapshot().data.library_guard.bookmarked_count, 1);
+    }
+
+    #[test]
+    fn keep_projection_tracks_trimmed_keys_idempotency_and_removal() {
+        let mut s = StateStore::default();
+        s.apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+            profile: profile("acct_k", "Kai", "booru"),
+            activate: true,
+        }))
+        .unwrap();
+
+        assert!(s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+                key: " ".to_string(),
+                kept: true,
+            }))
+            .is_err());
+        assert_eq!(s.revision, 1);
+
+        assert!(s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+                key: " danbooru:42 ".to_string(),
+                kept: true,
+            }))
+            .unwrap());
+        assert_eq!(s.revision, 2);
+
+        // Idempotent duplicate
+        assert!(!s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+                key: "danbooru:42".to_string(),
+                kept: true,
+            }))
+            .unwrap());
+        assert_eq!(s.revision, 2);
+
+        let snap = s.snapshot();
+        assert_eq!(snap.data.library_guard.kept_count, 1);
+        assert_eq!(snap.data.library_guard.kept_keys, vec!["danbooru:42".to_string()]);
+
+        // Remove key
+        assert!(s
+            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+                key: "danbooru:42".to_string(),
+                kept: false,
+            }))
+            .unwrap());
+        assert_eq!(s.revision, 3);
+        assert_eq!(s.snapshot().data.library_guard.kept_count, 0);
+    }
+
+    #[test]
+    fn account_isolation_switch_remove_and_sync_status_clamping() {
+        let mut s = StateStore::default();
+
+        // Register A (auto-activates because none active)
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+                profile: profile("acct_a", "Alice", "pixiv"),
+                activate: false,
+            }))
+            .unwrap());
+        // Register B without activating keeps A active
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+                profile: profile("acct_b", "Bob", "booru"),
+                activate: false,
+            }))
+            .unwrap());
+        assert_eq!(
+            s.snapshot().data.account_sync.active_account_id.as_deref(),
+            Some("acct_a")
+        );
+
+        // Empty or unknown account switch fails without bumping revision
+        let rev = s.revision;
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+                account_id: "   ".to_string(),
+            }))
+            .is_err());
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+                account_id: "missing".to_string(),
+            }))
+            .is_err());
+        assert_eq!(s.revision, rev);
+
+        // Mutate A library & sync status
+        s.apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+            artwork_id: "pixiv:1".to_string(),
+            bookmarked: true,
+        }))
+        .unwrap();
+        s.apply(StateEvent::LibraryGuard(LibraryGuardEvent::AddMutedTag {
+            tag: "  NSFW  ".to_string(),
+        }))
+        .unwrap();
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::RequestSync))
+            .unwrap());
+        // Duplicate RequestSync while syncing is no-op
+        assert!(!s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::RequestSync))
+            .unwrap());
+        // Non-finite progress rejected
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::UpdateSyncStatus {
+                status: SyncStatus::Syncing {
+                    progress: Some(f32::NAN),
+                },
+            }))
+            .is_err());
+        // Progress clamped to [0.0, 1.0]
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::UpdateSyncStatus {
+                status: SyncStatus::Syncing {
+                    progress: Some(1.75),
+                },
+            }))
+            .unwrap());
+        assert_eq!(
+            s.snapshot().data.account_sync.sync_status,
+            SyncStatus::Syncing {
+                progress: Some(1.0),
+            }
+        );
+
+        // Switch to B -> resets sync_status to Idle and isolates library guard
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+                account_id: "acct_b".to_string(),
+            }))
+            .unwrap());
+        let snap_b = s.snapshot();
+        assert_eq!(snap_b.data.account_sync.sync_status, SyncStatus::Idle);
+        assert_eq!(snap_b.data.library_guard.account_id.as_deref(), Some("acct_b"));
+        assert_eq!(snap_b.data.library_guard.bookmarked_count, 0);
+        assert_eq!(snap_b.data.library_guard.muted_tag_count, 0);
+
+        // Switch back to A -> preserves normalized muted tag and bookmark
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+                account_id: "acct_a".to_string(),
+            }))
+            .unwrap());
+        let snap_a = s.snapshot();
+        assert_eq!(snap_a.data.library_guard.bookmarked_count, 1);
+        assert_eq!(
+            snap_a.data.library_guard.muted_tags,
+            vec!["nsfw".to_string()]
+        );
+
+        // Removing active account A falls back to B and clears A's library
+        assert!(s
+            .apply(StateEvent::AccountSync(AccountSyncEvent::RemoveAccount {
+                account_id: "acct_a".to_string(),
+            }))
+            .unwrap());
+        let snap_after = s.snapshot();
+        assert_eq!(
+            snap_after.data.account_sync.active_account_id.as_deref(),
+            Some("acct_b")
+        );
+        assert_eq!(snap_after.data.account_sync.accounts.len(), 1);
+        assert!(!s.libraries.contains_key("acct_a"));
+    }
+
+    #[test]
+    fn revision_and_lightweight_projection_json_omit_waterfall_and_ui_transients() {
+        let mut s = StateStore::default();
+        s.apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+            profile: profile("acct_r", "Ren", "pixiv"),
+            activate: true,
+        }))
+        .unwrap();
+
+        let snap = s.snapshot();
+        assert_eq!(snap.revision, 1);
+        let value = serde_json::to_value(&snap).unwrap();
+        let root_keys: BTreeSet<&str> = value
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(root_keys, BTreeSet::from(["revision", "data"]));
+
+        let data_keys: BTreeSet<&str> = value["data"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(data_keys, BTreeSet::from(["account_sync", "library_guard"]));
+
+        let json = serde_json::to_string(&snap).unwrap();
+        for forbidden in ["items", "waterfall", "hover", "popover", "scroll", "draft_input"] {
+            assert!(!json.contains(forbidden), "unexpected field leak: {forbidden}");
+        }
+    }
+}
