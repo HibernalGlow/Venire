@@ -16,14 +16,14 @@ import { Button, Icon } from "nsh-m3";
 import {
   BOOKMARK as TAG,
 } from "nsh-m3/icons/rounded";
-import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import { VenireDetailBentoSurface } from "./VenireDetailBentoSurface";
 import {
   detailHeartBounceScale,
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
 } from "./detail_tokens";
 
 export interface VenireDetailIdentityActionCardProps {
@@ -59,8 +59,9 @@ export interface VenireDetailIdentityActionCardProps {
 export function VenireDetailIdentityActionCard(
   props: VenireDetailIdentityActionCardProps,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
-  const scheme = () => getDetailScheme(props.isDark(), mode());
+  const theme = useVenireExpressiveTheme();
+  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
+  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
   const accent = () => props.artistAccentHex ?? scheme().primary;
   const heartScale = () =>
     props.heartBounceProgress

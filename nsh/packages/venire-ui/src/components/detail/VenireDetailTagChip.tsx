@@ -8,11 +8,12 @@
  */
 
 import { Text, View } from "nsh";
-import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
   detailAlphaBlend,
+  detailSchemeFromExpressiveColors,
   getDetailScheme,
   type VenireDetailPalette,
   type VenireDetailTagTone,
@@ -33,11 +34,12 @@ export interface VenireDetailTagChipProps {
 }
 
 export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
+  const theme = useVenireExpressiveTheme();
   const tone = props.tone ?? "normal";
   const isChecked = () => (props.selectable ? (props.selected?.() ?? false) : false);
   const isHovered = () => props.hovered?.() ?? false;
   const isPressed = () => props.pressed?.() ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
+  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
 
   const baseRadius = () => {
     const checked = isChecked();
@@ -58,7 +60,10 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
     isPressed() ? Math.max(2, Math.min(18, baseRadius() - 2)) : baseRadius();
 
   const colors = () => {
-    const s = getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
+    const s =
+      props.palette === "ptilo_sage"
+        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+        : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
     const checked = isChecked();
     let baseBg = s.surfaceContainerHigh;
     let fg = s.onSurfaceVariant;

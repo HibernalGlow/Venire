@@ -42,6 +42,7 @@ import {
 } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import {
+  useVenireExpressiveTheme,
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
 } from "../expressive/expressive_theme";
@@ -85,7 +86,7 @@ import {
 } from "./PtiloDetailMediaModules";
 import { VenireDetailCollapsePill } from "./VenireDetailBentoSurface";
 import {
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
   type PtiloArtworkDetailData,
 } from "./detail_tokens";
 
@@ -155,9 +156,10 @@ const DIAL_ACTION_SPECS: readonly VenireControlDialActionSpec<PtiloDetailDialAct
 
 function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const { artwork } = props;
+  const theme = useVenireExpressiveTheme();
   const mode = () =>
-    props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-  const scheme = () => getDetailScheme(props.isDark(), mode());
+    props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e";
+  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
 
   const internalConfig = signal<PtiloDetailCustomizerConfig>(
     normalizePtiloDetailCustomizerConfig(
@@ -574,6 +576,12 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 }
 
 export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
+  // Inherit the enclosing VenireExpressiveThemeProvider (live dynamic color / preset)
+  // unless a caller explicitly requests an isolated preset or custom seed override.
+  if (props.preset === undefined && props.customSeedColor === undefined) {
+    return <PtiloImageDetailPageBody {...props} />;
+  }
+
   const resolvedPreset = (): VenirePalettePreset => {
     if (props.preset) return props.preset;
     const mode = props.themeMode

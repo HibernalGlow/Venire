@@ -248,6 +248,77 @@ export function getDetailScheme(
   return isDark ? VENIRE_DETAIL_SCHEME_DARK : VENIRE_DETAIL_SCHEME_LIGHT;
 }
 
+/** Structural subset of `VenireResolvedColors` to avoid circular imports with `expressive_theme.tsx`. */
+export interface ExpressiveThemeColorSource {
+  readonly primary: string;
+  readonly onPrimary: string;
+  readonly primaryContainer: string;
+  readonly onPrimaryContainer: string;
+  readonly secondary: string;
+  readonly onSecondary: string;
+  readonly secondaryContainer: string;
+  readonly onSecondaryContainer: string;
+  readonly tertiary: string;
+  readonly onTertiary: string;
+  readonly tertiaryContainer: string;
+  readonly onTertiaryContainer: string;
+  readonly surface: string;
+  readonly surfaceContainerLowest: string;
+  readonly surfaceContainerLow: string;
+  readonly surfaceContainer: string;
+  readonly surfaceContainerHigh: string;
+  readonly surfaceContainerHighest: string;
+  readonly onSurface: string;
+  readonly onSurfaceVariant: string;
+  readonly outline: string;
+  readonly outlineVariant: string;
+  readonly error: string;
+  readonly onError: string;
+  readonly errorContainer?: string;
+  readonly onErrorContainer?: string;
+}
+
+/**
+ * Projects live `useVenireExpressiveTheme().colors` into `VenireDetailScheme` so
+ * Bento detail surfaces, chips, action cards, and toolbars inherit the active app
+ * palette (dynamic color / EnergyUI / preset) instead of falling back to olive sage.
+ */
+export function detailSchemeFromExpressiveColors(
+  colors: ExpressiveThemeColorSource,
+  isDark: boolean,
+): VenireDetailScheme {
+  return {
+    isDark,
+    primary: colors.primary,
+    onPrimary: colors.onPrimary,
+    primaryContainer: colors.primaryContainer,
+    onPrimaryContainer: colors.onPrimaryContainer,
+    secondary: colors.secondary,
+    onSecondary: colors.onSecondary,
+    secondaryContainer: colors.secondaryContainer,
+    onSecondaryContainer: colors.onSecondaryContainer,
+    tertiary: colors.tertiary,
+    onTertiary: colors.onTertiary,
+    tertiaryContainer: colors.tertiaryContainer,
+    onTertiaryContainer: colors.onTertiaryContainer,
+    error: colors.error,
+    errorContainer:
+      colors.errorContainer ??
+      detailAlphaBlend(colors.error, isDark ? 0.24 : 0.14, colors.surfaceContainerHigh),
+    onErrorContainer: colors.onErrorContainer ?? (isDark ? colors.error : colors.onSurface),
+    surface: colors.surface,
+    surfaceContainerLowest: colors.surfaceContainerLowest,
+    surfaceContainerLow: colors.surfaceContainerLow,
+    surfaceContainer: colors.surfaceContainer,
+    surfaceContainerHigh: colors.surfaceContainerHigh,
+    surfaceContainerHighest: colors.surfaceContainerHighest,
+    onSurface: colors.onSurface,
+    onSurfaceVariant: colors.onSurfaceVariant,
+    outline: colors.outline,
+    outlineVariant: colors.outlineVariant,
+  };
+}
+
 export function detailParseHex(hex: string): [number, number, number] {
   const clean = hex.replace("#", "").trim();
   const full =

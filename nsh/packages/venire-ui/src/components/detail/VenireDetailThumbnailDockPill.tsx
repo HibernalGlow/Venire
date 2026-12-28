@@ -9,13 +9,13 @@
  */
 
 import { Image, Text, View, type ImageAsset } from "nsh";
-import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
   DETAIL_THUMBNAIL_FALLBACK_TINTS,
   detailHexAlpha,
-  getDetailScheme,
+  detailSchemeFromExpressiveColors,
 } from "./detail_tokens";
 
 export interface VenireDetailThumbnailDockPillProps {
@@ -33,8 +33,8 @@ export function VenireDetailThumbnailDockPill(
 ) {
   const visibleCount = Math.max(1, Math.min(6, props.pageCount));
   const indices = Array.from({ length: visibleCount }, (_, i) => i);
-  const scheme = () =>
-    getDetailScheme(props.isDark(), props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
 
   return (
     <View

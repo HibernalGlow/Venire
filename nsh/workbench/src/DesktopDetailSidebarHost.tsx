@@ -7,6 +7,7 @@ import {
   PtiloSidebarModeSwitcher,
   type PtiloDetailSidebarMode,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
+import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { LivePtiloArtwork } from "./ptiloBackend";
 
 export interface PtiloDetailViewHostProps {
@@ -70,6 +71,8 @@ export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostP
 }
 
 export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const isFloating = () => {
     const m = props.mode();
     return m === "floatingCenter" || m === "fullFloating";
@@ -90,20 +93,20 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
         width: panelWidth(),
         height: isFloating() ? Math.max(460, Math.round(props.viewportWidth() * 0.56)) : "100%",
         maxHeight: isFloating() ? "90%" : "100%",
-        backgroundColor: props.isDark() ? "#000000" : "#FFFFFF",
+        backgroundColor: c().surface,
         borderRadius: isFloating() ? 20 : 0,
         borderLeftWidth: props.mode() === "dockedRight" ? 1 : 0,
         borderRightWidth: props.mode() === "dockedLeft" ? 1 : 0,
         borderWidth: isFloating() ? 1 : undefined,
-        borderColor: props.isDark() ? "#2A2E35" : "#D6DAE2",
+        borderColor: c().outlineVariant,
       }}
     >
       <View
         class="flex-row items-center justify-between px-[10px] py-[6px] shrink-0"
         style={{
-          backgroundColor: props.isDark() ? "#0D0E10" : "#F7F8FA",
+          backgroundColor: c().surfaceContainerLow,
           borderBottomWidth: 1,
-          borderBottomColor: props.isDark() ? "#22252B" : "#E1E4EC",
+          borderBottomColor: c().outlineVariant,
         }}
       >
         <PtiloSidebarModeSwitcher
@@ -118,11 +121,11 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           accessibilityLabel="关闭详情侧栏"
           onPress={props.onClose}
           class="px-[10px] py-[4px] rounded-full"
-          style={{ backgroundColor: props.isDark() ? "#1E2024" : "#E7E9EE" }}
+          style={{ backgroundColor: c().surfaceContainerHigh }}
         >
           <Text
             class="text-[12px] font-semibold"
-            style={{ color: props.isDark() ? "#F2F3F5" : "#181A1F" }}
+            style={{ color: c().onSurface }}
           >
             关闭
           </Text>

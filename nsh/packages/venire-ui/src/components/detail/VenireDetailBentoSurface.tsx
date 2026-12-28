@@ -5,11 +5,12 @@
  */
 
 import { type CanvasRenderingContext2D, Canvas, signal, Text, View } from "nsh";
-import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 import {
   detailHexAlpha,
+  detailSchemeFromExpressiveColors,
   getDetailScheme,
   resolveDetailBentoStyle,
   type DetailBentoVariant,
@@ -74,15 +75,16 @@ export interface VenireDetailBentoSurfaceProps {
 }
 
 export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
+  const theme = useVenireExpressiveTheme();
   const variant = props.variant ?? "standard";
   const padding = props.padding ?? 14;
-  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
+  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
+  const scheme = () =>
+    props.palette === "ptilo_sage"
+      ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+      : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
   const st = () =>
-    resolveDetailBentoStyle(
-      variant,
-      getDetailScheme(props.isDark(), mode(), props.palette ?? "default"),
-      props.radius ?? 20,
-    );
+    resolveDetailBentoStyle(variant, scheme(), props.radius ?? 20);
 
   return (
     <View
@@ -111,10 +113,13 @@ export interface VenireDetailMiniPillProps {
 }
 
 export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
+  const theme = useVenireExpressiveTheme();
   const hl = () => props.highlighted?.() ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
+  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
   const scheme = () =>
-    getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
+    props.palette === "ptilo_sage"
+      ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+      : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
   return (
     <View
       role="button"
@@ -167,9 +172,12 @@ export interface VenireDetailBentoSectionHeaderProps {
 export function VenireDetailBentoSectionHeader(
   props: VenireDetailBentoSectionHeaderProps,
 ) {
-  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
+  const theme = useVenireExpressiveTheme();
+  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
   const scheme = () =>
-    getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
+    props.palette === "ptilo_sage"
+      ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+      : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
   const accent = () => props.accentColor ?? scheme().primary;
 
   return (
@@ -318,10 +326,13 @@ export interface VenireDetailCollapsePillProps {
 }
 
 export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
+  const theme = useVenireExpressiveTheme();
   const elevated = props.elevated ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
+  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
   const scheme = () =>
-    getDetailScheme(props.isDark(), mode(), props.palette ?? "default");
+    props.palette === "ptilo_sage"
+      ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+      : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
   return (
     <View
       role="button"
