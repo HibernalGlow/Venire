@@ -68,7 +68,7 @@ export function PtiloSegmentedTile(props: PtiloSegmentedTileProps) {
     return {
       backgroundColor: ptiloSettingsCardBackground(sc),
       borderWidth: sc.isEnergy ? 1 : 0,
-      borderColor: sc.isEnergy ? sc.outlineVariant : "#00000000",
+      borderColor: sc.isEnergy ? sc.outlineVariant : "transparent",
       borderTopLeftRadius: radii.topLeft,
       borderTopRightRadius: radii.topRight,
       borderBottomLeftRadius: radii.bottomLeft,
@@ -246,7 +246,7 @@ export function PtiloSettingsPaneHeader(props: PtiloSettingsPaneHeaderProps) {
           </Text>
           <View style={{ height: 2 }} />
           <Text
-            numberOfLines={2}
+            class="line-clamp-2"
             style={{
               fontFamily: SETTINGS_FONT_SANS,
               fontSize: 12,
@@ -297,7 +297,7 @@ export function PtiloSettingsGroupCard(props: PtiloSettingsGroupCardProps) {
         backgroundColor: ptiloSettingsCardBackground(props.scheme()),
         borderRadius: 24,
         borderWidth: props.scheme().isEnergy ? 1 : 0,
-        borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "#00000000",
+        borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "transparent",
         padding: 16,
         flexDirection: "column",
         alignItems: "stretch",
@@ -420,11 +420,11 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
         overflow: "hidden",
         backgroundColor: props.scheme().isEnergy
           ? props.scheme().isDark
-            ? "#101216"
-            : "#FFFFFF"
+            ? props.scheme().surfaceContainerLow
+            : props.scheme().surfaceBright
           : props.scheme().surfaceContainerLow,
         borderWidth: props.scheme().isEnergy ? 1 : 0,
-        borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "#00000000",
+        borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "transparent",
       }}
     >
       <If when={props.scheme().isEnergy}>

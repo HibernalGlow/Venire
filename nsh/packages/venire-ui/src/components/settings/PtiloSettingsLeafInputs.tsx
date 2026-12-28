@@ -7,7 +7,8 @@
  *   (`PtiloLabeledSliderRow`)
  */
 import { Text, View } from "nsh";
-import { Button, Menu, MenuItem, Slider, Switch } from "nsh/base";
+import { Button, Menu, MenuItem, Slider } from "nsh/base";
+import { Badge, Switch as M3Switch } from "nsh-m3";
 import { SettingsGlyph, type SettingsGlyphName } from "./SettingsGlyph";
 import {
   ptiloSegmentedTileRadius,
@@ -58,7 +59,7 @@ export function PtiloSwitchControl(props: PtiloSwitchControlProps) {
   }
 
   return (
-    <Switch
+    <M3Switch
       testID={props.testID}
       checked={props.checked()}
       disabled={isDisabled()}
@@ -67,39 +68,6 @@ export function PtiloSwitchControl(props: PtiloSwitchControlProps) {
         if (isDisabled()) return;
         props.onChanged?.(event.checked);
       }}
-      style={{ opacity: isDisabled() ? 0.45 : 1 }}
-      trackStyle={{
-        width: 48,
-        height: 28,
-        borderRadius: 999,
-        paddingHorizontal: 3,
-        justifyContent: "center",
-        borderWidth: props.checked() ? 0 : 1.5,
-        borderColor: props.checked() ? "#00000000" : props.scheme().outline,
-        backgroundColor: props.checked()
-          ? props.scheme().primary
-          : props.scheme().surfaceContainerHighest,
-      }}
-      thumbStyle={{
-        width: props.checked() ? 22 : 16,
-        height: props.checked() ? 22 : 16,
-        borderRadius: 999,
-        alignItems: "center",
-        justifyContent: "center",
-        marginLeft: props.checked() ? 20 : 2,
-        backgroundColor: props.checked()
-          ? props.scheme().onPrimary
-          : props.scheme().outline,
-      }}
-      thumb={
-        <If when={props.checked()}>
-          <SettingsGlyph
-            name={() => "check"}
-            size={13}
-            color={() => props.scheme().primary}
-          />
-        </If>
-      }
     />
   );
 }
@@ -150,7 +118,7 @@ export function PtiloSegmentedSwitchTile(props: PtiloSegmentedSwitchTileProps) {
         style={{
           backgroundColor: ptiloSettingsCardBackground(props.scheme()),
           borderWidth: props.scheme().isEnergy ? 1 : 0,
-          borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "#00000000",
+          borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "transparent",
           borderTopLeftRadius: radii.topLeft,
           borderTopRightRadius: radii.topRight,
           borderBottomLeftRadius: radii.bottomLeft,
@@ -310,7 +278,7 @@ export function PtiloConnectedPillGroup<T extends string>(
                 borderColor:
                   props.scheme().isEnergy && !isSelected()
                     ? props.scheme().outlineVariant
-                    : "#00000000",
+                    : "transparent",
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
@@ -326,7 +294,7 @@ export function PtiloConnectedPillGroup<T extends string>(
                 <View style={{ width: 5 }} />
               </If>
               <Text
-                numberOfLines={1}
+                class="line-clamp-1"
                 style={{
                   fontFamily: SETTINGS_FONT_SANS,
                   fontSize: 12,
@@ -412,26 +380,12 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
               opacity: isDisabled() ? 0.45 : 1,
             }}
           >
-            <View
-              style={{
-                paddingHorizontal: 10,
-                paddingVertical: 3,
-                borderRadius: 999,
-                backgroundColor: props.scheme().primaryContainer,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: SETTINGS_FONT_SANS,
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontWeight: "700",
-                  color: props.scheme().onPrimaryContainer,
-                }}
-              >
-                {`${clampedIdx() + 1}/${count()}`}
-              </Text>
-            </View>
+            <Badge
+              inline
+              label={`${clampedIdx() + 1}/${count()}`}
+              containerColor="primaryContainer"
+              contentColor="onPrimaryContainer"
+            />
             <View style={{ width: 8 }} />
             <SettingsGlyph
               name={() => current()?.icon ?? "tune"}
@@ -441,7 +395,7 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
             <View style={{ width: 6 }} />
             <View style={{ flex: 1 }}>
               <Text
-                numberOfLines={1}
+                class="line-clamp-1"
                 style={{
                   fontFamily: SETTINGS_FONT_SANS,
                   fontSize: 13,
@@ -481,7 +435,7 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
                 backgroundColor:
                   i() === clampedIdx()
                     ? withAlpha(props.scheme().primaryContainer, 0.65)
-                    : "#00000000",
+                    : "transparent",
               }}
             >
               <SettingsGlyph

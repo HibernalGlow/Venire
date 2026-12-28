@@ -7,6 +7,7 @@
  */
 import { Canvas, Text, View } from "nsh";
 import { Button, Slider } from "nsh/base";
+import { Badge } from "nsh-m3";
 import { PtiloMiniBadgePill, type PtiloMiniBadgePillProps } from "./PtiloMiniBadgePill.gen";
 import { SettingsGlyph, type SettingsGlyphName } from "./SettingsGlyph";
 import {
@@ -100,7 +101,7 @@ export function PtiloExpressiveToggleChip(props: PtiloExpressiveToggleChipProps)
       </If>
       <If when={hasLabel()}>
         <Text
-          numberOfLines={1}
+          class="line-clamp-1"
           style={{
             fontFamily: SETTINGS_FONT_SANS,
             fontSize: 11,
@@ -161,7 +162,7 @@ export function PtiloCompactSlider(props: PtiloCompactSliderProps) {
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <View style={{ flex: 1 }}>
           <Text
-            numberOfLines={1}
+            class="line-clamp-1"
             style={{
               fontFamily: SETTINGS_FONT_SANS,
               fontSize: 11,
@@ -174,26 +175,12 @@ export function PtiloCompactSlider(props: PtiloCompactSliderProps) {
           </Text>
         </View>
         <View style={{ width: 4 }} />
-        <View
-          style={{
-            paddingHorizontal: 6,
-            paddingVertical: 1,
-            borderRadius: 999,
-            backgroundColor: withAlpha(props.scheme().secondaryContainer, 0.72),
-          }}
-        >
-          <Text
-            style={{
-              fontFamily: SETTINGS_FONT_SANS,
-              fontSize: 10,
-              lineHeight: 14,
-              fontWeight: "800",
-              color: props.scheme().onSecondaryContainer,
-            }}
-          >
-            {props.valueText()}
-          </Text>
-        </View>
+        <Badge
+          inline
+          label={props.valueText()}
+          containerColor="secondaryContainer"
+          contentColor="onSecondaryContainer"
+        />
       </View>
       <View style={{ height: 3 }} />
       <View style={{ height: 22, justifyContent: "center" }}>
@@ -345,7 +332,7 @@ function PtiloFrameStyleTile(props: PtiloFrameStyleTileProps) {
       />
       <View style={{ width: 7 }} />
       <Text
-        numberOfLines={1}
+        class="line-clamp-1"
         style={{
           fontFamily: SETTINGS_FONT_SANS,
           fontSize: 12,
@@ -678,7 +665,7 @@ export function PtiloExpressiveScrubPill(props: PtiloExpressiveScrubPillProps) {
         </If>
         <View style={{ flex: 1 }}>
           <Text
-            numberOfLines={1}
+            class="line-clamp-1"
             style={{
               fontFamily: SETTINGS_FONT_SANS,
               fontSize: 11,
@@ -868,7 +855,7 @@ export function PtiloVisualOptionTile(props: PtiloVisualOptionTileProps) {
       {props.glyph()}
       <View style={{ width: 6 }} />
       <Text
-        numberOfLines={1}
+        class="line-clamp-1"
         style={{
           fontFamily: SETTINGS_FONT_SANS,
           fontSize: 11,

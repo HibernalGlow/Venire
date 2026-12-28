@@ -91,7 +91,7 @@ export function PtiloDirectTestCheckboxRow(props: PtiloDirectTestCheckboxRowProp
           borderRadius: 6,
           borderWidth: 2,
           borderColor: props.checked() ? props.scheme().primary : props.scheme().outline,
-          backgroundColor: props.checked() ? props.scheme().primary : "#00000000",
+          backgroundColor: props.checked() ? props.scheme().primary : "transparent",
           alignItems: "center",
           justifyContent: "center",
         }}

@@ -1,0 +1,412 @@
+/**
+ * Reusable Dynamic Stage modules (Part 3 — Final 5 sections) for Ptilo Settings.
+ *
+ * Completes 20 / 20 (100%) dynamic preview stage coverage with `settings_dynamic_stage_contract.ts`:
+ * - `browse` (浏览历史/记录与安全过滤舞台)
+ * - `mute` (屏蔽标签/画师规则管理舞台)
+ * - `booruSources` (多图源连接/健康度与权重舞台)
+ * - `backup` (配置导出/导入/WebDAV 快照舞台)
+ * - `about` (版本/构建号/许可与诊断入口舞台)
+ *
+ * Reuses `nsh-m3@0.3.3` + `VenireSettingsToggleList` + `SettingsDynamicStageFrame`.
+ * Zero hardcoded green hexes: every accent and container tracks `useVenireExpressiveTheme()`.
+ */
+
+import { signal, Text, View } from "nsh";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, Slider, TextField, type SliderValue } from "nsh-m3";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import {
+  VenireSettingsToggleList,
+  type VenireSettingToggleItem,
+} from "../expressive/VenireSettingsToggleList";
+import { VenireGlyph } from "../icons/VenireGlyph";
+import { withAlpha } from "./settings_tokens";
+import {
+  SettingsDynamicStageFrame,
+  type SettingsDynamicStageStoreBridge,
+} from "./PtiloSettingsDynamicStages";
+import type { PtiloDynamicStageSectionId, SettingsStageViewMode } from "./settings_dynamic_stage_contract";
+
+const clampInt = (v: number, min: number, max: number) =>
+  Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : min;
+const sliderNum = (v: SliderValue): number => (Array.isArray(v) ? v[0] : v);
+
+interface StageProps {
+  readonly bridge: SettingsDynamicStageStoreBridge;
+  readonly mode: () => SettingsStageViewMode;
+  readonly compact: boolean;
+}
+
+/** 1. `browse` — Browsing history, retention window & safe filter stage. */
+export function PtiloSettingsBrowseLiveStage(props: StageProps) {
+  const themeState = useVenireExpressiveTheme();
+  const c = () => themeState().colors;
+  const safeFilter = () => props.bridge.stringValue("browse.safeFilter", "balanced");
+  const historyDays = () => props.bridge.numberValue("browse.historyRetentionDays", 30);
+
+  const toggleItems = (): readonly VenireSettingToggleItem[] => [
+    {
+      id: "browse-record-history",
+      title: "记录浏览足迹历史",
+      description: "写入本地 ~/.freya/ 索引以便跨视图快速回溯",
+      leading: <VenireGlyph name="clock" size={16} color={() => c().primary} />,
+      value: props.bridge.boolValue("browse.recordHistory", true),
+      onChange: (next) => props.bridge.writeSetting("browse.recordHistory", next),
+    },
+    {
+      id: "browse-remember-scroll",
+      title: "记住瀑布流滚动位置",
+      description: "返回列表或重启后恢复上次浏览锚点",
+      leading: <VenireGlyph name="bookmark" size={16} color={() => c().tertiary} />,
+      value: props.bridge.boolValue("browse.rememberScroll", true),
+      onChange: (next) => props.bridge.writeSetting("browse.rememberScroll", next),
+    },
+  ];
+
+  const left = (
+    <Card variant="filled" radius={20} containerColor="surfaceContainer">
+      <View testID="browse-live-stage" style={{ padding: 14, rowGap: 10 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>浏览过滤与足迹预览</Text>
+          <Badge inline label={`${historyDays()} 天`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        </View>
+        <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, rowGap: 8 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <Badge inline label={safeFilter() === "strict" ? "严格过滤" : safeFilter() === "off" ? "显示全部" : "均衡过滤"} containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
+            <Badge inline label={props.bridge.boolValue("browse.recordHistory", true) ? "足迹已开启" : "无痕浏览"} containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
+          </View>
+          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+            {`本地保留最近 ${historyDays()} 天记录；瀑布流位置记忆${props.bridge.boolValue("browse.rememberScroll", true) ? "已启用" : "已关闭"}。`}
+          </Text>
+        </View>
+      </View>
+    </Card>
+  );
+
+  const right = (
+    <View style={{ rowGap: 10 }}>
+      <Card variant="filled" radius={18} containerColor="surfaceContainer">
+        <View style={{ padding: 12, rowGap: 8 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>安全过滤等级与保留时长</Text>
+          <ButtonGroup variant="connected" size="extraSmall">
+            <ButtonGroupItem testID="browse-filter-strict" label="严格" selected={safeFilter() === "strict"} onPress={() => props.bridge.writeSetting("browse.safeFilter", "strict")} />
+            <ButtonGroupItem testID="browse-filter-balanced" label="均衡" selected={safeFilter() === "balanced"} onPress={() => props.bridge.writeSetting("browse.safeFilter", "balanced")} />
+            <ButtonGroupItem testID="browse-filter-off" label="关闭" selected={safeFilter() === "off"} onPress={() => props.bridge.writeSetting("browse.safeFilter", "off")} />
+          </ButtonGroup>
+          <View style={{ rowGap: 4 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>历史保留天数</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface }}>{`${historyDays()} 天`}</Text>
+            </View>
+            <Slider value={clampInt(historyDays(), 7, 180)} min={7} max={180} step={7} size="extraSmall" accessibilityLabel={`历史保留天数，当前 ${clampInt(historyDays(), 7, 180)} 天`} onChange={(e) => props.bridge.writeSetting("browse.historyRetentionDays", clampInt(sliderNum(e.value), 7, 180))} />
+          </View>
+        </View>
+      </Card>
+      <VenireSettingsToggleList testID="browse-toggle-list" items={toggleItems()} />
+    </View>
+  );
+
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="appearance" left={left} right={right} />;
+}
+
+/** 2. `mute` — Muted tags / artists rule management stage. */
+export function PtiloSettingsMuteLiveStage(props: StageProps) {
+  const themeState = useVenireExpressiveTheme();
+  const c = () => themeState().colors;
+  const draftRule = signal("");
+  const matchMode = () => props.bridge.stringValue("mute.matchMode", "exact");
+  const sampleRules = () =>
+    props.bridge
+      .stringValue("mute.quickTags", "ai_generated,low_res,repost")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+  const addRule = () => {
+    const clean = draftRule().trim();
+    if (!clean) return;
+    const next = Array.from(new Set([...sampleRules(), clean])).join(",");
+    props.bridge.writeSetting("mute.quickTags", next);
+    draftRule.set("");
+  };
+
+  const toggleItems = (): readonly VenireSettingToggleItem[] => [
+    {
+      id: "mute-hide-completely",
+      title: "完全隐藏屏蔽作品",
+      description: "关闭时以毛玻璃折叠卡片占位，便于临时查看",
+      leading: <VenireGlyph name="gavel" size={16} color={() => c().primary} />,
+      value: props.bridge.boolValue("mute.hideCompletely", true),
+      onChange: (next) => props.bridge.writeSetting("mute.hideCompletely", next),
+    },
+    {
+      id: "mute-sync-artists",
+      title: "联动屏蔽关联画师",
+      description: "命中屏蔽规则时同步折叠其转发与合集",
+      leading: <VenireGlyph name="person" size={16} color={() => c().tertiary} />,
+      value: props.bridge.boolValue("mute.syncArtists", false),
+      onChange: (next) => props.bridge.writeSetting("mute.syncArtists", next),
+    },
+  ];
+
+  const left = (
+    <Card variant="filled" radius={20} containerColor="surfaceContainer">
+      <View testID="mute-live-stage" style={{ padding: 14, rowGap: 10 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>已生效屏蔽规则</Text>
+          <Badge inline label={`${sampleRules().length} 条`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        </View>
+        <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {sampleRules().map((tag) => (
+            <Badge inline label={tag} containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
+          ))}
+        </View>
+        <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+          {`匹配模式：${matchMode() === "regex" ? "正则匹配" : matchMode() === "fuzzy" ? "模糊包含" : "精确标签"}`}
+        </Text>
+      </View>
+    </Card>
+  );
+
+  const right = (
+    <View style={{ rowGap: 10 }}>
+      <Card variant="filled" radius={18} containerColor="surfaceContainer">
+        <View style={{ padding: 12, rowGap: 8 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>新增规则与匹配模式</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <TextField testID="mute-rule-input" variant="outlined" size="compact" value={draftRule()} placeholder="输入标签或画师 ID…" onChange={(e) => draftRule.set(e.value)} />
+            </View>
+            <Button testID="mute-rule-add" label="添加" variant="filled" size="extraSmall" shape="round" onPress={addRule} />
+          </View>
+          <ButtonGroup variant="connected" size="extraSmall">
+            <ButtonGroupItem testID="mute-match-exact" label="精确" selected={matchMode() === "exact"} onPress={() => props.bridge.writeSetting("mute.matchMode", "exact")} />
+            <ButtonGroupItem testID="mute-match-fuzzy" label="模糊" selected={matchMode() === "fuzzy"} onPress={() => props.bridge.writeSetting("mute.matchMode", "fuzzy")} />
+            <ButtonGroupItem testID="mute-match-regex" label="正则" selected={matchMode() === "regex"} onPress={() => props.bridge.writeSetting("mute.matchMode", "regex")} />
+          </ButtonGroup>
+        </View>
+      </Card>
+      <VenireSettingsToggleList testID="mute-toggle-list" items={toggleItems()} />
+    </View>
+  );
+
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="cards" left={left} right={right} />;
+}
+
+/** 3. `booruSources` — Multi-source connectivity, health & weight stage. */
+export function PtiloSettingsBooruSourcesLiveStage(props: StageProps) {
+  const themeState = useVenireExpressiveTheme();
+  const c = () => themeState().colors;
+  const danbooruWeight = () => props.bridge.numberValue("booru.danbooruWeight", 70);
+  const routing = () => props.bridge.stringValue("booru.routingStrategy", "balanced");
+
+  const toggleItems = (): readonly VenireSettingToggleItem[] => [
+    {
+      id: "booru-danbooru",
+      title: "启用 Danbooru 图源",
+      description: "主图源健康度良好 · 支持标签树补全",
+      leading: <VenireGlyph name="apps" size={16} color={() => c().primary} />,
+      value: props.bridge.boolValue("booru.enableDanbooru", true),
+      onChange: (next) => props.bridge.writeSetting("booru.enableDanbooru", next),
+    },
+    {
+      id: "booru-gelbooru",
+      title: "启用 Gelbooru 图源",
+      description: "备用聚合源 · 异常时自动降权",
+      leading: <VenireGlyph name="globe" size={16} color={() => c().tertiary} />,
+      value: props.bridge.boolValue("booru.enableGelbooru", true),
+      onChange: (next) => props.bridge.writeSetting("booru.enableGelbooru", next),
+    },
+  ];
+
+  const left = (
+    <Card variant="filled" radius={20} containerColor="surfaceContainer">
+      <View testID="booru-sources-live-stage" style={{ padding: 14, rowGap: 10 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>图源健康度与权重</Text>
+          <Badge inline label={`${danbooruWeight()}% 主权`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        </View>
+        <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, rowGap: 8 }}>
+          {([
+            ["Danbooru", `${danbooruWeight()}%`, props.bridge.boolValue("booru.enableDanbooru", true)],
+            ["Gelbooru", `${100 - danbooruWeight()}%`, props.bridge.boolValue("booru.enableGelbooru", true)],
+          ] as const).map(([name, w, on]) => (
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 12, fontWeight: "700", color: c().onSurface }}>{name}</Text>
+              <Badge inline label={on ? `在线 · ${w}` : "已停用"} containerColor={on ? "secondaryContainer" : "surfaceContainer"} contentColor={on ? "onSecondaryContainer" : "onSurfaceVariant"} />
+            </View>
+          ))}
+        </View>
+      </View>
+    </Card>
+  );
+
+  const right = (
+    <View style={{ rowGap: 10 }}>
+      <Card variant="filled" radius={18} containerColor="surfaceContainer">
+        <View style={{ padding: 12, rowGap: 8 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>多源调度策略与权重</Text>
+          <ButtonGroup variant="connected" size="extraSmall">
+            <ButtonGroupItem testID="booru-route-speed" label="最快优先" selected={routing() === "speed"} onPress={() => props.bridge.writeSetting("booru.routingStrategy", "speed")} />
+            <ButtonGroupItem testID="booru-route-balanced" label="均衡混排" selected={routing() === "balanced"} onPress={() => props.bridge.writeSetting("booru.routingStrategy", "balanced")} />
+            <ButtonGroupItem testID="booru-route-quality" label="原图优先" selected={routing() === "quality"} onPress={() => props.bridge.writeSetting("booru.routingStrategy", "quality")} />
+          </ButtonGroup>
+          <View style={{ rowGap: 4 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>Danbooru 权重</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface }}>{`${danbooruWeight()}%`}</Text>
+            </View>
+            <Slider value={clampInt(danbooruWeight(), 10, 90)} min={10} max={90} step={5} size="extraSmall" accessibilityLabel={`Danbooru 权重，当前 ${clampInt(danbooruWeight(), 10, 90)}%`} onChange={(e) => props.bridge.writeSetting("booru.danbooruWeight", clampInt(sliderNum(e.value), 10, 90))} />
+          </View>
+        </View>
+      </Card>
+      <VenireSettingsToggleList testID="booru-toggle-list" items={toggleItems()} />
+    </View>
+  );
+
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="network" left={left} right={right} />;
+}
+
+/** 4. `backup` — Config export/import & WebDAV snapshot stage. */
+export function PtiloSettingsBackupLiveStage(props: StageProps) {
+  const themeState = useVenireExpressiveTheme();
+  const c = () => themeState().colors;
+  const provider = () => props.bridge.stringValue("backup.provider", "webdav");
+  const lastAction = signal("最近状态：等待同步快照");
+
+  const toggleItems = (): readonly VenireSettingToggleItem[] => [
+    {
+      id: "backup-auto-sync",
+      title: "启动时自动检查云端快照",
+      description: "仅对比配置摘要，不主动覆盖本地未保存更改",
+      leading: <VenireGlyph name="cloudSync" size={16} color={() => c().primary} />,
+      value: props.bridge.boolValue("backup.autoSyncOnLaunch", true),
+      onChange: (next) => props.bridge.writeSetting("backup.autoSyncOnLaunch", next),
+    },
+    {
+      id: "backup-include-rules",
+      title: "快照包含屏蔽规则与词典",
+      description: "同步 ~/.freya/ 规则清单，排除敏感登录凭据",
+      leading: <VenireGlyph name="shield" size={16} color={() => c().tertiary} />,
+      value: props.bridge.boolValue("backup.includeRules", true),
+      onChange: (next) => props.bridge.writeSetting("backup.includeRules", next),
+    },
+  ];
+
+  const left = (
+    <Card variant="filled" radius={20} containerColor="surfaceContainer">
+      <View testID="backup-live-stage" style={{ padding: 14, rowGap: 10 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>配置快照与同步舞台</Text>
+          <Badge inline label={provider().toUpperCase()} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        </View>
+        <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
+          <Text style={{ fontSize: 11.5, fontWeight: "700", color: c().onSurface }}>{lastAction()}</Text>
+          <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+            单一配置真源：~/.freya/（与 Rossi / Flutter 客户端双向互通）
+          </Text>
+        </View>
+      </View>
+    </Card>
+  );
+
+  const right = (
+    <View style={{ rowGap: 10 }}>
+      <Card variant="filled" radius={18} containerColor="surfaceContainer">
+        <View style={{ padding: 12, rowGap: 8 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>同步目标与快照操作</Text>
+          <ButtonGroup variant="connected" size="extraSmall">
+            <ButtonGroupItem testID="backup-provider-webdav" label="WebDAV" selected={provider() === "webdav"} onPress={() => props.bridge.writeSetting("backup.provider", "webdav")} />
+            <ButtonGroupItem testID="backup-provider-github" label="GitHub" selected={provider() === "github"} onPress={() => props.bridge.writeSetting("backup.provider", "github")} />
+            <ButtonGroupItem testID="backup-provider-local" label="本地归档" selected={provider() === "local"} onPress={() => props.bridge.writeSetting("backup.provider", "local")} />
+          </ButtonGroup>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <Button testID="backup-export-btn" label="导出快照" variant="tonal" size="extraSmall" shape="round" onPress={() => lastAction.set(`已准备导出至 ${provider().toUpperCase()}（待执行写入）`)} />
+            <Button testID="backup-import-btn" label="导入校验" variant="outlined" size="extraSmall" shape="round" onPress={() => lastAction.set(`已切换至 ${provider().toUpperCase()} 导入校验态`)} />
+          </View>
+        </View>
+      </Card>
+      <VenireSettingsToggleList testID="backup-toggle-list" items={toggleItems()} />
+    </View>
+  );
+
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="download" left={left} right={right} />;
+}
+
+/** 5. `about` — Version, build info, license & diagnostics entry stage. */
+export function PtiloSettingsAboutLiveStage(props: StageProps) {
+  const themeState = useVenireExpressiveTheme();
+  const c = () => themeState().colors;
+  const channel = () => props.bridge.stringValue("about.updateChannel", "stable");
+
+  const toggleItems = (): readonly VenireSettingToggleItem[] => [
+    {
+      id: "about-auto-check-update",
+      title: "自动检查版本更新",
+      description: "仅在后台拉取 Release 元数据，不自动下载安装包",
+      leading: <VenireGlyph name="info" size={16} color={() => c().primary} />,
+      value: props.bridge.boolValue("about.autoCheckUpdate", true),
+      onChange: (next) => props.bridge.writeSetting("about.autoCheckUpdate", next),
+    },
+  ];
+
+  const left = (
+    <Card variant="filled" radius={20} containerColor="surfaceContainer">
+      <View testID="about-live-stage" style={{ padding: 14, rowGap: 10 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={{ fontSize: 15, fontWeight: "800", color: c().onSurface }}>Ptilo · Venire Workbench</Text>
+          <Badge inline label="v0.11.1" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        </View>
+        <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.24), rowGap: 5 }}>
+          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`更新通道：${channel()} · UI 底座：nsh-m3@0.3.3`}</Text>
+          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>开源许可：GPL-3.0 · 配置真源：~/.freya/</Text>
+          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`当前主题种子：${themeState().seed} · 动态舞台覆盖：20 / 20`}</Text>
+        </View>
+      </View>
+    </Card>
+  );
+
+  const right = (
+    <View style={{ rowGap: 10 }}>
+      <Card variant="filled" radius={18} containerColor="surfaceContainer">
+        <View style={{ padding: 12, rowGap: 8 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>更新通道</Text>
+          <ButtonGroup variant="connected" size="extraSmall">
+            <ButtonGroupItem testID="about-channel-stable" label="稳定版" selected={channel() === "stable"} onPress={() => props.bridge.writeSetting("about.updateChannel", "stable")} />
+            <ButtonGroupItem testID="about-channel-beta" label="测试版" selected={channel() === "beta"} onPress={() => props.bridge.writeSetting("about.updateChannel", "beta")} />
+            <ButtonGroupItem testID="about-channel-nightly" label="每夜构建" selected={channel() === "nightly"} onPress={() => props.bridge.writeSetting("about.updateChannel", "nightly")} />
+          </ButtonGroup>
+        </View>
+      </Card>
+      <VenireSettingsToggleList testID="about-toggle-list" items={toggleItems()} />
+    </View>
+  );
+
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="permissions" left={left} right={right} />;
+}
+
+/** Complete 20 / 20 routing guide mapping every section id to its stage module. */
+export const SETTINGS_ALL_20_STAGES_ROUTING_GUIDE: Readonly<
+  Record<PtiloDynamicStageSectionId, string>
+> = {
+  appearance: "PtiloSettingsPage.tsx#renderAppearance",
+  cards: "PtiloSettingsPage.tsx#renderCards",
+  network: "PtiloSettingsPage.tsx#renderNetwork",
+  download: "PtiloSettingsPage.tsx#renderDownload",
+  fushiMedia: "PtiloSettingsPage.tsx#renderFushiMedia",
+  navigation: "PtiloSettingsPage.tsx#renderNavigation",
+  permissions: "PtiloSettingsPage.tsx#renderPermissions",
+  theme: "PtiloSettingsDynamicStages.tsx#PtiloSettingsThemeLiveStage",
+  aiTranslate: "PtiloSettingsDynamicStages.tsx#PtiloSettingsAiTranslateLiveStage",
+  diagnostics: "PtiloSettingsDynamicStages.tsx#PtiloSettingsDiagnosticsLiveStage",
+  reader: "PtiloSettingsDynamicStagesPart2.tsx#PtiloSettingsReaderLiveStage",
+  quickReview: "PtiloSettingsDynamicStagesPart2.tsx#PtiloSettingsQuickReviewLiveStage",
+  stackReview: "PtiloSettingsDynamicStagesPart2.tsx#PtiloSettingsStackReviewLiveStage",
+  pulseHub: "PtiloSettingsDynamicStagesPart2.tsx#PtiloSettingsPulseHubLiveStage",
+  gestureCommands: "PtiloSettingsDynamicStagesPart2.tsx#PtiloSettingsGestureCommandsLiveStage",
+  browse: "PtiloSettingsDynamicStagesPart3.tsx#PtiloSettingsBrowseLiveStage",
+  mute: "PtiloSettingsDynamicStagesPart3.tsx#PtiloSettingsMuteLiveStage",
+  booruSources: "PtiloSettingsDynamicStagesPart3.tsx#PtiloSettingsBooruSourcesLiveStage",
+  backup: "PtiloSettingsDynamicStagesPart3.tsx#PtiloSettingsBackupLiveStage",
+  about: "PtiloSettingsDynamicStagesPart3.tsx#PtiloSettingsAboutLiveStage",
+};

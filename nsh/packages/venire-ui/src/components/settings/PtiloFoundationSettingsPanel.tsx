@@ -10,6 +10,7 @@
  */
 
 import { signal, Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   PTILO_WATERFALL_MIN_WIDTH_MAX,
   PTILO_WATERFALL_MIN_WIDTH_MIN,
@@ -140,12 +141,15 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
     }
   };
 
-  const bg = () => (props.isDark() ? "#171A14" : "#F2F4F7");
-  const card = () => (props.isDark() ? "#20241C" : "#FFFFFF");
-  const text = () => (props.isDark() ? "#E2E3D8" : "#191D16");
-  const muted = () => (props.isDark() ? "#9EA394" : "#5B6270");
-  const accent = () => (props.isDark() ? "#A8C7FA" : "#1A73E8");
-  const border = () => (props.isDark() ? "#343A2E" : "#DDE1E8");
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
+  const bg = () => c().surfaceContainerLow;
+  const card = () => c().surfaceContainerHigh;
+  const text = () => c().onSurface;
+  const muted = () => c().onSurfaceVariant;
+  const accent = () => c().primary;
+  const onAccent = () => c().onPrimary;
+  const border = () => c().outlineVariant;
 
   const chip = (label: string, selected: boolean, onPress: () => void, id: string) => (
     <View
@@ -165,7 +169,7 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
         style={{
           fontSize: 12,
           fontWeight: selected ? "700" : "500",
-          color: selected ? (props.isDark() ? "#0C1322" : "#FFFFFF") : text(),
+          color: selected ? onAccent() : text(),
         }}
       >
         {label}
@@ -288,7 +292,7 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
           alignItems: "center",
         }}
       >
-        <Text style={{ fontSize: 13, fontWeight: "700", color: dirty() ? (props.isDark() ? "#0C1322" : "#FFFFFF") : muted() }}>
+        <Text style={{ fontSize: 13, fontWeight: "700", color: dirty() ? onAccent() : muted() }}>
           {saving() ? "保存中…" : dirty() ? "保存设置" : "已保存"}
         </Text>
       </View>

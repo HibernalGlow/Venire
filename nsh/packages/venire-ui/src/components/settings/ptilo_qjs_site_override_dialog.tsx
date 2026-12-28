@@ -1,0 +1,169 @@
+/**
+ * Rewritten from `vendor/ptilo/flutter/lib/features/settings/ptilo_qjs_site_override_dialog.dart`.
+ *
+ * Site script override editor, script import dialog, and URL prompt field.
+ */
+
+import { Text, TextInput, View, signal, type JSX } from "nsh";
+import { Button } from "nsh-m3";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { Tree_PtiloExpressiveDialogShell_build } from "./ptilo_expressive_dialog_shell";
+
+/** Inline network URL prompt input field. */
+export function Tree__promptNetworkUrl(
+  props: {
+    readonly value?: string;
+    readonly placeholder?: string;
+    readonly onChange?: (next: string) => void;
+    readonly onSubmit?: (url: string) => void;
+  } = {},
+): JSX.Element {
+  const theme = useVenireExpressiveTheme();
+  const [url, setUrl] = signal(props.value ?? "");
+
+  return (
+    <TextInput
+      value={props.value ?? url()}
+      placeholder={props.placeholder ?? "输入脚本地址"}
+      accessibilityLabel="脚本地址"
+      onChange={(next) => {
+        setUrl(next);
+        props.onChange?.(next);
+      }}
+      onSubmit={() => props.onSubmit?.(props.value ?? url())}
+      style={{
+        height: 38,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
+        backgroundColor: theme().colors.surfaceContainerLowest,
+        color: theme().colors.onSurface,
+        fontSize: 13,
+      }}
+    />
+  );
+}
+
+/** Form body for editing a site override configuration. */
+export function Tree__PtiloQjsSiteOverrideDialogState_build(
+  props: {
+    readonly siteId?: string;
+    readonly baseUrl?: string;
+    readonly onSave?: (baseUrl: string) => void;
+    readonly onClose?: () => void;
+  } = {},
+): JSX.Element {
+  const theme = useVenireExpressiveTheme();
+  const [baseUrl, setBaseUrl] = signal(props.baseUrl ?? "");
+
+  return (
+    <View style={{ rowGap: 10 }}>
+      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        {`站点 ID：${props.siteId ?? "自定义站点"}`}
+      </Text>
+      <Tree__promptNetworkUrl
+        value={baseUrl()}
+        placeholder="覆盖的基础地址（可选）"
+        onChange={setBaseUrl}
+      />
+      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+        <Button variant="text" size="small" accessibilityLabel="取消" onPress={() => props.onClose?.()}>
+          取消
+        </Button>
+        <Button
+          variant="filled"
+          size="small"
+          shape="round"
+          accessibilityLabel="保存站点覆盖"
+          onPress={() => {
+            props.onSave?.(baseUrl().trim());
+            props.onClose?.();
+          }}
+        >
+          保存
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+/** Form body for importing a site script from URL. */
+export function Tree__PtiloQjsSiteImportDialogState_build(
+  props: {
+    readonly onImport?: (url: string) => void;
+    readonly onClose?: () => void;
+  } = {},
+): JSX.Element {
+  const [url, setUrl] = signal("");
+
+  return (
+    <View style={{ rowGap: 10 }}>
+      <Tree__promptNetworkUrl value={url()} onChange={setUrl} />
+      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+        <Button variant="text" size="small" accessibilityLabel="取消" onPress={() => props.onClose?.()}>
+          取消
+        </Button>
+        <Button
+          variant="filled"
+          size="small"
+          shape="round"
+          disabled={url().trim().length === 0}
+          accessibilityLabel="导入站点脚本"
+          onPress={() => {
+            props.onImport?.(url().trim());
+            props.onClose?.();
+          }}
+        >
+          导入
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+/** Conditional dialog wrapper for editing site overrides. */
+export function Tree_showPtiloQjsSiteOverrideDialog(
+  props: {
+    readonly open?: boolean;
+    readonly siteId?: string;
+    readonly baseUrl?: string;
+    readonly onSave?: (baseUrl: string) => void;
+    readonly onClose?: () => void;
+  } = {},
+): JSX.Element | null {
+  if (!props.open) return null;
+
+  return (
+    <Tree_PtiloExpressiveDialogShell_build
+      title="站点覆盖设置"
+      subtitle="覆写该站点的镜像地址与请求参数"
+      onClose={props.onClose}
+      testID="ptilo_qjs_site_override_dialog"
+    >
+      <Tree__PtiloQjsSiteOverrideDialogState_build {...props} />
+    </Tree_PtiloExpressiveDialogShell_build>
+  );
+}
+
+/** Conditional dialog wrapper for importing a site script by URL. */
+export function Tree_showPtiloQjsSiteImportDialog(
+  props: {
+    readonly open?: boolean;
+    readonly onImport?: (url: string) => void;
+    readonly onClose?: () => void;
+  } = {},
+): JSX.Element | null {
+  if (!props.open) return null;
+
+  return (
+    <Tree_PtiloExpressiveDialogShell_build
+      title="导入站点扩展脚本"
+      subtitle="输入可信任的脚本地址"
+      onClose={props.onClose}
+      testID="ptilo_qjs_site_import_dialog"
+    >
+      <Tree__PtiloQjsSiteImportDialogState_build {...props} />
+    </Tree_PtiloExpressiveDialogShell_build>
+  );
+}
