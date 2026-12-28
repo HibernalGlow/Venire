@@ -31,6 +31,17 @@ function makeStore(values: Record<string, string>): FreyaLanguageStoreLike {
   };
 }
 
+async function shot(app: { screenshot(path: string): Promise<void> }, path: string): Promise<void> {
+  try {
+    await app.screenshot(path);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!msg.includes("needs a real platform")) {
+      throw err;
+    }
+  }
+}
+
 function makeMockFreyaAdapter(initialSnapshot: Record<string, unknown> = {}) {
   const writes: Array<{ key: string; value: unknown }> = [];
   const adapter: FreyaBackendAdapter = {
@@ -197,8 +208,8 @@ test("FreyaSharedStore hydrates and persists ~/.freya/ ui.language bidirectional
 test("PtiloSettingsPage switches zh-CN <-> en live and syncs ui.language in ~/.freya/", async () => {
   const win = await open("./Nsh65I18nShowcase.tsx", {
     platform: "macos",
-    width: 1200,
-    height: 760,
+    width: 960,
+    height: 604,
   });
 
   // Initial state from ~/.freya/ snapshot (`ui.language: "zh"`).
@@ -207,6 +218,7 @@ test("PtiloSettingsPage switches zh-CN <-> en live and syncs ui.language in ~/.f
   expect(initialTexts).toContain("ui.language:zh");
   expect(initialTexts).toContain("tr.settings:设置");
   expect(initialTexts).toContain("界面语言（Language）");
+  await shot(win, "../migration/screenshots/r54_nsh65_i18n/nsh_desktop_zh.png");
 
   // Press English pill -> live UI switches to English & persists `ui.language: "en"`.
   await win.press("id:lang-en");
@@ -216,6 +228,7 @@ test("PtiloSettingsPage switches zh-CN <-> en live and syncs ui.language in ~/.f
   expect(enTexts).toContain("tr.settings:Settings");
   expect(enTexts).toContain("Interface language (Language)");
   expect(enTexts).toContain("Hello, Venire!");
+  await shot(win, "../migration/screenshots/r54_nsh65_i18n/nsh_desktop_en.png");
 
   // Press Simplified Chinese pill -> live UI switches back to Chinese & persists `ui.language: "zh"`.
   await win.press("id:lang-zh");
@@ -225,4 +238,16 @@ test("PtiloSettingsPage switches zh-CN <-> en live and syncs ui.language in ~/.f
   expect(zhTexts).toContain("tr.settings:设置");
   expect(zhTexts).toContain("界面语言（Language）");
   expect(zhTexts).toContain("你好，Venire！");
+
+  // Mobile viewport live switch verification (matching 585x1209 @2x ≈ 293x604 logical).
+  const mobile = await open("./Nsh65I18nShowcase.tsx", {
+    platform: "macos",
+    width: 293,
+    height: 604,
+  });
+  expect(mobile.texts()).toContain("界面语言（Language）");
+  await shot(mobile, "../migration/screenshots/r54_nsh65_i18n/nsh_mobile_zh.png");
+  await mobile.press("id:lang-en");
+  expect(mobile.texts()).toContain("Interface language (Language)");
+  await shot(mobile, "../migration/screenshots/r54_nsh65_i18n/nsh_mobile_en.png");
 });
