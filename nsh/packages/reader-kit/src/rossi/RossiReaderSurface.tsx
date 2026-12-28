@@ -5,7 +5,7 @@
 // - Image tap -> detail callback (`onImageTapDetail`) aligned with NSH-62 adapter contract.
 // - Optional `renderNativeGpuHost` slot for future `nsh_gpu::GpuRenderer` (NO embedded GPUI).
 
-import { Each, Image, Scroll, signal, Text, View } from "nsh";
+import { Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Card, Chip, Icon, IconButton } from "nsh-m3";
 import {
   ADD,
@@ -180,10 +180,11 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
                 testID={`rossi-page-detail-btn-${pageIndex}`}
                 size="small"
                 variant="tonal"
-                tooltip="查看图片详情"
-                icon={<Icon source={OPEN_IN_NEW} size={16} color="onSecondaryContainer" />}
+                accessibilityLabel="查看图片详情"
                 onPress={() => triggerImageDetail(pageIndex)}
-              />
+              >
+                <Icon source={OPEN_IN_NEW} size={16} color="onSecondaryContainer" />
+              </IconButton>
             </View>
           ) : null}
         </View>
@@ -235,9 +236,7 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
           onPress={props.onToggleChrome}
           class="w-full h-full flex-row items-center justify-center gap-[6px] p-[8px]"
         >
-          <Each items={spreadIndices()} key={(idx) => `spread_${idx}`}>
-            {(idx) => renderPageTile(idx())}
-          </Each>
+          {spreadIndices().map((idx) => renderPageTile(idx))}
         </View>
       ) : (
         <Scroll
@@ -262,12 +261,9 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
             {virtualSlice().offsetTopPx > 0 ? (
               <View style={{ height: virtualSlice().offsetTopPx }} />
             ) : null}
-            <Each
-              items={virtualSlice().visibleIndices}
-              key={(idx) => `${props.pages[idx]?.id ?? "p"}_${idx}`}
-            >
-              {(idx) => renderPageTile(idx(), virtualSlice().heights[idx()])}
-            </Each>
+            {virtualSlice().visibleIndices.map((idx) =>
+              renderPageTile(idx, virtualSlice().heights[idx]),
+            )}
             {virtualSlice().offsetBottomPx > 0 ? (
               <View style={{ height: virtualSlice().offsetBottomPx }} />
             ) : null}
@@ -289,10 +285,11 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
             <IconButton
               testID="rossi-zoom-out-btn"
               size="small"
-              tooltip="缩小"
-              icon={<Icon source={REMOVE} size={16} color="onSurface" />}
+              accessibilityLabel="缩小"
               onPress={() => setZoom(zoom() - 0.25)}
-            />
+            >
+              <Icon source={REMOVE} size={16} color="onSurface" />
+            </IconButton>
             <Button
               variant="text"
               size="small"
@@ -302,17 +299,19 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
             <IconButton
               testID="rossi-zoom-in-btn"
               size="small"
-              tooltip="放大"
-              icon={<Icon source={ADD} size={16} color="onSurface" />}
+              accessibilityLabel="放大"
               onPress={() => setZoom(zoom() + 0.25)}
-            />
+            >
+              <Icon source={ADD} size={16} color="onSurface" />
+            </IconButton>
             <IconButton
               testID="rossi-zoom-reset-btn"
               size="small"
-              tooltip="复位视图"
-              icon={<Icon source={RESTART_ALT} size={16} color="onSurfaceVariant" />}
+              accessibilityLabel="复位视图"
               onPress={resetTransform}
-            />
+            >
+              <Icon source={RESTART_ALT} size={16} color="onSurfaceVariant" />
+            </IconButton>
           </View>
         </Card>
       </View>

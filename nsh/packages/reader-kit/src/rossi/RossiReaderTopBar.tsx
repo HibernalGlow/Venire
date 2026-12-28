@@ -1,7 +1,7 @@
 // Rossi-aligned separated floating island top bar (`ComicReadAppBar` + `reader_toolbar_rows_part.dart`).
 // Reuses `nsh-m3 0.3.3` + `useVenireExpressiveTheme()` with zero hardcoded hex colors.
 
-import { Each, Scroll, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import {
   Button,
   ButtonGroup,
@@ -96,10 +96,11 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         <IconButton
           testID="rossi-reader-back-btn"
           size="small"
-          tooltip="返回"
-          icon={<Icon source={ARROW_BACK} size={20} color="onSurface" />}
+          accessibilityLabel="返回"
           onPress={props.onBack}
-        />
+        >
+          <Icon source={ARROW_BACK} size={20} color="onSurface" />
+        </IconButton>
       </View>
     </Card>
   );
@@ -147,16 +148,14 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         containerColor="surfaceContainerHigh"
       >
         <View class="flex-row items-center gap-[4px] px-[6px] py-[2px]">
-          <Each items={props.externalActions ?? []} key={(item) => item.id}>
-            {(item) => (
-              <Chip
-                variant={item().active ? "filter" : "assist"}
-                selected={item().active}
-                label={item().label}
-                onPress={item().onPress}
-              />
-            )}
-          </Each>
+          {(props.externalActions ?? []).map((item) => (
+            <Chip
+              variant={item.active ? "filter" : "assist"}
+              selected={item.active}
+              label={item.label}
+              onPress={item.onPress}
+            />
+          ))}
         </View>
       </Card>
     ) : null;
@@ -172,60 +171,67 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         <IconButton
           testID="rossi-tool-layout-btn"
           size="small"
-          tooltip="版式与双页"
+          accessibilityLabel="版式与双页"
           selected={props.activePanel === "layout"}
-          icon={<Icon source={VIEW_AGENDA} size={18} color={props.activePanel === "layout" ? "primary" : "onSurface"} />}
           onPress={() => togglePanel("layout")}
-        />
+        >
+          <Icon source={VIEW_AGENDA} size={18} color={props.activePanel === "layout" ? "primary" : "onSurface"} />
+        </IconButton>
         <IconButton
           testID="rossi-tool-zoom-btn"
           size="small"
-          tooltip="缩放与适应"
+          accessibilityLabel="缩放与适应"
           selected={props.activePanel === "zoom"}
-          icon={<Icon source={TUNE} size={18} color={props.activePanel === "zoom" ? "primary" : "onSurface"} />}
           onPress={() => togglePanel("zoom")}
-        />
+        >
+          <Icon source={TUNE} size={18} color={props.activePanel === "zoom" ? "primary" : "onSurface"} />
+        </IconButton>
         <IconButton
           testID="rossi-tool-rotate-btn"
           size="small"
-          tooltip="旋转"
+          accessibilityLabel="旋转"
           selected={props.activePanel === "rotate"}
-          icon={<Icon source={RESTART_ALT} size={18} color={props.activePanel === "rotate" ? "primary" : "onSurface"} />}
           onPress={() => togglePanel("rotate")}
-        />
+        >
+          <Icon source={RESTART_ALT} size={18} color={props.activePanel === "rotate" ? "primary" : "onSurface"} />
+        </IconButton>
         <IconButton
           testID="rossi-tool-sort-btn"
           size="small"
-          tooltip="排序"
+          accessibilityLabel="排序"
           selected={props.activePanel === "sort"}
-          icon={<Icon source={SORT} size={18} color={props.activePanel === "sort" ? "primary" : "onSurface"} />}
           onPress={() => togglePanel("sort")}
-        />
+        >
+          <Icon source={SORT} size={18} color={props.activePanel === "sort" ? "primary" : "onSurface"} />
+        </IconButton>
         {props.onToggleBypassEnhanced ? (
           <IconButton
             testID="rossi-tool-enhance-btn"
             size="small"
-            tooltip={props.bypassEnhanced ? "当前原图轨（点击启用增强）" : "增强轨已启用"}
+            accessibilityLabel={props.bypassEnhanced ? "当前原图轨（点击启用增强）" : "增强轨已启用"}
             selected={!props.bypassEnhanced}
-            icon={<Icon source={AUTO_AWESOME} size={18} color={!props.bypassEnhanced ? "primary" : "onSurfaceVariant"} />}
             onPress={props.onToggleBypassEnhanced}
-          />
+          >
+            <Icon source={AUTO_AWESOME} size={18} color={!props.bypassEnhanced ? "primary" : "onSurfaceVariant"} />
+          </IconButton>
         ) : null}
         <IconButton
           testID="rossi-tool-slideshow-btn"
           size="small"
-          tooltip="幻灯片"
+          accessibilityLabel="幻灯片"
           selected={props.activePanel === "slideshow"}
-          icon={<Icon source={PLAY_ARROW} size={18} color={props.activePanel === "slideshow" ? "primary" : "onSurface"} />}
           onPress={() => togglePanel("slideshow")}
-        />
+        >
+          <Icon source={PLAY_ARROW} size={18} color={props.activePanel === "slideshow" ? "primary" : "onSurface"} />
+        </IconButton>
         <IconButton
           testID="rossi-tool-more-btn"
           size="small"
-          tooltip="更多选项"
-          icon={<Icon source={MORE_VERT} size={18} color="onSurface" />}
+          accessibilityLabel="更多选项"
           onPress={props.onOpenMore ?? props.onOpenSettings}
-        />
+        >
+          <Icon source={MORE_VERT} size={18} color="onSurface" />
+        </IconButton>
       </View>
     </Card>
   );
@@ -355,10 +361,11 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
           <IconButton
             testID="rossi-topbar-panel-close-btn"
             size="small"
-            tooltip="关闭面板"
-            icon={<Icon source={CLOSE} size={18} color="onSurfaceVariant" />}
+            accessibilityLabel="关闭面板"
             onPress={() => props.onTogglePanel(null)}
-          />
+          >
+            <Icon source={CLOSE} size={18} color="onSurfaceVariant" />
+          </IconButton>
         </View>
       </Card>
     );
@@ -392,10 +399,11 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                   <IconButton
                     testID="rossi-mobile-settings-btn"
                     size="small"
-                    tooltip="设置"
-                    icon={<Icon source={SETTINGS} size={20} color="onSurface" />}
+                    accessibilityLabel="设置"
                     onPress={props.onOpenSettings ?? props.onOpenMore}
-                  />
+                  >
+                    <Icon source={SETTINGS} size={20} color="onSurface" />
+                  </IconButton>
                 </View>
               </Card>
             ) : null}

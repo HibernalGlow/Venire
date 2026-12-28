@@ -2,7 +2,7 @@
 // + `reader_bottom_toolbar.dart` + `bottom_thumbnail_strip.dart`).
 // Reuses `nsh-m3 0.3.3` `Slider`, `ButtonGroup`, `IconButton`, `Card`.
 
-import { Each, Image, Scroll, Text, View } from "nsh";
+import { Image, Scroll, Text, View } from "nsh";
 import {
   ButtonGroup,
   ButtonGroupItem,
@@ -14,7 +14,6 @@ import {
 } from "nsh-m3";
 import {
   BOOKMARK,
-  BOOKMARK_BORDER,
   CHEVRON_LEFT,
   CHEVRON_RIGHT,
   DASHBOARD,
@@ -98,54 +97,49 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
               style={{ width: "100%", height: spec().fusedStripHeight }}
             >
               <View class="flex-row items-center gap-[6px]">
-                <Each
-                  items={displayPages()}
-                  key={(entry) => `${entry.page.id}_${entry.index}`}
-                >
-                  {(entry) => {
-                    const isActive = () => entry().index === props.currentPage;
-                    const thumbSrc = () => entry().page.thumbnailUrl ?? entry().page.src;
-                    return (
-                      <View
-                        testID={`rossi-thumb-${entry().index}`}
-                        role="button"
-                        onPress={() => goTo(entry().index)}
-                        class="items-center justify-center"
-                        style={{
-                          width: spec().isCompact ? 48 : 54,
-                          height: spec().fusedStripHeight - 10,
-                          borderRadius: 10,
-                          borderWidth: isActive() ? 2 : 1,
-                          borderColor: isActive()
-                            ? theme().colors.primary
-                            : theme().colors.outlineVariant,
-                          backgroundColor: isActive()
-                            ? theme().colors.primaryContainer
-                            : theme().colors.surfaceContainerLowest,
-                          overflow: "hidden",
-                        }}
-                      >
-                        {thumbSrc() ? (
-                          <Image
-                            src={thumbSrc()!}
-                            style={{ width: "100%", height: "100%" }}
-                          />
-                        ) : (
-                          <Text
-                            class="text-[11px] font-semibold"
-                            style={{
-                              color: isActive()
-                                ? theme().colors.onPrimaryContainer
-                                : theme().colors.onSurfaceVariant,
-                            }}
-                          >
-                            {`${entry().index + 1}`}
-                          </Text>
-                        )}
-                      </View>
-                    );
-                  }}
-                </Each>
+                {displayPages().map((entry) => {
+                  const isActive = () => entry.index === props.currentPage;
+                  const thumbSrc = () => entry.page.thumbnailUrl ?? entry.page.src;
+                  return (
+                    <View
+                      testID={`rossi-thumb-${entry.index}`}
+                      role="button"
+                      onPress={() => goTo(entry.index)}
+                      class="items-center justify-center"
+                      style={{
+                        width: spec().isCompact ? 48 : 54,
+                        height: spec().fusedStripHeight - 10,
+                        borderRadius: 10,
+                        borderWidth: isActive() ? 2 : 1,
+                        borderColor: isActive()
+                          ? theme().colors.primary
+                          : theme().colors.outlineVariant,
+                        backgroundColor: isActive()
+                          ? theme().colors.primaryContainer
+                          : theme().colors.surfaceContainerLowest,
+                        overflow: "hidden",
+                      }}
+                    >
+                      {thumbSrc() ? (
+                        <Image
+                          src={thumbSrc()!}
+                          style={{ width: "100%", height: "100%" }}
+                        />
+                      ) : (
+                        <Text
+                          class="text-[11px] font-semibold"
+                          style={{
+                            color: isActive()
+                              ? theme().colors.onPrimaryContainer
+                              : theme().colors.onSurfaceVariant,
+                          }}
+                        >
+                          {`${entry.index + 1}`}
+                        </Text>
+                      )}
+                    </View>
+                  );
+                })}
               </View>
             </Scroll>
           ) : null}
@@ -155,11 +149,12 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
             <IconButton
               testID="rossi-bottombar-prev-btn"
               size="small"
-              tooltip="上一页"
+              accessibilityLabel="上一页"
               disabled={total() <= 0 || props.currentPage <= 0}
-              icon={<Icon source={CHEVRON_LEFT} size={20} color="onSurface" />}
               onPress={() => goTo(props.currentPage - 1)}
-            />
+            >
+              <Icon source={CHEVRON_LEFT} size={20} color="onSurface" />
+            </IconButton>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Slider
                 value={total() > 1 ? props.currentPage : 0}
@@ -182,11 +177,12 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
             <IconButton
               testID="rossi-bottombar-next-btn"
               size="small"
-              tooltip="下一页"
+              accessibilityLabel="下一页"
               disabled={total() <= 0 || props.currentPage >= total() - 1}
-              icon={<Icon source={CHEVRON_RIGHT} size={20} color="onSurface" />}
               onPress={() => goTo(props.currentPage + 1)}
-            />
+            >
+              <Icon source={CHEVRON_RIGHT} size={20} color="onSurface" />
+            </IconButton>
           </View>
 
           {/* Connected toolbar + highlighted settings button */}
@@ -215,36 +211,37 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                 <IconButton
                   testID="rossi-bottombar-bookmark-btn"
                   size="small"
-                  tooltip={props.bookmarked ? "取消书签" : "添加书签"}
+                  accessibilityLabel={props.bookmarked ? "取消书签" : "添加书签"}
                   selected={props.bookmarked}
-                  icon={
-                    <Icon
-                      source={props.bookmarked ? BOOKMARK : BOOKMARK_BORDER}
-                      size={18}
-                      color={props.bookmarked ? "primary" : "onSurface"}
-                    />
-                  }
                   onPress={props.onToggleBookmark}
-                />
+                >
+                  <Icon
+                    source={BOOKMARK}
+                    size={18}
+                    color={props.bookmarked ? "primary" : "onSurfaceVariant"}
+                  />
+                </IconButton>
               ) : null}
               {props.onOpenDetail ? (
                 <IconButton
                   testID="rossi-bottombar-detail-btn"
                   size="small"
-                  tooltip="查看当前图片详情"
-                  icon={<Icon source={OPEN_IN_NEW} size={18} color="onSurface" />}
+                  accessibilityLabel="查看当前图片详情"
                   onPress={props.onOpenDetail}
-                />
+                >
+                  <Icon source={OPEN_IN_NEW} size={18} color="onSurface" />
+                </IconButton>
               ) : null}
               {!spec().moveSettingsToMoreMenu ? (
                 <IconButton
                   testID="rossi-bottombar-settings-btn"
                   size="small"
                   variant="tonal"
-                  tooltip="阅读器设置"
-                  icon={<Icon source={SETTINGS} size={18} color="onSecondaryContainer" />}
+                  accessibilityLabel="阅读器设置"
                   onPress={props.onOpenSettings}
-                />
+                >
+                  <Icon source={SETTINGS} size={18} color="onSecondaryContainer" />
+                </IconButton>
               ) : null}
             </View>
           </View>
