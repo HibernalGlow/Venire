@@ -159,7 +159,7 @@ export function Tree__FreyaAndroidPermissionPromptState__checkPermission(
           testID="freya-android-permission-prompt"
           accessibilityLabel="Android 存储权限提示弹窗"
           class="absolute inset-0 items-center justify-center p-[24px]"
-          style={{ backgroundColor: theme().colors.scrim }}
+          style={{ backgroundColor: theme().colors.surfaceContainerHighest }}
         >
           <Card
             variant="elevated"

@@ -11,8 +11,8 @@
  * - Supports Android Predictive Back via `onDismiss` / `onCancel` / `onBackPress`.
  */
 
-import { Scroll, signal, Text, TextInput, View, type Accessor } from "nsh";
-import { Button, Card, Chip, Divider, Icon } from "nsh-m3";
+import { Scroll, signal, Text, View, type Accessor } from "nsh";
+import { Button, Card, Chip, Divider, Icon, TextField } from "nsh-m3";
 import { FOLDER_OPEN, WARNING } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -176,7 +176,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
           testID={props.testID ?? "freya-android-auth-guide-dialog"}
           accessibilityLabel="Android Freya 权限与登录态迁移引导弹窗"
           class="absolute inset-0 items-center justify-center p-[20px]"
-          style={{ backgroundColor: withAlpha(c().scrim, 0.56) }}
+          style={{ backgroundColor: withAlpha(c().surface, 0.72) }}
         >
           <Card
             variant="elevated"
@@ -335,21 +335,12 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       onPress={() => importFormat.set("base64")}
                     />
                   </View>
-                  <TextInput
+                  <TextField
                     testID="freya-import-input"
+                    variant="outlined"
                     value={importText()}
                     placeholder="粘贴 JSON 或 Base64 凭证包内容…"
-                    onChangeText={(val: string) => importText.set(val)}
-                    style={{
-                      minHeight: 72,
-                      padding: 10,
-                      borderRadius: 14,
-                      borderWidth: 1,
-                      borderColor: withAlpha(c().outlineVariant, 0.45),
-                      backgroundColor: c().surfaceContainerLowest,
-                      color: c().onSurface,
-                      fontSize: 12,
-                    }}
+                    onChange={(e) => importText.set(e.value)}
                   />
 
                   {/* Error feedback */}
@@ -360,11 +351,11 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       style={{
                         padding: 10,
                         borderRadius: 14,
-                        backgroundColor: withAlpha(c().errorContainer, 0.72),
+                        backgroundColor: withAlpha(c().error, 0.14),
                       }}
                     >
                       <Icon source={WARNING} size={16} color="error" />
-                      <Text style={{ fontSize: 12, color: c().onErrorContainer, flex: 1 }}>
+                      <Text style={{ fontSize: 12, color: c().error, flex: 1 }}>
                         {validationOutcome()!.errorMessage ?? "凭证包校验失败"}
                       </Text>
                     </View>
@@ -400,10 +391,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       <Scroll style={{ maxHeight: 112 }}>
                         <View class="gap-[6px]">
                           {validationOutcome()!.summary!.accounts.map((acc) => (
-                            <View
-                              key={`${acc.provider}:${acc.accountId}`}
-                              class="flex-row items-center justify-between gap-[8px]"
-                            >
+                            <View class="flex-row items-center justify-between gap-[8px]">
                               <Text style={{ fontSize: 11.5, color: c().onSurface }}>
                                 {`${acc.displayName} (${acc.provider})`}
                               </Text>
@@ -472,10 +460,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       </View>
                     ) : (
                       exportAccounts().map((acc) => (
-                        <View
-                          key={`${acc.provider}:${acc.accountId}`}
-                          class="flex-row items-center justify-between gap-[8px]"
-                        >
+                        <View class="flex-row items-center justify-between gap-[8px]">
                           <Text style={{ fontSize: 12, fontWeight: "600", color: c().onSurface }}>
                             {`${acc.displayName} (${acc.provider})`}
                           </Text>

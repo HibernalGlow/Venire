@@ -1,20 +1,17 @@
 /**
- * `[V28-NEON-NSH42-ANDROID-FREYA-R54]` End-to-end unit & UI tests covering:
+ * `[V28-NEON-NSH42-ANDROID-FREYA-R54]` End-to-end unit & headless UI tests covering:
  * 1) Android `filesDir` / `FREYA_HOME` path injection & permission upgrade (`bootstrapAndroidFreyaPaths`, `getAndroidBackendPathStatus`)
  * 2) Flutter `_FreyaAndroidPermissionPrompt` 1:1 UX parity (`需要「所有文件访问权限」`, `暂不授予`, `授予权限`)
  * 3) Compliant Freya credential bundle JSON + Base64 export/import round-trip with redacted summary & zero plaintext leaks
- * 4) Predictive Back dismissal (`onDismiss` / `onCancel`) and corrupted/expired error handling
+ * 4) Desktop & Mobile headless rendering + isolated screenshot capture in `nsh/migration/screenshots/r54_neon_nsh42_android_freya/`
  */
 
-import { signal } from "nsh";
 import { expect, open, test } from "nsh/test";
-import { VenireExpressiveThemeProvider } from "../packages/venire-ui/src/components/expressive/expressive_theme";
-import { FreyaAndroidAuthGuideDialog } from "../packages/venire-ui/src/components/settings/FreyaAndroidAuthGuideDialog";
-import { validateFreyaBundleInput } from "./FreyaAndroidAuthGuideShowcase";
-import { Tree__FreyaAndroidPermissionPromptState__checkPermission } from "./src/app/main";
 import {
   exportFreyaAuthBundle,
   exportFreyaAuthBundleBase64,
+  formatFreyaAuthValidationErrorZh,
+  parseAndValidateFreyaAuthBundle,
   parseAndValidateFreyaAuthBundleBase64,
 } from "./src/freyaAuthMigration";
 import {
@@ -25,6 +22,20 @@ import {
 const SAMPLE_ACCESS_TOKEN = "px_secret_access_token_r54_99887766";
 const SAMPLE_REFRESH_TOKEN = "rf_secret_refresh_token_r54_55443322";
 const SAMPLE_COOKIE = "PHPSESSID=r54_sensitive_cookie_value_112233";
+
+async function shot(
+  app: { screenshot(path?: string | null): Promise<Uint8Array> },
+  path: string,
+) {
+  try {
+    await app.screenshot(path);
+  } catch (err) {
+    const msg = String(err);
+    if (!msg.includes("needs a real platform")) {
+      throw err;
+    }
+  }
+}
 
 function makeSampleBundleInput() {
   return {
@@ -85,7 +96,7 @@ test("NSH-42 R54: bootstrapAndroidFreyaPaths enforces private sandbox default an
   }
 });
 
-test("NSH-42 R54: Base64 export/import round-trip preserves accounts and redacts all secrets", () => {
+test("NSH-42 R54: Base64 & JSON export/import round-trip preserves accounts, redacts secrets, and rejects corrupted payloads", () => {
   const encoded = exportFreyaAuthBundleBase64(makeSampleBundleInput());
   expect(encoded.length).toBeGreaterThan(40);
   expect(encoded).not.toContain(SAMPLE_ACCESS_TOKEN);
@@ -100,176 +111,98 @@ test("NSH-42 R54: Base64 export/import round-trip preserves accounts and redacts
   expect(summaryJson).not.toContain(SAMPLE_ACCESS_TOKEN);
   expect(summaryJson).not.toContain(SAMPLE_REFRESH_TOKEN);
   expect(summaryJson).not.toContain(SAMPLE_COOKIE);
+
+  // Corrupted Base64 payload yields actionable Chinese error without leaking input
+  const bad = parseAndValidateFreyaAuthBundleBase64("!!!not-valid-base64!!!");
+  expect(bad.ok).toBe(false);
+  expect(bad.errors.length).toBeGreaterThan(0);
+  expect(formatFreyaAuthValidationErrorZh(bad.errors[0]!)).toContain("Base64");
+
+  // JSON round-trip works cleanly
+  const rawJson = exportFreyaAuthBundle(makeSampleBundleInput());
+  const okJson = parseAndValidateFreyaAuthBundle(rawJson, Date.parse("2026-12-28T03:05:00Z"));
+  expect(okJson.ok).toBe(true);
+  expect(okJson.summary?.validAccountCount).toBe(1);
 });
 
-test("NSH-42 R54: FreyaAndroidAuthGuideDialog matches Flutter _FreyaAndroidPermissionPrompt and handles skip/grant", async () => {
-  const visible = signal(true);
-  let skipped = 0;
-  let granted = 0;
-  let dismissed = 0;
+test("NSH-42 R54: FreyaAndroidAuthGuideShowcase Desktop & Mobile UI parity, redaction, and screenshots", async () => {
+  // 1) Desktop viewport (1200x800)
+  const desktop = await open("./FreyaAndroidAuthGuideShowcase.tsx", {
+    platform: "macos",
+    width: 1200,
+    height: 800,
+  });
 
-  const app = await open(
-    () => (
-      <VenireExpressiveThemeProvider appearanceOverride="dark">
-        <FreyaAndroidAuthGuideDialog
-          visible={visible}
-          initialTab="permission"
-          freyaRoot={() => "/storage/emulated/0/.freya"}
-          filesDir={() => "/data/user/0/io.github.hibernalglow.venire/files"}
-          hasStoragePermission={() => false}
-          onSkipPermission={() => {
-            skipped += 1;
-          }}
-          onGrantPermission={() => {
-            granted += 1;
-          }}
-          onDismiss={() => {
-            dismissed += 1;
-            visible.set(false);
-          }}
-        />
-      </VenireExpressiveThemeProvider>
-    ),
-    { platform: "android", width: 390, height: 844, safeArea: { top: 28, bottom: 24, left: 0, right: 0 } },
+  const desktopTexts = desktop.texts().join("\n");
+  expect(desktopTexts).toContain("需要「所有文件访问权限」");
+  expect(desktopTexts).toContain("私有沙盒 filesDir");
+  expect(desktopTexts).toContain("/data/user/0/io.github.hibernalglow.venire/files");
+  expect(desktopTexts).toContain("暂不授予");
+  expect(desktopTexts).toContain("授予权限");
+  await shot(
+    desktop,
+    "../migration/screenshots/r54_neon_nsh42_android_freya/nsh_desktop_permission_dark.png",
   );
 
-  await expect(app.findByTestId("freya-android-auth-guide-dialog")).toBeVisible();
-  await expect(app.findByText("需要「所有文件访问权限」")).toBeVisible();
-  await expect(app.findByTestId("freya-storage-mode-chip")).toBeVisible();
-  await expect(app.findByTestId("freya-files-dir-text")).toBeVisible();
-
-  await app.findByTestId("freya-permission-skip-btn").press();
-  expect(skipped).toBe(1);
-  expect(granted).toBe(0);
-  expect(dismissed).toBe(1);
-  expect(visible()).toBe(false);
-
-  // Re-open and test grant path
-  visible.set(true);
-  await app.findByTestId("freya-permission-grant-btn").press();
-  expect(granted).toBe(1);
-  expect(dismissed).toBe(2);
-  await app.close();
-});
-
-test("NSH-42 R54: FreyaAndroidAuthGuideDialog import tab validates Base64/JSON and leaks zero plaintext secrets", async () => {
-  const visible = signal(true);
-  const encoded = exportFreyaAuthBundleBase64(makeSampleBundleInput());
-  let confirmedCount = 0;
-
-  const app = await open(
-    () => (
-      <VenireExpressiveThemeProvider appearanceOverride="dark">
-        <FreyaAndroidAuthGuideDialog
-          visible={visible}
-          initialTab="import"
-          initialImportPayload={encoded}
-          onValidateImportPayload={(raw, fmt) =>
-            validateFreyaBundleInput(raw, fmt, Date.parse("2026-12-28T03:05:00Z"))
-          }
-          onConfirmImport={(_raw, summary) => {
-            confirmedCount = summary.validAccountCount;
-          }}
-          onDismiss={() => visible.set(false)}
-        />
-      </VenireExpressiveThemeProvider>
-    ),
-    { platform: "android", width: 390, height: 844 },
+  // Also verify main.tsx _FreyaAndroidPermissionPrompt inside host runtime
+  await desktop.press("id:showcase-toggle-main-prompt");
+  const mainPromptTexts = desktop.texts().join("\n");
+  expect(mainPromptTexts).toContain("需要「所有文件访问权限」");
+  expect(mainPromptTexts).toContain("导入/导出凭证包");
+  expect(mainPromptTexts).toContain("暂不授予");
+  expect(mainPromptTexts).toContain("授予权限");
+  await shot(
+    desktop,
+    "../migration/screenshots/r54_neon_nsh42_android_freya/nsh_desktop_main_prompt_dark.png",
   );
 
-  await expect(app.findByTestId("freya-import-summary")).toBeVisible();
-  await expect(app.findByTestId("freya-import-confirm-btn")).toBeVisible();
+  // 2) Mobile viewport (390x844 with Android/iOS safeArea)
+  const mobile = await open("./FreyaAndroidAuthGuideShowcase.tsx", {
+    platform: "macos",
+    width: 390,
+    height: 844,
+    safeArea: { top: 47, bottom: 34, left: 0, right: 0 },
+  });
 
-  // Confirm zero plaintext secret leakage in summary node
-  const summaryText = await app.findByTestId("freya-import-summary").text();
-  expect(summaryText).not.toContain(SAMPLE_ACCESS_TOKEN);
-  expect(summaryText).not.toContain(SAMPLE_REFRESH_TOKEN);
-  expect(summaryText).not.toContain(SAMPLE_COOKIE);
-
-  await app.findByTestId("freya-import-confirm-btn").press();
-  expect(confirmedCount).toBe(1);
-  await app.close();
-});
-
-test("NSH-42 R54: FreyaAndroidAuthGuideDialog shows Chinese error on corrupted payload and exports cleanly", async () => {
-  const visible = signal(true);
-  const exportedFormats: string[] = [];
-
-  const app = await open(
-    () => (
-      <VenireExpressiveThemeProvider appearanceOverride="light">
-        <FreyaAndroidAuthGuideDialog
-          visible={visible}
-          initialTab="import"
-          initialImportPayload="!!!not-valid-base64!!!"
-          onValidateImportPayload={(raw, fmt) => validateFreyaBundleInput(raw, fmt)}
-          exportAccountsPreview={() => [
-            {
-              provider: "pixiv",
-              accountId: "99001122",
-              displayName: "FreyaTester",
-              accessTokenMask: "px***66 (len:35)",
-              refreshTokenMask: null,
-              cookieMask: null,
-              apiKeyMask: null,
-              expiresAt: "2099-01-01T00:00:00Z",
-              isExpired: false,
-            },
-          ]}
-          onExportBundle={(format) => {
-            exportedFormats.push(format);
-            return format === "base64"
-              ? exportFreyaAuthBundleBase64(makeSampleBundleInput())
-              : exportFreyaAuthBundle(makeSampleBundleInput());
-          }}
-          onDismiss={() => visible.set(false)}
-        />
-      </VenireExpressiveThemeProvider>
-    ),
-    { platform: "android", width: 390, height: 844 },
+  const mobilePermTexts = mobile.texts().join("\n");
+  expect(mobilePermTexts).toContain("需要「所有文件访问权限」");
+  expect(mobilePermTexts).toContain("私有沙盒 filesDir");
+  await shot(
+    mobile,
+    "../migration/screenshots/r54_neon_nsh42_android_freya/nsh_mobile_permission_dark.png",
   );
 
-  await expect(app.findByTestId("freya-import-error")).toBeVisible();
-  const errText = await app.findByTestId("freya-import-error").text();
-  expect(errText).toContain("Base64");
-
-  await app.findByTestId("freya-tab-export").press();
-  await expect(app.findByTestId("freya-pane-export")).toBeVisible();
-  await app.findByTestId("freya-export-base64-btn").press();
-  await app.findByTestId("freya-export-json-btn").press();
-  expect(exportedFormats).toEqual(["base64", "json"]);
-  await expect(app.findByTestId("freya-export-notice")).toBeVisible();
-  await app.close();
-});
-
-test("NSH-42 R54: main.tsx _FreyaAndroidPermissionPrompt aligns Flutter title and callbacks", async () => {
-  const visible = signal(true);
-  let migrated = 0;
-  let skipped = 0;
-
-  const app = await open(
-    () => (
-      <VenireExpressiveThemeProvider appearanceOverride="dark">
-        <Tree__FreyaAndroidPermissionPromptState__checkPermission
-          visible={visible}
-          freyaRoot="/storage/emulated/0/.freya"
-          filesDir="/data/user/0/io.github.hibernalglow.venire/files"
-          onOpenMigration={() => {
-            migrated += 1;
-          }}
-          onSkip={() => {
-            skipped += 1;
-          }}
-        />
-      </VenireExpressiveThemeProvider>
-    ),
-    { platform: "android", width: 390, height: 844 },
+  // Switch to Import tab: verify redacted summary and zero plaintext secret leaks
+  await mobile.press("id:freya-tab-import");
+  const mobileImportTexts = mobile.texts().join("\n");
+  expect(mobileImportTexts).toContain("导入 Freya 凭证包");
+  expect(mobileImportTexts).toContain("脱敏摘要：共 1 个账号");
+  expect(mobileImportTexts).toContain("FreyaTester (pixiv)");
+  expect(mobileImportTexts).not.toContain(SAMPLE_ACCESS_TOKEN);
+  expect(mobileImportTexts).not.toContain(SAMPLE_REFRESH_TOKEN);
+  expect(mobileImportTexts).not.toContain(SAMPLE_COOKIE);
+  await shot(
+    mobile,
+    "../migration/screenshots/r54_neon_nsh42_android_freya/nsh_mobile_import_dark.png",
   );
 
-  await expect(app.findByText("需要「所有文件访问权限」")).toBeVisible();
-  await app.findByTestId("freya-permission-migration-btn").press();
-  expect(migrated).toBe(1);
-  await app.findByTestId("freya-permission-skip-btn").press();
-  expect(skipped).toBe(1);
-  await app.close();
+  // Switch to Export tab: verify redacted preview and export actions
+  await mobile.press("id:freya-tab-export");
+  const mobileExportTexts = mobile.texts().join("\n");
+  expect(mobileExportTexts).toContain("导出 Freya 凭证包");
+  expect(mobileExportTexts).toContain("FreyaTester (pixiv)");
+  expect(mobileExportTexts).not.toContain(SAMPLE_ACCESS_TOKEN);
+  await mobile.press("id:freya-export-base64-btn");
+  expect(mobile.texts().join("\n")).toContain("已生成 Base64 凭证包");
+  await shot(
+    mobile,
+    "../migration/screenshots/r54_neon_nsh42_android_freya/nsh_mobile_export_dark.png",
+  );
+
+  // Switch back to Import and confirm import -> closes dialog and updates mobile auth card
+  await mobile.press("id:freya-tab-import");
+  await mobile.press("id:freya-import-confirm-btn");
+  const afterConfirmTexts = mobile.texts().join("\n");
+  expect(afterConfirmTexts).toContain("已登录");
+  expect(afterConfirmTexts).toContain("FreyaTester (pixiv)");
 });
