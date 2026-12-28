@@ -3,7 +3,7 @@
 
 import { Scroll, signal, Text, View, type Accessor } from "nsh";
 import { Button, Card, Divider, Icon } from "nsh-m3";
-import { WARNING } from "nsh-m3/icons/rounded";
+import { FOLDER_OPEN, WARNING } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   Tree_PtiloLocaleHost_build,
@@ -22,7 +22,11 @@ export interface PtiloBootFailureProps {
 export interface FreyaAndroidPermissionPromptProps {
   /** Whether permission modal is currently visible. */
   visible?: Accessor<boolean>;
-  /** Title text; defaults to Android all-files access prompt. */
+  /** Shared Freya root directory displayed in prompt copy (matches Flutter `$freyaRoot`). */
+  freyaRoot?: string;
+  /** App-private Android `filesDir` fallback shown for sandbox transparency. */
+  filesDir?: string;
+  /** Title text; defaults to Flutter `_FreyaAndroidPermissionPrompt` title. */
   title?: string;
   /** Explanation copy shown inside the dialog body. */
   description?: string;
@@ -30,6 +34,12 @@ export interface FreyaAndroidPermissionPromptProps {
   onGrant?: () => void;
   /** Callback invoked when the user skips granting permission for now. */
   onSkip?: () => void;
+  /** Optional callback to open compliant Freya credential bundle import/export flow. */
+  onOpenMigration?: () => void;
+  /** Predictive Back / dismissal callback. */
+  onDismiss?: () => void;
+  /** Predictive Back / cancel callback. */
+  onCancel?: () => void;
   /** Children rendered behind the permission dialog. */
   children?: unknown;
 }
@@ -117,6 +127,7 @@ export function Tree__PtiloBootFailureApp_build(props: PtiloBootFailureProps = {
 
 /**
  * Android storage permission prompt overlay (`_FreyaAndroidPermissionPrompt`).
+ * Mirrors Flutter `vendor/ptilo/flutter/lib/main.dart` without bypassing Android sandbox permissions.
  */
 export function Tree__FreyaAndroidPermissionPromptState__checkPermission(
   props: FreyaAndroidPermissionPromptProps = {},
@@ -125,15 +136,19 @@ export function Tree__FreyaAndroidPermissionPromptState__checkPermission(
   const dismissed = signal(false);
   const isVisible = () =>
     !dismissed() && (props.visible ? props.visible() : false);
+  const freyaRoot = () => props.freyaRoot?.trim() || "/storage/emulated/0/.freya";
 
   const handleSkip = () => {
     dismissed.set(true);
     props.onSkip?.();
+    props.onDismiss?.();
+    props.onCancel?.();
   };
 
   const handleGrant = () => {
     dismissed.set(true);
     props.onGrant?.();
+    props.onDismiss?.();
   };
 
   return (
@@ -144,29 +159,49 @@ export function Tree__FreyaAndroidPermissionPromptState__checkPermission(
           testID="freya-android-permission-prompt"
           accessibilityLabel="Android 存储权限提示弹窗"
           class="absolute inset-0 items-center justify-center p-[24px]"
-          style={{ backgroundColor: theme().colors.surfaceContainerHighest }}
+          style={{ backgroundColor: theme().colors.scrim }}
         >
           <Card
             variant="elevated"
-            radius={24}
+            radius={28}
             containerColor="surfaceContainerHigh"
             style={{ width: "100%", maxWidth: 420 }}
           >
-            <View class="p-[20px] gap-[12px]">
-              <Text
-                class="text-[17px] font-bold"
-                style={{ color: theme().colors.onSurface }}
-              >
-                {props.title ?? "需要存储访问权限"}
-              </Text>
+            <View class="p-[24px] gap-[14px]">
+              <View class="items-center gap-[10px]">
+                <Icon source={FOLDER_OPEN} size={26} color="primary" />
+                <Text
+                  class="text-[18px] font-bold"
+                  style={{ color: theme().colors.onSurface }}
+                >
+                  {props.title ?? "需要「所有文件访问权限」"}
+                </Text>
+              </View>
               <Text
                 class="text-[13px]"
                 style={{ color: theme().colors.onSurfaceVariant }}
               >
                 {props.description ??
-                  "授予所有文件访问权限后，Ptilo 可正常读写本地收藏镜像、下载目录与共享词典。"}
+                  `Ptilo 需要所有文件访问权限以读写 ${freyaRoot()} 共享目录，从而与 Rossi / Venire 互通书架、配置与数据库。`}
               </Text>
-              <View class="flex-row items-center justify-end gap-[8px] pt-[6px]">
+              {props.filesDir ? (
+                <Text
+                  class="text-[11.5px]"
+                  style={{ color: theme().colors.onSurfaceVariant }}
+                >
+                  {`未授予时默认使用应用私有目录：${props.filesDir}`}
+                </Text>
+              ) : null}
+              <View class="flex-row flex-wrap items-center justify-end gap-[8px] pt-[6px]">
+                {props.onOpenMigration ? (
+                  <Button
+                    testID="freya-permission-migration-btn"
+                    variant="tonal"
+                    size="small"
+                    label="导入/导出凭证包"
+                    onPress={props.onOpenMigration}
+                  />
+                ) : null}
                 <Button
                   testID="freya-permission-skip-btn"
                   variant="text"

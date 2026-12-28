@@ -18,7 +18,7 @@ export interface PtiloDetailViewHostProps {
   keptIds: () => readonly string[];
   selectedTags: () => readonly string[];
   isDark: () => boolean;
-  wideLayout: boolean;
+  wideLayout: () => boolean;
   onSelectPage: (page: number) => void;
   onToggleBookmark: (id: string) => void;
   onToggleFollow: (art: LivePtiloArtwork) => void;
@@ -28,31 +28,36 @@ export interface PtiloDetailViewHostProps {
 }
 
 export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
-  const data = props.detailData();
-  const art = props.artwork();
-  if (!data || !art) return null;
-
   return (
-    <PtiloImageDetailPage
-      artwork={data}
-      activePage={props.activePage}
-      isBookmarked={() => props.bookmarkedIds().includes(art.id)}
-      isFollowed={() => props.followedArtists().includes(art.artistName)}
-      isKept={() => props.keptIds().includes(art.id)}
-      selectedTags={props.selectedTags}
-      isDark={props.isDark}
-      wideLayout={props.wideLayout}
-      onSelectPage={props.onSelectPage}
-      onToggleBookmark={() => props.onToggleBookmark(art.id)}
-      onToggleFollow={() => props.onToggleFollow(art)}
-      onToggleKeep={() => props.onToggleKeep(art)}
-      onToggleTag={props.onToggleTag}
-      onBackPress={() => {
-        props.onClose();
-        return true;
-      }}
-      onClose={props.onClose}
-    />
+    <View class="flex-1 overflow-hidden">
+      {(() => {
+        const data = props.detailData();
+        const art = props.artwork();
+        if (!data || !art) return null;
+        return (
+          <PtiloImageDetailPage
+            artwork={data}
+            activePage={props.activePage}
+            isBookmarked={() => props.bookmarkedIds().includes(art.id)}
+            isFollowed={() => props.followedArtists().includes(art.artistName)}
+            isKept={() => props.keptIds().includes(art.id)}
+            selectedTags={props.selectedTags}
+            isDark={props.isDark}
+            wideLayout={props.wideLayout()}
+            onSelectPage={props.onSelectPage}
+            onToggleBookmark={() => props.onToggleBookmark(art.id)}
+            onToggleFollow={() => props.onToggleFollow(art)}
+            onToggleKeep={() => props.onToggleKeep(art)}
+            onToggleTag={props.onToggleTag}
+            onBackPress={() => {
+              props.onClose();
+              return true;
+            }}
+            onClose={props.onClose}
+          />
+        );
+      })()}
+    </View>
   );
 }
 
@@ -65,53 +70,45 @@ export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostP
 }
 
 export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
-  if (!props.detailData() || !props.artwork()) return null;
+  const isFloating = () => {
+    const m = props.mode();
+    return m === "floatingCenter" || m === "fullFloating";
+  };
 
-  const mode = props.mode();
-  const expanded = props.expanded();
-  const dark = props.isDark();
-  const vpWidth = props.viewportWidth();
-  const isFloating = mode === "floatingCenter" || mode === "fullFloating";
-  const bg = dark ? "#000000" : "#FFFFFF";
-  const panelBg = dark ? "#0D0E10" : "#F7F8FA";
-  const surfaceHigh = dark ? "#1E2024" : "#E7E9EE";
-  const textPrimary = dark ? "#F2F3F5" : "#181A1F";
+  const panelWidth = () => {
+    const m = props.mode();
+    const vpWidth = props.viewportWidth();
+    if (m === "fullFloating") return Math.min(1080, Math.max(560, vpWidth - 96));
+    if (m === "floatingCenter") return Math.min(820, Math.max(460, Math.round(vpWidth * 0.68)));
+    return props.expanded() ? Math.min(540, Math.max(380, Math.round(vpWidth * 0.42))) : 320;
+  };
 
-  const panelWidth =
-    mode === "fullFloating"
-      ? Math.min(1080, Math.max(560, vpWidth - 96))
-      : mode === "floatingCenter"
-        ? Math.min(820, Math.max(460, Math.round(vpWidth * 0.68)))
-        : expanded
-          ? Math.min(540, Math.max(380, Math.round(vpWidth * 0.42)))
-          : 320;
-
-  const panelContent = (
+  const renderPanelContent = () => (
     <View
       class="flex-col overflow-hidden"
       style={{
-        width: panelWidth,
-        height: isFloating ? Math.max(460, Math.round(vpWidth * 0.56)) : "100%",
-        maxHeight: isFloating ? "90%" : "100%",
-        backgroundColor: bg,
-        borderRadius: isFloating ? 20 : 0,
-        borderLeftWidth: mode === "dockedRight" ? 1 : 0,
-        borderRightWidth: mode === "dockedLeft" ? 1 : 0,
-        borderWidth: isFloating ? 1 : undefined,
-        borderColor: dark ? "#2A2E35" : "#D6DAE2",
+        width: panelWidth(),
+        height: isFloating() ? Math.max(460, Math.round(props.viewportWidth() * 0.56)) : "100%",
+        maxHeight: isFloating() ? "90%" : "100%",
+        backgroundColor: props.isDark() ? "#000000" : "#FFFFFF",
+        borderRadius: isFloating() ? 20 : 0,
+        borderLeftWidth: props.mode() === "dockedRight" ? 1 : 0,
+        borderRightWidth: props.mode() === "dockedLeft" ? 1 : 0,
+        borderWidth: isFloating() ? 1 : undefined,
+        borderColor: props.isDark() ? "#2A2E35" : "#D6DAE2",
       }}
     >
       <View
         class="flex-row items-center justify-between px-[10px] py-[6px] shrink-0"
         style={{
-          backgroundColor: panelBg,
+          backgroundColor: props.isDark() ? "#0D0E10" : "#F7F8FA",
           borderBottomWidth: 1,
-          borderBottomColor: dark ? "#22252B" : "#E1E4EC",
+          borderBottomColor: props.isDark() ? "#22252B" : "#E1E4EC",
         }}
       >
         <PtiloSidebarModeSwitcher
-          mode={mode}
-          expanded={expanded}
+          mode={props.mode()}
+          expanded={props.expanded()}
           compact={true}
           onChangeMode={props.onChangeMode}
           onToggleExpanded={props.onToggleExpanded}
@@ -121,44 +118,48 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           accessibilityLabel="关闭详情侧栏"
           onPress={props.onClose}
           class="px-[10px] py-[4px] rounded-full"
-          style={{ backgroundColor: surfaceHigh }}
+          style={{ backgroundColor: props.isDark() ? "#1E2024" : "#E7E9EE" }}
         >
-          <Text class="text-[12px] font-semibold" style={{ color: textPrimary }}>
+          <Text
+            class="text-[12px] font-semibold"
+            style={{ color: props.isDark() ? "#F2F3F5" : "#181A1F" }}
+          >
             关闭
           </Text>
         </View>
       </View>
-      <View class="flex-1 overflow-hidden">
-        <PtiloDetailViewHost
-          artwork={props.artwork}
-          detailData={props.detailData}
-          activePage={props.activePage}
-          bookmarkedIds={props.bookmarkedIds}
-          followedArtists={props.followedArtists}
-          keptIds={props.keptIds}
-          selectedTags={props.selectedTags}
-          isDark={props.isDark}
-          wideLayout={mode === "fullFloating"}
-          onSelectPage={props.onSelectPage}
-          onToggleBookmark={props.onToggleBookmark}
-          onToggleFollow={props.onToggleFollow}
-          onToggleKeep={props.onToggleKeep}
-          onToggleTag={props.onToggleTag}
-          onClose={props.onClose}
-        />
-      </View>
+      <PtiloDetailViewHost
+        artwork={props.artwork}
+        detailData={props.detailData}
+        activePage={props.activePage}
+        bookmarkedIds={props.bookmarkedIds}
+        followedArtists={props.followedArtists}
+        keptIds={props.keptIds}
+        selectedTags={props.selectedTags}
+        isDark={props.isDark}
+        wideLayout={() => props.mode() === "fullFloating"}
+        onSelectPage={props.onSelectPage}
+        onToggleBookmark={props.onToggleBookmark}
+        onToggleFollow={props.onToggleFollow}
+        onToggleKeep={props.onToggleKeep}
+        onToggleTag={props.onToggleTag}
+        onClose={props.onClose}
+      />
     </View>
   );
 
-  if (isFloating) {
-    return (
-      <View
-        class="absolute inset-0 items-center justify-center"
-        style={{ backgroundColor: "rgba(0,0,0,0.42)", zIndex: 45 }}
-      >
-        {panelContent}
-      </View>
-    );
-  }
-  return panelContent;
+  return (
+    <>
+      {!props.detailData() || !props.artwork() ? null : isFloating() ? (
+        <View
+          class="absolute inset-0 items-center justify-center"
+          style={{ backgroundColor: "rgba(0,0,0,0.42)", zIndex: 45 }}
+        >
+          {renderPanelContent()}
+        </View>
+      ) : (
+        renderPanelContent()
+      )}
+    </>
+  );
 }

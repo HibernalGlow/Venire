@@ -1,0 +1,333 @@
+import { signal } from "nsh";
+import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
+import {
+  FALLBACK_ARTWORKS,
+  FALLBACK_COVERS,
+  FALLBACK_TRENDING_TAGS,
+} from "./appFallbackData";
+import { normalizeNavId, toFeedTabKey } from "./appNavHelpers";
+import type { FreyaSharedStore, PtiloNavTabId } from "./freyaSharedStore";
+import {
+  buildBaseDetailData,
+  fetchArtworkDetail,
+  fetchAuthStatus,
+  fetchAuxiliaryRecommendations,
+  fetchFeed,
+  fetchTrendingTags,
+  getBackendStatus,
+  prefetchRemoteImages,
+  resolveCachedImageUrl,
+  searchWorks,
+  setBookmark,
+  setFollow,
+  toggleKeep,
+  type FeedTabKey,
+  type LivePtiloArtwork,
+  type LiveTrendingTag,
+} from "./ptiloBackend";
+import type { RemoteSearchOptions } from "./AppWorkspacePages";
+
+export interface AppBackendControllerDeps {
+  sharedStore: FreyaSharedStore;
+  skwirEnabled: () => boolean;
+  selectedNav: { (): string; set(v: string): void };
+  selectedTab: { (): string; set(v: string): void };
+  hasUserSelectedTab: () => boolean;
+}
+
+export function createAppBackendController(deps: AppBackendControllerDeps) {
+  const artworks = signal<readonly LivePtiloArtwork[]>(FALLBACK_ARTWORKS);
+  const searchArtworksCache = signal<readonly LivePtiloArtwork[]>([]);
+  const trendingTags = signal<readonly LiveTrendingTag[]>(FALLBACK_TRENDING_TAGS);
+  const backendReady = signal(false);
+  const activeAccountId = signal(0);
+  const authLabel = signal("连接 Rust 原版后端…");
+  const feedLoading = signal(false);
+  const feedError = signal<string | null>(null);
+  const feedSourceBadge = signal("");
+  const recommendBatchId = signal<string | null>(null);
+  const recommendHasLoaded = signal(false);
+
+  const bookmarkedIds = signal<readonly string[]>(["illust:124883211", "illust:124883212"]);
+  const followedArtists = signal<readonly string[]>(["白面鸮工房", "墨叶"]);
+  const keptIds = signal<readonly string[]>([]);
+  const activeDetailId = signal<string | null>(null);
+  const detailDataOverride = signal<PtiloArtworkDetailData | null>(null);
+  const detailPage = signal(0);
+  const selectedDetailTags = signal<readonly string[]>([]);
+
+  let feedSeq = 0;
+  let detailSeq = 0;
+  let booted = false;
+
+  const toggleIn = (
+    sig: { update(fn: (v: readonly string[]) => readonly string[]): void },
+    id: string,
+  ) => {
+    sig.update((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const findArtworkById = (id: string | null): LivePtiloArtwork | null => {
+    if (!id) return null;
+    return (
+      artworks().find((a) => a.id === id) ??
+      searchArtworksCache().find((a) => a.id === id) ??
+      null
+    );
+  };
+
+  const activeDetailArtwork = () => findArtworkById(activeDetailId());
+
+  const currentDetailData = (): PtiloArtworkDetailData | null => {
+    const art = activeDetailArtwork();
+    if (!art) return null;
+    const override = detailDataOverride();
+    return override && override.id === art.id ? override : buildBaseDetailData(art);
+  };
+
+  const hydrateArtworkCovers = (
+    items: readonly LivePtiloArtwork[],
+    targetSignal: { update(fn: (v: readonly LivePtiloArtwork[]) => readonly LivePtiloArtwork[]): void },
+    seqGuard?: () => boolean,
+  ) => {
+    const urls = items.map((i) => i.previewUrl).filter((u) => u.startsWith("http"));
+    prefetchRemoteImages(urls, 16);
+    for (const item of items) {
+      if (!item.previewUrl || !item.previewUrl.startsWith("http")) continue;
+      const sourceId = item.sourceLabel === "Pixiv" ? undefined : item.sourceLabel.toLowerCase();
+      void resolveCachedImageUrl(item.previewUrl, sourceId).then((localUri) => {
+        if (!localUri || (seqGuard && !seqGuard())) return;
+        targetSignal.update((prev) =>
+          prev.map((entry) =>
+            entry.id === item.id ? { ...entry, cover: localUri } : entry,
+          ),
+        );
+      });
+    }
+  };
+
+  const hydrateTrendingCovers = (items: readonly LiveTrendingTag[]) => {
+    const urls = items.map((t) => t.previewUrl).filter((u) => u.startsWith("http"));
+    prefetchRemoteImages(urls, 8);
+    for (const tag of items) {
+      if (!tag.previewUrl || !tag.previewUrl.startsWith("http")) continue;
+      void resolveCachedImageUrl(tag.previewUrl).then((localUri) => {
+        if (!localUri) return;
+        trendingTags.update((prev) =>
+          prev.map((entry) =>
+            entry.id === tag.id
+              ? { ...entry, previews: [localUri, entry.previews[1], entry.previews[2]] }
+              : entry,
+          ),
+        );
+      });
+    }
+  };
+
+  const loadFeed = (
+    tab: FeedTabKey,
+    opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
+  ) => {
+    if (!backendReady()) return;
+    const seq = ++feedSeq;
+    feedLoading.set(true);
+    feedError.set(null);
+
+    const isRecommend = tab === "recommend";
+    const refresh = Boolean(opts?.refresh);
+    const restore = Boolean(opts?.restore);
+    const onEnter = Boolean(opts?.onEnter) && deps.sharedStore.recommendRefreshOnEnter();
+
+    void fetchFeed(tab, FALLBACK_COVERS, {
+      accountId: activeAccountId(),
+      refresh,
+      restore,
+      onEnter,
+      batchId: isRecommend && !refresh ? (recommendBatchId() ?? undefined) : undefined,
+    })
+      .then((res) => {
+        if (seq !== feedSeq) return;
+        if (isRecommend) {
+          if (res.batchId) recommendBatchId.set(res.batchId);
+          recommendHasLoaded.set(true);
+        }
+        if (res.items.length > 0) {
+          artworks.set(res.items);
+          feedSourceBadge.set(`${res.sourceMethod} · ${res.items.length} 项`);
+          const bm = res.items.filter((i) => i.isBookmarked).map((i) => i.id);
+          if (bm.length > 0) {
+            bookmarkedIds.update((prev) => Array.from(new Set([...prev, ...bm])));
+          }
+          const fl = res.items.filter((i) => i.authorFollowed).map((i) => i.artistName);
+          if (fl.length > 0) {
+            followedArtists.update((prev) => Array.from(new Set([...prev, ...fl])));
+          }
+          hydrateArtworkCovers(res.items, artworks, () => seq === feedSeq);
+        }
+      })
+      .catch((err) => {
+        if (seq !== feedSeq) return;
+        feedError.set(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (seq === feedSeq) feedLoading.set(false);
+      });
+  };
+
+  const triggerTabFeed = (
+    tabId: string,
+    opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
+  ) => {
+    const feedKey = toFeedTabKey(tabId);
+    if (feedKey) loadFeed(feedKey, opts);
+    if (tabId === "following" && backendReady() && activeAccountId() > 0) {
+      void fetchAuxiliaryRecommendations("artist", {
+        accountId: activeAccountId(),
+        onEnter: deps.sharedStore.recommendedArtistsRefreshOnEnter(),
+      }).catch(() => {});
+    }
+  };
+
+  const bootOriginalRustBackend = () => {
+    if (booted) return;
+    booted = true;
+    if (!getBackendStatus().available) {
+      backendReady.set(false);
+      authLabel.set("离线演示模式");
+      return;
+    }
+
+    backendReady.set(true);
+    authLabel.set("Rust 原版后端 · 已连接");
+
+    void Promise.all([
+      fetchAuthStatus().catch(() => ({
+        authenticated: false,
+        activeAccount: null,
+        totalAccounts: 0,
+      })),
+      deps.sharedStore.hydrate().catch(() => ({
+        workspace: deps.sharedStore.activeWorkspace(),
+        session: {},
+        startupTab: deps.sharedStore.resolveStartupTab(),
+      })),
+    ]).then(([auth, hydratedState]) => {
+      if (auth.authenticated && auth.activeAccount) {
+        activeAccountId.set(auth.activeAccount.userId);
+        authLabel.set(`Rust 原版后端 · ${auth.activeAccount.userName}`);
+      } else {
+        activeAccountId.set(0);
+        authLabel.set("Rust 原版后端 · 游客模式");
+      }
+
+      const startupTab = normalizeNavId(
+        deps.hasUserSelectedTab() ? deps.selectedNav() : hydratedState.startupTab,
+        deps.skwirEnabled(),
+      ) as PtiloNavTabId;
+
+      if (!deps.hasUserSelectedTab()) {
+        deps.selectedNav.set(startupTab);
+        if (deps.sharedStore.resolveTopBarTabs().some((t) => t.value === startupTab)) {
+          deps.selectedTab.set(startupTab);
+        }
+      }
+
+      triggerTabFeed(startupTab, {
+        restore: startupTab === "recommend",
+        onEnter: true,
+      });
+    });
+
+    void fetchTrendingTags(FALLBACK_COVERS)
+      .then((tags) => {
+        if (tags.length > 0) {
+          trendingTags.set(tags);
+          hydrateTrendingCovers(tags);
+        }
+      })
+      .catch(() => {});
+  };
+
+  const openDetail = (id: string) => {
+    activeDetailId.set(id);
+    detailPage.set(0);
+    detailDataOverride.set(null);
+    const art = findArtworkById(id);
+    if (!art || !backendReady() || art.illustId <= 0) return;
+    const seq = ++detailSeq;
+    void fetchArtworkDetail(art)
+      .then((full) => {
+        if (seq !== detailSeq || activeDetailId() !== id) return;
+        detailDataOverride.set(full.data);
+      })
+      .catch(() => {});
+  };
+
+  const closeDetail = () => {
+    activeDetailId.set(null);
+    detailDataOverride.set(null);
+  };
+
+  const handleToggleBookmark = (id: string) => {
+    const next = !bookmarkedIds().includes(id);
+    toggleIn(bookmarkedIds, id);
+    const art = findArtworkById(id);
+    if (backendReady() && art && art.illustId > 0) {
+      void setBookmark(art.illustId, next).catch(() => toggleIn(bookmarkedIds, id));
+    }
+  };
+
+  const handleToggleFollow = (art: LivePtiloArtwork) => {
+    const next = !followedArtists().includes(art.artistName);
+    toggleIn(followedArtists, art.artistName);
+    if (backendReady() && art.authorId > 0) {
+      void setFollow(art.authorId, next).catch(() => toggleIn(followedArtists, art.artistName));
+    }
+  };
+
+  const handleToggleKeep = (art: LivePtiloArtwork) => {
+    toggleIn(keptIds, art.id);
+    if (backendReady() && art.illustId > 0) {
+      void toggleKeep(art.illustId).catch(() => toggleIn(keptIds, art.id));
+    }
+  };
+
+  const handleSearchRemote = async (opts: RemoteSearchOptions) => {
+    const items = await searchWorks(opts, FALLBACK_COVERS);
+    searchArtworksCache.set(items);
+    hydrateArtworkCovers(items, searchArtworksCache);
+    return items;
+  };
+
+  return {
+    artworks,
+    trendingTags,
+    backendReady,
+    activeAccountId,
+    authLabel,
+    feedLoading,
+    feedError,
+    feedSourceBadge,
+    recommendHasLoaded,
+    bookmarkedIds,
+    followedArtists,
+    keptIds,
+    activeDetailId,
+    detailPage,
+    selectedDetailTags,
+    activeDetailArtwork,
+    currentDetailData,
+    loadFeed,
+    triggerTabFeed,
+    bootOriginalRustBackend,
+    openDetail,
+    closeDetail,
+    handleToggleBookmark,
+    handleToggleFollow,
+    handleToggleKeep,
+    handleToggleDetailTag: (tag: string) => toggleIn(selectedDetailTags, tag),
+    handleSearchRemote,
+  };
+}
