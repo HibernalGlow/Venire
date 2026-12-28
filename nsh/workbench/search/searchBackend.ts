@@ -604,7 +604,6 @@ export async function executeWorksSearch(opts: {
 
   // Booru sources
   const cfg = SOURCE_CONFIG[opts.source];
-  const page = opts.page ?? 1;
   const method = rawQuery.length > 0 ? "booru.search" : "booru.popular";
   const params: Record<string, unknown> =
     method === "booru.search"
