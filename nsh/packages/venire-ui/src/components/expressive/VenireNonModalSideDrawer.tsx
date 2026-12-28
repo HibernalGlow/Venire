@@ -14,16 +14,24 @@ import { Divider, Icon, IconButton } from "nsh-m3";
 import { CLOSE } from "nsh-m3/icons/rounded";
 import {
   configureVenireLayoutSpring,
+  evaluateVenireSpringCurve,
+  resolveBridgedM3LayoutSpring,
   resolveM3MotionToken,
   resolveVenireMotionSpec,
   useVenireMotion,
   type VenireMotionTier,
+  type VenireSpringSpec,
 } from "./expressive_motion";
+import { useVenireExpressiveTheme } from "./expressive_theme";
+import { VENIRE_SHAPE_TOKENS, VenireSuperellipseSurface } from "./VenireSuperellipse";
 
 export interface VenireSideDrawerMotionSpec {
   readonly role: "overlaySheet";
   readonly m3Token: ReturnType<typeof resolveM3MotionToken>;
+  readonly spring: VenireSpringSpec;
+  readonly layoutSpring: ReturnType<typeof resolveBridgedM3LayoutSpring>;
   readonly durationMs: number;
+  readonly slideDistance: number;
   readonly enableSpatialTransform: boolean;
   readonly isInstant: boolean;
 }
@@ -31,18 +39,21 @@ export interface VenireSideDrawerMotionSpec {
 export function resolveSideDrawerMotionSpec(
   tier: VenireMotionTier,
   systemReducedMotion = false,
+  reducedMotion = false,
 ): VenireSideDrawerMotionSpec {
-  const spec = resolveVenireMotionSpec("overlaySheet", tier, systemReducedMotion);
+  const effectiveSystemReduced = systemReducedMotion || reducedMotion;
+  const spec = resolveVenireMotionSpec("overlaySheet", tier, effectiveSystemReduced);
   return {
     role: "overlaySheet",
     m3Token: resolveM3MotionToken("overlaySheet"),
+    spring: spec.spring,
+    layoutSpring: resolveBridgedM3LayoutSpring("overlaySheet", tier, effectiveSystemReduced),
     durationMs: spec.durationMs,
+    slideDistance: spec.slideDistance,
     enableSpatialTransform: spec.enableSpatialTransform,
     isInstant: spec.isInstant,
   };
 }
-import { useVenireExpressiveTheme } from "./expressive_theme";
-import { VENIRE_SHAPE_TOKENS, VenireSuperellipseSurface } from "./VenireSuperellipse";
 
 export type VenireNonModalSideDrawerVariant = "landscapeSplit" | "desktopInspector";
 
@@ -66,6 +77,64 @@ export function computeVenireSideDrawerWidth(
   return Math.round(clamp(requestedWidth ?? defaultWidth, 220, maxAllowed));
 }
 
+export interface VenireSideDrawerGeometry {
+  readonly progress: number;
+  readonly isVisible: boolean;
+  readonly yieldRight: number;
+  readonly contentScale: number;
+  readonly slideOffset: number;
+  readonly opacity: number;
+}
+
+/**
+ * Computes deterministic drawer geometry & motion transform matching Dart
+ * `venire_non_modal_side_drawer.dart` (`TweenAnimationBuilder` over `overlaySheet`).
+ * Under `reducedMotion` / `isInstant`, snaps to `0` or `1` with neutral scale (`1.0`).
+ */
+export function computeSideDrawerGeometry(input: {
+  readonly open: boolean;
+  readonly variant: VenireNonModalSideDrawerVariant;
+  readonly effectiveWidth: number;
+  readonly drawerPadding: number;
+  readonly contentGap: number;
+  readonly rawProgress?: number;
+  readonly motion: VenireSideDrawerMotionSpec;
+}): VenireSideDrawerGeometry {
+  const target = input.open ? 1 : 0;
+  let progress: number;
+  if (input.motion.isInstant) {
+    progress = target;
+  } else if (input.rawProgress === undefined) {
+    progress = target;
+  } else {
+    const t = clamp(input.rawProgress, 0, 1);
+    progress = evaluateVenireSpringCurve(
+      input.motion.spring,
+      t,
+      Math.max(0.15, input.motion.durationMs / 1000),
+    );
+  }
+
+  const reservedWidth = input.effectiveWidth + input.drawerPadding + input.contentGap;
+  const yieldRight = reservedWidth * progress;
+  const contentScale =
+    input.variant === "landscapeSplit" && input.motion.enableSpatialTransform
+      ? 1.0 - 0.03 * progress
+      : 1.0;
+  const slideOffset = input.motion.enableSpatialTransform
+    ? (input.effectiveWidth + input.drawerPadding) * (1.0 - progress)
+    : 0;
+
+  return {
+    progress,
+    isVisible: progress > 0.001,
+    yieldRight,
+    contentScale,
+    slideOffset,
+    opacity: clamp(progress, 0, 1),
+  };
+}
+
 export interface VenireNonModalSideDrawerProps {
   readonly open: boolean;
   readonly variant?: VenireNonModalSideDrawerVariant;
@@ -75,6 +144,10 @@ export interface VenireNonModalSideDrawerProps {
   readonly contentGap?: number;
   readonly dismissOnContentTap?: boolean;
   readonly onDismiss?: () => void;
+  /** Optional explicit reduced-motion override for isolated tests/harnesses. */
+  readonly reducedMotion?: boolean;
+  /** Optional 0..1 normalized progress for deterministic keyframe filmstrip capture. */
+  readonly enterProgress?: () => number;
   /** Optional built-in header title inside the drawer. */
   readonly title?: string;
   readonly subtitle?: string;
@@ -102,27 +175,48 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
     props.maxContainerWidth ?? 1280,
   );
 
-  // Trigger critically-damped layout animation on toggle when motion is enabled.
-  const canAnimate = !motion().isOff && motion().tier !== "reduced";
-  if (props.open && canAnimate) {
-    configureVenireLayoutSpring("overlaySheet", motion().tier, motion().systemReducedMotion);
+  const drawerMotion = () =>
+    resolveSideDrawerMotionSpec(
+      motion().tier,
+      motion().systemReducedMotion,
+      props.reducedMotion === true,
+    );
+
+  // Trigger critically-damped layout animation on toggle when motion allows.
+  const activeSpec = drawerMotion();
+  if (props.open && !activeSpec.isInstant && activeSpec.enableSpatialTransform) {
+    configureVenireLayoutSpring(
+      "overlaySheet",
+      motion().tier,
+      motion().systemReducedMotion || props.reducedMotion === true,
+    );
   }
 
-  const contentYieldRight = props.open ? effectiveWidth + contentGap + drawerPadding : 0;
-  const contentScale =
-    props.open && variant === "landscapeSplit" && canAnimate ? 0.97 : 1.0;
+  const geometry = () =>
+    computeSideDrawerGeometry({
+      open: props.open,
+      variant,
+      effectiveWidth,
+      drawerPadding,
+      contentGap,
+      rawProgress: props.enterProgress ? props.enterProgress() : undefined,
+      motion: drawerMotion(),
+    });
 
-  const mainContent = () => (
-    <View
-      style={{
-        flex: 1,
-        paddingRight: contentYieldRight,
-        ...(contentScale !== 1.0 ? { transform: `scale(${contentScale})` } : {}),
-      }}
-    >
-      {props.children}
-    </View>
-  );
+  const mainContent = () => {
+    const g = geometry();
+    return (
+      <View
+        style={{
+          flex: 1,
+          paddingRight: g.yieldRight,
+          ...(g.contentScale !== 1.0 ? { transform: `scale(${g.contentScale})` } : {}),
+        }}
+      >
+        {props.children}
+      </View>
+    );
+  };
 
   return (
     <View
@@ -146,7 +240,7 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
         mainContent()
       )}
 
-      {props.open ? (
+      {geometry().isVisible ? (
         <View
           style={{
             position: "absolute",
@@ -154,6 +248,10 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
             bottom: drawerPadding,
             right: drawerPadding,
             width: effectiveWidth,
+            opacity: geometry().opacity,
+            ...(geometry().slideOffset !== 0
+              ? { transform: [{ translateX: geometry().slideOffset }] }
+              : {}),
           }}
         >
           <VenireSuperellipseSurface

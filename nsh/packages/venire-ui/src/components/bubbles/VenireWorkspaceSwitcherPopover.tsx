@@ -13,9 +13,125 @@
 
 import { Canvas, Text, View } from "nsh";
 import { Popover } from "nsh/base";
+import {
+  configureVenireLayoutSpring,
+  evaluateVenireSpringCurve,
+  resolveBridgedM3LayoutSpring,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionTier,
+  type VenireSpringSpec,
+} from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceEmblem } from "../sidebar/VenireWorkspaceEmblem";
+
+export interface VenireWorkspaceSwitcherMotionSpec {
+  readonly role: "overlayPopover";
+  readonly m3Token: ReturnType<typeof resolveM3MotionToken>;
+  readonly spring: VenireSpringSpec;
+  readonly layoutSpring: ReturnType<typeof resolveBridgedM3LayoutSpring>;
+  readonly durationMs: number;
+  readonly enterScale: number;
+  readonly slideDistance: number;
+  readonly enableSpatialTransform: boolean;
+  readonly isInstant: boolean;
+}
+
+export function resolveWorkspaceSwitcherMotionSpec(
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+  reducedMotion = false,
+): VenireWorkspaceSwitcherMotionSpec {
+  const effectiveSystemReduced = systemReducedMotion || reducedMotion;
+  const spec = resolveVenireMotionSpec("overlayPopover", tier, effectiveSystemReduced);
+  return {
+    role: "overlayPopover",
+    m3Token: resolveM3MotionToken("overlayPopover"),
+    spring: spec.spring,
+    layoutSpring: resolveBridgedM3LayoutSpring("overlayPopover", tier, effectiveSystemReduced),
+    durationMs: spec.durationMs,
+    enterScale: spec.enterScale,
+    slideDistance: spec.slideDistance,
+    enableSpatialTransform: spec.enableSpatialTransform,
+    isInstant: spec.isInstant,
+  };
+}
+
+export function resolveWorkspaceSwitcherProgress(
+  rawProgress: number | undefined,
+  targetOpen: boolean,
+  spec: VenireWorkspaceSwitcherMotionSpec,
+): number {
+  const target = targetOpen ? 1 : 0;
+  if (spec.isInstant || rawProgress === undefined) return target;
+  const t = Math.max(0, Math.min(1, rawProgress));
+  if (t === 0 || t === 1) return t;
+  return evaluateVenireSpringCurve(
+    spec.spring,
+    t,
+    Math.max(0.16, spec.durationMs / 1000),
+  );
+}
+
+export interface VenireWorkspaceSwitcherPopoverClasses {
+  readonly popupStartingClass: string;
+  readonly popupEndingClass: string;
+  readonly popupClass: string;
+}
+
+/** Maps unified `overlayPopover` spec to native NSH `<Popover>` transition classes. */
+export function resolveWorkspaceSwitcherPopoverClasses(
+  spec: VenireWorkspaceSwitcherMotionSpec,
+): VenireWorkspaceSwitcherPopoverClasses {
+  if (spec.isInstant) {
+    return {
+      popupStartingClass: "",
+      popupEndingClass: "",
+      popupClass: "",
+    };
+  }
+  if (!spec.enableSpatialTransform) {
+    return {
+      popupStartingClass: "opacity-0",
+      popupEndingClass: "opacity-0",
+      popupClass: `transition-opacity duration-[${spec.durationMs}ms]`,
+    };
+  }
+  return {
+    popupStartingClass: "opacity-0 scale-95",
+    popupEndingClass: "opacity-0 scale-95",
+    popupClass: `transition-all duration-[${spec.durationMs}ms]`,
+  };
+}
+
+export interface VenireWorkspaceSwitcherTransform {
+  readonly opacity: number;
+  readonly scale: number;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/** Computes controlled overlay panel transform with top-left pivot compensation. */
+export function resolveWorkspaceSwitcherTransform(
+  progress: number,
+  panelWidth: number,
+  panelHeight: number,
+  spec: VenireWorkspaceSwitcherMotionSpec,
+): VenireWorkspaceSwitcherTransform {
+  const p = Math.max(0, Math.min(1, progress));
+  if (!spec.enableSpatialTransform) {
+    return { opacity: p, scale: 1, dx: 0, dy: 0 };
+  }
+  const scale = spec.enterScale + (1 - spec.enterScale) * p;
+  return {
+    opacity: p,
+    scale,
+    dx: -((1 - scale) * panelWidth) / 2,
+    dy: -((1 - scale) * panelHeight) / 2,
+  };
+}
 import {
   getBubbleScheme,
   hexWithAlpha,
@@ -58,8 +174,10 @@ export interface VenireWorkspaceSwitcherPopoverProps {
   readonly anchorLeft?: number;
   readonly anchorTop?: number;
   readonly showScrim?: boolean;
-  /** 0..1 entrance animation progress (standardSpatialCurve over 300ms). */
+  /** 0..1 entrance animation progress bridged through `overlayPopover` spring curve. */
   readonly enterProgress?: () => number;
+  /** Optional explicit reduced-motion override for isolated tests/harnesses. */
+  readonly reducedMotion?: boolean;
 }
 
 function FullscreenGlyph(props: { color: () => string; size?: number }) {
@@ -319,6 +437,14 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
 export function VenireWorkspaceSwitcherPopover(
   props: VenireWorkspaceSwitcherPopoverProps,
 ) {
+  const motion = useVenireMotion();
+  const motionSpec = () =>
+    resolveWorkspaceSwitcherMotionSpec(
+      motion().tier,
+      motion().systemReducedMotion,
+      props.reducedMotion === true,
+    );
+
   const emitDismiss = () => {
     if (props.onBackPress?.()) return;
     props.onDismiss?.();
@@ -327,10 +453,19 @@ export function VenireWorkspaceSwitcherPopover(
 
   // Mode 1: Native NSH Anchored Popover with trigger
   if (props.trigger) {
+    const popupClasses = () => resolveWorkspaceSwitcherPopoverClasses(motionSpec());
     return (
       <Popover
         open={props.open ? props.open() : undefined}
         onOpenChange={(ev) => {
+          const spec = motionSpec();
+          if (!spec.isInstant && spec.enableSpatialTransform) {
+            configureVenireLayoutSpring(
+              "overlayPopover",
+              motion().tier,
+              motion().systemReducedMotion || props.reducedMotion === true,
+            );
+          }
           props.onOpenChange?.(ev.open);
           if (!ev.open) emitDismiss();
         }}
@@ -339,9 +474,9 @@ export function VenireWorkspaceSwitcherPopover(
         offset={8}
         closeOnEscape={true}
         closeOnPressOutside={true}
-        popupStartingClass="opacity-0 scale-95"
-        popupEndingClass="opacity-0 scale-95"
-        popupClass="transition-all duration-300"
+        popupStartingClass={popupClasses().popupStartingClass}
+        popupEndingClass={popupClasses().popupEndingClass}
+        popupClass={popupClasses().popupClass}
         trigger={props.trigger as any}
       >
         <SwitcherPanelContent {...props} />
@@ -350,22 +485,20 @@ export function VenireWorkspaceSwitcherPopover(
   }
 
   // Mode 2: Controlled anchored overlay panel (supports deterministic enterProgress 0..1)
+  const targetOpen = () => (props.open ? props.open() : true);
   const enter = () =>
-    props.enterProgress
-      ? Math.max(0, Math.min(1, props.enterProgress()))
-      : props.open
-        ? props.open()
-          ? 1
-          : 0
-        : 1;
+    resolveWorkspaceSwitcherProgress(
+      props.enterProgress ? props.enterProgress() : undefined,
+      targetOpen(),
+      motionSpec(),
+    );
 
   const isVisible = () => enter() > 0.001;
-  const scale = () => 0.94 + 0.06 * enter();
   const panelW = props.panelWidth ?? 336;
   const estH = 286;
   // Emulate Flutter Alignment.topLeft scale pivot around anchorLeft/anchorTop
-  const dx = () => -((1 - scale()) * panelW) / 2;
-  const dy = () => -((1 - scale()) * estH) / 2;
+  const panelTransform = () =>
+    resolveWorkspaceSwitcherTransform(enter(), panelW, estH, motionSpec());
 
   const expressive = useVenireExpressiveTheme();
   const overlayColor = (alpha: number) =>
@@ -400,14 +533,14 @@ export function VenireWorkspaceSwitcherPopover(
         <View
           class="absolute"
           style={{
-            left: (props.anchorLeft ?? 12) - 6 + dx(),
-            top: (props.anchorTop ?? 300) - 6 + dy(),
+            left: (props.anchorLeft ?? 12) - 6 + panelTransform().dx,
+            top: (props.anchorTop ?? 300) - 6 + panelTransform().dy,
             width: panelW + 12,
             height: estH + 12,
             borderRadius: 32,
-            opacity: enter(),
+            opacity: panelTransform().opacity,
             backgroundColor: overlayColor(0.18),
-            transform: [{ scale: scale() }],
+            transform: [{ scale: panelTransform().scale }],
           }}
         />
       ) : null}
@@ -415,10 +548,10 @@ export function VenireWorkspaceSwitcherPopover(
       <View
         class="absolute"
         style={{
-          left: (props.anchorLeft ?? 12) + dx(),
-          top: (props.anchorTop ?? 300) + dy(),
-          opacity: enter(),
-          transform: [{ scale: scale() }],
+          left: (props.anchorLeft ?? 12) + panelTransform().dx,
+          top: (props.anchorTop ?? 300) + panelTransform().dy,
+          opacity: panelTransform().opacity,
+          transform: [{ scale: panelTransform().scale }],
         }}
       >
         <SwitcherPanelContent {...props} />
