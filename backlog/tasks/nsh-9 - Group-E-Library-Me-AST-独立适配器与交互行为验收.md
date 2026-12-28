@@ -128,3 +128,11 @@ workflow_history:
 - `nsh/workbench/pages/PtiloMePage.tsx`（1520 行）：`FALLBACK_GRADIENTS`（4 组 8 个硬编码 `#hex`）重构为 `resolveFallbackGradients(scheme)` 语义 token；新增可选 `palette?: () => MeThemePalette` 并全量透传至全部 **36** 处子组件调用点。
 - 审计：5 个目标文件全部 **`ZERO_HEX_NUMBEROFLINES_SVG_ROUNDED_FILLED`**，`tsc --noEmit` → **`ZERO_ME_WIDGETS_TSC_ERRORS`**（备注：`PtiloMePage.tsx` 1520 行后续可按布局拆分）。
 - 详单：`nsh/migration/handoffs/20261228-1710_group-e-to-coordinator_v28-big-nsh9-me-widgets-r35.md`。
+
+## V28-BIG-NSH9-ME-CARD-POLISH-R36 移动端体验、`safeArea` 与截断深化（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/workbench/pages/PtiloMePage.tsx`（1531 行）：新增 `safeAreaTop` 避让，根容器 `accessibilityLabel` 携带 `bottomInset:${contentPadBottom()}`，补齐标题栏/快捷入口/直达磁贴 `accessibilityLabel`（共 **8** 处）。
+- `nsh/workbench/pages/PtiloLibraryPage.tsx`（1726 行）：新增 `safeAreaTop` 避让与 `bottomInset` 语义；为卡片标题、画师名、移动端头部、策展夹名与历史标题补齐 `truncate`；空态补充筛选恢复按钮 `lib-empty-reset-btn`（`accessibilityLabel` 共 **15** 处）。
+- `MeShowcase.test.tsx`（152 行）与 `MeStripParityShowcase.test.tsx`（73 行）：补齐移动端 `safeArea: { top: 47, bottom: 34, left: 0, right: 0 }` 下的空态与渲染断言。
+- 审计：4 个文件 **`ZERO_HEX_NUMBEROFLINES_SVG`**，`tsc --noEmit` → **`ZERO_R36_TSC_ERRORS`**。
+- 详单：`nsh/migration/handoffs/20261228-1715_group-e-to-coordinator_v28-big-nsh9-me-card-polish-r36.md`。
