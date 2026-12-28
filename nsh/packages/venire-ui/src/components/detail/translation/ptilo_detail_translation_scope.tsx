@@ -29,13 +29,13 @@ export function PtiloTagOriginBadge(props: PtiloTagOriginBadgeProps) {
   const tint = () => {
     switch (origin()) {
       case "official":
-        return theme().scheme.primary;
+        return theme().colors.primary;
       case "dictionary":
-        return theme().scheme.tertiary;
+        return theme().colors.tertiary;
       case "machine":
-        return theme().scheme.secondary;
+        return theme().colors.secondary;
       default:
-        return theme().scheme.onSurfaceVariant;
+        return theme().colors.onSurfaceVariant;
     }
   };
 
@@ -97,7 +97,7 @@ export function Tree_PtiloDetailTranslationScope_display(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurface })}>
+    <Text style={() => ({ fontSize: 12, color: theme().colors.onSurface })}>
       {props.text ?? ""}
     </Text>
   );
@@ -108,7 +108,7 @@ export function Tree_PtiloDetailTranslationScope_translatedTextOf(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurface })}>
+    <Text style={() => ({ fontSize: 12, color: theme().colors.onSurface })}>
       {props.text ?? ""}
     </Text>
   );

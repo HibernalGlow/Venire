@@ -38,8 +38,8 @@ export function PtiloDetailTranslateAction(
           justifyContent: "center",
           gap: 6,
           backgroundColor: active()
-            ? theme().scheme.primaryContainer
-            : theme().scheme.surfaceContainerHigh,
+            ? theme().colors.primaryContainer
+            : theme().colors.surfaceContainerHigh,
         })}
       >
         <Show
@@ -50,8 +50,8 @@ export function PtiloDetailTranslateAction(
               size={16}
               color={() =>
                 active()
-                  ? theme().scheme.onPrimaryContainer
-                  : theme().scheme.onSurface
+                  ? theme().colors.onPrimaryContainer
+                  : theme().colors.onSurface
               }
             />
           }
@@ -63,8 +63,8 @@ export function PtiloDetailTranslateAction(
               borderRadius: 999,
               borderWidth: 2,
               borderColor: active()
-                ? theme().scheme.onPrimaryContainer
-                : theme().scheme.primary,
+                ? theme().colors.onPrimaryContainer
+                : theme().colors.primary,
             })}
           />
         </Show>
@@ -74,8 +74,8 @@ export function PtiloDetailTranslateAction(
               fontSize: 12,
               fontWeight: "600",
               color: active()
-                ? theme().scheme.onPrimaryContainer
-                : theme().scheme.onSurface,
+                ? theme().colors.onPrimaryContainer
+                : theme().colors.onSurface,
             })}
           >
             {props.tooltip ?? (active() ? "显示原文" : "翻译")}
@@ -93,13 +93,13 @@ export function PtiloDetailTranslateAction(
             borderRadius: 10,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme().scheme.surfaceContainerHigh,
+            backgroundColor: theme().colors.surfaceContainerHigh,
           })}
         >
           <DetailGlyph
             name="chevronDown"
             size={14}
-            color={() => theme().scheme.onSurfaceVariant}
+            color={() => theme().colors.onSurfaceVariant}
           />
         </Pressable>
       </Show>
@@ -137,7 +137,7 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
     <Card
       variant="elevated"
       radius={24}
-      containerColor={theme().scheme.surfaceContainerHigh}
+      containerColor="surfaceContainerHigh"
     >
       <View
         style={{
@@ -152,7 +152,7 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
           style={() => ({
             fontSize: 16,
             fontWeight: "700",
-            color: theme().scheme.onSurface,
+            color: theme().colors.onSurface,
           })}
         >
           {props.title ?? "本地翻译模型"}
@@ -161,7 +161,7 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
           <Text
             style={() => ({
               fontSize: 12,
-              color: theme().scheme.onSurfaceVariant,
+              color: theme().colors.onSurfaceVariant,
             })}
           >
             {props.description ?? ""}
@@ -180,7 +180,7 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
         />
 
         <Show when={() => errorText().length > 0}>
-          <Text style={() => ({ fontSize: 12, color: theme().scheme.error })}>
+          <Text style={() => ({ fontSize: 12, color: theme().colors.error })}>
             {errorText()}
           </Text>
         </Show>

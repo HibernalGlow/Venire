@@ -27,7 +27,7 @@ export function PtiloTranslatedText(props: PtiloTranslatedTextProps) {
           style={() => ({
             fontSize: size(),
             fontWeight: weight(),
-            color: theme().scheme.onSurface,
+            color: theme().colors.onSurface,
           })}
         >
           {props.translated ?? props.original}
@@ -40,7 +40,7 @@ export function PtiloTranslatedText(props: PtiloTranslatedTextProps) {
             style={() => ({
               fontSize: size(),
               fontWeight: weight(),
-              color: theme().scheme.onSurface,
+              color: theme().colors.onSurface,
             })}
           >
             {props.translated ?? ""}
@@ -48,7 +48,7 @@ export function PtiloTranslatedText(props: PtiloTranslatedTextProps) {
           <Text
             style={() => ({
               fontSize: Math.max(11, size() - 1),
-              color: theme().scheme.onSurfaceVariant,
+              color: theme().colors.onSurfaceVariant,
             })}
           >
             {props.original}
@@ -61,7 +61,7 @@ export function PtiloTranslatedText(props: PtiloTranslatedTextProps) {
           style={() => ({
             fontSize: size(),
             fontWeight: weight(),
-            color: theme().scheme.onSurface,
+            color: theme().colors.onSurface,
           })}
         >
           {props.original}
@@ -93,8 +93,8 @@ export function Tree_PtiloTranslatedText__render_line(props: {
       style={() => ({
         fontSize: props.muted ? 12 : 13,
         color: props.muted
-          ? theme().scheme.onSurfaceVariant
-          : theme().scheme.onSurface,
+          ? theme().colors.onSurfaceVariant
+          : theme().colors.onSurface,
       })}
     >
       {props.text ?? ""}

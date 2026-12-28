@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_settings.dart
 
-import { Each, Pressable, ScrollView, Show, Text, View } from "nsh";
+import { Each, Pressable, Scroll, Show, Text, View } from "nsh";
 import { Button, Card, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
@@ -55,7 +55,7 @@ function SettingSelectRow(props: {
         paddingHorizontal: 12,
         paddingVertical: 10,
         borderRadius: 12,
-        backgroundColor: theme().scheme.surfaceContainer,
+        backgroundColor: theme().colors.surfaceContainer,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
@@ -66,7 +66,7 @@ function SettingSelectRow(props: {
         style={() => ({
           fontSize: 13,
           fontWeight: "600",
-          color: theme().scheme.onSurface,
+          color: theme().colors.onSurface,
         })}
       >
         {props.label}
@@ -75,7 +75,7 @@ function SettingSelectRow(props: {
         <Text
           style={() => ({
             fontSize: 12,
-            color: theme().scheme.onSurfaceVariant,
+            color: theme().colors.onSurfaceVariant,
           })}
         >
           {props.value}
@@ -83,7 +83,7 @@ function SettingSelectRow(props: {
         <DetailGlyph
           name="chevronRight"
           size={14}
-          color={() => theme().scheme.onSurfaceVariant}
+          color={() => theme().colors.onSurfaceVariant}
         />
       </View>
     </Pressable>
@@ -100,7 +100,7 @@ export function PtiloTranslationSettingsDialog(
     <Card
       variant="elevated"
       radius={24}
-      containerColor={theme().scheme.surfaceContainerHigh}
+      containerColor="surfaceContainerHigh"
     >
       <View
         style={{
@@ -112,26 +112,26 @@ export function PtiloTranslationSettingsDialog(
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <DetailGlyph name="translate" size={18} color={() => theme().scheme.primary} />
+          <DetailGlyph name="translate" size={18} color={() => theme().colors.primary} />
           <Text
             style={() => ({
               fontSize: 16,
               fontWeight: "700",
-              color: theme().scheme.onSurface,
+              color: theme().colors.onSurface,
             })}
           >
             {props.title ?? "详情页翻译设置"}
           </Text>
         </View>
 
-        <ScrollView style={{ maxHeight: 460 }}>
+        <Scroll style={{ maxHeight: 460 }}>
           <View style={{ flexDirection: "column", gap: 14 }}>
             <View
               style={() => ({
                 borderRadius: 14,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
-                backgroundColor: theme().scheme.surfaceContainer,
+                backgroundColor: theme().colors.surfaceContainer,
                 flexDirection: "column",
                 gap: 10,
               })}
@@ -142,7 +142,7 @@ export function PtiloTranslationSettingsDialog(
                     style={() => ({
                       fontSize: 13,
                       fontWeight: "600",
-                      color: theme().scheme.onSurface,
+                      color: theme().colors.onSurface,
                     })}
                   >
                     自动翻译标题与标签
@@ -162,7 +162,7 @@ export function PtiloTranslationSettingsDialog(
                     style={() => ({
                       fontSize: 13,
                       fontWeight: "600",
-                      color: theme().scheme.onSurface,
+                      color: theme().colors.onSurface,
                     })}
                   >
                     显示翻译来源角标
@@ -209,7 +209,7 @@ export function PtiloTranslationSettingsDialog(
                   style={() => ({
                     fontSize: 13,
                     fontWeight: "700",
-                    color: theme().scheme.onSurface,
+                    color: theme().colors.onSurface,
                   })}
                 >
                   离线模型
@@ -217,7 +217,7 @@ export function PtiloTranslationSettingsDialog(
                 <Text
                   style={() => ({
                     fontSize: 11,
-                    color: theme().scheme.onSurfaceVariant,
+                    color: theme().colors.onSurfaceVariant,
                   })}
                 >
                   {props.modelDownloading
@@ -241,7 +241,7 @@ export function PtiloTranslationSettingsDialog(
                     style={() => ({
                       fontSize: 13,
                       fontWeight: "700",
-                      color: theme().scheme.onSurface,
+                      color: theme().colors.onSurface,
                     })}
                   >
                     标签词典
@@ -257,7 +257,7 @@ export function PtiloTranslationSettingsDialog(
                         paddingHorizontal: 10,
                         paddingVertical: 8,
                         borderRadius: 12,
-                        backgroundColor: theme().scheme.surfaceContainer,
+                        backgroundColor: theme().colors.surfaceContainer,
                         flexDirection: "row",
                         alignItems: "center",
                         justifyContent: "space-between",
@@ -267,7 +267,7 @@ export function PtiloTranslationSettingsDialog(
                         style={() => ({
                           fontSize: 12,
                           fontWeight: "600",
-                          color: theme().scheme.onSurface,
+                          color: theme().colors.onSurface,
                         })}
                       >
                         {dict.name}
@@ -276,7 +276,7 @@ export function PtiloTranslationSettingsDialog(
                         <Text
                           style={() => ({
                             fontSize: 11,
-                            color: theme().scheme.onSurfaceVariant,
+                            color: theme().colors.onSurfaceVariant,
                           })}
                         >
                           {`${dict.entryCount} 条`}
@@ -288,7 +288,7 @@ export function PtiloTranslationSettingsDialog(
               </View>
             </Show>
           </View>
-        </ScrollView>
+        </Scroll>
 
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
           <Button variant="text" onPress={() => props.onCancel?.()}>
@@ -312,10 +312,10 @@ export function Tree__TranslationSettingsDialogState__openDictionaryManager(prop
     <Card
       variant="elevated"
       radius={24}
-      containerColor={theme().scheme.surfaceContainerHigh}
+      containerColor="surfaceContainerHigh"
     >
       <View style={{ padding: 18, flexDirection: "column", gap: 12 }}>
-        <ScrollView style={{ maxHeight: 360 }}>{props.children as any}</ScrollView>
+        <Scroll style={{ maxHeight: 360 }}>{props.children as any}</Scroll>
         <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
           <Button variant="text" onPress={() => props.onClose?.()}>
             关闭

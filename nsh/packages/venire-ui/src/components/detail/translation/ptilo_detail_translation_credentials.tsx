@@ -63,7 +63,7 @@ export function PtiloCloudCredentialsDialog(
     <Card
       variant="elevated"
       radius={24}
-      containerColor={theme().scheme.surfaceContainerHigh}
+      containerColor="surfaceContainerHigh"
     >
       <View
         style={{
@@ -75,12 +75,12 @@ export function PtiloCloudCredentialsDialog(
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <DetailGlyph name="translate" size={18} color={() => theme().scheme.primary} />
+          <DetailGlyph name="translate" size={18} color={() => theme().colors.primary} />
           <Text
             style={() => ({
               fontSize: 16,
               fontWeight: "700",
-              color: theme().scheme.onSurface,
+              color: theme().colors.onSurface,
             })}
           >
             {isBaidu() ? "配置百度翻译凭据" : "配置 Microsoft 翻译凭据"}
@@ -90,7 +90,7 @@ export function PtiloCloudCredentialsDialog(
         <Text
           style={() => ({
             fontSize: 12,
-            color: theme().scheme.onSurfaceVariant,
+            color: theme().colors.onSurfaceVariant,
           })}
         >
           {props.hintText ??
@@ -121,7 +121,7 @@ export function PtiloCloudCredentialsDialog(
             style={() => ({
               fontSize: 12,
               fontWeight: "600",
-              color: theme().scheme.error,
+              color: theme().colors.error,
             })}
           >
             {errorText()}

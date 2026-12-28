@@ -43,7 +43,7 @@ export function PtiloTranslationPriorityList(
                 style={() => ({
                   fontSize: 13,
                   fontWeight: "600",
-                  color: theme().scheme.onSurface,
+                  color: theme().colors.onSurface,
                 })}
               >
                 {item.label}
@@ -52,7 +52,7 @@ export function PtiloTranslationPriorityList(
                 <Text
                   style={() => ({
                     fontSize: 11,
-                    color: theme().scheme.onSurfaceVariant,
+                    color: theme().colors.onSurfaceVariant,
                   })}
                 >
                   {item.description ?? ""}
@@ -63,7 +63,7 @@ export function PtiloTranslationPriorityList(
               <DetailGlyph
                 name="check"
                 size={16}
-                color={() => theme().scheme.primary}
+                color={() => theme().colors.primary}
               />
             </Show>
           </Pressable>
@@ -102,7 +102,7 @@ export function PtiloTranslationRouteEditor(
           style={() => ({
             fontSize: 13,
             fontWeight: "700",
-            color: theme().scheme.onSurface,
+            color: theme().colors.onSurface,
           })}
         >
           {props.title ?? "翻译引擎路由"}
@@ -111,7 +111,7 @@ export function PtiloTranslationRouteEditor(
           <Text
             style={() => ({
               fontSize: 11,
-              color: theme().scheme.onSurfaceVariant,
+              color: theme().colors.onSurfaceVariant,
             })}
           >
             {props.subtitle ?? ""}
@@ -141,7 +141,7 @@ export function PtiloTranslationRouteEditor(
         <Card
           variant="filled"
           radius={14}
-          containerColor={theme().scheme.surfaceContainer}
+          containerColor="surfaceContainer"
         >
           <View style={{ padding: 8, flexDirection: "column", gap: 6 }}>
             <Each of={route()} key={(id, idx) => `${id}_${idx}`}>
@@ -160,7 +160,7 @@ export function PtiloTranslationRouteEditor(
                       width: 22,
                       height: 22,
                       borderRadius: 999,
-                      backgroundColor: theme().scheme.primaryContainer,
+                      backgroundColor: theme().colors.primaryContainer,
                       alignItems: "center",
                       justifyContent: "center",
                     })}
@@ -169,7 +169,7 @@ export function PtiloTranslationRouteEditor(
                       style={() => ({
                         fontSize: 11,
                         fontWeight: "700",
-                        color: theme().scheme.onPrimaryContainer,
+                        color: theme().colors.onPrimaryContainer,
                       })}
                     >
                       {String(idx + 1)}
@@ -180,7 +180,7 @@ export function PtiloTranslationRouteEditor(
                       flex: 1,
                       fontSize: 12,
                       fontWeight: "600",
-                      color: theme().scheme.onSurface,
+                      color: theme().colors.onSurface,
                     })}
                   >
                     {engineLabel(id)}
@@ -194,7 +194,7 @@ export function PtiloTranslationRouteEditor(
                     <DetailGlyph
                       name="chevronUp"
                       size={15}
-                      color={() => theme().scheme.onSurfaceVariant}
+                      color={() => theme().colors.onSurfaceVariant}
                     />
                   </Pressable>
                   <Pressable
@@ -206,7 +206,7 @@ export function PtiloTranslationRouteEditor(
                     <DetailGlyph
                       name="chevronDown"
                       size={15}
-                      color={() => theme().scheme.onSurfaceVariant}
+                      color={() => theme().colors.onSurfaceVariant}
                     />
                   </Pressable>
                   <Pressable
@@ -217,7 +217,7 @@ export function PtiloTranslationRouteEditor(
                     <DetailGlyph
                       name="close"
                       size={14}
-                      color={() => theme().scheme.onSurfaceVariant}
+                      color={() => theme().colors.onSurfaceVariant}
                     />
                   </Pressable>
                 </View>
@@ -239,7 +239,7 @@ export function PtiloTranslationRouteEditor(
         <Text
           style={() => ({
             fontSize: 11,
-            color: theme().scheme.onSurfaceVariant,
+            color: theme().colors.onSurfaceVariant,
           })}
         >
           {props.hintText ?? ""}
@@ -271,7 +271,7 @@ export function Tree__RouteEditorState_build_action(props: {
       <DetailGlyph
         name={props.icon ?? "chevronUp"}
         size={15}
-        color={() => theme().scheme.onSurfaceVariant}
+        color={() => theme().colors.onSurfaceVariant}
       />
     </Pressable>
   );
