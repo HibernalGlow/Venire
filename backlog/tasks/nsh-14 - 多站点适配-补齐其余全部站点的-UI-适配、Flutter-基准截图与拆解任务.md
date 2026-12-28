@@ -53,3 +53,9 @@ workflow_history:
 - [x] #3 为每个未适配站点在 `backlog/tasks/` 创建独立的 UI 适配与 `>= 95%` 4-Panel 像素/动效验收子任务（`NSH-15`..`NSH-31`）
 - [ ] #4 完成各站点 UI 适配时默认沿用 `NSH-13` 对齐后的 `~/.freya/` 默认设置，并避免跨站点误复用单站点硬编码文案或布局
 <!-- AC:END -->
+
+## nsh-m3 设计系统基线（2026-12-28）
+
+- 按 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](../decisions/nsh-m3-vanilla-design-system.md) 使用已锁定的 `nsh-m3 0.3.3`。Flutter 组件、主题、状态与 AST 对照见 [`nsh-m3-flutter-design-system-ast-mapping.md`](../../nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md)。
+- 不新增或平行手搓通用 M3 组件。保留当前实现及测试证据，迁移时优先复用库组件，只保留必要的 Venire token、未覆盖状态和领域行为适配。
+- API 差异、真实 Flutter 对照和页面接入未完成前继续标记 PARTIAL，不以 harness 截图单独宣称验收完成。

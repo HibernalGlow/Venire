@@ -48,3 +48,26 @@ workflow_history:
 - [ ] #3 按 `NSH-13` 对齐后的 `~/.freya/` 默认设置完成 NSH 侧 UI 适配（复用 `@venire/ui` 原子组件，避免单站点硬编码污染公共组件）
 - [ ] #4 完成 4-Panel 对比且 `Match(<=12px) >= 95%`（有独立动画则补齐 Keyframe Filmstrip），写回 handoff 至 `nsh/migration/handoffs/`
 <!-- AC:END -->
+
+## nsh-m3 设计系统基线（2026-12-28）
+
+- 按 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](../decisions/nsh-m3-vanilla-design-system.md) 使用已锁定的 `nsh-m3 0.3.3`。Flutter 组件、主题、状态与 AST 对照见 [`nsh-m3-flutter-design-system-ast-mapping.md`](../../nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md)。
+- 不新增或平行手搓通用 M3 组件。保留当前实现及测试证据，迁移时优先复用库组件，只保留必要的 Venire token、未覆盖状态和领域行为适配。
+- API 差异、真实 Flutter 对照和页面接入未完成前继续标记 PARTIAL，不以 harness 截图单独宣称验收完成。
+
+## R26 推进记录（2026-12-28，`V28-BIG-NSH28-TELEGRAM-FULL-R26`）
+
+- **状态**：`PARTIAL` / `BLOCKED`（静态审计与 `tsc --noEmit` 通过；`nsh test` / `nsh check` 命中 `error File exists (os error 17)`，且真实 Flutter 基线与 4-Panel 对比尚未完成，**未标记 `VERIFIED`**）。
+- **组件与 `nsh-m3@0.3.3` 升级**（共 10 个文件，总计 `1332` 行，单文件均 `<= 1000` 行）：
+  - `telegram_tokens.ts`（83 行）、`telegram_formatters.ts`（154 行）：接入 `VenireExpressiveThemeState` 动态语义 token；新增 `truncateTelegramText`（替代 `numberOfLines`）与 `computeTelegramMediaGridLayout`。
+  - `TelegramMediaGroupBadge.tsx`（21 行）：移除原硬编码 `rgba(0,0,0,0.68)` / `#FFFFFF`，复用 `<Badge inline containerColor="inverseSurface" contentColor="inverseOnSurface" />`。
+  - `TelegramMessageImagePlaceholder.tsx`（101 行）、`TelegramVideoPreviewPlaceholder.tsx`（67 行）：复用 `<Button variant="tonal" size="small">` 与 `<LoadingIndicator size={28} />`。
+  - `TelegramFeedMessageRow.tsx`（196 行）：修复两处 `<Each>` accessor，复用 `<Card>` / `<Avatar>` / `<Chip>` / `<Button>` / `<LoadingIndicator>`，接入 `truncateTelegramText` 与加载/空态处理。
+  - `TelegramChannelCard.tsx`（134 行，新增）、`TelegramMediaGrid.tsx`（121 行，新增）：复用 `nsh-m3@0.3.3` 原语实现频道卡片（含未读数 `<Badge>`）与 1/2/3/4+ 媒体网格（含 `+N` 溢出角标）。
+  - `TelegramShowcase.tsx`（353 行，新增）、`TelegramShowcase.test.tsx`（102 行，新增）：覆盖暗/亮色切换、桌面/移动双尺寸、频道切换、空态、错误重试、6P 媒体网格与 `<Each>` 回归测试。
+- **静态合规审计**：硬编码 hex / `rgba(` / 内联 `<svg>` 为 `0`；`numberOfLines` 代码调用为 `0`（仅 3 处注释/模拟文案/测试说明提及该词）；`accessibilityLabel` 合计 `30` 处。
+- **实测校验**：
+  - `tsc --noEmit -p nsh/workbench/tsconfig.json`（过滤 `telegram|Telegram`）：`NO_TELEGRAM_TSC_ERRORS`（exit `0`）。
+  - `nsh test --offline --target macos TelegramShowcase.test.tsx`：`error File exists (os error 17)`（`EXIT_CODE=1`）。
+  - `nsh check --offline`：`error File exists (os error 17)`（`CHECK_EXIT=1`）。
+- **交接**：[`20261228-0035_group-telegram-to-coordinator_nsh28-telegram-full-r26.md`](../../nsh/migration/handoffs/20261228-0035_group-telegram-to-coordinator_nsh28-telegram-full-r26.md)。

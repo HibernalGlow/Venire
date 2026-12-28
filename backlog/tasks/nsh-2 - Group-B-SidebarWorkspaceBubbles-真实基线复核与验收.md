@@ -60,7 +60,38 @@ workflow_history:
    - `VenireBubbleInlineEntry.tsx`：选中态标题字重从 `font-semibold`/`font-medium` 对齐为 `font-bold`/`font-semibold`（Dart `FontWeight.w700` / `w600`）；选中态标题颜色补齐 `onPrimaryContainer`（原始终为 `onSurface`）。
    - `VenireSidebarWorkspaceBubbles.tsx`：展开态分组标题 `pb-[7px]` 对齐为 `pb-[6px]`（Dart `EdgeInsets.only(bottom: 6)`）。
 
-### 阻塞说明（保持 In Progress）
-- 当前对话沙箱内执行 Zeron (`/Users/glow/.local/zeron-cli/zeron`) 与 Paseo (`/Users/glow/.local/paseo-cli/node_modules/.bin/paseo`) 均返回 `Operation not permitted`，无法在本次会话内重跑 NSH 无头渲染与 `BubblesShowcase.test.tsx` 验证上述 2 处源码修复后的最新截图得分。
-- 另：`VenireBubbleInlineEntry.tsx` 的关闭按钮当前为 `48×48`（`size=14`），Dart 源码为 `24×24`（`size=15`）；但实测当前 `flutter/sidebar_bubbles_real_dark.png` 卡片高度为 `62/60/60dp`（与 NSH 一致），因此本次未贸然改行高，待非沙箱重采基线时一并核实。
+### 阻塞说明（保持 In Progress / PARTIAL）
+- 当前对话沙箱内 `which nsh` 返回空（`nsh_not_on_path`），Zeron (`/Users/glow/.local/zeron-cli/zeron`) 与 Paseo (`/Users/glow/.local/paseo-cli/node_modules/.bin/paseo`) 均返回 `Operation not permitted`，无法在本次会话内重跑 NSH 无头渲染与 `BubblesShowcase.test.tsx` 验证最新截图得分。
+- 另：`VenireBubbleInlineEntry.tsx` 的关闭按钮已对齐为 `24×24`（`size=15`）并补齐 `accessibilityLabel`；但实测历史 `flutter/sidebar_bubbles_real_dark.png` 卡片高度为 `62/60/60dp`，待非沙箱重跑 `nsh test` 并重采 4-Panel 对比图后再确认是否达到 `>= 95%`。
+
+### 2026-12-28 【V28-CORE-BUBBLES-CARBON-R1】语义配色去硬编码与 Flutter 1:1 精修
+- **`bubbles/types.ts`**：移除 `VENIRE_EXPRESSIVE_SURFACES` 导入与 `VENIRE_CALM_BUBBLE_SCHEME_{DARK,LIGHT}` 全部 29 个硬编码苔绿/橄榄绿 hex（含间接引用 `#ACD28B`）；新增纯函数 `createBubbleSchemeFromExpressiveColors(colors, isDark)` 与 `getBubbleScheme(isDark, themeMode, expressiveColors)`，在 `calm_m3e` 模式下 100% 从 `VenireExpressiveThemeProvider` 语义角色派生。
+- **角标与头像精修（对照 Flutter `workspace_bubble_avatar.dart`）**：
+  - 新增 `resolveBubbleCornerBadge(item, instanceOrdinal)`：1:1 对齐 `instanceOrdinal`（`secondary`）、`novel`/`manga`（`floor(progress*100)%`，`tertiary`）、`novelSeries`（`${chapterCount}章`/`系`，`primary`）、`specialPanel`（`特`，`secondary`）、`itemCount > 0`（`tertiary`）。
+  - `resolveBubbleInitials` 空标题回退对齐 Flutter `'P'`（原为 `'?'`）。
+  - `VenireWorkspaceBubbleAvatar.tsx`：进度环轨道色改为 `hexWithAlpha(scheme.tertiary, 0.22)`（移除硬编码 rgba），并在所有 `novel`/`manga` 项始终绘制圆角矩形轨道、仅 `progress > 0.005` 时绘制弧线，与 `_NovelProgressRingPainter` 一致。
+  - `VenireBubbleInlineEntry.tsx` / `VenireSidebarWorkspaceBubbles.tsx` / `VenireWorkspaceSwitcherPopover.tsx`：统一透传 `useVenireExpressiveTheme()` 语义配色方案并补齐 `accessibilityLabel`；折叠态改用 `resolveBubbleCornerBadge`。
+- **静态扫描（`exit 0`）**：`banned_green_hits: []`（零硬编码绿色 / 零 `VENIRE_EXPRESSIVE_SURFACES` 引用）。
+- **测试状态**：`nsh/workbench/BubblesShowcase.test.tsx` 已补充纯单测覆盖语义色适配器、角标、首字母回退与副标题；因沙箱无 `nsh` CLI，**未虚标 `VERIFIED`，保持 `In Progress` / `PARTIAL`**。
+
+### 2026-12-28 【V28-CORE-BUBBLES-R2】进度环边界、折叠/展开切换与关闭交互深化
+- **`bubbles/types.ts` + `VenireWorkspaceBubbleAvatar.tsx`**：提取纯函数 `resolveNovelProgressRing(rawProgress, size)` 作为进度环单一真相源（`strokeWidth=2.5`、`inset=1.25`、`startAngle=-pi/2`、`showTrack=true`、`showArc=progress>0.005`、夹紧 `[0, 1]` 与 `NaN -> 0`），头像 Canvas 绘制直接复用。
+- **`nsh/workbench/BubblesShowcase.test.tsx`**：
+  - 新增 `novel progress ring boundaries (0% / 0.5% / 50% / 100% / clamp)`：覆盖 `0%`、`0.005`/`0.006` 阈值、`50%` 半圆扫角、`100%` 满圆、`NaN` 与越界夹紧，以及对应角标与副标题文案。
+  - 新增 `collapsed/expanded toggle & dismiss button interactions on BubblesShowcase`：覆盖展开/折叠双栏角标（`42`、`68%`、`特`）、`+1 展开`/`+1` 溢出切换、`切换到 Re:Zero 第八章` 选中与 `关闭 WLOP 工作区` 交互按压。
+- **静态扫描（`exit 0`）**：`banned_green_hits: []`（零硬编码绿色 / 零 `VENIRE_EXPRESSIVE_SURFACES` 引用）。
+- **阻塞与状态**：沙箱无 `nsh` CLI（`nsh_not_on_path`），仍保持 **`In Progress` / `PARTIAL`**（未达 95% 不虚标 `VERIFIED`）。
+
+### 2026-12-28 【V28-CORE-NSH2-BUBBLES-R22】审计收口、`VenireExpressiveThemeProvider` 包装与边界测试补充
+- **`bubbles/` 审计结果**：`VenireBubbleInlineEntry.tsx`、`VenireSidebarWorkspaceBubbles.tsx`、`VenireWorkspaceBubbleAvatar.tsx`、`VenireWorkspaceSwitcherPopover.tsx`、`index.ts` 均为 **`code_hex=0, banned_green=0, nol=0, svg=0`**，全部已接入 `useVenireExpressiveTheme()`；`types.ts` 仅保留中性 EnergyUI 回退常量 `VENIRE_ENERGY_BUBBLE_SCHEME_{DARK,LIGHT}` 与徽章对比度回退 `#101318`/`#FFFFFF`（零橄榄绿/苔绿）。
+- **`nsh-m3@0.3.3` 原语复用评估**：保留 `VenireSidebarWorkspaceBubbles` `12px` 居中 `1px` 分割线与 `VenireBubbleInlineEntry` `24×24` 关闭按钮的像素级几何（避免强换 `IconButton` 破坏 `60/62px` 行高及 `95.37%` Light / `94.32%` Dark 基线）。
+- **`nsh/workbench/BubblesShowcase.tsx`**：外包 `<VenireExpressiveThemeProvider preset="energy" appearanceOverride={isDark() ? "dark" : "light"}>`，补齐动态语义主题上下文且不破坏 Energy 基线像素。
+- **`nsh/workbench/BubblesShowcase.test.tsx`**：新增 `active state, unread badge & empty list boundaries (NSH-2 R22)`，覆盖活跃态单层 `0.35 * t` 边框透明度、未读角标（`9` / `128` / `0` 隐藏 / `custom` 隐藏 / `instanceOrdinal` 覆盖）与空列表边界。
+- **阻塞与状态**：沙箱无 `nsh` CLI（未伪造 `nsh check` / `nsh test`），仍保持 **`In Progress` / `PARTIAL`**。
 <!-- SECTION:NOTES:END -->
+
+## nsh-m3 设计系统基线（2026-12-28）
+
+- 按 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](../decisions/nsh-m3-vanilla-design-system.md) 使用已锁定的 `nsh-m3 0.3.3`。Flutter 组件、主题、状态与 AST 对照见 [`nsh-m3-flutter-design-system-ast-mapping.md`](../../nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md)。
+- 不新增或平行手搓通用 M3 组件。保留当前实现及测试证据，迁移时优先复用库组件，只保留必要的 Venire token、未覆盖状态和领域行为适配。
+- API 差异、真实 Flutter 对照和页面接入未完成前继续标记 PARTIAL，不以 harness 截图单独宣称验收完成。

@@ -56,3 +56,35 @@ workflow_history:
    cd /Users/glow/Base/Code/Freya/Venire/nsh/migration/ptilo_ast/lanes/E && ./capture.sh
    ```
 <!-- SECTION:NOTES:END -->
+
+## nsh-m3 设计系统基线（2026-12-28）
+
+- 按 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](../decisions/nsh-m3-vanilla-design-system.md) 使用已锁定的 `nsh-m3 0.3.3`。Flutter 组件、主题、状态与 AST 对照见 [`nsh-m3-flutter-design-system-ast-mapping.md`](../../nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md)。
+- 不新增或平行手搓通用 M3 组件。保留当前实现及测试证据，迁移时优先复用库组件，只保留必要的 Venire token、未覆盖状态和领域行为适配。
+- API 差异、真实 Flutter 对照和页面接入未完成前继续标记 PARTIAL，不以 harness 截图单独宣称验收完成。
+
+## V28-CORE-NSH9-LIBME-R18 `nsh-m3@0.3.3` 与 `VenireSuperellipseSurface` 统一（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- `nsh/packages/venire-ui/src/components/me/PtiloMeWidgetShell.tsx`：
+  - `PtiloMeWidgetCardShell`：非 `borderless`/`expressiveShape` 卡片统一改用 `VenireSuperellipseSurface`（`radius={24}`、连续曲率圆角、语义填充与边框）。
+  - `MeSelectablePill` → `nsh-m3@0.3.3` `<Chip variant="filter" />`。
+  - `MeSegmentedGroup` → `nsh-m3@0.3.3` `<ButtonGroup variant="connected" size="extraSmall">` + `<ButtonGroupItem>`。
+  - `MeMiniToggle` → `nsh-m3@0.3.3` `<Switch />`。
+  - 保留 `MeTinyBadge -> ./MeTinyBadge.gen` 兼容入口（AC #1）。
+- `nsh/workbench/MeShowcase.test.tsx` 与 `MeStripParityShowcase.test.tsx`：补充浅色态断言。
+- 校验：`nsh/workbench` 下 `nsh check --offline` 过滤 `components/me/|MeShowcase|MeStripParityShowcase` 为 **零 TS 错误**（整仓 raw exit `1` 来自沙盒屏蔽 `nsh-m3/icons/rounded`）。
+- 详单：`nsh/migration/handoffs/20261228-2345_group-e-to-coordinator_v28-core-nsh9-libme-r18.md`。
+
+## V28-CORE-NSH9-MECARD-R24 无障碍标签补齐与 MeShowcase 断言加固（2026-12-28，状态仍为 `In Progress` / `PARTIAL`）
+
+- 全量扫描 `nsh/packages/venire-ui/src/components/me/` 全部 **19** 个文件：
+  - 内联 `<svg>` / `data:image/svg+xml`：**0**
+  - 硬编码绿色 `#5D7A44`/`#ACD28B`/`#6B8E42`：**0**
+  - `numberOfLines`：**1**（仅自动生成 `MeTinyBadge.gen.tsx`，手写 **0**，按规范跳过）
+  - 剩余非注释 `#hex`：`me_tokens.ts` 91（语义色表定义）、`PtiloMeContentWidgets.tsx` 9（8 个 `DEFAULT_PREVIEW_COVERS` 示例封面渐变动色 + 1 个暗遮罩前景 `#FFFFFF`），保留。
+- 补齐 **15 处**手写交互按钮缺失的 `accessibilityLabel`：
+  - `PtiloMeWidgetShell.tsx`：+1（`me_widget_header_open_*`）
+  - `PtiloMeAccountHeader.tsx`：+6（Cookie9Sided 头像、桌面 设置/主页/登录、移动端 个人主页/登录）
+  - `PtiloMeContentWidgets.tsx`：+8（`me_library_open_section_btn`、`me_library_preview_*`、`me_library_view_all_card`、`me_library_empty_open_btn`、`me_downloads_dir_btn`、`me_downloads_refresh_btn`、`me_downloads_primary_btn`、`me_quick_review_start_btn`）
+- 加固 `nsh/workbench/MeShowcase.test.tsx`：补充桌面亮色态（`我的工作台`/`Dock 与导航 · 收起`/`最常使用设置`）与移动端暗/亮色态（`我的工作台`/`收藏 30`/`Dock 与导航 · 收起`/`最常使用设置`）断言。
+- 新增只追加 handoff：`nsh/migration/handoffs/20261228-0015_group-e-to-coordinator_nsh9-mecard-r24.md`。

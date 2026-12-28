@@ -42,3 +42,18 @@ workflow_history:
   - 已确认：`/Users/glow/.local/bin/nsh -> /Users/glow/.nsh/bin/nsh`（`nsh 0.11.1 (9b9260c)`），`~/.nsh/runtime/{macos,android}` 均已在位，本身就是官方预编译版，无需重装。
 - [ ] #3 使用预编译 NSH Runtime 跑通 `nsh/spikes/reader-gpu` 且不再触发 `nshm` Rust 编译
 <!-- AC:END -->
+
+## V28-CORE-NSH10-INFRA-R24 只读核查与解除清单（2026-12-28）
+
+- 见 handoff `20261228-1545_infra-to-coordinator_v28-core-nsh10-infra-r24.md`。
+- **只读核查现状**：
+  - `nsh/workbench/nsh.json`：仅依赖 `venire-ptilo-native`、`venire-wulfperl-native`、`venire-skwir-native`（均为 `ext/*` 本地路径）与 `nsh-m3: "0.3.3"`，**不含** `reader-gpu-spike-native`。
+  - `nsh/workbench/ext/`：`venire-ptilo-native`、`venire-skwir-native`、`venire-wulfperl-ffi`、`venire-wulfperl-native`。
+  - `nsh/workbench/scripts/`：`package_android_nsh.sh`、`package_macos_skwir.sh`。
+  - `nsh/spikes/reader-gpu/nsh.json`：无 `dependencies` 字段，已解除 `reader-gpu-spike-native`；源码目录 `nsh/spikes/reader-gpu/ext/reader-gpu-spike-native/` 仍完整保留。
+  - `grep` 核查 `nsh/workbench/{ext,scripts,src}/` 与 `nsh/packages/venire-ui/src/`：`NO_READER_GPU_SPIKE_REFS`（零残留引用）。
+  - 预编译 NSH CLI：`build/nsh/nsh-latest/bin/nsh --version` → `nsh 0.11.1 (9b9260c)`。
+- **预编译 CLI 实测**：Zeron CLI（`glow-air`）执行 `cd nsh/spikes/reader-gpu && nsh check --offline && nsh build --offline` → **`exit 0`**（`422 ms`，`No type errors in .`，`3.5 KB js, 7.7 KB bytecode, 35ms`，**未触发 `nshm` Rust 编译**）。
+- **解除清单（按需恢复时参考）**：
+  1. 确认目标宿主与外置构建目录（`/Volumes/BOX/rossi-target`）可用后再决定是否重新引入 `reader-gpu-spike-native`。
+  2. 在 `nsh/spikes/reader-gpu` 补跑一次预编译 Runtime 启动/无头测试（`nsh test --offline`）以最终闭环 AC #3。

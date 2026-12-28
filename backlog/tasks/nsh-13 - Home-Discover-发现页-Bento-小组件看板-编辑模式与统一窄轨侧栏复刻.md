@@ -1,7 +1,7 @@
 ---
 id: NSH-13
 title: '[Home / Discover] 发现页 Bento 小组件看板、编辑模式与统一窄轨侧栏复刻（对齐最新实机图）'
-status: To Do
+status: In Progress
 assignee:
   - '@group-d'
 created_date: '2026-12-27T15:00:00Z'
@@ -23,6 +23,8 @@ ordinal: 13000
 workflow_history:
   - at: '2026-12-27T15:00:00Z'
     status: To Do
+  - at: '2026-12-28T00:10:00Z'
+    status: In Progress
 ---
 
 ## Description
@@ -45,6 +47,21 @@ workflow_history:
    - 顶部编辑提示横幅（`随机换形` / `重置默认` / `完成` + 撤销按钮）；每个小组件顶部叠加编辑条（拖拽句柄、组件名、`外观`、`↑↓`、尺寸 `2×2`/`2×1`、`×`）及右下角缩放角标。
 <!-- SECTION:DESCRIPTION:END -->
 
+## Progress Notes
+
+- 2026-12-28 00:10（R23｜`[V28-CORE-NSH13-DISC-R23]`）：
+  - 核查并优化 `nsh/workbench/pages/PtiloDiscoverPage.tsx`（1821 行 → 增补空态后仍零 `<svg>`、零 `numberOfLines`、零 `#5D7A44`/`#ACD28B`/`#6B8E42`）。
+  - 既有 `nsh-m3@0.3.3` 复用确认：`Badge`、`ButtonGroup`、`ButtonGroupItem`、`Chip`、`Icon`、`IconButton`、`Shape`、`Tab`、`Tabs` 及 `nsh-m3/icons/rounded`。
+  - 清理 4 处组件内旧硬编码 hex，改用动态语义 token：
+    - L370 `DiscoverArtworkHeroTile`：`fillColor="#242820"` → `VENIRE_EXPRESSIVE_SURFACES.dark.surfaceContainer`
+    - L740 `DiscoverLatestPulseStrip`：`fillColor="#143536"` → `p().tealCardBg`
+    - L807 `DiscoverLatestPulseStrip` 作者首字头像：`backgroundColor: "#47573D"` + `text-white` → `p().primaryContainer` + `p().onPrimaryContainer`
+    - L833 `DiscoverLatestPulseStrip` 已收藏心形：`"#FF7B8E"` → `p().error`
+  - 移动端底部 `VenireFloatingDock` 避让升级（L1587）：`paddingBottom: isCompact() ? 96 : 24` → **`isCompact() ? 104 : 28`**。
+  - 核对 Bento 编辑态（顶部横幅 + `WidgetEditHeader` 已在位）并补齐全源为空时的语义空态卡片（`testID="discover-empty-state"`，`VenireSuperellipseSurface` + `DiscoverShapeBadge` + `Chip` 刷新按钮）。
+  - 已新增只追加 handoff：`nsh/migration/handoffs/20261228-0010_group-d-to-coordinator_nsh13-disc-r23.md`。
+  - 保持 `In Progress` / `PARTIAL`（AC #1–#4 待宿主机验证与 4-Panel 截图对比）。
+
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 桌面壳全 Tab 统一为 60px Expressive 橄榄绿窄轨侧栏，移除主页旧版三段 `PtiloTopBar`
@@ -52,3 +69,16 @@ workflow_history:
 - [ ] #3 实现发现页编辑模式（顶部横幅 + 组件悬浮编辑条 + 尺寸/顺序切换）
 - [ ] #4 桌面与移动端基于 `flutter_latest/ptilo/{desktop,mobile}/{tab-discover,discover-edit}.png` 完成 4-Panel 对比且 `Match(<=12px) >= 95%`
 <!-- AC:END -->
+
+## nsh-m3 设计系统基线（2026-12-28）
+
+- 按 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](../decisions/nsh-m3-vanilla-design-system.md) 使用已锁定的 `nsh-m3 0.3.3`。Flutter 组件、主题、状态与 AST 对照见 [`nsh-m3-flutter-design-system-ast-mapping.md`](../../nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md)。
+- 不新增或平行手搓通用 M3 组件。保留当前实现及测试证据，迁移时优先复用库组件，只保留必要的 Venire token、未覆盖状态和领域行为适配。
+- API 差异、真实 Flutter 对照和页面接入未完成前继续标记 PARTIAL，不以 harness 截图单独宣称验收完成。
+
+## V28-BIG-NSH13-14-HOMES-R28 复核与清零（2026-12-28）
+
+- 清理 `PtiloDiscoverPage.tsx` 最后 3 处 JSX 内联硬编码 hex（L779 `#BCEBEC` → `p().tealCardFg`；L955/L978 心形 `#FFFFFF` → `rgba(255,255,255,0.95)` scrim 前景）。
+- 复核结果：JSX 内联 hex `0`、`numberOfLines` `0`、`<svg>` `0`；`safeAreaBottom` 已接入 `resolveMobileBottomPadding(props.safeAreaBottom)`；`nsh-m3@0.3.3` 复用完整；Bento 编辑态与空态（`discover-empty-state`）已在位。
+- 扩充 `nsh/migration/screenshots/group_page_discover/DiscoverPage.test.tsx`，覆盖编辑模式切换及桌面/移动 Light + `safeArea: { bottom: 34 }` 截图矩阵。
+- 交接单：`nsh/migration/handoffs/20261228-0040_group-d-to-coordinator_v28-big-nsh13-14-homes-r28.md`。

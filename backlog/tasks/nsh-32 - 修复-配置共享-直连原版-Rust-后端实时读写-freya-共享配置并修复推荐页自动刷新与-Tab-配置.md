@@ -59,3 +59,12 @@ workflow_history:
 - [x] #3 修复推荐页自动刷新与数据链路：将推荐页接入原版 `recommendation_history.feed`（支持 `restore` / `refresh` / `onEnter`），对齐原版进入推荐页时的自动刷新与历史批次恢复逻辑（含相关 `browsing.*` 设置键读取），不再走写死的 `discover` 启动和旧版 `feed.home`
 - [x] #4 同步清理与防回归：更新所有已迁移页面/壳层消费共享配置 Store（主题、明暗、卡片样式、详情页模块顺序与宽度、侧栏展开态等），并补充无头回归测试验证：变更 `~/.freya/` 后端配置项后 NSH 侧 Tab 顺序、隐藏项、主题及推荐页自动刷新行为实时生效
 <!-- AC:END -->
+
+## 审计与单测补充（2026-12-28 【V28-CORE-NSH32-SHAREDCFG-R24】）
+- 审计 `nsh/workbench/src/freyaSharedStore.ts`（918 行，未改 `App.tsx`）：
+  - **动态色持久化**：`useDynamicColor` (`appearance.useDynamicColor`)、`themePreset` (`appearance.activeThemePresetId`)、`customSeedColor` (`appearance.customSeedColor`)、`amoledBlack` (`appearance.blackTheme`) 与 `isDark` (`appearance.themeMode`) 读写链路与 `kvCache` / `snapshot` 双层同步一致。
+  - **`resolveThemeSeedConfig()` 优先级与边界**：确认遵循 `customSeedColor > explicit preset (non-system) > systemAccent > ptiloSage (#5D7A44)`；`energy` 包固定 `preset="energy"`（`#3186FF`）；`normalizeHexSeed` 严格校验 6 位 `#RRGGBB`，非法值（`#123`、8 位 hex、非 hex、空串）均安全回退为 `null`；未知 `themePreset` 回退 `ptiloSage`。
+  - **Tab / Dock / TopBar 归一化**：桌面侧栏去重、过滤隐藏项与 `DEFAULT_HIDDEN_TAB_IDS`（`browser` 默认隐藏除非显式写入 `dockTabOrder`）、按工作空间 `visibleTabNames`/`features` 过滤、`wulfperl` 置尾及全隐藏保底 `["recommend"]`；移动 Dock 上限 5 项且 `cyan → blue` 映射；TopBar `placement` / `tabDisplayMode` 钳位与 `pages` 覆盖；启动 Tab 优先级 `session.activeTab > homeTabName > 首个可见 Tab > "recommend"`。
+- 新建独立单测 `nsh/workbench/FreyaSharedStore.test.tsx`（3 个 mock adapter 单元测试，零网络/Rust 依赖）。
+- 阻塞：当前沙箱无 `nsh` CLI（未伪造 `nsh test` 结果），待宿主侧运行 `FreyaSharedStore.test.tsx`。
+- 详单：`nsh/migration/handoffs/20261228-1715_worker-to-coordinator_core-nsh32-sharedcfg-r24.md`。

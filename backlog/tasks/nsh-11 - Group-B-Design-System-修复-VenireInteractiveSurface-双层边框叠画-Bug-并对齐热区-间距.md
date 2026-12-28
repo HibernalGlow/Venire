@@ -57,3 +57,26 @@ workflow_history:
 - 4-Panel 对比图已刷新：`nsh/migration/screenshots/group_b_bubbles_real/compare/sidebar_bubbles_real_vs_isolated_{dark,light}.png`
 - 单层边框 RGB 精确归零（0 差值）；`isolated_dark` 余下 `5.55%` 差异全部为 Skia vs CoreText `PingFang SC` 字形抗锯齿/基线微差与外框超椭圆圆角抗锯齿。
 <!-- SECTION:FINAL_SUMMARY:END -->
+
+## V28-CORE-NSH11-SURF-R19 复核与回归护栏（2026-12-28）
+
+- **复核结论**：`NSH-11` 已处于 `Done` 状态，全部核心修复已落地：
+  - `flutter/packages/venire_design_system/lib/src/ui/venire_surface.dart`（只读核对）：`VenireInteractiveSurface` 已拆分 `clipShape`（无 `side`，传给 `Material` 与 `InkWell.customBorder`）与 `shape`（带 `widget.side`，仅传给 `AnimatedContainer(ShapeDecoration)`），双层边框已消除。
+  - `nsh/packages/venire-ui/src/components/bubbles/VenireBubbleInlineEntry.tsx`：关闭按钮热区已为 `w-[24px] h-[24px]`（对齐 Flutter），单层 `borderWidth: 1`、`hexWithAlpha(s.primary, 0.35 * t)`，已接入 `useVenireExpressiveTheme()`。
+  - `nsh/packages/venire-ui/src/components/bubbles/VenireSidebarWorkspaceBubbles.tsx`：展开态标题底部间距已为 `pb-[6px]`（对齐 Flutter `bottom: 6`），已接入 `useVenireExpressiveTheme()`。
+- **本轮加固**：在 `nsh/workbench/BubblesShowcase.test.tsx` 补充单层 `0.35` 边框透明度回归断言 `expect(hexWithAlpha(semantic.primary, 0.35)).toBe("rgba(49, 134, 255, 0.3500)")`。
+- **附带只读发现（供 Coordinator 另开任务评估，未改 `flutter/`）**：同文件上方的 `VenireSurfaceCard`（约 L104-L135）仍将同一带 `side` 的 `shape` 同时传给 `ShapeDecoration`、`InkWell.customBorder` 与外层 `Material`，建议另行评估是否拆分为 `clipShape`。
+- **校验**：`nsh/workbench` 下 `nsh check --offline` 过滤 `bubbles/|BubblesShowcase|BubblesRealParity` 为 **零 TS 错误**（raw exit `1` 来自沙盒屏蔽 `nsh-m3/icons/rounded`）。
+- **详单**：`nsh/migration/handoffs/20261228-2352_group-b-to-coordinator_v28-core-nsh11-surf-r19.md`。
+
+## V28-BIG-NSH11-SURFACE-FULL-R29 状态层与热区统一（2026-12-28）
+
+- **全量只读核查**：
+  - `flutter/packages/venire_design_system/lib/src/ui/venire_surface.dart`：`VenireInteractiveSurface` 已拆分 `clipShape`（无 `side`）；上方 `VenireSurfaceCard`（约 L104–L135）仍存在带 `side` 的 `shape` 三处复用，已记录供另开任务评估（**未修改 `flutter/`**）。
+  - NSH 侧 4 处 `.gen.tsx` 映射（`ptilo_following_filter_sheet.gen.tsx:111`、`ptilo_me_widgets.gen.tsx:184`、`ptilo_me_profile_dialogs.gen.tsx:130`、`telegram_image.gen.tsx:38`）均仅作 `View role="button"` 透传，无双层边框风险。
+- **契约与组件升级**：
+  - `nsh/packages/venire-ui/src/components/bubbles/types.ts`（597 行）：新增 `VENIRE_SURFACE_SELECTED_BORDER_ALPHA = 0.35`、`VenireSurfaceInteractionState` 与 `resolveVenireInteractiveSurfaceState(...)`，统一单层 `0.35` 选中边框、`rest(0)`/`hover(0.08)`/`focus(0.12, outline 0.55)`/`press(0.12, pressedRadius=12)`/`disabled(opacity 0.38, interactive=false)` 以及 `44px`/`24px` 热区下限。
+  - `nsh/packages/venire-ui/src/components/bubbles/VenireBubbleInlineEntry.tsx`（218 行）：接入 `interactionState` / `disabled` / `hovered` / `focused` / `pressed` 可选 props 与 `resolveVenireInteractiveSurfaceState`，守卫 `onSelect`/`onDismiss` 禁用态点击。
+- **测试扩充**：`nsh/workbench/BubblesShowcase.test.tsx`（408 行）新增 `NSH-11 R29 VenireInteractiveSurface multi-state layer, single-border & hit-target parity`。
+- **校验**：`tsc --noEmit -p nsh/workbench/tsconfig.json` 过滤 `bubbles/|BubblesShowcase` → **`NO_BUBBLES_TSC_ERRORS`**（exit `0`）；`nsh test --offline --target macos BubblesShowcase.test.tsx` 受宿主环境 `error File exists (os error 17)` 阻塞（`EXIT_CODE=1`）。
+- **详单**：[`20261228-0048_group-b-to-coordinator_nsh11-surface-full-r29.md`](../../nsh/migration/handoffs/20261228-0048_group-b-to-coordinator_nsh11-surface-full-r29.md)。

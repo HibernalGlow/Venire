@@ -1,0 +1,87 @@
+---
+id: NSH-36
+title: '[M3E 基础能力补齐] 主题桥梁、临界阻尼动效、全局形状作用域与高价值表现力适配（Batch 1）'
+status: In Progress
+assignee: []
+created_date: '2026-12-28T12:15:00Z'
+labels:
+  - design-system
+  - m3e
+  - foundation
+priority: high
+ordinal: 36000
+dependencies: []
+references:
+  - backlog/decisions/nsh-m3-vanilla-design-system.md
+  - nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md
+  - nsh/migration/handoffs/20261228-1215_orchestrator-neon-to-coordinator_m3e-audit-and-expressive-batch1.md
+---
+
+## Description
+
+围绕已锁定的 `nsh-m3 0.3.3`（运行时 `nsh 0.11.1 (9b9260c)`）与 Flutter `venire_design_system` / `venire_shapes` 源码做真实 API 审计，聚焦补齐 Venire 特有且 `nsh-m3 0.3.3` 缺失的 Material 3 Expressive（M3E）能力；禁止平行手搓通用 M3 控件（`Button`/`Chip`/`Dialog`/`Switch`/`Checkbox`/`List`/`Tabs`/`TextField`/`Badge`/`Avatar`/`Toolbar`/`Shape`/`ButtonGroup` 一律复用库组件）。
+
+## Batch 1 已落地范围（`PARTIAL`）
+
+- 独立目录 `nsh/packages/venire-ui/src/components/expressive/`（8 文件，均 < 500 行）：
+  - `expressive_theme.tsx`：8 套 `VenirePalettePreset`、种子优先级（`custom > preset > systemAccent > ptiloSage`）、AMOLED 纯黑与 EnergyUI 中性灰度 `ColorOverrides`、桌面 `ripple: false` 默认配置、`M3.theme()` 反应式语义色读取与 `VenireExpressiveThemeProvider`（包裹 `nsh-m3` `ThemeProvider`）。
+  - `expressive_motion.tsx`：四级 `VenireMotionTier`（`off`/`reduced`/`standard`/`rich`）、7 条临界阻尼零过冲弹簧（`damping >= 2*sqrt(k*m)`，显式记录与 `nsh-m3` `FastSpatial ζ=0.6` / `DefaultSpatial ζ=0.8` 的物理差异）、12 个 `VenireMotionRole`、`buildVenireLayoutSpring` / `configureVenireLayoutSpring` 与 `VenireMotionScope`（联合系统 `reduceMotion()`）。
+  - `expressive_shapes.tsx`：完整 35 种 `MaterialShape` 注册表（31 种 `widgetFriendly` 随机池）、6 种 `VenireEntityShape`、确定性随机哈希与不重复分配、`VenireShapeConfig`（兼容 `appearance.shape*` 键值）、`VenireShapeScope`（`PERIODIC` 定时器在 `off` 时自动停表）。
+  - `VenireShapedWidgets.tsx`：`VenireShapedBox`、`VenireShapedButton`、`VenirePageBadge`（Expressive 双层 `Shape` / Energy 强调徽标）、`VenireTonalIconBadge`（36×36，11↔14dp）。
+  - `VenireExpressiveAvatar.tsx`：5 类 `VenireAvatarKind`、首字母提取、Pingogram HSL 占位色计算函数、`checked` 切换 `softBurst`+`CHECK`、`online` 绿点；几何与圆形头像分别复用 `nsh-m3` `<Shape>` 与 `<Avatar>`。
+  - `VenireSettingsToggleList.tsx`：补齐 `nsh-m3` `List variant="segmented"` 缺失的按压行及紧邻行（`pressed±1`）圆角联动（16/4/12dp）；尾部开关复用 `nsh-m3` `<Switch>`。
+  - `VenireFloatingDock.tsx`：复用 `nsh-m3` `<Toolbar variant="floating" color="vibrant">`，补齐 `labelMode`（`selectedOnly`/`always`/`iconOnly`）、激活态全圆角药丸与 `hub` 插槽。
+  - `index.ts`：局部 barrel（未改共享 `nsh/packages/venire-ui/src/index.ts`）。
+- 独立 Harness 与单测：`nsh/workbench/ExpressiveShowcase.tsx`（519 行）、`nsh/workbench/ExpressiveShowcase.test.tsx`（263 行）。
+
+## 实测验证结果
+
+- `cd nsh/workbench && nsh test --offline ExpressiveShowcase.test.tsx` → **exit 0**，`8 passed, 0 failed`（26.4s，无警告）。
+- `cd nsh/workbench && nsh check --offline --format json` → **exit 1**（仅存仓库原有 4 处无关错误：`App.tsx:1310`、`GlyphShowcase.test.tsx:5`×2、`GlyphShowcase.tsx:56`；全部 10 个新增文件 **0 errors / 0 warnings**）。
+- `cd nsh/workbench && nsh test --offline --target macos --headless ExpressiveShowcase.test.tsx` → **exit 0**，`8 passed, 0 failed`（1m 20s，无警告）。
+- 实机 macOS 截图（`nsh/migration/screenshots/group_m3e_expressive/`）：
+  - `expressive_desktop_dark.png`（960×720）
+  - `expressive_desktop_light.png`（960×720）
+  - `expressive_desktop_energy_dark.png`（960×1040）
+  - `expressive_mobile_dark.png`（390×844，`reducedMotion: true`）
+  - `expressive_mobile_light.png`（390×844，`reducedMotion: true`）
+
+## Acceptance Criteria
+
+- [x] 完成 `nsh-m3 0.3.3` Rust 源码、`.d.ts` 与 Flutter Design System 对照审计及 `ButtonGroup` 源码核实。
+- [x] 新增 Batch 1 Expressive 独立模块与局部 barrel，复用 `nsh-m3 0.3.3` 基础控件，所有文件 < 1000 行。
+- [x] 独立 showcase harness 与单测通过 headless 与 macOS headless，生成并人工检查双主题 + Energy/AMOLED + reducedMotion 截图。
+- [x] 新增只追加 handoff（含完整能力矩阵、差距清单、命令/退出码与后续批次规划），未提交、未改受保护共享文件。
+- [ ] 与同尺寸 Flutter golden 基线完成 4-Panel 像素与交互对账（`>=95%` Match(<=12)），并由 coordinator 统一接入 `venire-ui/src/index.ts` 与 `nsh/workbench/App.tsx`。（**保持 `PARTIAL`**）
+
+## 后续批次规划（未在本轮实现，不得宣称全量补齐）
+
+- **Batch 2**：`RoundedSuperellipseBorder` 最小轮廓渲染适配 + `VenireSurfaceTint` + `VenireCoverTintedBentoCard`。
+- **Batch 3**：`VenireSwipeToggleCapsule`、`VenireMetaphorSegmentedSlider`、`VenireControlDial`、`VenireTactileDockCluster`、`VenireNonModalSideDrawer`、`CalmTriCheckbox`（三态 `none/include/exclude`）。
+- **Batch 4**：`VenireActionGlowLayer`（径向光晕与点阵波纹）、Energy Shader 效果、完整 `VenireAutoMotion` / `SharedOrigin` 跨栏飞行、`MorphingGlyph` 产品自绘矢量桥接。
+- **Batch 5**：coordinator 统一在 `nsh/packages/venire-ui/src/index.ts` 导出并接入 `nsh/workbench/App.tsx` 根部，补齐同尺寸 Flutter golden 4-Panel 对账。
+
+## R21 全目录审计记录（2026-12-28 00:05｜`[V28-CORE-NSH36-M3E-R21]`）
+
+- 审计范围：`nsh/packages/venire-ui/src/components/expressive/` 全部 **20** 个文件（只读 Python 扫描）。
+- 指标汇总：
+  - 内联 `<svg>` / `data:image/svg+xml`：**0**
+  - `numberOfLines`：**0**
+  - 硬编码绿色 `#5D7A44`/`#ACD28B`/`#6B8E42`：**3**（仅 `expressive_theme.tsx` L50/L92 种子源定义与 L137 文档注释，刻意保留）
+  - `nsh-m3` 导入：**19** 处 / **15** 个文件
+  - `accessibilityLabel`：**33** 处 / **13** 个文件
+  - 阻尼/刚度引用：**61** 处（集中于 `expressive_motion.tsx` 54 处；`VenireAutoMotion.tsx` 复用 `VENIRE_CRITICAL_SPRINGS.sharedFlight`，`VenireNonModalSideDrawer.tsx` 与 `VenireSwipeToggleCapsule.tsx` 复用临界阻尼动效）
+  - 非注释 `#hex` 分布：`VenireEnergyDecorators.tsx` 85（Energy 调色板/光谱）、`expressive_theme.tsx` 21（8 预设种子 + AMOLED/Energy 黑白）、`VenireShapedWidgets.tsx` 7、`VenireExpressiveAvatar.tsx` 2、`VenireSurfaceTint.tsx` 2、`VenireCoverTintedBentoCard.tsx` 1。
+- 测试加固：`nsh/workbench/ExpressiveShowcase.test.tsx` 新增 `R21 audit` 用例，覆盖全部 `VENIRE_PALETTE_PRESETS` seed hex 合法性、`ptiloSage === "#5D7A44"` 及 `VENIRE_CRITICAL_SPRINGS.sharedFlight` 临界阻尼零过冲校验。
+- 已新增只追加 handoff：`nsh/migration/handoffs/20261228-0005_group-m3e-to-coordinator_nsh36-m3e-r21.md`。
+- 保持 `status: In Progress` / `PARTIAL`（AC #5 待 Flutter golden 4-Panel 对账与统一接入）。
+
+## R29 动效深化与无障碍加固记录（2026-12-28 00:50｜`[V28-BIG-NSH36-MOTION-R29]`）
+
+- 见 handoff `nsh/migration/handoffs/20261228-0050_group-m3e-to-coordinator_nsh36-motion-r29.md`。
+- 全目录（20 文件）静态扫描确认：`numberOfLines=0`、内联 `<svg>=0`；`VenireActionGlowLayer.tsx` 为 `1214` 行（后续可拆分）。
+- **改动**：
+  - `VenireExpressiveAvatar.tsx`（268 行）：在线圆点颜色从硬编码 `#4ADE80`/`#15803D` 改为动态语义色 `theme().colors.tertiary`，并补齐 `accessibilityLabel={`${props.label} 在线`}`。
+  - `VenireActionGlowLayer.tsx`（1214 行）：为 `VenireActionGlowTriggerProps` 新增可选 `accessibilityLabel?: string` 并透传至触发 `<View>`。
+  - `ExpressiveShowcase.test.tsx`：新增 3 组断言——`R29 keyframes`（`0/40/80/120/160/200/240ms` 临界阻尼零过冲与光晕时长常量）、`R29 themes`（Dark / Light / Energy 三主题光晕透明度上限与表面覆写）、`R29 touch feedback`（`resolveVenireTactileDockMode` 三断点与 `VenireActionGlowController` 生命周期）。
+- **阻塞**：本沙箱无权调用 `/Users/glow/.local/bin/nsh`（`Operation not permitted`），未执行 `nsh test --offline ExpressiveShowcase.test.tsx`；`status: In Progress` / `PARTIAL` 不变。

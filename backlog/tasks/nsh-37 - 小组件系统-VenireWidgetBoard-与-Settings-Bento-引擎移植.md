@@ -1,0 +1,70 @@
+---
+id: NSH-37
+title: '[小组件系统] VenireWidgetBoard、Layer 3 检查器、堆叠容器与 Settings Bento 引擎移植'
+status: In Progress
+assignee: []
+created_date: '2026-12-28T13:05:00Z'
+labels:
+  - widget-board
+  - bento
+  - settings
+  - discover
+  - foundation
+priority: high
+ordinal: 37000
+dependencies:
+  - NSH-36
+references:
+  - backlog/tasks/nsh-13 - Home-Discover-发现页-Bento-小组件看板-编辑模式与统一窄轨侧栏复刻.md
+  - backlog/tasks/nsh-36 - M3E-基础能力补齐-主题桥梁-临界阻尼动效-全局形状作用域与高价值表现力适配.md
+  - nsh/migration/handoffs/20261228-1305_orchestrator-neon-to-coordinator_widget-board-system-port-r1.md
+---
+
+## Description
+
+按用户优先级要求，将 Venire 统一小组件系统（`venire_widget_board`、`venire_widget_grid`、`venire_settings_bento_layout` 与 `ptilo_widget_board_defaults`）移植至独立目录 `nsh/packages/venire-ui/src/components/widget_board/`，为 Discover、Settings、Me、Following 与 Stats 页面提供共享底座。严格复用 `nsh-m3 0.3.3` 控件与只读 `../expressive/` 能力（不修改 `expressive/`、`venire-ui/src/index.ts`、`App.tsx`、`nsh/theme.json`、`vendor/`、`flutter/`）。
+
+## 本轮已落地范围（`PARTIAL`）
+
+- 纯引擎层（`nsh/packages/venire-ui/src/components/widget_board/`）：
+  - `widget_contract.ts`（544 行）：`WidgetSpan`、`WidgetSizeClass`、`WidgetAccentRole`、`WidgetSurfaceStyle`（5 档）、`WidgetChromeMode`（3 档）、`WidgetPresentation`（`widget`/`native`）、`VenireWidgetPlacement` 无损 `extra` JSON 往返与区间夹紧（`cols 1..4`、`rows 1..6`、`customHeightDp 96..720`）、Freya `__widget_boards__` 读写辅助、响应式 2/4 列度量（`<680 → 2`，`>=680 → 4`）。
+  - `grid_layout.ts`（492 行）：`WorkspaceGridBand`、`resolveCrossAxisCellCount`、`packGridSlots` 二维贪心前沿打包、`packWidgetSlots` 单调阅读序打包、`resolveWidgetDragTargetIndex` 与 `WorkspaceBoardLayout` 泳道面板记账 + JSON 往返。
+  - `settings_bento_layout.ts`（573 行）：`venireEstimateBentoWeight`、`venireBuildBentoMetrics`（复用 `assignUniqueRandomShapeTokens`）、`venirePartitionStageAroundBento`、`venirePackBentoRows`（含末行防孤儿借位）、48dp 垂直量子（`1×2`/`2×2`/`2×3`/`2×4`）、`__venire_preview_stage__` / `__venire_preview_spacer__` 同步，以及 5 套 Ptilo 官方默认目录（Discover 6 / Me 9 / Stats 12 / Following 1 / Search 5）。
+  - `board_state.ts`（328 行）：`buildBoardSlots` 堆叠聚合、`cleanupSingletonGroups`、静态隐藏 vs `setting:*` 动态删除、`assignUniqueRandomShapes`、`cycleWidgetSpan` / `move` / `stack` / `unstack` / `resizeFree` 与 40 步上限 `BoardEditHistory`。
+- UI 组件层与局部 barrel：
+  - `VenireWidgetCardShell.tsx`（583 行）：5 种 `surfaceStyle`（`card`/`tinted` 右下 `<Shape>` 水印/`borderless`/`transparent`/`expressiveShape` 1:1 等比居中）、`VenireSuperellipseSurface radius={24}`、3 种 `chromeMode`（Layer 2 `ambient` 悬浮编辑药丸零重排叠加）、编辑态体部拦截与右键 `onContextMenu` 检查器触发。
+  - `VenireWidgetStack.tsx`（227 行）：支持受控/非受控 `activeIndex`、30dp 胶囊导航条（`CHEVRON_LEFT`、横向 `Scroll` 药丸标签、`active+1/len`、`CHEVRON_RIGHT`）与 `configureVenireLayoutSpring("navTab", ...)`。
+  - `VenireWidgetInspector.tsx`（617 行）：Layer 3 检查器，宽屏（`>=600`）托管于 `nsh-m3` `<Dialog>`、窄屏托管于 `<BottomSheet>`；涵盖 5 档外观 `Chip`、35 枚 + `随机形状` 20px `<Shape>` 预览网格、`ButtonGroup variant="connected"` 顶栏形态、`setting:*` 条件展示形态、`列宽`/`行高`/`Slider`（108..564，步进 12）+ 快捷跨度、堆叠成员/目标管理与移除/完成底栏。
+  - `VenireWidgetBoard.tsx`（680 行）：`VenireWidgetEditControls`、`VenireWidgetBoardHeader`、`VenireWidgetBoard`（响应式 2/4 列绝对定位防重叠画布、`windowSize`/实测宽度驱动、`BoardEditHistory` 撤销栏 `widget-board-undo`、隐藏恢复栏 `widget-board-hidden-restore-bar`、常驻单实例 `<VenireWidgetInspector>`、跨编辑态保留堆叠页签）。
+  - `index.ts`（13 行）：局部 barrel。
+- 独立 Harness 与单测：
+  - `nsh/workbench/WidgetBoardShowcase.tsx`（741 行，无 `LoadingIndicator`）：发现看板 ↔ 设置 Bento 切换、深浅色（直呼 `setColorScheme`）、`ptiloSage`/`energy` 切换、实时状态遥测。
+  - `nsh/workbench/WidgetBoardShowcase.test.tsx`（391 行）：4 组纯引擎单测 + 4 组拆分的桌面/移动端交互测试。
+
+## 实测验证结果
+
+- `cd nsh/workbench && nsh test --offline WidgetBoardShowcase.test.tsx` → **exit 0**，`8 passed, 0 failed`（2.8s；仅 1 条来自 `nsh-m3` `Dialog` 内部样式 `warn unknown classes: focus-visible:outline-m3-secondary`）。
+- `cd nsh/workbench && nsh check --offline --format json` → **exit 1**，但全部 11 个新增文件 **0 errors / 0 warnings**；仅存并行会话文件 `TopBarMultiStateShowcase.tsx` 的 2 处错误（第 10、223 行）。
+- `cd nsh/workbench && nsh test --offline --target macos --headless WidgetBoardShowcase.test.tsx` → **exit 0**，`8 passed, 0 failed`（25.6s）。
+- 实机 macOS 截图（`nsh/migration/screenshots/group_widget_board/`，7 张均已人工目视检查）：
+  - `widget_board_discover_dark.png`（1040×860）
+  - `widget_board_discover_edit_dark.png`（1040×860）
+  - `widget_board_discover_light.png`（1040×860）
+  - `widget_board_inspector_dark.png`（1040×860）
+  - `widget_board_settings_dark.png`（1040×820）
+  - `widget_board_mobile_dark.png`（390×844，`reducedMotion: true`）
+  - `widget_board_mobile_light.png`（390×844，`reducedMotion: true`）
+
+## Acceptance Criteria
+
+- [x] 完成 `venire_widget_board`、`venire_widget_grid`、`venire_settings_bento_layout` 与 `ptilo_widget_board_defaults` 的 NSH 独立移植与局部 barrel（全部 11 个文件 < 1000 行）。
+- [x] 纯引擎单测覆盖 5 套官方默认目录 2/4 列零重叠、`extra` JSON 无损往返、Freya 载荷往返、末行防孤儿、堆叠/清理、删除语义差异与 40 步撤销栈上限。
+- [x] Headless 与 macOS headless 测试全部通过，并修复视觉巡检发现的 3 处问题（移动端顶栏换行防裁切、`setting:hover_zoom` 元数据缺失与底对齐、Inspector 重复标题去除）。
+- [x] 新增只追加 handoff，未提交、未改受保护共享文件。
+- [ ] 各消费页接入与持久化联动（**保持 `PARTIAL`**）：
+  - [ ] Discover（`NSH-13`）接入 `VenireWidgetBoard` + `DEFAULT_DISCOVER_WIDGET_PLACEMENTS`
+  - [ ] Settings 实时预览与 Bento 布局接入 `settings_bento_layout` + `VenireWidgetBoard`
+  - [ ] Me / Following / Stats 接入对应默认目录与真实 Freya `__widget_boards__` 读写桥接
+  - [ ] 拖拽重排指针手势与右下角自由高度拖拽手柄（当前已通过编辑按钮 `↑`/`↓`、跨度轮换与 Layer 3 `Slider` 覆盖）
+  - [ ] 1×1 `ambient` 异形卡片编辑态浮动药丸进一步精简（目前在 243px 宽 1×1 槽位上换行至 2 行会略遮挡顶部内容边缘）
+  - [ ] 同尺寸 Flutter golden 4-Panel 像素对账（`>=95%` Match(<=12)）与 coordinator 合入 `nsh/packages/venire-ui/src/index.ts`。
