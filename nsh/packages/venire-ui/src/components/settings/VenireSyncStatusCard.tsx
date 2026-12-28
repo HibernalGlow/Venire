@@ -63,12 +63,14 @@ export function resolveVenireSyncStatusMeta(input: {
   readonly runState: VenireSyncRunState;
   readonly provider: VenireSyncProvider;
   readonly webDavUrl?: string;
+  readonly githubRepo?: string;
 }): VenireSyncStatusMeta {
+  const providerLabel = input.provider === "GITHUB" ? "GitHub" : "WebDAV";
   if (input.runState === "syncing") {
     return {
       state: "syncing",
       chipLabel: "同步中",
-      title: "正在同步 WebDAV 快照",
+      title: `正在同步 ${providerLabel} 快照`,
       actionLabel: "同步中…",
       isAccent: true,
       isError: false,
@@ -78,7 +80,7 @@ export function resolveVenireSyncStatusMeta(input: {
     return {
       state: "error",
       chipLabel: "同步失败",
-      title: "WebDAV 同步遇到错误",
+      title: `${providerLabel} 同步遇到错误`,
       actionLabel: "重试同步",
       isAccent: false,
       isError: true,
@@ -88,18 +90,19 @@ export function resolveVenireSyncStatusMeta(input: {
     return {
       state: "success",
       chipLabel: "已同步",
-      title: "WebDAV 同步已完成",
+      title: `${providerLabel} 同步已完成`,
       actionLabel: "立即同步",
       isAccent: true,
       isError: false,
     };
   }
   const hasWebDav = input.provider === "WEBDAV" && Boolean(input.webDavUrl?.trim());
-  if (input.runState === "unconfigured" || (input.provider === "NONE" && !hasWebDav)) {
+  const hasGithub = input.provider === "GITHUB" && Boolean(input.githubRepo?.trim());
+  if (input.runState === "unconfigured" || (input.provider === "NONE" && !hasWebDav && !hasGithub)) {
     return {
       state: "unconfigured",
       chipLabel: "未配置",
-      title: "尚未配置 WebDAV 同步",
+      title: `尚未配置 ${providerLabel} 同步`,
       actionLabel: "立即同步",
       isAccent: false,
       isError: false,
@@ -108,7 +111,7 @@ export function resolveVenireSyncStatusMeta(input: {
   return {
     state: "idle",
     chipLabel: "就绪",
-    title: input.provider === "GITHUB" ? "GitHub 同步就绪" : "WebDAV 同步就绪",
+    title: `${providerLabel} 同步就绪`,
     actionLabel: "立即同步",
     isAccent: true,
     isError: false,
