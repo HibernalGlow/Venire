@@ -5,13 +5,13 @@ import { Text, View } from "nsh";
 import { Divider } from "nsh-m3";
 import type { JSX } from "nsh/jsx-runtime";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
-import { PtiloPageBadge } from "./ptilo_page_badge.gen";
+import { PtiloPageBadge } from "./ptilo_page_badge";
 import {
   PtiloAdaptiveSegmentedTabs,
   PtiloCustomizableActionGroup,
   type PtiloTopBarActionSpec,
   type PtiloTopBarTabOption,
-} from "./ptilo_top_bar.gen";
+} from "./ptilo_top_bar";
 
 export interface PtiloTopBarPageHostProps {
   readonly pageId?: string;

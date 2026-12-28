@@ -15,18 +15,18 @@ import {
   Tree_buildPtiloArtworkFeedSliver,
   type PtiloFeedArtworkItem,
 } from "../discover/ptilo_artwork_feed";
-import { Tree__LayoutModeSwitchButton_build } from "./ptilo_following_layout_button.gen";
+import { Tree__LayoutModeSwitchButton_build } from "./ptilo_following_layout_button";
 import {
   Tree__PtiloFollowingQuickFilterStripState_build,
   type FollowingQuickArtistItem,
   type FollowingQuickBarMode,
   type FollowingRestrictFilter,
-} from "./ptilo_following_quick_filter_strip.gen";
+} from "./ptilo_following_quick_filter_strip";
 import {
   Tree_PtiloGroupedArtistSocialCard_build,
   type FollowingRailArtist,
   type GroupedArtistPreviewWork,
-} from "./ptilo_following_user_rail.gen";
+} from "./ptilo_following_user_rail";
 
 export type FollowingMediaLens = "all" | "illust" | "novel";
 

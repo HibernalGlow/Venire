@@ -10,7 +10,7 @@ import {
   TUNE,
 } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
-import { PtiloPageBadge } from "./ptilo_page_badge.gen";
+import { PtiloPageBadge } from "./ptilo_page_badge";
 import { PTILO_TOP_BAR_ACTION_IDS } from "./ptilo_top_bar_config";
 
 export interface PtiloTopBarActionSpec {

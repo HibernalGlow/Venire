@@ -3,7 +3,7 @@ import { Each, ScrollView, Text, TextInput, View, signal } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
-import { type SiteOptionItem, Tree__siteMenu } from "./ptilo_site_tag_panel_parts.gen";
+import { type SiteOptionItem, Tree__siteMenu } from "./ptilo_site_tag_panel_parts";
 
 export interface TagSyncMappingRow {
   readonly tag: string;

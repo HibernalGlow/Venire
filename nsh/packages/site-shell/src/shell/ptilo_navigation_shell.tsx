@@ -18,8 +18,8 @@ import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expr
 import {
   PtiloFloatingBottomDock,
   type PtiloDockTabId,
-} from "./ptilo_floating_bottom_dock.gen";
-import { PtiloSiteLogoMark } from "./ptilo_site_logo.gen";
+} from "./ptilo_floating_bottom_dock";
+import { PtiloSiteLogoMark } from "./ptilo_site_logo";
 
 export type PtiloNavItemId =
   | PtiloDockTabId

@@ -10,7 +10,7 @@ import {
   Tree__MuteSubListSegmentedToggle_build,
   Tree__TagModeSegmentedToggle_build,
   Tree__siteMenu,
-} from "./ptilo_site_tag_panel_parts.gen";
+} from "./ptilo_site_tag_panel_parts";
 
 export type SiteTagToolAction = "sync_history" | "export_json" | "import_json";
 

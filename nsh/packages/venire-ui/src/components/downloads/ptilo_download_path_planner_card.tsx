@@ -15,7 +15,7 @@ import {
   VariablePaletteChip,
   type PtiloPathToken,
   type PtiloPathTokenKind,
-} from "./ptilo_download_path_planner_widgets.gen";
+} from "./ptilo_download_path_planner_widgets";
 
 export const K_PTILO_DEFAULT_PATH_TEMPLATE = "{source}/{artist}/{id}_{page}.{ext}";
 

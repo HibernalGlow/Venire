@@ -3,7 +3,7 @@ import { Scroll, Text, View, type Accessor, type JSX } from "nsh";
 import { Button, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import { resolveMobileBottomPadding } from "../../../venire-ui/src/components/mobile/VenireEnergyFloatingDock";
-import { usePtiloBottomDockSuppression } from "./ptilo_bottom_dock_suppression.gen";
+import { usePtiloBottomDockSuppression } from "./ptilo_bottom_dock_suppression";
 
 export interface PtiloStandaloneNavItem {
   readonly id: string;

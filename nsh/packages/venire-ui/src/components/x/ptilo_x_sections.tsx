@@ -7,7 +7,7 @@ import {
   Tree__PtiloXFeedViews__buildViewModeBar,
   type XFeedLayoutMode,
   type XFeedPostItem,
-} from "./ptilo_x_feed.gen";
+} from "./ptilo_x_feed";
 
 export type XSearchMode = "posts" | "users" | "timeline";
 export type XSearchProduct = "Top" | "Latest" | "Media";

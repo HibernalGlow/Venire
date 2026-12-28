@@ -2,8 +2,8 @@
 import { Scroll, Text, View, type ImageAsset, type JSX } from "nsh";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { Tree__MessageImageState_build } from "./telegram_image.gen";
-import { Tree__MessageVideoState_build } from "./telegram_video.gen";
+import { Tree__MessageImageState_build } from "./telegram_image";
+import { Tree__MessageVideoState_build } from "./telegram_video";
 
 export interface TelegramThreadMessage {
   readonly id: number;

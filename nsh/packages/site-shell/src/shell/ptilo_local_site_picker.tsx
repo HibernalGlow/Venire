@@ -6,7 +6,7 @@ import {
   PtiloActiveSiteScope,
   usePtiloActiveSiteScope,
   type PtiloActiveSiteContextValue,
-} from "./ptilo_active_site_scope.gen";
+} from "./ptilo_active_site_scope";
 
 export const PTILO_COMBINED_SITE_ID = "all_prisma";
 

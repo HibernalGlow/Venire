@@ -12,7 +12,7 @@ import {
 } from "nsh-m3";
 import { CHECK_CIRCLE, CLOSE, LAYERS, SETTINGS } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
-import { PtiloSiteLogoMark } from "./ptilo_site_logo.gen";
+import { PtiloSiteLogoMark } from "./ptilo_site_logo";
 
 export interface PtiloWorkspaceItem {
   readonly id: string;

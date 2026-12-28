@@ -10,7 +10,7 @@ import {
   SelectableOptionTile,
   type FreyaDownloadRootEntry,
   type FreyaNomediaEntry,
-} from "./ptilo_download_storage_tiles.gen";
+} from "./ptilo_download_storage_tiles";
 
 export type FreyaDownloadDeliveryMode =
   | "directVisible"

@@ -2,7 +2,7 @@
 import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { Tree__buildXVideoSurface } from "./ptilo_x_video.gen";
+import { Tree__buildXVideoSurface } from "./ptilo_x_video";
 
 export interface XWorkMediaEntry {
   readonly kind?: string;

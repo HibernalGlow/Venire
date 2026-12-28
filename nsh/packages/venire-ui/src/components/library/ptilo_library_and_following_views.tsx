@@ -13,7 +13,7 @@ import {
   Tree__PtiloLibraryFilterAndGrid__buildLibrarySelectionBar,
   Tree__PtiloLibraryFilterAndGrid__buildLibrarySelectToggleButton,
   Tree__PtiloLibraryFilterAndGrid__buildMasonrySliverSection,
-} from "./ptilo_library_filter_and_grid.gen";
+} from "./ptilo_library_filter_and_grid";
 
 export type LibrarySectionId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type LibrarySortOrder = "recent" | "popularity" | "name";

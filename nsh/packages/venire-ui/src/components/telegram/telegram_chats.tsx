@@ -5,7 +5,7 @@ import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   Tree__TelegramChatLayout__buildChats,
   type TelegramChatSummaryItem,
-} from "./telegram_chat_layout.gen";
+} from "./telegram_chat_layout";
 
 export interface TelegramChatsProps {
   readonly chats?: readonly TelegramChatSummaryItem[];

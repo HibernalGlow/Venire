@@ -27,7 +27,7 @@ export * from "./components/sidebar/VenireSidebarNavItem";
 export * from "./components/sidebar/VenireSidebarWorkspaceQuickStrip";
 export * from "./components/sidebar/VenireSidebarFooterRow";
 export * from "./components/sidebar/VenireSidebar";
-export * from "./components/settings/PtiloMiniBadgePill.gen";
+export * from "./components/settings/PtiloMiniBadgePill";
 export * from "./components/shaft_rank_cards/PtiloShaftRankBadge.gen";
 export { PtiloShaftRankBadge as LegacyRankBadge } from "./components/shaft_rank_cards/PtiloShaftRankBadge";
 export type { Scope as PtiloScope, Frame as PtiloFrame } from "./ptiloBindings";

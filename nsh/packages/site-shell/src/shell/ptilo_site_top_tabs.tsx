@@ -12,7 +12,7 @@ import {
   STAR,
 } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
-import { PtiloPageBadge } from "./ptilo_page_badge.gen";
+import { PtiloPageBadge } from "./ptilo_page_badge";
 
 export interface PtiloHeaderTabOption {
   readonly id: string;

@@ -7,20 +7,20 @@ import {
   Tree__PtiloXFeedViews__buildTimelineTab,
   type XFeedPostItem,
   type XTimelineTabProps,
-} from "./ptilo_x_feed.gen";
-import { Tree__XArticleReaderSheetState_build, type XArticleReaderSheetProps } from "./ui/x_article_sheet.gen";
-import { Tree__XComposeSheetState_build, type XComposeSheetProps } from "./ui/x_compose_sheet.gen";
+} from "./ptilo_x_feed";
+import { Tree__XArticleReaderSheetState_build, type XArticleReaderSheetProps } from "./ui/x_article_sheet";
+import { Tree__XComposeSheetState_build, type XComposeSheetProps } from "./ui/x_compose_sheet";
 import {
   Tree_XDiscoverPanel_build,
   Tree_XPinnableTabsSheet_build,
   type XDiscoverPanelProps,
   type XHomeTabDescriptor,
   type XPinnableTabsSheetProps,
-} from "./ui/x_discover_and_tabs_sheet.gen";
+} from "./ui/x_discover_and_tabs_sheet";
 import {
   Tree__XRecommendHistorySheetState_build,
   type XRecommendHistorySheetProps,
-} from "./presenter/x_recommend_history_store.gen";
+} from "./presenter/x_recommend_history_store";
 
 export interface XBubbleStageWrapperProps {
   readonly body?: VNode;
