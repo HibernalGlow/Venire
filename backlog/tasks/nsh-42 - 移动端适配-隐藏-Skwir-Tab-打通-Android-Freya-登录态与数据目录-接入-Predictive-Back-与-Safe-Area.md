@@ -161,3 +161,20 @@ priority: high
   - Python 3 静态与括号配平校验 9/9 文件 **`OK`**、`balance=(0, 0, 0)`、`missing=[]`（`exit 0`）。
   - 沙箱内 `which nsh` 返回 `nsh_not_on_path`，`/Users/glow/.local/bin/nsh` 返回 `Operation not permitted`，未执行 `nsh check --offline` 与 `nsh test Nsh42SafeArea.test.tsx`；`App.tsx` 本轮未修改。
   - **AC #4 暂保持未勾选**：待宿主机执行 `nsh check --offline`、`nsh test Nsh42SafeArea.test.tsx` 并完成 `App.tsx` 联动与真机/模拟器安全区验收。
+
+## V28-NEON-NSH42-ANDROID-FREYA-R54 Android `filesDir`/`FREYA_HOME` 注入与合规 Freya 登录态导入/导出 UX（2026-12-28）
+
+- 见 handoff `nsh/migration/handoffs/20261228-r54_neon-nsh42-android-freya.md`。
+- **原生与桥接升级**：
+  - `nsh/workbench/ext/venire-ptilo-native/src/lib.rs`：Android 路径计划升级为 `RwLock<Option<AndroidFreyaEnvPlan>>`（保留 `OnceLock` 线程安全单次环境变量写入），新增 `storage_mode`（`private_sandbox` / `shared_authorized`）、`PtiloBackend::android_path_status()` 与授权升级/回退单测。
+  - `nsh/workbench/src/ptiloBackendAuth.ts`：新增 `bootstrapAndroidFreyaPaths()` 与 `getAndroidBackendPathStatus()`。
+  - `nsh/workbench/src/freyaAuthMigration.ts`：新增纯 JS UTF-8 `encodeFreyaAuthBase64()` / `exportFreyaAuthBundleBase64()`。
+- **合规 UX 与 Flutter 对齐**：
+  - `nsh/packages/venire-ui/src/components/settings/FreyaAndroidAuthGuideDialog.tsx`：基于 `nsh-m3@0.3.3` + `useVenireExpressiveTheme()` 实现三标签引导弹窗（目录授权 / 导入凭证包 / 导出凭证包），默认落私有 `filesDir` 不绕过沙盒，预览严格脱敏（零明文 token/cookie）。
+  - `nsh/workbench/src/app/main.tsx`：`Tree__FreyaAndroidPermissionPromptState__checkPermission` 对齐 Flutter `_FreyaAndroidPermissionPrompt` 文案与回调。
+- **Zeron CLI（`glow-air`）实测结果**：
+  - `CARGO_TARGET_DIR=/Volumes/BOX/rossi-target-r54 COPYFILE_DISABLE=1 cargo test --offline` → `exit 0`（**5/5 passed**）。
+  - `nsh check --offline`（R54 涉及文件过滤）→ **`ZERO_R54_TS_ERRORS`**。
+  - `nsh test --offline --target macos --headless BackendAuthState.test.tsx FreyaAuthMigration.test.tsx FreyaAndroidAuthGuide.test.tsx Nsh42SafeArea.test.tsx PredictiveBackShowcase.test.tsx` → `exit 0`（**30/30 passed**）。
+  - 独立截图产出（5 张）：`nsh/migration/screenshots/r54_neon_nsh42_android_freya/`（桌面 + 移动端）。
+- **阻塞与状态**：`flutter_latest/ptilo/` 无 Android 专属 `_FreyaAndroidPermissionPrompt` 原图基线（未伪造四联图/MAE），且待 Android 真机 `filesDir`/SAF 联调与协调者合入 `venire-ui/src/index.ts`，卡状态保持 `In Progress`。
