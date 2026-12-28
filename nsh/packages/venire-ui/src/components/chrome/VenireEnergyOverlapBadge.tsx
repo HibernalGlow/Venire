@@ -27,6 +27,12 @@ export interface VenireEnergyOverlapBadgeProps {
   isDark: () => boolean;
   /** Optional explicit hover/ignition progress `0..1` for deterministic testing. */
   ignite?: () => number;
+  /** Optional accessible label describing the badge meaning. */
+  accessibilityLabel?: string;
+  /** High-contrast mode: reinforces outer rim and inner optical contrast. */
+  highContrast?: () => boolean;
+  /** Keyboard focus ring state for accessible focus visibility. */
+  focused?: () => boolean;
 }
 
 export function VenireEnergyOverlapBadge(
@@ -38,11 +44,17 @@ export function VenireEnergyOverlapBadge(
 
   const igniteValue = () =>
     props.ignite ? props.ignite() : hovered() ? 1.0 : 0.0;
+  const isHighContrast = () => (props.highContrast ? props.highContrast() : false);
+  const isFocused = () => (props.focused ? props.focused() : false);
 
   const bleed = 8;
 
   return (
-    <View class="relative" style={{ width: size, height: size }}>
+    <View
+      class="relative"
+      accessibilityLabel={props.accessibilityLabel ?? `${props.family} 图标徽标`}
+      style={{ width: size, height: size }}
+    >
       <Canvas
         class="absolute"
         style={{
@@ -256,20 +268,32 @@ export function VenireEnergyOverlapBadge(
           cx.restore();
           cx.restore();
 
-          // Layer 4: Crisp top-left glass specular edge rim
+          // Layer 4: Crisp top-left glass specular edge rim (boosted in high-contrast mode)
+          const hc = isHighContrast();
           const rimGrad = cx.createLinearGradient(fx, fy, fx + fw, fy + fh);
-          rimGrad.addColorStop(0.0, "rgba(255,255,255,0.42)");
-          rimGrad.addColorStop(1.0, "rgba(255,255,255,0.04)");
+          rimGrad.addColorStop(0.0, hc ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.42)");
+          rimGrad.addColorStop(1.0, hc ? "rgba(255,255,255,0.48)" : "rgba(255,255,255,0.04)");
           cx.beginPath();
           cx.roundRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1, Math.max(0, fr - 0.5));
           cx.strokeStyle = rimGrad;
-          cx.lineWidth = 0.9;
+          cx.lineWidth = hc ? 1.5 : 0.9;
           cx.stroke();
+
+          // Optional accessible keyboard focus ring
+          if (isFocused()) {
+            cx.beginPath();
+            cx.roundRect(-2.5, -2.5, w + 5, h + 5, w * 0.34);
+            cx.strokeStyle = dark
+              ? "rgba(255,255,255,0.94)"
+              : hexToRgba(fam.topColor, 0.95);
+            cx.lineWidth = 2.0;
+            cx.stroke();
+          }
 
           // Foreground vector glyph with per-family optical alignment (matches Flutter Align)
           const gx = w * (0.5 + fam.iconAlignX * 0.26);
           const gy = h * (0.5 + fam.iconAlignY * 0.26);
-          drawChromeGlyph(cx, props.icon, gx, gy, w * 0.48, fg, false);
+          drawChromeGlyph(cx, props.icon, gx, gy, w * 0.48, fg, hc);
           cx.restore();
         }}
       />

@@ -1,15 +1,37 @@
 /**
- * Material 3 Expressive Connected Button Group — 1:1 port of
- * `flutter/packages/venire_design_system/lib/src/ui/venire_connected_button_group.dart`
- * and `venire_connected_button_models.dart`, plus `PtiloConnectedPillGroup` from
- * `vendor/ptilo/flutter/lib/features/settings/ptilo_settings_sections.dart:495-566`.
+ * Thin Venire adapter over `nsh-m3` (`0.3.3`) `ButtonGroup`, `ButtonGroupItem`,
+ * `Button`, and `Icon`.
  *
- * Automatically derives `single / leading / middle / trailing` topology and
- * resolves four independent corner radii (pressed > selected/hovered > rest).
- * Independent adapter: does not modify shared barrels or generated files.
+ * Replaces hand-rolled M3E four-corner topology and spring shape morphing for
+ * horizontal connected groups with native `nsh-m3` `<ButtonGroup variant="connected">`.
+ * Retains only Venire/Ptilo domain-specific thin adapter features not yet exposed
+ * by `nsh-m3@0.3.3`:
+ * - `maxVisibleItems` slicing + `⋯` overflow menu popover
+ * - `direction="vertical"` fallback (wrapping `nsh-m3` `Button`; `ButtonGroup` has no `axis` prop)
+ * - `equalWidth` flex distribution & `collapseLabelsOnOverflow` + `availableWidth`
+ * - `PtiloConnectedPillGroup` preset wrapper
  */
 
 import { signal, Text, View } from "nsh";
+import {
+  Button,
+  ButtonGroup,
+  ButtonGroupItem,
+  Icon,
+  type ButtonSize,
+} from "nsh-m3";
+import {
+  CHECK,
+  APPS as CROP_SQUARE,
+  APPS as DASHBOARD,
+  EXPLORE,
+  EXPLORE as HOME,
+  MORE_VERT as MORE_HORIZ,
+  PERSON,
+  SEARCH,
+  SETTINGS,
+  LAYERS as VIEW_AGENDA,
+} from "nsh-m3/icons/rounded";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 
 export type ConnectedButtonPosition = "single" | "leading" | "middle" | "trailing";
@@ -36,6 +58,39 @@ export const CONNECTED_BUTTON_SIZES: Readonly<
   l: { height: 48, horizontalPadding: 20, iconSize: 20, fontSize: 15, innerCorner: 10, pressedCorner: 6 },
   xl: { height: 56, horizontalPadding: 24, iconSize: 22, fontSize: 16, innerCorner: 12, pressedCorner: 6 },
 };
+
+const M3_SIZE_MAP: Readonly<Record<ConnectedButtonSizeName, ButtonSize>> = {
+  xs: "extraSmall",
+  s: 36,
+  m: "small",
+  l: "medium",
+  xl: "large",
+};
+
+/** `nsh-m3/icons/rounded` URI constants for legacy shorthand glyph strings. */
+const LEGACY_GLYPH_SVGS: Readonly<Record<string, string>> = {
+  "⌂": HOME,
+  "◇": EXPLORE,
+  "⌕": SEARCH,
+  "☺": PERSON,
+  "⚙": SETTINGS,
+  "⋯": MORE_HORIZ,
+  "✓": CHECK,
+  "▤": VIEW_AGENDA,
+  "▣": DASHBOARD,
+  "□": CROP_SQUARE,
+};
+
+function renderIconNode(icon: string | undefined, size: number) {
+  if (!icon) return undefined;
+  const svg = icon.trimStart().startsWith("<svg")
+    ? icon
+    : LEGACY_GLYPH_SVGS[icon];
+  if (svg) {
+    return <Icon source={svg} size={size} />;
+  }
+  return <Text style={{ fontSize: size, lineHeight: size + 2 }}>{icon}</Text>;
+}
 
 export interface ConnectedButtonCorners {
   readonly topLeft: number;
@@ -127,6 +182,8 @@ export interface ConnectedButtonGroupProps {
   readonly size?: ConnectedButtonSizeName;
   readonly style?: ConnectedButtonStyleName;
   readonly displayMode?: ConnectedButtonDisplayMode;
+  readonly collapseLabelsOnOverflow?: boolean;
+  readonly availableWidth?: number;
   readonly equalWidth?: boolean;
   readonly spacing?: number;
   readonly height?: number;
@@ -143,12 +200,43 @@ export interface ConnectedButtonGroupProps {
   readonly testID?: string;
 }
 
+function estimateExpandedGroupWidth(
+  items: readonly ConnectedButtonItem[],
+  hasOverflow: boolean,
+  spec: ConnectedButtonSizeSpec,
+  spacing: number,
+  effectiveHeight: number,
+): number {
+  const iconPad = Math.max(8, Math.min(14, (effectiveHeight - spec.iconSize) / 2));
+  let total = 0;
+  for (const item of items) {
+    const labelLen = item.label ? item.label.length : 0;
+    if (labelLen > 0) {
+      total +=
+        spec.horizontalPadding * 2 +
+        (item.icon ? spec.iconSize + 6 : 0) +
+        labelLen * spec.fontSize +
+        2;
+    } else {
+      total += iconPad * 2 + spec.iconSize;
+    }
+  }
+  if (hasOverflow) {
+    total += iconPad * 2 + spec.iconSize;
+  }
+  const slotCount = items.length + (hasOverflow ? 1 : 0);
+  if (slotCount > 1) {
+    total += (slotCount - 1) * spacing;
+  }
+  return total;
+}
+
 export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
   const direction = () => props.direction ?? "horizontal";
   const sizeKey = () => props.size ?? "m";
   const spec = () => CONNECTED_BUTTON_SIZES[sizeKey()];
   const style = () => props.style ?? "tonal";
-  const display = () => props.displayMode ?? "expanded";
+  const baseDisplay = () => props.displayMode ?? "expanded";
   const spacing = () => props.spacing ?? 2;
   const outerCorner = () => props.outerCorner ?? 999;
   const innerCorner = () => props.innerCorner ?? spec().innerCorner;
@@ -166,164 +254,194 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
   const hasOverflow = () => hiddenItems().length > 0;
   const renderedCount = () => visibleItems().length + (hasOverflow() ? 1 : 0);
 
-  const colorsFor = (item: ConnectedButtonItem) => {
-    const p = palette();
-    const selected = !!item.selected;
-    const enabled = item.enabled !== false;
-    if (!enabled) {
-      return {
-        bg: isDark() ? "rgba(226,227,216,0.08)" : "rgba(25,29,22,0.08)",
-        fg: isDark() ? "rgba(226,227,216,0.38)" : "rgba(25,29,22,0.38)",
-        border: "transparent",
-      };
+  const effectiveDisplay = (): ConnectedButtonDisplayMode => {
+    const mode = baseDisplay();
+    if (
+      props.collapseLabelsOnOverflow === false ||
+      direction() !== "horizontal" ||
+      mode === "iconOnly" ||
+      props.availableWidth === undefined
+    ) {
+      return mode;
     }
-    if (style() === "filled") {
-      return selected
-        ? { bg: p.primary, fg: p.onPrimary, border: "transparent" }
-        : { bg: p.surfaceHigh, fg: p.onSurfaceVariant, border: "transparent" };
-    }
-    if (style() === "outlined") {
-      return selected
-        ? {
-            bg: p.secondaryContainer,
-            fg: p.onSecondaryContainer,
-            border: isDark() ? "rgba(142,146,133,0.45)" : "rgba(116,120,109,0.45)",
-          }
-        : { bg: "transparent", fg: p.onSurfaceVariant, border: p.outlineHairline };
-    }
-    return selected
-      ? { bg: p.secondaryContainer, fg: p.onSecondaryContainer, border: "transparent" }
-      : { bg: p.surfaceHigh, fg: p.onSurfaceVariant, border: "transparent" };
+    const vis = visibleItems();
+    const canCollapse =
+      vis.some((it) => !!it.label) &&
+      vis.every((it) => !it.label || !!it.icon);
+    if (!canCollapse) return mode;
+    const est = estimateExpandedGroupWidth(
+      vis,
+      hasOverflow(),
+      spec(),
+      spacing(),
+      props.height ?? spec().height,
+    );
+    return est > props.availableWidth ? "iconOnly" : mode;
   };
 
-  const cornersForItem = (item: ConnectedButtonItem, index: number) => {
-    if (item.cornersOverride) return item.cornersOverride;
-    return resolveConnectedButtonCorners({
-      position: resolveConnectedButtonPosition(index, renderedCount()),
-      direction: direction(),
-      outerCorner: outerCorner(),
-      innerCorner: innerCorner(),
-      selectedCorner: selectedCorner(),
-      pressedInnerCorner: pressedInnerCorner(),
-      pressedOuterCorner: pressedOuterCorner(),
-      selected: !!item.selected,
-      pressed: false,
-    });
-  };
-
-  const renderSegment = (item: ConnectedButtonItem, index: number) => {
-    const enabled = item.enabled !== false;
-    const c = colorsFor(item);
-    const corners = cornersForItem(item, index);
-    const effectiveHeight = props.height ?? spec().height;
-    const leadingIcon =
-      props.showSelectedCheckmark && item.selected && !item.icon
-        ? "✓"
-        : item.icon;
-    const showLabel =
-      display() === "expanded" ||
-      (display() === "selectedLabel" && !!item.selected) ||
-      (display() !== "iconOnly" && !leadingIcon);
-    const effectiveShowLabel = showLabel && !!item.label;
-    const isIconOnly = !effectiveShowLabel && !!leadingIcon;
-    const rawIconPad = (effectiveHeight - spec().iconSize) / 2;
-    const horizontalPadding = isIconOnly
-      ? Math.max(8, Math.min(14, rawIconPad))
-      : spec().horizontalPadding;
-    return (
+  const renderOverflowMenu = () =>
+    overflowOpen() && hasOverflow() ? (
       <View
-        role="button"
-        disabled={!enabled}
-        testID={`connected-segment-${item.id}`}
-        onPress={() => {
-          if (enabled) {
-            item.onPress?.();
-            props.onSelect?.(item.id);
-          }
-        }}
+        testID="connected-overflow-menu"
         style={{
-          height: effectiveHeight,
-          minWidth: props.equalWidth && direction() === "horizontal" ? 56 : undefined,
-          flex: props.equalWidth && direction() === "horizontal" ? 1 : undefined,
-          paddingHorizontal: horizontalPadding,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          columnGap: 6,
-          backgroundColor: c.bg,
-          borderWidth: c.border === "transparent" ? 0 : 1,
-          borderColor: c.border,
-          borderTopLeftRadius: corners.topLeft,
-          borderTopRightRadius: corners.topRight,
-          borderBottomLeftRadius: corners.bottomLeft,
-          borderBottomRightRadius: corners.bottomRight,
-          cursor: enabled ? "pointer" : "default",
+          alignSelf: direction() === "horizontal" ? "flex-end" : "stretch",
+          minWidth: 120,
+          rowGap: 4,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          backgroundColor: palette().surfaceHighest,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: palette().outlineHairline,
         }}
       >
-        {leadingIcon ? (
-          <Text
-            style={{ fontSize: spec().iconSize, color: c.fg, lineHeight: spec().iconSize + 2 }}
-          >
-            {leadingIcon}
+        {hiddenItems().map((item) => (
+          <Text style={{ fontSize: spec().fontSize, color: palette().onSurface }}>
+            {item.overflowLabel ?? item.tooltip ?? item.label ?? item.id}
           </Text>
-        ) : null}
-        {effectiveShowLabel && item.label ? (
-          <Text
-            style={{
-              fontSize: spec().fontSize,
-              fontWeight: item.selected ? "700" : "600",
-              color: c.fg,
-            }}
-          >
-            {item.label}
-          </Text>
-        ) : null}
+        ))}
+      </View>
+    ) : null;
+
+  // Vertical fallback: `nsh-m3@0.3.3` ButtonGroup has no `axis` prop.
+  // Wrap `nsh-m3` <Button> items in a column container with resolved radii.
+  if (direction() === "vertical") {
+    const m3Variant =
+      style() === "filled" ? "filled" : style() === "outlined" ? "outlined" : "tonal";
+    return (
+      <View
+        testID={props.testID ?? "connected-button-group"}
+        style={{
+          flexDirection: "column",
+          alignItems: "stretch",
+          rowGap: spacing(),
+        }}
+      >
+        {visibleItems().map((item, index) => {
+          const enabled = item.enabled !== false;
+          const corners =
+            item.cornersOverride ??
+            resolveConnectedButtonCorners({
+              position: resolveConnectedButtonPosition(index, renderedCount()),
+              direction: "vertical",
+              outerCorner: outerCorner(),
+              innerCorner: innerCorner(),
+              selectedCorner: selectedCorner(),
+              pressedInnerCorner: pressedInnerCorner(),
+              pressedOuterCorner: pressedOuterCorner(),
+              selected: !!item.selected,
+              pressed: false,
+            });
+          const leadingGlyph =
+            props.showSelectedCheckmark && item.selected && !item.icon ? "✓" : item.icon;
+          return (
+            <Button
+              testID={`connected-segment-${item.id}`}
+              variant={item.selected ? "tonal" : m3Variant}
+              size={props.height ?? M3_SIZE_MAP[sizeKey()]}
+              disabled={!enabled}
+              label={item.label}
+              accessibilityLabel={item.tooltip ?? item.label}
+              leadingIcon={renderIconNode(leadingGlyph, spec().iconSize)}
+              onPress={() => {
+                if (enabled) {
+                  item.onPress?.();
+                  props.onSelect?.(item.id);
+                }
+              }}
+              style={{
+                borderTopLeftRadius: corners.topLeft,
+                borderTopRightRadius: corners.topRight,
+                borderBottomLeftRadius: corners.bottomLeft,
+                borderBottomRightRadius: corners.bottomRight,
+              }}
+            />
+          );
+        })}
+        {hasOverflow() ? (() => {
+          const overflowCorners = resolveConnectedButtonCorners({
+            position: resolveConnectedButtonPosition(visibleItems().length, renderedCount()),
+            direction: "vertical",
+            outerCorner: outerCorner(),
+            innerCorner: innerCorner(),
+            selectedCorner: selectedCorner(),
+            pressedInnerCorner: pressedInnerCorner(),
+            pressedOuterCorner: pressedOuterCorner(),
+            selected: overflowOpen(),
+            pressed: false,
+          });
+          return (
+            <Button
+              testID="connected-segment-__overflow__"
+              variant={overflowOpen() ? "tonal" : m3Variant}
+              size={props.height ?? M3_SIZE_MAP[sizeKey()]}
+              label={props.overflowTooltip ?? "更多"}
+              leadingIcon={renderIconNode("⋯", spec().iconSize)}
+              onPress={() => overflowOpen.set(!overflowOpen())}
+              style={{
+                borderTopLeftRadius: overflowCorners.topLeft,
+                borderTopRightRadius: overflowCorners.topRight,
+                borderBottomLeftRadius: overflowCorners.bottomLeft,
+                borderBottomRightRadius: overflowCorners.bottomRight,
+              }}
+            />
+          );
+        })() : null}
+        {renderOverflowMenu()}
       </View>
     );
-  };
+  }
 
+  // Horizontal connected group delegated natively to `nsh-m3` `<ButtonGroup variant="connected">`.
   return (
-    <View
-      testID={props.testID ?? "connected-button-group"}
-      style={{
-        flexDirection: direction() === "horizontal" ? "row" : "column",
-        alignItems: direction() === "horizontal" ? "center" : "stretch",
-        columnGap: direction() === "horizontal" ? spacing() : 0,
-        rowGap: direction() === "vertical" ? spacing() : 0,
-      }}
-    >
-      {visibleItems().map((item, index) => renderSegment(item, index))}
-      {hasOverflow()
-        ? renderSegment(
-            {
-              id: "__overflow__",
-              icon: "⋯",
-              label: display() === "expanded" ? "更多" : undefined,
-              tooltip: props.overflowTooltip ?? "更多",
-              onPress: () => overflowOpen.set(!overflowOpen()),
-            },
-            visibleItems().length,
-          )
-        : null}
-      {overflowOpen() && hasOverflow() ? (
-        <View
-          testID="connected-overflow-menu"
-          style={{
-            paddingHorizontal: 12,
-            paddingVertical: 8,
-            backgroundColor: palette().surfaceHighest,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: palette().outlineHairline,
-          }}
-        >
-          {hiddenItems().map((item) => (
-            <Text style={{ fontSize: spec().fontSize, color: palette().onSurface }}>
-              {item.overflowLabel ?? item.tooltip ?? item.label ?? item.id}
-            </Text>
-          ))}
-        </View>
-      ) : null}
+    <View style={{ rowGap: 6 }}>
+      <ButtonGroup
+        testID={props.testID ?? "connected-button-group"}
+        variant="connected"
+        size={props.height ?? M3_SIZE_MAP[sizeKey()]}
+        spacing={spacing()}
+      >
+        <>
+          {visibleItems().map((item) => {
+            const enabled = item.enabled !== false;
+            const leadingGlyph =
+              props.showSelectedCheckmark && item.selected && !item.icon ? "✓" : item.icon;
+            const mode = effectiveDisplay();
+            const showLabel =
+              mode === "expanded" ||
+              (mode === "selectedLabel" && !!item.selected) ||
+              (mode !== "iconOnly" && !leadingGlyph);
+            const effectiveLabel = showLabel && item.label ? item.label : "";
+            return (
+              <ButtonGroupItem
+                testID={`connected-segment-${item.id}`}
+                label={effectiveLabel}
+                accessibilityLabel={item.tooltip ?? item.label}
+                leadingIcon={renderIconNode(leadingGlyph, spec().iconSize)}
+                selected={!!item.selected}
+                disabled={!enabled}
+                style={props.equalWidth ? { flex: 1 } : undefined}
+                onPress={() => {
+                  if (enabled) {
+                    item.onPress?.();
+                    props.onSelect?.(item.id);
+                  }
+                }}
+              />
+            );
+          })}
+          {hasOverflow() ? (
+            <ButtonGroupItem
+              testID="connected-segment-__overflow__"
+              label=""
+              leadingIcon={renderIconNode("⋯", spec().iconSize)}
+              accessibilityLabel={props.overflowTooltip ?? "更多"}
+              onPress={() => overflowOpen.set(!overflowOpen())}
+            />
+          ) : null}
+        </>
+      </ButtonGroup>
+      {renderOverflowMenu()}
     </View>
   );
 }
@@ -340,120 +458,37 @@ export interface PtiloConnectedPillGroupProps<T extends string = string> {
   readonly selectedValue: T;
   readonly onSelected: (value: T) => void;
   readonly expand?: boolean;
+  readonly displayMode?: ConnectedButtonDisplayMode;
+  readonly availableWidth?: number;
   readonly size?: ConnectedButtonSizeName;
   readonly isDark?: () => boolean;
   readonly testID?: string;
 }
 
 /**
- * 1:1 NSH port of `PtiloConnectedPillGroup`
- * (`vendor/ptilo/flutter/lib/features/settings/ptilo_settings_sections.dart:495-566`).
+ * Thin Ptilo wrapper delegating unconditionally to `ConnectedButtonGroup`
+ * (`nsh-m3` `ButtonGroup variant="connected"`).
  */
 export function PtiloConnectedPillGroup<T extends string = string>(
   props: PtiloConnectedPillGroupProps<T>,
 ) {
   const expand = props.expand ?? true;
-  const isDark = () => (props.isDark ? props.isDark() : false);
-  const palette = () =>
-    isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
-
-  if (expand) {
-    return (
-      <ConnectedButtonGroup
-        testID={props.testID ?? "ptilo-connected-pill-group"}
-        size={props.size ?? "s"}
-        equalWidth
-        isDark={props.isDark}
-        items={props.options.map((opt) => ({
-          id: opt.value,
-          label: opt.label,
-          icon: opt.icon,
-          selected: opt.value === props.selectedValue,
-          enabled: opt.enabled,
-          onPress: () => props.onSelected(opt.value),
-        }))}
-      />
-    );
-  }
-
   return (
-    <View
+    <ConnectedButtonGroup
       testID={props.testID ?? "ptilo-connected-pill-group"}
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        columnGap: 6,
-        rowGap: 6,
-      }}
-    >
-      {props.options.map((opt, index) => {
-        const selected = opt.value === props.selectedValue;
-        const enabled = opt.enabled !== false;
-        const count = props.options.length;
-        const corners = resolveConnectedButtonCorners({
-          position: resolveConnectedButtonPosition(index, count),
-          direction: "horizontal",
-          outerCorner: 20,
-          innerCorner: 8,
-          selectedCorner: 999,
-          pressedInnerCorner: 10,
-          pressedOuterCorner: 10,
-          selected,
-          pressed: false,
-        });
-        const p = palette();
-        const bg = !enabled
-          ? isDark()
-            ? "rgba(226,227,216,0.08)"
-            : "rgba(25,29,22,0.08)"
-          : selected
-            ? p.secondaryContainer
-            : p.surfaceHigh;
-        const fg = !enabled
-          ? isDark()
-            ? "rgba(226,227,216,0.38)"
-            : "rgba(25,29,22,0.38)"
-          : selected
-            ? p.onSecondaryContainer
-            : p.onSurfaceVariant;
-        return (
-          <View
-            role="button"
-            disabled={!enabled}
-            testID={`ptilo-pill-${opt.value}`}
-            onPress={() => {
-              if (enabled) props.onSelected(opt.value);
-            }}
-            style={{
-              paddingHorizontal: 12,
-              paddingVertical: 9,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              columnGap: 5,
-              backgroundColor: bg,
-              borderTopLeftRadius: corners.topLeft,
-              borderTopRightRadius: corners.topRight,
-              borderBottomLeftRadius: corners.bottomLeft,
-              borderBottomRightRadius: corners.bottomRight,
-              cursor: enabled ? "pointer" : "default",
-            }}
-          >
-            {opt.icon ? (
-              <Text style={{ fontSize: 15, color: fg }}>{opt.icon}</Text>
-            ) : null}
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: selected ? "800" : "600",
-                color: fg,
-              }}
-            >
-              {opt.label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
+      size={props.size ?? "s"}
+      equalWidth={expand}
+      displayMode={props.displayMode}
+      availableWidth={props.availableWidth}
+      isDark={props.isDark}
+      items={props.options.map((opt) => ({
+        id: opt.value,
+        label: opt.label,
+        icon: opt.icon,
+        selected: opt.value === props.selectedValue,
+        enabled: opt.enabled,
+        onPress: () => props.onSelected(opt.value),
+      }))}
+    />
   );
 }

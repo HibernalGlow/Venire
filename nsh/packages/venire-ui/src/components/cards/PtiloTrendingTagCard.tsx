@@ -5,11 +5,12 @@
  * - Multi-preview (>=2): Row with `flex: 2` primary tile (`radius 14`) + `flex: 1` secondary
  *   tiles (`radius 12`), `4px` gap.
  * - Single/empty preview: full-bleed tile (`radius 14`) with Energy fallback gradient.
- * - `6px` gap -> `zh` (`12px`, `700`, 1 line ellipsis) -> `jp` (`10px`, `onSurfaceVariant`, 1 line).
+ * - `5px` gap -> `zh` (`12px`, `700`, 1 line ellipsis) -> `jp` (`10px`, `onSurfaceVariant`, 1 line).
  * - Desktop hover lift: `translateY: -2px` under `VenireMotion.fastSpatial` (critically damped).
  */
 
 import { Canvas, Image, signal, Text, View, type ImageAsset } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PTILO_CARD_NSH_SPRINGS } from "./PtiloCardMotion";
 
 export type PtiloTagAccentFamily = "blue" | "red" | "yellow" | "green";
@@ -77,6 +78,7 @@ function PreviewTile(props: {
 }
 
 export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
+  const theme = useVenireExpressiveTheme();
   const internalHovered = signal(false);
   const hoverP = () =>
     props.hoverProgress ? props.hoverProgress() : internalHovered() ? 1 : 0;
@@ -147,15 +149,14 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
         )}
       </View>
 
-      {/* 6px gap + zh/jp labels */}
-      <View style={{ height: 6 }} />
+      {/* 5px gap + zh/jp labels (aligned to Flutter 4-Panel baseline) */}
+      <View style={{ height: 5 }} />
       <Text
         style={{
           fontSize: 12,
           fontWeight: "700",
-          lineHeight: 14.5,
-          color: props.isDark() ? "#F2F3F5" : "#181A1F",
-          numberOfLines: 1,
+          lineHeight: 14,
+          color: theme().colors.onSurface,
           textOverflow: "ellipsis",
         }}
       >
@@ -165,9 +166,8 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
         style={{
           fontSize: 10,
           fontWeight: "400",
-          lineHeight: 13,
-          color: props.isDark() ? "#9A9EA6" : "#5B606B",
-          numberOfLines: 1,
+          lineHeight: 12,
+          color: theme().colors.onSurfaceVariant,
           textOverflow: "ellipsis",
         }}
       >

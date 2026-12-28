@@ -5,16 +5,17 @@
  * Visual anatomy:
  * - Superellipse `16px` card container (`VenireShapes.cardRadius`), `surfaceContainerLow` base.
  * - Full-bleed cover `<Image>` with `objectFit: "cover"`.
- * - 3-stop bottom dark gradient scrim (`0.34 -> 0.74 -> 1.0`, `transparent -> 0x990C0F0B -> 0xE80A0D09`).
+ * - 3-stop bottom dark gradient scrim (`0.34 -> 0.74 -> 1.0`).
  * - Top-left `PtiloArtworkBadgeRow` (`inset: 8px` or `6px` tight).
  * - Bottom overlay row (`left: 10, right: 8, bottom: 8`):
  *   - Left column: Title (`12.5px w700 lh 1.25`), classified tag chips (`9.5px`),
- *     artist identity pill (`18px` avatar + name) + `#FF8A80` bookmark count.
+ *     artist identity pill (`18px` avatar + name) + semantic favorite bookmark count.
  *   - Right column: `PtiloBookmarkHeartButton` (`32×32` compact, Spring pulse).
  * - Hover lift: `translateY(-3px)` + `scale(1.012)` + soft elevation shadow (`VenireMotion.fastSpatial`).
  */
 
 import { Canvas, Image, signal, Text, View, type ImageAsset } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PtiloArtworkBadgeRow } from "./PtiloArtworkBadgeRow";
 import { PtiloBookmarkHeartButton } from "./PtiloBookmarkHeartButton";
 import { PTILO_CARD_NSH_SPRINGS } from "./PtiloCardMotion";
@@ -34,6 +35,10 @@ export interface PtiloOverlayArtworkData {
   readonly artistRelation?: PtiloArtistRelation;
   readonly bookmarkCount: number;
   readonly cover: string | ImageAsset;
+  /** Optional multi-page preview URLs/assets for `[8, 2]` right-side peek slice. Zero overhead when omitted or length <= 1. */
+  readonly pagePreviewUrls?: readonly (string | ImageAsset)[];
+  /** Legacy alias for `pagePreviewUrls`. */
+  readonly carouselCovers?: readonly (string | ImageAsset)[];
   readonly pageCount?: number;
   readonly isAnimatedGif?: boolean;
   readonly isR18?: boolean;
@@ -53,6 +58,14 @@ export interface PtiloOverlayArtworkCardProps {
   readonly onOpenArtist?: () => void;
   readonly width?: number;
   readonly height?: number;
+  /** Optional continuous corner radius override (defaults to `16`). */
+  readonly cornerRadius?: number;
+  /** Optional explicit width (px) for the right-side next-page peek slice; defaults to Flutter `[8, 2]` flex ratio. */
+  readonly peekWidth?: number;
+  /** Enables Flutter `[8, 2]` multi-page peek preview & `1/NP` badge format. */
+  readonly enableMultiCarousel?: boolean;
+  /** Optional controlled active page index for multi-page carousel preview. */
+  readonly activePage?: number;
   readonly isDark: () => boolean;
   /** Optional controlled hover progress `[0..1]` for parity & motion filmstrips. */
   readonly hoverProgress?: () => number;
@@ -67,13 +80,27 @@ function formatBookmarkCount(count: number): string {
   return String(count);
 }
 
-function MiniFilledHeart() {
+function hexWithAlpha(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean.slice(0, 6);
+  const n = Number.parseInt(full, 16);
+  if (Number.isNaN(n)) return `rgba(0, 0, 0, ${alpha.toFixed(3)})`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha.toFixed(3)})`;
+}
+
+function MiniFilledHeart(props: { readonly color: () => string }) {
   return (
     <Canvas
       style={{ width: 10, height: 10 }}
       draw={(ctx, size) => {
         const u = Math.min(size.width, size.height) / 24;
-        ctx.fillStyle = "#FF8A80";
+        ctx.fillStyle = props.color();
         ctx.beginPath();
         ctx.moveTo(12 * u, 20.5 * u);
         ctx.bezierCurveTo(4.5 * u, 14.8 * u, 3.0 * u, 9.2 * u, 6.8 * u, 6.0 * u);
@@ -88,6 +115,8 @@ function MiniFilledHeart() {
 }
 
 export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
   const internalHovered = signal(false);
   const hoverP = () =>
     props.hoverProgress ? props.hoverProgress() : internalHovered() ? 1 : 0;
@@ -99,7 +128,63 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const overlayTopStop = isTight ? 0.48 : 0.34;
 
   const art = props.artwork;
+  const hasTopBadges =
+    art.rankBadge !== undefined ||
+    Boolean(art.isAnimatedGif) ||
+    (art.pageCount ?? 1) > 1 ||
+    Boolean(art.hasSeries) ||
+    Boolean(art.isAi) ||
+    Boolean(art.isR18) ||
+    Boolean(art.metaBadge);
+  const topReservedHeight = hasTopBadges ? 30 : 0;
+  const minSafeClearance = Math.max(44, height * 0.35);
+  const maxOverlayHeight = Math.max(
+    36,
+    Math.min(
+      Math.max(36, height * 0.50),
+      height - topReservedHeight - minSafeClearance,
+    ),
+  );
+  const overlayLeft = isTight ? 7 : 10;
+  const overlayRight = isTight ? 6 : 8;
+  const identityRowWidth = width - overlayLeft - overlayRight - 4 - 32;
+  const showBookmarkCount = identityRowWidth >= 96;
   const tags = art.tags ?? [];
+  const cardRadius = props.cornerRadius ?? 16;
+  const previewUrls =
+    art.pagePreviewUrls && art.pagePreviewUrls.length > 0
+      ? art.pagePreviewUrls
+      : art.carouselCovers ?? [];
+  const hasMultiplePreviews = previewUrls.length > 1;
+  const pageCount = Math.max(art.pageCount ?? 1, previewUrls.length);
+  // Zero overhead when no preview URLs are supplied (keeps single-image layout untouched).
+  const useCarousel =
+    width >= 112 &&
+    hasMultiplePreviews &&
+    props.enableMultiCarousel !== false;
+  const internalPage = signal(0);
+  const activePage = () =>
+    Math.max(
+      0,
+      Math.min(pageCount - 1, props.activePage ?? internalPage()),
+    );
+  const primaryCover = () =>
+    previewUrls.length > 0
+      ? previewUrls[Math.min(activePage(), previewUrls.length - 1)]
+      : art.cover;
+  const peekCover = () =>
+    hasMultiplePreviews
+      ? previewUrls[(activePage() + 1) % previewUrls.length]
+      : art.cover;
+  const cyclePage = () => {
+    if (!hasMultiplePreviews || props.activePage !== undefined) return;
+    internalPage.set((internalPage() + 1) % pageCount);
+  };
+  const hasExplicitPeekWidth =
+    props.peekWidth !== undefined && props.peekWidth > 0;
+  const resolvedPeekWidth = hasExplicitPeekWidth
+    ? Math.min(props.peekWidth!, Math.max(12, Math.floor(width * 0.4)))
+    : undefined;
   const maxVisibleTags = isTight ? 1 : (art.maxVisibleTags ?? 2);
   const visibleTags = tags.slice(0, maxVisibleTags);
   const extraTags = Math.max(0, tags.length - maxVisibleTags);
@@ -107,24 +192,21 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const isFollowed = relation === "followed";
   const artistInitial = art.artistName.length > 0 ? art.artistName.slice(0, 1) : "?";
 
-  const surfaceColor = () => (props.isDark() ? "#0D0E10" : "#F7F8FA");
+  const surfaceColor = () => colors().surfaceContainerLow;
   const borderColor = () => {
     const p = hoverP();
     if (p > 0.05) {
-      return props.isDark()
-        ? `rgba(168, 199, 250, ${(0.42 * p).toFixed(3)})`
-        : `rgba(26, 115, 232, ${(0.38 * p).toFixed(3)})`;
+      return hexWithAlpha(colors().primary, (props.isDark() ? 0.42 : 0.38) * p);
     }
     return "transparent";
   };
 
-  const primaryContainer = () =>
-    props.isDark() ? "rgba(30, 58, 95, 0.85)" : "rgba(211, 227, 253, 0.85)";
-  const primaryContainerSolid = () => (props.isDark() ? "#1E3A5F" : "#D3E3FD");
-  const onPrimaryContainer = () => (props.isDark() ? "#D3E3FD" : "#041E49");
-  const errorContainer = () =>
-    props.isDark() ? "rgba(105, 0, 5, 0.85)" : "rgba(255, 218, 214, 0.85)";
-  const onErrorContainer = () => (props.isDark() ? "#FFDAD6" : "#410002");
+  const primaryContainer = () => hexWithAlpha(colors().primaryContainer, 0.85);
+  const primaryContainerSolid = () => colors().primaryContainer;
+  const onPrimaryContainer = () => colors().onPrimaryContainer;
+  const errorContainer = () => hexWithAlpha(colors().error, 0.85);
+  const onErrorContainer = () => colors().onError;
+  const heartAccent = () => colors().error;
 
   return (
     <View
@@ -137,7 +219,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       style={{
         width,
         height,
-        borderRadius: 16,
+        borderRadius: cardRadius,
         borderCurve: "continuous",
         backgroundColor: surfaceColor(),
         borderWidth: 1,
@@ -165,20 +247,69 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         transitionTimingFunction: PTILO_CARD_NSH_SPRINGS.fastSpatial,
       }}
     >
-      {/* Layer 1: Cover Artwork */}
-      <Image
-        src={art.cover}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-        }}
-      />
+      {/* Layer 1: Cover Artwork (single full-bleed or Flutter [8, 2] multi-page peek) */}
+      {useCarousel ? (
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            flexDirection: "row",
+            columnGap: 4,
+          }}
+        >
+          <View
+            style={{
+              flex: hasExplicitPeekWidth ? 1 : 8,
+              height: "100%",
+              borderRadius: 14,
+              borderCurve: "continuous",
+              overflow: "hidden",
+            }}
+          >
+            <Image
+              src={primaryCover()}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          </View>
+          <View
+            role={props.activePage === undefined ? "button" : undefined}
+            accessibilityLabel={props.activePage === undefined ? "切换下一页预览" : undefined}
+            testID={props.testID ? `${props.testID}-peek-slice` : undefined}
+            onPress={cyclePage}
+            style={{
+              ...(resolvedPeekWidth !== undefined
+                ? { width: resolvedPeekWidth, flexShrink: 0 }
+                : { flex: 2 }),
+              height: "100%",
+              borderRadius: 14,
+              borderCurve: "continuous",
+              overflow: "hidden",
+            }}
+          >
+            <Image
+              src={peekCover()}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          </View>
+        </View>
+      ) : (
+        <Image
+          src={primaryCover()}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+          }}
+        />
+      )}
 
       {/* Layer 2: Bottom Dark Gradient Scrim (exact 3-stop Dart match) */}
       <Canvas
@@ -213,7 +344,9 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         <PtiloArtworkBadgeRow
           rankBadge={art.rankBadge}
           isAnimatedGif={art.isAnimatedGif}
-          pageCount={art.pageCount}
+          pageCount={pageCount}
+          activePage={activePage()}
+          useCarousel={useCarousel}
           hasSeries={art.hasSeries}
           isAi={art.isAi}
           isR18={art.isR18}
@@ -227,9 +360,11 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       <View
         style={{
           position: "absolute",
-          left: isTight ? 7 : 10,
-          right: isTight ? 6 : 8,
-          bottom: isTight ? 5 : 8,
+          left: overlayLeft,
+          right: overlayRight,
+          bottom: isTight ? 6 : 10,
+          maxHeight: maxOverlayHeight,
+          overflow: "hidden",
           flexDirection: "row",
           alignItems: "flex-end",
         }}
@@ -239,11 +374,10 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           {/* Title */}
           <Text
             style={{
-              color: "#FFFFFF",
+              color: "rgba(255, 255, 255, 1)",
               fontSize: 12.5,
               fontWeight: "700",
               lineHeight: 15.6,
-              numberOfLines: 1,
               textOverflow: "ellipsis",
             }}
           >
@@ -254,7 +388,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           {visibleTags.length > 0 ? (
             <View
               style={{
-                marginTop: isTight ? 3 : 5,
+                marginTop: isTight ? 3 : 4,
                 flexDirection: "row",
                 flexWrap: "wrap",
                 columnGap: 4,
@@ -287,7 +421,6 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                         fontSize: 9.5,
                         fontWeight: isFav || isBlk ? "700" : "500",
                         lineHeight: 12,
-                        numberOfLines: 1,
                       }}
                     >
                       {`#${tag.name}`}
@@ -322,7 +455,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           {/* Artist Identity + Bookmark Count Row */}
           <View
             style={{
-              marginTop: isTight ? 2 : 3,
+              marginTop: isTight ? 2 : 4,
               flexDirection: "row",
               alignItems: "center",
               columnGap: 4,
@@ -331,6 +464,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             {/* Artist Pill */}
             <View
               role="button"
+              accessibilityLabel={art.artistName}
               onPress={() => props.onOpenArtist?.()}
               style={{
                 flexDirection: "row",
@@ -353,12 +487,10 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                   width: 18,
                   height: 18,
                   borderRadius: 999,
-                  backgroundColor: props.isDark() ? "#23262C" : "#E7E9EF",
+                  backgroundColor: colors().secondaryContainer,
                   borderWidth: 1.2,
                   borderColor: isFollowed
-                    ? props.isDark()
-                      ? "#A8C7FA"
-                      : "#1A73E8"
+                    ? colors().primary
                     : "rgba(255, 255, 255, 0.35)",
                   alignItems: "center",
                   justifyContent: "center",
@@ -368,7 +500,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                   style={{
                     fontSize: 8.5,
                     fontWeight: "600",
-                    color: props.isDark() ? "#E3E6EC" : "#181A1F",
+                    color: colors().onSecondaryContainer,
                   }}
                 >
                   {artistInitial}
@@ -383,7 +515,6 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                   color: isFollowed
                     ? onPrimaryContainer()
                     : "rgba(255, 255, 255, 0.78)",
-                  numberOfLines: 1,
                   textOverflow: "ellipsis",
                 }}
               >
@@ -391,27 +522,29 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
               </Text>
             </View>
 
-            {/* Bookmark Count */}
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                flexShrink: 0,
-                columnGap: 2,
-              }}
-            >
-              <MiniFilledHeart />
-              <Text
+            {/* Bookmark Count (hidden when identity row width < 96px, matching Flutter) */}
+            {showBookmarkCount ? (
+              <View
                 style={{
-                  color: "#FF8A80",
-                  fontSize: 10,
-                  fontWeight: "600",
-                  lineHeight: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  flexShrink: 0,
+                  columnGap: 2,
                 }}
               >
-                {formatBookmarkCount(art.bookmarkCount)}
-              </Text>
-            </View>
+                <MiniFilledHeart color={heartAccent} />
+                <Text
+                  style={{
+                    color: heartAccent(),
+                    fontSize: 10,
+                    fontWeight: "600",
+                    lineHeight: 13,
+                  }}
+                >
+                  {formatBookmarkCount(art.bookmarkCount)}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
 

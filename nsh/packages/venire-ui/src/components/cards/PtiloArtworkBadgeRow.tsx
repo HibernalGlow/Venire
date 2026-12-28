@@ -5,9 +5,11 @@
  * Renders top-left corner badges in exact Dart precedence order:
  * Rank (`#N`) -> Animated GIF (`▶ GIF`) -> Page Count (`NP` / `1/NP`) ->
  * Series (`系列`) -> AI (`AI`) -> R-18 (`R-18`) -> Custom `metaBadge`.
+ * Reads semantic M3E colors directly from `VenireExpressiveThemeProvider`.
  */
 
 import { Canvas, Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloArtworkBadgeRowProps {
   readonly rankBadge?: number;
@@ -23,40 +25,18 @@ export interface PtiloArtworkBadgeRowProps {
   readonly isDark: () => boolean;
 }
 
-interface BadgeColors {
-  readonly primary: string;
-  readonly onPrimary: string;
-  readonly secondaryContainer: string;
-  readonly onSecondaryContainer: string;
-  readonly tertiaryContainer: string;
-  readonly onTertiaryContainer: string;
-  readonly errorContainer: string;
-  readonly onErrorContainer: string;
-}
-
-function resolveBadgeColors(dark: boolean): BadgeColors {
-  if (dark) {
-    return {
-      primary: "#A8C7FA",
-      onPrimary: "#062E6F",
-      secondaryContainer: "#23262C",
-      onSecondaryContainer: "#E3E6EC",
-      tertiaryContainer: "#382B4C",
-      onTertiaryContainer: "#E8DAFF",
-      errorContainer: "#690005",
-      onErrorContainer: "#FFDAD6",
-    };
-  }
-  return {
-    primary: "#1A73E8",
-    onPrimary: "#FFFFFF",
-    secondaryContainer: "#E7E9EF",
-    onSecondaryContainer: "#181A1F",
-    tertiaryContainer: "#EDE2FF",
-    onTertiaryContainer: "#2B1848",
-    errorContainer: "#FFDAD6",
-    onErrorContainer: "#410002",
-  };
+function parseHexRgba(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean.slice(0, 6);
+  const n = Number.parseInt(full, 16);
+  if (Number.isNaN(n)) return `rgba(35, 38, 44, ${alpha.toFixed(2)})`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha.toFixed(2)})`;
 }
 
 function GifPlayGlyph() {
@@ -66,7 +46,7 @@ function GifPlayGlyph() {
       draw={(ctx, size) => {
         const s = Math.min(size.width, size.height);
         const u = s / 11;
-        ctx.fillStyle = "#FFFFFF";
+        ctx.fillStyle = "rgba(255, 255, 255, 1)";
         ctx.beginPath();
         ctx.moveTo(2.4 * u, 1.8 * u);
         ctx.lineTo(9.2 * u, 5.5 * u);
@@ -89,15 +69,15 @@ function CornerBadge(props: {
       style={{
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: 7,
-        paddingVertical: 2.5,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
         borderRadius: 8,
         borderCurve: "continuous",
         backgroundColor: props.background(),
       }}
     >
       {props.showPlayIcon ? (
-        <View style={{ marginRight: 2.5 }}>
+        <View style={{ marginRight: 3 }}>
           <GifPlayGlyph />
         </View>
       ) : null}
@@ -106,7 +86,7 @@ function CornerBadge(props: {
           color: props.foreground(),
           fontSize: 10.5,
           fontWeight: "700",
-          lineHeight: 13,
+          lineHeight: 12.5,
         }}
       >
         {props.label}
@@ -116,7 +96,8 @@ function CornerBadge(props: {
 }
 
 export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
-  const colors = () => resolveBadgeColors(props.isDark());
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
   const pageCount = props.pageCount ?? 1;
   const showPage = pageCount > 1;
   const pageLabel = () => {
@@ -147,7 +128,7 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
           label="GIF"
           showPlayIcon
           background={() => "rgba(0, 0, 0, 0.72)"}
-          foreground={() => "#FFFFFF"}
+          foreground={() => "rgba(255, 255, 255, 1)"}
         />
       ) : null}
 
@@ -155,7 +136,7 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
         <CornerBadge
           label={pageLabel()}
           background={() => "rgba(0, 0, 0, 0.62)"}
-          foreground={() => "#FFFFFF"}
+          foreground={() => "rgba(255, 255, 255, 1)"}
         />
       ) : null}
 
@@ -178,19 +159,15 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
       {props.isR18 ? (
         <CornerBadge
           label="R-18"
-          background={() => colors().errorContainer}
-          foreground={() => colors().onErrorContainer}
+          background={() => colors().error}
+          foreground={() => colors().onError}
         />
       ) : null}
 
       {props.metaBadge ? (
         <CornerBadge
           label={props.metaBadge}
-          background={() =>
-            props.isDark()
-              ? "rgba(35, 38, 44, 0.94)"
-              : "rgba(231, 233, 239, 0.94)"
-          }
+          background={() => parseHexRgba(colors().secondaryContainer, 0.94)}
           foreground={() => colors().onSecondaryContainer}
         />
       ) : null}

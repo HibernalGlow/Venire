@@ -76,6 +76,9 @@ function TopBarShowcase() {
   const selectedTab = signal<TopTabId>("discover");
   const activeWsId = signal("ptilo");
   const motionTimeMs = signal<number | null>(null);
+  const compactMode = signal(false);
+  const highContrast = signal(false);
+  const focusRing = signal(false);
 
   const activeTabSpec = () =>
     TABS.find((t) => t.value === selectedTab()) ?? TABS[1];
@@ -112,6 +115,9 @@ function TopBarShowcase() {
   keymap.bind({
     t: () => isDark.update((v) => !v),
     e: () => themeMode.update((m) => (m === "energy" ? "calm_m3e" : "energy")),
+    m: () => compactMode.update((v) => !v),
+    h: () => highContrast.update((v) => !v),
+    k: () => focusRing.update((v) => !v),
     r: () => {
       motionTimeMs.set(null);
       selectedTab.set("ranking");
@@ -194,6 +200,7 @@ function TopBarShowcase() {
         badgeFamily={() => activeTabSpec().family ?? "blue"}
         isDark={isDark}
         themeMode={themeMode}
+        layout={() => (compactMode() ? "mobile" : "desktop")}
         tabs={TABS}
         selectedTab={selectedTab}
         onSelectTab={(v) => {
@@ -215,12 +222,15 @@ function TopBarShowcase() {
 
       {/* 6-Family VenireEnergyOverlapBadge Showcase Strip (canonical default size = 34) */}
       <View class="flex-row items-center px-[20px] pt-[16px] gap-[16px]">
-        {SIX_FAMILIES.map((item) => (
+        {SIX_FAMILIES.map((item, idx) => (
           <VenireEnergyOverlapBadge
             family={item.family}
             icon={item.icon}
             size={34}
             isDark={isDark}
+            highContrast={highContrast}
+            focused={() => focusRing() && idx === 0}
+            accessibilityLabel={`${item.family} 家族叠标`}
           />
         ))}
       </View>

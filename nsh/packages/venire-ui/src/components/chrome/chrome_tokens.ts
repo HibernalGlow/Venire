@@ -10,7 +10,11 @@
  * - `flutter/packages/venire_design_system/lib/src/expressive_motion.dart`
  */
 
-import type { VenireThemeMode } from "../../tokens/venire_theme";
+import {
+  VENIRE_ENERGY_SURFACES,
+  VENIRE_EXPRESSIVE_SURFACES,
+  type VenireThemeMode,
+} from "../../tokens/venire_theme";
 
 export type { VenireThemeMode };
 
@@ -174,7 +178,7 @@ export function resolveChromePalette(
           surfaceContainerHighest: "#33362E",
           secondaryContainer: "#414B35",
           onSecondaryContainer: "#DDEAC9",
-          primary: "#ACD28B",
+          primary: VENIRE_EXPRESSIVE_SURFACES.dark.primary,
           onPrimary: "#1B3704",
           onSurface: "#E2E3D8",
           onSurfaceVariant: "#C4C8BA",
@@ -194,42 +198,42 @@ export function resolveChromePalette(
           onPrimary: "#FFFFFF",
           onSurface: "#191D16",
           onSurfaceVariant: "#44483E",
-          outline: "#74786D",
+          outline: "#6B7065",
           outlineVariant: "#C4C8BA",
           error: "#BA1A1A",
         };
   }
   return isDark
     ? {
-        surface: "#000000",
-        surfaceLow: "#0D0E10",
-        surfaceContainer: "#151619",
-        surfaceContainerHigh: "#1E2024",
-        surfaceContainerHighest: "#282B30",
-        secondaryContainer: "#282B30",
-        onSecondaryContainer: "#F2F3F5",
-        primary: "#F2F3F5",
-        onPrimary: "#0D0E10",
-        onSurface: "#F2F3F5",
+        surface: VENIRE_ENERGY_SURFACES.dark.canvas,
+        surfaceLow: VENIRE_ENERGY_SURFACES.dark.surfaceLow,
+        surfaceContainer: VENIRE_ENERGY_SURFACES.dark.surfaceContainer,
+        surfaceContainerHigh: VENIRE_ENERGY_SURFACES.dark.surfaceHigh,
+        surfaceContainerHighest: VENIRE_ENERGY_SURFACES.dark.neutralTonal,
+        secondaryContainer: VENIRE_ENERGY_SURFACES.dark.neutralTonal,
+        onSecondaryContainer: VENIRE_ENERGY_SURFACES.dark.neutralInk,
+        primary: VENIRE_ENERGY_SURFACES.dark.neutralInk,
+        onPrimary: VENIRE_ENERGY_SURFACES.dark.surfaceLow,
+        onSurface: VENIRE_ENERGY_SURFACES.dark.neutralInk,
         onSurfaceVariant: "#9A9EA6",
-        outline: "#4B4F58",
-        outlineVariant: "#26292E",
-        error: "#FF5E57",
+        outline: "#767C88",
+        outlineVariant: VENIRE_ENERGY_SURFACES.dark.outlineHairline,
+        error: "#FF5A52",
       }
     : {
-        surface: "#FFFFFF",
-        surfaceLow: "#F7F8FA",
-        surfaceContainer: "#F0F2F5",
-        surfaceContainerHigh: "#E7E9EE",
-        surfaceContainerHighest: "#DDE0E7",
-        secondaryContainer: "#DDE0E7",
-        onSecondaryContainer: "#131518",
-        primary: "#131518",
+        surface: VENIRE_ENERGY_SURFACES.light.canvas,
+        surfaceLow: VENIRE_ENERGY_SURFACES.light.surfaceLow,
+        surfaceContainer: VENIRE_ENERGY_SURFACES.light.surfaceContainer,
+        surfaceContainerHigh: VENIRE_ENERGY_SURFACES.light.surfaceHigh,
+        surfaceContainerHighest: VENIRE_ENERGY_SURFACES.light.neutralTonal,
+        secondaryContainer: VENIRE_ENERGY_SURFACES.light.neutralTonal,
+        onSecondaryContainer: VENIRE_ENERGY_SURFACES.light.neutralInk,
+        primary: VENIRE_ENERGY_SURFACES.light.neutralInk,
         onPrimary: "#FFFFFF",
-        onSurface: "#131518",
+        onSurface: VENIRE_ENERGY_SURFACES.light.neutralInk,
         onSurfaceVariant: "#5B606B",
-        outline: "#7D838F",
-        outlineVariant: "#DFE2E8",
+        outline: "#6D737F",
+        outlineVariant: VENIRE_ENERGY_SURFACES.light.outlineHairline,
         error: "#BA1A1A",
       };
 }

@@ -209,8 +209,18 @@ export function VenireSegmentedBar<T extends string = string>(
           return (
             <View
               role="button"
+              accessibilityLabel={opt.label}
               onPress={() => props.onChanged(opt.value)}
-              class="flex-row items-center justify-center"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  props.onChanged(opt.value);
+                } else if (e.key === "ArrowLeft" && idx > 0) {
+                  props.onChanged(props.options[idx - 1].value);
+                } else if (e.key === "ArrowRight" && idx < props.options.length - 1) {
+                  props.onChanged(props.options[idx + 1].value);
+                }
+              }}
+              class="flex-row items-center justify-center overflow-hidden"
               style={{ width: itemWidth(), height }}
             >
               <Canvas
@@ -229,7 +239,7 @@ export function VenireSegmentedBar<T extends string = string>(
               />
               {showLabel() ? (
                 <Text
-                  class={`pl-[6px] text-[13px] ${
+                  class={`pl-[6px] text-[13px] truncate ${
                     isSelected() ? "font-bold" : "font-semibold"
                   }`}
                   style={{ color: fgColor() }}
@@ -297,6 +307,7 @@ export function VenireFullscreenWorkspaceSegments(
         return (
           <View
             role="button"
+            accessibilityLabel={isSelected() ? `管理工作区 ${item.id}` : `切换到工作区 ${item.id}`}
             onPress={() => {
               if (isSelected()) {
                 props.onManage?.();

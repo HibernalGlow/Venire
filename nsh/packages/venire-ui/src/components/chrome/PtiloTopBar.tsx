@@ -1,24 +1,53 @@
 /**
- * Atomic 1:1 composition of Ptilo's Desktop & Mobile Top Navigation Bar:
+ * Atomic composition of Ptilo's Desktop & Mobile Top Navigation Bar built on
+ * `nsh-m3@0.3.3` primitives (`ButtonGroup`, `Button`, `IconButton`, `Chip`,
+ * `Badge`, `Menu`, `MenuItem`, `Divider`), while keeping Venire-specific
+ * visuals and `ptilo_top_bar_config` domain logic intact:
  * - Leading `VenireEnergyOverlapBadge` (34×34, 1+1=3 layered family badge) + bold title
  * - Center `VenireSegmentedBar` (connected segmented tabs with sliding indicator)
  * - Optional `VenireFullscreenWorkspaceSegments` (`27bc6bf9c` fullscreen workspace island)
- * - Trailing M3E Connected Action Group (`2px` gap, outer=pill, inner=8px, per-item `shaped` support)
+ * - Trailing M3E action bar with thin per-item `shaped` adapter: contiguous
+ *   `shaped === true` runs (len >= 2) mount inside `nsh-m3` `ButtonGroup variant="connected"`,
+ *   while `shaped === false` or standalone items render as round `Button`/`IconButton`.
+ * - Overflow items render inside an anchored `nsh-m3` `Menu` + `MenuItem`.
  * - Config-driven live re-rendering for `showSearchBox`, `mergeHeaderRows`, `tabDisplayMode`,
  *   `visible` / `overflow` / `hidden` placement rules, and `bubblePlacement` slot rendering.
- * - Bottom `VenireEnergyHeaderHorizon` (feathered 6-stop luminous Energy horizon, Energy mode only)
+ * - Bottom `VenireEnergyHeaderHorizon` (Energy mode) or `nsh-m3` `Divider` (M3E mode).
  *
  * Grounded 1:1 in:
  * - `vendor/ptilo/flutter/lib/shell/ptilo_top_bar.dart`
  * - `vendor/ptilo/flutter/lib/shell/ptilo_top_bar_config.dart`
  * - `vendor/ptilo/flutter/lib/shell/ptilo_top_bar_host.dart`
- * - `flutter/packages/venire_design_system/lib/src/ui/venire_connected_button_group.dart`
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Text, View } from "nsh";
+import {
+  Badge,
+  Button,
+  ButtonGroup,
+  Chip,
+  Divider,
+  Icon,
+  IconButton,
+  Menu,
+  MenuItem,
+} from "nsh-m3";
+import {
+  APPS,
+  AUTO_AWESOME,
+  TUNE as EDIT,
+  FAVORITE,
+  LAYERS,
+  LEADERBOARD,
+  LAYERS as LIST,
+  MORE_VERT,
+  PLAY_ARROW,
+  REFRESH,
+  SEARCH,
+  SETTINGS,
+} from "nsh-m3/icons/rounded";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
-  drawChromeGlyph,
   resolveChromePalette,
   type ChromeGlyphName,
   type VenireEnergyAccentFamily,
@@ -84,6 +113,8 @@ export interface PtiloTopBarProps<T extends string = string> {
   readonly onOpenCustomize?: () => void;
   readonly overflowOpen?: () => boolean;
   readonly onToggleOverflow?: () => void;
+  /** Optional callback fired when overflow menu closes via Escape or item select. */
+  readonly onOverflowDismiss?: () => void;
   /** Optional `27bc6bf9c` fullscreen workspace segment strip rendered above/inside chrome. */
   readonly workspaceSegments?: readonly FullscreenWorkspaceSegmentItem[];
   readonly activeWorkspaceSegmentId?: () => string;
@@ -100,6 +131,11 @@ export interface PtiloTopBarProps<T extends string = string> {
 interface ResolvedActionEntry {
   readonly item: PtiloTopBarActionItem;
   readonly shaped: boolean;
+}
+
+interface ActionShapeRun {
+  readonly connected: boolean;
+  readonly entries: readonly ResolvedActionEntry[];
 }
 
 function resolveConfiguredActions(
@@ -167,146 +203,201 @@ function resolveConfiguredActions(
   return { visible, overflow, bubbleVisible };
 }
 
-function resolveActionRadii(
-  idx: number,
-  count: number,
-  shaped: boolean,
-  isSelected: boolean,
-  outer: number,
-  inner: number,
-): [number, number, number, number] {
-  if (count <= 1 || isSelected || !shaped) {
-    return [outer, outer, outer, outer];
+/**
+ * Thin per-item `shaped` adapter over `nsh-m3`'s group-level `ButtonGroup`.
+ * Groups contiguous `shaped === true` entries (len >= 2) into connected
+ * `ButtonGroup` segments while keeping `shaped === false` or singleton items
+ * as standalone round controls.
+ */
+function partitionActionRuns(
+  entries: readonly ResolvedActionEntry[],
+): ActionShapeRun[] {
+  const runs: ActionShapeRun[] = [];
+  let buf: ResolvedActionEntry[] = [];
+
+  const flushBuf = () => {
+    if (buf.length === 0) return;
+    runs.push({ connected: buf.length >= 2, entries: buf });
+    buf = [];
+  };
+
+  for (const entry of entries) {
+    if (entry.shaped) {
+      buf.push(entry);
+    } else {
+      flushBuf();
+      runs.push({ connected: false, entries: [entry] });
+    }
   }
-  if (idx === 0) return [outer, inner, inner, outer];
-  if (idx === count - 1) return [inner, outer, outer, inner];
-  return [inner, inner, inner, inner];
+  flushBuf();
+  return runs;
+}
+
+const CHROME_GLYPH_ICON_MAP: Readonly<Record<ChromeGlyphName, string>> = {
+  apps: APPS,
+  sparkle: AUTO_AWESOME,
+  leaderboard: LEADERBOARD,
+  layers: LAYERS,
+  search: SEARCH,
+  refresh: REFRESH,
+  settings: SETTINGS,
+  list: LIST,
+  edit: EDIT,
+  more: MORE_VERT,
+  heart: FAVORITE,
+  play: PLAY_ARROW,
+};
+
+function ChromeGlyphSlot(props: {
+  readonly glyph: ChromeGlyphName;
+  readonly size: number;
+  readonly color: () => string;
+  readonly filled?: () => boolean;
+}) {
+  return (
+    <Icon
+      source={CHROME_GLYPH_ICON_MAP[props.glyph]}
+      size={props.size}
+      color={props.color()}
+    />
+  );
 }
 
 function PtiloConnectedActionGroup(props: {
   readonly entries: readonly ResolvedActionEntry[];
-  readonly hasOverflow: () => boolean;
-  readonly overflowCount: () => number;
+  readonly overflowEntries: readonly ResolvedActionEntry[];
   readonly overflowOpen: () => boolean;
   readonly onToggleOverflow?: () => void;
+  readonly onOverflowDismiss?: () => void;
   readonly isDark: () => boolean;
   readonly themeMode: () => VenireThemeMode;
   readonly height?: number;
   readonly showLabels?: boolean;
 }) {
   const height = props.height ?? 36;
-  const spacing = 2;
-  const outer = height / 2;
-  const inner = 8;
   const showLabels = props.showLabels ?? true;
+  const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
 
-  const totalCount = () =>
-    props.entries.length + (props.hasOverflow() ? 1 : 0);
+  const renderActionControl = (entry: ResolvedActionEntry) => {
+    const act = entry.item;
+    const isSel = () => (act.selected ? act.selected() : false);
+    const hasLabel = showLabels && Boolean(act.label);
+    const glyphColor = () =>
+      isSel() ? palette().onSecondaryContainer : palette().onSurfaceVariant;
+
+    if (hasLabel) {
+      return (
+        <Button
+          label={act.label!}
+          accessibilityLabel={act.label!}
+          variant={isSel() ? "tonal" : "outlined"}
+          size={height}
+          shape="round"
+          leadingIcon={
+            <ChromeGlyphSlot
+              glyph={act.glyph}
+              size={16}
+              color={glyphColor}
+              filled={isSel}
+            />
+          }
+          onPress={act.onPress}
+        />
+      );
+    }
+
+    return (
+      <IconButton
+        accessibilityLabel={act.label ?? act.id}
+        variant={isSel() ? "tonal" : "outlined"}
+        size={height}
+        shape="round"
+        selected={isSel()}
+        onPress={act.onPress}
+      >
+        <ChromeGlyphSlot
+          glyph={act.glyph}
+          size={16}
+          color={glyphColor}
+          filled={isSel}
+        />
+      </IconButton>
+    );
+  };
 
   return (
-    <View class="flex-row items-center" style={{ gap: spacing }}>
-      {props.entries.map((entry, idx) => {
-        const act = entry.item;
-        const hasLabel = showLabels && Boolean(act.label);
-        const btnW = hasLabel ? 76 : height;
-        const isSel = () => (act.selected ? act.selected() : false);
-        const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
+    <View class="flex-row items-center" style={{ gap: 2 }}>
+      {partitionActionRuns(props.entries).map((run) =>
+        run.connected ? (
+          <ButtonGroup variant="connected" size={height} spacing={2}>
+            {run.entries.map((entry) => renderActionControl(entry))}
+          </ButtonGroup>
+        ) : (
+          renderActionControl(run.entries[0])
+        ),
+      )}
 
-        return (
-          <View
-            role="button"
-            accessibilityLabel={act.label ?? act.id}
-            onPress={act.onPress}
-            class="relative flex-row items-center justify-center"
-            style={{ width: btnW, height }}
-          >
-            <Canvas
-              class="absolute inset-0 w-full h-full"
-              draw={(cx, sz) => {
-                const p = palette();
-                const radii = resolveActionRadii(
-                  idx,
-                  totalCount(),
-                  entry.shaped,
-                  isSel(),
-                  outer,
-                  inner,
-                );
-                cx.beginPath();
-                cx.roundRect(0, 0, sz.width, sz.height, radii);
-                cx.fillStyle = isSel()
-                  ? p.secondaryContainer
-                  : p.surfaceContainerHigh;
-                cx.fill();
-              }}
-            />
-            <Canvas
-              style={{ width: 16, height: 16 }}
-              draw={(cx, sz) => {
-                const p = palette();
-                const col = isSel() ? p.onSecondaryContainer : p.onSurfaceVariant;
-                drawChromeGlyph(
-                  cx,
-                  act.glyph,
-                  sz.width / 2,
-                  sz.height / 2,
-                  16,
-                  col,
-                  isSel(),
-                );
-              }}
-            />
-            {hasLabel ? (
-              <Text
-                class="pl-[5px] text-[12px] font-semibold"
-                style={{
-                  color: isSel()
-                    ? palette().onSecondaryContainer
-                    : palette().onSurface,
-                }}
-              >
-                {act.label!}
-              </Text>
-            ) : null}
-          </View>
-        );
-      })}
-
-      {props.hasOverflow() ? (
+      {props.overflowEntries.length > 0 ? (
         <View
-          role="button"
-          accessibilityLabel={`更多操作 (${props.overflowCount()})`}
-          onPress={() => props.onToggleOverflow?.()}
-          class="relative flex-row items-center justify-center"
-          style={{ width: height, height }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && props.overflowOpen()) {
+              props.onToggleOverflow?.();
+              props.onOverflowDismiss?.();
+            }
+          }}
         >
-          <Canvas
-            class="absolute inset-0 w-full h-full"
-            draw={(cx, sz) => {
-              const p = resolveChromePalette(props.isDark(), props.themeMode());
-              const count = totalCount();
-              const radii =
-                count <= 1 || props.overflowOpen()
-                  ? ([outer, outer, outer, outer] as [number, number, number, number])
-                  : ([inner, outer, outer, inner] as [number, number, number, number]);
-              cx.beginPath();
-              cx.roundRect(0, 0, sz.width, sz.height, radii);
-              cx.fillStyle = props.overflowOpen()
-                ? p.secondaryContainer
-                : p.surfaceContainerHigh;
-              cx.fill();
-            }}
-          />
-          <Text
-            class="text-[14px] font-bold"
-            style={{
-              color: props.overflowOpen()
-                ? resolveChromePalette(props.isDark(), props.themeMode()).onSecondaryContainer
-                : resolveChromePalette(props.isDark(), props.themeMode()).onSurfaceVariant,
-            }}
-          >
-            {"···"}
-          </Text>
+        <Menu
+          open={props.overflowOpen()}
+          presentation="popover"
+          placement="bottom"
+          align="end"
+          onOpenChange={(e) => {
+            if (e.open !== props.overflowOpen()) {
+              props.onToggleOverflow?.();
+              if (!e.open) props.onOverflowDismiss?.();
+            }
+          }}
+          trigger={
+            <IconButton
+              accessibilityLabel={`更多操作 (${props.overflowEntries.length})，${props.overflowOpen() ? "已展开" : "已收起"}`}
+              variant={props.overflowOpen() ? "tonal" : "outlined"}
+              size={height}
+              shape="round"
+              selected={props.overflowOpen()}
+            >
+              <ChromeGlyphSlot
+                glyph="more"
+                size={16}
+                color={() =>
+                  props.overflowOpen()
+                    ? palette().onSecondaryContainer
+                    : palette().onSurfaceVariant
+                }
+                filled={props.overflowOpen}
+              />
+            </IconButton>
+          }
+        >
+          {props.overflowEntries.map((entry) => (
+            <MenuItem
+              label={entry.item.label ?? entry.item.id}
+              leadingIcon={
+                <ChromeGlyphSlot
+                  glyph={entry.item.glyph}
+                  size={16}
+                  color={() => palette().onSurfaceVariant}
+                />
+              }
+              onSelect={() => {
+                entry.item.onPress();
+                if (props.overflowOpen()) {
+                  props.onToggleOverflow?.();
+                  props.onOverflowDismiss?.();
+                }
+              }}
+            />
+          ))}
+        </Menu>
         </View>
       ) : null}
     </View>
@@ -317,91 +408,37 @@ function PtiloInlineSearchPillView(props: {
   readonly hint: string;
   readonly isDark: () => boolean;
   readonly themeMode: () => VenireThemeMode;
-  readonly height: number;
-  readonly width: number;
   readonly onPress?: () => void;
 }) {
   const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
   return (
-    <View
-      role="button"
+    <Chip
+      variant="assist"
+      label={props.hint}
       accessibilityLabel={props.hint}
+      leadingIcon={
+        <ChromeGlyphSlot
+          glyph="search"
+          size={14}
+          color={() => palette().onSurfaceVariant}
+        />
+      }
       onPress={() => props.onPress?.()}
-      class="flex-row items-center px-[10px]"
-      style={{
-        width: props.width,
-        height: props.height,
-        borderRadius: props.height / 2,
-        backgroundColor: palette().surfaceContainerHigh,
-        borderWidth: 1,
-        borderColor: palette().outlineVariant,
-        gap: 6,
-      }}
-    >
-      <Canvas
-        style={{ width: 14, height: 14 }}
-        draw={(cx, sz) => {
-          drawChromeGlyph(
-            cx,
-            "search",
-            sz.width / 2,
-            sz.height / 2,
-            14,
-            palette().onSurfaceVariant,
-            false,
-          );
-        }}
-      />
-      <Text
-        class="text-[12px]"
-        style={{ color: palette().onSurfaceVariant }}
-      >
-        {props.hint}
-      </Text>
-    </View>
+    />
   );
 }
 
 function PtiloBubbleSlotPill(props: {
   readonly text: () => string;
-  readonly isDark: () => boolean;
-  readonly themeMode: () => VenireThemeMode;
-  readonly height: number;
 }) {
-  const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
   return (
-    <View
-      class="flex-row items-center px-[8px]"
-      style={{
-        height: props.height,
-        borderRadius: props.height / 2,
-        backgroundColor: palette().secondaryContainer,
-        borderWidth: 1,
-        borderColor: palette().primary,
-        gap: 4,
-      }}
-    >
-      <Canvas
-        style={{ width: 13, height: 13 }}
-        draw={(cx, sz) => {
-          drawChromeGlyph(
-            cx,
-            "apps",
-            sz.width / 2,
-            sz.height / 2,
-            13,
-            palette().onSecondaryContainer,
-            true,
-          );
-        }}
-      />
-      <Text
-        class="text-[11px] font-bold"
-        style={{ color: palette().onSecondaryContainer }}
-      >
-        {props.text()}
-      </Text>
-    </View>
+    <Badge
+      inline={true}
+      label={props.text()}
+      accessibilityLabel={`工作区气泡 ${props.text()}`}
+      containerColor="secondaryContainer"
+      contentColor="onSecondaryContainer"
+    />
   );
 }
 
@@ -419,9 +456,14 @@ export function PtiloTopBar<T extends string = string>(
     props.bubblePlacement ? props.bubblePlacement() : "floatingAboveDock";
 
   const activeTabMode = (): VenireSegmentedDisplayMode => {
-    if (props.zoneConfig) return props.zoneConfig().tabDisplayMode;
-    if (props.tabMode) return props.tabMode();
-    return "expanded";
+    const raw = props.zoneConfig
+      ? props.zoneConfig().tabDisplayMode
+      : props.tabMode
+        ? props.tabMode()
+        : "expanded";
+    return raw === "expanded" || raw === "compact" || raw === "selectedOnly"
+      ? raw
+      : "compact";
   };
 
   const showSearchBox = () =>
@@ -446,6 +488,7 @@ export function PtiloTopBar<T extends string = string>(
   return (
     <View
       class="w-full"
+      accessibilityLabel={`${props.title()} 顶栏`}
       style={{ backgroundColor: palette().surface }}
     >
       {/* Optional 27bc6bf9c Fullscreen Workspace Segmented Island Strip */}
@@ -466,9 +509,12 @@ export function PtiloTopBar<T extends string = string>(
 
       {/* Main Row: Merged single row vs Split 2-row header */}
       {mergeRows() && !isMobile() ? (
-        <View class="w-full flex-row items-center justify-between px-[20px] pt-[12px] pb-[10px]">
+        <View
+          class="w-full flex-row items-center justify-between px-[20px] pt-[12px] pb-[10px]"
+          style={{ columnGap: 10 }}
+        >
           {/* Left: VenireEnergyOverlapBadge + Bold Page Title */}
-          <View class="flex-row items-center gap-[10px]" style={{ width: 144 }}>
+          <View class="flex-row items-center gap-[10px]" style={{ flexShrink: 0, minWidth: 120, maxWidth: 260, overflow: "hidden" }}>
             <VenireEnergyOverlapBadge
               icon={props.badgeIcon()}
               family={props.badgeFamily()}
@@ -476,52 +522,49 @@ export function PtiloTopBar<T extends string = string>(
               isDark={props.isDark}
             />
             <Text
-              class="text-[22px] font-bold"
-              style={{ color: palette().onSurface }}
+              class="text-[22px] font-bold truncate"
+              style={{ color: palette().onSurface, flexShrink: 1 }}
             >
               {props.title()}
             </Text>
           </View>
 
           {/* Center: Connected Adaptive Segmented Tabs */}
-          <VenireSegmentedBar
-            options={props.tabs}
-            selected={props.selectedTab}
-            onChanged={props.onSelectTab}
-            isDark={props.isDark}
-            themeMode={mode}
-            mode={activeTabMode}
-            height={tabHeight()}
-            spacing={2}
-            animatedIndexOverride={props.animatedTabIndexOverride}
-          />
+          <View style={{ flexShrink: 1, minWidth: 0, alignItems: "center" }}>
+            <VenireSegmentedBar
+              options={props.tabs}
+              selected={props.selectedTab}
+              onChanged={props.onSelectTab}
+              isDark={props.isDark}
+              themeMode={mode}
+              mode={activeTabMode}
+              height={tabHeight()}
+              spacing={2}
+              animatedIndexOverride={props.animatedTabIndexOverride}
+            />
+          </View>
 
-          {/* Right: Inline Search + Bubble Slot + Connected Action Group */}
-          <View class="flex-row items-center" style={{ gap: 8 }}>
+          {/* Right: Inline Search + Bubble Slot + M3E Action Group */}
+          <View class="flex-row items-center" style={{ gap: 8, flexShrink: 0 }}>
             {showSearchBox() ? (
               <PtiloInlineSearchPillView
                 hint={props.searchHint ?? "搜索"}
                 isDark={props.isDark}
                 themeMode={mode}
-                height={barHeight()}
-                width={148}
                 onPress={props.onOpenSearch}
               />
             ) : null}
             {resolved().bubbleVisible ? (
               <PtiloBubbleSlotPill
                 text={() => props.bubbleBadgeText?.() ?? "气泡"}
-                isDark={props.isDark}
-                themeMode={mode}
-                height={barHeight()}
               />
             ) : null}
             <PtiloConnectedActionGroup
               entries={resolved().visible}
-              hasOverflow={() => resolved().overflow.length > 0}
-              overflowCount={() => resolved().overflow.length}
+              overflowEntries={resolved().overflow}
               overflowOpen={overflowOpen}
               onToggleOverflow={props.onToggleOverflow}
+              onOverflowDismiss={props.onOverflowDismiss}
               isDark={props.isDark}
               themeMode={mode}
               height={barHeight()}
@@ -540,8 +583,11 @@ export function PtiloTopBar<T extends string = string>(
           }}
         >
           {/* Row 1: Brand / Title + Inline Search + Bubble + Actions */}
-          <View class="w-full flex-row items-center justify-between">
-            <View class="flex-row items-center" style={{ gap: isMobile() ? 8 : 10 }}>
+          <View class="w-full flex-row items-center justify-between" style={{ columnGap: 8 }}>
+            <View
+              class="flex-row items-center"
+              style={{ gap: isMobile() ? 8 : 10, flex: 1, minWidth: 0, overflow: "hidden" }}
+            >
               <VenireEnergyOverlapBadge
                 icon={props.badgeIcon()}
                 family={props.badgeFamily()}
@@ -549,38 +595,33 @@ export function PtiloTopBar<T extends string = string>(
                 isDark={props.isDark}
               />
               <Text
-                class={isMobile() ? "text-[17px] font-bold" : "text-[22px] font-bold"}
-                style={{ color: palette().onSurface }}
+                class={isMobile() ? "text-[17px] font-bold truncate" : "text-[22px] font-bold truncate"}
+                style={{ color: palette().onSurface, flexShrink: 1 }}
               >
                 {props.title()}
               </Text>
             </View>
 
-            <View class="flex-row items-center" style={{ gap: 6 }}>
+            <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
               {showSearchBox() ? (
                 <PtiloInlineSearchPillView
                   hint={props.searchHint ?? "搜索"}
                   isDark={props.isDark}
                   themeMode={mode}
-                  height={barHeight()}
-                  width={isMobile() ? 96 : 160}
                   onPress={props.onOpenSearch}
                 />
               ) : null}
               {resolved().bubbleVisible ? (
                 <PtiloBubbleSlotPill
                   text={() => props.bubbleBadgeText?.() ?? "气泡"}
-                  isDark={props.isDark}
-                  themeMode={mode}
-                  height={barHeight()}
                 />
               ) : null}
               <PtiloConnectedActionGroup
                 entries={resolved().visible}
-                hasOverflow={() => resolved().overflow.length > 0}
-                overflowCount={() => resolved().overflow.length}
+                overflowEntries={resolved().overflow}
                 overflowOpen={overflowOpen}
                 onToggleOverflow={props.onToggleOverflow}
+                onOverflowDismiss={props.onOverflowDismiss}
                 isDark={props.isDark}
                 themeMode={mode}
                 height={barHeight()}
@@ -590,7 +631,7 @@ export function PtiloTopBar<T extends string = string>(
           </View>
 
           {/* Row 2: Segmented Tabs */}
-          <View class="w-full flex-row items-center justify-start">
+          <View class="w-full flex-row flex-wrap items-center justify-start" style={{ minWidth: 0 }}>
             <VenireSegmentedBar
               options={props.tabs}
               selected={props.selectedTab}
@@ -606,56 +647,7 @@ export function PtiloTopBar<T extends string = string>(
         </View>
       )}
 
-      {/* Overflow Menu Strip (when expanded) */}
-      {overflowOpen() && resolved().overflow.length > 0 ? (
-        <View
-          class="flex-row flex-wrap items-center justify-end"
-          style={{
-            paddingHorizontal: isMobile() ? 14 : 20,
-            paddingBottom: 8,
-            gap: 6,
-          }}
-        >
-          {resolved().overflow.map((entry) => (
-            <View
-              role="button"
-              accessibilityLabel={entry.item.label ?? entry.item.id}
-              onPress={entry.item.onPress}
-              class="flex-row items-center px-[10px] h-[28px]"
-              style={{
-                borderRadius: 14,
-                backgroundColor: palette().surfaceContainerHigh,
-                borderWidth: 1,
-                borderColor: palette().outlineVariant,
-                gap: 4,
-              }}
-            >
-              <Canvas
-                style={{ width: 13, height: 13 }}
-                draw={(cx, sz) => {
-                  drawChromeGlyph(
-                    cx,
-                    entry.item.glyph,
-                    sz.width / 2,
-                    sz.height / 2,
-                    13,
-                    palette().onSurfaceVariant,
-                    false,
-                  );
-                }}
-              />
-              <Text
-                class="text-[11px] font-semibold"
-                style={{ color: palette().onSurface }}
-              >
-                {entry.item.label ?? entry.item.id}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {/* Bottom: Luminous EnergyUI Feathered Header Horizon (Energy mode) or subtle M3E divider */}
+      {/* Bottom: Luminous EnergyUI Feathered Header Horizon (Energy mode) or M3 Divider */}
       {isEnergy() ? (
         <VenireEnergyHeaderHorizon
           height={props.horizonHeight ?? 2.5}
@@ -663,13 +655,7 @@ export function PtiloTopBar<T extends string = string>(
           isDark={props.isDark}
         />
       ) : (
-        <View
-          class="w-full"
-          style={{
-            height: 1,
-            backgroundColor: palette().outlineVariant,
-          }}
-        />
+        <Divider orientation="horizontal" inset="fullWidth" />
       )}
     </View>
   );
