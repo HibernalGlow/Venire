@@ -1,5 +1,6 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart
 import { Each, Image, Text, View, type ImageAsset } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -90,7 +91,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
       <View class="flex-row items-center flex-1" style={{ columnGap: 8, minWidth: 0 }}>
         <If when={props.onBack}>
           <IconButton
-            accessibilityLabel="返回"
+            accessibilityLabel={tr("common.back")}
             variant="text"
             size="small"
             onPress={props.onBack}
@@ -102,7 +103,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
           class="flex-1 overflow-hidden"
           style={{ fontSize: 13, fontWeight: "bold", color: s().onSurface }}
         >
-          {props.title?.trim() || "作品详情"}
+          {props.title?.trim() || tr("detail.artwork_detail")}
         </Text>
         <If when={props.pageLabel}>
           <Text style={{ fontSize: 11, color: s().onSurfaceVariant }}>{props.pageLabel}</Text>
@@ -112,7 +113,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
       <View class="flex-row items-center" style={{ columnGap: 4 }}>
         <If when={props.onTogglePin}>
           <IconButton
-            accessibilityLabel={props.pinned ? "取消置顶" : "置顶"}
+            accessibilityLabel={props.pinned ? tr("detail.unpin") : tr("detail.pin")}
             variant={props.pinned ? "tonal" : "text"}
             size="small"
             onPress={props.onTogglePin}
@@ -126,7 +127,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
         </If>
         <If when={props.onOpenCustomize}>
           <IconButton
-            accessibilityLabel="自定义布局"
+            accessibilityLabel={tr("detail.customize_layout")}
             variant="text"
             size="small"
             onPress={props.onOpenCustomize}
@@ -136,7 +137,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
         </If>
         <If when={props.onClose}>
           <IconButton
-            accessibilityLabel="关闭详情"
+            accessibilityLabel={tr("detail.close_detail")}
             variant="text"
             size="small"
             onPress={props.onClose}
@@ -179,7 +180,7 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
         {(thumb, idx) => (
           <View
             role="button"
-            accessibilityLabel={`切换到第 ${idx + 1} 页`}
+            accessibilityLabel={tr("detail.switch_to_page_a11y", { page: idx + 1 })}
             accessibilityState={{ selected: active() === idx }}
             onPress={() => props.onSelectIndex?.(idx)}
             class="overflow-hidden items-center justify-center rounded-[10px]"
@@ -205,7 +206,7 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
 
       <View
         role="button"
-        accessibilityLabel={`共 ${total()} 页，打开网格`}
+        accessibilityLabel={tr("detail.pages_open_grid_a11y", { total: total() })}
         onPress={props.onOpenGrid}
         class="items-center justify-center rounded-full"
         style={{
@@ -234,7 +235,7 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
   const expressiveTheme = useVenireExpressiveTheme();
   const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
   const surface = () => resolveDetailBentoStyle("hero", s());
-  const artistName = () => props.artistName?.trim() || "未知画师";
+  const artistName = () => props.artistName?.trim() || tr("detail.unknown_artist");
   const initial = () =>
     (props.artistInitial?.trim()[0] ?? artistName()[0] ?? "A").toUpperCase();
 
@@ -255,14 +256,14 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
       {/* Title + Artist + Series */}
       <View class="flex-col" style={{ rowGap: 8 }}>
         <Text style={{ fontSize: 16, fontWeight: "bold", lineHeight: 22, color: s().onSurface }}>
-          {props.title?.trim() || "未命名作品"}
+          {props.title?.trim() || tr("detail.untitled_work")}
         </Text>
 
         <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
           <Button
             variant="tonal"
             size="small"
-            accessibilityLabel={`画师 ${artistName()}`}
+            accessibilityLabel={tr("detail.artist_label", { name: artistName() })}
             onPress={props.onPressArtist}
             label={artistName()}
             leadingIcon={
@@ -292,7 +293,7 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
 
           <If when={props.onOpenExternal}>
             <IconButton
-              accessibilityLabel="打开原站链接"
+              accessibilityLabel={tr("detail.open_source_link")}
               variant="tonal"
               size="small"
               onPress={props.onOpenExternal}
@@ -305,8 +306,8 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
             <Button
               variant={props.isFollowing ? "tonal" : "filled"}
               size="small"
-              accessibilityLabel={props.isFollowing ? "已关注" : "关注画师"}
-              label={props.isFollowing ? "已关注" : "关注"}
+              accessibilityLabel={props.isFollowing ? tr("detail.following") : tr("detail.follow_artist")}
+              label={props.isFollowing ? tr("detail.following") : tr("detail.follow")}
               onPress={props.onToggleFollow}
             />
           </If>
@@ -315,7 +316,7 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
             <Button
               variant="outlined"
               size="small"
-              accessibilityLabel={`系列 ${props.seriesTitle}`}
+              accessibilityLabel={tr("detail.series_label", { title: props.seriesTitle ?? "" })}
               label={props.seriesTitle ?? ""}
               leadingIcon={<DetailGlyph name="book" size={14} color={s().primary} />}
               onPress={props.onPressSeries}
@@ -328,15 +329,15 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
       <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
         <ButtonGroup variant="connected" size="small">
           <ButtonGroupItem
-            label={props.isDownloading ? "下载中" : "下载"}
-            accessibilityLabel="下载作品"
+            label={props.isDownloading ? tr("detail.downloading") : tr("detail.download")}
+            accessibilityLabel={tr("detail.download_work")}
             leadingIcon={<DetailGlyph name="download" size={14} color={s().onSurface} />}
             onPress={props.onDownload}
           />
           <ButtonGroupItem
-            label={props.isBookmarked ? "已收藏" : "收藏"}
+            label={props.isBookmarked ? tr("detail.bookmarked") : tr("detail.bookmark")}
             selected={props.isBookmarked}
-            accessibilityLabel="收藏作品"
+            accessibilityLabel={tr("detail.bookmark_work")}
             leadingIcon={
               <DetailGlyph
                 name={props.isBookmarked ? "heartFilled" : "heart"}
@@ -347,8 +348,8 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
             onPress={props.onToggleBookmark}
           />
           <ButtonGroupItem
-            label="翻译"
-            accessibilityLabel="翻译标签与简介"
+            label={tr("detail.translate")}
+            accessibilityLabel={tr("detail.translate_tags_desc_a11y")}
             leadingIcon={<DetailGlyph name="translate" size={14} color={s().onSurface} />}
             onPress={props.onTranslate}
           />
@@ -372,7 +373,7 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
             backgroundColor: s().primaryContainer,
           }}
         >
-          <Text style={{ fontSize: 12, color: s().onPrimaryContainer }}>正在下载原图...</Text>
+          <Text style={{ fontSize: 12, color: s().onPrimaryContainer }}>{tr("detail.downloading_original")}</Text>
           <Text style={{ fontSize: 12, fontWeight: "bold", color: s().onPrimaryContainer }}>
             {`${Math.round(Math.max(0, Math.min(100, (props.downloadProgress ?? 0) * 100)))}%`}
           </Text>
@@ -411,26 +412,26 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
       <ButtonGroup variant="connected" size="small">
         <If when={props.onBack}>
           <ButtonGroupItem
-            label="返回"
-            accessibilityLabel="返回"
+            label={tr("common.back")}
+            accessibilityLabel={tr("common.back")}
             onPress={props.onBack}
           />
         </If>
         <ButtonGroupItem
-          label={props.isBookmarked ? "已收藏" : "收藏"}
+          label={props.isBookmarked ? tr("detail.bookmarked") : tr("detail.bookmark")}
           selected={props.isBookmarked}
-          accessibilityLabel="收藏"
+          accessibilityLabel={tr("detail.bookmark")}
           onPress={props.onToggleBookmark}
         />
         <ButtonGroupItem
-          label="下载"
-          accessibilityLabel="下载"
+          label={tr("detail.download")}
+          accessibilityLabel={tr("detail.download")}
           onPress={props.onDownload}
         />
         <If when={props.onClose}>
           <ButtonGroupItem
-            label="关闭"
-            accessibilityLabel="关闭"
+            label={tr("common.close")}
+            accessibilityLabel={tr("common.close")}
             onPress={props.onClose}
           />
         </If>
@@ -447,8 +448,8 @@ export function Tree__PtiloDetailDragAction_build(props: PtiloDetailDragActionPr
       <Button
         variant="outlined"
         size="small"
-        accessibilityLabel={props.label ?? "拖拽导出"}
-        label={props.label ?? "拖拽"}
+        accessibilityLabel={props.label ?? tr("detail.drag_export")}
+        label={props.label ?? tr("detail.drag")}
         leadingIcon={<DetailGlyph name="maximize" size={14} color={s().onSurfaceVariant} />}
         onPress={props.onPress}
       />

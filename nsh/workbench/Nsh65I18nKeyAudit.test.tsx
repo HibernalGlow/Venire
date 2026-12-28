@@ -123,11 +123,24 @@ test("tr() falls back cleanly for en-only keys and returns <locale>.<key> for mi
       expect(tr(key)).toBe(VENIRE_I18N_DICTIONARY.en[key]);
     }
 
-    // Unregistered domain audit keys must surface deterministically as `<locale>.<key>`.
-    const pendingAuditKeys = [
+    // Wired R63 detail & sidebar keys must resolve cleanly in both locales.
+    const wiredR63Keys = [
       "detail.follow",
       "detail.following",
+      "detail.artwork_info",
+      "detail.more_by_artist",
+      "detail.related_works",
       "sidebar.rail_expanded_a11y",
+      "sidebar.rail_collapsed_a11y",
+      "sidebar.dock_customize",
+      "sidebar.manage_workspaces",
+    ];
+    for (const key of wiredR63Keys) {
+      expect(tr(key)).toBe(VENIRE_I18N_DICTIONARY["zh-CN"][key]);
+    }
+
+    // Still-unregistered domain audit keys must surface deterministically as `<locale>.<key>`.
+    const pendingAuditKeys = [
       "settings.quick_review",
       "ingest.load_more",
     ];
@@ -139,6 +152,9 @@ test("tr() falls back cleanly for en-only keys and returns <locale>.<key> for mi
     for (const [key, expected] of Object.entries(VENIRE_I18N_DICTIONARY.en)) {
       if (extractPlaceholders(expected).length > 0) continue;
       expect(tr(key)).toBe(expected);
+    }
+    for (const key of wiredR63Keys) {
+      expect(tr(key)).toBe(VENIRE_I18N_DICTIONARY.en[key]);
     }
     for (const key of pendingAuditKeys) {
       expect(tr(key)).toBe(`en.${key}`);

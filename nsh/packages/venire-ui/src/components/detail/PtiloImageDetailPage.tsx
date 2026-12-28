@@ -9,6 +9,7 @@
  */
 
 import { Scroll, signal, Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
   ButtonGroup,
@@ -76,7 +77,7 @@ import {
   type PtiloDetailToolbarActionId,
 } from "./detail_customizer_contract";
 import {
-  DETAIL_TOOLBAR_LABELS,
+  detailToolbarLabel,
   PtiloDetailInspectorPanel,
 } from "./PtiloDetailInspectorPanel";
 import {
@@ -497,14 +498,14 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         style={{ backgroundColor: scheme().surfaceContainerLow }}
       >
         <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 1, minWidth: 0 }}>
-          <IconButton accessibilityLabel="返回" variant="tonal" size="small" onPress={handleBackClose}>
+          <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="small" onPress={handleBackClose}>
             <Icon source={CHEVRON_LEFT} size={18} color="onSurface" />
           </IconButton>
           <Text
             class="text-[16px] leading-[22px] font-extrabold"
             style={{ color: scheme().onSurface, textOverflow: "ellipsis", flexShrink: 1 }}
           >
-            作品详情
+            {tr("detail.artwork_detail")}
           </Text>
         </View>
         <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
@@ -520,7 +521,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
               return (
                 <IconButton
                   testID="detail-customize-toggle"
-                  accessibilityLabel="详情页自定义"
+                  accessibilityLabel={tr("detail.customize_detail")}
                   variant={active ? "filled" : "tonal"}
                   size="small"
                   onPress={() => openInspector("customize")}
@@ -532,7 +533,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
             if (rule.id === "layout") {
               return (
                 <IconButton
-                  accessibilityLabel="切换布局"
+                  accessibilityLabel={tr("detail.toggle_layout")}
                   variant="text"
                   size="small"
                   onPress={() => {
@@ -551,7 +552,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
             }
             if (rule.id === "close") {
               return (
-                <IconButton accessibilityLabel="关闭详情" variant="text" size="small" onPress={handleBackClose}>
+                <IconButton accessibilityLabel={tr("detail.close_detail")} variant="text" size="small" onPress={handleBackClose}>
                   <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
                 </IconButton>
               );
@@ -559,7 +560,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
             const iconMap: Record<string, string> = { pin: STAR, bubble: DASHBOARD, danmaku: LIST };
             return (
               <IconButton
-                accessibilityLabel={DETAIL_TOOLBAR_LABELS[rule.id]}
+                accessibilityLabel={detailToolbarLabel(rule.id)}
                 variant="text"
                 size="small"
                 onPress={() => openInspector("comments")}
@@ -575,11 +576,11 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         <View class="p-[14px] gap-[12px]">
           {props.sessionError?.() ? (
             <Card variant="outlined" style={{ padding: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <Text accessibilityLabel={`会话加载失败：${props.sessionError?.()}`} class="text-[12px] leading-[17px]" style={{ color: scheme().error, flex: 1 }}>
-                {`会话加载失败：${props.sessionError?.()}`}
+              <Text accessibilityLabel={tr("detail.session_load_failed", { error: props.sessionError?.() ?? "" })} class="text-[12px] leading-[17px]" style={{ color: scheme().error, flex: 1 }}>
+                {tr("detail.session_load_failed", { error: props.sessionError?.() ?? "" })}
               </Text>
               {props.onRetrySession ? (
-                <Button variant="tonal" size="small" label="重试" accessibilityLabel="重试加载作品详情会话" onPress={props.onRetrySession} />
+                <Button variant="tonal" size="small" label={tr("common.retry")} accessibilityLabel={tr("detail.retry_session_a11y")} onPress={props.onRetrySession} />
               ) : null}
             </Card>
           ) : null}
@@ -587,9 +588,9 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
             <Card variant="outlined" style={{ padding: 12, gap: 10 }}>
               <View class="flex-row items-center justify-between">
                 <Text class="text-[14px] font-bold" style={{ color: scheme().onSurface }}>
-                  {mobilePanel() === "customize" ? "详情页自定义" : "完整评论"}
+                  {mobilePanel() === "customize" ? tr("detail.customize_detail") : tr("detail.full_comments")}
                 </Text>
-                <IconButton accessibilityLabel="关闭面板" variant="text" size="small" onPress={() => mobilePanel.set("none")}>
+                <IconButton accessibilityLabel={tr("detail.close_panel")} variant="text" size="small" onPress={() => mobilePanel.set("none")}>
                   <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
                 </IconButton>
               </View>
@@ -618,14 +619,14 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
             </View>
           )}
           <View class="items-center pt-[4px] pb-[72px]">
-            <VenireDetailCollapsePill label="收起详情" elevated={true} isDark={props.isDark} themeMode={mode} onPress={handleBackClose} />
+            <VenireDetailCollapsePill label={tr("detail.collapse_detail")} elevated={true} isDark={props.isDark} themeMode={mode} onPress={handleBackClose} />
           </View>
         </View>
       </Scroll>
       {!props.wideLayout ? (
         <View
           class="absolute left-[12px] bottom-[16px]"
-          accessibilityLabel={props.dialAccessibilityLabel ?? "详情页快捷操作转盘"}
+          accessibilityLabel={props.dialAccessibilityLabel ?? tr("detail.quick_dial_a11y")}
         >
           <VenireControlDial
             testID="detail-mobile-control-dial"
@@ -646,7 +647,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       <PtiloDetailSwipeContainer
         currentIndex={props.artworkIndex ? props.artworkIndex() : 0}
         itemCount={props.artworkCount ?? 1}
-        unitLabel="作品"
+        unitLabel={tr("detail.unit_work")}
         onIndexChange={props.onStepArtwork}
         onBack={handleBackClose}
       >
@@ -660,8 +661,8 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     <Scroll class="flex-1">
       <View class="flex-col gap-[10px] pb-[16px]">
         <ButtonGroup variant="connected" size="small">
-          <ButtonGroupItem label="自定义" selected={drawerPanel() === "customize"} onPress={() => drawerPanel.set("customize")} />
-          <ButtonGroupItem label={`评论 (${props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0)})`} selected={drawerPanel() === "comments"} onPress={() => drawerPanel.set("comments")} />
+          <ButtonGroupItem label={tr("detail.customize")} selected={drawerPanel() === "customize"} onPress={() => drawerPanel.set("customize")} />
+          <ButtonGroupItem label={tr("detail.comments_count", { count: props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0) })} selected={drawerPanel() === "comments"} onPress={() => drawerPanel.set("comments")} />
         </ButtonGroup>
         {drawerPanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
       </View>
@@ -705,7 +706,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         width={drawerWidth()}
         maxContainerWidth={currentConfig().sideDrawer.maxContainerWidth}
         dismissOnContentTap={currentConfig().sideDrawer.dismissOnContentTap}
-        title={drawerPanel() === "customize" ? "详情页自定义" : "完整评论"}
+        title={drawerPanel() === "customize" ? tr("detail.customize_detail") : tr("detail.full_comments")}
         subtitle={`${currentConfig().sideDrawer.variant} · ${drawerWidth()}px`}
         onDismiss={() => drawerOpen.set(false)}
         drawerContent={sidebarDrawerContent}

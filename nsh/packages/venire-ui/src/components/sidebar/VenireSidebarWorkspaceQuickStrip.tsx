@@ -5,6 +5,7 @@
  */
 
 import { Canvas, Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -99,7 +100,7 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                 />
                 <View
                   role="button"
-                  accessibilityLabel="管理工作区"
+                  accessibilityLabel={tr("sidebar.manage_workspaces")}
                   onPress={props.onManage}
                   class="w-[30px] h-[30px] rounded-full items-center justify-center"
                 >

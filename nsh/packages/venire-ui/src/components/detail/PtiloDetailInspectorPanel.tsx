@@ -9,6 +9,7 @@
  */
 
 import { Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
   ButtonGroup,
@@ -78,6 +79,52 @@ export const DETAIL_MOBILE_MODE_LABELS: Readonly<Record<PtiloDetailMobileLayoutM
   immersive: "沉浸",
 };
 
+export function detailModuleLabel(id: PtiloDetailModuleId): string {
+  const keys: Readonly<Record<PtiloDetailModuleId, string>> = {
+    tabs: "detail.panel_tabs",
+    identity: "detail.panel_identity",
+    tags: "detail.tags",
+    comments: "detail.intro_and_comments",
+    artistMore: "detail.more_by_artist",
+    related: "detail.related_works",
+    stats: "detail.artwork_info",
+  };
+  return tr(keys[id]);
+}
+
+export function detailToolbarLabel(id: PtiloDetailToolbarActionId): string {
+  const keys: Readonly<Record<PtiloDetailToolbarActionId, string>> = {
+    pin: "detail.pin",
+    bubble: "detail.bubble",
+    layout: "detail.layout",
+    danmaku: "detail.danmaku",
+    close: "common.close",
+    customize: "detail.customize",
+  };
+  return tr(keys[id]);
+}
+
+export function detailDesktopModeLabel(mode: PtiloDetailDesktopLayoutMode): string {
+  const keys: Readonly<Record<PtiloDetailDesktopLayoutMode, string>> = {
+    center: "detail.mode_center",
+    dockedLeft: "detail.mode_docked_left",
+    dockedRight: "detail.mode_docked_right",
+    floatingLeft: "detail.mode_floating_left",
+    floatingRight: "detail.mode_floating_right",
+    expanded: "detail.mode_expanded",
+  };
+  return tr(keys[mode]);
+}
+
+export function detailMobileModeLabel(mode: PtiloDetailMobileLayoutMode): string {
+  const keys: Readonly<Record<PtiloDetailMobileLayoutMode, string>> = {
+    singleColumn: "detail.layout_single_column",
+    compactSheet: "detail.layout_compact_sheet",
+    immersive: "detail.layout_immersive",
+  };
+  return tr(keys[mode]);
+}
+
 export interface PtiloDetailInspectorPanelProps {
   readonly config: () => PtiloDetailCustomizerConfig;
   readonly scheme: () => VenireDetailScheme;
@@ -105,14 +152,14 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           class="text-[12px] leading-[16px] font-bold"
           style={{ color: s().onSurface }}
         >
-          {props.wideLayout ? "桌面布局模式" : "移动布局模式"}
+          {props.wideLayout ? tr("detail.desktop_layout_mode") : tr("detail.mobile_layout_mode")}
         </Text>
         <View class="flex-row flex-wrap gap-[6px]">
           {props.wideLayout
             ? PTILO_DETAIL_DESKTOP_LAYOUT_MODES.map((m) => (
                 <Chip
                   variant="filter"
-                  label={DETAIL_DESKTOP_MODE_LABELS[m]}
+                  label={detailDesktopModeLabel(m)}
                   selected={cfg().layout.desktopMode === m}
                   onPress={() => props.onSetDesktopMode(m)}
                 />
@@ -120,7 +167,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
             : PTILO_DETAIL_MOBILE_LAYOUT_MODES.map((m) => (
                 <Chip
                   variant="filter"
-                  label={DETAIL_MOBILE_MODE_LABELS[m]}
+                  label={detailMobileModeLabel(m)}
                   selected={cfg().layout.mobileMode === m}
                   onPress={() => props.onSetMobileMode(m)}
                 />
@@ -131,7 +178,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           <View class="flex-col gap-[8px]">
             <ButtonGroup variant="connected" size="small">
               <ButtonGroupItem
-                label="桌面检视 (340)"
+                label={tr("detail.desktop_inspector_preset")}
                 selected={cfg().sideDrawer.variant === "desktopInspector"}
                 onPress={() =>
                   props.onUpdateConfig({
@@ -145,7 +192,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 }
               />
               <ButtonGroupItem
-                label="横屏分栏 (320)"
+                label={tr("detail.landscape_split_preset")}
                 selected={cfg().sideDrawer.variant === "landscapeSplit"}
                 onPress={() =>
                   props.onUpdateConfig({
@@ -167,7 +214,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                   class="text-[12px]"
                   style={{ color: s().onSurfaceVariant }}
                 >
-                  侧栏宽度
+                  {tr("detail.sidebar_width")}
                 </Text>
                 <Text
                   class="text-[12px] font-bold"
@@ -183,7 +230,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 step={10}
                 ticks={true}
                 valueIndicator={true}
-                accessibilityLabel="侧栏宽度"
+                accessibilityLabel={tr("detail.sidebar_width")}
                 onChange={(event) => {
                   const nextW =
                     typeof event.value === "number"
@@ -207,7 +254,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 class="text-[12px]"
                 style={{ color: s().onSurfaceVariant }}
               >
-                点击主区收起侧栏
+                {tr("detail.tap_main_collapse_sidebar")}
               </Text>
               <Switch
                 checked={cfg().sideDrawer.dismissOnContentTap}
@@ -232,7 +279,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           class="text-[12px] leading-[16px] font-bold"
           style={{ color: s().onSurface }}
         >
-          工具栏排序与显隐
+          {tr("detail.toolbar_order_visibility")}
         </Text>
         {cfg().globalZone.toolbarActions.map((rule, idx) => (
           <View class="flex-row items-center justify-between gap-[4px]">
@@ -242,10 +289,10 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 color: rule.visible ? s().onSurface : s().onSurfaceVariant,
               }}
             >
-              {`${idx + 1}. ${DETAIL_TOOLBAR_LABELS[rule.id]}${rule.visible ? "" : "（隐藏）"}`}
+              {`${idx + 1}. ${detailToolbarLabel(rule.id)}${rule.visible ? "" : tr("detail.panel_hidden_suffix")}`}
             </Text>
             <IconButton
-              accessibilityLabel={`上移工具 ${DETAIL_TOOLBAR_LABELS[rule.id]}`}
+              accessibilityLabel={tr("detail.move_tool_up", { label: detailToolbarLabel(rule.id) })}
               variant="text"
               size="small"
               disabled={idx === 0}
@@ -254,7 +301,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
               <Icon source={ARROW_UPWARD} size={14} color="onSurfaceVariant" />
             </IconButton>
             <IconButton
-              accessibilityLabel={`下移工具 ${DETAIL_TOOLBAR_LABELS[rule.id]}`}
+              accessibilityLabel={tr("detail.move_tool_down", { label: detailToolbarLabel(rule.id) })}
               variant="text"
               size="small"
               disabled={idx === cfg().globalZone.toolbarActions.length - 1}
@@ -263,7 +310,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
               <Icon source={ARROW_DOWNWARD} size={14} color="onSurfaceVariant" />
             </IconButton>
             <IconButton
-              accessibilityLabel={`切换工具 ${DETAIL_TOOLBAR_LABELS[rule.id]}`}
+              accessibilityLabel={tr("detail.toggle_tool", { label: detailToolbarLabel(rule.id) })}
               variant={rule.visible ? "text" : "tonal"}
               size="small"
               onPress={() => props.onToggleToolbarAction(rule.id)}
@@ -284,7 +331,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           class="text-[12px] leading-[16px] font-bold"
           style={{ color: s().onSurface }}
         >
-          模块排序与显隐
+          {tr("detail.module_order_visibility")}
         </Text>
         {cfg().globalZone.moduleOrder.map((id, idx) => {
           const hidden = cfg().globalZone.hiddenModules.includes(id);
@@ -296,10 +343,10 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                   color: hidden ? s().onSurfaceVariant : s().onSurface,
                 }}
               >
-                {`${idx + 1}. ${DETAIL_MODULE_LABELS[id]}${hidden ? "（隐藏）" : ""}`}
+                {`${idx + 1}. ${detailModuleLabel(id)}${hidden ? tr("detail.panel_hidden_suffix") : ""}`}
               </Text>
               <IconButton
-                accessibilityLabel={`上移 ${DETAIL_MODULE_LABELS[id]}`}
+                accessibilityLabel={tr("detail.move_module_up", { label: detailModuleLabel(id) })}
                 variant="text"
                 size="small"
                 disabled={idx === 0}
@@ -308,7 +355,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 <Icon source={ARROW_UPWARD} size={14} color="onSurfaceVariant" />
               </IconButton>
               <IconButton
-                accessibilityLabel={`下移 ${DETAIL_MODULE_LABELS[id]}`}
+                accessibilityLabel={tr("detail.move_module_down", { label: detailModuleLabel(id) })}
                 variant="text"
                 size="small"
                 disabled={idx === cfg().globalZone.moduleOrder.length - 1}
@@ -317,7 +364,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 <Icon source={ARROW_DOWNWARD} size={14} color="onSurfaceVariant" />
               </IconButton>
               <IconButton
-                accessibilityLabel={`切换显示 ${DETAIL_MODULE_LABELS[id]}`}
+                accessibilityLabel={tr("detail.toggle_module", { label: detailModuleLabel(id) })}
                 variant={hidden ? "tonal" : "text"}
                 size="small"
                 onPress={() => props.onToggleModuleHidden(id)}
@@ -338,7 +385,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         <PtiloDetailModuleOrderCustomizer
           modules={cfg().globalZone.moduleOrder.map((id) => ({
             id,
-            label: DETAIL_MODULE_LABELS[id],
+            label: detailModuleLabel(id),
             visible: !cfg().globalZone.hiddenModules.includes(id),
           }))}
           onChange={(next, serialized) => {
@@ -373,7 +420,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         <Button
           variant="outlined"
           size="small"
-          label="重置默认"
+          label={tr("detail.reset_default")}
           leadingIcon={<Icon source={RESTART_ALT} size={14} color="onSurfaceVariant" />}
           onPress={() => props.onUpdateConfig(PTILO_DETAIL_CUSTOMIZER_DEFAULTS)}
         />

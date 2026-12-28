@@ -5,6 +5,7 @@
  */
 
 import { Scroll, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -78,7 +79,11 @@ export function VenireSidebar(props: {
   return (
     <View
       testID="venire-sidebar"
-      accessibilityLabel={effectiveProgress() >= 0.5 ? "侧边导航栏（已展开）" : "侧边导航栏（已收起）"}
+      accessibilityLabel={
+        effectiveProgress() >= 0.5
+          ? tr("sidebar.rail_expanded_a11y")
+          : tr("sidebar.rail_collapsed_a11y")
+      }
       class="h-full border-r overflow-hidden"
       style={{
         width: paneWidth(),
@@ -152,7 +157,7 @@ export function VenireSidebar(props: {
       {/* Customize Row */}
       <VenireSidebarFooterRow
         glyph="sliders"
-        label="Dock 与导航定制"
+        label={tr("sidebar.dock_customize")}
         progress={effectiveProgress}
         isDark={props.isDark}
         themeMode={mode}
@@ -166,11 +171,15 @@ export function VenireSidebar(props: {
       {/* Collapse/Expand Toggle Row */}
       <View
         testID="sidebar-toggle-expand"
-        accessibilityLabel={effectiveProgress() >= 0.5 ? "收起侧边导航栏" : "展开侧边导航栏"}
+        accessibilityLabel={
+          effectiveProgress() >= 0.5
+            ? tr("sidebar.collapse_rail")
+            : tr("sidebar.expand_rail")
+        }
       >
         <VenireSidebarFooterRow
           glyph="sidebar"
-          label={effectiveProgress() >= 0.5 ? "收起" : "展开"}
+          label={effectiveProgress() >= 0.5 ? tr("common.collapse") : tr("common.expand")}
           progress={effectiveProgress}
           isDark={props.isDark}
           themeMode={mode}

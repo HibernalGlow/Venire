@@ -3,6 +3,7 @@
 // ([V28-NSH53-COMMENTS-SWIPE-R47]).
 
 import { Scroll, signal, Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
   Card,
@@ -92,9 +93,9 @@ export function buildLocalCommentEntry(
   return {
     id: `local_${nowMs}`,
     userId: 0,
-    userName: "我",
+    userName: tr("detail.comment_me"),
     content: trimmed,
-    createdAtLabel: "刚刚",
+    createdAtLabel: tr("detail.comment_just_now"),
     likeCount: 0,
     liked: false,
     replyCount: 0,
@@ -180,9 +181,9 @@ export function resolveSwipeDeltaOutcome(input: SwipeDeltaInput): SwipeDeltaOutc
       dampedOffset: Math.round(dx * resistance),
       hitBoundary: dx !== 0,
       boundaryMessage: hitStart
-        ? "已经是第一项"
+        ? tr("detail.swipe_first_item")
         : hitEnd
-          ? "已经是最后一项"
+          ? tr("detail.swipe_last_item")
           : null,
     };
   }
@@ -197,7 +198,7 @@ export function resolveSwipeDeltaOutcome(input: SwipeDeltaInput): SwipeDeltaOutc
         nextIndex: 0,
         dampedOffset: Math.round(dx * resistance),
         hitBoundary: true,
-        boundaryMessage: "已经是第一项",
+        boundaryMessage: tr("detail.swipe_first_item"),
       };
     }
     return {
@@ -216,7 +217,7 @@ export function resolveSwipeDeltaOutcome(input: SwipeDeltaInput): SwipeDeltaOutc
         nextIndex: total - 1,
         dampedOffset: Math.round(dx * resistance),
         hitBoundary: true,
-        boundaryMessage: "已经是最后一项",
+        boundaryMessage: tr("detail.swipe_last_item"),
       };
     }
     return {
@@ -250,13 +251,13 @@ export function resolveKeyboardNavKey(
   }
   if (key === "ArrowLeft") {
     if (total === 0 || idx <= 0) {
-      return { action: "boundary", nextIndex: idx, boundaryMessage: "已经是第一项" };
+      return { action: "boundary", nextIndex: idx, boundaryMessage: tr("detail.swipe_first_item") };
     }
     return { action: "prev", nextIndex: idx - 1, boundaryMessage: null };
   }
   if (key === "ArrowRight") {
     if (total === 0 || idx >= total - 1) {
-      return { action: "boundary", nextIndex: idx, boundaryMessage: "已经是最后一项" };
+      return { action: "boundary", nextIndex: idx, boundaryMessage: tr("detail.swipe_last_item") };
     }
     return { action: "next", nextIndex: idx + 1, boundaryMessage: null };
   }
@@ -351,7 +352,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
     const expanded = () => expandedIds().includes(cm.id);
     const replyCount = cm.replyCount ?? cm.replies?.length ?? 0;
     const canOpenUser = Boolean(props.onOpenUser && cm.userId > 0);
-    const displayName = cm.userName.trim() || `用户 #${cm.userId}`;
+    const displayName = cm.userName.trim() || tr("detail.comment_user_fallback", { id: cm.userId });
 
     return (
       <Card
@@ -396,8 +397,8 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               <IconButton
                 testID={`ptilo-comment-like-${cm.id}`}
                 size="small"
-                accessibilityLabel={liked() ? "取消点赞" : "点赞"}
-                tooltip={liked() ? "取消点赞" : "点赞"}
+                accessibilityLabel={liked() ? tr("detail.comment_unlike") : tr("detail.comment_like")}
+                tooltip={liked() ? tr("detail.comment_unlike") : tr("detail.comment_like")}
                 onPress={() => handleToggleLike(cm.id, cm.liked)}
               >
                 <Icon
@@ -429,7 +430,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               <View class="flex-row items-center">
                 <Chip
                   variant="assist"
-                  label={expanded() ? "收起回复" : `展开 ${replyCount} 条回复`}
+                  label={expanded() ? tr("detail.replies_collapse") : tr("detail.replies_expand", { count: replyCount })}
                   onPress={() => handleToggleExpand(cm.id)}
                 />
               </View>
@@ -485,9 +486,9 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
           <Text
             class="text-[16px] font-bold"
             style={{ color: theme().colors.onSurface }}
-            accessibilityLabel={`全部评论 共 ${totalCount()} 条`}
+            accessibilityLabel={tr("detail.all_comments_a11y", { count: totalCount() })}
           >
-            {`全部评论 (${totalCount()})`}
+            {tr("detail.all_comments", { count: totalCount() })}
           </Text>
         </View>
         <Divider />
@@ -498,7 +499,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
             <View class="w-full items-center justify-center p-[28px] gap-[8px]">
               <LoadingIndicator size={36} />
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                正在加载评论…
+                {tr("detail.loading_comments")}
               </Text>
             </View>
           ) : props.errorMessage && props.errorMessage.trim().length > 0 ? (
@@ -512,7 +513,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                     testID="ptilo-comments-retry-btn"
                     variant="tonal"
                     size="small"
-                    label="重试加载"
+                    label={tr("detail.retry_load")}
                     onPress={props.onRetry}
                   />
                 ) : null}
@@ -521,7 +522,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
           ) : totalCount() === 0 ? (
             <View class="w-full items-center justify-center p-[28px]">
               <Text class="text-[13px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                还没有评论，来写下第一条吧
+                {tr("detail.comments_empty_prompt")}
               </Text>
             </View>
           ) : (
@@ -535,7 +536,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                     variant="tonal"
                     size="small"
                     disabled={Boolean(props.isLoadingMore)}
-                    label={props.isLoadingMore ? "加载中…" : "加载更多评论"}
+                    label={props.isLoadingMore ? tr("common.loading") : tr("detail.load_more_comments")}
                     onPress={props.onLoadMore}
                   />
                 </View>
@@ -554,7 +555,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               testID="ptilo_comments_bottom_back"
               variant="tonal"
               size="small"
-              label="返回"
+              label={tr("common.back")}
               leadingIcon={<Icon source={ARROW_BACK} size={16} color="onSecondaryContainer" />}
               onPress={props.onBack}
             />
@@ -562,7 +563,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
           <View style={{ flex: 1, minWidth: 0 }}>
             <TextField
               value={draft()}
-              placeholder="写下你的评论…"
+              placeholder={tr("detail.comment_placeholder")}
               onChange={(e) => draft.set(e.value)}
             />
           </View>
@@ -571,7 +572,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
             variant="filled"
             size="small"
             disabled={Boolean(props.isSending) || draft().trim().length === 0}
-            label={props.isSending ? "发送中" : "发送"}
+            label={props.isSending ? tr("common.sending") : tr("common.send")}
             leadingIcon={<Icon source={SEND} size={15} color="onPrimary" />}
             onPress={handleSend}
           />
@@ -607,7 +608,7 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
   const boundaryHint = signal<string>("");
   const lastOffset = signal<number>(0);
 
-  const unit = () => props.unitLabel ?? "项";
+  const unit = () => props.unitLabel ?? tr("detail.unit_item");
 
   const applyOutcome = (outcome: SwipeDeltaOutcome) => {
     lastOffset.set(outcome.dampedOffset);
@@ -635,7 +636,7 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
   return (
     <View
       testID="ptilo-detail-swipe-container"
-      accessibilityLabel={`左右滑动切换容器 第 ${props.currentIndex + 1} / ${Math.max(1, props.itemCount)} ${unit()}`}
+      accessibilityLabel={tr("detail.swipe_container_a11y", { current: props.currentIndex + 1, total: Math.max(1, props.itemCount), unit: unit() })}
       class="w-full h-full flex-col gap-[8px]"
       style={{ backgroundColor: theme().colors.surface }}
     >
@@ -663,8 +664,8 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
         <IconButton
           testID="swipe-nav-prev-btn"
           size="small"
-          accessibilityLabel={`上一${unit()}`}
-          tooltip={`上一${unit()}`}
+          accessibilityLabel={tr("detail.swipe_prev", { unit: unit() })}
+          tooltip={tr("detail.swipe_prev", { unit: unit() })}
           onPress={() => handleStep(-1)}
         >
           <Icon source={CHEVRON_LEFT} size={20} color="onSurface" />
@@ -675,8 +676,8 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
         <IconButton
           testID="swipe-nav-next-btn"
           size="small"
-          accessibilityLabel={`下一${unit()}`}
-          tooltip={`下一${unit()}`}
+          accessibilityLabel={tr("detail.swipe_next", { unit: unit() })}
+          tooltip={tr("detail.swipe_next", { unit: unit() })}
           onPress={() => handleStep(1)}
         >
           <Icon source={CHEVRON_RIGHT} size={20} color="onSurface" />

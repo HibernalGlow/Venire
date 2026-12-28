@@ -1,6 +1,7 @@
 // vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_sections.dart
 // vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
 import { Text, View, signal } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
@@ -318,8 +319,8 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
     const names = selectedNames();
     if (names.length === 0) return;
     const text = names.join("\n");
-    localCopiedTag.set(`已复制 ${names.length} 个标签`);
-    localFeedback.set(`已复制 ${names.length} 个`);
+    localCopiedTag.set(tr("detail.tags_copied_count", { count: names.length }));
+    localFeedback.set(tr("detail.batch_copied_count", { count: names.length }));
     props.onBatchCopy?.(text);
     props.onCopyTag?.(text);
   };
@@ -333,14 +334,14 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
   const handleBatchFavorite = () => {
     const names = selectedNames();
     if (names.length === 0) return;
-    localFeedback.set(`已收藏 ${names.length} 个`);
+    localFeedback.set(tr("detail.batch_favorited_count", { count: names.length }));
     props.onBatchFavorite?.(names);
   };
 
   const handleBatchMute = () => {
     const names = selectedNames();
     if (names.length === 0) return;
-    localFeedback.set(`已屏蔽 ${names.length} 个`);
+    localFeedback.set(tr("detail.batch_muted_count", { count: names.length }));
     props.onBatchMute?.(names);
   };
 
@@ -424,7 +425,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
         >
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
             <Text style={{ fontSize: 15, fontWeight: "700", color: c().onSurface }}>
-              {props.title ?? "作品标签"}
+              {props.title ?? tr("detail.artwork_tags")}
             </Text>
             <Badge
               inline
@@ -446,21 +447,21 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
               testID="detail-tags-lang-toggle"
               variant="tonal"
               size="small"
-              label={displayMode() === "translated" ? "译名" : "原语"}
+              label={displayMode() === "translated" ? tr("detail.tag_mode_translated") : tr("detail.tag_mode_original")}
               onPress={handleToggleDisplayMode}
             />
             <Button
               testID="detail-tags-group-toggle"
               variant={grouped() ? "filled" : "outlined"}
               size="small"
-              label={grouped() ? "按分类" : "平铺"}
+              label={grouped() ? tr("detail.tag_view_grouped") : tr("detail.tag_view_flat")}
               onPress={() => localGrouped.set(!grouped())}
             />
             <Button
               testID="detail-tags-collapse-toggle"
               variant="text"
               size="small"
-              label={localCardCollapsed() ? "展开" : "收起"}
+              label={localCardCollapsed() ? tr("common.expand") : tr("common.collapse")}
               onPress={() => localCardCollapsed.set(!localCardCollapsed())}
             />
           </View>
@@ -495,12 +496,12 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
                 color: c().onSecondaryContainer,
               }}
             >
-              {copiedHint()!.startsWith("已复制")
+              {copiedHint()!.startsWith(tr("detail.tag_copied_prefix")) || copiedHint()!.startsWith("Copied")
                 ? copiedHint()!
-                : `已复制「${copiedHint()}」`}
+                : tr("detail.tag_copied_toast", { tag: copiedHint()! })}
             </Text>
             <IconButton
-              accessibilityLabel="关闭提示"
+              accessibilityLabel={tr("detail.dismiss_hint")}
               onPress={() => localCopiedTag.set(null)}
             >
               <VenireGlyph
@@ -551,7 +552,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
                           color: c().primary,
                         }}
                       >
-                        {sec.label}
+                        {tr(`detail.tag_group_${sec.category}`)}
                       </Text>
                       <Text
                         style={{
@@ -610,14 +611,14 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
             >
               <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
                 {localFeedback()
-                  ? `已选 ${selectedCount()} 个标签 · ${localFeedback()}`
-                  : `已选 ${selectedCount()} 个标签`}
+                  ? tr("detail.tags_selected_with_feedback", { count: selectedCount(), feedback: localFeedback()! })
+                  : tr("detail.tags_selected_count", { count: selectedCount() })}
               </Text>
               <Button
                 testID="detail-tags-clear-btn"
                 variant="text"
                 size="small"
-                label="清空"
+                label={tr("common.clear")}
                 onPress={handleClear}
               />
             </View>
@@ -625,25 +626,25 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
               <Button
                 variant="filled"
                 size="small"
-                label="合并搜索"
+                label={tr("detail.batch_merge_search")}
                 onPress={handleBatchSearch}
               />
               <Button
                 variant="tonal"
                 size="small"
-                label="批量收藏"
+                label={tr("detail.batch_favorite")}
                 onPress={handleBatchFavorite}
               />
               <Button
                 variant="outlined"
                 size="small"
-                label="批量屏蔽"
+                label={tr("detail.batch_mute")}
                 onPress={handleBatchMute}
               />
               <Button
                 variant="text"
                 size="small"
-                label="批量复制"
+                label={tr("detail.batch_copy")}
                 onPress={handleBatchCopy}
               />
             </View>
