@@ -9,7 +9,13 @@ import {
   moveDialRadialSlot,
   moveDialSlotMemory,
   parseQuickReviewControlConfig,
+  QUICK_REVIEW_BAR_DISPLAY_MODES,
+  QUICK_REVIEW_CONTROL_CONFIG_KEYS,
+  QUICK_REVIEW_CONTROL_CONFIG_LEGACY_KEYS,
+  QUICK_REVIEW_DIAL_ACTIONS,
+  QUICK_REVIEW_LEGACY_PREFS_KEYS,
   QUICK_REVIEW_MAX_RADIAL_SLOTS,
+  QUICK_REVIEW_PLACEMENT_OPTIONS,
   QUICK_REVIEW_SENSITIVITY_PRESETS,
   QUICK_REVIEW_STORAGE_KEYS,
   removeDialRadialSlot,
@@ -303,4 +309,68 @@ test("~/.freya/ exact key schema & malformed JSON fallback", () => {
   expect(parseQuickReviewControlConfig("{bad json")).toEqual(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG);
   expect(parseQuickReviewControlConfig("[]")).toEqual(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG);
   expect(parseQuickReviewControlConfig("")).toEqual(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG);
+});
+
+test("vendor/ptilo & venire_control_dial exact key/enum parity & precedence", () => {
+  expect([...QUICK_REVIEW_CONTROL_CONFIG_KEYS]).toEqual([
+    "placement",
+    "tap",
+    "radialActions",
+    "radius",
+    "buttonSize",
+    "longPressDelayMs",
+    "hapticsEnabled",
+    "barDisplayMode",
+  ]);
+  expect([...QUICK_REVIEW_CONTROL_CONFIG_LEGACY_KEYS]).toEqual([
+    "horizontal",
+    "diagonal",
+    "up",
+    "extra",
+  ]);
+  expect(QUICK_REVIEW_LEGACY_PREFS_KEYS).toEqual({
+    controlConfig: "ptilo.quick_review.control_config.v1",
+    autoAdvance: "ptilo.quick_review.auto_advance.v1",
+    autoEnterReview: "ptilo.quick_review.auto_enter_review.v1",
+    feedLayout: "ptilo.quick_review.feed_layout.v1",
+  });
+  expect(QUICK_REVIEW_DIAL_ACTIONS.map((a) => a.storageKey)).toEqual([
+    "complete_batch",
+    "next_batch",
+    "previous_batch",
+    "open_bubbles",
+    "end_batch",
+    "toggle_layout",
+    "open_settings",
+    "open_emoji_reaction",
+    "none",
+  ]);
+  expect(QUICK_REVIEW_PLACEMENT_OPTIONS.map((p) => p.id)).toEqual([
+    "auto",
+    "dial_bottom_right",
+    "dial_bottom_left",
+    "bar_bottom_center",
+    "bar_bottom_left",
+    "bar_bottom_right",
+  ]);
+  expect(QUICK_REVIEW_BAR_DISPLAY_MODES.map((m) => m.id)).toEqual([
+    "expanded",
+    "iconOnly",
+    "selectedLabel",
+  ]);
+
+  // Dart .toInt() truncates toward zero
+  expect(parseQuickReviewControlConfig({ longPressDelayMs: 140.9 }).longPressDelayMs).toBe(140);
+  // `extra` takes precedence over deprecated `longPress`
+  expect(
+    parseQuickReviewControlConfig({ extra: "open_settings", longPress: "toggle_layout" })
+      .extraAction,
+  ).toBe("open_settings");
+  // `radialActions` takes precedence over legacy 4-slot keys
+  const mixed = parseQuickReviewControlConfig({
+    radialActions: ["end_batch", "open_bubbles"],
+    horizontal: "next_batch",
+  });
+  expect(mixed.radialActions).toEqual(["end_batch", "open_bubbles"]);
+  expect(mixed.horizontalAction).toBe("end_batch");
 });

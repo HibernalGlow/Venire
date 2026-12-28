@@ -15,6 +15,34 @@ export const QUICK_REVIEW_STORAGE_KEYS = {
   autoEnterReview: "quickReview.autoEnterReview",
 } as const;
 
+/** Legacy SharedPreferences fallback keys (`ptilo_quick_review_control_dial.dart:192-195`). */
+export const QUICK_REVIEW_LEGACY_PREFS_KEYS = {
+  controlConfig: "ptilo.quick_review.control_config.v1",
+  autoAdvance: "ptilo.quick_review.auto_advance.v1",
+  autoEnterReview: "ptilo.quick_review.auto_enter_review.v1",
+  feedLayout: "ptilo.quick_review.feed_layout.v1",
+} as const;
+
+/** Canonical JSON field names in `quickReview.controlConfig` (`VenireControlDialBindings.toJson`). */
+export const QUICK_REVIEW_CONTROL_CONFIG_KEYS = [
+  "placement",
+  "tap",
+  "radialActions",
+  "radius",
+  "buttonSize",
+  "longPressDelayMs",
+  "hapticsEnabled",
+  "barDisplayMode",
+] as const;
+
+/** Legacy 4-slot JSON field names (`PtiloQuickReviewControlConfig.toJson` / `fromJson`). */
+export const QUICK_REVIEW_CONTROL_CONFIG_LEGACY_KEYS = [
+  "horizontal",
+  "diagonal",
+  "up",
+  "extra",
+] as const;
+
 export const QUICK_REVIEW_MIN_RADIAL_SLOTS = 1;
 export const QUICK_REVIEW_MAX_RADIAL_SLOTS = 8;
 
@@ -304,7 +332,7 @@ export function parseQuickReviewControlConfig(
       tapAction,
       radius: clampNum(map.radius, d.radius, 72.0, 128.0),
       buttonSize: clampNum(map.buttonSize, d.buttonSize, 42.0, 64.0),
-      longPressDelayMs: Math.round(clampNum(map.longPressDelayMs, d.longPressDelayMs, 60, 400)),
+      longPressDelayMs: Math.trunc(clampNum(map.longPressDelayMs, d.longPressDelayMs, 60, 400)),
       hapticsEnabled:
         typeof map.hapticsEnabled === "boolean" ? map.hapticsEnabled : d.hapticsEnabled,
       barDisplayMode: normalizeBarDisplayMode(map.barDisplayMode, d.barDisplayMode),
