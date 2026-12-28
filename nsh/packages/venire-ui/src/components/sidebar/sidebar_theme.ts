@@ -144,22 +144,31 @@ export function resolveSidebarPalette(
   }
 
   const e = VENIRE_ENERGY_SURFACES[mode];
-  const mutedInk = rgbaColor(e.neutralInk, isDark ? 0.62 : 0.64);
+  const matchEnergy = expressive.isDark === isDark && expressive.isEnergy;
+  const ec = matchEnergy ? expressive.colors : null;
+  const onSurface = ec ? ec.onSurface : e.neutralInk;
+  const surfaceLow = ec ? ec.surfaceContainerLow : e.surfaceLow;
+  const surfaceContainer = ec ? ec.surfaceContainer : e.surfaceContainer;
+  const surfaceHigh = ec ? ec.surfaceContainerHigh : e.surfaceHigh;
+  const surfaceHighest = ec ? ec.surfaceContainerHighest : e.neutralTonal;
+  const border = ec ? ec.outlineVariant : e.outlineHairline;
+  const canvas = ec ? ec.surface : e.canvas;
+  const mutedInk = rgbaColor(onSurface, isDark ? 0.62 : 0.64);
   return {
-    paneBg: e.surfaceLow,
-    paneBorder: e.outlineHairline,
-    headerFillExpanded: e.surfaceContainer,
-    surfaceContainer: e.surfaceContainer,
-    surfaceHigh: e.surfaceHigh,
-    surfaceHighest: e.neutralTonal,
-    border: e.outlineHairline,
-    borderRgbTuple: parseColorRgb(e.outlineHairline),
-    onSurface: e.neutralInk,
+    paneBg: surfaceLow,
+    paneBorder: border,
+    headerFillExpanded: surfaceContainer,
+    surfaceContainer,
+    surfaceHigh,
+    surfaceHighest,
+    border,
+    borderRgbTuple: parseColorRgb(border),
+    onSurface,
     onSurfaceVariant: mutedInk,
     primary: VENIRE_ENERGY_HUE_PAIRS.blue.core,
-    onPrimary: e.canvas,
-    secondaryContainer: e.surfaceHigh,
-    onSecondaryContainer: e.neutralInk,
-    unfoldBg: rgbaColor(e.canvas, isDark ? 0.4 : 0.65),
+    onPrimary: canvas,
+    secondaryContainer: surfaceHigh,
+    onSecondaryContainer: onSurface,
+    unfoldBg: rgbaColor(canvas, isDark ? 0.4 : 0.65),
   };
 }
