@@ -59,7 +59,7 @@ export function VenireDetailThumbnailDockPill(
             style={{
               width: 36,
               height: 36,
-              backgroundColor: tint,
+              backgroundColor: tint(),
               borderRadius: active() ? 11 : 18,
               borderWidth: active() ? 2.2 : 0,
               borderColor: active() ? scheme().primary : "transparent",
