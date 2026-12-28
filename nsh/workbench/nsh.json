@@ -13,6 +13,12 @@
     "venire-skwir-native": {
       "path": "ext/venire-skwir-native"
     },
+    "venire-novel-nshm": {
+      "path": "ext/venire-novel-nshm"
+    },
+    "venire-state-nshm": {
+      "path": "ext/venire-state-nshm"
+    },
     "nsh-m3": "0.3.3"
   }
 }
