@@ -1,6 +1,8 @@
-// Standalone adapter for Telegram feed message card row (`telegram_thread.dart:908-996`).
+// Adapter for Telegram feed message card row (`telegram_thread.dart:908-996`).
+// Reuses `nsh-m3@0.3.3` `Avatar`, `Button`, `Card`, `Chip`, `LoadingIndicator`.
 import { Text, View } from "nsh";
-import { formatTelegramMessageTime } from "./telegram_formatters";
+import { Avatar, Button, Card, Chip, LoadingIndicator } from "nsh-m3";
+import { formatTelegramMessageTime, truncateTelegramText } from "./telegram_formatters";
 import { TelegramMediaGroupBadge } from "./TelegramMediaGroupBadge";
 import type { TelegramUiScheme } from "./telegram_tokens";
 
@@ -18,6 +20,7 @@ export interface TelegramFeedMessageItem {
 export function TelegramFeedMessageRow(props: {
   readonly item: TelegramFeedMessageItem;
   readonly scheme: () => TelegramUiScheme;
+  readonly maxTextChars?: number;
   readonly onOpenWork?: (item: TelegramFeedMessageItem) => void;
   readonly onSearchTag?: (tag: string) => void;
 }) {
@@ -26,96 +29,71 @@ export function TelegramFeedMessageRow(props: {
     return s.length > 0 ? s : props.item.chatTitle;
   };
   const timeLabel = () => formatTelegramMessageTime(props.item.sentAtMs);
+  const bodyText = () =>
+    truncateTelegramText(props.item.text, props.maxTextChars ?? 160);
 
   return (
-    <View
+    <Card
       testID={`telegram-feed-card-${props.item.id}`}
-      style={{
-        width: "100%",
-        borderRadius: 16,
-        backgroundColor: props.scheme().surfaceLow,
-        padding: 12,
-        flexDirection: "column",
-        rowGap: 8,
-      }}
+      variant="filled"
+      radius={16}
+      containerColor="surfaceContainerLow"
+      accessibilityLabel={`${sender()} 的消息，${timeLabel()}`}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
-        <View
-          style={{
-            width: 34,
-            height: 34,
-            borderRadius: 17,
-            backgroundColor: props.scheme().secondaryContainer,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 13,
-              fontWeight: "700",
-              color: props.scheme().onSecondaryContainer,
-            }}
-          >
-            {sender().slice(0, 1).toUpperCase() || "?"}
-          </Text>
+      <View style={{ padding: 12, flexDirection: "column", rowGap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
+          <Avatar
+            name={sender()}
+            size={34}
+            tone="secondary"
+            accessibilityLabel={`${sender()} 头像`}
+          />
+          <View style={{ flex: 1, flexDirection: "column", rowGap: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: props.scheme().onSurface }}>
+              {truncateTelegramText(sender(), 32)}
+            </Text>
+            <Text style={{ fontSize: 11, color: props.scheme().onSurfaceVariant }}>
+              {timeLabel()}
+            </Text>
+          </View>
+          <If when={(props.item.forwardedFromName ?? "").length > 0}>
+            <Text style={{ fontSize: 11, fontWeight: "600", color: props.scheme().primary }}>
+              {`转发自 ${truncateTelegramText(props.item.forwardedFromName, 20)}`}
+            </Text>
+          </If>
+          <If when={(props.item.mediaCount ?? 0) > 1}>
+            <TelegramMediaGroupBadge count={props.item.mediaCount ?? 0} />
+          </If>
+          <Button
+            testID={`telegram-feed-detail-${props.item.id}`}
+            variant="tonal"
+            size="extraSmall"
+            label="详情"
+            accessibilityLabel={`查看 ${sender()} 的消息详情`}
+            onPress={() => props.onOpenWork?.(props.item)}
+          />
         </View>
-        <View style={{ flex: 1, flexDirection: "column", rowGap: 1 }}>
-          <Text style={{ fontSize: 13, fontWeight: "700", color: props.scheme().onSurface }}>
-            {sender()}
-          </Text>
-          <Text style={{ fontSize: 11, color: props.scheme().onSurfaceVariant }}>
-            {timeLabel()}
-          </Text>
-        </View>
-        <If when={(props.item.forwardedFromName ?? "").length > 0}>
-          <Text style={{ fontSize: 11, fontWeight: "600", color: props.scheme().primary }}>
-            {`转发自 ${props.item.forwardedFromName}`}
+        <If when={bodyText().length > 0}>
+          <Text style={{ fontSize: 12.5, color: props.scheme().onSurface }}>
+            {bodyText()}
           </Text>
         </If>
-        <If when={(props.item.mediaCount ?? 0) > 1}>
-          <TelegramMediaGroupBadge count={props.item.mediaCount ?? 0} />
+        <If when={(props.item.tags?.length ?? 0) > 0}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
+            <Each of={props.item.tags ?? []} key={(t) => t}>
+              {(tag) => (
+                <Chip
+                  variant="assist"
+                  label={`#${tag()}`}
+                  accessibilityLabel={`按标签 ${tag()} 搜索`}
+                  onPress={() => props.onSearchTag?.(tag())}
+                />
+              )}
+            </Each>
+          </View>
         </If>
-        <View
-          role="button"
-          accessibilityLabel="作品详情"
-          onPress={() => props.onOpenWork?.(props.item)}
-          style={{
-            paddingHorizontal: 8,
-            paddingVertical: 4,
-            borderRadius: 8,
-            backgroundColor: props.scheme().surfaceHigh,
-          }}
-        >
-          <Text style={{ fontSize: 11, color: props.scheme().onSurface }}>{"详情"}</Text>
-        </View>
       </View>
-      <If when={props.item.text.length > 0}>
-        <Text style={{ fontSize: 12.5, color: props.scheme().onSurface }}>{props.item.text}</Text>
-      </If>
-      <If when={(props.item.tags?.length ?? 0) > 0}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each of={props.item.tags ?? []} key="self">
-            {(tag) => (
-              <View
-                role="button"
-                onPress={() => props.onSearchTag?.(tag)}
-                style={{
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                  borderRadius: 999,
-                  backgroundColor: props.scheme().surfaceHigh,
-                }}
-              >
-                <Text style={{ fontSize: 11, color: props.scheme().onSurfaceVariant }}>
-                  {`#${tag}`}
-                </Text>
-              </View>
-            )}
-          </Each>
-        </View>
-      </If>
-    </View>
+    </Card>
   );
 }
 
@@ -123,6 +101,7 @@ export function TelegramFeedStatePane(props: {
   readonly items: () => ReadonlyArray<TelegramFeedMessageItem>;
   readonly error?: string | null;
   readonly loading?: boolean;
+  readonly maxTextChars?: number;
   readonly scheme: () => TelegramUiScheme;
   readonly onRetry?: () => void;
   readonly onOpenWork?: (item: TelegramFeedMessageItem) => void;
@@ -131,58 +110,80 @@ export function TelegramFeedStatePane(props: {
   return (
     <View style={{ flexDirection: "column", rowGap: 8, width: "100%" }}>
       <If when={props.error != null}>
-        <View
+        <Card
           testID="tg_feed_error_banner"
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: 12,
-            borderRadius: 12,
-            backgroundColor: props.scheme().surfaceHigh,
-            columnGap: 8,
-          }}
+          variant="outlined"
+          radius={12}
+          containerColor="surfaceContainerHigh"
+          accessibilityLabel={`加载错误：${props.error ?? ""}`}
         >
-          <Text style={{ fontSize: 12, color: props.scheme().error, flex: 1 }}>
-            {props.error ?? ""}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: 12,
+              columnGap: 8,
+            }}
+          >
+            <Text style={{ fontSize: 12, color: props.scheme().error, flex: 1 }}>
+              {props.error ?? ""}
+            </Text>
+            <If when={props.onRetry != null}>
+              <Button
+                testID="tg_feed_retry_btn"
+                variant="tonal"
+                size="extraSmall"
+                label="重试"
+                loading={!!props.loading}
+                disabled={!!props.loading}
+                accessibilityLabel="重试加载消息"
+                onPress={() => {
+                  if (!props.loading) props.onRetry?.();
+                }}
+              />
+            </If>
+          </View>
+        </Card>
+      </If>
+      <If when={!!props.loading && props.items().length === 0}>
+        <View
+          testID="tg_feed_loading"
+          accessibilityLabel="正在加载消息"
+          style={{ padding: 24, alignItems: "center", justifyContent: "center", rowGap: 8 }}
+        >
+          <LoadingIndicator size={28} accessibilityLabel="消息加载中" />
+          <Text style={{ fontSize: 12, color: props.scheme().onSurfaceVariant }}>
+            {"正在同步消息…"}
           </Text>
-          <If when={props.onRetry != null}>
-            <View
-              testID="tg_feed_retry_btn"
-              role="button"
-              accessibilityLabel="重试"
-              disabled={!!props.loading}
-              onPress={() => {
-                if (!props.loading) props.onRetry?.();
-              }}
-              style={{
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 8,
-                backgroundColor: props.scheme().secondaryContainer,
-                opacity: props.loading ? 0.5 : 1,
-              }}
-            >
-              <Text style={{ fontSize: 11.5, fontWeight: "600", color: props.scheme().onSecondaryContainer }}>
-                {"重试"}
-              </Text>
-            </View>
-          </If>
         </View>
       </If>
       <If when={props.items().length === 0 && props.error == null && !props.loading}>
-        <View
+        <Card
           testID="tg_feed_empty"
-          style={{ padding: 20, alignItems: "center", justifyContent: "center" }}
+          variant="filled"
+          radius={16}
+          containerColor="surfaceContainerLow"
+          accessibilityLabel="暂无消息"
         >
-          <Text style={{ fontSize: 12.5, color: props.scheme().onSurfaceVariant }}>{"暂无消息"}</Text>
-        </View>
+          <View
+            style={{ padding: 20, alignItems: "center", justifyContent: "center", rowGap: 6 }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: "600", color: props.scheme().onSurface }}>
+              {"暂无消息"}
+            </Text>
+            <Text style={{ fontSize: 11.5, color: props.scheme().onSurfaceVariant }}>
+              {"切换频道或稍后刷新以查看最新动态"}
+            </Text>
+          </View>
+        </Card>
       </If>
       <If when={props.items().length > 0}>
-        <Each of={props.items()} key="id">
+        <Each of={props.items()} key={(item) => item.id}>
           {(item) => (
             <TelegramFeedMessageRow
-              item={item}
+              item={item()}
+              maxTextChars={props.maxTextChars}
               scheme={props.scheme}
               onOpenWork={props.onOpenWork}
               onSearchTag={props.onSearchTag}

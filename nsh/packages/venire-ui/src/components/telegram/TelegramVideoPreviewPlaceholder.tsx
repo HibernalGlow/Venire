@@ -1,5 +1,7 @@
-// Standalone adapter for `_VideoPreview` (`telegram_video.dart:29-95`).
-import { Text, View } from "nsh";
+// Adapter for `_VideoPreview` (`telegram_video.dart:29-95`).
+// Reuses `nsh-m3@0.3.3` `Button` with dynamic semantic theme tokens and full accessibility.
+import { View } from "nsh";
+import { Button } from "nsh-m3";
 import { clampTelegramAspectRatio, formatTelegramDuration } from "./telegram_formatters";
 import type { TelegramUiScheme } from "./telegram_tokens";
 
@@ -40,6 +42,7 @@ export function TelegramVideoPreviewPlaceholder(props: TelegramVideoPreviewPlace
   return (
     <View
       testID={props.testID ?? "tg_video_preview"}
+      accessibilityLabel={props.spoiler ? "剧透视频预览" : `视频预览：${label()}`}
       style={{
         width: box().w,
         height: box().h,
@@ -51,28 +54,14 @@ export function TelegramVideoPreviewPlaceholder(props: TelegramVideoPreviewPlace
         justifyContent: alignBottom() ? "flex-end" : "center",
       }}
     >
-      <View
+      <Button
         testID="tg_video_play_btn"
-        role="button"
-        accessibilityLabel={label()}
+        variant="tonal"
+        size="small"
+        label={label()}
+        accessibilityLabel={props.spoiler ? "查看剧透视频内容" : `播放视频${formatTelegramDuration(props.durationMs)}`}
         onPress={() => props.onOpen?.()}
-        style={{
-          paddingHorizontal: 14,
-          paddingVertical: 7,
-          borderRadius: 999,
-          backgroundColor: props.scheme().secondaryContainer,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 12,
-            fontWeight: "600",
-            color: props.scheme().onSecondaryContainer,
-          }}
-        >
-          {label()}
-        </Text>
-      </View>
+      />
     </View>
   );
 }

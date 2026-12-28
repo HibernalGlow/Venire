@@ -1,4 +1,4 @@
-// Pure formatting helpers for Ptilo Telegram external source adapters.
+// Pure formatting & layout helpers for Ptilo Telegram external source adapters.
 // Grounded 1:1 in:
 // - vendor/ptilo/flutter/lib/features/telegram/telegram_video.dart (duration label)
 // - vendor/ptilo/flutter/lib/features/telegram/telegram_chat_adapters.dart (_formatByteSize)
@@ -39,6 +39,42 @@ export function formatTelegramByteSize(bytes: number | null | undefined): string
 export function formatTelegramMediaGroupBadge(count: number): string {
   const safe = Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0;
   return `${safe}P`;
+}
+
+/**
+ * Safe code-point truncation replacing `numberOfLines` across NSH Telegram cards.
+ */
+export function truncateTelegramText(
+  text: string | null | undefined,
+  maxChars: number,
+): string {
+  if (!text) return "";
+  const normalized = text.replace(/\s+/g, " ").trim();
+  const limit = Number.isFinite(maxChars) && maxChars > 0 ? Math.trunc(maxChars) : 0;
+  if (limit === 0) return "";
+  const chars = Array.from(normalized);
+  if (chars.length <= limit) return normalized;
+  return `${chars.slice(0, Math.max(1, limit - 1)).join("").trimEnd()}…`;
+}
+
+/**
+ * Computes responsive media grid column count & overflow counter for Telegram albums.
+ */
+export function computeTelegramMediaGridLayout(
+  totalCount: number,
+  maxVisible = 4,
+): { readonly columns: 1 | 2; readonly visibleCount: number; readonly overflowCount: number } {
+  const safeTotal = Number.isFinite(totalCount) && totalCount > 0 ? Math.trunc(totalCount) : 0;
+  const safeMax = Number.isFinite(maxVisible) && maxVisible > 0 ? Math.trunc(maxVisible) : 4;
+  if (safeTotal <= 1) {
+    return { columns: 1, visibleCount: safeTotal, overflowCount: 0 };
+  }
+  const visibleCount = Math.min(safeTotal, safeMax);
+  return {
+    columns: 2,
+    visibleCount,
+    overflowCount: Math.max(0, safeTotal - visibleCount),
+  };
 }
 
 /**

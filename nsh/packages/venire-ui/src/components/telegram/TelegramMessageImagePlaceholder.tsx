@@ -1,6 +1,7 @@
-// Standalone adapter for `_MessageImage` placeholder states (`telegram_image.dart`).
-// Covers spoiler, loading, failed+retry (single-shot), and ready surface.
+// Adapter for `_MessageImage` placeholder states (`telegram_image.dart`).
+// Reuses `nsh-m3@0.3.3` `Button` & `LoadingIndicator` with dynamic semantic theme tokens.
 import { Text, View } from "nsh";
+import { Button, LoadingIndicator } from "nsh-m3";
 import { clampTelegramAspectRatio } from "./telegram_formatters";
 import type { TelegramUiScheme } from "./telegram_tokens";
 
@@ -33,9 +34,12 @@ export function TelegramMessageImagePlaceholder(props: TelegramMessageImagePlace
     return { w: Math.round(w), h: Math.round(h) };
   };
 
+  const readyLabel = () => props.label ?? "图片";
+
   return (
     <View
       testID={props.testID ?? "tg_image_placeholder"}
+      accessibilityLabel={`Telegram 图片占位：${readyLabel()}`}
       style={{
         width: box().w,
         height: box().h,
@@ -47,47 +51,37 @@ export function TelegramMessageImagePlaceholder(props: TelegramMessageImagePlace
       }}
     >
       <If when={props.state() === "spoiler"}>
-        <View
+        <Button
           testID="tg_image_spoiler_btn"
-          role="button"
+          variant="tonal"
+          size="small"
+          label="查看剧透内容"
           accessibilityLabel="查看剧透内容"
           onPress={() => props.onOpen?.()}
-          style={{
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-            borderRadius: 999,
-            backgroundColor: props.scheme().secondaryContainer,
-          }}
-        >
-          <Text style={{ fontSize: 12, fontWeight: "600", color: props.scheme().onSecondaryContainer }}>
-            {"查看剧透内容"}
-          </Text>
-        </View>
+        />
       </If>
       <If when={props.state() === "error"}>
-        <View
+        <Button
           testID="tg_image_retry_btn"
-          role="button"
-          accessibilityLabel="图片加载失败 · 重试"
+          variant="tonal"
+          size="small"
+          label="图片加载失败 · 重试"
+          accessibilityLabel="图片加载失败，点击重试"
           onPress={() => props.onRetry?.()}
-          style={{
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-            borderRadius: 999,
-            backgroundColor: props.scheme().surfaceHighest,
-          }}
-        >
-          <Text style={{ fontSize: 12, fontWeight: "600", color: props.scheme().error }}>
-            {"图片加载失败 · 重试"}
-          </Text>
-        </View>
+        />
       </If>
       <If when={props.state() === "loading"}>
-        <Text style={{ fontSize: 12, color: props.scheme().onSurfaceVariant }}>{"加载中…"}</Text>
+        <View style={{ alignItems: "center", rowGap: 6 }}>
+          <LoadingIndicator size={28} accessibilityLabel="图片加载中" />
+          <Text style={{ fontSize: 11.5, color: props.scheme().onSurfaceVariant }}>
+            {"加载中…"}
+          </Text>
+        </View>
       </If>
       <If when={props.state() === "ready"}>
         <View
           role={props.onOpen ? "button" : undefined}
+          accessibilityLabel={props.onOpen ? `打开图片：${readyLabel()}` : readyLabel()}
           onPress={props.onOpen ? () => props.onOpen?.() : undefined}
           style={{
             flex: 1,
@@ -98,7 +92,7 @@ export function TelegramMessageImagePlaceholder(props: TelegramMessageImagePlace
           }}
         >
           <Text style={{ fontSize: 12, color: props.scheme().onSurfaceVariant }}>
-            {props.label ?? "图片"}
+            {readyLabel()}
           </Text>
         </View>
       </If>
