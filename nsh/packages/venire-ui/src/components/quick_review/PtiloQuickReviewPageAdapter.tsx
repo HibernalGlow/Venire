@@ -284,48 +284,212 @@ export interface PtiloScopedQuickReviewProps {
   readonly title: string;
   readonly works: () => readonly PtiloQuickReviewArtworkItem[];
   readonly isDark: () => boolean;
+  readonly batchSize?: number;
+  readonly onNextBatch?: () => void;
+  readonly onPreviousBatch?: () => void;
+  readonly onOpenSettings?: () => void;
   readonly onOpenDetail?: (artwork: PtiloQuickReviewArtworkItem) => void;
   readonly onOpenArtist?: (artistId: string, artistName: string) => void;
   readonly onClose: () => void;
   readonly testID?: string;
 }
 
+const SCOPED_BATCH_SIZE_OPTIONS: readonly number[] = [10, 20, 50];
+
+export interface ScopedBatchState<T> {
+  readonly totalBatches: number;
+  readonly clampedBatchIndex: number;
+  readonly items: readonly T[];
+  readonly canGoPreviousBatch: boolean;
+  readonly canGoNextBatch: boolean;
+}
+
+export function computeScopedBatchState<T>(
+  allItems: readonly T[],
+  batchIndex: number,
+  batchSize: number,
+): ScopedBatchState<T> {
+  const safeSize = Math.max(1, Math.floor(batchSize));
+  const totalBatches = Math.max(1, Math.ceil(allItems.length / safeSize));
+  const clampedBatchIndex = Math.max(0, Math.min(Math.floor(batchIndex), totalBatches - 1));
+  const start = clampedBatchIndex * safeSize;
+  const items = allItems.length <= safeSize ? allItems : allItems.slice(start, start + safeSize);
+  return {
+    totalBatches,
+    clampedBatchIndex,
+    items,
+    canGoPreviousBatch: clampedBatchIndex > 0,
+    canGoNextBatch: clampedBatchIndex + 1 < totalBatches,
+  };
+}
+
 /**
  * 1:1 port of `_PtiloScopedQuickReviewRoute` (`ptilo_scoped_quick_review.dart`):
  * - Guards empty `works`
+ * - Manages scoped batch pagination and inline settings when host omits callbacks
  * - Calls `onClose()` before forwarding `onOpenDetail` / `onOpenArtist` (matching Navigator.pop)
  */
 export function PtiloScopedQuickReviewAdapter(props: PtiloScopedQuickReviewProps) {
+  const scheme = () => getDownloadScheme(props.isDark());
   const hasBatch = signal(true);
+  const batchIndex = signal(0);
+  const maxBatchIndex = signal(0);
+  const settingsOpen = signal(false);
+  const localBatchSize = signal(
+    props.batchSize && props.batchSize > 0 ? Math.floor(props.batchSize) : 20,
+  );
+
+  const batchState = () =>
+    computeScopedBatchState(props.works(), batchIndex(), localBatchSize());
+
+  const handleNextBatch = () => {
+    if (props.onNextBatch) {
+      props.onNextBatch();
+      return;
+    }
+    const state = batchState();
+    if (state.canGoNextBatch) {
+      const next = state.clampedBatchIndex + 1;
+      batchIndex.set(next);
+      maxBatchIndex.set(Math.max(maxBatchIndex(), next));
+      hasBatch.set(true);
+    } else {
+      hasBatch.set(false);
+    }
+  };
+
+  const handlePreviousBatch = () => {
+    if (props.onPreviousBatch) {
+      props.onPreviousBatch();
+      return;
+    }
+    const state = batchState();
+    if (state.canGoPreviousBatch) {
+      batchIndex.set(state.clampedBatchIndex - 1);
+      hasBatch.set(true);
+    }
+  };
+
+  const handleOpenSettings = () => {
+    if (props.onOpenSettings) {
+      props.onOpenSettings();
+      return;
+    }
+    settingsOpen.update((open) => !open);
+  };
+
+  const applyBatchSize = (nextSize: number) => {
+    localBatchSize.set(Math.max(1, Math.floor(nextSize)));
+    batchIndex.set(0);
+    hasBatch.set(true);
+  };
+
   return (
     <If when={props.works().length > 0}>
-      <PtiloQuickReviewPageAdapter
-        testID={props.testID ?? "ptilo_scoped_quick_review"}
-        artworks={props.works}
-        hasActiveBatch={hasBatch}
-        reviewedCount={() => 0}
-        canGoPreviousBatch={() => false}
-        sourceLabel={props.title}
-        isDark={props.isDark}
-        onStartBatch={() => hasBatch.set(true)}
-        onCompleteBatch={() => hasBatch.set(false)}
-        onNextBatch={() => {}}
-        onPreviousBatch={() => {}}
-        onEndBatchConfirmed={() => {
-          hasBatch.set(false);
-          props.onClose();
-        }}
-        onOpenSettings={() => {}}
-        onOpenDetail={(art) => {
-          props.onClose();
-          props.onOpenDetail?.(art);
-        }}
-        onOpenArtist={(artistId, artistName) => {
-          props.onClose();
-          props.onOpenArtist?.(artistId, artistName);
-        }}
-        onClose={props.onClose}
-      />
+      <View style={{ flexDirection: "column", rowGap: 8 }}>
+        <PtiloQuickReviewPageAdapter
+          testID={props.testID ?? "ptilo_scoped_quick_review"}
+          artworks={() => batchState().items}
+          hasActiveBatch={hasBatch}
+          reviewedCount={() => 0}
+          batchIndex={() => batchState().clampedBatchIndex + 1}
+          batchHistoryCount={() => Math.max(maxBatchIndex() + 1, batchState().totalBatches)}
+          canGoPreviousBatch={() => batchState().canGoPreviousBatch}
+          sourceLabel={props.title}
+          isDark={props.isDark}
+          onStartBatch={() => hasBatch.set(true)}
+          onCompleteBatch={() => hasBatch.set(false)}
+          onNextBatch={handleNextBatch}
+          onPreviousBatch={handlePreviousBatch}
+          onEndBatchConfirmed={() => {
+            hasBatch.set(false);
+            props.onClose();
+          }}
+          onOpenSettings={handleOpenSettings}
+          onOpenDetail={(art) => {
+            props.onClose();
+            props.onOpenDetail?.(art);
+          }}
+          onOpenArtist={(artistId, artistName) => {
+            props.onClose();
+            props.onOpenArtist?.(artistId, artistName);
+          }}
+          onClose={props.onClose}
+        />
+
+        {settingsOpen() && !props.onOpenSettings ? (
+          <View
+            testID="scoped_quick_review_settings_panel"
+            style={{
+              padding: 12,
+              borderRadius: 16,
+              backgroundColor: scheme().surfaceContainerHigh,
+              borderWidth: 1,
+              borderColor: scheme().outlineVariant,
+              flexDirection: "column",
+              rowGap: 8,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSurface }}>
+                回顾批次设置
+              </Text>
+              <View
+                testID="scoped_quick_review_settings_close"
+                role="button"
+                onPress={() => settingsOpen.set(false)}
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: scheme().secondaryContainer,
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSecondaryContainer }}>
+                  关闭
+                </Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
+              {SCOPED_BATCH_SIZE_OPTIONS.map((size) => (
+                <View
+                  testID={`scoped_quick_review_batch_size_${size}`}
+                  role="button"
+                  onPress={() => applyBatchSize(size)}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                    backgroundColor:
+                      localBatchSize() === size
+                        ? scheme().primary
+                        : scheme().surfaceContainer,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "700",
+                      color:
+                        localBatchSize() === size
+                          ? scheme().onPrimary
+                          : scheme().onSurface,
+                    }}
+                  >
+                    {`每批 ${size} 项`}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </View>
     </If>
   );
 }

@@ -24,6 +24,32 @@ import { FREYA_PTILO_DEFAULTS } from "../../packages/venire-ui/src/tokens/freya_
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
 import type { LivePtiloArtwork } from "../src/ptiloBackend";
 
+export interface QuickReviewPersistError {
+  readonly key: string;
+  readonly operation: string;
+  readonly message: string;
+  readonly timestamp: string;
+}
+
+export function formatQuickReviewPersistError(
+  key: string,
+  operation: string,
+  err: unknown,
+): QuickReviewPersistError {
+  const message =
+    err instanceof Error && err.message.trim().length > 0
+      ? err.message
+      : typeof err === "string" && err.trim().length > 0
+        ? err
+        : "未知写入错误";
+  return {
+    key,
+    operation,
+    message,
+    timestamp: new Date().toISOString(),
+  };
+}
+
 export interface PtiloQuickReviewShellPageProps {
   readonly store: FreyaSharedStore;
   readonly isCompact: boolean;
@@ -35,6 +61,7 @@ export interface PtiloQuickReviewShellPageProps {
   readonly onToggleBookmark: (id: string) => void;
   readonly onToggleKeep: (art: LivePtiloArtwork) => void;
   readonly onOpenBubbles?: () => void;
+  readonly onPersistError?: (error: QuickReviewPersistError) => void;
 }
 
 export function PtiloQuickReviewShellPage(
@@ -77,6 +104,7 @@ export function PtiloQuickReviewShellPage(
   const localAutoEnter = signal(
     store.boolValue(QUICK_REVIEW_STORAGE_KEYS.autoEnterReview, true),
   );
+  const lastPersistError = signal<QuickReviewPersistError | null>(null);
 
   const reviewItems: readonly QuickReviewArtworkItem[] = props.artworks.map((a) => ({
     id: a.id,
@@ -86,27 +114,51 @@ export function PtiloQuickReviewShellPage(
     kept: props.keptIds.includes(a.id),
   }));
 
+  const persistSetting = (
+    key: string,
+    operation: string,
+    value: string | boolean,
+  ) => {
+    void store
+      .setSettingValue(key, value)
+      .then(() => {
+        const current = lastPersistError();
+        if (current && current.key === key) {
+          lastPersistError.set(null);
+        }
+      })
+      .catch((err: unknown) => {
+        const record = formatQuickReviewPersistError(key, operation, err);
+        lastPersistError.set(record);
+        props.onPersistError?.(record);
+        console.error(
+          `[PtiloQuickReviewShellPage] Failed to persist "${record.key}" (${record.operation}) at ${record.timestamp}:`,
+          err,
+        );
+      });
+  };
+
   const persistConfig = (next: PtiloQuickReviewControlConfig) => {
     localConfig.set(next);
     const encoded = JSON.stringify(
       serializeQuickReviewControlConfig(next, { includeLegacySlots: true }),
     );
-    void store.setSettingValue(QUICK_REVIEW_STORAGE_KEYS.controlConfig, encoded).catch(() => {});
+    persistSetting(QUICK_REVIEW_STORAGE_KEYS.controlConfig, "controlConfig", encoded);
   };
 
   const persistPresentation = (mode: QuickReviewPresentationMode) => {
     localPresentation.set(mode);
-    void store.setSettingValue(QUICK_REVIEW_STORAGE_KEYS.presentation, mode).catch(() => {});
+    persistSetting(QUICK_REVIEW_STORAGE_KEYS.presentation, "presentation", mode);
   };
 
   const persistAutoAdvance = (enabled: boolean) => {
     localAutoAdvance.set(enabled);
-    void store.setSettingValue(QUICK_REVIEW_STORAGE_KEYS.autoAdvance, enabled).catch(() => {});
+    persistSetting(QUICK_REVIEW_STORAGE_KEYS.autoAdvance, "autoAdvance", enabled);
   };
 
   const persistAutoEnter = (enabled: boolean) => {
     localAutoEnter.set(enabled);
-    void store.setSettingValue(QUICK_REVIEW_STORAGE_KEYS.autoEnterReview, enabled).catch(() => {});
+    persistSetting(QUICK_REVIEW_STORAGE_KEYS.autoEnterReview, "autoEnterReview", enabled);
   };
 
   const handleAdvanceIndex = (nextIdx: number) => {
@@ -146,6 +198,11 @@ export function PtiloQuickReviewShellPage(
       canGoPreviousBatch={batchIndex() > 0}
       canUndo={undoStack().length > 0}
       bubbleCount={props.bubbleCount ?? 0}
+      error={
+        lastPersistError()
+          ? `保存设置失败（${lastPersistError()!.operation}）：${lastPersistError()!.message}`
+          : null
+      }
       autoAdvance={localAutoAdvance()}
       autoEnterReview={localAutoEnter()}
       controlConfig={localConfig()}
