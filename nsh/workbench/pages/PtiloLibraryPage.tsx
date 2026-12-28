@@ -229,6 +229,11 @@ export interface PtiloLibraryPageProps {
   readonly initialHighlightedId?: string;
   readonly showStandaloneShell?: boolean;
   readonly onBack?: () => void;
+  readonly onNavigateTab?: (tab: string) => void;
+  readonly onOpenSettings?: () => void;
+  readonly onOpenQuickSettings?: () => void;
+  readonly onToggleSidebarExpanded?: () => void;
+  readonly onOpenMultiWindow?: () => void;
   readonly onOpenDetail?: (artwork: LibraryArtworkItem) => void;
   readonly onToggleBookmark?: (artwork: LibraryArtworkItem) => void;
   readonly onToggleKeep?: (artwork: LibraryArtworkItem) => void;
@@ -504,47 +509,41 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     return `${prefix} · 本地 ${useLocalMirror() ? st.totalCount : st.onlineCount} 件`;
   };
 
+  const handleOpenSettings = () => props.onOpenSettings?.() ?? props.onNavigateTab?.("settings");
+  const canOpenSettings = Boolean(props.onOpenSettings || props.onNavigateTab);
+  const canOpenQuickSettings = Boolean(props.onOpenQuickSettings || canOpenSettings);
+  const handleQuickSettings = props.onOpenQuickSettings ?? (canOpenSettings ? handleOpenSettings : undefined);
+
   // Standalone collapsed left rail using `nsh-m3` IconButton + Icon
   const renderLeftRail = () => {
-    const railItems: readonly { icon: string; label: string }[] = [
-      { icon: AUTO_AWESOME, label: "推荐" },
-      { icon: APPS, label: "发现" },
-      { icon: LEADERBOARD, label: "榜单" },
-      { icon: SEARCH, label: "搜索" },
-      { icon: PERSON, label: "我的" },
-      { icon: SETTINGS, label: "设置" },
+    const railItems: readonly { id: string; icon: string; label: string }[] = [
+      { id: "recommend", icon: AUTO_AWESOME, label: "推荐" }, { id: "discover", icon: APPS, label: "发现" },
+      { id: "ranking", icon: LEADERBOARD, label: "榜单" }, { id: "search", icon: SEARCH, label: "搜索" },
+      { id: "me", icon: PERSON, label: "我的" }, { id: "settings", icon: SETTINGS, label: "设置" },
     ];
     return (
-      <View
-        style={{
-          width: 64,
-          backgroundColor: theme().colors.surfaceContainerLow,
-          borderRightWidth: 1,
-          borderRightColor: theme().colors.outlineVariant,
-          paddingTop: 12,
-          paddingBottom: 12,
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
+      <View style={{ width: 64, backgroundColor: theme().colors.surfaceContainerLow, borderRightWidth: 1, borderRightColor: theme().colors.outlineVariant, paddingTop: 12, paddingBottom: 12, alignItems: "center", justifyContent: "space-between" }}>
         <View style={{ alignItems: "center", gap: 8 }}>
           <Shape shape="square" size={38} containerColor="primaryContainer" contentColor="onPrimaryContainer">
             <Text class="text-[20px] font-bold">p</Text>
           </Shape>
-          {railItems.map((it) => (
-            <IconButton accessibilityLabel={it.label} variant="text" size="small">
-              <Icon source={it.icon} size={20} />
-            </IconButton>
-          ))}
+          {railItems.map((it) => {
+            const onPress = it.id === "settings" ? (canOpenSettings ? handleOpenSettings : undefined) : props.onNavigateTab ? () => props.onNavigateTab?.(it.id) : undefined;
+            return (
+              <IconButton testID={`lib-rail-${it.id}`} accessibilityLabel={it.label} variant="text" size="small" disabled={!onPress} onPress={onPress}>
+                <Icon source={it.icon} size={20} />
+              </IconButton>
+            );
+          })}
         </View>
         <View style={{ alignItems: "center", gap: 8 }}>
           <Shape shape="circle" size={34} containerColor="secondaryContainer" contentColor="onSecondaryContainer">
             <Text class="text-[12px] font-bold">P</Text>
           </Shape>
-          <IconButton accessibilityLabel="快捷设置" variant="text" size="extraSmall">
+          <IconButton testID="lib-rail-quick-settings" accessibilityLabel="快捷设置" variant="text" size="extraSmall" disabled={!canOpenQuickSettings} onPress={handleQuickSettings}>
             <Icon source={TUNE} size={18} />
           </IconButton>
-          <IconButton accessibilityLabel="展开侧栏" variant="text" size="extraSmall">
+          <IconButton testID="lib-rail-expand-sidebar" accessibilityLabel="展开侧栏" variant="text" size="extraSmall" disabled={!props.onToggleSidebarExpanded} onPress={props.onToggleSidebarExpanded}>
             <Icon source={LEFT_PANEL_OPEN} size={18} />
           </IconButton>
         </View>
@@ -599,10 +598,10 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
               <Shape shape="circle" size={28} containerColor="secondaryContainer" contentColor="onSecondaryContainer">
                 <Text class="text-[11px] font-bold">P</Text>
               </Shape>
-              <IconButton accessibilityLabel="设置" variant="tonal" size="extraSmall">
+              <IconButton testID="lib-header-settings-btn" accessibilityLabel="设置" variant="tonal" size="extraSmall" disabled={!canOpenSettings} onPress={canOpenSettings ? handleOpenSettings : undefined}>
                 <Icon source={SETTINGS} size={15} />
               </IconButton>
-              <IconButton accessibilityLabel="多窗口" variant="tonal" size="extraSmall">
+              <IconButton testID="lib-header-multiwindow-btn" accessibilityLabel="多窗口" variant="tonal" size="extraSmall" disabled={!props.onOpenMultiWindow} onPress={props.onOpenMultiWindow}>
                 <Icon source={APPS} size={15} />
               </IconButton>
             </View>
