@@ -9,7 +9,7 @@
  *   canonical `~/.freya/` root badge, and forward-compatible unknown JSON field preservation summary.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button, Card, Chip, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -336,19 +336,17 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             testID="venire-sync-conflict-policy-group"
             style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
           >
-            <Each items={VENIRE_SYNC_POLICY_OPTIONS}>
-              {(option) => (
-                <Button
-                  testID={`venire-sync-policy-${option.value}`}
-                  variant={props.conflictPolicy === option.value ? "filled" : "outlined"}
-                  size="extraSmall"
-                  shape="round"
-                  label={option.label}
-                  accessibilityLabel={option.label}
-                  onPress={() => props.onChangeConflictPolicy?.(option.value)}
-                />
-              )}
-            </Each>
+            {VENIRE_SYNC_POLICY_OPTIONS.map((option) => (
+              <Button
+                testID={`venire-sync-policy-${option.value}`}
+                variant={props.conflictPolicy === option.value ? "filled" : "outlined"}
+                size="extraSmall"
+                shape="round"
+                label={option.label}
+                accessibilityLabel={option.label}
+                onPress={() => props.onChangeConflictPolicy?.(option.value)}
+              />
+            ))}
           </View>
         </View>
 
@@ -448,16 +446,14 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
                 testID="venire-sync-preserved-keys-wrap"
                 style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
               >
-                <Each items={preservedKeys()}>
-                  {(keyName) => (
-                    <Chip
-                      testID={`venire-sync-preserved-key-${keyName}`}
-                      variant="assist"
-                      label={keyName}
-                      selected={true}
-                    />
-                  )}
-                </Each>
+                {preservedKeys().map((keyName) => (
+                  <Chip
+                    testID={`venire-sync-preserved-key-${keyName}`}
+                    variant="assist"
+                    label={keyName}
+                    selected={true}
+                  />
+                ))}
               </View>
             ) : null}
           </View>

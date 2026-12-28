@@ -3,7 +3,7 @@
  * preserving extra unknown top-level & nested JSON fields.
  */
 
-import { ScrollView, Text, View, signal, type JSX } from "nsh";
+import { Scroll, Text, View, signal, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { VenireExpressiveThemeProvider } from "../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -116,7 +116,7 @@ export function VenireSyncStatusCardShowcase(): JSX.Element {
 
   return (
     <VenireExpressiveThemeProvider preset="energy" appearanceOverride="dark">
-      <ScrollView testID="venire-sync-showcase-root" style={{ flex: 1, padding: 16 }}>
+      <Scroll testID="venire-sync-showcase-root" style={{ flex: 1, padding: 16 }}>
         <View style={{ maxWidth: 640, rowGap: 14 }}>
           <Text style={{ fontSize: 18, fontWeight: "800" }}>
             Venire WebDAV 同步状态与未知 JSON 字段保留合并
@@ -180,7 +180,7 @@ export function VenireSyncStatusCardShowcase(): JSX.Element {
             />
           </View>
         </View>
-      </ScrollView>
+      </Scroll>
     </VenireExpressiveThemeProvider>
   );
 }
