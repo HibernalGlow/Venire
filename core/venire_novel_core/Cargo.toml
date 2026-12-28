@@ -9,8 +9,12 @@ description = "Domain-agnostic Rust novel reader core for Venire: source parsing
 name = "venire_novel_core"
 crate-type = ["rlib", "cdylib", "staticlib"]
 
+[features]
+default = ["frb"]
+frb = ["dep:flutter_rust_bridge"]
+
 [dependencies]
-flutter_rust_bridge = "=2.13.0"
+flutter_rust_bridge = { version = "=2.13.0", optional = true }
 regex = "1.13"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
