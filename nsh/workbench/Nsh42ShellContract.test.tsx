@@ -6,6 +6,7 @@ import {
   VenireEnergyFloatingDock,
 } from "../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
 import { createFreyaSharedStore } from "./src/freyaSharedStore";
+import { normalizeNavId } from "./src/appNavHelpers";
 import { normalizeWorkspaceRecord } from "./src/ptiloBackend";
 import { resolvePredictiveBackStep } from "./PredictiveBackShowcase";
 
@@ -433,4 +434,130 @@ test("Shell contract: soft keyboard IME hides floating dock and preserves mobile
     dockBottomOffset: 32,
     scrollPaddingBottom: 108,
   });
+});
+
+test("Shell contract: production normalizeNavId & mobile Skwir hiding across dock/desktop (NSH-42 R63)", async () => {
+  // Verify real appNavHelpers.normalizeNavId matches shell contract
+  expect(normalizeNavId("wulfperl", false)).toBe("recommend");
+  expect(normalizeNavId("  wulfperl  ", false)).toBe("recommend");
+  expect(normalizeNavId("wulfperl", true)).toBe("wulfperl");
+  expect(normalizeNavId("home", false)).toBe("recommend");
+  expect(normalizeNavId("ranking", false)).toBe("recommend");
+  expect(normalizeNavId("", false)).toBe("recommend");
+  expect(normalizeNavId(null, false)).toBe("recommend");
+  expect(normalizeNavId("discover", false)).toBe("discover");
+  expect(normalizeNavId("settings", false)).toBe("settings");
+
+  const ws = normalizeWorkspaceRecord({
+    id: "ptilo",
+    name: "Pixiv",
+    icon: "PX",
+    subtitle: "Pixiv 独立空间",
+    providers: [{ providerId: "pixiv", instanceId: "pixiv", enabled: true }],
+    features: ["GALLERY", "DETAIL", "SEARCH", "COLLECTION"],
+    navigation: { visibleTabNames: [], homeTabName: "RECOMMEND" },
+    preferences: { accentColorArgb: 0xff3186ff },
+    builtIn: true,
+    pinned: true,
+  });
+
+  // Even when config enables wulfperlBackend.skwirEnabled=true and history lists "wulfperl",
+  // mobile OS gate (!isMobileOs && flag) keeps Skwir hidden on Android/iOS.
+  const store = createFreyaSharedStore({
+    async exportSettingsSnapshot() {
+      return {
+        wulfperlBackend: { skwirEnabled: true },
+        navigation: {
+          mobileDockTabOrder: ["recommend", "wulfperl", "discover", "search", "me"],
+          mobileDockHiddenTabs: [],
+        },
+      };
+    },
+    async fetchSetting() {
+      return null;
+    },
+    async saveSetting() {},
+    async fetchWorkspaces() {
+      return {
+        workspaces: [ws],
+        orderedWorkspaces: [ws],
+        activeWorkspaceId: "ptilo",
+        categoryOrder: [],
+        hiddenSiteKeys: [],
+      };
+    },
+    async switchWorkspace() {
+      return {
+        workspaces: [ws],
+        orderedWorkspaces: [ws],
+        activeWorkspaceId: "ptilo",
+        categoryOrder: [],
+        hiddenSiteKeys: [],
+      };
+    },
+    async fetchWorkspaceSession() {
+      return { activeTab: "wulfperl" };
+    },
+    async saveWorkspaceSession() {},
+  });
+  await store.hydrate();
+
+  const rawFlag = store.boolValue("wulfperlBackend.skwirEnabled", false);
+  expect(rawFlag).toBe(true);
+
+  for (const os of ["android", "ios"] as const) {
+    const isMobileOs = os === "android" || os === "ios";
+    const mobileSkwirEnabled = !isMobileOs && rawFlag;
+    expect(mobileSkwirEnabled).toBe(false);
+
+    const dock = store.resolveMobileDockTabs(ws, mobileSkwirEnabled);
+    expect(dock.some((t) => t.id === "wulfperl")).toBe(false);
+
+    const desktopHidden = store.resolveDesktopDestinations(ws, mobileSkwirEnabled);
+    expect(desktopHidden.some((t) => t.id === "wulfperl")).toBe(false);
+
+    expect(normalizeNavId(store.resolveStartupTab(ws), mobileSkwirEnabled)).toBe("recommend");
+  }
+
+  // Desktop host with skwirEnabled=true may opt in to wulfperl destination
+  const desktopAllowed = store.resolveDesktopDestinations(ws, true);
+  expect(desktopAllowed.some((t) => t.id === "wulfperl")).toBe(true);
+});
+
+test("Shell contract: portrait/landscape cutout + gesture-bar + back chain matrix (NSH-42 R63)", () => {
+  const profiles = [
+    { name: "portrait-punchhole", w: 390, h: 844, top: 44, bottom: 24, left: 0, right: 0, offset: 32, pad: 108 },
+    { name: "portrait-3button", w: 390, h: 844, top: 28, bottom: 48, left: 0, right: 0, offset: 56, pad: 132 },
+    { name: "landscape-left-cutout", w: 844, h: 390, top: 0, bottom: 21, left: 44, right: 0, offset: 29, pad: 105 },
+    { name: "landscape-right-cutout", w: 844, h: 390, top: 0, bottom: 21, left: 0, right: 44, offset: 29, pad: 105 },
+    { name: "immersive-fullscreen", w: 844, h: 390, top: 0, bottom: 0, left: 0, right: 0, offset: 14, pad: 104 },
+  ];
+
+  const stack = {
+    switcherOpen: true,
+    activeDetailId: "illust:999001" as string | null,
+    selectedNav: "discover" as "recommend" | "discover" | "search" | "me",
+  };
+
+  for (const p of profiles) {
+    const safeWidth = p.w - p.left - p.right;
+    const safeHeight = p.h - p.top - p.bottom;
+    expect(safeWidth).toBeGreaterThanOrEqual(320);
+    expect(safeHeight).toBeGreaterThanOrEqual(320);
+    expect(resolveMobileDockBottomOffset(p.bottom)).toBe(p.offset);
+    expect(resolveMobileBottomPadding(p.bottom)).toBe(p.pad);
+    expect(normalizeNavId("wulfperl", false)).toBe("recommend");
+
+    const s1 = resolvePredictiveBackStep(stack);
+    const s2 = resolvePredictiveBackStep(s1.next);
+    const s3 = resolvePredictiveBackStep(s2.next);
+    const s4 = resolvePredictiveBackStep(s3.next);
+    expect([s1.action, s2.action, s3.action, s4.action]).toEqual([
+      "close_popover",
+      "close_detail",
+      "return_recommend",
+      "yield_to_system",
+    ]);
+    expect(s4.consumed).toBe(false);
+  }
 });

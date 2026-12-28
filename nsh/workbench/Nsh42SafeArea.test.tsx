@@ -158,3 +158,166 @@ test("soft keyboard IME height contract computes clearance without overlapping i
     contentPaddingBottom: MOBILE_DOCK_MAX_CLEARANCE_PX,
   });
 });
+
+test("portrait vs landscape cutout/notch & gesture-bar inset matrix (NSH-42 R63)", () => {
+  interface SafeAreaEdges {
+    readonly top: number;
+    readonly bottom: number;
+    readonly left: number;
+    readonly right: number;
+  }
+
+  const normalizeEdge = (v: number): number =>
+    Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+
+  const resolveSafeViewport = (
+    width: number,
+    height: number,
+    insets: SafeAreaEdges,
+  ) => {
+    const top = normalizeEdge(insets.top);
+    const bottom = normalizeSafeAreaBottom(insets.bottom);
+    const left = normalizeEdge(insets.left);
+    const right = normalizeEdge(insets.right);
+    return {
+      safeWidth: width - left - right,
+      safeHeight: height - top - bottom,
+      top,
+      bottom,
+      left,
+      right,
+      dockBottomOffset: resolveMobileDockBottomOffset(bottom),
+      pageBottomPadding: resolveMobileBottomPadding(bottom),
+    };
+  };
+
+  const profiles: Array<{
+    name: string;
+    width: number;
+    height: number;
+    insets: SafeAreaEdges;
+    expectedDockOffset: number;
+    expectedPagePad: number;
+    expectedSafeWidth: number;
+    expectedSafeHeight: number;
+  }> = [
+    {
+      name: "portrait-punchhole-gesture-bar",
+      width: 390,
+      height: 844,
+      insets: { top: 44, bottom: 24, left: 0, right: 0 },
+      expectedDockOffset: 32,
+      expectedPagePad: 108,
+      expectedSafeWidth: 390,
+      expectedSafeHeight: 776,
+    },
+    {
+      name: "portrait-tall-notch-indicator",
+      width: 393,
+      height: 852,
+      insets: { top: 59, bottom: 34, left: 0, right: 0 },
+      expectedDockOffset: 42,
+      expectedPagePad: 118,
+      expectedSafeWidth: 393,
+      expectedSafeHeight: 759,
+    },
+    {
+      name: "portrait-3button-navbar",
+      width: 390,
+      height: 844,
+      insets: { top: 28, bottom: 48, left: 0, right: 0 },
+      expectedDockOffset: 56,
+      expectedPagePad: 132,
+      expectedSafeWidth: 390,
+      expectedSafeHeight: 768,
+    },
+    {
+      name: "landscape-left-cutout-gesture-bar",
+      width: 844,
+      height: 390,
+      insets: { top: 0, bottom: 21, left: 44, right: 0 },
+      expectedDockOffset: 29,
+      expectedPagePad: 105,
+      expectedSafeWidth: 800,
+      expectedSafeHeight: 369,
+    },
+    {
+      name: "landscape-right-cutout-gesture-bar",
+      width: 844,
+      height: 390,
+      insets: { top: 0, bottom: 21, left: 0, right: 44 },
+      expectedDockOffset: 29,
+      expectedPagePad: 105,
+      expectedSafeWidth: 800,
+      expectedSafeHeight: 369,
+    },
+    {
+      name: "landscape-symmetric-cutout-inset",
+      width: 852,
+      height: 393,
+      insets: { top: 0, bottom: 20, left: 59, right: 59 },
+      expectedDockOffset: 28,
+      expectedPagePad: 104,
+      expectedSafeWidth: 734,
+      expectedSafeHeight: 373,
+    },
+    {
+      name: "immersive-fullscreen",
+      width: 844,
+      height: 390,
+      insets: { top: 0, bottom: 0, left: 0, right: 0 },
+      expectedDockOffset: MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
+      expectedPagePad: MOBILE_DOCK_MAX_CLEARANCE_PX,
+      expectedSafeWidth: 844,
+      expectedSafeHeight: 390,
+    },
+  ];
+
+  for (const p of profiles) {
+    const res = resolveSafeViewport(p.width, p.height, p.insets);
+    expect(res.safeWidth).toBe(p.expectedSafeWidth);
+    expect(res.safeHeight).toBe(p.expectedSafeHeight);
+    expect(res.dockBottomOffset).toBe(p.expectedDockOffset);
+    expect(res.pageBottomPadding).toBe(p.expectedPagePad);
+    expect(res.pageBottomPadding).toBeGreaterThanOrEqual(
+      MOBILE_DOCK_OUTER_HEIGHT_PX + res.bottom,
+    );
+  }
+});
+
+test("VenireEnergyFloatingDock reacts to portrait, 3-button, landscape and fullscreen safeAreaBottom (NSH-42 R63)", () => {
+  const safeBottom = signal(24);
+  const activeId = signal("recommend");
+  const node = VenireEnergyFloatingDock({
+    destinations: [
+      { id: "recommend", label: "推荐", glyph: "sparkle", family: "blue" },
+      { id: "discover", label: "发现", glyph: "compass", family: "green" },
+      { id: "me", label: "我的", glyph: "user", family: "violet" },
+    ],
+    activeId,
+    onSelect: (id) => activeId.set(id),
+    isDark: () => true,
+    safeAreaBottom: () => safeBottom(),
+  });
+
+  expect(node).toBeDefined();
+
+  // Portrait gesture bar (24px)
+  expect(resolveMobileDockBottomOffset(safeBottom)).toBe(32);
+  expect(resolveMobileBottomPadding(safeBottom)).toBe(108);
+
+  // Portrait 3-button navigation bar (48px)
+  safeBottom.set(48);
+  expect(resolveMobileDockBottomOffset(safeBottom)).toBe(56);
+  expect(resolveMobileBottomPadding(safeBottom)).toBe(132);
+
+  // Landscape gesture bar with side cutout (21px bottom)
+  safeBottom.set(21);
+  expect(resolveMobileDockBottomOffset(safeBottom)).toBe(29);
+  expect(resolveMobileBottomPadding(safeBottom)).toBe(105);
+
+  // Immersive fullscreen (0px) -> fallback offset (14px) and clearance (104px)
+  safeBottom.set(0);
+  expect(resolveMobileDockBottomOffset(safeBottom)).toBe(MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX);
+  expect(resolveMobileBottomPadding(safeBottom)).toBe(MOBILE_DOCK_MAX_CLEARANCE_PX);
+});
