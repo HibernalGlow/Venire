@@ -122,11 +122,19 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
   const [model, setModel] = createSignal(props.initialModel ?? "");
   const [errorText, setErrorText] = createSignal("");
 
+  const hasEmbeddedCredential = (value: string) =>
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/\s?#]*:[^/\s?#]*@/.test(value) ||
+    /[?&](?:api[_-]?key|access[_-]?token|token|secret|password)=/i.test(value);
+
   const handleSave = () => {
     const ep = endpoint().trim();
     const md = model().trim();
     if (!ep || !md) {
       setErrorText("请填写本地服务地址和模型名称");
+      return;
+    }
+    if (hasEmbeddedCredential(ep)) {
+      setErrorText("服务地址不可包含账号密码或 API Key/Token 参数");
       return;
     }
     setErrorText("");

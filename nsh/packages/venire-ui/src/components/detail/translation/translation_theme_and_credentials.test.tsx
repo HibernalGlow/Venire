@@ -71,13 +71,63 @@ test("translation components use theme().colors and contain zero hardcoded hex o
   }
 });
 
-test("PtiloCloudCredentialsDialog enforces zero plaintext logging and zero disk/web storage", () => {
+test("all translation components enforce zero plaintext logging, storage, and hardcoded secrets", () => {
+  const forbiddenApiPatterns = [
+    /\bconsole\s*\./,
+    /\blocalStorage\b/,
+    /\bsessionStorage\b/,
+    /\bindexedDB\b/,
+    /\bwriteFile(?:Sync)?\b/,
+    /\bappendFile(?:Sync)?\b/,
+    /\bfs\s*\./,
+    /\bJSON\.stringify\b/,
+    /\bfetch\s*\(/,
+    /\bXMLHttpRequest\b/,
+  ];
+  const hardcodedSecretPatterns = [
+    /\bsk-[A-Za-z0-9]{16,}\b/,
+    /\bBearer\s+[A-Za-z0-9._-]{16,}/,
+    /\bAIza[0-9A-Za-z_-]{20,}\b/,
+    /\bghp_[0-9A-Za-z]{20,}\b/,
+    /\bAKIA[0-9A-Z]{16}\b/,
+  ];
+
+  for (const [name, fn] of Object.entries(ALL_EXPORTS)) {
+    const src = String(fn);
+    for (const pattern of forbiddenApiPatterns) {
+      expect({ name, pattern: pattern.source, matched: pattern.test(src) }).toEqual({
+        name,
+        pattern: pattern.source,
+        matched: false,
+      });
+    }
+    for (const pattern of hardcodedSecretPatterns) {
+      expect({ name, pattern: pattern.source, matched: pattern.test(src) }).toEqual({
+        name,
+        pattern: pattern.source,
+        matched: false,
+      });
+    }
+  }
+});
+
+test("PtiloCloudCredentialsDialog enforces masked input, zero initial secret prop, and ephemeral cleanup", () => {
   const src = PtiloCloudCredentialsDialog.toString();
-  expect(src).not.toContain("console.");
-  expect(src).not.toContain("localStorage");
-  expect(src).not.toContain("sessionStorage");
-  expect(src).not.toContain("writeFile");
-  expect(src).not.toContain("appendFile");
-  expect(src).not.toContain("fs.");
   expect(src).toContain("secureTextEntry");
+  expect(src).not.toContain("initialSecret");
+  expect(src).not.toContain("initialKey");
+  expect(src).not.toContain("defaultSecret");
+  expect(src).toContain("clearEphemeralState");
+  expect(src).toMatch(/clearEphemeralState\(\)[\s\S]*onCancel/);
+  expect(src).toMatch(/clearEphemeralState\(\)[\s\S]*onSubmit/);
+  expect(src).toMatch(/setAccount\(""\)/);
+  expect(src).toMatch(/setSecret\(""\)/);
+});
+
+test("PtiloLocalModelDialog blocks embedded credentials or tokens in endpoint URLs", () => {
+  const src = PtiloLocalModelDialog.toString();
+  expect(src).toContain("hasEmbeddedCredential");
+  expect(src).toContain("api[_-]?key");
+  expect(src).toContain("access[_-]?token");
+  expect(src).toContain("password");
 });
