@@ -313,6 +313,7 @@ export function PawchiveM3SiteHome() {
             {dock.desktopTabs.map((nav) => (
               <NavigationRailItem
                 label={nav.label}
+                accessibilityLabel={nav.label}
                 selected={activeNavTab() === nav.id}
                 onPress={() => {
                   activeNavTab.set(nav.id);
@@ -361,6 +362,7 @@ export function PawchiveM3SiteHome() {
                   <ButtonGroupItem
                     testID={`site-tab-${tab.id}`}
                     label={tab.label}
+                    accessibilityLabel={`切换至${tab.label}`}
                     selected={selectedTabId() === tab.id}
                     onPress={() => selectedTabId.set(tab.id)}
                   />
@@ -379,12 +381,14 @@ export function PawchiveM3SiteHome() {
                     <ButtonGroupItem
                       testID="view-feed"
                       label="动态"
+                      accessibilityLabel="切换至动态视图"
                       selected={viewMode() === "feed"}
                       onPress={() => viewMode.set("feed")}
                     />
                     <ButtonGroupItem
                       testID="view-creators"
                       label="创作者"
+                      accessibilityLabel="切换至创作者视图"
                       selected={viewMode() === "creators"}
                       onPress={() => viewMode.set("creators")}
                     />
@@ -550,14 +554,15 @@ export function PawchiveM3SiteHome() {
             {dataState() === "error" ? (
               <Card
                 variant="outlined"
+                shape="large"
+                containerColor="surfaceContainerLow"
                 testID="pawchive-error-state"
-                accessibilityLabel="归档源站连接失败错误提示"
+                accessibilityLabel="加载失败：Pawchive 归档源站连接失败"
                 style={{
                   padding: 24,
                   alignItems: "center",
                   rowGap: 10,
-                  borderRadius: 18,
-                  backgroundColor: palette().surfaceContainer,
+                  borderColor: palette().error,
                 }}
               >
                 <Text
@@ -567,7 +572,7 @@ export function PawchiveM3SiteHome() {
                     fontWeight: "600",
                   }}
                 >
-                  归档源站连接失败
+                  加载失败
                 </Text>
                 <Text
                   style={{
@@ -581,8 +586,8 @@ export function PawchiveM3SiteHome() {
                   testID="retry-btn"
                   variant="filled"
                   size="small"
-                  label="重试连接"
-                  accessibilityLabel="重试连接 Pawchive 源站"
+                  label="重试"
+                  accessibilityLabel="重试加载 Pawchive 归档"
                   onPress={retryLoad}
                 />
               </Card>
@@ -662,6 +667,7 @@ export function PawchiveM3SiteHome() {
                     >
                       <View style={{ flexDirection: "column", rowGap: 2 }}>
                         <Text
+                          class="line-clamp-1"
                           style={{
                             color: palette().onSurface,
                             fontSize: 14,
@@ -759,6 +765,7 @@ export function PawchiveM3SiteHome() {
               {dock.mobileTabs.map((nav) => (
                 <NavigationBarItem
                   label={nav.label}
+                  accessibilityLabel={nav.label}
                   selected={activeNavTab() === nav.id}
                   onPress={() => {
                     activeNavTab.set(nav.id);

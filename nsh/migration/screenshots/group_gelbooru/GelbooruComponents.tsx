@@ -192,6 +192,7 @@ export function GelbooruGalleryCard(props: {
             {props.rankIndex != null ? (
               <Badge
                 inline
+                accessibilityLabel={`排名第 ${props.rankIndex + 1}`}
                 label={`#${props.rankIndex + 1}`}
                 containerColor="primaryContainer"
                 contentColor="onPrimaryContainer"
@@ -200,6 +201,7 @@ export function GelbooruGalleryCard(props: {
             <Badge
               inline
               testID={`gelbooru-rating-badge-${props.item.id}`}
+              accessibilityLabel={ratingMeta.accessibilityLabel}
               label={ratingMeta.label}
               containerColor={ratingMeta.containerColor}
               contentColor={ratingMeta.contentColor}
@@ -269,12 +271,13 @@ export function GelbooruPaginationBar(props: {
         size="extraSmall"
         label="上一页"
         disabled={!props.hasPrev}
-        accessibilityLabel="上一页"
+        accessibilityLabel={props.hasPrev ? "上一页" : "上一页（已到首页）"}
         onPress={props.onPrev}
       />
       <Badge
         inline
         testID="gelbooru-page-indicator"
+        accessibilityLabel={`当前第 ${props.page} 页，共 ${props.totalPages} 页，每页 ${props.apiPageSize} 条`}
         label={`第 ${props.page} / ${props.totalPages} 页 · 每页 ${props.apiPageSize} 条`}
         containerColor="surfaceContainerHigh"
         contentColor="onSurface"
@@ -285,7 +288,7 @@ export function GelbooruPaginationBar(props: {
         size="extraSmall"
         label="下一页"
         disabled={!props.hasNext}
-        accessibilityLabel="下一页"
+        accessibilityLabel={props.hasNext ? "下一页" : "下一页（已到末页）"}
         onPress={props.onNext}
       />
     </View>

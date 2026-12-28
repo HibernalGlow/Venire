@@ -1,4 +1,4 @@
-import { Image, mount, signal, Text, View, type ImageAsset } from "nsh";
+import { mount, signal, Text, View } from "nsh";
 import {
   AppBar,
   Badge,
@@ -22,320 +22,24 @@ import { PtiloSiteGlyph } from "../../../packages/venire-ui/src/components/sites
 import {
   resolveSiteDockLayout,
   resolveSiteHomeTabs,
-  type SitePresetConfig,
 } from "../../../packages/venire-ui/src/components/sites/site_archetype_config";
 import { FREYA_PTILO_DEFAULTS } from "../../../packages/venire-ui/src/tokens/freya_defaults";
-import coverMain from "./assets/cover_main.png";
-import coverA from "./assets/cover_a.png";
-import coverB from "./assets/cover_b.png";
-import coverC from "./assets/cover_c.png";
+import {
+  resolveSwatchColor,
+  SAMPLE_WALLPAPERS,
+  WALLHAVEN_COLOR_FILTERS,
+  WALLHAVEN_M3_PRESET,
+  type WallhavenColorKey,
+  type WallhavenWallpaperItem,
+} from "./WallhavenM3Data";
+import { WallhavenWallpaperCard } from "./WallhavenWallpaperCard";
 
-/**
- * Isolated Wallhaven preset mirroring:
- * - `vendor/ptilo/flutter/lib/shell/ptilo_site_archetype.dart` (L318-327)
- * Built exclusively with `nsh-m3@0.3.3` chrome primitives and dynamic semantic tokens.
- */
-export const WALLHAVEN_M3_PRESET: SitePresetConfig = {
-  canonicalKey: "wallhaven",
-  instanceId: "booru.wallhaven",
-  providerId: "wallhaven",
-  name: "Wallhaven",
-  iconText: "WH",
-  subtitle: "高分辨率桌面壁纸",
-  archetype: "booru",
-  archetypeBadge: "Booru",
-  topBarPageId: "booruHome",
-  defaultHomeTabName: "LATEST",
-  accentColor: "#2B6CB0",
-  homeFeeds: ["latest", "day", "week", "month"],
-  sorts: ["toplist", "views", "favorites", "random"],
-  contentTypes: ["image"],
-  booruTitleMode: "HIDDEN",
-  defaultMaxRating: "GENERAL",
-};
-
-export type WallhavenColorKey =
-  | "cobalt"
-  | "crimson"
-  | "forest"
-  | "amber"
-  | "violet"
-  | "slate";
-
-interface WallhavenColorOption {
-  readonly key: WallhavenColorKey;
-  readonly label: string;
-  readonly swatchRole: "primary" | "error" | "tertiary" | "secondary" | "outline";
-}
-
-export const WALLHAVEN_COLOR_FILTERS: readonly WallhavenColorOption[] = [
-  { key: "cobalt", label: "深海蓝", swatchRole: "primary" },
-  { key: "crimson", label: "绯红", swatchRole: "error" },
-  { key: "forest", label: "松林绿", swatchRole: "tertiary" },
-  { key: "amber", label: "琥珀金", swatchRole: "secondary" },
-  { key: "slate", label: "极简灰", swatchRole: "outline" },
-];
-
-export interface WallhavenWallpaperItem {
-  readonly id: string;
-  readonly title: string;
-  readonly uploader: string;
-  readonly bookmarkCount: number;
-  readonly cover: string | ImageAsset;
-  readonly aspectRatio: number;
-  readonly ratioLabel: string;
-  readonly resolutionLabel: string;
-  readonly resolutionBadge: "2K" | "4K" | "5K" | "21:9";
-  readonly purity: "SFW" | "Sketchy";
-  readonly colorKey: WallhavenColorKey;
-  readonly tags: readonly string[];
-}
-
-const SAMPLE_WALLPAPERS: readonly WallhavenWallpaperItem[] = [
-  {
-    id: "wh:6oxk1q",
-    title: "3840×2160 · Alpine Twilight",
-    uploader: "wh_landscape",
-    bookmarkCount: 1842,
-    cover: coverMain,
-    aspectRatio: 1.778,
-    ratioLabel: "16:9",
-    resolutionLabel: "3840×2160",
-    resolutionBadge: "4K",
-    purity: "SFW",
-    colorKey: "cobalt",
-    tags: ["landscape", "mountains"],
-  },
-  {
-    id: "wh:9mjoy1",
-    title: "2560×1440 · Minimal Architecture",
-    uploader: "wh_mono",
-    bookmarkCount: 930,
-    cover: coverA,
-    aspectRatio: 1.778,
-    ratioLabel: "16:9",
-    resolutionLabel: "2560×1440",
-    resolutionBadge: "2K",
-    purity: "SFW",
-    colorKey: "slate",
-    tags: ["minimalism", "architecture"],
-  },
-  {
-    id: "wh:p9grze",
-    title: "3440×1440 · Neon Rain Ultrawide",
-    uploader: "wh_cyber",
-    bookmarkCount: 2410,
-    cover: coverB,
-    aspectRatio: 2.388,
-    ratioLabel: "21:9",
-    resolutionLabel: "3440×1440",
-    resolutionBadge: "21:9",
-    purity: "SFW",
-    colorKey: "forest",
-    tags: ["ultrawide", "night"],
-  },
-  {
-    id: "wh:l8y5xy",
-    title: "5120×2880 · Coastal Mist 5K",
-    uploader: "wh_scenery",
-    bookmarkCount: 1205,
-    cover: coverC,
-    aspectRatio: 1.778,
-    ratioLabel: "16:9",
-    resolutionLabel: "5120×2880",
-    resolutionBadge: "5K",
-    purity: "Sketchy",
-    colorKey: "amber",
-    tags: ["nature", "ocean"],
-  },
-];
-
-function resolveSwatchColor(
-  colors: ReturnType<ReturnType<typeof useVenireExpressiveTheme>>["colors"],
-  role: WallhavenColorOption["swatchRole"],
-): string {
-  switch (role) {
-    case "primary":
-      return colors.primary;
-    case "error":
-      return colors.error;
-    case "tertiary":
-      return colors.tertiary;
-    case "secondary":
-      return colors.secondary;
-    case "outline":
-    default:
-      return colors.outline;
-  }
-}
-
-interface WallhavenWallpaperCardProps {
-  readonly item: WallhavenWallpaperItem;
-  readonly rank?: number;
-  readonly bookmarked: boolean;
-  readonly onToggleBookmark: () => void;
-  readonly width: number;
-  readonly height: number;
-}
-
-function WallhavenWallpaperCard(props: WallhavenWallpaperCardProps) {
-  const theme = useVenireExpressiveTheme();
-  const c = () => theme().colors;
-  const { item } = props;
-
-  return (
-    <Card
-      testID={`site-card-${item.id}`}
-      variant="filled"
-      shape="large"
-      containerColor="surfaceContainerLow"
-      accessibilityLabel={`${item.title}，${item.resolutionBadge} ${item.ratioLabel}，${item.purity}，上传者 ${item.uploader}`}
-      style={{
-        width: props.width,
-        overflow: "hidden",
-        flexDirection: "column",
-      }}
-    >
-      {/* Cover image with resolution/aspect-ratio and rank badges */}
-      <View
-        style={{
-          width: props.width,
-          height: props.height,
-          position: "relative",
-          backgroundColor: c().surfaceContainerHigh,
-        }}
-      >
-        <Image
-          src={item.cover}
-          accessibilityLabel={item.title}
-          style={{
-            width: props.width,
-            height: props.height,
-            objectFit: "cover",
-          }}
-        />
-
-        {/* Top-left rank & purity badges */}
-        <View
-          style={{
-            position: "absolute",
-            top: 8,
-            left: 8,
-            flexDirection: "row",
-            alignItems: "center",
-            columnGap: 4,
-          }}
-        >
-          {props.rank ? (
-            <Badge
-              testID={`site-rank-badge-${item.id}`}
-              inline
-              label={`#${props.rank}`}
-              containerColor="primary"
-              contentColor="onPrimary"
-              accessibilityLabel={`榜单第 ${props.rank} 名`}
-            />
-          ) : null}
-          {item.purity !== "SFW" ? (
-            <Badge
-              testID={`site-purity-badge-${item.id}`}
-              inline
-              label={item.purity}
-              containerColor="tertiaryContainer"
-              contentColor="onTertiaryContainer"
-              accessibilityLabel={`分级 ${item.purity}`}
-            />
-          ) : null}
-        </View>
-
-        {/* Top-right resolution & aspect ratio corner badge */}
-        <View
-          style={{
-            position: "absolute",
-            top: 8,
-            right: 8,
-          }}
-        >
-          <Badge
-            testID={`site-res-badge-${item.id}`}
-            inline
-            label={`${item.resolutionBadge} · ${item.ratioLabel}`}
-            containerColor="secondaryContainer"
-            contentColor="onSecondaryContainer"
-            accessibilityLabel={`分辨率 ${item.resolutionLabel}，比例 ${item.ratioLabel}`}
-          />
-        </View>
-      </View>
-
-      {/* Metadata footer */}
-      <View
-        style={{
-          paddingHorizontal: 10,
-          paddingVertical: 8,
-          flexDirection: "column",
-          rowGap: 4,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            columnGap: 6,
-          }}
-        >
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text
-              class="line-clamp-1"
-              style={{
-                fontSize: 13,
-                fontWeight: "700",
-                color: c().onSurface,
-              }}
-            >
-              {item.title}
-            </Text>
-          </View>
-          <Button
-            testID={`site-bookmark-btn-${item.id}`}
-            variant={props.bookmarked ? "filled" : "tonal"}
-            size="extraSmall"
-            label={props.bookmarked ? "已收藏" : "收藏"}
-            accessibilityLabel={props.bookmarked ? `取消收藏 ${item.title}` : `收藏 ${item.title}`}
-            onPress={props.onToggleBookmark}
-          />
-        </View>
-
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            columnGap: 6,
-          }}
-        >
-          <Text
-            class="line-clamp-1"
-            style={{
-              fontSize: 11,
-              color: c().onSurfaceVariant,
-            }}
-          >
-            {`@${item.uploader} · ${item.tags.slice(0, 2).join(" / ")}`}
-          </Text>
-          <Text
-            style={{
-              fontSize: 11,
-              fontWeight: "600",
-              color: c().primary,
-            }}
-          >
-            {`★ ${item.bookmarkCount}`}
-          </Text>
-        </View>
-      </View>
-    </Card>
-  );
-}
+export {
+  WALLHAVEN_COLOR_FILTERS,
+  WALLHAVEN_M3_PRESET,
+  type WallhavenColorKey,
+  type WallhavenWallpaperItem,
+} from "./WallhavenM3Data";
 
 interface WallhavenShellProps {
   readonly isDark: () => boolean;
@@ -675,7 +379,7 @@ function WallhavenM3Shell(props: WallhavenShellProps) {
                   style={{
                     fontSize: 18,
                     fontWeight: "800",
-                    color: c().onSurface,
+                    color: c().error,
                   }}
                 >
                   !

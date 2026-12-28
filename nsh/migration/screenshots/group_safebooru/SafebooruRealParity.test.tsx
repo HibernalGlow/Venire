@@ -102,6 +102,7 @@ test("NSH-24 Safebooru Showcase (Desktop/Mobile x Dark/Light/Energy, Search/Filt
   expect(texts).toContain("最新");
   expect(texts).toContain("最高分");
   expect(texts).toContain("summer breeze · original");
+  expect(texts).toContain("G");
   expect(texts).toContain("第 1 / 2 页 · 每页 40 条");
   await desktop.screenshot("nsh/safebooru_desktop_dark_latest.png");
 
@@ -111,7 +112,11 @@ test("NSH-24 Safebooru Showcase (Desktop/Mobile x Dark/Light/Energy, Search/Filt
   await desktop.press("id:safebooru-action-layout");
   expect(desktop.texts()).toContain("瀑布流");
 
-  // 3. Pagination next -> prev
+  // 3. Pagination boundary clamp: prev on 1/2 stays 1/2, next on 2/2 stays 2/2
+  await desktop.press("id:safebooru-page-prev");
+  expect(desktop.texts()).toContain("第 1 / 2 页 · 每页 40 条");
+  await desktop.press("id:safebooru-page-next");
+  expect(desktop.texts()).toContain("第 2 / 2 页 · 每页 40 条");
   await desktop.press("id:safebooru-page-next");
   expect(desktop.texts()).toContain("第 2 / 2 页 · 每页 40 条");
   await desktop.press("id:safebooru-page-prev");

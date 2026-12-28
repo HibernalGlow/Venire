@@ -2,5 +2,8 @@
   "name": "VenireAnimePicturesParity",
   "id": "io.github.hibernalglow.venire.animepictures",
   "version": "1.0.0",
-  "build": 1
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": "0.3.3"
+  }
 }

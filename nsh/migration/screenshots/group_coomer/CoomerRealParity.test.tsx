@@ -69,9 +69,10 @@ test("NSH-17 Coomer creator_archive parity (Desktop 1920x1209 & Mobile 585x1209)
 
   // Error state + retry recovery
   await desktop.press("id:toggle-error");
-  expect(desktop.texts()).toContain("加载归档内容失败");
+  expect(desktop.texts()).toContain("加载失败");
   await desktop.screenshot("nsh/coomer_desktop_dark_error.png");
   await desktop.press("id:retry-btn");
+  expect(desktop.texts()).not.toContain("加载失败");
   expect(desktop.texts()).toContain("共 6 篇");
 
   // Light theme
@@ -111,5 +112,12 @@ test("NSH-17 Coomer creator_archive parity (Desktop 1920x1209 & Mobile 585x1209)
   // Mobile dock switches to following creators surface
   await mobile.press("id:dock-following");
   expect(mobile.texts()).toContain("Coomer · 关注创作者");
+  expect(mobile.texts()).toContain("studio_aria");
+
+  // Error state & retry recovery on mobile
+  await mobile.press("id:toggle-error");
+  expect(mobile.texts()).toContain("加载失败");
+  await mobile.press("id:retry-btn");
+  expect(mobile.texts()).not.toContain("加载失败");
   expect(mobile.texts()).toContain("studio_aria");
 });

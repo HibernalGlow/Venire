@@ -63,7 +63,7 @@ const SAMPLE_ITEMS: readonly SiteFeedWorkItem[] = [
   },
 ];
 
-function DanbooruRealParity() {
+export default function DanbooruRealParity() {
   const isDark = signal(true);
   const themeMode = signal<VenireThemeMode>("calm_m3e");
   const isCompact = signal(false);

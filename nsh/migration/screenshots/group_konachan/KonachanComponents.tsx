@@ -156,6 +156,7 @@ export function KonachanEmptyState(props: {
     >
       <Badge
         inline
+        accessibilityLabel="搜索结果为空"
         label="0 结果"
         containerColor="secondaryContainer"
         contentColor="onSecondaryContainer"
@@ -209,6 +210,7 @@ export function KonachanErrorState(props: {
     >
       <Badge
         inline
+        accessibilityLabel="请求失败状态"
         label="请求失败"
         containerColor="error"
         contentColor="onError"
@@ -281,12 +283,14 @@ export function KonachanDetailPreviewBar(props: {
       <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
         <Badge
           inline
+          accessibilityLabel={`作品编号 ${props.route.postId}`}
           label={`#${props.route.postId}`}
           containerColor="primaryContainer"
           contentColor="onPrimaryContainer"
         />
         <Badge
           inline
+          accessibilityLabel={`评级 ${props.route.rating}`}
           label={props.route.rating}
           containerColor="secondaryContainer"
           contentColor="onSecondaryContainer"

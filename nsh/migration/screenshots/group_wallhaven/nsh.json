@@ -1,6 +1,6 @@
 {
-  "name": "VenireWallhavenParity",
-  "id": "io.github.hibernalglow.venire.wallhaven",
+  "name": "VenireWallhavenM3Parity",
+  "id": "io.github.hibernalglow.venire.wallhaven.m3",
   "version": "1.0.0",
   "build": 1,
   "dependencies": {

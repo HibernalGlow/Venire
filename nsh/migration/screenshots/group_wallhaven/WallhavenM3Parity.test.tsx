@@ -88,6 +88,13 @@ test("NSH-23 Wallhaven nsh-m3 parity — Mobile states (dark / day / empty / lig
   await mobile.press("id:site-reset-filters-btn");
   expect(mobile.texts()).toContain("3840×2160 · Alpine Twilight");
 
+  // 3.5 Mobile error state & retry recovery
+  await mobile.press("id:toggle-error");
+  expect(mobile.texts()).toContain("壁纸加载失败");
+  await mobile.press("id:site-retry-btn");
+  expect(mobile.texts()).not.toContain("壁纸加载失败");
+  expect(mobile.texts()).toContain("3840×2160 · Alpine Twilight");
+
   // 4. Compact mobile light surface
   await mobile.press("id:site-tab-latest");
   await mobile.press("id:toggle-theme");

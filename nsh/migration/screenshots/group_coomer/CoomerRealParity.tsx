@@ -1,4 +1,5 @@
-import { Canvas, Image, mount, signal, Text, View } from "nsh";
+import { Image, mount, signal, Text, View } from "nsh";
+import { CoomerPostCard } from "./CoomerPostCard";
 import {
   Badge,
   Button,
@@ -17,32 +18,38 @@ import {
   Switch,
 } from "nsh-m3";
 import {
-  APPS,
-  ATTACH_FILE,
   BOOKMARK,
   CHEVRON_LEFT,
   CHEVRON_RIGHT,
-  DASHBOARD,
   ERROR,
   FAVORITE,
-  IMAGE,
   INBOX,
   PERSON,
   REFRESH,
   SEARCH,
-  SETTINGS,
-  STAR,
-  VIDEO_LIBRARY,
 } from "nsh-m3/icons/rounded";
 import {
   useVenireExpressiveTheme,
   VenireExpressiveThemeProvider,
 } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { FREYA_PTILO_DEFAULTS } from "../../../packages/venire-ui/src/tokens/freya_defaults";
-import coverMain from "./assets/cover_main.png";
-import coverA from "./assets/cover_a.png";
-import coverB from "./assets/cover_b.png";
-import coverC from "./assets/cover_c.png";
+import {
+  COOMER_HOME_TABS,
+  COOMER_MEDIA_TABS,
+  COOMER_SERVICE_TABS,
+  CoomerGlyph,
+  DESKTOP_RAIL_ITEMS,
+  MOBILE_DOCK_ITEMS,
+  PAGE_SIZE,
+  SAMPLE_CREATORS,
+  SAMPLE_POSTS,
+  SERVICE_LABEL,
+  type ArchivePost,
+  type HomeTabId,
+  type MediaFilterId,
+  type ServiceId,
+  type SurfaceMode,
+} from "./CoomerData";
 
 /**
  * Isolated Coomer (creator_archive) parity harness for NSH-17 (R26).
@@ -61,212 +68,6 @@ import coverC from "./assets/cover_c.png";
  * Zero hardcoded hex colors, zero `rgba(...)`, zero `numberOfLines`, zero inline `<svg>`.
  */
 
-type HomeTabId = "latest" | "day" | "week" | "month";
-type ServiceId = "all" | "onlyfans" | "fansly" | "candfans";
-type MediaFilterId = "all" | "gallery" | "video" | "attachment";
-type SurfaceMode = "home" | "following";
-
-interface ArchivePost {
-  readonly id: string;
-  readonly service: Exclude<ServiceId, "all">;
-  readonly creatorName: string;
-  readonly title: string;
-  readonly publishedAt: string;
-  readonly favCount: number;
-  readonly attachmentCount: number;
-  readonly mediaKind: Exclude<MediaFilterId, "all">;
-  readonly cover: unknown;
-  readonly tags: readonly string[];
-}
-
-interface FollowedCreator {
-  readonly handle: string;
-  readonly service: Exclude<ServiceId, "all">;
-  readonly name: string;
-  readonly postCount: number;
-  readonly previews: readonly unknown[];
-}
-
-const PAGE_SIZE = 4;
-
-const COOMER_HOME_TABS: readonly { id: HomeTabId; label: string; isRanking: boolean }[] = [
-  { id: "latest", label: "最新", isRanking: false },
-  { id: "day", label: "日榜", isRanking: true },
-  { id: "week", label: "周榜", isRanking: true },
-  { id: "month", label: "月榜", isRanking: true },
-];
-
-const COOMER_SERVICE_TABS: readonly { id: ServiceId; label: string }[] = [
-  { id: "all", label: "全部" },
-  { id: "onlyfans", label: "OnlyFans" },
-  { id: "fansly", label: "Fansly" },
-  { id: "candfans", label: "CandFans" },
-];
-
-const COOMER_MEDIA_TABS: readonly { id: MediaFilterId; label: string; icon: string }[] = [
-  { id: "all", label: "全部媒体", icon: APPS },
-  { id: "gallery", label: "图集", icon: IMAGE },
-  { id: "video", label: "视频", icon: VIDEO_LIBRARY },
-  { id: "attachment", label: "附件", icon: ATTACH_FILE },
-];
-
-const DESKTOP_RAIL_ITEMS = [
-  { id: "recommend", label: "首页", surface: "home" as SurfaceMode, icon: DASHBOARD },
-  { id: "following", label: "关注创作者", surface: "following" as SurfaceMode, icon: FAVORITE },
-  { id: "search", label: "搜索", surface: "home" as SurfaceMode, icon: SEARCH },
-  { id: "me", label: "我的", surface: "home" as SurfaceMode, icon: PERSON },
-  { id: "settings", label: "设置", surface: "home" as SurfaceMode, icon: SETTINGS },
-];
-
-const MOBILE_DOCK_ITEMS = [
-  { id: "recommend", label: "首页", surface: "home" as SurfaceMode, icon: DASHBOARD },
-  { id: "search", label: "搜索", surface: "home" as SurfaceMode, icon: SEARCH },
-  { id: "following", label: "关注创作者", surface: "following" as SurfaceMode, icon: FAVORITE },
-  { id: "library", label: "收藏", surface: "home" as SurfaceMode, icon: BOOKMARK },
-  { id: "me", label: "我的", surface: "home" as SurfaceMode, icon: PERSON },
-];
-
-const SAMPLE_POSTS: readonly ArchivePost[] = [
-  {
-    id: "onlyfans:studio_aria:901",
-    service: "onlyfans",
-    creatorName: "studio_aria",
-    title: "Winter Editorial Set · High-Res Archive",
-    publishedAt: "2026-12-26",
-    favCount: 2840,
-    attachmentCount: 18,
-    mediaKind: "gallery",
-    cover: coverMain,
-    tags: ["editorial", "highres"],
-  },
-  {
-    id: "fansly:mira_works:412",
-    service: "fansly",
-    creatorName: "mira_works",
-    title: "Behind the Scenes Lighting Reel",
-    publishedAt: "2026-12-25",
-    favCount: 1920,
-    attachmentCount: 4,
-    mediaKind: "video",
-    cover: coverA,
-    tags: ["video", "lighting"],
-  },
-  {
-    id: "candfans:sora_lab:778",
-    service: "candfans",
-    creatorName: "sora_lab",
-    title: "December Supporter Pack (RAW + PSD)",
-    publishedAt: "2026-12-24",
-    favCount: 1540,
-    attachmentCount: 12,
-    mediaKind: "attachment",
-    cover: coverB,
-    tags: ["raw", "archive"],
-  },
-  {
-    id: "onlyfans:kuro_archive:305",
-    service: "onlyfans",
-    creatorName: "kuro_archive",
-    title: "Nocturne Monochrome Series",
-    publishedAt: "2026-12-23",
-    favCount: 3110,
-    attachmentCount: 24,
-    mediaKind: "gallery",
-    cover: coverC,
-    tags: ["monochrome", "set"],
-  },
-  {
-    id: "onlyfans:studio_aria:902",
-    service: "onlyfans",
-    creatorName: "studio_aria",
-    title: "Studio Color Grading Breakdown",
-    publishedAt: "2026-12-22",
-    favCount: 2150,
-    attachmentCount: 6,
-    mediaKind: "video",
-    cover: coverA,
-    tags: ["color", "reel"],
-  },
-  {
-    id: "candfans:sora_lab:779",
-    service: "candfans",
-    creatorName: "sora_lab",
-    title: "Winter Brush & LUT Bundle",
-    publishedAt: "2026-12-21",
-    favCount: 1290,
-    attachmentCount: 9,
-    mediaKind: "attachment",
-    cover: coverMain,
-    tags: ["lut", "bundle"],
-  },
-];
-
-const SAMPLE_CREATORS: readonly FollowedCreator[] = [
-  {
-    handle: "booru:coomer:onlyfans:studio_aria",
-    service: "onlyfans",
-    name: "studio_aria",
-    postCount: 128,
-    previews: [coverMain, coverC, coverA],
-  },
-  {
-    handle: "booru:coomer:fansly:mira_works",
-    service: "fansly",
-    name: "mira_works",
-    postCount: 64,
-    previews: [coverA, coverB],
-  },
-  {
-    handle: "booru:coomer:candfans:sora_lab",
-    service: "candfans",
-    name: "sora_lab",
-    postCount: 42,
-    previews: [coverB, coverMain],
-  },
-];
-
-const SERVICE_LABEL: Readonly<Record<Exclude<ServiceId, "all">, string>> = {
-  onlyfans: "OnlyFans",
-  fansly: "Fansly",
-  candfans: "CandFans",
-};
-
-const MEDIA_LABEL: Readonly<Record<ArchivePost["mediaKind"], string>> = {
-  gallery: "图集",
-  video: "视频",
-  attachment: "附件",
-};
-
-/**
- * 1:1 port of `_gSiteCoomer` (`ptilo_site_glyphs.dart:347-352`):
- * C-shaped crescent arc + dual creator star dots in a 24x24 viewBox.
- */
-function CoomerGlyph(props: { size: number; stroke: string; detail: string }) {
-  return (
-    <Canvas
-      style={{ width: props.size, height: props.size }}
-      draw={(ctx, dim) => {
-        const u = Math.min(dim.width, dim.height) / 24;
-        ctx.clearRect(0, 0, dim.width, dim.height);
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.strokeStyle = props.stroke;
-        ctx.lineWidth = Math.max(1.5, 2.0 * u);
-        ctx.beginPath();
-        ctx.arc(12.2 * u, 12.0 * u, 7.6 * u, Math.PI * 0.3, Math.PI * 1.7, false);
-        ctx.stroke();
-        ctx.fillStyle = props.detail;
-        ctx.beginPath();
-        ctx.arc(16.4 * u, 12.0 * u, 1.7 * u, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(19.4 * u, 8.0 * u, 1.1 * u, 0, Math.PI * 2);
-        ctx.fill();
-      }}
-    />
-  );
-}
-
 interface CoomerParityContentProps {
   onToggleTheme: () => void;
   onToggleCompact: () => void;
@@ -284,7 +85,7 @@ function CoomerParityContent(props: CoomerParityContentProps) {
   const searchQuery = signal("");
   const currentPage = signal(1);
   const hasError = signal(false);
-  const saveWhileReadingEnabled = signal(FREYA_PTILO_DEFAULTS.download.saveWhileReading.coomer);
+  const saveWhileReadingEnabled = signal<boolean>(FREYA_PTILO_DEFAULTS.download.saveWhileReading.coomer);
 
   const resetFilters = () => {
     activeService.set("all");
@@ -550,21 +351,28 @@ function CoomerParityContent(props: CoomerParityContentProps) {
               testID="coomer-error-state"
               style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}
             >
-              <Card variant="filled" shape="large" radius={16} containerColor="surfaceContainerHigh">
+              <Card
+                variant="outlined"
+                shape="large"
+                radius={16}
+                containerColor="surfaceContainerLow"
+                accessibilityLabel="加载失败：Coomer 归档服务暂不可用"
+                style={{ borderColor: colors().error }}
+              >
                 <View style={{ padding: 24, alignItems: "center", gap: 10 }}>
                   <Icon source={ERROR} size={32} color="error" />
-                  <Text style={{ fontSize: 15, fontWeight: "700", color: colors().onSurface }}>
-                    加载归档内容失败
+                  <Text style={{ fontSize: 15, fontWeight: "700", color: colors().error }}>
+                    加载失败
                   </Text>
                   <Text style={{ fontSize: 12, color: colors().onSurfaceVariant }}>
-                    网络波动或归档服务暂不可用，请重试
+                    网络波动或 Coomer 归档服务暂不可用，请稍后重试
                   </Text>
                   <Button
                     testID="retry-btn"
                     variant="filled"
                     label="重试"
                     leadingIcon={<Icon source={REFRESH} size={16} />}
-                    accessibilityLabel="重试加载归档内容"
+                    accessibilityLabel="重试加载 Coomer 归档"
                     onPress={() => hasError.set(false)}
                   />
                 </View>
@@ -615,72 +423,13 @@ function CoomerParityContent(props: CoomerParityContentProps) {
                       gap: props.isCompact() ? 8 : 12,
                     }}
                   >
-                    {pageItems.map((post, idx) => {
-                      const isRanking = activeTab() !== "latest";
-                      const cardWidth = props.isCompact() ? 130 : 168;
-                      const imgHeight = Math.round(cardWidth * 0.78);
-                      return (
-                        <Card
-                          testID={`post-card-${post.service}`}
-                          variant="outlined"
-                          shape="medium"
-                          radius={12}
-                          containerColor="surfaceContainer"
-                          accessibilityLabel={`${post.title}，${SERVICE_LABEL[post.service]}，${post.creatorName}`}
-                        >
-                          <View style={{ width: cardWidth, overflow: "hidden" }}>
-                            <View style={{ width: cardWidth, height: imgHeight, position: "relative" }}>
-                              <Image
-                                src={post.cover as never}
-                                class="w-full h-full object-cover"
-                                style={{ width: cardWidth, height: imgHeight }}
-                                accessibilityLabel={`${post.title} 封面`}
-                              />
-                              {isRanking ? (
-                                <View style={{ position: "absolute", top: 6, left: 6 }}>
-                                  <Badge
-                                    inline
-                                    label={`#${startIdx + idx + 1}`}
-                                    containerColor="primary"
-                                    contentColor="onPrimary"
-                                  />
-                                </View>
-                              ) : null}
-                              <View style={{ position: "absolute", top: 6, right: 6 }}>
-                                <Badge
-                                  inline
-                                  label={`${MEDIA_LABEL[post.mediaKind]} · ${post.attachmentCount}`}
-                                  containerColor="inverseSurface"
-                                  contentColor="inverseOnSurface"
-                                />
-                              </View>
-                            </View>
-                            <View style={{ padding: 8, gap: 4 }}>
-                              <Text style={{ fontSize: 11, fontWeight: "700", color: colors().onSurface }}>
-                                {post.title}
-                              </Text>
-                              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                                <Badge
-                                  inline
-                                  label={SERVICE_LABEL[post.service]}
-                                  containerColor="primaryContainer"
-                                  contentColor="onPrimaryContainer"
-                                />
-                                <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                                  <Icon source={STAR} size={10} color="onSurfaceVariant" />
-                                  <Text style={{ fontSize: 9, color: colors().onSurfaceVariant }}>
-                                    {post.favCount}
-                                  </Text>
-                                </View>
-                              </View>
-                              <Text style={{ fontSize: 9, color: colors().onSurfaceVariant }}>
-                                {post.creatorName} · {post.publishedAt}
-                              </Text>
-                            </View>
-                          </View>
-                        </Card>
-                      );
-                    })}
+                    {pageItems.map((post, idx) => (
+                      <CoomerPostCard
+                        post={post}
+                        isCompact={props.isCompact()}
+                        rank={activeTab() !== "latest" ? startIdx + idx + 1 : undefined}
+                      />
+                    ))}
                   </View>
 
                   {/* Pagination Toolbar */}
@@ -706,7 +455,9 @@ function CoomerParityContent(props: CoomerParityContentProps) {
                         size="extraSmall"
                         accessibilityLabel="上一页"
                         disabled={safePage <= 1}
-                        onPress={() => currentPage.set(Math.max(1, safePage - 1))}
+                        onPress={() => {
+                          if (safePage > 1) currentPage.set(Math.max(1, safePage - 1));
+                        }}
                       >
                         <Icon source={CHEVRON_LEFT} size={16} />
                       </IconButton>
@@ -722,7 +473,9 @@ function CoomerParityContent(props: CoomerParityContentProps) {
                         size="extraSmall"
                         accessibilityLabel="下一页"
                         disabled={safePage >= totalPages}
-                        onPress={() => currentPage.set(Math.min(totalPages, safePage + 1))}
+                        onPress={() => {
+                          if (safePage < totalPages) currentPage.set(Math.min(totalPages, safePage + 1));
+                        }}
                       >
                         <Icon source={CHEVRON_RIGHT} size={16} />
                       </IconButton>

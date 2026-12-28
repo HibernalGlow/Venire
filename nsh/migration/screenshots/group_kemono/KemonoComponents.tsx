@@ -290,6 +290,7 @@ export function KemonoPostCard(props: {
 
       <View style={{ padding: 10, rowGap: 6 }}>
         <Text
+          class="line-clamp-2"
           style={{
             fontSize: 13,
             fontWeight: 600,
@@ -299,6 +300,7 @@ export function KemonoPostCard(props: {
           {item.title}
         </Text>
         <Text
+          class="line-clamp-1"
           style={{
             fontSize: 11,
             color: props.palette().onSurfaceVariant,
@@ -406,7 +408,9 @@ export function KemonoPaginationBar(props: {
         label="上一页"
         disabled={props.page() <= 1}
         accessibilityLabel="前往上一页"
-        onPress={props.onPrev}
+        onPress={() => {
+          if (props.page() > 1) props.onPrev();
+        }}
       />
       <Badge
         inline
@@ -422,7 +426,9 @@ export function KemonoPaginationBar(props: {
         label="下一页"
         disabled={props.page() >= props.totalPages()}
         accessibilityLabel="前往下一页"
-        onPress={props.onNext}
+        onPress={() => {
+          if (props.page() < props.totalPages()) props.onNext();
+        }}
       />
     </View>
   );
@@ -485,11 +491,12 @@ export function KemonoErrorState(props: {
       testID="kemono-error-state"
       variant="outlined"
       shape="large"
-      accessibilityLabel={`错误状态：${props.message}`}
+      containerColor="surfaceContainerLow"
+      accessibilityLabel={`加载失败：${props.message}`}
       style={{
         padding: 20,
         rowGap: 10,
-        backgroundColor: props.palette().surfaceContainer,
+        borderColor: props.palette().error,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>

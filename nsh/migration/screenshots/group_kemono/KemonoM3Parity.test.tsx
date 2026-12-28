@@ -196,6 +196,17 @@ test("NSH-16 Kemono nsh-m3 parity — Mobile (Dark / Light / Energy / Day / Foll
   await mobile.screenshot("nsh/kemono_m3_mobile_dark_day.png");
   await mobile.press("id:kemono-followed-chip");
 
+  // 2.5 Empty & error retry recovery on mobile
+  await mobile.press("id:toggle-empty");
+  expect(mobile.texts()).toContain("没有匹配的归档内容");
+  await mobile.press("id:kemono-empty-reset-btn");
+  expect(mobile.texts()).not.toContain("没有匹配的归档内容");
+
+  await mobile.press("id:toggle-error");
+  expect(mobile.texts()).toContain("归档接口暂不可用");
+  await mobile.press("id:kemono-error-retry-btn");
+  expect(mobile.texts()).not.toContain("归档接口暂不可用");
+
   // 3. Light theme on mobile
   await mobile.press("id:site-tab-latest");
   await mobile.press("id:toggle-theme");

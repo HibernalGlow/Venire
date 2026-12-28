@@ -92,6 +92,29 @@ test("NSH-22 Konachan Showcase (Desktop Dark/Light, Mobile, Search/Tags, Empty/E
   expect(desktop.texts()).toContain("hatsune miku · vocaloid");
   await desktop.press("id:konachan-tag-chip-wallpaper");
 
+  // 4b. Rating badge tiers (S/Q on page 1) & Pagination -> Page 2 (E rating) -> Page 1
+  const page1Texts = desktop.texts();
+  expect(page1Texts).toContain("S");
+  expect(page1Texts).toContain("Q");
+  expect(page1Texts).toContain("第 1 / 2 页");
+  await desktop.press("id:konachan-page-prev");
+  expect(desktop.texts()).toContain("第 1 / 2 页");
+  await desktop.press("id:konachan-page-next");
+  const page2Texts = desktop.texts();
+  expect(page2Texts).toContain("第 2 / 2 页");
+  expect(page2Texts).toContain("E");
+  await desktop.press("id:konachan-page-next");
+  expect(desktop.texts()).toContain("第 2 / 2 页");
+  await desktop.press("id:konachan-page-prev");
+  expect(desktop.texts()).toContain("第 1 / 2 页");
+
+  // 4c. Empty state -> Reset recovery
+  await desktop.press("id:toggle-empty-state");
+  expect(desktop.texts()).toContain("暂无匹配壁纸");
+  await desktop.screenshot("nsh/konachan_desktop_dark_empty.png");
+  await desktop.press("id:konachan-empty-reset");
+  expect(desktop.texts()).toContain("hatsune miku · vocaloid");
+
   // 5. Error state -> Retry recovery
   await desktop.press("id:toggle-error-state");
   expect(desktop.texts()).toContain("加载 Konachan 列表失败");
@@ -99,9 +122,17 @@ test("NSH-22 Konachan Showcase (Desktop Dark/Light, Mobile, Search/Tags, Empty/E
   await desktop.press("id:konachan-error-retry");
   expect(desktop.texts()).toContain("hatsune miku · vocaloid");
 
-  // 6. Desktop Light theme toggle
+  // 6. Desktop Light + Energy Dark/Light theme matrix
   await desktop.press("id:toggle-theme");
+  expect(desktop.texts()).toContain("常规 · 亮");
   await desktop.screenshot("nsh/konachan_desktop_light_day.png");
+  await desktop.press("id:toggle-theme");
+  await desktop.press("id:toggle-energy");
+  expect(desktop.texts()).toContain("Energy · 暗");
+  await desktop.screenshot("nsh/konachan_desktop_energy_dark.png");
+  await desktop.press("id:toggle-theme");
+  expect(desktop.texts()).toContain("Energy · 亮");
+  await desktop.screenshot("nsh/konachan_desktop_energy_light.png");
 
   // 7. Mobile Dark (logical 293x604 @2x = 586x1208)
   const mobile = await open("./KonachanRealParity.tsx", {
@@ -114,6 +145,7 @@ test("NSH-22 Konachan Showcase (Desktop Dark/Light, Mobile, Search/Tags, Empty/E
   expect(mobileTexts).toContain("Konachan");
   expect(mobileTexts).toContain("首页");
   expect(mobileTexts).toContain("我的");
+  expect(mobileTexts).toContain("第 1 / 2 页");
   await mobile.screenshot("nsh/konachan_mobile_dark_latest.png");
 
   // 8. Mobile Light theme

@@ -4,12 +4,12 @@ import {
   Tree_PtiloCompactSlider_build,
   Tree_PtiloExpressiveToggleChip_build,
   Tree_PtiloFrameStyleTileGroup_build,
-} from "../../../../packages/venire-ui/src/components/settings/ptilo_cards_setting_controls.gen";
+} from "../../../../packages/venire-ui/src/components/settings/ptilo_cards_setting_controls";
 import {
   Tree_PtiloSegmentedSwitchTile_build,
   Tree_PtiloSettingsSectionHeading_build,
 } from "../../../../packages/venire-ui/src/components/settings/ptilo_settings_sections.gen";
-import { Tree_PtiloNetworkProxyBypassTile_build } from "../../../../packages/venire-ui/src/components/settings/ptilo_network_proxy_bypass_tile.gen";
+import { Tree_PtiloNetworkProxyBypassTile_build } from "../../../../packages/venire-ui/src/components/settings/ptilo_network_proxy_bypass_tile";
 
 // Read-only audit fixture reproducing structural-only / unresolved gaps in
 // existing generated `.gen.tsx` settings trees before Lane A adapters.

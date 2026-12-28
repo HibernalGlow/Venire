@@ -26,7 +26,7 @@ export const WALLHAVEN_ISOLATED_PRESET: SitePresetConfig = {
   archetypeBadge: "Booru",
   topBarPageId: "booruHome",
   defaultHomeTabName: "SEARCH",
-  accentColor: "#2B6CB0",
+  accentRole: "primary",
   homeFeeds: ["latest", "day", "week", "month"],
   sorts: ["date_desc", "date_asc", "score_desc", "random"],
   contentTypes: ["illustration"],
@@ -118,6 +118,7 @@ function WallhavenRealParity() {
         <View
           role="button"
           testID="toggle-theme"
+          accessibilityLabel="切换深浅色主题（测试控制）"
           onPress={() => isDark.update((v) => !v)}
         >
           <Text>toggle-theme</Text>
@@ -125,6 +126,7 @@ function WallhavenRealParity() {
         <View
           role="button"
           testID="toggle-compact"
+          accessibilityLabel="切换移动紧凑布局（测试控制）"
           onPress={() => isCompact.update((v) => !v)}
         >
           <Text>toggle-compact</Text>

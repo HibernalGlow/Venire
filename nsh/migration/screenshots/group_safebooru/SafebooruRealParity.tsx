@@ -253,12 +253,14 @@ export default function SafebooruRealParity() {
                   </Text>
                   <Badge
                     inline
+                    accessibilityLabel={`站点原型 ${SAFEBOORU_SITE_PRESET.archetypeBadge}`}
                     label={SAFEBOORU_SITE_PRESET.archetypeBadge}
                     containerColor="secondaryContainer"
                     contentColor="onSecondaryContainer"
                   />
                   <Badge
                     inline
+                    accessibilityLabel="分级限制 General 全年龄"
                     label="General"
                     containerColor="primaryContainer"
                     contentColor="onPrimaryContainer"
@@ -443,11 +445,16 @@ export default function SafebooruRealParity() {
               <Badge
                 inline
                 testID="safebooru-theme-indicator"
+                accessibilityLabel={`当前主题 ${themeConfig().label}`}
                 label={themeConfig().label}
                 containerColor="secondaryContainer"
                 contentColor="onSecondaryContainer"
               />
-              <ButtonGroup variant="connected" size="extraSmall">
+              <ButtonGroup
+                variant="connected"
+                size="extraSmall"
+                accessibilityLabel="Safebooru 主题与布局测试切换"
+              >
                 <ButtonGroupItem
                   testID="toggle-theme-dark"
                   label="深色"

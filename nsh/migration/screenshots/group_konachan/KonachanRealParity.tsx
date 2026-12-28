@@ -11,9 +11,12 @@ import {
   NavigationBarItem,
   NavigationRail,
   NavigationRailItem,
-  ThemeProvider,
   type ColorScheme,
 } from "nsh-m3";
+import {
+  useVenireExpressiveTheme,
+  VenireExpressiveThemeProvider,
+} from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   resolveBooruCardTitle,
   resolveSiteHomeTabs,
@@ -40,6 +43,13 @@ import coverMain from "./assets/cover_main.png";
 import coverA from "./assets/cover_a.png";
 import coverB from "./assets/cover_b.png";
 import coverC from "./assets/cover_c.png";
+
+function truncateKonachanLabel(text: string, maxChars: number): string {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  const chars = Array.from(normalized);
+  if (chars.length <= maxChars) return normalized;
+  return `${chars.slice(0, Math.max(1, maxChars - 1)).join("").trimEnd()}…`;
+}
 
 const SAMPLE_ITEMS: readonly SiteFeedWorkItem[] = [
   {
@@ -78,7 +88,7 @@ const SAMPLE_ITEMS: readonly SiteFeedWorkItem[] = [
     bookmarkCount: 956,
     cover: coverB,
     aspectRatio: 1.5,
-    ratingBadge: "S",
+    ratingBadge: "Q",
     tags: [{ name: "landscape", kind: "normal" }],
   },
   {
@@ -89,15 +99,21 @@ const SAMPLE_ITEMS: readonly SiteFeedWorkItem[] = [
     bookmarkCount: 688,
     cover: coverC,
     aspectRatio: 1.78,
-    ratingBadge: "S",
+    ratingBadge: "E",
     tags: [{ name: "night_sky", kind: "normal" }],
   },
 ];
 
-function KonachanRealParity() {
+function KonachanParityBody(props: {
+  readonly isDark: () => boolean;
+  readonly isEnergy: () => boolean;
+  readonly isCompact: () => boolean;
+  readonly onToggleTheme: () => void;
+  readonly onToggleEnergy: () => void;
+  readonly onToggleCompact: () => void;
+}) {
+  const expressiveTheme = useVenireExpressiveTheme();
   const tabs = resolveSiteHomeTabs(KONACHAN_SITE_PRESET);
-  const isDark = signal(true);
-  const isCompact = signal(false);
   const selectedTabId = signal<string>(tabs[0]?.id ?? "latest");
   const activeNavTab = signal<string>("recommend");
   const selectedDate = signal<string | null>(null);
@@ -105,6 +121,8 @@ function KonachanRealParity() {
   const activeTag = signal<string | null>(null);
   const feedState = signal<KonachanFeedState>("ready");
   const selectedDetail = signal<KonachanDetailRouteParams | null>(null);
+  const currentPage = signal(1);
+  const PAGE_SIZE = 3;
 
   const activeTabSpec = () =>
     tabs.find((t) => t.id === selectedTabId()) ?? tabs[0];
@@ -115,28 +133,23 @@ function KonachanRealParity() {
   const resetFilters = () => {
     searchQuery.set("");
     activeTag.set(null);
+    currentPage.set(1);
     feedState.set("ready");
   };
 
-  return (
-    <ThemeProvider
-      seed={KONACHAN_SITE_PRESET.accentColor}
-      scheme="tonalSpot"
-      contrast={0}
-      containerColor="surface"
-      render={(scheme: ColorScheme) => {
-        const compact = isCompact();
-        const metrics = computeKonachanGridMetrics(compact ? 293 : 960, compact);
-        const items = visibleItems();
-        const effectiveState: KonachanFeedState =
-          feedState() === "error"
-            ? "error"
-            : items.length === 0
-              ? "empty"
-              : "ready";
+  const scheme = expressiveTheme().colors as ColorScheme;
+  const compact = props.isCompact();
+  const metrics = computeKonachanGridMetrics(compact ? 293 : 960, compact);
+  const items = visibleItems();
+  const effectiveState: KonachanFeedState =
+    feedState() === "error"
+      ? "error"
+      : feedState() === "empty" || items.length === 0
+        ? "empty"
+        : "ready";
 
-        return (
-          <View
+  return (
+    <View
             testID="konachan-site-home"
             accessibilityLabel="Konachan 站点工作区"
             style={{
@@ -237,15 +250,25 @@ function KonachanRealParity() {
                   </Text>
                   <Badge
                     inline
+                    accessibilityLabel={`站点原型 ${KONACHAN_SITE_PRESET.archetypeBadge}`}
                     label={KONACHAN_SITE_PRESET.archetypeBadge}
                     containerColor="secondaryContainer"
                     contentColor="onSecondaryContainer"
                   />
                   <Badge
                     inline
+                    accessibilityLabel={`图源引擎 ${KONACHAN_SITE_PRESET.providerId}`}
                     label={KONACHAN_SITE_PRESET.providerId}
                     containerColor="primaryContainer"
                     contentColor="onPrimaryContainer"
+                  />
+                  <Badge
+                    inline
+                    testID="konachan-theme-badge"
+                    accessibilityLabel={`当前主题 ${props.isEnergy() ? "Energy" : "Expressive"} ${props.isDark() ? "暗色" : "亮色"}`}
+                    label={`${props.isEnergy() ? "Energy" : "常规"} · ${props.isDark() ? "暗" : "亮"}`}
+                    containerColor={props.isEnergy() ? "tertiaryContainer" : "surfaceContainerHigh"}
+                    contentColor={props.isEnergy() ? "onTertiaryContainer" : "onSurface"}
                   />
                 </View>
 
@@ -263,7 +286,10 @@ function KonachanRealParity() {
                         label={tab.label}
                         selected={selectedTabId() === tab.id}
                         accessibilityLabel={`切换至 ${tab.label}`}
-                        onPress={() => selectedTabId.set(tab.id)}
+                        onPress={() => {
+                          selectedTabId.set(tab.id);
+                          currentPage.set(1);
+                        }}
                       />
                     ))}
                   </>
@@ -306,12 +332,22 @@ function KonachanRealParity() {
                 query={searchQuery()}
                 activeTag={activeTag()}
                 isCompact={compact}
-                onQueryChange={(val) => searchQuery.set(val)}
-                onSubmit={(val) => searchQuery.set(val)}
-                onClearQuery={() => searchQuery.set("")}
-                onToggleTag={(tag) =>
-                  activeTag.set(activeTag() === tag ? null : tag)
-                }
+                onQueryChange={(val) => {
+                  searchQuery.set(val);
+                  currentPage.set(1);
+                }}
+                onSubmit={(val) => {
+                  searchQuery.set(val);
+                  currentPage.set(1);
+                }}
+                onClearQuery={() => {
+                  searchQuery.set("");
+                  currentPage.set(1);
+                }}
+                onToggleTag={(tag) => {
+                  activeTag.set(activeTag() === tag ? null : tag);
+                  currentPage.set(1);
+                }}
               />
 
               {/* Active Date Filter Input Chip */}
@@ -389,7 +425,11 @@ function KonachanRealParity() {
                         rowGap: metrics.spacing,
                       }}
                     >
-                      {items.map((item, idx) => {
+                      {(() => {
+                        const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+                        const safePage = Math.min(currentPage(), totalPages);
+                        const startIdx = (safePage - 1) * PAGE_SIZE;
+                        return items.slice(startIdx, startIdx + PAGE_SIZE).map((item, idx) => {
                         const title =
                           resolveBooruCardTitle(
                             item.characters,
@@ -431,9 +471,40 @@ function KonachanRealParity() {
                                   <View style={{ position: "absolute", top: 6, left: 6 }}>
                                     <Badge
                                       inline
-                                      label={`#${idx + 1}`}
+                                      accessibilityLabel={`排名第 ${startIdx + idx + 1}`}
+                                      label={`#${startIdx + idx + 1}`}
                                       containerColor="primaryContainer"
                                       contentColor="onPrimaryContainer"
+                                    />
+                                  </View>
+                                ) : null}
+                                {item.ratingBadge ? (
+                                  <View style={{ position: "absolute", top: 6, right: 6 }}>
+                                    <Badge
+                                      inline
+                                      testID={`konachan-rating-badge-${item.id}`}
+                                      accessibilityLabel={
+                                        item.ratingBadge === "E"
+                                          ? "评级 E 限制级"
+                                          : item.ratingBadge === "Q"
+                                            ? "评级 Q 敏感"
+                                            : "评级 S 全年龄"
+                                      }
+                                      label={item.ratingBadge}
+                                      containerColor={
+                                        item.ratingBadge === "E"
+                                          ? "errorContainer"
+                                          : item.ratingBadge === "Q"
+                                            ? "tertiaryContainer"
+                                            : "secondaryContainer"
+                                      }
+                                      contentColor={
+                                        item.ratingBadge === "E"
+                                          ? "onErrorContainer"
+                                          : item.ratingBadge === "Q"
+                                            ? "onTertiaryContainer"
+                                            : "onSecondaryContainer"
+                                      }
                                     />
                                   </View>
                                 ) : null}
@@ -444,9 +515,11 @@ function KonachanRealParity() {
                                     fontSize: 12.5,
                                     fontWeight: "700",
                                     color: scheme.onSurface,
+                                    flexShrink: 1,
+                                    minWidth: 0,
                                   }}
                                 >
-                                  {title}
+                                  {truncateKonachanLabel(title, compact ? 20 : 34)}
                                 </Text>
                                 <View
                                   style={{
@@ -454,18 +527,22 @@ function KonachanRealParity() {
                                     alignItems: "center",
                                     justifyContent: "space-between",
                                     columnGap: 4,
+                                    minWidth: 0,
                                   }}
                                 >
                                   <Text
                                     style={{
                                       fontSize: 11,
                                       color: scheme.onSurfaceVariant,
+                                      flexShrink: 1,
+                                      minWidth: 0,
                                     }}
                                   >
-                                    {item.artistName}
+                                    {truncateKonachanLabel(item.artistName, compact ? 12 : 20)}
                                   </Text>
                                   <Badge
                                     inline
+                                    accessibilityLabel={`收藏数 ${item.bookmarkCount}`}
                                     label={String(item.bookmarkCount)}
                                     containerColor="secondaryContainer"
                                     contentColor="onSecondaryContainer"
@@ -475,9 +552,60 @@ function KonachanRealParity() {
                             </View>
                           </Card>
                         );
-                      })}
+                      }); })()}
                     </View>
                   )}
+                  {effectiveState === "ready" ? (() => {
+                    const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+                    const safePage = Math.min(currentPage(), totalPages);
+                    return (
+                      <View
+                        testID="konachan-pagination"
+                        accessibilityLabel="Konachan 分页导航"
+                        style={{
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          rowGap: 6,
+                          columnGap: 8,
+                          paddingTop: 4,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, color: scheme.onSurfaceVariant }}>
+                          共 {items.length} 篇
+                        </Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+                          <Button
+                            testID="konachan-page-prev"
+                            variant="tonal"
+                            size="extraSmall"
+                            label="上一页"
+                            accessibilityLabel={safePage <= 1 ? "上一页（已到首页）" : "上一页"}
+                            disabled={safePage <= 1}
+                            onPress={() => currentPage.set(Math.max(1, safePage - 1))}
+                          />
+                          <Badge
+                            inline
+                            testID="konachan-page-indicator"
+                            accessibilityLabel={`当前第 ${safePage} 页，共 ${totalPages} 页`}
+                            label={`第 ${safePage} / ${totalPages} 页`}
+                            containerColor="surfaceContainerHigh"
+                            contentColor="onSurface"
+                          />
+                          <Button
+                            testID="konachan-page-next"
+                            variant="tonal"
+                            size="extraSmall"
+                            label="下一页"
+                            accessibilityLabel={safePage >= totalPages ? "下一页（已到末页）" : "下一页"}
+                            disabled={safePage >= totalPages}
+                            onPress={() => currentPage.set(Math.min(totalPages, safePage + 1))}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })() : null}
                 </View>
               </Scroll>
 
@@ -518,24 +646,63 @@ function KonachanRealParity() {
               <Chip
                 variant="filter"
                 testID="toggle-theme"
-                label={isDark() ? "dark" : "light"}
-                selected={isDark()}
+                label={props.isDark() ? "dark" : "light"}
+                selected={props.isDark()}
                 accessibilityLabel="切换暗亮色主题状态"
-                onPress={() => isDark.update((v) => !v)}
+                onPress={props.onToggleTheme}
+              />
+              <Chip
+                variant="filter"
+                testID="toggle-energy"
+                label={props.isEnergy() ? "energy" : "calm"}
+                selected={props.isEnergy()}
+                accessibilityLabel="切换 Energy 主题模式"
+                onPress={props.onToggleEnergy}
               />
               <Chip
                 variant="filter"
                 testID="toggle-compact"
                 label="compact"
-                selected={isCompact()}
+                selected={props.isCompact()}
                 accessibilityLabel="切换移动紧凑布局"
-                onPress={() => isCompact.update((v) => !v)}
+                onPress={props.onToggleCompact}
+              />
+              <Chip
+                variant="filter"
+                testID="toggle-empty-state"
+                label="empty"
+                selected={feedState() === "empty"}
+                accessibilityLabel="切换空状态预览"
+                onPress={() =>
+                  feedState.set(feedState() === "empty" ? "ready" : "empty")
+                }
               />
             </View>
-          </View>
-        );
-      }}
-    />
+    </View>
+  );
+}
+
+function KonachanRealParity() {
+  const isDark = signal(true);
+  const isEnergy = signal(false);
+  const isCompact = signal(false);
+
+  return (
+    <VenireExpressiveThemeProvider
+      preset={isEnergy() ? "energy" : undefined}
+      customSeedColor={isEnergy() ? undefined : KONACHAN_SITE_PRESET.accentColor}
+      scheme="expressive"
+      appearanceOverride={isDark() ? "dark" : "light"}
+    >
+      <KonachanParityBody
+        isDark={isDark}
+        isEnergy={isEnergy}
+        isCompact={isCompact}
+        onToggleTheme={() => isDark.update((v) => !v)}
+        onToggleEnergy={() => isEnergy.update((v) => !v)}
+        onToggleCompact={() => isCompact.update((v) => !v)}
+      />
+    </VenireExpressiveThemeProvider>
   );
 }
 

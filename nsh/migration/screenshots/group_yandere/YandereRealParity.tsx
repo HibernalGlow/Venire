@@ -168,6 +168,8 @@ function YandereParityBody(props: YandereParityBodyProps) {
   const activeTag = signal<string | null>(null);
   const layoutMode = signal<"masonry" | "grid">("masonry");
   const viewState = signal<FeedViewState>("normal");
+  const currentPage = signal(1);
+  const PAGE_SIZE = 3;
 
   const currentTabSpec = () =>
     homeTabs.find((tab) => tab.id === activeFeedTab()) ?? homeTabs[0];
@@ -189,7 +191,15 @@ function YandereParityBody(props: YandereParityBodyProps) {
     selectedRating.set("ALL");
     activeTag.set(null);
     selectedDate.set(null);
+    currentPage.set(1);
     viewState.set("normal");
+  };
+
+  const totalPages = () => Math.max(1, Math.ceil(filteredItems().length / PAGE_SIZE));
+  const safePage = () => Math.min(currentPage(), totalPages());
+  const pagedItems = () => {
+    const start = (safePage() - 1) * PAGE_SIZE;
+    return filteredItems().slice(start, start + PAGE_SIZE);
   };
 
   return (
@@ -550,6 +560,7 @@ function YandereParityBody(props: YandereParityBodyProps) {
               </Card>
             </View>
           ) : (
+            <>
             <View
               style={{
                 paddingHorizontal: props.isCompact() ? 10 : 20,
@@ -560,7 +571,7 @@ function YandereParityBody(props: YandereParityBodyProps) {
                 alignItems: "flex-start",
               }}
             >
-              {filteredItems().map((item, idx) => {
+              {pagedItems().map((item, idx) => {
                 const w = cardWidth();
                 const ratio = clampAspectRatio(
                   layoutMode() === "grid" ? 0.78 : item.aspectRatio,
@@ -601,8 +612,8 @@ function YandereParityBody(props: YandereParityBodyProps) {
                           >
                             <Badge
                               inline
-                              accessibilityLabel={`排名第 ${idx + 1}`}
-                              label={`#${idx + 1}`}
+                              accessibilityLabel={`排名第 ${(safePage() - 1) * PAGE_SIZE + idx + 1}`}
+                              label={`#${(safePage() - 1) * PAGE_SIZE + idx + 1}`}
                               containerColor="primary"
                               contentColor="onPrimary"
                             />
@@ -699,6 +710,47 @@ function YandereParityBody(props: YandereParityBodyProps) {
                 );
               })}
             </View>
+            <View
+              testID="yandere-pagination"
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: props.isCompact() ? 10 : 20,
+                paddingBottom: props.isCompact() ? 14 : 20,
+              }}
+            >
+              <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+                共 {filteredItems().length} 篇
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Button
+                  testID="yandere-page-prev"
+                  variant="tonal"
+                  size="extraSmall"
+                  label="上一页"
+                  accessibilityLabel={safePage() <= 1 ? "上一页（已到首页）" : "上一页"}
+                  disabled={safePage() <= 1}
+                  onPress={() => currentPage.set(Math.max(1, safePage() - 1))}
+                />
+                <Text
+                  testID="yandere-page-indicator"
+                  style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}
+                >
+                  第 {safePage()} / {totalPages()} 页
+                </Text>
+                <Button
+                  testID="yandere-page-next"
+                  variant="tonal"
+                  size="extraSmall"
+                  label="下一页"
+                  accessibilityLabel={safePage() >= totalPages() ? "下一页（已到末页）" : "下一页"}
+                  disabled={safePage() >= totalPages()}
+                  onPress={() => currentPage.set(Math.min(totalPages(), safePage() + 1))}
+                />
+              </View>
+            </View>
+            </>
           )}
         </Scroll>
       </View>

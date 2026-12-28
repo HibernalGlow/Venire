@@ -58,8 +58,9 @@ test("NSH-15 Pawchive nsh-m3 parity — Desktop states (dark / filter / creators
 
   // 8. Error state & retry recovery
   await desktop.press("id:toggle-error");
-  expect(desktop.texts()).toContain("归档源站连接失败");
+  expect(desktop.texts()).toContain("加载失败");
   await desktop.press("id:retry-btn");
+  expect(desktop.texts()).not.toContain("加载失败");
   expect(desktop.texts()).toContain("重连成功 · 已恢复归档内容");
 
   // 9. Switch back to feed and light theme surface
@@ -90,10 +91,17 @@ test("NSH-15 Pawchive nsh-m3 parity — Mobile states (dark / day / error / ligh
   expect(mobile.texts()).toContain("2026-12 Character Sheet (3P)");
   await mobile.screenshot("nsh/pawchive_m3_mobile_dark_day.png");
 
+  // 2.5 Empty & reset boundary on mobile
+  await mobile.press("id:toggle-empty");
+  expect(mobile.texts()).toContain("没有匹配的归档作品");
+  await mobile.press("id:reset-filter-btn");
+  expect(mobile.texts()).not.toContain("没有匹配的归档作品");
+
   // 3. Error & retry boundary on mobile
   await mobile.press("id:toggle-error");
-  expect(mobile.texts()).toContain("归档源站连接失败");
+  expect(mobile.texts()).toContain("加载失败");
   await mobile.press("id:retry-btn");
+  expect(mobile.texts()).not.toContain("加载失败");
   expect(mobile.texts()).toContain("重连成功 · 已恢复归档内容");
 
   // 4. Compact mobile light theme surface
