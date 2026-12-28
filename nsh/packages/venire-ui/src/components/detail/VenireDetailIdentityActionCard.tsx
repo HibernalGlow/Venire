@@ -11,7 +11,7 @@
  *   series pill, Pixiv jump button, and Follow button.
  */
 
-import { Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Button, Icon } from "nsh-m3";
 import {
   BOOKMARK as TAG,
@@ -63,6 +63,21 @@ export function VenireDetailIdentityActionCard(
   const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
   const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
   const accent = () => props.artistAccentHex ?? scheme().primary;
+  const localKept = signal(false);
+  const localDownloadQueued = signal(false);
+  const kept = () => (props.isKept ? props.isKept() : localKept());
+  const handleToggleKeep = () => {
+    if (!props.isKept) {
+      localKept.set(!localKept());
+    }
+    props.onToggleKeep?.();
+  };
+  const handleDownload = () => {
+    if (!props.onDownload) {
+      localDownloadQueued.set(true);
+    }
+    props.onDownload?.();
+  };
   const heartScale = () =>
     props.heartBounceProgress
       ? detailHeartBounceScale(props.heartBounceProgress())
@@ -228,20 +243,28 @@ export function VenireDetailIdentityActionCard(
           {/* Download */}
           <View
             role="button"
-            onPress={() => props.onDownload?.()}
+            testID="detail-action-download-btn"
+            accessibilityLabel={localDownloadQueued() && !props.onDownload ? "已加入下载队列" : "下载作品"}
+            onPress={handleDownload}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{
               borderTopLeftRadius: 999,
               borderBottomLeftRadius: 999,
               borderTopRightRadius: 8,
               borderBottomRightRadius: 8,
-              backgroundColor: scheme().surfaceContainerHigh,
+              backgroundColor: localDownloadQueued() && !props.onDownload
+                ? scheme().secondaryContainer
+                : scheme().surfaceContainerHigh,
             }}
           >
             <DetailGlyph
               name="download"
               size={17}
-              color={() => scheme().onSurfaceVariant}
+              color={() =>
+                localDownloadQueued() && !props.onDownload
+                  ? scheme().onSecondaryContainer
+                  : scheme().onSurfaceVariant
+              }
             />
           </View>
 
@@ -298,20 +321,22 @@ export function VenireDetailIdentityActionCard(
           {/* Keep */}
           <View
             role="button"
-            onPress={() => props.onToggleKeep?.()}
+            testID="detail-action-keep-btn"
+            accessibilityLabel={kept() ? "取消保留" : "保留作品"}
+            onPress={handleToggleKeep}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{
-              borderRadius: props.isKept?.() ? 999 : 8,
-              backgroundColor: props.isKept?.()
+              borderRadius: kept() ? 999 : 8,
+              backgroundColor: kept()
                 ? scheme().secondaryContainer
                 : scheme().surfaceContainerHigh,
             }}
           >
             <DetailGlyph
-              name={props.isKept?.() ? "bookmarkFilled" : "bookmark"}
+              name={kept() ? "bookmarkFilled" : "bookmark"}
               size={17}
               color={() =>
-                props.isKept?.()
+                kept()
                   ? scheme().onSecondaryContainer
                   : scheme().onSurfaceVariant
               }

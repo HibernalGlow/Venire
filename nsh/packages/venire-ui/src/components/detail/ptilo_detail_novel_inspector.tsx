@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_novel_inspector.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Each, Pressable, Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -29,6 +29,29 @@ export interface NovelInspectorProps {
 
 export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
   const theme = useVenireExpressiveTheme();
+  const localFollowed = signal(Boolean(props.isFollowed));
+  const localBookmarked = signal(Boolean(props.isBookmarked));
+  const followed = () =>
+    props.isFollowed !== undefined ? Boolean(props.isFollowed) : localFollowed();
+  const bookmarked = () =>
+    props.isBookmarked !== undefined ? Boolean(props.isBookmarked) : localBookmarked();
+  const bookmarkCount = () => {
+    const base = props.bookmarkCount ?? 0;
+    if (props.isBookmarked !== undefined) return base;
+    return Math.max(0, base + (localBookmarked() ? 1 : 0));
+  };
+  const handleToggleFollow = () => {
+    if (props.isFollowed === undefined) {
+      localFollowed.set(!localFollowed());
+    }
+    props.onToggleFollow?.();
+  };
+  const handleToggleBookmark = () => {
+    if (props.isBookmarked === undefined) {
+      localBookmarked.set(!localBookmarked());
+    }
+    props.onToggleBookmark?.();
+  };
   const tags = props.tags ?? [];
   const caption = props.caption?.trim() || "傍晚六点的防波堤，风声穿过旧灯塔。";
   const textLength = props.textLength ?? 12400;
@@ -78,9 +101,9 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
               />
               <Chip
                 variant="filter"
-                selected={Boolean(props.isFollowed)}
-                label={props.isFollowed ? "已关注" : "+ 关注"}
-                onPress={() => props.onToggleFollow?.()}
+                selected={followed()}
+                label={followed() ? "已关注" : "+ 关注"}
+                onPress={handleToggleFollow}
               />
             </View>
           </View>
@@ -118,7 +141,7 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Chip variant="assist" label={`${textLength} 字`} />
-          <Chip variant="assist" label={`收藏 ${props.bookmarkCount ?? 0}`} />
+          <Chip variant="assist" label={`收藏 ${bookmarkCount()}`} />
           <Show when={() => Boolean(props.id)}>
             <Chip variant="assist" label={`#${props.id}`} />
           </Show>
@@ -130,8 +153,8 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
               开始阅读
             </Button>
           </View>
-          <Button variant="tonal" onPress={() => props.onToggleBookmark?.()}>
-            {props.isBookmarked ? "已收藏" : "收藏"}
+          <Button variant="tonal" onPress={handleToggleBookmark}>
+            {bookmarked() ? "已收藏" : "收藏"}
           </Button>
           <Show when={() => Boolean(props.onPinToBubble)}>
             <Button variant="outlined" onPress={() => props.onPinToBubble?.()}>

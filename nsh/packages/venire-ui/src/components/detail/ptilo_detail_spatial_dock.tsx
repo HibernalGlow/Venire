@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_spatial_dock.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Each, Pressable, Show, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -17,7 +17,19 @@ export interface PtiloDetailThumbnailDockBarProps {
 export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarProps) {
   const theme = useVenireExpressiveTheme();
   const pageCount = Math.max(1, props.pageCount ?? 1);
-  const activePage = props.activePage ?? 0;
+  const localActivePage = signal(props.activePage ?? 0);
+  const localRestoreCount = signal(0);
+  const activePage = () => props.activePage ?? localActivePage();
+
+  const handleSelectPage = (page: number) => {
+    localActivePage.set(page);
+    props.onSelectPage?.(page);
+  };
+
+  const handleRestore = () => {
+    localRestoreCount.set(localRestoreCount() + 1);
+    props.onRestoreToFull?.();
+  };
 
   if (pageCount > 1) {
     const pages = Array.from({ length: Math.min(pageCount, 12) }, (_, i) => i);
@@ -26,17 +38,19 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
         <View style={{ flex: 1, flexDirection: "row", gap: 6 }}>
           <Each of={pages} key={(page) => `dock_page_${page}`}>
             {(page) => {
-              const selected = page === activePage;
+              const selected = () => page === activePage();
               return (
                 <Pressable
-                  onPress={() => props.onSelectPage?.(page)}
+                  testID={`ptilo_detail_dock_page_${page}`}
+                  accessibilityLabel={`切换到第 ${page + 1} 页`}
+                  onPress={() => handleSelectPage(page)}
                   style={() => ({
                     width: 32,
                     height: 36,
                     borderRadius: 10,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: selected
+                    backgroundColor: selected()
                       ? theme().scheme.primaryContainer
                       : theme().scheme.surfaceContainerHigh,
                   })}
@@ -44,8 +58,8 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
                   <Text
                     style={() => ({
                       fontSize: 11,
-                      fontWeight: selected ? "800" : "500",
-                      color: selected
+                      fontWeight: selected() ? "800" : "500",
+                      color: selected()
                         ? theme().scheme.onPrimaryContainer
                         : theme().scheme.onSurfaceVariant,
                     })}
@@ -57,7 +71,11 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
             }}
           </Each>
         </View>
-        <Button variant="tonal" onPress={() => props.onRestoreToFull?.()}>
+        <Button
+          testID="ptilo_detail_dock_restore_btn"
+          variant="tonal"
+          onPress={handleRestore}
+        >
           展图
         </Button>
       </View>
@@ -66,7 +84,9 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
 
   return (
     <Pressable
-      onPress={() => props.onRestoreToFull?.()}
+      testID="ptilo_detail_dock_restore_pill"
+      accessibilityLabel="恢复原图视图"
+      onPress={handleRestore}
       style={() => ({
         flexDirection: "row",
         alignItems: "center",
@@ -90,10 +110,10 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
           {props.title?.trim() || "未命名作品"}
         </Text>
         <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-          {`${props.authorName?.trim() || "画师主页"} · 点击恢复原图`}
+          {`${props.authorName?.trim() || "画师主页"} · ${localRestoreCount() > 0 && !props.onRestoreToFull ? "已请求恢复原图" : "点击恢复原图"}`}
         </Text>
       </View>
-      <Chip variant="assist" label="恢复" />
+      <Chip variant="assist" label="恢复" onPress={handleRestore} />
     </Pressable>
   );
 }
@@ -155,22 +175,42 @@ export interface PtiloDetailQuickStripRowProps extends PtiloDetailUnifiedToolbar
 
 export function PtiloDetailQuickStripRow(props: PtiloDetailQuickStripRowProps) {
   const theme = useVenireExpressiveTheme();
-  const isExpanded = Boolean(props.isExpanded);
-  const isSideOpen = Boolean(props.isSideDrawerOpen);
+  const localExpanded = signal(Boolean(props.isExpanded));
+  const localSideOpen = signal(Boolean(props.isSideDrawerOpen));
+  const isExpanded = () =>
+    props.isExpanded !== undefined ? Boolean(props.isExpanded) : localExpanded();
+  const isSideOpen = () =>
+    props.isSideDrawerOpen !== undefined ? Boolean(props.isSideDrawerOpen) : localSideOpen();
+
+  const handleToggleExpand = () => {
+    if (props.isExpanded === undefined) {
+      localExpanded.set(!localExpanded());
+    }
+    props.onToggleExpand?.();
+  };
+
+  const handleToggleArtist = () => {
+    if (props.isSideDrawerOpen === undefined) {
+      localSideOpen.set(!localSideOpen());
+    }
+    props.onOpenArtist?.();
+  };
 
   return (
     <View style={{ flexDirection: "column", gap: 6 }}>
       <Show when={() => props.showDragHandle !== false}>
         <Pressable
-          onPress={() => props.onToggleExpand?.()}
+          testID="ptilo_detail_quick_strip_handle"
+          accessibilityLabel={isExpanded() ? "收起快捷栏" : "展开快捷栏"}
+          onPress={handleToggleExpand}
           style={{ alignItems: "center", paddingVertical: 4 }}
         >
           <View
             style={() => ({
-              width: isExpanded ? 44 : 36,
+              width: isExpanded() ? 44 : 36,
               height: 4,
               borderRadius: 999,
-              backgroundColor: isExpanded
+              backgroundColor: isExpanded()
                 ? theme().scheme.primary
                 : theme().scheme.outlineVariant,
             })}
@@ -180,15 +220,17 @@ export function PtiloDetailQuickStripRow(props: PtiloDetailQuickStripRowProps) {
 
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <Pressable
-          onPress={() => props.onOpenArtist?.()}
+          testID="ptilo_detail_quick_strip_artist_btn"
+          accessibilityLabel={isSideOpen() ? "收起侧栏" : "打开作者与推荐侧栏"}
+          onPress={handleToggleArtist}
           style={() => ({
             paddingHorizontal: 10,
             paddingVertical: 6,
-            borderRadius: isSideOpen ? 12 : 18,
+            borderRadius: isSideOpen() ? 12 : 18,
             flexDirection: "row",
             alignItems: "center",
             gap: 4,
-            backgroundColor: isSideOpen
+            backgroundColor: isSideOpen()
               ? theme().scheme.primaryContainer
               : theme().scheme.secondaryContainer,
           })}
@@ -197,18 +239,18 @@ export function PtiloDetailQuickStripRow(props: PtiloDetailQuickStripRowProps) {
             style={() => ({
               fontSize: 12,
               fontWeight: "700",
-              color: isSideOpen
+              color: isSideOpen()
                 ? theme().scheme.onPrimaryContainer
                 : theme().scheme.onSecondaryContainer,
             })}
           >
-            {isSideOpen ? "收起侧栏" : "作者·推荐"}
+            {isSideOpen() ? "收起侧栏" : "作者·推荐"}
           </Text>
           <DetailGlyph
-            name={isSideOpen ? "back" : "chevronRight"}
+            name={isSideOpen() ? "back" : "chevronRight"}
             size={14}
             color={() =>
-              isSideOpen
+              isSideOpen()
                 ? theme().scheme.onPrimaryContainer
                 : theme().scheme.onSecondaryContainer
             }
@@ -216,14 +258,22 @@ export function PtiloDetailQuickStripRow(props: PtiloDetailQuickStripRowProps) {
         </Pressable>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Button variant="tonal" onPress={() => props.onOpenReader?.()}>
-            阅读
-          </Button>
-          <Show when={() => Boolean(props.onToggleExpand)}>
-            <Button variant="text" onPress={() => props.onToggleExpand?.()}>
-              {isExpanded ? "收起" : "更多"}
+          <Show when={() => Boolean(props.onOpenReader)}>
+            <Button
+              testID="ptilo_detail_quick_strip_reader_btn"
+              variant="tonal"
+              onPress={() => props.onOpenReader?.()}
+            >
+              阅读
             </Button>
           </Show>
+          <Button
+            testID="ptilo_detail_quick_strip_expand_btn"
+            variant="text"
+            onPress={handleToggleExpand}
+          >
+            {isExpanded() ? "收起" : "更多"}
+          </Button>
         </View>
       </View>
     </View>

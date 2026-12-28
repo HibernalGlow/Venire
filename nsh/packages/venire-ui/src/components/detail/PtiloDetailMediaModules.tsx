@@ -8,7 +8,7 @@
  * - `PtiloDetailCommentsPane` (load/reply/like/send/load-more/empty/error)
  */
 
-import { Image, Scroll, Text, View } from "nsh";
+import { Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Card, Icon, IconButton, LoadingIndicator } from "nsh-m3";
 import {
   CLOSE,
@@ -586,6 +586,16 @@ export interface PtiloDetailMediaStageProps {
 
 export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
   const { artwork } = props;
+  const localZoom = signal(props.zoom());
+  const effectiveZoom = () => (props.onZoomChange ? props.zoom() : localZoom());
+  const applyZoom = (next: number) => {
+    const clamped = clampPtiloDetailZoom(next);
+    if (props.onZoomChange) {
+      props.onZoomChange(clamped);
+    } else {
+      localZoom.set(clamped);
+    }
+  };
   const stageHeight = () =>
     props.wideLayout
       ? props.desktopMode() === "expanded"
@@ -613,7 +623,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           title: artwork.title,
           pageIndex: idx,
           pageCount: artwork.pageCount,
-          zoom: props.zoom(),
+          zoom: effectiveZoom(),
           rotationDeg: props.rotationDeg?.(),
         })}
         class="w-full overflow-hidden items-center justify-center relative"
@@ -713,26 +723,26 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           variant="text"
           size="small"
           label="−"
-          disabled={props.zoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min}
+          disabled={effectiveZoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min}
           accessibilityLabel="缩小图片"
-          onPress={() => props.onZoomChange?.(clampPtiloDetailZoom(props.zoom() - 0.25))}
+          onPress={() => applyZoom(effectiveZoom() - 0.25)}
         />
         <Button
           testID="detail-zoom-reset-btn"
           variant="tonal"
           size="small"
-          label={`${Math.round(props.zoom() * 100)}%`}
+          label={`${Math.round(effectiveZoom() * 100)}%`}
           accessibilityLabel="重置缩放为 100%"
-          onPress={() => props.onZoomChange?.(PTILO_DETAIL_ZOOM_BOUNDS.default)}
+          onPress={() => applyZoom(PTILO_DETAIL_ZOOM_BOUNDS.default)}
         />
         <Button
           testID="detail-zoom-in-btn"
           variant="text"
           size="small"
           label="+"
-          disabled={props.zoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max}
+          disabled={effectiveZoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max}
           accessibilityLabel="放大图片"
-          onPress={() => props.onZoomChange?.(clampPtiloDetailZoom(props.zoom() + 0.25))}
+          onPress={() => applyZoom(effectiveZoom() + 0.25)}
         />
         {props.onRotateStep ? (
           <IconButton

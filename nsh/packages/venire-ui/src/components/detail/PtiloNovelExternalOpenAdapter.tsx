@@ -317,11 +317,25 @@ export function PtiloNovelExternalOpenButton(props: {
 
   const openNovelUrl = (programPath?: string) =>
     runBusy(async () => {
-      if (!props.webLauncher) return;
-      await props.webLauncher({
+      if (!props.webLauncher) {
+        props.onNotify?.({
+          title: "无法在浏览器打开",
+          message: "未接入 webLauncher，请在宿主中提供网页打开回调",
+          tone: "error",
+        });
+        return;
+      }
+      const ok = await props.webLauncher({
         novel: props.novel(),
         programPath: programPath?.trim() || null,
       });
+      if (!ok) {
+        props.onNotify?.({
+          title: "浏览器打开失败",
+          message: "未能唤起外部浏览器打开原网页",
+          tone: "error",
+        });
+      }
     });
 
   const handleAction = async (action: PtiloNovelExternalActionId) => {
