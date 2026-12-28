@@ -1,3 +1,4 @@
+import { signal } from "nsh";
 import { PtiloSearchBoardView } from "../PtiloSearchBoardView";
 import { PtiloDiscoverPage } from "../pages/PtiloDiscoverPage";
 import { PtiloFollowingPage } from "../pages/PtiloFollowingPage";
@@ -15,6 +16,12 @@ import type {
   LiveTrendingTag,
   searchWorks,
 } from "./ptiloBackend";
+import {
+  EMPTY_DOWNLOAD_QUEUE_SNAPSHOT,
+  fetchLiveDownloadQueue,
+  retryFailedDownloadTasks,
+  type LiveDownloadQueueSnapshot,
+} from "./ptiloDownloadQueue";
 
 export type RemoteSearchOptions = Parameters<typeof searchWorks>[0];
 
@@ -47,12 +54,37 @@ export interface AppWorkspacePagesProps {
   onSearchRemote?: (opts: RemoteSearchOptions) => Promise<readonly LivePtiloArtwork[]>;
   onOpenTopBarCustomizer: () => void;
   onToggleBubbles: () => void;
+  onToggleSidebarExpanded?: () => void;
+  onOpenMultiWindow?: () => void;
 }
 
 export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   const compact = props.compact;
   const pageViewportWidth = () =>
     compact ? Math.min(props.viewportWidth(), 759) : props.viewportWidth();
+  const downloadSnapshot = signal<LiveDownloadQueueSnapshot>(EMPTY_DOWNLOAD_QUEUE_SNAPSHOT);
+  let downloadQueueRequested = false;
+  const refreshDownloadQueue = () => {
+    if (!props.backendReady()) return;
+    void fetchLiveDownloadQueue().then((next) => {
+      downloadSnapshot.set(next);
+    });
+  };
+  const retryFailedDownloads = () => {
+    if (!props.backendReady()) return;
+    const failedIds = downloadSnapshot()
+      .tasks.filter((t) => t.status === "failed")
+      .map((t) => t.taskId);
+    if (failedIds.length === 0) {
+      refreshDownloadQueue();
+      return;
+    }
+    void retryFailedDownloadTasks(failedIds).then(() => refreshDownloadQueue());
+  };
+  if (props.selectedNav() === "me" && props.backendReady() && !downloadQueueRequested) {
+    downloadQueueRequested = true;
+    refreshDownloadQueue();
+  }
 
   return (
     <>
@@ -113,6 +145,13 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenDetail={(art) => props.onOpenDetail(art.id)}
           onToggleBookmark={(art) => props.onToggleBookmark(art.id)}
           onRefresh={() => props.onLoadFeed("library", { refresh: true })}
+          onNavigateTab={(tab) => props.onSelectNav(tab)}
+          onOpenSettings={() => props.onSelectNav("settings")}
+          onOpenQuickSettings={props.onOpenTopBarCustomizer}
+          onToggleSidebarExpanded={props.onToggleSidebarExpanded ?? (() => {
+            void props.sharedStore.setSidebarExpanded(!props.sharedStore.sidebarExpanded()).catch(() => {});
+          })}
+          onOpenMultiWindow={props.onOpenMultiWindow}
         />
       ) : props.selectedNav() === "me" ? (
         <PtiloMePage
@@ -124,6 +163,14 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           bookmarkCount={props.bookmarkedIds().length}
           keepCount={props.keptIds().length}
           followingArtistCount={props.followedArtists().length}
+          downloadTasks={downloadSnapshot().connected ? downloadSnapshot().tasks : undefined}
+          downloadQueueError={downloadSnapshot().error}
+          activeDownloadCount={downloadSnapshot().connected ? downloadSnapshot().activeCount : undefined}
+          completedDownloadCount={downloadSnapshot().connected ? downloadSnapshot().completedCount : undefined}
+          failedDownloadCount={downloadSnapshot().connected ? downloadSnapshot().failedCount : undefined}
+          downloadProgressPct={downloadSnapshot().connected ? downloadSnapshot().progressPct : undefined}
+          onRefreshDownloads={refreshDownloadQueue}
+          onRetryAllFailedDownloads={retryFailedDownloads}
           onNavigateTab={(tab) => props.onSelectNav(tab)}
           onOpenDetail={(item) => props.onOpenDetail(item.id)}
           onOpenLibrarySection={() => props.onSelectNav("library")}

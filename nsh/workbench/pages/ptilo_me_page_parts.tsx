@@ -271,14 +271,6 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
           >
             {props.label}
           </Text>
-          {props.disconnected ? (
-            <Text
-              class="font-medium truncate"
-              style={{ fontSize: 8.5, lineHeight: 10, color: s().onSurfaceVariant }}
-            >
-              未接入
-            </Text>
-          ) : null}
         </View>
         <Icon
           source={ME_ICON_SVG.chevronRight}
