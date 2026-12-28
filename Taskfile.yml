@@ -201,6 +201,8 @@ tasks:
     dir: nsh/workbench
     env:
       CARGO_TARGET_DIR: /Volumes/BOX/nsh-target
+      CARGO_INCREMENTAL: '0'
+      COPYFILE_DISABLE: '1'
     cmds:
       - |
         export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
@@ -215,6 +217,8 @@ tasks:
     dir: nsh/workbench
     env:
       CARGO_TARGET_DIR: /Volumes/BOX/nsh-target
+      CARGO_INCREMENTAL: '0'
+      COPYFILE_DISABLE: '1'
     cmds:
       - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" test'
 
@@ -223,6 +227,8 @@ tasks:
     dir: nsh/workbench
     env:
       CARGO_TARGET_DIR: /Volumes/BOX/nsh-target
+      CARGO_INCREMENTAL: '0'
+      COPYFILE_DISABLE: '1'
     cmds:
       - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" check "{{.NSH_ENTRY}}"'
 

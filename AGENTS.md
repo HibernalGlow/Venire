@@ -10,12 +10,13 @@
 - **Skwir fork**：`vendor/skwir`（Wulfperl 子模块，`HibernalGlow/skwir:venire`）是自有 fork，插件、宿主适配与修复直接在 `venire` 分支开发，`upstream` 仅用于合并上游。仅在**发布**时推送 fork 并同步 Wulfperl gitlink、`tools/skwir/fork.lock` 及 `UPSTREAM_PROVENANCE.json`。
 - **其他上游（Rossi、Ptilo 等）**：优先用独立插件、扩展或适配层；无法触达时再改上游，并在 OpenSpec 与对应仓库记录文件、函数边界。
 - **Ptilo 与 UI 复用**：Ptilo 新增后端逻辑进入 Rust core 并通过生成绑定接入；UI 复用 `flutter/packages/` 公共包与已采用组件。
+- **NSH UI 设计系统基线**：NSH 通用 Material 3 / Material 3 Expressive 基础统一使用已锁定的 `nsh-m3 0.3.3`。禁止新增平行手搓通用 M3 组件；既有实现保留原有证据，后续按「库组件 → 薄适配 → Venire 领域行为」迁移。具体版本、边界、未验证差异与 AST 对照以 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](backlog/decisions/nsh-m3-vanilla-design-system.md) 和 [`nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md`](nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md) 为准。
 
 ## 实施与验证
 
 - **文件大小**：除 `vendor/` 外，自有源码与配置文件不超过 1000 行。
 - **迁移验收**：按 ADR-0006 覆盖后端、桥接与 UI 测试；仅当迁移账本硬校验及要求的真实截图通过时标为 `VERIFIED`，汇报使用实测 `VERIFIED / TOTAL`。
-- **NSH 多组迁移协作与规范入口**：原 `openspec/` 已完整迁移至 `backlog/` 并移除根目录 `openspec/`——13 份长期规范位于 `backlog/docs/specs/`（`doc-1`..`doc-13`，由 `Backlog.md` 统一索引），历史 104 个变更与元数据归档于 `backlog/archive/openspec-changes/` 与 `backlog/archive/openspec-meta/`；`venire.DESIGN` 暂时保留。多对话并行迁移统一使用 `backlog/`（任务前缀 `NSH`，`auto_commit: false`）追踪波次、里程碑与依赖，使用 `nsh/migration/handoffs/` 作为只追加（append-only）跨组文件信箱（详见 [nsh/migration/handoffs/README.md](nsh/migration/handoffs/README.md)）。各分组仅修改所认领任务卡与各自组件目录；`nsh/theme.json`、`nsh/packages/venire-ui/src/index.ts`、`nsh/migration/ledger/` 等共享热点文件由总控（`coordinator`）统一合入。
+- **NSH 多组迁移协作与规范入口**：原 `openspec/` 已完整迁移至 `backlog/` 并移除根目录 `openspec/`——13 份长期规范位于 `backlog/docs/specs/`（`doc-1`..`doc-13`），任务、里程碑和架构决策位于 `backlog/`，历史 104 个变更与元数据归档于 `backlog/archive/openspec-changes/` 与 `backlog/archive/openspec-meta/`；`venire.DESIGN` 暂时保留。多对话并行迁移统一使用 `backlog/`（任务前缀 `NSH`，`auto_commit: false`）追踪波次、里程碑与依赖，使用 `nsh/migration/handoffs/` 作为只追加（append-only）跨组文件信箱（详见 [nsh/migration/handoffs/README.md](nsh/migration/handoffs/README.md)）。各分组仅修改所认领任务卡与各自组件目录；`nsh/theme.json`、`nsh/packages/venire-ui/src/index.ts`、`nsh/migration/ledger/` 等共享热点文件由总控（`coordinator`）统一合入。
 - **Git**：使用用户指定身份，不改身份配置、不加 Agent 署名；按单一内聚改动拆分，未获明确要求不提交。
 - **Skills**：统一放在仓库根 `.agents/skills/`。
 
