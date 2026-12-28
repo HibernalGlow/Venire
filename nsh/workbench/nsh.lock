@@ -19,6 +19,12 @@
       }
     },
     {
+      "name": "venire-novel-nshm",
+      "version": "0.1.0",
+      "path": "ext/venire-novel-nshm",
+      "module": "venire-novel-nshm"
+    },
+    {
       "name": "venire-ptilo-native",
       "version": "0.1.0",
       "path": "ext/venire-ptilo-native",
@@ -29,6 +35,12 @@
       "version": "0.1.0",
       "path": "ext/venire-skwir-native",
       "module": "venire-skwir-native"
+    },
+    {
+      "name": "venire-state-nshm",
+      "version": "0.1.0",
+      "path": "ext/venire-state-nshm",
+      "module": "venire-state-nshm"
     },
     {
       "name": "venire-wulfperl-native",
