@@ -15,6 +15,8 @@
 ## 实施与验证
 
 - **文件大小**：除 `vendor/` 外，自有源码与配置文件不超过 1000 行。
+- **`nsh/workbench/App.tsx` 模块化与行数红线**：`App.tsx` 只负责顶层壳层装配、路由切换与主题 Provider 注入，**严禁把页面渲染细节、详情侧栏容器、业务状态机、示例数据或工具栏编辑器继续往 `App.tsx` 堆叠**。新增 UI/功能一律拆到 `nsh/packages/venire-ui/`（Venire 自有 TSX 组件库，复用 `nsh-m3 0.3.3` + `nsh-base` 模板，不手搓平行通用 M3 组件）或 `nsh/workbench/pages/`、`nsh/workbench/src/` 独立子模块；目标收敛至 `<= 600` 行，硬上限 `<= 1000` 行。
+- **`.gen.tsx` 重写命名规范**：重写 `bulk_emit.py` 生成的 `*.gen.tsx` 为真实 NSH TSX 后，必须重命名为不带 `.gen` 的 `*.tsx` 并同步更新引用（严禁改动真实 Rust RPC 绑定 `*.gen.ts`）。
 - **迁移验收**：按 ADR-0006 覆盖后端、桥接与 UI 测试；仅当迁移账本硬校验及要求的真实截图通过时标为 `VERIFIED`，汇报使用实测 `VERIFIED / TOTAL`。
 - **NSH 多组迁移协作与规范入口**：原 `openspec/` 已完整迁移至 `backlog/` 并移除根目录 `openspec/`——13 份长期规范位于 `backlog/docs/specs/`（`doc-1`..`doc-13`），任务、里程碑和架构决策位于 `backlog/`，历史 104 个变更与元数据归档于 `backlog/archive/openspec-changes/` 与 `backlog/archive/openspec-meta/`；`venire.DESIGN` 暂时保留。多对话并行迁移统一使用 `backlog/`（任务前缀 `NSH`，`auto_commit: false`）追踪波次、里程碑与依赖，使用 `nsh/migration/handoffs/` 作为只追加（append-only）跨组文件信箱（详见 [nsh/migration/handoffs/README.md](nsh/migration/handoffs/README.md)）。各分组仅修改所认领任务卡与各自组件目录；`nsh/theme.json`、`nsh/packages/venire-ui/src/index.ts`、`nsh/migration/ledger/` 等共享热点文件由总控（`coordinator`）统一合入。
 - **Git**：使用用户指定身份，不改身份配置、不加 Agent 署名；按单一内聚改动拆分，未获明确要求不提交。
