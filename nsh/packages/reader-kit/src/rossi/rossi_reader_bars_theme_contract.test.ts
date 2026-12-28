@@ -1,0 +1,265 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  VENIRE_CALM_SEEDS,
+  VENIRE_ENERGY_SURFACES,
+  VENIRE_EXPRESSIVE_SURFACES,
+} from "../../../venire-ui/src/tokens/venire_theme";
+import {
+  resolveRossiBottomBarLayout,
+  resolveRossiBottomBarMaxWidth,
+  resolveRossiTopBarLayout,
+} from "./rossi_reader_contract";
+
+const ROSSI_DIR = import.meta.dir;
+const topBarSrc = readFileSync(join(ROSSI_DIR, "RossiReaderTopBar.tsx"), "utf8");
+const bottomBarSrc = readFileSync(join(ROSSI_DIR, "RossiReaderBottomBar.tsx"), "utf8");
+
+const TARGET_FILES: readonly { name: string; src: string }[] = [
+  { name: "RossiReaderTopBar.tsx", src: topBarSrc },
+  { name: "RossiReaderBottomBar.tsx", src: bottomBarSrc },
+];
+
+const ALLOWED_CONTAINER_ROLES = new Set([
+  "surfaceContainerLowest",
+  "surfaceContainerLow",
+  "surfaceContainer",
+  "surfaceContainerHigh",
+  "surfaceContainerHighest",
+]);
+
+const ALLOWED_ICON_COLOR_ROLES = new Set([
+  "onSurface",
+  "onSurfaceVariant",
+  "primary",
+  "onPrimary",
+  "primaryContainer",
+  "onPrimaryContainer",
+  "secondary",
+  "onSecondaryContainer",
+]);
+
+const ALLOWED_THEME_COLOR_ACCESS = new Set([
+  "onSurface",
+  "onSurfaceVariant",
+  "primary",
+  "onPrimary",
+  "primaryContainer",
+  "onPrimaryContainer",
+  "secondaryContainer",
+  "onSecondaryContainer",
+  "outline",
+  "outlineVariant",
+  "surface",
+  "surfaceContainerLowest",
+  "surfaceContainerLow",
+  "surfaceContainer",
+  "surfaceContainerHigh",
+  "surfaceContainerHighest",
+]);
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) {
+    throw new Error(`Expected 6-digit hex color, got: ${hex}`);
+  }
+  return [
+    Number.parseInt(clean.slice(0, 2), 16),
+    Number.parseInt(clean.slice(2, 4), 16),
+    Number.parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = parseHexRgb(hex).map((channel) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function maxChannelSpread(hex: string): number {
+  const [r, g, b] = parseHexRgb(hex);
+  return Math.max(r, g, b) - Math.min(r, g, b);
+}
+
+describe("Rossi reader bars zero hardcoded pure-black / old-green audit", () => {
+  test("neither bar contains hex colors, rgb/rgba/hsl functions, or 0xFF literals", () => {
+    const colorLiteralPattern =
+      /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(|0x[0-9a-fA-F]{6,8}\b/g;
+
+    for (const file of TARGET_FILES) {
+      const matches = file.src.match(colorLiteralPattern) ?? [];
+      expect(matches, `${file.name} leaked color literals`).toEqual([]);
+    }
+  });
+
+  test("neither bar contains pure-black, pure-white, or old-green utility/named colors", () => {
+    const forbiddenPattern =
+      /\b(?:bg-black|text-black|border-black|bg-white|text-white|border-white|bg-green|text-green|border-green)\b|["'](?:black|white|green)["']|5D7A44|3F552F|2E4121|4A6535|1B3704|314E19|ACD28B/gi;
+
+    for (const file of TARGET_FILES) {
+      const matches = file.src.match(forbiddenPattern) ?? [];
+      expect(matches, `${file.name} leaked forbidden color token`).toEqual([]);
+    }
+  });
+
+  test("neither bar uses deprecated numberOfLines or inline <svg>", () => {
+    for (const file of TARGET_FILES) {
+      expect(file.src).not.toContain("numberOfLines");
+      expect(file.src).not.toContain("<svg");
+    }
+  });
+
+  test("both bars bind dynamically to useVenireExpressiveTheme() and nsh-m3 rounded icons", () => {
+    for (const file of TARGET_FILES) {
+      expect(file.src).toContain("useVenireExpressiveTheme");
+      expect(file.src).toContain('from "nsh-m3"');
+      expect(file.src).toContain('from "nsh-m3/icons/rounded"');
+    }
+    expect(topBarSrc).toContain("ButtonGroup");
+    expect(topBarSrc).toContain("Card");
+    expect(topBarSrc).toContain("Chip");
+    expect(topBarSrc).toContain("IconButton");
+    expect(bottomBarSrc).toContain("ButtonGroup");
+    expect(bottomBarSrc).toContain("Card");
+    expect(bottomBarSrc).toContain("IconButton");
+    expect(bottomBarSrc).toContain("Slider");
+  });
+});
+
+describe("Rossi reader bars semantic color role contract", () => {
+  test("all Card containerColor props use M3 tonal surface roles", () => {
+    const rolePattern = /containerColor="([^"]+)"/g;
+    for (const file of TARGET_FILES) {
+      const roles = [...file.src.matchAll(rolePattern)].map((m) => m[1]);
+      expect(roles.length).toBeGreaterThan(0);
+      for (const role of roles) {
+        expect(ALLOWED_CONTAINER_ROLES.has(role), `${file.name} unexpected containerColor=${role}`).toBe(true);
+      }
+    }
+  });
+
+  test("all Icon color literals and ternary branches use M3 semantic roles", () => {
+    const staticColorPattern = /<Icon[^>]*\bcolor="([^"]+)"/g;
+    const ternaryColorPattern = /<Icon[^>]*\bcolor=\{[^}]*\?\s*"([^"]+)"\s*:\s*"([^"]+)"\}/g;
+
+    for (const file of TARGET_FILES) {
+      const staticRoles = [...file.src.matchAll(staticColorPattern)].map((m) => m[1]);
+      const ternaryRoles = [...file.src.matchAll(ternaryColorPattern)].flatMap((m) => [m[1], m[2]]);
+      const allRoles = [...staticRoles, ...ternaryRoles];
+      expect(allRoles.length).toBeGreaterThan(0);
+      for (const role of allRoles) {
+        expect(ALLOWED_ICON_COLOR_ROLES.has(role), `${file.name} unexpected Icon color=${role}`).toBe(true);
+      }
+    }
+  });
+
+  test("all theme().colors.* accesses reference valid reactive theme roles", () => {
+    const accessPattern = /theme\(\)\.colors\.([a-zA-Z0-9_]+)/g;
+    for (const file of TARGET_FILES) {
+      const accessed = [...file.src.matchAll(accessPattern)].map((m) => m[1]);
+      expect(accessed.length).toBeGreaterThan(0);
+      for (const role of accessed) {
+        expect(ALLOWED_THEME_COLOR_ACCESS.has(role), `${file.name} unknown theme role=${role}`).toBe(true);
+      }
+    }
+  });
+
+  test("bottom bar thumbnail strip separates active vs inactive via semantic tokens only", () => {
+    expect(bottomBarSrc).toContain("theme().colors.primary");
+    expect(bottomBarSrc).toContain("theme().colors.outlineVariant");
+    expect(bottomBarSrc).toContain("theme().colors.primaryContainer");
+    expect(bottomBarSrc).toContain("theme().colors.surfaceContainerLowest");
+    expect(bottomBarSrc).toContain("theme().colors.onPrimaryContainer");
+    expect(bottomBarSrc).toContain("theme().colors.onSurfaceVariant");
+    expect(bottomBarSrc).toContain("Math.max(10, props.safeAreaBottom ?? 0)");
+  });
+});
+
+describe("Dark / Light / Energy theme token contrast & separation contract", () => {
+  test("calm_m3e dark floating bars sit above non-pure-black canvas with >= 4.5:1 text contrast", () => {
+    const dark = VENIRE_EXPRESSIVE_SURFACES.dark;
+    expect(dark.canvas.toUpperCase()).not.toBe("#000000");
+    expect(dark.surfaceHigh).not.toBe(dark.canvas);
+    expect(dark.surfaceHighest).not.toBe(dark.surfaceHigh);
+    expect(contrastRatio(dark.onSurface, dark.surfaceHigh)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark.onSurface, dark.surfaceHighest)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark.onSurfaceVariant, dark.surfaceHigh)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark.onPrimaryContainer, dark.primaryContainer)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("calm_m3e light floating bars separate cleanly from canvas with >= 4.5:1 text contrast", () => {
+    const light = VENIRE_EXPRESSIVE_SURFACES.light;
+    expect(light.surfaceHigh).not.toBe(light.canvas);
+    expect(light.surfaceHighest).not.toBe(light.surfaceHigh);
+    expect(contrastRatio(light.onSurface, light.surfaceHigh)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light.onSurface, light.surfaceHighest)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light.onSurfaceVariant, light.surfaceHigh)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light.onPrimaryContainer, light.primaryContainer)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("Energy dark uses neutral-ink grayscale floating surfaces elevated above black canvas", () => {
+    const energyDark = VENIRE_ENERGY_SURFACES.dark;
+    expect(energyDark.canvas.toUpperCase()).toBe("#000000");
+    expect(energyDark.surfaceHigh).not.toBe(energyDark.canvas);
+    expect(energyDark.neutralTonal).not.toBe(energyDark.surfaceHigh);
+    // Resting chrome stays neutral grayscale (no old-green tint leakage)
+    expect(maxChannelSpread(energyDark.surfaceHigh)).toBeLessThanOrEqual(12);
+    expect(maxChannelSpread(energyDark.neutralTonal)).toBeLessThanOrEqual(12);
+    expect(maxChannelSpread(energyDark.neutralInk)).toBeLessThanOrEqual(8);
+    expect(contrastRatio(energyDark.neutralInk, energyDark.surfaceHigh)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(energyDark.neutralInk, energyDark.neutralTonal)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("Energy light uses neutral-ink grayscale floating surfaces elevated above white canvas", () => {
+    const energyLight = VENIRE_ENERGY_SURFACES.light;
+    expect(energyLight.canvas.toUpperCase()).toBe("#FFFFFF");
+    expect(energyLight.surfaceHigh).not.toBe(energyLight.canvas);
+    expect(energyLight.neutralTonal).not.toBe(energyLight.surfaceHigh);
+    expect(maxChannelSpread(energyLight.surfaceHigh)).toBeLessThanOrEqual(12);
+    expect(maxChannelSpread(energyLight.neutralTonal)).toBeLessThanOrEqual(12);
+    expect(maxChannelSpread(energyLight.neutralInk)).toBeLessThanOrEqual(8);
+    expect(contrastRatio(energyLight.neutralInk, energyLight.surfaceHigh)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(energyLight.neutralInk, energyLight.neutralTonal)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("calm seed registry keeps Energy blue distinct from sage green without leaking into bar TSX", () => {
+    expect(VENIRE_CALM_SEEDS.ptiloSage).not.toBe(VENIRE_CALM_SEEDS.energyBlue);
+    expect(topBarSrc).not.toContain(VENIRE_CALM_SEEDS.ptiloSage);
+    expect(bottomBarSrc).not.toContain(VENIRE_CALM_SEEDS.ptiloSage);
+    expect(topBarSrc).not.toContain(VENIRE_CALM_SEEDS.energyBlue);
+    expect(bottomBarSrc).not.toContain(VENIRE_CALM_SEEDS.energyBlue);
+  });
+});
+
+describe("Rossi bars responsive layout contract regression", () => {
+  test("top bar switches cleanly between mobile 2-row, desktop split, and single-row", () => {
+    expect(resolveRossiTopBarLayout(390, false).rowCount).toBe(2);
+    expect(resolveRossiTopBarLayout(390, false).isMobile).toBe(true);
+    expect(resolveRossiTopBarLayout(1000, false).usesSpaciousSplitRow).toBe(true);
+    expect(resolveRossiTopBarLayout(1320, false).isSingleRow).toBe(true);
+    expect(resolveRossiTopBarLayout(1400, true).isSingleRow).toBe(false);
+    expect(resolveRossiTopBarLayout(1560, true).isSingleRow).toBe(true);
+  });
+
+  test("bottom bar preserves width clamp curve and compact/desktop strip heights", () => {
+    expect(resolveRossiBottomBarMaxWidth(390)).toBe(370);
+    expect(resolveRossiBottomBarMaxWidth(600)).toBe(580);
+    expect(resolveRossiBottomBarMaxWidth(1000)).toBe(760);
+    expect(resolveRossiBottomBarMaxWidth(1920)).toBe(880);
+    expect(resolveRossiBottomBarLayout(390, true).fusedStripHeight).toBe(84);
+    expect(resolveRossiBottomBarLayout(390, true).moveSettingsToMoreMenu).toBe(true);
+    expect(resolveRossiBottomBarLayout(1280, true).fusedStripHeight).toBe(92);
+    expect(resolveRossiBottomBarLayout(1280, true).moveSettingsToMoreMenu).toBe(false);
+  });
+});
