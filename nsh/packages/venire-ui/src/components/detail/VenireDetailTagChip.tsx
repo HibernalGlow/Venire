@@ -104,6 +104,7 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
       class="flex-row items-center px-[11px] py-[6px]"
       style={{
         minHeight: props.selectable ? 40 : 32,
+        maxWidth: "100%",
         borderRadius: radius(),
         backgroundColor: colors().bg,
         borderWidth: colors().borderWidth,
@@ -115,7 +116,7 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
           class={`text-[12px] leading-[16px] mr-[2px] ${
             bold() ? "font-bold" : "font-semibold"
           }`}
-          style={{ color: colors().fg }}
+          style={{ color: colors().fg, flexShrink: 0 }}
         >
           {props.prefixText}
         </Text>
@@ -125,7 +126,7 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
         class={`text-[12px] leading-[16px] truncate ${
           bold() ? "font-bold" : "font-semibold"
         }`}
-        style={{ color: colors().fg }}
+        style={{ color: colors().fg, flexShrink: 1, minWidth: 0 }}
       >
         {props.label}
       </Text>

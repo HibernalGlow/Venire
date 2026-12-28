@@ -121,6 +121,7 @@ export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
       onPress={() => props.onPress?.()}
       class="px-[9px] py-[3px] rounded-full flex-row items-center gap-[3px]"
       style={{
+        flexShrink: 0,
         backgroundColor: hl()
           ? scheme().primaryContainer
           : scheme().surfaceContainerHigh,
@@ -203,6 +204,7 @@ export function VenireDetailBentoSectionHeader(
           <View
             class="ml-[6px] px-[7px] py-[2px] rounded-full"
             style={{
+              flexShrink: 0,
               backgroundColor: scheme().surfaceContainerHigh,
             }}
           >

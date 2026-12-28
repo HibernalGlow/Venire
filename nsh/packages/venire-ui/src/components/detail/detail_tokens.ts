@@ -49,8 +49,15 @@ export interface VenireDetailScheme {
   readonly outlineVariant: string;
 }
 
+import {
+  VENIRE_ENERGY_SURFACES,
+  VENIRE_EXPRESSIVE_SURFACES,
+  type VenireThemeMode,
+} from "../../tokens/venire_theme";
+
 export const VENIRE_DETAIL_SCHEME_DARK: VenireDetailScheme = {
   isDark: true,
+  // Detail accent cyan intentionally preserved for tags/chips/links (differs from chrome/settings neutralInk).
   primary: "#89CEEB",
   onPrimary: "#003544",
   primaryContainer: "#004D62",
@@ -63,19 +70,19 @@ export const VENIRE_DETAIL_SCHEME_DARK: VenireDetailScheme = {
   onTertiary: "#2D2D4D",
   tertiaryContainer: "#444465",
   onTertiaryContainer: "#E2DFFF",
-  error: "#FFB4AB",
+  error: "#FF5A52",
   errorContainer: "#93000A",
   onErrorContainer: "#FFDAD6",
-  surface: "#0F1417",
-  surfaceContainerLowest: "#0A0F12",
-  surfaceContainerLow: "#171C1F",
-  surfaceContainer: "#1B2023",
-  surfaceContainerHigh: "#252B2D",
-  surfaceContainerHighest: "#303638",
-  onSurface: "#DFE3E7",
-  onSurfaceVariant: "#BFC8CD",
-  outline: "#899297",
-  outlineVariant: "#40484C",
+  surface: VENIRE_ENERGY_SURFACES.dark.canvas,
+  surfaceContainerLowest: VENIRE_ENERGY_SURFACES.dark.canvas,
+  surfaceContainerLow: VENIRE_ENERGY_SURFACES.dark.surfaceLow,
+  surfaceContainer: VENIRE_ENERGY_SURFACES.dark.surfaceContainer,
+  surfaceContainerHigh: VENIRE_ENERGY_SURFACES.dark.surfaceHigh,
+  surfaceContainerHighest: VENIRE_ENERGY_SURFACES.dark.neutralTonal,
+  onSurface: VENIRE_ENERGY_SURFACES.dark.neutralInk,
+  onSurfaceVariant: "#9A9EA6",
+  outline: "#767C88",
+  outlineVariant: VENIRE_ENERGY_SURFACES.dark.outlineHairline,
 };
 
 export const VENIRE_DETAIL_SCHEME_LIGHT: VenireDetailScheme = {
@@ -95,23 +102,21 @@ export const VENIRE_DETAIL_SCHEME_LIGHT: VenireDetailScheme = {
   error: "#BA1A1A",
   errorContainer: "#FFDAD6",
   onErrorContainer: "#410002",
-  surface: "#F5FAFD",
-  surfaceContainerLowest: "#FFFFFF",
-  surfaceContainerLow: "#F0F4F7",
-  surfaceContainer: "#EAEEF2",
-  surfaceContainerHigh: "#E4E9EC",
-  surfaceContainerHighest: "#DEE3E6",
-  onSurface: "#171C1F",
-  onSurfaceVariant: "#40484C",
-  outline: "#70787D",
-  outlineVariant: "#BFC8CD",
+  surface: VENIRE_ENERGY_SURFACES.light.canvas,
+  surfaceContainerLowest: VENIRE_ENERGY_SURFACES.light.canvas,
+  surfaceContainerLow: VENIRE_ENERGY_SURFACES.light.surfaceLow,
+  surfaceContainer: VENIRE_ENERGY_SURFACES.light.surfaceContainer,
+  surfaceContainerHigh: VENIRE_ENERGY_SURFACES.light.surfaceHigh,
+  surfaceContainerHighest: VENIRE_ENERGY_SURFACES.light.neutralTonal,
+  onSurface: VENIRE_ENERGY_SURFACES.light.neutralInk,
+  onSurfaceVariant: "#5B606B",
+  outline: "#6D737F",
+  outlineVariant: VENIRE_ENERGY_SURFACES.light.outlineHairline,
 };
-
-import type { VenireThemeMode } from "../../tokens/venire_theme";
 
 export const VENIRE_DETAIL_SCHEME_CALM_DARK: VenireDetailScheme = {
   isDark: true,
-  primary: "#ACD28B",
+  primary: VENIRE_EXPRESSIVE_SURFACES.dark.primary,
   onPrimary: "#1B3704",
   primaryContainer: "#314E19",
   onPrimaryContainer: "#C9EEA7",
@@ -163,7 +168,7 @@ export const VENIRE_DETAIL_SCHEME_CALM_LIGHT: VenireDetailScheme = {
   surfaceContainerHighest: "#E1E3D8",
   onSurface: "#191D16",
   onSurfaceVariant: "#44483E",
-  outline: "#74786D",
+  outline: "#6B7065",
   outlineVariant: "#C4C8BA",
 };
 
@@ -172,7 +177,7 @@ export type VenireDetailPalette = "default" | "ptilo_sage";
 /** Exact `VenireTheme.build(preset: VenirePalettePreset.ptiloSage)` dark scheme. */
 export const VENIRE_DETAIL_SCHEME_SAGE_DARK: VenireDetailScheme = {
   isDark: true,
-  primary: "#ACD28B",
+  primary: VENIRE_EXPRESSIVE_SURFACES.dark.primary,
   onPrimary: "#1B3704",
   primaryContainer: "#314E19",
   onPrimaryContainer: "#C9EEA7",
@@ -225,7 +230,7 @@ export const VENIRE_DETAIL_SCHEME_SAGE_LIGHT: VenireDetailScheme = {
   surfaceContainerHighest: "#E1E3D8",
   onSurface: "#191D16",
   onSurfaceVariant: "#44483E",
-  outline: "#74786D",
+  outline: "#6B7065",
   outlineVariant: "#C4C8BA",
 };
 

@@ -4,9 +4,18 @@
  * `vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart`
  * (including commit `6875e9883`: Pixiv artist jump button, Series pill,
  * WatchLater, OpenInBrowser, and standalone Translate action pill).
+ *
+ * Upgraded for `[V28-CORE-DETAIL-R3]`:
+ * - Migrated Follow & Translate action buttons to `nsh-m3@0.3.3` `Button` + `Icon` (`TAG`).
+ * - Hardened narrow-screen truncation & flexShrink guards on title badges, avatar,
+ *   series pill, Pixiv jump button, and Follow button.
  */
 
 import { Text, View } from "nsh";
+import { Button, Icon } from "nsh-m3";
+import {
+  BOOKMARK as TAG,
+} from "nsh-m3/icons/rounded";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "./DetailGlyph";
@@ -50,9 +59,9 @@ export interface VenireDetailIdentityActionCardProps {
 export function VenireDetailIdentityActionCard(
   props: VenireDetailIdentityActionCardProps,
 ) {
-  const accent = props.artistAccentHex ?? "#3186FF";
   const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
   const scheme = () => getDetailScheme(props.isDark(), mode());
+  const accent = () => props.artistAccentHex ?? scheme().primary;
   const heartScale = () =>
     props.heartBounceProgress
       ? detailHeartBounceScale(props.heartBounceProgress())
@@ -69,14 +78,14 @@ export function VenireDetailIdentityActionCard(
       <View class="flex-row items-start justify-between gap-[10px]">
         <Text
           class="flex-1 text-[18px] leading-[24px] font-extrabold"
-          style={{ color: scheme().onSurface }}
+          style={{ color: scheme().onSurface, minWidth: 0 }}
         >
           {props.title}
         </Text>
         {props.sourceLabel ? (
           <View
             class="px-[8px] py-[3px] rounded-full"
-            style={{ backgroundColor: scheme().secondaryContainer }}
+            style={{ backgroundColor: scheme().secondaryContainer, flexShrink: 0 }}
           >
             <Text
               class="text-[11px] leading-[14px] font-bold"
@@ -88,7 +97,7 @@ export function VenireDetailIdentityActionCard(
         ) : null}
       </View>
 
-      {/* Author identity capsule + Pixiv jump pill + Follow morph button */}
+      {/* Author identity capsule + Pixiv jump pill + Follow morph button (`nsh-m3` Button) */}
       <View class="mt-[12px] flex-row items-center gap-[6px]">
         <View
           class="flex-row items-center gap-[6px] pr-[8px] pl-[5px] py-[4px] rounded-full flex-1 min-w-0"
@@ -97,14 +106,15 @@ export function VenireDetailIdentityActionCard(
           <View
             class="w-[26px] h-[26px] rounded-full items-center justify-center"
             style={{
-              backgroundColor: detailHexAlpha(accent, props.isDark() ? 0.28 : 0.16),
+              backgroundColor: detailHexAlpha(accent(), props.isDark() ? 0.28 : 0.16),
               borderWidth: 1.5,
-              borderColor: detailHexAlpha(accent, 0.55),
+              borderColor: detailHexAlpha(accent(), 0.55),
+              flexShrink: 0,
             }}
           >
             <Text
               class="text-[12px] leading-[14px] font-extrabold"
-              style={{ color: accent }}
+              style={{ color: accent() }}
             >
               {props.artistInitial}
             </Text>
@@ -140,50 +150,39 @@ export function VenireDetailIdentityActionCard(
             onPress={() => props.onOpenPixivArtist?.()}
             class="h-[34px] px-[9px] rounded-full flex-row items-center justify-center gap-[3px]"
             style={{
-              backgroundColor: detailHexAlpha("#0096FA", props.isDark() ? 0.2 : 0.12),
+              backgroundColor: detailHexAlpha(scheme().primary, props.isDark() ? 0.2 : 0.12),
               borderWidth: 1,
-              borderColor: detailHexAlpha("#0096FA", props.isDark() ? 0.45 : 0.28),
+              borderColor: detailHexAlpha(scheme().primary, props.isDark() ? 0.45 : 0.28),
+              flexShrink: 0,
             }}
           >
             <Text
               class="text-[11px] leading-[14px] font-extrabold"
-              style={{ color: "#0096FA" }}
+              style={{ color: scheme().primary }}
             >
               P
             </Text>
             <DetailGlyph
               name="openExternal"
               size={12}
-              color={() => "#0096FA"}
+              color={() => scheme().primary}
             />
           </View>
         ) : null}
 
-        <View
-          role="button"
-          onPress={props.onToggleFollow}
-          class="h-[34px] px-[14px] items-center justify-center"
-          style={{
-            borderRadius: props.isFollowed() ? 10 : 999,
-            backgroundColor: props.isFollowed()
-              ? scheme().secondaryContainer
-              : scheme().primary,
-          }}
-        >
-          <Text
-            class="text-[12px] leading-[16px] font-bold"
-            style={{
-              color: props.isFollowed()
-                ? scheme().onSecondaryContainer
-                : scheme().onPrimary,
-            }}
-          >
-            {props.isFollowed() ? "已关注" : "+ 关注"}
-          </Text>
+        <View style={{ flexShrink: 0 }}>
+          <Button
+            variant={props.isFollowed() ? "tonal" : "filled"}
+            size="small"
+            shape={props.isFollowed() ? "square" : "round"}
+            radius={props.isFollowed() ? 10 : 999}
+            label={props.isFollowed() ? "已关注" : "+ 关注"}
+            onPress={props.onToggleFollow}
+          />
         </View>
       </View>
 
-      {/* Series pill (matches `ptilo_illust_series_btn`) */}
+      {/* Series pill (matches `ptilo_illust_series_btn`, clamped truncation) */}
       {props.seriesTitle && props.seriesTitle.trim().length > 0 ? (
         <View class="mt-[8px] flex-row">
           <View
@@ -192,6 +191,8 @@ export function VenireDetailIdentityActionCard(
             class="px-[11px] py-[6px] rounded-full flex-row items-center gap-[5px]"
             style={{
               backgroundColor: detailHexAlpha(scheme().secondaryContainer, 0.85),
+              maxWidth: "100%",
+              overflow: "hidden",
             }}
           >
             <DetailGlyph
@@ -201,7 +202,7 @@ export function VenireDetailIdentityActionCard(
             />
             <Text
               class="text-[12px] leading-[16px] font-bold truncate"
-              style={{ color: scheme().onSecondaryContainer }}
+              style={{ color: scheme().onSecondaryContainer, flexShrink: 1, minWidth: 0 }}
             >
               {`系列 · 《${props.seriesTitle.trim()}》`}
             </Text>
@@ -214,7 +215,7 @@ export function VenireDetailIdentityActionCard(
         </View>
       ) : null}
 
-      {/* ConnectedButtonGroup + standalone Translate action pill */}
+      {/* ConnectedButtonGroup + standalone Translate action pill (`nsh-m3` Button) */}
       <View class="mt-[10px] flex-row flex-wrap items-center gap-[8px]">
         <View
           class="flex-row items-center gap-[2px] p-[2px]"
@@ -360,38 +361,22 @@ export function VenireDetailIdentityActionCard(
           ) : null}
         </View>
 
-        {/* Standalone Translate Action Pill (`PtiloDetailTranslateAction`) */}
+        {/* Standalone Translate Action Pill (`nsh-m3` Button) */}
         {props.onToggleTranslate ? (
-          <View
-            role="button"
+          <Button
+            variant={props.isTranslated?.() ? "tonal" : "outlined"}
+            size="small"
+            shape="round"
+            label={props.isTranslated?.() ? "原文" : "翻译"}
+            leadingIcon={
+              <Icon
+                source={TAG}
+                size={14}
+                color={props.isTranslated?.() ? "onPrimaryContainer" : "onSurfaceVariant"}
+              />
+            }
             onPress={() => props.onToggleTranslate?.()}
-            class="h-[42px] px-[12px] rounded-full flex-row items-center justify-center gap-[5px]"
-            style={{
-              backgroundColor: props.isTranslated?.()
-                ? scheme().primaryContainer
-                : scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name="translate"
-              size={16}
-              color={() =>
-                props.isTranslated?.()
-                  ? scheme().onPrimaryContainer
-                  : scheme().onSurfaceVariant
-              }
-            />
-            <Text
-              class="text-[12px] leading-[16px] font-bold"
-              style={{
-                color: props.isTranslated?.()
-                  ? scheme().onPrimaryContainer
-                  : scheme().onSurfaceVariant,
-              }}
-            >
-              {props.isTranslated?.() ? "原文" : "翻译"}
-            </Text>
-          </View>
+          />
         ) : null}
       </View>
     </VenireDetailBentoSurface>
