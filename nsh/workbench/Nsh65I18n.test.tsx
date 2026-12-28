@@ -31,7 +31,7 @@ function makeStore(values: Record<string, string>): FreyaLanguageStoreLike {
   };
 }
 
-async function shot(app: { screenshot(path: string): Promise<void> }, path: string): Promise<void> {
+async function shot(app: { screenshot(path: string): Promise<unknown> }, path: string): Promise<void> {
   try {
     await app.screenshot(path);
   } catch (err) {

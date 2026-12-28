@@ -346,6 +346,8 @@ test("Batch 2 surface tint guardrails enforce calm dark container & WCAG contras
     outlineVariant: "#44483D",
     error: "#FFB4AB",
     onError: "#690005",
+    inverseOnSurface: "#2E312B",
+    scrim: "#000000",
   };
   const palette = deriveCoverTintedSurface({
     baseScheme: baseDark,
@@ -525,6 +527,7 @@ test("R30 tokens: EnergyUI surface & border semantics and WCAG contrast across a
     onSurface: "#E2E3D8", onSurfaceVariant: "#C4C8BA",
     outline: "#8E9285", outlineVariant: "#44483E",
     error: "#FFB4AB", onError: "#690005",
+    inverseOnSurface: "#2E312B", scrim: "#000000",
   };
   for (const id of VENIRE_PALETTE_PRESET_ORDER) {
     const derived = deriveCoverTintedSurface({
