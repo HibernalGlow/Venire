@@ -114,11 +114,11 @@ fn dylib_filename() -> &'static str {
     {
         "libvenire_wulfperl_ffi.dylib"
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         "libvenire_wulfperl_ffi.so"
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
     {
         "venire_wulfperl_ffi.dll"
     }
@@ -132,27 +132,35 @@ fn candidate_lib_paths() -> Vec<PathBuf> {
             paths.push(PathBuf::from(trimmed));
         }
     }
-    if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
-        let base = PathBuf::from(target_dir);
-        paths.push(base.join("release").join(dylib_filename()));
-        paths.push(base.join("debug").join(dylib_filename()));
+    #[cfg(target_os = "android")]
+    {
+        // Prefer bare soname so Android's linker namespace resolves `lib/<abi>/libvenire_wulfperl_ffi.so`.
+        paths.push(PathBuf::from(dylib_filename()));
     }
-    paths.push(PathBuf::from(format!(
-        "/Volumes/BOX/nsh-target/release/{}",
-        dylib_filename()
-    )));
-    paths.push(PathBuf::from(format!(
-        "/Volumes/BOX/nsh-target/debug/{}",
-        dylib_filename()
-    )));
-    paths.push(PathBuf::from(format!(
-        "/Volumes/BOX/rossi-target/release/{}",
-        dylib_filename()
-    )));
-    paths.push(PathBuf::from(format!(
-        "/Volumes/BOX/rossi-target/debug/{}",
-        dylib_filename()
-    )));
+    #[cfg(not(target_os = "android"))]
+    {
+        if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
+            let base = PathBuf::from(target_dir);
+            paths.push(base.join("release").join(dylib_filename()));
+            paths.push(base.join("debug").join(dylib_filename()));
+        }
+        paths.push(PathBuf::from(format!(
+            "/Volumes/BOX/nsh-target/release/{}",
+            dylib_filename()
+        )));
+        paths.push(PathBuf::from(format!(
+            "/Volumes/BOX/nsh-target/debug/{}",
+            dylib_filename()
+        )));
+        paths.push(PathBuf::from(format!(
+            "/Volumes/BOX/rossi-target/release/{}",
+            dylib_filename()
+        )));
+        paths.push(PathBuf::from(format!(
+            "/Volumes/BOX/rossi-target/debug/{}",
+            dylib_filename()
+        )));
+    }
     paths
 }
 
@@ -167,7 +175,8 @@ fn load_ffi() -> Result<&'static LoadedWulfperlFfi, &'static str> {
 fn init_ffi() -> Result<LoadedWulfperlFfi, String> {
     let mut tried = Vec::new();
     for path in candidate_lib_paths() {
-        if !path.is_file() {
+        let is_bare_soname = cfg!(target_os = "android") && path.components().count() == 1;
+        if !is_bare_soname && !path.is_file() {
             continue;
         }
         let path_str = path.to_string_lossy().into_owned();

@@ -20,6 +20,131 @@ struct LoadedPtiloBackend {
 }
 
 static BACKEND: OnceLock<Result<LoadedPtiloBackend, String>> = OnceLock::new();
+#[cfg(target_os = "android")]
+static ANDROID_ENV: OnceLock<Result<AndroidFreyaEnvPlan, String>> = OnceLock::new();
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AndroidFreyaEnvPlan {
+    files_dir: String,
+    freya_home: String,
+    home: String,
+    xdg_config_home: String,
+    xdg_data_home: String,
+    fallback_db_path: String,
+    freya_init_spec: String,
+    has_storage_permission: bool,
+}
+
+fn validate_android_abs_dir(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Android directory path must not be empty".to_owned());
+    }
+    if trimmed.contains('\0') {
+        return Err("Android directory path must not contain NUL byte".to_owned());
+    }
+    if !trimmed.starts_with('/') {
+        return Err("Android directory path must be absolute".to_owned());
+    }
+    let cleaned = if trimmed.len() > 1 {
+        trimmed.trim_end_matches('/')
+    } else {
+        trimmed
+    };
+    if cleaned.is_empty() {
+        Ok("/".to_owned())
+    } else {
+        Ok(cleaned.to_owned())
+    }
+}
+
+fn build_android_freya_env_plan(
+    files_dir: &str,
+    shared_root: &str,
+    has_storage_permission: bool,
+) -> Result<AndroidFreyaEnvPlan, String> {
+    let clean_files = validate_android_abs_dir(files_dir)?;
+    let fallback_db_path = format!("{clean_files}/ptilo_rust.db");
+    let xdg_config_home = format!("{clean_files}/.config");
+    let xdg_data_home = format!("{clean_files}/.local/share");
+
+    let effective_shared = if has_storage_permission && !shared_root.trim().is_empty() {
+        Some(validate_android_abs_dir(shared_root)?)
+    } else {
+        None
+    };
+    let effective_permission = effective_shared.is_some();
+
+    let freya_init_spec = match &effective_shared {
+        Some(override_root) => format!(
+            "{{\"platformOverrideRoot\":{},\"appPrivateRoot\":{},\"fallbackDbPath\":{},\"hasStoragePermission\":true,\"registerVenire\":true}}",
+            json_escape(override_root),
+            json_escape(&clean_files),
+            json_escape(&fallback_db_path)
+        ),
+        None => format!(
+            "{{\"appPrivateRoot\":{},\"fallbackDbPath\":{},\"hasStoragePermission\":false,\"registerVenire\":true}}",
+            json_escape(&clean_files),
+            json_escape(&fallback_db_path)
+        ),
+    };
+
+    Ok(AndroidFreyaEnvPlan {
+        files_dir: clean_files.clone(),
+        freya_home: clean_files.clone(),
+        home: clean_files,
+        xdg_config_home,
+        xdg_data_home,
+        fallback_db_path,
+        freya_init_spec,
+        has_storage_permission: effective_permission,
+    })
+}
+
+fn format_android_env_plan_json(plan: &AndroidFreyaEnvPlan, platform: &str, applied: bool) -> String {
+    format!(
+        "{{\"ok\":true,\"applied\":{applied},\"platform\":{},\"filesDir\":{},\"freyaHome\":{},\"xdgConfigHome\":{},\"xdgDataHome\":{},\"fallbackDbPath\":{},\"hasStoragePermission\":{},\"freyaInitSpec\":{}}}",
+        json_escape(platform),
+        json_escape(&plan.files_dir),
+        json_escape(&plan.freya_home),
+        json_escape(&plan.xdg_config_home),
+        json_escape(&plan.xdg_data_home),
+        json_escape(&plan.fallback_db_path),
+        plan.has_storage_permission,
+        json_escape(&plan.freya_init_spec)
+    )
+}
+
+#[cfg(target_os = "android")]
+fn apply_android_freya_env_if_unset(
+    files_dir: &str,
+    shared_root: &str,
+    has_storage_permission: bool,
+) -> Result<&'static AndroidFreyaEnvPlan, &'static str> {
+    let res = ANDROID_ENV.get_or_init(|| {
+        let plan = build_android_freya_env_plan(files_dir, shared_root, has_storage_permission)?;
+        for (key, value) in [
+            ("HOME", plan.home.as_str()),
+            ("FREYA_HOME", plan.freya_home.as_str()),
+            ("XDG_CONFIG_HOME", plan.xdg_config_home.as_str()),
+            ("XDG_DATA_HOME", plan.xdg_data_home.as_str()),
+        ] {
+            let needs_set = std::env::var_os(key).is_none_or(|v| v.is_empty());
+            if needs_set {
+                // SAFETY: Initialized once during early Android startup via `OnceLock`
+                // before `ptilo-engine` spawns worker threads reading env paths.
+                unsafe {
+                    std::env::set_var(key, value);
+                }
+            }
+        }
+        Ok(plan)
+    });
+    match res {
+        Ok(plan) => Ok(plan),
+        Err(err) => Err(err.as_str()),
+    }
+}
 
 #[native_module("venire-ptilo-native")]
 fn native(registry: &mut Registry) {
@@ -43,6 +168,31 @@ impl PtiloBackend {
                 "{{\"ok\":false,\"available\":false,\"error\":{}}}",
                 json_escape(err)
             ),
+        }
+    }
+
+    /// Initializes Android app-private `HOME`/`FREYA_HOME` fallback paths without touching shared
+    /// storage unless `has_storage_permission` is true and `shared_root` is a valid absolute path.
+    /// Non-Android hosts validate and return the plan without mutating process env.
+    pub fn init_android_paths(
+        files_dir: String,
+        shared_root: String,
+        has_storage_permission: bool,
+    ) -> String {
+        #[cfg(target_os = "android")]
+        {
+            match apply_android_freya_env_if_unset(&files_dir, &shared_root, has_storage_permission)
+            {
+                Ok(plan) => format_android_env_plan_json(plan, "android", true),
+                Err(err) => format!("{{\"ok\":false,\"applied\":false,\"error\":{}}}", json_escape(err)),
+            }
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            match build_android_freya_env_plan(&files_dir, &shared_root, has_storage_permission) {
+                Ok(plan) => format_android_env_plan_json(&plan, "host", false),
+                Err(err) => format!("{{\"ok\":false,\"applied\":false,\"error\":{}}}", json_escape(&err)),
+            }
         }
     }
 
@@ -78,22 +228,30 @@ fn candidate_lib_paths() -> Vec<PathBuf> {
             paths.push(PathBuf::from(trimmed));
         }
     }
-    if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
-        let base = PathBuf::from(target_dir);
-        paths.push(base.join("release").join(dylib_filename()));
-        paths.push(base.join("debug").join(dylib_filename()));
+    #[cfg(target_os = "android")]
+    {
+        // Prefer bare soname so Android's linker namespace resolves `lib/<abi>/libptilo_uniffi.so`.
+        paths.push(PathBuf::from(dylib_filename()));
     }
-    paths.push(PathBuf::from(format!("/Volumes/BOX/rossi-target/release/{}", dylib_filename())));
-    paths.push(PathBuf::from(format!("/Volumes/BOX/rossi-target/debug/{}", dylib_filename())));
-    paths.push(PathBuf::from(format!(
-        "/Applications/Venire.app/Contents/Frameworks/{}",
-        dylib_filename()
-    )));
-    if let Ok(home) = std::env::var("HOME") {
+    #[cfg(not(target_os = "android"))]
+    {
+        if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
+            let base = PathBuf::from(target_dir);
+            paths.push(base.join("release").join(dylib_filename()));
+            paths.push(base.join("debug").join(dylib_filename()));
+        }
+        paths.push(PathBuf::from(format!("/Volumes/BOX/rossi-target/release/{}", dylib_filename())));
+        paths.push(PathBuf::from(format!("/Volumes/BOX/rossi-target/debug/{}", dylib_filename())));
         paths.push(PathBuf::from(format!(
-            "{home}/Applications/Venire Dev.app/Contents/Frameworks/{}",
+            "/Applications/Venire.app/Contents/Frameworks/{}",
             dylib_filename()
         )));
+        if let Ok(home) = std::env::var("HOME") {
+            paths.push(PathBuf::from(format!(
+                "{home}/Applications/Venire Dev.app/Contents/Frameworks/{}",
+                dylib_filename()
+            )));
+        }
     }
     paths
 }
@@ -103,11 +261,11 @@ fn dylib_filename() -> &'static str {
     {
         "libptilo_uniffi.dylib"
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         "libptilo_uniffi.so"
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
     {
         "ptilo_uniffi.dll"
     }
@@ -124,7 +282,8 @@ fn load_backend() -> Result<&'static LoadedPtiloBackend, &'static str> {
 fn init_backend() -> Result<LoadedPtiloBackend, String> {
     let mut tried = Vec::new();
     for path in candidate_lib_paths() {
-        if !path.is_file() {
+        let is_bare_soname = cfg!(target_os = "android") && path.components().count() == 1;
+        if !is_bare_soname && !path.is_file() {
             continue;
         }
         let path_str = path.to_string_lossy().into_owned();
@@ -270,6 +429,65 @@ mod tests {
         assert!(
             pong.contains("venire-single-rust"),
             "expected system.ping to return venire-single-rust, got: {pong}"
+        );
+    }
+
+    #[test]
+    fn android_env_plan_falls_back_to_private_files_dir_without_permission() {
+        let plan = build_android_freya_env_plan(
+            "/data/user/0/io.github.hibernalglow.venire/files/",
+            "/storage/emulated/0/.freya",
+            false,
+        )
+        .expect("private fallback plan should succeed");
+        assert_eq!(plan.files_dir, "/data/user/0/io.github.hibernalglow.venire/files");
+        assert_eq!(plan.home, plan.files_dir);
+        assert_eq!(plan.freya_home, plan.files_dir);
+        assert_eq!(
+            plan.fallback_db_path,
+            "/data/user/0/io.github.hibernalglow.venire/files/ptilo_rust.db"
+        );
+        assert!(!plan.has_storage_permission);
+        assert!(plan.freya_init_spec.contains("\"hasStoragePermission\":false"));
+        assert!(!plan.freya_init_spec.contains("platformOverrideRoot"));
+    }
+
+    #[test]
+    fn android_env_plan_uses_shared_root_only_when_permission_granted() {
+        let plan = build_android_freya_env_plan(
+            "/data/user/0/io.github.hibernalglow.venire/files",
+            "/storage/emulated/0/.freya/",
+            true,
+        )
+        .expect("granted shared root plan should succeed");
+        assert!(plan.has_storage_permission);
+        assert!(plan
+            .freya_init_spec
+            .contains("\"platformOverrideRoot\":\"/storage/emulated/0/.freya\""));
+        assert!(plan.freya_init_spec.contains("\"hasStoragePermission\":true"));
+
+        let missing_shared = build_android_freya_env_plan(
+            "/data/user/0/io.github.hibernalglow.venire/files",
+            "   ",
+            true,
+        )
+        .expect("blank shared root should fall back to private-only");
+        assert!(!missing_shared.has_storage_permission);
+        assert!(!missing_shared.freya_init_spec.contains("platformOverrideRoot"));
+    }
+
+    #[test]
+    fn android_env_plan_rejects_empty_relative_or_nul_paths() {
+        assert!(build_android_freya_env_plan("", "", false).is_err());
+        assert!(build_android_freya_env_plan("relative/files", "", false).is_err());
+        assert!(build_android_freya_env_plan("/data/user/0/a\0b", "", false).is_err());
+        assert!(
+            build_android_freya_env_plan(
+                "/data/user/0/io.github.hibernalglow.venire/files",
+                "relative/.freya",
+                true
+            )
+            .is_err()
         );
     }
 }
