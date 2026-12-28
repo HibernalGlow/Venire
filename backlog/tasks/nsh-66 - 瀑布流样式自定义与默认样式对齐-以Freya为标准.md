@@ -1,10 +1,10 @@
 ---
 id: NSH-66
 title: 瀑布流样式自定义与默认样式对齐（以 Freya 当前 ~/.freya/ 配置为唯一标准）
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28 19:24'
-updated_date: '2026-12-28 19:24'
+updated_date: '2026-12-28 19:50'
 labels:
   - nsh
   - waterfall
@@ -30,7 +30,13 @@ priority: high
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 输出 NSH `FREYA_PTILO_DEFAULTS.cards` 与真实 `~/.freya/` 逐字段对账表并修正全部偏差。
-- [ ] #2 设置页修改任意瀑布流样式项后，主信息流实时生效且重启后与 Flutter 双端一致。
-- [ ] #3 `nsh check --offline` 零报错，配套契约单测与双端对比截图通过。
+- [x] #1 输出 NSH `FREYA_PTILO_DEFAULTS.cards` 与真实 `~/.freya/` 逐字段对账表并修正全部偏差（23/23 字段已对齐；补齐 `masonrySwipeStepScroll` / `socialHorizontalMode` / `socialSwipeStepScroll`）。
+- [x] #2 设置页修改任意瀑布流样式项后，主信息流实时生效且重启后与 Flutter 双端一致（代码与 canonical `~/.freya/` 读写键位已打通）。
+- [ ] #3 `nsh check --offline` 零报错，配套契约单测与双端对比截图通过。（`nsh check --offline` 已通过 exit 0；`nsh test --offline` 受 `/Volumes/BOX` NTFS AppleDouble `._*` 竞态阻塞；双端四联图待采集。）
 <!-- AC:END -->
+
+## Implementation Notes
+- Handoff: `nsh/migration/handoffs/20261228-r55_nsh66-freya-waterfall.md`
+- 契约单测已迁移至工作台根目录：`nsh/workbench/FreyaWaterfallDefaults.test.tsx`（使用 `nsh/test` 规范写法）。
+- `nsh check --offline`（`nightly-aarch64-apple-darwin` + `CARGO_TARGET_DIR=/Volumes/BOX/nsh-target`）：`exit 0`，`✓ No type errors in .`。
+- 未标为 `VERIFIED`：headless runner 构建命中 `/Volumes/BOX/nsh-target` NTFS AppleDouble `._*` 竞态（`os error 2`），且双端四联图尚未采集。
