@@ -7,11 +7,13 @@ import type { VenireThemeMode } from "../packages/venire-ui/src/tokens/venire_th
  * - Energy Dark & Energy Light static baselines (Pixiv default)
  * - Expressive (Calm M3E) Dark & Light baselines
  * - Cross-source unified mode (`all_prisma` + `MD5 去重` + `插画` lens)
+ * - Empty / disconnected error / reconnect states (`0` / `x` / `r`)
  * - Deterministic Energy Halo focus fade-in keyframes (`t = 0, 40, 80, 120, 200, 300ms`)
  *   driven by `VenireEnergyMotion.recedeCurve = Cubic(0.05, 0.7, 0.1, 1.0)` over `240ms`.
  */
 
-import { keymap, mount, signal, View } from "nsh";
+import { keymap, mount, signal, Text, View } from "nsh";
+import { Button } from "nsh-m3";
 import {
   PtiloSearchBar,
   PtiloSearchSourceScopeStrip,
@@ -20,6 +22,7 @@ import {
   type PtiloSearchSourceId,
   type PtiloSearchTypeId,
 } from "../packages/venire-ui/src/components/search_workspace";
+import { FREYA_PTILO_DEFAULTS } from "../packages/venire-ui/src/tokens/freya_defaults";
 
 /** Exact evaluation of Cubic(0.05, 0.7, 0.1, 1.0) (`VenireEnergyMotion.recedeCurve`). */
 function cubicBezierY(t: number, x1: number, y1: number, x2: number, y2: number): number {
@@ -39,7 +42,7 @@ function cubicBezierY(t: number, x1: number, y1: number, x2: number, y2: number)
   return by((lo + hi) * 0.5);
 }
 
-import { FREYA_PTILO_DEFAULTS } from "../packages/venire-ui/src/tokens/freya_defaults";
+type ConnectionState = "connected" | "empty" | "error";
 
 const MOTION_TIMESTAMPS = [0, 40, 80, 120, 200, 300] as const;
 
@@ -54,6 +57,7 @@ function SearchWorkspaceShowcase() {
   const booruChipMode = signal(true);
   const chips = signal<readonly string[]>(["星空", "赛博朋克", "10000users入り"]);
   const motionTimeMs = signal<number | null>(null);
+  const connState = signal<ConnectionState>("connected");
 
   const palette = () => resolveSearchPalette(isDark(), themeMode());
 
@@ -69,20 +73,35 @@ function SearchWorkspaceShowcase() {
     return cubicBezierY(norm, 0.05, 0.7, 0.1, 1.0);
   };
 
+  const resetDefaults = () => {
+    connState.set("connected");
+    query.set("原创 风景");
+    chips.set(["星空", "赛博朋克", "10000users入り"]);
+  };
+
   keymap.bind({
     t: () => isDark.update((v) => !v),
     e: () => themeMode.update((m) => (m === "energy" ? "calm_m3e" : "energy")),
     u: () => {
       motionTimeMs.set(null);
+      connState.set("connected");
       sourceId.set("all_prisma");
       mediaLens.set("illust");
       md5Dedupe.set(true);
     },
     p: () => {
       motionTimeMs.set(null);
+      connState.set("connected");
       sourceId.set("pixiv");
       mediaLens.set("all");
     },
+    "0": () => {
+      connState.set("empty");
+      query.set("");
+      chips.set([]);
+    },
+    x: () => connState.set("error"),
+    r: resetDefaults,
     "1": () => motionTimeMs.set(MOTION_TIMESTAMPS[0]),
     "2": () => motionTimeMs.set(MOTION_TIMESTAMPS[1]),
     "3": () => motionTimeMs.set(MOTION_TIMESTAMPS[2]),
@@ -98,8 +117,12 @@ function SearchWorkspaceShowcase() {
     >
       <PtiloSearchBar
         query={query}
-        onClear={() => query.set("")}
-        onSubmit={() => {}}
+        onClear={() => {
+          query.set("");
+          chips.set([]);
+          connState.set("empty");
+        }}
+        onSubmit={() => connState.set("connected")}
         searchType={searchType}
         onSelectSearchType={(t) => searchType.set(t)}
         isDark={isDark}
@@ -128,6 +151,52 @@ function SearchWorkspaceShowcase() {
           themeMode={themeMode}
         />
       </View>
+
+      {connState() === "empty" ? (
+        <View
+          testID="search-workspace-empty-banner"
+          class="mt-[10px] px-[12px] py-[8px] rounded-[12px] flex-row items-center justify-between gap-[8px]"
+          style={{
+            backgroundColor: palette().surfaceContainerHigh,
+            borderWidth: 1,
+            borderColor: palette().barBorder,
+          }}
+        >
+          <Text style={{ fontSize: 12, color: palette().onSurfaceVariant }}>
+            已清空关键词与筛选条件
+          </Text>
+          <Button
+            testID="search-workspace-restore-btn"
+            variant="tonal"
+            size="extraSmall"
+            label="恢复默认"
+            accessibilityLabel="恢复默认搜索条件"
+            onPress={resetDefaults}
+          />
+        </View>
+      ) : connState() === "error" ? (
+        <View
+          testID="search-workspace-error-banner"
+          class="mt-[10px] px-[12px] py-[8px] rounded-[12px] flex-row items-center justify-between gap-[8px]"
+          style={{
+            backgroundColor: palette().primaryContainer,
+            borderWidth: 1,
+            borderColor: palette().barBorder,
+          }}
+        >
+          <Text style={{ fontSize: 12, color: palette().onPrimaryContainer }}>
+            搜索服务连接已断开，请重试
+          </Text>
+          <Button
+            testID="search-workspace-reconnect-btn"
+            variant="filled"
+            size="extraSmall"
+            label="重连"
+            accessibilityLabel="重连搜索服务"
+            onPress={resetDefaults}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

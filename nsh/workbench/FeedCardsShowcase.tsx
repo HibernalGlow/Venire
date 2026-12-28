@@ -1,5 +1,6 @@
 /**
  * Isolated Ptilo Discover Feed Cards 1:1 parity & motion harness (`420×420`):
+ * - Wrapped with `VenireExpressiveThemeProvider` (providing `nsh-m3` `ThemeProvider`)
  * - Row 1: `PtiloTrendingTagCard` (3-tile collage + single cover)
  * - Row 2: `PtiloOverlayArtworkCard` (resting badges R-18/GIF/4P + hover/bookmarked active)
  * - Supports Dark/Light switching and deterministic motion keyframe stepping (`t = 0..240ms`).
@@ -13,6 +14,10 @@ import {
   PtiloTrendingTagCard,
   type PtiloOverlayArtworkData,
 } from "../packages/venire-ui/src/components/cards";
+import {
+  useVenireExpressiveTheme,
+  VenireExpressiveThemeProvider,
+} from "../packages/venire-ui/src/components/expressive/expressive_theme";
 
 import artworkCoverMain from "./FeedCardsShowcase_cover_main.png";
 import tagTileA from "./FeedCardsShowcase_tag_a.png";
@@ -56,8 +61,11 @@ const ARTWORK_ACTIVE: PtiloOverlayArtworkData = {
   maxVisibleTags: 2,
 };
 
-function FeedCardsShowcase() {
-  const isDark = signal(true);
+function FeedCardsStage(props: {
+  readonly isDark: () => boolean;
+  readonly onToggleTheme: () => void;
+}) {
+  const theme = useVenireExpressiveTheme();
   const leftBookmarked = signal(false);
   const rightBookmarked = signal(true);
   const rightHovered = signal(true);
@@ -88,7 +96,7 @@ function FeedCardsShowcase() {
         width: 420,
         height: 420,
         padding: 16,
-        backgroundColor: isDark() ? "#111317" : "#FFFFFF",
+        backgroundColor: theme().colors.surface,
         flexDirection: "column",
         rowGap: 16,
       }}
@@ -106,9 +114,10 @@ function FeedCardsShowcase() {
         <View
           role="button"
           testID="toggle-theme"
-          onPress={() => isDark.update((v) => !v)}
+          accessibilityLabel={props.isDark() ? "theme:dark" : "theme:light"}
+          onPress={props.onToggleTheme}
         >
-          <Text>toggle-theme</Text>
+          <Text>{props.isDark() ? "theme:dark" : "theme:light"}</Text>
         </View>
         <View
           role="button"
@@ -140,7 +149,7 @@ function FeedCardsShowcase() {
           accentFamily="blue"
           width={186}
           height={116}
-          isDark={isDark}
+          isDark={props.isDark}
           hoverProgress={() => 0}
         />
         <PtiloTrendingTagCard
@@ -151,7 +160,7 @@ function FeedCardsShowcase() {
           accentFamily="green"
           width={186}
           height={116}
-          isDark={isDark}
+          isDark={props.isDark}
           hoverProgress={rightHoverP}
         />
       </View>
@@ -165,7 +174,7 @@ function FeedCardsShowcase() {
           onToggleBookmark={() => leftBookmarked.update((v) => !v)}
           width={186}
           height={248}
-          isDark={isDark}
+          isDark={props.isDark}
           hoverProgress={() => 0}
         />
         <PtiloOverlayArtworkCard
@@ -175,12 +184,28 @@ function FeedCardsShowcase() {
           onToggleBookmark={() => rightBookmarked.update((v) => !v)}
           width={186}
           height={248}
-          isDark={isDark}
+          isDark={props.isDark}
           hoverProgress={rightHoverP}
           heartScaleOverride={rightHeartScale}
         />
       </View>
     </View>
+  );
+}
+
+function FeedCardsShowcase() {
+  const isDark = signal(true);
+
+  return (
+    <VenireExpressiveThemeProvider
+      preset="energy"
+      appearanceOverride={isDark() ? "dark" : "light"}
+    >
+      <FeedCardsStage
+        isDark={isDark}
+        onToggleTheme={() => isDark.update((v) => !v)}
+      />
+    </VenireExpressiveThemeProvider>
   );
 }
 

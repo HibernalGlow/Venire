@@ -1,3 +1,4 @@
+import { clampPtiloDetailSideDrawerWidth, PTILO_DETAIL_CUSTOMIZER_DEFAULTS, resolvePtiloDetailToolbarOverflow } from "../packages/venire-ui/src/components/detail/detail_customizer_contract";
 import { expect, open, test } from "nsh/test";
 
 const OUT_DIR = "../migration/screenshots/nsh_latest/detail_real_isolated";
@@ -49,4 +50,17 @@ test("DetailRealShowcase renders desktop center, desktop expanded, and mobile la
   await mobile.press("NEXT_LAYOUT"); // -> desktop_expanded
   await mobile.press("NEXT_LAYOUT"); // -> mobile
   await shot(mobile, `${OUT_DIR}/detail_real_mobile_dark.png`);
+});
+
+test("R35 DetailRealShowcase dual-viewport clamping & toolbar reflow guards", () => {
+  // Desktop 960px container: maxAllowed = clamp(960 * 0.52, 220, 440) = 440
+  expect(clampPtiloDetailSideDrawerWidth(340, 960)).toBe(340);
+  expect(clampPtiloDetailSideDrawerWidth(600, 960)).toBe(440);
+  // Mobile 390px: container clamps to 480 -> maxAllowed = 250
+  expect(clampPtiloDetailSideDrawerWidth(340, 390)).toBe(250);
+
+  const actions = PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone.toolbarActions;
+  const mobile = resolvePtiloDetailToolbarOverflow(actions, 390, false);
+  expect(mobile.primary.some((a) => a.id === "customize")).toBe(true);
+  expect(mobile.primary.some((a) => a.id === "close")).toBe(true);
 });

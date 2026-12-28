@@ -53,7 +53,7 @@ export default function GlyphShowcase() {
                   color={() => "#e8eaed"}
                   fill={() => (filled() ? 1 : 0)}
                 />
-                <Text class="text-[#9aa0a6] text-[9px] text-center" numberOfLines={1}>
+                <Text class="text-[#9aa0a6] text-[9px] text-center">
                   {String(key)}
                 </Text>
               </View>
