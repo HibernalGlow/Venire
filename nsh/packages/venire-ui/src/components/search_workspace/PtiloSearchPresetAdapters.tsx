@@ -10,14 +10,14 @@ import { Canvas, Overlay, signal, Text, View, type ViewRef } from "nsh";
 import { detailHexAlpha, type VenireDetailScheme } from "../detail/detail_tokens";
 import { VENIRE_DESKTOP_FEEL } from "../../tokens/venire_theme";
 import { BoardGlyph } from "./PtiloSearchBoardGlyph";
-import { PtiloSearchCategoryGroupedWrap } from "./PtiloSearchCategoryGroupedWrap.gen";
-import { PtiloSearchHeaderTogglePill } from "./PtiloSearchHeaderTogglePill.gen";
+import { PtiloSearchCategoryGroupedWrap } from "./PtiloSearchCategoryGroupedWrap";
+import { PtiloSearchHeaderTogglePill } from "./PtiloSearchHeaderTogglePill";
 import {
   ptiloGroupSearchItemsByCategory,
   ptiloGroupSearchItemsByTimeline,
   ptiloHasCategorizedSearchGroups,
 } from "./PtiloSearchHistoryAdapters";
-import { PtiloSearchTimelineView } from "./PtiloSearchTimelineView.gen";
+import { PtiloSearchTimelineView } from "./PtiloSearchTimelineView";
 import { drawSearchGlyph } from "./search_tokens";
 
 export interface PtiloSearchPresetItem {

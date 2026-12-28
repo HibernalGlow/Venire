@@ -16,7 +16,7 @@ import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   PtiloSearchArtistScopeBar,
   type ArtistFilters,
-} from "./PtiloSearchArtistScopeBar.gen";
+} from "./PtiloSearchArtistScopeBar";
 import type { VenireDetailScheme } from "../detail/detail_tokens";
 
 export { PtiloSearchArtistScopeBar };

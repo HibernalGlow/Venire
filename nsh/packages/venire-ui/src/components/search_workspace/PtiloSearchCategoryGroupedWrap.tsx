@@ -2,7 +2,7 @@
 // vendor/ptilo/flutter/lib/features/search/ptilo_search_grouping_widgets.dart#PtiloSearchCategoryGroupedWrap.build
 import { type JSX, Text, View } from "nsh";
 import type { VenireDetailScheme } from "../detail/detail_tokens";
-import { PtiloSearchCategoryGroupHeader } from "./PtiloSearchCategoryGroupHeader.gen";
+import { PtiloSearchCategoryGroupHeader } from "./PtiloSearchCategoryGroupHeader";
 import type { PtiloSearchCategoryGroup } from "./SearchGroupingAdapters";
 
 export interface PtiloSearchCategoryGroupedWrapProps<T> {

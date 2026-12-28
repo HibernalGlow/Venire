@@ -3,7 +3,7 @@
 import { type JSX, Text, View } from "nsh";
 import type { VenireDetailScheme } from "../detail/detail_tokens";
 import { detailHexAlpha } from "../detail/detail_tokens";
-import { _TimelineBucketSection } from "./_TimelineBucketSection.gen";
+import { _TimelineBucketSection } from "./_TimelineBucketSection";
 import type { PtiloSearchTimelineBucket } from "./SearchGroupingAdapters";
 
 export interface PtiloSearchTimelineViewProps<T> {

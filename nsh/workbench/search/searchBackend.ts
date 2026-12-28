@@ -737,4 +737,167 @@ export async function executeLocalRankingSearch(opts: {
   };
 }
 
+export interface AutocompleteTagItem {
+  readonly name: string;
+  readonly translatedName?: string | null;
+}
+
+export interface TagListLoadResult {
+  readonly items: AutocompleteTagItem[];
+  readonly error?: string;
+}
+
+export interface PresetMutationResult {
+  readonly ok: boolean;
+  readonly error?: string;
+}
+
+export interface SaveSearchPresetInput {
+  readonly id?: string;
+  readonly name: string;
+  readonly query: string;
+  readonly providerId?: string;
+  readonly [key: string]: unknown;
+}
+
+function normalizeTagList(data: unknown): AutocompleteTagItem[] {
+  const rows = Array.isArray(data)
+    ? data
+    : data && typeof data === "object"
+      ? Array.isArray((data as Record<string, unknown>).items)
+        ? ((data as Record<string, unknown>).items as unknown[])
+        : Array.isArray((data as Record<string, unknown>).tags)
+          ? ((data as Record<string, unknown>).tags as unknown[])
+          : []
+      : [];
+  const out: AutocompleteTagItem[] = [];
+  for (const row of rows) {
+    if (typeof row === "string") {
+      const name = row.trim();
+      if (name) out.push({ name });
+    } else if (row && typeof row === "object") {
+      const rec = row as Record<string, unknown>;
+      const name = String(rec.name ?? rec.tag ?? "").trim();
+      if (!name) continue;
+      const translated =
+        typeof rec.translatedName === "string" && rec.translatedName.trim()
+          ? rec.translatedName.trim()
+          : typeof rec.translated_name === "string" && rec.translated_name.trim()
+            ? rec.translated_name.trim()
+            : null;
+      out.push({ name, translatedName: translated });
+    }
+  }
+  return out;
+}
+
+export async function fetchSearchAutocomplete(word: string): Promise<TagListLoadResult> {
+  const clean = word.trim();
+  if (!clean) return { items: [] };
+  const avail = isBackendAvailable();
+  if (!avail.ok) return { items: [], error: avail.error };
+  try {
+    const data = await dispatchRpc<unknown>("search.autocomplete", { word: clean });
+    return { items: normalizeTagList(data) };
+  } catch (err) {
+    return { items: [], error: formatSearchErrorMessage(err) };
+  }
+}
+
+export async function loadTrendingTags(): Promise<TagListLoadResult> {
+  const avail = isBackendAvailable();
+  if (!avail.ok) return { items: [], error: avail.error };
+  try {
+    const data = await dispatchRpc<unknown>("search.trending_tags", {});
+    return { items: normalizeTagList(data) };
+  } catch (err) {
+    return { items: [], error: formatSearchErrorMessage(err) };
+  }
+}
+
+export async function saveSearchPreset(
+  preset: SaveSearchPresetInput,
+): Promise<PresetMutationResult> {
+  if (!preset.name.trim() && !preset.query.trim()) {
+    return { ok: false, error: "预设名称与关键词不能同时为空。" };
+  }
+  const avail = isBackendAvailable();
+  if (!avail.ok) return { ok: false, error: avail.error };
+  try {
+    await dispatchRpc("search.presets.save", { preset });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: formatSearchErrorMessage(err) };
+  }
+}
+
+export async function deleteSearchPreset(id: string): Promise<PresetMutationResult> {
+  const clean = id.trim();
+  if (!clean) return { ok: false, error: "预设 ID 不能为空。" };
+  const avail = isBackendAvailable();
+  if (!avail.ok) return { ok: false, error: avail.error };
+  try {
+    await dispatchRpc("search.presets.delete", { id: clean });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: formatSearchErrorMessage(err) };
+  }
+}
+
+export async function reorderSearchPresets(
+  ids: readonly string[],
+): Promise<PresetMutationResult> {
+  const clean = ids.map((id) => id.trim()).filter(Boolean);
+  if (clean.length === 0) return { ok: false, error: "排序列表不能为空。" };
+  const avail = isBackendAvailable();
+  if (!avail.ok) return { ok: false, error: avail.error };
+  try {
+    await dispatchRpc("search.presets.reorder", { ids: clean });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: formatSearchErrorMessage(err) };
+  }
+}
+
+export async function markSearchPresetRead(id: string): Promise<PresetMutationResult> {
+  const clean = id.trim();
+  if (!clean) return { ok: false, error: "预设 ID 不能为空。" };
+  const avail = isBackendAvailable();
+  if (!avail.ok) return { ok: false, error: avail.error };
+  try {
+    await dispatchRpc("search.presets.mark_read", { id: clean });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: formatSearchErrorMessage(err) };
+  }
+}
+
+export async function filterWorksLocalV3(opts: {
+  items: readonly unknown[];
+  minBookmarks?: number;
+  ratioPattern?: string;
+  aiMode?: "all" | "hide" | "only";
+  startDate?: string;
+  endDate?: string;
+}): Promise<{ items: unknown[]; error?: string }> {
+  if (!Array.isArray(opts.items) || opts.items.length === 0) {
+    return { items: [] };
+  }
+  const avail = isBackendAvailable();
+  if (!avail.ok) return { items: [], error: avail.error };
+  try {
+    const data = await dispatchRpc<unknown>("search.filter_v3_local", {
+      items: opts.items,
+      minBookmarks: opts.minBookmarks ?? 0,
+      ratioPattern: opts.ratioPattern ?? "",
+      aiMode: opts.aiMode ?? "all",
+      startDate: opts.startDate ?? "",
+      endDate: opts.endDate ?? "",
+    });
+    return { items: extractRawList<unknown>(data) };
+  } catch (err) {
+    return { items: [], error: formatSearchErrorMessage(err) };
+  }
+}
+
 export { resolveCachedImageUrl };

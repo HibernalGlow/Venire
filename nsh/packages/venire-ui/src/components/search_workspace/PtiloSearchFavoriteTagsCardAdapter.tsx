@@ -9,8 +9,8 @@ import { Canvas, signal, Text, View } from "nsh";
 import { detailHexAlpha, type VenireDetailScheme } from "../detail/detail_tokens";
 import { VENIRE_DESKTOP_FEEL } from "../../tokens/venire_theme";
 import { BoardGlyph } from "./PtiloSearchBoardGlyph";
-import { PtiloSearchCategoryGroupedWrap } from "./PtiloSearchCategoryGroupedWrap.gen";
-import { PtiloSearchHeaderTogglePill } from "./PtiloSearchHeaderTogglePill.gen";
+import { PtiloSearchCategoryGroupedWrap } from "./PtiloSearchCategoryGroupedWrap";
+import { PtiloSearchHeaderTogglePill } from "./PtiloSearchHeaderTogglePill";
 import {
   ptiloGroupSearchItemsByCategory,
   ptiloHasCategorizedSearchGroups,

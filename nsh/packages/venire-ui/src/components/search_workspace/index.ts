@@ -32,13 +32,13 @@ export {
   PtiloSearchSourceScopeStrip,
   type PtiloSearchSourceScopeStripProps,
 } from "./PtiloSearchSourceScopeStrip";
-export * from "./PtiloSearchHeaderTogglePill.gen";
-export * from "./PtiloSearchMiniDockPill.gen";
-export * from "./PtiloSearchArtistScopeBar.gen";
-export * from "./PtiloSearchCategoryGroupHeader.gen";
-export * from "./PtiloSearchCategoryGroupedWrap.gen";
-export * from "./_TimelineBucketSection.gen";
-export * from "./PtiloSearchTimelineView.gen";
+export * from "./PtiloSearchHeaderTogglePill";
+export * from "./PtiloSearchMiniDockPill";
+export * from "./PtiloSearchArtistScopeBar";
+export * from "./PtiloSearchCategoryGroupHeader";
+export * from "./PtiloSearchCategoryGroupedWrap";
+export * from "./_TimelineBucketSection";
+export * from "./PtiloSearchTimelineView";
 export {
   ptiloFormatSearchTimelineTime,
   ptiloTagCategoryColor,

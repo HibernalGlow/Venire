@@ -8,27 +8,27 @@ import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   PtiloSearchCategoryGroupHeader,
   type PtiloSearchCategoryGroupHeaderProps,
-} from "./PtiloSearchCategoryGroupHeader.gen";
+} from "./PtiloSearchCategoryGroupHeader";
 import {
   PtiloSearchCategoryGroupedWrap,
   type PtiloSearchCategoryGroupedWrapProps,
-} from "./PtiloSearchCategoryGroupedWrap.gen";
+} from "./PtiloSearchCategoryGroupedWrap";
 import {
   PtiloSearchHeaderTogglePill,
   type PtiloSearchHeaderTogglePillProps,
-} from "./PtiloSearchHeaderTogglePill.gen";
+} from "./PtiloSearchHeaderTogglePill";
 import {
   PtiloSearchMiniDockPill,
   type PtiloSearchMiniDockPillProps,
-} from "./PtiloSearchMiniDockPill.gen";
+} from "./PtiloSearchMiniDockPill";
 import {
   PtiloSearchTimelineView,
   type PtiloSearchTimelineViewProps,
-} from "./PtiloSearchTimelineView.gen";
+} from "./PtiloSearchTimelineView";
 import {
   _TimelineBucketSection,
   type _TimelineBucketSectionProps,
-} from "./_TimelineBucketSection.gen";
+} from "./_TimelineBucketSection";
 
 export {
   PtiloSearchCategoryGroupHeader,

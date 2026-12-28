@@ -18,10 +18,10 @@
 import { Canvas, signal, Text, View } from "nsh";
 import { detailHexAlpha, type VenireDetailScheme } from "../detail/detail_tokens";
 import { VENIRE_DESKTOP_FEEL } from "../../tokens/venire_theme";
-import { PtiloSearchCategoryGroupedWrap } from "./PtiloSearchCategoryGroupedWrap.gen";
-import { PtiloSearchHeaderTogglePill } from "./PtiloSearchHeaderTogglePill.gen";
-import { PtiloSearchMiniDockPill } from "./PtiloSearchMiniDockPill.gen";
-import { PtiloSearchTimelineView } from "./PtiloSearchTimelineView.gen";
+import { PtiloSearchCategoryGroupedWrap } from "./PtiloSearchCategoryGroupedWrap";
+import { PtiloSearchHeaderTogglePill } from "./PtiloSearchHeaderTogglePill";
+import { PtiloSearchMiniDockPill } from "./PtiloSearchMiniDockPill";
+import { PtiloSearchTimelineView } from "./PtiloSearchTimelineView";
 import type {
   PtiloSearchCategoryGroup,
   PtiloSearchTimelineBucket,
