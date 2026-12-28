@@ -1,6 +1,6 @@
 // Preserve the original card API. The AST rule owns rank colors and layout.
 import { getDetailScheme, type VenireDetailScheme } from "../detail/detail_tokens";
-import { PtiloShaftRankBadge as GeneratedBadge } from "./PtiloShaftRankBadge.gen";
+import { PtiloShaftRankBadge as GeneratedBadge } from "./PtiloShaftRankBadgeReactive";
 
 export interface PtiloShaftRankBadgeProps {
   readonly rank: number;

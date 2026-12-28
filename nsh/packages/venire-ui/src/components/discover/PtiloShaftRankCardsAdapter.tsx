@@ -6,7 +6,7 @@
 
 import { Image, Scroll, Text, View } from "nsh";
 import type { VenireDetailScheme } from "../detail/detail_tokens";
-import { PtiloShaftRankBadge } from "../shaft_rank_cards/PtiloShaftRankBadge.gen";
+import { PtiloShaftRankBadge } from "../shaft_rank_cards/PtiloShaftRankBadgeReactive";
 import { PtiloShaftRankMetricPill } from "./PtiloShaftRankControls";
 import { ShaftDiscoverIcon } from "./ShaftDiscoverIcon";
 import {
