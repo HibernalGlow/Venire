@@ -1,6 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_flare_home.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
-import { Badge, Button, Card, Chip } from "nsh-m3";
+import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   Tree__PtiloXFeedViews__buildFlarePostCard,
@@ -17,6 +17,12 @@ import {
   type XHomeTabDescriptor,
   type XPinnableTabsSheetProps,
 } from "./ui/x_discover_and_tabs_sheet";
+import type { XPollChoice } from "./ui/x_post_card";
+import {
+  Tree__XPostDetailViewState_build,
+  type XCompactPost,
+} from "./ui/x_post_detail_view";
+import { Tree__XUserProfileViewState_build } from "./ui/x_user_profile_view";
 import {
   Tree__XRecommendHistorySheetState_build,
   type XRecommendHistorySheetProps,
@@ -90,6 +96,26 @@ export interface XPostDetailOpenProps {
   readonly postId?: string;
   readonly title?: string;
   readonly body?: string;
+  readonly post?: XFeedPostItem;
+  readonly authorId?: string;
+  readonly authorName?: string;
+  readonly authorHandle?: string;
+  readonly createdAt?: string;
+  readonly articleTitle?: string;
+  readonly articleBody?: string;
+  readonly spaceTitle?: string;
+  readonly pollChoices?: readonly XPollChoice[];
+  readonly replies?: readonly XCompactPost[];
+  readonly replySort?: "relevance" | "latest" | "likes";
+  readonly errorCode?: string | null;
+  readonly onReplySortChange?: (sort: "relevance" | "latest" | "likes") => void;
+  readonly onRefresh?: () => void;
+  readonly onLoadMoreReplies?: () => void;
+  readonly onVote?: (index: number) => void;
+  readonly onOpenUser?: (userId: string, handle: string) => void;
+  readonly onOpenPost?: (post: XFeedPostItem) => void;
+  readonly onReply?: (post: XFeedPostItem) => void;
+  readonly onQuote?: (post: XFeedPostItem) => void;
   readonly onClose?: () => void;
 }
 
@@ -97,6 +123,23 @@ export interface XUserProfileOpenProps {
   readonly userId?: string;
   readonly handle?: string;
   readonly displayName?: string;
+  readonly bio?: string;
+  readonly avatarUrl?: string;
+  readonly followingCount?: number;
+  readonly followersCount?: number;
+  readonly statusesCount?: number;
+  readonly isFollowing?: boolean;
+  readonly isMuted?: boolean;
+  readonly isBlocked?: boolean;
+  readonly errorMessage?: string | null;
+  readonly posts?: readonly XFeedPostItem[];
+  readonly onRefresh?: () => void;
+  readonly onToggleFollow?: (nextFollowing: boolean) => void;
+  readonly onSendDm?: (userId: string, handle: string) => void;
+  readonly onToggleMute?: (nextMuted: boolean) => void;
+  readonly onToggleBlock?: (nextBlocked: boolean) => void;
+  readonly onOpenPost?: (post: XFeedPostItem) => void;
+  readonly onHandoffPosts?: (profileId: string, title: string, posts: readonly XFeedPostItem[]) => void;
   readonly onClose?: () => void;
 }
 
@@ -126,33 +169,160 @@ export function Tree__PtiloXFlareHome__openCompose(
 }
 
 /**
- * Opens the X post detail view stub backed by strong props.
+ * Opens the X post detail view using nsh-m3 semantic layout and XPostDetailView.
  */
 export function Tree__PtiloXFlareHome__openPostDetail(
   props: XPostDetailOpenProps = {},
 ): VNode {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
+  const resolvedPostId = (props.postId ?? props.post?.id ?? "").trim();
+  const rawHandle = (props.authorHandle ?? props.post?.authorHandle ?? "").trim().replace(/^@+/, "");
+  const resolvedAuthorId = (props.authorId ?? props.post?.authorId ?? rawHandle).trim();
+  const resolvedAuthorName = (props.authorName ?? props.post?.authorName ?? "").trim() || (rawHandle ? `@${rawHandle}` : "未知作者");
+  const resolvedBody = props.body ?? props.post?.text;
+  const hasContent = Boolean(resolvedPostId || resolvedBody || props.post || props.articleTitle || props.spaceTitle);
+
+  const localSort = signal<"relevance" | "latest" | "likes">(props.replySort ?? "relevance");
+  const currentSort = () => props.replySort ?? localSort();
+  const handleSortChange = (next: "relevance" | "latest" | "likes") => {
+    localSort.set(next);
+    props.onReplySortChange?.(next);
+  };
+
+  const postPayload: XFeedPostItem = props.post ?? {
+    id: resolvedPostId || "default",
+    authorId: resolvedAuthorId || undefined,
+    authorName: resolvedAuthorName,
+    authorHandle: rawHandle || undefined,
+    text: resolvedBody,
+    createdAt: props.createdAt,
+  };
+
+  const focalPost: XCompactPost | undefined = hasContent
+    ? {
+        id: postPayload.id,
+        authorName: resolvedAuthorName,
+        authorHandle: rawHandle || "x",
+        text: resolvedBody ?? (resolvedPostId ? `正在查看帖子 ${resolvedPostId}` : ""),
+        createdAt: props.createdAt ?? props.post?.createdAt,
+      }
+    : undefined;
+
   return (
     <Card
-      testID={`x_post_detail_modal_${props.postId ?? "default"}`}
+      testID={`x_post_detail_modal_${resolvedPostId || "default"}`}
       variant="outlined"
       shape="large"
       containerColor="surfaceContainerLow"
-      accessibilityLabel={`帖子详情 ${props.postId ?? ""}`}
-      style={{ padding: 16, rowGap: 10 }}
+      accessibilityLabel={`帖子详情 ${resolvedPostId}`}
+      style={{ flex: 1, width: "100%", padding: 14, rowGap: 10 }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 16, fontWeight: "700", color: scheme().onSurface }}>
-          {props.title ?? "帖子详情"}
-        </Text>
-        {props.onClose ? (
-          <Button variant="text" size="extraSmall" label="关闭" accessibilityLabel="关闭帖子详情" onPress={props.onClose} />
-        ) : null}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 8,
+          rowGap: 6,
+          flexWrap: "wrap",
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flexWrap: "wrap" }}>
+          <Text style={{ fontSize: 16, fontWeight: "700", color: scheme().onSurface }}>
+            {props.title ?? "帖子详情"}
+          </Text>
+          {resolvedPostId ? (
+            <Badge
+              inline
+              testID="x_post_detail_id_badge"
+              label={`#${resolvedPostId}`}
+              accessibilityLabel={`帖子编号 ${resolvedPostId}`}
+              containerColor="secondaryContainer"
+              contentColor="onSecondaryContainer"
+            />
+          ) : null}
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6, flexWrap: "wrap" }}>
+          {props.onOpenUser && (resolvedAuthorId || rawHandle) ? (
+            <Button
+              testID="x_post_detail_open_author_btn"
+              variant="tonal"
+              size="extraSmall"
+              label="查看作者"
+              accessibilityLabel={`查看作者 ${resolvedAuthorName}`}
+              onPress={() => props.onOpenUser?.(resolvedAuthorId, rawHandle)}
+            />
+          ) : null}
+          {props.onReply && hasContent ? (
+            <Button
+              testID="x_post_detail_reply_btn"
+              variant="tonal"
+              size="extraSmall"
+              label="回复"
+              accessibilityLabel="回复当前帖子"
+              onPress={() => props.onReply?.(postPayload)}
+            />
+          ) : null}
+          {props.onQuote && hasContent ? (
+            <Button
+              testID="x_post_detail_quote_btn"
+              variant="outlined"
+              size="extraSmall"
+              label="引用"
+              accessibilityLabel="引用当前帖子"
+              onPress={() => props.onQuote?.(postPayload)}
+            />
+          ) : null}
+          {props.onClose ? (
+            <Button
+              testID="x_post_detail_close_btn"
+              variant="text"
+              size="extraSmall"
+              label="关闭"
+              accessibilityLabel="关闭帖子详情"
+              onPress={props.onClose}
+            />
+          ) : null}
+        </View>
       </View>
-      <Text style={{ fontSize: 13.5, color: scheme().onSurfaceVariant }}>
-        {props.body ?? (props.postId ? `正在查看帖子 ${props.postId}` : "未选择帖子")}
-      </Text>
+
+      <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+
+      {!hasContent ? (
+        <View
+          testID="x_post_detail_empty"
+          style={{ paddingVertical: 20, alignItems: "center", rowGap: 8 }}
+        >
+          <Text style={{ fontSize: 13.5, color: scheme().onSurfaceVariant }}>
+            未选择帖子
+          </Text>
+          {props.onRefresh ? (
+            <Button
+              variant="tonal"
+              size="small"
+              label="刷新"
+              accessibilityLabel="刷新帖子详情"
+              onPress={props.onRefresh}
+            />
+          ) : null}
+        </View>
+      ) : (
+        <Tree__XPostDetailViewState_build
+          focalPost={focalPost}
+          articleTitle={props.articleTitle}
+          articleBody={props.articleBody}
+          spaceTitle={props.spaceTitle}
+          pollChoices={props.pollChoices}
+          replies={props.replies}
+          replySort={currentSort()}
+          errorCode={props.errorCode ?? undefined}
+          onReplySortChange={handleSortChange}
+          onRefresh={props.onRefresh}
+          onLoadMoreReplies={props.onLoadMoreReplies}
+          onVote={props.onVote}
+        />
+      )}
     </Card>
   );
 }
@@ -167,7 +337,7 @@ export function Tree__PtiloXFlareHome__openArticleReader(
 }
 
 /**
- * Opens the X user profile view stub backed by strong props.
+ * Opens the X user profile view using nsh-m3 semantic layout and XUserProfileView.
  */
 export function Tree__PtiloXFlareHome__openUserProfile(
   props: XUserProfileOpenProps = {},
@@ -175,31 +345,130 @@ export function Tree__PtiloXFlareHome__openUserProfile(
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const handle = (props.handle ?? "").trim().replace(/^@+/, "");
+  const resolvedUserId = (props.userId ?? handle).trim();
   const name = (props.displayName ?? "").trim() || (handle ? `@${handle}` : props.userId ?? "用户主页");
+  const profilePosts = props.posts ?? [];
+
+  const localFollowing = signal<boolean>(props.isFollowing ?? false);
+  const localMuted = signal<boolean>(props.isMuted ?? false);
+  const localBlocked = signal<boolean>(props.isBlocked ?? false);
+
+  const isFollowing = () => props.isFollowing ?? localFollowing();
+  const isMuted = () => props.isMuted ?? localMuted();
+  const isBlocked = () => props.isBlocked ?? localBlocked();
+
+  const toggleFollow = () => {
+    const next = !isFollowing();
+    localFollowing.set(next);
+    props.onToggleFollow?.(next);
+  };
+  const toggleMute = () => {
+    const next = !isMuted();
+    localMuted.set(next);
+    props.onToggleMute?.(next);
+  };
+  const toggleBlock = () => {
+    const next = !isBlocked();
+    localBlocked.set(next);
+    props.onToggleBlock?.(next);
+  };
+
   return (
     <Card
-      testID={`x_user_profile_modal_${props.userId ?? handle || "default"}`}
+      testID={`x_user_profile_modal_${resolvedUserId || "default"}`}
       variant="outlined"
       shape="large"
       containerColor="surfaceContainerLow"
       accessibilityLabel={`用户主页 ${name}`}
-      style={{ padding: 16, rowGap: 8 }}
+      style={{ flex: 1, width: "100%", padding: 14, rowGap: 10 }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ rowGap: 2 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 8,
+          rowGap: 6,
+          flexWrap: "wrap",
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flexWrap: "wrap" }}>
           <Text style={{ fontSize: 16, fontWeight: "700", color: scheme().onSurface }}>
             {name}
           </Text>
           {handle ? (
-            <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>
-              {`@${handle}`}
-            </Text>
+            <Badge
+              inline
+              testID="x_user_profile_handle_badge"
+              label={`@${handle}`}
+              accessibilityLabel={`用户名 @${handle}`}
+              containerColor="secondaryContainer"
+              contentColor="onSecondaryContainer"
+            />
           ) : null}
         </View>
-        {props.onClose ? (
-          <Button variant="text" size="extraSmall" label="关闭" accessibilityLabel="关闭用户主页" onPress={props.onClose} />
-        ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6, flexWrap: "wrap" }}>
+          {props.onHandoffPosts && profilePosts.length > 0 ? (
+            <Button
+              testID="x_user_profile_handoff_btn"
+              variant="tonal"
+              size="extraSmall"
+              label="作品接力"
+              accessibilityLabel={`交接 ${name} 的 ${profilePosts.length} 条帖子至阅读器`}
+              onPress={() => props.onHandoffPosts?.(resolvedUserId, name, profilePosts)}
+            />
+          ) : null}
+          {props.onClose ? (
+            <Button
+              testID="x_user_profile_close_btn"
+              variant="text"
+              size="extraSmall"
+              label="关闭"
+              accessibilityLabel="关闭用户主页"
+              onPress={props.onClose}
+            />
+          ) : null}
+        </View>
       </View>
+
+      <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+
+      <Tree__XUserProfileViewState_build
+        name={name}
+        handle={handle || "user"}
+        bio={props.bio}
+        avatarUrl={props.avatarUrl}
+        followingCount={props.followingCount}
+        followersCount={props.followersCount}
+        statusesCount={props.statusesCount ?? profilePosts.length}
+        isFollowing={isFollowing()}
+        isMuted={isMuted()}
+        isBlocked={isBlocked()}
+        errorMessage={props.errorMessage ?? undefined}
+        posts={profilePosts.map((p) => ({ id: p.id, text: p.text ?? "" }))}
+        onRefresh={props.onRefresh}
+        onToggleFollow={toggleFollow}
+        onSendDm={props.onSendDm ? () => props.onSendDm?.(resolvedUserId, handle) : undefined}
+        onToggleMute={toggleMute}
+        onToggleBlock={toggleBlock}
+      />
+
+      {props.onOpenPost && profilePosts.length > 0 ? (
+        <View testID="x_user_profile_post_actions" style={{ rowGap: 6 }}>
+          <Each items={profilePosts} key={(p) => p.id}>
+            {(post) => (
+              <Button
+                testID={`x_user_profile_open_post_${post.id}`}
+                variant="text"
+                size="extraSmall"
+                label={`查看帖子 #${post.id}`}
+                accessibilityLabel={`打开帖子 ${post.id}`}
+                onPress={() => props.onOpenPost?.(post)}
+              />
+            )}
+          </Each>
+        </View>
+      ) : null}
     </Card>
   );
 }
