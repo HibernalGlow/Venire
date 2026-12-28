@@ -9,6 +9,7 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 import {
+  applyDetailAmoledOverride,
   detailHexAlpha,
   detailSchemeFromExpressiveColors,
   getDetailScheme,
@@ -79,10 +80,13 @@ export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
   const variant = props.variant ?? "standard";
   const padding = props.padding ?? 14;
   const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () =>
-    props.palette === "ptilo_sage"
-      ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-      : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const scheme = () => {
+    const base =
+      props.palette === "ptilo_sage"
+        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
+    return applyDetailAmoledOverride(base, props.isDark(), theme().amoledBlack);
+  };
   const st = () =>
     resolveDetailBentoStyle(variant, scheme(), props.radius ?? 20);
 
@@ -116,10 +120,13 @@ export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
   const theme = useVenireExpressiveTheme();
   const hl = () => props.highlighted?.() ?? false;
   const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () =>
-    props.palette === "ptilo_sage"
-      ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-      : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const scheme = () => {
+    const base =
+      props.palette === "ptilo_sage"
+        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
+    return applyDetailAmoledOverride(base, props.isDark(), theme().amoledBlack);
+  };
   return (
     <View
       role="button"

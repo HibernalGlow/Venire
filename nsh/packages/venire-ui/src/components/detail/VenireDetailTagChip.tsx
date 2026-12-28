@@ -12,6 +12,7 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
+  applyDetailAmoledOverride,
   detailAlphaBlend,
   detailSchemeFromExpressiveColors,
   getDetailScheme,
@@ -60,10 +61,11 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
     isPressed() ? Math.max(2, Math.min(18, baseRadius() - 2)) : baseRadius();
 
   const colors = () => {
-    const s =
+    const rawScheme =
       props.palette === "ptilo_sage"
         ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-        : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
+    const s = applyDetailAmoledOverride(rawScheme, props.isDark(), theme().amoledBlack);
     const checked = isChecked();
     let baseBg = s.surfaceContainerHigh;
     let fg = s.onSurfaceVariant;

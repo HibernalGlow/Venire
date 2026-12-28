@@ -283,11 +283,28 @@ export interface ExpressiveThemeColorSource {
  * Bento detail surfaces, chips, action cards, and toolbars inherit the active app
  * palette (dynamic color / EnergyUI / preset) instead of falling back to olive sage.
  */
+
+/** Applies pure-black AMOLED surface overrides when dark mode and AMOLED are both enabled. */
+export function applyDetailAmoledOverride(
+  scheme: VenireDetailScheme,
+  isDark: boolean,
+  amoledBlack: boolean,
+): VenireDetailScheme {
+  if (!isDark || !amoledBlack) return scheme;
+  return {
+    ...scheme,
+    surface: "#000000",
+    surfaceContainerLowest: "#000000",
+    surfaceContainerLow: "#0A0C0E",
+  };
+}
+
 export function detailSchemeFromExpressiveColors(
   colors: ExpressiveThemeColorSource,
   isDark: boolean,
+  amoledBlack = false,
 ): VenireDetailScheme {
-  return {
+  const base: VenireDetailScheme = {
     isDark,
     primary: colors.primary,
     onPrimary: colors.onPrimary,
@@ -317,6 +334,7 @@ export function detailSchemeFromExpressiveColors(
     outline: colors.outline,
     outlineVariant: colors.outlineVariant,
   };
+  return applyDetailAmoledOverride(base, isDark, amoledBlack);
 }
 
 export function detailParseHex(hex: string): [number, number, number] {
