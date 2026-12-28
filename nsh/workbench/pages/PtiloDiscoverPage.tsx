@@ -61,7 +61,6 @@ import {
   type VenirePalettePreset,
 } from "../../packages/venire-ui/src/components/expressive";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
-import { VENIRE_EXPRESSIVE_SURFACES } from "../../packages/venire-ui/src/tokens/venire_theme";
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
 import type { LivePtiloArtwork, LiveTrendingTag } from "../src/ptiloBackend";
 
@@ -215,17 +214,6 @@ export const PTILO_SHAFT_RANK_CHANNELS: readonly PtiloShaftRankEntry[] = [
   { id: "ugoira", shortLabel: "动图榜", subtitle: "精选动图", glyph: "play" },
 ];
 
-/** Deterministic fallback seeds when artwork covers do not expose a pre-extracted dominant hex. */
-const DISCOVER_CATEGORY_SEEDS = {
-  hotSecondary: "#4F6D7A",
-  hotTertiary: "#2E6F5E",
-  monthly: "#6D7F4A",
-  pulseTeal: "#2E7D7E",
-  articleHero: "#4F6D7A",
-  articleAlt: "#3E6B6B",
-  shaftOther: "#4A6058",
-} as const;
-
 /** Typed `nsh-m3/icons/rounded` URI constants feeding `nsh-m3` `<Icon source={...} />`. */
 const DISCOVER_ICON_SVGS: Record<PtiloDiscoverGlyphName, string> = {
   sparkle: AUTO_AWESOME,
@@ -262,27 +250,42 @@ function pickContrastInk(bgHex: string, preferredFg: string): string {
 }
 
 /**
- * Business-semantic palette extension guarded by Batch 2 `guardDarkCalmContainer`
- * and `contrastRatio` readability checks.
+ * Dynamic semantic palette derived live from `useVenireExpressiveTheme()` and guarded
+ * by Batch 2 `guardDarkCalmContainer` and `contrastRatio` readability checks.
  */
-function getSemanticPalette(dark: boolean) {
-  const s = dark ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
-  const tealCardBg = guardDarkCalmContainer(dark ? "#1C4748" : "#C6E8E9", dark);
-  const monthlyCardBg = guardDarkCalmContainer(dark ? "#2C3323" : "#DCE5CD", dark);
-  const articleCardBg = guardDarkCalmContainer(dark ? "#1E211A" : "#EDF0E5", dark);
-  return {
-    ...s,
-    tealCardBg,
-    tealCardFg: pickContrastInk(tealCardBg, dark ? "#BCEBEC" : "#002020"),
-    tealBadgeBg: dark ? "#9FD0D1" : "#2D5F60",
-    monthlyCardBg,
-    monthlyCardFg: pickContrastInk(monthlyCardBg, dark ? "#DDEAC9" : "#161E0C"),
-    monthlyBadgeBg: dark ? "#C0CEAA" : "#4D5F38",
-    monthlyBadgeFg: pickContrastInk(
-      dark ? "#C0CEAA" : "#4D5F38",
-      dark ? "#28331B" : "#FFFFFF",
-    ),
-    articleCardBg,
+function useDiscoverSemanticPalette() {
+  const theme = useVenireExpressiveTheme();
+  return () => {
+    const t = theme();
+    const c = t.colors;
+    const dark = t.isDark;
+    const tealCardBg = guardDarkCalmContainer(c.tertiaryContainer, dark);
+    const monthlyCardBg = guardDarkCalmContainer(c.secondaryContainer, dark);
+    return {
+      canvas: c.surface,
+      surfaceLow: c.surfaceContainerLow,
+      surfaceContainer: c.surfaceContainer,
+      surfaceHigh: c.surfaceContainerHigh,
+      surfaceHighest: c.surfaceContainerHighest,
+      onSurface: c.onSurface,
+      onSurfaceVariant: c.onSurfaceVariant,
+      primary: c.primary,
+      onPrimary: c.onPrimary,
+      primaryContainer: c.primaryContainer,
+      onPrimaryContainer: c.onPrimaryContainer,
+      secondaryContainer: c.secondaryContainer,
+      onSecondaryContainer: c.onSecondaryContainer,
+      outlineHairline: c.outlineVariant,
+      error: c.error,
+      tealCardBg,
+      tealCardFg: pickContrastInk(tealCardBg, c.onTertiaryContainer),
+      tealBadgeBg: c.tertiary,
+      monthlyCardBg,
+      monthlyCardFg: pickContrastInk(monthlyCardBg, c.onSecondaryContainer),
+      monthlyBadgeBg: c.secondary,
+      monthlyBadgeFg: pickContrastInk(c.secondary, c.onSecondary),
+      articleCardBg: c.surfaceContainerLow,
+    };
   };
 }
 
@@ -374,6 +377,7 @@ function DiscoverArtworkHeroTile(props: {
   showArtist?: boolean;
   onPress?: () => void;
 }) {
+  const theme = useVenireExpressiveTheme();
   return (
     <View
       role="button"
@@ -383,7 +387,7 @@ function DiscoverArtworkHeroTile(props: {
     >
       <VenireSuperellipseSurface
         radius={props.radius}
-        fillColor={VENIRE_EXPRESSIVE_SURFACES.dark.surfaceContainer}
+        fillColor={theme().colors.surfaceContainer}
         class="relative overflow-hidden flex-1 w-full h-full"
         style={{ borderRadius: props.radius, overflow: "hidden" }}
       >
@@ -445,7 +449,7 @@ function DiscoverHottestHeroBento(props: {
   onOpenRanking: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const p = () => getSemanticPalette(props.isDark());
+  const p = useDiscoverSemanticPalette();
   const hero = props.items[0];
   const second = props.items[1];
   const third = props.items[2];
@@ -503,7 +507,7 @@ function DiscoverHottestHeroBento(props: {
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-2"
               variant="rankSubCard"
-              coverSeedColor={DISCOVER_CATEGORY_SEEDS.hotSecondary}
+              coverSeedColor={theme().colors.secondary}
               rankBadgeText="#2"
               title={second.title}
               subtitle={second.artistName}
@@ -522,7 +526,7 @@ function DiscoverHottestHeroBento(props: {
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-3"
               variant="rankSubCard"
-              coverSeedColor={DISCOVER_CATEGORY_SEEDS.hotTertiary}
+              coverSeedColor={theme().colors.tertiary}
               rankBadgeText="#3"
               title={third.title}
               subtitle={third.artistName}
@@ -571,7 +575,7 @@ function DiscoverHotTagsShelf(props: {
   onOpenTag?: (tag: string) => void;
   onOpenAll?: () => void;
 }) {
-  const p = () => getSemanticPalette(props.isDark());
+  const p = useDiscoverSemanticPalette();
   const cardSize = props.compact ? 116 : 132;
 
   return (
@@ -683,7 +687,7 @@ function DiscoverLatestPulseStrip(props: {
   onToggleBookmark?: (id: string) => void;
   onOpenLatest: () => void;
 }) {
-  const p = () => getSemanticPalette(props.isDark());
+  const p = useDiscoverSemanticPalette();
   const stripH = props.compact ? 186 : 216;
   const cardW = props.compact ? 132 : 148;
 
@@ -786,7 +790,7 @@ function DiscoverLatestPulseStrip(props: {
                           style={{
                             paddingHorizontal: 7,
                             paddingVertical: 2.5,
-                            backgroundColor: "rgba(28,71,72,0.88)",
+                            backgroundColor: p().tealCardBg,
                           }}
                         >
                           <Text style={{ fontSize: 10, fontWeight: "800", color: p().tealCardFg }}>
@@ -874,7 +878,7 @@ function DiscoverMonthlyCuratedBento(props: {
   onOpenDetail?: (art: LivePtiloArtwork) => void;
   onOpenMonthly: () => void;
 }) {
-  const p = () => getSemanticPalette(props.isDark());
+  const p = useDiscoverSemanticPalette();
   const first = props.items[0];
   const second = props.items[1];
   const third = props.items[2];
@@ -913,14 +917,14 @@ function DiscoverMonthlyCuratedBento(props: {
             style={{
               paddingHorizontal: 12,
               paddingVertical: 5,
-              backgroundColor: "rgba(17,20,14,0.72)",
+              backgroundColor: p().surfaceHigh,
               gap: 4,
             }}
           >
-            <Text style={{ fontSize: 11.5, fontWeight: "800", color: p().monthlyCardFg }}>
+            <Text style={{ fontSize: 11.5, fontWeight: "800", color: p().onSurface }}>
               {`${Math.max(30, props.items.length)} 佳作`}
             </Text>
-            <DiscoverIcon name="chevronRight" size={12} color={p().monthlyCardFg} />
+            <DiscoverIcon name="chevronRight" size={12} color={p().onSurface} />
           </View>
         </View>
 
@@ -1028,7 +1032,7 @@ function DiscoverPixivisionShelf(props: {
             const coverH = Math.round(props.height * (isHero ? 0.65 : 0.44));
             const tint = deriveCoverTintedSurface({
               baseScheme: theme().colors,
-              coverSeed: isHero ? DISCOVER_CATEGORY_SEEDS.articleHero : DISCOVER_CATEGORY_SEEDS.articleAlt,
+              coverSeed: isHero ? theme().colors.primary : theme().colors.tertiary,
               isDark: props.isDark(),
             });
             return (
@@ -1108,7 +1112,7 @@ function DiscoverShaftRanksBento(props: {
   onOpenChannel: (channel: PtiloShaftRankChannelId) => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const p = () => getSemanticPalette(props.isDark());
+  const p = useDiscoverSemanticPalette();
 
   return (
     <View class="flex-col" style={{ gap: 8 }}>
@@ -1199,20 +1203,19 @@ function WidgetEditHeader(props: {
   spanLabel: string;
   isDark?: () => boolean;
 }) {
-  const dark = props.isDark ? props.isDark() : true;
-  const p = getSemanticPalette(dark);
+  const p = useDiscoverSemanticPalette();
   return (
     <VenireSuperellipseSurface
       radius={VENIRE_SHAPE_TOKENS.full}
-      fillColor={p.surfaceHighest}
-      borderColor={p.outlineHairline}
+      fillColor={p().surfaceHighest}
+      borderColor={p().outlineHairline}
       borderWidth={1}
       class="flex-row items-center justify-between"
       style={{ paddingHorizontal: 10, paddingVertical: 4 }}
     >
       <View class="flex-row items-center" style={{ gap: 6 }}>
         <DiscoverIcon name="apps" size={13} color="primary" />
-        <Text style={{ fontSize: 11.5, fontWeight: "800", color: p.onSurface }}>
+        <Text style={{ fontSize: 11.5, fontWeight: "800", color: p().onSurface }}>
           {props.title}
         </Text>
       </View>
@@ -1238,7 +1241,7 @@ function DiscoverSubChannelView(props: {
   onSelectLens: (lens: PtiloDiscoverMediaLens) => void;
   onOpenDetail?: (art: LivePtiloArtwork) => void;
 }) {
-  const p = () => getSemanticPalette(props.isDark());
+  const p = useDiscoverSemanticPalette();
   const cols = props.compact ? 2 : 4;
 
   return (
@@ -1387,7 +1390,7 @@ function DiscoverShaftRankBoardView(props: {
   onOpenArtist?: (id: string, name: string) => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const p = () => getSemanticPalette(props.isDark());
+  const p = useDiscoverSemanticPalette();
   const rankBadgeRoles = (rank: number): { container: ColorRole; content: ColorRole } => {
     if (rank === 1) return { container: "primary", content: "onPrimary" };
     if (rank === 2) return { container: "secondary", content: "onSecondary" };
@@ -1514,7 +1517,7 @@ function DiscoverShaftRankBoardView(props: {
 // Main Export: PtiloDiscoverPage
 // ---------------------------------------------------------------------------
 
-export function PtiloDiscoverPage(props: PtiloDiscoverPageProps) {
+function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
   const measuredWidth = signal(1200);
   const subChannel = signal<PtiloDiscoverChannel | null>(props.initialSubChannel ?? null);
   const rankingPeriod = signal<PtiloDiscoverRankingPeriod>("day");
@@ -1571,7 +1574,7 @@ export function PtiloDiscoverPage(props: PtiloDiscoverPageProps) {
   const shaftArtists = () => props.shaftArtists?.() ?? [];
   const bookmarkedIds = () => props.bookmarkedIds?.() ?? [];
 
-  const p = () => getSemanticPalette(isDark());
+  const p = useDiscoverSemanticPalette();
 
   const activeSubItems = (): readonly LivePtiloArtwork[] => {
     const ch = subChannel();
@@ -1582,23 +1585,7 @@ export function PtiloDiscoverPage(props: PtiloDiscoverPageProps) {
     return hotWorks().length > 0 ? hotWorks() : latestWorks();
   };
 
-  const themeCfg = () => props.sharedStore?.resolveThemeSeedConfig() ?? null;
-  const resolvedPreset = (): VenirePalettePreset =>
-    props.themePreset ?? ((themeCfg()?.preset as VenirePalettePreset | undefined) ?? "system");
-  const resolvedCustomSeed = () =>
-    props.customSeedColor !== undefined
-      ? props.customSeedColor
-      : (themeCfg()?.customSeedColor ?? null);
-  const resolvedAmoled = () => props.amoledBlack ?? themeCfg()?.amoledBlack ?? false;
-
   return (
-    <VenireExpressiveThemeProvider
-      preset={resolvedPreset()}
-      customSeedColor={resolvedCustomSeed()}
-      amoledBlack={resolvedAmoled()}
-      scheme="expressive"
-      appearanceOverride={isDark() ? "dark" : "light"}
-    >
       <View
         testID="ptilo-discover-page"
         class="flex-1 flex-col"
@@ -1988,6 +1975,30 @@ export function PtiloDiscoverPage(props: PtiloDiscoverPageProps) {
           </Scroll>
         )}
       </View>
+  );
+}
+
+export function PtiloDiscoverPage(props: PtiloDiscoverPageProps) {
+  const isDark = () =>
+    props.isDark ? props.isDark() : props.sharedStore ? props.sharedStore.isDark() : true;
+  const themeCfg = () => props.sharedStore?.resolveThemeSeedConfig() ?? null;
+  const resolvedPreset = (): VenirePalettePreset =>
+    props.themePreset ?? ((themeCfg()?.preset as VenirePalettePreset | undefined) ?? "system");
+  const resolvedCustomSeed = () =>
+    props.customSeedColor !== undefined
+      ? props.customSeedColor
+      : (themeCfg()?.customSeedColor ?? null);
+  const resolvedAmoled = () => props.amoledBlack ?? themeCfg()?.amoledBlack ?? false;
+
+  return (
+    <VenireExpressiveThemeProvider
+      preset={resolvedPreset()}
+      customSeedColor={resolvedCustomSeed()}
+      amoledBlack={resolvedAmoled()}
+      scheme="expressive"
+      appearanceOverride={isDark() ? "dark" : "light"}
+    >
+      <PtiloDiscoverPageInner {...props} />
     </VenireExpressiveThemeProvider>
   );
 }

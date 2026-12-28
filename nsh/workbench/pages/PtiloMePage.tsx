@@ -57,17 +57,20 @@ import {
   ME_ICON_SVG,
   MeDirectEntryTile,
   MeQuickActionTile,
+  meSchemeFromResolvedColors,
   profileFromAccount,
-  toM3ColorOverrides,
   toPreviewItems,
 } from "./ptilo_me_page_parts";
-import { VenireExpressiveThemeProvider } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import {
+  VenireExpressiveThemeProvider,
+  useVenireExpressiveTheme,
+  type VenirePalettePreset,
+} from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireCoverTintedBentoCard } from "../../packages/venire-ui/src/components/expressive/VenireCoverTintedBentoCard";
 import { VenireSuperellipseSurface } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
 import {
   FREYA_ME_PLACEMENTS,
-  getMeScheme,
   MeAppearanceWidget,
   MeCardStyleWidget,
   MeDockNavWidget,
@@ -97,6 +100,12 @@ import type {
   MeImageHostMode,
   MeThemeMode,
 } from "../../packages/venire-ui/src/components/me/PtiloMeControlWidgets";
+import {
+  normalizeLocaleTag,
+  readFreyaLanguagePreference,
+  tr,
+  writeFreyaLanguagePreference,
+} from "../../packages/venire-ui/src/i18n/nsh_i18n";
 
 /** Compatible structural subset of `PtiloNavTabId` from `src/freyaSharedStore.ts`. */
 export type PtiloMeNavTabId =
@@ -123,6 +132,11 @@ export interface PtiloMeSharedStoreLike {
   stringValue(key: string, fallback: string): string;
   boolValue(key: string, fallback: boolean): boolean;
   setSettingValue(key: string, value: unknown): Promise<void>;
+  resolveThemeSeedConfig?: () => {
+    readonly preset: string;
+    readonly customSeedColor: string | null;
+    readonly amoledBlack: boolean;
+  };
 }
 
 /** Structural subset of `AuthAccountSummary` (`src/ptiloBackend.ts`). */
@@ -149,6 +163,10 @@ export interface PtiloMePageProps {
   readonly isDark?: () => boolean;
   /** Optional semantic palette selector (`"ptilo_sage"` | `"energy"`). */
   readonly palette?: () => MeThemePalette;
+  /** Optional dynamic theme overrides (defaults to `store.resolveThemeSeedConfig()` or `system`). */
+  readonly themePreset?: VenirePalettePreset;
+  readonly customSeedColor?: string | null;
+  readonly amoledBlack?: boolean;
   /** Optional explicit compact/mobile viewport getter. */
   readonly isPhone?: () => boolean;
   /** Optional top safe-area inset in logical px (e.g. from native `safe_area().top`). */
@@ -203,26 +221,21 @@ export interface PtiloMePageProps {
   readonly onToggleSidebarExpanded?: () => void;
 }
 
-export function PtiloMePage(props: PtiloMePageProps) {
+function PtiloMePageInner(props: PtiloMePageProps) {
+  const theme = useVenireExpressiveTheme();
   const isEditing = signal(Boolean(props.initialEditing));
   const showAllWidgets = signal(Boolean(props.initialShowAllWidgets));
   const shapeSeed = signal(0);
 
-  const isDark = () => {
-    if (props.isDark) return props.isDark();
-    if (props.store) return props.store.isDark();
-    return true;
-  };
-
+  const isDark = () => theme().isDark;
   const isPhone = () => (props.isPhone ? props.isPhone() : false);
   const isLoading = () => Boolean(props.isLoading);
   const contentPadTop = () =>
     isPhone() ? resolveMeSafeAreaTop(props.safeAreaTop, 22, 6) : 12;
   const contentPadBottom = () =>
     isPhone() ? resolveMobileBottomPadding(props.safeAreaBottom, { base: 24, fallback: 48 }) : 12;
-  const pal = (): MeThemePalette => (props.palette ? props.palette() : "ptilo_sage");
-  const s = () => getMeScheme(isDark(), pal());
-  const colorOverrides = () => toM3ColorOverrides(s(), isDark());
+  const pal = (): MeThemePalette => (theme().isEnergy ? "energy" : "ptilo_sage");
+  const s = () => meSchemeFromResolvedColors(theme().colors, theme().isDark);
 
   const profile = () =>
     props.profile ?? profileFromAccount(props.activeAccount, isLoading());
@@ -311,9 +324,13 @@ export function PtiloMePage(props: PtiloMePageProps) {
 
   const languageLabel = (): string => {
     if (!props.store) return "未绑定配置";
-    const raw = props.store.stringValue("appearance.locale", "zh-CN");
-    if (raw === "en") return "English";
-    if (raw === "ja") return "日本語";
+    const raw = readFreyaLanguagePreference(props.store);
+    const tag = normalizeLocaleTag(raw);
+    if (tag === "en") return "English";
+    if (tag === "ja-JP") return "日本語";
+    if (tag === null && raw.trim().toLowerCase() === "system") {
+      return tr("ptilo.follow_system");
+    }
     return "简体中文";
   };
 
@@ -345,9 +362,9 @@ export function PtiloMePage(props: PtiloMePageProps) {
 
   const handleCycleLanguage = () => {
     if (!props.store) return;
-    const cur = props.store.stringValue("appearance.locale", "zh-CN");
-    const next = cur === "zh-CN" ? "en" : cur === "en" ? "ja" : "zh-CN";
-    void props.store.setSettingValue("appearance.locale", next);
+    const cur = normalizeLocaleTag(readFreyaLanguagePreference(props.store)) ?? "zh-CN";
+    const next = cur === "zh-CN" ? "en" : cur === "en" ? "ja-JP" : "zh-CN";
+    void writeFreyaLanguagePreference(props.store, next);
   };
 
   const handleToggleDirectConnect = () => {
@@ -383,12 +400,6 @@ export function PtiloMePage(props: PtiloMePageProps) {
   const featuredBookmark = () => props.bookmarkItems?.[0];
 
   return (
-    <VenireExpressiveThemeProvider
-      scheme="expressive"
-      extraColors={colorOverrides()}
-      containerColor="surface"
-      appearanceOverride={isDark() ? "dark" : "light"}
-    >
       <View
         testID="ptilo_me_page"
         accessibilityLabel={`我的页面 ${isDark() ? "深色" : "浅色"} bottomInset:${contentPadBottom()}`}
@@ -928,6 +939,37 @@ export function PtiloMePage(props: PtiloMePageProps) {
           ) : null}
         </View>
       </View>
+  );
+}
+
+export function PtiloMePage(props: PtiloMePageProps) {
+  const dark = () => {
+    if (props.isDark) return props.isDark();
+    if (props.store) return props.store.isDark();
+    return true;
+  };
+  const themeCfg = () => props.store?.resolveThemeSeedConfig?.() ?? null;
+  const resolvedPreset = (): VenirePalettePreset => {
+    if (props.themePreset) return props.themePreset;
+    if (props.palette) return props.palette() === "energy" ? "energy" : "ptiloSage";
+    return (themeCfg()?.preset as VenirePalettePreset | undefined) ?? "system";
+  };
+  const resolvedCustomSeed = () =>
+    props.customSeedColor !== undefined
+      ? props.customSeedColor
+      : (themeCfg()?.customSeedColor ?? null);
+  const resolvedAmoled = () => props.amoledBlack ?? themeCfg()?.amoledBlack ?? false;
+
+  return (
+    <VenireExpressiveThemeProvider
+      preset={resolvedPreset()}
+      customSeedColor={resolvedCustomSeed()}
+      amoledBlack={resolvedAmoled()}
+      scheme="tonalSpot"
+      containerColor="surface"
+      appearanceOverride={dark() ? "dark" : "light"}
+    >
+      <PtiloMePageInner {...props} />
     </VenireExpressiveThemeProvider>
   );
 }

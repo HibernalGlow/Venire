@@ -179,8 +179,8 @@ function mapThemeColorsToPalette(colors: VenireResolvedColors, dark: boolean): S
     onTertiary: colors.onTertiary,
     text: colors.onSurface,
     textMuted: colors.onSurfaceVariant,
-    heartCoral: dark ? "#FF8A80" : "#D9534F",
-    badgeDarkBg: dark ? "rgba(38, 43, 35, 0.90)" : "rgba(255, 255, 255, 0.90)",
+    heartCoral: colors.error,
+    badgeDarkBg: colors.surfaceContainerHigh,
   };
 }
 
@@ -207,12 +207,20 @@ function formatCompactCount(count: number): string {
 /** Empty fallback list (SVG data URIs removed; missing covers render themed `<View>` surfaces). */
 const DEFAULT_FALLBACK_COVERS: readonly string[] = [];
 
-const TAG_SEED_COLORS: Readonly<Record<string, string>> = {
-  green: "#6A9C51",
-  blue: "#4D829E",
-  red: "#B8606E",
-  yellow: "#A78A47",
-};
+function resolveTagSeedColor(family: string, palette: SagePalette): string {
+  switch (family) {
+    case "green":
+      return palette.primary;
+    case "blue":
+      return palette.secondary;
+    case "red":
+      return palette.heartCoral;
+    case "yellow":
+      return palette.tertiary;
+    default:
+      return palette.primary;
+  }
+}
 
 const INFO_STYLE_LABELS: Readonly<Record<PtiloCardInfoStyle, string>> = {
   overlay: "浮层信息",
@@ -373,8 +381,8 @@ function RecommendRankingStrip(props: {
                 }}
                 draw={(ctx, sz) => {
                   const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
-                  grad.addColorStop(0.42, "rgba(10, 13, 9, 0)");
-                  grad.addColorStop(1.0, "rgba(10, 13, 9, 0.82)");
+                  grad.addColorStop(0.42, "rgba(0, 0, 0, 0)");
+                  grad.addColorStop(1.0, "rgba(0, 0, 0, 0.82)");
                   ctx.fillStyle = grad;
                   ctx.fillRect(0, 0, sz.width, sz.height);
                 }}
@@ -590,9 +598,9 @@ function RecommendArtworkCard(props: {
             }}
             draw={(ctx, sz) => {
               const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
-              grad.addColorStop(0.38, "rgba(10, 13, 9, 0)");
-              grad.addColorStop(0.74, "rgba(10, 13, 9, 0.56)");
-              grad.addColorStop(1.0, "rgba(10, 13, 9, 0.90)");
+              grad.addColorStop(0.38, "rgba(0, 0, 0, 0)");
+              grad.addColorStop(0.74, "rgba(0, 0, 0, 0.56)");
+              grad.addColorStop(1.0, "rgba(0, 0, 0, 0.90)");
               ctx.fillStyle = grad;
               ctx.fillRect(0, 0, sz.width, sz.height);
             }}
@@ -756,7 +764,7 @@ function RecommendArtworkCard(props: {
               left: 0,
               right: 0,
               bottom: 0,
-              backgroundColor: "rgba(17, 21, 16, 0.22)",
+              backgroundColor: "rgba(0, 0, 0, 0.22)",
             }}
           />
         </View>
@@ -1542,7 +1550,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                         variant="rankSubCard"
                         title={tag.jp}
                         subtitle={tag.zh}
-                        coverSeedColor={TAG_SEED_COLORS[tag.family] ?? palette().primary}
+                        coverSeedColor={resolveTagSeedColor(tag.family, palette())}
                         rankBadgeText={`#${idx + 1}`}
                         coverHeight={116}
                         cover={
@@ -1563,7 +1571,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                               <Canvas
                                 style={{ width: "100%", height: "100%" }}
                                 draw={(ctx, sz) => {
-                                  const seed = TAG_SEED_COLORS[tag.family] ?? palette().primary;
+                                  const seed = resolveTagSeedColor(tag.family, palette());
                                   const grad = ctx.createLinearGradient(0, 0, sz.width, sz.height);
                                   grad.addColorStop(0, seed);
                                   grad.addColorStop(1, palette().surfaceContainerLow);

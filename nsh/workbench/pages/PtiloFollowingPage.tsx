@@ -28,7 +28,6 @@ import {
   ButtonGroupItem,
   Card,
   Chip,
-  type ColorOverrides,
   Dialog,
   Divider,
   IconButton,
@@ -47,7 +46,6 @@ import {
 } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
-import { VENIRE_EXPRESSIVE_SURFACES } from "../../packages/venire-ui/src/tokens/venire_theme";
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
 import {
   dispatchRpc,
@@ -163,80 +161,29 @@ export interface PtiloFollowingPageProps {
 
 export const K_FOLLOWING_QUICK_BAR_MODE_KEY = "ptilo.following.quick_bar_mode";
 
-const FOLLOWING_M3_COLORS: ColorOverrides = {
-  primary: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.primary,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.primary,
-  },
-  onPrimary: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.onPrimary,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.onPrimary,
-  },
-  primaryContainer: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.primaryContainer,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.primaryContainer,
-  },
-  onPrimaryContainer: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.onPrimaryContainer,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.onPrimaryContainer,
-  },
-  secondaryContainer: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.secondaryContainer,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.secondaryContainer,
-  },
-  onSecondaryContainer: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.onSecondaryContainer,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.onSecondaryContainer,
-  },
-  tertiary: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.tertiary,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.tertiary,
-  },
-  tertiaryContainer: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.tertiaryContainer,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.tertiaryContainer,
-  },
-  surface: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.canvas,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.canvas,
-  },
-  surfaceContainerLow: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.surfaceLow,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.surfaceLow,
-  },
-  surfaceContainer: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.surfaceContainer,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.surfaceContainer,
-  },
-  surfaceContainerHigh: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.surfaceHigh,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.surfaceHigh,
-  },
-  surfaceContainerHighest: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.surfaceHighest,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.surfaceHighest,
-  },
-  onSurface: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.onSurface,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.onSurface,
-  },
-  onSurfaceVariant: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.onSurfaceVariant,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.onSurfaceVariant,
-  },
-  outline: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.borderHex,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.borderHex,
-  },
-  outlineVariant: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.outlineHairline,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.outlineHairline,
-  },
-  error: {
-    light: VENIRE_EXPRESSIVE_SURFACES.light.error,
-    dark: VENIRE_EXPRESSIVE_SURFACES.dark.error,
-  },
-};
+function useFollowingPalette() {
+  const theme = useVenireExpressiveTheme();
+  return () => {
+    const c = theme().colors;
+    return {
+      canvas: c.surface,
+      surfaceLow: c.surfaceContainerLow,
+      surfaceContainer: c.surfaceContainer,
+      surfaceHigh: c.surfaceContainerHigh,
+      surfaceHighest: c.surfaceContainerHighest,
+      onSurface: c.onSurface,
+      onSurfaceVariant: c.onSurfaceVariant,
+      primary: c.primary,
+      onPrimary: c.onPrimary,
+      primaryContainer: c.primaryContainer,
+      onPrimaryContainer: c.onPrimaryContainer,
+      secondaryContainer: c.secondaryContainer,
+      onSecondaryContainer: c.onSecondaryContainer,
+      outlineHairline: c.outlineVariant,
+      error: c.error,
+    };
+  };
+}
 
 const QUICK_BAR_MODE_META: ReadonlyArray<{
   readonly id: PtiloFollowingQuickBarMode;
@@ -390,7 +337,6 @@ function FollowingArtworkCard(props: {
   onOpenArtist?: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const pal = props.isDark ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
   const art = props.artwork;
   const tags = (art.tags ?? []).slice(0, 2);
 
@@ -407,7 +353,7 @@ function FollowingArtworkCard(props: {
       <VenireSuperellipseSurface
         radius={VENIRE_SHAPE_TOKENS.large}
         fillColor={theme().colors.surfaceContainerHigh}
-        borderColor={pal.outlineHairline}
+        borderColor={theme().colors.outlineVariant}
         borderWidth={1}
         class="w-full h-full overflow-hidden"
         style={{ width: props.cardWidth, height: props.cardHeight }}
@@ -454,8 +400,8 @@ function FollowingArtworkCard(props: {
             class="absolute left-0 right-0 bottom-0 p-[9px] gap-[4px] overflow-hidden"
             style={{
               backgroundColor: props.isDark
-                ? "rgba(17,20,14,0.82)"
-                : "rgba(25,29,22,0.78)",
+                ? "rgba(0,0,0,0.78)"
+                : "rgba(0,0,0,0.72)",
             }}
           >
             <Text
@@ -534,7 +480,6 @@ function FollowingStreamBentoCard(props: {
   onOpenArtist?: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const pal = props.isDark ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
   const art = props.artwork;
   return (
     <VenireCoverTintedBentoCard
@@ -567,10 +512,10 @@ function FollowingStreamBentoCard(props: {
             tone="primary"
           />
           <View>
-            <Text class="text-[13px] font-extrabold" style={{ color: pal.onSurface }}>
+            <Text class="text-[13px] font-extrabold" style={{ color: theme().colors.onSurface }}>
               {art.artistName}
             </Text>
-            <Text class="text-[10px]" style={{ color: pal.onSurfaceVariant }}>
+            <Text class="text-[10px]" style={{ color: theme().colors.onSurfaceVariant }}>
               {art.createDate || props.bucketLabel}
             </Text>
           </View>
@@ -584,7 +529,7 @@ function FollowingStreamBentoCard(props: {
             class="w-full h-full items-center justify-center"
             style={{ backgroundColor: theme().colors.surfaceContainerHigh }}
           >
-            <Text class="text-[12px] font-bold" style={{ color: pal.onSurfaceVariant }}>
+            <Text class="text-[12px] font-bold" style={{ color: theme().colors.onSurfaceVariant }}>
               {art.sourceLabel}
             </Text>
           </View>
@@ -603,13 +548,12 @@ function FollowingStreamBentoCard(props: {
 // Main Component: PtiloFollowingPage
 // ---------------------------------------------------------------------------
 
-export function PtiloFollowingPage(props: PtiloFollowingPageProps) {
+function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const isDark = () =>
     props.isDark ? props.isDark() : props.sharedStore ? props.sharedStore.isDark() : true;
   const width = () => (props.viewportWidth ? props.viewportWidth() : 1180);
   const isCompact = () => width() < 600;
-  const pal = () =>
-    isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
+  const pal = useFollowingPalette();
 
   // Interactive page states (1:1 with `_PtiloFollowingViewState` in Dart)
   const restrict = signal<PtiloFollowingRestrict>(props.initialRestrict ?? "all");
@@ -1073,24 +1017,7 @@ export function PtiloFollowingPage(props: PtiloFollowingPageProps) {
     </View>
   );
 
-  const themeCfg = () => props.sharedStore?.resolveThemeSeedConfig() ?? null;
-  const resolvedPreset = (): VenirePalettePreset =>
-    props.themePreset ?? ((themeCfg()?.preset as VenirePalettePreset | undefined) ?? "system");
-  const resolvedCustomSeed = () =>
-    props.customSeedColor !== undefined
-      ? props.customSeedColor
-      : (themeCfg()?.customSeedColor ?? null);
-  const resolvedAmoled = () => props.amoledBlack ?? themeCfg()?.amoledBlack ?? false;
-
   return (
-    <VenireExpressiveThemeProvider
-      preset={resolvedPreset()}
-      customSeedColor={resolvedCustomSeed()}
-      amoledBlack={resolvedAmoled()}
-      scheme="tonalSpot"
-      appearanceOverride={isDark() ? "dark" : "light"}
-      containerColor="surface"
-    >
       <View
         testID="ptilo-following-page"
         class="flex-1 relative"
@@ -1839,6 +1766,31 @@ export function PtiloFollowingPage(props: PtiloFollowingPageProps) {
           </Dialog>
         )}
       </View>
+  );
+}
+
+export function PtiloFollowingPage(props: PtiloFollowingPageProps) {
+  const isDark = () =>
+    props.isDark ? props.isDark() : props.sharedStore ? props.sharedStore.isDark() : true;
+  const themeCfg = () => props.sharedStore?.resolveThemeSeedConfig() ?? null;
+  const resolvedPreset = (): VenirePalettePreset =>
+    props.themePreset ?? ((themeCfg()?.preset as VenirePalettePreset | undefined) ?? "system");
+  const resolvedCustomSeed = () =>
+    props.customSeedColor !== undefined
+      ? props.customSeedColor
+      : (themeCfg()?.customSeedColor ?? null);
+  const resolvedAmoled = () => props.amoledBlack ?? themeCfg()?.amoledBlack ?? false;
+
+  return (
+    <VenireExpressiveThemeProvider
+      preset={resolvedPreset()}
+      customSeedColor={resolvedCustomSeed()}
+      amoledBlack={resolvedAmoled()}
+      scheme="tonalSpot"
+      appearanceOverride={isDark() ? "dark" : "light"}
+      containerColor="surface"
+    >
+      <PtiloFollowingPageInner {...props} />
     </VenireExpressiveThemeProvider>
   );
 }

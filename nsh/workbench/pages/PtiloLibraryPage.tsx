@@ -68,7 +68,11 @@ const CLOUD_DONE_FILLED = CLOUD_DONE;
 const FAVORITE_FILLED = FAVORITE;
 const FOLDER_FILLED = FOLDER;
 const HISTORY_FILLED = HISTORY;
-import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import {
+  VenireExpressiveThemeProvider,
+  useVenireExpressiveTheme,
+  type VenirePalettePreset,
+} from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
 import {
   chunkMeIntoColumns,
@@ -104,6 +108,11 @@ export interface LibrarySharedStoreLike {
   isDark(): boolean;
   cardCornerRadiusDp(): number;
   cardGridSpacingDp(): number;
+  resolveThemeSeedConfig?: () => {
+    readonly preset: string;
+    readonly customSeedColor: string | null;
+    readonly amoledBlack: boolean;
+  };
 }
 
 /** Structurally compatible with `LibraryArtworkItem` (`../src/ptiloBackend`). */
@@ -203,6 +212,9 @@ export interface PtiloLibraryPageProps {
   readonly safeAreaBottom?: number | (() => number);
   readonly isCompact?: boolean;
   readonly isDark?: boolean;
+  readonly themePreset?: VenirePalettePreset;
+  readonly customSeedColor?: string | null;
+  readonly amoledBlack?: boolean;
   readonly initialSection?: LibrarySectionId;
   readonly initialRestrict?: BookmarkRestrictMode;
   readonly bookmarks?: readonly LibraryArtworkItem[];
@@ -233,10 +245,9 @@ export interface PtiloLibraryPageProps {
 // Constants & Default Fixtures
 // ---------------------------------------------------------------------------
 
-export function PtiloLibraryPage(props: PtiloLibraryPageProps) {
+function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   const theme = useVenireExpressiveTheme();
-  const isDark = () =>
-    props.isDark ?? (props.sharedStore ? props.sharedStore.isDark() : true);
+  const isDark = () => theme().isDark;
   const width = () => props.viewportWidth ?? 1280;
   const isCompact = () => props.isCompact ?? width() < 760;
   const contentPadTop = () =>
@@ -937,6 +948,40 @@ export function PtiloLibraryPage(props: PtiloLibraryPageProps) {
         </Scroll>
       </View>
     </View>
+  );
+}
+
+export function PtiloLibraryPage(props: PtiloLibraryPageProps) {
+  const hasThemeOverride =
+    props.themePreset !== undefined ||
+    props.isDark !== undefined ||
+    props.customSeedColor !== undefined ||
+    props.amoledBlack !== undefined ||
+    props.sharedStore !== undefined;
+  if (!hasThemeOverride) {
+    return <PtiloLibraryPageInner {...props} />;
+  }
+  const dark = () =>
+    props.isDark ?? (props.sharedStore ? props.sharedStore.isDark() : true);
+  const themeCfg = () => props.sharedStore?.resolveThemeSeedConfig?.() ?? null;
+  const resolvedPreset = (): VenirePalettePreset =>
+    props.themePreset ?? ((themeCfg()?.preset as VenirePalettePreset | undefined) ?? "system");
+  const resolvedCustomSeed = () =>
+    props.customSeedColor !== undefined
+      ? props.customSeedColor
+      : (themeCfg()?.customSeedColor ?? null);
+  const resolvedAmoled = () => props.amoledBlack ?? themeCfg()?.amoledBlack ?? false;
+  return (
+    <VenireExpressiveThemeProvider
+      preset={resolvedPreset()}
+      customSeedColor={resolvedCustomSeed()}
+      amoledBlack={resolvedAmoled()}
+      scheme="tonalSpot"
+      appearanceOverride={dark() ? "dark" : "light"}
+      containerColor="surface"
+    >
+      <PtiloLibraryPageInner {...props} />
+    </VenireExpressiveThemeProvider>
   );
 }
 

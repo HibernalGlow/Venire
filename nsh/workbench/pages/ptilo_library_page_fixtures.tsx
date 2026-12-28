@@ -278,7 +278,7 @@ export function LibraryArtworkCard(props: {
           ) : props.isKept ? (
             <View
               class="items-center justify-center"
-              style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: "rgba(22,25,19,0.74)" }}
+              style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: theme().colors.surfaceContainerHigh }}
             >
               <Icon source={BOX_FILLED} size={12} color={theme().colors.primary} />
             </View>
@@ -301,9 +301,9 @@ export function LibraryArtworkCard(props: {
             style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
             draw={(cx, sz) => {
               const g = cx.createLinearGradient(0, 0, 0, sz.height);
-              g.addColorStop(0, "rgba(12,15,10,0)");
-              g.addColorStop(0.45, "rgba(12,15,10,0.68)");
-              g.addColorStop(1, "rgba(12,15,10,0.92)");
+              g.addColorStop(0, "rgba(0,0,0,0)");
+              g.addColorStop(0.45, "rgba(0,0,0,0.65)");
+              g.addColorStop(1, "rgba(0,0,0,0.90)");
               cx.fillStyle = g;
               cx.fillRect(0, 0, sz.width, sz.height);
             }}
@@ -329,7 +329,7 @@ export function LibraryArtworkCard(props: {
                   borderRadius: 999,
                   paddingHorizontal: props.isCompact ? 4 : 6,
                   paddingVertical: 2,
-                  backgroundColor: art.artistRelation === "followed" ? "rgba(64,88,43,0.85)" : "rgba(38,44,39,0.85)",
+                  backgroundColor: art.artistRelation === "followed" ? theme().colors.primaryContainer : theme().colors.surfaceContainerHighest,
                   gap: 3,
                   flexShrink: 1,
                   minWidth: 0,
@@ -350,7 +350,7 @@ export function LibraryArtworkCard(props: {
                     {Array.from(art.artistName)[0] ?? "画"}
                   </Text>
                 </View>
-                <Text class="text-[9.5px] font-semibold truncate" style={{ color: "rgba(255,255,255,0.88)", flexShrink: 1 }}>
+                <Text class="text-[9.5px] font-semibold truncate" style={{ color: art.artistRelation === "followed" ? theme().colors.onPrimaryContainer : theme().colors.onSurface, flexShrink: 1 }}>
                   {art.artistName}
                 </Text>
               </View>

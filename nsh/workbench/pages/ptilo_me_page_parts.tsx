@@ -20,9 +20,12 @@ import {
   SETTINGS,
   TUNE,
 } from "nsh-m3/icons/rounded";
+import {
+  useVenireExpressiveTheme,
+  type VenireResolvedColors,
+} from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireSuperellipseSurface } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
 import {
-  getMeScheme,
   resolveMeFallbackGradients,
   type MeColorScheme,
   type MeLibraryPreviewItem,
@@ -64,6 +67,37 @@ export const ME_ICON_SVG = {
   shuffle: SHUFFLE,
   tune: TUNE,
 } as const;
+
+export function meSchemeFromResolvedColors(
+  colors: VenireResolvedColors,
+  isDark: boolean,
+): MeColorScheme {
+  return {
+    surface: colors.surface,
+    surfaceContainerLow: colors.surfaceContainerLow,
+    surfaceContainer: colors.surfaceContainer,
+    surfaceContainerHigh: colors.surfaceContainerHigh,
+    surfaceContainerHighest: colors.surfaceContainerHighest,
+    outlineVariant: colors.outlineVariant,
+    primary: colors.primary,
+    onPrimary: colors.onPrimary,
+    primaryContainer: colors.primaryContainer,
+    onPrimaryContainer: colors.onPrimaryContainer,
+    secondary: colors.secondary,
+    onSecondary: colors.onSecondary,
+    secondaryContainer: colors.secondaryContainer,
+    onSecondaryContainer: colors.onSecondaryContainer,
+    tertiary: colors.tertiary,
+    onTertiary: colors.onTertiary,
+    tertiaryContainer: colors.tertiaryContainer,
+    onTertiaryContainer: colors.onTertiaryContainer,
+    onSurface: colors.onSurface,
+    onSurfaceVariant: colors.onSurfaceVariant,
+    error: colors.error,
+    errorContainer: isDark ? colors.surfaceContainerHighest : colors.secondaryContainer,
+    onErrorContainer: colors.error,
+  };
+}
 
 export function toM3ColorOverrides(scheme: MeColorScheme, dark: boolean): ColorOverrides {
   return {
@@ -174,7 +208,8 @@ interface QuickActionTileProps {
 }
 
 export function MeQuickActionTile(props: QuickActionTileProps) {
-  const s = () => getMeScheme(props.isDark(), props.palette ? props.palette() : "ptilo_sage");
+  const theme = useVenireExpressiveTheme();
+  const s = () => theme().colors;
   const badgeSize = () => (props.isPhone() ? 24 : 26);
   const iconSource = () =>
     props.kind === "history"
@@ -267,7 +302,8 @@ interface DirectEntryProps {
 }
 
 export function MeDirectEntryTile(props: DirectEntryProps) {
-  const s = () => getMeScheme(props.isDark(), props.palette ? props.palette() : "ptilo_sage");
+  const theme = useVenireExpressiveTheme();
+  const s = () => theme().colors;
   const containerRole = () => {
     switch (props.tone) {
       case "primary":

@@ -36,6 +36,10 @@ import {
   PtiloSettingsBrowseLiveStage,
   PtiloSettingsMuteLiveStage,
 } from "../../packages/venire-ui/src/components/settings/PtiloSettingsDynamicStagesPart3";
+import {
+  normalizeLocaleTag,
+  tr,
+} from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
 
 export type PtiloSettingSectionId =
@@ -365,10 +369,27 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
   // --- Detail Section Renderers (all 20 sections backed by freyaSharedStore) ---
   const renderAppearance = () => {
     const sc = scheme();
-    const language = store.stringValue("appearance.language", "zh-CN");
+    const rawLanguage = store.languagePreference();
+    const activeLocale = normalizeLocaleTag(rawLanguage);
+    const isSystemLang = activeLocale === null && rawLanguage.trim().toLowerCase() === "system";
+    const effectiveLocale = activeLocale ?? (isSystemLang ? null : "zh-CN");
+    const applyLanguage = (next: string) => {
+      lastWriteError.set(null);
+      void store.setLanguagePreference(next).catch((err) => {
+        lastWriteError.set(err instanceof Error ? err.message : String(err));
+      });
+    };
     const motionTier = store.stringValue("appearance.motionTier", "rich");
     const targetHz = store.numberValue("performance.targetHz", 60);
     const titleBarMode = store.stringValue("appearance.desktopTitleBarMode", "fused");
+    const langDisplay =
+      effectiveLocale === "en"
+        ? "English"
+        : effectiveLocale === "ja-JP"
+          ? "日本語"
+          : effectiveLocale === null
+            ? tr("ptilo.follow_system")
+            : tr("ptilo.simplified_chinese");
     return TwoColStage(
       "appearance",
       <>
@@ -381,7 +402,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
                   <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: withAlpha(tc().tertiary, 0.9) }} />
                   <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: withAlpha(tc().primary, 0.9) }} />
                 </View>
-                <Text style={{ fontSize: 11, fontWeight: "700", color: sc.primary }}>{`${language === "en-US" ? "English" : language === "ja-JP" ? "日本語" : "简体中文"} · ${motionTier}`}</Text>
+                <Text testID="appearance-lang-preview" style={{ fontSize: 11, fontWeight: "700", color: sc.primary }}>{`${langDisplay} · ${motionTier}`}</Text>
               </View>
               <Badge inline label={`${targetHz} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
             </View>
@@ -417,11 +438,12 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
         </Card>
       </>,
       <>
-        <Card glyph="translate" title="界面语言（Language）" accent={tc().primary}>
+        <Card glyph="translate" title={tr("ptilo.interface_language")} accent={tc().primary}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Pill testID="lang-zh" label="简体中文" active={language === "zh-CN"} onPress={() => writeSetting("appearance.language", "zh-CN")} />
-            <Pill testID="lang-en" label="English" active={language === "en-US"} onPress={() => writeSetting("appearance.language", "en-US")} />
-            <Pill testID="lang-ja" label="日本語" active={language === "ja-JP"} onPress={() => writeSetting("appearance.language", "ja-JP")} />
+            <Pill testID="lang-system" label={tr("ptilo.follow_system")} active={isSystemLang} onPress={() => applyLanguage("system")} />
+            <Pill testID="lang-zh" label="简体中文" active={effectiveLocale === "zh-CN"} onPress={() => applyLanguage("zh-CN")} />
+            <Pill testID="lang-en" label="English" active={effectiveLocale === "en"} onPress={() => applyLanguage("en-US")} />
+            <Pill testID="lang-ja" label="日本語" active={effectiveLocale === "ja-JP"} onPress={() => applyLanguage("ja-JP")} />
           </View>
         </Card>
         <Card glyph="openInFull" title="详情布局与工具区" accent={tc().tertiary}>
@@ -888,7 +910,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
               <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: withAlpha(sc.primary, 0.22), alignItems: "center", justifyContent: "center" }}>
                 <VenireGlyph name="settings" size={15} color={() => sc.primary} />
               </View>
-              <Text style={{ fontSize: 20, fontWeight: "800", color: sc.onSurface }}>设置</Text>
+              <Text testID="settings-home-title" style={{ fontSize: 20, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
             </View>
             {!mobile ? (
               <IconButton testID="settings-bento-collapse" accessibilityLabel="收起侧栏" variant="tonal" size="extraSmall" shape="square" onPress={() => writeSetting("settings.bentoCollapsed", true)}>
