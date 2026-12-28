@@ -4,7 +4,7 @@ title: Skwir 文件点击打开 Reader 适配（复用 Rossi 已适配逻辑 + n
 status: In Progress
 assignee: []
 created_date: '2026-12-28 18:48'
-updated_date: '2026-12-28 18:58'
+updated_date: '2026-12-28 19:25'
 labels:
   - nsh
   - rossi
@@ -29,7 +29,7 @@ priority: high
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 点击 Skwir 文件/归档/目录可稳定打开 NSH Reader 并正确显示页码与标签。（代码与契约已完成，待宿主机运行 macOS 宿主测试实测）
-- [x] #2 验证移动端/无 Skwir 构建仍零 Skwir 产物泄露（通过 `verify_android_nsh_apk.sh` 检查，exit 0，`OK: Zero Skwir entries in APK archive`）。
-- [ ] #3 `nsh check --offline` 零报错，打开链路单测通过。（已新增 `SkwirOpenContract.test.tsx`，受沙箱限制 `nsh` 未在本轮执行）
+- [ ] #1 点击 Skwir 文件/归档/目录可稳定打开 NSH Reader 并正确显示页码与标签。（R54 已在 `WulfperlSkwirTabView.tsx` + `src/skwirReaderBridge.ts` + `src/WulfperlSkwirReaderPane.tsx` 打通文件/压缩包/目录点击 → `RossiReaderView` 完整调用链与返回上下文恢复，纯 TS 单测 `skwirReaderBridge.test.ts` + `rossi_reader_contract.test.ts` 22/22 通过；待宿主机运行 macOS 宿主实测与 4-panel 截图对比后勾选）
+- [x] #2 验证移动端/无 Skwir 构建仍零 Skwir 产物泄露（通过 `verify_android_nsh_apk.sh` 检查，exit 0，`OK: Zero Skwir entries in APK archive`，且 `skwirReaderBridge.test.ts` 新增零原生 Skwir 导入守卫断言通过）。
+- [ ] #3 `nsh check --offline` 零报错，打开链路单测通过。（R54 已新增 `src/skwirReaderBridge.test.ts` 并更新 `SkwirOpenContract.test.tsx`，`bun test` 22/22 pass；受沙箱限制 `/Users/glow/.local/bin/nsh` 返回 `Operation not permitted` 且 Zeron IPC 未监听，待宿主机执行 `nsh check --offline` 与 `nsh test --offline`）
 <!-- AC:END -->
