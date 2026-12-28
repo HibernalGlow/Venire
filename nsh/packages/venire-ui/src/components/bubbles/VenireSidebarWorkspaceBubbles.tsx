@@ -53,7 +53,11 @@ export function VenireSidebarWorkspaceBubbles(
   const scheme = (): VenireEnergyBubbleScheme =>
     props.scheme
       ? props.scheme()
-      : getBubbleScheme(props.isDark(), props.themeMode?.() ?? "energy", expressive().colors);
+      : getBubbleScheme(
+          props.isDark(),
+          props.themeMode?.() ?? "calm_m3e",
+          expressive().colors,
+        );
 
   const barT = () =>
     props.barExpandProgress
@@ -88,6 +92,7 @@ export function VenireSidebarWorkspaceBubbles(
     <View
       accessibilityLabel={`工作区气泡列表 (${props.items.length})，${props.sidebarExpanded() ? "已展开" : "已收起"}`}
       style={{
+        backgroundColor: props.translucent ? "transparent" : scheme().surfaceContainerLow,
         paddingLeft: props.sidebarExpanded() ? 12 : 8,
         paddingRight: props.sidebarExpanded() ? 12 : 8,
         paddingTop: 6,

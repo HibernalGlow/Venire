@@ -225,10 +225,10 @@ export function createBubbleSchemeFromExpressiveColors(
  */
 export function getBubbleScheme(
   isDark: boolean,
-  themeMode: BubbleThemeMode = "energy",
+  themeMode: BubbleThemeMode = "calm_m3e",
   expressiveColors?: BubbleExpressiveColorRoles,
 ): VenireEnergyBubbleScheme {
-  if (themeMode === "calm_m3e" && expressiveColors) {
+  if (expressiveColors) {
     return createBubbleSchemeFromExpressiveColors(expressiveColors, isDark);
   }
   return getEnergyBubbleScheme(isDark);
