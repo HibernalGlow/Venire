@@ -219,12 +219,12 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
       <If when={Boolean(props.item.sectionTitle)}>
         <View style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 8, paddingBottom: 2 }}>
           <Text
+            class="line-clamp-1"
             style={{
               fontFamily: "PingFang SC",
               fontSize: 12,
               lineHeight: 16,
               color: props.scheme().onSurfaceVariant,
-              numberOfLines: 1,
             }}
           >
             {props.item.sectionTitle ?? ""}
@@ -273,6 +273,7 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
         <View style={{ flex: 1, minWidth: 0, flexDirection: "column", rowGap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
             <Text
+              class="line-clamp-1"
               style={{
                 flexShrink: 1,
                 fontFamily: "PingFang SC",
@@ -280,7 +281,6 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
                 lineHeight: 20,
                 fontWeight: "500",
                 color: fg(),
-                numberOfLines: 1,
                 textOverflow: "ellipsis",
               }}
             >
@@ -288,12 +288,12 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
             </Text>
             <If when={Boolean(props.item.detail)}>
               <Text
+                class="line-clamp-1"
                 style={{
                   fontFamily: "PingFang SC",
                   fontSize: 13,
                   lineHeight: 18,
                   color: secondary(),
-                  numberOfLines: 1,
                 }}
               >
                 {props.item.detail ?? ""}
@@ -302,12 +302,12 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
           </View>
           <If when={Boolean(props.item.subtitle)}>
             <Text
+              class="line-clamp-2"
               style={{
                 fontFamily: "PingFang SC",
                 fontSize: 12,
                 lineHeight: 16,
                 color: secondary(),
-                numberOfLines: 2,
                 textOverflow: "ellipsis",
               }}
             >

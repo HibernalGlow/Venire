@@ -80,7 +80,6 @@ export function PtiloDialogCancelButton(props: PtiloDialogCancelButtonProps) {
           letterSpacing: 0.1,
           fontWeight: "600",
           color: fg(),
-          numberOfLines: 1,
         }}
       >
         {props.label()}
@@ -187,7 +186,6 @@ export function PtiloDialogConfirmButton(props: PtiloDialogConfirmButtonProps) {
           letterSpacing: 0.1,
           fontWeight: "700",
           color: fg(),
-          numberOfLines: 1,
         }}
       >
         {props.label()}
