@@ -216,7 +216,6 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
           <View style={{ flex: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
             <Text
               style={{
-                numberOfLines: 2,
                 textOverflow: "ellipsis",
                 fontSize: 16,
                 lineHeight: 22,
@@ -255,7 +254,6 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 />
                 <Text
                   style={{
-                    numberOfLines: 1,
                     textOverflow: "ellipsis",
                     fontSize: 12,
                     lineHeight: 16,
@@ -342,7 +340,6 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               />
               <Text
                 style={{
-                  numberOfLines: 1,
                   fontSize: 13,
                   lineHeight: 18,
                   fontWeight: "700",
@@ -371,7 +368,6 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               >
                 <Text
                   style={{
-                    numberOfLines: 1,
                     fontSize: 13,
                     lineHeight: 18,
                     fontWeight: "600",
@@ -408,7 +404,6 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               />
               <Text
                 style={{
-                  numberOfLines: 1,
                   fontSize: 13,
                   lineHeight: 18,
                   fontWeight: "600",
@@ -576,7 +571,6 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
           <Text
             style={{
               flex: 1,
-              numberOfLines: 2,
               textOverflow: "ellipsis",
               fontSize: 11,
               lineHeight: 16,
@@ -628,7 +622,6 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
           style={{
             flex: 1,
             textAlign: "right",
-            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             lineHeight: 16,
@@ -748,7 +741,6 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                     <View style={{ flex: 1, minWidth: 0, flexDirection: "column", rowGap: 2 }}>
                       <Text
                         style={{
-                          numberOfLines: 1,
                           textOverflow: "ellipsis",
                           fontSize: 14,
                           lineHeight: 20,

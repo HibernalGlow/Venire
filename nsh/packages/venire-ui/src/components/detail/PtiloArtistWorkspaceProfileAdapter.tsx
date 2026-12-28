@@ -198,7 +198,6 @@ export function PtiloArtistWorkspaceProfile(props: {
                 <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
                   <Text
                     style={{
-                      numberOfLines: 1,
                       textOverflow: "ellipsis",
                       fontSize: 16,
                       lineHeight: 22,
@@ -277,7 +276,6 @@ export function PtiloArtistWorkspaceProfile(props: {
               <LaneBSectionHeader scheme={props.scheme} title={() => "简介"} />
               <Text
                 style={{
-                  numberOfLines: bioExpanded() ? undefined : 6,
                   textOverflow: bioExpanded() ? "clip" : "ellipsis",
                   fontSize: 13,
                   lineHeight: 20,

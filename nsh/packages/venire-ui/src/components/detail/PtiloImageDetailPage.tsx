@@ -1,32 +1,90 @@
 /**
- * Atomic `PtiloImageDetailPage` component.
- * 1:1 responsive Bento Image Detail Page grounded in:
- * - `flutter/packages/venire_bento_detail/lib/src/venire_bento_detail_surface.dart`
- * - `flutter/packages/venire_bento_detail/lib/src/bento_surfaces.dart`
- * - `vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart`
+ * `PtiloImageDetailPage` — Dual-platform responsive Bento Image Detail Page.
  *
- * Defaults (themeMode & moduleOrder) follow the user's real `~/.Freya`
- * snapshot (`FREYA_PTILO_DEFAULTS`).
+ * - Extracts interactive customization panel into `PtiloDetailInspectorPanel.tsx`.
+ * - Extracts Bento module cards (`identity`/`tags`/`comments`/`stats`) & comments list
+ *   into `PtiloDetailMediaModules.tsx` (R43 split, keeping both files <= 650 lines).
+ * - Desktop (`wideLayout === true`): mounts `VenireNonModalSideDrawer` Inspector.
+ * - Mobile (`wideLayout !== true`): mounts `VenireControlDial` + inline expandable card.
  */
 
-import { Image, Scroll, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
+import {
+  Button,
+  ButtonGroup,
+  ButtonGroupItem,
+  Card,
+  Chip,
+  Divider,
+  Icon,
+  IconButton,
+} from "nsh-m3";
+import {
+  BOOKMARK,
+  ARROW_BACK as CHEVRON_LEFT,
+  CLOSE,
+  APPS as DASHBOARD,
+  FAVORITE,
+  LAYERS as FOLDER,
+  LAYERS,
+  LAYERS as LIST,
+  PERSON,
+  SCHEDULE,
+  SETTINGS,
+  STAR,
+  BOOKMARK as TAG,
+  TUNE,
+  LAYERS as VIEW_AGENDA,
+} from "nsh-m3/icons/rounded";
 import {
   FREYA_PTILO_DEFAULTS,
   type DetailModuleId,
 } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
-import { DetailGlyph } from "./DetailGlyph";
 import {
-  VenireDetailBentoSectionHeader,
-  VenireDetailBentoSurface,
-  VenireDetailCollapsePill,
-} from "./VenireDetailBentoSurface";
-import { VenireDetailIdentityActionCard } from "./VenireDetailIdentityActionCard";
-import { VenireDetailTagChip } from "./VenireDetailTagChip";
-import { VenireDetailThumbnailDockPill } from "./VenireDetailThumbnailDockPill";
+  VenireExpressiveThemeProvider,
+  type VenirePalettePreset,
+} from "../expressive/expressive_theme";
 import {
-  DETAIL_THUMBNAIL_FALLBACK_TINTS,
-  detailHexAlpha,
+  VenireControlDial,
+  type VenireControlDialActionSpec,
+} from "../expressive/VenireControlDial";
+import {
+  computeVenireSideDrawerWidth,
+  VenireNonModalSideDrawer,
+} from "../expressive/VenireNonModalSideDrawer";
+import {
+  clampPtiloDetailPageIndex,
+  clampPtiloDetailSideDrawerWidth,
+  clampPtiloDetailZoom,
+  normalizePtiloDetailCustomizerConfig,
+  PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
+  PTILO_DETAIL_DESKTOP_LAYOUT_MODES,
+  PTILO_DETAIL_MOBILE_LAYOUT_MODES,
+  PTILO_DETAIL_ZOOM_BOUNDS,
+  resolvePtiloDetailDoubleTapZoom,
+  resolvePtiloDetailToolbarOverflow,
+  shouldAutoCollapsePtiloDetailDrawer,
+  resolvePtiloDetailZone,
+  type PtiloDetailContextId,
+  type PtiloDetailCustomizerConfig,
+  type PtiloDetailDesktopLayoutMode,
+  type PtiloDetailDialActionId,
+  type PtiloDetailMobileLayoutMode,
+  type PtiloDetailModuleId,
+  type PtiloDetailToolbarActionId,
+} from "./detail_customizer_contract";
+import {
+  DETAIL_TOOLBAR_LABELS,
+  PtiloDetailInspectorPanel,
+} from "./PtiloDetailInspectorPanel";
+import {
+  PtiloDetailCommentsList,
+  PtiloDetailMediaStage,
+  PtiloDetailModuleCard,
+} from "./PtiloDetailMediaModules";
+import { VenireDetailCollapsePill } from "./VenireDetailBentoSurface";
+import {
   getDetailScheme,
   type PtiloArtworkDetailData,
 } from "./detail_tokens";
@@ -43,9 +101,12 @@ export interface PtiloImageDetailPageProps {
   readonly heartBounceProgress?: () => number;
   readonly isDark: () => boolean;
   readonly themeMode?: () => VenireThemeMode;
-  /** Custom Bento module ordering; defaults to `~/.Freya` `detail.toolbarCustomization`. */
+  readonly preset?: VenirePalettePreset;
+  readonly customSeedColor?: string | null;
   readonly moduleOrder?: readonly DetailModuleId[];
-  /** True for wide desktop dual-column Bento layout (`>= 760px`). */
+  readonly customizerConfig?: () => PtiloDetailCustomizerConfig;
+  readonly onCustomizerChange?: (next: PtiloDetailCustomizerConfig) => void;
+  readonly contextId?: PtiloDetailContextId;
   readonly wideLayout?: boolean;
   readonly onSelectPage: (index: number) => void;
   readonly onToggleBookmark: () => void;
@@ -60,326 +121,396 @@ export interface PtiloImageDetailPageProps {
   readonly onDownload?: () => void;
   readonly onOpenReader?: () => void;
   readonly onClose: () => void;
+  readonly sessionError?: () => string | null;
+  readonly onRetrySession?: () => void;
+  readonly isCommentsLoading?: () => boolean;
+  readonly commentsError?: () => string | null;
+  readonly onRetryComments?: () => void;
+  readonly coverLoadError?: () => boolean;
+  readonly onRetryCover?: () => void;
+  readonly dialAccessibilityLabel?: string;
+  readonly zoom?: () => number;
+  readonly onZoomChange?: (zoom: number) => void;
+  readonly viewportWidth?: number;
+  readonly rotationDeg?: () => number;
+  readonly onDismiss?: () => void;
+  readonly onCancel?: () => void;
+  readonly onBackPress?: () => boolean;
 }
 
-function formatCompactCount(n: number): string {
-  if (n >= 10000) return `${(n / 10000).toFixed(1)}w`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-  return `${n}`;
-}
+const DIAL_ACTION_SPECS: readonly VenireControlDialActionSpec<PtiloDetailDialActionId>[] = [
+  { id: "bookmark", label: "收藏", iconSvg: FAVORITE },
+  { id: "follow", label: "关注", iconSvg: PERSON },
+  { id: "download", label: "下载", iconSvg: FOLDER },
+  { id: "keep", label: "暂存", iconSvg: BOOKMARK },
+  { id: "watchLater", label: "稍后看", iconSvg: SCHEDULE },
+  { id: "translate", label: "翻译", iconSvg: TAG },
+  { id: "reader", label: "阅读", iconSvg: VIEW_AGENDA },
+  { id: "comments", label: "评论", iconSvg: LIST },
+  { id: "customize", label: "自定义", iconSvg: TUNE },
+  { id: "toggleLayout", label: "布局", iconSvg: LAYERS },
+  { id: "openExternal", label: "外链", iconSvg: DASHBOARD },
+  { id: "share", label: "精选", iconSvg: STAR },
+];
 
-export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
+function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const { artwork } = props;
   const mode = () =>
     props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const scheme = () => getDetailScheme(props.isDark(), mode());
-  const order = props.moduleOrder ?? FREYA_PTILO_DEFAULTS.detail.moduleOrder;
 
-  const pageTint = () =>
-    artwork.pageColors?.[props.activePage()] ??
-    DETAIL_THUMBNAIL_FALLBACK_TINTS[
-      props.activePage() % DETAIL_THUMBNAIL_FALLBACK_TINTS.length
-    ];
-  const pageUri = () => artwork.pageImages?.[props.activePage()];
-
-  const mediaStage = (
-    <VenireDetailBentoSurface
-      variant="gallery"
-      padding={12}
-      isDark={props.isDark}
-      themeMode={mode}
-    >
-      <View
-        class="w-full overflow-hidden items-center justify-center relative"
-        style={{
-          height: props.wideLayout ? 420 : 280,
-          borderRadius: 20,
-          backgroundColor: pageTint(),
-        }}
-      >
-        {pageUri() ? (
-          <Image src={pageUri()!} class="w-full h-full object-cover" />
-        ) : (
-          <View class="items-center justify-center gap-[8px]">
-            <View
-              class="w-[56px] h-[56px] rounded-[18px] items-center justify-center"
-              style={{
-                backgroundColor: detailHexAlpha(
-                  scheme().surfaceContainerLowest,
-                  0.65,
-                ),
-              }}
-            >
-              <DetailGlyph
-                name="layers"
-                size={24}
-                color={() => scheme().onSurface}
-              />
-            </View>
-            <Text
-              class="text-[13px] leading-[18px] font-bold"
-              style={{ color: "rgba(255, 255, 255, 0.92)" }}
-            >
-              {`${artwork.title} · P${props.activePage() + 1}`}
-            </Text>
-          </View>
-        )}
-
-        <View
-          class="absolute right-[10px] top-[10px] px-[8px] py-[3px] rounded-full"
-          style={{ backgroundColor: "rgba(13, 14, 16, 0.62)" }}
-        >
-          <Text
-            class="text-[11px] leading-[14px] font-bold"
-            style={{ color: "#FFFFFF" }}
-          >
-            {`${props.activePage() + 1} / ${artwork.pageCount}`}
-          </Text>
-        </View>
-      </View>
-
-      {artwork.pageCount > 1 ? (
-        <View class="mt-[10px] items-center">
-          <VenireDetailThumbnailDockPill
-            pageCount={artwork.pageCount}
-            activePage={props.activePage}
-            pageColors={artwork.pageColors}
-            pageImages={artwork.pageImages}
-            isDark={props.isDark}
-            themeMode={mode}
-            onSelectPage={props.onSelectPage}
-          />
-        </View>
-      ) : null}
-    </VenireDetailBentoSurface>
+  const internalConfig = signal<PtiloDetailCustomizerConfig>(
+    normalizePtiloDetailCustomizerConfig(
+      props.moduleOrder
+        ? {
+            ...PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
+            globalZone: {
+              ...PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone,
+              moduleOrder: props.moduleOrder as readonly PtiloDetailModuleId[],
+            },
+          }
+        : PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
+    ),
   );
 
-  const renderModule = (moduleId: DetailModuleId) => {
-    switch (moduleId) {
-      case "identity":
-        return (
-          <VenireDetailIdentityActionCard
-            title={artwork.title}
-            artistName={artwork.artistName}
-            artistHandle={artwork.artistHandle}
-            artistInitial={artwork.artistInitial}
-            artistAccentHex={artwork.artistAccentHex}
-            sourceLabel={artwork.sourceLabel}
-            seriesTitle={artwork.seriesTitle}
-            pixivUserId={artwork.pixivUserId}
-            isBookmarked={props.isBookmarked}
-            isFollowed={props.isFollowed}
-            isKept={props.isKept}
-            isWatchLater={props.isWatchLater}
-            isTranslated={props.isTranslated}
-            heartBounceProgress={props.heartBounceProgress}
-            isDark={props.isDark}
-            themeMode={mode}
-            onToggleBookmark={props.onToggleBookmark}
-            onToggleFollow={props.onToggleFollow}
-            onToggleKeep={props.onToggleKeep}
-            onToggleWatchLater={props.onToggleWatchLater}
-            onOpenSeries={props.onOpenSeries}
-            onOpenPixivArtist={props.onOpenPixivArtist}
-            onOpenInBrowser={props.onOpenInBrowser}
-            onToggleTranslate={props.onToggleTranslate}
-            onDownload={props.onDownload}
-            onOpenReader={props.onOpenReader}
-          />
-        );
-      case "tags":
-        return (
-          <VenireDetailBentoSurface
-            variant="tags"
-            padding={14}
-            isDark={props.isDark}
-            themeMode={mode}
-          >
-            <VenireDetailBentoSectionHeader
-              title="标签"
-              countText={`${artwork.tags.length}`}
-              accentColor="#2B6BE6"
-              isDark={props.isDark}
-              themeMode={mode}
-            />
-            <View class="mt-[10px] flex-row flex-wrap gap-[6px]">
-              {artwork.tags.map((tag) => (
-                <VenireDetailTagChip
-                  label={tag.translatedLabel ?? tag.label}
-                  prefixText={tag.prefixText ?? "#"}
-                  tone={tag.tone ?? "normal"}
-                  selectable={props.onToggleTag !== undefined}
-                  selected={() =>
-                    props.selectedTags
-                      ? props.selectedTags().includes(tag.label)
-                      : Boolean(tag.selected)
-                  }
-                  isDark={props.isDark}
-                  themeMode={mode}
-                  onPress={() => props.onToggleTag?.(tag.label)}
-                />
-              ))}
-            </View>
-          </VenireDetailBentoSurface>
-        );
-      case "comments":
-        return (
-          <VenireDetailBentoSurface
-            variant="comments"
-            padding={14}
-            isDark={props.isDark}
-            themeMode={mode}
-          >
-            <VenireDetailBentoSectionHeader
-              title="简介与评论"
-              countText={`${artwork.comments?.length ?? 0}`}
-              accentColor="#8AAEFF"
-              isDark={props.isDark}
-              themeMode={mode}
-            />
-            {artwork.description ? (
-              <Text
-                class="mt-[10px] text-[13px] leading-[19px]"
-                style={{ color: scheme().onSurfaceVariant }}
-              >
-                {artwork.description}
-              </Text>
-            ) : null}
-            {(artwork.comments ?? []).map((c) => (
-              <View
-                class="mt-[8px] px-[10px] py-[8px] rounded-[12px]"
-                style={{ backgroundColor: scheme().surfaceContainerHigh }}
-              >
-                <View class="flex-row items-center justify-between">
-                  <Text
-                    class="text-[12px] leading-[16px] font-bold"
-                    style={{ color: scheme().onSurface }}
-                  >
-                    {c.author}
-                  </Text>
-                  <Text
-                    class="text-[10px] leading-[14px]"
-                    style={{ color: scheme().onSurfaceVariant }}
-                  >
-                    {c.timestamp}
-                  </Text>
-                </View>
-                <Text
-                  class="mt-[3px] text-[12px] leading-[17px]"
-                  style={{ color: scheme().onSurfaceVariant }}
-                >
-                  {c.text}
-                </Text>
-              </View>
-            ))}
-          </VenireDetailBentoSurface>
-        );
-      case "stats":
-        return (
-          <VenireDetailBentoSurface
-            variant="stats"
-            padding={14}
-            isDark={props.isDark}
-            themeMode={mode}
-          >
-            <VenireDetailBentoSectionHeader
-              title="作品信息"
-              countText={artwork.resolution}
-              accentColor="#00B853"
-              isDark={props.isDark}
-              themeMode={mode}
-            />
-            <View class="mt-[10px] flex-row gap-[8px]">
-              {[
-                { label: "浏览", value: formatCompactCount(artwork.views) },
-                { label: "点赞", value: artwork.likes !== undefined ? formatCompactCount(artwork.likes) : "—" },
-                { label: "收藏", value: formatCompactCount(artwork.bookmarks) },
-                { label: "日期", value: artwork.publishDate },
-              ].map((stat) => (
-                <View
-                  class="flex-1 px-[8px] py-[8px] rounded-[12px] items-center"
-                  style={{ backgroundColor: scheme().surfaceContainerHigh }}
-                >
-                  <Text
-                    class="text-[13px] leading-[17px] font-extrabold"
-                    style={{ color: scheme().onSurface }}
-                  >
-                    {stat.value}
-                  </Text>
-                  <Text
-                    class="mt-[2px] text-[10px] leading-[13px] font-medium"
-                    style={{ color: scheme().onSurfaceVariant }}
-                  >
-                    {stat.label}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </VenireDetailBentoSurface>
-        );
-      default:
-        return null;
+  const drawerOpen = signal(false);
+  const drawerPanel = signal<"customize" | "comments">("customize");
+  const mobilePanel = signal<"none" | "customize" | "comments">("none");
+  const dialExpanded = signal(false);
+  const localZoom = signal<number>(PTILO_DETAIL_ZOOM_BOUNDS.default);
+  const effectiveZoom = () => clampPtiloDetailZoom(props.zoom ? props.zoom() : localZoom());
+  const toggleDoubleTapZoom = () => {
+    const z = resolvePtiloDetailDoubleTapZoom(effectiveZoom());
+    localZoom.set(z);
+    props.onZoomChange?.(z);
+  };
+
+  const currentConfig = (): PtiloDetailCustomizerConfig =>
+    props.customizerConfig
+      ? normalizePtiloDetailCustomizerConfig(props.customizerConfig())
+      : internalConfig();
+
+  const updateConfig = (next: PtiloDetailCustomizerConfig) => {
+    const normalized = normalizePtiloDetailCustomizerConfig(next);
+    if (props.onCustomizerChange) {
+      props.onCustomizerChange(normalized);
+    } else {
+      internalConfig.set(normalized);
     }
   };
 
+  const activeZone = () =>
+    resolvePtiloDetailZone(currentConfig(), props.contextId ?? "other");
+  const visibleModuleOrder = (): readonly PtiloDetailModuleId[] => {
+    const zone = activeZone();
+    return zone.moduleOrder.filter((id) => !zone.hiddenModules.includes(id));
+  };
+
+  const safePageIndex = () => clampPtiloDetailPageIndex(props.activePage(), artwork.pageCount);
+
+  const drawerWidth = () => {
+    const sd = currentConfig().sideDrawer;
+    const clamped = clampPtiloDetailSideDrawerWidth(sd.width, sd.maxContainerWidth);
+    return computeVenireSideDrawerWidth(sd.variant, clamped, sd.maxContainerWidth);
+  };
+
+  const toolbarReflow = () =>
+    resolvePtiloDetailToolbarOverflow(
+      activeZone().toolbarActions,
+      props.wideLayout ? currentConfig().sideDrawer.maxContainerWidth : 390,
+      props.wideLayout === true,
+    );
+
+  const setDesktopMode = (desktopMode: PtiloDetailDesktopLayoutMode) => {
+    const cur = currentConfig();
+    updateConfig({ ...cur, layout: { ...cur.layout, desktopMode } });
+  };
+  const setMobileMode = (mobileMode: PtiloDetailMobileLayoutMode) => {
+    const cur = currentConfig();
+    updateConfig({ ...cur, layout: { ...cur.layout, mobileMode } });
+  };
+  const toggleToolbarAction = (id: PtiloDetailToolbarActionId) => {
+    const cur = currentConfig();
+    const toolbarActions = cur.globalZone.toolbarActions.map((r) =>
+      r.id === id ? { ...r, visible: !r.visible } : r,
+    );
+    updateConfig({ ...cur, globalZone: { ...cur.globalZone, toolbarActions } });
+  };
+  const moveToolbarAction = (id: PtiloDetailToolbarActionId, delta: -1 | 1) => {
+    const cur = currentConfig();
+    const list = [...cur.globalZone.toolbarActions];
+    const idx = list.findIndex((r) => r.id === id);
+    const nextIdx = idx + delta;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= list.length) return;
+    [list[idx], list[nextIdx]] = [list[nextIdx], list[idx]];
+    updateConfig({ ...cur, globalZone: { ...cur.globalZone, toolbarActions: list } });
+  };
+  const toggleModuleHidden = (id: PtiloDetailModuleId) => {
+    const cur = currentConfig();
+    const hidden = new Set(cur.globalZone.hiddenModules);
+    if (hidden.has(id)) hidden.delete(id);
+    else hidden.add(id);
+    updateConfig({ ...cur, globalZone: { ...cur.globalZone, hiddenModules: [...hidden] } });
+  };
+  const moveModule = (id: PtiloDetailModuleId, delta: -1 | 1) => {
+    const cur = currentConfig();
+    const order = [...cur.globalZone.moduleOrder];
+    const idx = order.indexOf(id);
+    const nextIdx = idx + delta;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= order.length) return;
+    [order[idx], order[nextIdx]] = [order[nextIdx], order[idx]];
+    updateConfig({ ...cur, globalZone: { ...cur.globalZone, moduleOrder: order } });
+  };
+
+  const handleBackClose = () => {
+    if (props.wideLayout && drawerOpen()) return drawerOpen.set(false);
+    if (!props.wideLayout && mobilePanel() !== "none") return mobilePanel.set("none");
+    if (!props.wideLayout && dialExpanded()) return dialExpanded.set(false);
+    if (props.onBackPress?.()) return;
+    props.onDismiss?.();
+    props.onCancel?.();
+    props.onClose();
+  };
+
+  const openInspector = (panel: "customize" | "comments") => {
+    if (props.wideLayout) {
+      if (drawerOpen() && drawerPanel() === panel) drawerOpen.set(false);
+      else {
+        drawerPanel.set(panel);
+        drawerOpen.set(true);
+      }
+    } else {
+      mobilePanel.set(mobilePanel() === panel ? "none" : panel);
+    }
+  };
+
+  const handleDialAction = (id: PtiloDetailDialActionId) => {
+    switch (id) {
+      case "bookmark": return props.onToggleBookmark();
+      case "follow": return props.onToggleFollow();
+      case "download": return props.onDownload?.();
+      case "keep": return props.onToggleKeep?.();
+      case "watchLater": return props.onToggleWatchLater?.();
+      case "translate": return props.onToggleTranslate?.();
+      case "reader": return props.onOpenReader?.();
+      case "comments": return openInspector("comments");
+      case "customize": return openInspector("customize");
+      case "toggleLayout": {
+        const modes = PTILO_DETAIL_MOBILE_LAYOUT_MODES;
+        return setMobileMode(modes[(modes.indexOf(currentConfig().layout.mobileMode) + 1) % modes.length]);
+      }
+      case "openExternal": return props.onOpenInBrowser?.();
+      case "share": return props.onOpenPixivArtist?.();
+    }
+  };
+
+  const mediaStage = (
+    <PtiloDetailMediaStage
+      artwork={artwork}
+      activePage={props.activePage}
+      safePageIndex={safePageIndex}
+      isDark={props.isDark}
+      themeMode={mode}
+      scheme={scheme}
+      wideLayout={props.wideLayout === true}
+      desktopMode={() => currentConfig().layout.desktopMode}
+      mobileMode={() => currentConfig().layout.mobileMode}
+      zoom={effectiveZoom}
+      rotationDeg={props.rotationDeg}
+      coverLoadError={props.coverLoadError}
+      onRetryCover={props.onRetryCover}
+      onSelectPage={props.onSelectPage}
+      onDoubleTapZoom={toggleDoubleTapZoom}
+    />
+  );
+
+  const renderCommentsList = () => (
+    <PtiloDetailCommentsList
+      artwork={artwork}
+      scheme={scheme}
+      isCommentsLoading={props.isCommentsLoading}
+      commentsError={props.commentsError}
+      onRetryComments={props.onRetryComments}
+    />
+  );
+
+  const renderInspectorPanel = () => (
+    <PtiloDetailInspectorPanel
+      config={currentConfig}
+      scheme={scheme}
+      wideLayout={props.wideLayout === true}
+      drawerWidth={drawerWidth}
+      onUpdateConfig={updateConfig}
+      onSetDesktopMode={setDesktopMode}
+      onSetMobileMode={setMobileMode}
+      onMoveToolbarAction={moveToolbarAction}
+      onToggleToolbarAction={toggleToolbarAction}
+      onMoveModule={moveModule}
+      onToggleModuleHidden={toggleModuleHidden}
+    />
+  );
+
   const infoModules = (
     <View class="flex-col gap-[10px]">
-      {order.map((moduleId) => renderModule(moduleId))}
+      {visibleModuleOrder().map((moduleId) => (
+        <PtiloDetailModuleCard
+          moduleId={moduleId}
+          artwork={artwork}
+          isDark={props.isDark}
+          themeMode={mode}
+          scheme={scheme}
+          isBookmarked={props.isBookmarked}
+          isFollowed={props.isFollowed}
+          isKept={props.isKept}
+          isWatchLater={props.isWatchLater}
+          isTranslated={props.isTranslated}
+          selectedTags={props.selectedTags}
+          heartBounceProgress={props.heartBounceProgress}
+          isCommentsLoading={props.isCommentsLoading}
+          commentsError={props.commentsError}
+          onRetryComments={props.onRetryComments}
+          onToggleBookmark={props.onToggleBookmark}
+          onToggleFollow={props.onToggleFollow}
+          onToggleKeep={props.onToggleKeep}
+          onToggleWatchLater={props.onToggleWatchLater}
+          onOpenSeries={props.onOpenSeries}
+          onOpenPixivArtist={props.onOpenPixivArtist}
+          onOpenInBrowser={props.onOpenInBrowser}
+          onToggleTranslate={props.onToggleTranslate}
+          onToggleTag={props.onToggleTag}
+          onDownload={props.onDownload}
+          onOpenReader={props.onOpenReader}
+          onOpenCommentsInspector={() => openInspector("comments")}
+        />
+      ))}
     </View>
   );
 
-  return (
-    <View class="flex-1 flex-col" style={{ backgroundColor: scheme().surface }}>
-      {/* Top Bar */}
+  const mainStage = (
+    <View
+      testID="detail-page-root"
+      class="flex-1 flex-col relative"
+      style={{ backgroundColor: scheme().surface }}
+    >
       <View
-        class="h-[52px] px-[12px] flex-row items-center justify-between"
-        style={{
-          backgroundColor: scheme().surfaceContainerLow,
-          borderBottomWidth: 1,
-          borderBottomColor: detailHexAlpha(scheme().outlineVariant, 0.45),
-        }}
+        testID="detail-toolbar"
+        class="h-[52px] px-[12px] flex-row items-center justify-between gap-[8px]"
+        style={{ backgroundColor: scheme().surfaceContainerLow }}
       >
-        <View class="flex-row items-center gap-[8px]">
-          <View
-            role="button"
-            onPress={props.onClose}
-            class="w-[36px] h-[36px] rounded-full items-center justify-center"
-            style={{ backgroundColor: scheme().surfaceContainerHigh }}
-          >
-            <DetailGlyph
-              name="back"
-              size={18}
-              color={() => scheme().onSurface}
-            />
-          </View>
+        <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 1, minWidth: 0 }}>
+          <IconButton accessibilityLabel="返回" variant="tonal" size="small" onPress={handleBackClose}>
+            <Icon source={CHEVRON_LEFT} size={18} color="onSurface" />
+          </IconButton>
           <Text
             class="text-[16px] leading-[22px] font-extrabold"
-            style={{ color: scheme().onSurface }}
+            style={{ color: scheme().onSurface, textOverflow: "ellipsis", flexShrink: 1 }}
           >
             作品详情
           </Text>
         </View>
-
-        <View
-          class="px-[10px] py-[4px] rounded-full"
-          style={{ backgroundColor: scheme().secondaryContainer }}
-        >
-          <Text
-            class="text-[11px] leading-[14px] font-bold"
-            style={{ color: scheme().onSecondaryContainer }}
-          >
-            {`${artwork.pageCount}P · ${artwork.resolution}`}
-          </Text>
+        <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
+          <Chip
+            variant="assist"
+            label={props.wideLayout ? `${artwork.pageCount}P · ${artwork.resolution}` : `${artwork.pageCount}P`}
+          />
+          {toolbarReflow().primary.map((rule) => {
+            if (rule.id === "customize") {
+              const active = props.wideLayout
+                ? drawerOpen() && drawerPanel() === "customize"
+                : mobilePanel() === "customize";
+              return (
+                <IconButton
+                  testID="detail-customize-toggle"
+                  accessibilityLabel="详情页自定义"
+                  variant={active ? "filled" : "tonal"}
+                  size="small"
+                  onPress={() => openInspector("customize")}
+                >
+                  <Icon source={active ? CLOSE : SETTINGS} size={16} color={active ? "onPrimary" : "onSecondaryContainer"} />
+                </IconButton>
+              );
+            }
+            if (rule.id === "layout") {
+              return (
+                <IconButton
+                  accessibilityLabel="切换布局"
+                  variant="text"
+                  size="small"
+                  onPress={() => {
+                    if (props.wideLayout) {
+                      const modes = PTILO_DETAIL_DESKTOP_LAYOUT_MODES;
+                      setDesktopMode(modes[(modes.indexOf(currentConfig().layout.desktopMode) + 1) % modes.length]);
+                    } else {
+                      const modes = PTILO_DETAIL_MOBILE_LAYOUT_MODES;
+                      setMobileMode(modes[(modes.indexOf(currentConfig().layout.mobileMode) + 1) % modes.length]);
+                    }
+                  }}
+                >
+                  <Icon source={LAYERS} size={16} color="onSurfaceVariant" />
+                </IconButton>
+              );
+            }
+            if (rule.id === "close") {
+              return (
+                <IconButton accessibilityLabel="关闭详情" variant="text" size="small" onPress={handleBackClose}>
+                  <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
+                </IconButton>
+              );
+            }
+            const iconMap: Record<string, string> = { pin: STAR, bubble: DASHBOARD, danmaku: LIST };
+            return (
+              <IconButton
+                accessibilityLabel={DETAIL_TOOLBAR_LABELS[rule.id]}
+                variant="text"
+                size="small"
+                onPress={() => openInspector("comments")}
+              >
+                <Icon source={iconMap[rule.id] ?? TAG} size={16} color="onSurfaceVariant" />
+              </IconButton>
+            );
+          })}
         </View>
       </View>
-
-      {/* Scrollable Bento Detail Body */}
+      <Divider orientation="horizontal" color="outlineVariant" />
       <Scroll class="flex-1">
         <View class="p-[14px] gap-[12px]">
+          {props.sessionError?.() ? (
+            <Card variant="outlined" style={{ padding: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <Text accessibilityLabel={`会话加载失败：${props.sessionError?.()}`} class="text-[12px] leading-[17px]" style={{ color: scheme().error, flex: 1 }}>
+                {`会话加载失败：${props.sessionError?.()}`}
+              </Text>
+              {props.onRetrySession ? (
+                <Button variant="tonal" size="small" label="重试" accessibilityLabel="重试加载作品详情会话" onPress={props.onRetrySession} />
+              ) : null}
+            </Card>
+          ) : null}
+          {!props.wideLayout && mobilePanel() !== "none" ? (
+            <Card variant="outlined" style={{ padding: 12, gap: 10 }}>
+              <View class="flex-row items-center justify-between">
+                <Text class="text-[14px] font-bold" style={{ color: scheme().onSurface }}>
+                  {mobilePanel() === "customize" ? "详情页自定义" : "完整评论"}
+                </Text>
+                <IconButton accessibilityLabel="关闭面板" variant="text" size="small" onPress={() => mobilePanel.set("none")}>
+                  <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
+                </IconButton>
+              </View>
+              {mobilePanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
+            </Card>
+          ) : null}
           {props.wideLayout ? (
             <View class="flex-row items-start gap-[12px]">
-              <View style={{ flex: 3 }}>{mediaStage}</View>
-              <View style={{ flex: 2 }}>{infoModules}</View>
+              {currentConfig().layout.desktopMode === "dockedLeft" ||
+              currentConfig().layout.desktopMode === "floatingLeft" ? (
+                <>
+                  <View style={{ flex: 2 }}>{infoModules}</View>
+                  <View style={{ flex: 3 }}>{mediaStage}</View>
+                </>
+              ) : (
+                <>
+                  <View style={{ flex: 3 }}>{mediaStage}</View>
+                  <View style={{ flex: 2 }}>{infoModules}</View>
+                </>
+              )}
             </View>
           ) : (
             <View class="flex-col gap-[12px]">
@@ -387,18 +518,77 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
               {infoModules}
             </View>
           )}
-
-          <View class="items-center pt-[4px] pb-[16px]">
-            <VenireDetailCollapsePill
-              label="收起详情"
-              elevated={true}
-              isDark={props.isDark}
-              themeMode={mode}
-              onPress={props.onClose}
-            />
+          <View class="items-center pt-[4px] pb-[72px]">
+            <VenireDetailCollapsePill label="收起详情" elevated={true} isDark={props.isDark} themeMode={mode} onPress={handleBackClose} />
           </View>
         </View>
       </Scroll>
+      {!props.wideLayout ? (
+        <View
+          class="absolute left-[12px] bottom-[16px]"
+          accessibilityLabel={props.dialAccessibilityLabel ?? "详情页快捷操作转盘"}
+        >
+          <VenireControlDial
+            testID="detail-mobile-control-dial"
+            actions={DIAL_ACTION_SPECS}
+            bindings={currentConfig().controlDial}
+            isPhone={true}
+            expanded={dialExpanded()}
+            onExpandedChange={(next) => dialExpanded.set(next)}
+            onAction={handleDialAction}
+          />
+        </View>
+      ) : null}
     </View>
+  );
+
+  if (props.wideLayout) {
+    return (
+      <VenireNonModalSideDrawer
+        testID="detail-desktop-inspector-drawer"
+        open={drawerOpen() && !shouldAutoCollapsePtiloDetailDrawer(props.viewportWidth ?? 1280, Boolean(props.wideLayout))}
+        variant={currentConfig().sideDrawer.variant}
+        width={drawerWidth()}
+        maxContainerWidth={currentConfig().sideDrawer.maxContainerWidth}
+        dismissOnContentTap={currentConfig().sideDrawer.dismissOnContentTap}
+        title={drawerPanel() === "customize" ? "详情页自定义" : "完整评论"}
+        subtitle={`${currentConfig().sideDrawer.variant} · ${drawerWidth()}px`}
+        onDismiss={() => drawerOpen.set(false)}
+        drawerContent={
+          <Scroll class="flex-1">
+            <View class="flex-col gap-[10px] pb-[16px]">
+              <ButtonGroup variant="connected" size="small">
+                <ButtonGroupItem label="自定义" selected={drawerPanel() === "customize"} onPress={() => drawerPanel.set("customize")} />
+                <ButtonGroupItem label={`评论 (${artwork.comments?.length ?? 0})`} selected={drawerPanel() === "comments"} onPress={() => drawerPanel.set("comments")} />
+              </ButtonGroup>
+              {drawerPanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
+            </View>
+          </Scroll>
+        }
+      >
+        {mainStage}
+      </VenireNonModalSideDrawer>
+    );
+  }
+  return mainStage;
+}
+
+export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
+  const resolvedPreset = (): VenirePalettePreset => {
+    if (props.preset) return props.preset;
+    const mode = props.themeMode
+      ? props.themeMode()
+      : FREYA_PTILO_DEFAULTS.appearance.themeMode;
+    return mode === "energy" ? "energy" : "ptiloSage";
+  };
+
+  return (
+    <VenireExpressiveThemeProvider
+      preset={resolvedPreset()}
+      customSeedColor={props.customSeedColor ?? null}
+      appearanceOverride={props.isDark() ? "dark" : "light"}
+    >
+      <PtiloImageDetailPageBody {...props} />
+    </VenireExpressiveThemeProvider>
   );
 }

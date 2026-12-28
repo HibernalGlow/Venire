@@ -176,7 +176,6 @@ export function PtiloArtistMangaSeriesSection(props: {
                   >
                     <Text
                       style={{
-                        numberOfLines: 2,
                         textOverflow: "ellipsis",
                         fontSize: 14,
                         lineHeight: 20,

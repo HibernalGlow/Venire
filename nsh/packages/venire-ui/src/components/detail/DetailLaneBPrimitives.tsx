@@ -27,6 +27,8 @@ export function LaneBGlyph(props: {
   readonly size?: number;
   readonly color: () => string;
   readonly filled?: () => boolean;
+  /** Semantic override for the filled book spine crease (defaults to subtle dark overlay). */
+  readonly spineColor?: () => string;
 }) {
   const size = props.size ?? 18;
   return (
@@ -114,11 +116,18 @@ export function LaneBGlyph(props: {
             cx.roundRect(5 * u, 3.5 * u, 14 * u, 17 * u, 2.5 * u);
             if (filled) {
               cx.fill();
-              cx.strokeStyle = "rgba(0,0,0,0.18)";
+              cx.save();
+              if (props.spineColor) {
+                cx.strokeStyle = props.spineColor();
+              } else {
+                cx.globalCompositeOperation = "destination-out";
+                cx.globalAlpha = 0.22;
+              }
               cx.beginPath();
               cx.moveTo(8.5 * u, 3.5 * u);
               cx.lineTo(8.5 * u, 20.5 * u);
               cx.stroke();
+              cx.restore();
             } else {
               cx.stroke();
               cx.beginPath();
@@ -240,14 +249,16 @@ export function LaneBMiniPill(props: {
   readonly scheme: () => VenireDetailScheme;
   readonly label: () => string;
   readonly highlighted?: () => boolean;
+  readonly accessibilityLabel?: string;
   readonly testID?: string;
 }) {
   return (
     <View
       testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel ?? props.label()}
       style={{
         paddingHorizontal: 9,
-        paddingVertical: 3,
+        paddingVertical: 2,
         borderRadius: 999,
         backgroundColor: props.highlighted?.()
           ? props.scheme().primaryContainer
@@ -259,10 +270,9 @@ export function LaneBMiniPill(props: {
     >
       <Text
         style={{
-          numberOfLines: 1,
           textOverflow: "ellipsis",
           fontSize: 11,
-          lineHeight: 16,
+          lineHeight: 14,
           fontWeight: props.highlighted?.() ? "700" : "600",
           color: props.highlighted?.()
             ? props.scheme().onPrimaryContainer
@@ -310,7 +320,6 @@ export function LaneBSectionHeader(props: {
         <View style={{ width: 7 }} />
         <Text
           style={{
-            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 14,
             lineHeight: 20,
@@ -333,7 +342,6 @@ export function LaneBSectionHeader(props: {
           >
             <Text
               style={{
-                numberOfLines: 1,
                 textOverflow: "ellipsis",
                 fontSize: 11,
                 lineHeight: 16,
@@ -388,20 +396,23 @@ export function LaneBBentoSurface(props: {
   readonly scheme: () => VenireDetailScheme;
   readonly padding?: number;
   readonly radius?: number;
+  readonly accessibilityLabel?: string;
   readonly testID?: string;
   readonly children?: JSX.Element;
 }) {
   const pad = props.padding ?? 14;
   const rad = props.radius ?? 20;
+  const bentoStyle = () => resolveDetailBentoStyle("standard", props.scheme(), rad);
   return (
     <View
       testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel}
       style={{
         padding: pad,
         borderRadius: rad,
         borderWidth: 1,
-        borderColor: resolveDetailBentoStyle("standard", props.scheme(), rad).borderColor,
-        backgroundColor: resolveDetailBentoStyle("standard", props.scheme(), rad).bg,
+        borderColor: bentoStyle().borderColor,
+        backgroundColor: bentoStyle().bg,
         flexDirection: "column",
         alignItems: "stretch",
       }}
@@ -410,3 +421,206 @@ export function LaneBBentoSurface(props: {
     </View>
   );
 }
+
+/** Accessible empty/error/missing-cover notice card aligned with Detail Bento tokens. */
+export function LaneBStatusNotice(props: {
+  readonly scheme: () => VenireDetailScheme;
+  readonly tone: () => "neutral" | "error";
+  readonly glyph?: () => LaneBGlyphName;
+  readonly title: () => string;
+  readonly message?: () => string | null;
+  readonly actionLabel?: () => string | null;
+  readonly onAction?: () => void;
+  readonly dismissLabel?: () => string | null;
+  readonly onDismiss?: () => void;
+  readonly accessibilityLabel?: string;
+  readonly testID?: string;
+}) {
+  const isError = () => props.tone() === "error";
+  const fg = () =>
+    isError() ? props.scheme().error : props.scheme().onSurfaceVariant;
+  const bg = () =>
+    isError()
+      ? props.scheme().errorContainer
+      : props.scheme().surfaceContainerLow;
+  const borderColor = () =>
+    isError() ? props.scheme().error : props.scheme().outlineVariant;
+
+  return (
+    <View
+      testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel ?? props.title()}
+      style={{
+        padding: 12,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: borderColor(),
+        backgroundColor: bg(),
+        flexDirection: "column",
+        alignItems: "flex-start",
+        gap: 6,
+      }}
+    >
+      <View
+        style={{
+          width: "100%",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+        }}
+      >
+        <LaneBGlyph
+          name={() => props.glyph?.() ?? (isError() ? "refresh" : "openBook")}
+          size={16}
+          color={fg}
+        />
+        <Text
+          style={{
+            flex: 1,
+            fontSize: 12,
+            lineHeight: 16,
+            fontWeight: "700",
+            textOverflow: "ellipsis",
+            flexShrink: 1,
+            minWidth: 0,
+            color: isError() ? props.scheme().onErrorContainer : props.scheme().onSurface,
+          }}
+        >
+          {props.title()}
+        </Text>
+        <If when={props.onDismiss != null}>
+          <View
+            role="button"
+            accessibilityLabel={formatLaneBDismissA11yLabel(
+              props.dismissLabel?.() ?? "关闭",
+              props.title(),
+            )}
+            onPress={props.onDismiss}
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 999,
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <LaneBGlyph
+              name={() => "close"}
+              size={14}
+              color={() =>
+                isError() ? props.scheme().onErrorContainer : props.scheme().onSurfaceVariant
+              }
+            />
+          </View>
+        </If>
+      </View>
+      <If when={props.message?.() != null && (props.message?.() ?? "").length > 0}>
+        <Text
+          style={{
+            fontSize: 11,
+            lineHeight: 16,
+            color: isError()
+              ? props.scheme().onErrorContainer
+              : props.scheme().onSurfaceVariant,
+          }}
+        >
+          {props.message?.() ?? ""}
+        </Text>
+      </If>
+      <If
+        when={
+          props.onAction != null &&
+          props.actionLabel?.() != null &&
+          (props.actionLabel?.() ?? "").length > 0
+        }
+      >
+        <View
+          role="button"
+          accessibilityLabel={formatLaneBRetryA11yLabel(props.actionLabel?.() ?? "重试", props.title())}
+          onPress={props.onAction}
+          style={{
+            marginTop: 2,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 999,
+            borderWidth: isError() ? 1 : 0,
+            borderColor: isError() ? props.scheme().error : "transparent",
+            backgroundColor: isError()
+              ? props.scheme().surfaceContainerLowest
+              : props.scheme().primaryContainer,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 11,
+              lineHeight: 14,
+              fontWeight: "700",
+              color: isError()
+                ? props.scheme().error
+                : props.scheme().onPrimaryContainer,
+            }}
+          >
+            {props.actionLabel?.() ?? "重试"}
+          </Text>
+        </View>
+      </If>
+    </View>
+  );
+}
+
+/** Build a descriptive screen-reader label for retry/action buttons in status notices and error placeholders. */
+export function formatLaneBRetryA11yLabel(
+  actionLabel: string,
+  contextTitle?: string | null,
+): string {
+  const cleanAction = actionLabel.trim() || "重试";
+  const cleanTitle = (contextTitle ?? "").trim();
+  if (!cleanTitle) return cleanAction;
+  return `${cleanAction}：${cleanTitle}`;
+}
+
+/** Build a descriptive screen-reader label for dismiss buttons on error/status banners. */
+export function formatLaneBDismissA11yLabel(
+  dismissLabel = "关闭",
+  contextTitle?: string | null,
+): string {
+  const cleanAction = dismissLabel.trim() || "关闭";
+  const cleanTitle = (contextTitle ?? "").trim();
+  if (!cleanTitle) return cleanAction;
+  return `${cleanAction}：${cleanTitle}`;
+}
+
+/** Placeholder card for a failed multi-page artwork item with narrow-screen truncation and retry a11y. */
+export function LaneBFailedPagePlaceholder(props: {
+  readonly scheme: () => VenireDetailScheme;
+  readonly pageIndex: () => number;
+  readonly totalPages: () => number;
+  readonly message?: () => string | null;
+  readonly onRetry?: () => void;
+  readonly onDismiss?: () => void;
+  readonly testID?: string;
+}) {
+  const safeTotal = () => Math.max(1, Math.floor(props.totalPages()));
+  const safeIndex = () =>
+    Math.min(Math.max(0, Math.floor(props.pageIndex())), safeTotal() - 1);
+  const title = () =>
+    safeTotal() > 1
+      ? `第 ${safeIndex() + 1} / ${safeTotal()} 页加载失败`
+      : "图片加载失败";
+  return (
+    <LaneBStatusNotice
+      testID={props.testID ?? `detail-failed-page-${safeIndex() + 1}`}
+      scheme={props.scheme}
+      tone={() => "error"}
+      glyph={() => "refresh"}
+      title={title}
+      message={() => props.message?.() ?? "请检查网络后重试"}
+      actionLabel={() => (props.onRetry ? "重试" : null)}
+      onAction={props.onRetry}
+      onDismiss={props.onDismiss}
+      accessibilityLabel={title()}
+    />
+  );
+}
+

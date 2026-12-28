@@ -481,7 +481,6 @@ export function PtiloNovelExternalOpenButton(props: {
                 />
                 <Text
                   style={{
-                    numberOfLines: 1,
                     textOverflow: "ellipsis",
                     fontSize: 13,
                     lineHeight: 18,

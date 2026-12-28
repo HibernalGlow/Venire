@@ -199,7 +199,6 @@ export function PtiloArtistNovelSeriesSection(props: {
                   />
                   <Text
                     style={{
-                      numberOfLines: 1,
                       fontSize: 12,
                       lineHeight: 16,
                       fontWeight: "600",
@@ -274,7 +273,6 @@ export function PtiloArtistNovelSeriesSection(props: {
                   >
                     <Text
                       style={{
-                        numberOfLines: 2,
                         textOverflow: "ellipsis",
                         fontSize: 14,
                         lineHeight: 20,
@@ -392,7 +390,6 @@ export function PtiloArtistExpressiveNovelTile(props: {
         >
           <Text
             style={{
-              numberOfLines: 2,
               textOverflow: "ellipsis",
               fontSize: 14,
               lineHeight: 20,
@@ -440,7 +437,6 @@ export function PtiloArtistExpressiveNovelTile(props: {
             />
             <Text
               style={{
-                numberOfLines: 1,
                 textOverflow: "ellipsis",
                 fontSize: 11,
                 lineHeight: 16,
@@ -457,7 +453,6 @@ export function PtiloArtistExpressiveNovelTile(props: {
           <View style={{ height: 4 }} />
           <Text
             style={{
-              numberOfLines: 1,
               textOverflow: "ellipsis",
               fontSize: 11,
               lineHeight: 16,
