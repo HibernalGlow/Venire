@@ -2,7 +2,7 @@
 // NSH-53 Core: Full comments pane + horizontal swipe gesture state machine & container
 // ([V28-NSH53-COMMENTS-SWIPE-R47]).
 
-import { Each, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import {
   Button,
   Card,
@@ -18,7 +18,6 @@ import {
   CHEVRON_LEFT,
   CHEVRON_RIGHT,
   FAVORITE,
-  FAVORITE_BORDER,
   SEND,
 } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -397,16 +396,16 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               <IconButton
                 testID={`ptilo-comment-like-${cm.id}`}
                 size="small"
+                accessibilityLabel={liked() ? "取消点赞" : "点赞"}
                 tooltip={liked() ? "取消点赞" : "点赞"}
-                icon={
-                  <Icon
-                    source={liked() ? FAVORITE : FAVORITE_BORDER}
-                    size={16}
-                    color={liked() ? "primary" : "onSurfaceVariant"}
-                  />
-                }
                 onPress={() => handleToggleLike(cm.id, cm.liked)}
-              />
+              >
+                <Icon
+                  source={FAVORITE}
+                  size={16}
+                  color={liked() ? "primary" : "onSurfaceVariant"}
+                />
+              </IconButton>
               <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
                 {`${likes()}`}
               </Text>
@@ -442,29 +441,27 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                     borderLeftColor: theme().colors.outlineVariant,
                   }}
                 >
-                  <Each items={cm.replies} key={(r, idx) => `${r.id}_${idx}`}>
-                    {(r) => (
-                      <View class="flex-col gap-[2px]">
-                        <View class="flex-row items-center justify-between gap-[6px]">
-                          <Text
-                            class="text-[12px] font-semibold truncate"
-                            style={{ color: theme().colors.onSurface, flex: 1, minWidth: 0 }}
-                          >
-                            {`${r().userName}${r().createdAtLabel ? ` · ${r().createdAtLabel}` : ""}`}
-                          </Text>
-                          <Button
-                            variant="text"
-                            size="small"
-                            label={`${effectiveLikeCount(r().id, r().likeCount, r().liked)}`}
-                            onPress={() => handleToggleLike(r().id, r().liked)}
-                          />
-                        </View>
-                        <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                          {r().content}
+                  {cm.replies.map((r) => (
+                    <View class="flex-col gap-[2px]">
+                      <View class="flex-row items-center justify-between gap-[6px]">
+                        <Text
+                          class="text-[12px] font-semibold truncate"
+                          style={{ color: theme().colors.onSurface, flex: 1, minWidth: 0 }}
+                        >
+                          {`${r.userName}${r.createdAtLabel ? ` · ${r.createdAtLabel}` : ""}`}
                         </Text>
+                        <Button
+                          variant="text"
+                          size="small"
+                          label={`${effectiveLikeCount(r.id, r.likeCount, r.liked)}`}
+                          onPress={() => handleToggleLike(r.id, r.liked)}
+                        />
                       </View>
-                    )}
-                  </Each>
+                      <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                        {r.content}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               ) : null}
             </View>
@@ -499,7 +496,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
         <Scroll style={{ flex: 1 }}>
           {props.isLoading ? (
             <View class="w-full items-center justify-center p-[28px] gap-[8px]">
-              <LoadingIndicator size="medium" />
+              <LoadingIndicator size={36} />
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
                 正在加载评论…
               </Text>
@@ -529,12 +526,8 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
             </View>
           ) : (
             <View class="flex-col gap-[8px] py-[4px]">
-              <Each items={allLocal()} key={(item, idx) => `local_${item.id}_${idx}`}>
-                {(item) => renderCommentCard(item(), true)}
-              </Each>
-              <Each items={remoteComments()} key={(item, idx) => `cm_${item.id}_${idx}`}>
-                {(item) => renderCommentCard(item(), false)}
-              </Each>
+              {allLocal().map((item) => renderCommentCard(item, true))}
+              {remoteComments().map((item) => renderCommentCard(item, false))}
               {props.hasMore ? (
                 <View class="items-center pt-[4px]">
                   <Button
@@ -670,20 +663,24 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
         <IconButton
           testID="swipe-nav-prev-btn"
           size="small"
+          accessibilityLabel={`上一${unit()}`}
           tooltip={`上一${unit()}`}
-          icon={<Icon source={CHEVRON_LEFT} size={20} color="onSurface" />}
           onPress={() => handleStep(-1)}
-        />
+        >
+          <Icon source={CHEVRON_LEFT} size={20} color="onSurface" />
+        </IconButton>
         <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSurfaceVariant }}>
           {props.itemCount > 0 ? `${props.currentIndex + 1} / ${props.itemCount}` : "0 / 0"}
         </Text>
         <IconButton
           testID="swipe-nav-next-btn"
           size="small"
+          accessibilityLabel={`下一${unit()}`}
           tooltip={`下一${unit()}`}
-          icon={<Icon source={CHEVRON_RIGHT} size={20} color="onSurface" />}
           onPress={() => handleStep(1)}
-        />
+        >
+          <Icon source={CHEVRON_RIGHT} size={20} color="onSurface" />
+        </IconButton>
       </View>
     </View>
   );
