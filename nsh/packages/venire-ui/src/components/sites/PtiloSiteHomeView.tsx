@@ -10,6 +10,7 @@
 
 import { signal, Text, View, type ImageAsset } from "nsh";
 import { Button, ButtonGroup, ButtonGroupItem, Card, Chip } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   VENIRE_ENERGY_SURFACES,
@@ -241,7 +242,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
   return (
     <View
       testID={props.testID ?? `site-home-${props.preset.canonicalKey}`}
-      accessibilityLabel={`${props.preset.name} 站点首页`}
+      accessibilityLabel={tr("ingest.site_home_a11y", { name: props.preset.name })}
       style={{
         flex: 1,
         width: "100%",
@@ -254,7 +255,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
       {!compact() ? (
         <View
           testID="site-desktop-rail"
-          accessibilityLabel="站点侧边导航栏"
+          accessibilityLabel={tr("ingest.site_rail_a11y")}
           style={{
             width: 68,
             paddingTop: 14,
@@ -269,7 +270,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
         >
           <View
             testID="site-workspace-emblem"
-            accessibilityLabel={`${props.preset.name} 工作区图标`}
+            accessibilityLabel={tr("ingest.site_workspace_icon_a11y", { name: props.preset.name })}
             style={{
               width: 42,
               height: 42,
@@ -283,7 +284,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
             <PtiloSiteGlyph
               siteKey={props.preset.canonicalKey}
               size={22}
-              accessibilityLabel={`${props.preset.name} 徽标`}
+              accessibilityLabel={tr("ingest.site_emblem_a11y", { name: props.preset.name })}
               color={() => palette().onPrimary}
               detailColor={() => palette().primaryContainer}
             />
@@ -361,7 +362,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
               <PtiloSiteGlyph
                 siteKey={props.preset.canonicalKey}
                 size={18}
-                accessibilityLabel={`${props.preset.name} 图标`}
+                accessibilityLabel={tr("ingest.site_icon_a11y", { name: props.preset.name })}
                 color={() => palette().primary}
                 detailColor={() => palette().tertiary}
               />
@@ -383,7 +384,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
           </View>
 
           {/* Center: Connected Segmented Feed Tabs (reusing nsh-m3 ButtonGroup) */}
-          <View testID="site-home-tabs" accessibilityLabel="站点内容分区">
+          <View testID="site-home-tabs" accessibilityLabel={tr("ingest.site_tabs_a11y")}>
             <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
               {tabs.map((tab) => (
                 <ButtonGroupItem
@@ -409,7 +410,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
                 testID="site-action-search"
                 variant="tonal"
                 size="extraSmall"
-                label="搜索"
+                label={tr("common.search")}
                 onPress={() => props.onOpenSearch?.()}
               />
 
@@ -418,7 +419,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
                   testID="site-action-date"
                   variant={selectedDate() ? "filled" : "tonal"}
                   size="extraSmall"
-                  label={selectedDate() ?? "日期"}
+                  label={selectedDate() ?? tr("detail.stat_date")}
                   onPress={() =>
                     selectedDate.set(selectedDate() ? null : "2026-12-27")
                   }
@@ -429,7 +430,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
                 testID="site-action-layout"
                 variant="outlined"
                 size="extraSmall"
-                label={layoutMode() === "masonry" ? "瀑布流" : "信息流"}
+                label={layoutMode() === "masonry" ? tr("ingest.site_layout_masonry") : tr("ingest.site_layout_stream")}
                 onPress={() =>
                   layoutMode.set(layoutMode() === "masonry" ? "stream" : "masonry")
                 }
@@ -441,7 +442,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
         {/* Rating Filter Chip Strip + Active Date Chip */}
         <View
           testID="site-filter-strip"
-          accessibilityLabel="评级与日期筛选栏"
+          accessibilityLabel={tr("ingest.site_filter_strip_a11y")}
           style={{
             paddingHorizontal: compact() ? 12 : 16,
             paddingBottom: 6,
@@ -499,16 +500,16 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
             <Card variant="outlined" radius={20} containerColor="surfaceContainerLow">
               <View style={{ padding: 20, rowGap: 10, alignItems: "center" }}>
                 <Text style={{ fontSize: 15, fontWeight: "700", color: palette().error }}>
-                  加载失败
+                  {tr("ptilo.load_failed")}
                 </Text>
                 <Text style={{ fontSize: 12.5, color: palette().onSurfaceVariant }}>
-                  {errorText() ?? "无法连接站点数据"}
+                  {errorText() ?? tr("ingest.site_connect_error")}
                 </Text>
                 <Button
                   testID="site-error-retry"
                   variant="filled"
                   size="small"
-                  label="重试"
+                  label={tr("common.retry")}
                   onPress={() => props.onRetry?.()}
                 />
               </View>
@@ -522,16 +523,16 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
             <Card variant="outlined" radius={20} containerColor="surfaceContainerLow">
               <View style={{ padding: 20, rowGap: 10, alignItems: "center" }}>
                 <Text style={{ fontSize: 15, fontWeight: "700", color: palette().onSurface }}>
-                  暂无匹配作品
+                  {tr("ingest.site_empty_title")}
                 </Text>
                 <Text style={{ fontSize: 12.5, color: palette().onSurfaceVariant }}>
-                  当前评级或日期筛选下没有结果
+                  {tr("ingest.site_empty_subtitle")}
                 </Text>
                 <Button
                   testID="site-empty-reset"
                   variant="tonal"
                   size="small"
-                  label="重置筛选"
+                  label={tr("ingest.site_reset_filters")}
                   onPress={resetFilters}
                 />
               </View>
@@ -561,7 +562,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
         {!errorText() ? (
           <View
             testID="site-pagination-bar"
-            accessibilityLabel="分页控制"
+            accessibilityLabel={tr("ingest.pagination_a11y")}
             style={{
               paddingHorizontal: compact() ? 12 : 16,
               paddingTop: 4,
@@ -576,20 +577,20 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
               testID="site-page-prev"
               variant="outlined"
               size="extraSmall"
-              label="上一页"
+              label={tr("ingest.page_prev")}
               onPress={() => setPage(pageNumber() - 1)}
             />
             <Text
               testID="site-page-indicator"
               style={{ fontSize: 12, fontWeight: "600", color: palette().onSurfaceVariant }}
             >
-              {`第 ${pageNumber()} / ${pageTotal()} 页`}
+              {tr("ingest.page_indicator", { current: pageNumber(), total: pageTotal() })}
             </Text>
             <Button
               testID="site-page-next"
               variant="tonal"
               size="extraSmall"
-              label="下一页"
+              label={tr("ingest.page_next")}
               onPress={() => setPage(pageNumber() + 1)}
             />
           </View>
@@ -600,7 +601,7 @@ export function PtiloSiteHomeView(props: PtiloSiteHomeViewProps) {
       {compact() ? (
         <View
           testID="site-mobile-dock"
-          accessibilityLabel="移动端底部导航栏"
+          accessibilityLabel={tr("ingest.mobile_dock_a11y")}
           style={{
             position: "absolute",
             left: 16,

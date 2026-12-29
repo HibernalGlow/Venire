@@ -424,15 +424,44 @@ export function buildVenireLayoutSpring(
   };
 }
 
-/** Triggers a critically-damped layout animation if the active tier permits motion. */
+/**
+ * NSH `Style`-compatible transition subset returned by Venire motion helpers.
+ * Uses template literal `${number}ms` so `nsh check` accepts spreading into `style={{ ... }}`.
+ */
+export interface VenireTransitionStyle {
+  readonly transitionProperty?: string;
+  readonly transitionDuration?: `${number}ms`;
+  readonly transitionTimingFunction?: string;
+}
+
+/**
+ * Builds a unified NSH transition style object for a resolved `VenireMotionSpec`.
+ * - `isInstant` (`off` / `reducedMotion`): returns `{}` (zero transition).
+ * - `reduced` tier (`!enableSpatialTransform`): transitions `reducedProperty` only (default `"opacity"`).
+ * - `standard` / `rich`: transitions `spatialProperties` with M3 Expressive standard deceleration curve.
+ */
+export function buildVenireTransitionStyle(
+  spec: VenireMotionSpec,
+  spatialProperties: string,
+  reducedProperty = "opacity",
+): VenireTransitionStyle {
+  if (spec.isInstant || spec.durationMs <= 0) return {};
+  return {
+    transitionProperty: spec.enableSpatialTransform ? spatialProperties : reducedProperty,
+    transitionDuration: `${spec.durationMs}ms`,
+    transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
+  };
+}
+
+/** Triggers a unified bridged layout spring if the active tier permits motion. */
 export function configureVenireLayoutSpring(
   role: VenireMotionRole,
   tier: VenireMotionTier,
   systemDisableAnimations = false,
 ): boolean {
-  const config = buildVenireLayoutSpring(role, tier, systemDisableAnimations);
+  const config = resolveBridgedM3LayoutSpring(role, tier, systemDisableAnimations);
   if (!config) return false;
-  LayoutAnimation.configureNext(config);
+  LayoutAnimation.configureNext(config as LayoutAnimationConfig);
   return true;
 }
 

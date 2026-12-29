@@ -1,12 +1,12 @@
 /**
  * Thin RPC client for `PtiloMePage` live download queue status (`NSH-48`).
  *
- * Bridges directly to `ptilo-engine` / `freya_download_core` via `dispatch`
- * (`booru_download.list`, `booru_download.resume`) without TSX-side filesystem
- * writes or Freya path concatenation.
+ * Bridges directly to `ptilo-engine` / `freya_download_core` via official `nshm`
+ * `PtiloDownloadFacade` (`booru_download.list`, `booru_download.resume`) without
+ * TSX-side filesystem writes or Freya path concatenation.
  */
 
-import { dispatch } from "./ptilo/catalog.gen";
+import { PtiloDownloadFacade } from "venire-ptilo-native";
 import {
   projectFreyaDownloadList,
   projectVenireDownloadQueue,
@@ -83,7 +83,7 @@ export function parseDownloadQueuePayload(raw: string): LiveDownloadQueueSnapsho
 
 export async function fetchLiveDownloadQueue(): Promise<LiveDownloadQueueSnapshot> {
   try {
-    const raw = await dispatch("booru_download.list", {});
+    const raw = await PtiloDownloadFacade.booruDownloadList();
     return parseDownloadQueuePayload(raw);
   } catch (err) {
     return {
@@ -103,7 +103,7 @@ export async function retryFailedDownloadTasks(
     const key = canonicalKey.trim();
     if (!key) continue;
     try {
-      await dispatch("booru_download.resume", { canonicalKey: key });
+      await PtiloDownloadFacade.booruDownloadResume(key);
       retried += 1;
     } catch (err) {
       errors.push(err instanceof Error ? err.message : String(err));

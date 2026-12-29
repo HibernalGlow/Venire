@@ -29,6 +29,7 @@ declare module "node:fs" {
 
 declare module "node:path" {
   export function join(...paths: string[]): string;
+  export function resolve(...paths: string[]): string;
 }
 
 declare module "bun:test" {
@@ -37,6 +38,8 @@ declare module "bun:test" {
     toBe(expected: unknown): void;
     toEqual(expected: unknown): void;
     toBeNull(): void;
+    toContain(expected: unknown): void;
+    toBeGreaterThanOrEqual(expected: number): void;
     toHaveLength(expected: number): void;
     toMatchObject(expected: Record<string, unknown>): void;
     toMatch(expected: RegExp | string): void;

@@ -5,7 +5,7 @@
  */
 
 import { Scroll, signal, Text, View } from "nsh";
-import { Button, Chip, SearchBar } from "nsh-m3";
+import { Button, Card, Chip, SearchBar } from "nsh-m3";
 import {
   PtiloOverlayArtworkCard,
   type PtiloOverlayArtworkData,
@@ -21,6 +21,7 @@ import {
   loadSearchHistory,
   loadSearchPresets,
   removeHistoryTerm,
+  resolveBackendUnavailableMessage,
   SOURCE_OPTIONS,
   togglePinHistoryTerm,
   type GroupMode,
@@ -127,6 +128,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   let historySeq = 0;
   let presetsSeq = 0;
   const hydrated = signal(false);
+  const backendStatus = signal<{ ok: boolean; error?: string }>(isBackendAvailable());
 
   const currentSource = (): SearchSource => SOURCE_OPTIONS[sourceIdx()];
 
@@ -183,8 +185,10 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
 
   if (!hydrated()) {
     hydrated.set(true);
-    refreshPresets();
-    refreshHistory(currentSource());
+    if (backendStatus().ok) {
+      refreshPresets();
+      refreshHistory(currentSource());
+    }
   }
 
   const runSearch = (queryText: string, append = false) => {
@@ -224,10 +228,12 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     };
 
     if (!avail.ok) {
-      searchError.set(avail.error ?? "Rust 后端未接入，无法执行真实搜索。");
+      backendStatus.set(avail);
+      searchError.set(resolveBackendUnavailableMessage(avail.error));
       finish();
       return;
     }
+    backendStatus.set({ ok: true });
 
     if (mode === "local") {
       const presetId = activeLocalPresetId();
@@ -347,6 +353,20 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         searchError.set(formatSearchErrorMessage(err));
       })
       .finally(finish);
+  };
+
+  const recheckBackendAndRefresh = () => {
+    const avail = isBackendAvailable();
+    backendStatus.set(avail);
+    if (avail.ok) {
+      refreshPresets();
+      refreshHistory(currentSource());
+      if (showResults() || headerMode() === "local") {
+        runSearch(activeQuery(), false);
+      }
+    } else if (showResults() || headerMode() === "local") {
+      searchError.set(resolveBackendUnavailableMessage(avail.error));
+    }
   };
 
   const previewArtwork = () => {
@@ -542,7 +562,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                   showResults.set(false);
                   headerMode.set("search");
                 }}
-                onRefresh={() => runSearch(activeQuery(), false)}
+                onRefresh={recheckBackendAndRefresh}
                 onDraftChange={(v) => queryDraft.set(v)}
                 onSubmit={(v) => runSearch(v, false)}
                 onClear={() => {
@@ -571,6 +591,38 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                     onPress={() => customizing.update((v) => !v)}
                   />
                 </View>
+
+                {!backendStatus().ok ? (
+                  <Card
+                    variant="outlined"
+                    testID="search-board-offline-banner"
+                    style={{
+                      backgroundColor: pillBg(),
+                      borderColor: pillBorder(),
+                      borderRadius: 16,
+                      padding: 14,
+                      rowGap: 8,
+                    }}
+                  >
+                    <View class="flex-row items-center justify-between gap-[10px]">
+                      <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
+                        <Text class="text-[13px] font-bold" style={{ color: textPrimary() }}>
+                          离线降级提示 · Rust 后端未接入
+                        </Text>
+                        <Text class="text-[11.5px]" style={{ color: textSecondary() }}>
+                          {resolveBackendUnavailableMessage(backendStatus().error)}
+                        </Text>
+                      </View>
+                      <Button
+                        variant="tonal"
+                        size="extraSmall"
+                        label="重新检测后端"
+                        accessibilityLabel="重新检测 Rust 后端连接状态"
+                        onPress={recheckBackendAndRefresh}
+                      />
+                    </View>
+                  </Card>
+                ) : null}
 
                 {/* Category Tabs (`作品` / `画师` / `小说`) */}
                 <View class="flex-row items-center gap-[8px]">
@@ -659,9 +711,18 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                       正在读取本地预设...
                     </Text>
                   ) : presetsError() ? (
-                    <Text class="text-[12px]" style={{ color: textSecondary() }}>
-                      读取预设失败：{presetsError()}
-                    </Text>
+                    <View class="flex-row items-center justify-between gap-[8px]">
+                      <Text class="text-[12px]" style={{ color: textSecondary(), flex: 1, minWidth: 0 }}>
+                        读取预设失败：{presetsError()}
+                      </Text>
+                      <Button
+                        variant="text"
+                        size="extraSmall"
+                        label="重试"
+                        accessibilityLabel="重试读取搜索预设"
+                        onPress={refreshPresets}
+                      />
+                    </View>
                   ) : presetGroups().length === 0 ? (
                     <Text class="text-[12px]" style={{ color: textMuted() }}>
                       暂无本地保存的搜索预设（已移除硬编码占位预设）。
@@ -736,9 +797,18 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                       正在读取 {currentSource()} 搜索历史...
                     </Text>
                   ) : historyError() ? (
-                    <Text class="text-[12px]" style={{ color: textSecondary() }}>
-                      读取历史失败：{historyError()}
-                    </Text>
+                    <View class="flex-row items-center justify-between gap-[8px]">
+                      <Text class="text-[12px]" style={{ color: textSecondary(), flex: 1, minWidth: 0 }}>
+                        读取历史失败：{historyError()}
+                      </Text>
+                      <Button
+                        variant="text"
+                        size="extraSmall"
+                        label="重试"
+                        accessibilityLabel="重试读取搜索历史"
+                        onPress={() => refreshHistory(currentSource())}
+                      />
+                    </View>
                   ) : historyGroups().length === 0 ? (
                     <Text class="text-[12px]" style={{ color: textMuted() }}>
                       {currentSource()} 暂无搜索历史（已移除硬编码占位历史）。

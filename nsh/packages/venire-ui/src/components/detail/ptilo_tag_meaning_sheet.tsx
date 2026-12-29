@@ -2,6 +2,7 @@
 
 import { Each, Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip, Divider, Switch, TextField } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 import { PtiloTagCategoryChips } from "./ptilo_tag_category_badges";
@@ -81,9 +82,9 @@ export function ConceptRow(props: { readonly label?: string; readonly value?: st
 }
 
 function viaLabel(matchedVia: string): string {
-  if (matchedVia.endsWith("_other_name")) return "通过 Other names 匹配";
-  if (matchedVia.endsWith("_alias")) return "通过别名匹配";
-  return "通过词条名称匹配";
+  if (matchedVia.endsWith("_other_name")) return tr("detail.tag_via_other_name");
+  if (matchedVia.endsWith("_alias")) return tr("detail.tag_via_alias");
+  return tr("detail.tag_via_name");
 }
 
 export function CrossSiteLinks(props: { readonly links?: readonly TagCrossSiteLinkItem[] }) {
@@ -100,7 +101,7 @@ export function CrossSiteLinks(props: { readonly links?: readonly TagCrossSiteLi
           color: theme().scheme.onSurfaceVariant,
         })}
       >
-        跨站对应词条
+        {tr("detail.tag_cross_site_links")}
       </Text>
       <Each of={shown} key={(link, idx) => `${link.targetSite}_${link.targetCanonical}_${idx}`}>
         {(link) => (
@@ -157,7 +158,7 @@ export function CrossSiteLinks(props: { readonly links?: readonly TagCrossSiteLi
                     color: theme().scheme.onSurfaceVariant,
                   })}
                 >
-                  {`其他名称: ${(link.otherNames ?? []).slice(0, 6).join(" · ")}`}
+                  {tr("detail.tag_other_names_prefix", { names: (link.otherNames ?? []).slice(0, 6).join(" · ") })}
                 </Text>
               </Show>
             </View>
@@ -166,7 +167,7 @@ export function CrossSiteLinks(props: { readonly links?: readonly TagCrossSiteLi
       </Each>
       <Show when={() => links.length > shown.length}>
         <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-          {`还有 ${links.length - shown.length} 条对应词条`}
+          {tr("detail.tag_more_links_count", { count: links.length - shown.length })}
         </Text>
       </Show>
     </View>
@@ -196,7 +197,7 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
           <DetailGlyph name="openBook" size={18} color={() => theme().scheme.primary} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={() => ({ fontSize: 16, fontWeight: "800", color: theme().scheme.onSurface })}>
-              {props.title ?? "标签百科"}
+              {props.title ?? tr("detail.tag_wiki_title")}
             </Text>
             <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
               {subtitle}
@@ -221,8 +222,8 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
 
         <Card variant="outlined" radius={16}>
           <View style={{ padding: 12, gap: 6 }}>
-            <ConceptRow label="原始标签" value={rawTag} />
-            <ConceptRow label="规范标签" value={canonicalTag} />
+            <ConceptRow label={tr("detail.tag_raw_label")} value={rawTag} />
+            <ConceptRow label={tr("detail.tag_canonical_label")} value={canonicalTag} />
             <Show when={() => (props.categories?.length ?? 0) > 0 || props.postCount != null}>
               <PtiloTagCategoryChips
                 tokens={props.categories}
@@ -239,7 +240,7 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
         <Show when={() => aliases.length > 0}>
           <View style={{ gap: 4 }}>
             <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-              别名
+              {tr("detail.tag_aliases")}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               <Each of={aliases} key={(a, idx) => `alias_${a}_${idx}`}>
@@ -251,18 +252,18 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
 
         <View style={{ gap: 4 }}>
           <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-            释义与翻译
+            {tr("detail.tag_definitions_translations")}
           </Text>
           <Show
             when={() => translations.length > 0}
             fallback={
               <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-                暂无译文记录
+                {tr("detail.tag_no_translations")}
               </Text>
             }
           >
-            <Each of={translations} key={(tr, idx) => `${tr.source}_${tr.displayName}_${idx}`}>
-              {(tr) => (
+            <Each of={translations} key={(entry, idx) => `${entry.source}_${entry.displayName}_${idx}`}>
+              {(entry) => (
                 <Card
                   variant="filled"
                   radius={14}
@@ -279,13 +280,13 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
                   >
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-                        {tr.displayName}
+                        {entry.displayName}
                       </Text>
                       <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-                        {`P${tr.priorityRank} · ${tr.source}`}
+                        {`P${entry.priorityRank} · ${entry.source}`}
                       </Text>
                     </View>
-                    <Chip variant="assist" label={tr.isLocked ? "已锁定" : "未锁定"} />
+                    <Chip variant="assist" label={entry.isLocked ? tr("detail.tag_locked") : tr("detail.tag_unlocked")} />
                   </View>
                 </Card>
               )}
@@ -296,7 +297,7 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
         <Show when={() => Boolean(props.description)}>
           <View style={{ gap: 4 }}>
             <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-              词条说明
+              {tr("detail.tag_description")}
             </Text>
             <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurface })}>
               {props.description ?? ""}
@@ -308,7 +309,7 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
 
         <Show when={() => !props.onlineOptIn}>
           <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-            在线补充查询需用户显式触发，不会后台自动联网。
+            {tr("detail.tag_online_opt_in_hint")}
           </Text>
         </Show>
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -317,21 +318,21 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
             disabled={Boolean(props.loading)}
             onPress={() => props.onOnlineLookup?.()}
           >
-            立即在线补充查询
+            {tr("detail.tag_online_lookup_now")}
           </Button>
         </View>
 
         <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-          用户手工覆写
+          {tr("detail.tag_user_override")}
         </Text>
         <TextField
-          label="显示名称"
+          label={tr("detail.tag_display_name")}
           value={displayName()}
           disabled={Boolean(props.loading)}
           onChange={(e) => displayName.set(e.value)}
         />
         <TextField
-          label="备注"
+          label={tr("detail.tag_note")}
           value={note()}
           disabled={Boolean(props.loading)}
           onChange={(e) => note.set(e.value)}
@@ -339,10 +340,10 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={() => ({ fontSize: 13, fontWeight: "600", color: theme().scheme.onSurface })}>
-              锁定覆写
+              {tr("detail.tag_lock_override")}
             </Text>
             <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-              锁定后不会被自动词典更新覆盖
+              {tr("detail.tag_lock_override_hint")}
             </Text>
           </View>
           <Switch
@@ -359,7 +360,7 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
               disabled={Boolean(props.loading)}
               onPress={() => props.onDeleteOverride?.()}
             >
-              移除覆写
+              {tr("detail.tag_remove_override")}
             </Button>
           </Show>
           <Button
@@ -373,10 +374,10 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
               })
             }
           >
-            保存
+            {tr("common.save")}
           </Button>
           <Button variant="tonal" onPress={() => props.onClose?.()}>
-            关闭
+            {tr("common.close")}
           </Button>
         </View>
       </View>

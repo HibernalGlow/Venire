@@ -2,6 +2,7 @@
 
 import { Each, Input, Pressable, Show, Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
 import {
@@ -41,7 +42,7 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
               color: theme().scheme.onSurface,
             })}
           >
-            清理已完成任务
+            {tr("ingest.dl_clear_completed_title")}
           </Text>
         </View>
         <Text
@@ -51,7 +52,7 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
             color: theme().scheme.onSurfaceVariant,
           })}
         >
-          {`将从队列移除 ${count()} 条已完成记录。本地文件会被保留，且记录仍可在下载历史中查询。`}
+          {tr("ingest.dl_clear_completed_body", { count: count() })}
         </Text>
         <View
           style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}
@@ -67,7 +68,7 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
                 color: theme().scheme.onSurfaceVariant,
               })}
             >
-              取消
+              {tr("common.cancel")}
             </Text>
           </Pressable>
           <Pressable
@@ -86,7 +87,7 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
                 color: theme().scheme.onPrimary,
               })}
             >
-              确认清理
+              {tr("ingest.dl_confirm_clear")}
             </Text>
           </Pressable>
         </View>
@@ -119,7 +120,7 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
               color: theme().scheme.onSurface,
             })}
           >
-            清空下载历史
+            {tr("ingest.dl_clear_history_title")}
           </Text>
         </View>
         <Text
@@ -129,7 +130,7 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
             color: theme().scheme.onSurfaceVariant,
           })}
         >
-          {`将清空 ${count()} 条历史记录。此操作不会删除本地文件，但无法再从历史中检索或重新下载。`}
+          {tr("ingest.dl_clear_history_body", { count: count() })}
         </Text>
         <View
           style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}
@@ -145,7 +146,7 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
                 color: theme().scheme.onSurfaceVariant,
               })}
             >
-              取消
+              {tr("common.cancel")}
             </Text>
           </Pressable>
           <Pressable
@@ -164,7 +165,7 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
                 color: theme().scheme.onError,
               })}
             >
-              确认清空
+              {tr("ingest.dl_confirm_empty")}
             </Text>
           </Pressable>
         </View>
@@ -196,9 +197,9 @@ export function PtiloDownloadHistoryControls(
     value: PtiloDownloadHistoryFileFilter;
     label: string;
   }[] => [
-    { value: "all", label: `全部 (${total()})` },
-    { value: "exists", label: `本地存在 (${props.existingCount ?? 0})` },
-    { value: "missing", label: `文件缺失 (${props.missingCount ?? 0})` },
+    { value: "all", label: tr("ingest.dl_filter_all", { count: total() }) },
+    { value: "exists", label: tr("ingest.dl_filter_exists", { count: props.existingCount ?? 0 }) },
+    { value: "missing", label: tr("ingest.dl_filter_missing", { count: props.missingCount ?? 0 }) },
   ];
 
   return (
@@ -222,7 +223,7 @@ export function PtiloDownloadHistoryControls(
         <View style={{ flex: 1 }}>
           <Input
             value={query}
-            placeholder="搜索标题、作品 ID 或本地路径"
+            placeholder={tr("ingest.dl_search_placeholder")}
             onChange={(next) => props.onSearchChanged?.(next)}
           />
         </View>
@@ -317,7 +318,7 @@ export function PtiloDownloadHistoryControls(
                   : theme().scheme.onSurfaceVariant,
             })}
           >
-            清空历史
+            {tr("ingest.dl_clear_history")}
           </Text>
         </Pressable>
       </View>
@@ -394,37 +395,37 @@ export function PtiloDownloadHistoryMenu(props: PtiloDownloadHistoryMenuProps) {
         <Show when={() => Boolean(props.onOpenDetail)}>
           <HistoryMenuRow
             icon="image"
-            label="查看作品详情"
+            label={tr("ingest.dl_view_detail")}
             onPress={props.onOpenDetail}
           />
         </Show>
         <HistoryMenuRow
           icon="downloading"
-          label="重新下载"
+          label={tr("ingest.dl_redownload")}
           disabled={!props.item?.canRedownload}
           onPress={props.onRedownload}
         />
         <HistoryMenuRow
           icon="open"
-          label="打开"
+          label={tr("common.open")}
           disabled={!canOpen}
           onPress={props.onOpenFile}
         />
         <HistoryMenuRow
           icon="storage"
-          label="打开所在目录"
+          label={tr("ingest.dl_open_folder")}
           disabled={!hasPath}
           onPress={props.onOpenFolder}
         />
         <HistoryMenuRow
           icon="layers"
-          label="复制路径"
+          label={tr("ingest.dl_copy_path")}
           disabled={!hasPath}
           onPress={props.onCopyPath}
         />
         <HistoryMenuRow
           icon="trash"
-          label="删除历史记录"
+          label={tr("ingest.dl_delete_entry")}
           danger
           onPress={props.onDeleteEntry}
         />
@@ -464,7 +465,7 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
   const item = () => props.item;
   const displayTitle = () => {
     const it = item();
-    if (!it) return "未命名下载记录";
+    if (!it) return tr("ingest.dl_untitled_record");
     return it.title.trim().length > 0 ? it.title.trim() : it.canonicalKey;
   };
   const sourceLabel = () => {
@@ -486,33 +487,33 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
     const scheme = theme().scheme;
     if (!it) {
       return {
-        label: "未知",
+        label: tr("common.unknown"),
         bg: scheme.surfaceContainerHighest,
         fg: scheme.onSurfaceVariant,
       };
     }
     if (it.status === "failed") {
       return {
-        label: "失败",
+        label: tr("common.failed"),
         bg: scheme.errorContainer,
         fg: scheme.onErrorContainer,
       };
     }
     if (it.status === "cancelled") {
       return {
-        label: "已取消",
+        label: tr("common.cancelled"),
         bg: scheme.surfaceContainerHighest,
         fg: scheme.onSurfaceVariant,
       };
     }
     return it.fileExists
       ? {
-          label: "本地存在",
+          label: tr("ingest.dl_status_exists"),
           bg: scheme.secondaryContainer,
           fg: scheme.onSecondaryContainer,
         }
       : {
-          label: "文件缺失",
+          label: tr("ingest.dl_status_missing"),
           bg: scheme.tertiaryContainer,
           fg: scheme.onTertiaryContainer,
         };
@@ -580,7 +581,7 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
               </Show>
               <Show when={() => (item()?.downloadCount ?? 0) > 1}>
                 <HistoryBadge
-                  text={`${item()?.downloadCount ?? 0} 次`}
+                  text={tr("ingest.dl_count_times", { count: item()?.downloadCount ?? 0 })}
                   backgroundColor={theme().scheme.primaryContainer}
                   color={theme().scheme.onPrimaryContainer}
                 />
@@ -624,7 +625,7 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
                   color: theme().scheme.onSurface,
                 })}
               >
-                打开
+                {tr("common.open")}
               </Text>
             </Pressable>
           </Show>
@@ -644,7 +645,7 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
                 color: theme().scheme.onSecondaryContainer,
               })}
             >
-              重新下载
+              {tr("ingest.dl_redownload")}
             </Text>
           </Pressable>
           <Pressable
@@ -700,7 +701,7 @@ export function PtiloDownloadHistorySliver(
                 color: theme().scheme.onSurfaceVariant,
               })}
             >
-              暂无下载历史记录
+              {tr("ingest.dl_empty_history")}
             </Text>
           </View>
         </Card>

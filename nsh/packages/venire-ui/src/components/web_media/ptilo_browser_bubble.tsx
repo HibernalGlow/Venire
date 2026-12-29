@@ -1,6 +1,7 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/web_media/ptilo_browser_bubble.dart
 import { signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   isValidPtiloBrowserInitialUrl,
@@ -67,7 +68,7 @@ export function Tree__PtiloBrowserBubbleState_build(
   const renderBubbleActions = () => (
     <View
       testID="ptilo-browser-bubble-actions"
-      accessibilityLabel="浏览器气泡窗口控制"
+      accessibilityLabel={tr("ingest.browser_controls_a11y")}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -78,33 +79,33 @@ export function Tree__PtiloBrowserBubbleState_build(
         testID="ptilo-browser-toggle-floating"
         variant="tonal"
         size="small"
-        accessibilityLabel={floating ? "切换至全屏浏览器" : "切换至浮窗浏览器"}
+        accessibilityLabel={floating ? tr("ingest.browser_to_fullscreen_a11y") : tr("ingest.browser_to_floating_a11y")}
         onPress={() => props.onToggleFloating?.()}
       >
         <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSecondaryContainer }}>
-          {floating ? "全屏" : "浮窗"}
+          {floating ? tr("ingest.browser_fullscreen") : tr("ingest.browser_floating")}
         </Text>
       </IconButton>
       <IconButton
         testID="ptilo-browser-minimize"
         variant="tonal"
         size="small"
-        accessibilityLabel="最小化浏览器气泡"
+        accessibilityLabel={tr("ingest.browser_minimize_a11y")}
         onPress={() => props.onMinimizeBubble?.()}
       >
         <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSecondaryContainer }}>
-          收起
+          {tr("common.collapse")}
         </Text>
       </IconButton>
       <IconButton
         testID="ptilo-browser-close"
         variant="outlined"
         size="small"
-        accessibilityLabel="关闭浏览器气泡"
+        accessibilityLabel={tr("ingest.browser_close_a11y")}
         onPress={handleClose}
       >
         <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSurface }}>
-          关闭
+          {tr("common.close")}
         </Text>
       </IconButton>
     </View>
@@ -122,7 +123,7 @@ export function Tree__PtiloBrowserBubbleState_build(
       variant="outlined"
       shape="large"
       containerColor="surfaceContainerLow"
-      accessibilityLabel="浏览器气泡内容区"
+      accessibilityLabel={tr("ingest.browser_content_a11y")}
       style={{
         flex: 1,
         width: "100%",
@@ -134,8 +135,8 @@ export function Tree__PtiloBrowserBubbleState_build(
     >
       <Badge
         inline
-        accessibilityLabel={validUrl ? "浏览器待连接" : "链接无效"}
-        label={validUrl ? "Web Media" : "URL 受限"}
+        accessibilityLabel={validUrl ? tr("ingest.browser_ready_a11y") : tr("ingest.browser_invalid_url_a11y")}
+        label={validUrl ? "Web Media" : tr("ingest.browser_url_restricted")}
         containerColor={validUrl ? "secondaryContainer" : "errorContainer"}
         contentColor={validUrl ? "onSecondaryContainer" : "onErrorContainer"}
       />
@@ -146,7 +147,7 @@ export function Tree__PtiloBrowserBubbleState_build(
           color: scheme().onSurface,
         }}
       >
-        {validUrl ? "内置浏览器气泡已就绪" : "已拦截不支持的初始链接"}
+        {validUrl ? tr("ingest.browser_ready_title") : tr("ingest.browser_blocked_title")}
       </Text>
       <Text
         style={{
@@ -156,8 +157,8 @@ export function Tree__PtiloBrowserBubbleState_build(
         }}
       >
         {validUrl
-          ? safeInitialUrl ?? "about:blank（等待传入受支持的 HTTP/HTTPS 页面）"
-          : "仅允许不含内嵌凭据的 HTTP / HTTPS 链接。"}
+          ? safeInitialUrl ?? tr("ingest.browser_blank_hint")
+          : tr("ingest.browser_http_only_hint")}
       </Text>
       {showFullscreenActions && !compactFullscreen ? renderBubbleActions() : null}
       {props.onCloseBubble ? (
@@ -165,8 +166,8 @@ export function Tree__PtiloBrowserBubbleState_build(
           testID="ptilo-browser-bubble-exit-btn"
           variant="text"
           size="small"
-          label="退出浏览器"
-          accessibilityLabel="退出内置浏览器"
+          label={tr("ingest.browser_exit")}
+          accessibilityLabel={tr("ingest.browser_exit_a11y")}
           onPress={handleClose}
         />
       ) : null}
@@ -176,7 +177,7 @@ export function Tree__PtiloBrowserBubbleState_build(
   return (
     <View
       testID="ptilo-browser-bubble"
-      accessibilityLabel="Ptilo 浏览器气泡工作区"
+      accessibilityLabel={tr("ingest.browser_workspace_a11y")}
       style={{
         flex: 1,
         width: "100%",
@@ -189,7 +190,7 @@ export function Tree__PtiloBrowserBubbleState_build(
       {compactFullscreen ? (
         <View
           testID="ptilo_browser_compact_fullscreen_actions"
-          accessibilityLabel="紧凑全屏浏览器快捷控制"
+          accessibilityLabel={tr("ingest.browser_compact_controls_a11y")}
           style={{
             position: "absolute",
             top: 8,
@@ -202,7 +203,7 @@ export function Tree__PtiloBrowserBubbleState_build(
       {props.downloadStatusMessage ? (
         <View
           testID="ptilo-browser-download-toast"
-          accessibilityLabel={`下载状态提示 ${props.downloadStatusMessage}`}
+          accessibilityLabel={tr("ingest.browser_download_toast_a11y", { message: props.downloadStatusMessage })}
           style={{
             position: "absolute",
             left: 12,

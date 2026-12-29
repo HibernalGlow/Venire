@@ -2,6 +2,7 @@
 // Reuses `nsh-m3@0.3.3` `Avatar`, `Button`, `Card`, `Chip`, `LoadingIndicator`.
 import { Text, View } from "nsh";
 import { Avatar, Button, Card, Chip, LoadingIndicator } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { formatTelegramMessageTime, truncateTelegramText } from "./telegram_formatters";
 import { TelegramMediaGroupBadge } from "./TelegramMediaGroupBadge";
 import type { TelegramUiScheme } from "./telegram_tokens";
@@ -38,7 +39,7 @@ export function TelegramFeedMessageRow(props: {
       variant="filled"
       radius={16}
       containerColor="surfaceContainerLow"
-      accessibilityLabel={`${sender()} 的消息，${timeLabel()}`}
+      accessibilityLabel={tr("telegram.message_card_a11y", { sender: sender(), time: timeLabel() })}
     >
       <View style={{ padding: 12, flexDirection: "column", rowGap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
@@ -46,7 +47,7 @@ export function TelegramFeedMessageRow(props: {
             name={sender()}
             size={34}
             tone="secondary"
-            accessibilityLabel={`${sender()} 头像`}
+            accessibilityLabel={tr("telegram.avatar_a11y", { sender: sender() })}
           />
           <View style={{ flex: 1, flexDirection: "column", rowGap: 1 }}>
             <Text style={{ fontSize: 13, fontWeight: "700", color: props.scheme().onSurface }}>
@@ -58,7 +59,7 @@ export function TelegramFeedMessageRow(props: {
           </View>
           <If when={(props.item.forwardedFromName ?? "").length > 0}>
             <Text style={{ fontSize: 11, fontWeight: "600", color: props.scheme().primary }}>
-              {`转发自 ${truncateTelegramText(props.item.forwardedFromName, 20)}`}
+              {tr("telegram.forwarded_from", { name: truncateTelegramText(props.item.forwardedFromName, 20) })}
             </Text>
           </If>
           <If when={(props.item.mediaCount ?? 0) > 1}>
@@ -68,8 +69,8 @@ export function TelegramFeedMessageRow(props: {
             testID={`telegram-feed-detail-${props.item.id}`}
             variant="tonal"
             size="extraSmall"
-            label="详情"
-            accessibilityLabel={`查看 ${sender()} 的消息详情`}
+            label={tr("common.details")}
+            accessibilityLabel={tr("telegram.view_detail_a11y", { sender: sender() })}
             onPress={() => props.onOpenWork?.(props.item)}
           />
         </View>
@@ -85,7 +86,7 @@ export function TelegramFeedMessageRow(props: {
                 <Chip
                   variant="assist"
                   label={`#${tag()}`}
-                  accessibilityLabel={`按标签 ${tag()} 搜索`}
+                  accessibilityLabel={tr("telegram.search_tag_a11y", { tag: tag() })}
                   onPress={() => props.onSearchTag?.(tag())}
                 />
               )}
@@ -115,7 +116,7 @@ export function TelegramFeedStatePane(props: {
           variant="outlined"
           radius={12}
           containerColor="surfaceContainerHigh"
-          accessibilityLabel={`加载错误：${props.error ?? ""}`}
+          accessibilityLabel={tr("telegram.load_error_a11y", { error: props.error ?? "" })}
         >
           <View
             style={{
@@ -134,10 +135,10 @@ export function TelegramFeedStatePane(props: {
                 testID="tg_feed_retry_btn"
                 variant="tonal"
                 size="extraSmall"
-                label="重试"
+                label={tr("common.retry")}
                 loading={!!props.loading}
                 disabled={!!props.loading}
-                accessibilityLabel="重试加载消息"
+                accessibilityLabel={tr("telegram.retry_messages_a11y")}
                 onPress={() => {
                   if (!props.loading) props.onRetry?.();
                 }}
@@ -149,12 +150,12 @@ export function TelegramFeedStatePane(props: {
       <If when={!!props.loading && props.items().length === 0}>
         <View
           testID="tg_feed_loading"
-          accessibilityLabel="正在加载消息"
+          accessibilityLabel={tr("telegram.loading_messages_a11y")}
           style={{ padding: 24, alignItems: "center", justifyContent: "center", rowGap: 8 }}
         >
-          <LoadingIndicator size={28} accessibilityLabel="消息加载中" />
+          <LoadingIndicator size={28} accessibilityLabel={tr("telegram.messages_loading_a11y")} />
           <Text style={{ fontSize: 12, color: props.scheme().onSurfaceVariant }}>
-            {"正在同步消息…"}
+            {tr("telegram.syncing_messages")}
           </Text>
         </View>
       </If>
@@ -164,16 +165,16 @@ export function TelegramFeedStatePane(props: {
           variant="filled"
           radius={16}
           containerColor="surfaceContainerLow"
-          accessibilityLabel="暂无消息"
+          accessibilityLabel={tr("telegram.no_messages")}
         >
           <View
             style={{ padding: 20, alignItems: "center", justifyContent: "center", rowGap: 6 }}
           >
             <Text style={{ fontSize: 13, fontWeight: "600", color: props.scheme().onSurface }}>
-              {"暂无消息"}
+              {tr("telegram.no_messages")}
             </Text>
             <Text style={{ fontSize: 11.5, color: props.scheme().onSurfaceVariant }}>
-              {"切换频道或稍后刷新以查看最新动态"}
+              {tr("telegram.no_messages_hint")}
             </Text>
           </View>
         </Card>

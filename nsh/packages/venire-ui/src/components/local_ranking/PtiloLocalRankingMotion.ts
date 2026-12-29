@@ -1,54 +1,76 @@
 /**
- * Motion parameters matching `VenireMotion` (`expressive_motion.dart`)
+ * Motion parameters matching `VenireMotion` (`expressive_motion.tsx` / `nsh-m3@0.3.3`)
  * for Ptilo Local Ranking controls & linear progress bar.
  */
 
+import {
+  VENIRE_CRITICAL_SPRINGS,
+  VENIRE_MOTION_DURATIONS,
+  evaluateVenireSpringCurve,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  type VenireMotionRole,
+  type VenireMotionSpec,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
+
+export type PtiloLocalRankingMotionTarget = "progressSweep" | "fastSpatial";
+
+export function resolveLocalRankingMotionRole(
+  target: PtiloLocalRankingMotionTarget,
+): VenireMotionRole {
+  return target === "progressSweep" ? "surfaceCard" : "overlayPopover";
+}
+
+export function resolveLocalRankingMotionSpec(
+  target: PtiloLocalRankingMotionTarget,
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+  explicitReducedMotion = false,
+): VenireMotionSpec {
+  return resolveVenireMotionSpec(
+    resolveLocalRankingMotionRole(target),
+    tier,
+    systemReducedMotion || explicitReducedMotion,
+  );
+}
+
 export const PTILO_LOCAL_RANKING_MOTION = {
-  /** Linear collection progress bar sweep (critically damped). */
+  /** Linear collection progress bar sweep (critically damped, `nsh-m3` `defaultSpatial`). */
   progressSweep: {
-    durationMs: 240,
-    mass: 1.0,
-    stiffness: 380.0,
-    damping: 39.0,
+    role: "surfaceCard" as const,
+    m3Token: resolveM3MotionToken("surfaceCard"),
+    durationMs: VENIRE_MOTION_DURATIONS.defaultEffects,
+    mass: VENIRE_CRITICAL_SPRINGS.defaultSpatial.mass,
+    stiffness: VENIRE_CRITICAL_SPRINGS.defaultSpatial.stiffness,
+    damping: VENIRE_CRITICAL_SPRINGS.defaultSpatial.damping,
     curve: "cubic-bezier(0.20, 0.00, 0.00, 1.00)",
     interruptible: true,
   },
-  /** Button / dropdown state change. */
+  /** Button / dropdown state change (critically damped, `nsh-m3` `fastSpatial`). */
   fastSpatial: {
-    durationMs: 180,
-    mass: 1.0,
-    stiffness: 620.0,
-    damping: 49.85,
+    role: "overlayPopover" as const,
+    m3Token: resolveM3MotionToken("overlayPopover"),
+    durationMs: VENIRE_MOTION_DURATIONS.fastEffects,
+    mass: VENIRE_CRITICAL_SPRINGS.fastSpatial.mass,
+    stiffness: VENIRE_CRITICAL_SPRINGS.fastSpatial.stiffness,
+    damping: VENIRE_CRITICAL_SPRINGS.fastSpatial.damping,
     curve: "cubic-bezier(0.20, 0.00, 0.00, 1.00)",
     interruptible: true,
   },
 } as const;
 
-function cubicBezier(
-  t: number,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
+export function evalRankingProgress(
+  elapsedMs: number,
+  spec?: VenireMotionSpec,
 ): number {
-  const clamped = Math.max(0, Math.min(1, t));
-  if (clamped <= 0) return 0;
-  if (clamped >= 1) return 1;
-  let lo = 0;
-  let hi = 1;
-  for (let i = 0; i < 24; i++) {
-    const u = 0.5 * (lo + hi);
-    const inv = 1 - u;
-    const x = 3 * inv * inv * u * x1 + 3 * inv * u * u * x2 + u * u * u;
-    if (x < clamped) lo = u;
-    else hi = u;
+  if (spec?.isInstant) {
+    return elapsedMs <= 0 ? 0.2 : 0.85;
   }
-  const u = 0.5 * (lo + hi);
-  const inv = 1 - u;
-  return 3 * inv * inv * u * y1 + 3 * inv * u * u * y2 + u * u * u;
-}
-
-export function evalRankingProgress(elapsedMs: number): number {
-  const p = cubicBezier(Math.max(0, Math.min(1, elapsedMs / 240)), 0.2, 0.0, 0.0, 1.0);
+  const durationMs = spec?.durationMs ?? PTILO_LOCAL_RANKING_MOTION.progressSweep.durationMs;
+  if (durationMs <= 0) return elapsedMs <= 0 ? 0.2 : 0.85;
+  const t = Math.max(0, Math.min(1, elapsedMs / durationMs));
+  const spring = spec?.spring ?? VENIRE_CRITICAL_SPRINGS.defaultSpatial;
+  const p = evaluateVenireSpringCurve(spring, t, Math.max(0.16, durationMs / 1000));
   return 0.2 + 0.65 * p;
 }

@@ -2,6 +2,7 @@
 
 import { Each, Pressable, Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip, Switch } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 import { PtiloDetailModuleOrderEditor } from "./ptilo_detail_module_order_editor";
@@ -9,19 +10,19 @@ import { PtiloImageLoadFrameSettingsCard } from "./ptilo_image_load_frame_settin
 import { PtiloUgoiraSettings } from "./ptilo_ugoira_settings";
 
 const LAYOUT_CHOICES = [
-  { id: "sideLeft", label: "左侧栏" },
-  { id: "sideRight", label: "右侧栏" },
-  { id: "floatingCenter", label: "悬浮居中" },
-  { id: "domeSheet", label: "圆顶展开" },
+  { id: "sideLeft", labelKey: "detail.layout_side_left" },
+  { id: "sideRight", labelKey: "detail.layout_side_right" },
+  { id: "floatingCenter", labelKey: "detail.layout_floating_center" },
+  { id: "domeSheet", labelKey: "detail.layout_dome_sheet" },
 ] as const;
 
 const CONTEXT_SCOPES = [
-  { id: "global", label: "全局默认" },
-  { id: "recommend", label: "推荐" },
-  { id: "timeline", label: "动态" },
-  { id: "artist", label: "画师页" },
-  { id: "search", label: "搜索" },
-  { id: "bookmarks", label: "收藏" },
+  { id: "global", labelKey: "detail.scope_global" },
+  { id: "recommend", labelKey: "ptilo.tab_recommend" },
+  { id: "timeline", labelKey: "ptilo.tab_following" },
+  { id: "artist", labelKey: "detail.scope_artist" },
+  { id: "search", labelKey: "ptilo.tab_search" },
+  { id: "bookmarks", labelKey: "ptilo.tab_library" },
 ] as const;
 
 const PLAYER_BACKENDS = [
@@ -77,10 +78,10 @@ export function PtiloDetailLiveSettingsBody(
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={() => ({ fontSize: 16, fontWeight: "800", color: theme().scheme.onSurface })}>
-            自定义详情页与工具区
+            {tr("detail.live_settings_title")}
           </Text>
           <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-            支持全局默认与按场景独立覆盖，修改即时持久化生效
+            {tr("detail.live_settings_subtitle")}
           </Text>
         </View>
         <Show when={() => Boolean(props.onClose)}>
@@ -106,7 +107,7 @@ export function PtiloDetailLiveSettingsBody(
             <Chip
               variant="filter"
               selected={scopeId() === sc.id}
-              label={sc.label}
+              label={tr(sc.labelKey)}
               onPress={() => scopeId.set(sc.id)}
             />
           )}
@@ -120,7 +121,7 @@ export function PtiloDetailLiveSettingsBody(
       >
         <View style={{ padding: 14, gap: 10 }}>
           <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-            展开方式与固定
+            {tr("detail.expand_and_pin")}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             <Each of={LAYOUT_CHOICES} key={(opt) => opt.id}>
@@ -128,7 +129,7 @@ export function PtiloDetailLiveSettingsBody(
                 <Chip
                   variant="filter"
                   selected={layoutChoice() === opt.id}
-                  label={opt.label}
+                  label={tr(opt.labelKey)}
                   onPress={() => layoutChoice.set(opt.id)}
                 />
               )}
@@ -136,7 +137,7 @@ export function PtiloDetailLiveSettingsBody(
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-              窄宽度自动切换布局
+              {tr("detail.auto_switch_narrow_layout")}
             </Text>
             <Switch
               checked={autoNarrow()}
@@ -146,7 +147,7 @@ export function PtiloDetailLiveSettingsBody(
           <Show when={() => layoutChoice() === "sideLeft" || layoutChoice() === "sideRight"}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-                固定侧栏 (Pin)
+                {tr("detail.pin_sidebar_label")}
               </Text>
               <Switch
                 checked={pinSidebar()}
@@ -166,11 +167,11 @@ export function PtiloDetailLiveSettingsBody(
       >
         <View style={{ padding: 14, gap: 10 }}>
           <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-            图片交互与标签展示
+            {tr("detail.image_interaction_and_tags")}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-              图片上滚轮横向滚动
+              {tr("detail.horizontal_wheel_on_image")}
             </Text>
             <Switch
               checked={horizontalWheel()}
@@ -179,7 +180,7 @@ export function PtiloDetailLiveSettingsBody(
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-              左右滑动切换作品
+              {tr("detail.swipe_switch_work")}
             </Text>
             <Switch
               checked={swipeSwitch()}
@@ -188,7 +189,7 @@ export function PtiloDetailLiveSettingsBody(
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-              标签默认按分类分组
+              {tr("detail.group_tags_by_default")}
             </Text>
             <Switch
               checked={groupTags()}
@@ -207,7 +208,7 @@ export function PtiloDetailLiveSettingsBody(
       >
         <View style={{ padding: 14, gap: 10 }}>
           <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-            视频播放器内核
+            {tr("detail.video_player_backend")}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             <Each of={PLAYER_BACKENDS} key={(b) => b.id}>
@@ -231,11 +232,11 @@ export function PtiloDetailLiveSettingsBody(
       >
         <View style={{ padding: 14, gap: 10 }}>
           <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-            工具区与弹幕控制
+            {tr("detail.toolbar_and_danmaku")}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-              工具区紧凑图标模式
+              {tr("detail.compact_toolbar_icons")}
             </Text>
             <Switch
               checked={compactToolbar()}
@@ -244,7 +245,7 @@ export function PtiloDetailLiveSettingsBody(
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-              显示工具区顶部拖动手柄
+              {tr("detail.show_toolbar_drag_handle")}
             </Text>
             <Switch
               checked={showDragHandle()}
@@ -253,7 +254,7 @@ export function PtiloDetailLiveSettingsBody(
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-              画布弹幕
+              {tr("detail.canvas_danmaku")}
             </Text>
             <Switch
               checked={danmakuEnabled()}
@@ -270,7 +271,7 @@ export function PtiloDetailLiveSettingsBody(
       >
         <View style={{ padding: 14, gap: 10 }}>
           <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-            详情页模块顺序
+            {tr("detail.module_order_section")}
           </Text>
           <PtiloDetailModuleOrderEditor
             order={moduleOrder()}
@@ -281,7 +282,7 @@ export function PtiloDetailLiveSettingsBody(
 
       <Show when={() => Boolean(props.onClose)}>
         <Button variant="filled" onPress={() => props.onClose?.()}>
-          完成
+          {tr("common.done")}
         </Button>
       </Show>
     </View>
