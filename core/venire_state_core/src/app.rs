@@ -24,6 +24,7 @@ pub enum VenireEvent {
     LibraryGuard(LibraryGuardEvent),
     Download(DownloadEvent),
     NovelProgress(NovelProgressEvent),
+    ReaderProgress(crate::reader_source::ReaderProgressEvent),
     ArtistWorkspace(ArtistWorkspaceEvent),
     /// Requests an opaque native surface handle via the `Parked` route.
     RequestOpaqueSurface {
@@ -68,6 +69,7 @@ pub struct VenireModel {
     pub library_guard: LibraryGuardState,
     pub downloads: DownloadQueueState,
     pub novel_progress: NovelProgressState,
+    pub reader_progress: crate::reader_source::ReaderProgress,
     pub artist_workspace: ArtistWorkspaceState,
     pub last_host_error: Option<String>,
     pub active_opaque_surface: Option<(String, u64)>,
@@ -102,6 +104,8 @@ pub struct VenireViewModel {
     #[serde(default)]
     pub novel_progress: NovelProgressView,
     #[serde(default)]
+    pub reader_progress: crate::reader_source::ReaderProgressView,
+    #[serde(default)]
     pub artist_workspace: ArtistWorkspaceView,
     pub last_host_error: Option<String>,
     pub active_opaque_surface_handle: Option<u64>,
@@ -124,6 +128,7 @@ impl VenireApp {
                 .validate(model.account_sync.active_account_id.as_deref(), ev),
             VenireEvent::Download(ev) => model.downloads.validate(ev),
             VenireEvent::NovelProgress(ev) => model.novel_progress.validate(ev),
+            VenireEvent::ReaderProgress(ev) => ev.validate(),
             VenireEvent::ArtistWorkspace(ev) => model.artist_workspace.validate(ev),
             VenireEvent::RequestOpaqueSurface { surface_key } => {
                 if surface_key.trim().is_empty() {
@@ -330,6 +335,14 @@ impl App for VenireApp {
                 }
             }
 
+            VenireEvent::ReaderProgress(ev) => {
+                if model.reader_progress.apply(ev) {
+                    model.bump_revision();
+                    render()
+                } else {
+                    Command::done()
+                }
+            }
             VenireEvent::NovelProgress(ev) => {
                 let novel_id_for_op = match &ev {
                     NovelProgressEvent::UpdateProgress { novel_id, .. }
@@ -457,6 +470,7 @@ impl App for VenireApp {
                     .view(model.account_sync.active_account_id.as_deref()),
                 downloads: model.downloads.view(),
                 novel_progress: model.novel_progress.view(),
+                reader_progress: model.reader_progress.view(),
                 artist_workspace: model.artist_workspace.view(),
                 last_host_error: model.last_host_error.clone(),
                 active_opaque_surface_handle: model

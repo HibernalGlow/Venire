@@ -10,6 +10,7 @@
 pub mod app;
 pub mod domain;
 pub mod effect;
+pub mod reader_source;
 pub mod revision;
 pub mod runtime;
 
