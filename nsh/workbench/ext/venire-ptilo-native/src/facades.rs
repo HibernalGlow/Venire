@@ -98,6 +98,80 @@ pub(crate) fn encode_booru_download_resume_params(canonical_key: &str) -> Result
     Ok(format!("{{\"canonicalKey\":{}}}", json_escape(key)))
 }
 
+/// Returns `true` when `trimmed` is a JSON object containing a top-level `"ok"` key.
+/// Scans raw UTF-8 bytes without external JSON dependencies; ASCII structural bytes
+/// (`{`, `}`, `[`, `]`, `"`, `\`, `:`) cannot appear inside multi-byte UTF-8 sequences.
+pub(crate) fn has_top_level_ok_key(trimmed: &str) -> bool {
+    let bytes = trimmed.as_bytes();
+    if bytes.first() != Some(&b'{') {
+        return false;
+    }
+    let mut i = 0usize;
+    let mut depth = 0usize;
+    let mut in_string = false;
+    let mut escape = false;
+    let mut string_start = 0usize;
+
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_string {
+            if escape {
+                escape = false;
+            } else if b == b'\\' {
+                escape = true;
+            } else if b == b'"' {
+                in_string = false;
+                if depth == 1 && &bytes[string_start..i] == b"ok" {
+                    let mut j = i + 1;
+                    while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                        j += 1;
+                    }
+                    if bytes.get(j) == Some(&b':') {
+                        return true;
+                    }
+                }
+            }
+            i += 1;
+            continue;
+        }
+
+        match b {
+            b'"' => {
+                in_string = true;
+                string_start = i + 1;
+            }
+            b'{' | b'[' => depth += 1,
+            b'}' | b']' => {
+                depth = depth.saturating_sub(1);
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Normalizes any `ptilo-engine` JSON reply into the canonical `nshm` facade envelope
+/// (`{"ok":true,"data":...}` or `{"ok":false,"error":...}`).
+///
+/// Legacy local RPCs such as `system.capabilities` return bare JSON objects without
+/// an `ok`/`data` wrapper; wrapping them here keeps all `Ptilo*Facade` contracts
+/// consistent without modifying `vendor/ptilo` or raw `PtiloBackend::dispatch_json`.
+pub(crate) fn normalize_rpc_envelope(raw: String) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "{\"ok\":false,\"error\":{\"code\":\"EMPTY_RESPONSE\",\"message\":\"ptilo-engine returned empty response\"}}".to_owned();
+    }
+    if has_top_level_ok_key(trimmed) {
+        return raw;
+    }
+    format!("{{\"ok\":true,\"data\":{trimmed}}}")
+}
+
+async fn dispatch_facade_async(method: &str, params_json: String) -> String {
+    normalize_rpc_envelope(dispatch_async(method.to_owned(), params_json).await)
+}
+
 /// Typed `nshm` facade for smart search routing (retires `search.gen.ts`).
 #[module]
 pub struct PtiloSearchFacade;
@@ -107,7 +181,7 @@ impl PtiloSearchFacade {
     /// Parses a Pixiv / Booru URL or numeric ID into a smart search route (`search.parse_smart_route`).
     pub async fn parse_smart_route(input: String) -> String {
         let params = encode_parse_smart_route_params(&input);
-        dispatch_async("search.parse_smart_route".to_owned(), params).await
+        dispatch_facade_async("search.parse_smart_route", params).await
     }
 }
 
@@ -120,7 +194,7 @@ impl PtiloArtworkFacade {
     /// Fetches and caches a Pixiv artwork image via `media.fetch_image`.
     pub async fn media_fetch_image(url: String) -> String {
         match encode_media_fetch_image_params(&url) {
-            Ok(params) => dispatch_async("media.fetch_image".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("media.fetch_image", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -128,7 +202,7 @@ impl PtiloArtworkFacade {
     /// Loads full artwork metadata and page slots via `illustration.detail`.
     pub async fn illustration_detail(illust_id: f64) -> String {
         match encode_illust_id_params(illust_id) {
-            Ok(params) => dispatch_async("illustration.detail".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("illustration.detail", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -136,7 +210,7 @@ impl PtiloArtworkFacade {
     /// Loads artwork comments via `illustration.comments`.
     pub async fn illustration_comments(illust_id: f64) -> String {
         match encode_illust_id_params(illust_id) {
-            Ok(params) => dispatch_async("illustration.comments".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("illustration.comments", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -144,7 +218,7 @@ impl PtiloArtworkFacade {
     /// Adds a bookmark for `illust_id` via `bookmark.add`.
     pub async fn bookmark_add(illust_id: f64, restrict: String) -> String {
         match encode_bookmark_add_params(illust_id, &restrict) {
-            Ok(params) => dispatch_async("bookmark.add".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("bookmark.add", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -152,7 +226,7 @@ impl PtiloArtworkFacade {
     /// Removes a bookmark for `illust_id` via `bookmark.remove`.
     pub async fn bookmark_remove(illust_id: f64) -> String {
         match encode_illust_id_params(illust_id) {
-            Ok(params) => dispatch_async("bookmark.remove".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("bookmark.remove", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -160,7 +234,7 @@ impl PtiloArtworkFacade {
     /// Toggles local Keep state for an artwork via `keep.toggle`.
     pub async fn keep_toggle(account_id: f64, source_id: String, artwork_id: f64) -> String {
         match encode_keep_toggle_params(account_id, &source_id, artwork_id) {
-            Ok(params) => dispatch_async("keep.toggle".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("keep.toggle", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -168,7 +242,7 @@ impl PtiloArtworkFacade {
     /// Follows a creator via `user.follow`.
     pub async fn user_follow(user_id: f64, restrict: String) -> String {
         match encode_user_follow_params(user_id, &restrict) {
-            Ok(params) => dispatch_async("user.follow".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("user.follow", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -176,7 +250,7 @@ impl PtiloArtworkFacade {
     /// Unfollows a creator via `user.unfollow`.
     pub async fn user_unfollow(user_id: f64) -> String {
         match encode_user_unfollow_params(user_id) {
-            Ok(params) => dispatch_async("user.unfollow".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("user.unfollow", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -190,13 +264,13 @@ pub struct PtiloDownloadFacade;
 impl PtiloDownloadFacade {
     /// Lists download queue items via `booru_download.list`.
     pub async fn booru_download_list() -> String {
-        dispatch_async("booru_download.list".to_owned(), "{}".to_owned()).await
+        dispatch_facade_async("booru_download.list", "{}".to_owned()).await
     }
 
     /// Resumes/retries a failed or paused download task via `booru_download.resume`.
     pub async fn booru_download_resume(canonical_key: String) -> String {
         match encode_booru_download_resume_params(&canonical_key) {
-            Ok(params) => dispatch_async("booru_download.resume".to_owned(), params).await,
+            Ok(params) => dispatch_facade_async("booru_download.resume", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -210,12 +284,12 @@ pub struct PtiloSystemFacade;
 impl PtiloSystemFacade {
     /// Queries supported backend methods and engine identity via `system.capabilities`.
     pub async fn system_capabilities() -> String {
-        dispatch_async("system.capabilities".to_owned(), "{}".to_owned()).await
+        dispatch_facade_async("system.capabilities", "{}".to_owned()).await
     }
 
     /// Lists tag dictionary presets via `dictionary.presets`.
     pub async fn dictionary_presets() -> String {
-        dispatch_async("dictionary.presets".to_owned(), "{}".to_owned()).await
+        dispatch_facade_async("dictionary.presets", "{}".to_owned()).await
     }
 }
 
@@ -277,26 +351,104 @@ mod tests {
     }
 
     #[test]
+    fn normalizes_bare_and_enveloped_rpc_payloads_accurately() {
+        assert!(!has_top_level_ok_key(
+            "{\"protocolVersion\":\"1.1\",\"backendEngine\":\"venire-single-rust\",\"supportedMethods\":[\"system.ping\"]}"
+        ));
+        assert!(has_top_level_ok_key("{\"ok\":true,\"data\":{}}"));
+        assert!(has_top_level_ok_key("{\"a\":1, \"ok\" : false}"));
+        assert!(!has_top_level_ok_key("{\"nested\":{\"ok\":true},\"status\":\"ok\"}"));
+        assert!(!has_top_level_ok_key("{\"escaped\":\"\\\"ok\\\":true\"}"));
+        assert!(!has_top_level_ok_key("[{\"ok\":true}]"));
+
+        let bare_caps = "{\"protocolVersion\":\"1.1\",\"backendEngine\":\"venire-single-rust\",\"supportedMethods\":[\"system.ping\"]}".to_owned();
+        let wrapped = normalize_rpc_envelope(bare_caps.clone());
+        assert_eq!(wrapped, format!("{{\"ok\":true,\"data\":{bare_caps}}}"));
+
+        let already_ok = "{\"ok\":true,\"data\":{\"count\":1,\"items\":[]}}".to_owned();
+        assert_eq!(normalize_rpc_envelope(already_ok.clone()), already_ok);
+
+        let already_err = "{\"ok\":false,\"error\":{\"code\":\"INVALID_ARGUMENT\",\"message\":\"bad\"}}".to_owned();
+        assert_eq!(normalize_rpc_envelope(already_err.clone()), already_err);
+
+        let bare_array = "[1,2,3]".to_owned();
+        assert_eq!(normalize_rpc_envelope(bare_array), "{\"ok\":true,\"data\":[1,2,3]}");
+
+        // R74: cover upstream bare media.fetch_image / media.fetch_external_image objects
+        let bare_media = "{\"url\":\"file:///tmp/sample.jpg\",\"path\":\"/tmp/sample.jpg\",\"sizeBytes\":123,\"cached\":true}".to_owned();
+        assert_eq!(
+            normalize_rpc_envelope(bare_media.clone()),
+            format!("{{\"ok\":true,\"data\":{bare_media}}}")
+        );
+
+        // R74: cover OK_ONLY payloads (e.g. mute.tag.add / mute.tag.remove) and JSON primitives
+        let ok_only = "{\"ok\":true}".to_owned();
+        assert_eq!(normalize_rpc_envelope(ok_only.clone()), ok_only);
+        assert_eq!(normalize_rpc_envelope("null".to_owned()), "{\"ok\":true,\"data\":null}");
+        assert_eq!(normalize_rpc_envelope("true".to_owned()), "{\"ok\":true,\"data\":true}");
+        assert_eq!(normalize_rpc_envelope("123".to_owned()), "{\"ok\":true,\"data\":123}");
+
+        // R74: whitespace around colon and nested array before top-level ok key
+        assert!(has_top_level_ok_key("{\"items\":[{\"x\":1}],\"ok\"\n:\ttrue}"));
+
+        let empty = normalize_rpc_envelope("   ".to_owned());
+        assert!(empty.contains("\"ok\":false") && empty.contains("EMPTY_RESPONSE"));
+    }
+
+    #[test]
     fn dispatches_live_search_capabilities_and_dictionary_presets() {
-        let route_raw = dispatch_blocking(
+        let route_raw = normalize_rpc_envelope(dispatch_blocking(
             "search.parse_smart_route",
             &encode_parse_smart_route_params("12345678"),
-        );
+        ));
         assert!(
-            route_raw.contains("\"matched\":true") && route_raw.contains("\"12345678\""),
+            route_raw.contains("\"ok\":true")
+                && route_raw.contains("\"matched\":true")
+                && route_raw.contains("\"12345678\""),
             "unexpected parse_smart_route reply: {route_raw}"
         );
 
-        let caps_raw = dispatch_blocking("system.capabilities", "{}");
+        let caps_raw = normalize_rpc_envelope(dispatch_blocking("system.capabilities", "{}"));
         assert!(
-            caps_raw.contains("venire-single-rust") && caps_raw.contains("system.ping"),
+            caps_raw.starts_with("{\"ok\":true,\"data\":{")
+                && caps_raw.contains("venire-single-rust")
+                && caps_raw.contains("\"system.ping\"")
+                && caps_raw.contains("\"system.capabilities\"")
+                && caps_raw.contains("\"booru_download.list\""),
             "unexpected system.capabilities reply: {caps_raw}"
         );
 
-        let presets_raw = dispatch_blocking("dictionary.presets", "{}");
+        let presets_raw = normalize_rpc_envelope(dispatch_blocking("dictionary.presets", "{}"));
         assert!(
             presets_raw.contains("\"ok\":true") && presets_raw.contains("\"items\""),
             "unexpected dictionary.presets reply: {presets_raw}"
         );
+    }
+
+    #[test]
+    fn normalizes_live_bare_and_enveloped_dispatch_endpoints() {
+        // Bare object upstream: system.ping
+        let ping_raw = dispatch_blocking("system.ping", "{}");
+        assert!(!has_top_level_ok_key(ping_raw.trim()));
+        let ping_env = normalize_rpc_envelope(ping_raw);
+        assert!(
+            ping_env.starts_with("{\"ok\":true,\"data\":{")
+                && ping_env.contains("venire-single-rust"),
+            "unexpected normalized system.ping: {ping_env}"
+        );
+
+        // Bare array upstream: gesture.templates
+        let templates_raw = dispatch_blocking("gesture.templates", "{}");
+        assert!(templates_raw.trim_start().starts_with('['));
+        let templates_env = normalize_rpc_envelope(templates_raw);
+        assert!(
+            templates_env.starts_with("{\"ok\":true,\"data\":["),
+            "unexpected normalized gesture.templates: {templates_env}"
+        );
+
+        // Already enveloped upstream: booru_download.list
+        let dl_raw = dispatch_blocking("booru_download.list", "{}");
+        assert!(has_top_level_ok_key(dl_raw.trim()));
+        assert_eq!(normalize_rpc_envelope(dl_raw.clone()), dl_raw);
     }
 }

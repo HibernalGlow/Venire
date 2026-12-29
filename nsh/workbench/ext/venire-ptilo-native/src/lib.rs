@@ -10,6 +10,8 @@ use std::sync::{OnceLock, RwLock};
 
 use nsh_core::prelude::*;
 
+mod facades;
+
 type DispatchJsonFn = unsafe extern "C" fn(*const c_char, *const c_char) -> *mut c_char;
 type FreeStringFn = unsafe extern "C" fn(*mut c_char);
 
@@ -168,6 +170,10 @@ fn apply_android_freya_env_if_unset(
 #[native_module("venire-ptilo-native")]
 fn native(registry: &mut Registry) {
     registry.module::<PtiloBackend>();
+    registry.module::<facades::PtiloSearchFacade>();
+    registry.module::<facades::PtiloArtworkFacade>();
+    registry.module::<facades::PtiloDownloadFacade>();
+    registry.module::<facades::PtiloSystemFacade>();
 }
 
 /// Bridge to Venire's original `ptilo-engine` Rust backend (`libptilo_uniffi.dylib`).
@@ -237,20 +243,7 @@ impl PtiloBackend {
 
     /// Asynchronously dispatches a JSON-RPC method to `ptilo-engine` on a blocking worker thread.
     pub async fn dispatch_json(method: String, params_json: String) -> String {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            match blocking(move || dispatch_blocking(&method, &params_json)).await {
-                Ok(out) => out,
-                Err(err) => format!(
-                    "{{\"ok\":false,\"error\":{{\"code\":\"BLOCKING_JOIN_ERROR\",\"message\":{}}}}}",
-                    json_escape(&err.to_string())
-                ),
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            dispatch_blocking(&method, &params_json)
-        }
+        dispatch_async(method, params_json).await
     }
 
     /// Synchronously dispatches a JSON-RPC method to `ptilo-engine` (prefer `dispatch_json` for I/O).
@@ -399,7 +392,24 @@ fn last_dlerror() -> String {
     }
 }
 
-fn dispatch_blocking(method: &str, params_json: &str) -> String {
+pub(crate) async fn dispatch_async(method: String, params_json: String) -> String {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        match blocking(move || dispatch_blocking(&method, &params_json)).await {
+            Ok(out) => out,
+            Err(err) => format!(
+                "{{\"ok\":false,\"error\":{{\"code\":\"BLOCKING_JOIN_ERROR\",\"message\":{}}}}}",
+                json_escape(&err.to_string())
+            ),
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        dispatch_blocking(&method, &params_json)
+    }
+}
+
+pub(crate) fn dispatch_blocking(method: &str, params_json: &str) -> String {
     let lib = match load_backend() {
         Ok(lib) => lib,
         Err(err) => {
@@ -435,7 +445,7 @@ fn dispatch_blocking(method: &str, params_json: &str) -> String {
     output
 }
 
-fn json_escape(input: &str) -> String {
+pub(crate) fn json_escape(input: &str) -> String {
     let mut out = String::with_capacity(input.len() + 2);
     out.push('"');
     for ch in input.chars() {
