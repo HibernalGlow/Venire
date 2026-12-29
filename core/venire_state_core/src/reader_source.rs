@@ -6,18 +6,74 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+fn published(raw: &str, expected_size: Option<u64>) -> Option<PathBuf> {
+    let path = PathBuf::from(raw.strip_prefix("file://").unwrap_or(raw));
+    if !path.is_absolute() || raw.ends_with(".part") {
+        return None;
+    }
+    let meta = path.metadata().ok()?;
+    (meta.is_file() && meta.len() > 0 && expected_size.is_none_or(|n| n == meta.len()))
+        .then_some(path)
+}
+
+fn downloaded_original(
+    src: &str,
+    source: &str,
+    dispatch: &mut impl FnMut(String, String) -> String,
+) -> Option<PathBuf> {
+    let pixiv = source.is_empty() || source == "pixiv";
+    let (method, args) = if pixiv {
+        let path = src.split(['?', '#']).next()?;
+        if !path.contains("/img-original/") {
+            return None;
+        }
+        let (id, suffix) = path.rsplit('/').next()?.split_once("_p")?;
+        let page = suffix.split_once('.')?.0.parse::<u32>().ok()?;
+        let work = id.parse::<u64>().ok()?;
+        (
+            "download.find_shared_asset",
+            json!({
+                "source":"pixiv", "workId":work.to_string(), "slot":format!("p{page}")
+            }),
+        )
+    } else {
+        (
+            "booru_download.list",
+            json!({"sourceId":source,"state":"COMPLETED"}),
+        )
+    };
+    let raw = dispatch(method.into(), args.to_string());
+    let reply: Value = serde_json::from_str(&raw).ok()?;
+    if reply["ok"] == false {
+        return None;
+    }
+    let data = reply.get("data").unwrap_or(&reply);
+    if pixiv {
+        let asset = &data["asset"];
+        if asset["sourceUrl"].as_str()? != src {
+            return None;
+        }
+        published(asset["path"].as_str()?, asset["sizeBytes"].as_u64())
+    } else {
+        data["items"].as_array()?.iter().find_map(|row| {
+            if row["state"] != "COMPLETED" || row["sourceId"] != source || row["mediaUrl"] != src {
+                return None;
+            }
+            published(
+                row["destFilePath"].as_str()?,
+                row["totalBytes"].as_u64().filter(|n| *n > 0),
+            )
+        })
+    }
+}
+
 pub fn resolve_image(
     src: &str,
     source_id: &str,
-    dispatch: impl FnOnce(String, String) -> String,
+    mut dispatch: impl FnMut(String, String) -> String,
 ) -> Result<PathBuf, String> {
     fn local(raw: &str) -> Result<PathBuf, String> {
-        let path = PathBuf::from(raw.strip_prefix("file://").unwrap_or(raw));
-        if path.is_absolute() && path.is_file() {
-            Ok(path)
-        } else {
-            Err("Reader image file unavailable".into())
-        }
+        published(raw, None).ok_or_else(|| "Reader image file unavailable".into())
     }
     if src.starts_with("file://") || std::path::Path::new(src).is_absolute() {
         return local(src);
@@ -26,6 +82,9 @@ pub fn resolve_image(
         return Err("Unsupported Reader image source".into());
     }
     let source = source_id.trim().to_ascii_lowercase();
+    if let Some(file) = downloaded_original(src, &source, &mut dispatch) {
+        return Ok(file);
+    }
     let (method, args) = if source.is_empty() || source == "pixiv" {
         ("media.fetch_image", json!({"url":src}))
     } else {
@@ -50,6 +109,8 @@ pub enum ReaderProgressEvent {
         key: String,
         requested: Option<u32>,
         count: Option<u32>,
+        #[serde(default)]
+        restored: Option<String>,
     },
     Page {
         key: String,
@@ -106,8 +167,17 @@ impl ReaderProgress {
                 key,
                 requested,
                 count,
+                restored,
             } => {
                 self.active.clone_from(&key);
+                if let Some(raw) = restored
+                    && let Ok(mut saved) = serde_json::from_str::<ReaderProgressView>(&raw)
+                    && saved.key == key
+                {
+                    saved.bookmarks.sort_unstable();
+                    saved.bookmarks.dedup();
+                    self.books.insert(key.clone(), saved);
+                }
                 let book = self
                     .books
                     .entry(key.clone())
