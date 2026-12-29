@@ -1,6 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ui/x_compose_sheet.dart
-import { Each, Input, Scroll, signal, Text, View, type VNode } from "nsh";
-import { Badge, Button, Card, Chip } from "nsh-m3";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
+import { Badge, Button, Card, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 
 export type XConversationControl = "all" | "Community" | "ByInvitation";
@@ -45,7 +45,7 @@ const REPLY_CONTROL_OPTIONS: readonly {
  */
 export function Tree__XComposeSheetState_build(
   props: XComposeSheetProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
 
@@ -191,20 +191,15 @@ export function Tree__XComposeSheetState_build(
           </Card>
         ) : null}
 
-        <Input
+        <TextField
           testID="x_compose_text_field"
+          variant="outlined"
+          multiline
           value={text()}
           placeholder="有什么新鲜事？"
           accessibilityLabel="输入帖子正文"
-          onChange={handleTextChange}
-          style={{
-            minHeight: 112,
-            borderRadius: 12,
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            backgroundColor: scheme().surfaceContainerLow,
-            color: scheme().onSurface,
-          }}
+          onChange={(e) => handleTextChange(e.value)}
+          style={{ minHeight: 112 }}
         />
 
         <View
@@ -225,59 +220,50 @@ export function Tree__XComposeSheetState_build(
             onPress={handleTogglePoll}
           />
 
-          <Each items={REPLY_CONTROL_OPTIONS} key={(opt) => opt.value}>
-            {(opt) => (
-              <Chip
-                testID={`x_compose_control_${opt.value}`}
-                variant="filter"
-                label={opt.label}
-                selected={control() === opt.value}
-                accessibilityLabel={`设置回复权限：${opt.label}`}
-                onPress={() => handleControlChange(opt.value)}
-              />
-            )}
-          </Each>
+          {REPLY_CONTROL_OPTIONS.map((opt) => (
+            <Chip
+              testID={`x_compose_control_${opt.value}`}
+              variant="filter"
+              label={opt.label}
+              selected={control() === opt.value}
+              accessibilityLabel={`设置回复权限：${opt.label}`}
+              onPress={() => handleControlChange(opt.value)}
+            />
+          ))}
         </View>
 
         {pollEnabled() ? (
           <View style={{ rowGap: 8 }}>
-            <Each items={choices()} key={(_, idx) => `poll-choice-${idx}`}>
-              {(choice, idx) => (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    columnGap: 8,
-                  }}
-                >
-                  <Input
-                    testID={`x_compose_poll_choice_${idx}`}
-                    value={choice}
-                    placeholder={`选项 ${idx + 1}`}
-                    accessibilityLabel={`投票选项 ${idx + 1}`}
-                    onChange={(v) => handleChoiceChange(idx, v)}
-                    style={{
-                      flex: 1,
-                      borderRadius: 10,
-                      paddingHorizontal: 10,
-                      paddingVertical: 8,
-                      backgroundColor: scheme().surfaceContainerLow,
-                      color: scheme().onSurface,
-                    }}
+            {choices().map((choice, idx) => (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  columnGap: 8,
+                }}
+              >
+                <TextField
+                  testID={`x_compose_poll_choice_${idx}`}
+                  variant="outlined"
+                  size="compact"
+                  value={choice}
+                  placeholder={`选项 ${idx + 1}`}
+                  accessibilityLabel={`投票选项 ${idx + 1}`}
+                  onChange={(e) => handleChoiceChange(idx, e.value)}
+                  style={{ flex: 1 }}
+                />
+                {choices().length > 2 ? (
+                  <Button
+                    testID={`x_compose_poll_remove_${idx}`}
+                    variant="text"
+                    size="extraSmall"
+                    label="移除"
+                    accessibilityLabel={`移除选项 ${idx + 1}`}
+                    onPress={() => handleRemoveChoice(idx)}
                   />
-                  {choices().length > 2 ? (
-                    <Button
-                      testID={`x_compose_poll_remove_${idx}`}
-                      variant="text"
-                      size="extraSmall"
-                      label="移除"
-                      accessibilityLabel={`移除选项 ${idx + 1}`}
-                      onPress={() => handleRemoveChoice(idx)}
-                    />
-                  ) : null}
-                </View>
-              )}
-            </Each>
+                ) : null}
+              </View>
+            ))}
 
             {choices().length < 4 ? (
               <View style={{ alignItems: "flex-start" }}>
@@ -303,7 +289,7 @@ export function Tree__XComposeSheetState_build(
             accessibilityLabel={`发送失败：${props.errorCode}`}
             style={{ padding: 10 }}
           >
-            <Text style={{ fontSize: 12.5, color: scheme().onErrorContainer }}>
+            <Text style={{ fontSize: 12.5, color: scheme().error }}>
               {`发送失败：${props.errorCode}`}
             </Text>
           </Card>
@@ -318,6 +304,6 @@ export function Tree__XComposeSheetState_build(
  */
 export function Tree_XComposeSheet_show(
   props: XComposeSheetProps = {},
-): VNode {
+): JSX.Element {
   return <Tree__XComposeSheetState_build {...props} />;
 }

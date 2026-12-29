@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/x/ui/x_post_detail_view.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
-import { Each, If, ScrollView, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { Avatar, Button, Card, Chip, Divider, LinearProgressIndicator } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 import type { XPollChoice } from "./x_post_card";
@@ -77,21 +77,19 @@ export function Tree__XPostDetailViewState__buildPollBox(props: {
   return (
     <Card variant="outlined" radius={12} containerColor="surfaceContainer">
       <View class="p-[12px] gap-[6px]">
-        <Each items={() => props.choices} key={(c, i) => `${i}-${c.label}`}>
-          {(choice, idx) => (
-            <View class="gap-[4px]">
-              <View class="flex-row justify-between">
-                <Text class="text-[12px]" style={{ color: theme().colors.onSurface }}>
-                  {choice().label}
-                </Text>
-                <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                  {`${choice().percent}%`}
-                </Text>
-              </View>
-              <LinearProgressIndicator progress={Math.max(0, Math.min(1, choice().percent / 100))} />
+        {props.choices.map((choice) => (
+          <View class="gap-[4px]">
+            <View class="flex-row justify-between">
+              <Text class="text-[12px]" style={{ color: theme().colors.onSurface }}>
+                {choice.label}
+              </Text>
+              <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                {`${choice.percent}%`}
+              </Text>
             </View>
-          )}
-        </Each>
+            <LinearProgressIndicator value={Math.max(0, Math.min(1, choice.percent / 100))} />
+          </View>
+        ))}
       </View>
     </Card>
   );
@@ -109,11 +107,11 @@ export function Tree__XPostDetailViewState__buildArticleCard(props: {
         <Text class="text-[15px] font-semibold" style={{ color: theme().colors.onSurface }}>
           {props.title}
         </Text>
-        <If when={() => Boolean(props.body)}>
+        {props.body ? (
           <Text class="text-[13px]" style={{ color: theme().colors.onSurfaceVariant }}>
             {props.body}
           </Text>
-        </If>
+        ) : null}
       </View>
     </Card>
   );
@@ -149,33 +147,31 @@ export function Tree__XPostDetailViewState_build(props: XPostDetailViewProps) {
         <Button variant="text" label="刷新" onPress={() => props.onRefresh?.()} />
       </View>
       <Divider />
-      <ScrollView class="flex-1">
+      <Scroll class="flex-1">
         <View class="p-[16px] gap-[12px]">
-          <If when={() => Boolean(props.errorCode)}>
+          {props.errorCode ? (
             <Text class="text-[12px]" style={{ color: theme().colors.error }}>
               {`加载失败：${props.errorCode}`}
             </Text>
-          </If>
-          <If when={() => Boolean(props.focalPost)}>
-            <Tree__XPostDetailViewState__buildFocalCard
-              post={props.focalPost ?? { id: "", authorName: "", authorHandle: "", text: "" }}
-            />
-          </If>
-          <If when={() => Boolean(props.articleTitle)}>
+          ) : null}
+          {props.focalPost ? (
+            <Tree__XPostDetailViewState__buildFocalCard post={props.focalPost} />
+          ) : null}
+          {props.articleTitle ? (
             <Tree__XPostDetailViewState__buildArticleCard
-              title={props.articleTitle ?? ""}
+              title={props.articleTitle}
               body={props.articleBody}
             />
-          </If>
-          <If when={() => Boolean(props.spaceTitle)}>
-            <Tree__XPostDetailViewState__buildSpaceCard title={props.spaceTitle ?? ""} />
-          </If>
-          <If when={() => Boolean(props.pollChoices && props.pollChoices.length > 0)}>
+          ) : null}
+          {props.spaceTitle ? (
+            <Tree__XPostDetailViewState__buildSpaceCard title={props.spaceTitle} />
+          ) : null}
+          {props.pollChoices && props.pollChoices.length > 0 ? (
             <Tree__XPostDetailViewState__buildPollBox
-              choices={props.pollChoices ?? []}
+              choices={props.pollChoices}
               onVote={props.onVote}
             />
-          </If>
+          ) : null}
           <View class="flex-row items-center gap-[8px]">
             <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
               回复排序
@@ -196,14 +192,14 @@ export function Tree__XPostDetailViewState_build(props: XPostDetailViewProps) {
               onPress={() => props.onReplySortChange?.("likes")}
             />
           </View>
-          <Each items={() => replies} key={(r) => r.id}>
-            {(reply) => <Tree__XPostDetailViewState__buildCompactPost post={reply()} />}
-          </Each>
-          <If when={() => Boolean(props.onLoadMoreReplies)}>
+          {replies.map((reply) => (
+            <Tree__XPostDetailViewState__buildCompactPost post={reply} />
+          ))}
+          {props.onLoadMoreReplies ? (
             <Button variant="text" label="加载更多回复" onPress={() => props.onLoadMoreReplies?.()} />
-          </If>
+          ) : null}
         </View>
-      </ScrollView>
+      </Scroll>
     </View>
   );
 }

@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_flare_home.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -29,8 +29,8 @@ import {
 } from "./presenter/x_recommend_history_store";
 
 export interface XBubbleStageWrapperProps {
-  readonly body?: VNode;
-  readonly bubbleStage?: VNode;
+  readonly body?: JSX.Element;
+  readonly bubbleStage?: JSX.Element;
   readonly bubbleFocused?: boolean;
 }
 
@@ -148,7 +148,7 @@ export interface XUserProfileOpenProps {
  */
 export function Tree__PtiloXFlareHome__wrapWithBubbleStage(
   props: XBubbleStageWrapperProps = {},
-): VNode {
+): JSX.Element {
   if (!props.bubbleStage) {
     return <View style={{ flex: 1, width: "100%" }}>{props.body ?? null}</View>;
   }
@@ -164,7 +164,7 @@ export function Tree__PtiloXFlareHome__wrapWithBubbleStage(
  */
 export function Tree__PtiloXFlareHome__openCompose(
   props: XComposeSheetProps = {},
-): VNode {
+): JSX.Element {
   return <Tree__XComposeSheetState_build {...props} />;
 }
 
@@ -173,7 +173,7 @@ export function Tree__PtiloXFlareHome__openCompose(
  */
 export function Tree__PtiloXFlareHome__openPostDetail(
   props: XPostDetailOpenProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const resolvedPostId = (props.postId ?? props.post?.id ?? "").trim();
@@ -332,7 +332,7 @@ export function Tree__PtiloXFlareHome__openPostDetail(
  */
 export function Tree__PtiloXFlareHome__openArticleReader(
   props: XArticleReaderSheetProps = {},
-): VNode {
+): JSX.Element {
   return <Tree__XArticleReaderSheetState_build {...props} />;
 }
 
@@ -341,7 +341,7 @@ export function Tree__PtiloXFlareHome__openArticleReader(
  */
 export function Tree__PtiloXFlareHome__openUserProfile(
   props: XUserProfileOpenProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const handle = (props.handle ?? "").trim().replace(/^@+/, "");
@@ -455,18 +455,16 @@ export function Tree__PtiloXFlareHome__openUserProfile(
 
       {props.onOpenPost && profilePosts.length > 0 ? (
         <View testID="x_user_profile_post_actions" style={{ rowGap: 6 }}>
-          <Each items={profilePosts} key={(p) => p.id}>
-            {(post) => (
-              <Button
-                testID={`x_user_profile_open_post_${post.id}`}
-                variant="text"
-                size="extraSmall"
-                label={`查看帖子 #${post.id}`}
-                accessibilityLabel={`打开帖子 ${post.id}`}
-                onPress={() => props.onOpenPost?.(post)}
-              />
-            )}
-          </Each>
+          {profilePosts.map((post) => (
+            <Button
+              testID={`x_user_profile_open_post_${post.id}`}
+              variant="text"
+              size="extraSmall"
+              label={`查看帖子 #${post.id}`}
+              accessibilityLabel={`打开帖子 ${post.id}`}
+              onPress={() => props.onOpenPost?.(post)}
+            />
+          ))}
         </View>
       ) : null}
     </Card>
@@ -478,7 +476,7 @@ export function Tree__PtiloXFlareHome__openUserProfile(
  */
 export function Tree__PtiloXFlareHome__openPinnableTabsSheet(
   props: XPinnableTabsSheetProps = {},
-): VNode {
+): JSX.Element {
   return <Tree_XPinnableTabsSheet_build {...props} />;
 }
 
@@ -487,7 +485,7 @@ export function Tree__PtiloXFlareHome__openPinnableTabsSheet(
  */
 export function Tree__PtiloXFlareHome__openRecommendHistorySheet(
   props: XRecommendHistorySheetProps = {},
-): VNode {
+): JSX.Element {
   return <Tree__XRecommendHistorySheetState_build {...props} />;
 }
 
@@ -496,7 +494,7 @@ export function Tree__PtiloXFlareHome__openRecommendHistorySheet(
  */
 export function Tree__PtiloXFlareHome__openDiscoverSheet(
   props: XDiscoverPanelProps = {},
-): VNode {
+): JSX.Element {
   return <Tree_XDiscoverPanel_build {...props} />;
 }
 
@@ -505,7 +503,7 @@ export function Tree__PtiloXFlareHome__openDiscoverSheet(
  */
 export function Tree__PtiloXFlareHome__buildUnifiedTopBar(
   props: XUnifiedTopBarProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const tabs = props.tabs ?? [];
@@ -602,18 +600,16 @@ export function Tree__PtiloXFlareHome__buildUnifiedTopBar(
       {showTabs ? (
         <Scroll horizontal style={{ width: "100%" }}>
           <View style={{ flexDirection: "row", columnGap: 6 }}>
-            <Each items={tabs} key={(t) => t.id}>
-              {(tab) => (
-                <Chip
-                  testID={`x_home_subtab_${tab.id}`}
-                  variant="filter"
-                  label={tab.title}
-                  selected={props.selectedTabId === tab.id}
-                  accessibilityLabel={`切换到 ${tab.title}`}
-                  onPress={() => props.onSelectTab?.(tab.id)}
-                />
-              )}
-            </Each>
+            {tabs.map((tab) => (
+              <Chip
+                testID={`x_home_subtab_${tab.id}`}
+                variant="filter"
+                label={tab.title}
+                selected={props.selectedTabId === tab.id}
+                accessibilityLabel={`切换到 ${tab.title}`}
+                onPress={() => props.onSelectTab?.(tab.id)}
+              />
+            ))}
           </View>
         </Scroll>
       ) : null}
@@ -626,7 +622,7 @@ export function Tree__PtiloXFlareHome__buildUnifiedTopBar(
  */
 export function Tree__PtiloXFlareHome__buildMobileSectionSwitch(
   props: XMobileSectionSwitchProps = {},
-): VNode {
+): JSX.Element {
   const active = props.activeSection ?? "home";
   const notifUnread = props.notificationsUnread ?? 0;
   const dmUnread = props.dmUnread ?? 0;
@@ -651,18 +647,16 @@ export function Tree__PtiloXFlareHome__buildMobileSectionSwitch(
           paddingBottom: 8,
         }}
       >
-        <Each items={options} key={(o) => o.id}>
-          {(opt) => (
-            <Chip
-              testID={`x_mobile_section_${opt.id}`}
-              variant="filter"
-              label={opt.label}
-              selected={active === opt.id}
-              accessibilityLabel={`切换到${opt.label}`}
-              onPress={() => props.onSelectSection?.(opt.id)}
-            />
-          )}
-        </Each>
+        {options.map((opt) => (
+          <Chip
+            testID={`x_mobile_section_${opt.id}`}
+            variant="filter"
+            label={opt.label}
+            selected={active === opt.id}
+            accessibilityLabel={`切换到${opt.label}`}
+            onPress={() => props.onSelectSection?.(opt.id)}
+          />
+        ))}
       </View>
     </Scroll>
   );
@@ -678,7 +672,7 @@ export function Tree__PtiloXFlareHome__buildTimelineMediaTile(
     readonly postId?: string;
     readonly onPress?: () => void;
   } = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const kind = (props.media?.kind ?? "photo").toLowerCase();
@@ -729,20 +723,18 @@ export function Tree__PtiloXFlareHome__buildTimelineMedia(
     readonly mediaEntries?: readonly XTimelineMediaEntry[];
     readonly onPressTile?: (index: number) => void;
   } = {},
-): VNode {
+): JSX.Element {
   const entries = props.mediaEntries ?? [];
   return (
     <View style={{ width: "100%", rowGap: 8 }}>
-      <Each items={entries} key={(entry, idx) => `${props.postId ?? "p"}-${entry.previewUrl ?? entry.playbackUrl ?? idx}`}>
-        {(entry, idx) => (
-          <Tree__PtiloXFlareHome__buildTimelineMediaTile
-            media={entry}
-            index={idx}
-            postId={props.postId}
-            onPress={() => props.onPressTile?.(idx)}
-          />
-        )}
-      </Each>
+      {entries.map((entry, idx) => (
+        <Tree__PtiloXFlareHome__buildTimelineMediaTile
+          media={entry}
+          index={idx}
+          postId={props.postId}
+          onPress={() => props.onPressTile?.(idx)}
+        />
+      ))}
     </View>
   );
 }
@@ -752,7 +744,7 @@ export function Tree__PtiloXFlareHome__buildTimelineMedia(
  */
 export function Tree__PtiloXFlareHome__buildExtendedTimelineTab(
   props: XExtendedTimelineTabProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const items = props.items ?? [];
@@ -795,21 +787,19 @@ export function Tree__PtiloXFlareHome__buildExtendedTimelineTab(
   return (
     <Scroll style={{ flex: 1, width: "100%", backgroundColor: scheme().surface }}>
       <View style={{ padding: 14, rowGap: 10, paddingBottom: 28 }}>
-        <Each items={items} key={(item) => item.id}>
-          {(item) => (
-            <Tree__PtiloXFeedViews__buildFlarePostCard
-              post={item}
-              sourcePrefix="x_extended"
-              onOpenPost={props.onOpenPost}
-              onOpenAuthor={props.onOpenAuthor}
-              onToggleLike={props.onToggleLike}
-              onToggleRetweet={props.onToggleRetweet}
-              onToggleBookmark={props.onToggleBookmark}
-              onReply={props.onReply}
-              onQuote={props.onQuote}
-            />
-          )}
-        </Each>
+        {items.map((item) => (
+          <Tree__PtiloXFeedViews__buildFlarePostCard
+            post={item}
+            sourcePrefix="x_extended"
+            onOpenPost={props.onOpenPost}
+            onOpenAuthor={props.onOpenAuthor}
+            onToggleLike={props.onToggleLike}
+            onToggleRetweet={props.onToggleRetweet}
+            onToggleBookmark={props.onToggleBookmark}
+            onReply={props.onReply}
+            onQuote={props.onQuote}
+          />
+        ))}
         {props.hasMore ? (
           <Button
             variant="outlined"
@@ -830,7 +820,7 @@ export function Tree__PtiloXFlareHome__buildExtendedTimelineTab(
  */
 export function Tree__PtiloXFlareHome__buildFlareHomeSection(
   props: XFlareHomeSectionProps = {},
-): VNode {
+): JSX.Element {
   const kind = props.activeTabKind ?? "forYou";
   if (kind === "forYou") {
     return <Tree__PtiloXFeedViews__buildTimelineTab {...props} feedName="home" />;

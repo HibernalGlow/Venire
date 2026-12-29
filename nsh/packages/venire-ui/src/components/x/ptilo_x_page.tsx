@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -40,11 +40,11 @@ export interface PtiloXPageProps {
   readonly available?: boolean;
   readonly notificationsUnread?: number;
   readonly dmUnread?: number;
-  readonly topBarSlot?: VNode;
-  readonly sidebarSlot?: VNode;
-  readonly mobileSwitchSlot?: VNode;
-  readonly bodySlot?: VNode;
-  readonly detailSlot?: VNode;
+  readonly topBarSlot?: JSX.Element;
+  readonly sidebarSlot?: JSX.Element;
+  readonly mobileSwitchSlot?: JSX.Element;
+  readonly bodySlot?: JSX.Element;
+  readonly detailSlot?: JSX.Element;
   readonly onSelectSection?: (section: PtiloXSectionId) => void;
   readonly onRefresh?: () => void;
   readonly onRetry?: () => void;
@@ -91,7 +91,7 @@ function sectionDisplayTitle(section: PtiloXSectionId): string {
  */
 export function Tree__PtiloXPageState_build(
   props: PtiloXPageProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const localSection = signal<PtiloXSectionId>(props.activeSection ?? "home");
@@ -248,24 +248,22 @@ export function Tree__PtiloXPageState_build(
                   testID="x_mobile_section_switch"
                   style={{ flexDirection: "row", columnGap: 6, paddingBottom: 2 }}
                 >
-                  <Each items={navItems} key={(item) => item.id}>
-                    {(item) => {
-                      const label =
-                        item.unreadCount && item.unreadCount > 0
-                          ? `${item.label} (${item.unreadCount})`
-                          : item.label;
-                      return (
-                        <Chip
-                          testID={`x_section_chip_${item.id}`}
-                          variant="filter"
-                          label={label}
-                          selected={activeSection() === item.id}
-                          accessibilityLabel={`切换到${label}`}
-                          onPress={() => selectSection(item.id)}
-                        />
-                      );
-                    }}
-                  </Each>
+                  {navItems.map((item) => {
+                    const label =
+                      item.unreadCount && item.unreadCount > 0
+                        ? `${item.label} (${item.unreadCount})`
+                        : item.label;
+                    return (
+                      <Chip
+                        testID={`x_section_chip_${item.id}`}
+                        variant="filter"
+                        label={label}
+                        selected={activeSection() === item.id}
+                        accessibilityLabel={`切换到${label}`}
+                        onPress={() => selectSection(item.id)}
+                      />
+                    );
+                  })}
                 </View>
               </Scroll>
             )
@@ -306,7 +304,7 @@ export function Tree__PtiloXPageState_build(
               style={{
                 flex: 1,
                 fontSize: 12.5,
-                color: props.errorCode ? scheme().onErrorContainer : scheme().onPrimaryContainer,
+                color: props.errorCode ? scheme().error : scheme().onPrimaryContainer,
               }}
             >
               {props.errorCode ? `错误代码：${props.errorCode}` : props.notice ?? ""}
@@ -383,10 +381,10 @@ export function Tree__PtiloXPageState_build(
                   rowGap: 10,
                 }}
               >
-                <Text style={{ fontSize: 15, fontWeight: "700", color: scheme().onErrorContainer }}>
+                <Text style={{ fontSize: 15, fontWeight: "700", color: scheme().error }}>
                   {`${currentTitle()}加载失败`}
                 </Text>
-                <Text style={{ fontSize: 12.5, color: scheme().onErrorContainer, textAlign: "center" }}>
+                <Text style={{ fontSize: 12.5, color: scheme().error, textAlign: "center" }}>
                   {props.errorMessage || `错误代码：${props.errorCode}`}
                 </Text>
                 <Button
@@ -474,24 +472,22 @@ export function Tree__PtiloXPageState_build(
               backgroundColor: scheme().surfaceContainerLow,
             }}
           >
-            <Each items={navItems} key={(item) => item.id}>
-              {(item) => {
-                const label =
-                  item.unreadCount && item.unreadCount > 0
-                    ? `${item.label} (${item.unreadCount})`
-                    : item.label;
-                return (
-                  <Button
-                    testID={`x_sidebar_nav_${item.id}`}
-                    variant={activeSection() === item.id ? "tonal" : "text"}
-                    size="small"
-                    label={label}
-                    accessibilityLabel={`导航至${label}`}
-                    onPress={() => selectSection(item.id)}
-                  />
-                );
-              }}
-            </Each>
+            {navItems.map((item) => {
+              const label =
+                item.unreadCount && item.unreadCount > 0
+                  ? `${item.label} (${item.unreadCount})`
+                  : item.label;
+              return (
+                <Button
+                  testID={`x_sidebar_nav_${item.id}`}
+                  variant={activeSection() === item.id ? "tonal" : "text"}
+                  size="small"
+                  label={label}
+                  accessibilityLabel={`导航至${label}`}
+                  onPress={() => selectSection(item.id)}
+                />
+              );
+            })}
           </View>
         )
       ) : null}

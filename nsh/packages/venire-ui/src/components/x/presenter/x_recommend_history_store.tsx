@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/presenter/x_recommend_history_store.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 
@@ -57,7 +57,7 @@ function formatBatchTimestamp(ms: number): string {
  */
 export function Tree__XRecommendHistorySheetState__buildBatchCard(
   props: XRecommendHistoryBatchCardProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const batch = props.batch;
@@ -177,7 +177,7 @@ export function Tree__XRecommendHistorySheetState__buildBatchCard(
  */
 export function Tree__XRecommendHistorySheetState__buildBatchPosts(
   props: XRecommendHistoryBatchPostsProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const items = props.batch?.items ?? [];
@@ -201,40 +201,38 @@ export function Tree__XRecommendHistorySheetState__buildBatchPosts(
   return (
     <Scroll style={{ flex: 1, width: "100%" }}>
       <View style={{ rowGap: 8, paddingBottom: 16 }}>
-        <Each items={items} key={(post, idx) => post.id ?? `${post.authorHandle ?? "p"}-${idx}`}>
-          {(post, idx) => {
-            const author = (post.authorName ?? post.authorHandle ?? "未知作者").trim();
-            const handle = (post.authorHandle ?? "").trim();
-            const title = handle ? `${author} · @${handle}` : author;
-            const text = (post.text ?? "").trim();
-            return (
-              <Card
-                testID={`x_history_post_${post.id ?? idx}`}
-                variant="outlined"
-                shape="large"
-                containerColor="surfaceContainerLow"
-                accessibilityLabel={title}
-                style={{ padding: 12, rowGap: 4 }}
+        {items.map((post, idx) => {
+          const author = (post.authorName ?? post.authorHandle ?? "未知作者").trim();
+          const handle = (post.authorHandle ?? "").trim();
+          const title = handle ? `${author} · @${handle}` : author;
+          const text = (post.text ?? "").trim();
+          return (
+            <Card
+              testID={`x_history_post_${post.id ?? idx}`}
+              variant="outlined"
+              shape="large"
+              containerColor="surfaceContainerLow"
+              accessibilityLabel={title}
+              style={{ padding: 12, rowGap: 4 }}
+            >
+              <View
+                role="button"
+                accessibilityLabel={`打开帖子 ${title}`}
+                onPress={() => props.onOpenPost?.(post)}
+                style={{ rowGap: 4 }}
               >
-                <View
-                  role="button"
-                  accessibilityLabel={`打开帖子 ${title}`}
-                  onPress={() => props.onOpenPost?.(post)}
-                  style={{ rowGap: 4 }}
-                >
-                  <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSurface }}>
-                    {title}
+                <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSurface }}>
+                  {title}
+                </Text>
+                {text ? (
+                  <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
+                    {text.length > 180 ? `${text.slice(0, 179)}…` : text}
                   </Text>
-                  {text ? (
-                    <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
-                      {text.length > 180 ? `${text.slice(0, 179)}…` : text}
-                    </Text>
-                  ) : null}
-                </View>
-              </Card>
-            );
-          }}
-        </Each>
+                ) : null}
+              </View>
+            </Card>
+          );
+        })}
       </View>
     </Scroll>
   );
@@ -245,7 +243,7 @@ export function Tree__XRecommendHistorySheetState__buildBatchPosts(
  */
 export function Tree__XRecommendHistorySheetState_build(
   props: XRecommendHistorySheetProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const localFilter = signal<"all" | "for_you" | "following">(props.filterTabId ?? "all");
@@ -338,18 +336,16 @@ export function Tree__XRecommendHistorySheetState_build(
 
       {!selected ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each items={filters} key={(f) => f.id}>
-            {(f) => (
-              <Chip
-                variant="filter"
-                testID={`x_history_filter_${f.id}`}
-                label={f.label}
-                selected={filter === f.id}
-                accessibilityLabel={`筛选${f.label}批次`}
-                onPress={() => setFilter(f.id)}
-              />
-            )}
-          </Each>
+          {filters.map((f) => (
+            <Chip
+              variant="filter"
+              testID={`x_history_filter_${f.id}`}
+              label={f.label}
+              selected={filter === f.id}
+              accessibilityLabel={`筛选${f.label}批次`}
+              onPress={() => setFilter(f.id)}
+            />
+          ))}
         </View>
       ) : null}
 
@@ -378,17 +374,15 @@ export function Tree__XRecommendHistorySheetState_build(
       ) : (
         <Scroll style={{ flex: 1, width: "100%" }}>
           <View testID="x_recommend_history_list" style={{ rowGap: 10, paddingBottom: 20 }}>
-            <Each items={filteredBatches} key={(b) => b.id}>
-              {(batch) => (
-                <Tree__XRecommendHistorySheetState__buildBatchCard
-                  batch={batch}
-                  phone={props.isPhone}
-                  onOpen={(b) => setSelected(b)}
-                  onRestore={props.onRestoreBatch}
-                  onDelete={props.onDeleteBatch}
-                />
-              )}
-            </Each>
+            {filteredBatches.map((batch) => (
+              <Tree__XRecommendHistorySheetState__buildBatchCard
+                batch={batch}
+                phone={props.isPhone}
+                onOpen={(b) => setSelected(b)}
+                onRestore={props.onRestoreBatch}
+                onDelete={props.onDeleteBatch}
+              />
+            ))}
           </View>
         </Scroll>
       )}

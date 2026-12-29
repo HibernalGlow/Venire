@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ui/x_article_sheet.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 
@@ -25,7 +25,7 @@ export interface XArticleReaderSheetProps {
  */
 export function Tree__XArticleReaderSheetState_build(
   props: XArticleReaderSheetProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const title = (props.title ?? "").trim() || "X 长文章";
@@ -119,7 +119,7 @@ export function Tree__XArticleReaderSheetState_build(
             accessibilityLabel={`文章加载失败：${error}`}
             style={{ padding: 14, width: "100%" }}
           >
-            <Text style={{ fontSize: 13, color: scheme().onErrorContainer, textAlign: "center" }}>
+            <Text style={{ fontSize: 13, color: scheme().error, textAlign: "center" }}>
               {error}
             </Text>
           </Card>
@@ -174,39 +174,34 @@ export function Tree__XArticleReaderSheetState_build(
                   {`文章评论 (${comments.length})`}
                 </Text>
 
-                <Each
-                  items={comments}
-                  key={(comment, idx) => comment.id ?? `${comment.authorHandle ?? "c"}-${idx}`}
-                >
-                  {(comment, idx) => {
-                    const handle = (comment.authorHandle ?? "").trim().replace(/^@+/, "");
-                    const author =
-                      (comment.authorName ?? "").trim() || (handle ? `@${handle}` : "未知用户");
-                    return (
-                      <Card
-                        testID={`x_article_comment_${comment.id ?? idx}`}
-                        variant="outlined"
-                        shape="large"
-                        containerColor="surfaceContainerLow"
-                        accessibilityLabel={`评论来自 ${author}`}
-                        style={{ padding: 12, rowGap: 4 }}
+                {comments.map((comment, idx) => {
+                  const handle = (comment.authorHandle ?? "").trim().replace(/^@+/, "");
+                  const author =
+                    (comment.authorName ?? "").trim() || (handle ? `@${handle}` : "未知用户");
+                  return (
+                    <Card
+                      testID={`x_article_comment_${comment.id ?? idx}`}
+                      variant="outlined"
+                      shape="large"
+                      containerColor="surfaceContainerLow"
+                      accessibilityLabel={`评论来自 ${author}`}
+                      style={{ padding: 12, rowGap: 4 }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: "700",
+                          color: scheme().onSurface,
+                        }}
                       >
-                        <Text
-                          style={{
-                            fontSize: 13,
-                            fontWeight: "700",
-                            color: scheme().onSurface,
-                          }}
-                        >
-                          {author}
-                        </Text>
-                        <Text style={{ fontSize: 13.5, lineHeight: 20, color: scheme().onSurfaceVariant }}>
-                          {comment.text ?? ""}
-                        </Text>
-                      </Card>
-                    );
-                  }}
-                </Each>
+                        {author}
+                      </Text>
+                      <Text style={{ fontSize: 13.5, lineHeight: 20, color: scheme().onSurfaceVariant }}>
+                        {comment.text ?? ""}
+                      </Text>
+                    </Card>
+                  );
+                })}
               </View>
             ) : null}
           </View>

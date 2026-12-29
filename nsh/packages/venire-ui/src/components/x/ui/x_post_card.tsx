@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/x/ui/x_post_card.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
-import { Each, If, Pressable, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Avatar, Card, Chip, LinearProgressIndicator } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 
@@ -49,7 +49,8 @@ export function Tree__ActionButton_build(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable
+    <View
+      role="button"
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       onPress={() => props.onPress?.()}
     >
@@ -61,7 +62,7 @@ export function Tree__ActionButton_build(props: {
           {props.count !== undefined && props.count > 0 ? `${props.label} ${props.count}` : props.label}
         </Text>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -74,11 +75,11 @@ export function Tree_XPostCard__buildArticleCard(props: { title: string; summary
         <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
           {props.title}
         </Text>
-        <If when={() => Boolean(props.summary)}>
+        {props.summary ? (
           <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
             {props.summary}
           </Text>
-        </If>
+        ) : null}
       </View>
     </Card>
   );
@@ -91,7 +92,8 @@ export function Tree_XPostCard__buildPollChoiceRow(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable
+    <View
+      role="button"
       accessibilityLabel={`${props.choice.label} ${props.choice.percent}%`}
       onPress={() => props.onVote?.(props.index)}
     >
@@ -104,9 +106,9 @@ export function Tree_XPostCard__buildPollChoiceRow(props: {
             {`${props.choice.percent}%`}
           </Text>
         </View>
-        <LinearProgressIndicator progress={Math.max(0, Math.min(1, props.choice.percent / 100))} />
+        <LinearProgressIndicator value={Math.max(0, Math.min(1, props.choice.percent / 100))} />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -117,15 +119,13 @@ export function Tree_XPostCard__buildPollCard(props: {
   return (
     <Card variant="outlined" radius={12} containerColor="surfaceContainer">
       <View class="p-[10px] gap-[6px]">
-        <Each items={() => props.choices} key={(c, i) => `${i}-${c.label}`}>
-          {(choice, idx) => (
-            <Tree_XPostCard__buildPollChoiceRow
-              choice={choice()}
-              index={idx()}
-              onVote={props.onVote}
-            />
-          )}
-        </Each>
+        {props.choices.map((choice, idx) => (
+          <Tree_XPostCard__buildPollChoiceRow
+            choice={choice}
+            index={idx}
+            onVote={props.onVote}
+          />
+        ))}
       </View>
     </Card>
   );
@@ -166,14 +166,14 @@ export function Tree_XPostCard__buildBirdwatchCard(props: { note: string }) {
 export function Tree_XPostCard_build(props: XPostCardProps) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable onPress={() => props.onPress?.()}>
+    <View role="button" onPress={() => props.onPress?.()}>
       <Card variant="outlined" radius={16} containerColor="surfaceContainerLow">
         <View class="p-[14px] gap-[8px]">
-          <If when={() => Boolean(props.retweetedBy)}>
+          {props.retweetedBy ? (
             <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
               {`${props.retweetedBy} 转推了`}
             </Text>
-          </If>
+          ) : null}
           <View class="flex-row items-center gap-[10px]">
             <Avatar name={props.authorName} src={props.avatarUrl} size={36} />
             <View class="flex-1">
@@ -185,38 +185,38 @@ export function Tree_XPostCard_build(props: XPostCardProps) {
               </Text>
             </View>
           </View>
-          <If when={() => Boolean(props.inReplyToHandle)}>
+          {props.inReplyToHandle ? (
             <Text class="text-[11px]" style={{ color: theme().colors.primary }}>
               {`回复 @${props.inReplyToHandle}`}
             </Text>
-          </If>
+          ) : null}
           <Text class="text-[13px]" style={{ color: theme().colors.onSurface }}>
             {props.text}
           </Text>
-          <If when={() => Boolean(props.articleTitle)}>
+          {props.articleTitle ? (
             <Tree_XPostCard__buildArticleCard
-              title={props.articleTitle ?? ""}
+              title={props.articleTitle}
               summary={props.articleSummary}
             />
-          </If>
-          <If when={() => Boolean(props.audioSpaceId)}>
+          ) : null}
+          {props.audioSpaceId ? (
             <Chip label={`语音空间 · ${props.audioSpaceId}`} selected={false} />
-          </If>
-          <If when={() => Boolean(props.pollChoices && props.pollChoices.length > 0)}>
+          ) : null}
+          {props.pollChoices && props.pollChoices.length > 0 ? (
             <Tree_XPostCard__buildPollCard
-              choices={props.pollChoices ?? []}
+              choices={props.pollChoices}
               onVote={props.onVote}
             />
-          </If>
-          <If when={() => Boolean(props.quotedAuthor && props.quotedText)}>
+          ) : null}
+          {props.quotedAuthor && props.quotedText ? (
             <Tree_XPostCard__buildQuotedCard
-              author={props.quotedAuthor ?? ""}
-              text={props.quotedText ?? ""}
+              author={props.quotedAuthor}
+              text={props.quotedText}
             />
-          </If>
-          <If when={() => Boolean(props.birdwatchNote)}>
-            <Tree_XPostCard__buildBirdwatchCard note={props.birdwatchNote ?? ""} />
-          </If>
+          ) : null}
+          {props.birdwatchNote ? (
+            <Tree_XPostCard__buildBirdwatchCard note={props.birdwatchNote} />
+          ) : null}
           <View class="flex-row items-center justify-between pt-[4px]">
             <Tree__ActionButton_build label="回复" count={props.replyCount} onPress={props.onReply} />
             <Tree__ActionButton_build
@@ -239,6 +239,6 @@ export function Tree_XPostCard_build(props: XPostCardProps) {
           </View>
         </View>
       </Card>
-    </Pressable>
+    </View>
   );
 }

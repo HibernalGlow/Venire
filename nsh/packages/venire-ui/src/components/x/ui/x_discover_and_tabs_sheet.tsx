@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ui/x_discover_and_tabs_sheet.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Chip, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 
@@ -45,7 +45,7 @@ export interface XPinnableTabsSheetProps {
  */
 export function Tree_XDiscoverPanel_build(
   props: XDiscoverPanelProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const trends = props.trends ?? [];
@@ -122,45 +122,43 @@ export function Tree_XDiscoverPanel_build(
           </Card>
         ) : (
           <View style={{ rowGap: 6 }}>
-            <Each items={trends} key={(t, idx) => t.id ?? `${t.name}-${idx}`}>
-              {(trend, idx) => {
-                const subtitle = [
-                  (trend.domainContext ?? "").trim(),
-                  trend.tweetVolume !== undefined ? String(trend.tweetVolume).trim() : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                const query = (trend.query ?? trend.name).trim();
-                return (
-                  <Card
-                    testID={`x_discover_trend_${idx}`}
-                    variant="outlined"
-                    shape="large"
-                    containerColor="surfaceContainerLow"
-                    accessibilityLabel={`趋势 ${trend.name}`}
-                    style={{ padding: 12 }}
+            {trends.map((trend, idx) => {
+              const subtitle = [
+                (trend.domainContext ?? "").trim(),
+                trend.tweetVolume !== undefined ? String(trend.tweetVolume).trim() : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const query = (trend.query ?? trend.name).trim();
+              return (
+                <Card
+                  testID={`x_discover_trend_${idx}`}
+                  variant="outlined"
+                  shape="large"
+                  containerColor="surfaceContainerLow"
+                  accessibilityLabel={`趋势 ${trend.name}`}
+                  style={{ padding: 12 }}
+                >
+                  <View
+                    role="button"
+                    accessibilityLabel={`搜索趋势 ${trend.name}`}
+                    onPress={() => {
+                      if (query) props.onSelectTrend?.(query);
+                    }}
+                    style={{ rowGap: 3 }}
                   >
-                    <View
-                      role="button"
-                      accessibilityLabel={`搜索趋势 ${trend.name}`}
-                      onPress={() => {
-                        if (query) props.onSelectTrend?.(query);
-                      }}
-                      style={{ rowGap: 3 }}
-                    >
-                      <Text style={{ fontSize: 14, fontWeight: "700", color: scheme().onSurface }}>
-                        {trend.name}
+                    <Text style={{ fontSize: 14, fontWeight: "700", color: scheme().onSurface }}>
+                      {trend.name}
+                    </Text>
+                    {subtitle ? (
+                      <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
+                        {subtitle}
                       </Text>
-                      {subtitle ? (
-                        <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
-                          {subtitle}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </Card>
-                );
-              }}
-            </Each>
+                    ) : null}
+                  </View>
+                </Card>
+              );
+            })}
           </View>
         )}
 
@@ -184,54 +182,52 @@ export function Tree_XDiscoverPanel_build(
           </Card>
         ) : (
           <View style={{ rowGap: 6 }}>
-            <Each items={users} key={(u) => u.id}>
-              {(user) => {
-                const handle = (user.handle ?? "").trim().replace(/^@+/, "");
-                const displayName = (user.name ?? "").trim() || handle || user.id;
-                return (
-                  <Card
-                    testID={`x_discover_user_${user.id}`}
-                    variant="outlined"
-                    shape="large"
-                    containerColor="surfaceContainerLow"
-                    accessibilityLabel={`推荐用户 ${displayName}`}
-                    style={{ padding: 12 }}
+            {users.map((user) => {
+              const handle = (user.handle ?? "").trim().replace(/^@+/, "");
+              const displayName = (user.name ?? "").trim() || handle || user.id;
+              return (
+                <Card
+                  testID={`x_discover_user_${user.id}`}
+                  variant="outlined"
+                  shape="large"
+                  containerColor="surfaceContainerLow"
+                  accessibilityLabel={`推荐用户 ${displayName}`}
+                  style={{ padding: 12 }}
+                >
+                  <View
+                    role="button"
+                    accessibilityLabel={`查看用户 ${displayName} 主页`}
+                    onPress={() => {
+                      if (user.id) props.onOpenUser?.(user.id, handle || undefined);
+                    }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      columnGap: 10,
+                    }}
                   >
-                    <View
-                      role="button"
-                      accessibilityLabel={`查看用户 ${displayName} 主页`}
-                      onPress={() => {
-                        if (user.id) props.onOpenUser?.(user.id, handle || undefined);
-                      }}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        columnGap: 10,
-                      }}
-                    >
-                      <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-                        <Text style={{ fontSize: 14, fontWeight: "700", color: scheme().onSurface }}>
-                          {displayName}
+                    <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+                      <Text style={{ fontSize: 14, fontWeight: "700", color: scheme().onSurface }}>
+                        {displayName}
+                      </Text>
+                      {handle ? (
+                        <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
+                          {`@${handle}`}
                         </Text>
-                        {handle ? (
-                          <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
-                            {`@${handle}`}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <Badge
-                        inline
-                        label="查看"
-                        accessibilityLabel={`查看 @${handle || displayName}`}
-                        containerColor="secondaryContainer"
-                        contentColor="onSecondaryContainer"
-                      />
+                      ) : null}
                     </View>
-                  </Card>
-                );
-              }}
-            </Each>
+                    <Badge
+                      inline
+                      label="查看"
+                      accessibilityLabel={`查看 @${handle || displayName}`}
+                      containerColor="secondaryContainer"
+                      contentColor="onSecondaryContainer"
+                    />
+                  </View>
+                </Card>
+              );
+            })}
           </View>
         )}
       </View>
@@ -244,7 +240,7 @@ export function Tree_XDiscoverPanel_build(
  */
 export function Tree_XPinnableTabsSheet_build(
   props: XPinnableTabsSheetProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const tabs = props.tabs ?? [];
@@ -307,23 +303,21 @@ export function Tree_XPinnableTabsSheet_build(
         </Text>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 6 }}>
-          <Each items={tabs} key={(t) => t.id}>
-            {(tab) => (
-              <Chip
-                testID={`x_pinned_tab_${tab.id}`}
-                variant="input"
-                selected
-                label={tab.title}
-                accessibilityLabel={
-                  tabs.length > 1 ? `取消固定 ${tab.title}` : `已固定 ${tab.title}`
-                }
-                disabled={tabs.length <= 1}
-                onPress={() => {
-                  if (tabs.length > 1) props.onTogglePinTab?.(tab);
-                }}
-              />
-            )}
-          </Each>
+          {tabs.map((tab) => (
+            <Chip
+              testID={`x_pinned_tab_${tab.id}`}
+              variant="input"
+              selected
+              label={tab.title}
+              accessibilityLabel={
+                tabs.length > 1 ? `取消固定 ${tab.title}` : `已固定 ${tab.title}`
+              }
+              disabled={tabs.length <= 1}
+              onPress={() => {
+                if (tabs.length > 1) props.onTogglePinTab?.(tab);
+              }}
+            />
+          ))}
         </View>
       )}
 
@@ -335,43 +329,41 @@ export function Tree_XPinnableTabsSheet_build(
           </Text>
           <Scroll style={{ maxHeight: 320, width: "100%" }}>
             <View style={{ rowGap: 6 }}>
-              <Each items={available} key={(t) => t.id}>
-                {(tab) => {
-                  const isPinned = pinnedIds.has(tab.id);
-                  const kindLabel = tab.kind === "list" ? "列表" : "话题";
-                  return (
-                    <Card
-                      testID={`x_available_tab_${tab.id}`}
-                      variant="outlined"
-                      shape="large"
-                      containerColor="surfaceContainerLow"
-                      accessibilityLabel={`${tab.title}（${kindLabel}）`}
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 10,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        columnGap: 10,
-                      }}
-                    >
-                      <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-                        <Text style={{ fontSize: 14, fontWeight: "600", color: scheme().onSurface }}>
-                          {tab.title}
-                        </Text>
-                        <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
-                          {kindLabel}
-                        </Text>
-                      </View>
-                      <Switch
-                        checked={isPinned}
-                        accessibilityLabel={`切换固定 ${tab.title}`}
-                        onChange={() => props.onTogglePinTab?.(tab)}
-                      />
-                    </Card>
-                  );
-                }}
-              </Each>
+              {available.map((tab) => {
+                const isPinned = pinnedIds.has(tab.id);
+                const kindLabel = tab.kind === "list" ? "列表" : "话题";
+                return (
+                  <Card
+                    testID={`x_available_tab_${tab.id}`}
+                    variant="outlined"
+                    shape="large"
+                    containerColor="surfaceContainerLow"
+                    accessibilityLabel={`${tab.title}（${kindLabel}）`}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      columnGap: 10,
+                    }}
+                  >
+                    <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+                      <Text style={{ fontSize: 14, fontWeight: "600", color: scheme().onSurface }}>
+                        {tab.title}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
+                        {kindLabel}
+                      </Text>
+                    </View>
+                    <Switch
+                      checked={isPinned}
+                      accessibilityLabel={`切换固定 ${tab.title}`}
+                      onChange={() => props.onTogglePinTab?.(tab)}
+                    />
+                  </Card>
+                );
+              })}
             </View>
           </Scroll>
         </View>
@@ -385,6 +377,6 @@ export function Tree_XPinnableTabsSheet_build(
  */
 export function Tree_XPinnableTabsSheet_show(
   props: XPinnableTabsSheetProps = {},
-): VNode {
+): JSX.Element {
   return <Tree_XPinnableTabsSheet_build {...props} />;
 }

@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_feed.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -117,7 +117,7 @@ function cleanHandleText(raw?: string): string {
  */
 export function Tree__PtiloXFeedViews__buildViewModeBar(
   props: XViewModeBarProps = {},
-): VNode {
+): JSX.Element {
   const localMode = signal<XFeedLayoutMode>(props.layoutMode ?? "stream");
   const mode = () => props.layoutMode ?? localMode();
   const busy = props.busy ?? false;
@@ -185,7 +185,7 @@ export function Tree__PtiloXFeedViews__buildViewModeBar(
  */
 export function Tree__PtiloXFeedViews__buildFlarePostCard(
   props: XFeedPostCardProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const post = props.post;
@@ -386,7 +386,7 @@ export function Tree__PtiloXFeedViews__buildFlarePostCard(
  */
 export function Tree__PtiloXFeedViews__buildWaterfallPostCard(
   props: XFeedPostCardProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const post = props.post;
@@ -501,7 +501,7 @@ export function Tree__PtiloXFeedViews__buildWaterfallPostCard(
  */
 export function Tree__PtiloXFeedViews__buildEmbeddedPostsCollection(
   props: XEmbeddedPostsCollectionProps = {},
-): VNode {
+): JSX.Element {
   const items = props.items ?? [];
   const mode = props.layoutMode ?? "stream";
   const prefix = props.sourcePrefix ?? "x_embedded";
@@ -509,23 +509,21 @@ export function Tree__PtiloXFeedViews__buildEmbeddedPostsCollection(
   if (mode === "stream") {
     return (
       <View testID={`${prefix}_stream`} style={{ width: "100%", rowGap: 10 }}>
-        <Each items={items} key={(item) => item.id}>
-          {(post) => (
-            <Tree__PtiloXFeedViews__buildFlarePostCard
-              post={post}
-              sourcePrefix={prefix}
-              onOpenPost={props.onOpenPost}
-              onOpenArticle={props.onOpenArticle}
-              onOpenAuthor={props.onOpenAuthor}
-              onToggleLike={props.onToggleLike}
-              onToggleRetweet={props.onToggleRetweet}
-              onToggleBookmark={props.onToggleBookmark}
-              onToggleFollow={props.onToggleFollow}
-              onReply={props.onReply}
-              onQuote={props.onQuote}
-            />
-          )}
-        </Each>
+        {items.map((post) => (
+          <Tree__PtiloXFeedViews__buildFlarePostCard
+            post={post}
+            sourcePrefix={prefix}
+            onOpenPost={props.onOpenPost}
+            onOpenArticle={props.onOpenArticle}
+            onOpenAuthor={props.onOpenAuthor}
+            onToggleLike={props.onToggleLike}
+            onToggleRetweet={props.onToggleRetweet}
+            onToggleBookmark={props.onToggleBookmark}
+            onToggleFollow={props.onToggleFollow}
+            onReply={props.onReply}
+            onQuote={props.onQuote}
+          />
+        ))}
       </View>
     );
   }
@@ -539,30 +537,26 @@ export function Tree__PtiloXFeedViews__buildEmbeddedPostsCollection(
       style={{ flexDirection: "row", alignItems: "flex-start", columnGap: 10, width: "100%" }}
     >
       <View style={{ flex: 1, minWidth: 0, rowGap: 10 }}>
-        <Each items={leftItems} key={(item) => item.id}>
-          {(post) => (
-            <Tree__PtiloXFeedViews__buildWaterfallPostCard
-              post={post}
-              sourcePrefix={prefix}
-              onOpenPost={props.onOpenPost}
-              onOpenAuthor={props.onOpenAuthor}
-              onToggleLike={props.onToggleLike}
-            />
-          )}
-        </Each>
+        {leftItems.map((post) => (
+          <Tree__PtiloXFeedViews__buildWaterfallPostCard
+            post={post}
+            sourcePrefix={prefix}
+            onOpenPost={props.onOpenPost}
+            onOpenAuthor={props.onOpenAuthor}
+            onToggleLike={props.onToggleLike}
+          />
+        ))}
       </View>
       <View style={{ flex: 1, minWidth: 0, rowGap: 10 }}>
-        <Each items={rightItems} key={(item) => item.id}>
-          {(post) => (
-            <Tree__PtiloXFeedViews__buildWaterfallPostCard
-              post={post}
-              sourcePrefix={prefix}
-              onOpenPost={props.onOpenPost}
-              onOpenAuthor={props.onOpenAuthor}
-              onToggleLike={props.onToggleLike}
-            />
-          )}
-        </Each>
+        {rightItems.map((post) => (
+          <Tree__PtiloXFeedViews__buildWaterfallPostCard
+            post={post}
+            sourcePrefix={prefix}
+            onOpenPost={props.onOpenPost}
+            onOpenAuthor={props.onOpenAuthor}
+            onToggleLike={props.onToggleLike}
+          />
+        ))}
       </View>
     </View>
   );
@@ -573,7 +567,7 @@ export function Tree__PtiloXFeedViews__buildEmbeddedPostsCollection(
  */
 export function Tree__PtiloXFeedViews__buildTimelineTab(
   props: XTimelineTabProps = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const feedName = props.feedName ?? "home";
@@ -654,7 +648,7 @@ export function Tree__PtiloXFeedViews__buildTimelineTab(
             <Text
               style={{
                 fontSize: 12.5,
-                color: props.errorCode ? scheme().onErrorContainer : scheme().onPrimaryContainer,
+                color: props.errorCode ? scheme().error : scheme().onPrimaryContainer,
               }}
             >
               {props.errorCode ? `错误：${props.errorCode}` : props.notice ?? ""}

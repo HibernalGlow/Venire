@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/x/ui/x_user_profile_view.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
-import { Each, If, ScrollView, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { Avatar, Button, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 
@@ -33,12 +33,12 @@ export function Tree__XUserProfileViewState__buildErrorBanner(props: {
   return (
     <Card variant="filled" radius={12} containerColor="errorContainer">
       <View class="flex-row items-center justify-between p-[12px] gap-[8px]">
-        <Text class="text-[12px] flex-1" style={{ color: theme().colors.onErrorContainer }}>
+        <Text class="text-[12px] flex-1" style={{ color: theme().colors.error }}>
           {props.message}
         </Text>
-        <If when={() => Boolean(props.onRetry)}>
+        {props.onRetry ? (
           <Button variant="text" label="刷新" onPress={() => props.onRetry?.()} />
-        </If>
+        ) : null}
       </View>
     </Card>
   );
@@ -49,7 +49,7 @@ export function Tree__XUserProfileViewState_build(props: XUserProfileViewProps) 
   const posts = props.posts ?? [];
 
   return (
-    <ScrollView class="flex-1" style={{ backgroundColor: theme().colors.surface }}>
+    <Scroll class="flex-1" style={{ backgroundColor: theme().colors.surface }}>
       <View class="p-[16px] gap-[12px]">
         <View class="flex-row items-center justify-between">
           <Text class="text-[16px] font-semibold" style={{ color: theme().colors.onSurface }}>
@@ -58,12 +58,12 @@ export function Tree__XUserProfileViewState_build(props: XUserProfileViewProps) 
           <Button variant="text" label="刷新资料与动态" onPress={() => props.onRefresh?.()} />
         </View>
 
-        <If when={() => Boolean(props.errorMessage)}>
+        {props.errorMessage ? (
           <Tree__XUserProfileViewState__buildErrorBanner
-            message={props.errorMessage ?? ""}
+            message={props.errorMessage}
             onRetry={props.onRefresh}
           />
-        </If>
+        ) : null}
 
         <Card variant="outlined" radius={16} containerColor="surfaceContainerLow">
           <View class="p-[16px] gap-[10px]">
@@ -78,11 +78,11 @@ export function Tree__XUserProfileViewState_build(props: XUserProfileViewProps) 
                 </Text>
               </View>
             </View>
-            <If when={() => Boolean(props.bio)}>
+            {props.bio ? (
               <Text class="text-[13px]" style={{ color: theme().colors.onSurface }}>
                 {props.bio}
               </Text>
-            </If>
+            ) : null}
             <View class="flex-row flex-wrap gap-[12px]">
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
                 {`正在关注 ${props.followingCount ?? 0}`}
@@ -117,18 +117,16 @@ export function Tree__XUserProfileViewState_build(props: XUserProfileViewProps) 
 
         <Divider />
 
-        <Each items={() => posts} key={(p) => p.id}>
-          {(post) => (
-            <Card variant="outlined" radius={14} containerColor="surfaceContainerLow">
-              <View class="p-[12px]">
-                <Text class="text-[13px]" style={{ color: theme().colors.onSurface }}>
-                  {post().text}
-                </Text>
-              </View>
-            </Card>
-          )}
-        </Each>
+        {posts.map((post) => (
+          <Card variant="outlined" radius={14} containerColor="surfaceContainerLow">
+            <View class="p-[12px]">
+              <Text class="text-[13px]" style={{ color: theme().colors.onSurface }}>
+                {post.text}
+              </Text>
+            </View>
+          </Card>
+        ))}
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
