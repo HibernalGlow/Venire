@@ -4,8 +4,7 @@
  */
 
 import type { ImageAsset } from "nsh";
-import { dispatch } from "./ptilo/catalog.gen";
-import { PtiloBackend } from "venire-ptilo-native";
+import { PtiloArtworkFacade, PtiloBackend } from "venire-ptilo-native";
 import type { PtiloOverlayArtworkData } from "../../packages/venire-ui/src/components/cards";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
 
@@ -199,7 +198,7 @@ export async function dispatchRpc<T = unknown>(
   return decodeReply<T>(method, raw);
 }
 
-function decodeReply<T>(method: string, raw: string): T {
+export function decodeReply<T>(method: string, raw: string): T {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -259,7 +258,7 @@ export async function resolveCachedImageUrl(
         sourceId.toLowerCase() === "pixiv" ||
         clean.includes("pximg.net");
       const res = isPixiv
-        ? decodeReply<{ path?: string }>("media.fetch_image", await dispatch("media.fetch_image", {url: clean}))
+        ? decodeReply<{ path?: string }>("media.fetch_image", await PtiloArtworkFacade.mediaFetchImage(clean))
         : await dispatchRpc<{ path?: string }>("media.fetch_external_image", { url: clean, sourceId });
       if (res && typeof res.path === "string" && res.path.length > 0) {
         const fileUri = toFileUrl(res.path);
@@ -720,13 +719,13 @@ export function mapArtworkDetail(art: LivePtiloArtwork, result: ArtworkDetailRep
 
 export async function fetchArtworkDetail(art: LivePtiloArtwork) {
   const method = "illustration.detail";
-  const raw = await dispatch(method, {illustId: art.illustId});
+  const raw = await PtiloArtworkFacade.illustrationDetail(art.illustId);
   return mapArtworkDetail(art, decodeReply<ArtworkDetailReply>(method, raw));
 }
 
 export async function fetchArtworkComments(art: LivePtiloArtwork) {
   const method = "illustration.comments";
-  const raw = await dispatch(method, {illustId: art.illustId});
+  const raw = await PtiloArtworkFacade.illustrationComments(art.illustId);
   const rows = decodeReply<RawComment[]>(method, raw);
   if (!Array.isArray(rows)) throw new Error("评论格式错误");
   return rows.map((c, idx) => ({
@@ -775,18 +774,19 @@ export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailDa
 export async function setBookmark(illustId: number, nextBookmarked: boolean): Promise<void> {
   if (illustId <= 0) return;
   if (nextBookmarked) {
-    decodeReply("bookmark.add", await dispatch("bookmark.add", {illustId, restrict: "public"}));
+    decodeReply("bookmark.add", await PtiloArtworkFacade.bookmarkAdd(illustId, "public"));
   } else {
-    decodeReply("bookmark.remove", await dispatch("bookmark.remove", {illustId}));
+    decodeReply("bookmark.remove", await PtiloArtworkFacade.bookmarkRemove(illustId));
   }
 }
 
 export async function toggleKeep(artworkId: number): Promise<boolean> {
   const accountId = (await fetchAuthStatus()).activeAccount?.userId ?? 0;
   const method = "keep.toggle";
-  const result = decodeReply<{kept: boolean}>(method, await dispatch(method, {
-    artworkId, accountId, sourceId: "pixiv",
-  }));
+  const result = decodeReply<{kept: boolean}>(
+    method,
+    await PtiloArtworkFacade.keepToggle(accountId, "pixiv", artworkId),
+  );
   if (typeof result?.kept !== "boolean") throw new Error("保留状态缺失");
   return result.kept;
 }
@@ -794,9 +794,9 @@ export async function toggleKeep(artworkId: number): Promise<boolean> {
 export async function setFollow(userId: number, nextFollowed: boolean): Promise<void> {
   if (userId <= 0) return;
   if (nextFollowed) {
-    decodeReply("user.follow", await dispatch("user.follow", {userId, restrict: "public"}));
+    decodeReply("user.follow", await PtiloArtworkFacade.userFollow(userId, "public"));
   } else {
-    decodeReply("user.unfollow", await dispatch("user.unfollow", {userId}));
+    decodeReply("user.unfollow", await PtiloArtworkFacade.userUnfollow(userId));
   }
 }
 
