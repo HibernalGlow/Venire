@@ -322,6 +322,9 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const c = () => theme().colors;
+  const dragging = signal(false);
+  let lastPageX = 0;
+  let lastPageY = 0;
 
   const triggerModeMotion = (targetMode: PtiloDetailSidebarMode) => {
     configureVenireLayoutSpring(
@@ -329,6 +332,28 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
       props.motionTier ?? motion().tier,
       motion().systemReducedMotion || Boolean(props.reducedMotion),
     );
+  };
+
+  const handleDragStart = (pageX: number, pageY: number) => {
+    dragging.set(true);
+    lastPageX = pageX;
+    lastPageY = pageY;
+  };
+
+  const handleDragMove = (pageX: number, pageY: number) => {
+    if (!dragging()) return;
+    const dx = pageX - lastPageX;
+    const dy = pageY - lastPageY;
+    if (dx === 0 && dy === 0) return;
+    lastPageX = pageX;
+    lastPageY = pageY;
+    props.onDragDelta(dx, dy);
+  };
+
+  const handleDragFinish = () => {
+    if (!dragging()) return;
+    dragging.set(false);
+    props.onDragEnd?.();
   };
 
   return (
@@ -346,7 +371,32 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
         borderColor: detailHexAlpha(c().outlineVariant, 0.25),
       }}
     >
-      <View class="flex-row items-center" style={{ columnGap: 6, flex: 1, minWidth: 0 }}>
+      <View
+        testID="ptilo_floating_drag_handle"
+        class="flex-row items-center"
+        style={{
+          columnGap: 6,
+          flex: 1,
+          minWidth: 0,
+          cursor: dragging() ? "grabbing" : "grab",
+        }}
+        onTouchStart={(e) => {
+          e.stopPropagation();
+          handleDragStart(e.pageX, e.pageY);
+        }}
+        onTouchMove={(e) => {
+          e.stopPropagation();
+          handleDragMove(e.pageX, e.pageY);
+        }}
+        onTouchEnd={(e) => {
+          e.stopPropagation();
+          handleDragFinish();
+        }}
+        onTouchCancel={(e) => {
+          e.stopPropagation();
+          handleDragFinish();
+        }}
+      >
         <View
           style={{
             width: 28,

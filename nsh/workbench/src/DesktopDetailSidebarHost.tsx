@@ -10,8 +10,10 @@ import {
   PtiloFloatingDragHeader,
   PtiloSidebarModeSwitcher,
   PtiloSidebarResizeHandle,
+  clampFloatingPosition,
   computeSidebarLayoutMetrics,
   resolveSidebarModePolicy,
+  type FloatingPoint,
   type PtiloDetailSidebarMode,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import {
@@ -90,10 +92,12 @@ export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostP
   mode: () => PtiloDetailSidebarMode;
   expanded: () => boolean;
   sidebarWidth?: () => number;
+  floatingPosition?: () => FloatingPoint | undefined;
   moduleOrderJson?: () => string | null | undefined;
   onChangeMode: (mode: PtiloDetailSidebarMode) => void;
   onToggleExpanded: () => void;
   onChangeSidebarWidth?: (width: number) => void;
+  onChangeFloatingPosition?: (pos: FloatingPoint) => void;
   onSelectArtworkId?: (artworkId: string) => void;
   onSaveModuleOrderJson?: (serializedJson: string, modules: readonly PtiloDetailModuleEntry[]) => void;
 }
@@ -110,6 +114,8 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     deserializeDetailSidebarOrderConfig(props.moduleOrderJson?.()),
   );
   const localWidth = signal<number>(DETAIL_SIDEBAR_DEFAULT_WIDTH);
+  const localFloatingPos = signal<FloatingPoint | undefined>(undefined);
+  const currentFloatingPos = () => props.floatingPosition?.() ?? localFloatingPos();
 
   const syncArtworkTab = (): readonly PtiloDetailSidebarTab[] => {
     const art = props.artwork();
@@ -119,7 +125,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     const nextTab: PtiloDetailSidebarTab = {
       id: art.id,
       title: art.title || `#${art.id}`,
-      thumbnail: art.imageUrl || undefined,
+      thumbnail: art.previewUrl || undefined,
       iconLabel: (art.title || "P").slice(0, 1).toUpperCase(),
       subtitle: pageCount > 1 ? `${pageCount}P` : art.artistName,
     };
@@ -170,6 +176,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       viewportWidth: vpWidth(),
       viewportHeight: vpHeight(),
       sidebarWidth: props.expanded() ? mediaLayout().recommendedSidebarWidth : 320,
+      floatingPosition: currentFloatingPos(),
     });
 
   const handleCloseTab = (tabId: string) => {
@@ -196,6 +203,29 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     props.onChangeSidebarWidth?.(next);
   };
 
+  const handleFloatingDragDelta = (dx: number, dy: number) => {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    const m = metrics();
+    const cur = currentFloatingPos();
+    const clamped = clampFloatingPosition({
+      x: (cur?.x ?? m.left) + dx,
+      y: (cur?.y ?? m.top) + dy,
+      panelWidth: m.width,
+      panelHeight: m.height,
+      viewportWidth: vpWidth(),
+      viewportHeight: vpHeight(),
+    });
+    localFloatingPos.set(clamped);
+    props.onChangeFloatingPosition?.(clamped);
+  };
+
+  const handleFloatingDragEnd = () => {
+    const snap = metrics().snapHint;
+    if (snap) {
+      props.onChangeMode(snap);
+    }
+  };
+
   const renderPanelContent = () => {
     const currentTabs = syncArtworkTab();
     const layoutInfo = mediaLayout();
@@ -208,6 +238,9 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
         testID={`desktop_detail_sidebar_${mode}`}
         class="flex-row overflow-hidden"
         style={{
+          ...(mode === "fullFloating"
+            ? { position: "absolute" as const, left: m.left, top: m.top }
+            : {}),
           width: m.width,
           height: isFloating() ? m.height : "100%",
           maxHeight: isFloating() ? "92%" : "100%",
@@ -224,7 +257,8 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           {mode === "fullFloating" ? (
             <PtiloFloatingDragHeader
               snapHint={m.snapHint}
-              onDragDelta={() => {}}
+              onDragDelta={handleFloatingDragDelta}
+              onDragEnd={handleFloatingDragEnd}
               onDockLeft={() => props.onChangeMode("dockedLeft")}
               onDockRight={() => props.onChangeMode("dockedRight")}
               onCenter={() => props.onChangeMode("floatingCenter")}
