@@ -355,3 +355,133 @@ test("Boundary: empty document, consecutive blank lines, CRLF & hostile host mea
   }
   NovelFacade.closeDocument(crlfDoc.handle);
 });
+
+test("Boundary: pagination guards, style_key hex prefix & invalid session handles", async () => {
+  // Legacy fixed-budget paginate() boundary guards
+  const zeroPages = JSON.parse(await NovelFacade.paginate(0, 10));
+  expect(zeroPages).toEqual([]);
+
+  const clampedPages = JSON.parse(await NovelFacade.paginate(5, 0));
+  expect(clampedPages.length).toBe(5);
+  expect(clampedPages[0].start_utf16).toBe(0);
+  expect(clampedPages[clampedPages.length - 1].end_utf16).toBe(5);
+
+  const source = "[chapter:第一章]\n测试分页边界内容。";
+  const opened = JSON.parse(await NovelFacade.openDocument(source, false));
+  expect(opened.ok).toBe(true);
+  const handle: number = opened.handle;
+
+  // style_key accepts raw hex and 0x/0X-prefixed hex equivalently
+  const skRaw: string = JSON.parse(
+    NovelFacade.computeStyleKey('{"fontSize":18,"lineHeight":1.5}', "default"),
+  ).style_key;
+  const reqRaw = JSON.parse(await NovelFacade.requestMeasurements(handle, 240, skRaw));
+  const reqPrefixed = JSON.parse(await NovelFacade.requestMeasurements(handle, 240, `0x${skRaw}`));
+  expect(reqRaw.ok).toBe(true);
+  expect(reqPrefixed.ok).toBe(true);
+  expect(reqPrefixed.style_key).toBe(reqRaw.style_key);
+
+  // Invalid width / height / style_key / anchor JSON must fail gracefully
+  expect(JSON.parse(await NovelFacade.requestMeasurements(handle, 0, skRaw)).ok).toBe(false);
+  expect(JSON.parse(await NovelFacade.requestMeasurements(handle, -100, skRaw)).ok).toBe(false);
+  expect(JSON.parse(await NovelFacade.requestMeasurements(handle, 240, "")).ok).toBe(false);
+  expect(JSON.parse(await NovelFacade.requestMeasurements(handle, 240, "not-hex")).ok).toBe(false);
+  expect(
+    JSON.parse(await NovelFacade.commitMeasurementsAndPaginate(handle, 240, 0, skRaw, "[]", "")).ok,
+  ).toBe(false);
+  expect(
+    JSON.parse(
+      await NovelFacade.commitMeasurementsAndPaginate(handle, 240, 400, skRaw, "[]", "{bad-anchor"),
+    ).ok,
+  ).toBe(false);
+  expect(JSON.parse(NovelFacade.anchorResolve(handle, "{bad-anchor")).ok).toBe(false);
+
+  // Double-close and post-close operations return explicit errors
+  expect(JSON.parse(NovelFacade.closeDocument(handle)).closed).toBe(true);
+  expect(JSON.parse(NovelFacade.closeDocument(handle)).closed).toBe(false);
+  const afterCloseReq = JSON.parse(await NovelFacade.requestMeasurements(handle, 240, skRaw));
+  expect(afterCloseReq.ok).toBe(false);
+  expect(afterCloseReq.error).toBe("invalid_document_handle");
+  expect(JSON.parse(NovelFacade.anchorAt(handle, 0)).ok).toBe(false);
+  expect(JSON.parse(NovelFacade.setDocumentProgress(handle, "pixiv:closed", 0)).ok).toBe(false);
+});
+
+test("Boundary: unclosed markup, consecutive page breaks, jump bounds & invalid regex search", async () => {
+  const source =
+    "[chapter:未闭合\n" +
+    "Alpha beta\n" +
+    "[newpage][newpage]\n" +
+    "[[rb:漢字>かんじ\n" +
+    "[chapter:第二章]\n" +
+    "末尾正文";
+  const opened = JSON.parse(await NovelFacade.openDocument(source, false));
+  expect(opened.ok).toBe(true);
+  expect(opened.total_utf16).toBe(source.length);
+  expect(opened.page_break_count).toBe(2);
+
+  // Valid jump to cloud page 2 and 3; out-of-range page 0 returns ok: false
+  expect(JSON.parse(NovelFacade.jumpToPage(opened.handle, 0)).ok).toBe(false);
+  expect(JSON.parse(NovelFacade.jumpToPage(opened.handle, 2)).ok).toBe(true);
+  expect(JSON.parse(NovelFacade.jumpToPage(opened.handle, 3)).ok).toBe(true);
+
+  // Case sensitivity & invalid regex handling
+  const csMiss = JSON.parse(await NovelFacade.search(opened.handle, "alpha", false, true));
+  expect(csMiss.ok).toBe(true);
+  expect(csMiss.hits.length).toBe(0);
+
+  const ciHit = JSON.parse(await NovelFacade.search(opened.handle, "alpha", false, false));
+  expect(ciHit.ok).toBe(true);
+  expect(ciHit.hits.length).toBe(1);
+
+  const badRegex = JSON.parse(await NovelFacade.search(opened.handle, "[", true, false));
+  expect(badRegex.ok).toBe(false);
+  expect(typeof badRegex.error).toBe("string");
+
+  NovelFacade.closeDocument(opened.handle);
+});
+
+test("Boundary: progress persistence, empty doc zero-div guard, clamping & monotonic revision", async () => {
+  // Empty document must report progress 0 without NaN
+  const emptyDoc = JSON.parse(await NovelFacade.openDocument("", false));
+  const emptyProg = JSON.parse(NovelFacade.setDocumentProgress(emptyDoc.handle, "pixiv:empty", 99));
+  expect(emptyProg.ok).toBe(true);
+  expect(emptyProg.total_utf16).toBe(0);
+  expect(emptyProg.crux_event.payload.progress).toBe(0);
+  expect(emptyProg.crux_event.payload.char_offset).toBe(0);
+  NovelFacade.closeDocument(emptyDoc.handle);
+
+  // Multi-chapter document progress clamping & monotonic revision persistence
+  const source = "[chapter:第一章]\n前半段内容\n[chapter:第二章]\n后半段内容";
+  const opened = JSON.parse(await NovelFacade.openDocument(source, false));
+  const ch2Start = source.indexOf("[chapter:第二章]");
+
+  const pCh1 = JSON.parse(NovelFacade.setDocumentProgress(opened.handle, "pixiv:prog", 0));
+  expect(pCh1.ok).toBe(true);
+  expect(pCh1.revision).toBeGreaterThan(emptyProg.revision);
+  expect(pCh1.crux_event.payload.chapter_index).toBe(0);
+  expect(pCh1.crux_event.payload.progress).toBe(0);
+
+  // Jump past EOF clamps to total_utf16 with progress === 1 and chapter_index === 1
+  const pClamped = JSON.parse(
+    NovelFacade.setDocumentProgress(opened.handle, "pixiv:prog", source.length + 500),
+  );
+  expect(pClamped.ok).toBe(true);
+  expect(pClamped.revision).toBeGreaterThan(pCh1.revision);
+  expect(pClamped.crux_event.payload.char_offset).toBe(source.length);
+  expect(pClamped.crux_event.payload.progress).toBe(1);
+  expect(pClamped.crux_event.payload.chapter_index).toBe(1);
+
+  // Global snapshot reflects the latest persisted offset and revision
+  const snap1 = JSON.parse(NovelFacade.getProgress());
+  expect(snap1.anchor_utf16).toBe(source.length);
+  expect(snap1.revision).toBe(pClamped.revision);
+
+  // Backward jump still advances revision monotonically and updates chapter_index
+  const pBack = JSON.parse(NovelFacade.setDocumentProgress(opened.handle, "pixiv:prog", ch2Start));
+  expect(pBack.revision).toBeGreaterThan(pClamped.revision);
+  expect(pBack.crux_event.payload.char_offset).toBe(ch2Start);
+  expect(pBack.crux_event.payload.chapter_index).toBe(1);
+  expect(JSON.parse(NovelFacade.getProgress()).revision).toBe(pBack.revision);
+
+  NovelFacade.closeDocument(opened.handle);
+});
