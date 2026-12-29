@@ -276,8 +276,8 @@ unsafe fn read_c_str<'a>(ptr: *const c_char) -> Option<&'a str> {
     unsafe { CStr::from_ptr(ptr).to_str().ok() }
 }
 
-/// 供 FRB 与 C-ABI 共享的纯 Rust 引擎构造入口。
-pub(crate) fn create_engine_from_json(raw: &str) -> BubbleEngine {
+/// 供 FRB、NSH (`nshm`) 与 C-ABI 共享的纯 Rust 引擎构造入口。
+pub fn create_engine_from_json(raw: &str) -> BubbleEngine {
     match serde_json::from_str::<EngineInitPayload>(raw) {
         Ok(p) => {
             let mut engine = BubbleEngine::new(
@@ -294,8 +294,8 @@ pub(crate) fn create_engine_from_json(raw: &str) -> BubbleEngine {
     }
 }
 
-/// 供 FRB 与 C-ABI 共享的纯 Rust 命令分发入口。
-pub(crate) fn dispatch_engine_json(engine: &mut BubbleEngine, raw: &str) -> String {
+/// 供 FRB、NSH (`nshm`) 与 C-ABI 共享的纯 Rust 命令分发入口。
+pub fn dispatch_engine_json(engine: &mut BubbleEngine, raw: &str) -> String {
     let cmd: EngineCommand = match serde_json::from_str(raw) {
         Ok(c) => c,
         Err(err) => {
@@ -319,13 +319,13 @@ pub(crate) fn dispatch_engine_json(engine: &mut BubbleEngine, raw: &str) -> Stri
     .unwrap()
 }
 
-/// 供 FRB 与 C-ABI 共享的纯 Rust 快照序列化入口。
-pub(crate) fn snapshot_engine_json(engine: &BubbleEngine) -> String {
+/// 供 FRB、NSH (`nshm`) 与 C-ABI 共享的纯 Rust 快照序列化入口。
+pub fn snapshot_engine_json(engine: &BubbleEngine) -> String {
     serde_json::to_string(&engine.snapshot()).unwrap()
 }
 
-/// 供 FRB 与 C-ABI 共享的纯 Rust 摆位裁决入口。
-pub(crate) fn resolve_placement_json(raw: &str) -> String {
+/// 供 FRB、NSH (`nshm`) 与 C-ABI 共享的纯 Rust 摆位裁决入口。
+pub fn resolve_placement_json(raw: &str) -> String {
     let Ok(input) = serde_json::from_str::<MobileBubblePlacementInput>(raw) else {
         return "{}".to_string();
     };
@@ -333,8 +333,8 @@ pub(crate) fn resolve_placement_json(raw: &str) -> String {
     serde_json::to_string(&decision).unwrap()
 }
 
-/// 供 FRB 与 C-ABI 共享的纯 Rust 内存估算入口。
-pub(crate) fn estimate_bytes_json(raw: &str) -> i64 {
+/// 供 FRB、NSH (`nshm`) 与 C-ABI 共享的纯 Rust 内存估算入口。
+pub fn estimate_bytes_json(raw: &str) -> i64 {
     match serde_json::from_str::<EstimateBytesRequest>(raw) {
         Ok(EstimateBytesRequest::Artist {
             works_count,

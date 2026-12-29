@@ -9,8 +9,12 @@ description = "Domain-agnostic Rust workspace bubble state machine, retention po
 name = "venire_bubbles_core"
 crate-type = ["rlib", "cdylib", "staticlib"]
 
+[features]
+default = ["frb"]
+frb = ["dep:flutter_rust_bridge"]
+
 [dependencies]
-flutter_rust_bridge = "=2.13.0"
+flutter_rust_bridge = { version = "=2.13.0", optional = true }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 

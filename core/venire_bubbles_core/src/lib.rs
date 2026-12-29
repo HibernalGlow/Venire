@@ -1,7 +1,9 @@
 pub mod engine;
 mod engine_persistence;
 pub mod ffi;
+#[cfg(feature = "frb")]
 pub mod frb_api;
+#[cfg(feature = "frb")]
 mod frb_generated;
 pub mod model;
 pub mod placement;
@@ -350,5 +352,29 @@ mod tests {
         engine.collapse_to_feed();
         engine.select_workspace(&artist.workspace_id, true, true, None);
         assert_eq!(engine.snapshot().window_mode, Fullscreen);
+    }
+
+    #[test]
+    fn public_ffi_json_contract_helpers_work_without_frb() {
+        let mut engine = ffi::create_engine_from_json("{}");
+        let resp = ffi::dispatch_engine_json(
+            &mut engine,
+            r#"{"op":"openArtist","artistId":"501","artistName":"纯Core画师"}"#,
+        );
+        assert!(resp.contains("\"ok\":true"));
+        assert!(resp.contains("纯Core画师"));
+
+        let snap = ffi::snapshot_engine_json(&engine);
+        assert!(snap.contains("\"artistId\":\"501\""));
+
+        let placement = ffi::resolve_placement_json(
+            r#"{"isPhone":true,"hasWorkspaces":true,"placement":"inTopBar","barState":"collapsed","topBarCollapsed":false,"workspaceBubblesInBottomDock":false,"isWorkspaceFocused":false}"#,
+        );
+        assert!(placement.contains("\"showInTopBar\":true"));
+
+        let bytes = ffi::estimate_bytes_json(
+            r#"{"kind":"novel","textChars":10000,"imageCount":3}"#,
+        );
+        assert!(bytes > 0);
     }
 }
