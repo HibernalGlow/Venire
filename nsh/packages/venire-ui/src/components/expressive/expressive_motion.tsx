@@ -380,7 +380,12 @@ export function resolveBridgedM3LayoutSpring(
   const token = resolveM3MotionToken(role);
   const isEffectsToken = token.endsWith("Effects");
   if (isEffectsToken && tier !== "reduced") {
-    return M3.layoutSpring(token);
+    try {
+      const spring = M3.layoutSpring(token);
+      if (spring) return spring;
+    } catch {
+      // Fallback when native module 'nsh-m3' is unavailable (e.g. --target unit tests).
+    }
   }
   return buildVenireLayoutSpring(role, tier, systemDisableAnimations);
 }
@@ -431,7 +436,14 @@ export function buildVenireLayoutSpring(
 export interface VenireTransitionStyle {
   readonly transitionProperty?: string;
   readonly transitionDuration?: `${number}ms`;
-  readonly transitionTimingFunction?: string;
+  readonly transitionTimingFunction?:
+    | "linear"
+    | "ease"
+    | "ease-in"
+    | "ease-out"
+    | "ease-in-out"
+    | `cubic-bezier(${string})`
+    | `spring(${string})`;
 }
 
 /**
