@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "nsh/test";
 import { artworkReaderLaunch, downloadReaderLaunch, openReaderProgress, restoreReaderProgress } from "./readerLaunch";
 import { SkwirReaderSessionController } from "../skwirReaderBridge";
 import { openReaderSession, type RossiReaderFacade } from "../../../packages/reader-kit/src/rossi/rossi_native_session";
