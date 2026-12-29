@@ -49,6 +49,7 @@ export interface PtiloDetailViewHostProps {
   selectedTags: () => readonly string[];
   isDark: () => boolean;
   wideLayout: () => boolean;
+  showMobileControlDial?: boolean;
   onSelectPage: (page: number) => void;
   onToggleBookmark: (id: string) => void;
   onToggleFollow: (art: LivePtiloArtwork) => void;
@@ -60,7 +61,6 @@ export interface PtiloDetailViewHostProps {
 export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   const launch = signal<ReaderLaunch | null>(null);
   const series = signal<number | null>(null);
-  let lastPage: number | undefined;
   const unavailable = signal<string | null>(null);
   let generation = 0;
   let requested: number | undefined;
@@ -69,7 +69,6 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     const art = props.artwork();
     const data = props.detailData();
     if (!art || !data || launch()) return;
-    lastPage = undefined;
     requested = index;
     unavailable.set(null);
     const attempt = ++generation;
@@ -101,6 +100,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             selectedTags={props.selectedTags}
             isDark={props.isDark}
             wideLayout={props.wideLayout()}
+            showMobileControlDial={props.showMobileControlDial}
             onSelectPage={props.onSelectPage}
             onOpenReader={openReader}
             onOpenSeries={() => series.set(data.seriesId ?? art.seriesId ?? null)}
@@ -122,8 +122,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       {launch() ? (
         <PtiloReaderHost
           launch={launch()!}
-          onPageChange={page => { lastPage = page; }}
-          onClose={() => {
+          onClose={lastPage => {
             const source = launch()?.source;
             launch.set(null);
             if (lastPage !== undefined && source?.kind === "ptilo" && props.artwork()?.id === source.artworkId) {
@@ -316,22 +315,29 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             />
           ) : (
             <View
-              class="flex-row items-center justify-between px-[10px] py-[6px] shrink-0"
+              testID="desktop_detail_docked_header"
+              class="flex-row flex-wrap items-center justify-between px-[10px] py-[6px] shrink-0"
               style={{
                 backgroundColor: c().surfaceContainerLow,
                 borderBottomWidth: 1,
                 borderBottomColor: detailHexAlpha(c().outlineVariant, 0.28),
                 columnGap: 6,
+                rowGap: 4,
               }}
             >
-              <PtiloSidebarModeSwitcher
-                mode={mode}
-                expanded={props.expanded()}
-                compact={true}
-                onChangeMode={props.onChangeMode}
-                onToggleExpanded={props.onToggleExpanded}
-              />
-              <View class="flex-row items-center" style={{ columnGap: 4 }}>
+              <View style={{ flexShrink: 1, minWidth: 0 }}>
+                <PtiloSidebarModeSwitcher
+                  mode={mode}
+                  expanded={props.expanded()}
+                  compact={true}
+                  onChangeMode={props.onChangeMode}
+                  onToggleExpanded={props.onToggleExpanded}
+                />
+              </View>
+              <View
+                class="flex-row items-center"
+                style={{ columnGap: 4, flexShrink: 0, marginLeft: "auto" }}
+              >
                 <Button
                   testID="desktop_detail_module_order_toggle"
                   variant={orderEditorOpen() ? "filled" : "tonal"}
@@ -440,6 +446,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             selectedTags={props.selectedTags}
             isDark={props.isDark}
             wideLayout={() => mode === "floatingCenter"}
+            showMobileControlDial={false}
             onSelectPage={props.onSelectPage}
             onToggleBookmark={props.onToggleBookmark}
             onToggleFollow={props.onToggleFollow}
@@ -460,24 +467,53 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     );
   };
 
+  const renderCollapsedEdgePill = () => {
+    const mode = effectiveMode();
+    const isLeft = mode === "dockedLeft";
+    return (
+      <View
+        testID="desktop_detail_sidebar_collapsed_edge_pill"
+        style={{
+          position: "absolute",
+          top: "50%",
+          left: isLeft ? 8 : undefined,
+          right: isLeft ? undefined : 8,
+          zIndex: 44,
+        }}
+      >
+        <Button
+          testID="desktop_detail_sidebar_expand_btn"
+          variant="tonal"
+          size="small"
+          label={isLeft ? "展开 ›" : "‹ 展开"}
+          onPress={props.onToggleExpanded}
+        />
+      </View>
+    );
+  };
+
   return (
     <>
       {!props.detailData() || !props.artwork() ? null : isFloating() ? (
-        <View
-          testID="desktop_detail_sidebar_floating_backdrop"
-          class="absolute inset-0 items-center justify-center"
-          style={{
-            backgroundColor: detailHexAlpha(
-              c().surfaceContainerLowest,
-              metrics().scrimOpacity,
-            ),
-            zIndex: 45,
-          }}
-        >
-          {renderPanelContent()}
-        </View>
-      ) : (
+        props.expanded() ? (
+          <View
+            testID="desktop_detail_sidebar_floating_backdrop"
+            class="absolute inset-0 items-center justify-center"
+            style={{
+              backgroundColor: detailHexAlpha(
+                c().surfaceContainerLowest,
+                metrics().scrimOpacity,
+              ),
+              zIndex: 45,
+            }}
+          >
+            {renderPanelContent()}
+          </View>
+        ) : null
+      ) : props.expanded() ? (
         renderPanelContent()
+      ) : (
+        renderCollapsedEdgePill()
       )}
     </>
   );

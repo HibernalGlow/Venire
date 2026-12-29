@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { artworkReaderLaunch, downloadReaderLaunch, openReaderProgress } from "./readerLaunch";
+import { artworkReaderLaunch, downloadReaderLaunch, openReaderProgress, restoreReaderProgress } from "./readerLaunch";
 import { SkwirReaderSessionController } from "../skwirReaderBridge";
 import { openReaderSession, type RossiReaderFacade } from "../../../packages/reader-kit/src/rossi/rossi_native_session";
 import type { LivePtiloArtwork } from "../ptiloBackend";
@@ -102,4 +102,39 @@ test("native page survives switching books and stale callbacks after close", () 
   expect(plan.searchQuery).toBe("q");
   expect(plan.selectedTag).toBe("a");
   expect(controller.acceptNativePage(second.epoch, 1)).toBe(false);
+});
+
+test("host reopens persisted progress and bookmarks without writing stale callbacks", async () => {
+  const launch = {title: "x", source: {kind: "local" as const, path: "/x.cbz"}};
+  const rows = new Map<string,string>();
+  const storage = {
+    async getItem(key: string) { return rows.get(key) ?? null; },
+    async setItem(key: string, value: string) { rows.set(key, value); },
+  };
+  const events: unknown[] = [];
+  const view = {key: "/x.cbz", page: 0, bookmarks: [] as number[]};
+  const bridge = {
+    dispatch(event: string) { events.push(JSON.parse(event).payload); return '{"ok":true}'; },
+    getViewModel: () => JSON.stringify({data:{reader_progress:view}}),
+  };
+  let active = true;
+  const first = (await restoreReaderProgress(bridge, launch, storage, () => active))!;
+  view.page = 7;
+  first.setPage(7);
+  expect(first.returnPage()).toBe(7);
+  view.bookmarks.push(7);
+  first.toggle(7);
+  active = false;
+  first.setPage(2);
+  expect(first.returnPage()).toBe(undefined);
+  expect(events.length).toBe(3);
+  expect(rows.get("rossi.reader.v1:/x.cbz")).toBe(JSON.stringify(view));
+  const next = (await restoreReaderProgress(bridge, launch, storage, () => true))!;
+  expect(events.at(-1)).toEqual({action:"open", key:"/x.cbz",restored:JSON.stringify(view)});
+  expect(next.descriptor.page).toBe(7);
+  expect(next.bookmarked(7)).toBe(true);
+  view.key = "/another.cbz";
+  expect(next.returnPage()).toBe(undefined);
+  expect(await restoreReaderProgress(bridge, launch, storage, () => false)).toBeNull();
+  expect(events.length).toBe(4);
 });

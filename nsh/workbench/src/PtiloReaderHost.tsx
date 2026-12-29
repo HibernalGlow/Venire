@@ -1,4 +1,4 @@
-import { Overlay, safeArea, signal, untracked, View, windowSize, type JSX } from "nsh";
+import { cleanup, Overlay, safeArea, signal, Storage, untracked, View, windowSize, type JSX } from "nsh";
 import { StateFacade } from "venire-state-nshm";
 import { Reader } from "venire-reader";
 import { RossiNativeReader } from "../../packages/reader-kit/src/rossi/RossiNativeReader";
@@ -7,11 +7,11 @@ import {
   createInitialReaderDetailState, openReaderImageDetail, closeReaderImageDetail,
   snapshotReaderViewport, updateReaderDetailSidebar, updateReaderDetailTransform,
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
-import { openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
+import { restoreReaderProgress, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
 
 export interface PtiloReaderHostProps {
   launch: ReaderLaunch;
-  onClose: () => void;
+  onClose: (page?: number) => void;
   onPageChange?: (index: number) => void;
   footer?: JSX.Element;
 }
@@ -19,13 +19,35 @@ export interface PtiloReaderHostProps {
 /** Only the overlay is removed on exit. The launching scroll view and detail
  * controls stay mounted and keep their native scroll position and focus. */
 export function PtiloReaderHost(props: PtiloReaderHostProps) {
+  const progress = signal<ReturnType<typeof openReaderProgress> | null>(null);
+  let active = true;
+  cleanup(() => { active = false; });
+  void restoreReaderProgress(StateFacade, props.launch, Storage, () => active)
+    .then(value => { if (active && value) progress.set(value); })
+    .catch(e => {
+      console.warn("Reader progress initialization failed", e);
+      if (active) props.onClose();
+    });
+  return <>{progress() ? <ReaderOverlay {...props} progress={progress()!} /> : null}</>;
+}
+
+function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeof openReaderProgress>}) {
   const launch = props.launch;
-  const progress = openReaderProgress(StateFacade, launch);
+  const progress = props.progress;
+  const close = () => props.onClose(progress.returnPage());
+  const bookmarkRevision = signal(0);
   const detail = signal(createInitialReaderDetailState());
+  const toggle = (page: number) => {
+    progress.toggle(page);
+    bookmarkRevision.update(n => n + 1);
+    if (detail().selectedImage?.pageIndex === page) {
+      detail.set({...detail(), bookmarkedIds: progress.bookmarked(page) ? [String(page)] : []});
+    }
+  };
   const closeDetail = () => detail.set(closeReaderImageDetail(detail()).nextState);
   const back = () => {
     if (detail().open) closeDetail();
-    else props.onClose();
+    else close();
     return true;
   };
   const showDetail = (pageIndex: number) => {
@@ -50,12 +72,14 @@ export function PtiloReaderHost(props: PtiloReaderHostProps) {
       viewportHeight={windowSize().height}
       safeAreaTop={safeArea().top}
       safeAreaBottom={safeArea().bottom}
-      onClose={props.onClose}
+      onClose={close}
       onPageChange={page => {
         progress.setPage(page);
         props.onPageChange?.(page);
       }}
       onOpenDetail={showDetail}
+      bookmarked={page => { bookmarkRevision(); return progress.bookmarked(page); }}
+      onToggleBookmark={toggle}
     />
   ));
   const sidebar = (patch: Parameters<typeof updateReaderDetailSidebar>[1]) =>
@@ -77,11 +101,7 @@ export function PtiloReaderHost(props: PtiloReaderHostProps) {
           onChangeSidebarExpanded={expanded => sidebar({expanded})}
           onChangeSidebarWidth={width => sidebar({width})}
           onChangeFloatingPosition={floatingPosition => sidebar({floatingPosition})}
-          onToggleBookmark={id => {
-            const page = Number(id);
-            progress.toggle(page);
-            detail.set({...detail(), bookmarkedIds: progress.bookmarked(page) ? [id] : []});
-          }}
+          onToggleBookmark={id => toggle(Number(id))}
           onChangeDetailZoom={zoom => detail.update(state => updateReaderDetailTransform(state, {zoom}))}
           onRotate90={() => detail.update(state => updateReaderDetailTransform(state, {rotationDeg: state.detailRotationDeg + 90}))}
           onResetTransform={() => detail.update(state => updateReaderDetailTransform(state, {zoom: 1, rotationDeg: 0}))}

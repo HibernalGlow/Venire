@@ -63,21 +63,63 @@ interface ProgressBridge {
   getViewModel(): string;
 }
 
-export function openReaderProgress(bridge: ProgressBridge, launch: ReaderLaunch) {
+export interface ReaderStorage {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+}
+
+function progressKey(launch: ReaderLaunch): string {
   const source = launch.source;
-  const key = source.kind === "local" ? source.path : source.sourceId + ":" + source.artworkId;
+  return source.kind === "local" ? source.path : source.sourceId + ":" + source.artworkId;
+}
+
+export async function restoreReaderProgress(
+  bridge: ProgressBridge, launch: ReaderLaunch, storage: ReaderStorage,
+  active: () => boolean,
+) {
+  const slot = "rossi.reader.v1:" + progressKey(launch);
+  let restored: string | undefined;
+  try {
+    restored = await storage.getItem(slot) ?? undefined;
+  } catch (e) {
+    console.warn("Reader progress read failed", e);
+  }
+  if (!active()) return null;
+  return openReaderProgress(bridge, launch, restored, snapshot => {
+    // NSH Storage serializes writes and subsequent reads, including quick reopens.
+    void storage.setItem(slot, snapshot).catch(e => console.warn("Reader progress write failed", e));
+  }, active);
+}
+
+export function openReaderProgress(
+  bridge: ProgressBridge, launch: ReaderLaunch, restored?: string,
+  persist?: (snapshot: string) => void,
+  active: () => boolean = () => true,
+) {
+  const source = launch.source;
+  const key = progressKey(launch);
   function send(payload: Record<string, unknown>) {
+    if (!active()) return;
     const result = JSON.parse(bridge.dispatch(JSON.stringify({
       domain: "reader_progress", payload: {key, ...payload},
     })));
     if (!result.ok) throw new Error(result.error ?? "Reader progress unavailable");
+    if (persist && payload.action !== "open") {
+      const snapshot = view();
+      if (snapshot.key === key) persist(JSON.stringify(snapshot));
+    }
   }
   function view(): {key: string; page: number; bookmarks: number[]} {
     return JSON.parse(bridge.getViewModel()).data.reader_progress;
   }
-  send({action: "open", requested: launch.requested, count: launch.count});
+  send({action: "open", requested: launch.requested, count: launch.count, restored});
   return {
     descriptor: {...source, page: view().page},
+    returnPage: () => {
+      if (!active()) return undefined;
+      const snapshot = view();
+      return snapshot.key === key ? snapshot.page : undefined;
+    },
     setPage: (page: number) => send({action: "page", page}),
     bookmarked: (page: number) => view().bookmarks.includes(page),
     toggle: (page: number) => send({action: "toggle_bookmark", page}),
