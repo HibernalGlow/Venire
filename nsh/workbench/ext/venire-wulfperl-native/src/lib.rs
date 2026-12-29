@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 
 use nsh_core::prelude::*;
 
+pub mod thumb_pool;
+
 type DispatchJsonFn = unsafe extern "C" fn(*const c_char, *const c_char) -> *mut c_char;
 type FreeStringFn = unsafe extern "C" fn(*mut c_char);
 
