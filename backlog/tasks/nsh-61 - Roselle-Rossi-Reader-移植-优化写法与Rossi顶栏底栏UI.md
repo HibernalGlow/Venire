@@ -34,3 +34,6 @@ priority: high
 - [ ] #2 顶栏与底栏 UI 完整对齐 Rossi 版本，支持桌面端与移动端自适应。
 - [ ] #3 `nsh check --offline` 零报错，配套渲染与交互单测通过。
 <!-- AC:END -->
+
+
+> **2026-12-29 路线更新**：Reader 改为「Rust `nsh-gpu` 视口 + TSX Rossi 顶栏底栏」，以 Rosier 性能为硬门槛，见 `backlog/decisions/nsh-reader-rust-gpu-viewport-rosier-parity.md` 与 NSH-81（总控）… NSH-87。本卡与之冲突的条目（纯 TSX 实现 / 多层 `<Image>` 主画面）以新卡为准，其余内容已并入 NSH-83 / NSH-84 / NSH-85 / NSH-87。
