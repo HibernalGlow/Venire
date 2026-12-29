@@ -13,8 +13,8 @@ import {
   resolveTopBarNavMotionRole,
   resolveTopBarNavMotionSpec,
   sampleSegmentedMotionProgress,
-} from "@venire/ui/components/chrome/VenireSegmentedBar";
-import { PtiloTopBar } from "@venire/ui/components/chrome/PtiloTopBar";
+} from "../packages/venire-ui/src/components/chrome/VenireSegmentedBar";
+import { PtiloTopBar } from "../packages/venire-ui/src/components/chrome/PtiloTopBar";
 import {
   VenireSidebar,
   computeSidebarRailWidth,
@@ -23,7 +23,7 @@ import {
   resolveSidebarMotionSpec,
   resolveSidebarRailProgress,
   resolveSidebarTransitionStyle,
-} from "@venire/ui/components/sidebar/VenireSidebar";
+} from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import {
   PtiloDetailSidebarModes,
   computeDetailSidebarPanelTransform,
@@ -34,13 +34,13 @@ import {
   resolveDetailSidebarProgress,
   resolveDetailSidebarTransitionStyle,
   type PtiloDetailSidebarMode,
-} from "@venire/ui/components/detail/PtiloDetailSidebarModes";
+} from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import {
   buildVenireLayoutSpring,
   dampingRatioOf,
   isCriticallyDamped,
   resolveBridgedM3LayoutSpring,
-} from "@venire/ui/components/expressive/expressive_motion";
+} from "../packages/venire-ui/src/components/expressive/expressive_motion";
 
 describe("NSH-68 R64 · TopBar / VenireSegmentedBar motion tokens", () => {
   test("maps targets to canonical Venire roles and nsh-m3@0.3.3 MotionToken", () => {

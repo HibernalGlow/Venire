@@ -35,8 +35,9 @@ test("NSH-68 R61: VenireNonModalSideDrawer motion spec maps to overlaySheet / de
   expect(reducedTier.isInstant).toBe(false);
   expect(reducedTier.enableSpatialTransform).toBe(false);
   expect(reducedTier.durationMs).toBeLessThanOrEqual(150);
-  expect(reducedTier.layoutSpring?.update?.type).toBe("easeOut");
-  expect(reducedTier.layoutSpring?.update?.property).toBe("opacity");
+  const reducedUpdate = reducedTier.layoutSpring?.update;
+  expect(reducedUpdate?.type).toBe("easeOut");
+  expect(reducedUpdate && "property" in reducedUpdate ? reducedUpdate.property : undefined).toBe("opacity");
 
   for (const offSpec of [
     resolveSideDrawerMotionSpec("off", false, false),
