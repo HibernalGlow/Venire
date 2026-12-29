@@ -517,6 +517,9 @@ export interface PtiloArtworkDetailData {
   readonly relatedWorks?: readonly DetailRelatedArtworkItem[];
   readonly pageColors?: readonly string[];
   readonly pageImages?: readonly (string | import("nsh").ImageAsset | undefined)[];
+  /** Original, non-compacted slots for the native Reader. */
+  readonly readerSlots?: readonly string[];
+  readonly seriesId?: number;
 }
 
 /**

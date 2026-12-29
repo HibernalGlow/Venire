@@ -273,7 +273,19 @@ export function PtiloBrowserUnavailableStateAdapter(props: PtiloBrowserUnavailab
               />
             ) : null}
           </View>
-        ) : null}
+        ) : (
+          <Text
+            testID="web_media_browser_no_host_actions"
+            style={{
+              fontSize: 11,
+              lineHeight: 16,
+              color: scheme().onSurfaceVariant,
+              textAlign: "center",
+            }}
+          >
+            {"当前宿主未注入重新检测或系统浏览器打开回调"}
+          </Text>
+        )}
       </Card>
     </View>
   );

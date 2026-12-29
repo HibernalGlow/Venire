@@ -201,7 +201,10 @@ export async function openPtiloNovelWithSystem(args: {
   if (body.length === 0) {
     const res = args.ensureBody
       ? await args.ensureBody(rawId)
-      : { read: null, error: "未接入 novel.read" };
+      : {
+          read: null,
+          error: "未接入 novel.read，请先加载小说正文或在宿主中注入 ensureBody 回调",
+        };
     const read = res.read;
     if (read == null || read.text.trim().length === 0) {
       const reason = res.error ? `未能获取小说正文：${res.error}` : "未能获取小说正文";
@@ -351,7 +354,15 @@ export function PtiloNovelExternalOpenButton(props: {
         break;
       }
       case "pickProgram": {
-        const picked = props.programPicker ? await props.programPicker() : null;
+        if (!props.programPicker) {
+          props.onNotify?.({
+            title: "无法选择外部程序",
+            message: "未接入 programPicker，请在宿主中提供程序选择回调",
+            tone: "error",
+          });
+          break;
+        }
+        const picked = await props.programPicker();
         if (picked != null && picked.trim().length > 0) {
           const clean = picked.trim();
           await saveProgramPath(clean);

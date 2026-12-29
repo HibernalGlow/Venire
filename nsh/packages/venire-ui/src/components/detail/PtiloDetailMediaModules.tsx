@@ -581,6 +581,7 @@ export interface PtiloDetailMediaStageProps {
   readonly onSelectPage: (index: number) => void;
   readonly onPreloadPageIndices?: (indices: readonly number[]) => void;
   readonly onDoubleTapZoom: () => void;
+  readonly onOpenReader?: (index: number) => void;
   readonly onZoomChange?: (zoom: number) => void;
   readonly onRotateStep?: (nextDeg: number) => void;
 }
@@ -616,6 +617,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
     return (
       <View
         onPress={() => {
+          if (props.onOpenReader) return props.onOpenReader(idx);
           const now = Date.now();
           if (now - lastTap < 300) props.onDoubleTapZoom();
           lastTap = now;

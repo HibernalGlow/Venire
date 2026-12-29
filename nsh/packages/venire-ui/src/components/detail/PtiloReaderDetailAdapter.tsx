@@ -136,11 +136,11 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
               testID="reader-detail-bookmark-btn"
               size="small"
               variant={props.isBookmarked ? "filled" : "tonal"}
-              tooltip={props.isBookmarked ? "取消收藏" : "收藏图片"}
               accessibilityLabel={props.isBookmarked ? "取消收藏" : "收藏图片"}
-              icon={<Icon source={BOOKMARK} size={18} color={props.isBookmarked ? "onPrimary" : "onSecondaryContainer"} />}
               onPress={() => props.onToggleBookmark(props.image!.id)}
-            />
+            >
+              <Icon source={BOOKMARK} size={18} color={props.isBookmarked ? "onPrimary" : "onSecondaryContainer"} />
+            </IconButton>
           ) : null}
         </View>
 
@@ -176,11 +176,11 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
             testID="reader-detail-reset-transform"
             size="small"
             variant="text"
-            tooltip="重置视图"
             accessibilityLabel="重置缩放与旋转"
-            icon={<Icon source={REFRESH} size={16} color="onSurfaceVariant" />}
             onPress={props.onResetTransform}
-          />
+          >
+            <Icon source={REFRESH} size={16} color="onSurfaceVariant" />
+          </IconButton>
         </View>
 
         {/* Metadata Table */}
@@ -422,11 +422,11 @@ export function PtiloReaderDetailAdapter(props: PtiloReaderDetailAdapterProps) {
               testID="reader-detail-mobile-close-btn"
               size="small"
               variant="text"
-              tooltip="关闭详情"
               accessibilityLabel="关闭图片详情并返回阅读位置"
-              icon={<Icon source={CLOSE} size={18} color="onSurfaceVariant" />}
               onPress={handleBack}
-            />
+            >
+              <Icon source={CLOSE} size={18} color="onSurfaceVariant" />
+            </IconButton>
           </View>
 
           {detailPanel}

@@ -428,7 +428,7 @@ export function Tree__PtiloXPageState_build(
                 <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant, textAlign: "center" }}>
                   {props.emptyDescription ??
                     (isUnwired
-                      ? "当前分区尚未接入数据源，请通过 bodySlot 传入视图内容或接入后端数据源后刷新。"
+                      ? "当前分区尚未接入数据源，接入后端数据源后可刷新查看内容。"
                       : "当前分区暂时没有可展示的数据，你可以稍后刷新重试。")}
                 </Text>
                 <Button

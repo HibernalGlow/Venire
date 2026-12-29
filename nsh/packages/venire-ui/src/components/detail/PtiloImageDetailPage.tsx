@@ -132,7 +132,7 @@ export interface PtiloImageDetailPageProps {
   readonly onToggleTranslate?: () => void;
   readonly onToggleTag?: (tagLabel: string) => void;
   readonly onDownload?: () => void;
-  readonly onOpenReader?: () => void;
+  readonly onOpenReader?: (index?: number) => void;
   readonly onClose: () => void;
   readonly sessionError?: () => string | null;
   readonly onRetrySession?: () => void;
@@ -383,6 +383,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       onSelectPage={props.onSelectPage}
       onPreloadPageIndices={props.onPreloadPageIndices}
       onDoubleTapZoom={toggleDoubleTapZoom}
+      onOpenReader={props.onOpenReader}
       onZoomChange={handleZoomChange}
       onRotateStep={handleRotateStep}
     />
