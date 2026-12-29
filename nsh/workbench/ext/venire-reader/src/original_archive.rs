@@ -60,7 +60,7 @@ fn flutter_rossi_sequence() {
             "width":c.target.width(),"height":c.target.height()}));
     }
     Reader::close();
-    println!("NSH_RESULT={}", json!(results));
+    println!("\nNSH_RESULT={}", json!(results));
 }
 
 // Run explicitly with the pinned local fixture. Only counters leave GPU memory.

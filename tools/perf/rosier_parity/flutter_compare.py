@@ -15,6 +15,9 @@ LIB = Path("/Volumes/BOX/rossi-target/gpu_present/release/librossi_gpu_present.d
 def compile_swift(out):
     source = (ROOT / "vendor/rossi/script/probe_macos_gpu_present.swift").read_text()
     pre, tail = source.split("let pageCount = openSource()", 1)
+    if pre.count("prefetch(handle, 0)") != 1:
+        raise ValueError("Review Rossi probe prefetch API before measuring")
+    pre = pre.replace("prefetch(handle, 0)", "prefetch(handle, 1)")
     helpers = tail.split("func snapshot(", 1)[0]
     swift = out / "main.swift"
     swift.write_text(pre + helpers + (HERE / "RossiSequence.swift").read_text())
@@ -77,6 +80,7 @@ def compare(out, executable, binary, count):
     report = ["# Flutter Rossi and NSH native paths", "",
               f"One excluded warmup, {count} alternating pairs. Both use the original 60 MP frames.",
               "Rossi ends at IOSurface unlock and NSH at offscreen GPU completion.",
+              "Prefetch enabled. No added reading time between commands.",
               "Device creation, window composition and display refresh excluded. No forced display cadence.",
               "Page open includes archive open. Next changes orientation. Back revisits the first page.",
               "", "| Operation | Rossi median / p90 ms | NSH median / p90 ms | Median latency reduction |",
