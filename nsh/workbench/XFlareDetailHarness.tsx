@@ -1,4 +1,4 @@
-import { signal, Text, View, type VNode } from "nsh";
+import { signal, Text, View, type JSX } from "nsh";
 import { Button, Card } from "nsh-m3";
 import { VenireExpressiveThemeProvider } from "../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -30,7 +30,7 @@ const SAMPLE_PROFILE_POSTS: readonly XFeedPostItem[] = [
   },
 ];
 
-export default function XFlareDetailHarness(): VNode {
+export default function XFlareDetailHarness(): JSX.Element {
   const mode = signal<"post" | "post-empty" | "profile">("post");
   const isDark = signal(true);
   const isEnergy = signal(false);
@@ -42,8 +42,8 @@ export default function XFlareDetailHarness(): VNode {
 
   return (
     <VenireExpressiveThemeProvider
-      isDark={isDark()}
-      isEnergy={isEnergy()}
+      preset={isEnergy() ? "energy" : "ptiloSage"}
+      appearanceOverride={isDark() ? "dark" : "light"}
     >
       <View style={{ flex: 1, padding: 14, rowGap: 10 }}>
         <Card
@@ -102,8 +102,8 @@ export default function XFlareDetailHarness(): VNode {
             articleBody="复用 nsh-m3 0.3.3 与 XPostDetailView。"
             spaceTitle="设计系统同步语音空间"
             pollChoices={[
-              { label: "选项 A", percent: 62 },
-              { label: "选项 B", percent: 38 },
+              { label: "选项 A", votes: 62, percent: 62 },
+              { label: "选项 B", votes: 38, percent: 38 },
             ]}
             replies={[
               {

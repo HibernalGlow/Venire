@@ -1,4 +1,4 @@
-import { signal, Text, View, type VNode } from "nsh";
+import { signal, Text, View, type JSX } from "nsh";
 import { Button, Card } from "nsh-m3";
 import {
   VenireExpressiveThemeProvider,
@@ -11,17 +11,17 @@ import {
 
 export type XPageHarnessMode = "unwired" | "empty" | "loading" | "error" | "body";
 
-function ThemeProbe(): VNode {
+function ThemeProbe(): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
   return (
     <Text testID="xpage-theme-probe" style={{ fontSize: 10.5, color: colors().onSurfaceVariant }}>
-      {`surface:${colors().surface}|primary:${colors().primary}|errorContainer:${colors().errorContainer}`}
+      {`surface:${colors().surface}|primary:${colors().primary}|error:${colors().error}`}
     </Text>
   );
 }
 
-export default function XPageDataWireHarness(): VNode {
+export default function XPageDataWireHarness(): JSX.Element {
   const mode = signal<XPageHarnessMode>("unwired");
   const section = signal<PtiloXSectionId>("home");
   const isDark = signal(true);
@@ -45,8 +45,8 @@ export default function XPageDataWireHarness(): VNode {
 
   return (
     <VenireExpressiveThemeProvider
-      isDark={isDark()}
-      isEnergy={isEnergy()}
+      preset={isEnergy() ? "energy" : "ptiloSage"}
+      appearanceOverride={isDark() ? "dark" : "light"}
     >
       <View style={{ flex: 1, padding: 12, rowGap: 10 }}>
         <Card

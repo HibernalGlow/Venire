@@ -90,7 +90,7 @@ test("NSH-29 R63 useVenireExpressiveTheme dynamic color tokens for PtiloXPage", 
 
   expect(sageDark.surface).not.toBe(sageLight.surface);
   expect(sageDark.onSurface).not.toBe(sageLight.onSurface);
-  expect(sageDark.errorContainer).not.toBe(sageLight.errorContainer);
+  expect(sageDark.error).not.toBe(sageLight.error);
 
   expect(energyDark.surface).not.toBe(energyLight.surface);
   expect(energyDark.surfaceContainerLow).not.toBe(energyLight.surfaceContainerLow);
