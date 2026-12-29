@@ -225,7 +225,7 @@ export function RecommendHeaderBar(props: {
     <ButtonGroup testID="recommend-action-group" variant="connected" size={36} spacing={2}>
       <IconButton
         accessibilityLabel="切换布局与密度"
-        variant={props.showDensityPopover() ? "tonal" : "outlined"}
+        variant={props.showDensityPopover() ? "filled" : "tonal"}
         size={36}
         selected={props.showDensityPopover()}
         onPress={props.onToggleDensityPopover}
@@ -233,12 +233,12 @@ export function RecommendHeaderBar(props: {
         <VenireGlyph
           name={props.layoutMode() === "stream" ? AppGlyphs.gridView : AppGlyphs.layoutList}
           size={16}
-          color={() => (props.showDensityPopover() ? palette().onPrimaryContainer : palette().text)}
+          color={() => (props.showDensityPopover() ? palette().onPrimary : palette().text)}
         />
       </IconButton>
       <IconButton
         accessibilityLabel="R-18 频道"
-        variant={props.r18Enabled() ? "tonal" : "outlined"}
+        variant={props.r18Enabled() ? "filled" : "tonal"}
         size={36}
         selected={props.r18Enabled()}
         onPress={props.onToggleR18}
@@ -247,7 +247,7 @@ export function RecommendHeaderBar(props: {
           style={{
             fontSize: 10,
             fontWeight: "800",
-            color: props.r18Enabled() ? palette().onPrimaryContainer : palette().text,
+            color: props.r18Enabled() ? palette().onPrimary : palette().text,
           }}
         >
           {"18+"}
@@ -255,7 +255,7 @@ export function RecommendHeaderBar(props: {
       </IconButton>
       <IconButton
         accessibilityLabel="刷新推荐"
-        variant="outlined"
+        variant="tonal"
         size={36}
         loading={props.isLoading()}
         onPress={props.onRefresh}
@@ -264,7 +264,7 @@ export function RecommendHeaderBar(props: {
       </IconButton>
       <IconButton
         accessibilityLabel="筛选推荐流"
-        variant={props.showFilterChips() ? "tonal" : "outlined"}
+        variant={props.showFilterChips() ? "filled" : "tonal"}
         size={36}
         selected={props.showFilterChips()}
         onPress={props.onToggleFilterChips}
@@ -272,12 +272,12 @@ export function RecommendHeaderBar(props: {
         <VenireGlyph
           name={AppGlyphs.filter}
           size={16}
-          color={() => (props.showFilterChips() ? palette().onPrimaryContainer : palette().text)}
+          color={() => (props.showFilterChips() ? palette().onPrimary : palette().text)}
         />
       </IconButton>
       <IconButton
         accessibilityLabel="搜索"
-        variant="outlined"
+        variant="tonal"
         size={36}
         onPress={() => props.onOpenSearch?.()}
       >
@@ -285,7 +285,7 @@ export function RecommendHeaderBar(props: {
       </IconButton>
       <IconButton
         accessibilityLabel="更多操作"
-        variant={props.showMoreMenu() ? "tonal" : "outlined"}
+        variant={props.showMoreMenu() ? "filled" : "tonal"}
         size={36}
         selected={props.showMoreMenu()}
         onPress={props.onToggleMoreMenu}
@@ -293,7 +293,7 @@ export function RecommendHeaderBar(props: {
         <VenireGlyph
           name={AppGlyphs.more}
           size={16}
-          color={() => (props.showMoreMenu() ? palette().onPrimaryContainer : palette().text)}
+          color={() => (props.showMoreMenu() ? palette().onPrimary : palette().text)}
         />
       </IconButton>
     </ButtonGroup>
@@ -318,7 +318,7 @@ export function RecommendHeaderBar(props: {
         </View>
         <IconButton
           accessibilityLabel="推荐历史"
-          variant={props.showHistoryDrawer() ? "tonal" : "outlined"}
+          variant={props.showHistoryDrawer() ? "filled" : "tonal"}
           size={36}
           selected={props.showHistoryDrawer()}
           onPress={props.onToggleHistoryDrawer}
@@ -326,7 +326,7 @@ export function RecommendHeaderBar(props: {
           <VenireGlyph
             name={AppGlyphs.history}
             size={16}
-            color={() => (props.showHistoryDrawer() ? palette().onPrimaryContainer : palette().text)}
+            color={() => (props.showHistoryDrawer() ? palette().onPrimary : palette().text)}
           />
         </IconButton>
       </View>
