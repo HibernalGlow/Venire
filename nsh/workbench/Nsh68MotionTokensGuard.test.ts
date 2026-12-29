@@ -52,6 +52,11 @@ import {
   resolveLocalRankingMotionRole,
   resolveLocalRankingMotionSpec,
 } from "../packages/venire-ui/src/components/local_ranking/PtiloLocalRankingMotion";
+import {
+  PTILO_TAG_ARTICLE_MOTION,
+  evalArticleHoverLift,
+  resolveArticleHoverLiftMotionSpec,
+} from "../packages/venire-ui/src/components/tag_article_cards/PtiloTagArticleMotion";
 
 const ALL_MOTION_ROLES: readonly VenireMotionRole[] = [
   "surfaceBento",
@@ -331,4 +336,53 @@ test("NSH-68 Guard #6: downstream card and local ranking motion stay aligned and
     expect(p).toBeLessThanOrEqual(0.85 + 1e-9);
     prev = p;
   }
+});
+
+test("NSH-68 Guard #7: PtiloTagArticleMotion uses expressive_motion spring, tokens, and MotionScope gating", () => {
+  expect(PTILO_TAG_ARTICLE_MOTION.hoverLift.role).toBe("surfaceCard");
+  expect(PTILO_TAG_ARTICLE_MOTION.hoverLift.m3Token).toBe(resolveM3MotionToken("surfaceCard"));
+  expect(PTILO_TAG_ARTICLE_MOTION.hoverLift.durationMs).toBe(VENIRE_MOTION_DURATIONS.themeEffects);
+  expect(PTILO_TAG_ARTICLE_MOTION.hoverLift.spring).toEqual(VENIRE_CRITICAL_SPRINGS.fastSpatial);
+  expect(isCriticallyDamped(PTILO_TAG_ARTICLE_MOTION.hoverLift.spring)).toBe(true);
+  expect(PTILO_TAG_ARTICLE_MOTION.hoverLift.maxLiftPx).toBe(-4);
+
+  // Boundary pinning and clamping.
+  expect(evalArticleHoverLift(-10)).toBe(0);
+  expect(evalArticleHoverLift(0)).toBe(0);
+  expect(evalArticleHoverLift(PTILO_TAG_ARTICLE_MOTION.hoverLift.durationMs)).toBe(1);
+  expect(evalArticleHoverLift(9999)).toBe(1);
+  expect(evalArticleHoverLift(0, 0)).toBe(0);
+  expect(evalArticleHoverLift(50, 0)).toBe(1);
+
+  // Monotonic non-decreasing, zero overshoot across sample frames.
+  let prev = -1;
+  for (const ms of [0, 30, 60, 90, 120, 150, 180]) {
+    const value = evalArticleHoverLift(ms);
+    expect(value).toBeGreaterThanOrEqual(0);
+    expect(value).toBeLessThanOrEqual(1);
+    expect(value).toBeGreaterThanOrEqual(prev - 1e-9);
+    prev = value;
+  }
+
+  // Matches expressive_motion analytic spring evaluation directly.
+  const mid = 90 / PTILO_TAG_ARTICLE_MOTION.hoverLift.durationMs;
+  expect(evalArticleHoverLift(90)).toBeCloseTo(
+    evaluateVenireSpringCurve(VENIRE_CRITICAL_SPRINGS.fastSpatial, mid),
+    9,
+  );
+
+  // VenireMotionScope / reduced-motion gating.
+  const offSpec = resolveArticleHoverLiftMotionSpec("off", false);
+  const sysReducedSpec = resolveArticleHoverLiftMotionSpec("rich", true);
+  for (const instantSpec of [offSpec, sysReducedSpec]) {
+    expect(instantSpec.isInstant).toBe(true);
+    expect(instantSpec.durationMs).toBe(0);
+    expect(evalArticleHoverLift(0, 180, instantSpec)).toBe(0);
+    expect(evalArticleHoverLift(30, 180, instantSpec)).toBe(1);
+  }
+
+  const reducedSpec = resolveArticleHoverLiftMotionSpec("reduced", false);
+  expect(reducedSpec.isInstant).toBe(false);
+  expect(reducedSpec.enableSpatialTransform).toBe(false);
+  expect(reducedSpec.durationMs).toBeLessThanOrEqual(150);
 });
