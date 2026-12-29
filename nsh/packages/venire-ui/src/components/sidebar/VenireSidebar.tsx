@@ -11,6 +11,7 @@ import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import {
+  buildVenireTransitionStyle,
   configureVenireLayoutSpring,
   resolveM3MotionToken,
   resolveVenireMotionSpec,
@@ -18,6 +19,7 @@ import {
   type VenireMotionRole,
   type VenireMotionSpec,
   type VenireMotionTier,
+  type VenireTransitionStyle,
 } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { VenireGlyphName } from "../icons/VenireGlyph";
@@ -94,17 +96,8 @@ export function computeSidebarRailWidth(
 }
 
 /** Resolves CSS-style transition tokens for the sidebar rail container. */
-export function resolveSidebarTransitionStyle(spec: VenireMotionSpec): {
-  readonly transitionProperty?: string;
-  readonly transitionDuration?: string;
-  readonly transitionTimingFunction?: string;
-} {
-  if (spec.isInstant) return {};
-  return {
-    transitionProperty: spec.enableSpatialTransform ? "width, opacity" : "opacity",
-    transitionDuration: `${spec.durationMs}ms`,
-    transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
-  };
+export function resolveSidebarTransitionStyle(spec: VenireMotionSpec): VenireTransitionStyle {
+  return buildVenireTransitionStyle(spec, "width, opacity", "opacity");
 }
 
 export interface VenireSidebarDestinationSpec {

@@ -11,7 +11,42 @@
  */
 
 import { Text, View } from "nsh";
+import {
+  buildVenireTransitionStyle,
+  configureVenireLayoutSpring,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionSpec,
+  type VenireMotionTier,
+  type VenireTransitionStyle,
+} from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+
+export function resolveInlineBubbleMotionSpec(
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+  explicitReducedMotion = false,
+): VenireMotionSpec {
+  return resolveVenireMotionSpec("microEffect", tier, systemReducedMotion || explicitReducedMotion);
+}
+
+export function resolveInlineBubbleM3Token() {
+  return resolveM3MotionToken("microEffect");
+}
+
+export function resolveInlineBubbleProgress(
+  rawProgress: number,
+  selected: boolean,
+  spec: VenireMotionSpec,
+): number {
+  if (spec.isInstant) return selected ? 1 : 0;
+  return Math.max(0, Math.min(1, rawProgress));
+}
+
+export function resolveInlineBubbleTransitionStyle(spec: VenireMotionSpec): VenireTransitionStyle {
+  return buildVenireTransitionStyle(spec, "background-color, border-radius, opacity", "opacity");
+}
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceBubbleAvatar } from "./VenireWorkspaceBubbleAvatar";
 import {
@@ -46,6 +81,8 @@ export interface VenireBubbleInlineEntryProps {
   readonly onNavigate?: (delta: -1 | 1) => void;
   readonly focused?: () => boolean;
   readonly pressed?: () => boolean;
+  readonly motionTier?: () => VenireMotionTier;
+  readonly reducedMotion?: () => boolean;
   readonly onSelect: (workspaceId: string) => void;
   readonly onDismiss: (workspaceId: string) => void;
 }
@@ -64,20 +101,43 @@ function badgeColors(scheme: VenireEnergyBubbleScheme, tone: BubbleCornerBadgeTo
 export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
   const { item, onSelect, onDismiss, translucent = false } = props;
   const expressive = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
   const subtitle = resolveBubbleSubtitle(item);
   const cornerBadge = resolveBubbleCornerBadge(item, props.instanceOrdinal);
+
+  const effectiveTier = (): VenireMotionTier =>
+    props.motionTier ? props.motionTier() : motion().tier;
+  const isReduced = (): boolean =>
+    motion().systemReducedMotion || Boolean(props.reducedMotion?.());
+  const bubbleMotionSpec = () => resolveInlineBubbleMotionSpec(effectiveTier(), isReduced());
 
   const scheme = (): VenireEnergyBubbleScheme =>
     props.scheme
       ? props.scheme()
       : getBubbleScheme(props.isDark(), props.themeMode?.() ?? "energy", expressive().colors);
 
-  const selT = () =>
-    props.selectionProgress
-      ? Math.max(0, Math.min(1, props.selectionProgress()))
+  const selT = () => {
+    const raw = props.selectionProgress
+      ? props.selectionProgress()
       : props.selected()
         ? 1
         : 0;
+    return resolveInlineBubbleProgress(raw, props.selected(), bubbleMotionSpec());
+  };
+
+  const triggerSelect = () => {
+    if (!bubbleMotionSpec().isInstant) {
+      configureVenireLayoutSpring("microEffect", effectiveTier(), isReduced());
+    }
+    onSelect(item.workspaceId);
+  };
+
+  const triggerDismiss = () => {
+    if (!bubbleMotionSpec().isInstant) {
+      configureVenireLayoutSpring("microEffect", effectiveTier(), isReduced());
+    }
+    onDismiss(item.workspaceId);
+  };
 
   const surfaceState = () =>
     resolveVenireInteractiveSurfaceState({
@@ -99,7 +159,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
           role="button"
           accessibilityLabel={`切换到 ${item.displayTitle}`}
           onPress={() => {
-            if (surfaceState().interactive) onSelect(item.workspaceId);
+            if (surfaceState().interactive) triggerSelect();
           }}
           onKeyDown={(e) => {
             if (!surfaceState().interactive) return;
@@ -138,6 +198,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
               if (st.state === "focus") return st.borderColor;
               return t > 0.01 ? hexWithAlpha(s.primary, st.borderAlpha * t) : "transparent";
             })(),
+            ...resolveInlineBubbleTransitionStyle(bubbleMotionSpec()),
           }}
         >
           <VenireWorkspaceBubbleAvatar
@@ -176,7 +237,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
             role="button"
             accessibilityLabel={`关闭 ${item.displayTitle} 工作区`}
             onPress={() => {
-              if (surfaceState().interactive) onDismiss(item.workspaceId);
+              if (surfaceState().interactive) triggerDismiss();
             }}
             class="w-[24px] h-[24px] items-center justify-center rounded-full"
           >
@@ -192,7 +253,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
           role="button"
           accessibilityLabel={`切换到 ${item.displayTitle}`}
           onPress={() => {
-            if (surfaceState().interactive) onSelect(item.workspaceId);
+            if (surfaceState().interactive) triggerSelect();
           }}
           onKeyDown={(e) => {
             if (!surfaceState().interactive) return;

@@ -9,11 +9,17 @@ import { Button, Card, Chip, IconButton, LinearProgressIndicator } from "nsh-m3"
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
+  buildVenireTransitionStyle,
   configureVenireLayoutSpring,
+  evaluateVenireSpringCurve,
+  resolveBridgedM3LayoutSpring,
   resolveM3MotionToken,
   resolveVenireMotionSpec,
   useVenireMotion,
+  type VenireMotionSpec,
   type VenireMotionTier,
+  type VenireSpringSpec,
+  type VenireTransitionStyle,
 } from "../expressive/expressive_motion";
 
 export type VenireCarouselIndicatorMode = "dots" | "counter" | "both" | "none";
@@ -51,6 +57,8 @@ export interface VenireGlobalCarouselProps {
   onIndexChange?: (index: number, item: VenireCarouselItem) => void;
   onItemPress?: (index: number, item: VenireCarouselItem) => void;
   onPreloadIndices?: (indices: readonly number[]) => void;
+  motionTier?: () => VenireMotionTier;
+  reducedMotion?: () => boolean;
   onRetry?: () => void;
   onEmptyAction?: () => void;
 }
@@ -134,25 +142,104 @@ export function resolveCarouselKeyAction(key: string): VenireCarouselKeyAction {
 export interface VenireCarouselTransitionSpec {
   readonly role: "mediaStage";
   readonly m3Token: ReturnType<typeof resolveM3MotionToken>;
+  readonly spring: VenireSpringSpec;
   readonly durationMs: number;
+  readonly slideDistance: number;
+  readonly enterScale: number;
+  readonly exitScale: number;
   readonly enableSpatialTransform: boolean;
   readonly enableSharedFlight: boolean;
   readonly isInstant: boolean;
+  readonly layoutSpring: ReturnType<typeof resolveBridgedM3LayoutSpring>;
 }
 
 export function resolveCarouselTransitionSpec(
   tier: VenireMotionTier,
   systemReducedMotion = false,
+  explicitReducedMotion = false,
 ): VenireCarouselTransitionSpec {
-  const spec = resolveVenireMotionSpec("mediaStage", tier, systemReducedMotion);
+  const disable = systemReducedMotion || explicitReducedMotion;
+  const spec = resolveVenireMotionSpec("mediaStage", tier, disable);
   return {
     role: "mediaStage",
     m3Token: resolveM3MotionToken("mediaStage"),
+    spring: spec.spring,
     durationMs: spec.durationMs,
+    slideDistance: spec.slideDistance,
+    enterScale: spec.enterScale,
+    exitScale: spec.exitScale,
     enableSpatialTransform: spec.enableSpatialTransform,
     enableSharedFlight: spec.enableSharedFlight,
     isInstant: spec.isInstant,
+    layoutSpring: resolveBridgedM3LayoutSpring("mediaStage", tier, disable),
   };
+}
+
+export function resolveCarouselProgress(
+  rawProgress: number,
+  spec: VenireCarouselTransitionSpec,
+): number {
+  if (spec.isInstant) return rawProgress <= 0 ? 0 : 1;
+  const clamped = Math.max(0, Math.min(1, rawProgress));
+  if (!spec.enableSpatialTransform) return clamped;
+  return evaluateVenireSpringCurve(spec.spring, clamped, Math.max(0.16, spec.durationMs / 1000));
+}
+
+export function resolveCarouselSlideStyle(
+  direction: -1 | 0 | 1,
+  rawProgress: number,
+  spec: VenireCarouselTransitionSpec,
+): VenireTransitionStyle & { readonly opacity: number; readonly transform?: string } {
+  if (spec.isInstant) {
+    return { opacity: 1 };
+  }
+  const eased = resolveCarouselProgress(rawProgress, spec);
+  const fullSpec: VenireMotionSpec = {
+    role: "mediaStage",
+    tier: spec.enableSpatialTransform ? "rich" : "reduced",
+    spring: spec.spring,
+    durationMs: spec.durationMs,
+    enableSpatialTransform: spec.enableSpatialTransform,
+    enableSharedFlight: spec.enableSharedFlight,
+    staggerStepMs: 0,
+    slideDistance: spec.slideDistance,
+    exitScale: spec.exitScale,
+    enterScale: spec.enterScale,
+    parallaxExitFactor: 0.35,
+    isInstant: spec.isInstant,
+  };
+  const transition = buildVenireTransitionStyle(fullSpec, "opacity, transform", "opacity");
+  if (!spec.enableSpatialTransform || direction === 0) {
+    return { opacity: eased, ...transition };
+  }
+  const tx = Number((spec.slideDistance * (1 - eased) * direction).toFixed(2));
+  const scale = Number((spec.enterScale + (1 - spec.enterScale) * eased).toFixed(4));
+  return {
+    opacity: eased,
+    transform: `translateX(${tx}px) scale(${scale})`,
+    ...transition,
+  };
+}
+
+export function resolveCarouselDotTransitionStyle(
+  spec: VenireCarouselTransitionSpec,
+): VenireTransitionStyle {
+  if (spec.isInstant) return {};
+  const fullSpec: VenireMotionSpec = {
+    role: "mediaStage",
+    tier: spec.enableSpatialTransform ? "rich" : "reduced",
+    spring: spec.spring,
+    durationMs: spec.durationMs,
+    enableSpatialTransform: spec.enableSpatialTransform,
+    enableSharedFlight: false,
+    staggerStepMs: 0,
+    slideDistance: 0,
+    exitScale: 1,
+    enterScale: 1,
+    parallaxExitFactor: 0.35,
+    isInstant: spec.isInstant,
+  };
+  return buildVenireTransitionStyle(fullSpec, "width, background-color, opacity", "opacity");
 }
 
 export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
@@ -187,11 +274,20 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
   const canGoPrev = computed(() => count() > 1 && (loop() || currentIndex() > 0));
   const canGoNext = computed(() => count() > 1 && (loop() || currentIndex() < count() - 1));
 
+  const effectiveTier = (): VenireMotionTier =>
+    props.motionTier ? props.motionTier() : motion().tier;
+  const isReducedMotion = (): boolean =>
+    motion().systemReducedMotion || Boolean(props.reducedMotion?.());
+  const carouselMotionSpec = () =>
+    resolveCarouselTransitionSpec(effectiveTier(), isReducedMotion());
+
   const commitIndex = (nextRaw: number) => {
     const len = count();
     if (len <= 0) return;
     const next = clampCarouselIndex(nextRaw, len);
-    configureVenireLayoutSpring("mediaStage", motion().tier, motion().systemReducedMotion);
+    if (!carouselMotionSpec().isInstant) {
+      configureVenireLayoutSpring("mediaStage", effectiveTier(), isReducedMotion());
+    }
     if (props.activeIndex === undefined) {
       internalIndex.set(next);
     }
@@ -455,6 +551,7 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
                         backgroundColor: isActive()
                           ? theme().colors.primary
                           : theme().colors.outlineVariant,
+                        ...resolveCarouselDotTransitionStyle(carouselMotionSpec()),
                       }}
                     />
                   </View>
