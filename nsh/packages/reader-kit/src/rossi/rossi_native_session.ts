@@ -25,13 +25,55 @@ export interface RossiReaderFacade {
   zoomTo(zoom: number): void;
 }
 
-export type ReaderPageEvent = { session: number; page: number; pageCount: number };
+export interface RossiControlsFacade extends RossiReaderFacade {
+  setSort(order: ReaderSort): void;
+  setSlideshow(intervalMs: number): void;
+  pauseSlideshow(paused: boolean): void;
+}
+
+export type ReaderSort = "original" | "name" | "name_desc" | "reverse";
+export type ReaderSettings = {
+  session: number;
+  sort: ReaderSort;
+  intervalMs: number;
+  paused: boolean;
+  mode: RossiReaderLayoutMode | "double";
+  direction: "ltr" | "rtl";
+  fit: RossiReaderFitMode;
+  zoom: number;
+  rotation: number;
+};
+export type ReaderPageEvent = { session: number; page: number; pageCount: number; sourcePage: number };
 export type ReaderEvents = {
   pageChanged: ReaderPageEvent;
   loadState: ReaderPageEvent & { state: string };
   zoomChanged: { session: number; zoom: number };
   error: { session: number; message: string };
+  settingsChanged: ReaderSettings;
+  orderChanged: { session: number; order: number[] };
 };
+
+export type ReaderThumb = { sourcePage: number; thumbnailUrl?: string; src?: string };
+
+// A ListSource projects only mounted rows. Rust owns the permutation.
+export function readerThumbs(
+  count: number,
+  order: readonly number[],
+  pages: readonly { src?: string; thumbnailUrl?: string }[],
+  native: boolean,
+) {
+  return {
+    length: count,
+    at(index: number): ReaderThumb {
+      const sourcePage = order[index] ?? index;
+      const page = pages[sourcePage];
+      return {
+        sourcePage,
+        thumbnailUrl: page?.thumbnailUrl ?? (native ? undefined : page?.src),
+      };
+    },
+  };
+}
 
 // The native commands target a singleton. Never let an outgoing route close
 // its replacement, even if its cleanup runs after the next route's open.
@@ -48,7 +90,7 @@ export function applyReaderScale(
   reader.zoomTo(zoom);
 }
 
-export function openReaderSession(facade: RossiReaderFacade, source: RossiSourceDescriptor) {
+export function openReaderSession<T extends RossiReaderFacade>(facade: T, source: RossiSourceDescriptor) {
   const session = facade.open(source);
   if (!Number.isSafeInteger(session) || session <= 0) return null;
   active = session;
@@ -65,15 +107,16 @@ export function openReaderSession(facade: RossiReaderFacade, source: RossiSource
   return {
     session,
     owns,
-    receive(event: ReaderPageEvent, update: (page: number, count: number, changed: boolean) => void) {
-      const { page, pageCount } = event;
+    receive(event: ReaderPageEvent, update: (page: number, count: number, changed: boolean, sourcePage: number) => void) {
+      const { page, pageCount, sourcePage } = event;
       if (!owns(event.session) || !Number.isSafeInteger(page) || !Number.isSafeInteger(pageCount)
+          || !Number.isSafeInteger(sourcePage) || sourcePage < 0 || sourcePage >= pageCount
           || page < 0 || page >= pageCount) return;
-      const changed = page !== lastPage;
-      lastPage = page;
-      update(page, pageCount, changed);
+      const changed = sourcePage !== lastPage;
+      lastPage = sourcePage;
+      update(page, pageCount, changed, sourcePage);
     },
-    run(command: (reader: RossiReaderFacade) => void) {
+    run(command: (reader: T) => void) {
       if (owns(session)) command(facade);
     },
     dispose() {

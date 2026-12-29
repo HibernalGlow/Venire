@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
-import { applyReaderScale, openReaderSession, type RossiReaderFacade, type RossiSourceDescriptor } from "./rossi_native_session";
+import { applyReaderScale, openReaderSession, readerThumbs, type RossiControlsFacade, type RossiSourceDescriptor } from "./rossi_native_session";
 import { originalPoints } from "./rossi_pixel_layout";
 
 const original = [["fit", "original"], ["zoom", 1]];
@@ -10,7 +10,7 @@ const local = { kind: "local", path: "/book.cbz", initialPageName: "p.png" } as 
 function bridge() {
   const calls: unknown[] = [];
   let id = 0;
-  const facade: RossiReaderFacade = {
+  const facade: RossiControlsFacade = {
     open: descriptor => {
       calls.push(descriptor);
       return ++id;
@@ -24,6 +24,9 @@ function bridge() {
     setFit: fit => calls.push(["fit", fit]),
     rotate: degrees => calls.push(["rotate", degrees]),
     zoomTo: zoom => calls.push(["zoom", zoom]),
+    setSort: order => calls.push(["sort", order]),
+    setSlideshow: ms => calls.push(["slides", ms]),
+    pauseSlideshow: paused => calls.push(["pause", paused]),
   };
   return { facade, calls };
 }
@@ -156,7 +159,7 @@ test("only a new valid page of the active session triggers a progress write", ()
   const handle = openReaderSession(facade, local)!;
   const calls: unknown[] = [];
   const emit = (page: number, pageCount = 2, session = handle.session) =>
-    handle.receive({ page, pageCount, session }, (...args) => calls.push(args));
+    handle.receive({ page, sourcePage: page, pageCount, session }, (...args) => calls.push(args));
   emit(0, 0);
   emit(-1);
   emit(2);
@@ -167,5 +170,54 @@ test("only a new valid page of the active session triggers a progress write", ()
   emit(1);
   handle.dispose();
   emit(0);
-  expect(calls).toEqual([[0, 2, true], [0, 3, false], [1, 2, true]]);
+  expect(calls).toEqual([[0, 2, true, 0], [0, 3, false, 0], [1, 2, true, 1]]);
+});
+
+test("sort retains the original identity for progress, details and bookmarks", () => {
+  const { facade } = bridge();
+  const handle = openReaderSession(facade, local)!;
+  const writes: number[] = [];
+  const positions: number[] = [];
+  const update = (page: number, sourcePage: number) => handle.receive(
+    { page, sourcePage, pageCount: 5, session: handle.session },
+    (display, _, changed, source) => {
+      positions.push(display);
+      if (changed) writes.push(source);
+    },
+  );
+  update(1, 1);
+  update(3, 1);
+  update(3, 2);
+  update(4, 5);
+  update(4, -1);
+  update(4, NaN);
+  expect(writes).toEqual([1, 2]);
+  expect(positions).toEqual([1, 3, 3]);
+  handle.dispose();
+});
+
+test("thumbnail rows resolve source indices lazily and never load originals on native", () => {
+  let touched = 0;
+  const pages = [{ src: "/large.webp" }, { get thumbnailUrl() { touched++; return "/preview.webp"; } }];
+  const list = readerThumbs(2, [1, 0], pages, true);
+  expect(touched).toBe(0);
+  expect(list.at(0)).toEqual({ sourcePage: 1, thumbnailUrl: "/preview.webp" });
+  expect(list.at(1).thumbnailUrl).toBeUndefined();
+  expect(touched).toBe(1);
+  expect(readerThumbs(200000, [], [], true).at(199999).sourcePage).toBe(199999);
+  expect(readerThumbs(2, [], pages, false).at(0).thumbnailUrl).toBe("/large.webp");
+});
+
+test("slideshow dwell, pause, resume and stop go to the live Rust session", () => {
+  const { facade, calls } = bridge();
+  const handle = openReaderSession(facade, local)!;
+  handle.run(r => r.setSort("reverse"));
+  handle.run(r => r.setSlideshow(3000));
+  handle.run(r => r.pauseSlideshow(true));
+  handle.run(r => r.pauseSlideshow(false));
+  handle.run(r => r.setSlideshow(0));
+  handle.dispose();
+  handle.run(r => r.setSlideshow(5000));
+  expect(calls).toEqual([local, ...original, ["sort", "reverse"], ["slides", 3000],
+    ["pause", true], ["pause", false], ["slides", 0], "close"]);
 });

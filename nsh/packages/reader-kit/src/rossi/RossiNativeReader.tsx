@@ -7,7 +7,7 @@ import { Reader } from "venire-reader";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
 import { RossiReaderBottomBar } from "./RossiReaderBottomBar";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
-import { applyReaderScale, openReaderSession, type ReaderEvents, type ReaderPageEvent, type RossiSourceDescriptor } from "./rossi_native_session";
+import { applyReaderScale, openReaderSession, type ReaderEvents, type ReaderPageEvent, type ReaderSettings, type RossiSourceDescriptor } from "./rossi_native_session";
 import type { RossiReaderFitMode, RossiReaderLayoutMode, RossiReaderPanelId } from "./rossi_reader_contract";
 
 export type { RossiSourceDescriptor } from "./rossi_native_session";
@@ -38,7 +38,7 @@ const Viewport = gpuView<{
   transitionMs: number;
 }, ReaderEvents>("venire-reader/viewport", {
   props: ["session", "panX", "panY", "pinchScale", "scrollY", "loupeX", "loupeY", "loupeSize", "transitionMs"],
-  events: ["pageChanged", "loadState", "zoomChanged", "error"],
+  events: ["pageChanged", "loadState", "zoomChanged", "error", "settingsChanged", "orderChanged"],
 });
 
 export function RossiNativeReader(props: RossiNativeReaderProps) {
@@ -48,13 +48,20 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const width = signal(props.viewportWidth ?? 1280);
   const height = signal(props.viewportHeight ?? 800);
   const page = signal(0);
+  const sourcePage = signal(0);
+  const order = signal<readonly number[]>([]);
   const count = signal(0);
   const zoom = signal(1);
-  const fitLabel = signal<RossiReaderFitMode>("original");
-  const layoutLabel = signal<RossiReaderLayoutMode | "double">("paged");
-  const directionLabel = signal<"ltr" | "rtl">("ltr");
+  const native = signal<ReaderSettings | undefined>(undefined);
+  const fitLabel = () => native()?.fit ?? "original";
+  const layoutLabel = () => native()?.mode ?? "paged";
+  const directionLabel = () => native()?.direction ?? "ltr";
   const pinchLabel = signal(1);
   const visible = signal(true);
+  const topPinned = signal(false);
+  const bottomPinned = signal(false);
+  const showTop = () => visible() || topPinned();
+  const showBottom = () => visible() || bottomPinned();
   const thumbnails = signal(false);
   const loupe = signal(false);
   const panel = signal<RossiReaderPanelId | null>(null);
@@ -62,7 +69,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const jump = signal("");
   const loading = signal(true);
   const error = signal<string | null>(null);
-  const session = signal<ReturnType<typeof openReaderSession>>(null);
+  const session = signal<ReturnType<typeof openReaderSession<typeof Reader>>>(null);
   const x = createAnimatedValue(0);
   const y = createAnimatedValue(0);
   const pinch = createAnimatedValue(1);
@@ -83,11 +90,11 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     error.set(null);
     loading.set(true);
     page.set(0);
+    sourcePage.set(0);
+    order.set([]);
     count.set(0);
     zoom.set(1);
-    fitLabel.set("original");
-    layoutLabel.set("paged");
-    directionLabel.set("ltr");
+    native.set(undefined);
     visible.set(true);
     reset();
     try {
@@ -122,12 +129,10 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const selectLayout = (mode: RossiReaderLayoutMode | "double") => session()?.run(r => {
     reset();
     r.setMode(mode);
-    layoutLabel.set(mode);
   });
   const toggleDirection = () => session()?.run(r => {
     const direction = directionLabel() === "ltr" ? "rtl" : "ltr";
     r.setDirection(direction);
-    directionLabel.set(direction);
   });
   const selectScale = (fit: RossiReaderFitMode, scale = 1) => session()?.run(r => {
     reset();
@@ -135,8 +140,6 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     // must leave that layout before requesting a physical 1:1 presentation.
     if (layoutLabel() === "vertical") selectLayout("paged");
     applyReaderScale(r, fit, scale);
-    zoom.set(scale);
-    fitLabel.set(fit);
   });
   const zoomTo = (scale: number) => selectScale("original", scale);
   const scaleText = () => {
@@ -151,11 +154,13 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     }
   };
   const showJump = () => {
+    visible.set(true);
     jump.set("");
     panel.set(null);
     popup.set("jump");
   };
   const settings = () => {
+    visible.set(true);
     panel.set(null);
     popup.set(popup() === "settings" ? null : "settings");
   };
@@ -166,10 +171,11 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     popup.set(null);
   };
   function receivePage(event: ReaderPageEvent) {
-    session()?.receive(event, (index, total, changed) => {
+    session()?.receive(event, (index, total, changed, originalIndex) => {
       page.set(index);
       count.set(total);
-      if (changed) props.onPageChange?.(index);
+      sourcePage.set(originalIndex);
+      if (changed) props.onPageChange?.(originalIndex);
     });
   }
 
@@ -188,6 +194,14 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
             loupeX={Animated.add(loupeX, width() / 2)} loupeY={Animated.add(loupeY, height() / 2)}
             loupeSize={loupe() ? 160 : 0} transitionMs={reduceMotion() ? 110 : 190}
             onPageChanged={receivePage}
+            onSettingsChanged={e => {
+              if (!session()?.owns(e.session)) return;
+              native.set(e);
+              zoom.set(e.zoom);
+            }}
+            onOrderChanged={e => {
+              if (session()?.owns(e.session)) order.set(e.order);
+            }}
             onLoadState={e => {
               if (!session()?.owns(e.session)) return;
               loading.set(e.state === "loading");
@@ -207,23 +221,27 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
               onPinchEnd={e => pinchLabel.set(e.scale)}
               onPress={toggle} accessibilityLabel={readerLabel(visible() ? "hide" : "show")} />
             <View class="absolute top-0 inset-x-0 transition-opacity"
-              style={{ paddingTop: props.safeAreaTop ?? 0, opacity: visible() ? 1 : 0,
+              style={{ paddingTop: props.safeAreaTop ?? 0, opacity: showTop() ? 1 : 0,
                 transitionDuration: reduceMotion() ? 110 : 190,
-                pointerEvents: visible() ? "auto" : "none" }}>
+                pointerEvents: showTop() ? "auto" : "none" }}>
               <RossiReaderTopBar title={props.title ?? title ?? readerLabel("reading")}
                 subtitle={scaleText()} zoom={zoom() * pinchLabel()}
                 fitMode={layoutLabel() === "vertical" ? "fit_width" : fitLabel()}
                 currentPage={page()} totalPages={count()} availableWidth={width()}
                 layoutMode={layoutLabel() === "vertical" ? "vertical" : "paged"}
                 doublePage={layoutLabel() === "double"} rtl={directionLabel() === "rtl"}
-                sortOrder="natural" activePanel={panel()}
+                nativeSettings={native()} activePanel={panel()}
+                rotationDeg={native()?.rotation ?? 0}
+                onSetSort={sort => session()?.run(r => r.setSort(sort))}
+                onSetSlideshow={ms => session()?.run(r => r.setSlideshow(ms))}
+                onPauseSlideshow={paused => session()?.run(r => r.pauseSlideshow(paused))}
                 onBack={close} onOpenJump={showJump} onZoomTo={zoomTo}
                 onTogglePanel={id => { popup.set(null); panel.set(id); }}
                 onLayoutModeChange={selectLayout}
                 onToggleDoublePage={() => selectLayout(layoutLabel() === "double" ? "paged" : "double")}
                 onToggleRtl={toggleDirection}
                 onRotateStep={() => session()?.run(r => r.rotate(90))}
-                onResetRotation={() => session()?.run(r => r.rotate(-90))}
+                onResetRotation={() => session()?.run(r => r.rotate(-(native()?.rotation ?? 0)))}
                 onFitModeChange={selectScale}
                 onOpenMore={settings} onOpenSettings={settings} />
               {popup() ? (
@@ -236,28 +254,37 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                         <Button label={readerLabel("confirm")} disabled={!jumpValid()} onPress={submit} />
                       </View>
                     ) : (
-                      <Chip label={readerLabel("loupe")} variant="filter" selected={loupe()}
-                        onPress={() => { loupe.update(value => !value); popup.set(null); loupeX.set(0); loupeY.set(0); }} />
+                      <View class="flex-1 flex-row flex-wrap items-center gap-2">
+                        <Chip testID="rossi-pin-top" label={readerLabel("pinTop")} variant="filter"
+                          selected={topPinned()} onPress={() => topPinned.update(v => !v)} />
+                        <Chip testID="rossi-pin-bottom" label={readerLabel("pinBottom")} variant="filter"
+                          selected={bottomPinned()} onPress={() => bottomPinned.update(v => !v)} />
+                        <Chip label={readerLabel("thumbs")} variant="filter" selected={thumbnails()}
+                          onPress={() => thumbnails.update(v => !v)} />
+                        <Chip label={readerLabel("loupe")} variant="filter" selected={loupe()}
+                          onPress={() => { loupe.update(value => !value); popup.set(null); loupeX.set(0); loupeY.set(0); }} />
+                      </View>
                     )}
-                    <Button variant="text" label={readerLabel("cancel")} onPress={() => popup.set(null)} />
+                    <Button variant="text" label={readerLabel(popup() === "jump" ? "cancel" : "done")} onPress={() => popup.set(null)} />
                   </View>
                 </Card>
               ) : null}
             </View>
             <View class="absolute bottom-0 inset-x-0 transition-opacity"
-              style={{ opacity: visible() ? 1 : 0,
+              style={{ opacity: showBottom() ? 1 : 0,
                 transitionDuration: reduceMotion() ? 110 : 190,
-                pointerEvents: visible() ? "auto" : "none" }}>
+                pointerEvents: showBottom() ? "auto" : "none" }}>
               <RossiReaderBottomBar pages={source.kind === "ptilo" ? source.pages : []}
+                order={order()}
                 nativePageCount={count()} currentPage={page()} viewportWidth={width()}
                 rtl={directionLabel() === "rtl"} safeAreaBottom={props.safeAreaBottom} showThumbnailStrip={thumbnails()}
                 onPageChange={goTo} onNext={next} onPrevious={prev}
                 onOpenOverview={showJump}
                 onToggleThumbnailStrip={() => thumbnails.update(value => !value)}
                 onToggleRtl={toggleDirection}
-                bookmarked={props.bookmarked?.(page())}
-                onToggleBookmark={props.onToggleBookmark ? () => props.onToggleBookmark?.(page()) : undefined}
-                onOpenDetail={props.onOpenDetail ? () => props.onOpenDetail?.(page()) : undefined}
+                bookmarked={props.bookmarked?.(sourcePage())}
+                onToggleBookmark={props.onToggleBookmark ? () => props.onToggleBookmark?.(sourcePage()) : undefined}
+                onOpenDetail={props.onOpenDetail ? () => props.onOpenDetail?.(sourcePage()) : undefined}
                 onOpenSettings={settings} />
             </View>
           </Viewport>

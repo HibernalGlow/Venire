@@ -22,6 +22,7 @@ import {
   SWAP_HORIZ,
 } from "nsh-m3/icons/rounded";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
+import { readerThumbs } from "./rossi_native_session";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import {
   ROSSI_BOTTOM_BAR_OUTER_MARGIN,
@@ -34,6 +35,7 @@ const sliderNumber = (value: SliderValue): number =>
 export interface RossiReaderBottomBarProps {
   readonly pages: readonly { src?: string; thumbnailUrl?: string }[];
   readonly nativePageCount?: number;
+  readonly order?: readonly number[];
   readonly onNext?: () => void;
   readonly onPrevious?: () => void;
   readonly currentPage: number;
@@ -67,7 +69,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
   const stripVisible = () => props.showThumbnailStrip !== false;
 
   effect(() => {
-    if (props.currentPage >= 0 && props.currentPage < props.pages.length) {
+    if (stripVisible() && props.currentPage >= 0 && props.currentPage < total()) {
       strip()?.scrollToIndex({ index: props.currentPage, animated: false, viewPosition: 0.5 });
     }
   });
@@ -91,9 +93,10 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
       >
         <View class="w-full flex-col gap-[8px] px-[14px] py-[10px]">
           {/* Filmstrip thumbnail bar (92dp desktop / 84dp compact, RTL mirrored) */}
-          {stripVisible() && props.pages.length > 0 ? (
+          {stripVisible() && total() > 0 ? (
             <List
-              each={props.pages}
+              each={readerThumbs(total(), props.order ?? [], props.pages, props.nativePageCount != null)}
+              keyExtractor={item => String(item.sourcePage)}
               inverted={props.rtl}
               ref={(node) => strip.set(node)}
               contentClass="items-center gap-[6px]"
@@ -104,7 +107,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
             >
               {(page, index) => {
                   const isActive = () => index() === props.currentPage;
-                  const thumbSrc = () => page().thumbnailUrl ?? (props.nativePageCount == null ? page().src : undefined);
+                  const thumbSrc = () => page().thumbnailUrl;
                   return (
                     <View
                       testID={`rossi-thumb-${index()}`}
@@ -203,7 +206,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                 leadingIcon={<Icon source={DASHBOARD} size={16} color="onSurface" />}
                 onPress={props.onOpenOverview}
               />
-              {props.pages.length ? <ButtonGroupItem
+              {total() > 0 ? <ButtonGroupItem
                 label={stripVisible() ? readerLabel("hideThumbs") : readerLabel("thumbs")}
                 selected={stripVisible()}
                 onPress={props.onToggleThumbnailStrip}

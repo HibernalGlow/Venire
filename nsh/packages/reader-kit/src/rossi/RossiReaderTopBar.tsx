@@ -24,6 +24,7 @@ import {
   VIEW_AGENDA,
 } from "nsh-m3/icons/rounded";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
+import type { ReaderSettings, ReaderSort } from "./rossi_native_session";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import {
   ROSSI_TOP_BAR_HORIZONTAL_MARGIN,
@@ -47,7 +48,11 @@ export interface RossiReaderTopBarProps {
   readonly rotationDeg?: number;
   readonly fitMode?: RossiReaderFitMode;
   readonly zoom?: number;
-  readonly sortOrder: RossiReaderSortOrder;
+  readonly sortOrder?: RossiReaderSortOrder;
+  readonly nativeSettings?: ReaderSettings;
+  readonly onSetSort?: (order: ReaderSort) => void;
+  readonly onSetSlideshow?: (ms: number) => void;
+  readonly onPauseSlideshow?: (paused: boolean) => void;
   readonly activePanel: RossiReaderPanelId | null;
   readonly bypassEnhanced?: boolean;
   readonly externalActions?: readonly RossiExternalActionItem[];
@@ -80,6 +85,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
   const theme = useVenireExpressiveTheme();
   const hasExternal = () => (props.externalActions?.length ?? 0) > 0;
   const spec = () => resolveRossiTopBarLayout(props.availableWidth, hasExternal());
+  const playing = () => (props.nativeSettings?.intervalMs ?? 0) > 0;
 
   const togglePanel = (panel: RossiReaderPanelId) => {
     props.onTogglePanel(props.activePanel === panel ? null : panel);
@@ -203,7 +209,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
           testID="rossi-tool-sort-btn"
           size="small"
           accessibilityLabel={readerLabel("sort")}
-          disabled={!props.onSortOrderChange}
+          disabled={!props.onSortOrderChange && !props.onSetSort}
           selected={props.activePanel === "sort"}
           onPress={() => togglePanel("sort")}
         >
@@ -224,7 +230,9 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
           testID="rossi-tool-slideshow-btn"
           size="small"
           accessibilityLabel={readerLabel("slideshow")}
-          disabled
+          disabled={!props.onSetSlideshow || !props.onPauseSlideshow || props.totalPages < 2}
+          selected={props.activePanel === "slideshow" || playing()}
+          onPress={() => togglePanel("slideshow")}
         >
           <Icon source={PLAY_ARROW} size={18} color={props.activePanel === "slideshow" ? "primary" : "onSurface"} />
         </IconButton>
@@ -335,7 +343,43 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
               </View>
             ) : null}
 
-            {props.activePanel === "sort" ? (
+            {props.activePanel === "slideshow" && props.onSetSlideshow ? (
+              <View class="flex-row items-center gap-2">
+                {playing() ? (
+                  <View class="flex-row items-center gap-1">
+                    <Button testID="rossi-slides-pause" size="small" variant="tonal"
+                      label={readerLabel(props.nativeSettings?.paused ? "resume" : "pause")}
+                      onPress={() => props.onPauseSlideshow?.(!props.nativeSettings?.paused)} />
+                    <Button testID="rossi-slides-stop" size="small" variant="text"
+                      label={readerLabel("stop")} onPress={() => props.onSetSlideshow?.(0)} />
+                  </View>
+                ) : null}
+                <ButtonGroup variant="connected" size="extraSmall">
+                  {[3, 5, 10].map(seconds => (
+                    <ButtonGroupItem label={readerLabel("interval", { seconds })}
+                      selected={props.nativeSettings?.intervalMs === seconds * 1000}
+                      onPress={() => props.onSetSlideshow?.(seconds * 1000)} />
+                  ))}
+                </ButtonGroup>
+              </View>
+            ) : null}
+
+            {props.activePanel === "sort" && props.onSetSort ? (
+              <ButtonGroup variant="connected" size="extraSmall">
+                <ButtonGroupItem label={readerLabel("sourceOrder")}
+                  selected={props.nativeSettings?.sort === "original"}
+                  onPress={() => props.onSetSort?.("original")} />
+                <ButtonGroupItem label={readerLabel("ascending")}
+                  selected={props.nativeSettings?.sort === "name"}
+                  onPress={() => props.onSetSort?.("name")} />
+                <ButtonGroupItem label={readerLabel("descending")}
+                  selected={props.nativeSettings?.sort === "name_desc"}
+                  onPress={() => props.onSetSort?.("name_desc")} />
+                <ButtonGroupItem label={readerLabel("reverse")}
+                  selected={props.nativeSettings?.sort === "reverse"}
+                  onPress={() => props.onSetSort?.("reverse")} />
+              </ButtonGroup>
+            ) : props.activePanel === "sort" ? (
               <ButtonGroup variant="connected" size="extraSmall">
                 <ButtonGroupItem
                   label={readerLabel("natural")}
