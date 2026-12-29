@@ -17,9 +17,38 @@ import {
   PtiloSpringStackReviewStageAdapter,
   type PtiloQuickReviewArtworkItem,
 } from "./PtiloQuickReviewStageAdapter";
-import { type QuickReviewDialActionId } from "./ptilo_quick_review_models";
+import {
+  type QuickReviewDialActionId,
+  type QuickReviewPresentationMode,
+} from "./ptilo_quick_review_models";
 
-export type QuickReviewPresentationMode = "masonry" | "social" | "stack";
+export type { QuickReviewPresentationMode };
+
+function presentationLabel(mode: QuickReviewPresentationMode): string {
+  switch (mode) {
+    case "stack":
+      return "布局：卡片栈";
+    case "social":
+      return "布局：信息流";
+    case "grid":
+      return "布局：网格";
+    case "masonry":
+      return "布局：瀑布流";
+  }
+}
+
+function nextPresentationMode(mode: QuickReviewPresentationMode): QuickReviewPresentationMode {
+  switch (mode) {
+    case "masonry":
+      return "grid";
+    case "grid":
+      return "social";
+    case "social":
+      return "stack";
+    case "stack":
+      return "masonry";
+  }
+}
 
 export interface PtiloQuickReviewPageAdapterProps {
   readonly artworks: () => readonly PtiloQuickReviewArtworkItem[];
@@ -69,9 +98,7 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
     (props.ready ? props.ready() : true) && !(props.busy ? props.busy() : false);
 
   const cycleLayout = () => {
-    const cur = activePresentation();
-    const next: QuickReviewPresentationMode =
-      cur === "masonry" ? "social" : cur === "social" ? "stack" : "masonry";
+    const next = nextPresentationMode(activePresentation());
     localPresentation.set(next);
     props.onCycleLayout?.(next);
   };
@@ -155,11 +182,7 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
           style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: scheme().surfaceContainerHigh }}
         >
           <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>
-            {activePresentation() === "stack"
-              ? "布局：卡片栈"
-              : activePresentation() === "social"
-                ? "布局：信息流"
-                : "布局：瀑布流"}
+            {presentationLabel(activePresentation())}
           </Text>
         </View>
 
@@ -213,7 +236,15 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
       </If>
 
       <If when={props.hasActiveBatch() && activePresentation() !== "stack"}>
-        <View testID="quick_review_feed_list" style={{ rowGap: 8 }}>
+        <View
+          testID="quick_review_feed_list"
+          style={{
+            flexDirection: activePresentation() === "grid" ? "row" : "column",
+            flexWrap: activePresentation() === "grid" ? "wrap" : "nowrap",
+            columnGap: activePresentation() === "grid" ? 8 : 0,
+            rowGap: 8,
+          }}
+        >
           <Each of={props.artworks()} key={(a) => a.id}>
             {(art) => (
               <View
@@ -223,6 +254,12 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
                   if (isEnabled()) props.onOpenDetail?.(art());
                 }}
                 style={{
+                  width:
+                    activePresentation() === "grid"
+                      ? props.isPhone?.()
+                        ? "48%"
+                        : "31%"
+                      : "100%",
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "space-between",
