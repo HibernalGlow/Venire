@@ -151,7 +151,10 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenSettings={() => props.onSelectNav("settings")}
           onOpenQuickSettings={props.onOpenTopBarCustomizer}
           onToggleSidebarExpanded={props.onToggleSidebarExpanded ?? (() => {
-            void props.sharedStore.setSidebarExpanded(!props.sharedStore.sidebarExpanded()).catch(() => {});
+            void props.sharedStore.setSidebarExpanded(!props.sharedStore.sidebarExpanded()).catch((err) => {
+              const msg = err instanceof Error ? err.message : String(err);
+              console.warn("[AppWorkspacePages] setSidebarExpanded failed:", msg);
+            });
           })}
           onOpenMultiWindow={props.onOpenMultiWindow}
         />
