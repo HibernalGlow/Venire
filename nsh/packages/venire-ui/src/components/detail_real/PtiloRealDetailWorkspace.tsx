@@ -78,10 +78,38 @@ export interface PtiloRealDetailWorkspaceProps {
   readonly onToggleTranslate: () => void;
   readonly onToggleTagsGrouped: () => void;
   readonly onToggleExpand?: () => void;
+  readonly onOpenArtist?: () => void;
+  readonly onOpenSeries?: () => void;
+  readonly onDownload?: () => void;
+  readonly onOpenReader?: () => void;
+  readonly onOpenInBrowser?: () => void;
+  readonly onOpenTranslateMenu?: () => void;
+  readonly onOpenReactionWheel?: () => void;
+  readonly onAddReaction?: () => void;
+  readonly onTapTag?: (label: string) => void;
+  readonly onToggleMultiSelect?: () => void;
+  readonly onToggleTagsCollapsed?: () => void;
+  readonly onOpenAllComments?: () => void;
+  readonly onOpenOriginalUrl?: () => void;
+  readonly onOpenArtistHome?: () => void;
+  readonly onSelectArtistWork?: (workId: string) => void;
+  readonly onSelectRelatedWork?: (workId: string) => void;
+  readonly onOpenArtistRecommend?: () => void;
+  readonly onPinBubble?: () => void;
+  readonly onChangeLayout?: () => void;
+  readonly onOpenMoreMenu?: () => void;
+  readonly onOpenExternal?: () => void;
 }
 
 export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
   const expressiveTheme = useVenireExpressiveTheme();
+  const mode = () =>
+    props.themeMode
+      ? props.themeMode()
+      : expressiveTheme().isEnergy
+        ? "energy"
+        : "calm_m3e";
+  const palette = props.palette;
   const scheme = () =>
     detailSchemeFromExpressiveColors(
       expressiveTheme().colors,
@@ -104,11 +132,19 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
       isDark={props.isDark}
       themeMode={mode}
       palette={palette}
+      onOpenArtist={props.onOpenArtist}
+      onOpenSeries={props.onOpenSeries}
+      onDownload={props.onDownload}
       onToggleFollow={props.onToggleFollow}
       onToggleBookmark={props.onToggleBookmark}
       onToggleKeep={props.onToggleKeep}
       onToggleWatchLater={props.onToggleWatchLater}
+      onOpenReader={props.onOpenReader}
+      onOpenInBrowser={props.onOpenInBrowser}
       onToggleTranslate={props.onToggleTranslate}
+      onOpenTranslateMenu={props.onOpenTranslateMenu}
+      onOpenReactionWheel={props.onOpenReactionWheel}
+      onAddReaction={props.onAddReaction}
     />
   );
 
@@ -121,6 +157,9 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
       palette={palette}
       grouped={props.tagsGrouped}
       onToggleGrouped={props.onToggleTagsGrouped}
+      onToggleMultiSelect={props.onToggleMultiSelect}
+      onToggleCollapsed={props.onToggleTagsCollapsed}
+      onTapTag={props.onTapTag}
     />
   );
 
@@ -131,6 +170,7 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
       isDark={props.isDark}
       themeMode={mode}
       palette={palette}
+      onOpenAll={props.onOpenAllComments}
     />
   );
 
@@ -145,6 +185,7 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
       isDark={props.isDark}
       themeMode={mode}
       palette={palette}
+      onOpenOriginalUrl={props.onOpenOriginalUrl ?? props.onOpenInBrowser}
     />
   );
 
@@ -166,6 +207,7 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
               themeMode={mode}
               palette={palette}
               onSelectPage={props.onSelectPage}
+              onOpenExternal={props.onOpenExternal ?? props.onOpenInBrowser}
             />
           ) : null}
 
@@ -174,7 +216,12 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
             themeMode={mode}
             palette={palette}
             expanded={isExpanded}
+            onOpenArtistRecommend={props.onOpenArtistRecommend ?? props.onOpenArtist}
+            onPinBubble={props.onPinBubble}
+            onChangeLayout={props.onChangeLayout}
+            onOpenReader={props.onOpenReader}
             onToggleExpand={props.onToggleExpand}
+            onOpenMoreMenu={props.onOpenMoreMenu}
           />
 
           {isMobile() ? (
@@ -196,6 +243,8 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
                   isDark={props.isDark}
                   themeMode={mode}
                   palette={palette}
+                  onOpenArtistHome={props.onOpenArtistHome ?? props.onOpenArtist}
+                  onSelectWork={props.onSelectArtistWork}
                 />
                 {statsCard}
               </View>
@@ -211,6 +260,7 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
                     isDark={props.isDark}
                     themeMode={mode}
                     palette={palette}
+                    onSelectWork={props.onSelectRelatedWork}
                   />
                 ) : null}
               </View>

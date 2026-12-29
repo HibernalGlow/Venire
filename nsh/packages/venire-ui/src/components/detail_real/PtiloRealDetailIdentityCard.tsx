@@ -35,6 +35,7 @@ export interface PtiloRealDetailIdentityCardProps {
   readonly themeMode?: () => VenireThemeMode;
   readonly palette?: VenireDetailPalette;
   readonly onOpenArtist?: () => void;
+  readonly onOpenSeries?: () => void;
   readonly onToggleFollow: () => void;
   readonly onDownload?: () => void;
   readonly onToggleBookmark: () => void;
@@ -142,6 +143,8 @@ export function PtiloRealDetailIdentityCard(
       {props.seriesTitle && props.seriesTitle.trim().length > 0 ? (
         <View class="flex-row">
           <View
+            role="button"
+            onPress={() => props.onOpenSeries?.()}
             class="px-[11px] py-[5px] rounded-full flex-row items-center gap-[5px]"
             style={{
               backgroundColor: detailHexAlpha(scheme().secondaryContainer, 0.85),

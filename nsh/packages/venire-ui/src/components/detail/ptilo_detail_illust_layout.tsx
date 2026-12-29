@@ -20,7 +20,7 @@ export function Tree__PtiloIllustLayout__buildDetailLayout_controls(props: {
   readonly scheme?: VenireDetailScheme;
 }) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   return (
     <View
       testID="ptilo_illust_layout_controls"
@@ -46,7 +46,7 @@ export function Tree__PtiloIllustLayout__buildDetailLayout_cards(props: {
   readonly scheme?: VenireDetailScheme;
 }) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const cards = () => props.cards ?? [];
   const gap = props.gap ?? 12;
 
@@ -76,7 +76,7 @@ export function Tree__PtiloIllustLayout__buildDetailLayout_cards(props: {
 
 export function Tree__PtiloIllustLayout__buildDetailLayout(props: PtiloIllustLayoutProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const gap = props.gap ?? 16;
   const sideWidth = Math.max(280, Math.min(520, props.sidebarWidth ?? 360));
 
@@ -116,7 +116,7 @@ export function Tree__PtiloIllustLayout__buildDetailLayout(props: PtiloIllustLay
 
 export function Tree__PtiloIllustLayout__buildSideFirstLayout(props: PtiloIllustLayoutProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const gap = props.gap ?? 16;
   const sideWidth = Math.max(280, Math.min(520, props.sidebarWidth ?? 360));
 
@@ -158,7 +158,7 @@ export function Tree__PtiloIllustLayout__buildStackedSpatialLayout(
   props: PtiloIllustLayoutProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const gap = props.gap ?? 12;
 
   return (

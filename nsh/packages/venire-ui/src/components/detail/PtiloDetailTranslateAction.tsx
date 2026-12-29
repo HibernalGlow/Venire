@@ -32,7 +32,7 @@ export function PtiloDetailTranslateAction(
   props: PtiloDetailTranslateActionProps,
 ) {
   const theme = useVenireExpressiveTheme();
-  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
   const isActive = () => props.active?.() ?? false;
   const isBusy = () => props.busy?.() ?? false;
   const isFailed = () => props.failed?.() ?? false;

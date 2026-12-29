@@ -5,7 +5,7 @@
  */
 
 import type { ImageAsset } from "nsh";
-import { Image, Text, View } from "nsh";
+import { Image, signal, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -32,6 +32,7 @@ export interface PtiloRealDetailHeroCarouselProps {
   readonly themeMode?: () => VenireThemeMode;
   readonly palette?: VenireDetailPalette;
   readonly onSelectPage: (index: number) => void;
+  readonly onOpenExternal?: () => void;
 }
 
 export function PtiloRealDetailHeroCarousel(
@@ -104,11 +105,17 @@ export function PtiloRealDetailHeroCarousel(
               );
             })}
           </View>
-          <DetailGlyph
-            name="openExternal"
-            size={14}
-            color={() => scheme().onSurfaceVariant}
-          />
+          <View
+            role="button"
+            onPress={() => props.onOpenExternal?.()}
+            class="items-center justify-center"
+          >
+            <DetailGlyph
+              name="openExternal"
+              size={14}
+              color={() => scheme().onSurfaceVariant}
+            />
+          </View>
         </View>
       ) : null}
 
@@ -117,6 +124,8 @@ export function PtiloRealDetailHeroCarousel(
         <View class="flex-row items-stretch gap-[12px] w-full h-full">
           {/* Left peek */}
           <View
+            role="button"
+            onPress={() => props.onSelectPage((props.activePage() + count - 1) % count)}
             class="overflow-hidden"
             style={{
               width: peekWidth,
@@ -154,6 +163,8 @@ export function PtiloRealDetailHeroCarousel(
 
           {/* Right peek */}
           <View
+            role="button"
+            onPress={() => props.onSelectPage((props.activePage() + 1) % count)}
             class="overflow-hidden"
             style={{
               width: peekWidth,
@@ -223,11 +234,17 @@ export function PtiloRealDetailHeroCarousel(
               </Text>
             </View>
 
-            <DetailGlyph
-              name="openExternal"
-              size={14}
-              color={() => scheme().onSurfaceVariant}
-            />
+            <View
+              role="button"
+              onPress={() => props.onOpenExternal?.()}
+              class="items-center justify-center"
+            >
+              <DetailGlyph
+                name="openExternal"
+                size={14}
+                color={() => scheme().onSurfaceVariant}
+              />
+            </View>
           </View>
         </View>
       ) : null}
@@ -243,18 +260,22 @@ export interface PtiloRealDetailArtistWorksCardProps {
   readonly themeMode?: () => VenireThemeMode;
   readonly palette?: VenireDetailPalette;
   readonly onOpenArtistHome?: () => void;
+  readonly onSelectWork?: (workId: string) => void;
+  readonly onToggleDensity?: (compact: boolean) => void;
 }
 
 export function PtiloRealDetailArtistWorksCard(
   props: PtiloRealDetailArtistWorksCardProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
+  const compactMode = signal(false);
   const scheme = () =>
     detailSchemeFromExpressiveColors(
       expressiveTheme().colors,
       props.isDark(),
       expressiveTheme().amoledBlack,
     );
+  const visibleCount = () => (compactMode() ? 6 : 5);
 
   return (
     <View
@@ -293,14 +314,28 @@ export function PtiloRealDetailArtistWorksCard(
 
         <View class="flex-row items-center gap-[8px]">
           <View
+            role="button"
+            onPress={() => {
+              const next = !compactMode();
+              compactMode.set(next);
+              props.onToggleDensity?.(next);
+            }}
             class="px-[9px] py-[3px] rounded-full"
-            style={{ backgroundColor: scheme().surfaceContainerHigh }}
+            style={{
+              backgroundColor: compactMode()
+                ? scheme().primaryContainer
+                : scheme().surfaceContainerHigh,
+            }}
           >
             <Text
               class="text-[11px] leading-[14px] font-bold"
-              style={{ color: scheme().onSurfaceVariant }}
+              style={{
+                color: compactMode()
+                  ? scheme().onPrimaryContainer
+                  : scheme().onSurfaceVariant,
+              }}
             >
-              自动
+              {compactMode() ? "紧凑" : "自动"}
             </Text>
           </View>
           <View
@@ -324,11 +359,13 @@ export function PtiloRealDetailArtistWorksCard(
       </View>
 
       <View class="flex-row items-center gap-[8px]">
-        {props.works.slice(0, 5).map((w) => (
+        {props.works.slice(0, visibleCount()).map((w) => (
           <View
+            role="button"
+            onPress={() => props.onSelectWork?.(w.id)}
             class="flex-1 relative overflow-hidden"
             style={{
-              height: 92,
+              height: compactMode() ? 78 : 92,
               borderRadius: 16,
               backgroundColor: w.fallbackColor,
             }}
@@ -366,18 +403,27 @@ export interface PtiloRealDetailRelatedWorksCardProps {
   readonly isDark: () => boolean;
   readonly themeMode?: () => VenireThemeMode;
   readonly palette?: VenireDetailPalette;
+  readonly onSelectWork?: (workId: string) => void;
+  readonly onToggleEnlarge?: (enlarged: boolean) => void;
+  readonly onToggleDensity?: (compact: boolean) => void;
+  readonly onToggleCollapsed?: (collapsed: boolean) => void;
 }
 
 export function PtiloRealDetailRelatedWorksCard(
   props: PtiloRealDetailRelatedWorksCardProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
+  const enlarged = signal(false);
+  const compactMode = signal(false);
+  const collapsed = signal(false);
   const scheme = () =>
     detailSchemeFromExpressiveColors(
       expressiveTheme().colors,
       props.isDark(),
       expressiveTheme().amoledBlack,
     );
+  const visibleCount = () => (compactMode() ? 6 : 4);
+  const itemHeight = () => (enlarged() ? 156 : 118);
 
   return (
     <View
@@ -416,79 +462,129 @@ export function PtiloRealDetailRelatedWorksCard(
 
         <View class="flex-row items-center gap-[5px]">
           <View
+            role="button"
+            onPress={() => {
+              const next = !enlarged();
+              enlarged.set(next);
+              props.onToggleEnlarge?.(next);
+            }}
             class="h-[26px] px-[9px] rounded-full items-center justify-center"
-            style={{ backgroundColor: scheme().surfaceContainerHigh }}
+            style={{
+              backgroundColor: enlarged()
+                ? scheme().primaryContainer
+                : scheme().surfaceContainerHigh,
+            }}
           >
             <Text
               class="text-[11px] leading-[14px] font-bold"
-              style={{ color: scheme().onSurfaceVariant }}
+              style={{
+                color: enlarged()
+                  ? scheme().onPrimaryContainer
+                  : scheme().onSurfaceVariant,
+              }}
             >
-              放大
+              {enlarged() ? "标准" : "放大"}
             </Text>
           </View>
           <View
+            role="button"
+            onPress={() => {
+              const next = !compactMode();
+              compactMode.set(next);
+              props.onToggleDensity?.(next);
+            }}
             class="h-[26px] px-[9px] rounded-full items-center justify-center"
-            style={{ backgroundColor: scheme().surfaceContainerHigh }}
+            style={{
+              backgroundColor: compactMode()
+                ? scheme().primaryContainer
+                : scheme().surfaceContainerHigh,
+            }}
           >
             <Text
               class="text-[11px] leading-[14px] font-bold"
-              style={{ color: scheme().onSurfaceVariant }}
+              style={{
+                color: compactMode()
+                  ? scheme().onPrimaryContainer
+                  : scheme().onSurfaceVariant,
+              }}
             >
-              自动
+              {compactMode() ? "紧凑" : "自动"}
             </Text>
           </View>
           <View
+            role="button"
+            onPress={() => {
+              const next = !collapsed();
+              collapsed.set(next);
+              props.onToggleCollapsed?.(next);
+            }}
             class="h-[26px] px-[9px] rounded-full flex-row items-center gap-[3px]"
-            style={{ backgroundColor: scheme().primaryContainer }}
+            style={{
+              backgroundColor: !collapsed()
+                ? scheme().primaryContainer
+                : scheme().surfaceContainerHigh,
+            }}
           >
             <Text
               class="text-[11px] leading-[14px] font-bold"
-              style={{ color: scheme().onPrimaryContainer }}
+              style={{
+                color: !collapsed()
+                  ? scheme().onPrimaryContainer
+                  : scheme().onSurfaceVariant,
+              }}
             >
-              收起
+              {collapsed() ? "展开" : "收起"}
             </Text>
             <DetailGlyph
-              name="chevronUp"
+              name={collapsed() ? "chevronDown" : "chevronUp"}
               size={12}
-              color={() => scheme().onPrimaryContainer}
+              color={() =>
+                !collapsed()
+                  ? scheme().onPrimaryContainer
+                  : scheme().onSurfaceVariant
+              }
             />
           </View>
         </View>
       </View>
 
-      <View class="flex-row items-center gap-[8px]">
-        {props.works.slice(0, 4).map((w) => (
-          <View
-            class="flex-1 relative overflow-hidden"
-            style={{
-              height: 118,
-              borderRadius: 16,
-              backgroundColor: w.fallbackColor,
-            }}
-          >
-            {w.imageUri ? (
-              <Image
-                src={w.imageUri}
-                class="w-full h-full"
-                style={{ objectFit: "cover" }}
-              />
-            ) : null}
-            {w.pageCount && w.pageCount > 1 ? (
-              <View
-                class="absolute right-[6px] top-[6px] px-[6px] py-[1px] rounded-full"
-                style={{ backgroundColor: detailHexAlpha(scheme().surfaceContainerLowest, 0.8) }}
-              >
-                <Text
-                  class="text-[10px] leading-[13px] font-bold"
-                  style={{ color: scheme().onSurface }}
+      {!collapsed() ? (
+        <View class="flex-row items-center gap-[8px]">
+          {props.works.slice(0, visibleCount()).map((w) => (
+            <View
+              role="button"
+              onPress={() => props.onSelectWork?.(w.id)}
+              class="flex-1 relative overflow-hidden"
+              style={{
+                height: itemHeight(),
+                borderRadius: 16,
+                backgroundColor: w.fallbackColor,
+              }}
+            >
+              {w.imageUri ? (
+                <Image
+                  src={w.imageUri}
+                  class="w-full h-full"
+                  style={{ objectFit: "cover" }}
+                />
+              ) : null}
+              {w.pageCount && w.pageCount > 1 ? (
+                <View
+                  class="absolute right-[6px] top-[6px] px-[6px] py-[1px] rounded-full"
+                  style={{ backgroundColor: detailHexAlpha(scheme().surfaceContainerLowest, 0.8) }}
                 >
-                  {`${w.pageCount}P`}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        ))}
-      </View>
+                  <Text
+                    class="text-[10px] leading-[13px] font-bold"
+                    style={{ color: scheme().onSurface }}
+                  >
+                    {`${w.pageCount}P`}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -31,7 +31,7 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
   props: PtiloArtistWorkspaceHeaderProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const name = () => props.artistName?.trim() || "画师空间";
   const tabs = () => props.tabs ?? [];
 

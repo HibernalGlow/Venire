@@ -9,7 +9,7 @@
  *   with hairline vertical dividers and tag origin badges (`dict` book / `ai` sparkle).
  */
 
-import { Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -49,40 +49,80 @@ export interface PtiloRealDetailTagsCardProps {
 
 export function PtiloRealDetailTagsCard(props: PtiloRealDetailTagsCardProps) {
   const expressiveTheme = useVenireExpressiveTheme();
+  const localGrouped = signal(true);
+  const localCollapsed = signal(false);
+  const localMultiSelect = signal(false);
+  const localSelectedTags = signal<readonly string[]>([]);
   const scheme = () =>
     detailSchemeFromExpressiveColors(
       expressiveTheme().colors,
       props.isDark(),
       expressiveTheme().amoledBlack,
     );
-  const isGrouped = () => (props.grouped ? props.grouped() : true);
-  const isCollapsed = () => (props.collapsed ? props.collapsed() : false);
-  const isMultiSelect = () => (props.multiSelect ? props.multiSelect() : false);
+  const isGrouped = () => (props.grouped ? props.grouped() : localGrouped());
+  const isCollapsed = () => (props.collapsed ? props.collapsed() : localCollapsed());
+  const isMultiSelect = () => (props.multiSelect ? props.multiSelect() : localMultiSelect());
+
+  const handleToggleMultiSelect = () => {
+    if (!props.multiSelect) {
+      const next = !localMultiSelect();
+      localMultiSelect.set(next);
+      if (!next) localSelectedTags.set([]);
+    }
+    props.onToggleMultiSelect?.();
+  };
+  const handleToggleGrouped = () => {
+    if (!props.grouped) localGrouped.update((v) => !v);
+    props.onToggleGrouped?.();
+  };
+  const handleToggleCollapsed = () => {
+    if (!props.collapsed) localCollapsed.update((v) => !v);
+    props.onToggleCollapsed?.();
+  };
+  const handleTapTag = (label: string) => {
+    if (isMultiSelect()) {
+      localSelectedTags.update((prev) =>
+        prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label],
+      );
+    }
+    props.onTapTag?.(label);
+  };
 
   const renderChip = (tag: RealDetailTagEntry) => {
     const isFav = tag.kind === "favorite";
     const isBlocked = tag.kind === "blocked";
-    const bg = isFav
-      ? scheme().tertiaryContainer
-      : isBlocked
-        ? scheme().errorContainer
-        : scheme().surfaceContainerHigh;
-    const fg = isFav
-      ? scheme().onTertiaryContainer
-      : isBlocked
-        ? scheme().onErrorContainer
-        : scheme().onSurface;
+    const isSelected = () => isMultiSelect() && localSelectedTags().includes(tag.label);
+    const bg = () =>
+      isSelected()
+        ? scheme().primaryContainer
+        : isFav
+          ? scheme().tertiaryContainer
+          : isBlocked
+            ? scheme().errorContainer
+            : scheme().surfaceContainerHigh;
+    const fg = () =>
+      isSelected()
+        ? scheme().onPrimaryContainer
+        : isFav
+          ? scheme().onTertiaryContainer
+          : isBlocked
+            ? scheme().onErrorContainer
+            : scheme().onSurface;
 
     return (
       <View
         role="button"
-        onPress={() => props.onTapTag?.(tag.label)}
+        onPress={() => handleTapTag(tag.label)}
         class="px-[10px] py-[5px] flex-row items-center gap-[4px]"
         style={{
-          backgroundColor: bg,
+          backgroundColor: bg(),
           borderRadius: isFav ? 16 : isBlocked ? 5 : 8,
-          borderWidth: isBlocked ? 1 : 0,
-          borderColor: isBlocked ? scheme().error : "transparent",
+          borderWidth: isBlocked || isSelected() ? 1 : 0,
+          borderColor: isSelected()
+            ? scheme().primary
+            : isBlocked
+              ? scheme().error
+              : "transparent",
         }}
       >
         <Text
@@ -93,7 +133,7 @@ export function PtiloRealDetailTagsCard(props: PtiloRealDetailTagsCardProps) {
         </Text>
         <Text
           class="text-[12px] leading-[16px] font-semibold"
-          style={{ color: fg }}
+          style={{ color: fg() }}
         >
           {tag.label}
         </Text>
@@ -153,7 +193,7 @@ export function PtiloRealDetailTagsCard(props: PtiloRealDetailTagsCardProps) {
         <View class="flex-row items-center gap-[5px]">
           <View
             role="button"
-            onPress={() => props.onToggleMultiSelect?.()}
+            onPress={handleToggleMultiSelect}
             class="h-[26px] px-[9px] rounded-full items-center justify-center"
             style={{
               backgroundColor: isMultiSelect()
@@ -175,7 +215,7 @@ export function PtiloRealDetailTagsCard(props: PtiloRealDetailTagsCardProps) {
 
           <View
             role="button"
-            onPress={() => props.onToggleGrouped?.()}
+            onPress={handleToggleGrouped}
             class="h-[26px] px-[9px] rounded-full flex-row items-center gap-[3px]"
             style={{
               backgroundColor: isGrouped()
@@ -197,7 +237,7 @@ export function PtiloRealDetailTagsCard(props: PtiloRealDetailTagsCardProps) {
 
           <View
             role="button"
-            onPress={() => props.onToggleCollapsed?.()}
+            onPress={handleToggleCollapsed}
             class="h-[26px] px-[9px] rounded-full flex-row items-center gap-[3px]"
             style={{
               backgroundColor: !isCollapsed()

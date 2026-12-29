@@ -181,10 +181,13 @@ export function VenireDetailBentoSectionHeader(
 ) {
   const theme = useVenireExpressiveTheme();
   const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () =>
-    props.palette === "ptilo_sage"
-      ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-      : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const scheme = () => {
+    const base =
+      props.palette === "ptilo_sage"
+        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
+    return applyDetailAmoledOverride(base, props.isDark(), theme().amoledBlack);
+  };
   const accent = () => props.accentColor ?? scheme().primary;
 
   return (
@@ -336,10 +339,13 @@ export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
   const theme = useVenireExpressiveTheme();
   const elevated = props.elevated ?? false;
   const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () =>
-    props.palette === "ptilo_sage"
-      ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-      : detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const scheme = () => {
+    const base =
+      props.palette === "ptilo_sage"
+        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
+        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
+    return applyDetailAmoledOverride(base, props.isDark(), theme().amoledBlack);
+  };
   return (
     <View
       role="button"

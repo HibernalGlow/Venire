@@ -32,7 +32,7 @@ export interface PtiloArtistImageViewerProps {
 
 export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const name = () => props.artistName?.trim() || "未知画师";
 
   return (
@@ -185,7 +185,7 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
   props: PtiloArtistImageViewerProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   if (props.visible === false) return null;
 
   return (

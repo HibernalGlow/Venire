@@ -204,7 +204,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const theme = useVenireExpressiveTheme();
   const mode = () =>
     props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e";
-  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark(), props.amoledBlack ?? theme().amoledBlack);
 
   const internalConfig = signal<PtiloDetailCustomizerConfig>(
     normalizePtiloDetailCustomizerConfig(

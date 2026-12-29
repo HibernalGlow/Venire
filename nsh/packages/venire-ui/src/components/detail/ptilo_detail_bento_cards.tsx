@@ -73,7 +73,7 @@ export interface PtiloDetailDragActionProps {
 
 export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeaderBarProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   return (
     <View
       testID="ptilo_detail_pane_header_bar"
@@ -154,7 +154,7 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
   props: PtiloDetailThumbnailDockPillProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const thumbs = () => props.thumbnails ?? [];
   const active = () => props.activeIndex ?? 0;
   const total = () => props.totalCount ?? thumbs().length;
@@ -233,7 +233,7 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
   props: PtiloDetailIdentityActionCardProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const surface = () => resolveDetailBentoStyle("hero", s());
   const artistName = () => props.artistName?.trim() || tr("detail.unknown_artist");
   const initial = () =>
@@ -387,7 +387,7 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
   props: PtiloDetailFloatingTopMiniHeaderProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   return (
     <View
       testID="ptilo_detail_floating_top_mini_header"
@@ -442,7 +442,7 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
 
 export function Tree__PtiloDetailDragAction_build(props: PtiloDetailDragActionProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   return (
     <View testID="ptilo_detail_drag_action" class="flex-row items-center" style={{ columnGap: 6 }}>
       <Button

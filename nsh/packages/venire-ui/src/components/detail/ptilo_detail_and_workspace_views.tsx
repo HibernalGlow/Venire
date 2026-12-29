@@ -43,7 +43,7 @@ export interface PtiloBentoDetailViewProps {
 
 export function Tree__PtiloBentoDetailViewState_build(props: PtiloBentoDetailViewProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const pinned = signal(false);
   const art = () => props.artwork;
 

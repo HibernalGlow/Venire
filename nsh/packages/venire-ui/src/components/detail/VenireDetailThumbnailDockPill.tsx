@@ -34,7 +34,7 @@ export function VenireDetailThumbnailDockPill(
   const visibleCount = Math.max(1, Math.min(6, props.pageCount));
   const indices = Array.from({ length: visibleCount }, (_, i) => i);
   const theme = useVenireExpressiveTheme();
-  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
   const fallbackTints = () => getDetailThumbnailFallbackTints(scheme());
 
   return (

@@ -31,7 +31,7 @@ export function Tree_PtiloDetailFullCommentsPane_build(
   props: PtiloDetailFullCommentsPaneProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const localDraft = signal(props.draft ?? "");
   const comments = () => props.comments ?? [];
   const currentDraft = () => (props.draft !== undefined ? props.draft : localDraft());

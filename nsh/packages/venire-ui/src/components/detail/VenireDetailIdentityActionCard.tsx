@@ -61,7 +61,7 @@ export function VenireDetailIdentityActionCard(
 ) {
   const theme = useVenireExpressiveTheme();
   const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark());
+  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
   const accent = () => props.artistAccentHex ?? scheme().primary;
   const localKept = signal(false);
   const localDownloadQueued = signal(false);

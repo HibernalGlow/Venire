@@ -22,6 +22,20 @@ import {
   PtiloRealDetailHeroCarousel,
   PtiloRealDetailRelatedWorksCard,
 } from "../detail_real/PtiloRealDetailPreviewCards";
+import { PtiloRealDetailWorkspace } from "../detail_real/PtiloRealDetailWorkspace";
+import { PtiloRealDetailTagsCard } from "../detail_real/PtiloRealDetailTagsCard";
+import { PtiloRealDetailTopToolbar } from "../detail_real/PtiloRealDetailTopToolbar";
+import { PtiloRealDetailIdentityCard } from "../detail_real/PtiloRealDetailIdentityCard";
+import {
+  PtiloRealDetailCommentsCard,
+  PtiloRealDetailStatsCard,
+} from "../detail_real/PtiloRealDetailCommentsAndStats";
+import {
+  VenireDetailBentoSectionHeader,
+  VenireDetailBentoSurface,
+  VenireDetailCollapsePill,
+} from "./VenireDetailBentoSurface";
+import { PtiloImageDetailPage } from "./PtiloImageDetailPage";
 
 function snapshotScheme(
   preset: "ptiloSage" | "energy" | "system",
@@ -116,14 +130,24 @@ test("getDetailThumbnailFallbackTints derives solely from live scheme tokens", (
   );
 });
 
-test("all 5 core detail submodules and detail_real preview cards are exported without hardcoded hex", () => {
+test("all core detail submodules and detail_real components are exported without hardcoded hex", () => {
   const fns = [
     VenireDetailIdentityActionCard,
+    VenireDetailBentoSurface,
+    VenireDetailBentoSectionHeader,
+    VenireDetailCollapsePill,
+    PtiloImageDetailPage,
     PtiloDetailTagGroups,
     PtiloDetailCommentsPane,
     VenireDetailThumbnailDockPill,
     Tree_PtiloStandaloneActionPill_build,
     Tree_PtiloDiscoverSegments_build,
+    PtiloRealDetailWorkspace,
+    PtiloRealDetailIdentityCard,
+    PtiloRealDetailTagsCard,
+    PtiloRealDetailTopToolbar,
+    PtiloRealDetailCommentsCard,
+    PtiloRealDetailStatsCard,
     PtiloRealDetailHeroCarousel,
     PtiloRealDetailArtistWorksCard,
     PtiloRealDetailRelatedWorksCard,

@@ -58,7 +58,7 @@ export interface PtiloMobileRankMiniCardProps {
 
 export function Tree_ptiloConnectedTabScope(props: PtiloActionControlsProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   return (
     <View
       testID="ptilo_connected_tab_scope"
@@ -79,7 +79,7 @@ export function Tree_ptiloConnectedTabScope(props: PtiloActionControlsProps) {
 
 export function Tree_PtiloStandaloneActionPill_build(props: PtiloStandaloneActionPillProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   return (
     <Button
       testID={props.testID ?? "ptilo_standalone_action_pill"}
@@ -104,7 +104,7 @@ export function Tree_PtiloStandaloneActionPill_build(props: PtiloStandaloneActio
 
 export function Tree_PtiloStandaloneIconSquare_build(props: PtiloStandaloneIconSquareProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const iconName = props.icon ?? "sparkle";
   const boxSize = Math.max(32, Math.min(56, props.size ?? 40));
 
@@ -129,7 +129,7 @@ export function Tree_PtiloStandaloneIconSquare_build(props: PtiloStandaloneIconS
 
 export function Tree_PtiloDiscoverSegments_build(props: PtiloDiscoverSegmentsProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const items = props.items ?? [];
 
   if (items.length === 0) {
@@ -172,7 +172,7 @@ export function Tree_PtiloDiscoverSegments_build(props: PtiloDiscoverSegmentsPro
 
 export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCardProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark);
+  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const rankText = props.rank !== undefined ? `#${props.rank}` : "#1";
   const titleText = props.title?.trim() || "未命名作品";
   const artistText = props.artist?.trim() || "";

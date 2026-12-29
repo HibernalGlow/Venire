@@ -52,6 +52,7 @@ export interface ReaderDetailMetadataPanelProps {
   readonly onRotate90: () => void;
   readonly onResetTransform: () => void;
   readonly onJumpToPage?: (pageIndex: number) => void;
+  readonly onTagPress?: (tag: string) => void;
   readonly onClose: () => void;
   readonly compact?: boolean;
   readonly testID?: string;
@@ -223,7 +224,11 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
         {props.image?.tags && props.image.tags.length > 0 ? (
           <View class="flex-row flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
             {props.image.tags.map((tag) => (
-              <Chip variant="assist" label={tag} />
+              <Chip
+                variant="assist"
+                label={tag}
+                onPress={props.onTagPress ? () => props.onTagPress?.(tag) : undefined}
+              />
             ))}
           </View>
         ) : null}
@@ -269,6 +274,7 @@ export interface PtiloReaderDetailAdapterProps {
   readonly onRotate90: () => void;
   readonly onResetTransform: () => void;
   readonly onJumpToPage?: (pageIndex: number) => void;
+  readonly onTagPress?: (tag: string) => void;
   readonly onCloseDetail: () => void;
   readonly onPredictiveBack?: () => boolean;
   readonly testID?: string;
@@ -310,6 +316,7 @@ export function PtiloReaderDetailAdapter(props: PtiloReaderDetailAdapterProps) {
       onRotate90={props.onRotate90}
       onResetTransform={props.onResetTransform}
       onJumpToPage={props.onJumpToPage}
+      onTagPress={props.onTagPress}
       onClose={handleBack}
     />
   );
