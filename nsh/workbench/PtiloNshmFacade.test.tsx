@@ -93,6 +93,29 @@ test("NSH-60 R71: decodeReply aligns enveloped, bare, and error facade payloads"
       JSON.stringify({ ok: false, error: { code: "BACKEND_UNAVAILABLE", message: "missing dylib" } }),
     ),
   ).toThrow("missing dylib");
+
+  // R74: bare media.fetch_image object & bare gesture.templates array & OK_ONLY payload
+  const fromBareMedia = decodeReply<{ url: string; path: string; cached: boolean }>(
+    "media.fetch_image",
+    JSON.stringify({
+      url: "file:///tmp/sample.jpg",
+      path: "/tmp/sample.jpg",
+      sizeBytes: 123,
+      cached: true,
+    }),
+  );
+  expect(fromBareMedia.path).toBe("/tmp/sample.jpg");
+  expect(fromBareMedia.cached).toBe(true);
+
+  const fromBareArray = decodeReply<Array<{ id: string }>>(
+    "gesture.templates",
+    JSON.stringify([{ id: "swipe_left" }]),
+  );
+  expect(Array.isArray(fromBareArray)).toBe(true);
+  expect(fromBareArray[0]?.id).toBe("swipe_left");
+
+  const fromOkOnly = decodeReply<{ ok: boolean }>("mute.tag.add", JSON.stringify({ ok: true }));
+  expect(fromOkOnly.ok).toBe(true);
 });
 
 test("NSH-60 R65: PtiloDownloadFacade lists queue and validates canonicalKey on resume", async () => {
