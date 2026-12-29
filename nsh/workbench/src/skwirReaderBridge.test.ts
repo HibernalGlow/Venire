@@ -8,10 +8,12 @@ import {
   SkwirReaderSessionController,
   buildRossiReaderPages,
   buildSiblingBookNavigation,
+  createSkwirReturnContext,
   formatSkwirReaderSubtitle,
   resolveReturnRestorePlan,
   resolveSkwirEntryClickAction,
   stepBookNavigation,
+  updateReturnContextPage,
 } from "./skwirReaderBridge";
 import type { WulfperlFileEntry, WulfperlSourceInfo } from "./wulfperlBackend";
 
@@ -433,6 +435,141 @@ test("SkwirReaderSessionController edge cases: setPageIndex clamps bounds and bu
     fileSizeBytes: 2048,
     sourceUrl: "/books/raw",
   });
+});
+
+test("createSkwirReturnContext: clamps empty-page, out-of-bounds, negative, non-finite pages and sanitizes metadata", () => {
+  const base = {
+    origin: "browser" as const,
+    location: "/books",
+    selectedTag: "artist:wlop",
+    searchQuery: "wlop",
+    viewMode: "grid" as const,
+    sourcePath: "/books/vol01.cbz",
+  };
+
+  // Negative and non-finite page indices normalize to 0
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: -7 }).lastPageIndex).toBe(0);
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: -0.5 }).lastPageIndex).toBe(0);
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: Number.NaN }).lastPageIndex).toBe(0);
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: Number.POSITIVE_INFINITY }).lastPageIndex).toBe(0);
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: Number.NEGATIVE_INFINITY }).lastPageIndex).toBe(0);
+
+  // Empty pageCount (0 or negative) forces lastPageIndex to 0
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: 5, pageCount: 0 }).lastPageIndex).toBe(0);
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: 5, pageCount: -3 }).lastPageIndex).toBe(0);
+
+  // Out-of-bounds pageIndex clamps to pageCount - 1 and floors fractional values
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: 12, pageCount: 3 }).lastPageIndex).toBe(2);
+  expect(createSkwirReturnContext({ ...base, lastPageIndex: 2.9, pageCount: 5 }).lastPageIndex).toBe(2);
+
+  // Blank initialPageName becomes undefined; out-of-bounds/empty bookNavigation is normalized
+  const blankMeta = createSkwirReturnContext({
+    ...base,
+    initialPageName: "   ",
+    bookNavigation: { items: [], currentIndex: 2 },
+  });
+  expect(blankMeta.initialPageName).toBeUndefined();
+  expect(blankMeta.bookNavigation).toBeNull();
+
+  const clampedNav = createSkwirReturnContext({
+    ...base,
+    initialPageName: "001.png",
+    bookNavigation: { items: ["/books/a.cbz", "", "/books/b.cbz"], currentIndex: 9 },
+  });
+  expect(clampedNav.initialPageName).toBe("001.png");
+  expect(clampedNav.bookNavigation).toEqual({
+    items: ["/books/a.cbz", "/books/b.cbz"],
+    currentIndex: 1,
+  });
+});
+
+test("updateReturnContextPage: handles null ctx, empty pages, out-of-bounds/negative/NaN pages, and empty sourcePath", () => {
+  expect(updateReturnContextPage(null, 3)).toBeNull();
+
+  const initial = createSkwirReturnContext({
+    origin: "native",
+    location: "/Volumes/Books",
+    selectedTag: null,
+    searchQuery: "",
+    viewMode: "grid",
+    sourcePath: "/Volumes/Books/vol01.cbz",
+    lastPageIndex: 2,
+    bookNavigation: { items: ["/Volumes/Books/vol01.cbz", "/Volumes/Books/vol02.cbz"], currentIndex: 0 },
+  });
+
+  // Empty pageCount resets page index to 0 and empty sourcePath preserves existing path
+  const emptyUpdated = updateReturnContextPage(initial, 4, "", undefined, 0);
+  expect(emptyUpdated?.lastPageIndex).toBe(0);
+  expect(emptyUpdated?.sourcePath).toBe("/Volumes/Books/vol01.cbz");
+  expect(emptyUpdated?.bookNavigation).toEqual(initial.bookNavigation);
+
+  // Negative & NaN & Infinity normalize to 0; out-of-bounds clamps to pageCount - 1
+  expect(updateReturnContextPage(initial, -4, undefined, undefined, 5)?.lastPageIndex).toBe(0);
+  expect(updateReturnContextPage(initial, Number.NaN, undefined, undefined, 5)?.lastPageIndex).toBe(0);
+  expect(updateReturnContextPage(initial, Number.POSITIVE_INFINITY, undefined, undefined, 5)?.lastPageIndex).toBe(0);
+  expect(updateReturnContextPage(initial, 99, undefined, undefined, 4)?.lastPageIndex).toBe(3);
+
+  // Negative bookNavigation index clamps to 0; explicit null clears navigation
+  const navUpdated = updateReturnContextPage(
+    initial,
+    1,
+    "/Volumes/Books/vol02.cbz",
+    { items: ["/Volumes/Books/vol01.cbz", "/Volumes/Books/vol02.cbz"], currentIndex: -3 },
+    4,
+  );
+  expect(navUpdated?.sourcePath).toBe("/Volumes/Books/vol02.cbz");
+  expect(navUpdated?.bookNavigation?.currentIndex).toBe(0);
+  expect(updateReturnContextPage(navUpdated, 1, undefined, null, 4)?.bookNavigation).toBeNull();
+});
+
+test("resolveReturnRestorePlan: sanitizes empty/out-of-bounds/negative pages, blank locations, and empty-source controller close", () => {
+  const rawCtx = {
+    origin: "native" as const,
+    location: "   ",
+    selectedTag: "comic",
+    searchQuery: "test",
+    viewMode: "list" as const,
+    sourcePath: "/books/empty.cbz",
+    initialPageName: "",
+    lastPageIndex: -9,
+    bookNavigation: { items: ["/books/a.cbz"], currentIndex: 4 },
+  };
+
+  const negativePlan = resolveReturnRestorePlan(rawCtx, true, 3);
+  expect(negativePlan.nativeMode).toBe(true);
+  expect(negativePlan.currentDir).toBeNull();
+  expect(negativePlan.syncNativeLocation).toBeNull();
+  expect(negativePlan.returnContext.lastPageIndex).toBe(0);
+  expect(negativePlan.returnContext.initialPageName).toBeUndefined();
+  expect(negativePlan.returnContext.bookNavigation).toEqual({
+    items: ["/books/a.cbz"],
+    currentIndex: 0,
+  });
+
+  // Out-of-bounds & empty pageCount clamping on restore
+  expect(resolveReturnRestorePlan({ ...rawCtx, lastPageIndex: 15 }, true, 4).returnContext.lastPageIndex).toBe(3);
+  expect(resolveReturnRestorePlan({ ...rawCtx, lastPageIndex: 15 }, true, 0).returnContext.lastPageIndex).toBe(0);
+  expect(resolveReturnRestorePlan({ ...rawCtx, lastPageIndex: Number.NaN }, false, 4).returnContext.lastPageIndex).toBe(0);
+
+  // Empty-source controller lifecycle keeps lastPageIndex === 0 across NaN/negative/overflow setPageIndex & close
+  const controller = new SkwirReaderSessionController();
+  const launch = controller.beginOpen({
+    source: "/books/empty.cbz",
+    origin: "native",
+    location: "/books",
+    selectedTag: null,
+    searchQuery: "",
+    viewMode: "grid",
+  });
+  const emptySrc = makeSource("/books/empty.cbz", "empty.cbz", "archive", []);
+  expect(controller.completeOpen(launch!.epoch, emptySrc)).toEqual({ initialPageIndex: 0 });
+  expect(controller.setPageIndex(5)).toBe(0);
+  expect(controller.setPageIndex(-2)).toBe(0);
+  expect(controller.setPageIndex(Number.NaN)).toBe(0);
+  const closePlan = controller.closeAndBuildRestorePlan(true);
+  expect(closePlan?.nativeMode).toBe(true);
+  expect(closePlan?.currentDir).toBe("/books");
+  expect(closePlan?.returnContext.lastPageIndex).toBe(0);
 });
 
 // Android / Ptilo zero-Skwir isolation guard (moved out of pure nsh/test unit suite):

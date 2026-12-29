@@ -185,6 +185,43 @@ export function stepBookNavigation(
   };
 }
 
+function normalizeReturnPageIndex(
+  pageIndex: number | undefined,
+  pageCount?: number,
+): number {
+  if (pageIndex === undefined || !Number.isFinite(pageIndex)) return 0;
+  const floored = Math.floor(pageIndex);
+  const nonNegative = floored > 0 ? floored : 0;
+  if (pageCount === undefined) return nonNegative;
+  if (!Number.isFinite(pageCount)) {
+    return pageCount > 0 ? nonNegative : 0;
+  }
+  const safeCount = Math.floor(pageCount);
+  if (safeCount <= 0) return 0;
+  return Math.min(nonNegative, safeCount - 1);
+}
+
+function normalizeInitialPageName(
+  initialPageName?: string,
+): string | undefined {
+  if (typeof initialPageName !== "string") return undefined;
+  return initialPageName.trim().length > 0 ? initialPageName : undefined;
+}
+
+function normalizeBookNavigation(
+  nav: SkwirBookNavigation | null | undefined,
+): SkwirBookNavigation | null {
+  if (!nav || !Array.isArray(nav.items)) return null;
+  const items = nav.items.filter(
+    (item): item is string => typeof item === "string" && item.length > 0,
+  );
+  if (items.length === 0) return null;
+  return {
+    items,
+    currentIndex: normalizeReturnPageIndex(nav.currentIndex, items.length),
+  };
+}
+
 /**
  * Captures the exact Skwir context before entering the NSH Reader.
  */
@@ -198,6 +235,7 @@ export function createSkwirReturnContext(params: {
   readonly initialPageName?: string;
   readonly bookNavigation?: SkwirBookNavigation | null;
   readonly lastPageIndex?: number;
+  readonly pageCount?: number;
 }): SkwirReaderReturnContext {
   return {
     origin: params.origin,
@@ -206,9 +244,9 @@ export function createSkwirReturnContext(params: {
     searchQuery: params.searchQuery,
     viewMode: params.viewMode,
     sourcePath: params.sourcePath,
-    initialPageName: params.initialPageName,
-    lastPageIndex: Math.max(0, Math.floor(params.lastPageIndex ?? 0)),
-    bookNavigation: params.bookNavigation ?? null,
+    initialPageName: normalizeInitialPageName(params.initialPageName),
+    lastPageIndex: normalizeReturnPageIndex(params.lastPageIndex, params.pageCount),
+    bookNavigation: normalizeBookNavigation(params.bookNavigation),
   };
 }
 
@@ -217,13 +255,19 @@ export function updateReturnContextPage(
   pageIndex: number,
   sourcePath?: string,
   bookNavigation?: SkwirBookNavigation | null,
+  pageCount?: number,
 ): SkwirReaderReturnContext | null {
   if (!ctx) return null;
+  const nextSourcePath =
+    sourcePath !== undefined && sourcePath.length > 0 ? sourcePath : ctx.sourcePath;
   return {
     ...ctx,
-    sourcePath: sourcePath ?? ctx.sourcePath,
-    lastPageIndex: Math.max(0, Math.floor(pageIndex)),
-    bookNavigation: bookNavigation !== undefined ? bookNavigation : ctx.bookNavigation,
+    sourcePath: nextSourcePath,
+    lastPageIndex: normalizeReturnPageIndex(pageIndex, pageCount),
+    bookNavigation:
+      bookNavigation !== undefined
+        ? normalizeBookNavigation(bookNavigation)
+        : normalizeBookNavigation(ctx.bookNavigation),
   };
 }
 
@@ -237,17 +281,25 @@ export function updateReturnContextPage(
 export function resolveReturnRestorePlan(
   ctx: SkwirReaderReturnContext,
   nativeAvailable: boolean,
+  pageCount?: number,
 ): SkwirReturnRestorePlan {
   const restoreNative = ctx.origin === "native" && nativeAvailable;
-  const navigableLocation = isNavigableSkwirPath(ctx.location) ? ctx.location : null;
+  const trimmedLocation = ctx.location.trim();
+  const navigableLocation = isNavigableSkwirPath(trimmedLocation) ? trimmedLocation : null;
+  const normalizedContext: SkwirReaderReturnContext = {
+    ...ctx,
+    initialPageName: normalizeInitialPageName(ctx.initialPageName),
+    lastPageIndex: normalizeReturnPageIndex(ctx.lastPageIndex, pageCount),
+    bookNavigation: normalizeBookNavigation(ctx.bookNavigation),
+  };
   return {
     nativeMode: restoreNative,
     currentDir: navigableLocation,
-    selectedTag: ctx.selectedTag,
-    searchQuery: ctx.searchQuery,
-    viewMode: ctx.viewMode,
+    selectedTag: normalizedContext.selectedTag,
+    searchQuery: normalizedContext.searchQuery,
+    viewMode: normalizedContext.viewMode,
     syncNativeLocation: restoreNative ? navigableLocation : null,
-    returnContext: ctx,
+    returnContext: normalizedContext,
   };
 }
 
@@ -417,7 +469,10 @@ export class SkwirReaderSessionController {
     initialPageName?: string,
   ): { readonly initialPageIndex: number } | null {
     if (epoch !== this._epoch) return null;
-    const initialPageIndex = resolveInitialPageIndex(source.pages, initialPageName);
+    const initialPageIndex = normalizeReturnPageIndex(
+      resolveInitialPageIndex(source.pages, initialPageName),
+      source.pageCount,
+    );
     this._phase = "reading";
     this._source = source;
     this._currentPageIndex = initialPageIndex;
@@ -426,6 +481,7 @@ export class SkwirReaderSessionController {
       initialPageIndex,
       source.path,
       this._bookNavigation,
+      source.pageCount,
     );
     return { initialPageIndex };
   }
@@ -438,9 +494,15 @@ export class SkwirReaderSessionController {
 
   setPageIndex(pageIndex: number): number {
     const total = this._source?.pageCount ?? 0;
-    const clamped = total > 0 ? Math.max(0, Math.min(Math.floor(pageIndex), total - 1)) : 0;
+    const clamped = normalizeReturnPageIndex(pageIndex, total);
     this._currentPageIndex = clamped;
-    this._returnContext = updateReturnContextPage(this._returnContext, clamped);
+    this._returnContext = updateReturnContextPage(
+      this._returnContext,
+      clamped,
+      undefined,
+      undefined,
+      total,
+    );
     return clamped;
   }
 
@@ -471,6 +533,7 @@ export class SkwirReaderSessionController {
 
   closeAndBuildRestorePlan(nativeAvailable: boolean): SkwirReturnRestorePlan | null {
     const ctx = this._returnContext;
+    const pageCount = this._source?.pageCount;
     this._epoch += 1;
     this._phase = "idle";
     this._source = null;
@@ -479,6 +542,6 @@ export class SkwirReaderSessionController {
     this._returnContext = null;
     this._renderedPages = {};
     if (!ctx) return null;
-    return resolveReturnRestorePlan(ctx, nativeAvailable);
+    return resolveReturnRestorePlan(ctx, nativeAvailable, pageCount);
   }
 }
