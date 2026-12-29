@@ -3,7 +3,7 @@
  * (`bookmark_artist_cue_widget.dart`):
  * - Compact `32×32` target (`16×16` icon) on overlay cards; `40×40` (`18×18`) otherwise.
  * - Unbookmarked: white70 (`rgba(255,255,255,0.70)`) outline heart.
- * - Bookmarked: `#81D4C2` filled heart + critically-damped Spring scale pulse
+ * - Bookmarked: `props.color ?? theme().colors.tertiary` filled heart + critically-damped Spring scale pulse
  *   (`1.0 -> 0.80 -> 1.24 -> 1.0` over `240ms`, unified `surfaceCard` / `defaultSpatial`).
  * - Honors `reducedMotion` / `VenireMotionScope` (skips pulse animation when reduced/off).
  */
@@ -14,6 +14,7 @@ import {
   useVenireMotion,
   type VenireMotionTier,
 } from "../expressive/expressive_motion";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   evalBookmarkHeartScale,
   PTILO_CARD_NSH_SPRINGS,
@@ -32,10 +33,14 @@ export interface PtiloBookmarkHeartButtonProps {
   readonly motionTier?: () => VenireMotionTier;
   /** Optional explicit reducedMotion override for tests & a11y preview. */
   readonly reducedMotion?: () => boolean;
+  /** Optional bookmarked heart fill color override (defaults to theme().colors.tertiary). */
+  readonly color?: string;
 }
 
 export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
   const motion = useVenireMotion();
+  const theme = useVenireExpressiveTheme();
+  const activeColor = () => props.color ?? theme().colors.tertiary;
   const pulseScale = signal(1.0);
   let animTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -128,7 +133,7 @@ export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
           ctx.closePath();
 
           if (active) {
-            ctx.fillStyle = "#81D4C2";
+            ctx.fillStyle = activeColor();
             ctx.fill();
           } else {
             ctx.strokeStyle = "rgba(255, 255, 255, 0.70)";
