@@ -3,6 +3,7 @@
  */
 
 import { Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "./components/expressive";
 import type { VenirePalette } from "./primitives";
 
 export interface PtiloTrendingTagSpec {
@@ -65,19 +66,28 @@ export function PtiloOverlayArtworkCard(props: {
   onToggleBookmark: () => void;
 }) {
   const art = props.artwork;
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   return (
     <View
       role="button"
       onPress={props.onOpen}
-      class={`w-[172px] h-[238px] rounded-[18px] overflow-hidden justify-between ${art.topTone} border border-[#242A24]`}
+      class={`w-[172px] h-[238px] rounded-[18px] overflow-hidden justify-between ${art.topTone} border`}
+      style={{ borderColor: c().outlineVariant }}
     >
       {/* Top atmospheric tint + corner badges */}
       <View class="flex-row items-center justify-between p-2">
-        <View class="px-2 py-0.5 rounded-[7px] bg-[#101410]">
+        <View
+          class="px-2 py-0.5 rounded-[7px]"
+          style={{ backgroundColor: c().surfaceContainerLowest }}
+        >
           <Text class="text-[10px] font-bold text-[#F3F5F8]">{`${art.pages}P`}</Text>
         </View>
         {art.hasSeriesBadge ? (
-          <View class="w-6 h-6 rounded-[7px] bg-[#101410] items-center justify-center">
+          <View
+            class="w-6 h-6 rounded-[7px] items-center justify-center"
+            style={{ backgroundColor: c().surfaceContainerLowest }}
+          >
             <Text class="text-[10px] font-bold text-[#E6E9F0]">▣</Text>
           </View>
         ) : null}
@@ -94,9 +104,10 @@ export function PtiloOverlayArtworkCard(props: {
         <View class="flex-row flex-wrap items-center gap-1">
           {art.tags.map((tag) => (
             <View
-              class={`px-1.5 py-0.5 rounded-[6px] ${
-                tag.favorite ? "bg-[#3C6FB8]" : "bg-[#1E2520]"
-              }`}
+              class="px-1.5 py-0.5 rounded-[6px]"
+              style={{
+                backgroundColor: tag.favorite ? "#3C6FB8" : c().surfaceContainer,
+              }}
             >
               <Text
                 class={`text-[9px] font-semibold ${
@@ -108,7 +119,10 @@ export function PtiloOverlayArtworkCard(props: {
             </View>
           ))}
           {art.extraTagCount && art.extraTagCount > 0 ? (
-            <View class="px-1.5 py-0.5 rounded-[6px] bg-[#222824]">
+            <View
+              class="px-1.5 py-0.5 rounded-[6px]"
+              style={{ backgroundColor: c().surfaceContainerHigh }}
+            >
               <Text class="text-[9px] font-semibold text-[#B9C2BC]">{`+${art.extraTagCount}`}</Text>
             </View>
           ) : null}
@@ -118,9 +132,12 @@ export function PtiloOverlayArtworkCard(props: {
         <View class="flex-row items-center justify-between pt-0.5">
           <View class="flex-row items-center gap-1.5">
             <View
-              class={`flex-row items-center gap-1 px-1.5 py-0.5 rounded-full ${
-                art.artistBadgeHighlighted ? "bg-[#2C64B8]" : "bg-[#1B2220]"
-              }`}
+              class="flex-row items-center gap-1 px-1.5 py-0.5 rounded-full"
+              style={{
+                backgroundColor: art.artistBadgeHighlighted
+                  ? "#2C64B8"
+                  : c().surfaceContainer,
+              }}
             >
               <View class="w-4 h-4 rounded-full bg-[#4B8BF5] items-center justify-center">
                 <Text class="text-[8px] font-bold text-[#FFFFFF]">{art.artistInitial}</Text>
@@ -136,9 +153,8 @@ export function PtiloOverlayArtworkCard(props: {
             class="w-6 h-6 items-center justify-center"
           >
             <Text
-              class={`text-sm font-bold ${
-                props.bookmarked() ? "text-[#5AD2B8]" : "text-[#C5CDD4]"
-              }`}
+              class="text-sm font-bold"
+              style={{ color: props.bookmarked() ? c().tertiary : "#C5CDD4" }}
             >
               {props.bookmarked() ? "♥" : "♡"}
             </Text>

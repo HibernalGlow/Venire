@@ -596,7 +596,7 @@ export function Tree__PtiloDownloadStoragePanelState__openMigrationWizard(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const visible = signal(true);
-  const inverseSurface = () => (theme().isDark ? "#E2E3D8" : "#2E312A");
+  const inverseSurface = () => theme().colors.onSurface;
 
   return (
     <View>
