@@ -46,9 +46,7 @@ export interface PtiloDownloadThumbnailProps {
   readonly resolveLocalImage?: (
     rawPath: string,
   ) => PtiloResolvedLocalImage | null | Promise<PtiloResolvedLocalImage | null>;
-  /** Simulated network load failure flag for boundary/error fallback testing. */
-  readonly simulateLocalError?: boolean | (() => boolean);
-  readonly simulateNetworkError?: boolean | (() => boolean);
+
   readonly placeholderLabel?: string;
   readonly onImageSize?: (size: PtiloThumbnailSize) => void;
   /** Optional observer for tests to inspect which source tier was selected. */
@@ -146,27 +144,17 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
     }
   });
 
-  const simLocalErr = () =>
-    typeof props.simulateLocalError === "function"
-      ? props.simulateLocalError()
-      : Boolean(props.simulateLocalError);
-
-  const simNetErr = () =>
-    typeof props.simulateNetworkError === "function"
-      ? props.simulateNetworkError()
-      : Boolean(props.simulateNetworkError);
-
   const activeTier = (): "loading" | "local" | "network" | "placeholder" => {
     const t = currentTask();
     if (!t) return "placeholder";
-    if (localState() === "ready" && localResolved() && !localFailed() && !simLocalErr()) {
+    if (localState() === "ready" && localResolved() && !localFailed()) {
       return "local";
     }
-    if (localState() === "loading" && !simLocalErr()) {
+    if (localState() === "loading") {
       return "loading";
     }
     const netUrl = resolveNetworkThumbnailUrl(t.mediaUrl);
-    if (netUrl && !networkFailed() && !simNetErr()) {
+    if (netUrl && !networkFailed()) {
       return "network";
     }
     return "placeholder";

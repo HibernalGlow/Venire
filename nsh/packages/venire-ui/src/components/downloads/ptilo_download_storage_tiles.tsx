@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_storage_tiles.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Badge } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
@@ -35,7 +35,9 @@ export interface SelectableOptionTileProps {
   readonly onPress?: () => void;
 }
 
-export function SelectableOptionTile(props: SelectableOptionTileProps) {
+export function SelectableOptionTile(
+  props: SelectableOptionTileProps,
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const isSelected = () =>
     typeof props.selected === "function"
@@ -53,12 +55,12 @@ export function SelectableOptionTile(props: SelectableOptionTileProps) {
       : (props.subtitle ?? "");
 
   return (
-    <Pressable
-      disabled={isDisabled}
+    <View
+      role="button"
       onPress={() => {
         if (!isDisabled()) props.onPress?.();
       }}
-      style={() => ({
+      style={{
         flexDirection: "row",
         alignItems: "flex-start",
         gap: 10,
@@ -66,10 +68,10 @@ export function SelectableOptionTile(props: SelectableOptionTileProps) {
         paddingVertical: 10,
         borderRadius: 16,
         backgroundColor: isSelected()
-          ? theme().scheme.primaryContainer
-          : theme().scheme.surfaceContainerHigh,
+          ? theme().colors.primaryContainer
+          : theme().colors.surfaceContainerHigh,
         opacity: isDisabled() ? 0.56 : 1,
-      })}
+      }}
     >
       <View style={{ paddingTop: 1 }}>
         <DownloadGlyph
@@ -77,36 +79,36 @@ export function SelectableOptionTile(props: SelectableOptionTileProps) {
           size={18}
           color={() =>
             isSelected()
-              ? theme().scheme.onPrimaryContainer
-              : theme().scheme.onSurface
+              ? theme().colors.onPrimaryContainer
+              : theme().colors.onSurface
           }
         />
       </View>
       <View style={{ flex: 1, flexDirection: "column", gap: 2 }}>
         <Text
-          style={() => ({
+          style={{
             fontSize: 14,
             fontWeight: "800",
             color: isSelected()
-              ? theme().scheme.onPrimaryContainer
-              : theme().scheme.onSurface,
-          })}
+              ? theme().colors.onPrimaryContainer
+              : theme().colors.onSurface,
+          }}
         >
-          {titleText}
+          {titleText()}
         </Text>
-        <Show when={() => subtitleText().length > 0}>
+        {subtitleText().length > 0 ? (
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               lineHeight: 16,
               color: isSelected()
-                ? theme().scheme.onPrimaryContainer
-                : theme().scheme.onSurfaceVariant,
-            })}
+                ? theme().colors.onPrimaryContainer
+                : theme().colors.onSurfaceVariant,
+            }}
           >
-            {subtitleText}
+            {subtitleText()}
           </Text>
-        </Show>
+        ) : null}
       </View>
       <View style={{ paddingTop: 2 }}>
         <DownloadGlyph
@@ -114,12 +116,12 @@ export function SelectableOptionTile(props: SelectableOptionTileProps) {
           size={18}
           color={() =>
             isSelected()
-              ? theme().scheme.primary
-              : theme().scheme.onSurfaceVariant
+              ? theme().colors.primary
+              : theme().colors.onSurfaceVariant
           }
         />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -157,7 +159,9 @@ export interface DownloadRootItemTileProps {
   readonly onVerifySaf?: (root: FreyaDownloadRootEntry) => void;
 }
 
-export function DownloadRootItemTile(props: DownloadRootItemTileProps) {
+export function DownloadRootItemTile(
+  props: DownloadRootItemTileProps,
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const isNarrow = () =>
     typeof props.isNarrow === "function"
@@ -194,35 +198,29 @@ export function DownloadRootItemTile(props: DownloadRootItemTileProps) {
         gap: 6,
       }}
     >
-      <Show when={() => !isNarrow()}>
+      {!isNarrow() ? (
         <Text
-          style={() => ({
+          style={{
             fontSize: 14,
             fontWeight: "800",
-            color: theme().scheme.onSurface,
-          })}
+            color: theme().colors.onSurface,
+          }}
         >
           {props.root.label}
         </Text>
-      </Show>
-      <Each of={badgeLabels} key={(b) => b.id}>
-        {(b) => (
-          <Badge
-            inline
-            label={b.text}
-            containerColor={
-              b.emphasized
-                ? theme().scheme.primaryContainer
-                : theme().scheme.surfaceContainerHighest
-            }
-            contentColor={
-              b.emphasized
-                ? theme().scheme.onPrimaryContainer
-                : theme().scheme.onSurfaceVariant
-            }
-          />
-        )}
-      </Each>
+      ) : null}
+      {badgeLabels().map((b) => (
+        <Badge
+          inline
+          label={b.text}
+          containerColor={
+            b.emphasized ? "primaryContainer" : "surfaceContainerHighest"
+          }
+          contentColor={
+            b.emphasized ? "onPrimaryContainer" : "onSurfaceVariant"
+          }
+        />
+      ))}
     </View>
   );
 
@@ -235,13 +233,13 @@ export function DownloadRootItemTile(props: DownloadRootItemTileProps) {
         gap: 8,
       }}
     >
-      <Show when={() => props.root.kind === "androidSafTree"}>
-        <Pressable
-          disabled={isMutating}
+      {props.root.kind === "androidSafTree" ? (
+        <View
+          role="button"
           onPress={() => {
             if (!isMutating()) props.onVerifySaf?.(props.root);
           }}
-          style={() => ({
+          style={{
             flexDirection: "row",
             alignItems: "center",
             gap: 5,
@@ -249,120 +247,113 @@ export function DownloadRootItemTile(props: DownloadRootItemTileProps) {
             paddingVertical: 6,
             borderRadius: 999,
             borderWidth: 1,
-            borderColor: theme().scheme.outlineVariant,
-            backgroundColor: theme().scheme.surfaceContainerLow,
+            borderColor: theme().colors.outlineVariant,
+            backgroundColor: theme().colors.surfaceContainerLow,
             opacity: isMutating() ? 0.5 : 1,
-          })}
+          }}
         >
           <DownloadGlyph
             name="check"
             size={14}
-            color={() => theme().scheme.onSurface}
+            color={() => theme().colors.onSurface}
           />
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               fontWeight: "700",
-              color: theme().scheme.onSurface,
-            })}
+              color: theme().colors.onSurface,
+            }}
           >
             检查 SAF 授权
           </Text>
-        </Pressable>
-      </Show>
-      <Show when={() => !props.root.isActive}>
-        <Pressable
-          disabled={isMutating}
+        </View>
+      ) : null}
+      {!props.root.isActive ? (
+        <View
+          role="button"
           onPress={() => {
             if (!isMutating()) props.onActivate?.(props.root);
           }}
-          style={() => ({
+          style={{
             paddingHorizontal: 12,
             paddingVertical: 6,
             borderRadius: 999,
-            backgroundColor: theme().scheme.secondaryContainer,
+            backgroundColor: theme().colors.secondaryContainer,
             opacity: isMutating() ? 0.5 : 1,
-          })}
+          }}
         >
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               fontWeight: "700",
-              color: theme().scheme.onSecondaryContainer,
-            })}
+              color: theme().colors.onSecondaryContainer,
+            }}
           >
             设为当前
           </Text>
-        </Pressable>
-      </Show>
+        </View>
+      ) : null}
     </View>
   );
 
   return (
     <View
-      style={() => ({
+      style={{
         marginBottom: isNarrow() ? 8 : 6,
         padding: 10,
         borderRadius: 14,
         backgroundColor: props.root.isActive
-          ? theme().scheme.primaryContainer
-          : theme().scheme.surfaceContainerHigh,
-      })}
+          ? theme().colors.primaryContainer
+          : theme().colors.surfaceContainerHigh,
+      }}
     >
-      <Show
-        when={isNarrow}
-        fallback={
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
-            <View style={{ flex: 1, flexDirection: "column", gap: 4 }}>
-              {renderBadges()}
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  color: theme().scheme.onSurfaceVariant,
-                })}
-              >
-                {props.root.location}
-              </Text>
-            </View>
-            {renderActions()}
-          </View>
-        }
-      >
+      {isNarrow() ? (
         <View style={{ flexDirection: "column", gap: 5 }}>
           <Text
-            style={() => ({
+            style={{
               fontSize: 14,
               fontWeight: "800",
-              color: theme().scheme.onSurface,
-            })}
+              color: theme().colors.onSurface,
+            }}
           >
             {props.root.label}
           </Text>
           {renderBadges()}
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               lineHeight: 16,
-              color: theme().scheme.onSurfaceVariant,
-            })}
+              color: theme().colors.onSurfaceVariant,
+            }}
           >
             {props.root.location}
           </Text>
-          <Show
-            when={() =>
-              props.root.kind === "androidSafTree" || !props.root.isActive
-            }
-          >
+          {props.root.kind === "androidSafTree" || !props.root.isActive ? (
             <View style={{ marginTop: 3 }}>{renderActions()}</View>
-          </Show>
+          ) : null}
         </View>
-      </Show>
+      ) : (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <View style={{ flex: 1, flexDirection: "column", gap: 4 }}>
+            {renderBadges()}
+            <Text
+              style={{
+                fontSize: 12,
+                color: theme().colors.onSurfaceVariant,
+              }}
+            >
+              {props.root.location}
+            </Text>
+          </View>
+          {renderActions()}
+        </View>
+      )}
     </View>
   );
 }
@@ -374,7 +365,7 @@ export interface NomediaItemTileProps {
   readonly onToggle?: (entry: FreyaNomediaEntry, nextHidden: boolean) => void;
 }
 
-export function NomediaItemTile(props: NomediaItemTileProps) {
+export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const isNarrow = () =>
     typeof props.isNarrow === "function"
@@ -385,108 +376,57 @@ export function NomediaItemTile(props: NomediaItemTileProps) {
       ? props.mutating()
       : Boolean(props.mutating);
 
-  const renderTrailing = () => (
-    <Show
-      when={() => props.entry.locked}
-      fallback={
-        <Pressable
-          disabled={isMutating}
-          onPress={() => {
-            if (!isMutating()) {
-              props.onToggle?.(props.entry, !props.entry.hasNomedia);
-            }
-          }}
-          style={() => ({
-            paddingHorizontal: isNarrow() ? 10 : 12,
-            paddingVertical: isNarrow() ? 5 : 6,
-            borderRadius: 999,
-            backgroundColor: props.entry.hasNomedia
-              ? theme().scheme.primaryContainer
-              : theme().scheme.surfaceContainerHighest,
-            opacity: isMutating() ? 0.5 : 1,
-          })}
-        >
-          <Text
-            style={() => ({
-              fontSize: 12,
-              fontWeight: "700",
-              color: props.entry.hasNomedia
-                ? theme().scheme.onPrimaryContainer
-                : theme().scheme.onSurface,
-            })}
-          >
-            {props.entry.hasNomedia ? "已从相册隐藏" : "相册可见"}
-          </Text>
-        </Pressable>
-      }
-    >
+  const renderTrailing = () =>
+    props.entry.locked ? (
       <Badge
         inline
         label="已锁定隐藏"
-        containerColor={theme().scheme.surfaceContainerHighest}
-        contentColor={theme().scheme.onSurfaceVariant}
+        containerColor="surfaceContainerHighest"
+        contentColor="onSurfaceVariant"
       />
-    </Show>
-  );
+    ) : (
+      <View
+        role="button"
+        onPress={() => {
+          if (!isMutating()) {
+            props.onToggle?.(props.entry, !props.entry.hasNomedia);
+          }
+        }}
+        style={{
+          paddingHorizontal: isNarrow() ? 10 : 12,
+          paddingVertical: isNarrow() ? 5 : 6,
+          borderRadius: 999,
+          backgroundColor: props.entry.hasNomedia
+            ? theme().colors.primaryContainer
+            : theme().colors.surfaceContainerHighest,
+          opacity: isMutating() ? 0.5 : 1,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "700",
+            color: props.entry.hasNomedia
+              ? theme().colors.onPrimaryContainer
+              : theme().colors.onSurface,
+          }}
+        >
+          {props.entry.hasNomedia ? "已从相册隐藏" : "相册可见"}
+        </Text>
+      </View>
+    );
 
   return (
     <View
-      style={() => ({
+      style={{
         marginBottom: isNarrow() ? 8 : 6,
         paddingHorizontal: 10,
         paddingVertical: 8,
         borderRadius: 12,
-        backgroundColor: theme().scheme.surfaceContainerHigh,
-      })}
+        backgroundColor: theme().colors.surfaceContainerHigh,
+      }}
     >
-      <Show
-        when={isNarrow}
-        fallback={
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-            }}
-          >
-            <DownloadGlyph
-              name={() =>
-                props.entry.locked
-                  ? "storage"
-                  : props.entry.hasNomedia
-                    ? "close"
-                    : "image"
-              }
-              size={18}
-              color={() =>
-                props.entry.locked
-                  ? theme().scheme.onSurfaceVariant
-                  : theme().scheme.primary
-              }
-            />
-            <View style={{ flex: 1, flexDirection: "column", gap: 2 }}>
-              <Text
-                style={() => ({
-                  fontSize: 13,
-                  fontWeight: "700",
-                  color: theme().scheme.onSurface,
-                })}
-              >
-                {formatNomediaRoleLabel(props.entry.role)}
-              </Text>
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  color: theme().scheme.onSurfaceVariant,
-                })}
-              >
-                {props.entry.path}
-              </Text>
-            </View>
-            {renderTrailing()}
-          </View>
-        }
-      >
+      {isNarrow() ? (
         <View style={{ flexDirection: "column", gap: 5 }}>
           <View
             style={{
@@ -506,33 +446,77 @@ export function NomediaItemTile(props: NomediaItemTileProps) {
               size={18}
               color={() =>
                 props.entry.locked
-                  ? theme().scheme.onSurfaceVariant
-                  : theme().scheme.primary
+                  ? theme().colors.onSurfaceVariant
+                  : theme().colors.primary
               }
             />
             <Text
-              style={() => ({
+              style={{
                 flex: 1,
                 fontSize: 13,
                 fontWeight: "700",
-                color: theme().scheme.onSurface,
-              })}
+                color: theme().colors.onSurface,
+              }}
             >
               {formatNomediaRoleLabel(props.entry.role)}
             </Text>
             {renderTrailing()}
           </View>
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               lineHeight: 16,
-              color: theme().scheme.onSurfaceVariant,
-            })}
+              color: theme().colors.onSurfaceVariant,
+            }}
           >
             {props.entry.path}
           </Text>
         </View>
-      </Show>
+      ) : (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <DownloadGlyph
+            name={() =>
+              props.entry.locked
+                ? "storage"
+                : props.entry.hasNomedia
+                  ? "close"
+                  : "image"
+            }
+            size={18}
+            color={() =>
+              props.entry.locked
+                ? theme().colors.onSurfaceVariant
+                : theme().colors.primary
+            }
+          />
+          <View style={{ flex: 1, flexDirection: "column", gap: 2 }}>
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: "700",
+                color: theme().colors.onSurface,
+              }}
+            >
+              {formatNomediaRoleLabel(props.entry.role)}
+            </Text>
+            <Text
+              style={{
+                fontSize: 12,
+                color: theme().colors.onSurfaceVariant,
+              }}
+            >
+              {props.entry.path}
+            </Text>
+          </View>
+          {renderTrailing()}
+        </View>
+      )}
     </View>
   );
 }
