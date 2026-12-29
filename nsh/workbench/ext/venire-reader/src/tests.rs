@@ -4,6 +4,8 @@ use nsh_gpu::{GpuFrame, GpuFrameParts, GpuRenderer, wgpu::*};
 use rossi_reader_engine::{FrameSet, PagePixels, ViewState};
 use serde_json::json;
 use std::time::{Duration, Instant};
+#[path = "original_archive.rs"]
+mod original_archive;
 const BOOK: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../spikes/reader-gpu/fixtures/demo.cbz"
@@ -25,6 +27,9 @@ fn generated_facade_contract() {
         "rotate",
         "zoomTo",
         "memoryPressure",
+        "setSort",
+        "setSlideshow",
+        "pauseSlideshow",
     ] {
         assert!(
             declarations.contains(name),
@@ -90,6 +95,7 @@ struct Canvas {
     target: Texture,
 }
 const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
+static FACADE: Mutex<()> = Mutex::new(());
 impl Canvas {
     fn new() -> Self {
         Self::sized(128, 192)
@@ -299,6 +305,7 @@ fn over_device_limit_keeps_adjacent_texels_at_one_to_one() {
 
 #[test]
 fn facade_to_offscreen_cbz_and_animated_props() {
+    let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
     let c = Canvas::sized(64, 96);
     let book = rossi_reader_engine::BookHandle::open(BOOK).unwrap();
     let source = |p| {
@@ -411,4 +418,146 @@ fn facade_to_offscreen_cbz_and_animated_props() {
     Reader::close();
     c.frame(|f| renderer.render(f));
     assert!(c.pixels().iter().all(|&x| x == 0));
+}
+
+#[test]
+fn online_order_uses_source_filename_and_retains_original_indices() {
+    use session::Reply;
+    let session = session::Session::new(
+        42,
+        Open::parse(json!({
+            "kind":"ptilo","artworkId":"7","pages":[
+                {"src":"https://example.org/a/10.jpg?q=4"},
+                {"src":"https://example.org/c/2.jpg"},
+                {"src":"https://example.org/b/20.jpg#7"}
+            ]
+        }))
+        .unwrap(),
+    );
+    let recv = || {
+        session
+            .replies
+            .lock()
+            .unwrap()
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap()
+    };
+    assert!(matches!(recv(), Reply::Opened { count: 3, .. }));
+    for (sort, expected) in [
+        (Sort::Name, [1, 0, 2]),
+        (Sort::Descending, [2, 0, 1]),
+        (Sort::Reverse, [2, 1, 0]),
+        (Sort::Original, [0, 1, 2]),
+    ] {
+        session.sort(sort);
+        let Reply::Sorted(mode, order) = recv() else {
+            panic!("expected a sorted mapping")
+        };
+        assert_eq!(mode, sort);
+        assert_eq!(order.indices(), expected);
+    }
+    session.send(Command::Close);
+}
+
+#[test]
+fn facade_sort_pause_resume_and_wait_for_original() {
+    let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    let c = Canvas::sized(64, 96);
+    let id = Reader::open(json!({"kind":"local","path":BOOK}));
+    let mut renderer = viewport::Viewport::default();
+    let (wake, rx) = std::sync::mpsc::channel();
+    renderer.prepare(
+        &nsh_gpu::GpuContext::new(&c.d, &c.q).with_waker(nsh_gpu::GpuWaker::new(move || {
+            let _ = wake.send(());
+        })),
+    );
+    renderer.set_prop("session", Some(&json!(id)));
+    let draw = |r: &mut viewport::Viewport| c.frame(|f| r.render(f));
+    let wait = |r: &mut viewport::Viewport, name: &str, key: &str, expected: JsonValue| {
+        let start = Instant::now();
+        let mut events = vec![];
+        loop {
+            events.extend(draw(r));
+            assert!(!events.iter().any(|e| e.name.as_ref() == "error"));
+            if events
+                .iter()
+                .any(|e| e.name.as_ref() == name && e.data[key] == expected)
+            {
+                return events;
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(10),
+                "missing {name}.{key}={expected}"
+            );
+            std::thread::sleep(Duration::from_millis(3));
+        }
+    };
+    let first = wait(&mut renderer, "loadState", "state", json!("ready"));
+    assert!(first.iter().any(|e| e.name.as_ref() == "settingsChanged"
+        && e.data["fit"] == "original"
+        && e.data["intervalMs"] == 0));
+    let first_pixels = c.pixels();
+    Reader::set_sort("reverse".into());
+    let sorted = wait(&mut renderer, "orderChanged", "order", json!([1, 0]));
+    assert!(sorted.iter().any(|e| e.name.as_ref() == "pageChanged"
+        && e.data["page"] == 1
+        && e.data["sourcePage"] == 0));
+    assert_eq!(first_pixels, c.pixels());
+    Reader::go_to(0);
+    let changed = wait(&mut renderer, "loadState", "state", json!("ready"));
+    assert!(changed.iter().any(|e| e.name.as_ref() == "pageChanged"
+        && e.data["page"] == 0
+        && e.data["sourcePage"] == 1));
+    assert_ne!(first_pixels, c.pixels());
+    Reader::set_slideshow(40);
+    Reader::pause_slideshow(true);
+    let paused = wait(&mut renderer, "settingsChanged", "paused", json!(true));
+    assert!(paused.iter().any(|e| e.data["intervalMs"] == 40));
+    std::thread::sleep(Duration::from_millis(55));
+    assert!(draw(&mut renderer).is_empty());
+    Reader::memory_pressure();
+    draw(&mut renderer);
+    while rx.try_recv().is_ok() {}
+    Reader::pause_slideshow(false);
+    rx.recv_timeout(Duration::from_secs(5))
+        .expect("resume command wakes the renderer");
+    wait(&mut renderer, "settingsChanged", "paused", json!(false));
+    rx.recv_timeout(Duration::from_secs(5))
+        .expect("native deadline should wake the renderer");
+    let pending = draw(&mut renderer);
+    assert!(!pending.iter().any(|e| e.name.as_ref() == "pageChanged"));
+    assert_ne!(first_pixels, c.pixels());
+    let advanced = wait(&mut renderer, "pageChanged", "page", json!(1));
+    assert!(advanced.iter().any(|e| e.data["sourcePage"] == 0));
+    assert_eq!(first_pixels, c.pixels());
+    wait(&mut renderer, "settingsChanged", "intervalMs", json!(0));
+    Reader::set_direction("rtl".into());
+    Reader::set_mode("double".into());
+    Reader::set_fit("fit_width".into());
+    Reader::zoom_to(1.5);
+    Reader::rotate(-90);
+    let events = draw(&mut renderer);
+    let changes = events
+        .iter()
+        .filter(|e| e.name.as_ref() == "settingsChanged")
+        .collect::<Vec<_>>();
+    assert_eq!(changes.len(), 1);
+    assert_eq!(
+        changes[0].data,
+        json!({
+            "session":id,"mode":"double","direction":"rtl","fit":"fit_width",
+            "sort":"reverse","zoom":1.5,"rotation":270,"paused":false,"intervalMs":0
+        })
+    );
+    assert!(
+        !draw(&mut renderer)
+            .iter()
+            .any(|e| e.name.as_ref() == "settingsChanged")
+    );
+    Reader::set_slideshow(3000);
+    wait(&mut renderer, "settingsChanged", "intervalMs", json!(3000));
+    Reader::set_slideshow(0);
+    wait(&mut renderer, "settingsChanged", "intervalMs", json!(0));
+    Reader::close();
+    draw(&mut renderer);
 }

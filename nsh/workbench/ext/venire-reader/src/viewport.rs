@@ -1,5 +1,6 @@
 use crate::{
     Command, Fit, Mode, SESSION,
+    controls::{Settings, Slideshow, Sort},
     gpu::{self, Draw, Gpu, Image, Pending},
     session::{Reply, Session},
     trace::Trace,
@@ -8,6 +9,7 @@ use nsh_gpu::{GpuContext, GpuFrame, GpuRenderer, GpuWaker};
 use rossi_reader_engine::{
     ViewState,
     layout::{self, Column, Layout, Rect},
+    sorting::PageOrder,
 };
 use serde_json::{Value, json};
 use std::{
@@ -52,6 +54,13 @@ pub struct Viewport {
     anchor: usize,
     scroll_origin: f32,
     page: Option<usize>,
+    order: Option<PageOrder>,
+    sort: Sort,
+    sorting: bool,
+    slideshow: Slideshow,
+    alarm: Option<Instant>,
+    settings: Option<Settings>,
+    pending_slide: Vec<ViewState>,
     sizes: Vec<(u32, u32)>,
     column: Option<Column>,
     zoom: Option<f32>,
@@ -88,12 +97,29 @@ impl Viewport {
         };
     }
     fn spread(&self) -> Vec<usize> {
+        self.pages_at(self.anchor)
+    }
+    fn pages_at(&self, position: usize) -> Vec<usize> {
         let mut layout = Layout::default();
         layout.spread = self.mode == Some(Mode::Double);
         layout.rtl = self.rtl;
-        layout::spread(layout, self.anchor, self.sizes.len(), |_| false)
+        layout::spread(layout, position, self.sizes.len(), |_| false)
+    }
+    fn source(&self, position: usize) -> usize {
+        self.order
+            .as_ref()
+            .and_then(|o| o.source_index(position))
+            .unwrap_or(position)
+    }
+    fn position(&self, source: usize) -> usize {
+        self.order
+            .as_ref()
+            .and_then(|o| o.position_of(source))
+            .unwrap_or(source)
     }
     fn jump(&mut self, p: usize) {
+        self.slideshow.restart();
+        self.pending_slide.clear();
         self.anchor = p.min(self.sizes.len() - 1);
         self.scroll_origin = self.input.scroll;
         self.reset_transform();
@@ -106,6 +132,19 @@ impl Viewport {
     }
     fn command(&mut self, cmd: Command, f: &mut GpuFrame, id: u32) {
         match cmd {
+            Command::Sort(sort) => {
+                if self.sort != sort
+                    && let Some(session) = &self.session
+                {
+                    self.sorting = true;
+                    session.sort(sort);
+                }
+            }
+            Command::Slideshow(interval) => {
+                self.slideshow.set(interval);
+                self.pending_slide.clear();
+            }
+            Command::Pause(paused) => self.slideshow.pause(paused, Instant::now()),
             Command::Mode(m) => {
                 self.mode = Some(m);
                 self.jump(self.page.unwrap_or(self.anchor))
@@ -144,7 +183,10 @@ impl Viewport {
             }
             Command::Pressure => {
                 self.pressure = true;
-                self.cache.retain(|k, _| Some(*k) == self.page)
+                let keep = self.page.map(|p| self.source(p));
+                self.cache.retain(|k, _| Some(*k) == keep);
+                self.requests.clear();
+                self.pending_slide.clear()
             }
             Command::Close => self.session = None,
         }
@@ -160,10 +202,8 @@ impl Viewport {
                 .as_ref()
                 .is_none_or(|c| c.pages[0].width != width)
             {
-                let sizes = self
-                    .sizes
-                    .iter()
-                    .map(|s| layout::rotated_size(*s, self.turn))
+                let sizes = (0..self.sizes.len())
+                    .map(|i| layout::rotated_size(self.sizes[self.source(i)], self.turn))
                     .collect::<Vec<_>>();
                 self.column = Some(Column::new(&sizes, width, 8. * scale));
             }
@@ -176,7 +216,8 @@ impl Viewport {
                 let mut rect = col.pages[p];
                 rect.y -= scroll;
                 rect.x = (screen.width - width) * 0.5 + pan.0;
-                let mut view = ViewState::new(p, screen.width as u32, screen.height as u32);
+                let mut view =
+                    ViewState::new(self.source(p), screen.width as u32, screen.height as u32);
                 view.fit = Fit::Width;
                 view.zoom = zoom;
                 plan.push((view, rect));
@@ -185,6 +226,7 @@ impl Viewport {
             let pages = self.spread();
             let width = screen.width / pages.len() as f32;
             for (i, p) in pages.into_iter().enumerate() {
+                let p = self.source(p);
                 let size = layout::rotated_size(self.sizes[p], self.turn);
                 let mut view = ViewState::new(p, (width as u32).max(1), screen.height as u32);
                 view.zoom = zoom;
@@ -236,7 +278,8 @@ impl Viewport {
     fn status(&mut self, f: &mut GpuFrame, id: u32, state: &'static str) {
         if self.state != Some(state) {
             self.state = Some(state);
-            f.emit("loadState",json!({"session":id,"state":state,"page":self.page.unwrap_or(self.anchor),"pageCount":self.sizes.len()}));
+            let page = self.page.unwrap_or(self.anchor);
+            f.emit("loadState",json!({"session":id,"state":state,"page":page,"sourcePage":self.source(page),"pageCount":self.sizes.len()}));
         }
     }
     fn replies(&mut self, s: &Session, f: &mut GpuFrame) {
@@ -245,6 +288,25 @@ impl Viewport {
                 break;
             };
             match item {
+                Reply::Sorted(sort, order) => {
+                    let current = self.source(if self.mode == Some(Mode::Vertical) {
+                        self.page.unwrap_or(self.anchor)
+                    } else {
+                        self.anchor
+                    });
+                    let position = order.position_of(current).unwrap_or_default();
+                    self.sort = sort;
+                    self.sorting = false;
+                    self.column = None;
+                    self.jump(position);
+                    self.page = None;
+                    self.state = None;
+                    f.emit(
+                        "orderChanged",
+                        json!({"session":s.id,"order":order.indices()}),
+                    );
+                    self.order = Some(order);
+                }
                 Reply::Opened { page, count } => {
                     self.sizes = vec![(0, 0); count];
                     self.anchor = page;
@@ -291,6 +353,86 @@ impl Viewport {
             }
         }
     }
+    fn publish(&mut self, s: &Session, f: &mut GpuFrame) {
+        if self.failed && self.slideshow.interval > 0 {
+            self.slideshow.set(0);
+            self.pending_slide.clear();
+        }
+        if self.alarm != self.slideshow.deadline {
+            self.alarm = self.slideshow.deadline;
+            s.alarm(self.alarm);
+        }
+        let settings = Settings {
+            sort: self.sort,
+            interval: self.slideshow.interval,
+            paused: self.slideshow.paused,
+            mode: self.mode.unwrap_or(Mode::Paged),
+            rtl: self.rtl,
+            fit: self.fit.unwrap_or(Fit::Original),
+            zoom: self.zoom.unwrap_or(1.),
+            turn: self.turn,
+        };
+        if self.settings != Some(settings) {
+            self.settings = Some(settings);
+            f.emit("settingsChanged", settings.event(s.id))
+        }
+    }
+    fn tick(&mut self, s: &Session, screen: Rect) {
+        if self.sorting
+            || self.failed
+            || self.state != Some("ready")
+            || !self.slideshow.due(Instant::now())
+        {
+            return;
+        }
+        let vertical = self.mode == Some(Mode::Vertical);
+        let next = if vertical {
+            self.page.unwrap_or(self.anchor) + 1
+        } else {
+            self.spread().into_iter().max().unwrap_or(self.anchor) + 1
+        };
+        if next >= self.sizes.len() || (vertical && next <= self.anchor) {
+            self.slideshow.set(0);
+            self.pending_slide.clear();
+            return;
+        }
+        if !vertical {
+            // Keep rendering the old spread until every original texture has
+            // been uploaded. Synthetic previews never unlock auto-advance.
+            let pages = self.pages_at(next);
+            let mut views = vec![];
+            for &p in &pages {
+                let mut v = ViewState::new(
+                    self.source(p),
+                    (screen.width as u32 / pages.len() as u32).max(1),
+                    screen.height as u32,
+                );
+                v.fit = Fit::Original;
+                if self.turn % 2 == 1 {
+                    std::mem::swap(&mut v.width, &mut v.height)
+                }
+                views.push(v);
+            }
+            let missing = views
+                .iter()
+                .copied()
+                .filter(|v| {
+                    self.cache
+                        .get(&v.page)
+                        .is_none_or(|c| c.preview || c.view != *v)
+                })
+                .collect::<Vec<_>>();
+            if !missing.is_empty() {
+                if self.pending_slide != views {
+                    self.pending_slide = views;
+                    s.request(missing);
+                }
+                return;
+            }
+        }
+        self.jump(next);
+        self.op = Trace::start("slideshow");
+    }
     fn update(&mut self, f: &mut GpuFrame, s: &Session, screen: Rect) {
         let cmds = std::mem::take(&mut *s.commands.lock().unwrap());
         for (cmd, op) in cmds {
@@ -312,20 +454,25 @@ impl Viewport {
             }
             return;
         }
-        while let Some(cmd) = self.deferred.pop_front() {
+        while !self.sorting
+            && let Some(cmd) = self.deferred.pop_front()
+        {
             self.command(cmd, f, s.id)
         }
+        self.tick(s, screen);
         let plan = self.plan(screen, f.scale());
         let page = if self.mode == Some(Mode::Vertical) {
-            plan.first().map_or(self.anchor, |p| p.0.page)
+            plan.first()
+                .map_or(self.anchor, |p| self.position(p.0.page))
         } else {
             self.anchor
         };
         if self.page != Some(page) {
+            self.slideshow.restart();
             self.page = Some(page);
             f.emit(
                 "pageChanged",
-                json!({"session":s.id,"page":page,"pageCount":self.sizes.len()}),
+                json!({"session":s.id,"page":page,"sourcePage":self.source(page),"pageCount":self.sizes.len()}),
             );
         }
         // Reproject existing textures immediately during a gesture. Defer
@@ -343,6 +490,7 @@ impl Viewport {
             })
             .collect::<Vec<_>>();
         if self.requests != wanted {
+            self.pending_slide.clear();
             self.requests = wanted;
             self.uploading = None;
             self.failed = false;
@@ -363,7 +511,7 @@ impl Viewport {
         }
         if let Some(up) = self.uploading.as_mut() {
             self.again = true;
-            if self.gpu.as_mut().unwrap().step(f, &mut up.data) {
+            if self.gpu.as_mut().unwrap().upload_frame(f, &mut up.data) {
                 let up = self.uploading.take().unwrap();
                 if let Some(op) = self.op.as_mut()
                     && let Some(start) = op.upload_start.take()
@@ -417,7 +565,14 @@ impl Viewport {
         }
         if alpha >= 1. && ready {
             self.previous = current.clone();
-            self.transition_start = None
+            self.transition_start = None;
+            self.slideshow.ready(Instant::now());
+        }
+        self.publish(s, f);
+        for view in &self.pending_slide {
+            if let Some(c) = self.cache.get_mut(&view.page) {
+                c.used = self.frame
+            }
         }
         for (page, _) in current.iter().chain(self.previous.iter()) {
             if let Some(c) = self.cache.get_mut(page) {
@@ -498,6 +653,7 @@ impl Viewport {
         }
         self.gpu.as_ref().unwrap().draw(f, &draws);
         if ready
+            && !self.sorting
             && !moving
             && alpha == 1.
             && let Some(op) = self.op.take()

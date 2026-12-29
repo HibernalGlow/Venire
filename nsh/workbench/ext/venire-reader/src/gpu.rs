@@ -86,7 +86,21 @@ impl Gpu {
         }
     }
 
-    // A single bounded transfer per frame. Reusing a slot is ordered by queue submission.
+    // Each staging slot can be written only once before queue submission.
+    pub fn upload_frame(&mut self, f: &mut GpuFrame, p: &mut Pending) -> bool {
+        let started = std::time::Instant::now();
+        for _ in 0..RING {
+            let before = self.cursor;
+            if self.step(f, p) {
+                return true;
+            }
+            if self.cursor == before || started.elapsed() >= std::time::Duration::from_millis(3) {
+                break;
+            }
+        }
+        false
+    }
+
     pub fn step(&mut self, f: &mut GpuFrame, p: &mut Pending) -> bool {
         let Some(layer) = p.layers.last_mut() else {
             return true;

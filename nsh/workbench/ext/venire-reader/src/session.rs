@@ -2,7 +2,9 @@ use super::*;
 use crate::trace::Trace;
 use anyhow::{Result, ensure};
 use nsh_gpu::GpuWaker;
+use rossi_reader_engine::sorting::{PageOrder, SortMode};
 use rossi_reader_engine::{BookHandle, FrameSet, ViewState};
+use std::time::Instant;
 use std::{
     path::PathBuf,
     sync::{atomic::AtomicU64, mpsc},
@@ -20,6 +22,7 @@ pub struct Session {
 }
 
 pub enum Reply {
+    Sorted(Sort, PageOrder),
     Opened {
         page: usize,
         count: usize,
@@ -36,6 +39,8 @@ pub enum Reply {
     },
 }
 enum Job {
+    Sort(Sort),
+    Alarm(Option<Instant>),
     Render(u64, Vec<ViewState>),
     Trim,
     Stop,
@@ -78,8 +83,32 @@ impl Session {
                 page: book.page,
                 count: book.count,
             });
-            while let Ok(job) = rx.recv() {
+            let mut alarm: Option<Instant> = None;
+            loop {
+                let job = if let Some(deadline) = alarm {
+                    match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                        Ok(job) => job,
+                        Err(mpsc::RecvTimeoutError::Timeout) => {
+                            alarm = None;
+                            if let Some(s) = weak.upgrade() {
+                                s.wake()
+                            }
+                            continue;
+                        }
+                        Err(_) => break,
+                    }
+                } else if let Ok(job) = rx.recv() {
+                    job
+                } else {
+                    break;
+                };
                 match job {
+                    Job::Alarm(deadline) => alarm = deadline,
+                    Job::Sort(sort) => {
+                        let order = book.order(sort);
+                        book.order = Some(order.clone());
+                        notify(Reply::Sorted(sort, order))
+                    }
                     Job::Stop => break,
                     Job::Trim => {
                         book.remote = None;
@@ -143,6 +172,9 @@ impl Session {
             Command::Fit(_) => "setFit",
             Command::Rtl(_) => "setDirection",
             Command::Rotate(_) => "rotate",
+            Command::Sort(_) => "setSort",
+            Command::Slideshow(_) => "setSlideshow",
+            Command::Pause(_) => "pauseSlideshow",
             Command::Pressure => "memoryPressure",
             Command::Close => "close",
         };
@@ -155,6 +187,12 @@ impl Session {
     pub fn current(&self, epoch: u64) -> bool {
         self.generation.load(Ordering::Acquire) == epoch
     }
+    pub fn alarm(&self, deadline: Option<Instant>) {
+        let _ = self.jobs.send(Job::Alarm(deadline));
+    }
+    pub fn sort(&self, sort: Sort) {
+        let _ = self.jobs.send(Job::Sort(sort));
+    }
     pub fn request(&self, views: Vec<ViewState>) -> u64 {
         let epoch = self.generation.fetch_add(1, Ordering::AcqRel) + 1;
         if !views.is_empty() {
@@ -165,6 +203,7 @@ impl Session {
 }
 
 struct Book {
+    order: Option<PageOrder>,
     count: usize,
     page: usize,
     local: Option<BookHandle>,
@@ -184,6 +223,35 @@ fn path(src: &str) -> Result<PathBuf> {
 }
 
 impl Book {
+    fn order(&self, sort: Sort) -> PageOrder {
+        let mode = match sort {
+            Sort::Original => SortMode::Source,
+            Sort::Reverse => SortMode::Reverse,
+            Sort::Name | Sort::Descending => SortMode::Natural,
+        };
+        let compute = |mode| {
+            if let Some(local) = &self.local {
+                return local.page_order(mode);
+            }
+            let names = self
+                .pages
+                .iter()
+                .map(|p| {
+                    let clean = p.src.split(['?', '#']).next().unwrap_or_default();
+                    clean.rsplit('/').next().unwrap_or_default()
+                })
+                .collect::<Vec<_>>();
+            PageOrder::new(&names, mode)
+        };
+        let order = compute(mode);
+        if sort == Sort::Descending {
+            compute(SortMode::Custom(
+                order.indices().iter().rev().copied().collect(),
+            ))
+        } else {
+            order
+        }
+    }
     fn open(input: Open) -> Result<Self> {
         let (local, pages) = match input.source {
             Source::Local { path: src } => (Some(BookHandle::open(path(&src)?)?), vec![]),
@@ -199,6 +267,7 @@ impl Book {
             });
         let page = named.or(input.page).unwrap_or_default().min(count - 1);
         Ok(Self {
+            order: None,
             count,
             page,
             local,
@@ -214,7 +283,15 @@ impl Book {
         current: impl Fn() -> bool,
     ) -> Result<()> {
         if let Some(book) = &self.local {
-            emit(book.render(view)?, false);
+            let frame = if let Some(order) = &self.order {
+                let page = order
+                    .position_of(view.page)
+                    .ok_or_else(|| anyhow::anyhow!("invalid source page"))?;
+                book.render_ordered(ViewState { page, ..view }, order)?
+            } else {
+                book.render(view)?
+            };
+            emit(frame, false);
             return Ok(());
         }
         let page = &self.pages[view.page];
