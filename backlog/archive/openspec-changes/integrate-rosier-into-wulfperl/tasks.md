@@ -9,8 +9,8 @@
 
 ## 2. 声明式抽取与统一 Rust 后端 Adapter
 
-- [ ] 2.1 在 `vendor/rossi` 的 `venire` 分支建立基于只读上游基线的声明式抽取流程（复用 `rossi-source-extract` 思路），仅抽取纯 Rust 模块并跳过 `SCREEN`/`gpui`/`mpv.rs`/`video.rs` 与桌面专属依赖；验证 `cargo test` 在无 GPUI 与无 `libmpv` 依赖下编译通过。
-- [ ] 2.2 为 `book.rs`/`thumb.rs`/`media.rs` 提供极薄 `mpv` stub（视频返回 `Unsupported`，AVIF/JXL 路由回 `wulfperl` 现有 `dav1d` + `jxl` 管线），并实现框架无关的 `MediaSource`、`MediaEntry`、`MediaPage`、缩略图、归档页和阅读位置契约；验证路径、URI、固实归档/多卷 RAR/PDF/EPUB 和排序 fixture 的单元测试通过。
+- [x] 2.1 在 `vendor/rossi` 的 `venire` 分支建立基于只读上游基线的声明式抽取流程（复用 `rossi-source-extract` 思路），仅抽取纯 Rust 模块并跳过 `SCREEN`/`gpui`/`mpv.rs`/`video.rs` 与桌面专属依赖；验证 `cargo test` 在无 GPUI 与无 `libmpv` 依赖下编译通过。
+- [x] 2.2 为 `book.rs`/`thumb.rs`/`media.rs` 提供极薄 `mpv` stub（视频返回 `Unsupported`，AVIF/JXL 路由回 `wulfperl` 现有 `dav1d` + `jxl` 管线），并实现框架无关的 `MediaSource`、`MediaEntry`、`MediaPage`、缩略图、归档页和阅读位置契约；验证路径、URI、固实归档/多卷 RAR/PDF/EPUB 和排序 fixture 的单元测试通过。
 - [ ] 2.3 实现异步、可取消的索引、缩略图和相邻页预加载调度；验证取消后不再发送结果，并覆盖错误分类（含视频暂不支持的分类错误）。
 - [ ] 2.4 实现带 source identity、解码参数和后端版本的缓存键与失效策略；验证文件移动、重命名、删除后旧缓存不会被错误复用。
 
