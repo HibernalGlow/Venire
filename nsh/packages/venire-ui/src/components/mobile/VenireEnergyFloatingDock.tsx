@@ -19,47 +19,71 @@ import {
   resolveChromePalette,
   VENIRE_ENERGY_FAMILIES,
 } from "../chrome/chrome_tokens";
+import {
+  buildVenireTransitionStyle,
+  configureVenireLayoutSpring,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionRole,
+  type VenireMotionSpec,
+  type VenireMotionTier,
+  type VenireTransitionStyle,
+} from "../expressive/expressive_motion";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 
-export const MOBILE_DOCK_OUTER_HEIGHT_PX = 64;
-export const MOBILE_DOCK_ACTIVE_PILL_HEIGHT_PX = 52;
-export const MOBILE_DOCK_ORB_SIZE_PX = 56;
-export const MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX = 14;
-export const MOBILE_DOCK_MAX_CLEARANCE_PX = 104;
+export type MobileDockMotionTarget = "tab" | "workspaceOrb";
 
-export type SafeAreaBottomInput = number | (() => number) | undefined;
-
-export interface ResolveMobileBottomPaddingOptions {
-  readonly base?: number;
-  readonly fallback?: number;
+export function resolveMobileDockMotionRole(target: MobileDockMotionTarget): VenireMotionRole {
+  return target === "workspaceOrb" ? "navWorkspace" : "navTab";
 }
 
-/** Normalizes a static or reactive bottom safe-area inset into a non-negative integer pixel value. */
-export function normalizeSafeAreaBottom(safeAreaBottom?: SafeAreaBottomInput): number {
-  const raw = typeof safeAreaBottom === "function" ? safeAreaBottom() : (safeAreaBottom ?? 0);
-  if (!Number.isFinite(raw) || raw <= 0) return 0;
-  return Math.round(raw);
+export function resolveMobileDockM3Token(target: MobileDockMotionTarget) {
+  return resolveM3MotionToken(resolveMobileDockMotionRole(target));
 }
 
-/** Resolves the bottom offset for floating mobile docks above the system gesture bar / home indicator. */
-export function resolveMobileDockBottomOffset(
-  safeAreaBottom?: SafeAreaBottomInput,
-  fallbackBottomInset = MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
-): number {
-  const sa = normalizeSafeAreaBottom(safeAreaBottom);
-  return sa > 0 ? sa + 8 : fallbackBottomInset;
+export function resolveMobileDockMotionSpec(
+  target: MobileDockMotionTarget,
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+  explicitReducedMotion = false,
+): VenireMotionSpec {
+  return resolveVenireMotionSpec(
+    resolveMobileDockMotionRole(target),
+    tier,
+    systemReducedMotion || explicitReducedMotion,
+  );
 }
 
-/** Resolves mobile scroll content bottom padding using native safe-area inset when available. */
-export function resolveMobileBottomPadding(
-  safeAreaBottom?: SafeAreaBottomInput,
-  options?: ResolveMobileBottomPaddingOptions,
-): number {
-  const sa = normalizeSafeAreaBottom(safeAreaBottom);
-  const base = options?.base ?? MOBILE_DOCK_OUTER_HEIGHT_PX + 20;
-  const fallback = options?.fallback ?? MOBILE_DOCK_MAX_CLEARANCE_PX;
-  return sa > 0 ? base + sa : fallback;
+export function resolveMobileDockIndicatorStyle(spec: VenireMotionSpec): VenireTransitionStyle {
+  return buildVenireTransitionStyle(spec, "flex, background-color, opacity", "opacity");
 }
+
+import {
+  MOBILE_DOCK_ACTIVE_PILL_HEIGHT_PX,
+  MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
+  MOBILE_DOCK_MAX_CLEARANCE_PX,
+  MOBILE_DOCK_ORB_SIZE_PX,
+  MOBILE_DOCK_OUTER_HEIGHT_PX,
+  normalizeSafeAreaBottom,
+  resolveMobileBottomPadding,
+  resolveMobileDockBottomOffset,
+  type ResolveMobileBottomPaddingOptions,
+  type SafeAreaBottomInput,
+} from "./mobileDockLayout";
+
+export {
+  MOBILE_DOCK_ACTIVE_PILL_HEIGHT_PX,
+  MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
+  MOBILE_DOCK_MAX_CLEARANCE_PX,
+  MOBILE_DOCK_ORB_SIZE_PX,
+  MOBILE_DOCK_OUTER_HEIGHT_PX,
+  normalizeSafeAreaBottom,
+  resolveMobileBottomPadding,
+  resolveMobileDockBottomOffset,
+  type ResolveMobileBottomPaddingOptions,
+  type SafeAreaBottomInput,
+};
 
 export type MobileDockFamily = "blue" | "yellow" | "green" | "violet" | "red";
 
@@ -82,6 +106,10 @@ export interface VenireEnergyFloatingDockProps {
   readonly bottomInset?: number;
   /** Optional native bottom safe-area inset (px or reactive getter). When > 0, overrides fixed `bottomInset`. */
   readonly safeAreaBottom?: number | (() => number);
+  /** Optional explicit motion tier override (defaults to `VenireMotionScope`). */
+  readonly motionTier?: () => VenireMotionTier;
+  /** Optional explicit accessibility `reducedMotion` override. */
+  readonly reducedMotion?: () => boolean;
 }
 
 const FAMILY_ACCENT: Record<
@@ -121,6 +149,12 @@ const FAMILY_ACCENT: Record<
 };
 
 export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
+  const motion = useVenireMotion();
+  const effectiveTier = (): VenireMotionTier =>
+    props.motionTier ? props.motionTier() : motion().tier;
+  const isReduced = (): boolean =>
+    motion().systemReducedMotion || Boolean(props.reducedMotion?.());
+  const tabMotionSpec = () => resolveMobileDockMotionSpec("tab", effectiveTier(), isReduced());
   const dockBg = () =>
     props.isDark()
       ? VENIRE_ENERGY_SURFACES.dark.surfaceLow
@@ -169,7 +203,12 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
             <View
               role="button"
               accessibilityLabel={dest.label}
-              onPress={() => props.onSelect(dest.id)}
+              onPress={() => {
+                if (!tabMotionSpec().isInstant) {
+                  configureVenireLayoutSpring("navTab", effectiveTier(), isReduced());
+                }
+                props.onSelect(dest.id);
+              }}
               class="h-[52px] rounded-full flex-row items-center justify-center gap-[5px]"
               style={{
                 flex: active() ? 1.55 : 1,
@@ -178,6 +217,7 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
                 backgroundColor: pillBg(),
                 borderWidth: active() ? 1 : 0,
                 borderColor: pillBorder(),
+                ...resolveMobileDockIndicatorStyle(tabMotionSpec()),
               }}
             >
               <VenireGlyph name={dest.glyph} size={20} color={fg} />
@@ -199,7 +239,12 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
         <View
           role="button"
           accessibilityLabel="切换工作区"
-          onPress={props.onPressWorkspace}
+          onPress={() => {
+            if (!resolveMobileDockMotionSpec("workspaceOrb", effectiveTier(), isReduced()).isInstant) {
+              configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
+            }
+            props.onPressWorkspace?.();
+          }}
           class="w-[56px] h-[56px] rounded-full items-center justify-center relative overflow-hidden"
           style={{
             backgroundColor: dockBg(),

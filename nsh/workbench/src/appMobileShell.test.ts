@@ -9,7 +9,7 @@ import { expect, test } from "nsh/test";
 import {
   MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
   MOBILE_DOCK_MAX_CLEARANCE_PX,
-} from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
+} from "../../packages/venire-ui/src/components/mobile/mobileDockLayout";
 import {
   bindAppRootBackHandler,
   createAppMobileSafeArea,

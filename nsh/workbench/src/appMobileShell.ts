@@ -10,12 +10,12 @@ import {
   MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
   resolveMobileBottomPadding,
   resolveMobileDockBottomOffset,
-} from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
+} from "../../packages/venire-ui/src/components/mobile/mobileDockLayout";
 import {
   resolvePredictiveBackStep,
   type PredictiveBackNavId,
   type PredictiveBackStepResult,
-} from "../PredictiveBackShowcase";
+} from "./predictiveBackPolicy";
 
 export interface BackHandlerLike {
   on(event: "press", listener: () => boolean | void): () => void;
