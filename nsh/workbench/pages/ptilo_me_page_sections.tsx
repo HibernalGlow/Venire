@@ -402,7 +402,12 @@ export interface MeDownloadStatusAndAuthBannersProps {
   readonly onOpenAuth?: () => void;
 }
 
+import { signal as readerSignal } from "nsh";
+import { PtiloReaderHost } from "../src/PtiloReaderHost";
+import { downloadReaderLaunch, type ReaderLaunch } from "../src/ptilo/readerLaunch";
+
 export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBannersProps) {
+  const launch = readerSignal<ReaderLaunch | null>(null);
   const {
     isPhone,
     isDark,
@@ -423,7 +428,8 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
   } = b;
   return (
     <>
-      {activeDownloads() > 0 || failedDownloads() > 0 ? (
+      {launch() ? <PtiloReaderHost launch={launch()!} onClose={() => launch.set(null)} /> : null}
+      {activeDownloads() > 0 || failedDownloads() > 0 || tasks().some(t => downloadReaderLaunch(t)) ? (
         <View class="flex-col gap-[4px]">
           {activeDownloads() > 0 ? (
             <View class="flex-row items-center gap-[8px] px-[4px]">
@@ -448,7 +454,11 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
             tasks={tasks()}
             isDark={isDark}
             palette={pal}
-            onOpen={openDownloads}
+            onOpen={task => {
+              const next = downloadReaderLaunch(task);
+              if (next) launch.set(next);
+              else openDownloads?.();
+            }}
             onRetry={onRetryAllFailedDownloads}
           />
         </View>

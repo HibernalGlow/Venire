@@ -16,12 +16,15 @@ export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly authorId: number;
   readonly previewUrl: string;
   readonly pageUrls: readonly string[];
+  /** File URLs from the provider, without the UI preview/sample fallback. */
+  readonly originalFileUrls?: readonly string[];
   readonly pagePreviewUrls: readonly string[];
   readonly width: number;
   readonly height: number;
   readonly totalViews: number;
   readonly createDate: string;
   readonly seriesTitle?: string;
+  readonly seriesId?: number;
   readonly sourceLabel: string;
   readonly isBookmarked: boolean;
   readonly authorFollowed: boolean;
@@ -343,6 +346,7 @@ function mapIllustSummary(
     isR18: Boolean(raw.isR18),
     isAi: Boolean(raw.isAi),
     hasSeries: Boolean(raw.seriesId || raw.seriesTitle),
+    seriesId: raw.seriesId ?? undefined,
     rankBadge: rankIndex !== undefined ? rankIndex + 1 : undefined,
     tags: tagChips,
     width: Number(raw.width ?? 0),
@@ -378,6 +382,7 @@ function mapBooruPost(
     cover: cachedCover ?? fallbackCover,
     previewUrl,
     pageUrls: fullUrl ? [fullUrl] : [],
+    originalFileUrls: raw.fileUrl?.trim() ? [raw.fileUrl.trim()] : [],
     pagePreviewUrls: previewUrl ? [previewUrl] : [],
     pageCount: 1,
     isR18: raw.rating === "e" || raw.rating === "explicit",
@@ -700,6 +705,7 @@ export function mapArtworkDetail(art: LivePtiloArtwork, result: ArtworkDetailRep
     : summary.tags?.map((name) => ({label: name.trim()}));
   const data: PtiloArtworkDetailData = {
     ...base,
+    readerSlots: slots,
     title: summary.title?.trim() || base.title,
     artistName: artist,
     artistInitial: Array.from(artist)[0] ?? "画",
@@ -712,9 +718,15 @@ export function mapArtworkDetail(art: LivePtiloArtwork, result: ArtworkDetailRep
     resolution: width > 0 && height > 0 ? width + "×" + height : base.resolution,
     publishDate: summary.createDate?.slice(0, 10) || base.publishDate,
     seriesTitle: summary.seriesTitle ?? base.seriesTitle,
+    seriesId: summary.seriesId ?? art.seriesId,
     description: stripHtmlCaption(result.caption ?? ""),
   };
   return {data, slots};
+}
+
+export async function fetchReaderSeries(seriesId: number) {
+  const reply = await dispatchRpc<{items: RawIllustSummary[]}>("illust.series", {seriesId});
+  return reply.items.map(item => mapIllustSummary(item, ""));
 }
 
 export async function fetchArtworkDetail(art: LivePtiloArtwork) {

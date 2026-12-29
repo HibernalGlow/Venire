@@ -271,7 +271,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     detailDataOverride.set(null);
     detailError.set(null);
     const art = findArtworkById(id);
-    if (!art || !backendReady() || art.illustId <= 0) return;
+    if (!art || !backendReady() || art.illustId <= 0 || art.sourceLabel !== "Pixiv") return;
     const seq = ++detailSeq;
     void fetchArtworkDetail(art)
       .then((full) => {

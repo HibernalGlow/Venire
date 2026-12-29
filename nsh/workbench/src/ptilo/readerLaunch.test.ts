@@ -1,0 +1,105 @@
+import { expect, test } from "bun:test";
+import { artworkReaderLaunch, downloadReaderLaunch, openReaderProgress } from "./readerLaunch";
+import { SkwirReaderSessionController } from "../skwirReaderBridge";
+import { openReaderSession, type RossiReaderFacade } from "../../../packages/reader-kit/src/rossi/rossi_native_session";
+import type { LivePtiloArtwork } from "../ptiloBackend";
+import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail/detail_tokens";
+
+const art = {
+  id: "pixiv:712", title: "712", artistName: "author", pageCount: 2,
+  pageUrls: ["https://i.pximg.net/0.jpg"], pagePreviewUrls: [],
+  sourceLabel: "Pixiv", cover: "file:///cache/thumb.jpg",
+} as unknown as LivePtiloArtwork;
+
+test("full original slots supersede compact feed URLs and exclude cached previews", () => {
+  expect(artworkReaderLaunch(art)).toBeNull();
+  const data = {pageCount: 2, readerSlots: [
+    "https://i.pximg.net/img-original/a.jpg", "https://i.pximg.net/img-original/b.jpg",
+  ]} as unknown as PtiloArtworkDetailData;
+  const result = artworkReaderLaunch(art, data, 1)!;
+  expect(result.requested).toBe(1);
+  expect(result.source).toEqual({
+    kind: "ptilo", artworkId: art.id, sourceId: "pixiv",
+    pages: [
+      {src: "https://i.pximg.net/img-original/a.jpg"},
+      {src: "https://i.pximg.net/img-original/b.jpg"},
+    ],
+  });
+  expect(artworkReaderLaunch(art, {...data, readerSlots: ["", "data:image/png;base64,0"]})).toBeNull();
+});
+
+test("a missing original never falls back to a cropped preview, master or sample", () => {
+  for (const path of ["c/600x600/img-master/a.jpg", "img-master/a.jpg", "img-zip-ugoira/x.zip", ""]) {
+    expect(artworkReaderLaunch({...art, pageCount: 1, pageUrls:["https://i.pximg.net/" + path]})).toBeNull();
+  }
+  const post = {...art, sourceLabel:"Booru", pageCount:1, pageUrls:["https://example.org/sample.jpg"]};
+  expect(artworkReaderLaunch(post)).toBeNull();
+  const original = "https://example.org/file.png";
+  const result = artworkReaderLaunch({...post, originalFileUrls:[original]})!;
+  expect(result.source).toMatchObject({pages:[{src:original}]});
+});
+
+test("download opens only completed image or archive paths", () => {
+  const task = {title: "manga", status: "completed", targetPath: "file:///tmp/a.CBZ"};
+  expect(downloadReaderLaunch(task)?.source).toEqual({kind: "local", path: "/tmp/a.CBZ"});
+  expect(downloadReaderLaunch({...task, status: "queued"})).toBeNull();
+  expect(downloadReaderLaunch({...task, targetPath: "/tmp/a.mp4"})).toBeNull();
+  expect(downloadReaderLaunch({...task, targetPath: "https://example.org/a.jpg"})).toBeNull();
+});
+
+test("host dispatches only metadata and uses Crux's returned position", () => {
+  const events: unknown[] = [];
+  const handle = openReaderProgress({
+    dispatch: raw => { events.push(JSON.parse(raw)); return '{"ok":true}'; },
+    getViewModel: () => '{"data":{"reader_progress":{"page":3,"bookmarks":[1]}}}',
+  }, {title:"x", source:{kind:"local", path:"/tmp/x"}});
+  expect(handle.descriptor.page).toBe(3);
+  expect(handle.bookmarked(1)).toBe(true);
+  handle.setPage(4);
+  expect(events).toEqual([
+    {domain:"reader_progress", payload:{key:"/tmp/x",action:"open"}},
+    {domain:"reader_progress", payload:{key:"/tmp/x",action:"page",page:4}},
+  ]);
+});
+
+test("all sources enter the production session in original physical pixels with unit zoom", () => {
+  const online = artworkReaderLaunch({...art, pageCount:1,
+    pageUrls:["https://i.pximg.net/img-original/a.jpg"]})!;
+  const download = downloadReaderLaunch({status:"completed", title:"x", targetPath:"/books/x.cbz"})!;
+  const folder = {title:"x", source:{kind:"local" as const, path:"/books", initialPageName:"2.png"}};
+  for (const launch of [online, download, folder]) {
+    const {descriptor} = openReaderProgress({
+      dispatch: () => '{"ok":true}',
+      getViewModel: () => '{"data":{"reader_progress":{"page":0,"bookmarks":[]}}}',
+    }, launch);
+    const calls: unknown[] = [];
+    const facade = {
+      open(source) { calls.push(source); return 1; },
+      setFit(fit) { calls.push(fit); },
+      zoomTo(zoom) { calls.push(zoom); },
+      close() { calls.push("close"); },
+    } as RossiReaderFacade;
+    const session = openReaderSession(facade, descriptor)!;
+    expect(calls).toEqual([descriptor, "original", 1]);
+    session.dispose();
+    expect(calls.at(-1)).toBe("close");
+  }
+});
+
+test("native page survives switching books and stale callbacks after close", () => {
+  const controller = new SkwirReaderSessionController();
+  const first = controller.beginOpen({
+    origin: "browser", location: "/books", selectedTag: "a", searchQuery: "q", viewMode: "list",
+    source: "/books/a.cbz", bookNavigation: {items: ["/books/a.cbz","/books/b.cbz"], currentIndex: 0},
+  })!;
+  expect(controller.acceptNativePage(first.epoch, 12)).toBe(true);
+  const second = controller.prepareBookStep(1)!;
+  expect(controller.acceptNativePage(first.epoch, 4)).toBe(false);
+  expect(controller.acceptNativePage(second.epoch, 8)).toBe(true);
+  const plan = controller.closeAndBuildRestorePlan(true)!;
+  expect(plan.returnContext.lastPageIndex).toBe(8);
+  expect(plan.currentDir).toBe("/books");
+  expect(plan.searchQuery).toBe("q");
+  expect(plan.selectedTag).toBe("a");
+  expect(controller.acceptNativePage(second.epoch, 1)).toBe(false);
+});

@@ -28,6 +28,7 @@ export type PtiloDownloadTaskStatus =
 
 export interface PtiloDownloadTaskSummary {
   readonly taskId: string;
+  readonly targetPath?: string;
   readonly title: string;
   readonly status: PtiloDownloadTaskStatus;
   readonly progress: number;

@@ -61,6 +61,7 @@ export interface VenireDownloadQueueView {
 
 /** Shape returned by `ptilo-engine` `booru_download.list` (`freya_download_core`). */
 export interface FreyaBooruDownloadRecord {
+  readonly destFilePath?: string;
   readonly canonicalKey?: string;
   readonly taskId?: string;
   readonly sourceId?: string;
@@ -137,6 +138,7 @@ export function mapVenireDownloadTask(
   return {
     taskId: id,
     title: dto.title?.trim() || id,
+    targetPath: dto.target_path,
     status,
     progress: status === "completed" ? 1 : clamp01(dto.progress),
     downloadedBytes: nonNegativeInt(dto.bytes_downloaded),
@@ -160,6 +162,7 @@ export function mapFreyaDownloadRecord(
   return {
     taskId: id,
     title: record.title?.trim() || id,
+    targetPath: record.destFilePath,
     status,
     progress: status === "completed" ? 1 : clamp01(record.progress),
     downloadedBytes: nonNegativeInt(record.bytesDownloaded ?? record.downloadedBytes),

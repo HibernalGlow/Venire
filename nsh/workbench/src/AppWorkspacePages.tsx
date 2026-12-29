@@ -1,4 +1,7 @@
-import { signal } from "nsh";
+import { cleanup, signal } from "nsh";
+import { PtiloReaderHost } from "./PtiloReaderHost";
+import { artworkReaderLaunch, type ReaderLaunch } from "./ptilo/readerLaunch";
+import { fetchArtworkDetail } from "./ptiloBackend";
 import { PtiloSearchBoardView } from "../PtiloSearchBoardView";
 import { PtiloDiscoverPage } from "../pages/PtiloDiscoverPage";
 import { PtiloFollowingPage } from "../pages/PtiloFollowingPage";
@@ -61,6 +64,26 @@ export interface AppWorkspacePagesProps {
 }
 
 export function AppWorkspacePages(props: AppWorkspacePagesProps) {
+  const reader = signal<ReaderLaunch | null>(null);
+  let pending = 0;
+  cleanup(() => { pending++; });
+  const openImage = async (art: LivePtiloArtwork, page?: number) => {
+    if (reader()) return;
+    const id = ++pending;
+    const nav = props.selectedNav();
+    let next = artworkReaderLaunch(art, undefined, page);
+    if (!next && props.backendReady() && art.illustId > 0 && art.sourceLabel === "Pixiv") {
+      try {
+        const full = await fetchArtworkDetail(art);
+        next = artworkReaderLaunch(art, full.data, page);
+      } catch {
+        // The existing detail surface exposes retry when metadata is unavailable.
+      }
+    }
+    if (id !== pending || nav !== props.selectedNav()) return;
+    if (next) reader.set(next);
+    else props.onOpenDetail(art.id);
+  };
   const compact = props.compact;
   const pageViewportWidth = () =>
     compact ? Math.min(props.viewportWidth(), 759) : props.viewportWidth();
@@ -90,6 +113,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
 
   return (
     <>
+      {reader() ? <PtiloReaderHost launch={reader()!} onClose={() => reader.set(null)} /> : null}
       {props.selectedNav() === "search" ? (
         <PtiloSearchBoardView
           compact={compact}
@@ -106,6 +130,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         />
       ) : props.selectedNav() === "discover" ? (
         <PtiloDiscoverPage
+          onOpenReader={openImage}
           sharedStore={props.sharedStore}
           isDark={props.isDark}
           viewportWidth={pageViewportWidth}
@@ -207,6 +232,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         />
       ) : (
         <PtiloRecommendPage
+          onOpenReader={openImage}
           store={props.sharedStore}
           isDark={props.isDark}
           viewportWidth={pageViewportWidth}

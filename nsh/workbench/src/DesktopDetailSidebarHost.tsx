@@ -1,4 +1,4 @@
-import { signal, Text, View } from "nsh";
+import { cleanup, signal, Text, View } from "nsh";
 import { Button } from "nsh-m3";
 import {
   PtiloImageDetailPage,
@@ -33,6 +33,11 @@ import {
 } from "../../packages/venire-ui/src/components/detail/PtiloResponsiveMediaLayout";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { LivePtiloArtwork } from "./ptiloBackend";
+import { fetchArtworkDetail } from "./ptiloBackend";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import { PtiloReaderHost } from "./PtiloReaderHost";
+import { ReaderSeriesOverlay } from "./ReaderSeriesOverlay";
+import { artworkReaderLaunch, type ReaderLaunch } from "./ptilo/readerLaunch";
 
 export interface PtiloDetailViewHostProps {
   artwork: () => LivePtiloArtwork | null;
@@ -53,6 +58,33 @@ export interface PtiloDetailViewHostProps {
 }
 
 export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
+  const launch = signal<ReaderLaunch | null>(null);
+  const series = signal<number | null>(null);
+  let lastPage: number | undefined;
+  const unavailable = signal<string | null>(null);
+  let generation = 0;
+  let requested: number | undefined;
+  cleanup(() => { generation++; });
+  const openReader = async (index?: number) => {
+    const art = props.artwork();
+    const data = props.detailData();
+    if (!art || !data || launch()) return;
+    lastPage = undefined;
+    requested = index;
+    unavailable.set(null);
+    const attempt = ++generation;
+    let next = artworkReaderLaunch(art, data, index);
+    if (!next && art.sourceLabel === "Pixiv" && art.illustId > 0) {
+      try {
+        next = artworkReaderLaunch(art, (await fetchArtworkDetail(art)).data, index);
+      } catch {
+        // Keep the current inspector and let its existing retry button re-fetch.
+      }
+    }
+    if (generation !== attempt || props.artwork()?.id !== art.id) return;
+    if (next) launch.set(next);
+    else unavailable.set(art.id);
+  };
   return (
     <View class="flex-1 overflow-hidden">
       {(() => {
@@ -70,6 +102,10 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             isDark={props.isDark}
             wideLayout={props.wideLayout()}
             onSelectPage={props.onSelectPage}
+            onOpenReader={openReader}
+            onOpenSeries={() => series.set(data.seriesId ?? art.seriesId ?? null)}
+            sessionError={() => unavailable() === art.id ? tr("detail.original_unavailable") : null}
+            onRetrySession={() => void openReader(requested)}
             onToggleBookmark={() => props.onToggleBookmark(art.id)}
             onToggleFollow={() => props.onToggleFollow(art)}
             onToggleKeep={() => props.onToggleKeep(art)}
@@ -82,6 +118,20 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
           />
         );
       })()}
+      {series() ? <ReaderSeriesOverlay id={series()!} onClose={() => series.set(null)} /> : null}
+      {launch() ? (
+        <PtiloReaderHost
+          launch={launch()!}
+          onPageChange={page => { lastPage = page; }}
+          onClose={() => {
+            const source = launch()?.source;
+            launch.set(null);
+            if (lastPage !== undefined && source?.kind === "ptilo" && props.artwork()?.id === source.artworkId) {
+              props.onSelectPage(lastPage);
+            }
+          }}
+        />
+      ) : null}
     </View>
   );
 }
