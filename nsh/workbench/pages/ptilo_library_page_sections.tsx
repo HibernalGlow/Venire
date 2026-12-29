@@ -11,6 +11,7 @@ import {
   ButtonGroupItem,
   Card,
   Chip,
+  CircularProgressIndicator,
   Divider,
   Icon,
   IconButton,
@@ -277,8 +278,59 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
     );
   };
 
+  const renderBackendStateCard = (mode: "loading" | "error") => {
+    const isLoading = mode === "loading";
+    const onRetry = props.onRetry ?? props.onRefresh;
+    return (
+      <Card
+        testID={isLoading ? "lib-state-loading" : "lib-state-error"}
+        variant="outlined"
+        radius={20}
+        containerColor="surfaceContainerLow"
+        accessibilityLabel={isLoading ? "书库数据加载中" : "书库数据加载失败"}
+        style={{ marginHorizontal: padH(), marginBottom: contentPadBottom() }}
+      >
+        <View
+          class="items-center justify-center"
+          style={{
+            paddingHorizontal: isCompact() ? 16 : 24,
+            paddingVertical: isCompact() ? 48 : 64,
+            gap: 10,
+          }}
+        >
+          {isLoading ? (
+            <CircularProgressIndicator size={28} accessibilityLabel="正在加载书库数据" />
+          ) : (
+            <Icon source={CLOSE} size={32} color={theme().colors.error} />
+          )}
+          <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
+            {isLoading ? "正在加载书库数据..." : "书库数据加载失败"}
+          </Text>
+          <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
+            {isLoading
+              ? "正在从后端同步当前分区内容"
+              : (props.errorMessage?.trim() || "无法连接到后端服务，请检查网络或重试")}
+          </Text>
+          {!isLoading && onRetry ? (
+            <View style={{ marginTop: 4, flexShrink: 0 }}>
+              <Button
+                testID="lib-state-retry-btn"
+                variant="filled"
+                size="extraSmall"
+                label="重试"
+                accessibilityLabel="重试加载书库数据"
+                leadingIcon={<Icon source={REFRESH} size={14} />}
+                onPress={() => onRetry(activeSection())}
+              />
+            </View>
+          ) : null}
+        </View>
+      </Card>
+    );
+  };
+
   const renderCurationSection = () => {
-    const groups = props.curationGroups ?? DEFAULT_GROUPS;
+    const groups = props.curationGroups ?? (props.useFixtures === true ? DEFAULT_GROUPS : []);
     const folders = filteredFolders();
     return (
       <View style={{ paddingHorizontal: padH(), paddingBottom: contentPadBottom(), gap: 10 }}>
@@ -325,32 +377,61 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
           ))}
         </View>
 
-        <View class="flex-row flex-wrap" style={{ gap: 8 }}>
-          {folders.map((folder, idx) => {
-            const tones = resolveMeFallbackGradients(theme().colors);
-            const tone = tones[idx % tones.length];
-            return (
-              <Card
-                variant="outlined"
-                radius={16}
-                containerColor="surfaceContainerLow"
-                style={{ width: isCompact() ? "48.5%" : "24%", overflow: "hidden" }}
-              >
-                <View style={{ height: 108, backgroundColor: tone[0], alignItems: "center", justifyContent: "center" }}>
-                  <Icon source={FOLDER_FILLED} size={32} color={theme().colors.primary} />
-                </View>
-                <View style={{ padding: 9, gap: 2 }}>
-                  <Text class="text-[13.5px] font-bold truncate" style={{ color: theme().colors.onSurface }}>
-                    {folder.name}
-                  </Text>
-                  <Text class="text-[11.5px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                    {folder.itemCount} 件作品{folder.isPinned ? " · 置顶" : ""}
-                  </Text>
-                </View>
-              </Card>
-            );
-          })}
-        </View>
+        {folders.length === 0 ? (
+          <Card
+            testID="lib-curation-empty-card"
+            variant="outlined"
+            radius={18}
+            containerColor="surfaceContainerLow"
+            accessibilityLabel="无策展画单空态卡片"
+          >
+            <View
+              class="items-center justify-center"
+              style={{
+                paddingHorizontal: isCompact() ? 16 : 24,
+                paddingVertical: isCompact() ? 44 : 52,
+                gap: 8,
+              }}
+            >
+              <Icon source={FOLDER_FILLED} size={32} color={theme().colors.onSurfaceVariant} />
+              <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
+                {curationSearch().trim().length > 0 || selectedGroupKey() !== null ? "没有匹配的策展画单" : "暂无策展画单"}
+              </Text>
+              <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                {curationSearch().trim().length > 0 || selectedGroupKey() !== null
+                  ? "可尝试清除搜索或切换分组筛选"
+                  : "点击右上角「新建画单」开始整理收藏"}
+              </Text>
+            </View>
+          </Card>
+        ) : (
+          <View class="flex-row flex-wrap" style={{ gap: 8 }}>
+            {folders.map((folder, idx) => {
+              const tones = resolveMeFallbackGradients(theme().colors);
+              const tone = tones[idx % tones.length];
+              return (
+                <Card
+                  variant="outlined"
+                  radius={16}
+                  containerColor="surfaceContainerLow"
+                  style={{ width: isCompact() ? "48.5%" : "24%", overflow: "hidden" }}
+                >
+                  <View style={{ height: 108, backgroundColor: tone[0], alignItems: "center", justifyContent: "center" }}>
+                    <Icon source={FOLDER_FILLED} size={32} color={theme().colors.primary} />
+                  </View>
+                  <View style={{ padding: 9, gap: 2 }}>
+                    <Text class="text-[13.5px] font-bold truncate" style={{ color: theme().colors.onSurface }}>
+                      {folder.name}
+                    </Text>
+                    <Text class="text-[11.5px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                      {folder.itemCount} 件作品{folder.isPinned ? " · 置顶" : ""}
+                    </Text>
+                  </View>
+                </Card>
+              );
+            })}
+          </View>
+        )}
       </View>
     );
   };
@@ -635,6 +716,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
   };
 
   return {
+    renderBackendStateCard,
     renderMirrorControlCard,
     renderCurationSection,
     renderKeepSection,

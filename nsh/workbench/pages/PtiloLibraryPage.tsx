@@ -84,11 +84,11 @@ import {
 import {
   DEFAULT_BOOKMARKS,
   DEFAULT_FOLDERS,
-  DEFAULT_GROUPS,
   DEFAULT_HISTORY,
   DEFAULT_MIRROR_STATS,
   DEFAULT_PRIVATE_BOOKMARKS,
   DEFAULT_SITE_TAGS,
+  EMPTY_MIRROR_STATS,
   formatVisitedLabel,
   HISTORY_TIME_FILTERS,
   LibraryArtworkCard,
@@ -153,6 +153,8 @@ export type LibrarySectionId =
   | "keep"
   | "history"
   | "cache";
+
+export type LibraryLoadState = "idle" | "loading" | "ready" | "error";
 
 export type BookmarkRestrictMode = "public" | "private";
 export type LibrarySortKey = "recent" | "oldest" | "bookmarks" | "title";
@@ -228,6 +230,11 @@ export interface PtiloLibraryPageProps {
   readonly activeSiteName?: string;
   readonly initialHighlightedId?: string;
   readonly showStandaloneShell?: boolean;
+  /** Explicit fixture preview mode; defaults to false so real empty/loading/error states render. */
+  readonly useFixtures?: boolean;
+  readonly loadState?: LibraryLoadState;
+  readonly errorMessage?: string | null;
+  readonly onRetry?: (section: LibrarySectionId) => void;
   readonly onBack?: () => void;
   readonly onNavigateTab?: (tab: string) => void;
   readonly onOpenSettings?: () => void;
@@ -266,7 +273,9 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   const gridGap = () =>
     props.sharedStore ? Math.max(4, props.sharedStore.cardGridSpacingDp()) : 12;
   const siteName = () => props.activeSiteName ?? "Pixiv";
-  const mirrorStats = () => props.mirrorStats ?? DEFAULT_MIRROR_STATS;
+  const useFixtures = () => props.useFixtures === true;
+  const mirrorStats = () =>
+    props.mirrorStats ?? (useFixtures() ? DEFAULT_MIRROR_STATS : EMPTY_MIRROR_STATS);
 
   // Domain state signals
   const activeSection = signal<LibrarySectionId>(props.initialSection ?? "bookmarks");
@@ -281,31 +290,33 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   const selecting = signal<boolean>(false);
   const selectedIds = signal<string[]>([]);
   const highlightedId = signal<string | null>(
-    props.initialHighlightedId ?? DEFAULT_BOOKMARKS[3].id,
+    props.initialHighlightedId ?? (useFixtures() ? DEFAULT_BOOKMARKS[3].id : null),
   );
   const localRemovedBookmarkIds = signal<string[]>([]);
-  const localKeptIds = signal<string[]>(["illust:12400101", "illust:12400104"]);
+  const localKeptIds = signal<string[]>(
+    useFixtures() ? ["illust:12400101", "illust:12400104"] : [],
+  );
   const statusBanner = signal<string>("");
 
   // Curation / Keep / History / Cache state
   const selectedGroupKey = signal<string | null>(null);
   const curationSearch = signal<string>("");
   const customFolders = signal<LibraryCurationFolder[]>([
-    ...(props.curationFolders ?? DEFAULT_FOLDERS),
+    ...(props.curationFolders ?? (useFixtures() ? DEFAULT_FOLDERS : [])),
   ]);
   const keepSort = signal<"recent" | "oldest" | "bookmarks">("recent");
   const historySearch = signal<string>("");
   const historyTimeFilter = signal<HistoryTimeFilter>("all");
   const historyViewMode = signal<HistoryViewMode>("grid");
   const localHistory = signal<LibraryHistoryItem[]>([
-    ...(props.historyItems ?? DEFAULT_HISTORY),
+    ...(props.historyItems ?? (useFixtures() ? DEFAULT_HISTORY : [])),
   ]);
   const tagPanelMode = signal<SiteTagPanelMode>("favorite");
   const tagPanelSite = signal<string>("pixiv");
   const tagInput = signal<string>("");
   const allowRegexMode = signal<boolean>(false);
   const localSiteTags = signal<LibraryTagEntry[]>([
-    ...(props.siteTags ?? DEFAULT_SITE_TAGS),
+    ...(props.siteTags ?? (useFixtures() ? DEFAULT_SITE_TAGS : [])),
   ]);
 
   // Derived collections
@@ -313,8 +324,8 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     const removed = new Set(localRemovedBookmarkIds());
     const base =
       restrictMode() === "public"
-        ? (props.bookmarks ?? DEFAULT_BOOKMARKS)
-        : (props.privateBookmarks ?? DEFAULT_PRIVATE_BOOKMARKS);
+        ? (props.bookmarks ?? (useFixtures() ? DEFAULT_BOOKMARKS : []))
+        : (props.privateBookmarks ?? (useFixtures() ? DEFAULT_PRIVATE_BOOKMARKS : []));
     return base.filter((a) => !removed.has(a.id));
   };
 
@@ -352,7 +363,9 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
 
   const keepWorks = () => {
     const keptSet = new Set(localKeptIds());
-    const base = props.keepItems ?? (props.bookmarks ?? DEFAULT_BOOKMARKS).filter((a) => keptSet.has(a.id));
+    const base =
+      props.keepItems ??
+      (props.bookmarks ?? (useFixtures() ? DEFAULT_BOOKMARKS : [])).filter((a) => keptSet.has(a.id));
     const q = searchQuery().trim().toLowerCase();
     let list = base.filter((a) => {
       if (!q) return true;
@@ -505,7 +518,9 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
           ? "同步中"
           : st.status === "ERROR"
             ? "同步异常"
-            : "未校准完";
+            : st.status === "IDLE"
+              ? "未同步"
+              : "未校准完";
     return `${prefix} · 本地 ${useLocalMirror() ? st.totalCount : st.onlineCount} 件`;
   };
 
@@ -647,7 +662,6 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
       </View>
     );
   };
-
 
   // Filter & Organize Chip Strip (`nsh-m3` Chip + Button)
   const renderFilterChipStrip = () => {
@@ -824,7 +838,9 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
               {emptyTitle}
             </Text>
             <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-              可尝试清除搜索或切换标签筛选
+              {searchQuery().trim().length > 0 || selectedTag() !== null
+                ? "可尝试清除搜索或切换标签筛选"
+                : "当前分区暂无数据，点击刷新或稍后再试"}
             </Text>
             {searchQuery().trim().length > 0 || selectedTag() !== null ? (
               <View style={{ marginTop: 4, flexShrink: 0 }}>
@@ -888,6 +904,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   };
 
   const {
+    renderBackendStateCard,
     renderMirrorControlCard,
     renderCurationSection,
     renderKeepSection,
@@ -903,6 +920,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     keepWorks, filteredHistory, filteredSiteTags, cycleSort, handleAddTag,
     handleRemoveTag, renderMasonryGrid,
   });
+  const backendState = () => props.loadState;
   return (
     <View
       testID="ptilo-library-page"
@@ -911,39 +929,33 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
       style={{ backgroundColor: theme().colors.surface }}
     >
       {props.showStandaloneShell && !isCompact() ? renderLeftRail() : null}
-
       <View style={{ flex: 1, height: "100%" }}>
         {renderHeader()}
-
         {statusBanner().length > 0 ? (
-          <Card
-            variant="filled"
-            radius={12}
-            containerColor="secondaryContainer"
-            style={{ marginHorizontal: padH(), marginBottom: 8 }}
-          >
+          <Card variant="filled" radius={12} containerColor="secondaryContainer" style={{ marginHorizontal: padH(), marginBottom: 8 }}>
             <View style={{ paddingHorizontal: 12, paddingVertical: 7 }}>
-              <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSecondaryContainer }}>
-                {statusBanner()}
-              </Text>
+              <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSecondaryContainer }}>{statusBanner()}</Text>
             </View>
           </Card>
         ) : null}
-
         <Scroll style={{ flex: 1 }}>
-          {activeSection() === "bookmarks" ? (
-            <View>
-              {renderMirrorControlCard()}
-              {renderFilterChipStrip()}
-              {renderTagFilterBar()}
-              {renderBatchToolbar()}
-              {renderMasonryGrid(filteredBookmarks(), "没有匹配当前筛选条件的收藏作品")}
-            </View>
-          ) : null}
-          {activeSection() === "curation" ? renderCurationSection() : null}
-          {activeSection() === "keep" ? renderKeepSection() : null}
-          {activeSection() === "history" ? renderHistorySection() : null}
-          {activeSection() === "cache" ? renderCacheSection() : null}
+          {backendState() === "loading" ? renderBackendStateCard("loading") : backendState() === "error" ? renderBackendStateCard("error") : (
+            <>
+              {activeSection() === "bookmarks" ? (
+                <View>
+                  {renderMirrorControlCard()}
+                  {renderFilterChipStrip()}
+                  {renderTagFilterBar()}
+                  {renderBatchToolbar()}
+                  {renderMasonryGrid(filteredBookmarks(), "暂无收藏作品")}
+                </View>
+              ) : null}
+              {activeSection() === "curation" ? renderCurationSection() : null}
+              {activeSection() === "keep" ? renderKeepSection() : null}
+              {activeSection() === "history" ? renderHistorySection() : null}
+              {activeSection() === "cache" ? renderCacheSection() : null}
+            </>
+          )}
         </Scroll>
       </View>
     </View>

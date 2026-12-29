@@ -71,6 +71,14 @@ export const HISTORY_TIME_FILTERS: readonly { readonly id: HistoryTimeFilter; re
   { id: "older", label: "更早" },
 ];
 
+export const EMPTY_MIRROR_STATS: LibraryMirrorStats = {
+  status: "IDLE",
+  totalCount: 0,
+  lastSyncedText: "未同步",
+  onlineCount: 0,
+  crossSourceCount: 0,
+};
+
 export const DEFAULT_MIRROR_STATS: LibraryMirrorStats = {
   status: "PARTIAL",
   totalCount: 1980,
