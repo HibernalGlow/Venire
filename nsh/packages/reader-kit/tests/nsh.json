@@ -1,0 +1,5 @@
+{
+  "name": "ReaderKitControls",
+  "id": "dev.venire.readerkit.controls",
+  "dependencies": { "nsh-m3": "0.3.3" }
+}
