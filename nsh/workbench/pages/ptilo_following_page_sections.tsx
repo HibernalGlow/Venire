@@ -6,12 +6,11 @@
  * - `FollowingFilterSheetContent`
  */
 
-import { Image, Scroll, Text, View } from "nsh";
+import { Image, Scroll, Text, View, type JSX } from "nsh";
 import {
   Button,
   ButtonGroup,
   ButtonGroupItem,
-  Chip,
   Divider,
   IconButton,
   Switch,
@@ -26,6 +25,7 @@ import {
   QUICK_BAR_MODE_META,
   RESTRICT_LABELS,
   hasUsableImage,
+  useFollowingPalette,
   type FollowingPalette,
   type PtiloFollowingArtistSummary,
   type PtiloFollowingLayoutMode,
@@ -34,6 +34,61 @@ import {
   type PtiloFollowingSortOrder,
   type PtiloRecommendedArtistCardData,
 } from "./ptilo_following_page_shared";
+
+const DESKTOP_CONTROL_HEIGHT = 34;
+const COMPACT_CONTROL_HEIGHT = 32;
+
+function FollowingTonalPill(props: {
+  readonly testID?: string;
+  readonly pal: () => FollowingPalette;
+  readonly height: () => number;
+  readonly label: string;
+  readonly accessibilityLabel: string;
+  readonly selected: boolean;
+  readonly selectedTone?: "primary" | "secondary";
+  readonly leadingIcon?: JSX.Element;
+  readonly trailingIcon?: JSX.Element;
+  readonly paddingLeft?: number;
+  readonly paddingRight?: number;
+  readonly onPress: () => void;
+}) {
+  const { pal } = props;
+  const bgColor = () => {
+    if (!props.selected) return pal().surfaceHigh;
+    return props.selectedTone === "primary"
+      ? pal().primaryContainer
+      : pal().secondaryContainer;
+  };
+  const fgColor = () => {
+    if (!props.selected) return pal().onSurfaceVariant;
+    return props.selectedTone === "primary"
+      ? pal().onPrimaryContainer
+      : pal().onSecondaryContainer;
+  };
+
+  return (
+    <View
+      testID={props.testID}
+      role="button"
+      accessibilityLabel={props.accessibilityLabel}
+      onPress={props.onPress}
+      class="flex-row items-center rounded-full shrink-0"
+      style={{
+        height: props.height(),
+        paddingLeft: props.paddingLeft ?? 12,
+        paddingRight: props.paddingRight ?? 12,
+        gap: 6,
+        backgroundColor: bgColor(),
+      }}
+    >
+      {props.leadingIcon ?? null}
+      <Text class="text-[12px] font-bold" style={{ color: fgColor() }}>
+        {props.label}
+      </Text>
+      {props.trailingIcon ?? null}
+    </View>
+  );
+}
 
 export function FollowingToolbarRow(props: {
   readonly pal: () => FollowingPalette;
@@ -58,18 +113,25 @@ export function FollowingToolbarRow(props: {
   readonly onToggleLayoutMode: () => void;
 }) {
   const { pal, isCompact } = props;
+  const controlHeight = () =>
+    isCompact() ? COMPACT_CONTROL_HEIGHT : DESKTOP_CONTROL_HEIGHT;
+  const itemGap = () => (isCompact() ? 6 : 8);
+
   return (
-    <View class="flex-row items-center justify-between" style={{ gap: isCompact() ? 6 : 8 }}>
+    <View class="flex-row items-center justify-between" style={{ gap: itemGap() }}>
       <View
         class="flex-row items-center flex-1 overflow-hidden"
-        style={{ gap: isCompact() ? 6 : 8 }}
+        style={{ gap: itemGap() }}
       >
-        <Chip
+        {/* Single unified filter sheet entry (replaces duplicate right-side button) */}
+        <FollowingTonalPill
           testID="following-filter-button"
-          variant="filter"
+          pal={pal}
+          height={controlHeight}
           accessibilityLabel={`打开筛选面板：${props.filterSummary()}`}
           label={props.filterSummary()}
           selected={props.hasActiveFilters()}
+          selectedTone="primary"
           leadingIcon={
             <VenireGlyph
               name="sliders"
@@ -93,15 +155,17 @@ export function FollowingToolbarRow(props: {
 
         {props.quickBarMode() !== "none" ? (
           <Scroll horizontal={true} class="flex-1">
-            <View class="flex-row items-center gap-[6px] pr-[6px]">
+            <View class="flex-row items-center pr-[6px]" style={{ gap: itemGap() }}>
               {props.quickBarMode() === "groupAndArtists" ||
               props.quickBarMode() === "quickToggles" ? (
-                <Chip
+                <FollowingTonalPill
                   testID="following-quick-group-btn"
-                  variant="filter"
+                  pal={pal}
+                  height={controlHeight}
                   accessibilityLabel="切换按画师分组"
                   label="按画师分组"
                   selected={props.groupByArtist()}
+                  selectedTone="primary"
                   leadingIcon={
                     <VenireGlyph
                       name="layers"
@@ -120,12 +184,14 @@ export function FollowingToolbarRow(props: {
               {props.quickBarMode() === "quickToggles" ||
               (!isCompact() && props.quickBarMode() === "groupAndArtists") ? (
                 <>
-                  <Chip
+                  <FollowingTonalPill
                     testID="following-quick-hide-bookmarked-btn"
-                    variant="filter"
+                    pal={pal}
+                    height={controlHeight}
                     accessibilityLabel="筛选仅看未收藏"
                     label="仅看未收藏"
                     selected={props.hideBookmarked()}
+                    selectedTone="primary"
                     leadingIcon={
                       <VenireGlyph
                         name="bookmark"
@@ -139,12 +205,14 @@ export function FollowingToolbarRow(props: {
                     }
                     onPress={props.onToggleHideBookmarked}
                   />
-                  <Chip
+                  <FollowingTonalPill
                     testID="following-quick-hide-ai-btn"
-                    variant="filter"
+                    pal={pal}
+                    height={controlHeight}
                     accessibilityLabel="切换隐藏 AI 作品"
                     label="隐藏 AI"
                     selected={props.hideAi()}
+                    selectedTone="primary"
                     leadingIcon={
                       <VenireGlyph
                         name="sparkle"
@@ -161,11 +229,13 @@ export function FollowingToolbarRow(props: {
 
               {props.quickBarMode() === "restrictTabs"
                 ? (["all", "public", "private"] as const).map((r) => (
-                    <Chip
-                      variant="filter"
+                    <FollowingTonalPill
+                      pal={pal}
+                      height={controlHeight}
                       accessibilityLabel={`公开范围：${RESTRICT_LABELS[r]}`}
                       label={RESTRICT_LABELS[r]}
                       selected={props.restrict() === r}
+                      selectedTone="primary"
                       onPress={() => props.onSelectRestrict(r)}
                     />
                   ))
@@ -175,7 +245,7 @@ export function FollowingToolbarRow(props: {
                 testID="following-quick-customize-btn"
                 accessibilityLabel="自定义快捷栏"
                 variant="tonal"
-                size={32}
+                size={controlHeight()}
                 onPress={props.onToggleQuickBarSheet}
               >
                 <VenireGlyph name="sliders" size={14} color={() => pal().onSurfaceVariant} />
@@ -185,20 +255,7 @@ export function FollowingToolbarRow(props: {
         ) : null}
       </View>
 
-      <View class="flex-row items-center gap-[6px] shrink-0">
-        {!isCompact() ? (
-          <Button
-            testID="following-filter-sheet-btn"
-            variant="tonal"
-            size="extraSmall"
-            label="筛选"
-            leadingIcon={
-              <VenireGlyph name="sliders" size={14} color={() => pal().onSurface} />
-            }
-            onPress={props.onOpenFilterSheet}
-          />
-        ) : null}
-
+      <View class="flex-row items-center shrink-0" style={{ gap: itemGap() }}>
         {isCompact() ? (
           <IconButton
             testID="following-sort-toggle"
@@ -206,7 +263,7 @@ export function FollowingToolbarRow(props: {
               props.sortOrder() === "newest" ? "切换热度排序" : "切换最新排序"
             }
             variant="tonal"
-            size={34}
+            size={controlHeight()}
             onPress={props.onToggleSortOrder}
           >
             <VenireGlyph name="leaderboard" size={14} color={() => pal().onSurface} />
@@ -215,7 +272,7 @@ export function FollowingToolbarRow(props: {
           <Button
             testID="following-sort-toggle"
             variant="tonal"
-            size="extraSmall"
+            size={controlHeight()}
             label={props.sortOrder() === "newest" ? "排序" : "热度"}
             leadingIcon={
               <VenireGlyph name="leaderboard" size={14} color={() => pal().onSurface} />
@@ -231,7 +288,7 @@ export function FollowingToolbarRow(props: {
               props.layoutMode() === "masonry" ? "切换到信息流" : "切换到瀑布流"
             }
             variant="tonal"
-            size={34}
+            size={controlHeight()}
             selected={props.layoutMode() === "stream"}
             onPress={props.onToggleLayoutMode}
           >
@@ -245,7 +302,7 @@ export function FollowingToolbarRow(props: {
           <Button
             testID="following-layout-mode-toggle"
             variant="tonal"
-            size="extraSmall"
+            size={controlHeight()}
             label={props.layoutMode() === "masonry" ? "信息流" : "瀑布流"}
             leadingIcon={
               <VenireGlyph
@@ -402,35 +459,48 @@ export function FollowingArtistRail(props: {
   readonly selectedArtistId: () => string | null;
   readonly onSelectArtistId: (id: string | null) => void;
 }) {
+  const pal = useFollowingPalette();
+  const { isCompact } = props;
+  const controlHeight = () =>
+    isCompact() ? COMPACT_CONTROL_HEIGHT : DESKTOP_CONTROL_HEIGHT;
+  const itemGap = () => (isCompact() ? 6 : 8);
+
   return (
     <Scroll horizontal={true}>
       <View
         testID="ptilo-following-user-rail"
-        class="flex-row items-center gap-[6px] pr-[12px]"
+        class="flex-row items-center pr-[12px]"
+        style={{ gap: itemGap() }}
       >
-        <Chip
+        <FollowingTonalPill
           testID="following-rail-all"
-          variant="filter"
+          pal={pal}
+          height={controlHeight}
           accessibilityLabel={`查看全部 ${props.activeArtists().length} 位关注画师`}
-          label={props.isCompact() ? "全部" : `全部 (${props.activeArtists().length})`}
+          label={isCompact() ? "全部" : `全部 (${props.activeArtists().length})`}
           selected={props.selectedArtistId() === null}
+          selectedTone="primary"
           onPress={() => props.onSelectArtistId(null)}
         />
 
         {props.activeArtists().map((artist) => {
           const selected = props.selectedArtistId() === artist.id;
           return (
-            <Chip
+            <FollowingTonalPill
               testID={`following-rail-artist-${artist.id}`}
-              variant="filter"
+              pal={pal}
+              height={controlHeight}
+              paddingLeft={6}
+              paddingRight={12}
               accessibilityLabel={`筛选画师：${artist.name}（${artist.count} 件作品）`}
               label={`${artist.name} ${artist.count}`}
               selected={selected}
+              selectedTone="primary"
               leadingIcon={
                 <ArtistAvatarCircle
                   source={artist.avatarUrl}
                   name={artist.name}
-                  size={20}
+                  size={22}
                   tone={selected ? "primary" : "secondary"}
                 />
               }
@@ -578,11 +648,13 @@ export function FollowingFilterSheetContent(props: {
         </Text>
         <View class="flex-row flex-wrap gap-[8px]">
           {QUICK_BAR_MODE_META.map((mode) => (
-            <Chip
-              variant="filter"
+            <FollowingTonalPill
+              pal={pal}
+              height={() => COMPACT_CONTROL_HEIGHT}
               accessibilityLabel={`快捷栏内容：${mode.label}`}
               label={mode.label}
               selected={props.quickBarMode() === mode.id}
+              selectedTone="primary"
               onPress={() => props.onSelectQuickBarMode(mode.id)}
             />
           ))}

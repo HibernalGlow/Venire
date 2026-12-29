@@ -3,7 +3,7 @@
  */
 
 import { Text, View } from "nsh";
-import { Avatar, Badge, ButtonGroup, ButtonGroupItem, IconButton } from "nsh-m3";
+import { Avatar, Badge, IconButton } from "nsh-m3";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import {
   DATA_STATUS_META,
@@ -11,6 +11,9 @@ import {
   type PtiloFollowingDataStatus,
   type PtiloFollowingMediaLens,
 } from "./ptilo_following_page_shared";
+
+const DESKTOP_CONTROL_HEIGHT = 34;
+const COMPACT_CONTROL_HEIGHT = 32;
 
 export function FollowingHeaderBar(props: {
   readonly pal: () => FollowingPalette;
@@ -29,63 +32,85 @@ export function FollowingHeaderBar(props: {
   readonly onOpenFilterSheet: () => void;
 }) {
   const { pal, isCompact } = props;
+  const controlHeight = () =>
+    isCompact() ? COMPACT_CONTROL_HEIGHT : DESKTOP_CONTROL_HEIGHT;
+  const itemGap = () => (isCompact() ? 6 : 8);
+
+  const renderLensPill = (
+    lens: PtiloFollowingMediaLens,
+    testID: string,
+    iconName: "apps" | "sparkle" | "bookmark",
+    label: string,
+    count: number,
+  ) => {
+    const selected = () => props.mediaLens() === lens;
+    const showExpandedLabel = () => isCompact() || selected();
+    const displayLabel = () =>
+      !isCompact() && selected() && count > 0 ? `${label} ${count}` : label;
+
+    return (
+      <View
+        testID={testID}
+        role="button"
+        accessibilityLabel={count > 0 ? `${label} ${count}` : label}
+        onPress={() => props.onSelectMediaLens(lens)}
+        class="flex-row items-center justify-center rounded-full shrink-0"
+        style={{
+          height: controlHeight(),
+          minWidth: showExpandedLabel() ? undefined : controlHeight(),
+          paddingLeft: showExpandedLabel() ? (isCompact() ? 10 : 12) : 0,
+          paddingRight: showExpandedLabel() ? (isCompact() ? 10 : 12) : 0,
+          gap: 5,
+          backgroundColor: selected()
+            ? pal().primaryContainer
+            : pal().surfaceHigh,
+        }}
+      >
+        <VenireGlyph
+          name={iconName}
+          size={isCompact() ? 13 : 14}
+          color={() =>
+            selected() ? pal().onPrimaryContainer : pal().onSurfaceVariant
+          }
+        />
+        {showExpandedLabel() ? (
+          <Text
+            class="text-[12px] font-bold"
+            style={{
+              color: selected()
+                ? pal().onPrimaryContainer
+                : pal().onSurfaceVariant,
+            }}
+          >
+            {displayLabel()}
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
 
   const renderMediaLensPills = () => (
-    <ButtonGroup variant="connected" size="extraSmall">
-      <ButtonGroupItem
-        testID="following-lens-all"
-        label={isCompact() ? "全部" : `全部 ${props.allCount()}`}
-        selected={props.mediaLens() === "all"}
-        leadingIcon={
-          <VenireGlyph
-            name="apps"
-            size={isCompact() ? 13 : 14}
-            color={() =>
-              props.mediaLens() === "all" ? pal().onPrimaryContainer : pal().onSurfaceVariant
-            }
-          />
-        }
-        onPress={() => props.onSelectMediaLens("all")}
-      />
-      <ButtonGroupItem
-        testID="following-lens-illust"
-        label={props.illustCount() > 0 && !isCompact() ? `插画 ${props.illustCount()}` : "插画"}
-        selected={props.mediaLens() === "illust"}
-        leadingIcon={
-          <VenireGlyph
-            name="sparkle"
-            size={isCompact() ? 13 : 14}
-            color={() =>
-              props.mediaLens() === "illust"
-                ? pal().onPrimaryContainer
-                : pal().onSurfaceVariant
-            }
-          />
-        }
-        onPress={() => props.onSelectMediaLens("illust")}
-      />
-      <ButtonGroupItem
-        testID="following-lens-novel"
-        label={props.novelCount() > 0 && !isCompact() ? `小说 ${props.novelCount()}` : "小说"}
-        selected={props.mediaLens() === "novel"}
-        leadingIcon={
-          <VenireGlyph
-            name="bookmark"
-            size={isCompact() ? 13 : 14}
-            color={() =>
-              props.mediaLens() === "novel"
-                ? pal().onPrimaryContainer
-                : pal().onSurfaceVariant
-            }
-          />
-        }
-        onPress={() => props.onSelectMediaLens("novel")}
-      />
-    </ButtonGroup>
+    <View class="flex-row items-center shrink-0" style={{ gap: isCompact() ? 4 : 6 }}>
+      {renderLensPill("all", "following-lens-all", "apps", "全部", props.allCount())}
+      {renderLensPill(
+        "illust",
+        "following-lens-illust",
+        "sparkle",
+        "插画",
+        props.illustCount(),
+      )}
+      {renderLensPill(
+        "novel",
+        "following-lens-novel",
+        "bookmark",
+        "小说",
+        props.novelCount(),
+      )}
+    </View>
   );
 
   const renderHeaderActions = () => (
-    <View class="flex-row items-center shrink-0" style={{ gap: isCompact() ? 4 : 6 }}>
+    <View class="flex-row items-center shrink-0" style={{ gap: itemGap() }}>
       <Badge
         testID="following-data-status-badge"
         inline={true}
@@ -97,7 +122,7 @@ export function FollowingHeaderBar(props: {
         testID="following-quick-review-btn"
         accessibilityLabel="快速回顾"
         variant="tonal"
-        size={isCompact() ? 30 : 34}
+        size={controlHeight()}
         onPress={props.onOpenQuickReview}
       >
         <VenireGlyph name="play" size={isCompact() ? 13 : 15} color={() => pal().onSurface} />
@@ -106,7 +131,7 @@ export function FollowingHeaderBar(props: {
         testID="following-refresh-btn"
         accessibilityLabel="刷新关注动态"
         variant="tonal"
-        size={isCompact() ? 30 : 34}
+        size={controlHeight()}
         onPress={props.onRefresh}
       >
         <VenireGlyph name="refresh" size={isCompact() ? 13 : 15} color={() => pal().onSurface} />
@@ -115,7 +140,7 @@ export function FollowingHeaderBar(props: {
         testID="following-more-btn"
         accessibilityLabel="更多选项"
         variant="tonal"
-        size={isCompact() ? 30 : 34}
+        size={controlHeight()}
         onPress={props.onOpenFilterSheet}
       >
         <VenireGlyph name="more" size={isCompact() ? 13 : 15} color={() => pal().onSurface} />
@@ -124,14 +149,14 @@ export function FollowingHeaderBar(props: {
   );
 
   return (
-    <View class="flex-col gap-[8px]">
-      <View class="flex-row items-center justify-between gap-[8px]">
-        <View class="flex-row items-center gap-[8px] shrink">
+    <View class="flex-col" style={{ gap: itemGap() }}>
+      <View class="flex-row items-center justify-between" style={{ gap: itemGap() }}>
+        <View class="flex-row items-center shrink" style={{ gap: itemGap() }}>
           {props.onBack ? (
             <IconButton
               accessibilityLabel="返回"
               variant="tonal"
-              size={32}
+              size={controlHeight()}
               onPress={props.onBack}
             >
               <VenireGlyph name="back" size={16} color={() => pal().onSurface} />
@@ -159,12 +184,12 @@ export function FollowingHeaderBar(props: {
         {!isCompact() ? (
           renderHeaderActions()
         ) : (
-          <View class="flex-row items-center gap-[5px] shrink-0">
-            <Avatar name={props.headerAccountInitial()} size={30} tone="primary" shape="full" />
+          <View class="flex-row items-center shrink-0" style={{ gap: itemGap() }}>
+            <Avatar name={props.headerAccountInitial()} size={controlHeight()} tone="primary" shape="full" />
             <IconButton
               accessibilityLabel="关注设置"
               variant="tonal"
-              size={30}
+              size={controlHeight()}
               onPress={props.onOpenFilterSheet}
             >
               <VenireGlyph name="settings" size={14} color={() => pal().onSurface} />
@@ -182,7 +207,7 @@ export function FollowingHeaderBar(props: {
       </View>
 
       {isCompact() ? (
-        <View class="flex-row items-center justify-between gap-[6px]">
+        <View class="flex-row items-center justify-between" style={{ gap: itemGap() }}>
           {renderMediaLensPills()}
           {renderHeaderActions()}
         </View>
