@@ -158,6 +158,8 @@ export interface PtiloSidebarModeSwitcherProps {
   readonly onChangeMode: (mode: PtiloDetailSidebarMode) => void;
   readonly onToggleExpanded?: () => void;
   readonly compact?: boolean;
+  /** Render icon-only mode pills + concise collapse trigger for narrow docked widths. */
+  readonly iconOnly?: boolean;
   readonly motionTier?: VenireMotionTier;
   readonly reducedMotion?: boolean;
   readonly testID?: string;
@@ -171,6 +173,7 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
   const effectiveTier = (): VenireMotionTier => props.motionTier ?? motion().tier;
   const isReduced = (): boolean =>
     motion().systemReducedMotion || Boolean(props.reducedMotion);
+  const iconOnly = () => Boolean(props.iconOnly);
 
   return (
     <View
@@ -193,11 +196,12 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
               );
               props.onChangeMode(item.mode);
             }}
-            class="flex-row items-center"
+            class="flex-row items-center justify-center"
             style={{
-              paddingHorizontal: props.compact ? 8 : 10,
-              paddingVertical: props.compact ? 5 : 6,
-              columnGap: 4,
+              paddingHorizontal: iconOnly() ? 7 : props.compact ? 8 : 10,
+              paddingVertical: iconOnly() ? 4 : props.compact ? 5 : 6,
+              minWidth: iconOnly() ? 28 : undefined,
+              columnGap: iconOnly() ? 0 : 4,
               borderRadius: 999,
               backgroundColor: active
                 ? c().secondaryContainer
@@ -216,15 +220,17 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
             >
               {item.glyph}
             </Text>
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: active ? "700" : "500",
-                color: active ? c().onSecondaryContainer : c().onSurfaceVariant,
-              }}
-            >
-              {props.compact ? item.shortLabel : item.label}
-            </Text>
+            {!iconOnly() ? (
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: active ? "700" : "500",
+                  color: active ? c().onSecondaryContainer : c().onSurfaceVariant,
+                }}
+              >
+                {props.compact ? item.shortLabel : item.label}
+              </Text>
+            ) : null}
           </View>
         );
       })}
@@ -233,7 +239,16 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
         <Button
           testID="ptilo_sidebar_toggle_expanded"
           variant="tonal"
-          label={props.expanded === false ? "展开侧栏" : "收起侧栏"}
+          size={props.compact || iconOnly() ? "extraSmall" : "small"}
+          label={
+            iconOnly()
+              ? props.expanded === false
+                ? "展开"
+                : "收起"
+              : props.expanded === false
+                ? "展开侧栏"
+                : "收起侧栏"
+          }
           onPress={() => {
             configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
             props.onToggleExpanded?.();
@@ -261,6 +276,109 @@ export function computeSidebarResizeSignedDelta(
   return mode === "dockedRight" ? -dx : dx;
 }
 
+export interface SidebarResizeDragController {
+  readonly begin: (pageX: number) => void;
+  readonly move: (pageX: number) => void;
+  readonly end: () => void;
+  readonly cancel: () => void;
+  /** Returns true when a light tap should trigger collapse; returns false after a drag. */
+  readonly consumePressShouldCollapse: () => boolean;
+  readonly isTracking: () => boolean;
+  readonly isDragging: () => boolean;
+}
+
+/**
+ * Pure horizontal drag-vs-tap controller for `PtiloSidebarResizeHandle`.
+ * Exceeding `DETAIL_RESIZE_DRAG_THRESHOLD` enters resize mode and suppresses
+ * accidental collapse on release; sub-threshold taps collapse cleanly.
+ */
+export function createSidebarResizeDragController(options: {
+  readonly getMode: () => "dockedLeft" | "dockedRight";
+  readonly onResizeDelta: (deltaWidth: number) => void;
+  readonly onResizeEnd?: () => void;
+  readonly onDraggingChange?: (dragging: boolean) => void;
+  readonly threshold?: number;
+}): SidebarResizeDragController {
+  const threshold = Math.max(1, options.threshold ?? DETAIL_RESIZE_DRAG_THRESHOLD);
+  let tracking = false;
+  let activeDragging = false;
+  let startPageX = 0;
+  let lastPageX = 0;
+  let didDrag = false;
+
+  const setDragging = (next: boolean) => {
+    if (activeDragging !== next) {
+      activeDragging = next;
+      options.onDraggingChange?.(next);
+    }
+  };
+
+  const begin = (pageX: number) => {
+    if (!Number.isFinite(pageX)) return;
+    tracking = true;
+    startPageX = pageX;
+    lastPageX = pageX;
+    didDrag = false;
+    setDragging(false);
+  };
+
+  const move = (pageX: number) => {
+    if (!tracking || !Number.isFinite(pageX)) return;
+    if (!activeDragging) {
+      if (Math.abs(pageX - startPageX) < threshold) return;
+      didDrag = true;
+      setDragging(true);
+      const dx = pageX - startPageX;
+      lastPageX = pageX;
+      if (dx !== 0) {
+        options.onResizeDelta(computeSidebarResizeSignedDelta(options.getMode(), dx));
+      }
+      return;
+    }
+    const dx = pageX - lastPageX;
+    if (dx === 0) return;
+    lastPageX = pageX;
+    options.onResizeDelta(computeSidebarResizeSignedDelta(options.getMode(), dx));
+  };
+
+  const end = () => {
+    const wasDragging = activeDragging;
+    tracking = false;
+    setDragging(false);
+    if (wasDragging) {
+      options.onResizeEnd?.();
+    }
+  };
+
+  const cancel = () => {
+    tracking = false;
+    didDrag = false;
+    setDragging(false);
+  };
+
+  const consumePressShouldCollapse = (): boolean => {
+    if (didDrag) {
+      didDrag = false;
+      return false;
+    }
+    if (activeDragging) {
+      end();
+      return false;
+    }
+    return true;
+  };
+
+  return {
+    begin,
+    move,
+    end,
+    cancel,
+    consumePressShouldCollapse,
+    isTracking: () => tracking,
+    isDragging: () => activeDragging,
+  };
+}
+
 /**
  * 1:1 port of `PtiloSidebarResizeHandle` in `ptilo_detail_presentation.dart`.
  * 14dp hit target with 4×52 pill grip; tap collapses, horizontal drag resizes.
@@ -270,55 +388,15 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
   const motion = useVenireMotion();
   const c = () => theme().colors;
   const dragging = signal(false);
-  let tracking = false;
-  let startPageX = 0;
-  let lastPageX = 0;
-  let didDrag = false;
-
-  const beginTracking = (pageX: number) => {
-    tracking = true;
-    startPageX = pageX;
-    lastPageX = pageX;
-    didDrag = false;
-  };
-
-  const moveTracking = (pageX: number) => {
-    if (!tracking || !Number.isFinite(pageX)) return;
-    if (!dragging()) {
-      if (Math.abs(pageX - startPageX) < DETAIL_RESIZE_DRAG_THRESHOLD) return;
-      dragging.set(true);
-      didDrag = true;
-      const dx = pageX - startPageX;
-      lastPageX = pageX;
-      if (dx !== 0) {
-        props.onResizeDelta(computeSidebarResizeSignedDelta(props.mode, dx));
-      }
-      return;
-    }
-    const dx = pageX - lastPageX;
-    if (dx === 0) return;
-    lastPageX = pageX;
-    props.onResizeDelta(computeSidebarResizeSignedDelta(props.mode, dx));
-  };
-
-  const finishTracking = () => {
-    const wasDragging = dragging();
-    tracking = false;
-    dragging.set(false);
-    if (wasDragging) {
-      props.onResizeEnd?.();
-    }
-  };
+  const controller = createSidebarResizeDragController({
+    getMode: () => props.mode,
+    onResizeDelta: (delta) => props.onResizeDelta(delta),
+    onResizeEnd: () => props.onResizeEnd?.(),
+    onDraggingChange: (next) => dragging.set(next),
+  });
 
   const handlePress = () => {
-    if (didDrag) {
-      didDrag = false;
-      return;
-    }
-    if (dragging()) {
-      finishTracking();
-      return;
-    }
+    if (!controller.consumePressShouldCollapse()) return;
     configureVenireLayoutSpring(
       resolveDetailSidebarMotionRole(props.mode),
       props.motionTier ?? motion().tier,
@@ -333,32 +411,46 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
       testID="ptilo_sidebar_resize_handle"
       accessibilityLabel="拖拽调整侧栏宽度，轻点收起"
       onPress={handlePress}
+      onPressDown={(e) => {
+        if (!controller.isTracking()) {
+          controller.begin(e.pagePosition.x);
+        }
+      }}
+      onPressUp={() => {
+        if (controller.isTracking()) {
+          controller.end();
+        }
+      }}
       onTouchStart={(e) => {
         e.stopPropagation();
-        beginTracking(e.pageX);
+        controller.begin(e.pageX);
       }}
       onTouchMove={(e) => {
         e.stopPropagation();
-        moveTracking(e.pageX);
+        controller.move(e.pageX);
       }}
       onTouchEnd={(e) => {
         e.stopPropagation();
-        finishTracking();
+        controller.end();
       }}
       onTouchCancel={(e) => {
         e.stopPropagation();
-        finishTracking();
+        controller.cancel();
       }}
       onMouseMove={(e) => {
-        if (!tracking) return;
-        moveTracking(e.pageX);
+        if (!controller.isTracking()) return;
+        if (e.pointerType === "mouse" && e.pressedButton === null) {
+          controller.end();
+          return;
+        }
+        controller.move(e.pagePosition.x);
       }}
       onMouseUp={() => {
-        if (!tracking) return;
-        finishTracking();
+        if (!controller.isTracking()) return;
+        controller.end();
       }}
       onMouseLeave={() => {
-        if (dragging()) finishTracking();
+        if (controller.isDragging()) controller.end();
       }}
       style={{
         width: 14,

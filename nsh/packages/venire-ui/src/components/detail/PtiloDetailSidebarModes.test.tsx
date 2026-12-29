@@ -24,6 +24,7 @@ import {
   computeDetailSidebarPanelTransform,
   computeSidebarLayoutMetrics,
   computeSidebarResizeSignedDelta,
+  createSidebarResizeDragController,
   getSidebarModeMeta,
   isDockedSidebarMode,
   isFloatingSidebarMode,
@@ -300,4 +301,85 @@ test("computeSidebarResizeSignedDelta flips sign for dockedRight vs dockedLeft",
       1280,
     ),
   ).toBe(460);
+});
+
+test("createSidebarResizeDragController resizes past threshold without accidental collapse", () => {
+  const deltas: number[] = [];
+  const draggingStates: boolean[] = [];
+  let resizeEnds = 0;
+  const ctrl = createSidebarResizeDragController({
+    getMode: () => "dockedRight",
+    onResizeDelta: (d) => deltas.push(d),
+    onResizeEnd: () => {
+      resizeEnds += 1;
+    },
+    onDraggingChange: (v) => draggingStates.push(v),
+  });
+
+  // Sub-threshold movement does not start drag
+  ctrl.begin(800);
+  ctrl.move(797);
+  expect(ctrl.isDragging()).toBe(false);
+  expect(deltas).toEqual([]);
+
+  // Crossing threshold (6px left on dockedRight -> +10px wider) starts drag
+  ctrl.move(790);
+  expect(ctrl.isDragging()).toBe(true);
+  expect(deltas).toEqual([10]);
+
+  // Incremental follow-up drag
+  ctrl.move(760);
+  expect(deltas).toEqual([10, 30]);
+
+  ctrl.end();
+  expect(ctrl.isDragging()).toBe(false);
+  expect(ctrl.isTracking()).toBe(false);
+  expect(resizeEnds).toBe(1);
+  expect(draggingStates).toEqual([true, false]);
+
+  // Trailing onPress after drag must NOT trigger collapse
+  expect(ctrl.consumePressShouldCollapse()).toBe(false);
+  // Next fresh light tap collapses normally
+  expect(ctrl.consumePressShouldCollapse()).toBe(true);
+});
+
+test("createSidebarResizeDragController collapses on light tap and resets on cancel", () => {
+  const deltas: number[] = [];
+  let resizeEnds = 0;
+  const ctrl = createSidebarResizeDragController({
+    getMode: () => "dockedLeft",
+    onResizeDelta: (d) => deltas.push(d),
+    onResizeEnd: () => {
+      resizeEnds += 1;
+    },
+  });
+
+  // Light tap with minor 3px jitter
+  ctrl.begin(420);
+  ctrl.move(423);
+  ctrl.end();
+  expect(deltas).toEqual([]);
+  expect(resizeEnds).toBe(0);
+  expect(ctrl.consumePressShouldCollapse()).toBe(true);
+
+  // Cancelled mid-drag resets cleanly without firing onResizeEnd
+  ctrl.begin(420);
+  ctrl.move(450);
+  expect(deltas).toEqual([30]);
+  ctrl.cancel();
+  expect(ctrl.isTracking()).toBe(false);
+  expect(ctrl.isDragging()).toBe(false);
+  expect(resizeEnds).toBe(0);
+});
+
+test("PtiloSidebarResizeHandle wires touch and desktop pointer events with pagePosition.x", () => {
+  const src = PtiloSidebarResizeHandle.toString();
+  expect(src).toContain("onTouchStart");
+  expect(src).toContain("onTouchMove");
+  expect(src).toContain("onTouchEnd");
+  expect(src).toContain("onTouchCancel");
+  expect(src).toContain("onPressDown");
+  expect(src).toContain("onMouseMove");
+  expect(src).toContain("onMouseUp");
+  expect(src).toContain("pagePosition.x");
 });

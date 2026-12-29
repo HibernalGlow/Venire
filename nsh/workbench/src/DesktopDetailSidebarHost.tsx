@@ -11,6 +11,7 @@ import {
   PtiloSidebarModeSwitcher,
   PtiloSidebarResizeHandle,
   clampFloatingPosition,
+  clampSidebarWidth,
   computeSidebarLayoutMetrics,
   resolveSidebarModePolicy,
   type FloatingPoint,
@@ -151,6 +152,47 @@ export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostP
   onSaveModuleOrderJson?: (serializedJson: string, modules: readonly PtiloDetailModuleEntry[]) => void;
 }
 
+export type DesktopSidebarPresentationState =
+  | "hidden"
+  | "collapsedEdgePill"
+  | "expandedPanel";
+
+/** Narrow docked threshold below which the header switches mode pills to compact icon-only. */
+export const DESKTOP_SIDEBAR_COMPACT_HEADER_WIDTH = 460;
+
+/** Resolves whether the desktop detail sidebar renders expanded, collapsed edge pill, or hidden. */
+export function resolveDesktopSidebarPresentationState(params: {
+  readonly hasArtwork: boolean;
+  readonly isFloating: boolean;
+  readonly expanded: boolean;
+}): DesktopSidebarPresentationState {
+  if (!params.hasArtwork) return "hidden";
+  if (params.isFloating) {
+    return params.expanded ? "expandedPanel" : "hidden";
+  }
+  return params.expanded ? "expandedPanel" : "collapsedEdgePill";
+}
+
+/** Resolves header density so `模块排序` and `关闭` never clip at 34% docked width. */
+export function resolveDesktopSidebarHeaderDensity(panelWidth: number): {
+  readonly iconOnlyModeSwitcher: boolean;
+} {
+  return {
+    iconOnlyModeSwitcher: !Number.isFinite(panelWidth) || panelWidth < DESKTOP_SIDEBAR_COMPACT_HEADER_WIDTH,
+  };
+}
+
+/** Resolves active docked sidebar width, honoring manual drag width without orientation snapback. */
+export function resolveDesktopSidebarActiveWidth(params: {
+  readonly userResized: boolean;
+  readonly requestedWidth: number;
+  readonly recommendedWidth: number;
+  readonly viewportWidth: number;
+}): number {
+  const raw = params.userResized ? params.requestedWidth : params.recommendedWidth;
+  return clampSidebarWidth(raw, params.viewportWidth);
+}
+
 export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
@@ -163,6 +205,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     deserializeDetailSidebarOrderConfig(props.moduleOrderJson?.()),
   );
   const localWidth = signal<number>(DETAIL_SIDEBAR_DEFAULT_WIDTH);
+  const userResized = signal<boolean>(false);
   const localFloatingPos = signal<FloatingPoint | undefined>(undefined);
   const currentFloatingPos = () => props.floatingPosition?.() ?? localFloatingPos();
 
@@ -206,12 +249,20 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     });
   };
 
+  const activeSidebarWidth = () =>
+    resolveDesktopSidebarActiveWidth({
+      userResized: userResized(),
+      requestedWidth: requestedWidth(),
+      recommendedWidth: mediaLayout().recommendedSidebarWidth,
+      viewportWidth: vpWidth(),
+    });
+
   const policy = () =>
     resolveSidebarModePolicy({
       mode: props.mode(),
       expanded: props.expanded(),
       availableWidth: vpWidth(),
-      sidebarWidth: mediaLayout().recommendedSidebarWidth,
+      sidebarWidth: activeSidebarWidth(),
       autoAdaptForNarrowWidth: true,
     });
 
@@ -224,7 +275,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       mode: effectiveMode(),
       viewportWidth: vpWidth(),
       viewportHeight: vpHeight(),
-      sidebarWidth: props.expanded() ? mediaLayout().recommendedSidebarWidth : 320,
+      sidebarWidth: activeSidebarWidth(),
       floatingPosition: currentFloatingPos(),
     });
 
@@ -247,7 +298,8 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   };
 
   const handleResizeDelta = (deltaWidth: number) => {
-    const next = Math.max(280, Math.min(820, requestedWidth() + deltaWidth));
+    const next = clampSidebarWidth(activeSidebarWidth() + deltaWidth, vpWidth());
+    userResized.set(true);
     localWidth.set(next);
     props.onChangeSidebarWidth?.(next);
   };
@@ -330,6 +382,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
                   mode={mode}
                   expanded={props.expanded()}
                   compact={true}
+                  iconOnly={resolveDesktopSidebarHeaderDensity(m.width).iconOnlyModeSwitcher}
                   onChangeMode={props.onChangeMode}
                   onToggleExpanded={props.onToggleExpanded}
                 />
@@ -492,25 +545,30 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     );
   };
 
+  const presentationState = () =>
+    resolveDesktopSidebarPresentationState({
+      hasArtwork: Boolean(props.detailData() && props.artwork()),
+      isFloating: isFloating(),
+      expanded: props.expanded(),
+    });
+
   return (
     <>
-      {!props.detailData() || !props.artwork() ? null : isFloating() ? (
-        props.expanded() ? (
-          <View
-            testID="desktop_detail_sidebar_floating_backdrop"
-            class="absolute inset-0 items-center justify-center"
-            style={{
-              backgroundColor: detailHexAlpha(
-                c().surfaceContainerLowest,
-                metrics().scrimOpacity,
-              ),
-              zIndex: 45,
-            }}
-          >
-            {renderPanelContent()}
-          </View>
-        ) : null
-      ) : props.expanded() ? (
+      {presentationState() === "hidden" ? null : isFloating() ? (
+        <View
+          testID="desktop_detail_sidebar_floating_backdrop"
+          class="absolute inset-0 items-center justify-center"
+          style={{
+            backgroundColor: detailHexAlpha(
+              c().surfaceContainerLowest,
+              metrics().scrimOpacity,
+            ),
+            zIndex: 45,
+          }}
+        >
+          {renderPanelContent()}
+        </View>
+      ) : presentationState() === "expandedPanel" ? (
         renderPanelContent()
       ) : (
         renderCollapsedEdgePill()

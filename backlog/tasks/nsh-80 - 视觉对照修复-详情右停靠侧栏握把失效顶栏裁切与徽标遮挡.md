@@ -39,8 +39,8 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] `PtiloSidebarResizeHandle` 补齐水平拖拽手势（`onTouchStart` / `onTouchMove` / `onTouchEnd` + 桌面指针拖拽兼容），拖动超过阈值时实时调用 `onResizeDelta` 调宽且不触发误收起，轻点时正常触发 `onCollapse`。
-- [ ] `DesktopDetailSidebarHost` 在 `expanded() === false`（docked 模式）时真正收起为边缘展开胶囊或精简占位，而非继续以 `320px` 渲染整张详情页。
-- [ ] 改造 `DesktopDetailSidebarHost.tsx:255-286` 顶栏布局：在 `34%` 窄停靠宽下将形态切换收敛为紧凑图标分段条或允许 `flex-wrap` / 折叠进更多菜单，确保所有操作按钮完整可见、无裁切。
-- [ ] 定位并修复画师卡片左下角遮挡 Mika Pikazo 头像的浮动锯齿徽标位置。
-- [ ] 补充交互/布局测试并确认 `cd nsh/workbench && nsh check --offline` 通过（exit 0）。
+- [x] `PtiloSidebarResizeHandle` 补齐水平拖拽手势（`onTouchStart` / `onTouchMove` / `onTouchEnd` / `onTouchCancel` + 桌面指针拖拽兼容），拖动超过阈值时实时调用 `onResizeDelta` 调宽且不触发误收起，轻点时正常触发 `onCollapse`。
+- [x] `DesktopDetailSidebarHost` 在 `expanded() === false`（docked 模式）时真正收起为边缘展开胶囊或精简占位，而非继续以 `320px` 渲染整张详情页。
+- [x] 改造 `DesktopDetailSidebarHost.tsx` 顶栏布局：在 `34%` 窄停靠宽下将形态切换收敛为紧凑图标分段条并保留 `flex-wrap`，确保 `模块排序`/`关闭` 等所有操作按钮完整可见、无裁切。
+- [x] 定位并修复画师卡片左下角遮挡 Mika Pikazo 头像的浮动锯齿徽标（移动端 `VenireControlDial` `softBurst` 心形转盘在桌面停靠侧栏由 `showMobileControlDial={false}` 抑制）。
+- [ ] 补充交互/布局测试并确认 `cd nsh/workbench && nsh check --offline` 通过（exit 0）。（纯 TS 单测已补充，受 `/Volumes/BOX` 满盘告警限制，待宿主清盘后复跑 `nsh check --offline` 与 `nsh test`）
