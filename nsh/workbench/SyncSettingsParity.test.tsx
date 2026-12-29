@@ -9,7 +9,10 @@
 import { expect, test } from "nsh/test";
 import {
   VENIRE_SYNC_POLICY_OPTIONS,
+  clampVenireSyncInterval,
+  formatVenireSyncAccountSummary,
   formatVenireSyncDirectionLabel,
+  formatVenireSyncEndpointSummary,
   formatVenireSyncTimestamp,
   resolveVenireSyncStatusMeta,
 } from "../packages/venire-ui/src/components/settings/VenireSyncStatusCard";
@@ -239,4 +242,140 @@ test("R62-NSH58 E2E #3: live-shaped GITHUB provider & unknown extension fields f
     "PREFER_REMOTE",
   ]);
   expect(validateSingleFreyaDataRoot(FREYA_SHARED_PATHS.ptiloDb).valid).toBe(true);
+});
+
+test("R65-NSH58 #4: one-sided canonical domains under PREFER_LOCAL / PREFER_REMOTE / local deletion never throw", () => {
+  const base = {
+    version: 2,
+    timestamp: 1000,
+    settings: { "appearance.themeMode": "dark" },
+    favoriteTags: ["orig"],
+  };
+  const localWithoutFav = {
+    version: 2,
+    timestamp: 2000,
+    settings: { "appearance.themeMode": "dark" },
+    searchPresets: [{ id: "p1" }],
+    customExtLocal: { keep: 1 },
+  };
+  const remoteWithFav = {
+    version: 2,
+    timestamp: 2500,
+    settings: { "appearance.themeMode": "dark" },
+    favoriteTags: ["orig"],
+    customExtRemote: { keep: 2 },
+  };
+
+  const preferLocal = mergeSyncSnapshotsCompat({
+    base,
+    local: localWithoutFav,
+    remote: remoteWithFav,
+    policy: "PREFER_LOCAL",
+    nowMs: 3000,
+  });
+  expect(preferLocal.merged.favoriteTags).toBeUndefined();
+  expect(preferLocal.merged.searchPresets).toEqual([{ id: "p1" }]);
+  expect(preferLocal.merged.customExtLocal).toEqual({ keep: 1 });
+  expect(preferLocal.merged.customExtRemote).toEqual({ keep: 2 });
+
+  const preferRemote = mergeSyncSnapshotsCompat({
+    base,
+    local: localWithoutFav,
+    remote: remoteWithFav,
+    policy: "PREFER_REMOTE",
+    nowMs: 3000,
+  });
+  expect(preferRemote.merged.favoriteTags).toEqual(["orig"]);
+  expect(preferRemote.merged.searchPresets).toBeUndefined();
+  expect(preferRemote.merged.customExtLocal).toEqual({ keep: 1 });
+  expect(preferRemote.merged.customExtRemote).toEqual({ keep: 2 });
+
+  const threeWayLocalDelete = mergeSyncSnapshotsCompat({
+    base,
+    local: localWithoutFav,
+    remote: remoteWithFav,
+    policy: "MERGE_THREE_WAY",
+    nowMs: 3000,
+  });
+  expect(threeWayLocalDelete.merged.favoriteTags).toBeUndefined();
+  expect(threeWayLocalDelete.merged.searchPresets).toEqual([{ id: "p1" }]);
+});
+
+test("R65-NSH58 #5: first-PUSH (remote=null) strips internal __* and cloudSync.* keys while preserving unknown extensions", () => {
+  const local = {
+    version: 2,
+    timestamp: 1000,
+    __ephemeralTop: "drop-me",
+    settings: {
+      "appearance.themeMode": "dark",
+      "__internal_kv__": "drop-me",
+      "cloudSync.syncIncludeSettings": "true",
+      "future.unknownKey": "keep-me",
+    },
+    settingsUpdatedAt: {
+      "appearance.themeMode": 1000,
+      "__internal_kv__": 1000,
+      "cloudSync.syncIncludeSettings": 1000,
+    },
+    futureTopExt: { nested: [1, 2, 3] },
+  };
+
+  const res = mergeSyncSnapshotsCompat({ local, remote: null, nowMs: 4000 });
+  expect(res.direction).toBe("PUSH");
+  expect("__ephemeralTop" in res.merged).toBe(false);
+  const settings = res.merged.settings as Record<string, unknown>;
+  expect(settings["appearance.themeMode"]).toBe("dark");
+  expect(settings["future.unknownKey"]).toBe("keep-me");
+  expect("__internal_kv__" in settings).toBe(false);
+  expect("cloudSync.syncIncludeSettings" in settings).toBe(false);
+  expect(res.merged.futureTopExt).toEqual({ nested: [1, 2, 3] });
+  expect(res.preservedUnknownKeys).toEqual(["futureTopExt"]);
+  expect(res.localChanged).toBe(3);
+});
+
+test("R65-NSH58 #6: path traversal rejected, config vault/enum normalized, and GitHub card formatters aligned", () => {
+  expect(validateSingleFreyaDataRoot("/Users/glow/.freya/../.venire-nsh").valid).toBe(false);
+  expect(validateSingleFreyaDataRoot("~/.freya/../.nsh-data").valid).toBe(false);
+  expect(validateSingleFreyaDataRoot("/Users/glow/.freya/projects/../../.other").valid).toBe(false);
+
+  const normalized = normalizeSyncConfig({
+    provider: "INVALID_PROVIDER",
+    conflictPolicy: "INVALID_POLICY",
+    githubUseCli: true,
+    githubUseVault: true,
+    extraFutureFlag: "keep",
+  });
+  expect(normalized.provider).toBe("NONE");
+  expect(normalized.conflictPolicy).toBe("MERGE_THREE_WAY");
+  expect(normalized.githubUseVault).toBe(true);
+  expect(normalized.githubUseCli).toBe(false);
+  expect(normalized.extraFutureFlag).toBe("keep");
+
+  expect(clampVenireSyncInterval(5)).toBe(15);
+  expect(clampVenireSyncInterval(999)).toBe(360);
+  expect(clampVenireSyncInterval(Number.NaN)).toBe(60);
+
+  expect(
+    formatVenireSyncEndpointSummary({
+      provider: "GITHUB",
+      githubRepo: "owner/ptilo-sync",
+      githubBranch: "main",
+      githubFilePath: "ptilo-sync.json",
+    }),
+  ).toBe("owner/ptilo-sync (main) · ptilo-sync.json");
+  expect(
+    formatVenireSyncAccountSummary({
+      provider: "GITHUB",
+      githubUseCli: true,
+      githubUseVault: false,
+      hasGithubToken: true,
+    }),
+  ).toBe("认证：GitHub CLI（凭证已安全剥离）");
+  expect(
+    formatVenireSyncAccountSummary({
+      provider: "WEBDAV",
+      webDavUsername: "glow",
+      hasWebDavPassword: false,
+    }),
+  ).toBe("账号：glow（未设置密码）");
 });

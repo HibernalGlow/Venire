@@ -144,6 +144,54 @@ export function formatVenireSyncDirectionLabel(direction: VenireSyncDirection): 
   }
 }
 
+export function clampVenireSyncInterval(intervalMinutes: number): number {
+  if (!Number.isFinite(intervalMinutes)) return 60;
+  return Math.max(15, Math.min(360, Math.trunc(intervalMinutes)));
+}
+
+export function formatVenireSyncEndpointSummary(input: {
+  readonly provider: VenireSyncProvider;
+  readonly webDavUrl?: string;
+  readonly webDavRemotePath?: string;
+  readonly githubRepo?: string;
+  readonly githubBranch?: string;
+  readonly githubFilePath?: string;
+}): string {
+  if (input.provider === "GITHUB") {
+    const repo = input.githubRepo?.trim() ?? "";
+    const branch = input.githubBranch?.trim() || "main";
+    const filePath = input.githubFilePath?.trim() || "ptilo-sync.json";
+    return repo
+      ? `${repo} (${branch}) · ${filePath}`
+      : `远端文件：${filePath}（未填 GitHub 仓库）`;
+  }
+  const remotePath = input.webDavRemotePath?.trim() || "/Ptilo/ptilo-sync.json";
+  return input.webDavUrl?.trim()
+    ? `${input.webDavUrl.trim()} · ${remotePath}`
+    : `远端路径：${remotePath}（未填服务地址）`;
+}
+
+export function formatVenireSyncAccountSummary(input: {
+  readonly provider: VenireSyncProvider;
+  readonly webDavUsername?: string;
+  readonly hasWebDavPassword?: boolean;
+  readonly githubUseCli?: boolean;
+  readonly githubUseVault?: boolean;
+  readonly hasGithubToken?: boolean;
+}): string {
+  if (input.provider === "GITHUB") {
+    if (input.githubUseCli) return "认证：GitHub CLI（凭证已安全剥离）";
+    if (input.githubUseVault) return "认证：Vault 密钥库（凭证已安全剥离）";
+    if (input.hasGithubToken) return "认证：GitHub Token（凭证已安全剥离）";
+    return "认证：未配置 GitHub 凭证";
+  }
+  const user = input.webDavUsername?.trim() ?? "";
+  if (!user) return "账号：未设置";
+  return input.hasWebDavPassword === false
+    ? `账号：${user}（未设置密码）`
+    : `账号：${user}（凭证已安全剥离）`;
+}
+
 export interface VenireSyncStatusCardProps {
   readonly provider: VenireSyncProvider;
   readonly runState: VenireSyncRunState;
@@ -151,6 +199,13 @@ export interface VenireSyncStatusCardProps {
   readonly webDavRemotePath?: string;
   readonly webDavUsername?: string;
   readonly hasWebDavPassword?: boolean;
+  readonly githubRepo?: string;
+  readonly githubBranch?: string;
+  readonly githubFilePath?: string;
+  readonly githubUseCli?: boolean;
+  readonly githubUseVault?: boolean;
+  readonly hasGithubToken?: boolean;
+  readonly widgetBoardCount?: number;
   readonly conflictPolicy: VenireSyncConflictPolicy;
   readonly autoEnabled: boolean;
   readonly intervalMinutes: number;
@@ -174,6 +229,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
       runState: props.runState,
       provider: props.provider,
       webDavUrl: props.webDavUrl,
+      githubRepo: props.githubRepo,
     });
 
   const policyHint = () =>
@@ -187,7 +243,25 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
     return withAlpha(c().outlineVariant, 0.28);
   };
 
-  const remotePath = () => props.webDavRemotePath?.trim() || "/Ptilo/ptilo-sync.json";
+  const endpointSummary = () =>
+    formatVenireSyncEndpointSummary({
+      provider: props.provider,
+      webDavUrl: props.webDavUrl,
+      webDavRemotePath: props.webDavRemotePath,
+      githubRepo: props.githubRepo,
+      githubBranch: props.githubBranch,
+      githubFilePath: props.githubFilePath,
+    });
+  const accountSummary = () =>
+    formatVenireSyncAccountSummary({
+      provider: props.provider,
+      webDavUsername: props.webDavUsername,
+      hasWebDavPassword: props.hasWebDavPassword,
+      githubUseCli: props.githubUseCli,
+      githubUseVault: props.githubUseVault,
+      hasGithubToken: props.hasGithubToken,
+    });
+  const safeIntervalMinutes = () => clampVenireSyncInterval(props.intervalMinutes);
   const dataRootPath = () => props.dataRootPath?.trim() || "~/.freya";
   const dataRootValid = () => props.dataRootValid !== false;
   const mergeResult = () => props.lastMergeResult ?? null;
@@ -264,9 +338,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             testID="venire-sync-endpoint-text"
             style={{ fontSize: 12, color: c().onSurface }}
           >
-            {props.webDavUrl?.trim()
-              ? `${props.webDavUrl.trim()} · ${remotePath()}`
-              : `远端路径：${remotePath()}（未填服务地址）`}
+            {endpointSummary()}
           </Text>
           <View
             style={{
@@ -277,10 +349,11 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
               gap: 6,
             }}
           >
-            <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
-              {props.webDavUsername?.trim()
-                ? `账号：${props.webDavUsername.trim()}（凭证已安全剥离）`
-                : "账号：未设置"}
+            <Text
+              testID="venire-sync-account-text"
+              style={{ fontSize: 11, color: c().onSurfaceVariant }}
+            >
+              {accountSummary()}
             </Text>
             <Chip
               testID="venire-sync-data-root-chip"
@@ -372,7 +445,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
               testID="venire-sync-interval-text"
               style={{ fontSize: 11.5, color: c().onSurfaceVariant }}
             >
-              {`同步间隔：每 ${props.intervalMinutes} 分钟（范围 15–360）`}
+              {`同步间隔：每 ${safeIntervalMinutes()} 分钟（范围 15–360）`}
             </Text>
           </View>
           <Switch

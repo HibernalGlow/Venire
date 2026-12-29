@@ -181,6 +181,13 @@ export function syncIncludeKvKey(key: SyncIncludeKey): string {
  * Normalizes a raw sync config while preserving any unknown/future config keys verbatim
  * and stripping secret values (`webDavPassword`, `githubToken`).
  */
+const VALID_SYNC_PROVIDERS = new Set<string>(["NONE", "WEBDAV", "GITHUB"]);
+const VALID_CONFLICT_POLICIES = new Set<string>([
+  "MERGE_THREE_WAY",
+  "PREFER_LOCAL",
+  "PREFER_REMOTE",
+]);
+
 export function normalizeSyncConfig(
   raw: Record<string, unknown> | null | undefined,
   options: { readonly widgetBoardCount?: number; readonly hasWebDavPassword?: boolean; readonly hasGithubToken?: boolean } = {},
@@ -197,6 +204,15 @@ export function normalizeSyncConfig(
       }
     }
   }
+  if (typeof base.provider !== "string" || !VALID_SYNC_PROVIDERS.has(base.provider)) {
+    base.provider = DEFAULT_CANONICAL_SYNC_CONFIG.provider;
+  }
+  if (
+    typeof base.conflictPolicy !== "string" ||
+    !VALID_CONFLICT_POLICIES.has(base.conflictPolicy)
+  ) {
+    base.conflictPolicy = DEFAULT_CANONICAL_SYNC_CONFIG.conflictPolicy;
+  }
   base.intervalMinutes = clampSyncIntervalMinutes(base.intervalMinutes);
   base.widgetBoardCount = options.widgetBoardCount ?? (typeof base.widgetBoardCount === "number" ? base.widgetBoardCount : 0);
   base.hasWebDavPassword = options.hasWebDavPassword ?? Boolean(raw?.hasWebDavPassword);
@@ -211,6 +227,10 @@ export function normalizeSyncConfig(
   }
   if (typeof base.githubUseVault !== "boolean") {
     base.githubUseVault = DEFAULT_CANONICAL_SYNC_CONFIG.githubUseVault;
+  }
+  // Match sync_config.rs: enabling githubUseVault disables githubUseCli.
+  if (base.githubUseVault === true) {
+    base.githubUseCli = false;
   }
   return base as CanonicalSyncConfig;
 }
@@ -247,6 +267,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
 }
 
 function cloneJson<T>(v: T): T {
+  if (v === undefined) return undefined as unknown as T;
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
@@ -360,17 +381,47 @@ export function mergeSyncSnapshotsCompat(params: {
   const cleanLocal = stripSyncCredentials(local);
 
   if (!remote) {
-    const unknownKeys = Object.keys(cleanLocal).filter(
-      (k) => !CANONICAL_SYNC_META_KEYS.has(k) && !CANONICAL_DOMAIN_SET.has(k) && !isInternalSyncKey(k),
+    const sanitizedTop: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(cleanLocal)) {
+      if (isInternalSyncKey(k) || isSensitiveSyncKey(k)) continue;
+      if (k === "settings" && isPlainObject(v)) {
+        const cleanSettings: Record<string, unknown> = {};
+        for (const [sk, sv] of Object.entries(v)) {
+          if (isInternalSyncKey(sk) || sk.startsWith("cloudSync.") || isSensitiveSyncKey(sk)) {
+            continue;
+          }
+          cleanSettings[sk] = cloneJson(sv);
+        }
+        sanitizedTop.settings = cleanSettings;
+      } else if (k === "settingsUpdatedAt" && isPlainObject(v)) {
+        const cleanTs: Record<string, unknown> = {};
+        for (const [sk, sv] of Object.entries(v)) {
+          if (isInternalSyncKey(sk) || sk.startsWith("cloudSync.") || isSensitiveSyncKey(sk)) {
+            continue;
+          }
+          cleanTs[sk] = sv;
+        }
+        if (Object.keys(cleanTs).length > 0) {
+          sanitizedTop.settingsUpdatedAt = cleanTs;
+        }
+      } else {
+        sanitizedTop[k] = cloneJson(v);
+      }
+    }
+    const unknownKeys = Object.keys(sanitizedTop).filter(
+      (k) => !CANONICAL_SYNC_META_KEYS.has(k) && !CANONICAL_DOMAIN_SET.has(k),
     );
+    const settingsCount = isPlainObject(sanitizedTop.settings)
+      ? Object.keys(sanitizedTop.settings).length
+      : 0;
     return {
       merged: {
-        ...cloneJson(cleanLocal),
+        ...sanitizedTop,
         version: 2,
         timestamp: nowMs,
       },
       direction: "PUSH",
-      localChanged: Object.keys(cleanLocal.settings as Record<string, unknown> | undefined ?? {}).length + unknownKeys.length,
+      localChanged: settingsCount + unknownKeys.length,
       remoteChanged: 0,
       conflictsResolved: 0,
       preservedUnknownKeys: unknownKeys.sort(),
@@ -601,6 +652,12 @@ export function validateSingleFreyaDataRoot(resolvedPath: string): {
   const normalized = resolvedPath.trim().replace(/\\/g, "/").replace(/\/+$/, "");
   if (!normalized) {
     return { valid: false, reason: "empty data root path" };
+  }
+  if (normalized.split("/").includes("..")) {
+    return {
+      valid: false,
+      reason: `path traversal is not allowed outside canonical ~/.freya/ root: ${resolvedPath}`,
+    };
   }
   if (normalized === "~/.freya" || normalized.endsWith("/.freya")) {
     return { valid: true };
