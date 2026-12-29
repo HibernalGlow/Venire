@@ -10,6 +10,7 @@ import {
   PtiloOverlayArtworkCard,
   type PtiloOverlayArtworkData,
 } from "../packages/venire-ui/src/components/cards";
+import { useVenireExpressiveTheme } from "../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   clearHistoryTerms,
   executeArtistsSearch,
@@ -132,20 +133,23 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
 
   const currentSource = (): SearchSource => SOURCE_OPTIONS[sourceIdx()];
 
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
+
   const dark = () => props.isDark();
-  const rootBg = () => (dark() ? "#10130E" : "#F6F8F3");
-  const sidePaneBg = () => (dark() ? "#151912" : "#EDF2E7");
-  const pillBg = () => (dark() ? "#1E231B" : "#E8EDE3");
-  const pillBorder = () => (dark() ? "#2D3428" : "#D3DCCB");
-  const activePillBg = () => (dark() ? "#2E3D21" : "#D6E8C4");
-  const activePillText = () => (dark() ? "#C6E5A6" : "#25490F");
-  const searchCardBg = () => (dark() ? "#283D16" : "#E3F0D6");
-  const historyCardBg = () => (dark() ? "#123C3C" : "#E1F2F2");
-  const textPrimary = () => (dark() ? "#EFF3EB" : "#161B13");
-  const textSecondary = () => (dark() ? "#9DA696" : "#566050");
-  const textMuted = () => (dark() ? "#788173" : "#737D6D");
-  const accentGreen = () => (dark() ? "#A7D37C" : "#3E6B1E");
-  const catTeal = () => (dark() ? "#74C7C7" : "#1B6E6E");
+  const rootBg = () => c().surface;
+  const sidePaneBg = () => c().surfaceContainerLow;
+  const pillBg = () => c().surfaceContainer;
+  const pillBorder = () => c().outlineVariant;
+  const activePillBg = () => c().secondaryContainer;
+  const activePillText = () => c().onSecondaryContainer;
+  const searchCardBg = () => c().primaryContainer;
+  const historyCardBg = () => c().tertiaryContainer;
+  const textPrimary = () => c().onSurface;
+  const textSecondary = () => c().onSurfaceVariant;
+  const textMuted = () => c().onSurfaceVariant;
+  const accentGreen = () => c().primary;
+  const catTeal = () => c().onTertiaryContainer;
 
   const refreshPresets = () => {
     const seq = ++presetsSeq;
@@ -607,7 +611,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                     <View class="flex-row items-center justify-between gap-[10px]">
                       <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
                         <Text class="text-[13px] font-bold" style={{ color: textPrimary() }}>
-                          离线降级提示 · Rust 后端未接入
+                          离线降级提示 · Rust 后端暂不可用
                         </Text>
                         <Text class="text-[11.5px]" style={{ color: textSecondary() }}>
                           {resolveBackendUnavailableMessage(backendStatus().error)}
