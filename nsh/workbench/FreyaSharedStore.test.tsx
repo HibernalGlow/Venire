@@ -325,7 +325,7 @@ test("multi-workspace switching, session round-trip & sidebar/popover metadata",
   // Sidebar & popover preserve orderedWorkspaces order and metadata
   expect(store.sidebarWorkspaces().map((w) => w.id)).toEqual(["wallhaven", "ptilo", "minimal"]);
   const popovers = store.popoverWorkspaces();
-  expect(popovers[0].badgeText).toBe("4K");
+  expect(popovers[0].badgeText).toBe("单站");
   expect(popovers[0].pinned).toBe(true);
   expect(popovers[2].pinned).toBe(false);
 
@@ -852,7 +852,7 @@ test("R36 edge cases: offline workspace fallback, nested JSON/CSV decoding, cust
   // Exported snapshot never embeds ptiloAccount and keeps schemaVersion=1
   const exported = store.exportCustomizersSnapshot();
   expect(exported.schemaVersion).toBe(1);
-  expect("ptiloAccount" in (exported as Record<string, unknown>)).toBe(false);
+  expect("ptiloAccount" in (exported as unknown as Record<string, unknown>)).toBe(false);
   expect(store.resolveMobileDockTabs().some((t) => t.id === "wulfperl")).toBe(false);
 });
 
@@ -958,7 +958,8 @@ test("R39 freya_defaults alignment: IN_TOP_BAR bubble, cardAspectMode, fixedHero
 });
 
 test("R42 legacy config key migration: flat topBar, dock/shape/cards aliases & mobile wulfperl stays hidden", async () => {
-  const store = createFreyaSharedStore();
+  const { adapter } = createMockAdapter();
+  const store = createFreyaSharedStore(adapter);
   const res = await store.importCustomizersSnapshot({
     // No schemaVersion (legacy v0 payload)
     ptiloAccount: { token: "strip-legacy-token" },
