@@ -62,3 +62,9 @@ NSH Ptilo 中点击图片的行为要与 Flutter 版一致：Flutter 版经 `Ven
 - Flutter 对照 `features/reader/ptilo_reader_handoff.dart`、`ptilo_manga_reader_view.dart`、`features/detail/ptilo_manga_series_workspace_host.dart`。NSH 详情主图逐页传 index，推荐和发现点图进入原地 Reader，系列按 Rust `illust.series` 顺序选章，下载栏打开已完成任务路径。Skwir 目录、文件和归档直接传路径，原页面保留挂载。
 - 用户最新要求优先。Reader 只接收 Pixiv img-original、外站原始 fileUrl 或本地路径。拒绝中图、样图和缺页的压缩列表。会话默认 original 和 1 倍缩放，入口不传低清占位。屏幕物理像素、完整图像可平移范围和主动缩放的采样质量待 84、87 实测。
 - 后台 Rust 3/3、Bun 17/17、NSH 无窗口纯契约 24/24。工作台 TypeScript 检查缺 venire-reader 生成声明，另见 NSH-48 类型错误。未启动图形应用，未验证真机滚动位置、网络请求、缓存命中或首帧时间。Crux 进度限当前进程，未验证重启恢复。
+
+## 第二阶段 · 2026-12-30
+
+进度和书签改为通过 NSH Storage 保存 Crux 当前作品投影，重开先恢复并校验，显式选页优先。顶栏与详情共用书签。返回详情从 Crux 读页码。原图在读取工作线程优先匹配 Pixiv 共享下载索引或外站完成记录，未命中复用原有 Ptilo 媒体缓存。保留原像素默认值。
+
+后台 Rust 6/6、Bun 18/18、隔离 NSH 25/25。独立 Rust 进程快照往返与真实 NSH Storage 顺序写读已分层验证。完整宿主重启、在线请求、实体屏幕和性能未验，用户报告的持续加载尚未复现。工作台 TypeScript 仍有 10 项其他文件诊断。正式账本由总控合入，逐项证据及缺口在专属交接。维持 In Progress。
