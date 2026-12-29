@@ -11,7 +11,24 @@ import {
   prefetchRemoteImages,
   resolveCachedImageUrl,
 } from "../src/ptiloBackend";
-import { parseSmartSearchRoute } from "../src/ptilo/search.gen";
+import { PtiloSearchFacade } from "venire-ptilo-native";
+
+interface SmartSearchRoute {
+  readonly kind: string;
+  readonly id: string;
+}
+
+async function parseSmartSearchRoute(input: string): Promise<SmartSearchRoute | null> {
+  const raw = await PtiloSearchFacade.parseSmartRoute(input);
+  const parsed = JSON.parse(raw) as {
+    ok?: boolean;
+    data?: { matched?: boolean; kind?: string; id?: string };
+  };
+  if (!parsed?.ok || !parsed.data?.matched || !parsed.data.kind || !parsed.data.id) {
+    return null;
+  }
+  return { kind: parsed.data.kind, id: parsed.data.id };
+}
 
 export type SearchHeaderMode = "search" | "local";
 export type SearchMediaPill = "all" | "illust" | "manga" | "ugoira" | "novel";
@@ -222,37 +239,28 @@ export function getSearchChannelGuard(channel: SearchRequestChannel): SearchRequ
   return CHANNEL_GUARDS[channel];
 }
 
-export function formatSearchErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err ?? "");
-  const clean = raw.trim();
-  if (!clean) return "检索失败，请稍后重试。";
-  const lower = clean.toLowerCase();
-  if (lower.includes("timeout") || lower.includes("timed out") || lower.includes("etimedout")) {
-    return "请求超时，请检查网络或代理后重试。";
-  }
-  if (
-    lower.includes("network") ||
-    lower.includes("econnrefused") ||
-    lower.includes("enotfound") ||
-    lower.includes("fetch failed")
-  ) {
-    return "网络连接失败，请确认网络可用后重试。";
-  }
-  if (lower.includes("429") || lower.includes("rate limit") || lower.includes("too many requests")) {
-    return "请求过于频繁（429），请稍后再试。";
-  }
-  if (lower.includes("401") || lower.includes("403") || lower.includes("unauthorized")) {
-    return "访问受限或登录已过期，请检查站点凭据。";
-  }
-  return clean;
-}
+import {
+  classifySearchError,
+  formatSearchErrorMessage,
+  resolveBackendUnavailableMessage,
+  type SearchErrorKind,
+  type SearchErrorPresentation,
+} from "./searchErrorHelpers";
+
+export {
+  classifySearchError,
+  formatSearchErrorMessage,
+  resolveBackendUnavailableMessage,
+  type SearchErrorKind,
+  type SearchErrorPresentation,
+};
 
 export function isBackendAvailable(): { ok: boolean; error?: string } {
   const status = getBackendStatus();
   if (status.available) return { ok: true };
   return {
     ok: false,
-    error: status.error || "Rust 后端 (libptilo_uniffi) 当前不可用",
+    error: resolveBackendUnavailableMessage(status.error),
   };
 }
 

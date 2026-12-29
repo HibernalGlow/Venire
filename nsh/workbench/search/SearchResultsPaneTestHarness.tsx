@@ -11,7 +11,14 @@ import type {
   SearchNovelResult,
 } from "./searchBackend";
 
-type HarnessMode = "empty_works" | "empty_artist" | "empty_novel" | "empty_local" | "error" | "long_titles";
+type HarnessMode =
+  | "empty_works"
+  | "empty_artist"
+  | "empty_novel"
+  | "empty_local"
+  | "error"
+  | "offline"
+  | "long_titles";
 
 const LONG_ARTIST_ITEMS: readonly SearchArtistResult[] = [
   {
@@ -49,7 +56,11 @@ function HarnessBody() {
     if (mode() === "empty_novel" || mode() === "long_titles") return "novel";
     return "works";
   };
-  const searchError = () => (mode() === "error" ? "请求超时，请稍后重试" : null);
+  const searchError = () => {
+    if (mode() === "error") return "请求超时，请稍后重试";
+    if (mode() === "offline") return "Rust 后端未接入，无法执行真实搜索。";
+    return null;
+  };
   const artistResults = () => (mode() === "long_titles" ? LONG_ARTIST_ITEMS : []);
   const novelResults = () => (mode() === "long_titles" ? LONG_NOVEL_ITEMS : []);
 
@@ -160,6 +171,14 @@ function HarnessBody() {
           onPress={() => mode.set("error")}
         >
           <Text>error</Text>
+        </View>
+        <View
+          role="button"
+          testID="mode-offline"
+          accessibilityLabel="切换离线降级态"
+          onPress={() => mode.set("offline")}
+        >
+          <Text>offline</Text>
         </View>
         <View
           role="button"

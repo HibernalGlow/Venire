@@ -5,7 +5,11 @@ import {
   DEFAULT_SEARCH_FILTER_CRITERIA,
   resetSearchFilterDefaults,
 } from "../../packages/venire-ui/src/components/search_workspace/search_filter_helpers";
-import { formatSearchErrorMessage } from "./searchBackend";
+import {
+  classifySearchError,
+  formatSearchErrorMessage,
+  resolveBackendUnavailableMessage,
+} from "./searchBackend";
 
 test("formatSearchErrorMessage maps timeout, network, 429, auth, and empty errors cleanly", () => {
   expect(formatSearchErrorMessage(new Error("Request timeout after 10000ms"))).toBe(
@@ -82,4 +86,42 @@ test("buildEmptySearchGuidance tailors copy for local mode, active filters, keyw
   });
   expect(empty.canResetFilters).toBe(false);
   expect(empty.title).toBe("暂无匹配作品结果");
+});
+
+test("resolveBackendUnavailableMessage and classifySearchError categorize offline and retryable errors", () => {
+  expect(resolveBackendUnavailableMessage("")).toContain("libptilo_uniffi");
+  expect(resolveBackendUnavailableMessage("Rust 后端未接入")).toContain("已禁用占位数据回退");
+  expect(resolveBackendUnavailableMessage("请确认动态库已加载后重新检测。")).toBe(
+    "请确认动态库已加载后重新检测。",
+  );
+
+  const offline = classifySearchError("Rust 后端未接入，无法执行真实搜索。");
+  expect(offline.kind).toBe("backend_unavailable");
+  expect(offline.isOffline).toBe(true);
+  expect(offline.title).toBe("Rust 后端未接入（离线模式）");
+  expect(offline.retryLabel).toBe("重新检测并重试");
+
+  const net = classifySearchError("网络连接失败，请确认网络可用后重试。");
+  expect(net.kind).toBe("network");
+  expect(net.isOffline).toBe(true);
+
+  const timeout = classifySearchError("请求超时，请检查网络或代理后重试。");
+  expect(timeout.kind).toBe("timeout");
+  expect(timeout.isOffline).toBe(false);
+
+  const rateLimit = classifySearchError("请求过于频繁（429），请稍后再试。");
+  expect(rateLimit.kind).toBe("rate_limit");
+  expect(rateLimit.retryLabel).toBe("稍后重试");
+
+  const auth = classifySearchError("访问受限或登录已过期，请检查站点凭据。");
+  expect(auth.kind).toBe("auth");
+
+  const preset = classifySearchError("当前无可用的本地搜索预设，请先在客户端保存至少一个采集预设。");
+  expect(preset.kind).toBe("empty_preset");
+  expect(preset.retryLabel).toBe("刷新预设并重试");
+
+  const generic = classifySearchError("未知异常");
+  expect(generic.kind).toBe("generic");
+  expect(generic.title).toBe("检索未完成");
+  expect(generic.retryLabel).toBe("重试");
 });

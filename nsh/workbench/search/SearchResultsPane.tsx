@@ -14,12 +14,13 @@ import {
   formatPaginationEndLabel,
   resolvePaginationFooterMode,
 } from "../../packages/venire-ui/src/components/local_ranking";
-import type {
-  SearchArtistResult,
-  SearchCategoryTab,
-  SearchHeaderMode,
-  SearchNovelResult,
-  SearchSource,
+import {
+  classifySearchError,
+  type SearchArtistResult,
+  type SearchCategoryTab,
+  type SearchHeaderMode,
+  type SearchNovelResult,
+  type SearchSource,
 } from "./searchBackend";
 
 export interface SearchResultsPaneProps {
@@ -239,44 +240,59 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
           </Text>
         </View>
       ) : props.searchError ? (
-        <Card
-          variant="outlined"
-          style={{
-            backgroundColor: c().pillBg,
-            borderColor: c().pillBorder,
-            borderRadius: 16,
-            padding: 16,
-            rowGap: 10,
-          }}
-        >
-          <View class="flex-row items-center gap-[12px]">
-            <Shape shape="burst" size={40} containerColor="errorContainer" />
-            <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
-              <Text class="text-[13.5px] font-bold" style={{ color: c().textPrimary }}>
-                检索未完成
-              </Text>
-              <Text class="text-[12px]" style={{ color: c().textSecondary }}>
-                {props.searchError}
-              </Text>
-            </View>
-          </View>
-          <View class="flex-row gap-[8px] pt-[2px]">
-            <Button
-              variant="tonal"
-              size="extraSmall"
-              label="重试"
-              accessibilityLabel="重试检索"
-              onPress={props.onRefresh}
-            />
-            <Button
-              variant="text"
-              size="extraSmall"
-              label="返回看板"
-              accessibilityLabel="放弃重试并返回看板"
-              onPress={props.onBackToBoard}
-            />
-          </View>
-        </Card>
+        (() => {
+          const errInfo = classifySearchError(props.searchError);
+          return (
+            <Card
+              variant="outlined"
+              testID={`search-error-card-${errInfo.kind}`}
+              style={{
+                backgroundColor: c().pillBg,
+                borderColor: c().pillBorder,
+                borderRadius: 16,
+                padding: 16,
+                rowGap: 10,
+              }}
+            >
+              <View class="flex-row items-center gap-[12px]">
+                <Shape
+                  shape={errInfo.isOffline ? "cookie7Sided" : "burst"}
+                  size={40}
+                  containerColor={errInfo.isOffline ? "secondaryContainer" : "errorContainer"}
+                />
+                <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
+                  <Text class="text-[13.5px] font-bold" style={{ color: c().textPrimary }}>
+                    {errInfo.title}
+                  </Text>
+                  <Text class="text-[12px]" style={{ color: c().textSecondary }}>
+                    {errInfo.detail}
+                  </Text>
+                  {errInfo.isOffline ? (
+                    <Text class="text-[11px]" style={{ color: c().textMuted }}>
+                      当前处于离线/降级提示态，不会展示占位或模拟搜索结果。
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <View class="flex-row gap-[8px] pt-[2px]">
+                <Button
+                  variant="tonal"
+                  size="extraSmall"
+                  label={errInfo.retryLabel}
+                  accessibilityLabel={errInfo.retryLabel}
+                  onPress={props.onRefresh}
+                />
+                <Button
+                  variant="text"
+                  size="extraSmall"
+                  label="返回看板"
+                  accessibilityLabel="放弃重试并返回看板"
+                  onPress={props.onBackToBoard}
+                />
+              </View>
+            </Card>
+          );
+        })()
       ) : props.categoryTab === "artist" && props.headerMode === "search" ? (
         props.artistResults.length === 0 ? (
           renderEmptyState("暂无匹配画师结果", "尝试缩短关键词、切换图源或清空筛选条件。")
