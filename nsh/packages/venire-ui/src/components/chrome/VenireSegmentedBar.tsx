@@ -9,10 +9,19 @@
  */
 
 import { Canvas, createAnimatedValue, effect, Text, View } from "nsh";
+import {
+  configureVenireLayoutSpring,
+  evaluateVenireSpringCurve as evaluateUnifiedSpringCurve,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionRole,
+  type VenireMotionSpec,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   drawChromeGlyph,
-  evaluateVenireSpringCurve,
   hexToRgba,
   resolveChromePalette,
   VENIRE_ENERGY_FAMILIES,
@@ -20,6 +29,60 @@ import {
   type VenireEnergyAccentFamily,
   type VenireThemeMode,
 } from "./chrome_tokens";
+
+export type TopBarNavMotionTarget = "tab" | "workspace" | "overflow" | "layout";
+
+/** Maps topbar navigation transition targets to Venire semantic motion roles. */
+export function resolveTopBarNavMotionRole(
+  target: TopBarNavMotionTarget,
+): VenireMotionRole {
+  switch (target) {
+    case "workspace":
+      return "navWorkspace";
+    case "overflow":
+      return "overlayPopover";
+    case "tab":
+    case "layout":
+      return "navTab";
+  }
+}
+
+/**
+ * Resolves the unified critically-damped `VenireMotionSpec` for topbar transitions,
+ * aligned with `nsh-m3@0.3.3` `MotionToken` and strict `reducedMotion` degradation.
+ */
+export function resolveTopBarNavMotionSpec(
+  target: TopBarNavMotionTarget,
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+  explicitReducedMotion = false,
+): VenireMotionSpec {
+  return resolveVenireMotionSpec(
+    resolveTopBarNavMotionRole(target),
+    tier,
+    systemReducedMotion || explicitReducedMotion,
+  );
+}
+
+/** Resolves the paired `nsh-m3@0.3.3` `MotionToken` for a topbar motion target. */
+export function resolveTopBarNavM3Token(target: TopBarNavMotionTarget) {
+  return resolveM3MotionToken(resolveTopBarNavMotionRole(target));
+}
+
+/**
+ * Clamps or snaps the segmented bar indicator index. Under `reducedMotion` or
+ * non-spatial `reduced`/`off` tiers, snaps immediately to `selectedIndex`.
+ */
+export function resolveSegmentedIndicatorIndex(
+  rawAnimatedIndex: number,
+  selectedIndex: number,
+  spec: VenireMotionSpec,
+): number {
+  if (spec.isInstant || !spec.enableSpatialTransform) {
+    return selectedIndex;
+  }
+  return rawAnimatedIndex;
+}
 
 export type VenireSegmentedDisplayMode = "expanded" | "compact" | "selectedOnly";
 
@@ -46,9 +109,13 @@ export interface VenireSegmentedBarProps<T extends string = string> {
   /**
    * Optional deterministic animated index (`0 .. options.length - 1`) for
    * keyframe filmstrip verification (`t = 0..300ms`). When omitted, uses native
-   * `AnimatedValue` driven by `VenireMotion.fastSpatial` spring.
+   * `AnimatedValue` driven by `expressive_motion.tsx` critically-damped spring.
    */
   readonly animatedIndexOverride?: () => number;
+  /** Optional explicit motion tier override (defaults to `VenireMotionScope`). */
+  readonly motionTier?: () => VenireMotionTier;
+  /** Optional explicit `reducedMotion` override for accessibility degradation. */
+  readonly reducedMotion?: () => boolean;
 }
 
 function resolveSegmentRadii(
@@ -73,6 +140,13 @@ function resolveSegmentRadii(
 export function VenireSegmentedBar<T extends string = string>(
   props: VenireSegmentedBarProps<T>,
 ) {
+  const motion = useVenireMotion();
+  const effectiveTier = (): VenireMotionTier =>
+    props.motionTier ? props.motionTier() : motion().tier;
+  const isReduced = (): boolean =>
+    motion().systemReducedMotion || Boolean(props.reducedMotion?.());
+  const tabSpec = () => resolveTopBarNavMotionSpec("tab", effectiveTier(), isReduced());
+
   const height = props.height ?? 38;
   const spacing = props.spacing ?? 2;
   const outerCorner = height / 2;
@@ -93,12 +167,22 @@ export function VenireSegmentedBar<T extends string = string>(
   effect(() => {
     const target = selectedIdx();
     if (props.animatedIndexOverride) return;
+    const spec = tabSpec();
+    if (spec.isInstant || !spec.enableSpatialTransform) {
+      slideAnim.set(target);
+      return;
+    }
     slideAnim.spring(target, {
-      stiffness: 620.0,
-      damping: 49.85,
-      mass: 1.0,
+      stiffness: spec.spring.stiffness,
+      damping: spec.spring.damping,
+      mass: spec.spring.mass,
     });
   });
+
+  const handleSelect = (value: T) => {
+    configureVenireLayoutSpring("navTab", effectiveTier(), isReduced());
+    props.onChanged(value);
+  };
 
   const totalWidth = () =>
     props.options.length * itemWidth() +
@@ -123,9 +207,11 @@ export function VenireSegmentedBar<T extends string = string>(
           const count = props.options.length;
           const segW = itemWidth();
           const curIdx = selectedIdx();
-          const animIdx = props.animatedIndexOverride
-            ? props.animatedIndexOverride()
-            : curIdx;
+          const animIdx = resolveSegmentedIndicatorIndex(
+            props.animatedIndexOverride ? props.animatedIndexOverride() : curIdx,
+            curIdx,
+            tabSpec(),
+          );
 
           // 1. Resting connected button segments (M3E outer=pill, inner=8px)
           for (let i = 0; i < count; i++) {
@@ -210,14 +296,14 @@ export function VenireSegmentedBar<T extends string = string>(
             <View
               role="button"
               accessibilityLabel={opt.label}
-              onPress={() => props.onChanged(opt.value)}
+              onPress={() => handleSelect(opt.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
-                  props.onChanged(opt.value);
+                  handleSelect(opt.value);
                 } else if (e.key === "ArrowLeft" && idx > 0) {
-                  props.onChanged(props.options[idx - 1].value);
+                  handleSelect(props.options[idx - 1].value);
                 } else if (e.key === "ArrowRight" && idx < props.options.length - 1) {
-                  props.onChanged(props.options[idx + 1].value);
+                  handleSelect(props.options[idx + 1].value);
                 }
               }}
               class="flex-row items-center justify-center overflow-hidden"
@@ -375,10 +461,16 @@ export function VenireFullscreenWorkspaceSegments(
  */
 export function sampleSegmentedMotionProgress(
   tMs: number,
-  durationMs = 260,
+  durationMs = 240,
   stiffness = 380.0,
   damping = 39.0,
+  spec?: VenireMotionSpec,
 ): number {
-  const norm = Math.max(0, Math.min(1, tMs / durationMs));
-  return evaluateVenireSpringCurve(norm, stiffness, damping, 1.0, 0.55);
+  if (spec?.isInstant) return tMs > 0 ? 1 : 0;
+  const norm = Math.max(
+    0,
+    Math.min(1, tMs / (spec ? Math.max(1, spec.durationMs) : durationMs)),
+  );
+  const spring = spec ? spec.spring : { mass: 1.0, stiffness, damping };
+  return evaluateUnifiedSpringCurve(spring, norm, 0.55);
 }

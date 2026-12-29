@@ -2,12 +2,23 @@
  * Atomic 1:1 composition of `VenireSidebar` (`venire_sidebar_panes.dart`).
  * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  * Colors resolve through `resolveSidebarPalette` (`nsh-m3@0.3.3` + `venire_theme.ts`).
+ * Motion aligns with `expressive_motion.tsx` / `nsh-m3@0.3.3` `MotionToken`
+ * (critically-damped zero-overshoot springs) with strict `reducedMotion` degradation.
  */
 
 import { Scroll, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import {
+  configureVenireLayoutSpring,
+  resolveM3MotionToken,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  type VenireMotionRole,
+  type VenireMotionSpec,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { VenireGlyphName } from "../icons/VenireGlyph";
 import { resolveSidebarPalette } from "./sidebar_theme";
@@ -23,6 +34,78 @@ import {
   type VenireSidebarWorkspaceSpec,
 } from "./VenireSidebarWorkspaceHeader";
 import { VenireSidebarWorkspaceQuickStrip } from "./VenireSidebarWorkspaceQuickStrip";
+
+export type SidebarMotionTarget = "rail" | "navItem" | "workspace";
+
+/** Maps sidebar interaction targets to canonical Venire semantic motion roles. */
+export function resolveSidebarMotionRole(
+  target: SidebarMotionTarget,
+): VenireMotionRole {
+  return target === "navItem" ? "navTab" : "navWorkspace";
+}
+
+/** Resolves the paired `nsh-m3@0.3.3` `MotionToken` for a sidebar target. */
+export function resolveSidebarM3MotionToken(target: SidebarMotionTarget) {
+  return resolveM3MotionToken(resolveSidebarMotionRole(target));
+}
+
+/**
+ * Resolves the unified critically-damped `VenireMotionSpec` for sidebar rail,
+ * nav item, and workspace transitions with strict `reducedMotion` degradation.
+ */
+export function resolveSidebarMotionSpec(
+  target: SidebarMotionTarget,
+  tier: VenireMotionTier,
+  systemReducedMotion = false,
+  explicitReducedMotion = false,
+): VenireMotionSpec {
+  return resolveVenireMotionSpec(
+    resolveSidebarMotionRole(target),
+    tier,
+    systemReducedMotion || explicitReducedMotion,
+  );
+}
+
+/**
+ * Clamps or snaps the sidebar rail expansion progress. Under `reducedMotion`
+ * or `tier === "off"`, snaps strictly to `expanded ? 1 : 0`.
+ */
+export function resolveSidebarRailProgress(
+  rawProgress: number,
+  expanded: boolean,
+  spec: VenireMotionSpec,
+): number {
+  if (spec.isInstant || !spec.enableSpatialTransform) {
+    return expanded ? 1 : 0;
+  }
+  return Math.max(0, Math.min(1, rawProgress));
+}
+
+/** Computes sidebar rail width from normalized progress and motion spec. */
+export function computeSidebarRailWidth(
+  rawProgress: number,
+  expanded: boolean,
+  spec: VenireMotionSpec,
+  collapsedWidth = 64,
+  expandedWidth = 220,
+): number {
+  const p = resolveSidebarRailProgress(rawProgress, expanded, spec);
+  return Math.round(collapsedWidth + (expandedWidth - collapsedWidth) * p);
+}
+
+/** Resolves CSS-style transition tokens for the sidebar rail container. */
+export function resolveSidebarTransitionStyle(spec: VenireMotionSpec): {
+  readonly transitionProperty?: string;
+  readonly transitionDuration?: string;
+  readonly transitionTimingFunction?: string;
+} {
+  if (spec.isInstant) return {};
+  return {
+    transitionProperty: spec.enableSpatialTransform ? "width, opacity" : "opacity",
+    transitionDuration: `${spec.durationMs}ms`,
+    transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
+  };
+}
 
 export interface VenireSidebarDestinationSpec {
   readonly id: string;
@@ -50,15 +133,42 @@ export function VenireSidebar(props: {
   backgroundShapes?: () => boolean;
   overlapShapes?: () => boolean;
   layeredIcon?: () => boolean;
+  motionTier?: () => VenireMotionTier;
+  reducedMotion?: () => boolean;
 }) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
+  const effectiveTier = (): VenireMotionTier =>
+    props.motionTier ? props.motionTier() : motion().tier;
+  const isReduced = (): boolean =>
+    motion().systemReducedMotion || Boolean(props.reducedMotion?.());
+  const railSpec = () => resolveSidebarMotionSpec("rail", effectiveTier(), isReduced());
+
   const mode = () =>
     props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const isCalm = () => mode() === "calm_m3e";
   const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
+  const rawProgress = () =>
+    props.progress ? props.progress() : props.expanded() ? 1 : 0;
   const effectiveProgress = () =>
-    Math.max(0, Math.min(1, props.progress ? props.progress() : props.expanded() ? 1 : 0));
-  const paneWidth = () => Math.round(64 + (220 - 64) * effectiveProgress());
+    resolveSidebarRailProgress(rawProgress(), props.expanded(), railSpec());
+  const paneWidth = () =>
+    computeSidebarRailWidth(rawProgress(), props.expanded(), railSpec());
+
+  const handleSelectNav = (id: string) => {
+    configureVenireLayoutSpring("navTab", effectiveTier(), isReduced());
+    props.onSelect(id);
+  };
+
+  const handleSelectWorkspace = (id: string) => {
+    configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
+    props.onSelectWorkspace(id);
+  };
+
+  const handleToggleExpand = () => {
+    configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
+    props.onToggleExpand();
+  };
 
   const activeWs = () =>
     props.workspaces.find((w) => w.id === props.activeWorkspaceId()) ??
@@ -89,6 +199,7 @@ export function VenireSidebar(props: {
         width: paneWidth(),
         backgroundColor: palette().paneBg,
         borderColor: palette().paneBorder,
+        ...resolveSidebarTransitionStyle(railSpec()),
       }}
     >
       {/* Top vertical inset: 4px (_kSidebarVerticalInset) */}
@@ -135,7 +246,7 @@ export function VenireSidebar(props: {
                     };
                   }}
                   layeredIcon={() => props.layeredIcon?.() ?? false}
-                  onPress={() => props.onSelect(item.id)}
+                  onPress={() => handleSelectNav(item.id)}
                 />
               ))}
             </View>
@@ -150,7 +261,7 @@ export function VenireSidebar(props: {
         progress={effectiveProgress}
         isDark={props.isDark}
         themeMode={mode}
-        onSelect={props.onSelectWorkspace}
+        onSelect={handleSelectWorkspace}
         onManage={props.onManageWorkspaces}
       />
 
@@ -184,7 +295,7 @@ export function VenireSidebar(props: {
           isDark={props.isDark}
           themeMode={mode}
           verticalPadding={false}
-          onPress={props.onToggleExpand}
+          onPress={handleToggleExpand}
         />
       </View>
 

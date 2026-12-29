@@ -11,6 +11,8 @@ import type { JSX } from "nsh";
 import { Button, Card } from "nsh-m3";
 import {
   configureVenireLayoutSpring,
+  evaluateVenireSpringCurve,
+  resolveM3MotionToken,
   resolveVenireMotionSpec,
   useVenireMotion,
   type VenireMotionRole,
@@ -51,6 +53,11 @@ export function resolveDetailSidebarMotionRole(
   }
 }
 
+/** Returns the paired `nsh-m3@0.3.3` `MotionToken` for a detail sidebar mode. */
+export function resolveDetailSidebarM3Token(mode: PtiloDetailSidebarMode) {
+  return resolveM3MotionToken(resolveDetailSidebarMotionRole(mode));
+}
+
 /**
  * Resolves the unified critically-damped `VenireMotionSpec` for a detail sidebar mode.
  * Under `reducedMotion` (explicit or system) or `tier === "off"`, returns an instant
@@ -67,6 +74,44 @@ export function resolveDetailSidebarMotionSpec(
 }
 
 /**
+ * Evaluates normalized spring progress for detail sidebar 4-mode transitions.
+ * Strictly snaps to `0 | 1` when `spec.isInstant` or `reducedMotion` is active.
+ */
+export function resolveDetailSidebarProgress(
+  rawProgress: number,
+  targetExpanded: boolean,
+  spec: VenireMotionSpec,
+): number {
+  if (spec.isInstant) {
+    return targetExpanded ? 1 : 0;
+  }
+  const clamped = Math.max(0, Math.min(1, rawProgress));
+  if (!spec.enableSpatialTransform) {
+    return clamped;
+  }
+  const seconds = Math.max(0.16, spec.durationMs / 1000);
+  return evaluateVenireSpringCurve(spec.spring, clamped, seconds);
+}
+
+/** Resolves CSS-style transition tokens for docked slots and floating panels. */
+export function resolveDetailSidebarTransitionStyle(
+  spec: VenireMotionSpec,
+): {
+  readonly transitionProperty?: string;
+  readonly transitionDuration?: string;
+  readonly transitionTimingFunction?: string;
+} {
+  if (spec.isInstant) return {};
+  return {
+    transitionProperty: spec.enableSpatialTransform
+      ? "opacity, transform, width, left, top"
+      : "opacity",
+    transitionDuration: `${spec.durationMs}ms`,
+    transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
+  };
+}
+
+/**
  * Computes optional subtle panel transform for floating overlays when spatial motion is allowed.
  * Strictly returns `undefined` under `reducedMotion` / `reduced` / `off` tiers.
  */
@@ -79,6 +124,44 @@ export function computeDetailSidebarPanelTransform(
     return `scale(${spec.enterScale})`;
   }
   return undefined;
+}
+
+/**
+ * Computes animated panel style (opacity + transform + transition) for a detail sidebar mode.
+ * Under `reducedMotion`, returns snapped opacity with zero transform and no transition.
+ */
+export function resolveDetailSidebarPanelStyle(
+  mode: PtiloDetailSidebarMode,
+  rawProgress: number,
+  targetExpanded: boolean,
+  spec: VenireMotionSpec,
+): {
+  readonly opacity: number;
+  readonly transform?: string;
+  readonly transitionProperty?: string;
+  readonly transitionDuration?: string;
+  readonly transitionTimingFunction?: string;
+} {
+  const eased = resolveDetailSidebarProgress(rawProgress, targetExpanded, spec);
+  const transition = resolveDetailSidebarTransitionStyle(spec);
+  if (spec.isInstant || !spec.enableSpatialTransform) {
+    return { opacity: eased, ...transition };
+  }
+  if (mode === "floatingCenter") {
+    const scale = spec.enterScale + (1 - spec.enterScale) * eased;
+    return {
+      opacity: eased,
+      transform: `scale(${Number(scale.toFixed(4))})`,
+      ...transition,
+    };
+  }
+  const dir = mode === "dockedLeft" ? -1 : 1;
+  const tx = spec.slideDistance * (1 - eased) * dir;
+  return {
+    opacity: eased,
+    transform: `translateX(${Number(tx.toFixed(2))}px)`,
+    ...transition,
+  };
 }
 
 export interface PtiloSidebarModeSwitcherProps {
@@ -613,6 +696,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
           borderLeftWidth: side === "right" ? 1 : 0,
           borderRightWidth: side === "left" ? 1 : 0,
           borderColor: detailHexAlpha(c().outlineVariant, 0.28),
+          ...resolveDetailSidebarTransitionStyle(activeMotionSpec()),
         }}
       >
         <View class="flex-1 flex-col" style={{ minWidth: 0, height: "100%" }}>
@@ -757,6 +841,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
               borderColor: detailHexAlpha(c().outlineVariant, 0.28),
               overflow: "hidden",
               flexDirection: "column",
+              ...resolveDetailSidebarTransitionStyle(activeMotionSpec()),
               ...(computeDetailSidebarPanelTransform(
                 policy().effectiveMode,
                 activeMotionSpec(),

@@ -46,6 +46,11 @@ import {
   SEARCH,
   SETTINGS,
 } from "nsh-m3/icons/rounded";
+import {
+  configureVenireLayoutSpring,
+  useVenireMotion,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   resolveChromePalette,
@@ -58,6 +63,7 @@ import { VenireEnergyOverlapBadge } from "./VenireEnergyOverlapBadge";
 import {
   VenireFullscreenWorkspaceSegments,
   VenireSegmentedBar,
+  resolveTopBarNavMotionRole,
   type FullscreenWorkspaceSegmentItem,
   type VenireSegmentedDisplayMode,
   type VenireSegmentOption,
@@ -126,6 +132,10 @@ export interface PtiloTopBarProps<T extends string = string> {
   /** Deterministic animation overrides for keyframe filmstrip capture. */
   readonly animatedTabIndexOverride?: () => number;
   readonly workspaceMorphAmounts?: () => Readonly<Record<string, number>>;
+  /** Optional explicit motion tier override (defaults to `VenireMotionScope`). */
+  readonly motionTier?: () => VenireMotionTier;
+  /** Optional explicit `reducedMotion` override for accessibility degradation. */
+  readonly reducedMotion?: () => boolean;
 }
 
 interface ResolvedActionEntry {
@@ -445,6 +455,31 @@ function PtiloBubbleSlotPill(props: {
 export function PtiloTopBar<T extends string = string>(
   props: PtiloTopBarProps<T>,
 ) {
+  const motion = useVenireMotion();
+  const effectiveTier = (): VenireMotionTier =>
+    props.motionTier ? props.motionTier() : motion().tier;
+  const isReduced = (): boolean =>
+    motion().systemReducedMotion || Boolean(props.reducedMotion?.());
+  const triggerNavMotion = (target: "tab" | "workspace" | "overflow" | "layout") => {
+    configureVenireLayoutSpring(
+      resolveTopBarNavMotionRole(target),
+      effectiveTier(),
+      isReduced(),
+    );
+  };
+  const handleSelectTab = (value: T) => {
+    triggerNavMotion("tab");
+    props.onSelectTab(value);
+  };
+  const handleSelectWorkspaceSegment = (id: string) => {
+    triggerNavMotion("workspace");
+    props.onSelectWorkspaceSegment?.(id);
+  };
+  const handleToggleOverflow = () => {
+    triggerNavMotion("overflow");
+    props.onToggleOverflow?.();
+  };
+
   const mode = () =>
     props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const palette = () => resolveChromePalette(props.isDark(), mode());
@@ -500,7 +535,7 @@ export function PtiloTopBar<T extends string = string>(
           <VenireFullscreenWorkspaceSegments
             items={props.workspaceSegments}
             activeId={props.activeWorkspaceSegmentId}
-            onSelect={props.onSelectWorkspaceSegment}
+            onSelect={handleSelectWorkspaceSegment}
             onManage={props.onManageWorkspaceSegments}
             morphAmounts={props.workspaceMorphAmounts}
           />
@@ -534,13 +569,15 @@ export function PtiloTopBar<T extends string = string>(
             <VenireSegmentedBar
               options={props.tabs}
               selected={props.selectedTab}
-              onChanged={props.onSelectTab}
+              onChanged={handleSelectTab}
               isDark={props.isDark}
               themeMode={mode}
               mode={activeTabMode}
               height={tabHeight()}
               spacing={2}
               animatedIndexOverride={props.animatedTabIndexOverride}
+              motionTier={effectiveTier}
+              reducedMotion={isReduced}
             />
           </View>
 
@@ -563,7 +600,7 @@ export function PtiloTopBar<T extends string = string>(
               entries={resolved().visible}
               overflowEntries={resolved().overflow}
               overflowOpen={overflowOpen}
-              onToggleOverflow={props.onToggleOverflow}
+              onToggleOverflow={handleToggleOverflow}
               onOverflowDismiss={props.onOverflowDismiss}
               isDark={props.isDark}
               themeMode={mode}
@@ -620,7 +657,7 @@ export function PtiloTopBar<T extends string = string>(
                 entries={resolved().visible}
                 overflowEntries={resolved().overflow}
                 overflowOpen={overflowOpen}
-                onToggleOverflow={props.onToggleOverflow}
+                onToggleOverflow={handleToggleOverflow}
                 onOverflowDismiss={props.onOverflowDismiss}
                 isDark={props.isDark}
                 themeMode={mode}
@@ -635,13 +672,15 @@ export function PtiloTopBar<T extends string = string>(
             <VenireSegmentedBar
               options={props.tabs}
               selected={props.selectedTab}
-              onChanged={props.onSelectTab}
+              onChanged={handleSelectTab}
               isDark={props.isDark}
               themeMode={mode}
               mode={activeTabMode}
               height={tabHeight()}
               spacing={2}
               animatedIndexOverride={props.animatedTabIndexOverride}
+              motionTier={effectiveTier}
+              reducedMotion={isReduced}
             />
           </View>
         </View>
