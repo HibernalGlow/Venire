@@ -1,0 +1,4 @@
+{
+  "extends": "../../workbench/.nsh/tsconfig.json",
+  "include": ["src/rossi/RossiNativeReader.tsx", "src/rossi/RossiReaderView.tsx"]
+}
