@@ -1,4 +1,5 @@
 import { Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 
@@ -7,24 +8,26 @@ export interface PtiloExpressiveSlimRailProps {
   workspaceIcon: () => string;
   selectedId: () => string;
   onSelect: (id: string) => void;
-  isDark: () => boolean;
+  isDark?: () => boolean;
   onToggleTheme: () => void;
   onOpenWorkspaceSwitcher: () => void;
 }
 
 /**
- * Slim Expressive olive-green desktop rail driven dynamically by `~/.freya/`
- * navigation destinations (`sharedStore.resolveDesktopDestinations()`).
+ * Slim Expressive desktop rail driven dynamically by `~/.freya/`
+ * navigation destinations (`sharedStore.resolveDesktopDestinations()`)
+ * and `useVenireExpressiveTheme()` semantic colors.
  */
 export function PtiloExpressiveSlimRail(props: PtiloExpressiveSlimRailProps) {
-  const dark = () => props.isDark();
-  const railBg = () => (dark() ? "#10130E" : "#EEF2E9");
-  const railBorder = () => (dark() ? "#1F251C" : "#D6DFCF");
-  const pillBg = () => (dark() ? "#1F261B" : "#DFE8D7");
-  const activeBg = () => (dark() ? "#2E3D21" : "#CBE3B2");
-  const accent = () => (dark() ? "#A7D37C" : "#2E5B12");
-  const iconIdle = () => (dark() ? "#9DA696" : "#4E5947");
-  const iconActive = () => (dark() ? "#E8F5DA" : "#1B3B08");
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
+  const railBg = () => c().surfaceContainerLow;
+  const railBorder = () => c().outlineVariant;
+  const pillBg = () => c().surfaceContainer;
+  const activeBg = () => c().primaryContainer;
+  const accent = () => c().primary;
+  const iconIdle = () => c().onSurfaceVariant;
+  const iconActive = () => c().onPrimaryContainer;
 
   return (
     <View

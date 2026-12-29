@@ -7,9 +7,11 @@
  * - `PtiloDownloadNomediaEntryTileAdapter` (`_buildNomediaItem`, locked & toggleable `.nomedia` states)
  *
  * Strictly pure UI + callback forwarding: never executes real filesystem mutations or deletions.
+ * Colors are resolved dynamically from `useVenireExpressiveTheme()`.
  */
 
 import { Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
 
 export type FreyaDownloadRootKind = "appDefault" | "androidSafTree" | "customDirectory";
@@ -50,32 +52,19 @@ export interface PtiloDownloadSelectableOptionTileProps {
   readonly title: string;
   readonly subtitle: string;
   readonly disabled?: () => boolean;
-  readonly isDark: () => boolean;
+  readonly isDark?: () => boolean;
   readonly onTap?: () => void;
 }
 
 export function PtiloDownloadSelectableOptionTileAdapter(
   props: PtiloDownloadSelectableOptionTileProps,
 ) {
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const isDisabled = () => (props.disabled ? props.disabled() : false);
-  const bg = () => {
-    if (props.selected()) {
-      return props.isDark() ? "#2E3D21" : "#D6E8C4";
-    }
-    return props.isDark() ? "#1E231B" : "#EAEEE5";
-  };
-  const fg = () => {
-    if (props.selected()) {
-      return props.isDark() ? "#C6E5A6" : "#25490F";
-    }
-    return props.isDark() ? "#EFF3EB" : "#161B13";
-  };
-  const subFg = () => {
-    if (props.selected()) {
-      return props.isDark() ? "#B0CE92" : "#385A21";
-    }
-    return props.isDark() ? "#9DA696" : "#566050";
-  };
+  const bg = () => (props.selected() ? c().primaryContainer : c().surfaceContainer);
+  const fg = () => (props.selected() ? c().onPrimaryContainer : c().onSurface);
+  const subFg = () => (props.selected() ? c().onPrimaryContainer : c().onSurfaceVariant);
 
   return (
     <View
@@ -99,7 +88,10 @@ export function PtiloDownloadSelectableOptionTileAdapter(
         <Text class="text-[13.5px] leading-[18px] font-extrabold" style={{ color: fg() }}>
           {props.title}
         </Text>
-        <Text class="text-[12px] leading-[16px]" style={{ color: subFg() }}>
+        <Text
+          class="text-[12px] leading-[16px]"
+          style={{ color: subFg(), opacity: props.selected() ? 0.82 : 1 }}
+        >
           {props.subtitle}
         </Text>
       </View>
@@ -107,15 +99,7 @@ export function PtiloDownloadSelectableOptionTileAdapter(
         <DownloadGlyph
           name={() => (props.selected() ? "done" : "storage")}
           size={18}
-          color={() =>
-            props.selected()
-              ? props.isDark()
-                ? "#A7D37C"
-                : "#3E6B1E"
-              : props.isDark()
-                ? "#788173"
-                : "#737D6D"
-          }
+          color={() => (props.selected() ? c().primary : c().outline)}
         />
       </View>
     </View>
@@ -126,32 +110,29 @@ export interface PtiloDownloadRootEntryTileProps {
   readonly root: () => FreyaDownloadRootEntry;
   readonly narrow?: () => boolean;
   readonly mutating?: () => boolean;
-  readonly isDark: () => boolean;
+  readonly isDark?: () => boolean;
   readonly onActivateRoot?: (root: FreyaDownloadRootEntry) => void;
   readonly onVerifySafHealth?: (root: FreyaDownloadRootEntry) => void;
 }
 
 export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryTileProps) {
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
+  const dark = () => (props.isDark ? props.isDark() : theme().isDark);
   const isMutating = () => (props.mutating ? props.mutating() : false);
   const isNarrow = () => (props.narrow ? props.narrow() : false);
 
-  const cardBg = () => {
-    const r = props.root();
-    if (r.isActive) {
-      return props.isDark() ? "#25341A" : "#E1F0D2";
-    }
-    return props.isDark() ? "#1E231B" : "#EAEEE5";
-  };
-  const textPrimary = () => (props.isDark() ? "#EFF3EB" : "#161B13");
-  const textMuted = () => (props.isDark() ? "#9DA696" : "#566050");
+  const cardBg = () => (props.root().isActive ? c().primaryContainer : c().surfaceContainer);
+  const textPrimary = () => c().onSurface;
+  const textMuted = () => c().onSurfaceVariant;
   const chipBg = (emphasized: boolean, danger = false) => {
-    if (danger) return props.isDark() ? "#5A1A1A" : "#FADBD8";
-    if (emphasized) return props.isDark() ? "#2E3D21" : "#D6E8C4";
-    return props.isDark() ? "#282F24" : "#DCE3D5";
+    if (danger) return dark() ? "#5A1A1A" : "#FADBD8";
+    if (emphasized) return c().primaryContainer;
+    return c().surfaceContainerHigh;
   };
   const chipFg = (emphasized: boolean, danger = false) => {
-    if (danger) return props.isDark() ? "#FFB4AB" : "#93000A";
-    if (emphasized) return props.isDark() ? "#C6E5A6" : "#25490F";
+    if (danger) return dark() ? "#FFB4AB" : "#93000A";
+    if (emphasized) return c().onPrimaryContainer;
     return textMuted();
   };
 
@@ -213,7 +194,7 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
             class="h-[30px] px-[10px] rounded-full flex-row items-center gap-[5px]"
             style={{
               borderWidth: 1,
-              borderColor: props.isDark() ? "#3B4634" : "#B8C7AD",
+              borderColor: c().outlineVariant,
               opacity: isMutating() ? 0.5 : 1,
             }}
           >
@@ -235,13 +216,13 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
             }}
             class="h-[30px] px-[12px] rounded-full items-center justify-center"
             style={{
-              backgroundColor: props.isDark() ? "#2E3D21" : "#D6E8C4",
+              backgroundColor: c().primaryContainer,
               opacity: isMutating() ? 0.5 : 1,
             }}
           >
             <Text
               class="text-[12px] leading-[15px] font-bold"
-              style={{ color: props.isDark() ? "#C6E5A6" : "#25490F" }}
+              style={{ color: c().onPrimaryContainer }}
             >
               设为当前
             </Text>
@@ -286,17 +267,19 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
 export interface PtiloDownloadNomediaEntryTileProps {
   readonly entry: () => FreyaNomediaEntry;
   readonly mutating?: () => boolean;
-  readonly isDark: () => boolean;
+  readonly isDark?: () => boolean;
   readonly onToggleNomedia?: (entry: FreyaNomediaEntry) => void;
 }
 
 export function PtiloDownloadNomediaEntryTileAdapter(
   props: PtiloDownloadNomediaEntryTileProps,
 ) {
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const isMutating = () => (props.mutating ? props.mutating() : false);
-  const bg = () => (props.isDark() ? "#1E231B" : "#EAEEE5");
-  const textPrimary = () => (props.isDark() ? "#EFF3EB" : "#161B13");
-  const textMuted = () => (props.isDark() ? "#9DA696" : "#566050");
+  const bg = () => c().surfaceContainer;
+  const textPrimary = () => c().onSurface;
+  const textMuted = () => c().onSurfaceVariant;
 
   return (
     <View
@@ -314,13 +297,7 @@ export function PtiloDownloadNomediaEntryTileAdapter(
                 : "image"
           }
           size={18}
-          color={() =>
-            props.entry().locked
-              ? textMuted()
-              : props.isDark()
-                ? "#A7D37C"
-                : "#3E6B1E"
-          }
+          color={() => (props.entry().locked ? textMuted() : c().primary)}
         />
         <View class="flex-1 flex-col gap-[2px]">
           <Text class="text-[13px] leading-[17px] font-bold" style={{ color: textPrimary() }}>
@@ -344,16 +321,10 @@ export function PtiloDownloadNomediaEntryTileAdapter(
         class="h-[28px] px-[11px] rounded-full items-center justify-center"
         style={{
           backgroundColor: props.entry().locked
-            ? props.isDark()
-              ? "#2A3026"
-              : "#D7DFD1"
+            ? c().surfaceContainerHighest
             : props.entry().hasNomedia
-              ? props.isDark()
-                ? "#2E3D21"
-                : "#D6E8C4"
-              : props.isDark()
-                ? "#282F24"
-                : "#DCE3D5",
+              ? c().primaryContainer
+              : c().surfaceContainerHigh,
           opacity: props.entry().locked || isMutating() ? 0.55 : 1,
         }}
       >
@@ -363,9 +334,7 @@ export function PtiloDownloadNomediaEntryTileAdapter(
             color: props.entry().locked
               ? textMuted()
               : props.entry().hasNomedia
-                ? props.isDark()
-                  ? "#C6E5A6"
-                  : "#25490F"
+                ? c().onPrimaryContainer
                 : textPrimary(),
           }}
         >
