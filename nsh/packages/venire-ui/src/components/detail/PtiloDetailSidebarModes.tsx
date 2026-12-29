@@ -253,6 +253,14 @@ export interface PtiloSidebarResizeHandleProps {
   readonly reducedMotion?: boolean;
 }
 
+/** Computes the signed sidebar width delta from a horizontal pointer displacement. */
+export function computeSidebarResizeSignedDelta(
+  mode: "dockedLeft" | "dockedRight",
+  dx: number,
+): number {
+  return mode === "dockedRight" ? -dx : dx;
+}
+
 /**
  * 1:1 port of `PtiloSidebarResizeHandle` in `ptilo_detail_presentation.dart`.
  * 14dp hit target with 4×52 pill grip; tap collapses, horizontal drag resizes.
@@ -262,20 +270,61 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
   const motion = useVenireMotion();
   const c = () => theme().colors;
   const dragging = signal(false);
+  let tracking = false;
+  let startPageX = 0;
+  let lastPageX = 0;
+  let didDrag = false;
 
-  const handleRelease = () => {
+  const beginTracking = (pageX: number) => {
+    tracking = true;
+    startPageX = pageX;
+    lastPageX = pageX;
+    didDrag = false;
+  };
+
+  const moveTracking = (pageX: number) => {
+    if (!tracking || !Number.isFinite(pageX)) return;
+    if (!dragging()) {
+      if (Math.abs(pageX - startPageX) < DETAIL_RESIZE_DRAG_THRESHOLD) return;
+      dragging.set(true);
+      didDrag = true;
+      const dx = pageX - startPageX;
+      lastPageX = pageX;
+      if (dx !== 0) {
+        props.onResizeDelta(computeSidebarResizeSignedDelta(props.mode, dx));
+      }
+      return;
+    }
+    const dx = pageX - lastPageX;
+    if (dx === 0) return;
+    lastPageX = pageX;
+    props.onResizeDelta(computeSidebarResizeSignedDelta(props.mode, dx));
+  };
+
+  const finishTracking = () => {
     const wasDragging = dragging();
+    tracking = false;
     dragging.set(false);
     if (wasDragging) {
       props.onResizeEnd?.();
-    } else {
-      configureVenireLayoutSpring(
-        resolveDetailSidebarMotionRole(props.mode),
-        props.motionTier ?? motion().tier,
-        motion().systemReducedMotion || Boolean(props.reducedMotion),
-      );
-      props.onCollapse();
     }
+  };
+
+  const handlePress = () => {
+    if (didDrag) {
+      didDrag = false;
+      return;
+    }
+    if (dragging()) {
+      finishTracking();
+      return;
+    }
+    configureVenireLayoutSpring(
+      resolveDetailSidebarMotionRole(props.mode),
+      props.motionTier ?? motion().tier,
+      motion().systemReducedMotion || Boolean(props.reducedMotion),
+    );
+    props.onCollapse();
   };
 
   return (
@@ -283,12 +332,40 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
       role="button"
       testID="ptilo_sidebar_resize_handle"
       accessibilityLabel="拖拽调整侧栏宽度，轻点收起"
-      onPress={handleRelease}
+      onPress={handlePress}
+      onTouchStart={(e) => {
+        e.stopPropagation();
+        beginTracking(e.pageX);
+      }}
+      onTouchMove={(e) => {
+        e.stopPropagation();
+        moveTracking(e.pageX);
+      }}
+      onTouchEnd={(e) => {
+        e.stopPropagation();
+        finishTracking();
+      }}
+      onTouchCancel={(e) => {
+        e.stopPropagation();
+        finishTracking();
+      }}
+      onMouseMove={(e) => {
+        if (!tracking) return;
+        moveTracking(e.pageX);
+      }}
+      onMouseUp={() => {
+        if (!tracking) return;
+        finishTracking();
+      }}
+      onMouseLeave={() => {
+        if (dragging()) finishTracking();
+      }}
       style={{
         width: 14,
         height: "100%",
         alignItems: "center",
         justifyContent: "center",
+        cursor: "col-resize",
       }}
     >
       <View

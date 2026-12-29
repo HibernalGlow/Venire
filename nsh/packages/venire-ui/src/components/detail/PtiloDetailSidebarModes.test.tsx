@@ -23,6 +23,7 @@ import {
   clampSidebarWidth,
   computeDetailSidebarPanelTransform,
   computeSidebarLayoutMetrics,
+  computeSidebarResizeSignedDelta,
   getSidebarModeMeta,
   isDockedSidebarMode,
   isFloatingSidebarMode,
@@ -283,4 +284,20 @@ test("component exports remain valid without numberOfLines or inline svg", () =>
     expect(src).not.toContain("numberOfLines");
     expect(src).not.toContain("<svg");
   }
+});
+
+test("computeSidebarResizeSignedDelta flips sign for dockedRight vs dockedLeft", () => {
+  expect(computeSidebarResizeSignedDelta("dockedLeft", 24)).toBe(24);
+  expect(computeSidebarResizeSignedDelta("dockedLeft", -18)).toBe(-18);
+  expect(computeSidebarResizeSignedDelta("dockedRight", 24)).toBe(-24);
+  expect(computeSidebarResizeSignedDelta("dockedRight", -18)).toBe(18);
+  // Composes cleanly with applySidebarResizeDelta
+  expect(
+    applySidebarResizeDelta(
+      420,
+      -computeSidebarResizeSignedDelta("dockedRight", -40),
+      "dockedRight",
+      1280,
+    ),
+  ).toBe(460);
 });

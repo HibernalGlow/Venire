@@ -121,6 +121,7 @@ export interface PtiloImageDetailPageProps {
   readonly onCustomizerChange?: (next: PtiloDetailCustomizerConfig) => void;
   readonly contextId?: PtiloDetailContextId;
   readonly wideLayout?: boolean;
+  readonly showMobileControlDial?: boolean;
   readonly onSelectPage: (index: number) => void;
   readonly onToggleBookmark: () => void;
   readonly onToggleFollow: () => void;
@@ -624,7 +625,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           </View>
         </View>
       </Scroll>
-      {!props.wideLayout ? (
+      {!props.wideLayout && props.showMobileControlDial !== false ? (
         <View
           class="absolute left-[12px] bottom-[16px]"
           accessibilityLabel={props.dialAccessibilityLabel ?? tr("detail.quick_dial_a11y")}
