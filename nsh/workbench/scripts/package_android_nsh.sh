@@ -23,7 +23,15 @@ CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}"
 ANDROID_ABI="${ANDROID_ABI:-arm64-v8a}"
 RUST_TARGET="${RUST_TARGET:-aarch64-linux-android}"
 ANDROID_API="${ANDROID_API:-24}"
-KEYSTORE_PATH="${KEYSTORE_PATH:-$REPO_ROOT/vendor/ptilo/flutter/android/app/Breeze-key.keystore}"
+if [[ -z "${KEYSTORE_PATH:-}" ]]; then
+  if [[ -f "$REPO_ROOT/vendor/ptilo/flutter/android/app/Breeze-key.keystore" ]]; then
+    KEYSTORE_PATH="$REPO_ROOT/vendor/ptilo/flutter/android/app/Breeze-key.keystore"
+  elif [[ -f "$REPO_ROOT/vendor/rossi/android/Breeze-key.keystore" ]]; then
+    KEYSTORE_PATH="$REPO_ROOT/vendor/rossi/android/Breeze-key.keystore"
+  else
+    KEYSTORE_PATH="$REPO_ROOT/vendor/ptilo/flutter/android/app/Breeze-key.keystore"
+  fi
+fi
 KEY_ALIAS="${ANDROID_KEY_ALIAS:-}"
 
 export CARGO_TARGET_DIR
