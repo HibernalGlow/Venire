@@ -185,7 +185,8 @@ export function clampRossiZoom(
 export function normalizeRossiRotationDeg(deg: number): number {
   if (!Number.isFinite(deg)) return 0;
   const mod = Math.round(deg) % 360;
-  return mod < 0 ? mod + 360 : mod;
+  const normalized = mod < 0 ? mod + 360 : mod;
+  return normalized === 0 ? 0 : normalized;
 }
 
 /**

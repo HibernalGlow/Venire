@@ -323,12 +323,28 @@ test("openReaderSession isolates singleton ownership and prevents stale dispose 
   // Outgoing route cleanup must never close or drive the replacement session.
   s1.run((r) => r.next());
   s1.dispose();
-  expect(calls).toEqual(["open:local", "open:local"]);
+  expect(calls).toEqual([
+    "open:local",
+    "fit:original",
+    "zoom:1",
+    "open:local",
+    "fit:original",
+    "zoom:1",
+  ]);
 
   s2.run((r) => r.goTo(3));
   s2.dispose();
   s2.dispose();
-  expect(calls).toEqual(["open:local", "open:local", "goTo:3", "close"]);
+  expect(calls).toEqual([
+    "open:local",
+    "fit:original",
+    "zoom:1",
+    "open:local",
+    "fit:original",
+    "zoom:1",
+    "goTo:3",
+    "close",
+  ]);
 });
 
 test("existing NSH radial dial angle, tuning clamps, slot bounds, and keyboard resolution", () => {
