@@ -50,3 +50,6 @@ noise runs and a paired reference and candidate. Exclude warmups. Supply
 percentiles use nearest rank. A passing latency table alone cannot pass
 NSH-87. Screen timing, resource use and sustained operation are separate
 requirements.
+
+For an independent pixel check using the Reader facade on an offscreen
+GPU target, see [the native pixel check](../../../nsh/migration/handoffs/nsh-87-native-pixel-check.md).
