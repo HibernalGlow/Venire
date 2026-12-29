@@ -32,6 +32,7 @@ import {
   type StorageDispatchResult,
   type StoragePanelAction,
   type StoragePanelPhase,
+  type StoragePanelState,
   type StorageRpcRequest,
 } from "./src/downloadStorageAdapter";
 
@@ -457,7 +458,7 @@ test("NSH-48 wire verify: busy guard and invalid input noop reasons", () => {
 });
 
 test("NSH-48 wire verify: reducer preserves snapshot on refresh_error and handles picker_cancel", () => {
-  let state = {
+  let state: StoragePanelState = {
     ...createInitialStoragePanelState(),
     phase: "ready" as const,
     snapshot: FIXTURE_SNAPSHOT,

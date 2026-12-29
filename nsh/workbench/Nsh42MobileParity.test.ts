@@ -45,12 +45,25 @@ import {
 
 function makeStoreWithKv(kv: Record<string, string>) {
   const store = createFreyaSharedStore({
-    exportSettings: async () => ({}),
-    setSetting: async () => {},
-    listWorkspaces: async () => [],
-    getWorkspaceSession: async () => null,
+    exportSettingsSnapshot: async () => ({}),
+    fetchSetting: async () => null,
+    saveSetting: async () => {},
+    fetchWorkspaces: async () => ({
+      activeWorkspaceId: "ptilo",
+      workspaces: [],
+      orderedWorkspaces: [],
+      categoryOrder: [],
+      hiddenSiteKeys: [],
+    }),
+    fetchWorkspaceSession: async () => ({}),
     saveWorkspaceSession: async () => {},
-    switchWorkspace: async () => ({ ok: true }),
+    switchWorkspace: async () => ({
+      activeWorkspaceId: "ptilo",
+      workspaces: [],
+      orderedWorkspaces: [],
+      categoryOrder: [],
+      hiddenSiteKeys: [],
+    }),
   });
   store.kvCache.set(kv);
   return store;

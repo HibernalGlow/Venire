@@ -46,7 +46,7 @@ export function resolveArticleHoverLiftMotionSpec(
  */
 export function evalArticleHoverLift(
   elapsedMs: number,
-  durationMs = PTILO_TAG_ARTICLE_MOTION.hoverLift.durationMs,
+  durationMs: number = PTILO_TAG_ARTICLE_MOTION.hoverLift.durationMs,
   spec?: VenireMotionSpec,
 ): number {
   if (spec?.isInstant) return elapsedMs <= 0 ? 0 : 1;

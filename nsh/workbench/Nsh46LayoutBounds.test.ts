@@ -509,7 +509,7 @@ test("adapter cycle preserves anchor restoration and clamps progress offsets", a
   const result = await runNovelFontPaginationCycle(facade, () => [], {
     handle: 46,
     viewport: vp,
-    preferences: normalizeCorePrefs({ fontSize: 24, lineHeight: 1.8, horizontalMargin: 24 }),
+    preferences: { ...normalizeCorePrefs({ fontSize: 24, lineHeight: 1.8, horizontalMargin: 24 }) },
     fontStackFingerprint: "PingFangSC@2x",
     currentAnchor: anchor,
   });

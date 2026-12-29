@@ -157,8 +157,8 @@ test("R97 batch1: tiles adapter and slim rail render cleanly under dynamic Venir
           }),
           PtiloExpressiveSlimRail({
             destinations: [
-              { id: "recommend", label: "推荐", glyph: "home" },
-              { id: "search", label: "搜索", glyph: "search" },
+              { id: "recommend", label: "推荐", glyph: "home", group: "主要", family: "blue" },
+              { id: "search", label: "搜索", glyph: "search", group: "主要", family: "violet" },
             ],
             workspaceIcon: () => "PT",
             selectedId: () => "recommend",
