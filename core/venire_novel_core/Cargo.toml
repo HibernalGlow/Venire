@@ -10,7 +10,7 @@ name = "venire_novel_core"
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [features]
-default = ["frb"]
+default = []
 frb = ["dep:flutter_rust_bridge"]
 
 [dependencies]
