@@ -7,6 +7,10 @@
  */
 
 import { Canvas, createAnimatedValue, effect, View } from "nsh";
+import {
+  resolveVenireMotionSpec,
+  useVenireMotion,
+} from "../expressive/expressive_motion";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import {
   gaussianBoxAlpha,
@@ -38,13 +42,33 @@ export function VenireEnergyHaloDecorator(
     ((props.active ? props.active() : true) ||
       (props.isLoading ? props.isLoading() : false));
 
+  const motion = useVenireMotion();
   const haloOpacity = createAnimatedValue(isActive() ? 1 : 0);
 
   effect(() => {
     if (props.opacityOverride) return;
-    haloOpacity.timing(isActive() ? 1 : 0, {
-      duration: 240,
-      easing: [0.05, 0.7, 0.1, 1.0],
+    const target = isActive() ? 1 : 0;
+    const scope = motion();
+    const spec = resolveVenireMotionSpec(
+      "contentState",
+      scope.tier,
+      scope.systemReducedMotion,
+    );
+    if (spec.isInstant) {
+      haloOpacity.set(target);
+      return;
+    }
+    if (!spec.enableSpatialTransform) {
+      haloOpacity.timing(target, {
+        duration: spec.durationMs,
+        easing: "easeOut",
+      });
+      return;
+    }
+    haloOpacity.spring(target, {
+      stiffness: spec.spring.stiffness,
+      damping: spec.spring.damping,
+      mass: spec.spring.mass,
     });
   });
 
