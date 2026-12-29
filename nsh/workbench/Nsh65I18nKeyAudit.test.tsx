@@ -5,6 +5,12 @@ import {
   setVenireLocale,
   tr,
 } from "../packages/venire-ui/src/i18n/nsh_i18n";
+import {
+  formatVenireSyncDirectionLabel,
+  formatVenireSyncTimestamp,
+  resolveVenireSyncPolicyOption,
+  resolveVenireSyncStatusMeta,
+} from "../packages/venire-ui/src/components/settings/VenireSyncStatusCard";
 
 /** Keys intentionally defined only in English to exercise fallback behavior. */
 const INTENTIONAL_EN_ONLY_KEYS = new Set<string>(["common.en_only_fallback"]);
@@ -123,28 +129,47 @@ test("tr() falls back cleanly for en-only keys and returns <locale>.<key> for mi
       expect(tr(key)).toBe(VENIRE_I18N_DICTIONARY.en[key]);
     }
 
-    // Wired R63 detail & sidebar keys must resolve cleanly in both locales.
-    const wiredR63Keys = [
+    // Wired R63 & R65 detail, sidebar, settings, and ingest keys resolve cleanly in both locales.
+    const wiredAuditKeys = [
       "detail.follow",
       "detail.following",
       "detail.artwork_info",
       "detail.more_by_artist",
       "detail.related_works",
+      "detail.live_settings_title",
+      "detail.tag_wiki_title",
       "sidebar.rail_expanded_a11y",
       "sidebar.rail_collapsed_a11y",
       "sidebar.dock_customize",
       "sidebar.manage_workspaces",
+      "settings.quick_review",
+      "settings.bookmarks_mutes",
+      "settings.sync_now",
+      "settings.auto_sync",
+      "settings.options",
+      "settings.permission_center",
+      "settings.titlebar_native",
+      "settings.titlebar_transparent",
+      "ingest.image",
+      "ingest.load_more",
+      "ingest.list",
+      "ingest.direct_messages",
+      "ingest.done",
+      "ingest.delete",
+      "ingest.refreshing",
+      "ingest.unknown_author",
+      "ingest.x_article",
+      "ingest.browser_ready_title",
+      "ingest.dl_clear_history_title",
+      "telegram.syncing_messages",
     ];
-    for (const key of wiredR63Keys) {
+    for (const key of wiredAuditKeys) {
       expect(tr(key)).toBe(VENIRE_I18N_DICTIONARY["zh-CN"][key]);
     }
 
-    // Still-unregistered domain audit keys must surface deterministically as `<locale>.<key>`.
-    const pendingAuditKeys = [
-      "settings.quick_review",
-      "ingest.load_more",
-    ];
-    for (const key of pendingAuditKeys) {
+    // Unregistered keys must surface deterministically as `<locale>.<key>`.
+    const missingProbeKeys = ["unregistered.r65_missing_probe"];
+    for (const key of missingProbeKeys) {
       expect(tr(key)).toBe(`zh-CN.${key}`);
     }
 
@@ -153,22 +178,65 @@ test("tr() falls back cleanly for en-only keys and returns <locale>.<key> for mi
       if (extractPlaceholders(expected).length > 0) continue;
       expect(tr(key)).toBe(expected);
     }
-    for (const key of wiredR63Keys) {
+    for (const key of wiredAuditKeys) {
       expect(tr(key)).toBe(VENIRE_I18N_DICTIONARY.en[key]);
     }
-    for (const key of pendingAuditKeys) {
+    for (const key of missingProbeKeys) {
       expect(tr(key)).toBe(`en.${key}`);
     }
 
     // Interpolated strings must not leak raw `%{...}` tokens.
     expect(tr("common.greeting", { name: "Venire" })).toBe("Hello, Venire!");
     expect(tr("ptilo.selected_count", { count: 7 })).toBe("7 selected");
+    expect(tr("ingest.page_indicator", { current: 2, total: 9 })).toBe("Page 2 / 9");
     expect(tr("common.greeting", { locale: "zh-CN", name: "Venire" })).toBe(
       "你好，Venire！",
     );
     expect(tr("ptilo.selected_count", { locale: "zh-CN", count: 7 })).toBe(
       "7 项已选",
     );
+    expect(tr("ingest.page_indicator", { locale: "zh-CN", current: 2, total: 9 })).toBe(
+      "第 2 / 9 页",
+    );
+  } finally {
+    setVenireLocale(previousLocale);
+  }
+});
+
+test("wired R65 VenireSyncStatusCard helpers switch cleanly between zh-CN and en", () => {
+  const previousLocale = currentVenireLocale();
+  try {
+    setVenireLocale("zh-CN");
+    expect(
+      resolveVenireSyncStatusMeta({ runState: "unconfigured", provider: "NONE" }),
+    ).toEqual({
+      state: "unconfigured",
+      chipLabel: "未配置",
+      title: "尚未配置 WebDAV 同步",
+      actionLabel: "立即同步",
+      isAccent: false,
+      isError: false,
+    });
+    expect(resolveVenireSyncPolicyOption("MERGE_THREE_WAY").label).toBe("三路合并");
+    expect(formatVenireSyncDirectionLabel("MERGE")).toBe("双向合并");
+    expect(formatVenireSyncTimestamp(0)).toBe("尚未同步");
+
+    setVenireLocale("en");
+    expect(
+      resolveVenireSyncStatusMeta({ runState: "unconfigured", provider: "NONE" }),
+    ).toEqual({
+      state: "unconfigured",
+      chipLabel: "Not configured",
+      title: "WebDAV sync not configured",
+      actionLabel: "Sync now",
+      isAccent: false,
+      isError: false,
+    });
+    expect(resolveVenireSyncPolicyOption("MERGE_THREE_WAY").label).toBe(
+      "Three-way merge",
+    );
+    expect(formatVenireSyncDirectionLabel("MERGE")).toBe("Two-way merge");
+    expect(formatVenireSyncTimestamp(0)).toBe("Not synced yet");
   } finally {
     setVenireLocale(previousLocale);
   }
