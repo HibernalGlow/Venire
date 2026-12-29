@@ -32,6 +32,7 @@ export function DiscoverHottestHeroBento(props: {
   isEditing: boolean;
   bookmarkedIds: () => readonly string[];
   onOpenDetail?: (art: LivePtiloArtwork) => void;
+  onOpenReader?: (art: LivePtiloArtwork) => void;
   onToggleBookmark?: (id: string) => void;
   onOpenRanking: () => void;
 }) {
@@ -84,7 +85,7 @@ export function DiscoverHottestHeroBento(props: {
                 testID: "discover-hot-hero-bookmark",
               },
             ]}
-            onPress={() => props.onOpenDetail?.(hero)}
+            onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(hero)}
           />
         </View>
 
@@ -106,7 +107,7 @@ export function DiscoverHottestHeroBento(props: {
                   style={{ objectFit: "cover" }}
                 />
               }
-              onPress={() => props.onOpenDetail?.(second)}
+              onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(second)}
             />
           ) : null}
           {third ? (
@@ -125,7 +126,7 @@ export function DiscoverHottestHeroBento(props: {
                   style={{ objectFit: "cover" }}
                 />
               }
-              onPress={() => props.onOpenDetail?.(third)}
+              onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(third)}
             />
           ) : null}
           <View
@@ -162,6 +163,7 @@ export function DiscoverLatestPulseStrip(props: {
   isEditing: boolean;
   bookmarkedIds: () => readonly string[];
   onOpenDetail?: (art: LivePtiloArtwork) => void;
+  onOpenReader?: (art: LivePtiloArtwork) => void;
   onToggleBookmark?: (id: string) => void;
   onOpenLatest: () => void;
 }) {
@@ -230,7 +232,8 @@ export function DiscoverLatestPulseStrip(props: {
               return (
                 <View
                   role="button"
-                  onPress={() => props.onOpenDetail?.(art)}
+                  onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
+                  onLongPress={() => props.onOpenDetail?.(art)}
                   style={{ width: cardW, height: "100%" }}
                 >
                   <VenireSuperellipseSurface
@@ -355,6 +358,7 @@ export function DiscoverMonthlyCuratedBento(props: {
   height: number;
   isEditing: boolean;
   onOpenDetail?: (art: LivePtiloArtwork) => void;
+  onOpenReader?: (art: LivePtiloArtwork) => void;
   onOpenMonthly: () => void;
 }) {
   const p = useDiscoverSemanticPalette();
@@ -413,7 +417,7 @@ export function DiscoverMonthlyCuratedBento(props: {
               artwork={first}
               radius={VENIRE_SHAPE_TOKENS.extraLarge}
               showArtist={true}
-              onPress={() => props.onOpenDetail?.(first)}
+              onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(first)}
               overlayTopLeft={
                 <View
                   class="flex-row items-center rounded-full"
@@ -437,7 +441,7 @@ export function DiscoverMonthlyCuratedBento(props: {
               <DiscoverArtworkHeroTile
                 artwork={second}
                 radius={VENIRE_SHAPE_TOKENS.large}
-                onPress={() => props.onOpenDetail?.(second)}
+                onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(second)}
                 overlayTopLeft={
                   <View
                     class="flex-row items-center rounded-full"
@@ -460,7 +464,7 @@ export function DiscoverMonthlyCuratedBento(props: {
               <DiscoverArtworkHeroTile
                 artwork={third}
                 radius={VENIRE_SHAPE_TOKENS.large}
-                onPress={() => props.onOpenDetail?.(third)}
+                onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(third)}
                 overlayTopLeft={
                   <View
                     class="flex-row items-center rounded-full"

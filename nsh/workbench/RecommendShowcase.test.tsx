@@ -11,6 +11,7 @@ import {
   RECOMMEND_RETRY_COOLDOWN_MS,
   resolveRecommendFeedState,
 } from "./pages/PtiloRecommendPage";
+import { RecommendHeaderBar } from "./pages/ptilo_recommend_page_sections";
 
 /**
  * Contract, 3-theme & boundary regression tests for `PtiloRecommendPage` (`NSH-14` R33):
@@ -226,4 +227,21 @@ test("PtiloRecommendPage R64 unified live/local refresh, loading, error retry, a
   expect(standaloneEmpty.sourceLabel).toBe("暂无数据");
   expect(standaloneEmpty.emptyHint).not.toContain("未接入实时数据流");
   expect(standaloneEmpty.emptyHint).toContain("刷新");
+});
+
+test("RecommendHeaderBar uses tonal/filled M3E connected action group with zero outlined IconButtons (NSH-77)", () => {
+  const source = RecommendHeaderBar.toString();
+
+  // Connected action group preserves 36px height and 2px internal spacing
+  expect(source).toContain("recommend-action-group");
+  expect(source).toMatch(/variant["']?\s*[:=]\s*["']connected["']/);
+  expect(source).toMatch(/size["']?\s*[:=]\s*\{?\s*36/);
+  expect(source).toMatch(/spacing["']?\s*[:=]\s*\{?\s*2/);
+
+  // All harsh outlined IconButton variants removed in favor of tonal / filled
+  expect(source).not.toMatch(/["']outlined["']/);
+  expect(source).toMatch(/["']tonal["']/);
+  expect(source).toMatch(/["']filled["']/);
+  expect(source).toContain("onPrimary");
+  expect(source).toContain("18+");
 });

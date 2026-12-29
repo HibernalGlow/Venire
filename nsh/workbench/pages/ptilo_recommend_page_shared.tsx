@@ -85,6 +85,7 @@ export interface PtiloRecommendPageProps {
   readonly showHeader?: boolean;
   /** Navigation & action callbacks. */
   readonly onOpenDetail?: (artwork: LivePtiloArtwork, page?: number) => void;
+  readonly onOpenReader?: (artwork: LivePtiloArtwork, page?: number) => void;
   readonly onOpenArtist?: (authorId: number, artistName: string) => void;
   readonly onOpenTagSearch?: (tag: string) => void;
   readonly onOpenRanking?: () => void;

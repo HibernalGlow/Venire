@@ -465,6 +465,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                         palette={palette()}
                         bookmarked={() => isArtworkBookmarked(art.id)}
                         onOpenDetail={() => props.onOpenDetail?.(art)}
+                        onOpenReader={props.onOpenReader ? index => props.onOpenReader?.(art, index) : undefined}
                         onToggleBookmark={() =>
                           props.onToggleBookmark
                             ? props.onToggleBookmark(art.id)

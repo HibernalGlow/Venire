@@ -139,6 +139,7 @@ export interface PtiloDiscoverPageProps {
   readonly initialShaftChannel?: PtiloShaftRankChannelId | null;
   /** Callbacks */
   readonly onOpenDetail?: (artwork: LivePtiloArtwork) => void;
+  readonly onOpenReader?: (artwork: LivePtiloArtwork) => void;
   readonly onOpenArtist?: (artistId: string, artistName: string) => void;
   readonly onOpenTagSearch?: (tag: string) => void;
   readonly onOpenSearch?: () => void;

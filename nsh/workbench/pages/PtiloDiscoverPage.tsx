@@ -181,6 +181,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
             onSelectPeriod={(period) => rankingPeriod.set(period)}
             onSelectLens={(lens) => mediaLens.set(lens)}
             onOpenDetail={props.onOpenDetail}
+            onOpenReader={props.onOpenReader}
           />
         ) : (
           <Scroll class="flex-1">
@@ -428,6 +429,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     isEditing={isEditing()}
                     bookmarkedIds={bookmarkedIds}
                     onOpenDetail={props.onOpenDetail}
+                    onOpenReader={props.onOpenReader}
                     onToggleBookmark={props.onToggleBookmark}
                     onOpenRanking={() => {
                       rankingPeriod.set("day");
@@ -449,6 +451,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     isEditing={isEditing()}
                     bookmarkedIds={bookmarkedIds}
                     onOpenDetail={props.onOpenDetail}
+                    onOpenReader={props.onOpenReader}
                     onToggleBookmark={props.onToggleBookmark}
                     onOpenLatest={() => subChannel.set("latest")}
                   />
@@ -458,6 +461,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     height={290}
                     isEditing={isEditing()}
                     onOpenDetail={props.onOpenDetail}
+                    onOpenReader={props.onOpenReader}
                     onOpenMonthly={() => {
                       rankingPeriod.set("month");
                       subChannel.set("ranking");
@@ -489,6 +493,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                         isEditing={isEditing()}
                         bookmarkedIds={bookmarkedIds}
                         onOpenDetail={props.onOpenDetail}
+                        onOpenReader={props.onOpenReader}
                         onToggleBookmark={props.onToggleBookmark}
                         onOpenRanking={() => {
                           rankingPeriod.set("day");
@@ -512,6 +517,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                         isEditing={isEditing()}
                         bookmarkedIds={bookmarkedIds}
                         onOpenDetail={props.onOpenDetail}
+                        onOpenReader={props.onOpenReader}
                         onToggleBookmark={props.onToggleBookmark}
                         onOpenLatest={() => subChannel.set("latest")}
                       />
@@ -527,6 +533,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                         height={380}
                         isEditing={isEditing()}
                         onOpenDetail={props.onOpenDetail}
+                        onOpenReader={props.onOpenReader}
                         onOpenMonthly={() => {
                           rankingPeriod.set("month");
                           subChannel.set("ranking");

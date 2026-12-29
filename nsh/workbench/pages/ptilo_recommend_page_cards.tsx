@@ -197,6 +197,7 @@ export function RecommendArtworkCard(props: {
   palette: SagePalette;
   bookmarked: () => boolean;
   onOpenDetail: () => void;
+  onOpenReader?: (index?: number) => void;
   onToggleBookmark: () => void;
   onOpenArtist: () => void;
   onTagPress: (tag: string) => void;
@@ -210,6 +211,8 @@ export function RecommendArtworkCard(props: {
 
   const coverFrame = (
     <View
+      onPress={props.onOpenReader ? () => props.onOpenReader?.() : undefined}
+      onLongPress={props.onOpenDetail}
       style={{
         width,
         height: imageHeight,
@@ -409,6 +412,7 @@ export function RecommendArtworkCard(props: {
       {/* Multi-page peeking second page strip */}
       {peekWidth > 0 ? (
         <View
+          onPress={props.onOpenReader && hasSecondaryCover ? () => props.onOpenReader?.(1) : undefined}
           style={{
             width: peekWidth,
             height: imageHeight,

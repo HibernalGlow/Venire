@@ -50,6 +50,7 @@ export function DiscoverSubChannelView(props: {
   onSelectPeriod: (period: PtiloDiscoverRankingPeriod) => void;
   onSelectLens: (lens: PtiloDiscoverMediaLens) => void;
   onOpenDetail?: (art: LivePtiloArtwork) => void;
+  onOpenReader?: (art: LivePtiloArtwork) => void;
 }) {
   const p = useDiscoverSemanticPalette();
   const cols = props.compact ? 2 : 4;
@@ -139,7 +140,8 @@ export function DiscoverSubChannelView(props: {
           {props.items.map((art, idx) => (
             <View
               role="button"
-              onPress={() => props.onOpenDetail?.(art)}
+              onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
+              onLongPress={() => props.onOpenDetail?.(art)}
               style={{
                 width: props.compact ? "48%" : `${Math.floor(100 / cols) - 1}%`,
                 height: props.compact ? 210 : 250,
