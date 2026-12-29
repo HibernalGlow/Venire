@@ -1,0 +1,18 @@
+[package]
+name = "venire_media_core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Framework-agnostic Rust media player routing, state machine, MPV command translation, and dynamic libmpv FFI core for Venire (NSH-74)."
+
+[lib]
+name = "venire_media_core"
+crate-type = ["rlib"]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
