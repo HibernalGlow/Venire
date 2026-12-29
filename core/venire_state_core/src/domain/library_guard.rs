@@ -205,12 +205,38 @@ impl LibraryGuardState {
             mut state,
         } = event
         {
+            let account_id = account_id.trim().to_string();
+            state.kept_keys = normalize_trimmed_set(state.kept_keys);
+            state.bookmarked_ids = normalize_trimmed_set(state.bookmarked_ids);
             // Normalize muted_tags to lowercase on hydration so invariant always holds.
             state.muted_tags = state
                 .muted_tags
                 .into_iter()
                 .map(|t| t.trim().to_ascii_lowercase())
                 .filter(|t| !t.is_empty())
+                .collect();
+            state.muted_pixiv_user_ids = normalize_trimmed_set(state.muted_pixiv_user_ids);
+            state.muted_pixiv_work_ids = normalize_trimmed_set(state.muted_pixiv_work_ids);
+            state.muted_external_keys = state
+                .muted_external_keys
+                .into_iter()
+                .filter_map(|raw| {
+                    let trimmed = raw.trim();
+                    if trimmed.is_empty() {
+                        return None;
+                    }
+                    if let Some((src, wid)) = trimmed.split_once(':') {
+                        let s = src.trim();
+                        let w = wid.trim();
+                        if s.is_empty() || w.is_empty() {
+                            None
+                        } else {
+                            Some(ContentSource::canonical_external_key(s, w))
+                        }
+                    } else {
+                        Some(trimmed.to_ascii_lowercase())
+                    }
+                })
                 .collect();
             let changed = self.by_account.get(&account_id) != Some(&state);
             self.by_account.insert(account_id, state);
@@ -319,6 +345,13 @@ impl LibraryGuardState {
             muted_external_keys: state.muted_external_keys.iter().cloned().collect(),
         }
     }
+}
+
+fn normalize_trimmed_set(set: BTreeSet<String>) -> BTreeSet<String> {
+    set.into_iter()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .collect()
 }
 
 fn require_non_empty(field: &str, value: &str) -> Result<(), StateError> {
