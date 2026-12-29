@@ -1,0 +1,275 @@
+/**
+ * Main feed stream renderer for `PtiloFollowingPage`:
+ * loading / error / empty / artist-grouped / time-bucketed masonry & stream views.
+ *
+ * All conditional branches stay inside JSX ternary expressions so NSH 0.11's fine-grained
+ * signal reactivity updates live whenever loading/error/filter/layout signals change.
+ */
+
+import { type ImageAsset, Scroll, Text, View } from "nsh";
+import { Badge, Button, Card, Divider, LoadingIndicator } from "nsh-m3";
+import {
+  VENIRE_SHAPE_TOKENS,
+  VenireSuperellipseSurface,
+} from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
+import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import type { LivePtiloArtwork } from "../src/ptiloBackend";
+import {
+  ArtistAvatarCircle,
+  FollowingArtworkCard,
+  FollowingStreamBentoCard,
+} from "./ptilo_following_page_cards";
+import {
+  artistKeyOf,
+  type FollowingPalette,
+  type PtiloFollowingLayoutMode,
+} from "./ptilo_following_page_shared";
+
+export function FollowingFeedStream(props: {
+  readonly pal: () => FollowingPalette;
+  readonly isDark: () => boolean;
+  readonly isCompact: () => boolean;
+  readonly width: () => number;
+  readonly hPad: () => number;
+  readonly gap: () => number;
+  readonly cardWidth: () => number;
+  readonly cardHeight: () => number;
+  readonly isLoading: () => boolean;
+  readonly errorMessage: () => string | null;
+  readonly filteredItems: () => readonly LivePtiloArtwork[];
+  readonly authenticated?: boolean;
+  readonly hasActiveFilters: () => boolean;
+  readonly groupByArtist: () => boolean;
+  readonly layoutMode: () => PtiloFollowingLayoutMode;
+  readonly bookmarkedSet: () => ReadonlySet<string>;
+  readonly artistAvatars?: Readonly<Record<string, string | ImageAsset>>;
+  readonly groupedByArtistEntries: () => ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly works: readonly LivePtiloArtwork[];
+  }>;
+  readonly timeBuckets: () => ReadonlyArray<{
+    readonly key: string;
+    readonly label: string;
+    readonly items: readonly LivePtiloArtwork[];
+  }>;
+  readonly onRetry: () => void;
+  readonly onResetFilters: () => void;
+  readonly onOpenDetail?: (artwork: LivePtiloArtwork) => void;
+  readonly onToggleBookmark?: (artworkId: string) => void;
+  readonly onOpenArtist?: (artistId: string, artistName: string) => void;
+}) {
+  const { pal } = props;
+
+  return (
+    <>
+      {props.isLoading() && props.filteredItems().length === 0 ? (
+        <View class="items-center justify-center py-[40px] gap-[10px]">
+          <LoadingIndicator size={40} accessibilityLabel="正在加载关注动态" />
+          <Text class="text-[12px]" style={{ color: pal().onSurfaceVariant }}>
+            正在同步关注动态…
+          </Text>
+        </View>
+      ) : props.errorMessage() ? (
+        <Card
+          testID="following-error-state"
+          variant="outlined"
+          shape="extraLarge"
+          containerColor="surfaceContainer"
+        >
+          <View class="p-[28px] items-center gap-[10px]">
+            <Text class="text-[16px] font-extrabold" style={{ color: pal().error }}>
+              加载关注动态失败
+            </Text>
+            <Text class="text-[12px] text-center" style={{ color: pal().onSurfaceVariant }}>
+              {props.errorMessage() ?? ""}
+            </Text>
+            <Button
+              testID="following-error-retry-btn"
+              variant="tonal"
+              size="small"
+              accessibilityLabel="重试加载关注动态"
+              label="重试"
+              onPress={props.onRetry}
+            />
+          </View>
+        </Card>
+      ) : props.filteredItems().length === 0 ? (
+        <Card
+          testID="following-empty-state"
+          variant="filled"
+          shape="extraLarge"
+          containerColor="surfaceContainer"
+        >
+          <View class="p-[28px] items-center gap-[10px]">
+            <View
+              class="w-[48px] h-[48px] rounded-[16px] items-center justify-center"
+              style={{ backgroundColor: pal().primaryContainer }}
+            >
+              <VenireGlyph name="person" size={22} color={() => pal().onPrimaryContainer} />
+            </View>
+            <Text class="text-[16px] font-extrabold" style={{ color: pal().onSurface }}>
+              {props.authenticated === false
+                ? "登录后查看关注动态"
+                : "暂无符合条件的关注动态"}
+            </Text>
+            <Text class="text-[12px] text-center" style={{ color: pal().onSurfaceVariant }}>
+              {props.authenticated === false
+                ? "登录 Pixiv 账号即可在时间线查看已关注画师的最新插画与小说投稿"
+                : "尝试切换筛选条件，或关注更多创作者以接收最新作品更新"}
+            </Text>
+            <View class="flex-row items-center" style={{ gap: 8 }}>
+              {props.hasActiveFilters() ? (
+                <Button
+                  variant="tonal"
+                  size="small"
+                  accessibilityLabel="重置关注动态筛选条件"
+                  label="重置筛选"
+                  onPress={props.onResetFilters}
+                />
+              ) : null}
+              <Button
+                variant={props.hasActiveFilters() ? "outlined" : "tonal"}
+                size="small"
+                accessibilityLabel="刷新关注动态"
+                label="刷新动态"
+                onPress={props.onRetry}
+              />
+            </View>
+          </View>
+        </Card>
+      ) : props.groupByArtist() ? (
+        <View class="gap-[12px]">
+          {props.groupedByArtistEntries().map((group) => (
+            <VenireSuperellipseSurface
+              testID={`following-grouped-artist-${group.id}`}
+              radius={VENIRE_SHAPE_TOKENS.extraLarge}
+              fillColor={pal().surfaceContainer}
+              borderColor={pal().outlineHairline}
+              borderWidth={1}
+              class="p-[14px] gap-[12px]"
+            >
+              <View
+                role="button"
+                onPress={() => props.onOpenArtist?.(group.id, group.name)}
+                class="flex-row items-center justify-between gap-[10px]"
+              >
+                <View class="flex-row items-center gap-[10px]">
+                  <ArtistAvatarCircle
+                    source={props.artistAvatars?.[group.id]}
+                    name={group.name}
+                    size={36}
+                    tone="primary"
+                  />
+                  <View class="gap-[2px]">
+                    <Text class="text-[14px] font-extrabold" style={{ color: pal().onSurface }}>
+                      {group.name}
+                    </Text>
+                    <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant }}>
+                      {`${group.works.length} 件最新投稿 · 点击进入画师工作空间`}
+                    </Text>
+                  </View>
+                </View>
+                <VenireGlyph
+                  name="chevronRight"
+                  size={16}
+                  color={() => pal().onSurfaceVariant}
+                />
+              </View>
+
+              <Divider />
+
+              <Scroll horizontal={true}>
+                <View class="flex-row gap-[10px]">
+                  {group.works.map((art) => (
+                    <FollowingArtworkCard
+                      artwork={art}
+                      bookmarked={props.bookmarkedSet().has(art.id)}
+                      cardWidth={154}
+                      cardHeight={184}
+                      isDark={props.isDark()}
+                      onOpenDetail={() => props.onOpenDetail?.(art)}
+                      onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
+                      onOpenArtist={() => props.onOpenArtist?.(group.id, group.name)}
+                    />
+                  ))}
+                </View>
+              </Scroll>
+            </VenireSuperellipseSurface>
+          ))}
+        </View>
+      ) : (
+        <View class="gap-[18px]">
+          {props.timeBuckets().map((bucket) => (
+            <View testID={`following-time-bucket-${bucket.key}`} class="gap-[10px]">
+              <View class="flex-row items-center justify-between">
+                <View class="flex-row items-center gap-[8px]">
+                  <View
+                    class="w-[4px] h-[16px] rounded-full"
+                    style={{ backgroundColor: pal().primary }}
+                  />
+                  <Text class="text-[15px] font-extrabold" style={{ color: pal().onSurface }}>
+                    {bucket.label}
+                  </Text>
+                  <Badge
+                    inline={true}
+                    count={bucket.items.length}
+                    containerColor="surfaceContainerHigh"
+                    contentColor="onSurfaceVariant"
+                  />
+                </View>
+                <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant }}>
+                  {props.layoutMode() === "stream" ? "社交信息流" : "瀑布流"}
+                </Text>
+              </View>
+
+              {props.layoutMode() === "stream" ? (
+                <View class="flex-row flex-wrap" style={{ gap: props.gap() }}>
+                  {bucket.items.map((art) => {
+                    const streamCardW = props.isCompact()
+                      ? props.width() - props.hPad() * 2
+                      : Math.floor((props.width() - props.hPad() * 2 - props.gap()) / 2);
+                    const isBm = props.bookmarkedSet().has(art.id);
+                    return (
+                      <View style={{ width: streamCardW }}>
+                        <FollowingStreamBentoCard
+                          artwork={art}
+                          bookmarked={isBm}
+                          bucketLabel={bucket.label}
+                          isDark={props.isDark()}
+                          artistAvatar={props.artistAvatars?.[artistKeyOf(art)]}
+                          onOpenDetail={() => props.onOpenDetail?.(art)}
+                          onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
+                          onOpenArtist={() =>
+                            props.onOpenArtist?.(artistKeyOf(art), art.artistName)
+                          }
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View class="flex-row flex-wrap" style={{ gap: props.gap() }}>
+                  {bucket.items.map((art, idx) => (
+                    <FollowingArtworkCard
+                      artwork={art}
+                      bookmarked={props.bookmarkedSet().has(art.id)}
+                      cardWidth={props.cardWidth()}
+                      cardHeight={props.cardHeight() + (idx % 3 === 1 ? 26 : 0)}
+                      isDark={props.isDark()}
+                      onOpenDetail={() => props.onOpenDetail?.(art)}
+                      onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
+                      onOpenArtist={() =>
+                        props.onOpenArtist?.(artistKeyOf(art), art.artistName)
+                      }
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,319 @@
+/**
+ * Shared types, constants, theme palette hook, and pure domain helpers for `PtiloFollowingPage`.
+ *
+ * Extracted from `PtiloFollowingPage.tsx` (R65) to stay well under the 600-line per-file target
+ * while preserving 100% identical external exports and runtime behavior.
+ */
+
+import type { ImageAsset } from "nsh";
+import {
+  useVenireExpressiveTheme,
+  type VenirePalettePreset,
+} from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import type { FreyaSharedStore } from "../src/freyaSharedStore";
+import type { LivePtiloArtwork } from "../src/ptiloBackend";
+
+// ---------------------------------------------------------------------------
+// Public Types & Enums (1:1 mirror of Dart contracts)
+// ---------------------------------------------------------------------------
+
+export type PtiloFollowingMediaLens = "all" | "illust" | "novel";
+/** Minimum cooldown (ms) between consecutive error-retry triggers. */
+export const FOLLOWING_RETRY_COOLDOWN_MS = 1500;
+
+export type PtiloFollowingRestrict = "all" | "public" | "private";
+export type PtiloFollowingLayoutMode = "masonry" | "stream";
+export type PtiloFollowingSortOrder = "newest" | "popular";
+
+export type PtiloFollowingDataStatus =
+  | "live"
+  | "preset"
+  | "walkthrough"
+  | "loading"
+  | "empty"
+  | "error";
+
+export type PtiloFollowingQuickBarMode =
+  | "groupAndArtists"
+  | "artistsOnly"
+  | "restrictTabs"
+  | "quickToggles"
+  | "none";
+
+export interface PtiloFollowingArtistSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly avatarUrl?: string | ImageAsset;
+  readonly count: number;
+}
+
+export interface PtiloRecommendedArtistCardData {
+  readonly id: string;
+  readonly name: string;
+  readonly avatarUrl?: string | ImageAsset;
+  readonly followed?: boolean;
+  readonly previews: readonly (string | ImageAsset)[];
+}
+
+export interface PtiloFollowingPageProps {
+  /** Optional shared `~/.freya/` store for theme, spacing, and setting persistence. */
+  readonly sharedStore?: FreyaSharedStore;
+  /** Override dark mode (defaults to `sharedStore.isDark()` or `true`). */
+  readonly isDark?: () => boolean;
+  /** Optional dynamic theme overrides (defaults to `sharedStore.resolveThemeSeedConfig()` or `system`). */
+  readonly themePreset?: VenirePalettePreset;
+  readonly customSeedColor?: string | null;
+  readonly amoledBlack?: boolean;
+  /** Viewport width in logical px (`< 600` activates compact mobile layout). */
+  readonly viewportWidth?: () => number;
+  /** Optional bottom safe-area inset in logical px (e.g. from native `safe_area().bottom`). */
+  readonly safeAreaBottom?: number | (() => number);
+  /** Live or fixture following artworks. When omitted, fetches real `feed.following`. */
+  readonly items?: readonly LivePtiloArtwork[];
+  /** Explicit data origin label when `items` is provided externally (defaults to `"preset"`). */
+  readonly dataSource?: "live" | "preset" | "walkthrough";
+  /** Optional fixture/live recommended artists strip. */
+  readonly recommendedArtists?: readonly PtiloRecommendedArtistCardData[];
+  /** Optional fallback cover images when fetching live feed. */
+  readonly fallbackCovers?: readonly (string | ImageAsset)[];
+  /** External loading state override. */
+  readonly loading?: () => boolean;
+  /** External error message override (surfaces retryable error state). */
+  readonly error?: () => string | null;
+  /** Whether the user is authenticated (drives empty state copy). */
+  readonly authenticated?: boolean;
+  /** Optional account monogram for compact mobile header (derived if omitted). */
+  readonly accountInitial?: string;
+  /** Optional unread indicator badge text for compact mobile header. */
+  readonly unreadCountText?: string;
+  /** Optional ISO date anchor (`YYYY-MM-DD`) for deterministic timeline bucketing. */
+  readonly nowIso?: string;
+  /** Bookmarked artwork IDs. */
+  readonly bookmarkedIds?: () => readonly string[];
+  /** Active artist IDs with avatars (optional enrichment map). */
+  readonly artistAvatars?: Readonly<Record<string, string | ImageAsset>>;
+  /** Initial state overrides (useful for deterministic screenshot verification). */
+  readonly initialRestrict?: PtiloFollowingRestrict;
+  readonly initialMediaLens?: PtiloFollowingMediaLens;
+  readonly initialLayoutMode?: PtiloFollowingLayoutMode;
+  readonly initialGroupByArtist?: boolean;
+  readonly initialHideBookmarked?: boolean;
+  readonly initialHideAi?: boolean;
+  readonly initialSelectedArtistId?: string | null;
+  readonly initialQuickBarMode?: PtiloFollowingQuickBarMode;
+  readonly initialFilterSheetOpen?: boolean;
+  readonly initialShowRecommended?: boolean;
+  /** Callbacks */
+  readonly onOpenDetail?: (artwork: LivePtiloArtwork) => void;
+  readonly onOpenArtist?: (artistId: string, artistName: string) => void;
+  readonly onToggleBookmark?: (artworkId: string) => void;
+  readonly onToggleFollowArtist?: (artistId: string) => void;
+  readonly onOpenQuickReview?: () => void;
+  readonly onRefresh?: (restrict: PtiloFollowingRestrict) => void;
+  readonly onLoadMore?: () => void;
+  readonly onOpenRecommendedArtists?: () => void;
+  readonly onBack?: () => void;
+}
+
+// ---------------------------------------------------------------------------
+// Constants & Theme Overrides
+// ---------------------------------------------------------------------------
+
+export const K_FOLLOWING_QUICK_BAR_MODE_KEY = "ptilo.following.quick_bar_mode";
+
+export async function persistFollowingQuickBarMode(
+  sharedStore: Pick<FreyaSharedStore, "setSettingValue"> | undefined,
+  mode: PtiloFollowingQuickBarMode,
+  onError?: (message: string | null) => void,
+): Promise<boolean> {
+  onError?.(null);
+  if (!sharedStore) return true;
+  try {
+    await sharedStore.setSettingValue(K_FOLLOWING_QUICK_BAR_MODE_KEY, mode);
+    return true;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err || "未知错误");
+    const msg = `保存快捷栏偏好失败：${detail}`;
+    console.warn("[PtiloFollowingPage]", msg);
+    onError?.(msg);
+    return false;
+  }
+}
+
+export interface FollowingPalette {
+  readonly canvas: string;
+  readonly surfaceLow: string;
+  readonly surfaceContainer: string;
+  readonly surfaceHigh: string;
+  readonly surfaceHighest: string;
+  readonly onSurface: string;
+  readonly onSurfaceVariant: string;
+  readonly primary: string;
+  readonly onPrimary: string;
+  readonly primaryContainer: string;
+  readonly onPrimaryContainer: string;
+  readonly secondaryContainer: string;
+  readonly onSecondaryContainer: string;
+  readonly outlineHairline: string;
+  readonly error: string;
+}
+
+export function useFollowingPalette(): () => FollowingPalette {
+  const theme = useVenireExpressiveTheme();
+  return () => {
+    const c = theme().colors;
+    return {
+      canvas: c.surface,
+      surfaceLow: c.surfaceContainerLow,
+      surfaceContainer: c.surfaceContainer,
+      surfaceHigh: c.surfaceContainerHigh,
+      surfaceHighest: c.surfaceContainerHighest,
+      onSurface: c.onSurface,
+      onSurfaceVariant: c.onSurfaceVariant,
+      primary: c.primary,
+      onPrimary: c.onPrimary,
+      primaryContainer: c.primaryContainer,
+      onPrimaryContainer: c.onPrimaryContainer,
+      secondaryContainer: c.secondaryContainer,
+      onSecondaryContainer: c.onSecondaryContainer,
+      outlineHairline: c.outlineVariant,
+      error: c.error,
+    };
+  };
+}
+
+export const QUICK_BAR_MODE_META: ReadonlyArray<{
+  readonly id: PtiloFollowingQuickBarMode;
+  readonly label: string;
+  readonly description: string;
+}> = [
+  { id: "groupAndArtists", label: "分组 + 画师", description: "按画师分组与活跃画师头像快捷条" },
+  { id: "artistsOnly", label: "仅画师头像", description: "横向展示更多活跃画师头像，单击筛选" },
+  { id: "restrictTabs", label: "关注范围", description: "全部 / 公开关注 / 悄悄关注一键切换" },
+  { id: "quickToggles", label: "快捷开关", description: "按画师分组、仅看未收藏、隐藏 AI 一键切换" },
+  { id: "none", label: "留空极简", description: "隐藏中段快捷栏，仅保留筛选按钮与布局切换" },
+];
+
+export const RESTRICT_LABELS: Readonly<Record<PtiloFollowingRestrict, string>> = {
+  all: "全部",
+  public: "公开关注",
+  private: "悄悄关注",
+};
+
+export const DATA_STATUS_META: Readonly<
+  Record<
+    PtiloFollowingDataStatus,
+    {
+      readonly label: string;
+      readonly container:
+        | "primaryContainer"
+        | "secondaryContainer"
+        | "tertiaryContainer"
+        | "surfaceContainerHigh"
+        | "errorContainer";
+      readonly content:
+        | "onPrimaryContainer"
+        | "onSecondaryContainer"
+        | "onTertiaryContainer"
+        | "onSurfaceVariant"
+        | "onErrorContainer";
+    }
+  >
+> = {
+  live: { label: "实时", container: "primaryContainer", content: "onPrimaryContainer" },
+  preset: { label: "预置", container: "secondaryContainer", content: "onSecondaryContainer" },
+  walkthrough: { label: "游客推荐", container: "tertiaryContainer", content: "onTertiaryContainer" },
+  loading: { label: "同步中", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
+  empty: { label: "空态", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
+  error: { label: "异常", container: "errorContainer", content: "onErrorContainer" },
+};
+
+export function artistKeyOf(art: LivePtiloArtwork): string {
+  return art.authorId > 0 ? String(art.authorId) : art.artistName || "unknown";
+}
+
+export function isNovelArtwork(art: LivePtiloArtwork): boolean {
+  const tags = art.tags ?? [];
+  return (
+    art.sourceLabel.toLowerCase().includes("novel") ||
+    tags.some((t) => t.name === "小说" || t.name.toLowerCase() === "novel")
+  );
+}
+
+export function hasUsableImage(
+  src: string | ImageAsset | undefined | null,
+): src is string | ImageAsset {
+  if (!src) return false;
+  if (typeof src === "string") return src.trim().length > 0;
+  return true;
+}
+
+/**
+ * Extract active artists sorted descending by work count (mirrors `extractFollowingActiveArtists`).
+ */
+export function extractFollowingActiveArtists(
+  items: readonly LivePtiloArtwork[],
+  avatarMap?: Readonly<Record<string, string | ImageAsset>>,
+): PtiloFollowingArtistSummary[] {
+  const counts = new Map<string, number>();
+  const names = new Map<string, string>();
+  const fallbackAvatars = new Map<string, string | ImageAsset>();
+  for (const art of items) {
+    const id = artistKeyOf(art);
+    if (!id) continue;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+    if (!names.has(id)) names.set(id, art.artistName || "未知画师");
+    if (!fallbackAvatars.has(id)) {
+      const mapped = avatarMap?.[id] ?? avatarMap?.[art.artistName];
+      fallbackAvatars.set(id, mapped ?? art.cover);
+    }
+  }
+  const out: PtiloFollowingArtistSummary[] = [];
+  for (const [id, count] of counts.entries()) {
+    out.push({
+      id,
+      name: names.get(id) ?? "未知画师",
+      avatarUrl: fallbackAvatars.get(id),
+      count,
+    });
+  }
+  out.sort((a, b) => b.count - a.count);
+  return out;
+}
+
+/**
+ * Group artworks into chronological timeline buckets (`今天` / `昨天` / `本周` / `更早`).
+ */
+export function groupArtworksByTimeBucket(
+  items: readonly LivePtiloArtwork[],
+  nowIso?: string,
+): ReadonlyArray<{
+  readonly key: string;
+  readonly label: string;
+  readonly items: readonly LivePtiloArtwork[];
+}> {
+  const buckets: Record<string, { label: string; items: LivePtiloArtwork[] }> = {
+    today: { label: "今天", items: [] },
+    yesterday: { label: "昨天", items: [] },
+    thisWeek: { label: "本周", items: [] },
+    earlier: { label: "更早", items: [] },
+  };
+  const anchor = (nowIso || new Date().toISOString()).slice(0, 10);
+  const nowMs = Date.parse(anchor);
+  for (const art of items) {
+    const dateStr = (art.createDate || "").slice(0, 10);
+    const parsed = dateStr ? Date.parse(dateStr) : Number.NaN;
+    if (!Number.isFinite(parsed) || !Number.isFinite(nowMs)) {
+      buckets.earlier.items.push(art);
+      continue;
+    }
+    const diffDays = Math.floor((nowMs - parsed) / 86_400_000);
+    if (diffDays <= 0) buckets.today.items.push(art);
+    else if (diffDays === 1) buckets.yesterday.items.push(art);
+    else if (diffDays <= 7) buckets.thisWeek.items.push(art);
+    else buckets.earlier.items.push(art);
+  }
+  return (["today", "yesterday", "thisWeek", "earlier"] as const)
+    .map((key) => ({ key, label: buckets[key].label, items: buckets[key].items }))
+    .filter((b) => b.items.length > 0);
+}
