@@ -1,12 +1,34 @@
-import { Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
+import { Button } from "nsh-m3";
 import {
   PtiloImageDetailPage,
   type PtiloArtworkDetailData,
 } from "../../packages/venire-ui/src/components/detail";
+import { detailHexAlpha } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import {
+  DETAIL_SIDEBAR_DEFAULT_WIDTH,
+  PtiloFloatingDragHeader,
   PtiloSidebarModeSwitcher,
+  PtiloSidebarResizeHandle,
+  computeSidebarLayoutMetrics,
+  resolveSidebarModePolicy,
   type PtiloDetailSidebarMode,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
+import {
+  DEFAULT_DETAIL_SIDEBAR_MODULES,
+  PtiloDetailModuleOrderCustomizer,
+  PtiloDetailSidebarTabStrip,
+  closeDetailTab,
+  deserializeDetailSidebarOrderConfig,
+  openOrActivateDetailTab,
+  type PtiloDetailModuleEntry,
+  type PtiloDetailSidebarTab,
+  type PtiloDetailTabStyle,
+} from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarTabsAndOrder";
+import {
+  computeResponsiveMediaLayout,
+  describeResponsiveMediaLayout,
+} from "../../packages/venire-ui/src/components/detail/PtiloResponsiveMediaLayout";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { LivePtiloArtwork } from "./ptiloBackend";
 
@@ -64,99 +86,309 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
 
 export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostProps, "wideLayout"> {
   viewportWidth: () => number;
+  viewportHeight?: () => number;
   mode: () => PtiloDetailSidebarMode;
   expanded: () => boolean;
+  sidebarWidth?: () => number;
+  moduleOrderJson?: () => string | null | undefined;
   onChangeMode: (mode: PtiloDetailSidebarMode) => void;
   onToggleExpanded: () => void;
+  onChangeSidebarWidth?: (width: number) => void;
+  onSelectArtworkId?: (artworkId: string) => void;
+  onSaveModuleOrderJson?: (serializedJson: string, modules: readonly PtiloDetailModuleEntry[]) => void;
 }
 
 export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
-  const isFloating = () => {
-    const m = props.mode();
-    return m === "floatingCenter" || m === "fullFloating";
+
+  const tabs = signal<readonly PtiloDetailSidebarTab[]>([]);
+  const activeTabId = signal<string | null>(null);
+  const tabStyle = signal<PtiloDetailTabStyle>("standard");
+  const orderEditorOpen = signal(false);
+  const localModules = signal<readonly PtiloDetailModuleEntry[]>(
+    deserializeDetailSidebarOrderConfig(props.moduleOrderJson?.()),
+  );
+  const localWidth = signal<number>(DETAIL_SIDEBAR_DEFAULT_WIDTH);
+
+  const syncArtworkTab = (): readonly PtiloDetailSidebarTab[] => {
+    const art = props.artwork();
+    const current = tabs();
+    if (!art) return current;
+    const pageCount = Math.max(1, props.detailData()?.pageCount ?? art.pageCount ?? 1);
+    const nextTab: PtiloDetailSidebarTab = {
+      id: art.id,
+      title: art.title || `#${art.id}`,
+      thumbnail: art.imageUrl || undefined,
+      iconLabel: (art.title || "P").slice(0, 1).toUpperCase(),
+      subtitle: pageCount > 1 ? `${pageCount}P` : art.artistName,
+    };
+    const alreadyActive = activeTabId() === art.id && current.some((t) => t.id === art.id);
+    if (!alreadyActive) {
+      const updated = openOrActivateDetailTab(current, nextTab, 12);
+      tabs.set(updated.tabs);
+      activeTabId.set(updated.activeTabId);
+      return updated.tabs;
+    }
+    return current;
   };
 
-  const panelWidth = () => {
-    const m = props.mode();
-    const vpWidth = props.viewportWidth();
-    if (m === "fullFloating") return Math.min(1080, Math.max(560, vpWidth - 96));
-    if (m === "floatingCenter") return Math.min(820, Math.max(460, Math.round(vpWidth * 0.68)));
-    return props.expanded() ? Math.min(540, Math.max(380, Math.round(vpWidth * 0.42))) : 320;
+  const vpWidth = () => Math.max(360, props.viewportWidth());
+  const vpHeight = () => Math.max(540, props.viewportHeight?.() ?? Math.round(vpWidth() * 0.64));
+  const requestedWidth = () => props.sidebarWidth?.() ?? localWidth();
+
+  const mediaLayout = () => {
+    const art = props.artwork();
+    return computeResponsiveMediaLayout({
+      viewportWidth: vpWidth(),
+      viewportHeight: vpHeight(),
+      mediaWidth: art?.width && art.width > 0 ? art.width : 1200,
+      mediaHeight: art?.height && art.height > 0 ? art.height : 1600,
+      sidebarForm: props.mode(),
+      sidebarWidth: requestedWidth(),
+      autoAdaptNarrowWidth: true,
+      autoYieldByOrientation: true,
+    });
   };
 
-  const renderPanelContent = () => (
-    <View
-      class="flex-col overflow-hidden"
-      style={{
-        width: panelWidth(),
-        height: isFloating() ? Math.max(460, Math.round(props.viewportWidth() * 0.56)) : "100%",
-        maxHeight: isFloating() ? "90%" : "100%",
-        backgroundColor: c().surface,
-        borderRadius: isFloating() ? 20 : 0,
-        borderLeftWidth: props.mode() === "dockedRight" ? 1 : 0,
-        borderRightWidth: props.mode() === "dockedLeft" ? 1 : 0,
-        borderWidth: isFloating() ? 1 : undefined,
-        borderColor: c().outlineVariant,
-      }}
-    >
+  const policy = () =>
+    resolveSidebarModePolicy({
+      mode: props.mode(),
+      expanded: props.expanded(),
+      availableWidth: vpWidth(),
+      sidebarWidth: mediaLayout().recommendedSidebarWidth,
+      autoAdaptForNarrowWidth: true,
+    });
+
+  const effectiveMode = (): PtiloDetailSidebarMode => policy().effectiveMode;
+  const isFloating = () =>
+    effectiveMode() === "floatingCenter" || effectiveMode() === "fullFloating";
+
+  const metrics = () =>
+    computeSidebarLayoutMetrics({
+      mode: effectiveMode(),
+      viewportWidth: vpWidth(),
+      viewportHeight: vpHeight(),
+      sidebarWidth: props.expanded() ? mediaLayout().recommendedSidebarWidth : 320,
+    });
+
+  const handleCloseTab = (tabId: string) => {
+    const next = closeDetailTab(tabs(), activeTabId(), tabId);
+    tabs.set(next.tabs);
+    activeTabId.set(next.activeTabId);
+    if (!next.activeTabId) {
+      props.onClose();
+    } else if (next.activeTabId !== props.artwork()?.id) {
+      props.onSelectArtworkId?.(next.activeTabId);
+    }
+  };
+
+  const handleSelectTab = (tabId: string) => {
+    activeTabId.set(tabId);
+    if (tabId !== props.artwork()?.id) {
+      props.onSelectArtworkId?.(tabId);
+    }
+  };
+
+  const handleResizeDelta = (deltaWidth: number) => {
+    const next = Math.max(280, Math.min(820, requestedWidth() + deltaWidth));
+    localWidth.set(next);
+    props.onChangeSidebarWidth?.(next);
+  };
+
+  const renderPanelContent = () => {
+    const currentTabs = syncArtworkTab();
+    const layoutInfo = mediaLayout();
+    const mode = effectiveMode();
+    const m = metrics();
+    const docked = mode === "dockedLeft" || mode === "dockedRight";
+
+    return (
       <View
-        class="flex-row items-center justify-between px-[10px] py-[6px] shrink-0"
+        testID={`desktop_detail_sidebar_${mode}`}
+        class="flex-row overflow-hidden"
         style={{
-          backgroundColor: c().surfaceContainerLow,
-          borderBottomWidth: 1,
-          borderBottomColor: c().outlineVariant,
+          width: m.width,
+          height: isFloating() ? m.height : "100%",
+          maxHeight: isFloating() ? "92%" : "100%",
+          flexDirection: mode === "dockedLeft" ? "row" : "row-reverse",
+          backgroundColor: c().surface,
+          borderRadius: mode === "floatingCenter" ? 28 : mode === "fullFloating" ? 24 : 0,
+          borderLeftWidth: mode === "dockedRight" ? 1 : 0,
+          borderRightWidth: mode === "dockedLeft" ? 1 : 0,
+          borderWidth: isFloating() ? 1 : undefined,
+          borderColor: detailHexAlpha(c().outlineVariant, 0.35),
         }}
       >
-        <PtiloSidebarModeSwitcher
-          mode={props.mode()}
-          expanded={props.expanded()}
-          compact={true}
-          onChangeMode={props.onChangeMode}
-          onToggleExpanded={props.onToggleExpanded}
-        />
-        <View
-          role="button"
-          accessibilityLabel="关闭详情侧栏"
-          onPress={props.onClose}
-          class="px-[10px] py-[4px] rounded-full"
-          style={{ backgroundColor: c().surfaceContainerHigh }}
-        >
-          <Text
-            class="text-[12px] font-semibold"
-            style={{ color: c().onSurface }}
+        <View class="flex-1 flex-col overflow-hidden" style={{ minWidth: 0, height: "100%" }}>
+          {mode === "fullFloating" ? (
+            <PtiloFloatingDragHeader
+              snapHint={m.snapHint}
+              onDragDelta={() => {}}
+              onDockLeft={() => props.onChangeMode("dockedLeft")}
+              onDockRight={() => props.onChangeMode("dockedRight")}
+              onCenter={() => props.onChangeMode("floatingCenter")}
+              onClose={props.onClose}
+            />
+          ) : (
+            <View
+              class="flex-row items-center justify-between px-[10px] py-[6px] shrink-0"
+              style={{
+                backgroundColor: c().surfaceContainerLow,
+                borderBottomWidth: 1,
+                borderBottomColor: detailHexAlpha(c().outlineVariant, 0.28),
+                columnGap: 6,
+              }}
+            >
+              <PtiloSidebarModeSwitcher
+                mode={mode}
+                expanded={props.expanded()}
+                compact={true}
+                onChangeMode={props.onChangeMode}
+                onToggleExpanded={props.onToggleExpanded}
+              />
+              <View class="flex-row items-center" style={{ columnGap: 4 }}>
+                <Button
+                  testID="desktop_detail_module_order_toggle"
+                  variant={orderEditorOpen() ? "filled" : "tonal"}
+                  size="extraSmall"
+                  label={orderEditorOpen() ? "完成排序" : "模块排序"}
+                  onPress={() => orderEditorOpen.update((v) => !v)}
+                />
+                <Button
+                  testID="desktop_detail_sidebar_close"
+                  variant="text"
+                  size="extraSmall"
+                  label="关闭"
+                  onPress={props.onClose}
+                />
+              </View>
+            </View>
+          )}
+
+          {currentTabs.length > 0 ? (
+            <View
+              class="shrink-0"
+              style={{
+                paddingHorizontal: 8,
+                paddingTop: 6,
+                paddingBottom: 4,
+                backgroundColor: c().surfaceContainerLow,
+                borderBottomWidth: 1,
+                borderBottomColor: detailHexAlpha(c().outlineVariant, 0.2),
+              }}
+            >
+              <PtiloDetailSidebarTabStrip
+                tabs={currentTabs}
+                activeTabId={activeTabId()}
+                tabStyle={tabStyle()}
+                showNewButton={false}
+                showCloseAll={currentTabs.length > 1}
+                onSelectTab={handleSelectTab}
+                onCloseTab={handleCloseTab}
+                onCloseAllTabs={() => {
+                  tabs.set([]);
+                  activeTabId.set(null);
+                  props.onClose();
+                }}
+              />
+            </View>
+          ) : null}
+
+          <View
+            testID="desktop_detail_responsive_badge_row"
+            class="flex-row items-center justify-between px-[10px] py-[4px] shrink-0"
+            style={{
+              backgroundColor: c().surfaceContainerLowest,
+              borderBottomWidth: 1,
+              borderBottomColor: detailHexAlpha(c().outlineVariant, 0.16),
+            }}
           >
-            关闭
-          </Text>
+            <Text style={{ fontSize: 10.5, color: c().onSurfaceVariant }}>
+              {describeResponsiveMediaLayout(layoutInfo)}
+            </Text>
+            <View
+              role="button"
+              testID="desktop_detail_tab_style_cycle"
+              accessibilityLabel="切换标签栏显示样式"
+              onPress={() => {
+                const order: readonly PtiloDetailTabStyle[] = [
+                  "standard",
+                  "compact",
+                  "coverOnly",
+                  "labelOnly",
+                ];
+                const idx = order.indexOf(tabStyle());
+                tabStyle.set(order[(idx + 1) % order.length]);
+              }}
+              class="px-[6px] py-[2px] rounded-full"
+              style={{ backgroundColor: c().surfaceContainerHigh }}
+            >
+              <Text style={{ fontSize: 10, color: c().onSurfaceVariant }}>
+                {`标签:${tabStyle()}`}
+              </Text>
+            </View>
+          </View>
+
+          {orderEditorOpen() ? (
+            <View class="p-[10px] shrink-0" style={{ backgroundColor: c().surface }}>
+              <PtiloDetailModuleOrderCustomizer
+                modules={localModules()}
+                onChange={(next, json) => {
+                  localModules.set(next);
+                  props.onSaveModuleOrderJson?.(json, next);
+                }}
+                onReset={() => {
+                  const defaults = [...DEFAULT_DETAIL_SIDEBAR_MODULES];
+                  localModules.set(defaults);
+                }}
+              />
+            </View>
+          ) : null}
+
+          <PtiloDetailViewHost
+            artwork={props.artwork}
+            detailData={props.detailData}
+            activePage={props.activePage}
+            bookmarkedIds={props.bookmarkedIds}
+            followedArtists={props.followedArtists}
+            keptIds={props.keptIds}
+            selectedTags={props.selectedTags}
+            isDark={props.isDark}
+            wideLayout={() => mode === "floatingCenter"}
+            onSelectPage={props.onSelectPage}
+            onToggleBookmark={props.onToggleBookmark}
+            onToggleFollow={props.onToggleFollow}
+            onToggleKeep={props.onToggleKeep}
+            onToggleTag={props.onToggleTag}
+            onClose={props.onClose}
+          />
         </View>
+
+        {docked ? (
+          <PtiloSidebarResizeHandle
+            mode={mode}
+            onResizeDelta={handleResizeDelta}
+            onCollapse={props.onToggleExpanded}
+          />
+        ) : null}
       </View>
-      <PtiloDetailViewHost
-        artwork={props.artwork}
-        detailData={props.detailData}
-        activePage={props.activePage}
-        bookmarkedIds={props.bookmarkedIds}
-        followedArtists={props.followedArtists}
-        keptIds={props.keptIds}
-        selectedTags={props.selectedTags}
-        isDark={props.isDark}
-        wideLayout={() => props.mode() === "fullFloating"}
-        onSelectPage={props.onSelectPage}
-        onToggleBookmark={props.onToggleBookmark}
-        onToggleFollow={props.onToggleFollow}
-        onToggleKeep={props.onToggleKeep}
-        onToggleTag={props.onToggleTag}
-        onClose={props.onClose}
-      />
-    </View>
-  );
+    );
+  };
 
   return (
     <>
       {!props.detailData() || !props.artwork() ? null : isFloating() ? (
         <View
+          testID="desktop_detail_sidebar_floating_backdrop"
           class="absolute inset-0 items-center justify-center"
-          style={{ backgroundColor: "rgba(0,0,0,0.42)", zIndex: 45 }}
+          style={{
+            backgroundColor: detailHexAlpha(
+              c().surfaceContainerLowest,
+              metrics().scrimOpacity,
+            ),
+            zIndex: 45,
+          }}
         >
           {renderPanelContent()}
         </View>

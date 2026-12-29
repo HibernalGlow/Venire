@@ -51,6 +51,8 @@ export interface PtiloResponsiveMediaLayoutInput {
   readonly mediaHeight: number;
   readonly sidebarForm: PtiloDetailSidebarForm;
   readonly sidebarWidth?: number;
+  readonly floatingAnchor?: "left" | "right";
+  readonly autoYieldByOrientation?: boolean;
   readonly safeInsets?: Partial<PtiloEdgeInsets>;
   readonly gap?: number;
   readonly chromeTopOffset?: number;
@@ -68,6 +70,7 @@ export interface PtiloResponsiveMediaLayoutResult {
   readonly sidebarForm: PtiloDetailSidebarForm;
   readonly effectiveSidebarForm: PtiloDetailSidebarForm;
   readonly narrowFallbackApplied: boolean;
+  readonly recommendedSidebarWidth: number;
   readonly stageRect: PtiloRect;
   readonly sidebarRect: PtiloRect;
   readonly mediaRect: PtiloRect;
@@ -263,6 +266,39 @@ export function computeResponsiveSafeMargins(
 }
 
 /**
+ * Computes orientation-aware optimal sidebar width so portrait artwork gives
+ * the sidebar comfortable breathing room while landscape/panorama artwork
+ * yields sidebar width to maximize horizontal unobstructed stage space.
+ */
+export function computeOrientationYieldSidebarWidth(
+  orientation: PtiloMediaOrientation,
+  viewportWidth: number,
+  preferredWidth: number | undefined,
+  sidebarForm: PtiloDetailSidebarForm,
+): number {
+  const base = clampSidebarWidth(preferredWidth, viewportWidth, sidebarForm);
+  if (sidebarForm === "floatingCenter") {
+    return base;
+  }
+  const safeViewport = sanitizePositive(viewportWidth, PTILO_DETAIL_DEFAULT_SIDEBAR_WIDTH);
+  let target = base;
+  if (orientation === "portrait") {
+    const cap = Math.min(520, safeViewport * 0.36);
+    target = clamp(base, Math.min(340, cap), Math.max(340, cap));
+  } else if (orientation === "landscape") {
+    const cap = Math.min(400, safeViewport * 0.30);
+    target = clamp(Math.min(base, 380), Math.min(300, cap), Math.max(300, cap));
+  } else if (orientation === "panorama") {
+    const cap = Math.min(350, safeViewport * 0.26);
+    target = clamp(Math.min(base, 340), Math.min(280, cap), Math.max(280, cap));
+  } else {
+    const cap = Math.min(460, safeViewport * 0.33);
+    target = clamp(base, Math.min(320, cap), Math.max(320, cap));
+  }
+  return clampSidebarWidth(target, safeViewport, sidebarForm);
+}
+
+/**
  * Full responsive layout solver for the Ptilo detail media stage.
  */
 export function computeResponsiveMediaLayout(
@@ -297,11 +333,20 @@ export function computeResponsiveMediaLayout(
     : input.sidebarForm;
 
   const safeMargins = computeResponsiveSafeMargins(input, orientation, effectiveSidebarForm);
-  const sidebarWidth = clampSidebarWidth(
-    requestedSidebarWidth,
+  const recommendedSidebarWidth = computeOrientationYieldSidebarWidth(
+    orientation,
     viewportWidth,
+    requestedSidebarWidth,
     effectiveSidebarForm,
   );
+  const sidebarWidth =
+    input.autoYieldByOrientation === true && effectiveSidebarForm !== "floatingCenter"
+      ? recommendedSidebarWidth
+      : clampSidebarWidth(
+          requestedSidebarWidth,
+          viewportWidth,
+          effectiveSidebarForm,
+        );
 
   const insetTop = sanitizeNonNegative(input.safeInsets?.top);
   const insetRight = sanitizeNonNegative(input.safeInsets?.right);
@@ -357,7 +402,10 @@ export function computeResponsiveMediaLayout(
       sidebarWidth,
       Math.max(0, viewportWidth - insetLeft - insetRight - floatPad * 2 - 1),
     );
-    const sideX = viewportWidth - insetRight - floatPad - sideW;
+    const anchorLeft = input.floatingAnchor === "left";
+    const sideX = anchorLeft
+      ? insetLeft + floatPad
+      : viewportWidth - insetRight - floatPad - sideW;
     const sideY = insetTop + chromeTop + floatPad;
     const sideH = Math.max(
       1,
@@ -369,8 +417,10 @@ export function computeResponsiveMediaLayout(
       width: round2(sideW),
       height: round2(sideH),
     };
-    const stageX = insetLeft + floatPad;
-    const stageW = Math.max(1, sideX - floatPad - stageX);
+    const stageX = anchorLeft ? sideX + sideW + floatPad : insetLeft + floatPad;
+    const stageW = anchorLeft
+      ? Math.max(1, viewportWidth - stageX - insetRight - floatPad)
+      : Math.max(1, sideX - floatPad - stageX);
     stageRect = {
       x: round2(stageX),
       y: round2(innerTop),
@@ -452,6 +502,7 @@ export function computeResponsiveMediaLayout(
     sidebarForm: input.sidebarForm,
     effectiveSidebarForm,
     narrowFallbackApplied,
+    recommendedSidebarWidth,
     stageRect,
     sidebarRect,
     mediaRect,

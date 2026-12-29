@@ -6,6 +6,7 @@ import {
   PTILO_MEDIA_ORIENTATIONS,
   classifyMediaOrientation,
   clampSidebarWidth,
+  computeOrientationYieldSidebarWidth,
   computeResponsiveMediaLayout,
   describeResponsiveMediaLayout,
   needsNarrowSidebarFallback,
@@ -234,4 +235,68 @@ test("describeResponsiveMediaLayout and stage component hygiene checks", () => {
   const src = PtiloResponsiveMediaStage.toString();
   expect(src).not.toContain("numberOfLines");
   expect(src).not.toContain("<svg");
+});
+
+test("autoYieldByOrientation gives landscape/panorama wider stage and portrait comfortable sidebar", () => {
+  const portrait = computeResponsiveMediaLayout({
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    mediaWidth: 1000,
+    mediaHeight: 1600,
+    sidebarForm: "dockedRight",
+    sidebarWidth: 440,
+    autoYieldByOrientation: true,
+  });
+  const landscape = computeResponsiveMediaLayout({
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    mediaWidth: 1920,
+    mediaHeight: 1080,
+    sidebarForm: "dockedRight",
+    sidebarWidth: 440,
+    autoYieldByOrientation: true,
+  });
+  const panorama = computeResponsiveMediaLayout({
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    mediaWidth: 3840,
+    mediaHeight: 960,
+    sidebarForm: "dockedRight",
+    sidebarWidth: 440,
+    autoYieldByOrientation: true,
+  });
+
+  expect(portrait.sidebarRect.width).toBeGreaterThan(landscape.sidebarRect.width);
+  expect(landscape.sidebarRect.width).toBeGreaterThanOrEqual(panorama.sidebarRect.width);
+  expect(landscape.stageRect.width).toBeGreaterThan(portrait.stageRect.width);
+  expect(panorama.stageRect.width).toBeGreaterThanOrEqual(landscape.stageRect.width);
+  expect(computeOrientationYieldSidebarWidth("panorama", 1440, 460, "dockedRight")).toBeLessThanOrEqual(350);
+});
+
+test("fullFloating supports floatingAnchor left vs right with zero overlap and opposite avoidance", () => {
+  const leftFloat = computeResponsiveMediaLayout({
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    mediaWidth: 1600,
+    mediaHeight: 1000,
+    sidebarForm: "fullFloating",
+    floatingAnchor: "left",
+    sidebarWidth: 400,
+  });
+  const rightFloat = computeResponsiveMediaLayout({
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    mediaWidth: 1600,
+    mediaHeight: 1000,
+    sidebarForm: "fullFloating",
+    floatingAnchor: "right",
+    sidebarWidth: 400,
+  });
+
+  expect(rectsOverlap(leftFloat.stageRect, leftFloat.sidebarRect)).toBe(false);
+  expect(rectsOverlap(rightFloat.stageRect, rightFloat.sidebarRect)).toBe(false);
+  expect(leftFloat.avoidanceOffset.x).toBeGreaterThan(0);
+  expect(rightFloat.avoidanceOffset.x).toBeLessThan(0);
+  expect(leftFloat.sidebarRect.x).toBeLessThan(leftFloat.stageRect.x);
+  expect(rightFloat.sidebarRect.x).toBeGreaterThan(rightFloat.stageRect.x);
 });

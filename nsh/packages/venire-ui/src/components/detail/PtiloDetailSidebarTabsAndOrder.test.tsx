@@ -5,7 +5,11 @@ import {
   PtiloDetailSidebarTabStrip,
   deserializeDetailSidebarOrderConfig,
   isDefaultDetailSidebarOrder,
+  closeDetailTab,
   moveDetailSidebarModule,
+  openOrActivateDetailTab,
+  reorderDetailTab,
+  resolveOrderedVisibleModules,
   resolveDetailTabWidth,
   serializeDetailSidebarOrderConfig,
   toggleDetailSidebarModuleVisibility,
@@ -74,4 +78,49 @@ test("component exports stay valid without numberOfLines or inline svg", () => {
     PtiloDetailSidebarTabStrip.toString() + PtiloDetailModuleOrderCustomizer.toString();
   expect(combined).not.toContain("numberOfLines");
   expect(combined).not.toContain("<svg");
+});
+
+test("openOrActivateDetailTab deduplicates, enforces LRU cap, and closeDetailTab picks nearest neighbor", () => {
+  let state = openOrActivateDetailTab([], { id: "a", title: "Alpha", subtitle: "1P" }, 3);
+  state = openOrActivateDetailTab(state.tabs, { id: "b", title: "Beta", subtitle: "4P" }, 3);
+  state = openOrActivateDetailTab(state.tabs, { id: "c", title: "Gamma", subtitle: "8P" }, 3);
+  expect(state.tabs.map((t) => t.id)).toEqual(["a", "b", "c"]);
+  expect(state.activeTabId).toBe("c");
+
+  // Deduplicate existing tab and update subtitle
+  state = openOrActivateDetailTab(state.tabs, { id: "b", title: "Beta Updated", subtitle: "5P" }, 3);
+  expect(state.tabs.map((t) => t.id)).toEqual(["a", "b", "c"]);
+  expect(state.activeTabId).toBe("b");
+  expect(state.tabs[1].title).toBe("Beta Updated");
+
+  // LRU eviction when exceeding maxTabs=3
+  state = openOrActivateDetailTab(state.tabs, { id: "d", title: "Delta" }, 3);
+  expect(state.tabs.map((t) => t.id)).toEqual(["b", "c", "d"]);
+  expect(state.activeTabId).toBe("d");
+
+  // Reorder tabs safely
+  const reordered = reorderDetailTab(state.tabs, 2, 0);
+  expect(reordered.map((t) => t.id)).toEqual(["d", "b", "c"]);
+  expect(reorderDetailTab(reordered, 0, -1).map((t) => t.id)).toEqual(["d", "b", "c"]);
+
+  // Close active middle tab -> falls back to next/nearest neighbor
+  const closedMid = closeDetailTab(reordered, "b", "b");
+  expect(closedMid.tabs.map((t) => t.id)).toEqual(["d", "c"]);
+  expect(closedMid.activeTabId).toBe("c");
+
+  // Close all remaining tabs -> activeTabId becomes null
+  const closed1 = closeDetailTab(closedMid.tabs, closedMid.activeTabId, "c");
+  expect(closed1.activeTabId).toBe("d");
+  const closedAll = closeDetailTab(closed1.tabs, closed1.activeTabId, "d");
+  expect(closedAll.tabs).toEqual([]);
+  expect(closedAll.activeTabId).toBe(null);
+});
+
+test("resolveOrderedVisibleModules filters hidden entries while preserving custom order", () => {
+  const reordered = moveDetailSidebarModule(DEFAULT_DETAIL_SIDEBAR_MODULES, 4, 0);
+  const withHidden = toggleDetailSidebarModuleVisibility(reordered, "comments", false);
+  const visible = resolveOrderedVisibleModules(withHidden);
+  expect(visible[0].id).toBe("artistMore");
+  expect(visible.some((m) => m.id === "comments")).toBe(false);
+  expect(visible.length).toBe(DEFAULT_DETAIL_SIDEBAR_MODULES.length - 1);
 });

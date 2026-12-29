@@ -47,6 +47,80 @@ export function resolveDetailTabWidth(style: PtiloDetailTabStyle, maxTabWidth?: 
   return cap;
 }
 
+export interface PtiloDetailTabSessionState {
+  readonly tabs: readonly PtiloDetailSidebarTab[];
+  readonly activeTabId: string | null;
+}
+
+/** Open or activate a detail sidebar tab with deduplication and LRU cap. */
+export function openOrActivateDetailTab(
+  tabs: readonly PtiloDetailSidebarTab[],
+  newTab: PtiloDetailSidebarTab,
+  maxTabs = 12,
+): PtiloDetailTabSessionState {
+  const existingIdx = tabs.findIndex((t) => t.id === newTab.id);
+  if (existingIdx >= 0) {
+    const next = [...tabs];
+    next[existingIdx] = { ...next[existingIdx], ...newTab };
+    return { tabs: next, activeTabId: newTab.id };
+  }
+  const cap = Math.max(1, Math.floor(maxTabs));
+  const next = [...tabs, newTab];
+  while (next.length > cap) {
+    next.shift();
+  }
+  return { tabs: next, activeTabId: newTab.id };
+}
+
+/** Close a detail sidebar tab and choose the nearest remaining active tab. */
+export function closeDetailTab(
+  tabs: readonly PtiloDetailSidebarTab[],
+  activeTabId: string | null | undefined,
+  targetTabId: string,
+): PtiloDetailTabSessionState {
+  const idx = tabs.findIndex((t) => t.id === targetTabId);
+  if (idx < 0) {
+    return { tabs: [...tabs], activeTabId: activeTabId ?? null };
+  }
+  const next = tabs.filter((t) => t.id !== targetTabId);
+  if (next.length === 0) {
+    return { tabs: [], activeTabId: null };
+  }
+  if (activeTabId !== targetTabId) {
+    return { tabs: next, activeTabId: activeTabId ?? next[0].id };
+  }
+  const fallbackIdx = Math.min(idx, next.length - 1);
+  return { tabs: next, activeTabId: next[fallbackIdx].id };
+}
+
+/** Reorder tabs inside the sidebar tab strip safely. */
+export function reorderDetailTab(
+  tabs: readonly PtiloDetailSidebarTab[],
+  fromIndex: number,
+  toIndex: number,
+): PtiloDetailSidebarTab[] {
+  if (
+    fromIndex < 0 ||
+    fromIndex >= tabs.length ||
+    toIndex < 0 ||
+    toIndex >= tabs.length ||
+    fromIndex === toIndex
+  ) {
+    return [...tabs];
+  }
+  const next = [...tabs];
+  const [item] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, item);
+  return next;
+}
+
+/** Filter and return visible sidebar modules in their exact customized order. */
+export function resolveOrderedVisibleModules(
+  modules: readonly PtiloDetailModuleEntry[],
+): PtiloDetailModuleEntry[] {
+  return modules.filter((m) => m.visible);
+}
+
 export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProps) {
   const themeState = useVenireExpressiveTheme();
   const style = () => props.tabStyle ?? "standard";
@@ -125,20 +199,33 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                   ) : null}
 
                   {style() !== "coverOnly" ? (
-                    <Text
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        fontSize: 11.5,
-                        fontWeight: active ? "800" : "600",
-                        color: active
-                          ? themeState().colors.onSecondaryContainer
-                          : themeState().colors.onSurface,
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      {tab.title}
-                    </Text>
+                    <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: active ? "800" : "600",
+                          color: active
+                            ? themeState().colors.onSecondaryContainer
+                            : themeState().colors.onSurface,
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {tab.title}
+                      </Text>
+                      {style() === "standard" && tab.subtitle ? (
+                        <Text
+                          style={{
+                            fontSize: 9.5,
+                            color: active
+                              ? themeState().colors.onSecondaryContainer
+                              : themeState().colors.onSurfaceVariant,
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {tab.subtitle}
+                        </Text>
+                      ) : null}
+                    </View>
                   ) : null}
 
                   {props.onCloseTab && style() !== "coverOnly" ? (

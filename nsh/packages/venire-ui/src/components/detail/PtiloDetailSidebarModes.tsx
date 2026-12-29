@@ -10,6 +10,7 @@ import { Text, View, signal } from "nsh";
 import type { JSX } from "nsh";
 import { Button, Card } from "nsh-m3";
 import {
+  buildVenireTransitionStyle,
   configureVenireLayoutSpring,
   evaluateVenireSpringCurve,
   resolveM3MotionToken,
@@ -18,6 +19,7 @@ import {
   type VenireMotionRole,
   type VenireMotionSpec,
   type VenireMotionTier,
+  type VenireTransitionStyle,
 } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { detailHexAlpha } from "./detail_tokens";
@@ -96,19 +98,8 @@ export function resolveDetailSidebarProgress(
 /** Resolves CSS-style transition tokens for docked slots and floating panels. */
 export function resolveDetailSidebarTransitionStyle(
   spec: VenireMotionSpec,
-): {
-  readonly transitionProperty?: string;
-  readonly transitionDuration?: string;
-  readonly transitionTimingFunction?: string;
-} {
-  if (spec.isInstant) return {};
-  return {
-    transitionProperty: spec.enableSpatialTransform
-      ? "opacity, transform, width, left, top"
-      : "opacity",
-    transitionDuration: `${spec.durationMs}ms`,
-    transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
-  };
+): VenireTransitionStyle {
+  return buildVenireTransitionStyle(spec, "opacity, transform, width, left, top", "opacity");
 }
 
 /**
@@ -135,12 +126,9 @@ export function resolveDetailSidebarPanelStyle(
   rawProgress: number,
   targetExpanded: boolean,
   spec: VenireMotionSpec,
-): {
+): VenireTransitionStyle & {
   readonly opacity: number;
   readonly transform?: string;
-  readonly transitionProperty?: string;
-  readonly transitionDuration?: string;
-  readonly transitionTimingFunction?: string;
 } {
   const eased = resolveDetailSidebarProgress(rawProgress, targetExpanded, spec);
   const transition = resolveDetailSidebarTransitionStyle(spec);
@@ -274,8 +262,6 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
   const motion = useVenireMotion();
   const c = () => theme().colors;
   const dragging = signal(false);
-  let lastX = 0;
-  let accum = 0;
 
   const handleRelease = () => {
     const wasDragging = dragging();
@@ -336,9 +322,6 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const c = () => theme().colors;
-  const dragging = signal(false);
-  let lastX = 0;
-  let lastY = 0;
 
   const triggerModeMotion = (targetMode: PtiloDetailSidebarMode) => {
     configureVenireLayoutSpring(

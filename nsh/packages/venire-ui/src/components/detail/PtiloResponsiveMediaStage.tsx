@@ -25,7 +25,7 @@ export interface PtiloResponsiveMediaStageProps
 
 export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps) {
   const theme = useVenireExpressiveTheme();
-  const colors = theme().colors;
+  const c = () => theme().colors;
 
   const layout = computeResponsiveMediaLayout({
     viewportWidth: props.viewportWidth,
@@ -34,6 +34,8 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
     mediaHeight: props.mediaHeight,
     sidebarForm: props.sidebarForm,
     sidebarWidth: props.sidebarWidth,
+    floatingAnchor: props.floatingAnchor,
+    autoYieldByOrientation: props.autoYieldByOrientation,
     safeInsets: props.safeInsets,
     gap: props.gap,
     chromeTopOffset: props.chromeTopOffset,
@@ -62,7 +64,7 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
         position: "relative",
         width: props.viewportWidth,
         height: props.viewportHeight,
-        backgroundColor: colors.surface,
+        backgroundColor: c().surface,
         overflow: "hidden",
       }}
     >
@@ -86,7 +88,7 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
             width: layout.mediaRect.width,
             height: layout.mediaRect.height,
             borderRadius: 14,
-            backgroundColor: colors.surfaceContainerLow,
+            backgroundColor: c().surfaceContainerLow,
             overflow: "hidden",
             alignItems: "center",
             justifyContent: "center",
@@ -96,7 +98,7 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
         </View>
       </View>
 
-      <If when={showSideSlot}>
+      {showSideSlot ? (
         <View
           testID="ptilo_responsive_sidebar_slot"
           style={{
@@ -106,17 +108,17 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
             width: layout.sidebarRect.width,
             height: layout.sidebarRect.height,
             borderRadius: 20,
-            backgroundColor: colors.surfaceContainerLow,
+            backgroundColor: c().surfaceContainerLow,
             borderWidth: 1,
-            borderColor: colors.outlineVariant,
+            borderColor: c().outlineVariant,
             overflow: "hidden",
           }}
         >
           {props.sidebar}
         </View>
-      </If>
+      ) : null}
 
-      <If when={Boolean(props.showLayoutBadge)}>
+      {Boolean(props.showLayoutBadge) ? (
         <View
           testID="ptilo_responsive_layout_badge"
           style={{
@@ -126,20 +128,20 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
             paddingHorizontal: 10,
             paddingVertical: 4,
             borderRadius: 999,
-            backgroundColor: colors.secondaryContainer,
+            backgroundColor: c().secondaryContainer,
           }}
         >
           <Text
             style={{
               fontSize: 11,
               fontWeight: "600",
-              color: colors.onSecondaryContainer,
+              color: c().onSecondaryContainer,
             }}
           >
             {describeResponsiveMediaLayout(layout)}
           </Text>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
