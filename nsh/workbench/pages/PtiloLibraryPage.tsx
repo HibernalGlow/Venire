@@ -55,6 +55,7 @@ import {
   resolveMeGridColumns,
   resolveMeSafeAreaTop,
 } from "../../packages/venire-ui/src/components/me";
+// Fixture-only defaults: gated strictly by props.useFixtures === true; production falls back to empty state.
 import {
   DEFAULT_BOOKMARKS,
   DEFAULT_FOLDERS,
@@ -130,6 +131,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   const cardRadius = () => (props.sharedStore ? props.sharedStore.cardCornerRadiusDp() : 8);
   const gridGap = () => (props.sharedStore ? Math.max(4, props.sharedStore.cardGridSpacingDp()) : 12);
   const siteName = () => props.activeSiteName ?? "Pixiv";
+  // 合法空态兜底开关：默认 false（生产不静默注入 DEFAULT_BOOKMARKS 等样例数据），仅测试/Harness 显式启用
   const useFixtures = () => props.useFixtures === true;
   const mirrorStats = () =>
     props.mirrorStats ?? (useFixtures() ? DEFAULT_MIRROR_STATS : EMPTY_MIRROR_STATS);
@@ -147,7 +149,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   const selecting = signal<boolean>(false);
   const selectedIds = signal<string[]>([]);
   const highlightedId = signal<string | null>(
-    props.initialHighlightedId ?? (useFixtures() ? DEFAULT_BOOKMARKS[3].id : null),
+    props.initialHighlightedId ?? (useFixtures() ? DEFAULT_BOOKMARKS[3].id : null), // 默认 null
   );
   const localRemovedBookmarkIds = signal<string[]>([]);
   const localKeptIds = signal<string[]>(
@@ -181,7 +183,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     const removed = new Set(localRemovedBookmarkIds());
     const base =
       restrictMode() === "public"
-        ? (props.bookmarks ?? (useFixtures() ? DEFAULT_BOOKMARKS : []))
+        ? (props.bookmarks ?? (useFixtures() ? DEFAULT_BOOKMARKS : [])) // 合法空态兜底：默认 []
         : (props.privateBookmarks ?? (useFixtures() ? DEFAULT_PRIVATE_BOOKMARKS : []));
     return base.filter((a) => !removed.has(a.id));
   };
@@ -192,7 +194,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     const keptSet = new Set(localKeptIds());
     const base =
       props.keepItems ??
-      (props.bookmarks ?? (useFixtures() ? DEFAULT_BOOKMARKS : [])).filter((a) => keptSet.has(a.id));
+      (props.bookmarks ?? (useFixtures() ? DEFAULT_BOOKMARKS : [])).filter((a) => keptSet.has(a.id)); // 合法空态兜底：默认 []
     return filterAndSortLibraryKeepWorks(base, searchQuery(), keepSort());
   };
   const filteredFolders = () =>
