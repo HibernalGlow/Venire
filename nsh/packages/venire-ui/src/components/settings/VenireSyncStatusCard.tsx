@@ -11,6 +11,7 @@
 
 import { Text, View, type JSX } from "nsh";
 import { Button, Card, Chip, Divider, Switch } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { withAlpha } from "./settings_tokens";
@@ -59,6 +60,34 @@ export const VENIRE_SYNC_POLICY_OPTIONS: readonly {
   },
 ];
 
+export function resolveVenireSyncPolicyOption(policy: VenireSyncConflictPolicy): {
+  readonly value: VenireSyncConflictPolicy;
+  readonly label: string;
+  readonly shortHint: string;
+} {
+  switch (policy) {
+    case "PREFER_LOCAL":
+      return {
+        value: "PREFER_LOCAL",
+        label: tr("settings.sync_policy_local"),
+        shortHint: tr("settings.sync_policy_local_hint"),
+      };
+    case "PREFER_REMOTE":
+      return {
+        value: "PREFER_REMOTE",
+        label: tr("settings.sync_policy_remote"),
+        shortHint: tr("settings.sync_policy_remote_hint"),
+      };
+    case "MERGE_THREE_WAY":
+    default:
+      return {
+        value: "MERGE_THREE_WAY",
+        label: tr("settings.sync_policy_merge"),
+        shortHint: tr("settings.sync_policy_merge_hint"),
+      };
+  }
+}
+
 export function resolveVenireSyncStatusMeta(input: {
   readonly runState: VenireSyncRunState;
   readonly provider: VenireSyncProvider;
@@ -69,9 +98,9 @@ export function resolveVenireSyncStatusMeta(input: {
   if (input.runState === "syncing") {
     return {
       state: "syncing",
-      chipLabel: "同步中",
-      title: `正在同步 ${providerLabel} 快照`,
-      actionLabel: "同步中…",
+      chipLabel: tr("settings.sync_chip_syncing"),
+      title: tr("settings.sync_title_syncing", { provider: providerLabel }),
+      actionLabel: tr("settings.sync_action_syncing"),
       isAccent: true,
       isError: false,
     };
@@ -79,9 +108,9 @@ export function resolveVenireSyncStatusMeta(input: {
   if (input.runState === "error") {
     return {
       state: "error",
-      chipLabel: "同步失败",
-      title: `${providerLabel} 同步遇到错误`,
-      actionLabel: "重试同步",
+      chipLabel: tr("settings.sync_chip_error"),
+      title: tr("settings.sync_title_error", { provider: providerLabel }),
+      actionLabel: tr("settings.sync_action_retry"),
       isAccent: false,
       isError: true,
     };
@@ -89,9 +118,9 @@ export function resolveVenireSyncStatusMeta(input: {
   if (input.runState === "success") {
     return {
       state: "success",
-      chipLabel: "已同步",
-      title: `${providerLabel} 同步已完成`,
-      actionLabel: "立即同步",
+      chipLabel: tr("settings.sync_chip_success"),
+      title: tr("settings.sync_title_success", { provider: providerLabel }),
+      actionLabel: tr("settings.sync_now"),
       isAccent: true,
       isError: false,
     };
@@ -101,18 +130,18 @@ export function resolveVenireSyncStatusMeta(input: {
   if (input.runState === "unconfigured" || (input.provider === "NONE" && !hasWebDav && !hasGithub)) {
     return {
       state: "unconfigured",
-      chipLabel: "未配置",
-      title: `尚未配置 ${providerLabel} 同步`,
-      actionLabel: "立即同步",
+      chipLabel: tr("settings.sync_chip_unconfigured"),
+      title: tr("settings.sync_title_unconfigured", { provider: providerLabel }),
+      actionLabel: tr("settings.sync_now"),
       isAccent: false,
       isError: false,
     };
   }
   return {
     state: "idle",
-    chipLabel: "就绪",
-    title: `${providerLabel} 同步就绪`,
-    actionLabel: "立即同步",
+    chipLabel: tr("settings.sync_chip_idle"),
+    title: tr("settings.sync_title_idle", { provider: providerLabel }),
+    actionLabel: tr("settings.sync_now"),
     isAccent: true,
     isError: false,
   };
@@ -120,11 +149,11 @@ export function resolveVenireSyncStatusMeta(input: {
 
 export function formatVenireSyncTimestamp(timestampMs: number): string {
   if (!Number.isFinite(timestampMs) || timestampMs <= 0) {
-    return "尚未同步";
+    return tr("settings.sync_never");
   }
   const date = new Date(timestampMs);
   if (Number.isNaN(date.getTime())) {
-    return "尚未同步";
+    return tr("settings.sync_never");
   }
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -133,14 +162,14 @@ export function formatVenireSyncTimestamp(timestampMs: number): string {
 export function formatVenireSyncDirectionLabel(direction: VenireSyncDirection): string {
   switch (direction) {
     case "PUSH":
-      return "推送本地";
+      return tr("settings.sync_dir_push");
     case "PULL":
-      return "拉取远端";
+      return tr("settings.sync_dir_pull");
     case "MERGE":
-      return "双向合并";
+      return tr("settings.sync_dir_merge");
     case "NO_OP":
     default:
-      return "无变更";
+      return tr("settings.sync_dir_noop");
   }
 }
 
@@ -163,12 +192,12 @@ export function formatVenireSyncEndpointSummary(input: {
     const filePath = input.githubFilePath?.trim() || "ptilo-sync.json";
     return repo
       ? `${repo} (${branch}) · ${filePath}`
-      : `远端文件：${filePath}（未填 GitHub 仓库）`;
+      : tr("settings.sync_github_file_unset", { path: filePath });
   }
   const remotePath = input.webDavRemotePath?.trim() || "/Ptilo/ptilo-sync.json";
   return input.webDavUrl?.trim()
     ? `${input.webDavUrl.trim()} · ${remotePath}`
-    : `远端路径：${remotePath}（未填服务地址）`;
+    : tr("settings.sync_remote_path_unset", { path: remotePath });
 }
 
 export function formatVenireSyncAccountSummary(input: {
@@ -180,16 +209,16 @@ export function formatVenireSyncAccountSummary(input: {
   readonly hasGithubToken?: boolean;
 }): string {
   if (input.provider === "GITHUB") {
-    if (input.githubUseCli) return "认证：GitHub CLI（凭证已安全剥离）";
-    if (input.githubUseVault) return "认证：Vault 密钥库（凭证已安全剥离）";
-    if (input.hasGithubToken) return "认证：GitHub Token（凭证已安全剥离）";
-    return "认证：未配置 GitHub 凭证";
+    if (input.githubUseCli) return tr("settings.sync_auth_gh_cli");
+    if (input.githubUseVault) return tr("settings.sync_auth_vault");
+    if (input.hasGithubToken) return tr("settings.sync_auth_gh_token");
+    return tr("settings.sync_auth_gh_unset");
   }
   const user = input.webDavUsername?.trim() ?? "";
-  if (!user) return "账号：未设置";
+  if (!user) return tr("settings.sync_account_unset");
   return input.hasWebDavPassword === false
-    ? `账号：${user}（未设置密码）`
-    : `账号：${user}（凭证已安全剥离）`;
+    ? tr("settings.sync_account_no_password", { user })
+    : tr("settings.sync_account_masked", { user });
 }
 
 export interface VenireSyncStatusCardProps {
@@ -232,9 +261,9 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
       githubRepo: props.githubRepo,
     });
 
-  const policyHint = () =>
-    VENIRE_SYNC_POLICY_OPTIONS.find((item) => item.value === props.conflictPolicy)?.shortHint ??
-    VENIRE_SYNC_POLICY_OPTIONS[0].shortHint;
+  const policyOptions = () =>
+    VENIRE_SYNC_POLICY_OPTIONS.map((item) => resolveVenireSyncPolicyOption(item.value));
+  const policyHint = () => resolveVenireSyncPolicyOption(props.conflictPolicy).shortHint;
 
   const borderColor = () => {
     const m = meta();
@@ -311,7 +340,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
                 {meta().title}
               </Text>
               <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
-                {`上次同步：${formatVenireSyncTimestamp(props.lastTimestamp ?? 0)}`}
+                {tr("settings.sync_last_sync", { time: formatVenireSyncTimestamp(props.lastTimestamp ?? 0) })}
               </Text>
             </View>
           </View>
@@ -358,7 +387,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             <Chip
               testID="venire-sync-data-root-chip"
               variant="assist"
-              label={dataRootValid() ? `数据根 ${dataRootPath()}` : `非标准路径 ${dataRootPath()}`}
+              label={dataRootValid() ? tr("settings.sync_data_root", { path: dataRootPath() }) : tr("settings.sync_nonstandard_path", { path: dataRootPath() })}
               selected={dataRootValid()}
             />
           </View>
@@ -402,7 +431,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             }}
           >
             <Text style={{ fontSize: 13, fontWeight: "700", color: c().onSurface }}>
-              冲突策略
+              {tr("settings.sync_conflict_policy")}
             </Text>
             <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
               {policyHint()}
@@ -412,7 +441,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             testID="venire-sync-conflict-policy-group"
             style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
           >
-            {VENIRE_SYNC_POLICY_OPTIONS.map((option) => (
+            {policyOptions().map((option) => (
               <Button
                 testID={`venire-sync-policy-${option.value}`}
                 variant={props.conflictPolicy === option.value ? "filled" : "outlined"}
@@ -439,19 +468,19 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
         >
           <View style={{ rowGap: 2, flex: 1 }}>
             <Text style={{ fontSize: 13.5, fontWeight: "700", color: c().onSurface }}>
-              自动同步
+              {tr("settings.auto_sync")}
             </Text>
             <Text
               testID="venire-sync-interval-text"
               style={{ fontSize: 11.5, color: c().onSurfaceVariant }}
             >
-              {`同步间隔：每 ${safeIntervalMinutes()} 分钟（范围 15–360）`}
+              {tr("settings.sync_interval_desc", { minutes: safeIntervalMinutes() })}
             </Text>
           </View>
           <Switch
             testID="venire-sync-auto-switch"
             checked={props.autoEnabled}
-            accessibilityLabel="自动同步"
+            accessibilityLabel={tr("settings.auto_sync")}
             onChange={(event) => props.onChangeAutoEnabled?.(event.checked)}
           />
         </View>
@@ -503,19 +532,19 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
               }}
             >
               <Text style={{ fontSize: 12.5, fontWeight: "700", color: c().onSurface }}>
-                {`合并结果：${formatVenireSyncDirectionLabel(mergeResult()!.direction)}`}
+                {tr("settings.sync_merge_result", { direction: formatVenireSyncDirectionLabel(mergeResult()!.direction) })}
               </Text>
               <Text
                 testID="venire-sync-merge-counts"
                 style={{ fontSize: 11, color: c().onSurfaceVariant }}
               >
-                {`本地 +${mergeResult()!.localChanged} · 远端 +${mergeResult()!.remoteChanged} · 冲突 ${mergeResult()!.conflictsResolved}`}
+                {tr("settings.sync_merge_counts", { local: mergeResult()!.localChanged, remote: mergeResult()!.remoteChanged, conflicts: mergeResult()!.conflictsResolved })}
               </Text>
             </View>
             <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
               {preservedKeys().length > 0
-                ? `已原样保留 ${preservedKeys().length} 个额外未知扩展字段：`
-                : "本次合并无额外未知扩展字段"}
+                ? tr("settings.sync_preserved_unknown_fields", { count: preservedKeys().length })
+                : tr("settings.sync_no_unknown_fields")}
             </Text>
             {preservedKeys().length > 0 ? (
               <View

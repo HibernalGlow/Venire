@@ -47,6 +47,12 @@ export const DICT_SETTINGS_EN: Readonly<Record<string, string>> = {
   "settings.sync_merge_counts": "Local +%{local} · Remote +%{remote} · Conflicts %{conflicts}",
   "settings.sync_preserved_unknown_fields": "Preserved %{count} extra unknown extension fields:",
   "settings.sync_no_unknown_fields": "No extra unknown extension fields in this merge",
+  "settings.sync_github_file_unset": "Remote file: %{path} (GitHub repo unset)",
+  "settings.sync_auth_gh_cli": "Auth: GitHub CLI (credentials stripped)",
+  "settings.sync_auth_vault": "Auth: Vault keyring (credentials stripped)",
+  "settings.sync_auth_gh_token": "Auth: GitHub Token (credentials stripped)",
+  "settings.sync_auth_gh_unset": "Auth: GitHub credentials not configured",
+  "settings.sync_account_no_password": "Account: %{user} (password not set)",
 };
 
 export const DICT_SETTINGS_ZH_CN: Readonly<Record<string, string>> = {
@@ -93,4 +99,10 @@ export const DICT_SETTINGS_ZH_CN: Readonly<Record<string, string>> = {
   "settings.sync_merge_counts": "本地 +%{local} · 远端 +%{remote} · 冲突 %{conflicts}",
   "settings.sync_preserved_unknown_fields": "已原样保留 %{count} 个额外未知扩展字段：",
   "settings.sync_no_unknown_fields": "本次合并无额外未知扩展字段",
+  "settings.sync_github_file_unset": "远端文件：%{path}（未填 GitHub 仓库）",
+  "settings.sync_auth_gh_cli": "认证：GitHub CLI（凭证已安全剥离）",
+  "settings.sync_auth_vault": "认证：Vault 密钥库（凭证已安全剥离）",
+  "settings.sync_auth_gh_token": "认证：GitHub Token（凭证已安全剥离）",
+  "settings.sync_auth_gh_unset": "认证：未配置 GitHub 凭证",
+  "settings.sync_account_no_password": "账号：%{user}（未设置密码）",
 };
