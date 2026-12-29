@@ -174,7 +174,63 @@ export function isQuickReviewRightAnchored(
   isPhone: boolean,
 ): boolean {
   const resolved = resolveQuickReviewDialPlacement(placement, isPhone);
-  return resolved !== "dial_bottom_left" && resolved !== "bar_bottom_left";
+  return resolved === "dial_bottom_right" || resolved === "bar_bottom_right";
+}
+
+export interface QuickReviewDialVisibleSlot {
+  readonly slot: string;
+  readonly action: QuickReviewDialActionId;
+  /** Original index in `config.radialActions`, or `-1` for the center `tap` slot. */
+  readonly originalIndex: number;
+}
+
+export interface QuickReviewDialResolvedLayout {
+  readonly placement: QuickReviewDialPlacementShort;
+  readonly isDial: boolean;
+  readonly isRight: boolean;
+  readonly justifyContent: "flex-start" | "center" | "flex-end";
+  readonly showIconOnly: boolean;
+  readonly visibleRadial: readonly QuickReviewDialVisibleSlot[];
+  readonly slots: readonly QuickReviewDialVisibleSlot[];
+}
+
+/**
+ * Single-source slot & layout resolver shared by
+ * `Tree_PtiloQuickReviewControlDial_build` and `PtiloQuickReviewControlDialAdapter`.
+ * Reverses radial petals when right-anchored in dial mode and filters out `"none"` slots.
+ */
+export function resolveQuickReviewDialLayout(
+  config: PtiloQuickReviewControlConfig,
+  isPhone: boolean,
+): QuickReviewDialResolvedLayout {
+  const placement = resolveQuickReviewDialPlacement(config.placement, isPhone);
+  const isDial = isQuickReviewDialMode(config.placement, isPhone);
+  const isRight = isQuickReviewRightAnchored(config.placement, isPhone);
+  const indexedRadial = config.radialActions.map((action, originalIndex) => ({
+    action,
+    originalIndex,
+  }));
+  const orderedRadial = isDial && isRight ? [...indexedRadial].reverse() : indexedRadial;
+  const visibleRadial: QuickReviewDialVisibleSlot[] = orderedRadial
+    .map((item, idx) => ({
+      slot: `radial-${idx}`,
+      action: item.action,
+      originalIndex: item.originalIndex,
+    }))
+    .filter((item) => item.action !== "none");
+  const slots: QuickReviewDialVisibleSlot[] = [
+    ...(config.tapAction !== "none"
+      ? [{ slot: "tap", action: config.tapAction, originalIndex: -1 }]
+      : []),
+    ...visibleRadial,
+  ];
+  const justifyContent = isRight
+    ? "flex-end"
+    : placement === "bar_bottom_center"
+      ? "center"
+      : "flex-start";
+  const showIconOnly = !isDial && config.barDisplayMode === "iconOnly";
+  return { placement, isDial, isRight, justifyContent, showIconOnly, visibleRadial, slots };
 }
 
 /**

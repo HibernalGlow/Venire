@@ -21,6 +21,7 @@ import {
   QUICK_REVIEW_SENSITIVITY_PRESETS,
   quickReviewDialActionLabel,
   removeDialRadialSlot,
+  resolveQuickReviewDialLayout,
   resolveQuickReviewDialPlacement,
   resolveQuickReviewSensitivityPreset,
   setDialCenterTapAction,
@@ -95,34 +96,13 @@ export function Tree_PtiloQuickReviewControlDial_build(
   const scheme = () => theme().colors;
   const config = props.config ?? DEFAULT_QUICK_REVIEW_CONTROL_CONFIG;
   const isPhone = Boolean(props.isPhone);
-  const placement = resolveQuickReviewDialPlacement(config.placement, isPhone);
-  const isDial = isQuickReviewDialMode(config.placement, isPhone);
-  const isRight = isQuickReviewRightAnchored(config.placement, isPhone);
+  const layout = resolveQuickReviewDialLayout(config, isPhone);
+  const { placement, isDial, justifyContent, showIconOnly, visibleRadial, slots } = layout;
   const avail = {
     enabled: props.enabled ?? true,
     hasActiveBatch: props.hasActiveBatch ?? false,
     canGoPreviousBatch: props.canGoPreviousBatch ?? false,
   };
-
-  const orderedRadial = isDial && isRight
-    ? [...config.radialActions].reverse()
-    : config.radialActions;
-  const visibleRadial = orderedRadial
-    .map((action, idx) => ({ slot: `radial-${idx}`, action }))
-    .filter((item) => item.action !== "none");
-
-  const slots = [
-    ...(config.tapAction !== "none" ? [{ slot: "tap", action: config.tapAction }] : []),
-    ...visibleRadial,
-  ];
-
-  const justifyContent = isRight
-    ? "flex-end"
-    : placement === "bar_bottom_center"
-      ? "center"
-      : "flex-start";
-
-  const showIconOnly = !isDial && config.barDisplayMode === "iconOnly";
 
   return (
     <View

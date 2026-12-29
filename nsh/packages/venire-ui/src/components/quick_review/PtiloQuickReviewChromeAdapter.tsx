@@ -15,9 +15,10 @@ import {
   DEFAULT_QUICK_REVIEW_CONTROL_CONFIG,
   isQuickReviewDialActionAvailable,
   quickReviewDialActionLabel,
-  resolveQuickReviewDialPlacement,
+  resolveQuickReviewDialLayout,
   type PtiloQuickReviewControlConfig,
   type QuickReviewDialActionId,
+  type QuickReviewDialVisibleSlot,
   type QuickReviewHeaderState,
   type QuickReviewStartCardState,
 } from "./ptilo_quick_review_models";
@@ -396,7 +397,7 @@ export function PtiloQuickReviewStartCardAdapter(props: PtiloQuickReviewStartCar
 }
 
 export interface PtiloQuickReviewControlDialProps {
-  readonly config?: () => PtiloQuickReviewControlConfig;
+  readonly config?: () => PtiloQuickReviewControlConfig | undefined;
   readonly isPhone: () => boolean;
   readonly enabled: () => boolean;
   readonly hasActiveBatch: () => boolean;
@@ -407,22 +408,23 @@ export interface PtiloQuickReviewControlDialProps {
   readonly testID?: string;
 }
 
+const LEGACY_RADIAL_SLOT_NAMES: readonly string[] = [
+  "horizontal",
+  "diagonal",
+  "up",
+  "extra",
+];
+
+function dialAdapterTestSlotName(entry: QuickReviewDialVisibleSlot): string {
+  if (entry.originalIndex < 0) return "tap";
+  return LEGACY_RADIAL_SLOT_NAMES[entry.originalIndex] ?? `radial-${entry.originalIndex}`;
+}
+
 /** 1:1 behavioral port of `PtiloQuickReviewControlDial` (`ptilo_quick_review_control_dial.dart` L371-440). */
 export function PtiloQuickReviewControlDialAdapter(props: PtiloQuickReviewControlDialProps) {
   const scheme = () => getDownloadScheme(props.isDark());
-  const cfg = () => (props.config ? props.config() : DEFAULT_QUICK_REVIEW_CONTROL_CONFIG);
-  const resolvedPlacement = () => resolveQuickReviewDialPlacement(cfg().placement, props.isPhone());
-
-  const slots = (): Array<{ slot: string; action: QuickReviewDialActionId }> => {
-    const c = cfg();
-    return [
-      { slot: "tap", action: c.tapAction },
-      { slot: "horizontal", action: c.horizontalAction },
-      { slot: "up", action: c.upAction },
-      { slot: "diagonal", action: c.diagonalAction },
-      { slot: "extra", action: c.extraAction },
-    ];
-  };
+  const cfg = () => props.config?.() ?? DEFAULT_QUICK_REVIEW_CONTROL_CONFIG;
+  const layout = () => resolveQuickReviewDialLayout(cfg(), props.isPhone());
 
   return (
     <View
@@ -438,14 +440,22 @@ export function PtiloQuickReviewControlDialAdapter(props: PtiloQuickReviewContro
       }}
     >
       <Text style={{ fontSize: 10, fontWeight: "700", color: scheme().onSurfaceVariant }}>
-        {resolvedPlacement() === "bottom_bar"
+        {layout().placement.startsWith("bar_")
           ? "底部操控栏"
-          : resolvedPlacement() === "left_dial"
+          : layout().placement === "dial_bottom_left"
             ? "左侧悬浮轮盘"
             : "右侧悬浮轮盘"}
       </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        <Each of={slots()} key={(entry) => entry.slot}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: layout().justifyContent,
+          columnGap: 6,
+          rowGap: 6,
+        }}
+      >
+        <Each of={layout().slots} key={(entry) => entry.slot}>
           {(entry) => {
             const available = () =>
               isQuickReviewDialActionAvailable(entry().action, {
@@ -453,14 +463,18 @@ export function PtiloQuickReviewControlDialAdapter(props: PtiloQuickReviewContro
                 hasActiveBatch: props.hasActiveBatch(),
                 canGoPreviousBatch: props.canGoPreviousBatch(),
               });
+            const fullLabel = () => quickReviewDialActionLabel(entry().action);
+            const displayLabel = () =>
+              layout().showIconOnly ? fullLabel().slice(0, 1) : fullLabel();
             const badge = () =>
               entry().action === "open_bubbles" && props.bubbleCount() > 0
                 ? ` (${props.bubbleCount()})`
                 : "";
             return (
               <View
-                testID={`qr-dial-${entry().slot}`}
+                testID={`qr-dial-${dialAdapterTestSlotName(entry())}`}
                 role="button"
+                accessibilityLabel={`${fullLabel()}${available() ? "" : "（当前不可用）"}`}
                 onPress={() => {
                   if (available()) props.onDispatchAction(entry().action);
                 }}
@@ -483,7 +497,7 @@ export function PtiloQuickReviewControlDialAdapter(props: PtiloQuickReviewContro
                       : scheme().onSurfaceVariant,
                   }}
                 >
-                  {`${quickReviewDialActionLabel(entry().action)}${badge()}`}
+                  {`${displayLabel()}${badge()}`}
                 </Text>
               </View>
             );

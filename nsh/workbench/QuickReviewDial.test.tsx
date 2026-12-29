@@ -19,6 +19,7 @@ import {
   QUICK_REVIEW_SENSITIVITY_PRESETS,
   QUICK_REVIEW_STORAGE_KEYS,
   removeDialRadialSlot,
+  resolveQuickReviewDialLayout,
   resolveQuickReviewDialPlacement,
   resolveQuickReviewKeyboardAction,
   resolveQuickReviewPresentation,
@@ -373,4 +374,57 @@ test("vendor/ptilo & venire_control_dial exact key/enum parity & precedence", ()
   });
   expect(mixed.radialActions).toEqual(["end_batch", "open_bubbles"]);
   expect(mixed.horizontalAction).toBe("end_batch");
+});
+
+test("resolveQuickReviewDialLayout unifies radialActions, 'none' filtering, anchor reversal, and iconOnly", () => {
+  const sixSlots = parseQuickReviewControlConfig({
+    placement: "dial_bottom_right",
+    tap: "complete_batch",
+    radialActions: [
+      "next_batch",
+      "none",
+      "open_bubbles",
+      "previous_batch",
+      "end_batch",
+      "open_settings",
+    ],
+    barDisplayMode: "iconOnly",
+  });
+
+  // Right-anchored dial reverses radial order, filters "none", and never uses iconOnly
+  const rightDial = resolveQuickReviewDialLayout(sixSlots, true);
+  expect(rightDial.placement).toBe("dial_bottom_right");
+  expect(rightDial.isDial).toBe(true);
+  expect(rightDial.isRight).toBe(true);
+  expect(rightDial.justifyContent).toBe("flex-end");
+  expect(rightDial.showIconOnly).toBe(false);
+  expect(rightDial.visibleRadial.map((s) => s.action)).toEqual([
+    "open_settings",
+    "end_batch",
+    "previous_batch",
+    "open_bubbles",
+    "next_batch",
+  ]);
+  expect(rightDial.visibleRadial.map((s) => s.originalIndex)).toEqual([5, 4, 3, 2, 0]);
+  expect(rightDial.slots[0]).toEqual({ slot: "tap", action: "complete_batch", originalIndex: -1 });
+  expect(rightDial.slots.length).toBe(6);
+
+  // Desktop center bar keeps radial order, filters tap==="none", and enables iconOnly
+  const centerBar = resolveQuickReviewDialLayout(
+    { ...sixSlots, placement: "bar_bottom_center", tapAction: "none" },
+    false,
+  );
+  expect(centerBar.placement).toBe("bar_bottom_center");
+  expect(centerBar.isDial).toBe(false);
+  expect(centerBar.isRight).toBe(false);
+  expect(centerBar.justifyContent).toBe("center");
+  expect(centerBar.showIconOnly).toBe(true);
+  expect(centerBar.slots.map((s) => s.action)).toEqual([
+    "next_batch",
+    "open_bubbles",
+    "previous_batch",
+    "end_batch",
+    "open_settings",
+  ]);
+  expect(centerBar.slots.every((s) => s.originalIndex >= 0)).toBe(true);
 });

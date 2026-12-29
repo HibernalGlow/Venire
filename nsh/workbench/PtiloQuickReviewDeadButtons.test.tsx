@@ -6,6 +6,7 @@ import { formatQuickReviewPersistError } from "./pages/PtiloQuickReviewShellPage
 function makeWorks(count: number): PtiloQuickReviewArtworkItem[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `w-${i + 1}`,
+    numericId: i + 1,
     title: `Work ${i + 1}`,
     artistId: `a-${(i % 3) + 1}`,
     artistName: `Artist ${(i % 3) + 1}`,
