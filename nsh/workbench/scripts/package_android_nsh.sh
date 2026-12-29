@@ -33,7 +33,9 @@ resolve_sdk_root() {
     "${ANDROID_HOME:-}" \
     "${ANDROID_SDK_ROOT:-}" \
     "$HOME/Library/Android/sdk" \
-    "/Users/glow/Library/Android/sdk"; do
+    "/Users/glow/Library/Android/sdk" \
+    "/opt/homebrew/share/android-commandlinetools" \
+    "/usr/local/share/android-commandlinetools"; do
     if [[ -n "$candidate" && -d "$candidate" ]]; then
       printf '%s\n' "$candidate"
       return 0
@@ -44,20 +46,20 @@ resolve_sdk_root() {
 
 SDK_ROOT="$(resolve_sdk_root || true)"
 if [[ -z "$SDK_ROOT" ]]; then
-  echo "error: Android SDK not found. Set ANDROID_HOME or ANDROID_SDK_ROOT." >&2
+  echo "error: Android SDK not found. Set ANDROID_HOME or ANDROID_SDK_ROOT (checked \$HOME/Library/Android/sdk, /Users/glow/Library/Android/sdk, /opt/homebrew/share/android-commandlinetools, /usr/local/share/android-commandlinetools)." >&2
   exit 1
 fi
 
-BUILD_TOOLS_DIR="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)"
-ZIPALIGN="${ZIPALIGN:-$BUILD_TOOLS_DIR/zipalign}"
-APKSIGNER="${APKSIGNER:-$BUILD_TOOLS_DIR/apksigner}"
+BUILD_TOOLS_DIR="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)"
+ZIPALIGN="${ZIPALIGN:-${BUILD_TOOLS_DIR:+$BUILD_TOOLS_DIR/zipalign}}"
+APKSIGNER="${APKSIGNER:-${BUILD_TOOLS_DIR:+$BUILD_TOOLS_DIR/apksigner}}"
 
-if [[ ! -x "$ZIPALIGN" ]]; then
-  echo "error: zipalign not found at $ZIPALIGN" >&2
+if [[ -z "$ZIPALIGN" || ! -x "$ZIPALIGN" ]]; then
+  echo "error: zipalign not found at '${ZIPALIGN:-<empty>}'. Check ANDROID_HOME/build-tools under $SDK_ROOT or set ZIPALIGN." >&2
   exit 1
 fi
-if [[ ! -x "$APKSIGNER" ]]; then
-  echo "error: apksigner not found at $APKSIGNER" >&2
+if [[ -z "$APKSIGNER" || ! -x "$APKSIGNER" ]]; then
+  echo "error: apksigner not found at '${APKSIGNER:-<empty>}'. Check ANDROID_HOME/build-tools under $SDK_ROOT or set APKSIGNER." >&2
   exit 1
 fi
 
@@ -76,9 +78,9 @@ if [[ "${SKIP_RUST_BUILD:-0}" != "1" ]]; then
       --release
     SO_SRC="$OUT_DIR/jniLibs/$ANDROID_ABI/libptilo_uniffi.so"
   else
-    NDK_ROOT="${ANDROID_NDK_HOME:-$(find "$SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)}"
+    NDK_ROOT="${ANDROID_NDK_HOME:-$(find "$SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)}"
     if [[ -z "$NDK_ROOT" || ! -d "$NDK_ROOT" ]]; then
-      echo "error: neither cargo-ndk nor ANDROID_NDK_HOME found under $SDK_ROOT/ndk" >&2
+      echo "error: neither cargo-ndk nor ANDROID_NDK_HOME found under $SDK_ROOT/ndk. Set ANDROID_NDK_HOME or install cargo-ndk." >&2
       exit 1
     fi
     HOST_TAG="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)"
@@ -96,11 +98,15 @@ if [[ "${SKIP_RUST_BUILD:-0}" != "1" ]]; then
 fi
 
 if [[ ! -f "$SO_SRC" ]]; then
-  echo "error: missing libptilo_uniffi.so at $SO_SRC" >&2
+  echo "error: missing libptilo_uniffi.so at $SO_SRC. Set PTILO_UNIFFI_SO or CARGO_TARGET_DIR (or run with SKIP_RUST_BUILD=0)." >&2
   exit 1
 fi
 
 if [[ "${SKIP_NSH_PACKAGE:-0}" != "1" ]]; then
+  if ! command -v nsh >/dev/null 2>&1; then
+    echo "error: nsh CLI not found in PATH. Add \$HOME/.nsh/bin to PATH or run with SKIP_NSH_PACKAGE=1." >&2
+    exit 1
+  fi
   echo "==> Packaging NSH Android APK to $OUT_DIR"
   mkdir -p "$OUT_DIR"
   (
@@ -110,7 +116,7 @@ if [[ "${SKIP_NSH_PACKAGE:-0}" != "1" ]]; then
 fi
 
 if [[ ! -f "$APK_PATH" ]]; then
-  echo "error: APK not found at $APK_PATH" >&2
+  echo "error: APK not found at $APK_PATH. Set APK_PATH or OUT_DIR (or run with SKIP_NSH_PACKAGE=0)." >&2
   exit 1
 fi
 
@@ -197,12 +203,16 @@ sign_with_infisical_or_env() {
     return 0
   fi
 
-  echo "error: signing credentials unavailable. Set ANDROID_STORE_PASSWORD/ANDROID_KEY_PASSWORD/ANDROID_KEY_ALIAS or install/auth Infisical." >&2
+  local missing_env=()
+  [[ -n "${ANDROID_STORE_PASSWORD:-}" ]] || missing_env+=("ANDROID_STORE_PASSWORD")
+  [[ -n "${ANDROID_KEY_PASSWORD:-}" ]] || missing_env+=("ANDROID_KEY_PASSWORD")
+  [[ -n "$KEY_ALIAS" ]] || missing_env+=("ANDROID_KEY_ALIAS")
+  echo "error: signing credentials unavailable (missing: ${missing_env[*]}). Set those env vars or install/auth Infisical (INFISICAL_ENV=${INFISICAL_ENV:-prod})." >&2
   return 1
 }
 
 if [[ ! -f "$KEYSTORE_PATH" ]]; then
-  echo "error: Breeze-key.keystore not found at $KEYSTORE_PATH (set KEYSTORE_PATH)." >&2
+  echo "error: signing keystore not found at $KEYSTORE_PATH. Set KEYSTORE_PATH (e.g. $REPO_ROOT/vendor/rossi/android/Breeze-key.keystore or another release keystore)." >&2
   exit 1
 fi
 
