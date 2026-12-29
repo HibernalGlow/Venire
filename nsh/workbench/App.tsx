@@ -18,7 +18,7 @@ import {
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/expressive/expressive_theme";
-import { resolvePredictiveBackStep } from "./PredictiveBackShowcase";
+import { bindAppRootBackHandler, createAppMobileSafeArea } from "./src/appMobileShell";
 import {
   VenireSidebarWorkspaceBubbles,
   VenireWorkspaceSwitcherPopover,
@@ -52,10 +52,7 @@ export function App() {
   const isMobileOs = platform() === "ios" || platform() === "android";
   const viewportWidth = signal(isMobileOs ? 390 : 1180);
   const isCompact = () => viewportWidth() < 760;
-  const safeTop = () => (isMobileOs ? 32 : 0);
-  const safeBottom = () => (isMobileOs ? 20 : 0);
-  const mobileDockBottomInset = () => Math.max(12, safeBottom());
-  const mobileDockClearance = () => mobileDockBottomInset() + 68;
+  const mobileShell = createAppMobileSafeArea();
 
   // Single-source-of-truth shared ~/.freya/ config store (live Rust RPCs)
   const sharedStore = createFreyaSharedStore();
@@ -181,38 +178,20 @@ export function App() {
       onOpenCustomizer: () => topCustomizerOpen.set(true),
     });
 
-  const handleRootBackPress = (): boolean => {
-    const step = resolvePredictiveBackStep({
-      switcherOpen: switcherOpen() || topCustomizerOpen(),
-      activeDetailId: backend.activeDetailId(),
-      selectedNav:
-        selectedNav() === "discover" || selectedNav() === "search" || selectedNav() === "me"
-          ? (selectedNav() as "discover" | "search" | "me")
-          : selectedNav() === "recommend"
-            ? "recommend"
-            : "search",
-    });
-    if (!step.consumed) return false;
-    if (step.action === "close_popover") {
-      if (topCustomizerOpen()) topCustomizerOpen.set(false);
-      else switcherOpen.set(false);
-      return true;
-    }
-    if (step.action === "close_detail") {
-      backend.closeDetail();
-      return true;
-    }
-    if (step.action === "return_recommend") {
-      handleSelectNav("recommend");
-      return true;
-    }
-    return false;
-  };
+  bindAppRootBackHandler({
+    topCustomizerOpen,
+    switcherOpen,
+    activeDetailId: backend.activeDetailId,
+    selectedNav,
+    onCloseTopCustomizer: () => topCustomizerOpen.set(false),
+    onCloseSwitcher: () => switcherOpen.set(false),
+    onCloseDetail: backend.closeDetail,
+    onReturnRecommend: () => handleSelectNav("recommend"),
+  });
 
   void topBarOverflowOpen;
   void pageTitle;
   void actions;
-  void handleRootBackPress;
 
   const detailHostProps = {
     artwork: backend.activeDetailArtwork,
@@ -281,25 +260,43 @@ export function App() {
       >
         {/* Mobile: full-screen detail page with Predictive Back; Desktop keeps feed + adjustable detail sidebar */}
         {isCompact() && backend.currentDetailData() && backend.activeDetailArtwork() ? (
-          <View class="flex-1" style={{ paddingTop: safeTop() }}>
+          <View
+            class="flex-1"
+            style={{
+              paddingTop: mobileShell.safeTop(),
+              paddingBottom: mobileShell.safeBottom(),
+              paddingLeft: mobileShell.safeLeft(),
+              paddingRight: mobileShell.safeRight(),
+            }}
+          >
             <PtiloDetailViewHost {...detailHostProps} wideLayout={() => false} />
           </View>
         ) : isCompact() ? (
           /* ============ MOBILE RESPONSIVE SHELL (< 760px) ============ */
           <View class="flex-1 flex-col relative" style={{ backgroundColor: panelBg() }}>
-            <View class="flex-1" style={{ paddingBottom: mobileDockClearance() }}>
+            <View
+              class="flex-1"
+              style={{
+                paddingTop: mobileShell.safeTop(),
+                paddingBottom: mobileShell.contentBottomPadding(),
+                paddingLeft: mobileShell.safeLeft(),
+                paddingRight: mobileShell.safeRight(),
+              }}
+            >
               <AppWorkspacePages {...workspacePagesCommonProps} compact={true} />
             </View>
-            <VenireEnergyFloatingDock
-              destinations={mobileDockTabs()}
-              activeId={selectedNav}
-              onSelect={handleSelectNav}
-              isDark={isDark}
-              workspaceShort={() => activeWorkspace().icon}
-              workspaceAccent={() => activeWorkspace().accentColorHex}
-              onPressWorkspace={() => switcherOpen.update((v) => !v)}
-              bottomInset={mobileDockBottomInset()}
-            />
+            {mobileShell.dockVisible() ? (
+              <VenireEnergyFloatingDock
+                destinations={mobileDockTabs()}
+                activeId={selectedNav}
+                onSelect={handleSelectNav}
+                isDark={isDark}
+                workspaceShort={() => activeWorkspace().icon}
+                workspaceAccent={() => activeWorkspace().accentColorHex}
+                onPressWorkspace={() => switcherOpen.update((v) => !v)}
+                safeAreaBottom={mobileShell.safeBottom}
+              />
+            ) : null}
           </View>
         ) : (
           /* ============ DESKTOP SHELL (>= 760px) ============ */
@@ -409,7 +406,11 @@ export function App() {
           >
             <View
               class="w-full h-full"
-              style={{ backgroundColor: bg(), paddingTop: isCompact() ? safeTop() : 0 }}
+              style={{
+                backgroundColor: bg(),
+                paddingTop: isCompact() ? mobileShell.safeTop() : 0,
+                paddingBottom: isCompact() ? mobileShell.safeBottom() : 0,
+              }}
             >
               <PtiloTopBarCustomizerPanel
                 pageId={selectedNav()}
