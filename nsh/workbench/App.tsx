@@ -245,6 +245,8 @@ export function App() {
     followedArtists: backend.followedArtists,
     bubbleCount: () => bubbles.items().length,
     backendReady: backend.backendReady,
+    feedLoading: backend.feedLoading,
+    feedError: backend.feedError,
     mobileCardWidth,
     mobileCardHeight,
     onToggleDarkMode: handleToggleDarkMode,

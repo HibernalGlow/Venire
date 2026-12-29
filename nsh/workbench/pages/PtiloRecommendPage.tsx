@@ -71,7 +71,8 @@ import {
 } from "../src/ptiloBackend";
 
 export type RecommendMediaLens = "all" | "illust" | "novel";
-export type RecommendFeedStatus = "idle" | "loading" | "ready" | "error";
+import { resolveRecommendFeedState, type RecommendFeedStatus } from "./recommendFeedState";
+export { resolveRecommendFeedState, type RecommendFeedStatus };
 
 /** Minimum interval (ms) between consecutive Recommend refresh triggers. */
 export const RECOMMEND_REFRESH_THROTTLE_MS = 800;
@@ -98,6 +99,10 @@ export interface PtiloRecommendPageProps {
   readonly safeAreaBottom?: number | (() => number);
   /** Optional reactive live works signal from shell `App.tsx`. */
   readonly liveWorks?: () => readonly LivePtiloArtwork[];
+  /** Optional reactive live loading signal from shell `appBackendController`. */
+  readonly liveLoading?: () => boolean;
+  /** Optional reactive live error signal from shell `appBackendController`. */
+  readonly liveError?: () => string | null;
   /** Optional reactive live ranking items signal from shell `App.tsx`. */
   readonly liveRankingItems?: () => readonly LivePtiloArtwork[];
   /** Optional reactive live trending tags signal from shell `App.tsx`. */
@@ -911,15 +916,23 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   const isArtworkBookmarked = (id: string) =>
     props.liveBookmarkedIds ? props.liveBookmarkedIds().includes(id) : bookmarkedIds().has(id);
 
+  const feedView = () =>
+    resolveRecommendFeedState({
+      localLoading: loading(),
+      liveLoading: props.liveLoading?.(),
+      localError: errorMessage(),
+      liveError: props.liveError?.(),
+      localStatus: feedStatus(),
+      hasLiveWorks: Boolean(props.liveWorks),
+      hasInitialWorks: Boolean(props.initialWorks && props.initialWorks.length > 0),
+      liveWorksCount: props.liveWorks ? props.liveWorks().length : 0,
+      localWorksCount: works().length,
+    });
+  const isLoading = () => feedView().loading;
+  const activeError = () => feedView().error;
+  const effectiveStatus = () => feedView().status;
   /** Transparent data-source tag so live vs seeded vs empty is always explicit. */
-  const dataSourceLabel = () => {
-    if (feedStatus() === "error") return "加载失败";
-    if (loading()) return "同步中";
-    if (props.liveWorks && props.liveWorks().length > 0) return "实时数据";
-    if (props.initialWorks && props.initialWorks.length > 0) return "预置数据";
-    if (works().length > 0) return "实时数据";
-    return "暂无数据";
-  };
+  const dataSourceLabel = () => feedView().sourceLabel;
 
   const rankingList = () => {
     if (props.liveRankingItems) {
@@ -987,8 +1000,8 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
 
   const handleRefresh = async () => {
     const now = Date.now();
-    if (loading()) return;
-    if (errorMessage() !== null) {
+    if (isLoading()) return;
+    if (activeError() !== null) {
       if (now - lastRetryAtMs() < RECOMMEND_RETRY_COOLDOWN_MS) return;
       lastRetryAtMs.set(now);
     } else if (now - lastRefreshAtMs() < RECOMMEND_REFRESH_THROTTLE_MS) {
@@ -1002,7 +1015,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
       if (props.onRefresh) {
         const refreshed = await props.onRefresh();
         if (refreshed && refreshed.length > 0) works.set(refreshed);
-        feedStatus.set("ready");
+        if (!props.liveLoading?.() && !props.liveError?.()) feedStatus.set("ready");
       } else if (!props.initialWorks) {
         const covers = props.fallbackCovers ?? DEFAULT_FALLBACK_COVERS;
         const res = await fetchFeed("recommend", covers, {
@@ -1030,7 +1043,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   };
 
   const handleLoadMore = async () => {
-    if (loading()) return;
+    if (isLoading()) return;
     loading.set(true);
     errorMessage.set(null);
     try {
@@ -1145,7 +1158,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
         accessibilityLabel="刷新推荐"
         variant="outlined"
         size={36}
-        loading={loading()}
+        loading={isLoading()}
         onPress={handleRefresh}
       >
         <Icon source={M3_ICONS.refresh} size={16} color={palette().text} />
@@ -1225,12 +1238,12 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                         inline={true}
                         label={dataSourceLabel()}
                         containerColor={
-                          feedStatus() === "error"
+                          effectiveStatus() === "error"
                             ? "errorContainer"
                             : "surfaceContainerHigh"
                         }
                         contentColor={
-                          feedStatus() === "error"
+                          effectiveStatus() === "error"
                             ? "onErrorContainer"
                             : "onSurfaceVariant"
                         }
@@ -1271,12 +1284,12 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                       inline={true}
                       label={dataSourceLabel()}
                       containerColor={
-                        feedStatus() === "error"
+                        effectiveStatus() === "error"
                           ? "errorContainer"
                           : "surfaceContainerHigh"
                       }
                       contentColor={
-                        feedStatus() === "error"
+                        effectiveStatus() === "error"
                           ? "onErrorContainer"
                           : "onSurfaceVariant"
                       }
@@ -1292,7 +1305,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
             ) : null}
 
             {/* Explicit Error Boundary Banner */}
-            {errorMessage() ? (
+            {activeError() ? (
               <Card
                 testID="recommend-error-banner"
                 variant="outlined"
@@ -1312,7 +1325,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                         flexShrink: 1,
                       }}
                     >
-                      {`加载异常：${errorMessage()}`}
+                      {`加载异常：${activeError()}`}
                     </Text>
                   </View>
                   <Button
@@ -1550,7 +1563,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                       variant="tonal"
                       size="small"
                       accessibilityLabel="刷新热门标签"
-                      label={loading() ? "正在加载…" : "刷新标签"}
+                      label={isLoading() ? "正在加载…" : "刷新标签"}
                       onPress={handleRefresh}
                     />
                   </View>
@@ -1624,7 +1637,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                 ) : null}
 
                 {filteredWorks().length === 0 ? (
-                  loading() ? (
+                  isLoading() ? (
                     <View
                       testID="recommend-waterfall-skeleton"
                       class="flex-row"
@@ -1669,20 +1682,18 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                         <Icon source={M3_ICONS.sparkle} size={22} color={palette().primary} />
                       </Shape>
                       <Text style={{ fontSize: 14.5, fontWeight: "700", color: palette().text }}>
-                        {loading() ? "正在同步推荐作品…" : "当前没有可展示的推荐作品"}
+                        {isLoading() ? "正在同步推荐作品…" : "当前没有可展示的推荐作品"}
                       </Text>
                       <Text style={{ fontSize: 12, color: palette().textMuted }}>
-                        {props.liveWorks
-                          ? "请确认 Pixiv 登录状态或点击刷新重试"
-                          : "当前未接入实时数据流，点击刷新拉取推荐批次"}
+                        {feedView().emptyHint}
                       </Text>
                       <View class="flex-row items-center" style={{ gap: 8 }}>
                         <Button
                           variant="tonal"
                           size="small"
-                          loading={loading()}
-                          accessibilityLabel="刷新推荐作品"
-                          label={loading() ? "正在加载…" : "刷新推荐"}
+                          loading={isLoading()}
+                          accessibilityLabel={activeError() ? "重试加载推荐作品" : "刷新推荐作品"}
+                          label={isLoading() ? "正在加载…" : activeError() ? "重试加载" : "刷新推荐"}
                           onPress={handleRefresh}
                         />
                         {props.onOpenSearch ? (
@@ -1753,9 +1764,9 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                       variant="tonal"
                       size="small"
                       shape="round"
-                      loading={loading()}
+                      loading={isLoading()}
                       accessibilityLabel="加载更多推荐作品"
-                      label={loading() ? "正在加载…" : "加载更多推荐作品"}
+                      label={isLoading() ? "正在加载…" : "加载更多推荐作品"}
                       onPress={handleLoadMore}
                     />
                   ) : null}

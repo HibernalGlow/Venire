@@ -40,6 +40,8 @@ export interface AppWorkspacePagesProps {
   followedArtists: () => readonly string[];
   bubbleCount: () => number;
   backendReady: () => boolean;
+  feedLoading?: () => boolean;
+  feedError?: () => string | null;
   mobileCardWidth: () => number;
   mobileCardHeight: () => number;
   onToggleDarkMode: () => void;
@@ -208,6 +210,8 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           accountId={props.activeAccountId()}
           fallbackCovers={FALLBACK_COVERS}
           liveWorks={() => props.artworks()}
+          liveLoading={props.feedLoading}
+          liveError={props.feedError}
           liveRankingItems={() =>
             [...props.artworks()].sort((a, b) => b.bookmarkCount - a.bookmarkCount).slice(0, 12)
           }

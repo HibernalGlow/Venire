@@ -9,6 +9,7 @@ import {
   PtiloRecommendPage,
   RECOMMEND_REFRESH_THROTTLE_MS,
   RECOMMEND_RETRY_COOLDOWN_MS,
+  resolveRecommendFeedState,
 } from "./pages/PtiloRecommendPage";
 
 /**
@@ -134,4 +135,95 @@ test("PtiloRecommendPage R42 retry cooldown and empty-state recovery guidance", 
     now - lastRetryAt < RECOMMEND_RETRY_COOLDOWN_MS;
   expect(shouldCooldown(2000, 1000)).toBe(true);
   expect(shouldCooldown(2500, 1000)).toBe(false);
+});
+
+test("PtiloRecommendPage R64 unified live/local refresh, loading, error retry, and empty hints", () => {
+  // Shell live loading overrides idle local state
+  const liveLoading = resolveRecommendFeedState({
+    localLoading: false,
+    liveLoading: true,
+    localError: null,
+    liveError: null,
+    localStatus: "idle",
+    hasLiveWorks: true,
+    hasInitialWorks: false,
+    liveWorksCount: 0,
+    localWorksCount: 0,
+  });
+  expect(liveLoading.loading).toBe(true);
+  expect(liveLoading.status).toBe("loading");
+  expect(liveLoading.sourceLabel).toBe("同步中");
+
+  // Shell live error surfaces retry state and hint
+  const liveError = resolveRecommendFeedState({
+    localLoading: false,
+    liveLoading: false,
+    localError: null,
+    liveError: "network timeout",
+    localStatus: "ready",
+    hasLiveWorks: true,
+    hasInitialWorks: false,
+    liveWorksCount: 0,
+    localWorksCount: 0,
+  });
+  expect(liveError.status).toBe("error");
+  expect(liveError.error).toBe("network timeout");
+  expect(liveError.sourceLabel).toBe("加载失败");
+  expect(liveError.emptyHint).toContain("重试");
+
+  // Local error takes precedence over shell live error
+  const localErrWins = resolveRecommendFeedState({
+    localLoading: false,
+    liveLoading: false,
+    localError: "bookmark rollback",
+    liveError: "stale shell error",
+    localStatus: "error",
+    hasLiveWorks: true,
+    hasInitialWorks: false,
+    liveWorksCount: 4,
+    localWorksCount: 0,
+  });
+  expect(localErrWins.error).toBe("bookmark rollback");
+
+  // Live works take precedence and report 实时数据
+  const liveReady = resolveRecommendFeedState({
+    localLoading: false,
+    liveLoading: false,
+    localError: null,
+    liveError: null,
+    localStatus: "idle",
+    hasLiveWorks: true,
+    hasInitialWorks: false,
+    liveWorksCount: 12,
+    localWorksCount: 0,
+  });
+  expect(liveReady.status).toBe("ready");
+  expect(liveReady.sourceLabel).toBe("实时数据");
+
+  // Seeded fallback works report 预置数据
+  const seeded = resolveRecommendFeedState({
+    localLoading: false,
+    localError: null,
+    localStatus: "ready",
+    hasLiveWorks: false,
+    hasInitialWorks: true,
+    liveWorksCount: 0,
+    localWorksCount: 6,
+  });
+  expect(seeded.sourceLabel).toBe("预置数据");
+
+  // Standalone empty state no longer claims 未接入实时数据流
+  const standaloneEmpty = resolveRecommendFeedState({
+    localLoading: false,
+    localError: null,
+    localStatus: "idle",
+    hasLiveWorks: false,
+    hasInitialWorks: false,
+    liveWorksCount: 0,
+    localWorksCount: 0,
+  });
+  expect(standaloneEmpty.status).toBe("idle");
+  expect(standaloneEmpty.sourceLabel).toBe("暂无数据");
+  expect(standaloneEmpty.emptyHint).not.toContain("未接入实时数据流");
+  expect(standaloneEmpty.emptyHint).toContain("刷新");
 });
