@@ -414,7 +414,6 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
     isLoading,
     pal,
     s,
-    profile,
     tasks,
     hasDownloadSource,
     activeDownloads,
@@ -424,7 +423,6 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
     openDownloads,
     onRefreshDownloads,
     onRetryAllFailedDownloads,
-    onOpenAuth,
   } = b;
   return (
     <>
@@ -539,60 +537,6 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
                   label="刷新"
                   accessibilityLabel="刷新下载队列"
                   onPress={onRefreshDownloads}
-                />
-              </View>
-            ) : null}
-          </View>
-        </Card>
-      ) : null}
-
-      {!profile().authenticated && !isLoading() ? (
-        <Card
-          testID="me_signed_out_empty_card"
-          variant="outlined"
-          radius={14}
-          containerColor="surfaceContainerLow"
-          accessibilityLabel="未登录账号引导卡片"
-        >
-          <View
-            class="flex-row items-center justify-between"
-            style={{
-              gap: isPhone() ? 10 : 12,
-              paddingHorizontal: isPhone() ? 12 : 14,
-              paddingVertical: isPhone() ? 10 : 10,
-            }}
-          >
-            <View class="flex-1 flex-col" style={{ gap: 2, minWidth: 0 }}>
-              <Text
-                class="font-bold truncate"
-                style={{
-                  fontSize: isPhone() ? 12 : 12.5,
-                  lineHeight: 16,
-                  color: s().onSurface,
-                }}
-              >
-                未登录账号
-              </Text>
-              <Text
-                class="font-medium truncate"
-                style={{
-                  fontSize: isPhone() ? 10 : 10.5,
-                  lineHeight: 14,
-                  color: s().onSurfaceVariant,
-                }}
-              >
-                登录后可同步云端收藏、历史与下载队列
-              </Text>
-            </View>
-            {onOpenAuth ? (
-              <View style={{ flexShrink: 0 }}>
-                <Button
-                  testID="me_signed_out_login_btn"
-                  variant="filled"
-                  size="extraSmall"
-                  label="立即登录"
-                  accessibilityLabel="前往登录账号"
-                  onPress={onOpenAuth}
                 />
               </View>
             ) : null}

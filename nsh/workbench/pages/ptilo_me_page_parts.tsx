@@ -37,10 +37,27 @@ import {
 import type { PtiloMeAccountSummaryLike, PtiloMeArtworkLike } from "./PtiloMePage";
 
 export const DISCONNECTED_PROFILE: PtiloMeAccountProfile = {
-  displayName: "未登录",
+  displayName: "未登录账号",
   handle: "未连接账号服务",
   authenticated: false,
+  authState: "unauthenticated",
   avatarInitial: "?",
+};
+
+export const EXPIRED_PROFILE: PtiloMeAccountProfile = {
+  displayName: "会话已过期",
+  handle: "请重新登录",
+  authenticated: false,
+  authState: "expired",
+  avatarInitial: "!",
+};
+
+export const BACKEND_UNINITIALIZED_PROFILE: PtiloMeAccountProfile = {
+  displayName: "离线模式",
+  handle: "原生后端未就绪",
+  authenticated: false,
+  authState: "backendUninitialized",
+  avatarInitial: "—",
 };
 
 export const LOADING_PROFILE: PtiloMeAccountProfile = {
@@ -127,14 +144,41 @@ export function toM3ColorOverrides(scheme: MeColorScheme, dark: boolean): ColorO
   };
 }
 
+export interface ProfileFromAccountOptions {
+  readonly authenticated?: boolean;
+  readonly backendReady?: boolean;
+  readonly sessionExpired?: boolean;
+}
+
 export function profileFromAccount(
   account: PtiloMeAccountSummaryLike | null | undefined,
   loading: boolean,
+  options?: ProfileFromAccountOptions,
 ): PtiloMeAccountProfile {
+  if (options?.backendReady === false) {
+    return BACKEND_UNINITIALIZED_PROFILE;
+  }
   if (loading && !account) {
     return LOADING_PROFILE;
   }
-  if (!account) {
+  const isExpired =
+    options?.sessionExpired === true ||
+    (options?.authenticated === false && Boolean(account));
+  if (isExpired) {
+    if (!account) {
+      return EXPIRED_PROFILE;
+    }
+    const name = account.userName || account.userAccount || EXPIRED_PROFILE.displayName;
+    return {
+      displayName: name,
+      handle: account.userAccount || undefined,
+      userId: account.userId > 0 ? String(account.userId) : undefined,
+      authenticated: false,
+      authState: "expired",
+      avatarInitial: Array.from(name.trim())[0]?.toUpperCase() ?? "!",
+    };
+  }
+  if (!account || options?.authenticated === false) {
     return DISCONNECTED_PROFILE;
   }
   const name = account.userName || account.userAccount || "Pixiv 用户";
@@ -143,6 +187,7 @@ export function profileFromAccount(
     handle: account.userAccount || undefined,
     userId: account.userId > 0 ? String(account.userId) : undefined,
     authenticated: true,
+    authState: "authenticated",
     avatarInitial: Array.from(name.trim())[0]?.toUpperCase() ?? "U",
   };
 }

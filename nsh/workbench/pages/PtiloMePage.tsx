@@ -92,7 +92,12 @@ function PtiloMePageInner(props: PtiloMePageProps) {
   const s = () => meSchemeFromResolvedColors(theme().colors, theme().isDark);
 
   const profile = () =>
-    props.profile ?? profileFromAccount(props.activeAccount, isLoading());
+    props.profile ??
+    profileFromAccount(props.activeAccount, isLoading(), {
+      authenticated: props.authAuthenticated,
+      backendReady: props.backendReady,
+      sessionExpired: props.authSessionExpired,
+    });
   const placements = () => props.placements ?? FREYA_ME_PLACEMENTS;
 
   const hasBookmarkSource = () =>

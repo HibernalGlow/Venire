@@ -85,6 +85,12 @@ export interface PtiloMePageProps {
   readonly isLoading?: boolean;
   /** Optional explicit account summary from `fetchAuthStatus()`. */
   readonly activeAccount?: PtiloMeAccountSummaryLike | null;
+  /** Optional explicit authentication flag from `fetchAuthStatus()`. */
+  readonly authAuthenticated?: boolean;
+  /** Optional flag indicating whether a previously saved session expired. */
+  readonly authSessionExpired?: boolean;
+  /** Optional flag indicating whether the native Rust backend is initialized. */
+  readonly backendReady?: boolean;
   /** Optional explicit profile (overrides `activeAccount`). */
   readonly profile?: PtiloMeAccountProfile;
   /** Optional live artwork items from `App.tsx` to populate library previews. */

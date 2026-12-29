@@ -23,7 +23,10 @@ import {
   VenireSidebarWorkspaceBubbles,
   VenireWorkspaceSwitcherPopover,
 } from "../packages/venire-ui/src/components/bubbles";
-import type { PtiloDetailSidebarMode } from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
+import {
+  DETAIL_SIDEBAR_DEFAULT_WIDTH,
+  type PtiloDetailSidebarMode,
+} from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import { VenireEnergyFloatingDock } from "../packages/venire-ui/src/components/mobile";
 import { VenireSidebar } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import {
@@ -72,6 +75,7 @@ export function App() {
   const topCustomizerOpen = signal(false);
   const detailSidebarMode = signal<PtiloDetailSidebarMode>("dockedRight");
   const detailSidebarExpanded = signal(true);
+  const detailSidebarWidth = signal<number>(DETAIL_SIDEBAR_DEFAULT_WIDTH);
 
   let userSelectedTab = false;
   let bubblesCtrl: ReturnType<typeof createAppBubblesController> | null = null;
@@ -217,6 +221,9 @@ export function App() {
     isDark,
     viewportWidth,
     activeAccountId: backend.activeAccountId,
+    activeAccount: backend.activeAccount,
+    authAuthenticated: backend.authAuthenticated,
+    authSessionExpired: backend.authSessionExpired,
     artworks: backend.artworks,
     trendingTags: backend.trendingTags,
     bookmarkedIds: backend.bookmarkedIds,
@@ -362,8 +369,10 @@ export function App() {
                 viewportWidth={viewportWidth}
                 mode={detailSidebarMode}
                 expanded={detailSidebarExpanded}
+                sidebarWidth={detailSidebarWidth}
                 onChangeMode={(m) => detailSidebarMode.set(m)}
                 onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
+                onChangeSidebarWidth={(w) => detailSidebarWidth.set(w)}
               />
             ) : null}
 
@@ -377,8 +386,10 @@ export function App() {
                 viewportWidth={viewportWidth}
                 mode={detailSidebarMode}
                 expanded={detailSidebarExpanded}
+                sidebarWidth={detailSidebarWidth}
                 onChangeMode={(m) => detailSidebarMode.set(m)}
                 onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
+                onChangeSidebarWidth={(w) => detailSidebarWidth.set(w)}
               />
             ) : null}
           </View>

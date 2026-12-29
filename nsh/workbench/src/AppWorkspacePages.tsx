@@ -14,6 +14,7 @@ import { WulfperlSkwirTabView } from "../WulfperlSkwirTabView";
 import { FALLBACK_COVERS } from "./appFallbackData";
 import type { FreyaSharedStore } from "./freyaSharedStore";
 import type {
+  AuthAccountSummary,
   FeedTabKey,
   LivePtiloArtwork,
   LiveTrendingTag,
@@ -36,6 +37,9 @@ export interface AppWorkspacePagesProps {
   isDark: () => boolean;
   viewportWidth: () => number;
   activeAccountId: () => number;
+  activeAccount?: () => AuthAccountSummary | null;
+  authAuthenticated?: () => boolean;
+  authSessionExpired?: () => boolean;
   artworks: () => readonly LivePtiloArtwork[];
   trendingTags: () => readonly LiveTrendingTag[];
   bookmarkedIds: () => readonly string[];
@@ -188,6 +192,10 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           store={props.sharedStore}
           isDark={props.isDark}
           isPhone={() => compact}
+          activeAccount={props.activeAccount ? props.activeAccount() : undefined}
+          authAuthenticated={props.authAuthenticated ? props.authAuthenticated() : undefined}
+          authSessionExpired={props.authSessionExpired ? props.authSessionExpired() : undefined}
+          backendReady={props.backendReady()}
           bookmarkItems={props.artworks().filter((a) => props.bookmarkedIds().includes(a.id))}
           historyItems={props.artworks().slice(0, 8)}
           bookmarkCount={props.bookmarkedIds().length}

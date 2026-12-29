@@ -13,11 +13,16 @@
 
 import { Canvas, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
+import {
+  useVenireExpressiveTheme,
+  type VenireExpressiveThemeState,
+} from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import {
   drawMeOrganicBlob,
   getMeScheme,
   meHexAlpha,
+  type MeColorScheme,
   type MeThemePalette,
 } from "./me_tokens";
 
@@ -58,10 +63,90 @@ export function resolveMeAuthState(profile: PtiloMeAccountProfile): PtiloMeAuthS
   return profile.authenticated ? "authenticated" : "unauthenticated";
 }
 
+/**
+ * Prevents rendering duplicate "未登录" labels when the account title itself
+ * already states the unauthenticated status (e.g. "未登录" / "未登录账号").
+ */
+export function shouldShowMeAuthStatusChip(
+  profile: PtiloMeAccountProfile,
+  statusLabel: string,
+): boolean {
+  const title = profile.displayName.trim();
+  const label = statusLabel.trim();
+  if (!label) return false;
+  if (title === label) return false;
+  if (
+    resolveMeAuthState(profile) === "unauthenticated" &&
+    label === "未登录" &&
+    (title === "未登录" || title === "未登录账号")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Resolves dynamic expressive colors when inside a matching `VenireExpressiveThemeProvider`,
+ * falling back cleanly to `getMeScheme(isDark, palette)` when rendered standalone.
+ */
+export function resolveMeAccountHeaderScheme(
+  isDark: boolean,
+  palette: MeThemePalette,
+  expressiveTheme?: VenireExpressiveThemeState | null,
+): MeColorScheme {
+  if (
+    expressiveTheme &&
+    expressiveTheme.isDark === isDark &&
+    expressiveTheme.isEnergy === (palette === "energy")
+  ) {
+    const c = expressiveTheme.colors;
+    return {
+      surface: c.surface,
+      surfaceContainerLow: c.surfaceContainerLow,
+      surfaceContainer: c.surfaceContainer,
+      surfaceContainerHigh: c.surfaceContainerHigh,
+      surfaceContainerHighest: c.surfaceContainerHighest,
+      outlineVariant: c.outlineVariant,
+      primary: c.primary,
+      onPrimary: c.onPrimary,
+      primaryContainer: c.primaryContainer,
+      onPrimaryContainer: c.onPrimaryContainer,
+      secondary: c.secondary,
+      onSecondary: c.onSecondary,
+      secondaryContainer: c.secondaryContainer,
+      onSecondaryContainer: c.onSecondaryContainer,
+      tertiary: c.tertiary,
+      onTertiary: c.onTertiary,
+      tertiaryContainer: c.tertiaryContainer,
+      onTertiaryContainer: c.onTertiaryContainer,
+      onSurface: c.onSurface,
+      onSurfaceVariant: c.onSurfaceVariant,
+      error: c.error,
+      errorContainer: isDark ? c.surfaceContainerHighest : c.secondaryContainer,
+      onErrorContainer: c.error,
+    };
+  }
+  return getMeScheme(isDark, palette);
+}
+
 export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
   const isPhone = () => (props.isPhone ? props.isPhone() : false);
   const pal = () => (props.palette ? props.palette() : "ptilo_sage");
-  const scheme = () => getMeScheme(props.isDark(), pal());
+  let expressiveThemeAccessor: (() => VenireExpressiveThemeState) | null = null;
+  try {
+    expressiveThemeAccessor = useVenireExpressiveTheme();
+  } catch {
+    expressiveThemeAccessor = null;
+  }
+  const scheme = () => {
+    let expressiveState: VenireExpressiveThemeState | null = null;
+    try {
+      expressiveState = expressiveThemeAccessor ? expressiveThemeAccessor() : null;
+    } catch {
+      expressiveState = null;
+    }
+    return resolveMeAccountHeaderScheme(props.isDark(), pal(), expressiveState);
+  };
   const p = props.profile;
   const isExternal = !!p.isExternal;
   const authState = () => resolveMeAuthState(p);
@@ -100,7 +185,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
     }
     return isPhone()
       ? "移动端沙盒不共享 ~/.freya/，请登录或导入凭证包"
-      : "与桌面端 CLI 共享多账号登录态";
+      : "登录后可同步云端收藏、历史与下载队列 · 与桌面端 CLI 共享多账号登录态";
   };
 
   const initials =
@@ -211,13 +296,15 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
               >
                 {p.displayName}
               </Text>
-              <Chip
-                testID="me-account-auth-status-chip"
-                variant="assist"
-                label={statusLabel()}
-                selected={isAuthed()}
-                accessibilityLabel={`登录状态：${statusLabel()}`}
-              />
+              {shouldShowMeAuthStatusChip(p, statusLabel()) ? (
+                <Chip
+                  testID="me-account-auth-status-chip"
+                  variant="assist"
+                  label={statusLabel()}
+                  selected={isAuthed()}
+                  accessibilityLabel={`登录状态：${statusLabel()}`}
+                />
+              ) : null}
             </View>
 
             <Text

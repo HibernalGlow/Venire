@@ -21,6 +21,7 @@ import {
   setBookmark,
   setFollow,
   toggleKeep,
+  type AuthAccountSummary,
   type FeedTabKey,
   type LivePtiloArtwork,
   type LiveTrendingTag,
@@ -42,6 +43,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const trendingTags = signal<readonly LiveTrendingTag[]>(FALLBACK_TRENDING_TAGS);
   const backendReady = signal(false);
   const activeAccountId = signal(0);
+  const activeAccount = signal<AuthAccountSummary | null>(null);
+  const authAuthenticated = signal(false);
+  const authSessionExpired = signal(false);
   const authLabel = signal("连接 Rust 原版后端…");
   const feedLoading = signal(false);
   const feedError = signal<string | null>(null);
@@ -204,6 +208,10 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     booted = true;
     if (!getBackendStatus().available) {
       backendReady.set(false);
+      activeAccount.set(null);
+      activeAccountId.set(0);
+      authAuthenticated.set(false);
+      authSessionExpired.set(false);
       authLabel.set("离线演示模式");
       return;
     }
@@ -224,11 +232,18 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       })),
     ]).then(([auth, hydratedState]) => {
       if (auth.authenticated && auth.activeAccount) {
+        activeAccount.set(auth.activeAccount);
         activeAccountId.set(auth.activeAccount.userId);
+        authAuthenticated.set(true);
+        authSessionExpired.set(false);
         authLabel.set(`Rust 原版后端 · ${auth.activeAccount.userName}`);
       } else {
+        const expired = Boolean(auth.activeAccount) || auth.totalAccounts > 0;
+        activeAccount.set(auth.activeAccount ?? null);
         activeAccountId.set(0);
-        authLabel.set("Rust 原版后端 · 游客模式");
+        authAuthenticated.set(false);
+        authSessionExpired.set(expired);
+        authLabel.set(expired ? "Rust 原版后端 · 登录态已失效" : "Rust 原版后端 · 游客模式");
       }
       deps.onAccountReady?.(activeAccountId());
 
@@ -328,6 +343,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     trendingTags,
     backendReady,
     activeAccountId,
+    activeAccount,
+    authAuthenticated,
+    authSessionExpired,
     authLabel,
     feedLoading,
     feedError,
