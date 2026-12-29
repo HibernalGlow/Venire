@@ -233,11 +233,25 @@ test("NSH-44: bookmark/keep trim, remove_account fallback, sync_status clamping,
 
   const vm1 = JSON.parse(StateFacade.getViewModel());
   expect(Object.keys(vm1).sort()).toEqual(["data", "revision"]);
-  expect(Object.keys(vm1.data).sort()).toEqual(["account_sync", "library_guard"]);
+  expect(Object.keys(vm1.data).sort()).toEqual([
+    "account_sync",
+    "active_opaque_surface_handle",
+    "artist_workspace",
+    "downloads",
+    "last_host_error",
+    "last_shell_ack",
+    "library_guard",
+    "novel_progress",
+  ]);
   expect(vm1.data.account_sync.sync_status.progress).toBe(1);
   expect(vm1.data.library_guard.bookmarked_ids).toEqual(["pixiv:99"]);
   expect(vm1.data.library_guard.kept_keys).toEqual(["yandere:7"]);
   expect(vm1.data.library_guard.muted_tags).toEqual(["spoiler"]);
+
+  const rawJson = StateFacade.getViewModel();
+  for (const forbidden of ["items", "waterfall", "hover", "popover", "scroll", "draft_input"]) {
+    expect(rawJson.includes(forbidden)).toBe(false);
+  }
 
   // Removing active account falls back to remaining account with clean library guard
   const rmRes = JSON.parse(
@@ -271,4 +285,101 @@ test("NSH-44: bookmark/keep trim, remove_account fallback, sync_status clamping,
   expect(rmNoop.ok).toBe(true);
   expect(rmNoop.changed).toBe(false);
   expect(rmNoop.revision).toBe(7);
+});
+
+test("NSH-44: Crux Event -> Model -> Effect -> ViewModel wiring covers download, novel_progress, and artist_workspace", async () => {
+  const resetRes = JSON.parse(
+    await StateFacade.execute(JSON.stringify({ kind: "reset_for_test" })),
+  );
+  expect(resetRes.ok).toBe(true);
+  expect(resetRes.revision).toBe(0);
+
+  // Download enqueue emits ScheduleDownload effect
+  const dlRes = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "download",
+        payload: {
+          type: "enqueue",
+          task_id: "dl_100",
+          source: "pixiv",
+          title: "Illust 100",
+          target_path: "/tmp/dl_100.png",
+        },
+      }),
+    ),
+  );
+  expect(dlRes.ok).toBe(true);
+  expect(dlRes.changed).toBe(true);
+  expect(dlRes.revision).toBe(1);
+  expect(dlRes.effects).toEqual([
+    {
+      op: "schedule_download",
+      task_id: "dl_100",
+      source: "pixiv",
+      target_path: "/tmp/dl_100.png",
+    },
+  ]);
+
+  // NovelProgress update emits PersistNovelProgress effect
+  const novelRes = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "novel_progress",
+        payload: {
+          type: "update_progress",
+          novel_id: "novel_88",
+          chapter_index: 1,
+          char_offset: 512,
+          total_chars: 1024,
+          progress: 0.5,
+        },
+      }),
+    ),
+  );
+  expect(novelRes.ok).toBe(true);
+  expect(novelRes.changed).toBe(true);
+  expect(novelRes.revision).toBe(2);
+  expect(novelRes.effects).toEqual([
+    {
+      op: "persist_novel_progress",
+      novel_id: "novel_88",
+      chapter_index: 1,
+      char_offset: 512,
+      progress_bps: 5000,
+      finished: false,
+    },
+  ]);
+
+  // ArtistWorkspace follow emits PersistArtistFollow effect
+  const artistRes = JSON.parse(
+    StateFacade.dispatch(
+      JSON.stringify({
+        domain: "artist_workspace",
+        payload: {
+          type: "set_follow",
+          source_id: "Pixiv",
+          artist_id: "777",
+          following: true,
+        },
+      }),
+    ),
+  );
+  expect(artistRes.ok).toBe(true);
+  expect(artistRes.changed).toBe(true);
+  expect(artistRes.revision).toBe(3);
+  expect(artistRes.effects).toEqual([
+    {
+      op: "persist_artist_follow",
+      source_id: "pixiv",
+      artist_id: "777",
+      following: true,
+    },
+  ]);
+
+  const vm = JSON.parse(StateFacade.getViewModel());
+  expect(vm.revision).toBe(3);
+  expect(vm.data.downloads.summary.total).toBe(1);
+  expect(vm.data.novel_progress.last_read_novel_id).toBe("novel_88");
+  expect(vm.data.artist_workspace.followed_artist_keys).toEqual(["pixiv:777"]);
 });

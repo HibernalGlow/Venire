@@ -1,87 +1,41 @@
-//! Thin NSH Native Module (`nshm`) Facade for `NSH-44` (`venire_state_core` contract).
+//! Thin NSH Native Module (`nshm`) Facade for `NSH-44` backed directly by
+//! `core/venire_state_core` (Crux 0.20 `Event -> Model -> Effect -> ViewModel`, ADR-0028).
 //!
-//! Follows the verified `NSH-60` (`venire-novel-nshm`) pattern:
-//! - Pure `nsh-core = "0.11.1"` dependency, zero FRB / UniFFI / QuickJS.
-//! - Auto-generated TSX declarations via `nsh check --offline` (zero hand-written `.d.ts` or `*.gen.ts`).
+//! Architecture boundaries:
+//! - Single source of truth: delegates all domain state transitions, validation,
+//!   monotonic `revision`, and `EffectRouter` routing directly to
+//!   `venire_state_core::VenireStateRuntime` (in-process `Buffer` lane, zero FFI).
+//! - Pure `nsh-core = "0.11.1"` + `venire_state_core`, zero FRB / UniFFI / QuickJS.
+//! - Auto-generated TSX declarations via `nsh check --offline` (zero hand-written `.d.ts`).
 //! - Exposes four stable UI facade APIs: `dispatch`, `subscribe`, `get_view_model`, `execute`.
-//! - Projects only lightweight `account_sync` + `library_guard` (bookmark/keep/muted_tags) + `revision`
-//!   state — never serializes full artwork waterfalls or UI transients (hover/popover/scroll/input).
-//! - Event & ViewModel JSON schemas mirror `core/venire_state_core` (ADR-0028) for drop-in backing
-//!   swap and full legacy Flutter compatibility.
+//! - Projects only lightweight `Revisioned<VenireViewModel>` (never full artwork
+//!   waterfalls or UI transients like hover/popover/scroll/draft_input).
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, OnceLock};
 
 use nsh_core::prelude::*;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum SyncStatus {
-    #[default]
-    Idle,
-    Syncing {
-        progress: Option<f32>,
-    },
-    Succeeded {
-        synced_at_ms: i64,
-    },
-    Failed {
-        message: String,
-    },
-}
+pub use venire_state_core::{
+    AccountLibraryState, AccountProfile, AccountSyncEvent, AccountSyncView, ActiveArtistSummary,
+    ArtistWorkspaceEvent, ArtistWorkspaceTab, ArtistWorkspaceView, DownloadEvent,
+    DownloadQueueView, DownloadStatus, DownloadSummary, DownloadTask, HostAck, HostOperation,
+    LibraryGuardEvent, LibraryGuardView, NovelProgressEntry, NovelProgressEvent,
+    NovelProgressView, Revisioned, ShellBridgeAck, StateError, SyncStatus, VenireEvent,
+    VenireStateRuntime, VenireViewModel,
+};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AccountProfile {
-    pub account_id: String,
-    pub display_name: String,
-    pub provider: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-pub struct AccountSyncView {
-    pub active_account_id: Option<String>,
-    pub accounts: Vec<AccountProfile>,
-    pub sync_status: SyncStatus,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct AccountLibraryState {
-    pub kept_keys: BTreeSet<String>,
-    pub bookmarked_ids: BTreeSet<String>,
-    pub muted_tags: BTreeSet<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct LibraryGuardView {
-    pub account_id: Option<String>,
-    pub kept_count: usize,
-    pub bookmarked_count: usize,
-    pub muted_tag_count: usize,
-    pub kept_keys: Vec<String>,
-    pub bookmarked_ids: Vec<String>,
-    pub muted_tags: Vec<String>,
-}
-
-/// Lightweight read-only projection mirroring `core/venire_state_core::VenireViewModel`.
-/// Never contains paginated artwork waterfall items or ephemeral UI state.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-pub struct StateViewModel {
-    pub account_sync: AccountSyncView,
-    pub library_guard: LibraryGuardView,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RevisionedViewModel {
-    pub revision: u64,
-    pub data: StateViewModel,
-}
+pub type StateEvent = VenireEvent;
+pub type StateViewModel = VenireViewModel;
+pub type RevisionedViewModel = Revisioned<VenireViewModel>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DispatchResult {
     pub ok: bool,
     pub changed: bool,
     pub revision: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<HostOperation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -99,45 +53,12 @@ pub struct ExecuteResult {
     pub ok: bool,
     pub command: String,
     pub revision: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<HostOperation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum AccountSyncEvent {
-    RegisterAccount {
-        profile: AccountProfile,
-        activate: bool,
-    },
-    SwitchAccount {
-        account_id: String,
-    },
-    RemoveAccount {
-        account_id: String,
-    },
-    RequestSync,
-    UpdateSyncStatus {
-        status: SyncStatus,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum LibraryGuardEvent {
-    SetKept { key: String, kept: bool },
-    SetBookmarked { artwork_id: String, bookmarked: bool },
-    AddMutedTag { tag: String },
-    RemoveMutedTag { tag: String },
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "domain", content = "payload", rename_all = "snake_case")]
-pub enum StateEvent {
-    AccountSync(AccountSyncEvent),
-    LibraryGuard(LibraryGuardEvent),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,196 +79,27 @@ pub enum StateCommand {
     ResetForTest,
 }
 
-#[derive(Default)]
-struct StateStore {
-    revision: u64,
-    active_account_id: Option<String>,
-    accounts: BTreeMap<String, AccountProfile>,
-    sync_status: SyncStatus,
-    libraries: BTreeMap<String, AccountLibraryState>,
+static RUNTIME: OnceLock<Mutex<VenireStateRuntime>> = OnceLock::new();
+
+fn runtime_lock() -> &'static Mutex<VenireStateRuntime> {
+    RUNTIME.get_or_init(|| Mutex::new(VenireStateRuntime::buffered()))
 }
 
-impl StateStore {
-    fn snapshot(&self) -> RevisionedViewModel {
-        let library_guard = match self.active_account_id.as_deref() {
-            None => LibraryGuardView::default(),
-            Some(account_id) => match self.libraries.get(account_id) {
-                None => LibraryGuardView {
-                    account_id: Some(account_id.to_string()),
-                    ..LibraryGuardView::default()
-                },
-                Some(state) => LibraryGuardView {
-                    account_id: Some(account_id.to_string()),
-                    kept_count: state.kept_keys.len(),
-                    bookmarked_count: state.bookmarked_ids.len(),
-                    muted_tag_count: state.muted_tags.len(),
-                    kept_keys: state.kept_keys.iter().cloned().collect(),
-                    bookmarked_ids: state.bookmarked_ids.iter().cloned().collect(),
-                    muted_tags: state.muted_tags.iter().cloned().collect(),
-                },
-            },
-        };
-
-        RevisionedViewModel {
-            revision: self.revision,
-            data: StateViewModel {
-                account_sync: AccountSyncView {
-                    active_account_id: self.active_account_id.clone(),
-                    accounts: self.accounts.values().cloned().collect(),
-                    sync_status: self.sync_status.clone(),
-                },
-                library_guard,
-            },
-        }
+/// Runs a full Crux `Event -> Model -> Effect -> HostAck -> ViewModel` cycle
+/// in-process using the `Buffer<HostOperation>` lane (zero FFI crossing).
+fn dispatch_and_resolve(
+    runtime: &VenireStateRuntime,
+    event: VenireEvent,
+) -> Result<(bool, u64, Vec<HostOperation>), StateError> {
+    let prev_rev = runtime.view().revision;
+    let next_rev = runtime.dispatch(event)?;
+    let mut effects = Vec::new();
+    for mut req in runtime.drain_host_buffer() {
+        effects.push(req.operation.clone());
+        let _ = runtime.resolve_buffered_host(&mut req, HostAck::Ok);
     }
-
-    fn bump_revision(&mut self) {
-        self.revision = self.revision.saturating_add(1);
-    }
-
-    fn apply(&mut self, event: StateEvent) -> Result<bool, String> {
-        match event {
-            StateEvent::AccountSync(ev) => match ev {
-                AccountSyncEvent::RegisterAccount { profile, activate } => {
-                    if profile.account_id.trim().is_empty() {
-                        return Err("account_id must not be empty".to_string());
-                    }
-                    let id = profile.account_id.clone();
-                    let mut changed = self.accounts.get(&id) != Some(&profile);
-                    self.accounts.insert(id.clone(), profile);
-                    if (activate || self.active_account_id.is_none())
-                        && self.active_account_id.as_deref() != Some(id.as_str())
-                    {
-                        self.active_account_id = Some(id);
-                        self.sync_status = SyncStatus::Idle;
-                        changed = true;
-                    }
-                    if changed {
-                        self.bump_revision();
-                    }
-                    Ok(changed)
-                }
-                AccountSyncEvent::SwitchAccount { account_id } => {
-                    if account_id.trim().is_empty() {
-                        return Err("account_id must not be empty".to_string());
-                    }
-                    if !self.accounts.contains_key(&account_id) {
-                        return Err(format!("account '{account_id}' is not registered"));
-                    }
-                    if self.active_account_id.as_deref() == Some(account_id.as_str()) {
-                        return Ok(false);
-                    }
-                    self.active_account_id = Some(account_id);
-                    self.sync_status = SyncStatus::Idle;
-                    self.bump_revision();
-                    Ok(true)
-                }
-                AccountSyncEvent::RemoveAccount { account_id } => {
-                    if account_id.trim().is_empty() {
-                        return Err("account_id must not be empty".to_string());
-                    }
-                    if self.accounts.remove(&account_id).is_none() {
-                        return Ok(false);
-                    }
-                    self.libraries.remove(&account_id);
-                    if self.active_account_id.as_deref() == Some(account_id.as_str()) {
-                        self.active_account_id = self.accounts.keys().next().cloned();
-                        self.sync_status = SyncStatus::Idle;
-                    }
-                    self.bump_revision();
-                    Ok(true)
-                }
-                AccountSyncEvent::RequestSync => {
-                    if self.active_account_id.is_none() {
-                        return Err("active account is required for this operation".to_string());
-                    }
-                    if matches!(self.sync_status, SyncStatus::Syncing { .. }) {
-                        return Ok(false);
-                    }
-                    self.sync_status = SyncStatus::Syncing {
-                        progress: Some(0.0),
-                    };
-                    self.bump_revision();
-                    Ok(true)
-                }
-                AccountSyncEvent::UpdateSyncStatus { mut status } => {
-                    if let SyncStatus::Syncing {
-                        progress: Some(ref mut p),
-                    } = status
-                    {
-                        if !p.is_finite() {
-                            return Err("progress value must be finite".to_string());
-                        }
-                        *p = p.clamp(0.0, 1.0);
-                    }
-                    if self.sync_status == status {
-                        return Ok(false);
-                    }
-                    self.sync_status = status;
-                    self.bump_revision();
-                    Ok(true)
-                }
-            },
-            StateEvent::LibraryGuard(ev) => {
-                let active = self
-                    .active_account_id
-                    .clone()
-                    .ok_or_else(|| "active account is required for this operation".to_string())?;
-                let entry = self.libraries.entry(active).or_default();
-                let changed = match ev {
-                    LibraryGuardEvent::SetKept { key, kept } => {
-                        let k = key.trim();
-                        if k.is_empty() {
-                            return Err("identifier 'key' must not be empty".to_string());
-                        }
-                        if kept {
-                            entry.kept_keys.insert(k.to_string())
-                        } else {
-                            entry.kept_keys.remove(k)
-                        }
-                    }
-                    LibraryGuardEvent::SetBookmarked {
-                        artwork_id,
-                        bookmarked,
-                    } => {
-                        let id = artwork_id.trim();
-                        if id.is_empty() {
-                            return Err("identifier 'artwork_id' must not be empty".to_string());
-                        }
-                        if bookmarked {
-                            entry.bookmarked_ids.insert(id.to_string())
-                        } else {
-                            entry.bookmarked_ids.remove(id)
-                        }
-                    }
-                    LibraryGuardEvent::AddMutedTag { tag } => {
-                        let normalized = tag.trim().to_ascii_lowercase();
-                        if normalized.is_empty() {
-                            return Err("identifier 'tag' must not be empty".to_string());
-                        }
-                        entry.muted_tags.insert(normalized)
-                    }
-                    LibraryGuardEvent::RemoveMutedTag { tag } => {
-                        let normalized = tag.trim().to_ascii_lowercase();
-                        if normalized.is_empty() {
-                            return Err("identifier 'tag' must not be empty".to_string());
-                        }
-                        entry.muted_tags.remove(&normalized)
-                    }
-                };
-                if changed {
-                    self.bump_revision();
-                }
-                Ok(changed)
-            }
-        }
-    }
-}
-
-static STATE: OnceLock<Mutex<StateStore>> = OnceLock::new();
-
-fn store() -> &'static Mutex<StateStore> {
-    STATE.get_or_init(|| Mutex::new(StateStore::default()))
+    let final_rev = runtime.view().revision;
+    Ok((final_rev > prev_rev || next_rev > prev_rev, final_rev, effects))
 }
 
 #[native_module("venire-state-nshm")]
@@ -355,90 +107,96 @@ fn native(registry: &mut Registry) {
     registry.module::<StateFacade>();
 }
 
-/// Stable UI-facing state facade mirroring `core/venire_state_core` (`NSH-44`).
+/// Stable UI-facing state facade backed by Crux `core/venire_state_core` (`NSH-44`).
 #[module]
 pub struct StateFacade;
 
 #[module]
 impl StateFacade {
-    /// Validates and dispatches a `StateEvent` JSON payload atomically.
-    /// Increments `revision` only when domain state actually changes.
+    /// Validates and dispatches a `VenireEvent` JSON payload into Crux `VenireStateRuntime`.
+    /// Increments `revision` only when domain state actually changes and resolves
+    /// buffered `HostOperation` effects in-process.
     pub fn dispatch(event_json: String) -> String {
         let parsed: Result<StateEvent, _> = serde_json::from_str(&event_json);
-        let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
+        let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
         let result = match parsed {
             Err(err) => DispatchResult {
                 ok: false,
                 changed: false,
-                revision: guard.revision,
+                revision: guard.view().revision,
+                effects: Vec::new(),
                 error: Some(format!("invalid_event_json: {err}")),
             },
-            Ok(event) => match guard.apply(event) {
-                Ok(changed) => DispatchResult {
+            Ok(event) => match dispatch_and_resolve(&guard, event) {
+                Ok((changed, revision, effects)) => DispatchResult {
                     ok: true,
                     changed,
-                    revision: guard.revision,
+                    revision,
+                    effects,
                     error: None,
                 },
                 Err(error) => DispatchResult {
                     ok: false,
                     changed: false,
-                    revision: guard.revision,
-                    error: Some(error),
+                    revision: guard.view().revision,
+                    effects: Vec::new(),
+                    error: Some(error.to_string()),
                 },
             },
         };
-        serde_json::to_string(&result)
-            .unwrap_or_else(|_| "{\"ok\":false,\"changed\":false,\"revision\":0,\"error\":\"serialize_failed\"}".to_string())
+        serde_json::to_string(&result).unwrap_or_else(|_| {
+            "{\"ok\":false,\"changed\":false,\"revision\":0,\"error\":\"serialize_failed\"}"
+                .to_string()
+        })
     }
 
-    /// Incremental revision subscription check. Returns the lightweight view model
+    /// Incremental revision subscription check. Returns the lightweight `Revisioned<VenireViewModel>`
     /// only when the current `revision` is strictly greater than `since_revision`.
     pub fn subscribe(since_revision: u32) -> String {
-        let guard = store().lock().unwrap_or_else(|e| e.into_inner());
-        let current = guard.revision;
+        let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let snapshot = guard.view();
+        let current = snapshot.revision;
         let changed = current > u64::from(since_revision);
         let result = SubscribeResult {
             revision: current,
             changed,
-            view_model: if changed {
-                Some(guard.snapshot())
-            } else {
-                None
-            },
+            view_model: if changed { Some(snapshot) } else { None },
         };
         serde_json::to_string(&result)
             .unwrap_or_else(|_| "{\"revision\":0,\"changed\":false}".to_string())
     }
 
-    /// Returns the lightweight `Revisioned<StateViewModel>` JSON snapshot
-    /// (`account_sync`, `library_guard`, `revision` — never full waterfall lists).
+    /// Returns the lightweight `Revisioned<VenireViewModel>` JSON snapshot
+    /// (`account_sync`, `library_guard`, `downloads`, `novel_progress`, `artist_workspace`,
+    /// `revision` — never full waterfall lists or UI transients).
     pub fn get_view_model() -> String {
-        let guard = store().lock().unwrap_or_else(|e| e.into_inner());
-        serde_json::to_string(&guard.snapshot())
+        let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+        serde_json::to_string(&guard.view())
             .unwrap_or_else(|_| "{\"error\":\"serialize_failed\"}".to_string())
     }
 
-    /// Executes an asynchronous host-effect command against the state facade.
+    /// Executes an asynchronous host-effect command against Crux `VenireStateRuntime`.
     pub async fn execute(command_json: String) -> String {
         let parsed: Result<StateCommand, _> = serde_json::from_str(&command_json);
         let result = match parsed {
             Err(err) => {
-                let guard = store().lock().unwrap_or_else(|e| e.into_inner());
+                let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
                 ExecuteResult {
                     ok: false,
                     command: "invalid".to_string(),
-                    revision: guard.revision,
+                    revision: guard.view().revision,
+                    effects: Vec::new(),
                     detail: None,
                     error: Some(format!("invalid_command_json: {err}")),
                 }
             }
             Ok(StateCommand::Ping) => {
-                let guard = store().lock().unwrap_or_else(|e| e.into_inner());
+                let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
                 ExecuteResult {
                     ok: true,
                     command: "ping".to_string(),
-                    revision: guard.revision,
+                    revision: guard.view().revision,
+                    effects: Vec::new(),
                     detail: Some("pong".to_string()),
                     error: None,
                 }
@@ -447,96 +205,123 @@ impl StateFacade {
                 artwork_id,
                 bookmarked,
             }) => {
-                let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
-                match guard.apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
-                    artwork_id: artwork_id.clone(),
-                    bookmarked,
-                })) {
-                    Ok(_) => ExecuteResult {
+                let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+                match dispatch_and_resolve(
+                    &guard,
+                    VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                        artwork_id: artwork_id.clone(),
+                        bookmarked,
+                    }),
+                ) {
+                    Ok((_, revision, effects)) => ExecuteResult {
                         ok: true,
                         command: "persist_bookmark".to_string(),
-                        revision: guard.revision,
+                        revision,
+                        effects,
                         detail: Some(format!("{artwork_id}:{bookmarked}")),
                         error: None,
                     },
                     Err(error) => ExecuteResult {
                         ok: false,
                         command: "persist_bookmark".to_string(),
-                        revision: guard.revision,
+                        revision: guard.view().revision,
+                        effects: Vec::new(),
                         detail: None,
-                        error: Some(error),
+                        error: Some(error.to_string()),
                     },
                 }
             }
             Ok(StateCommand::PersistKeep { key, kept }) => {
-                let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
-                match guard.apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
-                    key: key.clone(),
-                    kept,
-                })) {
-                    Ok(_) => ExecuteResult {
+                let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+                match dispatch_and_resolve(
+                    &guard,
+                    VenireEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+                        key: key.clone(),
+                        kept,
+                    }),
+                ) {
+                    Ok((_, revision, effects)) => ExecuteResult {
                         ok: true,
                         command: "persist_keep".to_string(),
-                        revision: guard.revision,
+                        revision,
+                        effects,
                         detail: Some(format!("{key}:{kept}")),
                         error: None,
                     },
                     Err(error) => ExecuteResult {
                         ok: false,
                         command: "persist_keep".to_string(),
-                        revision: guard.revision,
+                        revision: guard.view().revision,
+                        effects: Vec::new(),
                         detail: None,
-                        error: Some(error),
+                        error: Some(error.to_string()),
                     },
                 }
             }
             Ok(StateCommand::SyncAccount { account_id }) => {
-                let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
-                let switch_res = if guard.active_account_id.as_deref() != Some(account_id.as_str()) {
-                    guard.apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
-                        account_id: account_id.clone(),
-                    }))
+                let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let mut collected_effects = Vec::new();
+                let switch_res = if guard.view().data.account_sync.active_account_id.as_deref()
+                    != Some(account_id.as_str())
+                {
+                    dispatch_and_resolve(
+                        &guard,
+                        VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+                            account_id: account_id.clone(),
+                        }),
+                    )
+                    .map(|(_, _, eff)| collected_effects.extend(eff))
                 } else {
-                    Ok(false)
+                    Ok(())
                 };
                 match switch_res.and_then(|_| {
-                    guard.apply(StateEvent::AccountSync(AccountSyncEvent::RequestSync))
+                    dispatch_and_resolve(&guard, VenireEvent::AccountSync(AccountSyncEvent::RequestSync))
                 }) {
-                    Ok(_) => ExecuteResult {
-                        ok: true,
-                        command: "sync_account".to_string(),
-                        revision: guard.revision,
-                        detail: Some(account_id),
-                        error: None,
-                    },
+                    Ok((_, revision, eff)) => {
+                        collected_effects.extend(eff);
+                        ExecuteResult {
+                            ok: true,
+                            command: "sync_account".to_string(),
+                            revision,
+                            effects: collected_effects,
+                            detail: Some(account_id),
+                            error: None,
+                        }
+                    }
                     Err(error) => ExecuteResult {
                         ok: false,
                         command: "sync_account".to_string(),
-                        revision: guard.revision,
+                        revision: guard.view().revision,
+                        effects: collected_effects,
                         detail: None,
-                        error: Some(error),
+                        error: Some(error.to_string()),
                     },
                 }
             }
             Ok(StateCommand::ResetForTest) => {
-                let mut guard = store().lock().unwrap_or_else(|e| e.into_inner());
-                *guard = StateStore::default();
+                let mut guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+                *guard = VenireStateRuntime::buffered();
                 ExecuteResult {
                     ok: true,
                     command: "reset_for_test".to_string(),
-                    revision: guard.revision,
+                    revision: guard.view().revision,
+                    effects: Vec::new(),
                     detail: Some("reset".to_string()),
                     error: None,
                 }
             }
         };
-        serde_json::to_string(&result)
-            .unwrap_or_else(|_| "{\"ok\":false,\"command\":\"serialize\",\"revision\":0,\"error\":\"serialize_failed\"}".to_string())
+        serde_json::to_string(&result).unwrap_or_else(|_| {
+            "{\"ok\":false,\"command\":\"serialize\",\"revision\":0,\"error\":\"serialize_failed\"}"
+                .to_string()
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     fn profile(id: &str, name: &str, provider: &str) -> AccountProfile {
@@ -548,60 +333,89 @@ mod tests {
     }
 
     #[test]
-    fn bookmark_projection_tracks_trimmed_ids_idempotency_and_removal() {
-        let mut s = StateStore::default();
-        assert_eq!(s.snapshot().revision, 0);
+    fn bookmark_projection_tracks_trimmed_ids_idempotency_and_host_effects() {
+        let rt = VenireStateRuntime::buffered();
+        assert_eq!(rt.view().revision, 0);
 
         // Reject before active account
-        assert!(s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
                 artwork_id: "pixiv:101".to_string(),
                 bookmarked: true,
-            }))
-            .is_err());
-        assert_eq!(s.revision, 0);
+            }),
+        )
+        .is_err());
+        assert_eq!(rt.view().revision, 0);
 
-        s.apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
-            profile: profile("acct_a", "Alice", "pixiv"),
-            activate: true,
-        }))
+        let (changed, rev, effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+                profile: profile("acct_a", "Alice", "pixiv"),
+                activate: true,
+            }),
+        )
         .unwrap();
-        assert_eq!(s.revision, 1);
+        assert!(changed);
+        assert_eq!(rev, 1);
+        assert!(effects.is_empty());
 
         // Reject blank identifier atomically
-        assert!(s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
                 artwork_id: "   ".to_string(),
                 bookmarked: true,
-            }))
-            .is_err());
-        assert_eq!(s.revision, 1);
+            }),
+        )
+        .is_err());
+        assert_eq!(rt.view().revision, 1);
 
-        // Add with surrounding whitespace -> trimmed & sorted projection
-        assert!(s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+        // Add with surrounding whitespace -> trimmed & emits PersistBookmarkState effect
+        let (changed, rev, effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
                 artwork_id: "  pixiv:202  ".to_string(),
                 bookmarked: true,
-            }))
-            .unwrap());
-        assert!(s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
-                artwork_id: "booru:10".to_string(),
-                bookmarked: true,
-            }))
-            .unwrap());
-        assert_eq!(s.revision, 3);
-
-        // Duplicate insert is a no-op and preserves revision
-        assert!(!s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+            }),
+        )
+        .unwrap();
+        assert!(changed);
+        assert_eq!(rev, 2);
+        assert_eq!(
+            effects,
+            vec![HostOperation::PersistBookmarkState {
+                account_id: "acct_a".to_string(),
                 artwork_id: "pixiv:202".to_string(),
                 bookmarked: true,
-            }))
-            .unwrap());
-        assert_eq!(s.revision, 3);
+            }]
+        );
 
-        let snap = s.snapshot();
+        let (changed, rev, _) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "booru:10".to_string(),
+                bookmarked: true,
+            }),
+        )
+        .unwrap();
+        assert!(changed);
+        assert_eq!(rev, 3);
+
+        // Duplicate insert is a no-op, preserves revision, emits zero effects
+        let (changed, rev, effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "pixiv:202".to_string(),
+                bookmarked: true,
+            }),
+        )
+        .unwrap();
+        assert!(!changed);
+        assert_eq!(rev, 3);
+        assert!(effects.is_empty());
+
+        let snap = rt.view();
         assert_eq!(snap.data.library_guard.bookmarked_count, 2);
         assert_eq!(
             snap.data.library_guard.bookmarked_ids,
@@ -609,200 +423,348 @@ mod tests {
         );
 
         // Remove existing & duplicate remove no-op
-        assert!(s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+        let (changed, rev, effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
                 artwork_id: "pixiv:202".to_string(),
                 bookmarked: false,
-            }))
-            .unwrap());
-        assert_eq!(s.revision, 4);
-        assert!(!s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+            }),
+        )
+        .unwrap();
+        assert!(changed);
+        assert_eq!(rev, 4);
+        assert_eq!(effects.len(), 1);
+
+        let (changed, rev, effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
                 artwork_id: "pixiv:202".to_string(),
                 bookmarked: false,
-            }))
-            .unwrap());
-        assert_eq!(s.revision, 4);
-        assert_eq!(s.snapshot().data.library_guard.bookmarked_count, 1);
+            }),
+        )
+        .unwrap();
+        assert!(!changed);
+        assert_eq!(rev, 4);
+        assert!(effects.is_empty());
+        assert_eq!(rt.view().data.library_guard.bookmarked_count, 1);
     }
 
     #[test]
     fn keep_projection_tracks_trimmed_keys_idempotency_and_removal() {
-        let mut s = StateStore::default();
-        s.apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
-            profile: profile("acct_k", "Kai", "booru"),
-            activate: true,
-        }))
+        let rt = VenireStateRuntime::buffered();
+        dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+                profile: profile("acct_k", "Kai", "booru"),
+                activate: true,
+            }),
+        )
         .unwrap();
 
-        assert!(s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetKept {
                 key: " ".to_string(),
                 kept: true,
-            }))
-            .is_err());
-        assert_eq!(s.revision, 1);
+            }),
+        )
+        .is_err());
+        assert_eq!(rt.view().revision, 1);
 
-        assert!(s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+        let (changed, rev, effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetKept {
                 key: " danbooru:42 ".to_string(),
                 kept: true,
-            }))
-            .unwrap());
-        assert_eq!(s.revision, 2);
-
-        // Idempotent duplicate
-        assert!(!s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+            }),
+        )
+        .unwrap();
+        assert!(changed);
+        assert_eq!(rev, 2);
+        assert_eq!(
+            effects,
+            vec![HostOperation::PersistKeepState {
+                account_id: "acct_k".to_string(),
                 key: "danbooru:42".to_string(),
                 kept: true,
-            }))
-            .unwrap());
-        assert_eq!(s.revision, 2);
+            }]
+        );
 
-        let snap = s.snapshot();
+        // Idempotent duplicate
+        let (changed, rev, effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+                key: "danbooru:42".to_string(),
+                kept: true,
+            }),
+        )
+        .unwrap();
+        assert!(!changed);
+        assert_eq!(rev, 2);
+        assert!(effects.is_empty());
+
+        let snap = rt.view();
         assert_eq!(snap.data.library_guard.kept_count, 1);
         assert_eq!(snap.data.library_guard.kept_keys, vec!["danbooru:42".to_string()]);
 
         // Remove key
-        assert!(s
-            .apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetKept {
+        let (changed, rev, _) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetKept {
                 key: "danbooru:42".to_string(),
                 kept: false,
-            }))
-            .unwrap());
-        assert_eq!(s.revision, 3);
-        assert_eq!(s.snapshot().data.library_guard.kept_count, 0);
+            }),
+        )
+        .unwrap();
+        assert!(changed);
+        assert_eq!(rev, 3);
+        assert_eq!(rt.view().data.library_guard.kept_count, 0);
     }
 
     #[test]
     fn account_isolation_switch_remove_and_sync_status_clamping() {
-        let mut s = StateStore::default();
+        let rt = VenireStateRuntime::buffered();
 
-        // Register A (auto-activates because none active)
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
                 profile: profile("acct_a", "Alice", "pixiv"),
                 activate: false,
-            }))
-            .unwrap());
-        // Register B without activating keeps A active
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+            }),
+        )
+        .unwrap()
+        .0);
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
                 profile: profile("acct_b", "Bob", "booru"),
                 activate: false,
-            }))
-            .unwrap());
+            }),
+        )
+        .unwrap()
+        .0);
         assert_eq!(
-            s.snapshot().data.account_sync.active_account_id.as_deref(),
+            rt.view().data.account_sync.active_account_id.as_deref(),
             Some("acct_a")
         );
 
         // Empty or unknown account switch fails without bumping revision
-        let rev = s.revision;
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+        let rev = rt.view().revision;
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
                 account_id: "   ".to_string(),
-            }))
-            .is_err());
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+            }),
+        )
+        .is_err());
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
                 account_id: "missing".to_string(),
-            }))
-            .is_err());
-        assert_eq!(s.revision, rev);
+            }),
+        )
+        .is_err());
+        assert_eq!(rt.view().revision, rev);
 
         // Mutate A library & sync status
-        s.apply(StateEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
-            artwork_id: "pixiv:1".to_string(),
-            bookmarked: true,
-        }))
+        dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::SetBookmarked {
+                artwork_id: "pixiv:1".to_string(),
+                bookmarked: true,
+            }),
+        )
         .unwrap();
-        s.apply(StateEvent::LibraryGuard(LibraryGuardEvent::AddMutedTag {
-            tag: "  NSFW  ".to_string(),
-        }))
+        dispatch_and_resolve(
+            &rt,
+            VenireEvent::LibraryGuard(LibraryGuardEvent::AddMutedTag {
+                tag: "  NSFW  ".to_string(),
+            }),
+        )
         .unwrap();
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::RequestSync))
-            .unwrap());
+        let (changed, _, sync_effects) =
+            dispatch_and_resolve(&rt, VenireEvent::AccountSync(AccountSyncEvent::RequestSync))
+                .unwrap();
+        assert!(changed);
+        assert_eq!(
+            sync_effects,
+            vec![HostOperation::TriggerSync {
+                account_id: "acct_a".to_string(),
+            }]
+        );
+
         // Duplicate RequestSync while syncing is no-op
-        assert!(!s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::RequestSync))
-            .unwrap());
+        assert!(!dispatch_and_resolve(&rt, VenireEvent::AccountSync(AccountSyncEvent::RequestSync))
+            .unwrap()
+            .0);
+
         // Non-finite progress rejected
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::UpdateSyncStatus {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::UpdateSyncStatus {
                 status: SyncStatus::Syncing {
                     progress: Some(f32::NAN),
                 },
-            }))
-            .is_err());
+            }),
+        )
+        .is_err());
+
         // Progress clamped to [0.0, 1.0]
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::UpdateSyncStatus {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::UpdateSyncStatus {
                 status: SyncStatus::Syncing {
                     progress: Some(1.75),
                 },
-            }))
-            .unwrap());
+            }),
+        )
+        .unwrap()
+        .0);
         assert_eq!(
-            s.snapshot().data.account_sync.sync_status,
+            rt.view().data.account_sync.sync_status,
             SyncStatus::Syncing {
                 progress: Some(1.0),
             }
         );
 
         // Switch to B -> resets sync_status to Idle and isolates library guard
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
                 account_id: "acct_b".to_string(),
-            }))
-            .unwrap());
-        let snap_b = s.snapshot();
+            }),
+        )
+        .unwrap()
+        .0);
+        let snap_b = rt.view();
         assert_eq!(snap_b.data.account_sync.sync_status, SyncStatus::Idle);
         assert_eq!(snap_b.data.library_guard.account_id.as_deref(), Some("acct_b"));
         assert_eq!(snap_b.data.library_guard.bookmarked_count, 0);
         assert_eq!(snap_b.data.library_guard.muted_tag_count, 0);
 
         // Switch back to A -> preserves normalized muted tag and bookmark
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
                 account_id: "acct_a".to_string(),
-            }))
-            .unwrap());
-        let snap_a = s.snapshot();
+            }),
+        )
+        .unwrap()
+        .0);
+        let snap_a = rt.view();
         assert_eq!(snap_a.data.library_guard.bookmarked_count, 1);
-        assert_eq!(
-            snap_a.data.library_guard.muted_tags,
-            vec!["nsfw".to_string()]
-        );
+        assert_eq!(snap_a.data.library_guard.muted_tags, vec!["nsfw".to_string()]);
 
         // Removing active account A falls back to B and clears A's library
-        assert!(s
-            .apply(StateEvent::AccountSync(AccountSyncEvent::RemoveAccount {
+        assert!(dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::RemoveAccount {
                 account_id: "acct_a".to_string(),
-            }))
-            .unwrap());
-        let snap_after = s.snapshot();
+            }),
+        )
+        .unwrap()
+        .0);
+        let snap_after = rt.view();
         assert_eq!(
             snap_after.data.account_sync.active_account_id.as_deref(),
             Some("acct_b")
         );
         assert_eq!(snap_after.data.account_sync.accounts.len(), 1);
-        assert!(!s.libraries.contains_key("acct_a"));
     }
 
     #[test]
-    fn revision_and_lightweight_projection_json_omit_waterfall_and_ui_transients() {
-        let mut s = StateStore::default();
-        s.apply(StateEvent::AccountSync(AccountSyncEvent::RegisterAccount {
-            profile: profile("acct_r", "Ren", "pixiv"),
-            activate: true,
-        }))
+    fn crux_event_model_effect_viewmodel_covers_all_five_domains_and_stays_lightweight() {
+        let rt = VenireStateRuntime::buffered();
+
+        // 1. AccountSync
+        dispatch_and_resolve(
+            &rt,
+            VenireEvent::AccountSync(AccountSyncEvent::RegisterAccount {
+                profile: profile("acct_r", "Ren", "pixiv"),
+                activate: true,
+            }),
+        )
         .unwrap();
 
-        let snap = s.snapshot();
-        assert_eq!(snap.revision, 1);
+        // 2. Download
+        let (changed, _, dl_effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::Download(DownloadEvent::Enqueue {
+                task_id: "dl_1".to_string(),
+                source: "pixiv".to_string(),
+                title: "Cover".to_string(),
+                target_path: "/tmp/cover.png".to_string(),
+            }),
+        )
+        .unwrap();
+        assert!(changed);
+        assert_eq!(
+            dl_effects,
+            vec![HostOperation::ScheduleDownload {
+                task_id: "dl_1".to_string(),
+                source: "pixiv".to_string(),
+                target_path: "/tmp/cover.png".to_string(),
+            }]
+        );
+
+        // 3. NovelProgress
+        let (changed, _, novel_effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::NovelProgress(NovelProgressEvent::UpdateProgress {
+                novel_id: "novel_7".to_string(),
+                chapter_index: 2,
+                char_offset: 640,
+                total_chars: Some(2000),
+                progress: 0.32,
+            }),
+        )
+        .unwrap();
+        assert!(changed);
+        assert_eq!(
+            novel_effects,
+            vec![HostOperation::PersistNovelProgress {
+                novel_id: "novel_7".to_string(),
+                chapter_index: 2,
+                char_offset: 640,
+                progress_bps: 3200,
+                finished: false,
+            }]
+        );
+
+        // 4. ArtistWorkspace
+        let (changed, _, artist_effects) = dispatch_and_resolve(
+            &rt,
+            VenireEvent::ArtistWorkspace(ArtistWorkspaceEvent::SetFollow {
+                source_id: "Pixiv".to_string(),
+                artist_id: "4200".to_string(),
+                following: true,
+            }),
+        )
+        .unwrap();
+        assert!(changed);
+        assert_eq!(
+            artist_effects,
+            vec![HostOperation::PersistArtistFollow {
+                source_id: "pixiv".to_string(),
+                artist_id: "4200".to_string(),
+                following: true,
+            }]
+        );
+
+        // 5. Verify lightweight Revisioned<VenireViewModel> JSON projection
+        let snap = rt.view();
+        assert_eq!(snap.revision, 4);
+        assert_eq!(snap.data.downloads.summary.total, 1);
+        assert_eq!(
+            snap.data.novel_progress.last_read_novel_id.as_deref(),
+            Some("novel_7")
+        );
+        assert_eq!(snap.data.artist_workspace.followed_artist_keys.len(), 1);
+        assert_eq!(
+            snap.data.artist_workspace.followed_artist_keys,
+            vec!["pixiv:4200".to_string()]
+        );
+
         let value = serde_json::to_value(&snap).unwrap();
         let root_keys: BTreeSet<&str> = value
             .as_object()
@@ -818,7 +780,19 @@ mod tests {
             .keys()
             .map(String::as_str)
             .collect();
-        assert_eq!(data_keys, BTreeSet::from(["account_sync", "library_guard"]));
+        assert_eq!(
+            data_keys,
+            BTreeSet::from([
+                "account_sync",
+                "library_guard",
+                "downloads",
+                "novel_progress",
+                "artist_workspace",
+                "last_host_error",
+                "active_opaque_surface_handle",
+                "last_shell_ack",
+            ])
+        );
 
         let json = serde_json::to_string(&snap).unwrap();
         for forbidden in ["items", "waterfall", "hover", "popover", "scroll", "draft_input"] {
