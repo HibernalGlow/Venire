@@ -214,8 +214,14 @@ describe("static coordination audit: posture.ts vs Rossi chrome & surface", () =
     expect(bottomSrc).toContain("Math.max(10, props.safeAreaBottom ?? 0)");
     expect(bottomSrc).toContain("return props.rtl ? base.reverse() : base;");
 
-    // Record current gap: posture.ts is not yet imported/re-exported by rossi/ modules.
-    expect(viewSrc).not.toContain("resolvePostureForWorkspaceChange");
-    expect(indexSrc).not.toContain("posture");
+    // R65 closed-loop wiring assertions: posture.ts, epoch stale drop, vertical onPageChange,
+    // deduplicated buildReaderDetailImagePayload, and viewport restore are all wired.
+    expect(viewSrc).toContain("resolveChromeVisibilityForPosture");
+    expect(viewSrc).toContain("isStalePrefetchResult");
+    expect(viewSrc).toContain("buildReaderDetailImagePayload");
+    expect(viewSrc).toContain("props.onPageChange?.(idx)");
+    expect(surfaceSrc).toContain("restoredViewport");
+    expect(indexSrc).toContain("posture");
+    expect(indexSrc).toContain("RossiReaderWithDetail");
   });
 });

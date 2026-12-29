@@ -4,6 +4,7 @@ import {
   RossiReaderSurface,
   RossiReaderTopBar,
   RossiReaderView,
+  RossiReaderWithDetail,
 } from "./index";
 
 test("Rossi NSH reader components export functions without numberOfLines or inline svg", () => {
@@ -12,6 +13,7 @@ test("Rossi NSH reader components export functions without numberOfLines or inli
     RossiReaderBottomBar,
     RossiReaderSurface,
     RossiReaderView,
+    RossiReaderWithDetail,
   ]) {
     expect(typeof fn).toBe("function");
     const src = fn.toString();

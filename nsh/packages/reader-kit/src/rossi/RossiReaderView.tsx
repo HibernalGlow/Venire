@@ -1,11 +1,17 @@
 // Cross-platform Roselle/Rossi NSH Reader orchestrator component.
 // - No embedded GPUI (pure TSX Chrome + isolated surface + optional `nsh_gpu` host slot).
 // - Aligns Rossi top bar & bottom bar UI via `nsh-m3 0.3.3` + `useVenireExpressiveTheme()`.
-// - Schedules neighbor page prefetch (`FORWARD=8`, `BACKWARD=4`, online concurrency cap `3`).
+// - Schedules neighbor page prefetch (`FORWARD=8`, `BACKWARD=4`, online concurrency cap `3`)
+//   with epoch isolation, `RossiPageLruCache` pinning, and stale result dropping.
 // - Isolates zoom/pan inside `RossiReaderSurface` so chrome bars never re-render on zoom/pan.
+// - Wires four-posture chrome visibility (`posture.ts`) and NSH-62 inspector mutual exclusion.
 
 import { computed, signal, View } from "nsh";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import {
+  resolveChromeVisibilityForPosture,
+  type ReaderPosture,
+} from "../posture";
 import { RossiReaderBottomBar } from "./RossiReaderBottomBar";
 import { RossiReaderSurface } from "./RossiReaderSurface";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
@@ -13,8 +19,10 @@ import {
   ROSSI_PREFETCH_BACKWARD_WINDOW,
   ROSSI_PREFETCH_FORWARD_WINDOW,
   ROSSI_PREFETCH_MAX_ONLINE_CONCURRENCY,
+  buildReaderDetailImagePayload,
   clampRossiPageIndex,
   computePrefetchWindow,
+  isStalePrefetchResult,
   normalizeRossiRotationDeg,
   selectNextPrefetchBatch,
   type RossiExternalActionItem,
@@ -25,14 +33,18 @@ import {
   type RossiReaderPageMeta,
   type RossiReaderPanelId,
   type RossiReaderSortOrder,
+  type RossiViewportSnapshot,
   type RossiZoomPanTransform,
 } from "./rossi_reader_contract";
+import { RossiPageLruCache } from "./rossi_reader_lru";
 
 export interface RossiReaderViewProps {
   readonly title?: string;
   readonly subtitle?: string;
   readonly pages: readonly RossiReaderPageMeta[];
   readonly epoch?: number;
+  readonly posture?: ReaderPosture;
+  readonly inspectorOpen?: boolean;
   readonly initialPageIndex?: number;
   readonly initialLayoutMode?: RossiReaderLayoutMode;
   readonly initialDoublePage?: boolean;
@@ -44,6 +56,9 @@ export interface RossiReaderViewProps {
   readonly safeAreaBottom?: number;
   readonly externalActions?: readonly RossiExternalActionItem[];
   readonly bookmarkedIds?: readonly string[];
+  readonly lruCache?: RossiPageLruCache;
+  readonly restoredViewport?: RossiViewportSnapshot | null;
+  readonly restoreRequestId?: number;
   readonly renderNativeGpuHost?: (ctx: {
     readonly currentPage: number;
     readonly transform: RossiZoomPanTransform;
@@ -79,7 +94,10 @@ export function RossiReaderView(props: RossiReaderViewProps) {
   const showThumbnailStrip = signal<boolean>(true);
   const bypassEnhanced = signal<boolean>(false);
 
+  const lruCache = props.lruCache ?? new RossiPageLruCache();
   const requestedKeys = new Set<string>();
+  const lastEpoch: { current: number } = { current: props.epoch ?? 0 };
+  const lastRestoreId: { current: number } = { current: -1 };
   const latestTransform: { current: RossiZoomPanTransform } = {
     current: { zoom: 1, panX: 0, panY: 0, rotationDeg: 0 },
   };
@@ -87,6 +105,28 @@ export function RossiReaderView(props: RossiReaderViewProps) {
   const epoch = computed(() => props.epoch ?? 0);
   const viewportWidth = computed(() => props.viewportWidth ?? 1280);
   const viewportHeight = computed(() => props.viewportHeight ?? 800);
+  const activePosture = computed<ReaderPosture>(() => props.posture ?? "docked");
+  const chromeVis = computed(() =>
+    resolveChromeVisibilityForPosture(activePosture(), chromeVisible()),
+  );
+
+  // Sync pageIndex & rotationDeg when returning from NSH-62 Image Detail or jumping pages.
+  const syncRestoredViewport = () => {
+    const vp = props.restoredViewport;
+    const reqId = props.restoreRequestId ?? 0;
+    if (!vp || reqId === lastRestoreId.current) return;
+    lastRestoreId.current = reqId;
+    const clamped = clampRossiPageIndex(vp.pageIndex, props.pages.length);
+    currentPage.set(clamped);
+    rotationDeg.set(normalizeRossiRotationDeg(vp.rotationDeg));
+    latestTransform.current = {
+      zoom: vp.zoom,
+      panX: vp.panX,
+      panY: vp.panY,
+      rotationDeg: normalizeRossiRotationDeg(vp.rotationDeg),
+    };
+    dispatchPrefetchFor(clamped);
+  };
 
   const currentBookmarked = computed(() => {
     const page = props.pages[currentPage()];
@@ -95,11 +135,18 @@ export function RossiReaderView(props: RossiReaderViewProps) {
   });
 
   const dispatchPrefetchFor = (pageIndex: number) => {
-    if (!props.onPrefetchRequest || props.pages.length === 0) return;
+    if (props.pages.length === 0) return;
+    const currentEpoch = epoch();
+    if (isStalePrefetchResult(lastEpoch.current, currentEpoch)) {
+      requestedKeys.clear();
+      lastEpoch.current = currentEpoch;
+    }
+    lruCache.pin(pageIndex, currentEpoch);
+    if (!props.onPrefetchRequest) return;
     const windowTasks = computePrefetchWindow(pageIndex, props.pages.length, {
       forwardWindow: ROSSI_PREFETCH_FORWARD_WINDOW,
       backwardWindow: ROSSI_PREFETCH_BACKWARD_WINDOW,
-      epoch: epoch(),
+      epoch: currentEpoch,
     });
     const batch = selectNextPrefetchBatch(
       windowTasks,
@@ -109,8 +156,9 @@ export function RossiReaderView(props: RossiReaderViewProps) {
     if (batch.length === 0) return;
     for (const task of batch) {
       requestedKeys.add(`${task.epoch}:${task.pageIndex}`);
+      lruCache.markInFlight(task.pageIndex, task.epoch);
     }
-    props.onPrefetchRequest(batch, epoch());
+    props.onPrefetchRequest(batch, currentEpoch);
   };
 
   const goToPage = (nextIndex: number) => {
@@ -121,35 +169,25 @@ export function RossiReaderView(props: RossiReaderViewProps) {
     dispatchPrefetchFor(clamped);
   };
 
+  const handleImageTapDetail = (payload: RossiImageDetailPayload) => {
+    // Mutually exclude TopBar secondary tool panels when opening NSH-62 Detail / Inspector.
+    activePanel.set(null);
+    props.onImageTapDetail?.(payload);
+  };
+
   const openCurrentPageDetail = () => {
     const idx = currentPage();
     const page = props.pages[idx];
     if (!page || !props.onImageTapDetail) return;
-    props.onImageTapDetail({
-      id: page.id,
-      pageIndex: idx,
-      title: page.title ?? page.caption ?? page.fileName ?? `第 ${idx + 1} 页`,
-      src: page.src,
-      fileName: page.fileName,
-      width: page.width,
-      height: page.height,
-      fileSizeBytes: page.fileSizeBytes,
-      format: page.format,
-      artistName: page.artistName,
-      tags: page.tags,
-      sourceUrl: page.sourceUrl,
-      bookmarked: page.bookmarked,
-      viewport: {
-        pageIndex: idx,
-        totalPages: Math.max(1, props.pages.length),
-        zoom: latestTransform.current.zoom,
-        panX: latestTransform.current.panX,
-        panY: latestTransform.current.panY,
+    handleImageTapDetail(
+      buildReaderDetailImagePayload(page, idx, props.pages.length, {
+        ...latestTransform.current,
         rotationDeg: rotationDeg(),
-      },
-    });
+      }),
+    );
   };
 
+  syncRestoredViewport();
   // Trigger initial neighbor prefetch window without blocking first render.
   dispatchPrefetchFor(currentPage());
 
@@ -160,7 +198,7 @@ export function RossiReaderView(props: RossiReaderViewProps) {
       class="w-full h-full flex-col"
       style={{ backgroundColor: theme().colors.surface }}
     >
-      {chromeVisible() ? (
+      {chromeVis().topBar ? (
         <RossiReaderTopBar
           title={props.title ?? "漫画阅读"}
           subtitle={props.subtitle}
@@ -173,7 +211,7 @@ export function RossiReaderView(props: RossiReaderViewProps) {
           rotationDeg={rotationDeg()}
           fitMode={fitMode()}
           sortOrder={sortOrder()}
-          activePanel={activePanel()}
+          activePanel={props.inspectorOpen ? null : activePanel()}
           bypassEnhanced={bypassEnhanced()}
           externalActions={props.externalActions}
           onBack={props.onBack}
@@ -201,8 +239,10 @@ export function RossiReaderView(props: RossiReaderViewProps) {
         rotationDeg={rotationDeg()}
         viewportWidth={viewportWidth()}
         viewportHeight={viewportHeight()}
+        restoredViewport={props.restoredViewport}
+        restoreRequestId={props.restoreRequestId}
         renderNativeGpuHost={props.renderNativeGpuHost}
-        onImageTapDetail={props.onImageTapDetail}
+        onImageTapDetail={props.onImageTapDetail ? handleImageTapDetail : undefined}
         onToggleChrome={() => chromeVisible.update((v) => !v)}
         onTransformChange={(transform) => {
           // Stored in a plain ref so chrome bars never re-render during zoom/pan.
@@ -211,18 +251,19 @@ export function RossiReaderView(props: RossiReaderViewProps) {
         onVisiblePageChange={(idx) => {
           if (idx !== currentPage()) {
             currentPage.set(idx);
+            props.onPageChange?.(idx);
             dispatchPrefetchFor(idx);
           }
         }}
       />
 
-      {chromeVisible() ? (
+      {chromeVis().bottomBar ? (
         <RossiReaderBottomBar
           pages={props.pages}
           currentPage={currentPage()}
-          viewportWidth={viewportWidth()}
+          viewportWidth={chromeVis().compactBottomBar ? Math.min(viewportWidth(), 480) : viewportWidth()}
           rtl={rtl()}
-          showThumbnailStrip={showThumbnailStrip()}
+          showThumbnailStrip={chromeVis().compactBottomBar ? false : showThumbnailStrip()}
           hasExternalActions={(props.externalActions?.length ?? 0) > 0}
           bookmarked={currentBookmarked()}
           safeAreaBottom={props.safeAreaBottom}

@@ -360,7 +360,7 @@ export function computeVirtualizedViewport(
     let h = estimated;
     if (page.width && page.height && page.width > 0 && page.height > 0 && widthRef) {
       h = Math.max(120, Math.round((page.height / page.width) * widthRef));
-    } else if (page.height && page.height > 0 && !page.width) {
+    } else if (page.width === undefined && page.height && page.height > 0) {
       h = Math.max(120, Math.round(page.height));
     }
     tops[i] = cursor;

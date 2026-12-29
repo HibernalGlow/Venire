@@ -26,6 +26,7 @@ import {
   type RossiReaderFitMode,
   type RossiReaderLayoutMode,
   type RossiReaderPageMeta,
+  type RossiViewportSnapshot,
   type RossiZoomPanTransform,
 } from "./rossi_reader_contract";
 
@@ -39,6 +40,10 @@ export interface RossiReaderSurfaceProps {
   readonly rotationDeg: number;
   readonly viewportWidth: number;
   readonly viewportHeight: number;
+  /** Optional snapshot restored when returning from NSH-62 Image Detail or jumping pages. */
+  readonly restoredViewport?: RossiViewportSnapshot | null;
+  /** Monotonic token incremented whenever `restoredViewport` should be applied to isolated signals. */
+  readonly restoreRequestId?: number;
   /** Optional native GPU viewport host slot (e.g. `nsh_gpu::GpuRenderer`). Never embeds GPUI. */
   readonly renderNativeGpuHost?: (ctx: {
     readonly currentPage: number;
@@ -66,6 +71,7 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
   const panX = signal<number>(0);
   const panY = signal<number>(0);
   const scrollY = signal<number>(0);
+  const lastRestoreId: { current: number } = { current: -1 };
 
   const currentTransform = (): RossiZoomPanTransform => ({
     zoom: zoom(),
@@ -77,6 +83,20 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
   const emitTransform = () => {
     props.onTransformChange?.(currentTransform());
   };
+
+  // Apply external viewport restore snapshot (e.g. returning from NSH-62 detail) cleanly.
+  const syncRestoredViewport = () => {
+    const vp = props.restoredViewport;
+    const reqId = props.restoreRequestId ?? 0;
+    if (!vp || reqId === lastRestoreId.current) return;
+    lastRestoreId.current = reqId;
+    const clampedZoom = clampRossiZoom(vp.zoom, ROSSI_ZOOM_MIN, ROSSI_ZOOM_MAX);
+    zoom.set(clampedZoom);
+    panX.set(clampedZoom <= ROSSI_ZOOM_DEFAULT ? 0 : (Number.isFinite(vp.panX) ? vp.panX : 0));
+    panY.set(clampedZoom <= ROSSI_ZOOM_DEFAULT ? 0 : (Number.isFinite(vp.panY) ? vp.panY : 0));
+    emitTransform();
+  };
+  syncRestoredViewport();
 
   const setZoom = (next: number) => {
     const clamped = clampRossiZoom(next, ROSSI_ZOOM_MIN, ROSSI_ZOOM_MAX);

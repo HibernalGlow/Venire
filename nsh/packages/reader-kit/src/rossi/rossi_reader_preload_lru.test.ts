@@ -89,9 +89,9 @@ describe("virtualized viewport window (Roselle GPUI parity)", () => {
       overscanPx: 0,
     });
     expect(slice.startIndex).toBe(0);
-    // When width is 0 (falsy), `computeVirtualizedViewport` takes `!page.width` and uses `page.height` (1200).
-    expect(slice.heights).toEqual([720, 950, 1200, 500]);
-    expect(slice.totalHeight).toBe(720 + 950 + 1200 + 500 + 3 * 6);
+    // Invalid width === 0 falls back cleanly to estimatedPageHeight (720) rather than raw page.height.
+    expect(slice.heights).toEqual([720, 950, 720, 500]);
+    expect(slice.totalHeight).toBe(720 + 950 + 720 + 500 + 3 * 6);
 
     const nanSlice = computeVirtualizedViewport(pages, Number.NaN, Number.NaN, {
       estimatedPageHeight: 600,
