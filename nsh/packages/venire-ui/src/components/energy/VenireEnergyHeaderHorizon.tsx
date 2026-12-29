@@ -5,6 +5,10 @@
 
 import { Canvas, createAnimatedValue, effect, View } from "nsh";
 import {
+  resolveVenireMotionSpec,
+  useVenireMotion,
+} from "../expressive/expressive_motion";
+import {
   gaussianBoxAlpha,
   hexToRgba,
   VENIRE_ENERGY_SPECTRUM,
@@ -13,7 +17,7 @@ import {
 export interface VenireEnergyHeaderHorizonProps {
   /** Core ribbon thickness in points (default `3.0`, Ptilo Discover uses `2.5`). */
   height?: number;
-  /** Whether the luminous horizon is active (fades in/out over 240ms recede curve). */
+  /** Whether the luminous horizon is active (fades in/out via Venire motion spec). */
   active?: () => boolean;
   /** Dark/Light Energy appearance. */
   isDark: () => boolean;
@@ -35,12 +39,30 @@ export function VenireEnergyHeaderHorizon(
   const bleed = 14;
   const spectrum = props.spectrumColors ?? VENIRE_ENERGY_SPECTRUM;
   const isActive = () => (props.active ? props.active() : true);
+  const motion = useVenireMotion();
   const opacity = createAnimatedValue(isActive() ? 1 : 0);
 
   effect(() => {
     const target = isActive() ? 1 : 0;
+    const scope = motion();
+    const spec = resolveVenireMotionSpec(
+      "contentState",
+      scope.tier,
+      scope.systemReducedMotion,
+    );
+    if (spec.isInstant || spec.durationMs <= 0) {
+      opacity.set(target);
+      return;
+    }
+    if (!spec.enableSpatialTransform) {
+      opacity.timing(target, {
+        duration: spec.durationMs,
+        easing: "easeOut",
+      });
+      return;
+    }
     opacity.timing(target, {
-      duration: 240,
+      duration: spec.durationMs,
       easing: [0.05, 0.7, 0.1, 1.0],
     });
   });
