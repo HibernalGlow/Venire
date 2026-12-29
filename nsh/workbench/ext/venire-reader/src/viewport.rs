@@ -1,0 +1,604 @@
+use crate::{
+    Command, Fit, Mode, SESSION,
+    gpu::{self, Draw, Gpu, Image, Pending},
+    session::{Reply, Session},
+    trace::Trace,
+};
+use nsh_gpu::{GpuContext, GpuFrame, GpuRenderer, GpuWaker};
+use rossi_reader_engine::{
+    ViewState,
+    layout::{self, Column, Layout, Rect},
+};
+use serde_json::{Value, json};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+#[derive(Default)]
+struct Input {
+    pan_x: f32,
+    pan_y: f32,
+    scroll: f32,
+    pinch: Option<f32>,
+    loupe_x: f32,
+    loupe_y: f32,
+    loupe_size: f32,
+    transition: f32,
+}
+struct Cached {
+    view: ViewState,
+    image: Image,
+    used: u64,
+    preview: bool,
+}
+struct Upload {
+    view: ViewState,
+    data: Pending,
+    preview: bool,
+}
+
+#[derive(Default)]
+pub struct Viewport {
+    session: Option<Arc<Session>>,
+    waker: Option<GpuWaker>,
+    gpu: Option<Gpu>,
+    input: Input,
+    mode: Option<Mode>,
+    fit: Option<Fit>,
+    rtl: bool,
+    turn: u8,
+    anchor: usize,
+    scroll_origin: f32,
+    page: Option<usize>,
+    sizes: Vec<(u32, u32)>,
+    column: Option<Column>,
+    zoom: Option<f32>,
+    frame: u64,
+    cache: HashMap<usize, Cached>,
+    requests: Vec<ViewState>,
+    failed: bool,
+    uploading: Option<Upload>,
+    state: Option<&'static str>,
+    previous: Vec<(usize, Rect)>,
+    transition_start: Option<Duration>,
+    op: Option<Trace>,
+    pressure: bool,
+    deferred: VecDeque<Command>,
+    again: bool,
+    gesture_until: Option<Instant>,
+}
+
+impl Viewport {
+    fn attach(&mut self, id: u32) {
+        if self.session.as_ref().is_some_and(|s| s.id == id) {
+            return;
+        }
+        let session = SESSION.lock().unwrap().clone().filter(|s| s.id == id);
+        if let Some(s) = &session {
+            *s.wake.lock().unwrap() = self.waker.clone()
+        }
+        *self = Self {
+            gpu: self.gpu.take(),
+            waker: self.waker.take(),
+            input: std::mem::take(&mut self.input),
+            session,
+            ..Default::default()
+        };
+    }
+    fn spread(&self) -> Vec<usize> {
+        let mut layout = Layout::default();
+        layout.spread = self.mode == Some(Mode::Double);
+        layout.rtl = self.rtl;
+        layout::spread(layout, self.anchor, self.sizes.len(), |_| false)
+    }
+    fn jump(&mut self, p: usize) {
+        self.anchor = p.min(self.sizes.len() - 1);
+        self.scroll_origin = self.input.scroll;
+        self.reset_transform();
+    }
+    fn reset_transform(&mut self) {
+        self.input.pan_x = 0.;
+        self.input.pan_y = 0.;
+        self.input.pinch = None;
+        self.gesture_until = None;
+    }
+    fn command(&mut self, cmd: Command, f: &mut GpuFrame, id: u32) {
+        match cmd {
+            Command::Mode(m) => {
+                self.mode = Some(m);
+                self.jump(self.page.unwrap_or(self.anchor))
+            }
+            Command::Fit(fit) => {
+                self.fit = Some(fit);
+                self.reset_transform();
+                self.zoom = Some(1.);
+            }
+            Command::Rtl(rtl) => self.rtl = rtl,
+            Command::Rotate(q) => {
+                self.turn = (self.turn as i32 + q).rem_euclid(4) as u8;
+                self.column = None
+            }
+            Command::Zoom(z) => {
+                self.reset_transform();
+                self.zoom = Some(z);
+                f.emit("zoomChanged", json!({"session":id,"zoom":z}))
+            }
+            Command::Go(p) => self.jump(p),
+            Command::Next | Command::Prev => {
+                let pages = self.spread();
+                let (first, last) = if self.mode == Some(Mode::Vertical) {
+                    let page = self.page.unwrap_or(self.anchor);
+                    (page, page)
+                } else {
+                    (*pages.iter().min().unwrap(), *pages.iter().max().unwrap())
+                };
+                self.jump(if cmd == Command::Next && last + 1 < self.sizes.len() {
+                    last + 1
+                } else if cmd == Command::Prev {
+                    first.saturating_sub(1)
+                } else {
+                    self.anchor
+                });
+            }
+            Command::Pressure => {
+                self.pressure = true;
+                self.cache.retain(|k, _| Some(*k) == self.page)
+            }
+            Command::Close => self.session = None,
+        }
+    }
+    fn plan(&mut self, screen: Rect, scale: f32) -> Vec<(ViewState, Rect)> {
+        let zoom = (self.zoom.unwrap_or(1.) * self.input.pinch.unwrap_or(1.)).clamp(0.5, 8.);
+        let pan = (self.input.pan_x * scale, self.input.pan_y * scale);
+        let mut plan = vec![];
+        if self.mode == Some(Mode::Vertical) {
+            let width = screen.width * zoom;
+            if self
+                .column
+                .as_ref()
+                .is_none_or(|c| c.pages[0].width != width)
+            {
+                let sizes = self
+                    .sizes
+                    .iter()
+                    .map(|s| layout::rotated_size(*s, self.turn))
+                    .collect::<Vec<_>>();
+                self.column = Some(Column::new(&sizes, width, 8. * scale));
+            }
+            let col = self.column.as_ref().unwrap();
+            let scroll = (col.pages[self.anchor].y
+                + (self.input.scroll - self.scroll_origin) * scale
+                - pan.1)
+                .clamp(0., (col.height - screen.height).max(0.));
+            for p in col.visible(scroll, screen.height, 0.) {
+                let mut rect = col.pages[p];
+                rect.y -= scroll;
+                rect.x = (screen.width - width) * 0.5 + pan.0;
+                let mut view = ViewState::new(p, screen.width as u32, screen.height as u32);
+                view.fit = Fit::Width;
+                view.zoom = zoom;
+                plan.push((view, rect));
+            }
+        } else {
+            let pages = self.spread();
+            let width = screen.width / pages.len() as f32;
+            for (i, p) in pages.into_iter().enumerate() {
+                let size = layout::rotated_size(self.sizes[p], self.turn);
+                let mut view = ViewState::new(p, (width as u32).max(1), screen.height as u32);
+                view.zoom = zoom;
+                view.fit = self.fit.unwrap_or(Fit::Original);
+                let mut rect = view.placement(size, pan);
+                // Layout uses physical pixels. Convert logical pan once, then
+                // snap the origin and keep every edge reachable without overscroll.
+                let align = |pos: f32, space: f32, len: f32| {
+                    if len <= space {
+                        ((space - len) * 0.5).round()
+                    } else {
+                        pos.round().clamp(space - len, 0.)
+                    }
+                };
+                rect.x = align(rect.x, width, rect.width) + (width * i as f32).round();
+                rect.y = align(rect.y, screen.height, rect.height);
+                plan.push((view, rect))
+            }
+        }
+        for (v, r) in &mut plan {
+            if self.turn % 2 == 1 {
+                std::mem::swap(&mut v.width, &mut v.height);
+                v.fit = match v.fit {
+                    Fit::Width => Fit::Height,
+                    Fit::Height => Fit::Width,
+                    f => f,
+                };
+            }
+            // Keep a full source texture through zoom, pan and explicit fit.
+            // Only the presentation rectangle changes. This also avoids
+            // reusing a downscaled fit texture during the next pinch.
+            if self.mode != Some(Mode::Vertical) {
+                v.fit = Fit::Original;
+                v.zoom = 1.;
+                continue;
+            }
+            let source = self.sizes[v.page];
+            if source.0.max(source.1) > 8192
+                && r.width.max(r.height) > 8192.
+                && let Some([a, b, c, d]) = r.visible_in(screen)
+            {
+                let (x, y) = gpu::rotate(a, b, 4 - self.turn);
+                let (u, w) = gpu::rotate(c, d, 4 - self.turn);
+                v.visible = [x.min(u), y.min(w), x.max(u), y.max(w)];
+            }
+        }
+        plan
+    }
+    fn status(&mut self, f: &mut GpuFrame, id: u32, state: &'static str) {
+        if self.state != Some(state) {
+            self.state = Some(state);
+            f.emit("loadState",json!({"session":id,"state":state,"page":self.page.unwrap_or(self.anchor),"pageCount":self.sizes.len()}));
+        }
+    }
+    fn replies(&mut self, s: &Session, f: &mut GpuFrame) {
+        while self.uploading.is_none() {
+            let Ok(item) = s.replies.lock().unwrap().try_recv() else {
+                break;
+            };
+            match item {
+                Reply::Opened { page, count } => {
+                    self.sizes = vec![(0, 0); count];
+                    self.anchor = page;
+                    self.op = s.startup.lock().unwrap().take();
+                }
+                Reply::Error { epoch, message } if s.current(epoch) => {
+                    self.failed = true;
+                    f.emit("error", json!({"session":s.id,"message":message}));
+                    self.status(f, s.id, "error");
+                }
+                Reply::Frame {
+                    epoch,
+                    view,
+                    frame,
+                    preview,
+                } if s.current(epoch) => {
+                    if !preview
+                        && view.fit == Fit::Original
+                        && (frame.base.width, frame.base.height) != frame.source_size
+                    {
+                        self.failed = true;
+                        f.emit(
+                            "error",
+                            json!({"session":s.id,"message":"reader_original_size_mismatch"}),
+                        );
+                        self.status(f, s.id, "error");
+                        continue;
+                    }
+                    if let Some(op) = self.op.as_mut() {
+                        op.timing.read_us += frame.timings.read_us;
+                        op.timing.decode_us += frame.timings.decode_us;
+                        op.timing.resize_us += frame.timings.resize_us;
+                        op.upload_start = Some(Instant::now());
+                    }
+                    self.sizes[view.page] = frame.source_size;
+                    self.column = None;
+                    self.uploading = Some(Upload {
+                        view,
+                        preview,
+                        data: Pending::new(frame, f.device().limits().max_texture_dimension_2d),
+                    });
+                }
+                _ => {}
+            }
+        }
+    }
+    fn update(&mut self, f: &mut GpuFrame, s: &Session, screen: Rect) {
+        let cmds = std::mem::take(&mut *s.commands.lock().unwrap());
+        for (cmd, op) in cmds {
+            if cmd == Command::Close {
+                self.session = None;
+                self.cache.clear();
+                self.uploading = None;
+                return;
+            }
+            self.deferred.push_back(cmd);
+            if self.page.is_some() {
+                self.op = op;
+            }
+        }
+        self.replies(s, f);
+        if self.sizes.is_empty() {
+            if !self.failed {
+                self.status(f, s.id, "loading")
+            }
+            return;
+        }
+        while let Some(cmd) = self.deferred.pop_front() {
+            self.command(cmd, f, s.id)
+        }
+        let plan = self.plan(screen, f.scale());
+        let page = if self.mode == Some(Mode::Vertical) {
+            plan.first().map_or(self.anchor, |p| p.0.page)
+        } else {
+            self.anchor
+        };
+        if self.page != Some(page) {
+            self.page = Some(page);
+            f.emit(
+                "pageChanged",
+                json!({"session":s.id,"page":page,"pageCount":self.sizes.len()}),
+            );
+        }
+        // Reproject existing textures immediately during a gesture. Defer
+        // expensive detail requests unless a new page enters the viewport.
+        let moving = self.gesture_until.is_some_and(|end| Instant::now() < end);
+        self.again |= moving;
+        let wanted = plan
+            .iter()
+            .map(|p| {
+                if moving && let Some(old) = self.requests.iter().find(|v| v.page == p.0.page) {
+                    *old
+                } else {
+                    p.0
+                }
+            })
+            .collect::<Vec<_>>();
+        if self.requests != wanted {
+            self.requests = wanted;
+            self.uploading = None;
+            self.failed = false;
+            let missing = self
+                .requests
+                .iter()
+                .copied()
+                .filter(|v| {
+                    self.cache
+                        .get(&v.page)
+                        .is_none_or(|c| c.view != *v || c.preview)
+                })
+                .collect();
+            if let Some(op) = self.op.as_mut() {
+                op.requested()
+            }
+            s.request(missing);
+        }
+        if let Some(up) = self.uploading.as_mut() {
+            self.again = true;
+            if self.gpu.as_mut().unwrap().step(f, &mut up.data) {
+                let up = self.uploading.take().unwrap();
+                if let Some(op) = self.op.as_mut()
+                    && let Some(start) = op.upload_start.take()
+                {
+                    op.upload_us += start.elapsed().as_micros() as u64
+                }
+                self.cache.insert(
+                    up.view.page,
+                    Cached {
+                        view: up.view,
+                        preview: up.preview,
+                        image: up.data.image,
+                        used: self.frame,
+                    },
+                );
+            }
+        }
+        let ready = !self.requests.is_empty()
+            && self.requests.iter().all(|v| {
+                self.cache
+                    .get(&v.page)
+                    .is_some_and(|c| !c.preview && c.view == *v)
+            });
+        let current = plan.iter().map(|(v, r)| (v.page, *r)).collect::<Vec<_>>();
+        let changed = self
+            .previous
+            .iter()
+            .map(|a| a.0)
+            .ne(current.iter().map(|a| a.0));
+        let animate = changed && !self.previous.is_empty() && self.mode != Some(Mode::Vertical);
+        let mut alpha = 1.;
+        let available = current.iter().all(|(p, _)| self.cache.contains_key(p));
+        if animate && !available {
+            alpha = 0.
+        } else if animate && self.input.transition > 0. {
+            let start = *self.transition_start.get_or_insert(f.time());
+            alpha = (f.time().saturating_sub(start).as_secs_f32() * 1000. / self.input.transition)
+                .min(1.);
+            self.again |= alpha < 1.;
+        }
+        if !self.failed {
+            self.status(
+                f,
+                s.id,
+                if ready && alpha >= 1. {
+                    "ready"
+                } else {
+                    "loading"
+                },
+            )
+        }
+        if alpha >= 1. && ready {
+            self.previous = current.clone();
+            self.transition_start = None
+        }
+        for (page, _) in current.iter().chain(self.previous.iter()) {
+            if let Some(c) = self.cache.get_mut(page) {
+                c.used = self.frame
+            }
+        }
+        self.evict();
+        let mut draws = vec![];
+        let pane = |index: usize, len: usize| {
+            if self.mode != Some(Mode::Double) || len != 2 {
+                return screen;
+            }
+            let split = (screen.width * 0.5).round();
+            if index == 0 {
+                Rect {
+                    width: split,
+                    ..screen
+                }
+            } else {
+                Rect {
+                    x: split,
+                    width: screen.width - split,
+                    ..screen
+                }
+            }
+        };
+        if alpha < 1. {
+            for (i, (p, r)) in self.previous.iter().enumerate() {
+                if let Some(c) = self.cache.get(p) {
+                    draws.push(Draw {
+                        image: &c.image,
+                        rect: *r,
+                        clip: pane(i, self.previous.len()),
+                        turn: self.turn,
+                        alpha: 1.,
+                    })
+                }
+            }
+        }
+        if alpha > 0. {
+            for (i, (p, r)) in current.iter().enumerate() {
+                if let Some(c) = self.cache.get(p) {
+                    draws.push(Draw {
+                        image: &c.image,
+                        rect: *r,
+                        clip: pane(i, current.len()),
+                        turn: self.turn,
+                        alpha,
+                    })
+                }
+            }
+        }
+        if self.input.loupe_size > 0. {
+            let scale = f.scale();
+            let (dst, src) = layout::loupe(
+                (screen.width, screen.height),
+                (self.input.loupe_x * scale, self.input.loupe_y * scale),
+                self.input.loupe_size * scale / (screen.width * 0.32).clamp(360., 900.),
+                2.,
+            );
+            for (p, r) in &current {
+                if let Some(c) = self.cache.get(p) {
+                    let rect = Rect {
+                        x: dst.x + (r.x - src.x) * 2.,
+                        y: dst.y + (r.y - src.y) * 2.,
+                        width: r.width * 2.,
+                        height: r.height * 2.,
+                    };
+                    draws.push(Draw {
+                        image: &c.image,
+                        rect,
+                        clip: dst,
+                        turn: self.turn,
+                        alpha: 1.,
+                    })
+                }
+            }
+        }
+        self.gpu.as_ref().unwrap().draw(f, &draws);
+        if ready
+            && !moving
+            && alpha == 1.
+            && let Some(op) = self.op.take()
+        {
+            op.finish(f)
+        }
+    }
+    fn evict(&mut self) {
+        let budget = if self.pressure {
+            0
+        } else if cfg!(target_os = "android") {
+            96 << 20
+        } else {
+            384 << 20
+        };
+        let mut total = self.cache.values().map(|c| c.image.bytes).sum::<u64>();
+        while total > budget {
+            let Some((&page, c)) = self
+                .cache
+                .iter()
+                .filter(|(_, c)| c.used != self.frame)
+                .min_by_key(|(_, c)| c.used)
+            else {
+                break;
+            };
+            total -= c.image.bytes;
+            self.cache.remove(&page);
+        }
+    }
+}
+
+impl GpuRenderer for Viewport {
+    fn prepare(&mut self, cx: &GpuContext) {
+        self.waker = Some(cx.waker());
+        if let Some(s) = &self.session {
+            *s.wake.lock().unwrap() = self.waker.clone()
+        }
+    }
+    fn set_prop(&mut self, name: &str, value: Option<&Value>) {
+        if name == "session" {
+            self.attach(value.and_then(Value::as_u64).unwrap_or_default() as u32)
+        } else {
+            self.set_animated_number(
+                name,
+                value.and_then(Value::as_f64).unwrap_or(
+                    if matches!(name, "pinch" | "pinchScale") {
+                        1.
+                    } else {
+                        0.
+                    },
+                ),
+            )
+        }
+    }
+    fn set_animated_number(&mut self, name: &str, value: f64) {
+        let v = value as f32;
+        if !v.is_finite() {
+            return;
+        }
+        match name {
+            "panX" => self.input.pan_x = v,
+            "panY" => self.input.pan_y = v,
+            "scrollY" => self.input.scroll = v,
+            "pinch" | "pinchScale" => self.input.pinch = Some(v),
+            "loupeX" => self.input.loupe_x = v,
+            "loupeY" => self.input.loupe_y = v,
+            "loupeSize" => self.input.loupe_size = v,
+            "transitionMs" => self.input.transition = v,
+            _ => return,
+        }
+        if self.page.is_some()
+            && matches!(name, "panX" | "panY" | "scrollY" | "pinch" | "pinchScale")
+        {
+            self.gesture_until = Some(Instant::now() + Duration::from_millis(75));
+            if self.op.is_none() {
+                self.op = Trace::start("gesture")
+            }
+        }
+    }
+    fn animating(&self) -> bool {
+        self.again
+    }
+    fn render(&mut self, f: &mut GpuFrame) {
+        self.frame += 1;
+        self.again = false;
+        if self.gpu.as_ref().is_none_or(|g| !g.compatible(f)) {
+            self.gpu = Some(Gpu::new(f));
+            self.cache.clear();
+            self.requests.clear();
+        }
+        let screen = Rect {
+            x: 0.,
+            y: 0.,
+            width: f.width() as f32,
+            height: f.height() as f32,
+        };
+        if let Some(s) = self.session.clone() {
+            self.update(f, &s, screen)
+        }
+        if self.session.is_none() || self.sizes.is_empty() {
+            self.gpu.as_ref().unwrap().draw(f, &[])
+        }
+    }
+}

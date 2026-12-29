@@ -1,0 +1,256 @@
+use super::*;
+use crate::trace::Trace;
+use anyhow::{Result, ensure};
+use nsh_gpu::GpuWaker;
+use rossi_reader_engine::{BookHandle, FrameSet, ViewState};
+use std::{
+    path::PathBuf,
+    sync::{atomic::AtomicU64, mpsc},
+};
+use venire_state_core::reader_source;
+
+pub struct Session {
+    pub id: u32,
+    pub commands: Mutex<Vec<(Command, Option<Trace>)>>,
+    pub wake: Mutex<Option<GpuWaker>>,
+    pub replies: Mutex<mpsc::Receiver<Reply>>,
+    jobs: mpsc::Sender<Job>,
+    generation: AtomicU64,
+    pub startup: Mutex<Option<Trace>>,
+}
+
+pub enum Reply {
+    Opened {
+        page: usize,
+        count: usize,
+    },
+    Frame {
+        epoch: u64,
+        view: ViewState,
+        frame: FrameSet,
+        preview: bool,
+    },
+    Error {
+        epoch: u64,
+        message: String,
+    },
+}
+enum Job {
+    Render(u64, Vec<ViewState>),
+    Trim,
+    Stop,
+}
+
+impl Session {
+    pub fn new(id: u32, open: Open) -> Arc<Self> {
+        let (jobs, rx) = mpsc::channel();
+        let (tx, replies) = mpsc::sync_channel(2);
+        let this = Arc::new(Self {
+            id,
+            commands: Mutex::default(),
+            wake: Mutex::default(),
+            jobs,
+            replies: Mutex::new(replies),
+            generation: AtomicU64::new(0),
+            startup: Mutex::new(Trace::start("startup")),
+        });
+        let weak = Arc::downgrade(&this);
+        std::thread::spawn(move || {
+            let notify = |reply| {
+                if tx.send(reply).is_ok()
+                    && let Some(s) = weak.upgrade()
+                {
+                    s.wake()
+                }
+            };
+            let current = |epoch| weak.upgrade().is_some_and(|s| s.current(epoch));
+            let mut book = match Book::open(open) {
+                Ok(book) => book,
+                Err(e) => {
+                    notify(Reply::Error {
+                        epoch: 0,
+                        message: e.to_string(),
+                    });
+                    return;
+                }
+            };
+            notify(Reply::Opened {
+                page: book.page,
+                count: book.count,
+            });
+            while let Ok(job) = rx.recv() {
+                match job {
+                    Job::Stop => break,
+                    Job::Trim => {
+                        book.remote = None;
+                        if let Some(local) = &book.local {
+                            local.trim_memory()
+                        }
+                    }
+                    Job::Render(epoch, views) => {
+                        for view in views {
+                            if !current(epoch) {
+                                break;
+                            }
+                            let result = book.render(
+                                view,
+                                |frame, preview| {
+                                    if current(epoch) {
+                                        notify(Reply::Frame {
+                                            epoch,
+                                            view,
+                                            frame,
+                                            preview,
+                                        })
+                                    }
+                                },
+                                || current(epoch),
+                            );
+                            if let Err(e) = result
+                                && current(epoch)
+                            {
+                                notify(Reply::Error {
+                                    epoch,
+                                    message: e.to_string(),
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        this
+    }
+    fn wake(&self) {
+        if let Some(w) = self.wake.lock().unwrap().clone() {
+            w.wake()
+        }
+    }
+    pub fn send(&self, cmd: Command) {
+        if cmd == Command::Pressure {
+            let _ = self.jobs.send(Job::Trim);
+        }
+        if cmd == Command::Close {
+            self.generation.fetch_add(1, Ordering::Release);
+            let _ = self.jobs.send(Job::Stop);
+        }
+        let input = match cmd {
+            Command::Next => "next",
+            Command::Prev => "prev",
+            Command::Go(_) => "goTo",
+            Command::Zoom(_) => "zoomTo",
+            Command::Mode(_) => "setMode",
+            Command::Fit(_) => "setFit",
+            Command::Rtl(_) => "setDirection",
+            Command::Rotate(_) => "rotate",
+            Command::Pressure => "memoryPressure",
+            Command::Close => "close",
+        };
+        self.commands
+            .lock()
+            .unwrap()
+            .push((cmd, Trace::start(input)));
+        self.wake()
+    }
+    pub fn current(&self, epoch: u64) -> bool {
+        self.generation.load(Ordering::Acquire) == epoch
+    }
+    pub fn request(&self, views: Vec<ViewState>) -> u64 {
+        let epoch = self.generation.fetch_add(1, Ordering::AcqRel) + 1;
+        if !views.is_empty() {
+            let _ = self.jobs.send(Job::Render(epoch, views));
+        }
+        epoch
+    }
+}
+
+struct Book {
+    count: usize,
+    page: usize,
+    local: Option<BookHandle>,
+    remote: Option<(usize, BookHandle)>,
+    pages: Vec<Page>,
+    source_id: String,
+}
+
+fn path(src: &str) -> Result<PathBuf> {
+    if src.starts_with("file:///") {
+        url::Url::parse(src)?
+            .to_file_path()
+            .map_err(|_| anyhow::anyhow!("invalid local URL"))
+    } else {
+        Ok(PathBuf::from(src))
+    }
+}
+
+impl Book {
+    fn open(input: Open) -> Result<Self> {
+        let (local, pages) = match input.source {
+            Source::Local { path: src } => (Some(BookHandle::open(path(&src)?)?), vec![]),
+            Source::Ptilo { pages, .. } => (None, pages),
+        };
+        let count = local.as_ref().map_or(pages.len(), BookHandle::page_count);
+        ensure!(count > 0, "no readable pages");
+        let named = local
+            .as_ref()
+            .zip(input.initial_page_name)
+            .and_then(|(book, name)| {
+                (0..count).find(|&p| book.page_name(p) == Some(name.as_str()))
+            });
+        let page = named.or(input.page).unwrap_or_default().min(count - 1);
+        Ok(Self {
+            count,
+            page,
+            local,
+            remote: None,
+            pages,
+            source_id: input.source_id.unwrap_or_else(|| "pixiv".into()),
+        })
+    }
+    fn render(
+        &mut self,
+        view: ViewState,
+        emit: impl Fn(FrameSet, bool),
+        current: impl Fn() -> bool,
+    ) -> Result<()> {
+        if let Some(book) = &self.local {
+            emit(book.render(view)?, false);
+            return Ok(());
+        }
+        let page = &self.pages[view.page];
+        let fetch = |src: &str| -> Result<BookHandle> {
+            let file = if src.starts_with('/') || src.starts_with("file:///") {
+                path(src)?
+            } else {
+                reader_source::resolve_image(
+                    src,
+                    &self.source_id,
+                    venire_ptilo_native::PtiloBackend::dispatch_json_sync,
+                )
+                .map_err(anyhow::Error::msg)?
+            };
+            BookHandle::open_files(vec![file])
+        };
+        let draw = |book: &BookHandle| -> Result<FrameSet> {
+            let mut frame = book.render(ViewState { page: 0, ..view })?;
+            frame.page = view.page;
+            Ok(frame)
+        };
+        if self.remote.as_ref().map(|r| r.0) != Some(view.page) {
+            self.remote = None;
+            if let Some(thumb) = page.thumbnail_url.as_ref().filter(|s| *s != &page.src)
+                && let Ok(frame) = fetch(thumb).and_then(|b| draw(&b))
+            {
+                emit(frame, true)
+            }
+            if !current() {
+                return Ok(());
+            }
+            self.remote = Some((view.page, fetch(&page.src)?));
+        }
+        if current() {
+            emit(draw(&self.remote.as_ref().unwrap().1)?, false)
+        }
+        Ok(())
+    }
+}

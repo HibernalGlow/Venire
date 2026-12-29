@@ -1,0 +1,27 @@
+[package]
+name = "venire-reader"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1"
+bytemuck = "1"
+nsh-core = "=0.11.1"
+nsh-gpu = "=0.11.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# rosier_backend/build.rs resolves the upstream checkout from the lexical parent.
+rossi-reader-engine = { path = "../../../../vendor/rossi/rust/reader_engine" }
+venire_state_core = { path = "../../../../core/venire_state_core" }
+venire-ptilo-native = { path = "../venire-ptilo-native" }
+url = "2"
+
+[profile.dev]
+debug = 0
+
+[dev-dependencies]
+nsh-core = { version = "=0.11.1", features = ["declarations"] }
+pollster = "0.4"

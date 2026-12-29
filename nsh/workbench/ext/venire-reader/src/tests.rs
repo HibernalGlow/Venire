@@ -1,0 +1,414 @@
+use super::*;
+use gpu::{Draw, Gpu, Pending};
+use nsh_gpu::{GpuFrame, GpuFrameParts, GpuRenderer, wgpu::*};
+use rossi_reader_engine::{FrameSet, PagePixels, ViewState};
+use serde_json::json;
+use std::time::{Duration, Instant};
+const BOOK: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../spikes/reader-gpu/fixtures/demo.cbz"
+);
+
+#[test]
+fn generated_facade_contract() {
+    let declarations = nsh_core::element::declarations(&registry(), &[]);
+    for name in [
+        "Reader",
+        "open",
+        "close",
+        "next",
+        "prev",
+        "goTo",
+        "setMode",
+        "setFit",
+        "setDirection",
+        "rotate",
+        "zoomTo",
+        "memoryPressure",
+    ] {
+        assert!(
+            declarations.contains(name),
+            "Missing {name} in {declarations}"
+        );
+    }
+}
+
+#[test]
+fn descriptor_rejects_binary_payloads() {
+    assert!(
+        Open::parse(
+            json!({"kind":"ptilo","artworkId":"1","pages":[{"src":"data:image/png;base64,123"}]})
+        )
+        .is_none()
+    );
+    assert!(
+        Open::parse(
+            json!({"kind":"ptilo","artworkId":"1","pages":[{"src":"https://example.org/page"}]})
+        )
+        .is_some()
+    );
+    assert!(Open::parse(json!({"kind":"local","path":"../relative"})).is_none());
+}
+
+#[test]
+fn worker_clamps_and_discards_obsolete_requests() {
+    use session::Reply;
+    let session = session::Session::new(
+        77,
+        Open::parse(json!({"kind":"local","path":BOOK,"page":90})).unwrap(),
+    );
+    let read = || {
+        session
+            .replies
+            .lock()
+            .unwrap()
+            .recv_timeout(Duration::from_secs(10))
+            .unwrap()
+    };
+    assert!(matches!(read(), Reply::Opened { count: 2, page: 1 }));
+    let outdated = session.request(vec![ViewState::new(1, 128, 192)]);
+    let last = session.request(vec![ViewState::new(0, 128, 192)]);
+    assert!(!session.current(outdated));
+    loop {
+        match read() {
+            Reply::Frame { epoch, frame, .. } if epoch == last => {
+                assert_eq!(frame.page, 0);
+                break;
+            }
+            Reply::Frame { epoch, .. } if epoch == outdated => continue,
+            Reply::Error { message, .. } => panic!("{message}"),
+            _ => panic!("unexpected worker result"),
+        }
+    }
+    session.send(Command::Close);
+    assert!(!session.current(last));
+}
+
+struct Canvas {
+    d: Device,
+    q: Queue,
+    target: Texture,
+}
+const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
+impl Canvas {
+    fn new() -> Self {
+        Self::sized(128, 192)
+    }
+    fn sized(width: u32, height: u32) -> Self {
+        let a = pollster::block_on(
+            nsh_gpu::wgpu::Instance::default().request_adapter(&Default::default()),
+        )
+        .unwrap();
+        let (d, q) = pollster::block_on(a.request_device(&Default::default())).unwrap();
+        let target = d.create_texture(&TextureDescriptor {
+            label: None,
+            size: Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: FORMAT,
+            usage: TextureUsages::COPY_SRC | TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        Self { d, q, target }
+    }
+    fn frame(&self, render: impl FnOnce(&mut GpuFrame)) -> Vec<nsh_gpu::GpuEvent> {
+        let mut encoder = self.d.create_command_encoder(&Default::default());
+        let view = self.target.create_view(&Default::default());
+        let mut events = vec![];
+        let mut f = GpuFrame::new(GpuFrameParts::new(
+            &self.d,
+            &self.q,
+            &view,
+            FORMAT,
+            (self.target.width(), self.target.height()),
+            2.,
+            Duration::ZERO,
+            &mut encoder,
+            &mut events,
+        ));
+        render(&mut f);
+        let done = f.take_on_gpu_done();
+        self.q.submit([encoder.finish()]);
+        for callback in done {
+            self.q.on_submitted_work_done(callback)
+        }
+        self.d.poll(PollType::wait_indefinitely()).unwrap();
+        events
+    }
+    fn pixels(&self) -> Vec<u8> {
+        let buf = self.d.create_buffer(&BufferDescriptor {
+            label: None,
+            size: u64::from(self.target.width() * self.target.height() * 4),
+            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut enc = self.d.create_command_encoder(&Default::default());
+        enc.copy_texture_to_buffer(
+            self.target.as_image_copy(),
+            TexelCopyBufferInfo {
+                buffer: &buf,
+                layout: TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(self.target.width() * 4),
+                    rows_per_image: Some(self.target.height()),
+                },
+            },
+            self.target.size(),
+        );
+        self.q.submit([enc.finish()]);
+        buf.slice(..)
+            .map_async(MapMode::Read, |result| result.unwrap());
+        self.d.poll(PollType::wait_indefinitely()).unwrap();
+        buf.slice(..).get_mapped_range().unwrap().to_vec()
+    }
+}
+
+#[test]
+fn gpu_tiles_and_detail_match_exact_pixels() {
+    let c = Canvas::new();
+    let pixels = |width, height, color: [u8; 4]| {
+        Arc::new(PagePixels {
+            width,
+            height,
+            source_width: width,
+            source_height: height,
+            rgba: color.repeat((width * height) as usize),
+        })
+    };
+    let mut pending = Pending::new(
+        FrameSet {
+            epoch: 1,
+            page: 0,
+            source_size: (128, 192),
+            base: pixels(128, 192, [10, 30, 90, 255]),
+            detail: Some(rossi_reader_engine::Detail {
+                rect: [0.25, 0.25, 0.75, 0.75],
+                pixels: pixels(64, 96, [90, 30, 10, 255]),
+            }),
+            timings: Default::default(),
+        },
+        65,
+    );
+    let mut gpu = None;
+    let mut done = false;
+    for _ in 0..64 {
+        c.frame(|f| {
+            let g = gpu.get_or_insert_with(|| Gpu::new(f));
+            done = g.step(f, &mut pending);
+            let rect = ViewState::new(0, 128, 192).viewport();
+            if done {
+                g.draw(
+                    f,
+                    &[Draw {
+                        image: &pending.image,
+                        alpha: 1.,
+                        clip: rect,
+                        rect,
+                        turn: 0,
+                    }],
+                )
+            }
+        });
+        if done {
+            break;
+        }
+    }
+    assert!(done);
+    for (i, p) in c.pixels().chunks_exact(4).enumerate() {
+        let detail = (32..96).contains(&(i % 128)) && (48..144).contains(&(i / 128));
+        assert_eq!(
+            p,
+            if detail {
+                [90, 30, 10, 255]
+            } else {
+                [10, 30, 90, 255]
+            },
+            "pixel {i}"
+        );
+    }
+}
+
+#[test]
+fn over_device_limit_keeps_adjacent_texels_at_one_to_one() {
+    let c = Canvas::sized(64, 8);
+    let limit = c.d.limits().max_texture_dimension_2d;
+    let width = limit + 32;
+    let rgba = (0..width * 8)
+        .flat_map(|i| {
+            [
+                (i % 256) as u8,
+                ((i % 2) * 255) as u8,
+                (i / width) as u8,
+                255,
+            ]
+        })
+        .collect();
+    let pixels = Arc::new(PagePixels {
+        width,
+        height: 8,
+        source_width: width,
+        source_height: 8,
+        rgba,
+    });
+    let mut pending = Pending::new(
+        FrameSet {
+            epoch: 1,
+            page: 0,
+            source_size: (width, 8),
+            base: pixels.clone(),
+            detail: None,
+            timings: Default::default(),
+        },
+        limit,
+    );
+    let mut gpu = None;
+    for last in [false, true] {
+        c.frame(|f| {
+            let gpu = gpu.get_or_insert_with(|| Gpu::new(f));
+            assert_eq!(gpu.step(f, &mut pending), last);
+            if last {
+                let clip = ViewState::new(0, 64, 8).viewport();
+                let rect = rossi_reader_engine::layout::Rect {
+                    x: 32. - limit as f32,
+                    width: width as f32,
+                    ..clip
+                };
+                gpu.draw(
+                    f,
+                    &[Draw {
+                        image: &pending.image,
+                        alpha: 1.,
+                        clip,
+                        rect,
+                        turn: 0,
+                    }],
+                );
+            }
+        });
+    }
+    for (y, row) in c.pixels().chunks_exact(64 * 4).enumerate() {
+        let start = ((y + 1) * width as usize - 64) * 4;
+        assert_eq!(row, &pixels.rgba[start..start + 64 * 4]);
+    }
+}
+
+#[test]
+fn facade_to_offscreen_cbz_and_animated_props() {
+    let c = Canvas::sized(64, 96);
+    let book = rossi_reader_engine::BookHandle::open(BOOK).unwrap();
+    let source = |p| {
+        let mut v = ViewState::new(p, 128, 192);
+        v.fit = Fit::Original;
+        book.render(v).unwrap().base
+    };
+    let assert_region = |image: &[u8], source: &PagePixels, x: usize, y: usize, zoom: usize| {
+        for (i, pixel) in image.chunks_exact(4).enumerate() {
+            let offset = ((y + i / 64 / zoom) * 128 + x + i % 64 / zoom) * 4;
+            assert_eq!(
+                pixel,
+                &source.rgba[offset..offset + 4],
+                "pixel {i}, origin ({x},{y})"
+            );
+        }
+    };
+    let id = Reader::open(json!({"kind":"local","path":BOOK}));
+    assert_ne!(id, 0);
+    let mut renderer = viewport::Viewport::default();
+    renderer.set_prop("session", Some(&json!(id)));
+    let mut previous = vec![];
+    for page in 0..2 {
+        if page == 1 {
+            Reader::next()
+        }
+        let start = Instant::now();
+        loop {
+            let events = c.frame(|f| renderer.render(f));
+            assert!(!events.iter().any(|e| e.name.as_ref() == "error"));
+            if events.iter().any(|e| {
+                e.name.as_ref() == "loadState"
+                    && e.data["state"] == "ready"
+                    && e.data["page"] == page
+                    && e.data["pageCount"] == 2
+            }) {
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let image = c.pixels();
+        assert_region(&image, &source(page), 32, 48, 1);
+        assert!(image.iter().any(|x| *x != 0));
+        assert_ne!(previous, image);
+        previous = image;
+    }
+    let original = source(1);
+    for (dx, dy, x, y) in [
+        (1.26, -2.1, 29, 52),
+        (999., 999., 0, 0),
+        (-999., 999., 64, 0),
+        (999., -999., 0, 96),
+        (-999., -999., 64, 96),
+    ] {
+        renderer.set_animated_number("panX", dx);
+        renderer.set_animated_number("panY", dy);
+        let events = c.frame(|f| renderer.render(f));
+        assert!(events.is_empty());
+        assert_region(&c.pixels(), &original, x, y, 1);
+    }
+    assert_ne!(c.pixels(), previous);
+    Reader::set_fit("contain".into());
+    c.frame(|f| renderer.render(f));
+    assert_ne!(c.pixels(), previous);
+    Reader::set_fit("original".into());
+    c.frame(|f| renderer.render(f));
+    assert_eq!(c.pixels(), previous);
+    renderer.set_animated_number("pinchScale", 2.);
+    c.frame(|f| renderer.render(f));
+    assert_region(&c.pixels(), &original, 48, 72, 2);
+    Reader::zoom_to(1.);
+    c.frame(|f| renderer.render(f));
+    assert_eq!(c.pixels(), previous);
+    Reader::rotate(90);
+    // Keep the same GPU device across size changes, like the host.
+    let landscape = Canvas {
+        target: c.d.create_texture(&TextureDescriptor {
+            label: None,
+            size: Extent3d {
+                width: 192,
+                height: 128,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: FORMAT,
+            usage: TextureUsages::COPY_SRC | TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        }),
+        d: c.d.clone(),
+        q: c.q.clone(),
+    };
+    for _ in 0..250 {
+        let events = landscape.frame(|f| renderer.render(f));
+        if events.iter().any(|e| e.data["state"] == "ready") {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(4));
+    }
+    for (i, pixel) in landscape.pixels().chunks_exact(4).enumerate() {
+        let offset = ((191 - i % 192) * 128 + i / 192) * 4;
+        assert_eq!(
+            pixel,
+            &original.rgba[offset..offset + 4],
+            "rotated pixel {i}"
+        );
+    }
+    Reader::close();
+    c.frame(|f| renderer.render(f));
+    assert!(c.pixels().iter().all(|&x| x == 0));
+}

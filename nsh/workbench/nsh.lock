@@ -31,6 +31,12 @@
       "module": "venire-ptilo-native"
     },
     {
+      "name": "venire-reader",
+      "version": "0.1.0",
+      "path": "ext/venire-reader",
+      "module": "venire-reader"
+    },
+    {
       "name": "venire-skwir-native",
       "version": "0.1.0",
       "path": "ext/venire-skwir-native",
