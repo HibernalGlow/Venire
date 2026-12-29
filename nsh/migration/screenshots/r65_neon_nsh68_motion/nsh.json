@@ -1,0 +1,9 @@
+{
+  "name": "VenireNsh68R65Motion",
+  "id": "io.github.hibernalglow.venire.nsh68r65",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": "0.3.3"
+  }
+}
