@@ -5,7 +5,7 @@ import {
   resolveDesktopSidebarActiveWidth,
   resolveDesktopSidebarHeaderDensity,
   resolveDesktopSidebarPresentationState,
-} from "./DesktopDetailSidebarHost";
+} from "./src/DesktopDetailSidebarHost";
 
 test("resolveDesktopSidebarPresentationState collapses docked sidebar to edge pill", () => {
   expect(
