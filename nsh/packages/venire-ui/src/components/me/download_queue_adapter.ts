@@ -193,9 +193,8 @@ export function summarizeDownloadTasks(
 
   let progressPct = 0;
   if (typeof explicitOverallProgress === "number" && Number.isFinite(explicitOverallProgress)) {
-    const normalized =
-      explicitOverallProgress <= 1 ? explicitOverallProgress * 100 : explicitOverallProgress;
-    progressPct = Math.max(0, Math.min(100, Math.round(normalized)));
+    const clampedRatio = Math.max(0, Math.min(1, explicitOverallProgress));
+    progressPct = Math.round(clampedRatio * 100);
   } else if (tasks.length > 0) {
     const total = tasks.reduce((acc, task) => acc + clamp01(task.progress), 0);
     progressPct = Math.round((total / tasks.length) * 100);
