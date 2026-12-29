@@ -122,9 +122,13 @@ test("VenireBubbleInlineEntry onPress and onKeyDown trigger contract audit (read
   expect(typeof VenireBubbleInlineEntry).toBe("function");
   const src = VenireBubbleInlineEntry.toString();
 
-  // Both expanded and collapsed rows expose onPress & onKeyDown guarded by surfaceState().interactive
-  const onPressMatches = src.match(/onPress:/g) ?? src.match(/onPress\s*=/g) ?? [];
-  const onKeyDownMatches = src.match(/onKeyDown:/g) ?? src.match(/onKeyDown\s*=/g) ?? [];
+  // Both expanded and collapsed rows expose onPress & onKeyDown guarded by surfaceState().interactive.
+  // NSH compiles JSX event props to `prop(node, "onPress", ...)` / `prop(node, "onKeyDown", ...)`,
+  // so match compiled `prop(..., "on*")` calls alongside raw `on*:` / `on*=` forms.
+  const onPressMatches =
+    src.match(/prop\([^,]+,\s*"onPress"\s*,|onPress\s*[:=]/g) ?? [];
+  const onKeyDownMatches =
+    src.match(/prop\([^,]+,\s*"onKeyDown"\s*,|onKeyDown\s*[:=]/g) ?? [];
   expect(onPressMatches.length).toBeGreaterThanOrEqual(2);
   expect(onKeyDownMatches.length).toBeGreaterThanOrEqual(2);
   expect(src).toContain("surfaceState().interactive");
