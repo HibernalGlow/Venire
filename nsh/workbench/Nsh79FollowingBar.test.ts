@@ -89,8 +89,8 @@ test("NSH-79 #1: following bar components export cleanly with unified 34/32px he
 
   for (const src of [headerSrc, toolbarSrc, railSrc]) {
     expect(src).toContain("isCompact");
-    expect(src).toMatch(/34/);
-    expect(src).toMatch(/32/);
+    expect(src).toMatch(/(?:34|DESKTOP_CONTROL_HEIGHT)/);
+    expect(src).toMatch(/(?:32|COMPACT_CONTROL_HEIGHT)/);
     expect(src).toMatch(/\b6\b/);
     expect(src).toMatch(/\b8\b/);
   }
