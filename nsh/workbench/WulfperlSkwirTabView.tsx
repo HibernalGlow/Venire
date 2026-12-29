@@ -3,10 +3,10 @@
  *
  * - Desktop macOS with `libvenire_skwir_view.dylib`: mounts the original
  *   borderless Skwir `NSView` (`dev.venire/skwir`) and routes `open` events
- *   (images, CBZ/ZIP/CBR/RAR archives, folders) into NSH `RossiReaderView`,
+ *   (images, CBZ/ZIP/CBR/RAR archives, folders) into NSH `RossiNativeReader`,
  *   restoring the exact native Skwir return context on exit.
  * - Cross-platform / fallback browser: roots & volumes + Skwir tag facets +
- *   natural-sorted grid/list browser with click-to-open into `RossiReaderView`,
+ *   natural-sorted grid/list browser with click-to-open into `RossiNativeReader`,
  *   sibling book navigation, and full return-context restoration.
  * - Android / Ptilo builds remain 100% isolated from Skwir binaries via
  *   `#[cfg(target_os = "macos")]` in `ext/venire-skwir-native`.
@@ -33,12 +33,10 @@ import {
   getWulfperlStatus,
   listLocalDirectory,
   openWulfperlSource,
-  renderWulfperlPage,
   type SkwirDisplayTag,
   type SkwirTagFacet,
   type SkwirTagIndexResult,
   type WulfperlFileEntry,
-  type WulfperlRenderedPage,
   type WulfperlRootLocation,
   type WulfperlSourceInfo,
 } from "./src/wulfperlBackend";
@@ -114,15 +112,9 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   // Unified Skwir → NSH Reader session state (Rossi-compatible)
   const readerSession = new SkwirReaderSessionController();
   const activeSource = signal<WulfperlSourceInfo | null>(null);
-  const bookNavigation = signal<SkwirBookNavigation | null>(null);
-  const currentPageIndex = signal(0);
-  const readerEpoch = signal(0);
-  const renderedPages = signal<Readonly<Record<number, WulfperlRenderedPage>>>({});
-  const readerLoading = signal(false);
-  const readerError = signal<string | null>(null);
+  const launch = signal<SkwirReaderLaunchRequest | null>(null);
   const newTagDraft = signal("");
   const tagEditFeedback = signal<string | null>(null);
-  const inFlightPages = new Set<string>();
 
   let dirSeq = 0;
   let booted = false;
@@ -171,76 +163,26 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       });
   };
 
-  const ensurePageRendered = (
-    source: WulfperlSourceInfo,
-    pageIndex: number,
-    epoch: number,
-    maxWidth = 1600,
-    isPrimary = false,
-  ) => {
-    if (!status.available || source.pageCount <= 0) return;
-    const clamped = Math.max(0, Math.min(pageIndex, source.pageCount - 1));
-    if (renderedPages()[clamped]) return;
-    const inflightKey = `${epoch}:${clamped}`;
-    if (inFlightPages.has(inflightKey)) return;
-    inFlightPages.add(inflightKey);
-    if (isPrimary) {
-      readerLoading.set(true);
-      readerError.set(null);
-    }
-
-    void renderWulfperlPage(source.path, clamped, maxWidth)
-      .then((rendered) => {
-        if (!readerSession.recordRenderedPage(epoch, rendered)) return;
-        renderedPages.set(readerSession.snapshot.renderedPages);
-      })
-      .catch((err) => {
-        if (isPrimary && epoch === readerEpoch()) {
-          readerError.set(err instanceof Error ? err.message : String(err));
-        }
-      })
-      .finally(() => {
-        inFlightPages.delete(inflightKey);
-        if (isPrimary && epoch === readerEpoch()) {
-          readerLoading.set(false);
-        }
-      });
+  const executeReaderLaunch = (request: SkwirReaderLaunchRequest | null) => {
+    if (!request) return;
+    activeSource.set(null);
+    tagEditFeedback.set(null);
+    launch.set(request);
   };
 
-  const executeReaderLaunch = (request: SkwirReaderLaunchRequest | null) => {
-    if (!status.available || !request) return;
-    inFlightPages.clear();
-    readerEpoch.set(request.epoch);
-    bookNavigation.set(request.bookNavigation);
-    renderedPages.set({});
-    readerLoading.set(true);
-    readerError.set(null);
-    tagEditFeedback.set(null);
-    nativeMode.set(false);
-
-    void openWulfperlSource(request.source)
-      .then((src) => {
-        const completed = readerSession.completeOpen(
-          request.epoch,
-          src,
-          request.initialPageName,
-        );
-        if (!completed) return;
-        activeSource.set(src);
-        currentPageIndex.set(completed.initialPageIndex);
-        props.onOpenReader?.(request, src);
-        if (src.pageCount > 0) {
-          ensurePageRendered(src, completed.initialPageIndex, request.epoch, 1600, true);
-        } else {
-          readerLoading.set(false);
-          readerError.set("该来源没有可显示的图像页");
-        }
-      })
-      .catch((err) => {
-        if (!readerSession.failOpen(request.epoch)) return;
-        readerLoading.set(false);
-        readerError.set(err instanceof Error ? err.message : String(err));
-      });
+  // Open metadata only after the first native page event, off the launch path.
+  const reportPage = (request: SkwirReaderLaunchRequest, page: number) => {
+    if (launch()?.epoch !== request.epoch) return;
+    const first = readerSession.snapshot.phase === "opening";
+    readerSession.acceptNativePage(request.epoch, page);
+    if (!first || !status.available) return;
+    void openWulfperlSource(request.source).then(src => {
+      if (launch()?.epoch !== request.epoch) return;
+      activeSource.set(src);
+      props.onOpenReader?.(request, src);
+    }).catch(err => {
+      if (launch()?.epoch === request.epoch) tagEditFeedback.set(String(err));
+    });
   };
 
   const openReaderSource = (
@@ -274,13 +216,9 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   };
 
   const closeReader = () => {
-    inFlightPages.clear();
+    launch.set(null);
     const plan = readerSession.closeAndBuildRestorePlan(nativeAvailable);
     activeSource.set(null);
-    bookNavigation.set(null);
-    renderedPages.set({});
-    readerLoading.set(false);
-    readerError.set(null);
     tagEditFeedback.set(null);
 
     if (!plan) return;
@@ -291,7 +229,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       currentDir.set(plan.currentDir);
     }
     nativeMode.set(plan.nativeMode);
-    if (plan.syncNativeLocation) {
+    if (plan.syncNativeLocation && plan.syncNativeLocation !== lastNativeLocation) {
       nativeRef?.command("navigate", { path: plan.syncNativeLocation });
     }
     props.onReaderClosed?.(plan.returnContext);
@@ -321,13 +259,16 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
     const src = activeSource();
     const rawTag = newTagDraft().trim();
     if (!src || !rawTag || !status.available) return;
+    const epoch = launch()?.epoch;
     void editLocalTag(src.path, rawTag, true)
       .then((updated) => {
+        if (launch()?.epoch !== epoch) return;
         activeSource.set({ ...src, tags: updated });
         newTagDraft.set("");
         tagEditFeedback.set(`已添加标签 #${rawTag}`);
       })
       .catch((err) => {
+        if (launch()?.epoch !== epoch) return;
         tagEditFeedback.set(err instanceof Error ? err.message : String(err));
       });
   };
@@ -335,12 +276,15 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const handleRemoveTag = (tag: SkwirDisplayTag) => {
     const src = activeSource();
     if (!src || !status.available) return;
+    const epoch = launch()?.epoch;
     void editLocalTag(src.path, tag.raw, false)
       .then((updated) => {
+        if (launch()?.epoch !== epoch) return;
         activeSource.set({ ...src, tags: updated });
         tagEditFeedback.set(`已移除标签 #${tag.short || tag.text}`);
       })
       .catch((err) => {
+        if (launch()?.epoch !== epoch) return;
         tagEditFeedback.set(err instanceof Error ? err.message : String(err));
       });
   };
@@ -567,15 +511,10 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
     </View>
   );
 
-  const renderReaderView = (src: WulfperlSourceInfo) => (
+  const renderReaderView = (request: SkwirReaderLaunchRequest) => (
     <WulfperlSkwirReaderPane
-      source={src}
-      currentPageIndex={currentPageIndex()}
-      epoch={readerEpoch()}
-      bookNavigation={bookNavigation()}
-      renderedPages={renderedPages()}
-      readerLoading={readerLoading()}
-      readerError={readerError()}
+      request={request}
+      source={activeSource}
       newTagDraft={newTagDraft()}
       tagEditFeedback={tagEditFeedback()}
       colors={{
@@ -588,16 +527,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         accentSoft: accentSoft(),
       }}
       onClose={closeReader}
-      onPageChange={(nextIdx) => {
-        const clamped = readerSession.setPageIndex(nextIdx);
-        currentPageIndex.set(clamped);
-        ensurePageRendered(src, clamped, readerEpoch(), 1600, true);
-      }}
-      onPrefetchRequest={(tasks, reqEpoch) => {
-        for (const task of tasks) {
-          ensurePageRendered(src, task.pageIndex, reqEpoch, 1400, false);
-        }
-      }}
+      onPageChange={page => reportPage(request, page)}
       onStepBook={stepReaderBook}
       onTagDraftChange={(val) => newTagDraft.set(val)}
       onAddTag={handleAddTag}
@@ -956,9 +886,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
       style={{ backgroundColor: bg(), paddingTop: props.compact ? 36 : 0 }}
     >
-      {activeSource() ? (
-        renderReaderView(activeSource()!)
-      ) : nativeAvailable && nativeMode() ? (
+      {nativeAvailable && nativeMode() ? (
         renderNativePane()
       ) : (
         <>
@@ -966,6 +894,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
           {renderBrowserPane()}
         </>
       )}
+      {launch() ? renderReaderView(launch()!) : null}
     </View>
   );
 }

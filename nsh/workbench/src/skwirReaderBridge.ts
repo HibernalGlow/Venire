@@ -403,6 +403,14 @@ export class SkwirReaderSessionController {
     };
   }
 
+  acceptNativePage(epoch: number, page: number): boolean {
+    if (epoch !== this._epoch || !this._returnContext || !Number.isInteger(page) || page < 0) return false;
+    this._phase = "reading";
+    this._currentPageIndex = page;
+    this._returnContext = updateReturnContextPage(this._returnContext, page);
+    return true;
+  }
+
   completeOpen(
     epoch: number,
     source: WulfperlSourceInfo,
