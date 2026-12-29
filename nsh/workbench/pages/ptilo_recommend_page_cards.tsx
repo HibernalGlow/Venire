@@ -1,0 +1,500 @@
+/**
+ * Card and badge components for `PtiloRecommendPage`:
+ * - `ExpressiveRankBadge`
+ * - `HistoryBatchCard`
+ * - `RecommendArtworkCard`
+ */
+
+import { Canvas, Image, Text, View } from "nsh";
+import { Badge, Card, Icon, Shape } from "nsh-m3";
+import type { PtiloCardInfoStyle } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import { PtiloBookmarkHeartButton } from "../../packages/venire-ui/src/components/cards";
+import type { LivePtiloArtwork } from "../src/ptiloBackend";
+import {
+  M3_ICONS,
+  formatCompactCount,
+  type PtiloRecommendBatchInfo,
+  type SagePalette,
+} from "./ptilo_recommend_page_shared";
+
+/** M3E `#1` cookie7Sided / `#2` flower / `#3` softBurst / `#4+` Badge via `nsh-m3`. */
+export function ExpressiveRankBadge(props: { rank: number; palette: SagePalette }) {
+  const { rank, palette } = props;
+  if (rank === 1) {
+    return (
+      <Shape
+        shape="cookie7Sided"
+        size={28}
+        containerColor="primary"
+        contentColor="onPrimary"
+      >
+        <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onPrimary }}>
+          {"#1"}
+        </Text>
+      </Shape>
+    );
+  }
+  if (rank === 2) {
+    return (
+      <Shape
+        shape="flower"
+        size={28}
+        containerColor="secondary"
+        contentColor="onSecondary"
+      >
+        <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onSecondary }}>
+          {"#2"}
+        </Text>
+      </Shape>
+    );
+  }
+  if (rank === 3) {
+    return (
+      <Shape
+        shape="softBurst"
+        size={28}
+        containerColor="tertiary"
+        contentColor="onTertiary"
+      >
+        <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onTertiary }}>
+          {"#3"}
+        </Text>
+      </Shape>
+    );
+  }
+  return (
+    <Badge
+      inline={true}
+      label={`#${rank}`}
+      containerColor="surfaceContainerHighest"
+      contentColor="onSurface"
+    />
+  );
+}
+
+/** Recommendation batch history preview card (`_HistoryBatchCard` in Dart) using `nsh-m3` `Card` & `Badge`. */
+export function HistoryBatchCard(props: {
+  batch: PtiloRecommendBatchInfo;
+  palette: SagePalette;
+  compact: boolean;
+  onSelect: () => void;
+}) {
+  const { batch, palette } = props;
+  const shown = batch.previews.slice(0, 3);
+  return (
+    <Card
+      variant="outlined"
+      shape="large"
+      containerColor="surfaceContainer"
+      style={{
+        width: props.compact ? 250 : 280,
+        flexShrink: 0,
+      }}
+    >
+      <View
+        role="button"
+        onPress={props.onSelect}
+        style={{
+          padding: 10,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          cursor: "pointer",
+        }}
+      >
+        <View class="flex-row" style={{ width: 88, height: 56, gap: 3, flexShrink: 0 }}>
+          <View
+            style={{
+              flex: 1.4,
+              borderTopLeftRadius: 12,
+              borderBottomLeftRadius: 12,
+              borderTopRightRadius: shown.length > 1 ? 4 : 12,
+              borderBottomRightRadius: shown.length > 1 ? 4 : 12,
+              overflow: "hidden",
+              backgroundColor: palette.surfaceContainerHigh,
+            }}
+          >
+            {shown[0] ? (
+              <Image src={shown[0]} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : null}
+          </View>
+          {shown.length > 1 ? (
+            <View style={{ flex: 1, gap: 3 }}>
+              <View
+                style={{
+                  flex: 1,
+                  borderTopRightRadius: 12,
+                  borderRadius: 4,
+                  overflow: "hidden",
+                  backgroundColor: palette.surfaceContainerHigh,
+                }}
+              >
+                <Image src={shown[1]} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              </View>
+              {shown[2] ? (
+                <View
+                  style={{
+                    flex: 1,
+                    borderBottomRightRadius: 12,
+                    borderRadius: 4,
+                    overflow: "hidden",
+                    backgroundColor: palette.surfaceContainerHigh,
+                  }}
+                >
+                  <Image src={shown[2]} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View class="flex-row items-center" style={{ gap: 5 }}>
+            <Badge
+              inline={true}
+              label={`${batch.count} 件`}
+              containerColor="primaryContainer"
+              contentColor="onPrimaryContainer"
+            />
+            <Text style={{ fontSize: 10, color: palette.textMuted }}>
+              {batch.complete ? "已完成" : `${batch.pageCount} 页`}
+            </Text>
+          </View>
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: "700",
+              color: palette.text,
+              textOverflow: "ellipsis",
+            }}
+          >
+            {batch.label}
+          </Text>
+          <Text style={{ fontSize: 10, color: palette.textMuted }}>
+            {`${batch.createdAt} · #${batch.id.slice(0, 8)}`}
+          </Text>
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * Recommend artwork card supporting all 3 Dart `PtiloCardInfoStyle` modes
+ * (`overlay`, `below`, `minimal`) plus multi-page peeking preview strip
+ * and `nsh-m3` `Badge` + `Icon` metadata.
+ */
+export function RecommendArtworkCard(props: {
+  artwork: LivePtiloArtwork;
+  width: number;
+  imageHeight: number;
+  cornerRadius: number;
+  infoStyle: PtiloCardInfoStyle;
+  showTags?: boolean;
+  showAiBadge?: boolean;
+  enableMultiCarousel?: boolean;
+  scrimColor?: string;
+  palette: SagePalette;
+  bookmarked: () => boolean;
+  onOpenDetail: () => void;
+  onToggleBookmark: () => void;
+  onOpenArtist: () => void;
+  onTagPress: (tag: string) => void;
+}) {
+  const { artwork: art, width, imageHeight, cornerRadius, infoStyle, palette } = props;
+  const isMultiPage = (art.pageCount ?? 1) > 1 && props.enableMultiCarousel !== false;
+  const peekWidth = isMultiPage && width >= 170 ? Math.min(34, Math.round(width * 0.14)) : 0;
+  const artistInitial = art.artistName.length > 0 ? art.artistName.slice(0, 1) : "?";
+  const topTag = art.tags && art.tags.length > 0 ? art.tags[0] : null;
+  const hasSecondaryCover = art.pagePreviewUrls && art.pagePreviewUrls.length > 1;
+
+  const coverFrame = (
+    <View
+      style={{
+        width,
+        height: imageHeight,
+        flexDirection: "row",
+        columnGap: peekWidth > 0 ? 4 : 0,
+      }}
+    >
+      {/* Main Cover */}
+      <View
+        style={{
+          flex: 1,
+          height: imageHeight,
+          borderRadius: cornerRadius,
+          borderCurve: "continuous",
+          overflow: "hidden",
+          position: "relative",
+          backgroundColor: palette.surfaceContainerHigh,
+        }}
+      >
+        <Image
+          src={art.cover}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+          }}
+        />
+
+        {infoStyle === "overlay" ? (
+          <Canvas
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              pointerEvents: "none",
+            }}
+            draw={(ctx, sz) => {
+              const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
+              const hex = (props.scrimColor ?? "#121212").replace("#", "").trim();
+              const n = Number.parseInt(
+                hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex.slice(0, 6),
+                16,
+              );
+              const rgb = Number.isNaN(n)
+                ? "18, 18, 18"
+                : `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+              grad.addColorStop(0.38, `rgba(${rgb}, 0)`);
+              grad.addColorStop(0.74, `rgba(${rgb}, 0.56)`);
+              grad.addColorStop(1.0, `rgba(${rgb}, 0.90)`);
+              ctx.fillStyle = grad;
+              ctx.fillRect(0, 0, sz.width, sz.height);
+            }}
+          />
+        ) : null}
+
+        {/* Top-left badges via `nsh-m3` Badge */}
+        <View
+          class="flex-row items-center"
+          style={{ position: "absolute", top: 8, left: 8, gap: 4, pointerEvents: "none" }}
+        >
+          {isMultiPage ? (
+            <Badge
+              inline={true}
+              label={`1/${art.pageCount}P`}
+              containerColor="inverseSurface"
+              contentColor="inverseOnSurface"
+            />
+          ) : null}
+          {art.isAi && props.showAiBadge !== false ? (
+            <Badge
+              inline={true}
+              label="AI"
+              containerColor="primaryContainer"
+              contentColor="onPrimaryContainer"
+            />
+          ) : null}
+          {art.isR18 ? (
+            <Badge
+              inline={true}
+              label="R-18"
+              containerColor="errorContainer"
+              contentColor="onErrorContainer"
+            />
+          ) : null}
+        </View>
+
+        {/* Bottom Overlay Metadata (overlay mode) */}
+        {infoStyle === "overlay" ? (
+          <View
+            style={{
+              position: "absolute",
+              left: 10,
+              right: 8,
+              bottom: 8,
+              flexDirection: "row",
+              alignItems: "flex-end",
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <Text
+                style={{
+                  color: "rgba(255,255,255,0.96)",
+                  fontSize: 12.5,
+                  fontWeight: "700",
+                  lineHeight: 15,
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {art.title}
+              </Text>
+
+              {topTag && props.showTags !== false ? (
+                <View class="flex-row">
+                  <View
+                    role="button"
+                    onPress={() => props.onTagPress(topTag.name)}
+                    style={{
+                      paddingHorizontal: 6,
+                      paddingVertical: 1.5,
+                      borderRadius: 6,
+                      backgroundColor: palette.primaryContainer,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: palette.onPrimaryContainer,
+                        fontSize: 9.5,
+                        fontWeight: "600",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {`#${topTag.name}`}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
+              <View class="flex-row items-center" style={{ gap: 5 }}>
+                <View
+                  role="button"
+                  onPress={props.onOpenArtist}
+                  class="flex-row items-center"
+                  style={{ gap: 4, flexShrink: 1, minWidth: 0 }}
+                >
+                  <View
+                    style={{
+                      width: 17,
+                      height: 17,
+                      borderRadius: 999,
+                      backgroundColor: palette.surfaceContainerHighest,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text style={{ fontSize: 8.5, fontWeight: "700", color: palette.text }}>
+                      {artistInitial}
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      color: "rgba(255,255,255,0.82)",
+                      fontSize: 10.5,
+                      textOverflow: "ellipsis",
+                      flexShrink: 1,
+                    }}
+                  >
+                    {art.artistName}
+                  </Text>
+                </View>
+                <View class="flex-row items-center" style={{ gap: 2, flexShrink: 0 }}>
+                  <Icon source={M3_ICONS.heart} size={10} color={palette.heartCoral} />
+                  <Text style={{ color: palette.heartCoral, fontSize: 10, fontWeight: "700" }}>
+                    {formatCompactCount(art.bookmarkCount)}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={{ marginLeft: 4, flexShrink: 0 }}>
+              <PtiloBookmarkHeartButton
+                bookmarked={props.bookmarked}
+                onToggle={props.onToggleBookmark}
+                compact
+              />
+            </View>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Multi-page peeking second page strip */}
+      {peekWidth > 0 ? (
+        <View
+          style={{
+            width: peekWidth,
+            height: imageHeight,
+            borderRadius: cornerRadius,
+            overflow: "hidden",
+            backgroundColor: palette.surfaceContainer,
+            position: "relative",
+          }}
+        >
+          <Image
+            src={hasSecondaryCover ? art.pagePreviewUrls[1] : art.cover}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: "rgba(0, 0, 0, 0.22)",
+            }}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View
+      role="button"
+      accessibilityLabel={art.title}
+      onPress={props.onOpenDetail}
+      style={{ width, cursor: "pointer" }}
+    >
+      {coverFrame}
+
+      {infoStyle === "below" || infoStyle === "classic" ? (
+        <View
+          style={{
+            paddingHorizontal: 6,
+            paddingTop: 6,
+            paddingBottom: 4,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 6,
+          }}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text
+              style={{
+                color: palette.text,
+                fontSize: 12,
+                fontWeight: "700",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {art.title}
+            </Text>
+            <View class="flex-row items-center" style={{ gap: 5 }}>
+              <Text
+                style={{
+                  color: palette.textMuted,
+                  fontSize: 10.5,
+                  textOverflow: "ellipsis",
+                  flexShrink: 1,
+                }}
+              >
+                {art.artistName}
+              </Text>
+              <View class="flex-row items-center" style={{ gap: 2 }}>
+                <Icon source={M3_ICONS.heart} size={10} color={palette.heartCoral} />
+                <Text style={{ color: palette.heartCoral, fontSize: 10, fontWeight: "700" }}>
+                  {formatCompactCount(art.bookmarkCount)}
+                </Text>
+              </View>
+            </View>
+          </View>
+          <PtiloBookmarkHeartButton
+            bookmarked={props.bookmarked}
+            onToggle={props.onToggleBookmark}
+            compact
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
