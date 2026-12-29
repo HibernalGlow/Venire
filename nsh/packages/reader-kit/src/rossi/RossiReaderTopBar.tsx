@@ -15,16 +15,15 @@ import {
   ARROW_BACK,
   AUTO_AWESOME,
   CLOSE,
-  DASHBOARD,
   MORE_VERT,
   PLAY_ARROW,
   RESTART_ALT,
   SETTINGS,
   SORT,
-  SWAP_HORIZ,
   TUNE,
   VIEW_AGENDA,
 } from "nsh-m3/icons/rounded";
+import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import {
   ROSSI_TOP_BAR_HORIZONTAL_MARGIN,
@@ -42,11 +41,12 @@ export interface RossiReaderTopBarProps {
   readonly currentPage: number;
   readonly totalPages: number;
   readonly availableWidth: number;
-  readonly layoutMode: RossiReaderLayoutMode;
+  readonly layoutMode?: RossiReaderLayoutMode;
   readonly doublePage: boolean;
   readonly rtl: boolean;
-  readonly rotationDeg: number;
-  readonly fitMode: RossiReaderFitMode;
+  readonly rotationDeg?: number;
+  readonly fitMode?: RossiReaderFitMode;
+  readonly zoom?: number;
   readonly sortOrder: RossiReaderSortOrder;
   readonly activePanel: RossiReaderPanelId | null;
   readonly bypassEnhanced?: boolean;
@@ -59,7 +59,9 @@ export interface RossiReaderTopBarProps {
   readonly onRotateStep: () => void;
   readonly onResetRotation: () => void;
   readonly onFitModeChange: (fit: RossiReaderFitMode) => void;
-  readonly onSortOrderChange: (order: RossiReaderSortOrder) => void;
+  readonly onOpenJump?: () => void;
+  readonly onZoomTo?: (zoom: number) => void;
+  readonly onSortOrderChange?: (order: RossiReaderSortOrder) => void;
   readonly onToggleBypassEnhanced?: () => void;
   readonly onOpenMore?: () => void;
   readonly onOpenSettings?: () => void;
@@ -74,6 +76,7 @@ export interface RossiReaderTopBarProps {
  * - Mutually exclusive expandable secondary panel
  */
 export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
+  registerReaderLabels();
   const theme = useVenireExpressiveTheme();
   const hasExternal = () => (props.externalActions?.length ?? 0) > 0;
   const spec = () => resolveRossiTopBarLayout(props.availableWidth, hasExternal());
@@ -96,7 +99,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         <IconButton
           testID="rossi-reader-back-btn"
           size="small"
-          accessibilityLabel="返回"
+          accessibilityLabel={readerLabel("back")}
           onPress={props.onBack}
         >
           <Icon source={ARROW_BACK} size={20} color="onSurface" />
@@ -134,6 +137,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
           testID="rossi-topbar-page-badge"
           variant="assist"
           label={pageLabel()}
+          onPress={props.onOpenJump}
         />
       </View>
     </Card>
@@ -171,7 +175,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         <IconButton
           testID="rossi-tool-layout-btn"
           size="small"
-          accessibilityLabel="版式与双页"
+          accessibilityLabel={readerLabel("layout")}
           selected={props.activePanel === "layout"}
           onPress={() => togglePanel("layout")}
         >
@@ -180,7 +184,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         <IconButton
           testID="rossi-tool-zoom-btn"
           size="small"
-          accessibilityLabel="缩放与适应"
+          accessibilityLabel={readerLabel("zoom")}
           selected={props.activePanel === "zoom"}
           onPress={() => togglePanel("zoom")}
         >
@@ -189,7 +193,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         <IconButton
           testID="rossi-tool-rotate-btn"
           size="small"
-          accessibilityLabel="旋转"
+          accessibilityLabel={readerLabel("rotate")}
           selected={props.activePanel === "rotate"}
           onPress={() => togglePanel("rotate")}
         >
@@ -198,7 +202,8 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         <IconButton
           testID="rossi-tool-sort-btn"
           size="small"
-          accessibilityLabel="排序"
+          accessibilityLabel={readerLabel("sort")}
+          disabled={!props.onSortOrderChange}
           selected={props.activePanel === "sort"}
           onPress={() => togglePanel("sort")}
         >
@@ -208,7 +213,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
           <IconButton
             testID="rossi-tool-enhance-btn"
             size="small"
-            accessibilityLabel={props.bypassEnhanced ? "当前原图轨（点击启用增强）" : "增强轨已启用"}
+            accessibilityLabel={props.bypassEnhanced ? readerLabel("originalTrack") : readerLabel("enhanced")}
             selected={!props.bypassEnhanced}
             onPress={props.onToggleBypassEnhanced}
           >
@@ -218,16 +223,15 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         <IconButton
           testID="rossi-tool-slideshow-btn"
           size="small"
-          accessibilityLabel="幻灯片"
-          selected={props.activePanel === "slideshow"}
-          onPress={() => togglePanel("slideshow")}
+          accessibilityLabel={readerLabel("slideshow")}
+          disabled
         >
           <Icon source={PLAY_ARROW} size={18} color={props.activePanel === "slideshow" ? "primary" : "onSurface"} />
         </IconButton>
         <IconButton
           testID="rossi-tool-more-btn"
           size="small"
-          accessibilityLabel="更多选项"
+          accessibilityLabel={readerLabel("more")}
           onPress={props.onOpenMore ?? props.onOpenSettings}
         >
           <Icon source={MORE_VERT} size={18} color="onSurface" />
@@ -247,17 +251,18 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
         style={{ marginTop: 6 }}
       >
         <View class="flex-row items-center justify-between gap-[10px] px-[12px] py-[8px]">
-          <View class="flex-row items-center gap-[8px]" style={{ flex: 1, minWidth: 0 }}>
+          <Scroll horizontal style={{ flex: 1, minWidth: 0 }}>
+            <View class="flex-row items-center gap-[8px]">
             {props.activePanel === "layout" ? (
               <View class="flex-row items-center gap-[8px]" style={{ flexWrap: "wrap" }}>
                 <ButtonGroup variant="connected" size="extraSmall">
                   <ButtonGroupItem
-                    label="翻页"
+                    label={readerLabel("paged")}
                     selected={props.layoutMode === "paged"}
                     onPress={() => props.onLayoutModeChange("paged")}
                   />
                   <ButtonGroupItem
-                    label="条漫"
+                    label={readerLabel("vertical")}
                     selected={props.layoutMode === "vertical"}
                     onPress={() => props.onLayoutModeChange("vertical")}
                   />
@@ -265,7 +270,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                 <Chip
                   variant="filter"
                   selected={props.doublePage}
-                  label="双页"
+                  label={readerLabel("double")}
                   onPress={props.onToggleDoublePage}
                 />
                 <Chip
@@ -280,25 +285,35 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
             {props.activePanel === "zoom" ? (
               <ButtonGroup variant="connected" size="extraSmall">
                 <ButtonGroupItem
-                  label="适应"
+                  label={readerLabel("original")}
+                  selected={props.fitMode === "original" && (props.zoom ?? 1) === 1}
+                  onPress={() => props.onFitModeChange("original")}
+                />
+                <ButtonGroupItem
+                  label={readerLabel("contain")}
                   selected={props.fitMode === "contain"}
                   onPress={() => props.onFitModeChange("contain")}
                 />
                 <ButtonGroupItem
-                  label="等宽"
+                  label={readerLabel("width")}
                   selected={props.fitMode === "fit_width"}
                   onPress={() => props.onFitModeChange("fit_width")}
                 />
                 <ButtonGroupItem
-                  label="等高"
+                  label={readerLabel("height")}
                   selected={props.fitMode === "fit_height"}
                   onPress={() => props.onFitModeChange("fit_height")}
                 />
-                <ButtonGroupItem
-                  label="原尺寸"
-                  selected={props.fitMode === "original"}
-                  onPress={() => props.onFitModeChange("original")}
-                />
+              </ButtonGroup>
+            ) : null}
+
+            {props.activePanel === "zoom" && props.onZoomTo ? (
+              <ButtonGroup variant="connected" size="extraSmall">
+                {[2, 4].map((scale) => (
+                  <ButtonGroupItem label={`${scale}×`}
+                    selected={props.fitMode === "original" && props.zoom === scale}
+                    onPress={() => props.onZoomTo?.(scale)} />
+                ))}
               </ButtonGroup>
             ) : null}
 
@@ -307,14 +322,14 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                 <Button
                   variant="tonal"
                   size="small"
-                  label="旋转 +90°"
+                  label={readerLabel("clockwise")}
                   onPress={props.onRotateStep}
                 />
-                <Chip variant="assist" label={`当前 ${props.rotationDeg}°`} />
+                {props.rotationDeg != null ? <Chip variant="assist" label={`${props.rotationDeg}°`} /> : null}
                 <Button
                   variant="text"
                   size="small"
-                  label="复位"
+                  label={props.rotationDeg == null ? "−90°" : readerLabel("reset")}
                   onPress={props.onResetRotation}
                 />
               </View>
@@ -323,45 +338,29 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
             {props.activePanel === "sort" ? (
               <ButtonGroup variant="connected" size="extraSmall">
                 <ButtonGroupItem
-                  label="自然序"
+                  label={readerLabel("natural")}
                   selected={props.sortOrder === "natural"}
-                  onPress={() => props.onSortOrderChange("natural")}
+                  onPress={() => props.onSortOrderChange?.("natural")}
                 />
                 <ButtonGroupItem
-                  label="名称升序"
+                  label={readerLabel("ascending")}
                   selected={props.sortOrder === "name_asc"}
-                  onPress={() => props.onSortOrderChange("name_asc")}
+                  onPress={() => props.onSortOrderChange?.("name_asc")}
                 />
                 <ButtonGroupItem
-                  label="名称降序"
+                  label={readerLabel("descending")}
                   selected={props.sortOrder === "name_desc"}
-                  onPress={() => props.onSortOrderChange("name_desc")}
+                  onPress={() => props.onSortOrderChange?.("name_desc")}
                 />
               </ButtonGroup>
             ) : null}
 
-            {props.activePanel === "slideshow" ? (
-              <View class="flex-row items-center gap-[8px]">
-                <Icon source={DASHBOARD} size={18} color="primary" />
-                <Text class="text-[12px]" style={{ color: theme().colors.onSurface }}>
-                  幻灯片自动翻页控制（由 Crux/nshm 状态机统一调度）
-                </Text>
-              </View>
-            ) : null}
-
-            {props.activePanel === "magnifier" ? (
-              <View class="flex-row items-center gap-[8px]">
-                <Icon source={SWAP_HORIZ} size={18} color="primary" />
-                <Text class="text-[12px]" style={{ color: theme().colors.onSurface }}>
-                  放大镜模式已预留 GPU 视口采样接口
-                </Text>
-              </View>
-            ) : null}
-          </View>
+            </View>
+          </Scroll>
           <IconButton
             testID="rossi-topbar-panel-close-btn"
             size="small"
-            accessibilityLabel="关闭面板"
+            accessibilityLabel={readerLabel("closePanel")}
             onPress={() => props.onTogglePanel(null)}
           >
             <Icon source={CLOSE} size={18} color="onSurfaceVariant" />
@@ -399,7 +398,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                   <IconButton
                     testID="rossi-mobile-settings-btn"
                     size="small"
-                    accessibilityLabel="设置"
+                    accessibilityLabel={readerLabel("settings")}
                     onPress={props.onOpenSettings ?? props.onOpenMore}
                   >
                     <Icon source={SETTINGS} size={20} color="onSurface" />

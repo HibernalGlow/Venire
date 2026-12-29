@@ -88,7 +88,9 @@ export function RossiReaderView(props: RossiReaderViewProps) {
   const layoutMode = signal<RossiReaderLayoutMode>(props.initialLayoutMode ?? "paged");
   const doublePage = signal<boolean>(props.initialDoublePage ?? false);
   const rtl = signal<boolean>(props.initialRtl ?? false);
-  const fitMode = signal<RossiReaderFitMode>(props.initialFitMode ?? "contain");
+  const fitMode = signal<RossiReaderFitMode>(props.initialFitMode ?? "original");
+  const fitRequest = signal(0);
+  const zoomLabel = signal(1);
   const sortOrder = signal<RossiReaderSortOrder>(props.initialSortOrder ?? "natural");
   const rotationDeg = signal<number>(0);
   const showThumbnailStrip = signal<boolean>(true);
@@ -210,6 +212,7 @@ export function RossiReaderView(props: RossiReaderViewProps) {
           rtl={rtl()}
           rotationDeg={rotationDeg()}
           fitMode={fitMode()}
+          zoom={zoomLabel()}
           sortOrder={sortOrder()}
           activePanel={props.inspectorOpen ? null : activePanel()}
           bypassEnhanced={bypassEnhanced()}
@@ -221,7 +224,10 @@ export function RossiReaderView(props: RossiReaderViewProps) {
           onToggleRtl={() => rtl.update((v) => !v)}
           onRotateStep={() => rotationDeg.update((deg) => normalizeRossiRotationDeg(deg + 90))}
           onResetRotation={() => rotationDeg.set(0)}
-          onFitModeChange={(fit) => fitMode.set(fit)}
+          onFitModeChange={fit => {
+            fitMode.set(fit);
+            fitRequest.update(id => id + 1);
+          }}
           onSortOrderChange={(order) => sortOrder.set(order)}
           onToggleBypassEnhanced={() => bypassEnhanced.update((v) => !v)}
           onOpenMore={props.onOpenMore}
@@ -236,6 +242,8 @@ export function RossiReaderView(props: RossiReaderViewProps) {
         doublePage={doublePage()}
         rtl={rtl()}
         fitMode={fitMode()}
+        fitRequest={fitRequest()}
+        onResetFit={() => fitMode.set("original")}
         rotationDeg={rotationDeg()}
         viewportWidth={viewportWidth()}
         viewportHeight={viewportHeight()}
@@ -247,6 +255,7 @@ export function RossiReaderView(props: RossiReaderViewProps) {
         onTransformChange={(transform) => {
           // Stored in a plain ref so chrome bars never re-render during zoom/pan.
           latestTransform.current = transform;
+          zoomLabel.set(transform.zoom);
         }}
         onVisiblePageChange={(idx) => {
           if (idx !== currentPage()) {

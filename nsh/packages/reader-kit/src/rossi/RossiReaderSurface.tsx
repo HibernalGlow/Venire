@@ -5,7 +5,8 @@
 // - Image tap -> detail callback (`onImageTapDetail`) aligned with NSH-62 adapter contract.
 // - Optional `renderNativeGpuHost` slot for future `nsh_gpu::GpuRenderer` (NO embedded GPUI).
 
-import { Image, Scroll, signal, Text, View } from "nsh";
+import { createAnimatedValue, effect, Image, pixelRatio, Scroll, signal, Text, untracked, View, type PixelSize } from "nsh";
+import { originalPoints } from "./rossi_pixel_layout";
 import { Button, Card, Chip, Icon, IconButton } from "nsh-m3";
 import {
   ADD,
@@ -37,6 +38,8 @@ export interface RossiReaderSurfaceProps {
   readonly doublePage: boolean;
   readonly rtl: boolean;
   readonly fitMode: RossiReaderFitMode;
+  readonly fitRequest?: number;
+  readonly onResetFit?: () => void;
   readonly rotationDeg: number;
   readonly viewportWidth: number;
   readonly viewportHeight: number;
@@ -70,6 +73,8 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
   const zoom = signal<number>(ROSSI_ZOOM_DEFAULT);
   const panX = signal<number>(0);
   const panY = signal<number>(0);
+  const dragX = createAnimatedValue(0);
+  const dragY = createAnimatedValue(0);
   const scrollY = signal<number>(0);
   const lastRestoreId: { current: number } = { current: -1 };
 
@@ -92,8 +97,10 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
     lastRestoreId.current = reqId;
     const clampedZoom = clampRossiZoom(vp.zoom, ROSSI_ZOOM_MIN, ROSSI_ZOOM_MAX);
     zoom.set(clampedZoom);
-    panX.set(clampedZoom <= ROSSI_ZOOM_DEFAULT ? 0 : (Number.isFinite(vp.panX) ? vp.panX : 0));
-    panY.set(clampedZoom <= ROSSI_ZOOM_DEFAULT ? 0 : (Number.isFinite(vp.panY) ? vp.panY : 0));
+    panX.set(Number.isFinite(vp.panX) ? vp.panX : 0);
+    panY.set(Number.isFinite(vp.panY) ? vp.panY : 0);
+    dragX.set(panX());
+    dragY.set(panY());
     emitTransform();
   };
   syncRestoredViewport();
@@ -104,16 +111,27 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
     if (clamped <= ROSSI_ZOOM_DEFAULT) {
       panX.set(0);
       panY.set(0);
+      dragX.set(0);
+      dragY.set(0);
     }
     emitTransform();
   };
 
-  const resetTransform = () => {
+  const clearTransform = () => {
     zoom.set(ROSSI_ZOOM_DEFAULT);
     panX.set(0);
     panY.set(0);
+    dragX.set(0);
+    dragY.set(0);
     emitTransform();
   };
+  const resetTransform = () => {
+    props.onResetFit?.();
+    clearTransform();
+  };
+  effect(() => {
+    if (props.fitRequest) untracked(clearTransform);
+  });
 
   const triggerImageDetail = (pageIndex: number) => {
     const page = props.pages[pageIndex];
@@ -139,7 +157,8 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
   const renderPageTile = (pageIndex: number, heightPx?: number) => {
     const page = props.pages[pageIndex];
     if (!page) return null;
-    const isZoomed = () => zoom() > 1.001;
+    const decoded = signal<PixelSize | undefined>(undefined);
+    const original = () => props.fitMode === "original";
 
     return (
       <View
@@ -149,29 +168,37 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
           flex: props.layoutMode === "paged" ? 1 : undefined,
           width: props.layoutMode === "vertical" ? "100%" : undefined,
           height: heightPx ?? "100%",
-          padding: 4,
+          padding: original() ? 0 : 4,
         }}
       >
         <View
           role="button"
+          pan={props.layoutMode === "paged" ? { x: dragX, y: dragY } : undefined}
           accessibilityLabel={`第 ${pageIndex + 1} 页，点击查看详情`}
           onPress={() => triggerImageDetail(pageIndex)}
           class="w-full h-full items-center justify-center"
           style={{
-            borderRadius: 12,
+            borderRadius: original() ? 0 : 12,
             overflow: "hidden",
             backgroundColor: theme().colors.surfaceContainerLowest,
-            borderWidth: 1,
+            borderWidth: original() ? 0 : 1,
             borderColor: theme().colors.outlineVariant,
           }}
         >
           {page.src ? (
             <Image
               src={page.src}
+              fadeDuration={0}
+              onLoad={e => decoded.set(e.size)}
               style={{
-                width: props.fitMode === "original" && page.width ? page.width : "100%",
-                height: props.fitMode === "original" && page.height ? page.height : "100%",
-                transform: `scale(${zoom()}) translate(${panX()}px, ${panY()}px) rotate(${props.rotationDeg}deg)`,
+                width: original() ? originalPoints(decoded()?.width ?? page.width, pixelRatio()) : "100%",
+                height: original() ? originalPoints(decoded()?.height ?? page.height, pixelRatio()) : "100%",
+                flexShrink: 0,
+                objectFit: "contain",
+                imageRendering: original() && zoom() === 1 ? "pixelated" : "auto",
+                translate: [dragX, dragY],
+                scale: zoom(),
+                rotate: props.rotationDeg,
               }}
             />
           ) : (
@@ -208,13 +235,6 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
             </View>
           ) : null}
         </View>
-        {isZoomed() && props.layoutMode === "paged" ? (
-          <View class="mt-[4px]">
-            <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
-              {`已隔离缩放 ${Math.round(zoom() * 100)}%（不触发顶栏/底栏重渲染）`}
-            </Text>
-          </View>
-        ) : null}
       </View>
     );
   };

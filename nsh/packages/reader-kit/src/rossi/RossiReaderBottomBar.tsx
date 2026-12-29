@@ -2,7 +2,7 @@
 // + `reader_bottom_toolbar.dart` + `bottom_thumbnail_strip.dart`).
 // Reuses `nsh-m3 0.3.3` `Slider`, `ButtonGroup`, `IconButton`, `Card`.
 
-import { Image, Scroll, Text, View } from "nsh";
+import { Image, List, Text, View, signal, effect, type ListRef } from "nsh";
 import {
   ButtonGroup,
   ButtonGroupItem,
@@ -21,18 +21,21 @@ import {
   SETTINGS,
   SWAP_HORIZ,
 } from "nsh-m3/icons/rounded";
+import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import {
   ROSSI_BOTTOM_BAR_OUTER_MARGIN,
   resolveRossiBottomBarLayout,
-  type RossiReaderPageMeta,
 } from "./rossi_reader_contract";
 
 const sliderNumber = (value: SliderValue): number =>
   Array.isArray(value) ? value[0] : value;
 
 export interface RossiReaderBottomBarProps {
-  readonly pages: readonly RossiReaderPageMeta[];
+  readonly pages: readonly { src?: string; thumbnailUrl?: string }[];
+  readonly nativePageCount?: number;
+  readonly onNext?: () => void;
+  readonly onPrevious?: () => void;
   readonly currentPage: number;
   readonly viewportWidth: number;
   readonly rtl: boolean;
@@ -54,22 +57,20 @@ export interface RossiReaderBottomBarProps {
  * aligned with Rossi's width curve `clamp(580 + (w - 600) * 0.45, 580, 880)`.
  */
 export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
+  registerReaderLabels();
   const theme = useVenireExpressiveTheme();
-  const total = () => props.pages.length;
+  const total = () => props.nativePageCount ?? props.pages.length;
+  const preview = signal<number | null>(null);
+  const strip = signal<ListRef | null>(null);
   const spec = () =>
     resolveRossiBottomBarLayout(props.viewportWidth, props.hasExternalActions ?? false);
   const stripVisible = () => props.showThumbnailStrip !== false;
 
-  const displayPages = () => {
-    const base = props.pages.map((page, index) => ({ page, index }));
-    return props.rtl ? base.reverse() : base;
-  };
-
-  const goTo = (index: number) => {
-    if (total() <= 0) return;
-    const clamped = Math.max(0, Math.min(total() - 1, Math.round(index)));
-    props.onPageChange(clamped);
-  };
+  effect(() => {
+    if (props.currentPage >= 0 && props.currentPage < props.pages.length) {
+      strip()?.scrollToIndex({ index: props.currentPage, animated: false, viewPosition: 0.5 });
+    }
+  });
 
   return (
     <View
@@ -90,21 +91,26 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
       >
         <View class="w-full flex-col gap-[8px] px-[14px] py-[10px]">
           {/* Filmstrip thumbnail bar (92dp desktop / 84dp compact, RTL mirrored) */}
-          {stripVisible() && total() > 0 ? (
-            <Scroll
+          {stripVisible() && props.pages.length > 0 ? (
+            <List
+              each={props.pages}
+              inverted={props.rtl}
+              ref={(node) => strip.set(node)}
+              contentClass="items-center gap-[6px]"
+              estimatedItemSize={spec().isCompact ? 54 : 60}
               testID="rossi-bottombar-thumbnail-strip"
               horizontal
               style={{ width: "100%", height: spec().fusedStripHeight }}
             >
-              <View class="flex-row items-center gap-[6px]">
-                {displayPages().map((entry) => {
-                  const isActive = () => entry.index === props.currentPage;
-                  const thumbSrc = () => entry.page.thumbnailUrl ?? entry.page.src;
+              {(page, index) => {
+                  const isActive = () => index() === props.currentPage;
+                  const thumbSrc = () => page().thumbnailUrl ?? (props.nativePageCount == null ? page().src : undefined);
                   return (
                     <View
-                      testID={`rossi-thumb-${entry.index}`}
+                      testID={`rossi-thumb-${index()}`}
                       role="button"
-                      onPress={() => goTo(entry.index)}
+                      accessibilityLabel={readerLabel("progress", { page: index() + 1, total: total() })}
+                      onPress={() => props.onPageChange(index())}
                       class="items-center justify-center"
                       style={{
                         width: spec().isCompact ? 48 : 54,
@@ -134,14 +140,13 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                               : theme().colors.onSurfaceVariant,
                           }}
                         >
-                          {`${entry.index + 1}`}
+                          {`${index() + 1}`}
                         </Text>
                       )}
                     </View>
                   );
-                })}
-              </View>
-            </Scroll>
+              }}
+            </List>
           ) : null}
 
           {/* Progress slider row */}
@@ -149,22 +154,27 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
             <IconButton
               testID="rossi-bottombar-prev-btn"
               size="small"
-              accessibilityLabel="上一页"
+              accessibilityLabel={readerLabel("prev")}
               disabled={total() <= 0 || props.currentPage <= 0}
-              onPress={() => goTo(props.currentPage - 1)}
+              onPress={props.onPrevious ?? (() => props.onPageChange(props.currentPage - 1))}
             >
               <Icon source={CHEVRON_LEFT} size={20} color="onSurface" />
             </IconButton>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Slider
-                value={total() > 1 ? props.currentPage : 0}
+                value={preview() ?? (total() > 1 ? props.currentPage : 0)}
+                disabled={total() <= 1}
                 min={0}
                 max={Math.max(1, total() - 1)}
                 step={1}
                 size="extraSmall"
                 valueIndicator
-                accessibilityLabel={`阅读进度，第 ${props.currentPage + 1} 页，共 ${total()} 页`}
-                onChange={(e) => goTo(sliderNumber(e.value))}
+                accessibilityLabel={readerLabel("progress", { page: props.currentPage + 1, total: total() })}
+                onChange={(e) => preview.set(sliderNumber(e.value))}
+                onChangeEnd={(e) => {
+                  preview.set(null);
+                  props.onPageChange(sliderNumber(e.value));
+                }}
               />
             </View>
             <Text
@@ -172,14 +182,14 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
               class="text-[12px] font-semibold"
               style={{ color: theme().colors.onSurface, minWidth: 48, textAlign: "center" }}
             >
-              {total() > 0 ? `${props.currentPage + 1} / ${total()}` : "0 / 0"}
+              {total() > 0 ? `${(preview() ?? props.currentPage) + 1} / ${total()}` : "0 / 0"}
             </Text>
             <IconButton
               testID="rossi-bottombar-next-btn"
               size="small"
-              accessibilityLabel="下一页"
+              accessibilityLabel={readerLabel("next")}
               disabled={total() <= 0 || props.currentPage >= total() - 1}
-              onPress={() => goTo(props.currentPage + 1)}
+              onPress={props.onNext ?? (() => props.onPageChange(props.currentPage + 1))}
             >
               <Icon source={CHEVRON_RIGHT} size={20} color="onSurface" />
             </IconButton>
@@ -189,15 +199,15 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
           <View class="w-full flex-row items-center justify-between gap-[8px]">
             <ButtonGroup variant="connected" size="extraSmall">
               <ButtonGroupItem
-                label="总览"
+                label={readerLabel(props.nativePageCount != null ? "jump" : "overview")}
                 leadingIcon={<Icon source={DASHBOARD} size={16} color="onSurface" />}
                 onPress={props.onOpenOverview}
               />
-              <ButtonGroupItem
-                label={stripVisible() ? "隐藏缩略图" : "缩略图"}
+              {props.pages.length ? <ButtonGroupItem
+                label={stripVisible() ? readerLabel("hideThumbs") : readerLabel("thumbs")}
                 selected={stripVisible()}
                 onPress={props.onToggleThumbnailStrip}
-              />
+              /> : null}
               <ButtonGroupItem
                 label={props.rtl ? "RTL" : "LTR"}
                 selected={props.rtl}
@@ -211,7 +221,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                 <IconButton
                   testID="rossi-bottombar-bookmark-btn"
                   size="small"
-                  accessibilityLabel={props.bookmarked ? "取消书签" : "添加书签"}
+                  accessibilityLabel={props.bookmarked ? readerLabel("removeMark") : readerLabel("mark")}
                   selected={props.bookmarked}
                   onPress={props.onToggleBookmark}
                 >
@@ -226,7 +236,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                 <IconButton
                   testID="rossi-bottombar-detail-btn"
                   size="small"
-                  accessibilityLabel="查看当前图片详情"
+                  accessibilityLabel={readerLabel("detail")}
                   onPress={props.onOpenDetail}
                 >
                   <Icon source={OPEN_IN_NEW} size={18} color="onSurface" />
@@ -237,7 +247,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                   testID="rossi-bottombar-settings-btn"
                   size="small"
                   variant="tonal"
-                  accessibilityLabel="阅读器设置"
+                  accessibilityLabel={readerLabel("readerSettings")}
                   onPress={props.onOpenSettings}
                 >
                   <Icon source={SETTINGS} size={18} color="onSecondaryContainer" />
