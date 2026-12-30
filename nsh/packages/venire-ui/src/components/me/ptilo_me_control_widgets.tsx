@@ -1,5 +1,5 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_me_control_widgets.dart
-import { Each, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { Tree_PtiloMeWidgetCardShell_build } from "./ptilo_me_widgets";
@@ -164,15 +164,13 @@ export function Tree__PtiloMotionShowcaseViewState_build(props: {
     >
       <View class="flex-col gap-[10px]">
         <View class="flex-row flex-wrap gap-[6px]">
-          <Each of={() => MOTION_CATEGORIES} key={(cat) => cat}>
-            {(cat) => (
-              <Chip
-                label={cat()}
-                selected={active() === cat()}
-                onPress={() => active.set(cat())}
-              />
-            )}
-          </Each>
+          {MOTION_CATEGORIES.map((cat) => (
+            <Chip
+              label={cat}
+              selected={active() === cat}
+              onPress={() => active.set(cat)}
+            />
+          ))}
         </View>
         <Tree__PtiloMotionShowcaseViewState__buildDemoBody
           activeCategory={active}

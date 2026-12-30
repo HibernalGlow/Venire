@@ -1,5 +1,5 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_following_users_dialog.dart
-import { Each, Input, signal, Text, View } from "nsh";
+import { Input, signal, Text, View } from "nsh";
 import { Button, Chip, Divider, Icon, IconButton } from "nsh-m3";
 import { CLOSE, PERSON, SEARCH } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -249,14 +249,12 @@ export function Tree__PtiloFollowingUsersDialogState_build(
             </Text>
           </View>
         ) : (
-          <Each of={filteredArtists} key={(item) => item.id}>
-            {(item) => (
-              <Tree__PtiloFollowingUsersDialogState__buildArtistCard
-                artist={item()}
-                onPress={() => props.onSelectArtist?.(item().id)}
-              />
-            )}
-          </Each>
+          filteredArtists().map((item) => (
+            <Tree__PtiloFollowingUsersDialogState__buildArtistCard
+              artist={item}
+              onPress={() => props.onSelectArtist?.(item.id)}
+            />
+          ))
         )}
       </View>
 

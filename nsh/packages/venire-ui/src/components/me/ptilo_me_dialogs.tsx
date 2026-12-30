@@ -1,5 +1,5 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_me_dialogs.dart
-import { Each, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Button, Divider, Icon, IconButton } from "nsh-m3";
 import { CLOSE, SETTINGS } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -96,72 +96,70 @@ export function Tree__PtiloAuthManageDialogState_build(props: PtiloAuthManageDia
         </View>
       ) : (
         <View class="flex-col gap-[8px]">
-          <Each of={items} key={(item) => item.siteId}>
-            {(item) => {
-              const isSelected = () => selectedSiteId() === item().siteId;
-              return (
-                <View
-                  role="button"
-                  accessibilityLabel={`${item().siteName}，${item().configured ? (item().accountLabel ?? "已配置凭据") : "未配置"}`}
-                  accessibilityState={{ selected: isSelected() }}
-                  onPress={() => selectedSiteId.set(item().siteId)}
-                  class="rounded-[16px] px-[14px] py-[10px] flex-row flex-wrap items-center justify-between gap-[8px]"
-                  style={{
-                    backgroundColor: isSelected()
-                      ? colors().secondaryContainer
-                      : colors().surfaceContainer,
-                    borderWidth: 1,
-                    borderColor: isSelected()
-                      ? colors().primary
-                      : colors().outlineVariant,
-                  }}
-                >
-                  <View class="flex-1 min-w-0" style={{ flexShrink: 1, minWidth: 0 }}>
-                    <Text
-                      class="text-[14px] font-semibold truncate"
-                      style={{
-                        color: isSelected()
-                          ? colors().onSecondaryContainer
-                          : colors().onSurface,
-                      }}
-                    >
-                      {item().siteName}
-                    </Text>
-                    <Text
-                      class="text-[12px] truncate"
-                      style={{
-                        color: isSelected()
-                          ? colors().onSecondaryContainer
-                          : item().configured
-                            ? colors().primary
-                            : colors().onSurfaceVariant,
-                      }}
-                    >
-                      {item().configured
-                        ? item().accountLabel ?? "已配置凭据"
-                        : "未配置"}
-                    </Text>
-                  </View>
-                  <View class="flex-row items-center gap-[6px] shrink-0">
-                    <Button
-                      variant="tonal"
-                      size="sm"
-                      label={item().configured ? "更新" : "配置"}
-                      onPress={() => props.onConfigure?.(item().siteId)}
-                    />
-                    {item().configured ? (
-                      <Button
-                        variant="text"
-                        size="sm"
-                        label="清除"
-                        onPress={() => props.onClear?.(item().siteId)}
-                      />
-                    ) : null}
-                  </View>
+          {items().map((item) => {
+            const isSelected = () => selectedSiteId() === item.siteId;
+            return (
+              <View
+                role="button"
+                accessibilityLabel={`${item.siteName}，${item.configured ? (item.accountLabel ?? "已配置凭据") : "未配置"}`}
+                accessibilityState={{ selected: isSelected() }}
+                onPress={() => selectedSiteId.set(item.siteId)}
+                class="rounded-[16px] px-[14px] py-[10px] flex-row flex-wrap items-center justify-between gap-[8px]"
+                style={{
+                  backgroundColor: isSelected()
+                    ? colors().secondaryContainer
+                    : colors().surfaceContainer,
+                  borderWidth: 1,
+                  borderColor: isSelected()
+                    ? colors().primary
+                    : colors().outlineVariant,
+                }}
+              >
+                <View class="flex-1 min-w-0" style={{ flexShrink: 1, minWidth: 0 }}>
+                  <Text
+                    class="text-[14px] font-semibold truncate"
+                    style={{
+                      color: isSelected()
+                        ? colors().onSecondaryContainer
+                        : colors().onSurface,
+                    }}
+                  >
+                    {item.siteName}
+                  </Text>
+                  <Text
+                    class="text-[12px] truncate"
+                    style={{
+                      color: isSelected()
+                        ? colors().onSecondaryContainer
+                        : item.configured
+                          ? colors().primary
+                          : colors().onSurfaceVariant,
+                    }}
+                  >
+                    {item.configured
+                      ? item.accountLabel ?? "已配置凭据"
+                      : "未配置"}
+                  </Text>
                 </View>
-              );
-            }}
-          </Each>
+                <View class="flex-row items-center gap-[6px] shrink-0">
+                  <Button
+                    variant="tonal"
+                    size="sm"
+                    label={item.configured ? "更新" : "配置"}
+                    onPress={() => props.onConfigure?.(item.siteId)}
+                  />
+                  {item.configured ? (
+                    <Button
+                      variant="text"
+                      size="sm"
+                      label="清除"
+                      onPress={() => props.onClear?.(item.siteId)}
+                    />
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
         </View>
       )}
 

@@ -1,5 +1,5 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_me_content_widgets.dart
-import { Each, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -45,27 +45,25 @@ export function Tree__MeLibraryWidgetState__buildPreviewStrip(props: {
 
   return (
     <View class="flex-row gap-[8px] min-w-0">
-      <Each of={() => props.items().slice(0, 4)} key={(item) => item.id}>
-        {(item) => (
-          <View
-            role="button"
-            accessibilityLabel={item().title}
-            accessibilityState={{ disabled: !props.onSelectItem }}
-            onPress={() => props.onSelectItem?.(item().id)}
-            class="flex-1 rounded-[12px] p-[10px] min-w-0"
-            style={{ backgroundColor: colors().surfaceContainerHigh, flexShrink: 1 }}
-          >
-            <Text class="text-[12px] font-semibold truncate" style={{ color: colors().onSurface }}>
-              {item().title}
+      {props.items().slice(0, 4).map((item) => (
+        <View
+          role="button"
+          accessibilityLabel={item.title}
+          accessibilityState={{ disabled: !props.onSelectItem }}
+          onPress={() => props.onSelectItem?.(item.id)}
+          class="flex-1 rounded-[12px] p-[10px] min-w-0"
+          style={{ backgroundColor: colors().surfaceContainerHigh, flexShrink: 1 }}
+        >
+          <Text class="text-[12px] font-semibold truncate" style={{ color: colors().onSurface }}>
+            {item.title}
+          </Text>
+          {item.subtitle ? (
+            <Text class="text-[11px] truncate" style={{ color: colors().onSurfaceVariant }}>
+              {item.subtitle}
             </Text>
-            {item().subtitle ? (
-              <Text class="text-[11px] truncate" style={{ color: colors().onSurfaceVariant }}>
-                {item().subtitle}
-              </Text>
-            ) : null}
-          </View>
-        )}
-      </Each>
+          ) : null}
+        </View>
+      ))}
     </View>
   );
 }

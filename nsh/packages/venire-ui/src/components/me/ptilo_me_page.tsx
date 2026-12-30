@@ -1,5 +1,5 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_me_page.dart
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Button, Icon } from "nsh-m3";
 import { ADD, CHEVRON_RIGHT, PERSON } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -106,9 +106,9 @@ export function Tree__MeDirectEntriesStrip_build(props: {
 }) {
   return (
     <View accessibilityLabel="快捷入口" class="flex-row gap-[8px]">
-      <Each of={() => props.entries} key={(item) => item.id}>
-        {(item) => <Tree__MeDirectEntriesStrip_build_buildEntry entry={item()} />}
-      </Each>
+      {props.entries.map((item) => (
+        <Tree__MeDirectEntriesStrip_build_buildEntry entry={item} />
+      ))}
     </View>
   );
 }
@@ -220,9 +220,7 @@ export function Tree__PtiloMePageState_build(props: PtiloMePageProps) {
 
       {slots().length > 0 ? (
         <View accessibilityLabel="工作台小组件" class="flex-col gap-[10px]">
-          <Each of={slots} key={(slot) => slot}>
-            {(slot) => Tree__PtiloMePageState__buildWidgetForSlot(slot(), props)}
-          </Each>
+          {slots().map((slot) => Tree__PtiloMePageState__buildWidgetForSlot(slot, props))}
         </View>
       ) : (
         <View
