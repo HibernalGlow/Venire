@@ -444,9 +444,9 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
               testID="settings-write-error-banner"
               accessibilityLabel={`设置写入失败：${lastWriteError()}，请重试或忽略`}
               accessibilityState={{ expanded: true }}
-              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8, backgroundColor: sc.errorContainer, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
+              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8, backgroundColor: withAlpha(sc.error, sc.isDark ? 0.18 : 0.12), borderWidth: 1, borderColor: withAlpha(sc.error, sc.isDark ? 0.42 : 0.3), paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
             >
-              <Text style={{ flex: 1, minWidth: 0, fontSize: 11, color: sc.onErrorContainer }}>{`写入失败：${lastWriteError()}，请重试或稍后再试。`}</Text>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: 11, color: sc.error }}>{`写入失败：${lastWriteError()}，请重试或稍后再试。`}</Text>
               <View style={{ flexShrink: 0 }}>
                 <Button testID="settings-write-error-dismiss" label="知道了" accessibilityLabel="关闭写入失败提示" variant="text" size="extraSmall" onPress={() => lastWriteError.set(null)} />
               </View>

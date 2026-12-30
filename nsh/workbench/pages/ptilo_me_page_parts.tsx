@@ -136,8 +136,6 @@ export function toM3ColorOverrides(scheme: MeColorScheme, dark: boolean): ColorO
     onSurface: scheme.onSurface,
     onSurfaceVariant: scheme.onSurfaceVariant,
     error: scheme.error,
-    errorContainer: scheme.errorContainer,
-    onErrorContainer: scheme.onErrorContainer,
   };
 }
 

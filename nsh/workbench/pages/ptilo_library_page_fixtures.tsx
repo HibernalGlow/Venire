@@ -269,7 +269,7 @@ export function LibraryArtworkCard(props: {
               <Badge inline label="系列" containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
             ) : null}
             {art.isR18 ? (
-              <Badge inline label="R-18" containerColor="errorContainer" contentColor="onErrorContainer" />
+              <Badge inline label="R-18" containerColor="error" contentColor="onError" />
             ) : null}
             {art.isAi ? (
               <Badge inline label="AI" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
