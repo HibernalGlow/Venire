@@ -5,7 +5,7 @@
  * chips strip using `nsh-m3` controls and `useVenireExpressiveTheme()` tokens.
  */
 
-import { Each, Text, View, signal, type JSX } from "nsh";
+import { Text, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -158,28 +158,23 @@ export function Tree_PtiloCollectionFilterButton__buildQuickSortButton(
             minWidth: 196,
           }}
         >
-          <Each
-            items={presets()}
-            key={(preset, idx) => `${props.scopeKey}_sort_${preset.id}_${idx}`}
-          >
-            {(preset) => {
-              const checked = () => sameSortRules(props.activeRules, preset.rules);
-              return (
-                <Button
-                  variant={checked() ? "tonal" : "text"}
-                  size="extraSmall"
-                  shape="round"
-                  accessibilityLabel={preset.label}
-                  onPress={() => {
-                    props.onApplySort(preset.rules);
-                    setMenuOpen(false);
-                  }}
-                >
-                  {checked() ? `✓ ${preset.label}` : preset.label}
-                </Button>
-              );
-            }}
-          </Each>
+          {presets().map((preset) => {
+            const checked = () => sameSortRules(props.activeRules, preset.rules);
+            return (
+              <Button
+                variant={checked() ? "tonal" : "text"}
+                size="extraSmall"
+                shape="round"
+                accessibilityLabel={preset.label}
+                onPress={() => {
+                  props.onApplySort(preset.rules);
+                  setMenuOpen(false);
+                }}
+              >
+                {checked() ? `✓ ${preset.label}` : preset.label}
+              </Button>
+            );
+          })}
 
           {props.onOpenAdvancedSort ? (
             <View style={{ rowGap: 4 }}>
@@ -289,49 +284,44 @@ export function Tree_PtiloCollectionActiveFilterChips_build(
         </View>
       ) : null}
 
-      <Each
-        items={props.chips}
-        key={(chip, idx) => `${props.scopeKey}_chip_${chip.dimKey}_${idx}`}
-      >
-        {(chip) => (
-          <View
-            role="button"
-            testID={`ptilo_collection_chip_${props.scopeKey}_${chip.dimKey}`}
-            accessibilityLabel={`移除筛选：${chip.label}`}
-            onPress={() => props.onRemoveChip(chip.dimKey)}
+      {props.chips.map((chip) => (
+        <View
+          role="button"
+          testID={`ptilo_collection_chip_${props.scopeKey}_${chip.dimKey}`}
+          accessibilityLabel={`移除筛选：${chip.label}`}
+          onPress={() => props.onRemoveChip(chip.dimKey)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            columnGap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 999,
+            backgroundColor: theme().colors.primaryContainer,
+          }}
+        >
+          <Text
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              columnGap: 5,
-              paddingHorizontal: 10,
-              paddingVertical: 4,
-              borderRadius: 999,
-              backgroundColor: theme().colors.primaryContainer,
+              fontSize: 12,
+              lineHeight: 16,
+              fontWeight: "600",
+              color: theme().colors.onPrimaryContainer,
             }}
           >
-            <Text
-              style={{
-                fontSize: 12,
-                lineHeight: 16,
-                fontWeight: "600",
-                color: theme().colors.onPrimaryContainer,
-              }}
-            >
-              {chip.label}
-            </Text>
-            <Text
-              style={{
-                fontSize: 12,
-                lineHeight: 16,
-                fontWeight: "700",
-                color: theme().colors.onPrimaryContainer,
-              }}
-            >
-              ×
-            </Text>
-          </View>
-        )}
-      </Each>
+            {chip.label}
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              lineHeight: 16,
+              fontWeight: "700",
+              color: theme().colors.onPrimaryContainer,
+            }}
+          >
+            ×
+          </Text>
+        </View>
+      ))}
 
       {props.showReset !== false && props.onReset ? (
         <Button

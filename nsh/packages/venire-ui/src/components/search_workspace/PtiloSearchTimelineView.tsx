@@ -23,7 +23,7 @@ export function PtiloSearchTimelineView<T>(props: PtiloSearchTimelineViewProps<T
   };
   return (
     <View testID={props.testID} style={{ flexDirection: "column", alignItems: "stretch" }}>
-      <Each of={indexedBuckets()} key={(entry) => entry.bucket.key}>{(entry) => (<_TimelineBucketSection bucket={() => entry().bucket} isLast={() => entry().isLast} accentColor={() => entry().index === 0 ? props.scheme().primary : props.scheme().tertiary} railColor={() => detailHexAlpha(props.scheme().outlineVariant, 0.65)} scheme={props.scheme} timestampOf={props.timestampOf} itemKey={props.itemKey} itemBuilder={props.itemBuilder} now={props.now} />)}</Each>
+      {indexedBuckets().map((entry) => (<_TimelineBucketSection bucket={() => entry.bucket} isLast={() => entry.isLast} accentColor={() => entry.index === 0 ? props.scheme().primary : props.scheme().tertiary} railColor={() => detailHexAlpha(props.scheme().outlineVariant, 0.65)} scheme={props.scheme} timestampOf={props.timestampOf} itemKey={props.itemKey} itemBuilder={props.itemBuilder} now={props.now} />))}
     </View>
   );
 }

@@ -182,7 +182,7 @@ export function PtiloSearchSourceScopeSheetAdapter(
             scheme={props.scheme}
             onTap={() => props.onSelectSource("pixiv")}
           />
-          <If when={props.hasExternal()}>
+          {props.hasExternal() ? (
             <SheetAnimatedPill
               testID="scope_sheet_src_all_prisma"
               label="跨源统一"
@@ -190,25 +190,23 @@ export function PtiloSearchSourceScopeSheetAdapter(
               scheme={props.scheme}
               onTap={() => props.onSelectSource("all_prisma")}
             />
-          </If>
-          <If when={props.hasExternal()}>
-            <Each of={props.externalSources()} key={(s) => s.id}>
-              {(src) => (
+          ) : null}
+          {props.hasExternal()
+            ? props.externalSources().map((src) => (
                 <SheetAnimatedPill
-                  testID={`scope_sheet_src_${src().id}`}
-                  label={src().label}
-                  selected={() => props.activeSourceId() === src().id}
+                  testID={`scope_sheet_src_${src.id}`}
+                  label={src.label}
+                  selected={() => props.activeSourceId() === src.id}
                   scheme={props.scheme}
-                  onTap={() => props.onSelectSource(src().id)}
+                  onTap={() => props.onSelectSource(src.id)}
                 />
-              )}
-            </Each>
-          </If>
+              ))
+            : null}
         </View>
       </View>
 
       {/* Section 2: 媒体类型 */}
-      <If when={props.showMediaFilter()}>
+      {props.showMediaFilter() ? (
         <View testID="scope_sheet_media_section" style={{ rowGap: 8 }}>
           <SheetSectionHeader title="媒体类型" scheme={props.scheme} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}>
@@ -223,33 +221,28 @@ export function PtiloSearchSourceScopeSheetAdapter(
             ))}
           </View>
         </View>
-      </If>
+      ) : null}
 
       {/* Section 3: 搜索工具 (M3E segmented list: outerRadius 20, innerRadius 4) */}
       <View style={{ rowGap: 8 }}>
         <SheetSectionHeader title="搜索工具" scheme={props.scheme} />
         <View style={{ rowGap: 2 }}>
-          <Each
-            of={toolEntries().map((entry, idx, arr) => ({
-              entry,
-              isFirst: idx === 0,
-              isLast: idx === arr.length - 1,
-            }))}
-            key={(row) => row.entry.id}
-          >
-            {(row) => (
+          {toolEntries().map((entry, idx, arr) => {
+            const isFirst = idx === 0;
+            const isLast = idx === arr.length - 1;
+            return (
               <View
                 role="button"
-                testID={`scope_sheet_tool_${row().entry.id}`}
-                accessibilityLabel={row().entry.title}
-                onPress={row().entry.action}
+                testID={`scope_sheet_tool_${entry.id}`}
+                accessibilityLabel={entry.title}
+                onPress={entry.action}
                 style={{
                   paddingHorizontal: 14,
                   paddingVertical: 12,
-                  borderTopLeftRadius: row().isFirst ? 20 : 4,
-                  borderTopRightRadius: row().isFirst ? 20 : 4,
-                  borderBottomLeftRadius: row().isLast ? 20 : 4,
-                  borderBottomRightRadius: row().isLast ? 20 : 4,
+                  borderTopLeftRadius: isFirst ? 20 : 4,
+                  borderTopRightRadius: isFirst ? 20 : 4,
+                  borderBottomLeftRadius: isLast ? 20 : 4,
+                  borderBottomRightRadius: isLast ? 20 : 4,
                   backgroundColor: props.scheme().surfaceContainerHigh,
                   flexDirection: "row",
                   alignItems: "center",
@@ -273,7 +266,7 @@ export function PtiloSearchSourceScopeSheetAdapter(
                     draw={(cx, sz) => {
                       drawSearchGlyph(
                         cx,
-                        row().entry.glyph,
+                        entry.glyph,
                         sz.width * 0.5,
                         sz.height * 0.5,
                         18,
@@ -292,7 +285,7 @@ export function PtiloSearchSourceScopeSheetAdapter(
                       color: props.scheme().onSurface,
                     }}
                   >
-                    {row().entry.title}
+                    {entry.title}
                   </Text>
                   <Text
                     style={{
@@ -302,7 +295,7 @@ export function PtiloSearchSourceScopeSheetAdapter(
                       color: props.scheme().onSurfaceVariant,
                     }}
                   >
-                    {row().entry.subtitle}
+                    {entry.subtitle}
                   </Text>
                 </View>
                 <Text
@@ -315,8 +308,8 @@ export function PtiloSearchSourceScopeSheetAdapter(
                   {"›"}
                 </Text>
               </View>
-            )}
-          </Each>
+            );
+          })}
         </View>
       </View>
     </View>

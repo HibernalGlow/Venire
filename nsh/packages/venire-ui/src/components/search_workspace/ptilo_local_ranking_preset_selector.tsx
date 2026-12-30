@@ -5,7 +5,7 @@
  * and quick management actions.
  */
 
-import { Each, Text, View, signal, type JSX } from "nsh";
+import { Text, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -188,19 +188,14 @@ export function Tree__PtiloLocalRankingPresetSelectorState__buildPresets(
 
   return (
     <View testID={props.testID ?? "ptilo_ranking_preset_list"} style={{ rowGap: 6 }}>
-      <Each
-        items={props.presets}
-        key={(preset, idx) => `rank_preset_${preset.id}_${idx}`}
-      >
-        {(preset) => (
-          <Tree__PtiloLocalRankingPresetSelectorState__row
-            preset={preset}
-            selected={props.selectedPresetId === preset.id}
-            onSelect={props.onSelect}
-            onEdit={props.onEdit}
-          />
-        )}
-      </Each>
+      {props.presets.map((preset) => (
+        <Tree__PtiloLocalRankingPresetSelectorState__row
+          preset={preset}
+          selected={props.selectedPresetId === preset.id}
+          onSelect={props.onSelect}
+          onEdit={props.onEdit}
+        />
+      ))}
     </View>
   );
 }
@@ -254,22 +249,17 @@ export function Tree__PtiloLocalRankingPresetSelectorState_build(
 
       {sites().length > 2 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each
-            items={sites()}
-            key={(site, idx) => `site_tab_${site.id}_${idx}`}
-          >
-            {(site) => (
-              <Button
-                variant={activeSite() === site.id ? "filled" : "outlined"}
-                size="extraSmall"
-                shape="round"
-                accessibilityLabel={`筛选站点：${site.label}`}
-                onPress={() => setActiveSite(site.id)}
-              >
-                {site.label}
-              </Button>
-            )}
-          </Each>
+          {sites().map((site) => (
+            <Button
+              variant={activeSite() === site.id ? "filled" : "outlined"}
+              size="extraSmall"
+              shape="round"
+              accessibilityLabel={`筛选站点：${site.label}`}
+              onPress={() => setActiveSite(site.id)}
+            >
+              {site.label}
+            </Button>
+          ))}
         </View>
       ) : null}
 

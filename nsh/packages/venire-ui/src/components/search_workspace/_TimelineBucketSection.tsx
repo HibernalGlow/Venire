@@ -25,9 +25,9 @@ export function _TimelineBucketSection<T>(props: _TimelineBucketSectionProps<T>)
           <View style={{ flex: 1, flexDirection: "column", alignItems: "center" }}>
             <View style={{ height: 4 }} />
             <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: props.accentColor(), borderWidth: 1.5, borderColor: props.scheme().surface }} />
-            <If when={!props.isLast()}>
+            {!props.isLast() ? (
               <View style={{ flex: 1, width: 1.5, marginVertical: 3, backgroundColor: props.railColor() }} />
-            </If>
+            ) : null}
           </View>
         </View>
         <View style={{ width: 6 }} />
@@ -41,7 +41,7 @@ export function _TimelineBucketSection<T>(props: _TimelineBucketSectionProps<T>)
               </View>
               <View style={{ height: 6 }} />
               <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}>
-                <Each of={props.bucket().items.map((item, idx) => ({ item, idx }))} key={(it) => props.itemKey(it.item, it.idx)}>{(it) => props.itemBuilder(it().item, ptiloFormatSearchTimelineTime(props.timestampOf(it().item), props.now?.()))}</Each>
+                {props.bucket().items.map((item) => props.itemBuilder(item, ptiloFormatSearchTimelineTime(props.timestampOf(item), props.now?.())))}
               </View>
             </View>
           </View>

@@ -5,7 +5,7 @@
  * preset chips/card, history pills/card, and favorite tag pills/card.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -118,46 +118,41 @@ export function Tree_PtiloActiveFilterChipsBar_build(
       testID={props.testID ?? "ptilo_active_filter_chips_bar"}
       style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}
     >
-      <Each
-        items={props.chips}
-        key={(chip, idx) => `active_chip_${chip.id}_${idx}`}
-      >
-        {(chip) => (
-          <View
-            role="button"
-            accessibilityLabel={`移除筛选：${chip.label}`}
-            onPress={() => props.onRemoveChip(chip.id)}
+      {props.chips.map((chip) => (
+        <View
+          role="button"
+          accessibilityLabel={`移除筛选：${chip.label}`}
+          onPress={() => props.onRemoveChip(chip.id)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            columnGap: 4,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 999,
+            backgroundColor: theme().colors.primaryContainer,
+          }}
+        >
+          <Text
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              columnGap: 4,
-              paddingHorizontal: 10,
-              paddingVertical: 4,
-              borderRadius: 999,
-              backgroundColor: theme().colors.primaryContainer,
+              fontSize: 12,
+              fontWeight: "600",
+              color: theme().colors.onPrimaryContainer,
             }}
           >
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: "600",
-                color: theme().colors.onPrimaryContainer,
-              }}
-            >
-              {chip.label}
-            </Text>
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: "700",
-                color: theme().colors.onPrimaryContainer,
-              }}
-            >
-              ×
-            </Text>
-          </View>
-        )}
-      </Each>
+            {chip.label}
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: "700",
+              color: theme().colors.onPrimaryContainer,
+            }}
+          >
+            ×
+          </Text>
+        </View>
+      ))}
 
       {props.onClearAll ? (
         <Button
@@ -232,17 +227,12 @@ export function Tree__PtiloSearchPresetWidgetCardState_build(
         </Text>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each
-            items={props.items}
-            key={(item, idx) => `preset_card_${item.id}_${idx}`}
-          >
-            {(item) => (
-              <Tree__PtiloSearchPresetWidgetCardState__buildPresetChip
-                item={item}
-                onSelect={props.onSelectItem}
-              />
-            )}
-          </Each>
+          {props.items.map((item) => (
+            <Tree__PtiloSearchPresetWidgetCardState__buildPresetChip
+              item={item}
+              onSelect={props.onSelectItem}
+            />
+          ))}
         </View>
       )}
     </Tree_PtiloSearchWidgetCardShell_build>
@@ -325,18 +315,13 @@ export function Tree__PtiloSearchHistoryWidgetCardState_build(
         </Text>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each
-            items={props.items}
-            key={(item, idx) => `hist_card_${item.id}_${idx}`}
-          >
-            {(item) => (
-              <Tree__PtiloSearchHistoryWidgetCardState__buildHistoryPill
-                item={item}
-                onSelect={props.onSelectItem}
-                onRemove={props.onRemoveItem}
-              />
-            )}
-          </Each>
+          {props.items.map((item) => (
+            <Tree__PtiloSearchHistoryWidgetCardState__buildHistoryPill
+              item={item}
+              onSelect={props.onSelectItem}
+              onRemove={props.onRemoveItem}
+            />
+          ))}
         </View>
       )}
     </Tree_PtiloSearchWidgetCardShell_build>
@@ -378,17 +363,12 @@ export function Tree__PtiloSearchFavoriteTagsWidgetCardState_build(
         </Text>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each
-            items={props.items}
-            key={(item, idx) => `fav_tag_${item.id}_${idx}`}
-          >
-            {(item) => (
-              <Tree__PtiloSearchFavoriteTagsWidgetCardState__buildTagPill
-                item={item}
-                onSelect={props.onSelectItem}
-              />
-            )}
-          </Each>
+          {props.items.map((item) => (
+            <Tree__PtiloSearchFavoriteTagsWidgetCardState__buildTagPill
+              item={item}
+              onSelect={props.onSelectItem}
+            />
+          ))}
         </View>
       )}
     </Tree_PtiloSearchWidgetCardShell_build>

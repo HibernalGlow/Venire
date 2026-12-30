@@ -100,10 +100,7 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
             );
           }}
         />
-        <If
-          when={!hideLabel()}
-          else={<View style={{ width: 1 }} />}
-        >
+        {!hideLabel() ? (
           <View class="flex-row items-center">
             <Text
               testID="ptilo_search_type_switcher_label"
@@ -114,7 +111,7 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
             </Text>
             <View style={{ width: 2 }} />
           </View>
-        </If>
+        ) : <View style={{ width: 1 }} />}
         <Canvas
           style={{
             width: hideLabel() ? 13 : 14,
@@ -133,7 +130,7 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
         />
       </View>
 
-      <If when={menuOpen()}>
+      {menuOpen() ? (
         <Overlay
           anchor={triggerRef()}
           placement="bottom"
@@ -208,19 +205,19 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
                       {item.title}
                     </Text>
                   </View>
-                  <If when={checked()}>
+                  {checked() ? (
                     <Icon
                       source={CHECK}
                       size={14}
                       color={palette().onSecondaryContainer}
                     />
-                  </If>
+                  ) : null}
                 </View>
               );
             })}
           </View>
         </Overlay>
-      </If>
+      ) : null}
     </View>
   );
 }

@@ -144,7 +144,7 @@ export function PtiloSearchModeTabs(props: PtiloSearchModeTabsProps) {
             hoverStyle={{ opacity: 1 - VENIRE_DESKTOP_FEEL.hoverAlpha }}
             activeStyle={{ opacity: 1 - VENIRE_DESKTOP_FEEL.pressAlpha }}
           >
-            <If when={!props.compact}>
+            {!props.compact ? (
               <Canvas
                 style={{ width: 15, height: 15 }}
                 draw={(cx, sz) => {
@@ -160,7 +160,7 @@ export function PtiloSearchModeTabs(props: PtiloSearchModeTabsProps) {
                   );
                 }}
               />
-            </If>
+            ) : null}
             <Text
               style={{
                 fontFamily: "PingFang SC",
@@ -194,7 +194,7 @@ export interface PtiloSearchWarningsBannerProps {
 export function PtiloSearchWarningsBanner(props: PtiloSearchWarningsBannerProps) {
   const visibleWarnings = () => props.warnings().slice(0, 3);
   return (
-    <If when={visibleWarnings().length > 0}>
+    visibleWarnings().length > 0 ? (
       <View
         testID={props.testID ?? "ptilo_search_warnings_banner"}
         style={{
@@ -205,26 +205,21 @@ export function PtiloSearchWarningsBanner(props: PtiloSearchWarningsBannerProps)
           backgroundColor: detailHexAlpha(props.scheme().secondaryContainer, 0.72),
         }}
       >
-        <Each
-          of={visibleWarnings().map((text, idx) => ({ text, idx }))}
-          key={(item) => `${item.idx}:${item.text}`}
-        >
-          {(item) => (
-            <Text
-              testID={`ptilo_search_warning_item_${item().idx}`}
-              style={{
-                fontFamily: "PingFang SC",
-                fontSize: 12,
-                lineHeight: 16,
-                textOverflow: "ellipsis",
-                color: props.scheme().onSecondaryContainer,
-              }}
-            >
-              {item().text}
-            </Text>
-          )}
-        </Each>
+        {visibleWarnings().map((text, idx) => (
+          <Text
+            testID={`ptilo_search_warning_item_${idx}`}
+            style={{
+              fontFamily: "PingFang SC",
+              fontSize: 12,
+              lineHeight: 16,
+              textOverflow: "ellipsis",
+              color: props.scheme().onSecondaryContainer,
+            }}
+          >
+            {text}
+          </Text>
+        ))}
       </View>
-    </If>
+    ) : null
   );
 }

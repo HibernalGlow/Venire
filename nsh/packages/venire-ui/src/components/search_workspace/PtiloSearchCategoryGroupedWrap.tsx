@@ -17,16 +17,16 @@ export function PtiloSearchCategoryGroupedWrap<T>(props: PtiloSearchCategoryGrou
   const indexedGroups = () => props.groups().map((group, index) => ({ group, index }));
   return (
     <View testID={props.testID} style={{ flexDirection: "column", alignItems: "flex-start" }}>
-      <Each of={indexedGroups()} key={(entry) => (entry.group.token ?? "__uncategorized__") + ":" + entry.index}>{(entry) => (
+      {indexedGroups().map((entry) => (
         <View style={{ flexDirection: "column", alignItems: "flex-start" }}>
-          <If when={entry().index > 0}><View style={{ height: 8 }} /></If>
-          <PtiloSearchCategoryGroupHeader token={() => entry().group.token} count={() => entry().group.items.length} scheme={props.scheme} />
+          {entry.index > 0 ? <View style={{ height: 8 }} /> : null}
+          <PtiloSearchCategoryGroupHeader token={() => entry.group.token} count={() => entry.group.items.length} scheme={props.scheme} />
           <View style={{ height: 6 }} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}>
-            <Each of={entry().group.items.map((item, idx) => ({ item, idx }))} key={(it) => props.itemKey(it.item, it.idx)}>{(it) => props.itemBuilder(it().item)}</Each>
+            {entry.group.items.map((item) => props.itemBuilder(item))}
           </View>
         </View>
-      )}</Each>
+      ))}
     </View>
   );
 }

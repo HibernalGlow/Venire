@@ -4,7 +4,7 @@
  * Pawchive favorite works section with import actions, status feedback, and results list.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -123,38 +123,33 @@ export function Tree__PtiloPawchiveFavoriteWorksSliverState__buildResults(
       testID={props.testID ?? "ptilo_pawchive_favorite_works_results"}
       style={{ rowGap: 6 }}
     >
-      <Each
-        items={props.items}
-        key={(item, idx) => `pawchive_work_${item.id}_${idx}`}
-      >
-        {(item) => (
-          <View
-            role="button"
-            accessibilityLabel={item.title}
-            onPress={() => props.onOpenWork(item)}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              borderRadius: 12,
-              backgroundColor: theme().colors.surfaceContainer,
-              columnGap: 10,
-            }}
-          >
-            <View style={{ flexShrink: 1, rowGap: 2 }}>
-              <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
-                {item.title}
-              </Text>
-              <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-                {[item.creatorName, item.sourceLabel].filter(Boolean).join(" · ") || item.id}
-              </Text>
-            </View>
-            <Text style={{ fontSize: 14, color: theme().colors.onSurfaceVariant }}>›</Text>
+      {props.items.map((item) => (
+        <View
+          role="button"
+          accessibilityLabel={item.title}
+          onPress={() => props.onOpenWork(item)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: 12,
+            backgroundColor: theme().colors.surfaceContainer,
+            columnGap: 10,
+          }}
+        >
+          <View style={{ flexShrink: 1, rowGap: 2 }}>
+            <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
+              {item.title}
+            </Text>
+            <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+              {[item.creatorName, item.sourceLabel].filter(Boolean).join(" · ") || item.id}
+            </Text>
           </View>
-        )}
-      </Each>
+          <Text style={{ fontSize: 14, color: theme().colors.onSurfaceVariant }}>›</Text>
+        </View>
+      ))}
     </View>
   );
 }

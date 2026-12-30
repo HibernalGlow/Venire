@@ -5,7 +5,7 @@
  * gallery header, carousel slide, preset tile, and responsive grid container.
  */
 
-import { Each, Image, Scroll, Text, View, type JSX } from "nsh";
+import { Image, Scroll, Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -303,34 +303,24 @@ export function Tree__PtiloPresetGalleryGridState_build(
     >
       <Scroll horizontal>
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Each
-            items={props.items}
-            key={(item, idx) => `slide_${item.id}_${idx}`}
-          >
-            {(item) => (
-              <Tree__CarouselSlide_build
-                item={item}
-                selected={props.selectedId === item.id}
-                onPress={props.onSelect}
-              />
-            )}
-          </Each>
-        </View>
-      </Scroll>
-
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Each
-          items={props.items}
-          key={(item, idx) => `tile_${item.id}_${idx}`}
-        >
-          {(item) => (
-            <Tree__PtiloPresetGalleryGridState__tile
+          {props.items.map((item) => (
+            <Tree__CarouselSlide_build
               item={item}
               selected={props.selectedId === item.id}
               onPress={props.onSelect}
             />
-          )}
-        </Each>
+          ))}
+        </View>
+      </Scroll>
+
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {props.items.map((item) => (
+          <Tree__PtiloPresetGalleryGridState__tile
+            item={item}
+            selected={props.selectedId === item.id}
+            onPress={props.onSelect}
+          />
+        ))}
       </View>
     </View>
   );

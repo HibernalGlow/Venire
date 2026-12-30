@@ -629,7 +629,7 @@ export function PtiloSearchHistoryCardAdapter(
             }
             fg={() =>
               confirmClearOpen()
-                ? props.scheme().onErrorContainer
+                ? props.scheme().error
                 : props.scheme().onSurfaceVariant
             }
             onTap={() => confirmClearOpen.update((v) => !v)}
@@ -657,7 +657,7 @@ export function PtiloSearchHistoryCardAdapter(
               fontSize: 12,
               lineHeight: 16,
               fontWeight: "500",
-              color: props.scheme().onErrorContainer,
+              color: props.scheme().error,
               flexShrink: 1,
             }}
           >
@@ -671,7 +671,7 @@ export function PtiloSearchHistoryCardAdapter(
               onPress={() => confirmClearOpen.set(false)}
               style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, cursor: "pointer" }}
             >
-              <Text style={{ fontFamily: "PingFang SC", fontSize: 12, color: props.scheme().onErrorContainer }}>
+              <Text style={{ fontFamily: "PingFang SC", fontSize: 12, color: props.scheme().error }}>
                 {"取消"}
               </Text>
             </View>

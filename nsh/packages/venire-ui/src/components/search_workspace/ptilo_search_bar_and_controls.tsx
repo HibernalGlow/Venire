@@ -5,7 +5,7 @@
  * clear/submit controls, and leading/trailing action slots.
  */
 
-import { Each, Text, TextInput, View, type JSX } from "nsh";
+import { Text, TextInput, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -88,38 +88,33 @@ export function Tree__PtiloSearchBarState__buildDropdownOverlay(
         rowGap: 4,
       }}
     >
-      <Each
-        items={props.suggestions}
-        key={(item, idx) => `sugg_${item.id}_${idx}`}
-      >
-        {(item) => (
-          <View
-            role="button"
-            accessibilityLabel={item.text}
-            onPress={() => props.onSelectSuggestion(item)}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingHorizontal: 10,
-              paddingVertical: 8,
-              borderRadius: 12,
-              backgroundColor: theme().colors.surfaceContainerLow,
-              columnGap: 8,
-            }}
-          >
-            <Tree__PtiloSearchBarState__buildHighlightedText
-              text={item.text}
-              query={props.query}
-            />
-            {item.subtitle ? (
-              <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
-                {item.subtitle}
-              </Text>
-            ) : null}
-          </View>
-        )}
-      </Each>
+      {props.suggestions.map((item) => (
+        <View
+          role="button"
+          accessibilityLabel={item.text}
+          onPress={() => props.onSelectSuggestion(item)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            borderRadius: 12,
+            backgroundColor: theme().colors.surfaceContainerLow,
+            columnGap: 8,
+          }}
+        >
+          <Tree__PtiloSearchBarState__buildHighlightedText
+            text={item.text}
+            query={props.query}
+          />
+          {item.subtitle ? (
+            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+              {item.subtitle}
+            </Text>
+          ) : null}
+        </View>
+      ))}
 
       {props.onClearHistory ? (
         <View style={{ rowGap: 4 }}>

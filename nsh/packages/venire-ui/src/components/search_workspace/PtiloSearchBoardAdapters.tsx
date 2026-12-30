@@ -33,7 +33,7 @@ export interface PtiloActiveFilterChipsBarProps {
 /** 1:1 port of `PtiloActiveFilterChipsBar` (`ptilo_search_board_widgets.dart:183-246`). */
 export function PtiloActiveFilterChipsBar(props: PtiloActiveFilterChipsBarProps) {
   return (
-    <If when={props.items().length > 0}>
+    props.items().length > 0 ? (
       <View
         testID={props.testID ?? "ptilo_active_filter_chips_bar"}
         style={{
@@ -44,85 +44,83 @@ export function PtiloActiveFilterChipsBar(props: PtiloActiveFilterChipsBarProps)
           rowGap: 6,
         }}
       >
-        <Each of={props.items()} key={(it) => it.dimKey}>
-          {(item) => (
+        {props.items().map((item) => (
+          <View
+            testID={`ptilo_active_filter_chip_${item.dimKey}`}
+            style={{
+              minHeight: props.inlineRow ? 32 : 30,
+              paddingLeft: 10,
+              paddingRight: 8,
+              paddingVertical: 4,
+              borderRadius: 999,
+              backgroundColor: props.scheme().tertiaryContainer,
+              flexDirection: "row",
+              alignItems: "center",
+              columnGap: 6,
+            }}
+          >
             <View
-              testID={`ptilo_active_filter_chip_${item().dimKey}`}
+              role="button"
+              testID={`ptilo_active_filter_open_${item.dimKey}`}
+              accessibilityLabel={item.label}
+              onPress={props.onOpenFilter}
               style={{
-                minHeight: props.inlineRow ? 32 : 30,
-                paddingLeft: 10,
-                paddingRight: 8,
-                paddingVertical: 4,
-                borderRadius: 999,
-                backgroundColor: props.scheme().tertiaryContainer,
                 flexDirection: "row",
                 alignItems: "center",
-                columnGap: 6,
+                columnGap: 5,
+                cursor: "pointer",
               }}
             >
-              <View
-                role="button"
-                testID={`ptilo_active_filter_open_${item().dimKey}`}
-                accessibilityLabel={item().label}
-                onPress={props.onOpenFilter}
+              <Canvas
+                style={{ width: 14, height: 14 }}
+                draw={(cx, sz) => {
+                  drawSearchGlyph(
+                    cx,
+                    "tune",
+                    sz.width * 0.5,
+                    sz.height * 0.5,
+                    14,
+                    props.scheme().onTertiaryContainer,
+                  );
+                }}
+              />
+              <Text
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  columnGap: 5,
-                  cursor: "pointer",
+                  fontFamily: "PingFang SC",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  fontWeight: "600",
+                  color: props.scheme().onTertiaryContainer,
                 }}
               >
-                <Canvas
-                  style={{ width: 14, height: 14 }}
-                  draw={(cx, sz) => {
-                    drawSearchGlyph(
-                      cx,
-                      "tune",
-                      sz.width * 0.5,
-                      sz.height * 0.5,
-                      14,
-                      props.scheme().onTertiaryContainer,
-                    );
-                  }}
-                />
-                <Text
-                  style={{
-                    fontFamily: "PingFang SC",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    fontWeight: "600",
-                    color: props.scheme().onTertiaryContainer,
-                  }}
-                >
-                  {item().label}
-                </Text>
-              </View>
-              <View
-                role="button"
-                testID={`ptilo_active_filter_clear_${item().dimKey}`}
-                accessibilityLabel={`清除筛选 ${item().label}`}
-                onPress={() => props.onClearDimension(item().dimKey)}
-                style={{ alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-              >
-                <Canvas
-                  style={{ width: 14, height: 14 }}
-                  draw={(cx, sz) => {
-                    drawSearchGlyph(
-                      cx,
-                      "close",
-                      sz.width * 0.5,
-                      sz.height * 0.5,
-                      14,
-                      props.scheme().onTertiaryContainer,
-                    );
-                  }}
-                />
-              </View>
+                {item.label}
+              </Text>
             </View>
-          )}
-        </Each>
+            <View
+              role="button"
+              testID={`ptilo_active_filter_clear_${item.dimKey}`}
+              accessibilityLabel={`清除筛选 ${item.label}`}
+              onPress={() => props.onClearDimension(item.dimKey)}
+              style={{ alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+            >
+              <Canvas
+                style={{ width: 14, height: 14 }}
+                draw={(cx, sz) => {
+                  drawSearchGlyph(
+                    cx,
+                    "close",
+                    sz.width * 0.5,
+                    sz.height * 0.5,
+                    14,
+                    props.scheme().onTertiaryContainer,
+                  );
+                }}
+              />
+            </View>
+          </View>
+        ))}
       </View>
-    </If>
+    ) : null
   );
 }
 
@@ -168,7 +166,7 @@ export function PtiloSearchBarWidgetCardAdapter(
         >
           {"搜索与筛选"}
         </Text>
-        <If when={!compact()}>
+        {!compact() ? (
           <Text
             style={{
               fontFamily: "PingFang SC",
@@ -179,7 +177,7 @@ export function PtiloSearchBarWidgetCardAdapter(
           >
             {"关键词、分类与筛选条件"}
           </Text>
-        </If>
+        ) : null}
       </View>
 
       <PtiloSearchBar {...props.searchBarProps} />
@@ -191,14 +189,14 @@ export function PtiloSearchBarWidgetCardAdapter(
         compact={compact()}
       />
 
-      <If when={showFilters()}>
+      {showFilters() ? (
         <PtiloActiveFilterChipsBar
           items={props.activeFilterChips}
           scheme={props.scheme}
           onOpenFilter={props.onOpenFilter}
           onClearDimension={props.onClearFilterDimension}
         />
-      </If>
+      ) : null}
     </View>
   );
 }

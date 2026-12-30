@@ -122,7 +122,7 @@ export function PtiloSearchFavoriteTagsCardAdapter(
           >
             {"收藏标签"}
           </Text>
-          <If when={props.tags().length > 0}>
+          {props.tags().length > 0 ? (
             <View
               testID="search_favorite_tags_badge"
               style={{
@@ -144,7 +144,7 @@ export function PtiloSearchFavoriteTagsCardAdapter(
                 {String(props.tags().length)}
               </Text>
             </View>
-          </If>
+          ) : null}
         </View>
 
         <PtiloSearchHeaderTogglePill
@@ -157,7 +157,7 @@ export function PtiloSearchFavoriteTagsCardAdapter(
         />
       </View>
 
-      <If when={props.tags().length === 0}>
+      {props.tags().length === 0 ? (
         <Text
           testID="search_favorite_tags_empty"
           style={{
@@ -169,9 +169,9 @@ export function PtiloSearchFavoriteTagsCardAdapter(
         >
           {"可从作品标签的菜单选择「收藏此标签」，加入快捷搜索。"}
         </Text>
-      </If>
+      ) : null}
 
-      <If when={props.tags().length > 0 && renderGrouped()}>
+      {props.tags().length > 0 && renderGrouped() ? (
         <PtiloSearchCategoryGroupedWrap
           testID="search_favorite_tags_grouped"
           groups={groups}
@@ -179,18 +179,16 @@ export function PtiloSearchFavoriteTagsCardAdapter(
           itemKey={(tag, idx) => `${tag}:${idx}`}
           itemBuilder={(tag) => renderTagPill(tag)}
         />
-      </If>
+      ) : null}
 
-      <If when={props.tags().length > 0 && !renderGrouped()}>
+      {props.tags().length > 0 && !renderGrouped() ? (
         <View
           testID="search_favorite_tags_flat"
           style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}
         >
-          <Each of={props.tags()} key={(tag) => tag}>
-            {(tag) => renderTagPill(tag())}
-          </Each>
+          {props.tags().map((tag) => renderTagPill(tag))}
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
