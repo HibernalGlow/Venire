@@ -1,0 +1,27 @@
+# V29-R185-HEL-PORT-NAV-A 回执
+
+- **任务**：Flutter→NSH 1:1 Navigation 侧栏与工作区切换同名真实现
+- **源真源**（已精读）：
+  - `flutter/packages/venire_design_system/lib/src/navigation/venire_sidebar.dart`
+  - `flutter/packages/venire_design_system/lib/src/navigation/venire_sidebar_workspace.dart`
+  - `flutter/packages/venire_design_system/lib/src/navigation/venire_mobile_workspace_switcher.dart`
+  - `flutter/packages/venire_design_system/lib/src/navigation/venire_workspace_switcher_stage.dart`
+  - `flutter/packages/venire_design_system/lib/src/navigation/venire_workspace_switcher_widget.dart`
+- **落盘文件**（全部 <= 580 行）：
+  - `nsh/packages/venire-ui/src/components/sidebar/navigation_workspace_models.tsx`（305 行）
+  - `nsh/packages/venire-ui/src/components/sidebar/navigation_workspace_widget.tsx`（256 行）
+  - `nsh/packages/venire-ui/src/components/sidebar/navigation_workspace_parity.tsx`（488 行，统一 re-export 全部公开符号）
+- **导出同名公开符号**：
+  - `VenireSidebarMaterialScope`、`VenireSidebarLabelMode`、`VenireSidebarTogglePlacement`、`VenireSidebarDestination`、`VenireSidebarAction`、`VenireSidebar`
+  - `VenireSidebarWorkspaceItem`、`VenireSidebarWorkspaceConfig`
+  - `VenireMobileWorkspaceDockButton`、`showVenireMobileWorkspaceSheet`
+  - `VenireWorkspaceSwitcherMode`、`VenireWorkspaceSwitcherResult`、`showVenireWorkspaceSwitcher`、`VenireWorkspaceSwitcherStage`
+  - `VenireWorkspaceWidgetDensity`、`VenireWorkspaceSwitcherWidget`
+- **约束遵守**：
+  - 复用 `nsh-m3@0.3.3`（`Button`、`Divider`、`Icon`）及 `nsh-m3/icons/rounded` 已验证图标（`ADD`、`CHECK`、`CHEVRON_RIGHT`、`CLOSE`、`DOWNLOAD`、`LAYERS`、`OPEN_IN_NEW`、`SEARCH`、`SETTINGS`、`STAR`）+ `VenireGlyph("unfold")` + `resolveSidebarPalette`
+  - 无 `numberOfLines`/`accessibilityRole`/`errorContainer`/`outline`；无箭头函数 `style`/`accessibilityLabel`/`accessibilityState`；全部 13 个 `role="button"` 均含中文 `accessibilityLabel`；使用 `signal()`
+  - 未改动 `vendor/`、`theme.json`、`venire-ui/src/index.ts`、`ledger/`、`done_queue.jsonl`
+- **验证命令与退出码**：
+  - `/Users/glow/.local/zeron-cli/zeron status` → `exit_code=0`（Engine running pid 695）
+  - `wc -l` + 禁词/箭头函数/`role="button"`/`createSignal`/`git status` 静态检查 → `exit_code=0`（全部 CLEAN）
+  - 注：`/Users/glow/.nsh/nshms/nsh-m3/0.3.3/src/icon/tsx/rounded.ts` 不在关联目录内（`Operation not permitted`），图标名已改用 `venire-ui` 仓内既有已验证导入清单。
