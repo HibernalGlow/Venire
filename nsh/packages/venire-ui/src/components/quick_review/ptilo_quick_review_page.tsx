@@ -367,14 +367,26 @@ export function Tree__PtiloQuickReviewPageState_build(
                           accessibilityLabel={`${art.bookmarked ? "取消收藏" : "收藏"} ${art.title}`}
                           onPress={() => props.onToggleBookmark?.(art)}
                         />
-                        <Button
-                          testID={`qr-card-keep-${art.id}`}
-                          variant={art.kept ? "filled" : "text"}
-                          size="extraSmall"
-                          label={art.kept ? "已保留" : "保留"}
-                          accessibilityLabel={`${art.kept ? "取消本地保留" : "本地保留"} ${art.title}`}
-                          onPress={() => props.onToggleKeep?.(art)}
-                        />
+                        <View
+                          style={{
+                            borderRadius: 999,
+                            borderCurve: "continuous",
+                            borderWidth: art.kept ? 0 : 1,
+                            borderColor: scheme().outlineVariant,
+                            backgroundColor: art.kept
+                              ? "transparent"
+                              : scheme().surfaceContainerHigh,
+                          }}
+                        >
+                          <Button
+                            testID={`qr-card-keep-${art.id}`}
+                            variant={art.kept ? "filled" : "outlined"}
+                            size="extraSmall"
+                            label={art.kept ? "已保留" : "保留"}
+                            accessibilityLabel={`${art.kept ? "取消本地保留" : "本地保留"} ${art.title}`}
+                            onPress={() => props.onToggleKeep?.(art)}
+                          />
+                        </View>
                       </View>
                     </View>
                   </Card>
