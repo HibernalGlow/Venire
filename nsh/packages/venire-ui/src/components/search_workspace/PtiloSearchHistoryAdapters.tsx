@@ -289,12 +289,12 @@ export function PtiloSearchHistoryPill(props: PtiloSearchHistoryPillProps) {
         hoverStyle={{ opacity: 1 - VENIRE_DESKTOP_FEEL.hoverAlpha }}
         activeStyle={{ opacity: 1 - VENIRE_DESKTOP_FEEL.pressAlpha }}
       >
-        <If when={props.pinned()}>
+        {props.pinned() ? (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <HistoryPillIcon kind={() => "bookmark_filled"} size={13} color={fg} />
             <View style={{ width: 5 }} />
           </View>
-        </If>
+        ) : null}
         <Text
           style={{
             fontFamily: "PingFang SC",
@@ -306,7 +306,7 @@ export function PtiloSearchHistoryPill(props: PtiloSearchHistoryPillProps) {
         >
           {label}
         </Text>
-        <If when={Boolean(props.timeLabel && props.timeLabel.length > 0)}>
+        {props.timeLabel && props.timeLabel.length > 0 ? (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <View style={{ width: 5 }} />
             <Text
@@ -320,7 +320,7 @@ export function PtiloSearchHistoryPill(props: PtiloSearchHistoryPillProps) {
               {props.timeLabel ?? ""}
             </Text>
           </View>
-        </If>
+        ) : null}
       </View>
 
       <View style={{ width: 5 }} />
@@ -344,7 +344,7 @@ export function PtiloSearchHistoryPill(props: PtiloSearchHistoryPillProps) {
         />
       </View>
 
-      <If when={!props.pinned()}>
+      {!props.pinned() ? (
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <View style={{ width: 4 }} />
           <View
@@ -366,7 +366,7 @@ export function PtiloSearchHistoryPill(props: PtiloSearchHistoryPillProps) {
             />
           </View>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -532,7 +532,7 @@ export function PtiloSearchHistoryCardAdapter(
             >
               {"搜索历史与置顶"}
             </Text>
-            <If when={!isCompact()}>
+            {!isCompact() ? (
               <Text
                 style={{
                   fontFamily: "PingFang SC",
@@ -543,10 +543,10 @@ export function PtiloSearchHistoryCardAdapter(
               >
                 {`置顶 ${pinned().length} 条 · 历史 ${recent().length} 条`}
               </Text>
-            </If>
+            ) : null}
           </View>
         </View>
-        <If when={pinned().length > 0}>
+        {pinned().length > 0 ? (
           <View
             testID="search_history_pinned_badge"
             style={{
@@ -568,7 +568,7 @@ export function PtiloSearchHistoryCardAdapter(
               {`${pinned().length} 置顶`}
             </Text>
           </View>
-        </If>
+        ) : null}
       </View>
 
       {/* Grouping & dock controls row (reuses generated PtiloSearchHeaderTogglePill & PtiloSearchMiniDockPill) */}
@@ -600,7 +600,7 @@ export function PtiloSearchHistoryCardAdapter(
           onTap={toggleTimeline}
           tooltip="按搜索时间分桶查看"
         />
-        <If when={needle().length > 0}>
+        {needle().length > 0 ? (
           <PtiloSearchMiniDockPill
             testID="search_history_pin_current_btn"
             label={() =>
@@ -610,7 +610,7 @@ export function PtiloSearchHistoryCardAdapter(
             fg={() => props.scheme().onPrimaryContainer}
             onTap={() => props.onTogglePinKeyword(props.searchQuery())}
           />
-        </If>
+        ) : null}
         <PtiloSearchMiniDockPill
           testID="search_history_visibility_btn"
           label={() => "显隐"}
@@ -618,13 +618,13 @@ export function PtiloSearchHistoryCardAdapter(
           fg={() => props.scheme().onSurfaceVariant}
           onTap={props.onOpenVisibilitySettings}
         />
-        <If when={recent().length > 0}>
+        {recent().length > 0 ? (
           <PtiloSearchMiniDockPill
             testID="search_history_clear_btn"
             label={() => (confirmClearOpen() ? "取消清空" : "清空")}
             bg={() =>
               confirmClearOpen()
-                ? props.scheme().errorContainer
+                ? detailHexAlpha(props.scheme().error, 0.16)
                 : props.scheme().surfaceContainerHigh
             }
             fg={() =>
@@ -634,10 +634,10 @@ export function PtiloSearchHistoryCardAdapter(
             }
             onTap={() => confirmClearOpen.update((v) => !v)}
           />
-        </If>
+        ) : null}
       </View>
 
-      <If when={confirmClearOpen() && recent().length > 0}>
+      {confirmClearOpen() && recent().length > 0 ? (
         <View
           testID="search_history_clear_confirm_bar"
           style={{
@@ -648,7 +648,7 @@ export function PtiloSearchHistoryCardAdapter(
             paddingHorizontal: 10,
             paddingVertical: 8,
             borderRadius: 12,
-            backgroundColor: props.scheme().errorContainer,
+            backgroundColor: detailHexAlpha(props.scheme().error, 0.16),
           }}
         >
           <Text
@@ -697,10 +697,10 @@ export function PtiloSearchHistoryCardAdapter(
             </View>
           </View>
         </View>
-      </If>
+      ) : null}
 
       {/* Body: Empty / Timeline / CategoryGrouped / Flat */}
-      <If when={entries().length === 0}>
+      {entries().length === 0 ? (
         <View testID="search_history_empty_state" style={{ paddingVertical: 6 }}>
           <Text
             style={{
@@ -713,9 +713,9 @@ export function PtiloSearchHistoryCardAdapter(
             {"暂无历史记录，搜索过的标签或关键词会自动按当前站点保存在这里。"}
           </Text>
         </View>
-      </If>
+      ) : null}
 
-      <If when={entries().length > 0 && timelineMode()}>
+      {entries().length > 0 && timelineMode() ? (
         <PtiloSearchTimelineView
           testID="search_history_timeline_body"
           buckets={timelineBuckets}
@@ -725,9 +725,9 @@ export function PtiloSearchHistoryCardAdapter(
           itemBuilder={(e, timeLabel) => renderPill(e, timeLabel)}
           now={props.now}
         />
-      </If>
+      ) : null}
 
-      <If when={entries().length > 0 && !timelineMode() && renderGrouped()}>
+      {entries().length > 0 && !timelineMode() && renderGrouped() ? (
         <PtiloSearchCategoryGroupedWrap
           testID="search_history_grouped_body"
           groups={groups}
@@ -735,9 +735,9 @@ export function PtiloSearchHistoryCardAdapter(
           itemKey={(e, idx) => `${e.pinned ? "p" : "r"}:${e.term}:${idx}`}
           itemBuilder={(e) => renderPill(e)}
         />
-      </If>
+      ) : null}
 
-      <If when={entries().length > 0 && !timelineMode() && !renderGrouped()}>
+      {entries().length > 0 && !timelineMode() && !renderGrouped() ? (
         <View
           testID="search_history_flat_body"
           style={{
@@ -747,14 +747,9 @@ export function PtiloSearchHistoryCardAdapter(
             rowGap: 8,
           }}
         >
-          <Each
-            of={entries()}
-            key={(e) => `${e.pinned ? "p" : "r"}:${e.term}`}
-          >
-            {(entry) => renderPill(entry())}
-          </Each>
+          {entries().map((entry) => renderPill(entry))}
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

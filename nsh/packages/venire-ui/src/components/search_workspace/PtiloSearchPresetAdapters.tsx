@@ -116,12 +116,12 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
         }}
         hoverStyle={{ opacity: 1 - VENIRE_DESKTOP_FEEL.hoverAlpha }}
       >
-        <If when={props.isActive()}>
+        {props.isActive() ? (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <BoardGlyph kind="check" size={14} color={fg} />
             <View style={{ width: 4 }} />
           </View>
-        </If>
+        ) : null}
         <Text
           style={{
             maxWidth: 188,
@@ -135,7 +135,7 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
         >
           {labelText()}
         </Text>
-        <If when={Boolean(badge())}>
+        {badge() ? (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <View style={{ width: 5 }} />
             <Text
@@ -149,8 +149,8 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
               {badge() ?? ""}
             </Text>
           </View>
-        </If>
-        <If when={Boolean(props.timeLabel)}>
+        ) : null}
+        {props.timeLabel ? (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <View style={{ width: 5 }} />
             <Text
@@ -164,8 +164,8 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
               {props.timeLabel ?? ""}
             </Text>
           </View>
-        </If>
-        <If when={props.preset().collectedCount != null}>
+        ) : null}
+        {props.preset().collectedCount != null ? (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <View style={{ width: 5 }} />
             <Text
@@ -179,8 +179,8 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
               {`${props.preset().collectedCount ?? 0}篇`}
             </Text>
           </View>
-        </If>
-        <If when={hasUpdate()}>
+        ) : null}
+        {hasUpdate() ? (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <View style={{ width: 5 }} />
             <View
@@ -205,7 +205,7 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
               </Text>
             </View>
           </View>
-        </If>
+        ) : null}
       </View>
 
       <View
@@ -219,7 +219,7 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
         <BoardGlyph kind="more" size={15} color={() => detailHexAlpha(fg(), 0.72)} />
       </View>
 
-      <If when={menuOpen()}>
+      {menuOpen() ? (
         <Overlay
           anchor={moreRef()}
           placement="bottom"
@@ -253,7 +253,7 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
                 {"编辑预设"}
               </Text>
             </View>
-            <If when={props.canOverwrite()}>
+            {props.canOverwrite() ? (
               <View
                 role="button"
                 testID={`search_preset_overwrite_${props.presetId}`}
@@ -268,7 +268,7 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
                   {"用当前搜索条件更新"}
                 </Text>
               </View>
-            </If>
+            ) : null}
             <View
               role="button"
               testID={`search_preset_inspect_${props.presetId}`}
@@ -318,7 +318,7 @@ export function PtiloSearchPresetChip(props: PtiloSearchPresetChipProps) {
             </View>
           </View>
         </Overlay>
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -482,7 +482,7 @@ export function PtiloSearchPresetCardAdapter(
             >
               {"搜索预设"}
             </Text>
-            <If when={!isCompact() && visiblePresets().length > 0}>
+            {!isCompact() && visiblePresets().length > 0 ? (
               <Text
                 style={{
                   fontFamily: "PingFang SC",
@@ -493,10 +493,10 @@ export function PtiloSearchPresetCardAdapter(
               >
                 {`共 ${visiblePresets().length} 个预设 · ${updatesCount()} 个更新`}
               </Text>
-            </If>
+            ) : null}
           </View>
         </View>
-        <If when={updatesCount() > 0 || visiblePresets().length > 0}>
+        {updatesCount() > 0 || visiblePresets().length > 0 ? (
           <View
             testID="search_preset_badge"
             style={{
@@ -520,7 +520,7 @@ export function PtiloSearchPresetCardAdapter(
                 : `${visiblePresets().length} 个`}
             </Text>
           </View>
-        </If>
+        ) : null}
       </View>
 
       {/* Site scope picker + Category / Timeline toggles */}
@@ -567,7 +567,7 @@ export function PtiloSearchPresetCardAdapter(
           />
         </View>
 
-        <If when={siteMenuOpen()}>
+        {siteMenuOpen() ? (
           <Overlay
             anchor={siteTriggerRef()}
             placement="bottom"
@@ -587,33 +587,31 @@ export function PtiloSearchPresetCardAdapter(
                 borderColor: detailHexAlpha(props.scheme().outlineVariant, 0.5),
               }}
             >
-              <Each of={availableSites()} key={(s) => s}>
-                {(siteId) => (
-                  <View
-                    role="button"
-                    testID={`search_preset_site_opt_${siteId()}`}
-                    onPress={() => {
-                      siteMenuOpen.set(false);
-                      selectedSite.set(siteId());
+              {availableSites().map((siteId) => (
+                <View
+                  role="button"
+                  testID={`search_preset_site_opt_${siteId}`}
+                  onPress={() => {
+                    siteMenuOpen.set(false);
+                    selectedSite.set(siteId);
+                  }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, cursor: "pointer" }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: "PingFang SC",
+                      fontSize: 13,
+                      fontWeight: selectedSite() === siteId ? "700" : "500",
+                      color: props.scheme().onSurface,
                     }}
-                    style={{ paddingHorizontal: 12, paddingVertical: 8, cursor: "pointer" }}
                   >
-                    <Text
-                      style={{
-                        fontFamily: "PingFang SC",
-                        fontSize: 13,
-                        fontWeight: selectedSite() === siteId() ? "700" : "500",
-                        color: props.scheme().onSurface,
-                      }}
-                    >
-                      {labelOfSite(siteId())}
-                    </Text>
-                  </View>
-                )}
-              </Each>
+                    {labelOfSite(siteId)}
+                  </Text>
+                </View>
+              ))}
             </View>
           </Overlay>
-        </If>
+        ) : null}
 
         <PtiloSearchHeaderTogglePill
           testID="search_preset_category_toggle"
@@ -640,7 +638,7 @@ export function PtiloSearchPresetCardAdapter(
         />
       </View>
 
-      <If when={visiblePresets().length === 0}>
+      {visiblePresets().length === 0 ? (
         <View testID="search_preset_empty_state" style={{ paddingVertical: 8 }}>
           <Text
             style={{
@@ -655,9 +653,9 @@ export function PtiloSearchPresetCardAdapter(
               : "暂无搜索预设。在上方输入关键词后点击「存为预设」即可保存条件并追踪更新。"}
           </Text>
         </View>
-      </If>
+      ) : null}
 
-      <If when={visiblePresets().length > 0 && timelineMode()}>
+      {visiblePresets().length > 0 && timelineMode() ? (
         <PtiloSearchTimelineView
           testID="search_preset_timeline_body"
           buckets={timelineBuckets}
@@ -667,9 +665,9 @@ export function PtiloSearchPresetCardAdapter(
           itemBuilder={(p, timeLabel) => renderPreset(p, timeLabel)}
           now={props.now}
         />
-      </If>
+      ) : null}
 
-      <If when={visiblePresets().length > 0 && !timelineMode() && renderGrouped()}>
+      {visiblePresets().length > 0 && !timelineMode() && renderGrouped() ? (
         <PtiloSearchCategoryGroupedWrap
           testID="search_preset_grouped_body"
           groups={groups}
@@ -677,18 +675,16 @@ export function PtiloSearchPresetCardAdapter(
           itemKey={(p) => p.id}
           itemBuilder={(p) => renderPreset(p)}
         />
-      </If>
+      ) : null}
 
-      <If when={visiblePresets().length > 0 && !timelineMode() && !renderGrouped()}>
+      {visiblePresets().length > 0 && !timelineMode() && !renderGrouped() ? (
         <View
           testID="search_preset_flat_body"
           style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}
         >
-          <Each of={visiblePresets()} key={(p) => p.id}>
-            {(p) => renderPreset(p())}
-          </Each>
+          {visiblePresets().map((p) => renderPreset(p))}
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

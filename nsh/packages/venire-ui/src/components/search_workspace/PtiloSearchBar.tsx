@@ -236,7 +236,7 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
             />
           </View>
 
-          <If when={hasQuery()}>
+          {hasQuery() ? (
             <View
               role="button"
               testID="ptilo_search_clear_btn"
@@ -262,9 +262,9 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
                 }}
               />
             </View>
-          </If>
+          ) : null}
 
-          <If when={showBooru() && Boolean(props.onToggleBooruChipMode)}>
+          {showBooru() && Boolean(props.onToggleBooruChipMode) ? (
             <View
               role="button"
               testID="ptilo_booru_input_mode_toggle"
@@ -292,7 +292,7 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
                 {isChipMode() ? "胶囊" : "语法"}
               </Text>
             </View>
-          </If>
+          ) : null}
 
           <View
             role="button"
@@ -320,7 +320,7 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
         </View>
       </VenireEnergyHaloDecorator>
 
-      <If when={showDropdown()}>
+      {showDropdown() ? (
         <Overlay
           anchor={barFaceRef()}
           placement="bottom"
@@ -351,7 +351,7 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
                 : "rgba(0,0,0,0.08)",
             }}
           >
-          <If when={showDirectRow()}>
+          {showDirectRow() ? (
             <View
               role="button"
               testID="ptilo_search_direct_query_row"
@@ -394,9 +394,9 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
                 {"直达"}
               </Text>
             </View>
-          </If>
+          ) : null}
 
-          <If when={showDirectRow() && suggestions().length > 0}>
+          {showDirectRow() && suggestions().length > 0 ? (
             <View
               style={{
                 height: 1,
@@ -405,139 +405,124 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
                   : "rgba(0,0,0,0.08)",
               }}
             />
-          </If>
+          ) : null}
 
-          <Each
-            of={suggestions().map((tag, idx) => ({ tag, idx }))}
-            key={(entry) => `${entry.idx}:${entry.tag.name}`}
-          >
-            {(entry) => (
-              <View>
-                <If when={entry().idx > 0}>
-                  <View
-                    style={{
-                      height: 1,
-                      marginLeft: 40,
-                      backgroundColor: props.isDark()
-                        ? "rgba(255,255,255,0.06)"
-                        : "rgba(0,0,0,0.06)",
+          {suggestions().map((tag, idx) => (
+            <View>
+              {idx > 0 ? (
+                <View
+                  style={{
+                    height: 1,
+                    marginLeft: 40,
+                    backgroundColor: props.isDark()
+                      ? "rgba(255,255,255,0.06)"
+                      : "rgba(0,0,0,0.06)",
+                  }}
+                />
+              ) : null}
+              <View
+                class="flex-row items-center"
+                style={{
+                  paddingLeft: 14,
+                  paddingRight: 6,
+                  paddingTop: 7,
+                  paddingBottom: 7,
+                  gap: 10,
+                }}
+              >
+                <View
+                  role="button"
+                  testID={`ptilo_autocomplete_item_${tag.name}`}
+                  onPress={() => {
+                    dropdownOpen.set(false);
+                    props.onSelectAutocomplete?.(tag.name);
+                  }}
+                  class="flex-1 flex-row items-center"
+                  style={{ gap: 10, cursor: "pointer" }}
+                >
+                  <Canvas
+                    style={{ width: 16, height: 16 }}
+                    draw={(cx, sz) => {
+                      drawSearchGlyph(
+                        cx,
+                        "tag",
+                        sz.width * 0.5,
+                        sz.height * 0.5,
+                        16,
+                        palette().primary,
+                      );
                     }}
                   />
-                </If>
-                <View
-                  class="flex-row items-center"
-                  style={{
-                    paddingLeft: 14,
-                    paddingRight: 6,
-                    paddingTop: 7,
-                    paddingBottom: 7,
-                    gap: 10,
-                  }}
-                >
-                  <View
-                    role="button"
-                    testID={`ptilo_autocomplete_item_${entry().tag.name}`}
-                    onPress={() => {
-                      dropdownOpen.set(false);
-                      props.onSelectAutocomplete?.(entry().tag.name);
-                    }}
-                    class="flex-1 flex-row items-center"
-                    style={{ gap: 10, cursor: "pointer" }}
-                  >
-                    <Canvas
-                      style={{ width: 16, height: 16 }}
-                      draw={(cx, sz) => {
-                        drawSearchGlyph(
-                          cx,
-                          "tag",
-                          sz.width * 0.5,
-                          sz.height * 0.5,
-                          16,
-                          palette().primary,
-                        );
-                      }}
-                    />
-                    <View class="flex-1">
+                  <View class="flex-1">
+                    <Text
+                      class="text-[14px]"
+                      style={{ color: palette().onSurface }}
+                    >
+                      {tag.name}
+                    </Text>
+                    {tag.translatedName && tag.translatedName !== tag.name ? (
                       <Text
-                        class="text-[14px]"
-                        style={{ color: palette().onSurface }}
+                        class="text-[12px]"
+                        style={{ color: palette().onSurfaceVariant }}
                       >
-                        {entry().tag.name}
+                        {`译：${tag.translatedName ?? ""}`}
                       </Text>
-                      <If
-                        when={Boolean(
-                          entry().tag.translatedName &&
-                            entry().tag.translatedName !== entry().tag.name,
-                        )}
-                      >
-                        <Text
-                          class="text-[12px]"
-                          style={{ color: palette().onSurfaceVariant }}
-                        >
-                          {`译：${entry().tag.translatedName ?? ""}`}
-                        </Text>
-                      </If>
-                    </View>
-                  </View>
-                  <View
-                    role="button"
-                    testID={`ptilo_autocomplete_append_${entry().tag.name}`}
-                    accessibilityLabel={`追加标签 ${entry().tag.name}`}
-                    onPress={() => props.onAppendAutocomplete?.(entry().tag.name)}
-                    class="items-center justify-center rounded-full"
-                    style={{ width: 32, height: 32, cursor: "pointer" }}
-                  >
-                    <Canvas
-                      style={{ width: 17, height: 17 }}
-                      draw={(cx, sz) => {
-                        drawSearchGlyph(
-                          cx,
-                          "add",
-                          sz.width * 0.5,
-                          sz.height * 0.5,
-                          17,
-                          palette().onSurfaceVariant,
-                        );
-                      }}
-                    />
+                    ) : null}
                   </View>
                 </View>
+                <View
+                  role="button"
+                  testID={`ptilo_autocomplete_append_${tag.name}`}
+                  accessibilityLabel={`追加标签 ${tag.name}`}
+                  onPress={() => props.onAppendAutocomplete?.(tag.name)}
+                  class="items-center justify-center rounded-full"
+                  style={{ width: 32, height: 32, cursor: "pointer" }}
+                >
+                  <Canvas
+                    style={{ width: 17, height: 17 }}
+                    draw={(cx, sz) => {
+                      drawSearchGlyph(
+                        cx,
+                        "add",
+                        sz.width * 0.5,
+                        sz.height * 0.5,
+                        17,
+                        palette().onSurfaceVariant,
+                      );
+                    }}
+                  />
+                </View>
               </View>
-            )}
-          </Each>
+            </View>
+          ))}
         </View>
         </Overlay>
-      </If>
+      ) : null}
 
       {/* Smart route direct suggestion capsules (Dart L890-909) */}
-      <If when={smartList().length > 0}>
+      {smartList().length > 0 ? (
         <View testID="ptilo_search_smart_suggestions_row" style={{ paddingTop: 8 }}>
           <Scroll horizontal={true} style={{ flexGrow: 0 }}>
             <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-              <Each
-                of={smartList()}
-                key={(item) => `${item.kind}:${item.value}`}
-              >
-                {(item) => (
-                  <PtiloSmartSuggestionCapsule
-                    suggestion={item()}
-                    palette={palette}
-                    onTap={(picked) => props.onSelectSmartSuggestion?.(picked)}
-                  />
-                )}
-              </Each>
+              {smartList().map((item) => (
+                <PtiloSmartSuggestionCapsule
+                  suggestion={item}
+                  palette={palette}
+                  onTap={(picked) => props.onSelectSmartSuggestion?.(picked)}
+                />
+              ))}
             </View>
           </Scroll>
         </View>
-      </If>
+      ) : null}
 
-      <If when={shouldShowChipTray()}>
+      {shouldShowChipTray() ? (
         <View
           testID="ptilo_search_chip_tray"
           class="flex-row items-center flex-wrap pt-[8px]"
           style={{ gap: 6 }}
         >
-          <If when={Boolean(props.onSavePreset)}>
+          {props.onSavePreset ? (
             <View
               role="button"
               testID="ptilo_search_save_preset_chip"
@@ -572,48 +557,46 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
                 {"存为预设"}
               </Text>
             </View>
-          </If>
+          ) : null}
 
-          <Each of={visibleChips()} key={(chip) => chip}>
-            {(chip) => (
-              <View
-                role="button"
-                testID={`ptilo_search_chip_${chip()}`}
-                onPress={() => props.onRemoveChip?.(chip())}
-                class="flex-row items-center rounded-full"
-                style={{
-                  height: 30,
-                  paddingLeft: 12,
-                  paddingRight: 8,
-                  gap: 4,
-                  cursor: "pointer",
-                  backgroundColor: palette().secondaryContainer,
-                }}
+          {visibleChips().map((chip) => (
+            <View
+              role="button"
+              testID={`ptilo_search_chip_${chip}`}
+              onPress={() => props.onRemoveChip?.(chip)}
+              class="flex-row items-center rounded-full"
+              style={{
+                height: 30,
+                paddingLeft: 12,
+                paddingRight: 8,
+                gap: 4,
+                cursor: "pointer",
+                backgroundColor: palette().secondaryContainer,
+              }}
+            >
+              <Text
+                class="text-[12px] font-medium"
+                style={{ color: palette().onSecondaryContainer }}
               >
-                <Text
-                  class="text-[12px] font-medium"
-                  style={{ color: palette().onSecondaryContainer }}
-                >
-                  {chip()}
-                </Text>
-                <Canvas
-                  style={{ width: 14, height: 14 }}
-                  draw={(cx, sz) => {
-                    drawSearchGlyph(
-                      cx,
-                      "close",
-                      sz.width * 0.5,
-                      sz.height * 0.5,
-                      14,
-                      palette().onSecondaryContainer,
-                    );
-                  }}
-                />
-              </View>
-            )}
-          </Each>
+                {chip}
+              </Text>
+              <Canvas
+                style={{ width: 14, height: 14 }}
+                draw={(cx, sz) => {
+                  drawSearchGlyph(
+                    cx,
+                    "close",
+                    sz.width * 0.5,
+                    sz.height * 0.5,
+                    14,
+                    palette().onSecondaryContainer,
+                  );
+                }}
+              />
+            </View>
+          ))}
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

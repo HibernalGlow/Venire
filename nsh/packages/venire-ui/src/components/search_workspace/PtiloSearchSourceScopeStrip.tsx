@@ -228,7 +228,7 @@ export function PtiloSearchSourceScopeStrip(
         </View>
 
         {/* Conditional MD5 Dedupe Pill (Dart L166: only when hasExternal && all_prisma) */}
-        <If when={hasExternal() && props.activeSourceId() === "all_prisma"}>
+        {hasExternal() && props.activeSourceId() === "all_prisma" ? (
           <View
             role="button"
             testID="ptilo_search_md5_dedupe_chip"
@@ -272,10 +272,10 @@ export function PtiloSearchSourceScopeStrip(
               {"MD5 去重"}
             </Text>
           </View>
-        </If>
+        ) : null}
 
         {/* Media Lens Filter Pills (Dart L176: gated by showMediaFilter) */}
-        <If when={showMediaFilter()}>
+        {showMediaFilter() ? (
           <View
             testID="ptilo_search_media_filter_row"
             class="flex-row items-center ml-[12px]"
@@ -317,12 +317,12 @@ export function PtiloSearchSourceScopeStrip(
               );
             })}
           </View>
-        </If>
+        ) : null}
       </View>
       </Scroll>
 
       {/* Source dropdown menu (Dart L96-143) */}
-      <If when={sourceMenuOpen()}>
+      {sourceMenuOpen() ? (
         <Overlay
           anchor={sourceTriggerRef()}
           placement="bottom"
@@ -394,7 +394,7 @@ export function PtiloSearchSourceScopeStrip(
             </Text>
           </View>
 
-          <If when={hasExternal()}>
+          {hasExternal() ? (
             <View>
               <View
                 role="button"
@@ -451,7 +451,7 @@ export function PtiloSearchSourceScopeStrip(
                 </Text>
               </View>
 
-              <If when={externalList().length > 0}>
+              {externalList().length > 0 ? (
                 <View
                   style={{
                     height: 1,
@@ -459,72 +459,70 @@ export function PtiloSearchSourceScopeStrip(
                     backgroundColor: palette().barBorder,
                   }}
                 />
-              </If>
+              ) : null}
 
-              <Each of={externalList()} key={(src) => src.id}>
-                {(src) => {
-                  const sel = () => props.activeSourceId() === src().id;
-                  return (
-                    <View
-                      role="button"
-                      testID={`ptilo_src_${src().id}`}
-                      accessibilityState={{ selected: sel() }}
-                      onPress={() => {
-                        sourceMenuOpen.set(false);
-                        props.onSelectSource(src().id);
+              {externalList().map((src) => {
+                const sel = () => props.activeSourceId() === src.id;
+                return (
+                  <View
+                    role="button"
+                    testID={`ptilo_src_${src.id}`}
+                    accessibilityState={{ selected: sel() }}
+                    onPress={() => {
+                      sourceMenuOpen.set(false);
+                      props.onSelectSource(src.id);
+                    }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      columnGap: 8,
+                      cursor: "pointer",
+                      backgroundColor: sel()
+                        ? palette().secondaryContainer
+                        : "transparent",
+                    }}
+                  >
+                    <Canvas
+                      style={{ width: 15, height: 15 }}
+                      draw={(cx, sz) => {
+                        drawSearchGlyph(
+                          cx,
+                          "globe",
+                          sz.width * 0.5,
+                          sz.height * 0.5,
+                          15,
+                          sel()
+                            ? palette().onSecondaryContainer
+                            : palette().onSurfaceVariant,
+                        );
                       }}
+                    />
+                    <Text
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        columnGap: 8,
-                        cursor: "pointer",
-                        backgroundColor: sel()
-                          ? palette().secondaryContainer
-                          : "transparent",
+                        flex: 1,
+                        fontFamily: "PingFang SC",
+                        fontSize: 13,
+                        fontWeight: sel() ? "700" : "500",
+                        color: sel()
+                          ? palette().onSecondaryContainer
+                          : palette().onSurface,
                       }}
                     >
-                      <Canvas
-                        style={{ width: 15, height: 15 }}
-                        draw={(cx, sz) => {
-                          drawSearchGlyph(
-                            cx,
-                            "globe",
-                            sz.width * 0.5,
-                            sz.height * 0.5,
-                            15,
-                            sel()
-                              ? palette().onSecondaryContainer
-                              : palette().onSurfaceVariant,
-                          );
-                        }}
-                      />
-                      <Text
-                        style={{
-                          flex: 1,
-                          fontFamily: "PingFang SC",
-                          fontSize: 13,
-                          fontWeight: sel() ? "700" : "500",
-                          color: sel()
-                            ? palette().onSecondaryContainer
-                            : palette().onSurface,
-                        }}
-                      >
-                        {src().label}
-                      </Text>
-                    </View>
-                  );
-                }}
-              </Each>
+                      {src.label}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
-          </If>
+          ) : null}
         </View>
         </Overlay>
-      </If>
+      ) : null}
 
       {/* Scope tools sheet popover (Dart L69-81: 4 reviewCallbacks wired) */}
-      <If when={toolsSheetOpen() && hasToolCallbacks()}>
+      {toolsSheetOpen() && hasToolCallbacks() ? (
         <Overlay
           anchor={toolsTriggerRef()}
           placement="bottom"
@@ -558,7 +556,7 @@ export function PtiloSearchSourceScopeStrip(
           >
             {"图源与搜索工具"}
           </Text>
-          <If when={Boolean(props.onOpenLocalPools)}>
+          {props.onOpenLocalPools ? (
             <View
               role="button"
               testID="ptilo_scope_tool_local_pools"
@@ -572,8 +570,8 @@ export function PtiloSearchSourceScopeStrip(
                 {"本地采集池"}
               </Text>
             </View>
-          </If>
-          <If when={Boolean(props.onOpenVisibilitySettings)}>
+          ) : null}
+          {props.onOpenVisibilitySettings ? (
             <View
               role="button"
               testID="ptilo_scope_tool_visibility"
@@ -587,8 +585,8 @@ export function PtiloSearchSourceScopeStrip(
                 {"图源显隐设置"}
               </Text>
             </View>
-          </If>
-          <If when={Boolean(props.onOpenTagWorkspace)}>
+          ) : null}
+          {props.onOpenTagWorkspace ? (
             <View
               role="button"
               testID="ptilo_scope_tool_tag_workspace"
@@ -602,8 +600,8 @@ export function PtiloSearchSourceScopeStrip(
                 {"标签工作台"}
               </Text>
             </View>
-          </If>
-          <If when={Boolean(props.onOpenSubscriptions)}>
+          ) : null}
+          {props.onOpenSubscriptions ? (
             <View
               role="button"
               testID="ptilo_scope_tool_subscriptions"
@@ -617,10 +615,10 @@ export function PtiloSearchSourceScopeStrip(
                 {"关注与订阅"}
               </Text>
             </View>
-          </If>
+          ) : null}
         </View>
         </Overlay>
-      </If>
+      ) : null}
     </View>
   );
 }
