@@ -415,8 +415,9 @@ mod macos_view {
             if self.handle.is_null() {
                 return;
             }
-            let payload = json!({ "type": name, "args": args });
-            if let Ok(cjson) = CString::new(payload.to_string()) {
+            let mut payload = args.as_object().cloned().unwrap_or_default();
+            payload.insert("type".to_owned(), JsonValue::String(name.to_owned()));
+            if let Ok(cjson) = CString::new(JsonValue::Object(payload).to_string()) {
                 unsafe { (lib.command)(self.handle, cjson.as_ptr()) };
             }
         }
