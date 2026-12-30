@@ -108,3 +108,14 @@ references:
   - `PtiloTrendingTagCard.tsx`：`178` 行（`braces=52/52, parens=58/58`）；修正 L7 JSDoc 注释 `6px gap` → `5px gap`；保留四族 EnergyUI 渐变兜底色。
 - **`FeedCardsShowcase.test.tsx` 扩展**：新增暗/亮/Energy 三主题动态语义色断言与多页角标（`1/3P`、`2/3P`、`4P`、`8P`）/空预览兜底回归断言（连同 R22 移动 2 列 / 桌面 5 列 / 宽高比钳制 / `minHeight=144`）。
 - **验证**：Zeron CLI（`glow-air`）`cd nsh/workbench && nsh check --offline` → **`exit 0`**（`26329 ms`，`✓ Built 4 Rust crates (8.3s)`，`✓ No type errors in .`）。
+
+### 2026-12-31 `[V29-R234-HEL-NSH38]` 卡片细节 1:1 间距校准与 R234 隔离四联图对比（保持 **`PARTIAL`**）
+- 见 handoff `nsh/migration/handoffs/20261231-0812_group-feed-masonry-parity-to-coordinator_r234-hel-nsh38.md`。
+- **源码修复（零越界，未改 `nsh/theme.json`、`venire-ui/src/index.ts`、`App.tsx`）**：
+  - `PtiloArtworkBadgeRow.tsx`：`_CornerBadge` `paddingHorizontal: 6→7`, `paddingVertical: 2→2.5`（对齐 `ptilo_feed_cards.dart:618`）；`R-18` 徽章因 `VenireResolvedColors` 未导出 `errorContainer`/`onErrorContainer`（TS2339）暂保留 `colors().error`/`onError` 并已提 `shared-file-request`。
+  - `PtiloOverlayArtworkCard.tsx`：浮层 `bottom: isTight ? 6 : 10` → `isTight ? 5 : 8`；`classic`/`below` 内边距对齐 `EdgeInsets.fromLTRB(10, 8, 8, 9)`；标题→标签行 `marginTop` `4→5`；标签→画师行 `marginTop` `4→3`。
+- **独立目录与四联图**（`nsh/migration/screenshots/r234_hel_nsh38_feed_masonry/compare/`，`uv run --offline --no-project --with pillow python compare_parity.py` 全部 `exit 0`）：
+  - `r234_nsh38_cards_desktop_dark_4panel.png`：`MAE=96.62`, `Match(<=12)=2.9%`（现有 `group_d_cards_real` 图对比）
+  - `r234_nsh38_recommend_mobile_dark_4panel.png`：`MAE=82.43`, `Match(<=12)=19.2%`（`585×1209`）
+  - `r234_nsh38_recommend_desktop_dark_4panel.png`：`MAE=82.86`, `Match(<=12)=15.1%`（`1920×1209`）
+- **阻塞**：本会话无 `ZERON_RUN_FILE`/`ZERON_MCP_URL` 且沙盒拦截 `com.apple.hiservices-xpcservice` 与 `paseo` CLI，无法重跑修改后的 `nsh-macos-host` 截图，严格保持 **`PARTIAL`**。
