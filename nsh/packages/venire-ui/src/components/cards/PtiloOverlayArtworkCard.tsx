@@ -85,6 +85,7 @@ export interface PtiloOverlayArtworkCardProps {
   readonly showBookmarkCount?: boolean;
   readonly showBadges?: boolean;
   readonly showPageBadge?: boolean;
+  readonly authorAnchor?: { ref: (view: ViewRef | null) => void; measure: () => void };
   readonly metadataAnchor?: { ref: (view: ViewRef | null) => void; measure: () => void };
   /** Tag display policy (`cards.cardTagDisplayMode`, e.g. `FAVORITES_ONLY` / `ALL`). */
   readonly tagDisplayMode?: string;
@@ -111,6 +112,8 @@ export interface PtiloOverlayArtworkCardProps {
   readonly reducedMotion?: () => boolean;
   /** Optional controlled bookmark heart scale for motion filmstrips. */
   readonly heartScaleOverride?: () => number;
+  readonly borderWidth?: number;
+  readonly elevation?: number;
   readonly testID?: string;
 }
 
@@ -328,7 +331,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         borderRadius: cardRadius,
         borderCurve: "continuous",
         backgroundColor: surfaceColor(),
-        borderWidth: 1,
+        borderWidth: props.borderWidth ?? 1,
         borderColor: borderColor(),
         overflow: "hidden",
         cursor: "pointer",
@@ -351,7 +354,8 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                     : `rgba(15, 23, 42, ${(0.16 * hoverP()).toFixed(3)})`,
                 },
               ]
-            : "none",
+            : props.elevation ? [{ x: 0, y: props.elevation, blur: props.elevation * 2,
+                color: props.isDark() ? "rgba(0,0,0,0.36)" : "rgba(15,23,42,0.16)" }] : "none",
         transitionProperty:
           hoverSpec().isInstant || !hoverSpec().enableSpatialTransform
             ? "opacity, border-color"
@@ -501,9 +505,9 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         }
       >
         {/* Left Metadata Column */}
-        <View ref={props.metadataAnchor?.ref} onLayout={props.metadataAnchor?.measure} style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           {/* Title */}
-          {props.showTitle !== false ? <Text
+          {props.showTitle !== false ? <Text ref={props.metadataAnchor?.ref} onLayout={props.metadataAnchor?.measure}
             style={{
               color: normalizedInfoStyle === "classic" ? colors().onSurface : "rgba(255, 255, 255, 1)",
               fontSize: 12.5,
@@ -595,7 +599,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             }}
           >
             {/* Artist Pill */}
-            {props.showAuthor !== false ? <View
+            {props.showAuthor !== false ? <View ref={props.authorAnchor?.ref} onLayout={props.authorAnchor?.measure}
               role="button"
               accessibilityLabel={art.artistName}
               onPress={() => props.onOpenArtist?.()}
