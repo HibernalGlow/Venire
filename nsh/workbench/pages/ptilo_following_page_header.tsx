@@ -5,6 +5,7 @@
 import { Text, View } from "nsh";
 import { Avatar, Badge, IconButton } from "nsh-m3";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   DATA_STATUS_META,
   type FollowingPalette,
@@ -58,7 +59,9 @@ export function FollowingHeaderBar(props: {
     const displayLabel = () =>
       !isCompact() && selected() && count > 0 ? `${label} ${count}` : label;
     const a11yLabel = () =>
-      count > 0 ? `筛选：${label}，${count} 项` : `筛选：${label}`;
+      count > 0
+        ? tr("following.lens_filter_count_a11y", { label, count })
+        : tr("following.lens_filter_a11y", { label });
 
     return (
       <View
@@ -105,23 +108,23 @@ export function FollowingHeaderBar(props: {
 
   const renderMediaLensPills = () => (
     <View
-      accessibilityLabel="媒体类型筛选"
+      accessibilityLabel={tr("following.media_lens_a11y")}
       class="flex-row items-center shrink-0"
       style={{ gap: lensGap() }}
     >
-      {renderLensPill("all", "following-lens-all", "apps", "全部", props.allCount())}
+      {renderLensPill("all", "following-lens-all", "apps", tr("common.all"), props.allCount())}
       {renderLensPill(
         "illust",
         "following-lens-illust",
         "sparkle",
-        "插画",
+        tr("following.lens_illust"),
         props.illustCount(),
       )}
       {renderLensPill(
         "novel",
         "following-lens-novel",
         "bookmark",
-        "小说",
+        tr("following.lens_novel"),
         props.novelCount(),
       )}
     </View>
@@ -131,7 +134,9 @@ export function FollowingHeaderBar(props: {
     <View class="flex-row items-center shrink-0" style={{ gap: itemGap(), flexShrink: 0 }}>
       <View
         class="shrink-0"
-        accessibilityLabel={`数据状态：${DATA_STATUS_META[props.dataStatus()].label}`}
+        accessibilityLabel={tr("following.data_status_a11y", {
+          status: DATA_STATUS_META[props.dataStatus()].label,
+        })}
       >
         <Badge
           testID="following-data-status-badge"
@@ -144,7 +149,7 @@ export function FollowingHeaderBar(props: {
       {canQuickReview() ? (
         <IconButton
           testID="following-quick-review-btn"
-          accessibilityLabel="快速回顾关注动态"
+          accessibilityLabel={tr("following.quick_review_a11y")}
           variant="tonal"
           size={controlHeight()}
           onPress={props.onOpenQuickReview}
@@ -164,7 +169,7 @@ export function FollowingHeaderBar(props: {
         <IconButton
           testID="following-refresh-btn"
           accessibilityLabel={
-            isRefreshing() ? "正在刷新关注动态" : "刷新关注动态"
+            isRefreshing() ? tr("following.refreshing_a11y") : tr("following.refresh_a11y")
           }
           variant="tonal"
           size={controlHeight()}
@@ -179,7 +184,7 @@ export function FollowingHeaderBar(props: {
       </View>
       <IconButton
         testID="following-more-btn"
-        accessibilityLabel="打开筛选与更多选项"
+        accessibilityLabel={tr("following.open_filter_more_a11y")}
         variant="tonal"
         size={controlHeight()}
         onPress={props.onOpenFilterSheet}
@@ -202,7 +207,7 @@ export function FollowingHeaderBar(props: {
         >
           {props.onBack ? (
             <IconButton
-              accessibilityLabel="返回上一页"
+              accessibilityLabel={tr("following.back_a11y")}
               variant="tonal"
               size={controlHeight()}
               onPress={props.onBack}
@@ -229,7 +234,7 @@ export function FollowingHeaderBar(props: {
             }
             style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
           >
-            关注动态
+            {tr("following.title")}
           </Text>
           {!isCompact() ? renderMediaLensPills() : null}
         </View>
@@ -240,12 +245,14 @@ export function FollowingHeaderBar(props: {
           <View class="flex-row items-center shrink-0" style={{ gap: itemGap(), flexShrink: 0 }}>
             <View
               class="shrink-0"
-              accessibilityLabel={`当前账号：${props.headerAccountInitial()}`}
+              accessibilityLabel={tr("following.current_account_a11y", {
+                account: props.headerAccountInitial(),
+              })}
             >
               <Avatar name={props.headerAccountInitial()} size={controlHeight()} tone="primary" shape="full" />
             </View>
             <IconButton
-              accessibilityLabel="打开关注筛选与设置"
+              accessibilityLabel={tr("following.open_filter_settings_a11y")}
               variant="tonal"
               size={controlHeight()}
               onPress={props.onOpenFilterSheet}
@@ -255,7 +262,9 @@ export function FollowingHeaderBar(props: {
             {props.headerBadgeText() ? (
               <View
                 style={{ flexShrink: 0 }}
-                accessibilityLabel={`未读更新 ${props.headerBadgeText()} 条`}
+                accessibilityLabel={tr("following.unread_updates_a11y", {
+                  count: props.headerBadgeText(),
+                })}
               >
                 <Badge
                   inline={true}

@@ -5,6 +5,7 @@
 import { Text, View } from "nsh";
 import { BottomSheet, Button, Dialog, Divider, IconButton } from "nsh-m3";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { dispatchRpc, fetchFeed, type LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   QUICK_BAR_MODE_META,
@@ -100,7 +101,7 @@ export function groupFollowingByArtist(
     const id = artistKeyOf(art);
     const existing = map.get(id);
     if (existing) existing.works.push(art);
-    else map.set(id, { id, name: art.artistName || "未知画师", works: [art] });
+    else map.set(id, { id, name: art.artistName || tr("following.unknown_artist"), works: [art] });
   }
   return Array.from(map.values());
 }
@@ -118,9 +119,9 @@ export function buildFollowingFilterSummary(params: {
     const hit = params.activeArtists.find((a) => a.id === params.selectedArtistId);
     if (hit) parts.push(hit.name);
   }
-  if (params.groupByArtist) parts.push("分组");
-  if (params.hideBookmarked) parts.push("未收藏");
-  if (params.hideAi) parts.push("去 AI");
+  if (params.groupByArtist) parts.push(tr("following.summary_group"));
+  if (params.hideBookmarked) parts.push(tr("following.summary_unbookmarked"));
+  if (params.hideAi) parts.push(tr("following.summary_no_ai"));
   return parts.join(" · ");
 }
 
@@ -150,11 +151,11 @@ export function FollowingQuickBarSheetContent(props: {
           class="text-[15px] font-extrabold"
           style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
         >
-          自定义快捷栏
+          {tr("following.quick_bar_customize_a11y")}
         </Text>
         <View style={{ flexShrink: 0 }}>
           <IconButton
-            accessibilityLabel="关闭快捷栏设置"
+            accessibilityLabel={tr("following.quick_bar_close_a11y")}
             variant="tonal"
             size={28}
             onPress={props.onClose}
@@ -170,7 +171,9 @@ export function FollowingQuickBarSheetContent(props: {
           class="text-[11px] font-semibold"
           style={{ color: pal().error }}
         >
-          {`${props.quickBarSaveError()}，可重新点击选项重试`}
+          {tr("following.quick_bar_save_retry_hint", {
+            error: props.quickBarSaveError(),
+          })}
         </Text>
       ) : null}
       {QUICK_BAR_MODE_META.map((mode) => {
@@ -178,7 +181,10 @@ export function FollowingQuickBarSheetContent(props: {
         return (
           <View
             role="button"
-            accessibilityLabel={`快捷栏模式：${mode.label}，${mode.description}`}
+            accessibilityLabel={tr("following.quick_bar_mode_a11y", {
+              label: mode.label,
+              description: mode.description,
+            })}
             accessibilityState={{ selected: sel }}
             onPress={() => {
               props.onSelectQuickBarMode(mode.id);
@@ -217,20 +223,20 @@ export function FollowingLoadMoreButton(props: {
   const lens = () => props.mediaLens();
   const label = () =>
     loading()
-      ? "加载中…"
+      ? tr("common.loading")
       : lens() === "novel"
-        ? "加载更多小说"
+        ? tr("following.load_more_novel")
         : lens() === "illust"
-          ? "加载更多插画"
-          : "加载更多动态";
+          ? tr("following.load_more_illust")
+          : tr("following.load_more_feed");
   const a11yLabel = () =>
     loading()
-      ? "正在加载更多关注动态"
+      ? tr("following.loading_more_a11y")
       : lens() === "novel"
-        ? "加载更多小说"
+        ? tr("following.load_more_novel")
         : lens() === "illust"
-          ? "加载更多插画"
-          : "加载更多动态";
+          ? tr("following.load_more_illust")
+          : tr("following.load_more_feed");
 
   return (
     <View
@@ -293,7 +299,7 @@ export function FollowingFilterSheetHost(props: {
       open={props.open()}
       modal={true}
       showHandle={true}
-      accessibilityLabel="筛选关注动态"
+      accessibilityLabel={tr("following.filter_panel_title")}
       onDismiss={props.onDismiss}
     >
       <View class="p-[16px] pb-[24px]">{renderContent()}</View>
@@ -303,7 +309,7 @@ export function FollowingFilterSheetHost(props: {
       testID="following-filter-sheet"
       variant="basic"
       open={props.open()}
-      accessibilityLabel="筛选关注动态"
+      accessibilityLabel={tr("following.filter_panel_title")}
       closeOnBackdrop={true}
       onDismiss={props.onDismiss}
     >
@@ -336,7 +342,7 @@ export function FollowingQuickBarSheetHost(props: {
       open={props.open()}
       modal={true}
       showHandle={true}
-      accessibilityLabel="自定义快捷栏"
+      accessibilityLabel={tr("following.quick_bar_customize_a11y")}
       onDismiss={props.onDismiss}
     >
       <View class="p-[16px] pb-[24px]">{renderContent()}</View>
@@ -345,7 +351,7 @@ export function FollowingQuickBarSheetHost(props: {
     <Dialog
       variant="basic"
       open={props.open()}
-      accessibilityLabel="自定义快捷栏"
+      accessibilityLabel={tr("following.quick_bar_customize_a11y")}
       closeOnBackdrop={true}
       onDismiss={props.onDismiss}
     >

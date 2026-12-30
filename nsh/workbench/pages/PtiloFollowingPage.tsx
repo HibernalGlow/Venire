@@ -9,6 +9,7 @@ import {
   type VenirePalettePreset,
 } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   FOLLOWING_RETRY_COOLDOWN_MS,
@@ -123,7 +124,9 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
         fetchedSource.set(res.source);
       })
       .catch((err) => {
-        internalError.set(err instanceof Error ? err.message : String(err || "加载关注动态失败"));
+        internalError.set(
+          err instanceof Error ? err.message : String(err || tr("following.load_failed")),
+        );
       })
       .finally(() => internalLoading.set(false));
   };
@@ -240,12 +243,12 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const headerBadgeText = () =>
     props.unreadCountText ?? (activeArtists().length > 0 ? String(activeArtists().length) : null);
   const headerAccountInitial = () =>
-    props.accountInitial ?? (props.authenticated === false ? "客" : "PX");
+    props.accountInitial ?? (props.authenticated === false ? tr("following.guest_initial") : "PX");
 
   return (
     <View
       testID="ptilo-following-page"
-      accessibilityLabel="关注动态页面"
+      accessibilityLabel={tr("following.page_a11y")}
       class="flex-1 relative"
       style={{ backgroundColor: pal().canvas, minWidth: 0 }}
     >

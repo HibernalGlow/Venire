@@ -14,6 +14,7 @@ import {
   VenireSuperellipseSurface,
 } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { LivePtiloArtwork } from "../src/ptiloBackend";
 import { hasUsableImage } from "./ptilo_following_page_shared";
 
@@ -48,9 +49,9 @@ export function FollowingArtworkCard(props: {
   const theme = useVenireExpressiveTheme();
   const art = props.artwork;
   const tags = (art.tags ?? []).slice(0, 2);
-  const safeTitle = art.title?.trim() || "未命名作品";
-  const safeArtist = art.artistName?.trim() || "未知作者";
-  const safeSourceLabel = art.sourceLabel?.trim() || "暂无封面";
+  const safeTitle = art.title?.trim() || tr("following.untitled_work");
+  const safeArtist = art.artistName?.trim() || tr("following.unknown_author");
+  const safeSourceLabel = art.sourceLabel?.trim() || tr("following.no_cover");
   const hasCover = hasUsableImage(art.cover);
   const scrimHeartColor = () =>
     props.isDark ? theme().colors.error : theme().colors.onError;
@@ -61,7 +62,10 @@ export function FollowingArtworkCard(props: {
     <View
       role="button"
       testID={`following-card-${art.id}`}
-      accessibilityLabel={`打开作品详情：${safeTitle}，作者：${safeArtist}`}
+      accessibilityLabel={tr("following.open_detail_a11y", {
+        title: safeTitle,
+        artist: safeArtist,
+      })}
       onPress={props.onOpenDetail}
       style={{
         width: props.cardWidth,
@@ -99,7 +103,7 @@ export function FollowingArtworkCard(props: {
                   class="text-[10px] text-center"
                   style={{ color: theme().colors.onSurfaceVariant }}
                 >
-                  {"暂无预览图"}
+                  {tr("following.no_preview")}
                 </Text>
               ) : null}
             </View>
@@ -126,7 +130,7 @@ export function FollowingArtworkCard(props: {
             {art.hasSeries ? (
               <Badge
                 inline={true}
-                label="系列"
+                label={tr("following.badge_series")}
                 containerColor="primaryContainer"
                 contentColor="onPrimaryContainer"
               />
@@ -188,7 +192,7 @@ export function FollowingArtworkCard(props: {
             <View class="flex-row items-center justify-between gap-[6px]">
               <View
                 role="button"
-                accessibilityLabel={`查看作者：${safeArtist}`}
+                accessibilityLabel={tr("following.view_artist_a11y", { artist: safeArtist })}
                 onPress={props.onOpenArtist}
                 class="flex-row items-center gap-[4px] pl-[3px] pr-[7px] h-[22px] rounded-full shrink overflow-hidden"
                 style={{
@@ -227,7 +231,9 @@ export function FollowingArtworkCard(props: {
                 </Text>
                 <IconButton
                   accessibilityLabel={
-                    props.bookmarked ? `取消收藏：${safeTitle}` : `收藏：${safeTitle}`
+                    props.bookmarked
+                      ? tr("following.unbookmark_a11y", { title: safeTitle })
+                      : tr("following.bookmark_a11y", { title: safeTitle })
                   }
                   variant={props.bookmarked ? "tonal" : "text"}
                   size={24}
@@ -263,10 +269,11 @@ export function FollowingStreamBentoCard(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const art = props.artwork;
-  const safeTitle = art.title?.trim() || "未命名作品";
-  const safeArtist = art.artistName?.trim() || "未知作者";
-  const safeDateLabel = art.createDate?.trim() || props.bucketLabel?.trim() || "最近更新";
-  const safeSourceLabel = art.sourceLabel?.trim() || "暂无封面";
+  const safeTitle = art.title?.trim() || tr("following.untitled_work");
+  const safeArtist = art.artistName?.trim() || tr("following.unknown_author");
+  const safeDateLabel =
+    art.createDate?.trim() || props.bucketLabel?.trim() || tr("following.recent_update");
+  const safeSourceLabel = art.sourceLabel?.trim() || tr("following.no_cover");
   return (
     <VenireCoverTintedBentoCard
       testID={`following-stream-bento-${art.id}`}
@@ -286,7 +293,7 @@ export function FollowingStreamBentoCard(props: {
       authorHeader={
         <View
           role="button"
-          accessibilityLabel={`查看作者：${safeArtist}`}
+          accessibilityLabel={tr("following.view_artist_a11y", { artist: safeArtist })}
           onPress={props.onOpenArtist}
           class="flex-row items-center gap-[8px]"
           style={{ minWidth: 0, flexShrink: 1 }}
@@ -334,21 +341,26 @@ export function FollowingStreamBentoCard(props: {
                 class="text-[11px] text-center"
                 style={{ color: theme().colors.onSurfaceVariant }}
               >
-                {"暂无预览图"}
+                {tr("following.no_preview")}
               </Text>
             ) : null}
           </View>
         )
       }
-      metrics={[`♥ ${art.bookmarkCount ?? 0}`, `浏览 ${art.totalViews ?? 0}`]}
+      metrics={[
+        `♥ ${art.bookmarkCount ?? 0}`,
+        tr("following.views_count", { count: art.totalViews ?? 0 }),
+      ]}
       actions={[
         {
-          label: "详情",
+          label: tr("common.details"),
           testID: `following-stream-detail-${art.id}`,
           onPress: props.onOpenDetail,
         },
         {
-          label: props.bookmarked ? "已收藏" : "收藏",
+          label: props.bookmarked
+            ? tr("following.action_bookmarked")
+            : tr("following.action_bookmark"),
           selected: props.bookmarked,
           testID: `following-stream-bookmark-${art.id}`,
           onPress: props.onToggleBookmark,
