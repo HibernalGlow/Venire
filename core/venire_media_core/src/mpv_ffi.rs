@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 
+#[cfg(not(unix))]
 use crate::contracts::{MediaBackendCapabilities, MpvProbeResult};
 use crate::mpv_commands::MpvOp;
 
