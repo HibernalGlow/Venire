@@ -180,14 +180,12 @@ export function PtiloExpressiveScrubPill(props: PtiloExpressiveScrubPillProps) {
           pointerEvents: "none",
         }}
       >
-        <If when={props.leading != null}>
-          {() => (
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              {props.leading?.() ?? <View />}
-              <View style={{ width: 6 }} />
-            </View>
-          )}
-        </If>
+        {props.leading != null ? (
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            {props.leading?.() ?? <View />}
+            <View style={{ width: 6 }} />
+          </View>
+        ) : null}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             class="line-clamp-1"
@@ -394,17 +392,19 @@ export function PtiloVisualOptionTile(props: PtiloVisualOptionTileProps) {
       >
         {props.label()}
       </Text>
-      <If when={props.selected()}>
-        <View style={{ width: 4 }} />
-        <View
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: 999,
-            backgroundColor: accent(),
-          }}
-        />
-      </If>
+      {props.selected() ? (
+        <>
+          <View style={{ width: 4 }} />
+          <View
+            style={{
+              width: 5,
+              height: 5,
+              borderRadius: 999,
+              backgroundColor: accent(),
+            }}
+          />
+        </>
+      ) : null}
     </Button>
   );
 }

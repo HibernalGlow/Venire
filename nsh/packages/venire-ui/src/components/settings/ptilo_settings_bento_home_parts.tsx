@@ -28,8 +28,9 @@ export function Tree__MiniPill_build(props: MiniPillProps = {}): JSX.Element {
       }}
     >
       <Text
-        numberOfLines={1}
         style={{
+          maxLines: 1,
+          textOverflow: "ellipsis",
           fontSize: 10,
           fontWeight: "700",
           flexShrink: 1,
@@ -123,8 +124,9 @@ export function Tree__CompactTrioTile_build(
         selected={selected}
       />
       <Text
-        numberOfLines={1}
         style={{
+          maxLines: 1,
+          textOverflow: "ellipsis",
           fontSize: 12,
           fontWeight: "800",
           flexShrink: 1,
@@ -135,8 +137,9 @@ export function Tree__CompactTrioTile_build(
         {title}
       </Text>
       <Text
-        numberOfLines={1}
         style={{
+          maxLines: 1,
+          textOverflow: "ellipsis",
           fontSize: 10,
           flexShrink: 1,
           textAlign: "center",
@@ -205,8 +208,9 @@ export function BentoStatusTile(props: BentoStatusTileProps): JSX.Element {
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -216,8 +220,9 @@ export function BentoStatusTile(props: BentoStatusTileProps): JSX.Element {
           {props.title}
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,
@@ -275,8 +280,9 @@ export function BentoBannerTile(props: BentoBannerTileProps): JSX.Element {
       />
       <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 14,
             fontWeight: "800",
             flexShrink: 1,
@@ -286,8 +292,9 @@ export function BentoBannerTile(props: BentoBannerTileProps): JSX.Element {
           {props.title}
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,
@@ -347,8 +354,9 @@ export function BentoRowTile(props: BentoRowTileProps): JSX.Element {
       />
       <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 14,
             fontWeight: "800",
             flexShrink: 1,
@@ -358,8 +366,9 @@ export function BentoRowTile(props: BentoRowTileProps): JSX.Element {
           {props.title}
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,

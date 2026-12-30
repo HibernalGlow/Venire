@@ -5,7 +5,7 @@
  * column layout helpers, and section bucket containers.
  */
 
-import { ScrollView, Text, View, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { SettingsGlyph } from "./SettingsGlyph";
 import type { Scope } from "../../ptiloBindings";
@@ -45,8 +45,9 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState__wrapChild(props: {
           <SettingsGlyph name={props.icon} size={15} color={theme().colors.primary} />
         ) : null}
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 13,
             fontWeight: "700",
             flexShrink: 1,
@@ -120,7 +121,7 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState_build(
   const hasContent = Boolean(props.header || props.stage || buckets.length > 0);
 
   return (
-    <ScrollView
+    <Scroll
       testID={props.testID ?? "ptilo_settings_detail_scaffold"}
       accessibilityLabel="设置详情"
       style={{
@@ -155,7 +156,6 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState_build(
         ) : null}
         {buckets.map((bucket) => (
           <Tree__PtiloSettingsDetailScrollScaffoldState__buildBucketColumn
-            key={bucket.id}
             bucket={bucket}
             itemSpacing={gap}
             maxWidth={props.maxReadingWidth}
@@ -189,6 +189,6 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState_build(
           </View>
         ) : null}
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }

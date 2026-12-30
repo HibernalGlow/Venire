@@ -189,8 +189,8 @@ export function PtiloCompactSlider(props: PtiloCompactSliderProps) {
         <Badge
           inline
           label={props.valueText()}
-          containerColor="secondaryContainer"
-          contentColor="onSecondaryContainer"
+          containerColor={props.scheme().secondaryContainer}
+          contentColor={props.scheme().onSecondaryContainer}
         />
       </View>
       <View style={{ height: 3 }} />

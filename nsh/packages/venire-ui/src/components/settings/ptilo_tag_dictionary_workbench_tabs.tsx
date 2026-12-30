@@ -4,7 +4,7 @@
  * Tag dictionary workbench tabs: Lookup, User Layer (overrides & aliases), and Observed tags.
  */
 
-import { Each, Text, TextInput, View, signal, type JSX } from "nsh";
+import { Text, TextInput, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -137,8 +137,7 @@ export function Tree__PtiloTagDictionaryWorkbenchTabs__buildLookupTab(
           </Text>
         </View>
       ) : (
-        <Each items={entries}>
-          {(item) => (
+        {entries.map((item) => (
             <View
               style={{
                 padding: 10,
@@ -184,8 +183,7 @@ export function Tree__PtiloTagDictionaryWorkbenchTabs__buildLookupTab(
                 {`${formatDictSiteLabel(item.site)} · ${formatDictCategoryLabel(item.category)}`}
               </Text>
             </View>
-          )}
-        </Each>
+        ))}
       )}
     </View>
   );
@@ -246,8 +244,7 @@ export function Tree__PtiloTagDictionaryWorkbenchTabs__buildUserLayerTab(
           </Text>
         </View>
       ) : (
-        <Each items={rules}>
-          {(rule) => {
+        {rules.map((rule) => {
             const kindLabel = rule.kind === "override" ? "覆盖" : "别名";
             return (
               <View
@@ -296,8 +293,7 @@ export function Tree__PtiloTagDictionaryWorkbenchTabs__buildUserLayerTab(
                 </Button>
               </View>
             );
-          }}
-        </Each>
+        })}
       )}
     </View>
   );
@@ -364,8 +360,7 @@ export function Tree__PtiloTagDictionaryWorkbenchTabs__buildObservedTab(
           </Text>
         </View>
       ) : (
-        <Each items={observed}>
-          {(item) => (
+        {observed.map((item) => (
             <View
               style={{
                 padding: 10,
@@ -401,8 +396,7 @@ export function Tree__PtiloTagDictionaryWorkbenchTabs__buildObservedTab(
                 {`${formatDictSiteLabel(item.site)} · ${item.count} 次`}
               </Text>
             </View>
-          )}
-        </Each>
+        ))}
       )}
     </View>
   );

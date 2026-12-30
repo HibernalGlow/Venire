@@ -4,7 +4,7 @@
  * Schema-driven settings section, field row, and inline text input.
  */
 
-import { Each, Text, TextInput, View, signal, type JSX } from "nsh";
+import { Text, TextInput, View, signal, type JSX } from "nsh";
 import { Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -178,15 +178,13 @@ export function Tree__PtiloSchemaSettingsSectionState_build(
           {props.emptyLabel ?? "暂无可配置项，可刷新或返回上级设置查看"}
         </Text>
       ) : (
-        <Each items={fields}>
-          {(field) => (
-            <Tree__SchemaFieldRow_build
-              field={field}
-              onChangeBool={props.onChangeBool}
-              onChangeText={props.onChangeText}
-            />
-          )}
-        </Each>
+        {fields.map((field) => (
+          <Tree__SchemaFieldRow_build
+            field={field}
+            onChangeBool={props.onChangeBool}
+            onChangeText={props.onChangeText}
+          />
+        ))}
       )}
     </View>
   );

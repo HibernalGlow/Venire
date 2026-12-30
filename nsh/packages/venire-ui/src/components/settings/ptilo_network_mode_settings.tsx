@@ -4,7 +4,7 @@
  * Network mode section and transport picker panel.
  */
 
-import { Each, Text, View, signal, type JSX } from "nsh";
+import { Text, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -105,60 +105,58 @@ export function Tree_PtiloNetworkModeSection__showTransportPicker(
           暂无可选传输模式
         </Text>
       ) : (
-        <Each items={options()} key={(opt, idx) => `transport_${opt.id}_${idx}`}>
-          {(opt) => {
-            const selected = () => selectedId() === normalizeModeId(opt.id);
-            return (
-              <View
-                role="button"
-                accessibilityLabel={
-                  opt.description ? `${opt.label}，${opt.description}` : opt.label
-                }
-                accessibilityState={{ selected: selected() }}
-                onPress={() => {
-                  props.onSelect?.(opt.id);
-                  props.onClose?.();
-                }}
+        options().map((opt) => {
+          const selected = () => selectedId() === normalizeModeId(opt.id);
+          return (
+            <View
+              role="button"
+              accessibilityLabel={
+                opt.description ? `${opt.label}，${opt.description}` : opt.label
+              }
+              accessibilityState={{ selected: selected() }}
+              onPress={() => {
+                props.onSelect?.(opt.id);
+                props.onClose?.();
+              }}
+              style={{
+                minWidth: 0,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 12,
+                backgroundColor: selected()
+                  ? theme().colors.primaryContainer
+                  : theme().colors.surfaceContainerLow,
+                rowGap: 2,
+              }}
+            >
+              <Text
                 style={{
-                  minWidth: 0,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 12,
-                  backgroundColor: selected()
-                    ? theme().colors.primaryContainer
-                    : theme().colors.surfaceContainerLow,
-                  rowGap: 2,
+                  flexShrink: 1,
+                  fontSize: 13,
+                  fontWeight: "600",
+                  color: selected()
+                    ? theme().colors.onPrimaryContainer
+                    : theme().colors.onSurface,
                 }}
               >
+                {opt.label}
+              </Text>
+              {opt.description ? (
                 <Text
                   style={{
                     flexShrink: 1,
-                    fontSize: 13,
-                    fontWeight: "600",
+                    fontSize: 11,
                     color: selected()
                       ? theme().colors.onPrimaryContainer
-                      : theme().colors.onSurface,
+                      : theme().colors.onSurfaceVariant,
                   }}
                 >
-                  {opt.label}
+                  {opt.description}
                 </Text>
-                {opt.description ? (
-                  <Text
-                    style={{
-                      flexShrink: 1,
-                      fontSize: 11,
-                      color: selected()
-                        ? theme().colors.onPrimaryContainer
-                        : theme().colors.onSurfaceVariant,
-                    }}
-                  >
-                    {opt.description}
-                  </Text>
-                ) : null}
-              </View>
-            );
-          }}
-        </Each>
+              ) : null}
+            </View>
+          );
+        })
       )}
     </View>
   );

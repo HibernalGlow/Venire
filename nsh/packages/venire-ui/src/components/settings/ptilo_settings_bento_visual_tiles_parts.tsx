@@ -60,8 +60,9 @@ export function Tree__MiniArtworkCard_build(
             }}
           >
             <Text
-              numberOfLines={1}
               style={{
+                maxLines: 1,
+                textOverflow: "ellipsis",
                 fontSize: 8,
                 fontWeight: "800",
                 flexShrink: 1,
@@ -187,8 +188,9 @@ export function Tree_PtiloNavigationBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -198,8 +200,9 @@ export function Tree_PtiloNavigationBentoTile_build(
           导航与气泡
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSecondaryContainer,
@@ -319,8 +322,7 @@ export function Tree_PtiloAppearanceBentoTile_build(
             }}
           />
           <Text
-            numberOfLines={1}
-            style={{ fontSize: 9, fontWeight: "800", color: theme().colors.primary }}
+            style={{ maxLines: 1, textOverflow: "ellipsis", fontSize: 9, fontWeight: "800", color: theme().colors.primary }}
           >
             {langTag}
           </Text>
@@ -328,8 +330,9 @@ export function Tree_PtiloAppearanceBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -339,8 +342,9 @@ export function Tree_PtiloAppearanceBentoTile_build(
           外观与详情
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,
@@ -388,8 +392,9 @@ export function Tree_PtiloQuickReviewBannerBentoTile_build(
     >
       <View style={{ flex: 1, minWidth: 0, rowGap: 3 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -399,8 +404,9 @@ export function Tree_PtiloQuickReviewBannerBentoTile_build(
           快速回顾
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSecondaryContainer,

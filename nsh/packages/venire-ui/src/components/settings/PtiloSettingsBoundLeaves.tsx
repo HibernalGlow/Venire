@@ -299,7 +299,7 @@ export function PtiloNetworkModeOptionList(props: PtiloNetworkModeOptionListProp
                   flexShrink: 0,
                 }}
               >
-                <If when={isSelected()}>
+                {isSelected() ? (
                   <View
                     style={{
                       width: 10,
@@ -308,7 +308,7 @@ export function PtiloNetworkModeOptionList(props: PtiloNetworkModeOptionListProp
                       backgroundColor: props.scheme().primary,
                     }}
                   />
-                </If>
+                ) : null}
               </View>
             </View>
           </PtiloSegmentedTile>

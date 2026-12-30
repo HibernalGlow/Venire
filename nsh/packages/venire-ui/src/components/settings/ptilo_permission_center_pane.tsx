@@ -4,7 +4,7 @@
  * Permission center pane with status pills, permission tiles, and request/settings action buttons.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -293,15 +293,13 @@ export function Tree__PtiloPermissionCenterPaneState_build(
         </View>
       ) : (
         <View style={{ rowGap: 8 }}>
-          <Each items={permissions()} key={(item, idx) => `perm_${item.id}_${idx}`}>
-            {(item) => (
-              <Tree__PtiloPermissionCenterPaneState__buildPermissionTile
-                item={item}
-                onRequest={props.onRequest}
-                onOpenSettings={props.onOpenSettings}
-              />
-            )}
-          </Each>
+          {permissions().map((item) => (
+            <Tree__PtiloPermissionCenterPaneState__buildPermissionTile
+              item={item}
+              onRequest={props.onRequest}
+              onOpenSettings={props.onOpenSettings}
+            />
+          ))}
         </View>
       )}
     </View>

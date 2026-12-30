@@ -4,7 +4,7 @@
  * Sync backup sections: heading, export, import, JSON snippet, and domain selector chips.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -265,23 +265,21 @@ export function Tree_PtiloSyncDomainChipsWrap_build(
         minWidth: 0,
       }}
     >
-      <Each items={domains}>
-        {(domain) => {
-          const isSelected = selected.includes(domain);
-          return (
-            <Button
-              variant={isSelected ? "filled" : "outlined"}
-              size="extraSmall"
-              shape="round"
-              accessibilityLabel={`备份域：${domain}`}
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => props.onToggleDomain?.(domain)}
-            >
-              {domain}
-            </Button>
-          );
-        }}
-      </Each>
+      {domains.map((domain) => {
+        const isSelected = selected.includes(domain);
+        return (
+          <Button
+            variant={isSelected ? "filled" : "outlined"}
+            size="extraSmall"
+            shape="round"
+            accessibilityLabel={`备份域：${domain}`}
+            accessibilityState={{ selected: isSelected }}
+            onPress={() => props.onToggleDomain?.(domain)}
+          >
+            {domain}
+          </Button>
+        );
+      })}
     </View>
   );
 }

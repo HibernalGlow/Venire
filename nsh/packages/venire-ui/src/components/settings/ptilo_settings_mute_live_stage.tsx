@@ -159,12 +159,12 @@ export function Tree__PtiloMuteLiveStageState_build(
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: 999,
-                backgroundColor: theme().colors.errorContainer,
+                backgroundColor: theme().colors.error,
                 maxWidth: "100%",
               }}
             >
-              <SettingsGlyph name="visibility_off" size={13} color={theme().colors.onErrorContainer} />
-              <Text style={{ fontSize: 11, fontWeight: "800", color: theme().colors.onErrorContainer, flexShrink: 1 }}>
+              <SettingsGlyph name="visibility_off" size={13} color={theme().colors.onError} />
+              <Text style={{ fontSize: 11, fontWeight: "800", color: theme().colors.onError, flexShrink: 1 }}>
                 已拦截
               </Text>
             </View>
@@ -202,7 +202,6 @@ export function Tree__PtiloMuteLiveStageState_build(
             const active = Boolean(contextState()[opt.key]);
             return (
               <Button
-                key={opt.key}
                 variant={active ? "tonal" : "outlined"}
                 size="extraSmall"
                 shape="round"
@@ -226,7 +225,6 @@ export function Tree__PtiloMuteLiveStageState_build(
             const selected = tags().includes(tag);
             return (
               <Button
-                key={tag}
                 variant={selected ? "filled" : "outlined"}
                 size="extraSmall"
                 shape="round"

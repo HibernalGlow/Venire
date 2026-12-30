@@ -4,7 +4,7 @@
  * Video diagnostic probe cards, MPV compatibility matrix section, and log output section.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme, type VenireResolvedColors } from "../expressive/expressive_theme";
 
@@ -142,43 +142,41 @@ export function Tree__PtiloFushiVideoDiagnosticProbes__buildProbesSection(
         </Text>
       ) : (
         <View style={{ rowGap: 4 }}>
-          <Each items={probes()} key={(item, idx) => `probe_${item.id}_${idx}`}>
-            {(item) => (
-              <View
+          {probes().map((item) => (
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                paddingVertical: 4,
+                borderBottomWidth: 1,
+                borderBottomColor: theme().colors.outlineVariant,
+              }}
+            >
+              <Text
                 style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  paddingVertical: 4,
-                  borderBottomWidth: 1,
-                  borderBottomColor: theme().colors.outlineVariant,
+                  fontSize: 12,
+                  color: theme().colors.onSurface,
+                  flexShrink: 1,
+                  minWidth: 0,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: theme().colors.onSurface,
-                    flexShrink: 1,
-                    minWidth: 0,
-                  }}
-                >
-                  {item.label}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "600",
-                    color: resolveProbeStatusColor(item.status, theme().colors),
-                    flexShrink: 1,
-                  }}
-                >
-                  {formatProbeStatusLabel(item.status)}
-                </Text>
-              </View>
-            )}
-          </Each>
+                {item.label}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: "600",
+                  color: resolveProbeStatusColor(item.status, theme().colors),
+                  flexShrink: 1,
+                }}
+              >
+                {formatProbeStatusLabel(item.status)}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
     </View>
@@ -213,31 +211,29 @@ export function Tree__PtiloFushiVideoDiagnosticProbes__buildMpvMatrixSection(
         </Text>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each items={entries()} key={(item, idx) => `mpv_${item.id}_${idx}`}>
-            {(item) => (
-              <View
+          {entries().map((item) => (
+            <View
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 10,
+                backgroundColor: theme().colors.surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: theme().colors.outlineVariant,
+                flexShrink: 1,
+              }}
+            >
+              <Text
                 style={{
-                  paddingHorizontal: 8,
-                  paddingVertical: 4,
-                  borderRadius: 10,
-                  backgroundColor: theme().colors.surfaceContainerHigh,
-                  borderWidth: 1,
-                  borderColor: theme().colors.outlineVariant,
+                  fontSize: 11,
+                  color: resolveProbeStatusColor(item.status, theme().colors),
                   flexShrink: 1,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 11,
-                    color: resolveProbeStatusColor(item.status, theme().colors),
-                    flexShrink: 1,
-                  }}
-                >
-                  {`${item.label}：${formatProbeStatusLabel(item.status)}`}
-                </Text>
-              </View>
-            )}
-          </Each>
+                {`${item.label}：${formatProbeStatusLabel(item.status)}`}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
     </View>
@@ -306,13 +302,11 @@ export function Tree__PtiloFushiVideoDiagnosticProbes__buildLogSection(
             暂无日志输出
           </Text>
         ) : (
-          <Each items={lines()} key={(line, idx) => `diag_log_${idx}_${line.slice(0, 8)}`}>
-            {(line) => (
-              <Text style={{ fontSize: 11, color: theme().colors.onSurface, flexShrink: 1 }}>
-                {line}
-              </Text>
-            )}
-          </Each>
+          lines().map((line) => (
+            <Text style={{ fontSize: 11, color: theme().colors.onSurface, flexShrink: 1 }}>
+              {line}
+            </Text>
+          ))
         )}
       </View>
     </View>

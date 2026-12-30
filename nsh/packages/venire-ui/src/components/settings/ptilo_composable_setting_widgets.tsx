@@ -4,7 +4,7 @@
  * Composable setting board widgets, pin/add widget dialogs, and activity summary card.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -33,42 +33,40 @@ export function Tree_ptiloComposableSettingEntries(
 
   return (
     <View style={{ rowGap: 6 }}>
-      <Each items={items()} key={(item, idx) => `comp_entry_${item.id}_${idx}`}>
-        {(item) => (
-          <View
-            role="button"
-            accessibilityLabel={item.title}
-            accessibilityState={{ selected: Boolean(item.pinned) }}
-            onPress={() => props.onSelect?.(item)}
-            style={{
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              borderRadius: 12,
-              backgroundColor: theme().colors.surfaceContainerLow,
-              borderWidth: 1,
-              borderColor: theme().colors.outlineVariant,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-            }}
-          >
-            <View style={{ flex: 1, flexShrink: 1, minWidth: 0, rowGap: 2 }}>
-              <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
-                {item.title}
-              </Text>
-              {item.subtitle ? (
-                <Text style={{ flexShrink: 1, fontSize: 11, color: theme().colors.onSurfaceVariant }}>
-                  {item.subtitle}
-                </Text>
-              ) : null}
-            </View>
-            <Text style={{ flexShrink: 0, fontSize: 12, color: theme().colors.primary }}>
-              {item.pinned ? "已固定" : "添加"}
+      {items().map((item) => (
+        <View
+          role="button"
+          accessibilityLabel={item.title}
+          accessibilityState={{ selected: Boolean(item.pinned) }}
+          onPress={() => props.onSelect?.(item)}
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: 12,
+            backgroundColor: theme().colors.surfaceContainerLow,
+            borderWidth: 1,
+            borderColor: theme().colors.outlineVariant,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <View style={{ flex: 1, flexShrink: 1, minWidth: 0, rowGap: 2 }}>
+            <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+              {item.title}
             </Text>
+            {item.subtitle ? (
+              <Text style={{ flexShrink: 1, fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+                {item.subtitle}
+              </Text>
+            ) : null}
           </View>
-        )}
-      </Each>
+          <Text style={{ flexShrink: 0, fontSize: 12, color: theme().colors.primary }}>
+            {item.pinned ? "已固定" : "添加"}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -235,15 +233,13 @@ export function Tree__PtiloPageTopWidgetBoardState_build(
   return (
     <View testID="ptilo_page_top_widget_board" style={{ rowGap: 8 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Each items={items()} key={(item, idx) => `top_slot_${item.id}_${idx}`}>
-          {(item) => (
-            <Tree_buildPtiloSettingBoardSlot
-              item={item}
-              onPress={props.onPressItem}
-              onRemove={props.onRemoveItem}
-            />
-          )}
-        </Each>
+        {items().map((item) => (
+          <Tree_buildPtiloSettingBoardSlot
+            item={item}
+            onPress={props.onPressItem}
+            onRemove={props.onRemoveItem}
+          />
+        ))}
         {props.onAddWidget ? (
           <Button
             variant="tonal"

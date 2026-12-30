@@ -59,7 +59,6 @@ export function Tree__NavigationWorkspaces__workspaceIslandOptions(
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {options.map((opt) => (
             <Button
-              key={opt.id}
               variant={opt.selected ? "filled" : "tonal"}
               size="extraSmall"
               shape="round"
@@ -121,8 +120,9 @@ export function Tree__NavigationWorkspaces__navigationHeader(
           />
         ) : null}
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 12,
             fontWeight: "600",
             color: theme().colors.onPrimaryContainer,
@@ -144,8 +144,7 @@ export function Tree__NavigationWorkspaces__navigationHeader(
         }}
       >
         <Text
-          numberOfLines={1}
-          style={{ fontSize: 12, color: theme().colors.onSurface, flexShrink: 1 }}
+          style={{ maxLines: 1, textOverflow: "ellipsis", fontSize: 12, color: theme().colors.onSurface, flexShrink: 1 }}
         >
           {title}
         </Text>

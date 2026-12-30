@@ -182,8 +182,8 @@ export function Tree_PtiloSettingsBentoHome_build(
           icon="shield"
           title="收藏与屏蔽"
           caption={mutedCount > 0 ? `${mutedCount} 项屏蔽` : "标签 · 画师"}
-          backgroundColor={theme().colors.errorContainer}
-          color={theme().colors.onErrorContainer}
+          backgroundColor={theme().colors.error}
+          color={theme().colors.onError}
           selected={isSelected("mute")}
           onPress={select("mute")}
         />

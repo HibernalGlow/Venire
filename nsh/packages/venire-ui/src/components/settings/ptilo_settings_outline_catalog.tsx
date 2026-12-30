@@ -105,7 +105,6 @@ export function Tree_ptiloSettingSubsectionsFor(
         const disabled = Boolean(item.disabled || !item.onPress);
         return (
           <View
-            key={item.id}
             role="button"
             accessibilityLabel={item.title}
             accessibilityState={{ selected, disabled }}

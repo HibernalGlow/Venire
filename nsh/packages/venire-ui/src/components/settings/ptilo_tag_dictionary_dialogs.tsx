@@ -4,7 +4,7 @@
  * Tag dictionary modal dialogs: import, version rollback, user override, and alias editor.
  */
 
-import { Each, Text, TextInput, View, signal, type JSX } from "nsh";
+import { Text, TextInput, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -191,8 +191,7 @@ export function Tree_showPtiloDictVersionsDialog(
           </Text>
         </View>
       ) : (
-        <Each items={versions}>
-          {(item) => {
+        {versions.map((item) => {
             const siteLabel = formatDictSiteLabel(item.site);
             return (
               <View
@@ -236,8 +235,7 @@ export function Tree_showPtiloDictVersionsDialog(
                 </Button>
               </View>
             );
-          }}
-        </Each>
+        })}
       )}
       <View
         style={{

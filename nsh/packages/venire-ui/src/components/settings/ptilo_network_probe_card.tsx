@@ -4,7 +4,7 @@
  * Network probe diagnostic card displaying endpoint latency, status, and run button.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -173,55 +173,53 @@ export function Tree__PtiloNetworkProbeCardState_build(
         </Text>
       ) : (
         <View style={{ rowGap: 6 }}>
-          <Each items={items()} key={(item, idx) => `net_probe_${item.id}_${idx}`}>
-            {(item) => {
-              const tone = () => resolveProbeStatusTone(item);
-              const valueColor = () => {
-                const c = theme().colors;
-                if (tone() === "error") return c.error;
-                if (tone() === "warn") return c.tertiary;
-                if (tone() === "ok") return c.primary;
-                return c.onSurfaceVariant;
-              };
-              const valueText = () =>
-                typeof item.latencyMs === "number" &&
-                Number.isFinite(item.latencyMs) &&
-                item.latencyMs >= 0
-                  ? `${Math.round(item.latencyMs)} 毫秒`
-                  : formatProbeStatus(item.status);
-              return (
-                <View
+          {items().map((item) => {
+            const tone = () => resolveProbeStatusTone(item);
+            const valueColor = () => {
+              const c = theme().colors;
+              if (tone() === "error") return c.error;
+              if (tone() === "warn") return c.tertiary;
+              if (tone() === "ok") return c.primary;
+              return c.onSurfaceVariant;
+            };
+            const valueText = () =>
+              typeof item.latencyMs === "number" &&
+              Number.isFinite(item.latencyMs) &&
+              item.latencyMs >= 0
+                ? `${Math.round(item.latencyMs)} 毫秒`
+                : formatProbeStatus(item.status);
+            return (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  columnGap: 8,
+                }}
+              >
+                <Text
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    columnGap: 8,
+                    flexShrink: 1,
+                    minWidth: 0,
+                    fontSize: 13,
+                    color: theme().colors.onSurface,
                   }}
                 >
-                  <Text
-                    style={{
-                      flexShrink: 1,
-                      minWidth: 0,
-                      fontSize: 13,
-                      color: theme().colors.onSurface,
-                    }}
-                  >
-                    {item.label}
-                  </Text>
-                  <Text
-                    style={{
-                      flexShrink: 0,
-                      fontSize: 12,
-                      fontWeight: "600",
-                      color: valueColor(),
-                    }}
-                  >
-                    {valueText()}
-                  </Text>
-                </View>
-              );
-            }}
-          </Each>
+                  {item.label}
+                </Text>
+                <Text
+                  style={{
+                    flexShrink: 0,
+                    fontSize: 12,
+                    fontWeight: "600",
+                    color: valueColor(),
+                  }}
+                >
+                  {valueText()}
+                </Text>
+              </View>
+            );
+          })}
         </View>
       )}
     </View>

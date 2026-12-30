@@ -5,7 +5,7 @@
  * and result summary.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -97,35 +97,33 @@ export function Tree__PtiloDirectTestPaneState_build(
 
       {targets().length > 0 ? (
         <View style={{ rowGap: 6 }}>
-          <Each items={targets()} key={(target, idx) => `dt_target_${target.id}_${idx}`}>
-            {(target) => (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 12,
-                  backgroundColor: theme().colors.surfaceContainerHigh,
-                }}
-              >
-                <View style={{ rowGap: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
-                    {target.label}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
-                    {target.host}
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.primary }}>
-                  {target.latencyMs != null
-                    ? `${target.latencyMs} ms`
-                    : (target.statusText ?? "待测试")}
+          {targets().map((target) => (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 12,
+                backgroundColor: theme().colors.surfaceContainerHigh,
+              }}
+            >
+              <View style={{ rowGap: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+                  {target.label}
+                </Text>
+                <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+                  {target.host}
                 </Text>
               </View>
-            )}
-          </Each>
+              <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.primary }}>
+                {target.latencyMs != null
+                  ? `${target.latencyMs} ms`
+                  : (target.statusText ?? "待测试")}
+              </Text>
+            </View>
+          ))}
         </View>
       ) : (
         <Text style={{ fontSize: 13, color: theme().colors.onSurfaceVariant }}>

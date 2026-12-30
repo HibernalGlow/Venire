@@ -5,7 +5,7 @@
  * frame style selector tiles/glyphs, corner radius / border / elevation glyphs, and scrub pill.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -298,18 +298,13 @@ export function Tree_PtiloFrameStyleTileGroup_build(
       testID={props.testID ?? "ptilo_frame_style_tile_group"}
       style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
     >
-      <Each
-        items={options()}
-        key={(opt, idx) => `frame_opt_${opt.id}_${idx}`}
-      >
-        {(opt) => (
-          <Tree__PtiloFrameStyleTile_build
-            option={opt}
-            selected={props.selectedId === opt.id}
-            onSelect={props.onSelect}
-          />
-        )}
-      </Each>
+      {options().map((opt) => (
+        <Tree__PtiloFrameStyleTile_build
+          option={opt}
+          selected={props.selectedId === opt.id}
+          onSelect={props.onSelect}
+        />
+      ))}
     </View>
   );
 }

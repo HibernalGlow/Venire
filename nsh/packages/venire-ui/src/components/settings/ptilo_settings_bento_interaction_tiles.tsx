@@ -59,8 +59,9 @@ export function Tree_PtiloQuickReviewBentoTile_build(
           }}
         >
           <Text
-            numberOfLines={1}
             style={{
+              maxLines: 1,
+              textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
               flexShrink: 1,
@@ -73,8 +74,9 @@ export function Tree_PtiloQuickReviewBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -84,8 +86,9 @@ export function Tree_PtiloQuickReviewBentoTile_build(
           快速回顾
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSecondaryContainer,
@@ -148,8 +151,9 @@ export function Tree_PtiloStackReviewBentoTile_build(
           }}
         >
           <Text
-            numberOfLines={1}
             style={{
+              maxLines: 1,
+              textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
               flexShrink: 1,
@@ -162,8 +166,9 @@ export function Tree_PtiloStackReviewBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -173,8 +178,9 @@ export function Tree_PtiloStackReviewBentoTile_build(
           卡片栈回顾
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onTertiaryContainer,
@@ -246,8 +252,9 @@ export function Tree_PtiloPulseHubBentoTile_build(
           }}
         >
           <Text
-            numberOfLines={1}
             style={{
+              maxLines: 1,
+              textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
               flexShrink: 1,
@@ -260,8 +267,9 @@ export function Tree_PtiloPulseHubBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -271,8 +279,9 @@ export function Tree_PtiloPulseHubBentoTile_build(
           通知与脉搏中枢
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,
@@ -334,8 +343,9 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
           }}
         >
           <Text
-            numberOfLines={1}
             style={{
+              maxLines: 1,
+              textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
               flexShrink: 1,
@@ -348,8 +358,9 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -359,8 +370,9 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
           手势命令
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,

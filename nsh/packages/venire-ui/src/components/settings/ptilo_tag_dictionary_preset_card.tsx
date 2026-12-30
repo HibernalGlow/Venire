@@ -58,7 +58,7 @@ export function Tree_PtiloDictStatusPill_build(
       return theme().colors.tertiaryContainer;
     }
     if (props.tone === "error") {
-      return theme().colors.errorContainer;
+      return theme().colors.error;
     }
     return theme().colors.surfaceContainerHigh;
   };
@@ -73,7 +73,7 @@ export function Tree_PtiloDictStatusPill_build(
       return theme().colors.onTertiaryContainer;
     }
     if (props.tone === "error") {
-      return theme().colors.onErrorContainer;
+      return theme().colors.onError;
     }
     return theme().colors.onSurfaceVariant;
   };
@@ -199,13 +199,13 @@ export function Tree_PtiloTagDictionaryPresetCard_build(
             paddingHorizontal: 10,
             paddingVertical: 8,
             borderRadius: 10,
-            backgroundColor: theme().colors.errorContainer,
+            backgroundColor: theme().colors.error,
           }}
         >
           <Text
             style={{
               fontSize: 11,
-              color: theme().colors.onErrorContainer,
+              color: theme().colors.onError,
               flexShrink: 1,
             }}
           >

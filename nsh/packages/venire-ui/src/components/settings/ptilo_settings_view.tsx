@@ -4,7 +4,7 @@
  * Main Ptilo settings shell with collapsed rail, category pane, detail pane, and sidebar customization.
  */
 
-import { Each, Text, View, signal, type JSX } from "nsh";
+import { Text, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -52,20 +52,18 @@ export function Tree__PtiloSettingsViewState__buildCollapsedRail(
           暂无
         </Text>
       ) : (
-        <Each items={categories}>
-          {(cat) => (
-            <Button
-              variant={props.selectedCategory === cat ? "filled" : "text"}
-              size="extraSmall"
-              shape="round"
-              accessibilityLabel={cat}
-              accessibilityState={{ selected: props.selectedCategory === cat }}
-              onPress={() => props.onSelectCategory?.(cat)}
-            >
-              {cat.slice(0, 1)}
-            </Button>
-          )}
-        </Each>
+        {categories.map((cat) => (
+          <Button
+            variant={props.selectedCategory === cat ? "filled" : "text"}
+            size="extraSmall"
+            shape="round"
+            accessibilityLabel={cat}
+            accessibilityState={{ selected: props.selectedCategory === cat }}
+            onPress={() => props.onSelectCategory?.(cat)}
+          >
+            {cat.slice(0, 1)}
+          </Button>
+        ))}
       )}
     </View>
   );
@@ -129,20 +127,18 @@ export function Tree__PtiloSettingsViewState__buildCategoryPane(
           暂无设置分类
         </Text>
       ) : (
-        <Each items={categories}>
-          {(cat) => (
-            <Button
-              variant={props.selectedCategory === cat ? "tonal" : "text"}
-              size="extraSmall"
-              shape="round"
-              accessibilityLabel={cat}
-              accessibilityState={{ selected: props.selectedCategory === cat }}
-              onPress={() => props.onSelectCategory?.(cat)}
-            >
-              {cat}
-            </Button>
-          )}
-        </Each>
+        {categories.map((cat) => (
+          <Button
+            variant={props.selectedCategory === cat ? "tonal" : "text"}
+            size="extraSmall"
+            shape="round"
+            accessibilityLabel={cat}
+            accessibilityState={{ selected: props.selectedCategory === cat }}
+            onPress={() => props.onSelectCategory?.(cat)}
+          >
+            {cat}
+          </Button>
+        ))}
       )}
       <Tree__PtiloSettingsViewState__customizeSidebar
         onCustomizeSidebar={props.onCustomizeSidebar}

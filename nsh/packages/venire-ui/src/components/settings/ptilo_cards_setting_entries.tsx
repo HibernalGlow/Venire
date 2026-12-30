@@ -4,7 +4,7 @@
  * Live artwork preview card and settings entry list for card styling preferences.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloCardsSettingEntryItem {
@@ -99,37 +99,32 @@ export function Tree_ptiloCardsSettingEntries(
 
   return (
     <View testID={props.testID ?? "ptilo_cards_setting_entries"} style={{ rowGap: 8 }}>
-      <Each
-        items={entries()}
-        key={(entry, idx) => `card_entry_${entry.id}_${idx}`}
-      >
-        {(entry) => (
-          <View
-            style={{
-              paddingHorizontal: 12,
-              paddingVertical: 10,
-              borderRadius: 14,
-              backgroundColor: theme().colors.surfaceContainerLow,
-              borderWidth: 1,
-              borderColor: theme().colors.outlineVariant,
-              rowGap: 6,
-              minWidth: 0,
-            }}
-          >
-            <View style={{ rowGap: 2, minWidth: 0 }}>
-              <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
-                {entry.title}
+      {entries().map((entry) => (
+        <View
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: 14,
+            backgroundColor: theme().colors.surfaceContainerLow,
+            borderWidth: 1,
+            borderColor: theme().colors.outlineVariant,
+            rowGap: 6,
+            minWidth: 0,
+          }}
+        >
+          <View style={{ rowGap: 2, minWidth: 0 }}>
+            <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
+              {entry.title}
+            </Text>
+            {entry.subtitle ? (
+              <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+                {entry.subtitle}
               </Text>
-              {entry.subtitle ? (
-                <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-                  {entry.subtitle}
-                </Text>
-              ) : null}
-            </View>
-            {entry.control ?? null}
+            ) : null}
           </View>
-        )}
-      </Each>
+          {entry.control ?? null}
+        </View>
+      ))}
     </View>
   );
 }

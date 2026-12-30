@@ -96,8 +96,9 @@ export function Tree_PtiloCardsHeroBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -107,8 +108,9 @@ export function Tree_PtiloCardsHeroBentoTile_build(
           画框卡片
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onPrimaryContainer,
@@ -196,8 +198,9 @@ export function Tree_PtiloThemeBentoTile_build(
           }}
         >
           <Text
-            numberOfLines={1}
             style={{
+              maxLines: 1,
+              textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
               flexShrink: 1,
@@ -210,8 +213,9 @@ export function Tree_PtiloThemeBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -221,8 +225,9 @@ export function Tree_PtiloThemeBentoTile_build(
           主题色彩
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onTertiaryContainer,
@@ -299,8 +304,9 @@ export function Tree_PtiloReaderBentoTile_build(
             }}
           >
             <Text
-              numberOfLines={1}
               style={{
+                maxLines: 1,
+                textOverflow: "ellipsis",
                 fontSize: 9,
                 fontWeight: "700",
                 flexShrink: 1,
@@ -313,13 +319,12 @@ export function Tree_PtiloReaderBentoTile_build(
         </View>
         <View style={{ flexShrink: 0, rowGap: 3 }}>
           {[0, 1, 2].map((row) => (
-            <View key={row} style={{ flexDirection: "row", columnGap: 3 }}>
+            <View style={{ flexDirection: "row", columnGap: 3 }}>
               {[0, 1, 2].map((col) => {
                 const isCenter = row === 1 && col === 1;
                 const isEdge = col === 0 || col === 2;
                 return (
                   <View
-                    key={col}
                     style={{
                       width: 10,
                       height: 10,
@@ -340,8 +345,9 @@ export function Tree_PtiloReaderBentoTile_build(
       </View>
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
             flexShrink: 1,
@@ -351,8 +357,9 @@ export function Tree_PtiloReaderBentoTile_build(
           阅读器与操作
         </Text>
         <Text
-          numberOfLines={1}
           style={{
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,

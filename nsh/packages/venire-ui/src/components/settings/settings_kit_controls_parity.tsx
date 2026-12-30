@@ -4,7 +4,7 @@
  * `venire_setting_widget.dart`, `venire_settings_mode_switcher.dart`, `venire_settings_wide_slot.dart`.
  */
 
-import { ScrollView, Text, View, createSignal } from "nsh";
+import { Scroll, Text, View, createSignal } from "nsh";
 import { VENIRE_ENERGY_SURFACES, VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 
 export type VenireConnectedButtonDisplayMode = "expanded" | "compact" | "iconOnly";
@@ -190,7 +190,6 @@ export function VenireExpressiveScrubPill(props: VenireExpressiveScrubPillProps)
         <View style={{ position: "absolute", left: 10, right: 10, bottom: 3, flexDirection: "row", justifyContent: "space-between" }}>
           {Array.from({ length: props.divisions + 1 }, (_, i) => (
             <View
-              key={`dot-${i}`}
               style={{
                 width: 2.2,
                 height: 2.2,
@@ -329,7 +328,6 @@ export function VenireSettingSegmentedTabs(props: VenireSettingSegmentedTabsProp
         const rightRound = selected || i === count - 1 ? 999 : 6;
         return (
           <View
-            key={`seg-${i}-${label}`}
             role="button"
             accessibilityLabel={`选择${label}`}
             accessibilityState={{ selected }}
@@ -406,7 +404,6 @@ export function VenireSettingOptionCard<T>(props: VenireSettingOptionCardProps<T
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {props.options.map(([value, title], i) => (
             <VenireExpressiveToggleChip
-              key={`opt-${i}-${title}`}
               label={title}
               selected={value === props.selected}
               leading={props.optionIconBuilder?.(value)}
@@ -514,7 +511,7 @@ export function VenireSettingWidget(props: VenireSettingWidgetProps) {
   );
 
   const renderNativeBody = () => (
-    <ScrollView style={{ paddingHorizontal: 2, paddingVertical: 2 }}>
+    <Scroll style={{ paddingHorizontal: 2, paddingVertical: 2 }}>
       <View style={{ gap: 6 }}>
         {scope.chromeMode !== "header" ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -527,7 +524,7 @@ export function VenireSettingWidget(props: VenireSettingWidgetProps) {
         ) : null}
         {entry.editorBuilder() as never}
       </View>
-    </ScrollView>
+    </Scroll>
   );
 
   const renderWidgetizedBody = () => {
@@ -545,7 +542,6 @@ export function VenireSettingWidget(props: VenireSettingWidgetProps) {
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {choice.options.map((opt) => (
               <VenireExpressiveToggleChip
-                key={`wc-${opt.value}`}
                 label={opt.label}
                 glyph={opt.icon}
                 selected={opt.value === choice.value}
