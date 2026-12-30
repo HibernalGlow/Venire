@@ -1,0 +1,159 @@
+name: NSH GPUI Host (macOS arm64)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "nsh/workbench/ext/**"
+      - "nsh/workbench/nsh.json"
+      - "nsh/workbench/nsh.lock"
+      - "nsh/rust-toolchain.toml"
+      - "nsh/.cargo/**"
+      - ".github/workflows/nsh-gpui-host.yml"
+  pull_request:
+    paths:
+      - "nsh/workbench/ext/**"
+      - "nsh/workbench/nsh.json"
+      - "nsh/workbench/nsh.lock"
+      - "nsh/rust-toolchain.toml"
+      - "nsh/.cargo/**"
+      - ".github/workflows/nsh-gpui-host.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "可选：将 GPUI Host 产物上传到指定的 GitHub Release Tag"
+        required: false
+        type: string
+        default: ""
+      nsh_version:
+        description: "NSH CLI 版本（默认与 nsh/README.md 基线一致：0.11.1）"
+        required: false
+        type: string
+        default: "0.11.1"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.cargo-target
+  CARGO_BUILD_JOBS: "2"
+  CARGO_INCREMENTAL: "0"
+  COPYFILE_DISABLE: "1"
+  NSH_VERSION_TARGET: ${{ inputs.nsh_version || '0.11.1' }}
+
+jobs:
+  build-gpui-host:
+    name: Build custom NSH GPUI Host (macos-15 arm64)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository (with nsh/ sparse path)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          lfs: false
+          submodules: false
+
+      - name: Compute custom host dependency hash
+        id: host_hash
+        shell: bash
+        run: |
+          set -euo pipefail
+          HASH=$(
+            {
+              echo "nsh=${NSH_VERSION_TARGET}"
+              sha256sum nsh/workbench/nsh.json nsh/workbench/nsh.lock nsh/rust-toolchain.toml
+              find nsh/workbench/ext -type f \( -name 'Cargo.toml' -o -name 'Cargo.lock' -o -name '*.rs' \) | sort | xargs sha256sum
+            } | sha256sum | awk '{print $1}' | cut -c1-16
+          )
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+          echo "host_hash=$HASH"
+
+      - name: Install Rust nightly (matching nsh/rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+          components: rustfmt
+          targets: aarch64-apple-darwin
+
+      - name: Restore / save Rust cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: nsh-gpui-host-macos-arm64
+          workspaces: |
+            nsh/workbench/ext/venire-novel-nshm
+            nsh/workbench/ext/venire-ptilo-native
+            nsh/workbench/ext/venire-reader
+            nsh/workbench/ext/venire-skwir-native
+            nsh/workbench/ext/venire-state-nshm
+            nsh/workbench/ext/venire-wulfperl-native
+          cache-targets: true
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install NSH CLI (${{ env.NSH_VERSION_TARGET }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://nsh.dev/install.sh | sh -s -- --version "${NSH_VERSION_TARGET}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$HOME/.nsh/bin:$PATH"
+          nsh --version
+
+      - name: Build custom NSH GPUI host / bundle
+        working-directory: nsh/workbench
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$HOME/.nsh/bin:$PATH"
+          # 说明：
+          # - 本工作流仅构建包含 7 个 nshm 依赖（nsh-m3 + 6 个 ext/*）的 GPUI Host，
+          #   不需要嵌入 libvenire_skwir_view.dylib（GPUI 端经 canMountSkwirNativeView 自动回退）。
+          # - 首次接入真机 CI 时，请核对当前 nsh 版本的 --target gpui 输出目录并视情况切换为
+          #   `nsh package --target gpui` 或自定义宿主 `cargo build --release`。
+          nsh check App.tsx
+          nsh package --target gpui --out "${RUNNER_TEMP}/nsh-gpui-out" App.tsx
+
+      - name: Package host artifact with SHA-256 manifest
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT_DIR="${RUNNER_TEMP}/artifacts"
+          mkdir -p "$OUT_DIR"
+          HASH="${{ steps.host_hash.outputs.hash }}"
+          ARCHIVE_NAME="venire-nsh-gpui-host-macos-arm64-${HASH}.tar.gz"
+          ARCHIVE_PATH="${OUT_DIR}/${ARCHIVE_NAME}"
+          CHECKSUM_PATH="${ARCHIVE_PATH}.sha256"
+
+          tar -czf "$ARCHIVE_PATH" -C "${RUNNER_TEMP}/nsh-gpui-out" .
+          shasum -a 256 "$ARCHIVE_PATH" > "$CHECKSUM_PATH"
+
+          echo "archive_path=$ARCHIVE_PATH" >> "$GITHUB_OUTPUT"
+          echo "checksum_path=$CHECKSUM_PATH" >> "$GITHUB_OUTPUT"
+          echo "archive_name=$ARCHIVE_NAME" >> "$GITHUB_OUTPUT"
+          ls -lh "$ARCHIVE_PATH" "$CHECKSUM_PATH"
+
+      - name: Upload GPUI host artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: venire-nsh-gpui-host-macos-arm64-${{ steps.host_hash.outputs.hash }}
+          path: |
+            ${{ steps.package.outputs.archive_path }}
+            ${{ steps.package.outputs.checksum_path }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload GPUI host to GitHub Release (optional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "${{ inputs.release_tag }}" \
+            "${{ steps.package.outputs.archive_path }}" \
+            "${{ steps.package.outputs.checksum_path }}" \
+            --clobber
+          echo "✅ 已上传到 Release：${{ inputs.release_tag }}"
