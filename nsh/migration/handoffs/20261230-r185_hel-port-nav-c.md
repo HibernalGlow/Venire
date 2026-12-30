@@ -1,0 +1,22 @@
+# R185-HEL-PORT-NAV-C — Navigation 转场与预测性返回 1:1 移植回执
+
+- **目标文件**：`nsh/packages/venire-ui/src/components/chrome/navigation_transitions_parity.tsx`（**552 行**，<= 580）
+- **Flutter 真源**：
+  - `flutter/packages/venire_design_system/lib/src/navigation/venire_page_transitions.dart`
+  - `flutter/packages/venire_design_system/lib/src/navigation/venire_predictive_back.dart`
+- **已完成同名导出（1:1 真实现，零空壳/stub）**：
+  - `VenirePageTransitionsBuilder`（typedef 别名）
+  - `VenireSharedAxisPageTransitionsBuilder`（共享轴 + 深度缩放，`sidebarTransition` 300ms / `defaultEffects` 240ms，16% / -6% 位移，0.965 / 0.955 缩放，`Interval(0,0.72)`/`Interval(0.28,1)` 淡入淡出，遵循 `motionTier`/`disableAnimations` 零帧直切）
+  - `VenirePredictiveBackPageTransitionsBuilder`（FadeForwards 视觉 + `delegatedTransition` + 显式 `_holdsGesture` 幂等状态机 `PredictiveBackRouteGestureStateMachine`，防止 OEM 重复 start、路由 dispose 失配、commit 后重发 cancel）
+  - `VenirePredictiveBackContainer`（实时缩放 `1.0 -> 0.90`、边缘位移 `±12dp * p`、动态圆角裁剪 `32dp * p`、`onSurface * 0.18 * (1 - 0.5 * p)` 蒙层、160ms `easeOutCubic` 取消回弹、`background` 底层预览、`interceptPopScope` 承接非手势返回，并支持 `onControllerReady` 挂载控制句柄）
+  - 辅助类型与函数：`PageTransitionsBuilder`, `PredictiveBackEvent`, `PageRouteHandle`, `TransitionAnimationState`, `TransitionBuildContext`, `ComputedTransitionStyle`, `DelegatedTransitionBuilder`, `evaluateSharedAxisTransition`, `PredictiveBackRouteGestureStateMachine`, `PredictiveBackContainerController`
+- **硬规与约束核验**：
+  - 行数：`552` 行（<= 580）。
+  - 禁用属性/写法 grep（`numberOfLines` / `accessibilityRole` / `errorContainer` / `\boutline\b` / 箭头函数 `style`/`accessibilityLabel`/`accessibilityState`）：0 命中。
+  - 复用 `expressive_motion`（`useVenireMotion` / `VENIRE_MOTION_DURATIONS` / `VENIRE_CRITICAL_SPRINGS` / `evaluateVenireSpringCurve`）、`expressive_theme`（`useVenireExpressiveTheme` over `nsh-m3@0.3.3`）与 `energy_math`（`hexToRgba`）。
+  - 未修改 `App.tsx`、`vendor/`、`theme.json`、`venire-ui/src/index.ts`、`chrome/index.ts`、`ledger/`、`done_queue.jsonl`。
+- **实际运行命令与退出码**：
+  - `/Users/glow/.local/zeron-cli/zeron status` -> exit `0`（Engine running pid 695，IPC not listening on 127.0.0.1:27654）
+  - `wc -l ... && grep -nE ... navigation_transitions_parity.tsx` -> exit `0`（552 行，0 违规）
+  - `CARGO_TARGET_DIR=/Volumes/BOX/nsh-target CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 COPYFILE_DISABLE=1 /Users/glow/.nsh/bin/nsh check ../packages/venire-ui/src/components/chrome/navigation_transitions_parity.tsx` -> exit `126`（`Access denied by sandbox: /Users/glow/.nsh/bin not in connected folder`, `/bin/sh: /Users/glow/.nsh/bin/nsh: Operation not permitted`）
+  - `CARGO_TARGET_DIR=/Volumes/BOX/nsh-target CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 COPYFILE_DISABLE=1 /Users/glow/.local/zeron-cli/zeron exec --help` -> exit `0`（CLI 无 `exec` 子命令，仅输出帮助）
