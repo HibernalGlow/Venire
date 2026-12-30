@@ -5,7 +5,7 @@
  * and modal sheet wrapper backed by `nsh-m3` controls and dynamic semantic colors.
  */
 
-import { Each, Text, View, signal, type JSX } from "nsh";
+import { Text, View, signal, type JSX } from "nsh";
 import { Button, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -86,50 +86,45 @@ export function Tree_PtiloReactionWheelSettingsSection__pickEmojiForSlot(
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Each
-          items={activeCatalog()}
-          key={(emoji, idx) => `slot_pick_${props.slotIndex}_${emoji.emojiId}_${idx}`}
-        >
-          {(emoji) => {
-            const selected = () => props.currentEmojiId === emoji.emojiId;
-            return (
-              <View
-                role="button"
-                accessibilityLabel={emoji.label}
-                accessibilityState={{ selected: selected() }}
-                onPress={() => props.onPick(props.slotIndex, emoji.emojiId)}
+        {activeCatalog().map((emoji) => {
+          const selected = () => props.currentEmojiId === emoji.emojiId;
+          return (
+            <View
+              role="button"
+              accessibilityLabel={emoji.label}
+              accessibilityState={{ selected: selected() }}
+              onPress={() => props.onPick(props.slotIndex, emoji.emojiId)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                columnGap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: selected()
+                  ? theme().colors.primary
+                  : theme().colors.outlineVariant,
+                backgroundColor: selected()
+                  ? theme().colors.primaryContainer
+                  : theme().colors.surfaceContainerLow,
+              }}
+            >
+              <Tree_PtiloReactionStore_buildEmojiVisual emoji={emoji} size={15} />
+              <Text
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  columnGap: 5,
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: selected()
-                    ? theme().colors.primary
-                    : theme().colors.outlineVariant,
-                  backgroundColor: selected()
-                    ? theme().colors.primaryContainer
-                    : theme().colors.surfaceContainerLow,
+                  fontSize: 12,
+                  fontWeight: "600",
+                  color: selected()
+                    ? theme().colors.onPrimaryContainer
+                    : theme().colors.onSurface,
                 }}
               >
-                <Tree_PtiloReactionStore_buildEmojiVisual emoji={emoji} size={15} />
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "600",
-                    color: selected()
-                      ? theme().colors.onPrimaryContainer
-                      : theme().colors.onSurface,
-                  }}
-                >
-                  {emoji.label}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {emoji.label}
+              </Text>
+            </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -250,61 +245,56 @@ export function Tree_PtiloReactionWheelSettingsSection_build(
         </View>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Each
-            items={props.config.slotIds}
-            key={(emojiId, idx) => `wheel_slot_${idx}_${emojiId}`}
-          >
-            {(emojiId, idx) => {
-              const emoji = () => catalogById()[emojiId];
-              return (
-                <View
-                  role="button"
-                  accessibilityLabel={`编辑槽位 ${idx() + 1}`}
-                  onPress={() => setEditingSlotIndex(idx())}
+          {props.config.slotIds.map((emojiId, idx) => {
+            const emoji = () => catalogById()[emojiId];
+            return (
+              <View
+                role="button"
+                accessibilityLabel={`编辑槽位 ${idx + 1}`}
+                onPress={() => setEditingSlotIndex(idx)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  columnGap: 6,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor:
+                    editingSlotIndex() === idx
+                      ? theme().colors.primary
+                      : theme().colors.outlineVariant,
+                  backgroundColor: theme().colors.surfaceContainerLow,
+                }}
+              >
+                <Text
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    columnGap: 6,
-                    paddingHorizontal: 10,
-                    paddingVertical: 7,
-                    borderRadius: 14,
-                    borderWidth: 1,
-                    borderColor:
-                      editingSlotIndex() === idx()
-                        ? theme().colors.primary
-                        : theme().colors.outlineVariant,
-                    backgroundColor: theme().colors.surfaceContainerLow,
+                    fontSize: 11,
+                    fontWeight: "700",
+                    color: theme().colors.onSurfaceVariant,
                   }}
                 >
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: "700",
-                      color: theme().colors.onSurfaceVariant,
-                    }}
-                  >
-                    {`#${idx() + 1}`}
-                  </Text>
-                  {emoji() ? (
-                    <Tree_PtiloReactionStore_buildEmojiVisual
-                      emoji={emoji()!}
-                      size={16}
-                      useTwitterEmojiFont={props.config.useTwitterEmojiFont}
-                    />
-                  ) : null}
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "600",
-                      color: theme().colors.onSurface,
-                    }}
-                  >
-                    {emoji()?.label ?? emojiId}
-                  </Text>
-                </View>
-              );
-            }}
-          </Each>
+                  {`#${idx + 1}`}
+                </Text>
+                {emoji() ? (
+                  <Tree_PtiloReactionStore_buildEmojiVisual
+                    emoji={emoji()!}
+                    size={16}
+                    useTwitterEmojiFont={props.config.useTwitterEmojiFont}
+                  />
+                ) : null}
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "600",
+                    color: theme().colors.onSurface,
+                  }}
+                >
+                  {emoji()?.label ?? emojiId}
+                </Text>
+              </View>
+            );
+          })}
         </View>
 
         {editingSlotIndex() != null ? (

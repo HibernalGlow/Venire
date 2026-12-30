@@ -5,7 +5,7 @@
  * multi-select chips, and match-mode selectors (`any` / `all` / `exclude`).
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -102,81 +102,71 @@ export function Tree__PtiloReactionFilterSectionState__buildScopeBlock(
         </Text>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Each
-            items={MATCH_MODE_OPTIONS}
-            key={(mode, idx) => `${props.scope}_mode_${mode.id}_${idx}`}
-          >
-            {(mode) => {
-              const selected = () => props.matchMode === mode.id;
-              return (
-                <Button
-                  variant={selected() ? "tonal" : "outlined"}
-                  size="extraSmall"
-                  shape="round"
-                  disabled={disabled()}
-                  accessibilityLabel={`${props.title}匹配模式：${mode.label}`}
-                  onPress={() => props.onChangeMatchMode(mode.id)}
-                >
-                  {mode.label}
-                </Button>
-              );
-            }}
-          </Each>
+          {MATCH_MODE_OPTIONS.map((mode) => {
+            const selected = () => props.matchMode === mode.id;
+            return (
+              <Button
+                variant={selected() ? "tonal" : "outlined"}
+                size="extraSmall"
+                shape="round"
+                disabled={disabled()}
+                accessibilityLabel={`${props.title}匹配模式：${mode.label}`}
+                onPress={() => props.onChangeMatchMode(mode.id)}
+              >
+                {mode.label}
+              </Button>
+            );
+          })}
         </View>
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Each
-          items={activeCatalog()}
-          key={(emoji, idx) => `${props.scope}_emoji_${emoji.emojiId}_${idx}`}
-        >
-          {(emoji) => {
-            const selected = () => props.selectedIds.includes(emoji.emojiId);
-            return (
-              <View
-                role="button"
-                accessibilityLabel={emoji.label}
-                accessibilityState={{ selected: selected(), disabled: disabled() }}
-                onPress={() => {
-                  if (disabled()) return;
-                  props.onChangeSelectedIds(
-                    toggleReactionEmojiId(props.selectedIds, emoji.emojiId),
-                  );
-                }}
+        {activeCatalog().map((emoji) => {
+          const selected = () => props.selectedIds.includes(emoji.emojiId);
+          return (
+            <View
+              role="button"
+              accessibilityLabel={emoji.label}
+              accessibilityState={{ selected: selected(), disabled: disabled() }}
+              onPress={() => {
+                if (disabled()) return;
+                props.onChangeSelectedIds(
+                  toggleReactionEmojiId(props.selectedIds, emoji.emojiId),
+                );
+              }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                columnGap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: selected()
+                  ? theme().colors.primary
+                  : theme().colors.outlineVariant,
+                backgroundColor: selected()
+                  ? theme().colors.primaryContainer
+                  : theme().colors.surfaceContainerLow,
+                opacity: disabled() ? 0.45 : 1,
+              }}
+            >
+              <Tree_PtiloReactionStore_buildEmojiVisual emoji={emoji} size={14} />
+              <Text
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  columnGap: 5,
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: selected()
-                    ? theme().colors.primary
-                    : theme().colors.outlineVariant,
-                  backgroundColor: selected()
-                    ? theme().colors.primaryContainer
-                    : theme().colors.surfaceContainerLow,
-                  opacity: disabled() ? 0.45 : 1,
+                  fontSize: 12,
+                  lineHeight: 16,
+                  fontWeight: "600",
+                  color: selected()
+                    ? theme().colors.onPrimaryContainer
+                    : theme().colors.onSurface,
                 }}
               >
-                <Tree_PtiloReactionStore_buildEmojiVisual emoji={emoji} size={14} />
-                <Text
-                  style={{
-                    fontSize: 12,
-                    lineHeight: 16,
-                    fontWeight: "600",
-                    color: selected()
-                      ? theme().colors.onPrimaryContainer
-                      : theme().colors.onSurface,
-                  }}
-                >
-                  {emoji.label}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {emoji.label}
+              </Text>
+            </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -223,23 +213,18 @@ export function Tree__PtiloReactionFilterSectionState_build(
           收藏范围
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each
-            items={KEEP_SCOPE_OPTIONS}
-            key={(opt, idx) => `keep_scope_${opt.id}_${idx}`}
-          >
-            {(opt) => (
-              <Button
-                variant={props.keepScope === opt.id ? "filled" : "outlined"}
-                size="extraSmall"
-                shape="round"
-                disabled={disabled()}
-                accessibilityLabel={`收藏范围：${opt.label}`}
-                onPress={() => props.onChangeKeepScope(opt.id)}
-              >
-                {opt.label}
-              </Button>
-            )}
-          </Each>
+          {KEEP_SCOPE_OPTIONS.map((opt) => (
+            <Button
+              variant={props.keepScope === opt.id ? "filled" : "outlined"}
+              size="extraSmall"
+              shape="round"
+              disabled={disabled()}
+              accessibilityLabel={`收藏范围：${opt.label}`}
+              onPress={() => props.onChangeKeepScope(opt.id)}
+            >
+              {opt.label}
+            </Button>
+          ))}
         </View>
       </View>
 
@@ -248,23 +233,18 @@ export function Tree__PtiloReactionFilterSectionState_build(
           评分范围
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each
-            items={RATING_SCOPE_OPTIONS}
-            key={(opt, idx) => `rating_scope_${opt.id}_${idx}`}
-          >
-            {(opt) => (
-              <Button
-                variant={props.ratingScope === opt.id ? "filled" : "outlined"}
-                size="extraSmall"
-                shape="round"
-                disabled={disabled()}
-                accessibilityLabel={`评分范围：${opt.label}`}
-                onPress={() => props.onChangeRatingScope(opt.id)}
-              >
-                {opt.label}
-              </Button>
-            )}
-          </Each>
+          {RATING_SCOPE_OPTIONS.map((opt) => (
+            <Button
+              variant={props.ratingScope === opt.id ? "filled" : "outlined"}
+              size="extraSmall"
+              shape="round"
+              disabled={disabled()}
+              accessibilityLabel={`评分范围：${opt.label}`}
+              onPress={() => props.onChangeRatingScope(opt.id)}
+            >
+              {opt.label}
+            </Button>
+          ))}
         </View>
       </View>
 

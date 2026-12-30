@@ -5,7 +5,7 @@
  * search filtering, optional rating cookie button, and custom emoji manager entry.
  */
 
-import { Each, Scroll, Text, TextInput, View, computed, signal, type JSX } from "nsh";
+import { Scroll, Text, TextInput, View, computed, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloReactionSubject } from "./ptilo_reaction_models";
@@ -221,19 +221,14 @@ export function Tree__PtiloReactionPickerBodyState_build(
             最近使用
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Each
-              items={recentItems()}
-              key={(item, idx) => `recent_${item.emojiId}_${idx}`}
-            >
-              {(emoji) => (
-                <Tree__PtiloReactionPickerBodyState__buildEmojiChip
-                  emoji={emoji}
-                  selected={props.activeEmojiIds.includes(emoji.emojiId)}
-                  useTwitterEmojiFont={props.useTwitterEmojiFont}
-                  onToggle={props.onToggleEmoji}
-                />
-              )}
-            </Each>
+            {recentItems().map((emoji) => (
+              <Tree__PtiloReactionPickerBodyState__buildEmojiChip
+                emoji={emoji}
+                selected={props.activeEmojiIds.includes(emoji.emojiId)}
+                useTwitterEmojiFont={props.useTwitterEmojiFont}
+                onToggle={props.onToggleEmoji}
+              />
+            ))}
           </View>
           <Divider />
         </View>
@@ -246,39 +241,29 @@ export function Tree__PtiloReactionPickerBodyState_build(
               未找到匹配的反应表情
             </Text>
           ) : (
-            <Each
-              items={groupedEntries()}
-              key={(group, idx) => `group_${group.groupKey}_${idx}`}
-            >
-              {(group) => (
-                <View style={{ rowGap: 6 }}>
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "600",
-                      color: theme().colors.onSurfaceVariant,
-                    }}
-                  >
-                    {group.groupKey}
-                  </Text>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                    <Each
-                      items={group.items}
-                      key={(emoji, idx) => `cat_${group.groupKey}_${emoji.emojiId}_${idx}`}
-                    >
-                      {(emoji) => (
-                        <Tree__PtiloReactionPickerBodyState__buildEmojiChip
-                          emoji={emoji}
-                          selected={props.activeEmojiIds.includes(emoji.emojiId)}
-                          useTwitterEmojiFont={props.useTwitterEmojiFont}
-                          onToggle={props.onToggleEmoji}
-                        />
-                      )}
-                    </Each>
-                  </View>
+            groupedEntries().map((group) => (
+              <View style={{ rowGap: 6 }}>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "600",
+                    color: theme().colors.onSurfaceVariant,
+                  }}
+                >
+                  {group.groupKey}
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {group.items.map((emoji) => (
+                    <Tree__PtiloReactionPickerBodyState__buildEmojiChip
+                      emoji={emoji}
+                      selected={props.activeEmojiIds.includes(emoji.emojiId)}
+                      useTwitterEmojiFont={props.useTwitterEmojiFont}
+                      onToggle={props.onToggleEmoji}
+                    />
+                  ))}
                 </View>
-              )}
-            </Each>
+              </View>
+            ))
           )}
         </View>
       </Scroll>

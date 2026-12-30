@@ -5,7 +5,7 @@
  * built for NSH TSX with dynamic `useVenireExpressiveTheme()` tokens.
  */
 
-import { Each, Image, Text, View, type JSX } from "nsh";
+import { Image, Text, View, type JSX } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloReactionEmojiSpec } from "./ptilo_reaction_models";
 
@@ -153,6 +153,7 @@ export function Tree_PtiloReactionStore__buildImageWidget(
         style={{
           width: size(),
           height: size(),
+          objectFit: "cover",
         }}
       />
     </View>
@@ -210,48 +211,43 @@ export function Tree_PtiloReactionStore_toPillItems(
       testID={props.testID ?? "ptilo_reaction_pill_items"}
       style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}
     >
-      <Each
-        items={items()}
-        key={(item, idx) => `${item.id}_${idx}`}
-      >
-        {(item) => (
-          <View
-            role={props.onPressItem ? "button" : undefined}
-            accessibilityLabel={item.label}
-            onPress={() => props.onPressItem?.(item)}
+      {items().map((item) => (
+        <View
+          role={props.onPressItem ? "button" : undefined}
+          accessibilityLabel={item.label}
+          onPress={() => props.onPressItem?.(item)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            columnGap: 4,
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 999,
+            backgroundColor: theme().colors.secondaryContainer,
+          }}
+        >
+          <Tree_PtiloReactionStore_buildEmojiVisual
+            emoji={{
+              emojiId: item.id,
+              glyph: item.glyph,
+              label: item.label,
+              imageRef: item.imageRef,
+            }}
+            size={item.size}
+            useTwitterEmojiFont={item.useTwitterEmojiFont}
+          />
+          <Text
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              columnGap: 4,
-              paddingHorizontal: 8,
-              paddingVertical: 4,
-              borderRadius: 999,
-              backgroundColor: theme().colors.secondaryContainer,
+              fontSize: 12,
+              lineHeight: 16,
+              fontWeight: "600",
+              color: theme().colors.onSecondaryContainer,
             }}
           >
-            <Tree_PtiloReactionStore_buildEmojiVisual
-              emoji={{
-                emojiId: item.id,
-                glyph: item.glyph,
-                label: item.label,
-                imageRef: item.imageRef,
-              }}
-              size={item.size}
-              useTwitterEmojiFont={item.useTwitterEmojiFont}
-            />
-            <Text
-              style={{
-                fontSize: 12,
-                lineHeight: 16,
-                fontWeight: "600",
-                color: theme().colors.onSecondaryContainer,
-              }}
-            >
-              {item.label}
-            </Text>
-          </View>
-        )}
-      </Each>
+            {item.label}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -275,44 +271,39 @@ export function Tree_PtiloReactionStore_buildWheelSlots(
       testID={props.testID ?? "ptilo_reaction_wheel_slots"}
       style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}
     >
-      <Each
-        items={slots()}
-        key={(item, idx) => `${item.id}_${idx}`}
-      >
-        {(item) => (
-          <View
-            role={props.onPressSlot ? "button" : undefined}
-            accessibilityLabel={item.label}
-            accessibilityState={{ selected: item.selected }}
-            onPress={() => props.onPressSlot?.(item)}
-            style={{
-              width: item.size + 20,
-              height: item.size + 20,
-              borderRadius: 999,
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: item.selected ? 2 : 1,
-              borderColor: item.selected
-                ? theme().colors.primary
-                : theme().colors.outlineVariant,
-              backgroundColor: item.selected
-                ? theme().colors.primaryContainer
-                : theme().colors.surfaceContainerHigh,
+      {slots().map((item) => (
+        <View
+          role={props.onPressSlot ? "button" : undefined}
+          accessibilityLabel={item.label}
+          accessibilityState={{ selected: item.selected }}
+          onPress={() => props.onPressSlot?.(item)}
+          style={{
+            width: item.size + 20,
+            height: item.size + 20,
+            borderRadius: 999,
+            alignItems: "center",
+            justifyContent: "center",
+            borderWidth: item.selected ? 2 : 1,
+            borderColor: item.selected
+              ? theme().colors.primary
+              : theme().colors.outlineVariant,
+            backgroundColor: item.selected
+              ? theme().colors.primaryContainer
+              : theme().colors.surfaceContainerHigh,
+          }}
+        >
+          <Tree_PtiloReactionStore_buildEmojiVisual
+            emoji={{
+              emojiId: item.id,
+              glyph: item.glyph,
+              label: item.label,
+              imageRef: item.imageRef,
             }}
-          >
-            <Tree_PtiloReactionStore_buildEmojiVisual
-              emoji={{
-                emojiId: item.id,
-                glyph: item.glyph,
-                label: item.label,
-                imageRef: item.imageRef,
-              }}
-              size={item.size}
-              useTwitterEmojiFont={item.useTwitterEmojiFont}
-            />
-          </View>
-        )}
-      </Each>
+            size={item.size}
+            useTwitterEmojiFont={item.useTwitterEmojiFont}
+          />
+        </View>
+      ))}
     </View>
   );
 }

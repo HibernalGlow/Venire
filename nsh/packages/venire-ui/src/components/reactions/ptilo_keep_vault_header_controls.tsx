@@ -5,7 +5,7 @@
  * and manage saved views dialog backed by real typed callbacks.
  */
 
-import { Each, Scroll, Text, TextInput, View, signal, type JSX } from "nsh";
+import { Scroll, Text, TextInput, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type {
@@ -177,25 +177,20 @@ export function Tree_PtiloSavedViewsStrip_build(
               暂无已保存视图
             </Text>
           ) : (
-            <Each
-              items={props.views}
-              key={(view, idx) => `${view.viewId}_${idx}`}
-            >
-              {(view) => {
-                const selected = () => props.activeViewId === view.viewId;
-                return (
-                  <Button
-                    variant={selected() ? "filled" : "outlined"}
-                    size="extraSmall"
-                    shape="round"
-                    accessibilityLabel={`切换到视图 ${view.name}`}
-                    onPress={() => props.onSelectView(view)}
-                  >
-                    {view.name}
-                  </Button>
-                );
-              }}
-            </Each>
+            props.views.map((view) => {
+              const selected = () => props.activeViewId === view.viewId;
+              return (
+                <Button
+                  variant={selected() ? "filled" : "outlined"}
+                  size="extraSmall"
+                  shape="round"
+                  accessibilityLabel={`切换到视图 ${view.name}`}
+                  onPress={() => props.onSelectView(view)}
+                >
+                  {view.name}
+                </Button>
+              );
+            })
           )}
         </View>
       </Scroll>
@@ -244,7 +239,7 @@ export function Tree__PtiloSaveViewNameFieldState_build(
         paddingHorizontal: 12,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: theme().colors.outline,
+        borderColor: theme().colors.outlineVariant,
         backgroundColor: theme().colors.surfaceContainerLowest,
         color: theme().colors.onSurface,
         fontSize: 14,
@@ -358,63 +353,58 @@ export function Tree_showPtiloManageSavedViewsDialog(
         </Text>
       ) : (
         <View style={{ rowGap: 8 }}>
-          <Each
-            items={props.views}
-            key={(view, idx) => `manage_${view.viewId}_${idx}`}
-          >
-            {(view) => (
+          {props.views.map((view) => (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 12,
+                backgroundColor: theme().colors.surfaceContainerLow,
+                columnGap: 8,
+              }}
+            >
               <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 12,
-                  backgroundColor: theme().colors.surfaceContainerLow,
-                  columnGap: 8,
-                }}
+                role={props.onSelectView ? "button" : undefined}
+                accessibilityLabel={view.name}
+                onPress={() => props.onSelectView?.(view)}
+                style={{ flexGrow: 1, flexShrink: 1 }}
               >
-                <View
-                  role={props.onSelectView ? "button" : undefined}
-                  accessibilityLabel={view.name}
-                  onPress={() => props.onSelectView?.(view)}
-                  style={{ flexGrow: 1, flexShrink: 1 }}
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: "600",
+                    color: theme().colors.onSurface,
+                  }}
                 >
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      fontWeight: "600",
-                      color: theme().colors.onSurface,
-                    }}
-                  >
-                    {view.name}
-                  </Text>
-                </View>
+                  {view.name}
+                </Text>
+              </View>
 
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  {props.onRenameView ? (
-                    <Button
-                      variant="text"
-                      size="extraSmall"
-                      accessibilityLabel={`重命名 ${view.name}`}
-                      onPress={() => props.onRenameView?.(view.viewId, view.name)}
-                    >
-                      重命名
-                    </Button>
-                  ) : null}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                {props.onRenameView ? (
                   <Button
                     variant="text"
                     size="extraSmall"
-                    accessibilityLabel={`删除 ${view.name}`}
-                    onPress={() => props.onDeleteView(view.viewId)}
+                    accessibilityLabel={`重命名 ${view.name}`}
+                    onPress={() => props.onRenameView?.(view.viewId, view.name)}
                   >
-                    删除
+                    重命名
                   </Button>
-                </View>
+                ) : null}
+                <Button
+                  variant="text"
+                  size="extraSmall"
+                  accessibilityLabel={`删除 ${view.name}`}
+                  onPress={() => props.onDeleteView(view.viewId)}
+                >
+                  删除
+                </Button>
               </View>
-            )}
-          </Each>
+            </View>
+          ))}
         </View>
       )}
     </View>

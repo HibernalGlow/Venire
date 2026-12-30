@@ -5,7 +5,7 @@
  * built with real `nsh-m3` controls and typed callbacks.
  */
 
-import { Each, Text, View, signal, type JSX } from "nsh";
+import { Text, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { toggleReactionEmojiId } from "./ptilo_reaction_models";
@@ -124,52 +124,47 @@ export function Tree__showBatchEmojiSelectionDialog(
       </Text>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Each
-          items={activeCatalog()}
-          key={(emoji, idx) => `batch_emoji_${emoji.emojiId}_${idx}`}
-        >
-          {(emoji) => {
-            const isSelected = () => selectedIds().includes(emoji.emojiId);
-            return (
-              <View
-                role="button"
-                accessibilityLabel={emoji.label}
-                accessibilityState={{ selected: isSelected() }}
-                onPress={() =>
-                  setSelectedIds(toggleReactionEmojiId(selectedIds(), emoji.emojiId))
-                }
+        {activeCatalog().map((emoji) => {
+          const isSelected = () => selectedIds().includes(emoji.emojiId);
+          return (
+            <View
+              role="button"
+              accessibilityLabel={emoji.label}
+              accessibilityState={{ selected: isSelected() }}
+              onPress={() =>
+                setSelectedIds(toggleReactionEmojiId(selectedIds(), emoji.emojiId))
+              }
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                columnGap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: isSelected()
+                  ? theme().colors.primary
+                  : theme().colors.outlineVariant,
+                backgroundColor: isSelected()
+                  ? theme().colors.primaryContainer
+                  : theme().colors.surfaceContainerLow,
+              }}
+            >
+              <Tree_PtiloReactionStore_buildEmojiVisual emoji={emoji} size={14} />
+              <Text
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  columnGap: 5,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: isSelected()
-                    ? theme().colors.primary
-                    : theme().colors.outlineVariant,
-                  backgroundColor: isSelected()
-                    ? theme().colors.primaryContainer
-                    : theme().colors.surfaceContainerLow,
+                  fontSize: 13,
+                  fontWeight: "600",
+                  color: isSelected()
+                    ? theme().colors.onPrimaryContainer
+                    : theme().colors.onSurface,
                 }}
               >
-                <Tree_PtiloReactionStore_buildEmojiVisual emoji={emoji} size={14} />
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: "600",
-                    color: isSelected()
-                      ? theme().colors.onPrimaryContainer
-                      : theme().colors.onSurface,
-                  }}
-                >
-                  {emoji.label}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {emoji.label}
+              </Text>
+            </View>
+          );
+        })}
       </View>
 
       <Divider />
@@ -261,7 +256,7 @@ export function Tree_PtiloSelectableArtworkTile_build(
             borderWidth: 2,
             borderColor: props.selected
               ? theme().colors.primary
-              : theme().colors.outline,
+              : theme().colors.outlineVariant,
             backgroundColor: props.selected
               ? theme().colors.primary
               : theme().colors.surfaceContainerHigh,

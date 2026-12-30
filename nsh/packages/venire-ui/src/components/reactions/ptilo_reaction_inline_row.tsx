@@ -5,7 +5,7 @@
  * rating cookie button, and picker trigger button.
  */
 
-import { Each, View, type JSX } from "nsh";
+import { View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloReactionSubject } from "./ptilo_reaction_models";
@@ -56,49 +56,44 @@ export function Tree_ptiloBuildInlineReactionChipWidgets(
         gap: 6,
       }}
     >
-      <Each
-        items={props.activeEmojis}
-        key={(item, idx) => `${props.subject}_${item.emojiId}_${idx}`}
-      >
-        {(emoji) => (
-          <View
-            role="button"
-            testID={`ptilo_inline_chip_${props.subject}_${emoji.emojiId}`}
-            accessibilityLabel={emoji.label}
-            accessibilityState={{ selected: true, disabled: disabled() }}
-            onPress={() => {
-              if (disabled()) return;
-              props.onToggleEmoji(emoji.emojiId);
-            }}
+      {props.activeEmojis.map((emoji) => (
+        <View
+          role="button"
+          testID={`ptilo_inline_chip_${props.subject}_${emoji.emojiId}`}
+          accessibilityLabel={emoji.label}
+          accessibilityState={{ selected: true, disabled: disabled() }}
+          onPress={() => {
+            if (disabled()) return;
+            props.onToggleEmoji(emoji.emojiId);
+          }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            columnGap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 999,
+            backgroundColor: theme().colors.secondaryContainer,
+            opacity: disabled() ? 0.45 : 1,
+          }}
+        >
+          <Tree_PtiloReactionStore_buildEmojiVisual
+            emoji={emoji}
+            size={14}
+            useTwitterEmojiFont={props.useTwitterEmojiFont ?? true}
+          />
+          <Text
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              columnGap: 5,
-              paddingHorizontal: 10,
-              paddingVertical: 5,
-              borderRadius: 999,
-              backgroundColor: theme().colors.secondaryContainer,
-              opacity: disabled() ? 0.45 : 1,
+              fontSize: 12,
+              lineHeight: 16,
+              fontWeight: "600",
+              color: theme().colors.onSecondaryContainer,
             }}
           >
-            <Tree_PtiloReactionStore_buildEmojiVisual
-              emoji={emoji}
-              size={14}
-              useTwitterEmojiFont={props.useTwitterEmojiFont ?? true}
-            />
-            <Text
-              style={{
-                fontSize: 12,
-                lineHeight: 16,
-                fontWeight: "600",
-                color: theme().colors.onSecondaryContainer,
-              }}
-            >
-              {emoji.label}
-            </Text>
-          </View>
-        )}
-      </Each>
+            {emoji.label}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }

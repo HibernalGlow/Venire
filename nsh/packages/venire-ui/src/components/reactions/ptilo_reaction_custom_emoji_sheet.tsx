@@ -5,7 +5,7 @@
  * "apply all reactions to works" confirmation control.
  */
 
-import { Each, Text, TextInput, View, signal, type JSX } from "nsh";
+import { Text, TextInput, View, signal, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -417,22 +417,17 @@ export function Tree_PtiloReactionCatalogManagerSection_build(
         </Text>
       ) : (
         <View style={{ rowGap: 6 }}>
-          <Each
-            items={activeItems()}
-            key={(emoji, idx) => `mgr_${emoji.emojiId}_${idx}`}
-          >
-            {(emoji, idx) => (
-              <Tree_PtiloReactionCatalogManagerSection__buildCatalogRow
-                emoji={emoji}
-                canMoveUp={idx() > 0}
-                canMoveDown={idx() < activeItems().length - 1}
-                onEdit={props.onEdit}
-                onDelete={props.onDelete}
-                onMoveUp={props.onMoveUp}
-                onMoveDown={props.onMoveDown}
-              />
-            )}
-          </Each>
+          {activeItems().map((emoji, idx) => (
+            <Tree_PtiloReactionCatalogManagerSection__buildCatalogRow
+              emoji={emoji}
+              canMoveUp={idx > 0}
+              canMoveDown={idx < activeItems().length - 1}
+              onEdit={props.onEdit}
+              onDelete={props.onDelete}
+              onMoveUp={props.onMoveUp}
+              onMoveDown={props.onMoveDown}
+            />
+          ))}
         </View>
       )}
     </View>

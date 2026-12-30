@@ -64,8 +64,7 @@ export function PtiloScoreCookieBadgeAdapter(
       ? "venire_score_cookie_badge_rated"
       : "venire_score_cookie_badge_unrated";
 
-  return (
-    <If when={isRated() || Boolean(props.showUnratedPlaceholder)}>
+  return isRated() || Boolean(props.showUnratedPlaceholder) ? (
       <View
         role="button"
         testID={props.testID ?? defaultTestId}
@@ -92,7 +91,7 @@ export function PtiloScoreCookieBadgeAdapter(
         hoverStyle={isDisabled() ? {} : { opacity: 0.92 }}
         activeStyle={isDisabled() ? {} : { opacity: 0.84 }}
       >
-        <If when={isRated()}>
+        {isRated() ? (
           <Text
             style={{
               fontFamily: "PingFang SC",
@@ -104,17 +103,16 @@ export function PtiloScoreCookieBadgeAdapter(
           >
             {formatted() ?? ""}
           </Text>
-        </If>
-        <If when={!isRated()}>
+        ) : null}
+        {!isRated() ? (
           <PtiloDialogGlyphIcon
             name="star_outline_rounded"
             size={Math.max(12, Math.min(18, Math.round(size * 0.52)))}
             color={fg}
           />
-        </If>
+        ) : null}
       </View>
-    </If>
-  );
+    ) : null;
 }
 
 export interface PtiloReactionRatingItemProps {
@@ -396,7 +394,7 @@ export function PtiloReactionRatingColumnAdapter(
       </View>
 
       {/* Destructive clear badge (38x38) */}
-      <If when={hasClear()}>
+      {hasClear() ? (
         <View
           role="button"
           testID="venire_rating_clear_badge"
@@ -433,7 +431,7 @@ export function PtiloReactionRatingColumnAdapter(
             }
           />
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
