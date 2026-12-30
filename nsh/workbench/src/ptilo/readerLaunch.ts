@@ -1,6 +1,12 @@
 import type { LivePtiloArtwork } from "../ptiloBackend";
 import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail/detail_tokens";
 
+export interface BreezeComicChapterRef {
+  readonly chapterId: string;
+  readonly title: string;
+  readonly order?: number;
+}
+
 export interface ReaderLaunch {
   readonly title: string;
   readonly artist?: string;
@@ -16,6 +22,53 @@ export interface ReaderLaunch {
     kind: "local";
     path: string;
     initialPageName?: string;
+  } | {
+    kind: "breezeComic";
+    pluginId: string;
+    comicId: string;
+    chapterId: string;
+    chapterTitle: string;
+    chapterOrder: number;
+    chapters: readonly BreezeComicChapterRef[];
+    pages: { src: string }[];
+  };
+}
+
+export function breezeComicReaderLaunch(params: {
+  title: string;
+  artist?: string;
+  tags?: readonly string[];
+  pluginId: string;
+  comicId: string;
+  chapterId: string;
+  chapterTitle: string;
+  chapterOrder: number;
+  chapters: readonly BreezeComicChapterRef[];
+  pages: readonly string[];
+  requested?: number;
+}): ReaderLaunch | null {
+  if (params.pages.length === 0) return null;
+  const pages = params.pages
+    .map((src) => src.trim())
+    .filter((src) => src.startsWith("venire-breeze://") || imageSource(src) !== undefined)
+    .map((src) => ({ src }));
+  if (pages.length === 0) return null;
+  return {
+    title: `${params.title} · ${params.chapterTitle}`,
+    artist: params.artist,
+    tags: params.tags,
+    requested: params.requested,
+    count: pages.length,
+    source: {
+      kind: "breezeComic",
+      pluginId: params.pluginId,
+      comicId: params.comicId,
+      chapterId: params.chapterId,
+      chapterTitle: params.chapterTitle,
+      chapterOrder: params.chapterOrder,
+      chapters: params.chapters,
+      pages,
+    },
   };
 }
 
@@ -70,7 +123,11 @@ export interface ReaderStorage {
 
 function progressKey(launch: ReaderLaunch): string {
   const source = launch.source;
-  return source.kind === "local" ? source.path : source.sourceId + ":" + source.artworkId;
+  if (source.kind === "local") return source.path;
+  if (source.kind === "breezeComic") {
+    return `breeze:${source.pluginId}:${source.comicId}:${source.chapterId}`;
+  }
+  return source.sourceId + ":" + source.artworkId;
 }
 
 export async function restoreReaderProgress(

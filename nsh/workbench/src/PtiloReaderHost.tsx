@@ -20,9 +20,9 @@ export interface PtiloReaderHostProps {
 }
 
 function hasReadableContent(launch: ReaderLaunch): boolean {
-  return launch.source.kind === "ptilo"
-    ? launch.source.pages.length > 0
-    : launch.source.path.trim().length > 0;
+  return launch.source.kind === "local"
+    ? launch.source.path.trim().length > 0
+    : launch.source.pages.length > 0;
 }
 
 function formatInitError(error: unknown): string {
@@ -226,7 +226,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   };
   const showDetail = (pageIndex: number) => {
     const source = launch.source;
-    const page = source.kind === "ptilo" ? source.pages[pageIndex] : undefined;
+    const page = source.kind === "local" ? undefined : source.pages[pageIndex];
     const id = String(pageIndex);
     const viewport = snapshotReaderViewport({pageIndex, totalPages: launch.count ?? pageIndex + 1});
     const selected = {
