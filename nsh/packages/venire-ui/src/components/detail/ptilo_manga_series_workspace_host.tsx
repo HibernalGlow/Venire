@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_manga_series_workspace_host.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -78,11 +78,12 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                 {props.seriesTitle?.trim() || "漫画系列工作空间"}
               </Text>
               <Show when={() => Boolean(props.authorName?.trim())}>
-                <Pressable
+                <View
                   accessibilityLabel={`查看画师：${props.authorName ?? ""}`}
                   accessibilityState={{ selected: false }}
-                  onPress={() => props.onOpenArtist?.()}
+                  onClick={() => props.onOpenArtist?.()}
                   style={() => ({
+            cursor: "pointer",
                     alignSelf: "flex-start",
                     maxWidth: "100%",
                     paddingHorizontal: 10,
@@ -105,7 +106,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                     {props.authorName ?? ""}
                   </Text>
                   <DetailGlyph name="chevronRight" size={14} color={() => theme().scheme.onSurfaceVariant} />
-                </Pressable>
+                </View>
               </Show>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                 <Chip variant="assist" label={`共 ${displayCount} 话`} />
@@ -264,17 +265,17 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
         }
       >
         <View style={{ flexDirection: "column", gap: 4, minWidth: 0 }}>
-          <Each of={ordered()} key={(work, idx) => `${work.id}_${idx}`}>
-            {(work, idx) => {
+          {ordered().map((work, idx) => {
               const isCurrent = work.id === props.currentArtworkId;
               const order = reversed() ? works.length - idx : idx + 1;
               const label = order < 10 ? `0${order}` : String(order);
               return (
-                <Pressable
+                <View
                   accessibilityLabel={`查看作品详情：${work.title}${isCurrent ? "（当前）" : ""}`}
                   accessibilityState={{ selected: isCurrent }}
-                  onPress={() => props.onOpenWork?.(work, false)}
+                  onClick={() => props.onOpenWork?.(work, false)}
                   style={() => ({
+            cursor: "pointer",
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 10,
@@ -333,11 +334,12 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                       {`${work.pageCount} 页 · 收藏 ${work.bookmarkCount}`}
                     </Text>
                   </View>
-                  <Pressable
+                  <View
                     accessibilityLabel={isCurrent ? `当前作品：${work.title}` : `在 Rossi 中阅读：${work.title}`}
                     accessibilityState={{ selected: isCurrent }}
-                    onPress={() => props.onOpenWork?.(work, true)}
+                    onClick={() => props.onOpenWork?.(work, true)}
                     style={() => ({
+            cursor: "pointer",
                       flexShrink: 0,
                       paddingHorizontal: 10,
                       paddingVertical: 5,
@@ -358,11 +360,10 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                     >
                       {isCurrent ? "当前" : "阅读"}
                     </Text>
-                  </Pressable>
-                </Pressable>
+                  </View>
+                </View>
               );
-            }}
-          </Each>
+            })}
         </View>
       </Show>
     </View>

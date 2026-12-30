@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_tag_auto_pack.dart
 
-import { Each, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 
@@ -61,15 +61,13 @@ export function TagAutoPackSectionBlock(props: {
         </Text>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Each of={section.labels} key={(label, idx) => `${section.token}_${label}_${idx}`}>
-          {(label) => (
+        {section.labels.map((label) => (
             <Chip
               variant="assist"
               label={label}
               onPress={() => props.onTapTag?.(label, section.token)}
             />
-          )}
-        </Each>
+          ))}
       </View>
     </View>
   );
@@ -82,16 +80,14 @@ export function TagAutoPackColumnContent(props: {
   const items = props.items ?? [];
   return (
     <View style={{ flex: 1, flexDirection: "column", gap: 6 }}>
-      <Each of={items} key={(sec, idx) => `${sec.token}_${idx}`}>
-        {(sec, idx) => (
+      {items.map((sec, idx) => (
           <View style={{ flexDirection: "column", gap: 6 }}>
             <Show when={() => idx > 0}>
               <PtiloDashedDivider axis="horizontal" />
             </Show>
             <TagAutoPackSectionBlock section={sec} onTapTag={props.onTapTag} />
           </View>
-        )}
-      </Each>
+        ))}
     </View>
   );
 }
@@ -102,16 +98,14 @@ export function PtiloDetailTagCategoryAutoPack(props: TagAutoPackProps) {
 
   return (
     <View style={{ flexDirection: "column", gap: 10 }}>
-      <Each of={sections} key={(sec, idx) => `${sec.token}_${idx}`}>
-        {(sec, idx) => (
+      {sections.map((sec, idx) => (
           <View style={{ flexDirection: "column", gap: 8 }}>
             <Show when={() => idx > 0}>
               <PtiloDashedDivider axis="horizontal" />
             </Show>
             <TagAutoPackSectionBlock section={sec} onTapTag={props.onTapTag} />
           </View>
-        )}
-      </Each>
+        ))}
     </View>
   );
 }

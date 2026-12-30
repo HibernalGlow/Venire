@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_tag_meaning_sheet.dart
 
-import { Each, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip, Divider, Switch, TextField } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
@@ -103,8 +103,7 @@ export function CrossSiteLinks(props: { readonly links?: readonly TagCrossSiteLi
       >
         {tr("detail.tag_cross_site_links")}
       </Text>
-      <Each of={shown} key={(link, idx) => `${link.targetSite}_${link.targetCanonical}_${idx}`}>
-        {(link) => (
+      {shown.map((link) => (
           <Card
             variant="filled"
             radius={14}
@@ -163,8 +162,7 @@ export function CrossSiteLinks(props: { readonly links?: readonly TagCrossSiteLi
               </Show>
             </View>
           </Card>
-        )}
-      </Each>
+        ))}
       <Show when={() => links.length > shown.length}>
         <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
           {tr("detail.tag_more_links_count", { count: links.length - shown.length })}
@@ -243,9 +241,7 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
               {tr("detail.tag_aliases")}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              <Each of={aliases} key={(a, idx) => `alias_${a}_${idx}`}>
-                {(alias) => <Chip variant="assist" label={alias} />}
-              </Each>
+              {aliases.map((alias) => <Chip variant="assist" label={alias} />)}
             </View>
           </View>
         </Show>
@@ -262,8 +258,7 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
               </Text>
             }
           >
-            <Each of={translations} key={(entry, idx) => `${entry.source}_${entry.displayName}_${idx}`}>
-              {(entry) => (
+            {translations.map((entry) => (
                 <Card
                   variant="filled"
                   radius={14}
@@ -289,8 +284,7 @@ export function PtiloTagMeaningBody(props: PtiloTagMeaningSheetProps) {
                     <Chip variant="assist" label={entry.isLocked ? tr("detail.tag_locked") : tr("detail.tag_unlocked")} />
                   </View>
                 </Card>
-              )}
-            </Each>
+              ))}
           </Show>
         </View>
 

@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_related_focus_layout.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -30,9 +30,10 @@ export function RelatedFocusStageOverlay(props: RelatedFocusStageOverlayProps) {
     >
       <View style={{ padding: 14, flexDirection: "column", gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Pressable
-            onPress={() => props.onClose?.()}
+          <View
+            onClick={() => props.onClose?.()}
             style={() => ({
+            cursor: "pointer",
               flex: 1,
               flexDirection: "row",
               alignItems: "center",
@@ -59,11 +60,12 @@ export function RelatedFocusStageOverlay(props: RelatedFocusStageOverlayProps) {
                 {`源自《${props.sourceTitle?.trim() || "未命名作品"}》 · 点此返回原图`}
               </Text>
             </View>
-          </Pressable>
+          </View>
 
-          <Pressable
-            onPress={() => props.onClose?.()}
+          <View
+            onClick={() => props.onClose?.()}
             style={() => ({
+            cursor: "pointer",
               width: 36,
               height: 36,
               borderRadius: 999,
@@ -73,7 +75,7 @@ export function RelatedFocusStageOverlay(props: RelatedFocusStageOverlayProps) {
             })}
           >
             <DetailGlyph name="close" size={18} color={() => theme().scheme.onSurface} />
-          </Pressable>
+          </View>
         </View>
 
         <Show
@@ -85,14 +87,14 @@ export function RelatedFocusStageOverlay(props: RelatedFocusStageOverlayProps) {
           }
         >
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            <Each of={items} key={(item, idx) => `${item.id}_${idx}`}>
-              {(item) => (
-                <Pressable
-                  onPress={() => {
+            {items.map((item) => (
+                <View
+                  onClick={() => {
                     props.onClose?.();
                     props.onOpenArtwork?.(item);
                   }}
                   style={() => ({
+            cursor: "pointer",
                     width: 140,
                     height: 164,
                     borderRadius: 16,
@@ -104,9 +106,8 @@ export function RelatedFocusStageOverlay(props: RelatedFocusStageOverlayProps) {
                   <Text style={() => ({ fontSize: 11, fontWeight: "600", color: theme().scheme.onSurface })}>
                     {item.title}
                   </Text>
-                </Pressable>
-              )}
-            </Each>
+                </View>
+              ))}
           </View>
         </Show>
       </View>

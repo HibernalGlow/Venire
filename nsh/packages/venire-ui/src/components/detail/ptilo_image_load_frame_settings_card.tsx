@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_image_load_frame_settings_card.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Card, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 
@@ -90,15 +90,15 @@ export function PtiloImageLoadFrameSettingsCard(
         <Show when={() => enabled()}>
           <View style={{ flexDirection: "column", gap: 10, minWidth: 0 }}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              <Each of={FRAME_STYLES} key={(opt) => opt.value}>
-                {(opt) => {
+              {FRAME_STYLES.map((opt) => {
                   const selected = () => style() === opt.value;
                   return (
-                    <Pressable
+                    <View
                       accessibilityLabel={`加载框样式：${opt.label}`}
                       accessibilityState={{ selected: selected() }}
-                      onPress={() => emit({ style: opt.value })}
+                      onClick={() => emit({ style: opt.value })}
                       style={() => ({
+            cursor: "pointer",
                         flex: 1,
                         minWidth: 72,
                         paddingHorizontal: 8,
@@ -126,10 +126,9 @@ export function PtiloImageLoadFrameSettingsCard(
                       >
                         {opt.label}
                       </Text>
-                    </Pressable>
+                    </View>
                   );
-                }}
-              </Each>
+                })}
             </View>
 
             <View

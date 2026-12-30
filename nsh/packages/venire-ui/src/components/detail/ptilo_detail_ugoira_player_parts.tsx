@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_ugoira_player.dart
 // 从 ptilo_detail_ugoira_player.tsx 拆出的帧状态辅助函数、类型常量与独立控制栏组件。
 
-import { Each, Pressable, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -194,13 +194,14 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
           gap: 6,
         }}
       >
-        <Pressable
+        <View
           testID="ugoira_play_toggle"
           role="button"
           accessibilityLabel={playing() ? "暂停动图播放" : "开始动图播放"}
           accessibilityState={{ pressed: playing() }}
-          onPress={props.onTogglePlay}
+          onClick={props.onTogglePlay}
           style={() => ({
+            cursor: "pointer",
             paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: 999,
@@ -216,16 +217,16 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
           >
             {playing() ? "暂停" : "播放"}
           </Text>
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           testID="ugoira_prev_frame"
           role="button"
           accessibilityLabel="上一帧"
           accessibilityState={{ disabled: frame() <= 0 }}
-          disabled={frame() <= 0}
-          onPress={() => props.onStepFrame(-1)}
+          onClick={() => { if (!(frame() <= 0)) { props.onStepFrame(-1); } }}
           style={() => ({
+            cursor: (frame() <= 0) ? "default" : "pointer",
             width: 28,
             height: 28,
             borderRadius: 999,
@@ -240,7 +241,7 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
             size={14}
             color={() => theme().scheme.onSurfaceVariant}
           />
-        </Pressable>
+        </View>
 
         <Text
           testID="ugoira_frame_counter"
@@ -257,14 +258,14 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
           {`帧 ${frame() + 1} / ${totalFrames()}`}
         </Text>
 
-        <Pressable
+        <View
           testID="ugoira_next_frame"
           role="button"
           accessibilityLabel="下一帧"
           accessibilityState={{ disabled: frame() >= totalFrames() - 1 }}
-          disabled={frame() >= totalFrames() - 1}
-          onPress={() => props.onStepFrame(1)}
+          onClick={() => { if (!(frame() >= totalFrames() - 1)) { props.onStepFrame(1); } }}
           style={() => ({
+            cursor: (frame() >= totalFrames() - 1) ? "default" : "pointer",
             width: 28,
             height: 28,
             borderRadius: 999,
@@ -279,14 +280,15 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
             size={14}
             color={() => theme().scheme.onSurfaceVariant}
           />
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           testID="ugoira_speed_cycle"
           role="button"
           accessibilityLabel={`切换倍速，当前 ${speed()} 倍速`}
-          onPress={props.onCycleSpeed}
+          onClick={props.onCycleSpeed}
           style={() => ({
+            cursor: "pointer",
             paddingHorizontal: 8,
             paddingVertical: 5,
             borderRadius: 999,
@@ -302,24 +304,24 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
           >
             {`${speed()}×`}
           </Text>
-        </Pressable>
+        </View>
 
         <View
           role="radiogroup"
           accessibilityLabel="播放倍速选项"
           style={{ flexDirection: "row", gap: 4 }}
         >
-          <Each of={UGOIRA_SPEED_OPTIONS} key={(s) => String(s)}>
-            {(s) => {
+          {UGOIRA_SPEED_OPTIONS.map((s) => {
               const active = () => Math.abs(speed() - s) < 0.05;
               return (
-                <Pressable
+                <View
                   testID={`ugoira_speed_${String(s).replace(".", "_")}`}
                   role="radio"
                   accessibilityLabel={`设置播放倍速为 ${s} 倍`}
                   accessibilityState={{ selected: active(), checked: active() }}
-                  onPress={() => props.onSelectSpeed(s)}
+                  onClick={() => props.onSelectSpeed(s)}
                   style={() => ({
+            cursor: "pointer",
                     paddingHorizontal: 7,
                     paddingVertical: 4,
                     borderRadius: 999,
@@ -339,10 +341,9 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
                   >
                     {`${s}x`}
                   </Text>
-                </Pressable>
+                </View>
               );
-            }}
-          </Each>
+            })}
         </View>
       </View>
     </Card>

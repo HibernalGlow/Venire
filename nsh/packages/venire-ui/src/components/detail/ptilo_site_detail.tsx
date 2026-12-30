@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_site_detail.dart
 
-import { Each, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -134,8 +134,7 @@ export function SiteTagGroupCard(props: {
           }
         >
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Each of={tags} key={(tag, idx) => `${props.title ?? "tags"}_${tag}_${idx}`}>
-              {(tag) => (
+            {tags.map((tag) => (
                 <View style={{ flexShrink: 1, maxWidth: "100%" }}>
                   <Chip
                     variant="assist"
@@ -143,8 +142,7 @@ export function SiteTagGroupCard(props: {
                     onPress={() => props.onTapTag?.(tag)}
                   />
                 </View>
-              )}
-            </Each>
+              ))}
           </View>
         </Show>
       </View>
@@ -177,26 +175,22 @@ export function SiteTagsSection(props: SiteTagCardProps) {
     <View style={{ flexDirection: "column", gap: 8, minWidth: 0 }}>
       <Show when={() => artists.length > 1}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each of={artists} key={(name, idx) => `artist_${name}_${idx}`}>
-            {(name) => (
+          {artists.map((name) => (
               <View style={{ flexShrink: 1, maxWidth: "100%" }}>
                 <Button variant="text" onPress={() => props.onTapArtist?.(name)}>
                   {name}
                 </Button>
               </View>
-            )}
-          </Each>
+            ))}
         </View>
       </Show>
-      <Each of={orderedKeys} key={(key) => `group_${key}`}>
-        {(key) => (
+      {orderedKeys.map((key) => (
           <SiteTagGroupCard
             title={formatGroupLabel(key)}
             tags={groups[key]}
             onTapTag={props.onTapTag}
           />
-        )}
-      </Each>
+        ))}
       <Show when={() => otherTags.length > 0}>
         <SiteTagGroupCard title="其他" tags={otherTags} onTapTag={props.onTapTag} />
       </Show>
@@ -240,8 +234,7 @@ export function BreezeChapterListSection(props: {
         }
       >
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Each of={chapters} key={(ch, idx) => `${ch.chapterId}_${idx}`}>
-            {(ch, idx) => (
+          {chapters.map((ch, idx) => (
               <View style={{ flexShrink: 1, maxWidth: "100%" }}>
                 <Chip
                   variant="assist"
@@ -256,8 +249,7 @@ export function BreezeChapterListSection(props: {
                   onPress={() => props.onOpenChapter?.(idx)}
                 />
               </View>
-            )}
-          </Each>
+            ))}
         </View>
       </Show>
     </View>

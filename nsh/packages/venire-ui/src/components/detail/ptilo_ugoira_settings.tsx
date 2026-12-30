@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_ugoira_settings.dart
 
-import { Each, Pressable, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -47,19 +47,19 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
           {props.title ?? "动图进度条位置"}
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, minWidth: 0 }}>
-          <Each of={UGOIRA_OVERLAY_OPTIONS} key={(opt) => opt.key}>
-            {(opt) => {
+          {UGOIRA_OVERLAY_OPTIONS.map((opt) => {
               const label = opt.value
                 ? (props.insideLabel ?? opt.defaultLabel)
                 : (props.belowLabel ?? opt.defaultLabel);
               const isSelected = () => selected() === opt.value;
               return (
-                <Pressable
+                <View
                   role="button"
                   accessibilityLabel={`${props.title ?? "动图进度条位置"}：${label}`}
                   accessibilityState={{ selected: isSelected() }}
-                  onPress={() => handleSelect(opt.value)}
+                  onClick={() => handleSelect(opt.value)}
                   style={() => ({
+            cursor: "pointer",
                     flex: 1,
                     flexShrink: 1,
                     minWidth: 96,
@@ -100,10 +100,9 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
                   >
                     {label}
                   </Text>
-                </Pressable>
+                </View>
               );
-            }}
-          </Each>
+            })}
         </View>
       </View>
     </Card>

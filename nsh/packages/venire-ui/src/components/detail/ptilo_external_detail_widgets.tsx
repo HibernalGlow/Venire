@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_external_detail_widgets.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -51,8 +51,7 @@ export function PtiloDtextRichView(props: {
 
   return (
     <View style={{ flexDirection: "column", gap: 3, minWidth: 0 }}>
-      <Each of={lines} key={(line, idx) => `dtext_${idx}_${line.slice(0, 12)}`}>
-        {(line) => {
+      {lines.map((line) => {
           const isQuote = line.startsWith("> ");
           const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
           const display = headingMatch ? headingMatch[2] : isQuote ? line.slice(2) : line;
@@ -84,8 +83,7 @@ export function PtiloDtextRichView(props: {
               </Text>
             </View>
           );
-        }}
-      </Each>
+        })}
     </View>
   );
 }
@@ -105,15 +103,16 @@ export function PtiloNotesOverlayLayer(props: {
   return (
     <View style={{ flex: 1, flexDirection: "column", gap: 8, minWidth: 0 }}>
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <Pressable
+        <View
           accessibilityLabel={visible() ? `隐藏注释（共 ${notes.length} 条）` : `显示注释（共 ${notes.length} 条）`}
           accessibilityState={{ expanded: visible(), selected: visible() }}
-          onPress={() => {
+          onClick={() => {
             const next = !visible();
             visible.set(next);
             if (!next) activeId.set(null);
           }}
           style={() => ({
+            cursor: "pointer",
             paddingHorizontal: 10,
             paddingVertical: 5,
             borderRadius: 999,
@@ -146,23 +145,21 @@ export function PtiloNotesOverlayLayer(props: {
           >
             {`注释 ${notes.length}`}
           </Text>
-        </Pressable>
+        </View>
       </View>
 
       <View style={{ flex: 1, minWidth: 0 }}>{props.children}</View>
 
       <Show when={() => visible()}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each of={notes} key={(n, idx) => `${n.id}_${idx}`}>
-            {(note, idx) => (
+          {notes.map((note, idx) => (
               <Chip
                 variant={activeId() === note.id ? "filter" : "assist"}
                 selected={activeId() === note.id}
                 label={`#${idx + 1}`}
                 onPress={() => activeId.set(activeId() === note.id ? null : note.id)}
               />
-            )}
-          </Each>
+            ))}
         </View>
       </Show>
 
@@ -178,14 +175,15 @@ export function PtiloNotesOverlayLayer(props: {
                 markdown={activeNote()?.plainBody || activeNote()?.body || ""}
               />
             </View>
-            <Pressable
+            <View
               accessibilityLabel="关闭注释"
               accessibilityState={{ selected: false }}
-              onPress={() => activeId.set(null)}
-              style={{ flexShrink: 0, padding: 2 }}
+              onClick={() => activeId.set(null)}
+              style={{
+            cursor: "pointer", flexShrink: 0, padding: 2 }}
             >
               <DetailGlyph name="close" size={16} color={() => theme().scheme.onSurfaceVariant} />
-            </Pressable>
+            </View>
           </View>
         </Card>
       </Show>
@@ -236,8 +234,7 @@ export function PtiloCloudLinksBentoCard(props: {
         >
           {`云盘外链与附件 · ${links.length}`}
         </Text>
-        <Each of={links} key={(item, idx) => `${item.url}_${idx}`}>
-          {(item) => {
+        {links.map((item) => {
             const label = item.title.trim() || formatCloudServiceLabel(item.service);
             return (
               <View
@@ -288,8 +285,7 @@ export function PtiloCloudLinksBentoCard(props: {
                 </Button>
               </View>
             );
-          }}
-        </Each>
+          })}
       </View>
     </Card>
   );

@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_site_detail_sections.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -92,12 +92,13 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
       containerColor={theme().scheme.surfaceContainerLow}
     >
       <View style={{ padding: 12, flexDirection: "column", gap: 8, minWidth: 0 }}>
-        <Pressable
+        <View
           role="button"
           accessibilityLabel={`附件列表，已完成 ${doneCount()}/${availableCount}`}
           accessibilityState={{ expanded: expanded() }}
-          onPress={() => expanded.set(!expanded())}
+          onClick={() => expanded.set(!expanded())}
           style={{
+            cursor: "pointer",
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
@@ -120,7 +121,7 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
             size={16}
             color={() => theme().scheme.onSurfaceVariant}
           />
-        </Pressable>
+        </View>
 
         <Show when={() => expanded()}>
           <View style={{ flexDirection: "column", gap: 8, minWidth: 0 }}>
@@ -159,8 +160,7 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                 </Button>
               </View>
 
-              <Each of={files} key={(f, idx) => `${f.url || f.name}_${idx}`}>
-                {(f) => {
+              {files.map((f) => {
                   const avail = isAvailable(f);
                   const kindLabel = formatAttachmentKind(f.kind);
                   const displayName = f.name || kindLabel;
@@ -218,9 +218,8 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                       <Show
                         when={() => Boolean(doneUrls()[f.url])}
                         fallback={
-                          <Pressable
+                          <View
                             role="button"
-                            disabled={activeUrl() !== null || !avail}
                             accessibilityLabel={
                               !avail
                                 ? `${displayName} 仅预览，不可下载`
@@ -232,8 +231,9 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                               disabled: activeUrl() !== null || !avail,
                               busy: isBusy(),
                             }}
-                            onPress={() => triggerDownload([f])}
+                            onClick={() => { if (!(activeUrl() !== null || !avail)) { triggerDownload([f]); } }}
                             style={() => ({
+            cursor: (activeUrl() !== null || !avail) ? "default" : "pointer",
                               width: 30,
                               height: 30,
                               flexShrink: 0,
@@ -254,7 +254,7 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                                     : theme().scheme.onSurfaceVariant
                               }
                             />
-                          </Pressable>
+                          </View>
                         }
                       >
                         <View accessibilityLabel={`${displayName} 已下载`} style={{ flexShrink: 0 }}>
@@ -263,8 +263,7 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                       </Show>
                     </View>
                   );
-                }}
-              </Each>
+                })}
             </Show>
           </View>
         </Show>

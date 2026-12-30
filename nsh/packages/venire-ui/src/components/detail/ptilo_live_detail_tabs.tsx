@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_live_detail_tabs.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -50,15 +50,15 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
           gap: 6,
         }}
       >
-        <Each of={tabs} key={(tab, idx) => `${tab.id}_${idx}`}>
-          {(tab) => {
+        {tabs.map((tab) => {
             const active = tab.id === props.activeTabId;
             return (
-              <Pressable
+              <View
                 accessibilityLabel={`切换到标签页：${tab.label}`}
                 accessibilityState={{ selected: active }}
-                onPress={() => props.onSelectTab?.(tab.id)}
+                onClick={() => props.onSelectTab?.(tab.id)}
                 style={() => ({
+            cursor: "pointer",
                   maxWidth: "100%",
                   minWidth: 0,
                   paddingHorizontal: 12,
@@ -85,11 +85,12 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
                   {tab.label}
                 </Text>
                 <Show when={() => Boolean(props.onCloseTab)}>
-                  <Pressable
+                  <View
                     accessibilityLabel={`关闭标签页：${tab.label}`}
                     accessibilityState={{ selected: false }}
-                    onPress={() => props.onCloseTab?.(tab.id)}
-                    style={{ flexShrink: 0, padding: 2 }}
+                    onClick={() => props.onCloseTab?.(tab.id)}
+                    style={{
+            cursor: "pointer", flexShrink: 0, padding: 2 }}
                   >
                     <DetailGlyph
                       name="close"
@@ -100,20 +101,20 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
                           : theme().scheme.onSurfaceVariant
                       }
                     />
-                  </Pressable>
+                  </View>
                 </Show>
-              </Pressable>
+              </View>
             );
-          }}
-        </Each>
+          })}
       </View>
 
       <Show when={() => Boolean(props.onCloseAllTabs)}>
-        <Pressable
+        <View
           accessibilityLabel={`关闭全部 ${tabs.length} 个标签页`}
           accessibilityState={{ disabled: tabs.length === 0 }}
-          onPress={() => props.onCloseAllTabs?.()}
+          onClick={() => props.onCloseAllTabs?.()}
           style={() => ({
+            cursor: "pointer",
             flexShrink: 0,
             paddingHorizontal: 8,
             paddingVertical: 6,
@@ -134,7 +135,7 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
           >
             {String(tabs.length)}
           </Text>
-        </Pressable>
+        </View>
       </Show>
     </View>
   );

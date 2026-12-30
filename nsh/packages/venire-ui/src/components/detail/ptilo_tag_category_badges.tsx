@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
 
-import { Each, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
@@ -152,8 +152,7 @@ export function PtiloTagCategoryChips(props: PtiloTagCategoryChipsProps) {
 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-      <Each of={sorted} key={(token) => `${prefix}cat_${token}`}>
-        {(token) => {
+      {sorted.map((token) => {
           const info = ptiloTagCategoryInfo(token);
           return (
             <Chip
@@ -168,8 +167,7 @@ export function PtiloTagCategoryChips(props: PtiloTagCategoryChipsProps) {
               )}
             />
           );
-        }}
-      </Each>
+        })}
       <Show when={() => props.postCount !== null && props.postCount !== undefined}>
         <Chip
           variant="assist"

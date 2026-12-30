@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_novel_external_open.dart
 
-import { Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -36,12 +36,12 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
 
   return (
     <View style={{ flexDirection: "column", gap: 6, alignItems: "flex-end", minWidth: 0 }}>
-      <Pressable
+      <View
         accessibilityLabel={busy ? "正在打开外部程序" : "用外部程序打开小说"}
         accessibilityState={{ expanded: menuOpen(), busy, disabled: busy }}
-        disabled={busy}
-        onPress={() => menuOpen.set(!menuOpen())}
+        onClick={() => { if (!(busy)) { menuOpen.set(!menuOpen()); } }}
         style={() => ({
+            cursor: (busy) ? "default" : "pointer",
           width: 40,
           height: 40,
           borderRadius: 14,
@@ -60,7 +60,7 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
           size={18}
           color={() => theme().scheme.onSurfaceVariant}
         />
-      </Pressable>
+      </View>
 
       <Show when={() => menuOpen()}>
         <Card
@@ -77,11 +77,12 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
               gap: 2,
             }}
           >
-            <Pressable
+            <View
               accessibilityLabel="用系统默认程序打开小说"
               accessibilityState={{ disabled: busy }}
-              onPress={() => runAndClose(props.onOpenDefault)}
+              onClick={() => runAndClose(props.onOpenDefault)}
               style={{
+            cursor: "pointer",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 10,
@@ -94,16 +95,17 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
               <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                 用系统默认程序打开小说
               </Text>
-            </Pressable>
+            </View>
 
             <Show
               when={() => supportsCustom}
               fallback={
-                <Pressable
+                <View
                   accessibilityLabel="选择其他程序打开小说"
                   accessibilityState={{ disabled: busy }}
-                  onPress={() => runAndClose(props.onOpenChooser)}
+                  onClick={() => runAndClose(props.onOpenChooser)}
                   style={{
+            cursor: "pointer",
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 10,
@@ -116,15 +118,16 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
                   <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                     选择其他程序打开小说…
                   </Text>
-                </Pressable>
+                </View>
               }
             >
               <Show when={() => savedName.length > 0}>
-                <Pressable
+                <View
                   accessibilityLabel={`用指定程序打开：${savedName}`}
                   accessibilityState={{ disabled: busy }}
-                  onPress={() => runAndClose(props.onOpenSavedProgram)}
+                  onClick={() => runAndClose(props.onOpenSavedProgram)}
                   style={{
+            cursor: "pointer",
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 10,
@@ -137,14 +140,15 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
                   <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                     {`用指定程序打开 (${savedName})`}
                   </Text>
-                </Pressable>
+                </View>
               </Show>
 
-              <Pressable
+              <View
                 accessibilityLabel={savedName.length > 0 ? "更换指定程序并打开" : "选择指定程序打开"}
                 accessibilityState={{ disabled: busy }}
-                onPress={() => runAndClose(props.onPickProgram)}
+                onClick={() => runAndClose(props.onPickProgram)}
                 style={{
+            cursor: "pointer",
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 10,
@@ -157,14 +161,15 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
                 <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                   {savedName.length > 0 ? "更换指定程序并打开…" : "选择指定程序打开…"}
                 </Text>
-              </Pressable>
+              </View>
 
               <Show when={() => savedName.length > 0}>
-                <Pressable
+                <View
                   accessibilityLabel="清除已记住的指定程序"
                   accessibilityState={{ disabled: busy }}
-                  onPress={() => runAndClose(props.onClearProgram)}
+                  onClick={() => runAndClose(props.onClearProgram)}
                   style={{
+            cursor: "pointer",
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 10,
@@ -177,17 +182,18 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
                   <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.error })}>
                     清除已记住的指定程序
                   </Text>
-                </Pressable>
+                </View>
               </Show>
             </Show>
 
             <Divider />
 
-            <Pressable
+            <View
               accessibilityLabel="在系统默认浏览器中打开原网页"
               accessibilityState={{ disabled: busy }}
-              onPress={() => runAndClose(props.onOpenWebDefault)}
+              onClick={() => runAndClose(props.onOpenWebDefault)}
               style={{
+            cursor: "pointer",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 10,
@@ -200,14 +206,15 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
               <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                 在系统默认浏览器中打开原网页
               </Text>
-            </Pressable>
+            </View>
 
             <Show when={() => supportsCustom && savedName.length > 0}>
-              <Pressable
+              <View
                 accessibilityLabel={`用指定程序打开原网页：${savedName}`}
                 accessibilityState={{ disabled: busy }}
-                onPress={() => runAndClose(props.onOpenWebSavedProgram)}
+                onClick={() => runAndClose(props.onOpenWebSavedProgram)}
                 style={{
+            cursor: "pointer",
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 10,
@@ -220,7 +227,7 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
                 <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                   {`用指定程序打开原网页 (${savedName})`}
                 </Text>
-              </Pressable>
+              </View>
             </Show>
           </View>
         </Card>

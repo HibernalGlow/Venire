@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_preview_works_card.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -31,9 +31,10 @@ export function MiniWorkTile(props: {
   const size = props.sizeDp ?? 96;
 
   return (
-    <Pressable
-      onPress={() => props.onTap?.()}
+    <View
+      onClick={() => props.onTap?.()}
       style={() => ({
+            cursor: "pointer",
         width: size,
         height: Math.round(size * 1.12),
         borderRadius: 14,
@@ -61,7 +62,7 @@ export function MiniWorkTile(props: {
       <Text style={() => ({ fontSize: 11, fontWeight: "600", color: theme().scheme.onSurface })}>
         {item.title}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -118,15 +119,16 @@ export function PtiloDetailPreviewWorksCard(props: {
             <Show
               when={() => Boolean(props.showExpandControls)}
               fallback={
-                <Pressable
-                  onPress={() => props.onOpenTrailing?.()}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 2 }}
+                <View
+                  onClick={() => props.onOpenTrailing?.()}
+                  style={{
+            cursor: "pointer", flexDirection: "row", alignItems: "center", gap: 2 }}
                 >
                   <Text style={() => ({ fontSize: 11, fontWeight: "700", color: theme().scheme.primary })}>
                     {props.trailingAction ?? "主页"}
                   </Text>
                   <DetailGlyph name="chevronRight" size={14} color={() => theme().scheme.primary} />
-                </Pressable>
+                </View>
               }
             >
               <Chip
@@ -146,16 +148,14 @@ export function PtiloDetailPreviewWorksCard(props: {
               label="自动"
               onPress={() => tileSize.set(null)}
             />
-            <Each of={SIZE_PRESETS} key={(p) => String(p.dp)}>
-              {(preset) => (
+            {SIZE_PRESETS.map((preset) => (
                 <Chip
                   variant="filter"
                   selected={tileSize() === preset.dp}
                   label={`${preset.label} ${preset.dp}`}
                   onPress={() => tileSize.set(preset.dp)}
                 />
-              )}
-            </Each>
+              ))}
           </View>
         </Show>
 
@@ -168,15 +168,13 @@ export function PtiloDetailPreviewWorksCard(props: {
           }
         >
           <View style={{ flexDirection: "row", flexWrap: expanded() ? "wrap" : "nowrap", gap: 8 }}>
-            <Each of={items.slice(0, 12)} key={(item, idx) => `${item.id}_${idx}`}>
-              {(item) => (
+            {items.slice(0, 12).map((item) => (
                 <MiniWorkTile
                   item={item}
                   sizeDp={tileSize() ?? 96}
                   onTap={() => props.onSelectArtwork?.(item)}
                 />
-              )}
-            </Each>
+              ))}
           </View>
         </Show>
       </View>
@@ -204,8 +202,7 @@ export function PtiloDetailRelatedArtistsCarouselCard(props: {
           {`推荐画师 · ${artists.length}`}
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Each of={artists} key={(a, idx) => `${a.artistId}_${idx}`}>
-            {(artist) => {
+          {artists.map((artist) => {
               const subline = artist.account
                 ? `@${artist.account}`
                 : (artist.sharedTags ?? []).slice(0, 3).map((t) => `#${t}`).join(" · ");
@@ -217,9 +214,10 @@ export function PtiloDetailRelatedArtistsCarouselCard(props: {
                 >
                   <View style={{ width: 210, padding: 10, gap: 6 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      <Pressable
-                        onPress={() => props.onOpenArtist?.(artist.artistId, artist.name)}
-                        style={{ flex: 1, gap: 2 }}
+                      <View
+                        onClick={() => props.onOpenArtist?.(artist.artistId, artist.name)}
+                        style={{
+            cursor: "pointer", flex: 1, gap: 2 }}
                       >
                         <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
                           {artist.name}
@@ -229,7 +227,7 @@ export function PtiloDetailRelatedArtistsCarouselCard(props: {
                             {subline}
                           </Text>
                         </Show>
-                      </Pressable>
+                      </View>
                       <Button
                         variant={artist.followed ? "tonal" : "filled"}
                         onPress={() => props.onToggleFollow?.(artist.artistId)}
@@ -240,8 +238,7 @@ export function PtiloDetailRelatedArtistsCarouselCard(props: {
                   </View>
                 </Card>
               );
-            }}
-          </Each>
+            })}
         </View>
       </View>
     </Card>

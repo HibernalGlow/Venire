@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_spatial_dock.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -36,15 +36,15 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
     return (
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1, flexDirection: "row", gap: 6 }}>
-          <Each of={pages} key={(page) => `dock_page_${page}`}>
-            {(page) => {
+          {pages.map((page) => {
               const selected = () => page === activePage();
               return (
-                <Pressable
+                <View
                   testID={`ptilo_detail_dock_page_${page}`}
                   accessibilityLabel={`切换到第 ${page + 1} 页`}
-                  onPress={() => handleSelectPage(page)}
+                  onClick={() => handleSelectPage(page)}
                   style={() => ({
+            cursor: "pointer",
                     width: 32,
                     height: 36,
                     borderRadius: 10,
@@ -66,10 +66,9 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
                   >
                     {String(page + 1)}
                   </Text>
-                </Pressable>
+                </View>
               );
-            }}
-          </Each>
+            })}
         </View>
         <Button
           testID="ptilo_detail_dock_restore_btn"
@@ -83,11 +82,12 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
   }
 
   return (
-    <Pressable
+    <View
       testID="ptilo_detail_dock_restore_pill"
       accessibilityLabel="恢复原图视图"
-      onPress={handleRestore}
+      onClick={handleRestore}
       style={() => ({
+            cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
@@ -114,7 +114,7 @@ export function PtiloDetailThumbnailDockBar(props: PtiloDetailThumbnailDockBarPr
         </Text>
       </View>
       <Chip variant="assist" label="恢复" onPress={handleRestore} />
-    </Pressable>
+    </View>
   );
 }
 
@@ -199,11 +199,12 @@ export function PtiloDetailQuickStripRow(props: PtiloDetailQuickStripRowProps) {
   return (
     <View style={{ flexDirection: "column", gap: 6 }}>
       <Show when={() => props.showDragHandle !== false}>
-        <Pressable
+        <View
           testID="ptilo_detail_quick_strip_handle"
           accessibilityLabel={isExpanded() ? "收起快捷栏" : "展开快捷栏"}
-          onPress={handleToggleExpand}
-          style={{ alignItems: "center", paddingVertical: 4 }}
+          onClick={handleToggleExpand}
+          style={{
+            cursor: "pointer", alignItems: "center", paddingVertical: 4 }}
         >
           <View
             style={() => ({
@@ -215,15 +216,16 @@ export function PtiloDetailQuickStripRow(props: PtiloDetailQuickStripRowProps) {
                 : theme().scheme.outlineVariant,
             })}
           />
-        </Pressable>
+        </View>
       </Show>
 
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Pressable
+        <View
           testID="ptilo_detail_quick_strip_artist_btn"
           accessibilityLabel={isSideOpen() ? "收起侧栏" : "打开作者与推荐侧栏"}
-          onPress={handleToggleArtist}
+          onClick={handleToggleArtist}
           style={() => ({
+            cursor: "pointer",
             paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: isSideOpen() ? 12 : 18,
@@ -255,7 +257,7 @@ export function PtiloDetailQuickStripRow(props: PtiloDetailQuickStripRowProps) {
                 : theme().scheme.onSecondaryContainer
             }
           />
-        </Pressable>
+        </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           <Show when={() => Boolean(props.onOpenReader)}>
