@@ -1,0 +1,12 @@
+{
+  "upstream_repo": "https://github.com/shinycake/quill",
+  "fork_repo": "https://github.com/HibernalGlow/quill",
+  "branch": "venire",
+  "upstream_tag": "v2026.1230.7601",
+  "upstream": "353b8c959bdd7732b4fbcc6290fc6e9dccc283b0",
+  "tree": "1671293b636ce0c14c07f7751f450d170420d727",
+  "commit": "353b8c959bdd7732b4fbcc6290fc6e9dccc283b0",
+  "tdlib_version": "1.8.73",
+  "tdlib_commit": "61f2c63ee8aa0020f00d1d937b3eefb47a466767",
+  "rust_toolchain": "1.101.0"
+}
