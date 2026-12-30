@@ -407,6 +407,18 @@ tasks:
         fi
         srv=$!
         trap 'kill "$srv" 2>/dev/null || true' EXIT
+        # 优先把本地已打包的 Skwir helper 目录（archive/pdf/djvu/heif/git/math 等 worker）加入 PATH
+        for wdir in \
+          "{{.ROOT_DIR}}/build/dist/Wulfperl.app/Contents/MacOS" \
+          "{{.ROOT_DIR}}/build/dist/Skwir.app/Contents/MacOS" \
+          "{{.ROOT_DIR}}/build/SkwirSmoke.app/Contents/MacOS"
+        do
+          if [ -x "$wdir/skwir-archive-worker" ]; then
+            export PATH="$wdir:$PATH"
+            export SKWIR_ARCHIVE_WORKER="${SKWIR_ARCHIVE_WORKER:-$wdir/skwir-archive-worker}"
+            break
+          fi
+        done
         "$host_target/debug/venire-skwir-gpui-host" \
           --dev-server "ws://127.0.0.1:${port}/ws" \
           --app-id io.github.hibernalglow.venire
