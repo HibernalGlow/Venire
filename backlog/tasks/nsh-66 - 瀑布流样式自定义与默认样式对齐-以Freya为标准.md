@@ -36,7 +36,9 @@ priority: high
 <!-- AC:END -->
 
 ## Implementation Notes
-- Handoff: `nsh/migration/handoffs/20261228-r55_nsh66-freya-waterfall.md`
+- Handoff (R55): `nsh/migration/handoffs/20261228-r55_nsh66-freya-waterfall.md`
+- Handoff (R62): `nsh/migration/handoffs/20261228-r62_nsh66-waterfall-ui.md`
+- Handoff (R213C): `nsh/migration/handoffs/20261230-r213c_hel-nsh66-waterfall.md`
 - 契约单测已迁移至工作台根目录：`nsh/workbench/FreyaWaterfallDefaults.test.tsx`（使用 `nsh/test` 规范写法）。
-- `nsh check --offline`（`nightly-aarch64-apple-darwin` + `CARGO_TARGET_DIR=/Volumes/BOX/nsh-target`）：`exit 0`，`✓ No type errors in .`。
-- 未标为 `VERIFIED`：headless runner 构建命中 `/Volumes/BOX/nsh-target` NTFS AppleDouble `._*` 竞态（`os error 2`），且双端四联图尚未采集。
+- R213C（2026-12-30）：复核 `~/.freya/projects/ptilo/database/ptilo_rust.db` 非 detail `cards.*` 共 23/23 零差异；修复 `PtiloRecommendPage.tsx` 回退默认值（`10/16/180 → 12/8/210`）与 `CardDensityCustomizerShowcase.tsx` canonical 键（`cards.cardAspectMode`/`cards.cardInfoStyle`）及默认圆角（`14 → 8`）。
+- 验证：`nsh test --offline --target macos src/waterfall_custom_ui_contract.test.ts` exit 0（3/3 passed, 482ms）；Zeron MCP `FeedCardsRealParity.test.tsx` exit 0（1/1 passed, 12.8s，产出 `840×840` dark/light 及 motion 帧）；`FeedCardsMobileParity.test.tsx` exit 1（首屏缺 `"雪国列车"`）；`FreyaWaterfallDefaults.test.tsx` 触发 `CLIENT_TIMEOUT`；缺同尺寸 Flutter 原图，未标为 `VERIFIED`。
