@@ -319,13 +319,13 @@ export function RecommendEmptyOrLoadingFeed(props: {
         <Shape
           shape="clover4Leaf"
           size={48}
-          containerColor={props.activeError() ? "errorContainer" : "surfaceContainerHigh"}
-          contentColor={props.activeError() ? "onErrorContainer" : "primary"}
+          containerColor={props.activeError() ? "error" : "surfaceContainerHigh"}
+          contentColor={props.activeError() ? "onError" : "primary"}
         >
           <Icon
             source={M3_ICONS.sparkle}
             size={22}
-            color={props.activeError() ? palette().heartCoral : palette().primary}
+            color={props.activeError() ? "onError" : palette().primary}
           />
         </Shape>
         <Text
