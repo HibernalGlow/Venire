@@ -57,7 +57,7 @@ export function VenireDetailThumbnailDockPill(
           <View
             accessibilityLabel={`第 ${i + 1} 页，共 ${props.pageCount} 页`}
             accessibilityState={{ selected: active() }}
-            onClick={() => props.onSelectPage(i)}
+            onPress={() => props.onSelectPage(i)}
             class="overflow-hidden"
             style={{ cursor: "pointer",
               width: 36,

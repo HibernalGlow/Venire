@@ -10,9 +10,9 @@
  * - Mobile (`wideLayout !== true`): mounts `VenireControlDial` + inline expandable card.
  */
 
-import { Scroll, signal, View } from "nsh";
+import { signal, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
-import { Divider } from "nsh-m3";
+import { PtiloDetailSpatialLayout } from "./PtiloDetailSpatialLayout";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   useVenireExpressiveTheme,
@@ -247,7 +247,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       case "keep": return props.onToggleKeep?.();
       case "watchLater": return props.onToggleWatchLater?.();
       case "translate": return props.onToggleTranslate?.();
-      case "reader": return props.onOpenReader?.();
+      case "reader": return props.onOpenReader?.(safePageIndex());
       case "comments": return openInspector("comments");
       case "customize": return openInspector("customize");
       case "toggleLayout": {
@@ -259,11 +259,15 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     }
   };
 
-  const mediaStage = (
+  const mediaStage = (height: number) => (
     <PtiloDetailMediaStage
       artwork={artwork}
       activePage={props.activePage}
       safePageIndex={safePageIndex}
+      mediaHeight={height}
+      imageAt={props.imageAt}
+      imageFailed={props.imageFailed}
+      retryImage={props.retryImage}
       isDark={props.isDark}
       themeMode={mode}
       scheme={scheme}
@@ -324,19 +328,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     />
   );
 
-  const infoModules = (
-    <View class="flex-col gap-[10px]">
-      {artwork.chapters && artwork.chapters.length > 0 ? (
-        <PtiloComicChaptersModule
-          chapters={artwork.chapters}
-          lastReadChapterId={artwork.lastReadChapterId}
-          lastReadPageIndex={artwork.lastReadPageIndex}
-          readChapterIds={artwork.readChapterIds}
-          downloadedChapterIds={artwork.downloadedChapterIds}
-          onOpenChapter={(_ch, pageIndex) => props.onOpenReader?.(pageIndex ?? 0)}
-        />
-      ) : null}
-      {visibleModuleOrder().map((moduleId) => (
+  const renderCard = (moduleId: PtiloDetailModuleId) => (
         <PtiloDetailModuleCard
           moduleId={moduleId}
           artwork={artwork}
@@ -384,72 +376,61 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onBatchFavoriteTags={props.onBatchFavoriteTags}
           onBatchMuteTags={props.onBatchMuteTags}
           onDownload={props.onDownload}
+          downloadState={props.downloadState}
           onOpenReader={props.onOpenReader}
           onOpenCommentsInspector={() => openInspector("comments")}
         />
-      ))}
-    </View>
   );
-
-  const sessionError = props.sessionError?.() ?? null;
-  const activeMobilePanel = mobilePanel();
-  const customizeActive = props.wideLayout
-    ? drawerOpen() && drawerPanel() === "customize"
-    : activeMobilePanel === "customize";
-
+  const header = () => (
+    <>
+      {props.sessionError?.() ? (
+        <PtiloDetailSessionErrorBanner error={props.sessionError()!} scheme={scheme} onRetry={props.onRetrySession} />
+      ) : null}
+      {!props.wideLayout && mobilePanel() !== "none" ? (
+        <PtiloDetailMobileInspectorCard panel={mobilePanel() === "comments" ? "comments" : "customize"} scheme={scheme}
+          onClose={() => mobilePanel.set("none")}
+          content={mobilePanel() === "customize" ? renderInspectorPanel() : renderCommentsList()} />
+      ) : null}
+      {artwork.chapters && artwork.chapters.length > 0 ? (
+        <PtiloComicChaptersModule
+          chapters={artwork.chapters}
+          lastReadChapterId={artwork.lastReadChapterId}
+          lastReadPageIndex={artwork.lastReadPageIndex}
+          readChapterIds={artwork.readChapterIds}
+          downloadedChapterIds={artwork.downloadedChapterIds}
+          onOpenChapter={(_ch, pageIndex) => props.onOpenReader?.(pageIndex ?? 0)}
+        />
+      ) : null}
+    </>
+  );
   const mainStage = (
-    <View
-      testID="detail-page-root"
-      class="flex-1 flex-col relative"
-      style={{ backgroundColor: scheme().surface }}
-    >
+    <View testID="detail-page-root" class="flex-1 relative" style={{backgroundColor: scheme().surface}}>
+      <PtiloDetailSpatialLayout
+        resolution={artwork.resolution}
+        count={artwork.pageCount}
+        order={visibleModuleOrder}
+        scheme={scheme}
+        renderCard={renderCard}
+        renderMedia={mediaStage}
+        compactSheet={() => !props.wideLayout && currentConfig().layout.mobileMode === "compactSheet"}
+        immersive={() => !props.wideLayout && currentConfig().layout.mobileMode === "immersive"}
+        swap={() => ["dockedLeft", "floatingLeft"].includes(currentConfig().layout.desktopMode)}
+        header={header}
+        toolbar={
       <PtiloDetailToolbar
         scheme={scheme}
         wideLayout={props.wideLayout === true}
         pageCount={artwork.pageCount}
         resolution={artwork.resolution}
         primaryActions={toolbarReflow().primary}
-        customizeActive={customizeActive}
+        customizeActive={props.wideLayout ? drawerOpen() && drawerPanel() === "customize" : mobilePanel() === "customize"}
         onBackClose={handleBackClose}
         onOpenInspector={openInspector}
         onCycleLayout={cycleLayoutMode}
       />
-      <Divider orientation="horizontal" color={scheme().outlineVariant} />
-      <Scroll class="flex-1">
-        <View class="p-[14px] gap-[12px]">
-          {sessionError ? (
-            <PtiloDetailSessionErrorBanner error={sessionError} scheme={scheme} onRetry={props.onRetrySession} />
-          ) : null}
-          {!props.wideLayout && activeMobilePanel !== "none" ? (
-            <PtiloDetailMobileInspectorCard
-              panel={activeMobilePanel}
-              scheme={scheme}
-              onClose={() => mobilePanel.set("none")}
-              content={activeMobilePanel === "customize" ? renderInspectorPanel() : renderCommentsList()}
-            />
-          ) : null}
-          {props.wideLayout ? (
-            <View class="flex-row items-start gap-[12px]">
-              {currentConfig().layout.desktopMode === "dockedLeft" ||
-              currentConfig().layout.desktopMode === "floatingLeft" ? (
-                <>
-                  <View style={{ flex: 2, minWidth: 0 }}>{infoModules}</View>
-                  <View style={{ flex: 3, minWidth: 0 }}>{mediaStage}</View>
-                </>
-              ) : (
-                <>
-                  <View style={{ flex: 3, minWidth: 0 }}>{mediaStage}</View>
-                  <View style={{ flex: 2, minWidth: 0 }}>{infoModules}</View>
-                </>
-              )}
-            </View>
-          ) : (
-            <View class="flex-col gap-[12px]">
-              {mediaStage}
-              {infoModules}
-            </View>
-          )}
-          <View class="items-center pt-[4px] pb-[72px]">
+        }
+        footer={
+          <View class="items-center">
             <VenireDetailCollapsePill
               label={tr("detail.collapse_detail")}
               elevated={true}
@@ -458,8 +439,8 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
               onPress={handleBackClose}
             />
           </View>
-        </View>
-      </Scroll>
+        }
+      />
       {!props.wideLayout && props.showMobileControlDial !== false ? (
         <View
           class="absolute left-[12px] bottom-[16px]"
@@ -507,8 +488,8 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     />
   );
 
-  if (props.wideLayout && props.enableSidebarModes) {
-    return (
+  return (<>
+    {props.wideLayout && props.enableSidebarModes ? (
       <PtiloDetailSidebarModes
         mode={effectiveSidebarMode()}
         expanded={effectiveSidebarExpanded() || drawerOpen()}
@@ -532,11 +513,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           updateConfig({ ...cur, sideDrawer: { ...cur.sideDrawer, width: w } });
         }}
       />
-    );
-  }
-
-  if (props.wideLayout) {
-    return (
+    ) : props.wideLayout ? (
       <VenireNonModalSideDrawer
         testID="detail-desktop-inspector-drawer"
         open={drawerOpen() && !shouldAutoCollapsePtiloDetailDrawer(props.viewportWidth ?? 1280, Boolean(props.wideLayout))}
@@ -551,9 +528,8 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       >
         {swipableStage}
       </VenireNonModalSideDrawer>
-    );
-  }
-  return swipableStage;
+    ) : swipableStage}
+  </>);
 }
 
 export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
@@ -564,7 +540,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
     props.customSeedColor === undefined &&
     props.amoledBlack === undefined
   ) {
-    return <PtiloImageDetailPageBody {...props} />;
+    return <PtiloImageDetailPageBody {...props} wideLayout={props.wideLayout} />;
   }
 
   const resolvedPreset = (): VenirePalettePreset => {
@@ -582,7 +558,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
       amoledBlack={props.amoledBlack ?? false}
       appearanceOverride={props.isDark() ? "dark" : "light"}
     >
-      <PtiloImageDetailPageBody {...props} />
+      <PtiloImageDetailPageBody {...props} wideLayout={props.wideLayout} />
     </VenireExpressiveThemeProvider>
   );
 }

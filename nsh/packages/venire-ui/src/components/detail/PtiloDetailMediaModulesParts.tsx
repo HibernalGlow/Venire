@@ -245,7 +245,7 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
                 testID={`detail-shelf-item-${item.id}`}
                 accessibilityLabel={tr("detail.open_artwork_a11y", { title: item.title })}
                 accessibilityState={{ disabled: false }}
-                onClick={() => props.onOpenArtwork?.(item)}
+                onPress={() => props.onOpenArtwork?.(item)}
                 style={{ cursor: "pointer", width: 124, gap: 4, flexShrink: 0 }}
               >
                 <View

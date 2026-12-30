@@ -12,6 +12,7 @@
  */
 
 import { signal, Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { Button, Icon } from "nsh-m3";
 import {
   BOOKMARK as TAG,
@@ -53,6 +54,7 @@ export interface VenireDetailIdentityActionCardProps {
   readonly onOpenInBrowser?: () => void;
   readonly onToggleTranslate?: () => void;
   readonly onDownload?: () => void;
+  readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: () => void;
 }
 
@@ -64,19 +66,13 @@ export function VenireDetailIdentityActionCard(
   const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
   const accent = () => props.artistAccentHex ?? scheme().primary;
   const localKept = signal(false);
-  const localDownloadQueued = signal(false);
+
   const kept = () => (props.isKept ? props.isKept() : localKept());
   const handleToggleKeep = () => {
     if (!props.isKept) {
       localKept.set(!localKept());
     }
     props.onToggleKeep?.();
-  };
-  const handleDownload = () => {
-    if (!props.onDownload) {
-      localDownloadQueued.set(true);
-    }
-    props.onDownload?.();
   };
   const heartScale = () =>
     props.heartBounceProgress
@@ -86,112 +82,37 @@ export function VenireDetailIdentityActionCard(
   return (
     <VenireDetailBentoSurface
       variant="hero"
-      padding={16}
+      padding={12}
       isDark={props.isDark}
       themeMode={mode}
     >
-      {/* Title + optional source badge */}
-      <View class="flex-row items-start justify-between gap-[10px]">
-        <Text
-          class="flex-1 text-[18px] leading-[24px] font-extrabold"
-          style={{ color: scheme().onSurface, minWidth: 0, flexShrink: 1 }}
-        >
+      <View class="flex-row flex-wrap items-center gap-[8px]">
+        <Text class="text-[17px] leading-[23px] font-extrabold"
+          style={{ color: scheme().onSurface, maxWidth: "100%" }}>
           {props.title}
         </Text>
-        {props.sourceLabel ? (
-          <View
-            class="px-[8px] py-[3px] rounded-full"
-            style={{
-              backgroundColor: scheme().secondaryContainer,
-              flexShrink: 0,
-              maxWidth: "45%",
-              overflow: "hidden",
-            }}
-          >
-            <Text
-              class="text-[11px] leading-[14px] font-bold truncate"
-              style={{ color: scheme().onSecondaryContainer }}
-            >
-              {props.sourceLabel}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Author identity capsule + Pixiv jump pill + Follow morph button (`nsh-m3` Button) */}
-      <View class="mt-[12px] flex-row items-center gap-[6px]">
         <View
-          class="flex-row items-center gap-[6px] pr-[8px] pl-[5px] py-[4px] rounded-full flex-1 min-w-0"
-          style={{ backgroundColor: scheme().surfaceContainer }}
-        >
-          <View
-            class="w-[26px] h-[26px] rounded-full items-center justify-center"
+          accessibilityLabel={tr("detail.artist_label", {name: props.artistName})}
+          onPress={props.onOpenPixivArtist}
+          class="flex-row items-center gap-[6px] pr-[8px] pl-[4px] py-[4px] rounded-full"
+          style={{backgroundColor: scheme().surfaceContainer, maxWidth: "100%"}}>
+          <View class="w-[26px] h-[26px] rounded-full items-center justify-center"
             style={{
               backgroundColor: detailHexAlpha(accent(), props.isDark() ? 0.28 : 0.16),
-              borderWidth: 1.5,
-              borderColor: detailHexAlpha(accent(), 0.55),
-              flexShrink: 0,
-            }}
-          >
-            <Text
-              class="text-[12px] leading-[14px] font-extrabold"
-              style={{ color: accent() }}
-            >
+              borderWidth: 1, borderColor: detailHexAlpha(accent(), 0.55), flexShrink: 0,
+            }}>
+            <Text class="text-[12px] leading-[14px] font-extrabold" style={{color: scheme().primary}}>
               {props.artistInitial}
             </Text>
           </View>
-
-          <View class="flex-1 min-w-0">
-            <Text
-              class="text-[13px] leading-[17px] font-bold truncate"
-              style={{ color: scheme().onSurface }}
-            >
-              {props.artistName}
-            </Text>
-            {props.artistHandle ? (
-              <Text
-                class="text-[11px] leading-[14px] truncate"
-                style={{ color: scheme().onSurfaceVariant }}
-              >
-                {props.artistHandle}
-              </Text>
-            ) : null}
-          </View>
-
-          <View style={{ flexShrink: 0 }}>
-            <DetailGlyph
-              name="chevronRight"
-              size={14}
-              color={() => scheme().onSurfaceVariant}
-            />
-          </View>
+          <Text class="text-[13px] leading-[17px] font-bold truncate"
+            style={{color: scheme().primary, flexShrink: 1}}>
+            {props.artistName}
+          </Text>
+          {props.onOpenPixivArtist ? (
+            <DetailGlyph name="chevronRight" size={14} color={() => scheme().onSurfaceVariant} />
+          ) : null}
         </View>
-
-        {props.onOpenPixivArtist ? (
-          <View
-            accessibilityLabel="在 Pixiv 打开画师主页"
-            onClick={() => props.onOpenPixivArtist?.()}
-            class="h-[34px] px-[9px] rounded-full flex-row items-center justify-center gap-[3px]"
-            style={{ cursor: "pointer",
-              backgroundColor: detailHexAlpha(scheme().primary, props.isDark() ? 0.2 : 0.12),
-              borderWidth: 1,
-              borderColor: detailHexAlpha(scheme().primary, props.isDark() ? 0.45 : 0.28),
-              flexShrink: 0,
-            }}
-          >
-            <Text
-              class="text-[11px] leading-[14px] font-extrabold"
-              style={{ color: scheme().primary }}
-            >
-              P
-            </Text>
-            <DetailGlyph
-              name="openExternal"
-              size={12}
-              color={() => scheme().primary}
-            />
-          </View>
-        ) : null}
 
         <View
           accessibilityLabel={props.isFollowed() ? "取消关注画师" : "关注画师"}
@@ -203,7 +124,7 @@ export function VenireDetailIdentityActionCard(
             size="small"
             shape={props.isFollowed() ? "square" : "round"}
             radius={props.isFollowed() ? 10 : 999}
-            label={props.isFollowed() ? "已关注" : "+ 关注"}
+            label={props.isFollowed() ? tr("detail.following") : "+ " + tr("detail.follow")}
             onPress={props.onToggleFollow}
           />
         </View>
@@ -214,7 +135,7 @@ export function VenireDetailIdentityActionCard(
         <View class="mt-[8px] flex-row">
           <View
             accessibilityLabel={`打开系列《${props.seriesTitle.trim()}》`}
-            onClick={() => props.onOpenSeries?.()}
+            onPress={() => props.onOpenSeries?.()}
             class="px-[11px] py-[6px] rounded-full flex-row items-center gap-[5px]"
             style={{ cursor: "pointer",
               backgroundColor: detailHexAlpha(scheme().secondaryContainer, 0.85),
@@ -246,49 +167,36 @@ export function VenireDetailIdentityActionCard(
         </View>
       ) : null}
 
+      {props.onDownload && props.downloadState && props.downloadState() !== "idle" ? (
+        <Text class="mt-[6px] text-[12px]" style={{color: props.downloadState() === "failed" ? scheme().error : scheme().primary}}>
+          {props.downloadState() === "pending" ? tr("detail.downloading_original")
+            : props.downloadState() === "ready" ? tr("detail.saved") : tr("detail.save_failed")}
+        </Text>
+      ) : null}
       {/* ConnectedButtonGroup + standalone Translate action pill (`nsh-m3` Button) */}
       <View class="mt-[10px] flex-row flex-wrap items-center gap-[8px]">
         <View
-          class="flex-row items-center gap-[2px] p-[2px]"
+          class="flex-row flex-wrap items-center gap-[2px] p-[2px]"
           style={{
             borderRadius: 999,
             backgroundColor: scheme().surfaceContainer,
           }}
         >
-          {/* Download */}
-          <View
-            testID="detail-action-download-btn"
-            accessibilityLabel={localDownloadQueued() && !props.onDownload ? "已加入下载队列" : "下载作品"}
-            accessibilityState={{ selected: localDownloadQueued() && !props.onDownload }}
-            onClick={handleDownload}
-            class="w-[38px] h-[38px] items-center justify-center"
-            style={{ cursor: "pointer",
-              flexShrink: 0,
-              borderTopLeftRadius: 999,
-              borderBottomLeftRadius: 999,
-              borderTopRightRadius: 8,
-              borderBottomRightRadius: 8,
-              backgroundColor: localDownloadQueued() && !props.onDownload
-                ? scheme().secondaryContainer
-                : scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name="download"
-              size={17}
-              color={() =>
-                localDownloadQueued() && !props.onDownload
-                  ? scheme().onSecondaryContainer
-                  : scheme().onSurfaceVariant
-              }
-            />
-          </View>
+          {props.onDownload ? (
+            <View testID="detail-action-download-btn" accessibilityLabel={tr("detail.download_work")}
+              disabled={props.downloadState?.() === "pending"} onPress={props.onDownload}
+              class="w-[38px] h-[38px] items-center justify-center rounded-full"
+              style={{backgroundColor: scheme().surfaceContainerHigh}}>
+              <DetailGlyph name="download" size={17} color={() => props.downloadState?.() === "ready"
+                ? scheme().primary : scheme().onSurfaceVariant} />
+            </View>
+          ) : null}
 
           {/* Bookmark (heart bounce) */}
           <View
             accessibilityLabel={props.isBookmarked() ? "取消收藏" : "收藏作品"}
             accessibilityState={{ selected: props.isBookmarked() }}
-            onClick={props.onToggleBookmark}
+            onPress={props.onToggleBookmark}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{ cursor: "pointer",
               flexShrink: 0,
@@ -316,7 +224,7 @@ export function VenireDetailIdentityActionCard(
             <View
               accessibilityLabel={props.isWatchLater?.() ? "从稍后查看移除" : "加入稍后查看"}
               accessibilityState={{ selected: Boolean(props.isWatchLater?.()) }}
-              onClick={() => props.onToggleWatchLater?.()}
+              onPress={() => props.onToggleWatchLater?.()}
               class="w-[38px] h-[38px] items-center justify-center"
               style={{ cursor: "pointer",
                 flexShrink: 0,
@@ -343,7 +251,7 @@ export function VenireDetailIdentityActionCard(
             testID="detail-action-keep-btn"
             accessibilityLabel={kept() ? "取消保留" : "保留作品"}
             accessibilityState={{ selected: kept() }}
-            onClick={handleToggleKeep}
+            onPress={handleToggleKeep}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{ cursor: "pointer",
               flexShrink: 0,
@@ -367,7 +275,7 @@ export function VenireDetailIdentityActionCard(
           {/* Reader */}
           <View
             accessibilityLabel="在阅读器中打开"
-            onClick={() => props.onOpenReader?.()}
+            onPress={() => props.onOpenReader?.()}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{ cursor: "pointer",
               flexShrink: 0,
@@ -390,7 +298,7 @@ export function VenireDetailIdentityActionCard(
           {props.onOpenInBrowser ? (
             <View
               accessibilityLabel="在浏览器中打开"
-              onClick={() => props.onOpenInBrowser?.()}
+              onPress={() => props.onOpenInBrowser?.()}
               class="w-[38px] h-[38px] items-center justify-center"
               style={{ cursor: "pointer",
                 flexShrink: 0,

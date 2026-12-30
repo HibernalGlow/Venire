@@ -1,5 +1,6 @@
 // Rewritten NSH TSX media stage & thumbnail strip for `PtiloImageDetailPage`.
 // Source: ptilo_detail_illust_modes.dart:574 + venire_detail_media_view.dart + venire_detail_thumbnail_strip.dart:239
+import { tr } from "../../i18n/nsh_i18n";
 import { effect, Image, Scroll, signal, Text, View, type ImageAsset, type ScrollRef } from "nsh";
 import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
 import { detailAlphaBlend, detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
@@ -21,10 +22,13 @@ export interface DetailMediaProps {
   readonly retry?: (index: number) => void;
   readonly height: number;
   readonly reader?: boolean;
+  readonly zoom?: () => number;
+  readonly rotation?: () => number;
+  readonly onDoubleTap?: () => void;
 }
 
 function pageLabel(i: number): string {
-  return `第 ${i + 1} 页`;
+  return tr("detail.page_number", {page: i + 1});
 }
 
 export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
@@ -78,13 +82,9 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
               return (
                 <View
                   testID={`venire_side_detail_thumb_${i}`}
-                  accessibilityLabel={
-                    `${pageLabel(i)}${isActive() ? "，当前页" : ""}${
-                      isFailed() ? "，加载失败" : !hasImage() ? "，加载中" : ""
-                    }`
-                  }
+                  accessibilityLabel={tr("detail.switch_to_page_a11y", {page: i + 1})}
                   accessibilityState={{ selected: isActive() }}
-                  onClick={() => p.select(i)}
+                  onPress={() => p.select(i)}
                   class="overflow-hidden items-center justify-center"
                   style={{ cursor: "pointer",
                     width: size(i),
@@ -137,8 +137,8 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
         </Scroll>
         <View
           testID="venire_side_detail_strip_indicator"
-          accessibilityLabel={`当前第 ${p.active() + 1} 页，共 ${count} 页，点击打开网格总览`}
-          onClick={p.showGrid}
+          accessibilityLabel={tr("detail.pages_open_grid_a11y", {total: count})}
+          onPress={p.showGrid}
           class="rounded-full items-center justify-center overflow-hidden"
           style={{ cursor: "pointer",
             width: dim,
@@ -183,17 +183,14 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
     return (
       <View
         testID={`ptilo_detail_image_${i}`}
-        accessibilityLabel={
-          isFailed()
-            ? `${pageLabel(i)}，加载失败${isActive() ? "，点击查看大图" : ""}`
-            : !hasImage()
-              ? `${pageLabel(i)}，图片加载中`
-              : isActive()
-                ? `${pageLabel(i)}，点击查看大图`
-                : `${pageLabel(i)}，点击切换`
-        }
+        accessibilityLabel={tr("detail.page_of_total_a11y", {page: i + 1, total: count})}
         accessibilityState={{ selected: isActive() }}
-        onClick={() => (isActive() ? p.open() : select(i))}
+        onPress={(event) => {
+          if (!isActive()) select(i);
+          else if (isFailed() && p.retry) p.retry(i);
+          else if (event.clickCount === 2 && p.onDoubleTap) p.onDoubleTap();
+          else p.open();
+        }}
         class="flex-1 w-full overflow-hidden items-center justify-center"
         style={{ cursor: "pointer",
           borderRadius: p.reader ? 0 : 24,
@@ -225,21 +222,21 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
           return url ? (
             <Image
               src={url}
-              class={
-                count > 1 && !p.reader
-                  ? "w-full h-full object-cover"
-                  : "w-full h-full object-contain"
-              }
+              class="w-full h-full object-contain"
+              style={{transform: [
+                { rotate: isActive() ? p.rotation?.() ?? 0 : 0 },
+                { scale: isActive() ? p.zoom?.() ?? 1 : 1 },
+              ]}}
             />
           ) : null;
         })()}
         {isFailed() && p.retry ? (
           <View
             class="absolute px-3 py-2 rounded-full"
-            accessibilityLabel={`重试加载${pageLabel(i)}`}
+            accessibilityLabel={tr("detail.retry_page_a11y", {page: i+1, total: count})}
             accessibilityState={{ disabled: false }}
             testID={`detail_retry_${i}`}
-            onClick={() => p.retry?.(i)}
+            onPress={() => p.retry?.(i)}
             style={{ cursor: "pointer",
               backgroundColor: detailAlphaBlend(
                 p.scheme().error,
@@ -256,7 +253,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                 color: p.scheme().isDark ? p.scheme().error : p.scheme().onSurface,
               }}
             >
-              {`${pageLabel(i)}加载失败，点击重试`}
+              {tr("detail.retry_page", {page: i+1})}
             </Text>
           </View>
         ) : !hasImage() ? (
@@ -292,7 +289,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                   : p.scheme().onSurfaceVariant,
               }}
             >
-              {isFailed() ? `${pageLabel(i)}加载失败` : `${pageLabel(i)} · 图片加载中…`}
+              {isFailed() ? tr("detail.page_load_failed", {page: i+1, total: count}) : tr("detail.loading_image")}
             </Text>
           </View>
         ) : null}
@@ -309,7 +306,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             testID="ptilo_detail_media_pager"
             class="flex-1"
             index={p.active()}
-            accessibilityLabel={`作品图片，共 ${count} 页，当前第 ${p.active() + 1} 页`}
+            accessibilityLabel={tr("detail.page_of_total_a11y", {page: p.active()+1, total: count})}
             onChange={(event) => select(event.index)}
           >
             <CarouselContent
@@ -348,10 +345,10 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                     return (
                       <View
                         class="h-[34px] px-[12px] justify-center"
-                        onClick={() => select(i)}
+                        onPress={() => select(i)}
                         testID={`detail_tab_${i}`}
                         accessibilityLabel={
-                          isActive() ? `${pageLabel(i)}，当前页` : `切换到${pageLabel(i)}`
+                          tr("detail.switch_to_page_a11y", {page: i + 1})
                         }
                         accessibilityState={{ selected: isActive() }}
                         style={{ cursor: "pointer",

@@ -190,7 +190,7 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
           : "左侧停靠栏调整握把，拖拽调整宽度，轻点收起"
       }
       accessibilityState={{ expanded: true, busy: dragging() }}
-      onClick={handlePress}
+      onPress={handlePress}
       onPressDown={(e) => {
         if (!controller.isTracking()) {
           controller.begin(e.pagePosition.x);
@@ -408,7 +408,7 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
           testID="ptilo_floating_dock_left_btn"
           accessibilityLabel="停靠左侧"
           accessibilityState={{ selected: snapLeft() }}
-          onClick={() => {
+          onPress={() => {
             triggerModeMotion("dockedLeft");
             props.onDockLeft();
           }}
@@ -421,7 +421,7 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
           testID="ptilo_floating_center_btn"
           accessibilityLabel="悬浮居中"
           accessibilityState={{ selected: false }}
-          onClick={() => {
+          onPress={() => {
             triggerModeMotion("floatingCenter");
             props.onCenter();
           }}
@@ -434,7 +434,7 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
           testID="ptilo_floating_dock_right_btn"
           accessibilityLabel="停靠右侧"
           accessibilityState={{ selected: snapRight() }}
-          onClick={() => {
+          onPress={() => {
             triggerModeMotion("dockedRight");
             props.onDockRight();
           }}
@@ -447,7 +447,7 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
           testID="ptilo_floating_close_btn"
           accessibilityLabel="收起详情侧栏"
           accessibilityState={{ expanded: true }}
-          onClick={() => {
+          onPress={() => {
             triggerModeMotion("fullFloating");
             props.onClose();
           }}

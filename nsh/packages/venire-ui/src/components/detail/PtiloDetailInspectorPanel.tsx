@@ -151,7 +151,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       {/* Layout mode + Desktop Side Drawer variant/width slider */}
       <Card
         variant="outlined"
-        containerColor={s().surfaceContainerLow}
+        containerColor="surfaceContainerLow"
         style={{
           padding: 10,
           gap: 8,
@@ -311,7 +311,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       {/* Toolbar Actions Reordering (up/down) & Visibility */}
       <Card
         variant="outlined"
-        containerColor={s().surfaceContainerLow}
+        containerColor="surfaceContainerLow"
         style={{
           padding: 10,
           gap: 6,
@@ -412,7 +412,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       {/* Module Reordering & Visibility */}
       <Card
         variant="outlined"
-        containerColor={s().surfaceContainerLow}
+        containerColor="surfaceContainerLow"
         style={{
           padding: 10,
           gap: 6,

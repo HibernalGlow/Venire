@@ -163,7 +163,7 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
                 : `切换侧边栏形态：${item.label}，${item.subtitle}`
             }
             accessibilityState={{ selected: active }}
-            onClick={() => {
+            onPress={() => {
               configureVenireLayoutSpring(
                 resolveDetailSidebarMotionRole(item.mode),
                 effectiveTier(),

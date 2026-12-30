@@ -83,7 +83,7 @@ export function PtiloDetailTranslateAction(
           busy: isBusy(),
           disabled: isBusy(),
         }}
-        onClick={() => {
+        onPress={() => {
           if (!isBusy()) props.onToggle?.();
         }}
         style={{
@@ -116,7 +116,7 @@ export function PtiloDetailTranslateAction(
         busy: isBusy(),
         disabled: isBusy(),
       }}
-      onClick={() => {
+      onPress={() => {
         if (!isBusy()) props.onToggle?.();
       }}
       style={{

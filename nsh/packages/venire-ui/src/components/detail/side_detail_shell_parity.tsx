@@ -273,7 +273,7 @@ export function VenireSideDetailTabStrip(props: VenireSideDetailTabStripProps) {
                     <View
                       accessibilityLabel={tab.tooltip && tab.tooltip.length > 0 ? tab.tooltip : `切换标签 ${tab.label}`}
                       accessibilityState={{ selected }}
-                      onClick={() => props.onSelectTab(tab.id)}
+                      onPress={() => props.onSelectTab(tab.id)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") props.onSelectTab(tab.id);
                       }}
@@ -300,7 +300,7 @@ export function VenireSideDetailTabStrip(props: VenireSideDetailTabStripProps) {
                     {props.onReorderTabs && hovered && index > 0 ? (
                       <View
                         accessibilityLabel={`向左移动标签 ${tab.label}`}
-                        onClick={() => props.onReorderTabs?.(index, index - 1)}
+                        onPress={() => props.onReorderTabs?.(index, index - 1)}
                         class="items-center justify-center rounded-full"
                         style={{ cursor: "pointer", width: actionSize, height: actionSize, flexShrink: 0 }}
                       >
@@ -310,7 +310,7 @@ export function VenireSideDetailTabStrip(props: VenireSideDetailTabStripProps) {
                     {props.onReorderTabs && hovered && index < props.tabs.length - 1 ? (
                       <View
                         accessibilityLabel={`向右移动标签 ${tab.label}`}
-                        onClick={() => props.onReorderTabs?.(index, index + 1)}
+                        onPress={() => props.onReorderTabs?.(index, index + 1)}
                         class="items-center justify-center rounded-full"
                         style={{ cursor: "pointer", width: actionSize, height: actionSize, flexShrink: 0 }}
                       >
@@ -320,7 +320,7 @@ export function VenireSideDetailTabStrip(props: VenireSideDetailTabStripProps) {
                     {hasMenu ? (
                       <View
                         accessibilityLabel={`打开标签 ${tab.label} 的菜单`}
-                        onClick={() => openMenuTabId.set(openMenuTabId() === tab.id ? null : tab.id)}
+                        onPress={() => openMenuTabId.set(openMenuTabId() === tab.id ? null : tab.id)}
                         class="items-center justify-center rounded-full"
                         style={{ cursor: "pointer", width: actionSize, height: actionSize, flexShrink: 0 }}
                       >
@@ -330,7 +330,7 @@ export function VenireSideDetailTabStrip(props: VenireSideDetailTabStripProps) {
                     {canClose ? (
                       <View
                         accessibilityLabel={props.closeTooltip ?? `关闭标签 ${tab.label}`}
-                        onClick={() => {
+                        onPress={() => {
                           if (openMenuTabId() === tab.id) openMenuTabId.set(null);
                           props.onCloseTab?.(tab.id);
                         }}
@@ -380,7 +380,7 @@ export function VenireSideDetailTabStrip(props: VenireSideDetailTabStripProps) {
               <View
                 accessibilityLabel={action.label}
                 accessibilityState={{ disabled: !action.enabled }}
-                onClick={() => {
+                onPress={() => {
                   if (!action.enabled) return;
                   openMenuTabId.set(null);
                   action.onInvoke();
@@ -491,7 +491,7 @@ export function VenireHoverDetailTabs(props: VenireHoverDetailTabsProps) {
           <View class="flex-1 min-w-0">{props.strip}</View>
           <View
             accessibilityLabel={props.hideLabel || "收起详情标签"}
-            onClick={() => open.set(false)}
+            onPress={() => open.set(false)}
             class="items-center justify-center rounded-full"
             style={{ cursor: "pointer", width: 32, height: 32, flexShrink: 0 }}
           >
@@ -501,7 +501,7 @@ export function VenireHoverDetailTabs(props: VenireHoverDetailTabsProps) {
       ) : (
         <View
           accessibilityLabel={props.showLabel || "展开详情标签"}
-          onClick={() => open.set(true)}
+          onPress={() => open.set(true)}
           class="flex-row items-center justify-center rounded-full px-[12px]"
           style={{ cursor: "pointer", height: 32, backgroundColor: scheme.secondaryContainer, gap: 6 }}
         >

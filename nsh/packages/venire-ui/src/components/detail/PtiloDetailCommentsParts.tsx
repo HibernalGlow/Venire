@@ -291,7 +291,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
                 ? `${displayName}${cm.createdAtLabel ? ` · ${cm.createdAtLabel}` : ""}`
                 : undefined
             }
-            onClick={canOpenUser ? () => props.onOpenUser?.(cm.userId, displayName) : undefined}
+            onPress={canOpenUser ? () => props.onOpenUser?.(cm.userId, displayName) : undefined}
           >
             <Text
               class="text-[13px] font-bold truncate"

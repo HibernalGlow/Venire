@@ -172,7 +172,6 @@ export function PtiloComicChaptersModule(props: PtiloComicChaptersModuleProps) {
           const label = badges.length > 0 ? `${ch.title} · ${badges.join("/")}` : ch.title;
           return (
             <Chip
-              key={ch.chapterId}
               testID={`comic-chapter-${ch.chapterId}`}
               label={label}
               selected={selectMode() ? isSelected : isLast}

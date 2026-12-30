@@ -278,7 +278,7 @@ export function DetailTagChip(props: DetailTagChipProps) {
       testID={`detail-tag-chip-${item.key}`}
       accessibilityLabel={chipA11yLabel()}
       accessibilityState={{ selected: props.isSelected() }}
-      onClick={() => props.onPress(item)}
+      onPress={() => props.onPress(item)}
       style={{ cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
@@ -400,7 +400,7 @@ export function DetailTagGroupSectionCard(
         testID={`detail-tag-group-header-${sec.category}`}
         accessibilityLabel={`${tr(`detail.tag_group_${sec.category}`)} ${sec.items.length}, ${props.isCollapsed() ? tr("common.expand") : tr("common.collapse")}`}
         accessibilityState={{ expanded: !props.isCollapsed() }}
-        onClick={() => props.onToggleCollapse(sec.category)}
+        onPress={() => props.onToggleCollapse(sec.category)}
         style={{ cursor: "pointer",
           flexDirection: "row",
           alignItems: "center",
@@ -481,10 +481,10 @@ export interface DetailTagSelectionBarProps {
   readonly selectedCount: number;
   readonly feedback: string | null;
   readonly onClear: () => void;
-  readonly onBatchSearch: () => void;
-  readonly onBatchFavorite: () => void;
-  readonly onBatchMute: () => void;
-  readonly onBatchCopy: () => void;
+  readonly onBatchSearch?: () => void;
+  readonly onBatchFavorite?: () => void;
+  readonly onBatchMute?: () => void;
+  readonly onBatchCopy?: () => void;
 }
 
 export function DetailTagSelectionBar(props: DetailTagSelectionBarProps) {
@@ -526,30 +526,38 @@ export function DetailTagSelectionBar(props: DetailTagSelectionBarProps) {
         />
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {props.onBatchSearch ? (
         <Button
           variant="filled"
           size="small"
           label={tr("detail.batch_merge_search")}
           onPress={props.onBatchSearch}
         />
+        ) : null}
+        {props.onBatchFavorite ? (
         <Button
           variant="tonal"
           size="small"
           label={tr("detail.batch_favorite")}
           onPress={props.onBatchFavorite}
         />
+        ) : null}
+        {props.onBatchMute ? (
         <Button
           variant="outlined"
           size="small"
           label={tr("detail.batch_mute")}
           onPress={props.onBatchMute}
         />
+        ) : null}
+        {props.onBatchCopy ? (
         <Button
           variant="text"
           size="small"
           label={tr("detail.batch_copy")}
           onPress={props.onBatchCopy}
         />
+        ) : null}
       </View>
     </View>
   );

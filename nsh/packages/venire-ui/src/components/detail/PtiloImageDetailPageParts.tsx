@@ -20,16 +20,16 @@ import {
   CLOSE,
   APPS as DASHBOARD,
   FAVORITE,
-  LAYERS as FOLDER,
+  DOWNLOAD as FOLDER,
   LAYERS,
-  LAYERS as LIST,
+  CHAT as LIST,
   PERSON,
   SCHEDULE,
   SETTINGS,
   STAR,
-  BOOKMARK as TAG,
+  TRANSLATE as TAG,
   TUNE,
-  LAYERS as VIEW_AGENDA,
+  VIEW_AGENDA,
 } from "nsh-m3/icons/rounded";
 import type { DetailModuleId } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
@@ -41,7 +41,6 @@ import type {
   PtiloDetailDialActionId,
   PtiloDetailToolbarActionId,
 } from "./detail_customizer_contract";
-import { detailToolbarLabel } from "./PtiloDetailInspectorPanel";
 import type {
   detailSchemeFromExpressiveColors,
   DetailRelatedArtworkItem,
@@ -56,6 +55,9 @@ type DetailColorScheme = ReturnType<typeof detailSchemeFromExpressiveColors>;
 export interface PtiloImageDetailPageProps {
   readonly artwork: PtiloArtworkDetailData;
   readonly activePage: () => number;
+  readonly imageAt?: (index: number) => string | import("nsh").ImageAsset | undefined;
+  readonly imageFailed?: (index: number) => boolean;
+  readonly retryImage?: (index: number) => void;
   readonly isBookmarked: () => boolean;
   readonly isFollowed: () => boolean;
   readonly isKept?: () => boolean;
@@ -85,6 +87,7 @@ export interface PtiloImageDetailPageProps {
   readonly onToggleTranslate?: () => void;
   readonly onToggleTag?: (tagLabel: string) => void;
   readonly onDownload?: () => void;
+  readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: (index?: number) => void;
   readonly onClose: () => void;
   readonly sessionError?: () => string | null;
@@ -187,11 +190,12 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
   return (
     <View
       testID="detail-toolbar"
-      class="h-[52px] px-[12px] flex-row items-center justify-between gap-[8px]"
+      class="h-[46px] px-[8px] flex-row items-center justify-between gap-[4px]"
       style={{ backgroundColor: props.scheme().surfaceContainerLow }}
     >
       <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 1, minWidth: 0 }}>
         <IconButton
+          testID="detail-back"
           accessibilityLabel={tr("common.back")}
           variant="tonal"
           size="small"
@@ -211,62 +215,22 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
           variant="assist"
           label={props.wideLayout ? `${props.pageCount}P · ${props.resolution}` : `${props.pageCount}P`}
         />
-        {props.primaryActions.map((rule) => {
-          if (rule.id === "customize") {
-            const active = props.customizeActive;
-            return (
-              <IconButton
-                testID="detail-customize-toggle"
-                accessibilityLabel={tr("detail.customize_detail")}
-                accessibilityState={{ selected: active }}
-                variant={active ? "filled" : "tonal"}
-                size="small"
-                onPress={() => props.onOpenInspector("customize")}
-              >
-                <Icon
-                  source={active ? CLOSE : SETTINGS}
-                  size={16}
-                  color={active ? "onPrimary" : "onSecondaryContainer"}
-                />
-              </IconButton>
-            );
-          }
-          if (rule.id === "layout") {
-            return (
-              <IconButton
-                accessibilityLabel={tr("detail.toggle_layout")}
-                variant="text"
-                size="small"
-                onPress={props.onCycleLayout}
-              >
-                <Icon source={LAYERS} size={16} color={props.scheme().onSurfaceVariant} />
-              </IconButton>
-            );
-          }
-          if (rule.id === "close") {
-            return (
-              <IconButton
-                accessibilityLabel={tr("detail.close_detail")}
-                variant="text"
-                size="small"
-                onPress={props.onBackClose}
-              >
-                <Icon source={CLOSE} size={16} color={props.scheme().onSurfaceVariant} />
-              </IconButton>
-            );
-          }
-          const iconMap: Record<string, string> = { pin: STAR, bubble: DASHBOARD, danmaku: LIST };
-          return (
-            <IconButton
-              accessibilityLabel={detailToolbarLabel(rule.id)}
-              variant="text"
-              size="small"
-              onPress={() => props.onOpenInspector("comments")}
-            >
-              <Icon source={iconMap[rule.id] ?? TAG} size={16} color={props.scheme().onSurfaceVariant} />
-            </IconButton>
-          );
-        })}
+        <IconButton testID="detail-comments-toggle" variant="text" size="small"
+          accessibilityLabel={tr("detail.full_comments")} onPress={() => props.onOpenInspector("comments")}>
+          <Icon source={LIST} size={16} color={props.scheme().onSurfaceVariant} />
+        </IconButton>
+        {props.primaryActions.some(rule => rule.id === "layout") ? (
+          <IconButton accessibilityLabel={tr("detail.toggle_layout")} variant="text" size="small"
+            onPress={props.onCycleLayout}>
+            <Icon source={LAYERS} size={16} color={props.scheme().onSurfaceVariant} />
+          </IconButton>
+        ) : null}
+        <IconButton testID="detail-customize-toggle" accessibilityLabel={tr("detail.customize_detail")}
+          accessibilityState={{selected: props.customizeActive}} variant={props.customizeActive ? "filled" : "tonal"}
+          size="small" onPress={() => props.onOpenInspector("customize")}>
+          <Icon source={props.customizeActive ? CLOSE : SETTINGS} size={16}
+            color={props.customizeActive ? "onPrimary" : "onSecondaryContainer"} />
+        </IconButton>
       </View>
     </View>
   );
@@ -341,7 +305,7 @@ export interface PtiloDetailSidebarDrawerContentProps {
 export function PtiloDetailSidebarDrawerContent(props: PtiloDetailSidebarDrawerContentProps) {
   const commentsLabel = tr("detail.comments_count", { count: props.commentsCount });
   return (
-    <Scroll class="flex-1">
+    <Scroll testID="detail-inspector-content" class="flex-1">
       <View class="flex-col gap-[10px] pb-[16px]">
         <ButtonGroup variant="connected" size="small">
           <ButtonGroupItem

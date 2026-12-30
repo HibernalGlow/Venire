@@ -125,7 +125,7 @@ export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
     <View
       accessibilityLabel={props.label}
       accessibilityState={{ selected: hl() }}
-      onClick={() => props.onPress?.()}
+      onPress={() => props.onPress?.()}
       class="px-[9px] py-[3px] rounded-full flex-row items-center gap-[3px]"
       style={{ cursor: "pointer",
         flexShrink: 0,
@@ -351,7 +351,7 @@ export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
     <View
       accessibilityLabel={props.label}
       accessibilityState={{ selected: elevated }}
-      onClick={props.onPress}
+      onPress={props.onPress}
       class="rounded-full flex-row items-center justify-center gap-[6px]"
       style={{ cursor: "pointer",
         minHeight: elevated ? 40 : 44,

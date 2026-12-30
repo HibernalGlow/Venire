@@ -72,7 +72,7 @@ export function BentoTileSurface(props: BentoTileSurfaceProps) {
       testID={props.testID}
       accessibilityLabel={a11yLabel}
       accessibilityState={{ selected: props.selected, disabled: !actionable }}
-      onClick={actionable ? props.onTap : undefined}
+      onPress={actionable ? props.onTap : undefined}
       style={{ cursor: "pointer",
         backgroundColor: bg,
         borderRadius: radius,
@@ -213,7 +213,7 @@ export function DetailMiniPill(props: DetailMiniPillProps) {
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityState={clickable ? { selected: highlighted, disabled: false } : undefined}
-      onClick={props.onTap}
+      onPress={props.onTap}
       style={{ cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
@@ -269,7 +269,7 @@ export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
     <View
       testID={props.testID}
       accessibilityLabel={props.label}
-      onClick={props.onPressed}
+      onPress={props.onPressed}
       style={{ cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
@@ -419,7 +419,7 @@ export function VenireBentoDetailSurface(props: VenireBentoDetailSurfaceProps) {
             <View
               testID="venire_bento_detail_top_close"
               accessibilityLabel={props.closeTooltip ?? collapseLabel}
-              onClick={props.onClose}
+              onPress={props.onClose}
               style={{ cursor: "pointer", width: 48, height: 48, marginLeft: 4, alignItems: "center", justifyContent: "center", borderRadius: 24 }}
             >
               <Text style={{ fontSize: 20, color: s.onSurfaceVariant }}>×</Text>

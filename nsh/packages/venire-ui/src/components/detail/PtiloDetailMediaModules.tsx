@@ -3,12 +3,12 @@
  * and related artwork shelf renderers for `PtiloImageDetailPage` (NSH-67).
  *
  * Reuses:
- * - `VenireGlobalCarousel` (multi-image carousel + preload + error/empty/retry)
+ * - `PtiloDetailMedia` (native pager, inline tabs and thumbnail strip)
  * - `PtiloDetailTagGroups` (grouped collapsible tags + lang toggle + batch ops)
  * - `PtiloDetailCommentsPane` (load/reply/like/send/load-more/empty/error)
  */
 
-import { Image, signal, Text, View } from "nsh";
+import { Image, Scroll, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Card, Icon, IconButton } from "nsh-m3";
 import {
@@ -17,10 +17,9 @@ import {
   REFRESH,
 } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
-import { VenireGlobalCarousel } from "../carousel/VenireGlobalCarousel";
+import { PtiloDetailMedia } from "./PtiloDetailMedia";
 import {
   clampPtiloDetailZoom,
-  formatPtiloDetailMediaA11yLabel,
   PTILO_DETAIL_ZOOM_BOUNDS,
   stepPtiloDetailRotation,
   type PtiloDetailDesktopLayoutMode,
@@ -29,7 +28,6 @@ import {
 } from "./detail_customizer_contract";
 import {
   detailHexAlpha,
-  getDetailThumbnailFallbackTints,
   type DetailRelatedArtworkItem,
   type PtiloArtworkDetailData,
   type VenireDetailScheme,
@@ -50,7 +48,6 @@ import {
   formatCompactCount,
   PtiloDetailArtworkShelf,
   PtiloDetailCommentsList,
-  toCarouselItems,
 } from "./PtiloDetailMediaModulesParts";
 
 export {
@@ -116,6 +113,7 @@ export interface PtiloDetailModuleCardProps {
   readonly onBatchFavoriteTags?: (tags: string[]) => void;
   readonly onBatchMuteTags?: (tags: string[]) => void;
   readonly onDownload?: () => void;
+  readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: () => void;
   readonly onOpenCommentsInspector: () => void;
 }
@@ -151,6 +149,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           onOpenInBrowser={props.onOpenInBrowser}
           onToggleTranslate={props.onToggleTranslate}
           onDownload={props.onDownload}
+          downloadState={props.downloadState}
           onOpenReader={props.onOpenReader}
         />
       );
@@ -191,7 +190,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           displayMode={mode}
           selectedTags={props.selectedTags?.()}
           onDisplayModeChange={() => props.onToggleTranslate?.()}
-          onTapTag={(tag: ClassifiedDetailTag) => props.onToggleTag?.(tag.name)}
+          onTapTag={(tag: ClassifiedDetailTag) => props.onToggleTag?.(tag.key)}
+          onClearSelection={() => props.selectedTags?.().forEach(tag => props.onToggleTag?.(tag))}
           onCopyTag={props.onCopyTag}
           onBatchSearch={props.onBatchSearchTags}
           onBatchFavorite={props.onBatchFavoriteTags}
@@ -295,12 +295,13 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
               },
               { label: tr("detail.stat_bookmarks"), value: formatCompactCount(artwork.bookmarks) },
               { label: tr("detail.stat_date"), value: artwork.publishDate },
+              ...(artwork.sourceLabel ? [{ label: artwork.sourceLabel, value: artwork.id.split(":").pop() }] : []),
             ].map((stat) => (
               <Card
                 variant="filled"
                 style={{
                   flex: 1,
-                  minWidth: 0,
+                  minWidth: 88,
                   paddingVertical: 8,
                   paddingHorizontal: 6,
                   alignItems: "center",
@@ -331,6 +332,10 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
 export interface PtiloDetailMediaStageProps {
   readonly artwork: PtiloArtworkDetailData;
   readonly activePage: () => number;
+  readonly mediaHeight?: number;
+  readonly imageAt?: (index: number) => string | import("nsh").ImageAsset | undefined;
+  readonly imageFailed?: (index: number) => boolean;
+  readonly retryImage?: (index: number) => void;
   readonly safePageIndex: () => number;
   readonly isDark: () => boolean;
   readonly themeMode: () => VenireThemeMode;
@@ -362,129 +367,41 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
       localZoom.set(clamped);
     }
   };
-  const stageHeight = () =>
-    props.wideLayout
-      ? props.desktopMode() === "expanded"
-        ? 480
-        : 420
-      : props.mobileMode() === "immersive"
-        ? 360
-        : 280;
-  const pageTint = (idx: number) => {
-    const tints = getDetailThumbnailFallbackTints(props.scheme());
-    return artwork.pageColors?.[idx] ?? tints[idx % tints.length];
+  const height = () => props.mediaHeight ?? (props.wideLayout ? 420 : 280);
+  const image = (i: number) => props.imageAt?.(i) ?? artwork.pageImages?.[i];
+  const grid = signal(false);
+  const tools = signal(false);
+  const select = (index: number) => {
+    props.onSelectPage(index);
+    if (props.onPreloadPageIndices) {
+      props.onPreloadPageIndices([index - 1, index + 1].filter(i => i >= 0 && i < artwork.pageCount));
+    }
+    grid.set(false);
   };
-  let lastTap = 0;
-
-  const renderPageCanvas = (idx: number) => {
-    const pageUri = artwork.pageImages?.[idx];
-    return (
-      <View
-        onClick={() => {
-          if (props.onOpenReader) return props.onOpenReader(idx);
-          const now = Date.now();
-          if (now - lastTap < 300) props.onDoubleTapZoom();
-          lastTap = now;
-        }}
-        accessibilityLabel={formatPtiloDetailMediaA11yLabel({
-          title: artwork.title,
-          pageIndex: idx,
-          pageCount: artwork.pageCount,
-          zoom: effectiveZoom(),
-          rotationDeg: props.rotationDeg?.(),
-        })}
-        accessibilityState={{ disabled: false }}
-        class="w-full overflow-hidden items-center justify-center relative"
-        style={{ cursor: "pointer",
-          height: stageHeight(),
-          borderRadius: 20,
-          backgroundColor: pageTint(idx),
-        }}
-      >
-        {pageUri && !props.coverLoadError?.() ? (
-          <Image src={pageUri} class="w-full h-full object-cover" />
-        ) : (
-          <View
-            testID="detail-missing-cover"
-            accessibilityLabel={tr("detail.missing_cover_a11y")}
-            class="items-center justify-center gap-[8px] px-[16px]"
-          >
-            <View
-              class="w-[56px] h-[56px] rounded-[18px] items-center justify-center"
-              style={{ backgroundColor: detailHexAlpha(props.scheme().surfaceContainerLowest, 0.78) }}
-            >
-              <Icon source={LAYERS} size={24} color={props.scheme().onSurface} />
-            </View>
-            <Text
-              class="text-[13px] leading-[18px] font-bold"
-              style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", maxWidth: "100%", flexShrink: 1 }}
-            >
-              {props.coverLoadError?.()
-                ? artwork.pageCount > 1
-                  ? tr("detail.page_load_failed", { page: idx + 1, total: artwork.pageCount })
-                  : tr("detail.cover_load_failed")
-                : `${artwork.title} · P${idx + 1}`}
-            </Text>
-            {props.coverLoadError?.() && props.onRetryCover ? (
-              <Button
-                variant="tonal"
-                size="small"
-                label={artwork.pageCount > 1 ? tr("detail.retry_page", { page: idx + 1 }) : tr("detail.retry_cover")}
-                accessibilityLabel={
-                  artwork.pageCount > 1
-                    ? tr("detail.retry_page_a11y", { page: idx + 1, total: artwork.pageCount })
-                    : tr("detail.retry_cover_a11y")
-                }
-                onPress={props.onRetryCover}
-              />
-            ) : null}
-          </View>
-        )}
-        <View
-          accessibilityLabel={tr("detail.page_of_total_a11y", { page: idx + 1, total: Math.max(1, artwork.pageCount) })}
-          class="absolute right-[10px] top-[10px] px-[8px] py-[3px] rounded-full"
-          style={{ backgroundColor: detailHexAlpha(props.scheme().surfaceContainerHighest, 0.88) }}
-        >
-          <Text class="text-[11px] leading-[14px] font-bold" style={{ color: props.scheme().onSurface }}>
-            {`${idx + 1} / ${Math.max(1, artwork.pageCount)}`}
-          </Text>
-        </View>
-      </View>
-    );
-  };
-
   return (
-    <VenireDetailBentoSurface
-      variant="gallery"
-      padding={12}
-      isDark={props.isDark}
-      themeMode={props.themeMode}
-    >
-      {artwork.pageCount > 1 ? (
-        <VenireGlobalCarousel
-          items={toCarouselItems(artwork)}
-          activeIndex={props.safePageIndex()}
-          indicatorMode="dots"
-          showArrows={true}
-          showThumbnails={true}
-          aspectHeight={stageHeight()}
-          error={props.coverLoadError?.() ? tr("detail.page_load_failed", { page: props.safePageIndex() + 1, total: artwork.pageCount }) : null}
-          errorRetryLabel={tr("detail.retry_page", { page: props.safePageIndex() + 1 })}
-          emptyLabel={tr("detail.no_preview_images")}
-          accessibilityLabel={tr("detail.carousel_a11y", { title: artwork.title })}
-          renderSlide={(_item, idx) => renderPageCanvas(idx)}
-          onIndexChange={(idx) => props.onSelectPage(idx)}
-          onPreloadIndices={props.onPreloadPageIndices}
-          onRetry={props.onRetryCover}
-        />
-      ) : (
-        renderPageCanvas(props.safePageIndex())
-      )}
-
-      {/* Explicit zoom & rotation controls */}
+    <View class="relative">
+      <PtiloDetailMedia
+        count={artwork.pageCount}
+        height={height()}
+        active={props.safePageIndex}
+        image={image}
+        failed={props.imageFailed ?? (i => i === props.safePageIndex() && Boolean(props.coverLoadError?.()))}
+        retry={props.retryImage ?? props.onRetryCover}
+        scheme={props.scheme}
+        select={select}
+        open={() => props.onOpenReader?.(props.safePageIndex())}
+        showGrid={() => grid.set(true)}
+        onDoubleTap={props.onOpenReader ? undefined : props.onDoubleTapZoom}
+        zoom={effectiveZoom}
+        rotation={props.rotationDeg}
+      />
+      <View class="absolute right-[10px] flex-row items-center rounded-full"
+        style={{bottom: artwork.pageCount > 1 ? 72 : 8,
+          backgroundColor: detailHexAlpha(props.scheme().surfaceContainer, 0.92)}}>
+        {tools() ? (
       <View
         testID="detail-zoom-controls"
-        class="mt-[8px] flex-row flex-wrap items-center justify-center gap-[6px]"
+        class="flex-row items-center"
       >
         <Button
           testID="detail-zoom-out-btn"
@@ -537,6 +454,39 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           </IconButton>
         ) : null}
       </View>
-    </VenireDetailBentoSurface>
+        ) : null}
+        <IconButton variant="text" size="small" testID="detail-image-tools"
+          accessibilityLabel={tr("detail.image_interaction_and_tags")}
+          accessibilityState={{expanded: tools()}} onPress={() => tools.update(v => !v)}>
+          <Icon source={tools() ? CLOSE : LAYERS} size={16} color={props.scheme().onSurface} />
+        </IconButton>
+      </View>
+      {grid() ? (
+        <View class="absolute inset-0 p-[8px] rounded-[20px]" style={{backgroundColor: props.scheme().surfaceContainer}}>
+          <View class="flex-row items-center justify-between">
+            <Text style={{color: props.scheme().onSurface}}>{tr("detail.page_grid")}</Text>
+            <IconButton variant="text" size="small" accessibilityLabel={tr("detail.close_panel")} onPress={() => grid.set(false)}>
+              <Icon source={CLOSE} size={16} color={props.scheme().onSurface}/>
+            </IconButton>
+          </View>
+          <Scroll class="flex-1">
+            <View class="flex-row flex-wrap gap-[6px]">
+              {Array.from({length: artwork.pageCount}, (_, i) => (
+                <View testID={`detail-grid-${i}`} onPress={() => select(i)}
+                  accessibilityLabel={tr("detail.switch_to_page_a11y", {page: i+1})}
+                  accessibilityState={{selected: i === props.safePageIndex()}}
+                  class="w-[74px] h-[74px] items-center justify-center rounded-[14px] overflow-hidden"
+                  style={{backgroundColor: props.scheme().surfaceContainerHigh, borderWidth: 2,
+                    borderColor: i === props.safePageIndex() ? props.scheme().primary : props.scheme().outlineVariant}}>
+                  {image(i) ? <Image class="w-full h-full object-cover" src={image(i)!} /> : null}
+                  <Text class="absolute rounded-full px-[6px]" style={{color: props.scheme().onSurface,
+                    backgroundColor: detailHexAlpha(props.scheme().surface, 0.8)}}>{i+1}</Text>
+                </View>
+              ))}
+            </View>
+          </Scroll>
+        </View>
+      ) : null}
+    </View>
   );
 }

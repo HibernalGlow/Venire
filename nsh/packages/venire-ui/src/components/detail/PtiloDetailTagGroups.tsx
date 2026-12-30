@@ -1,6 +1,6 @@
 // vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_sections.dart
 // vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
-import { Text, View, signal } from "nsh";
+import { Clipboard, Text, View, signal } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -126,7 +126,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
 
   const handleChipPress = (item: ClassifiedDetailTag) => {
     handleToggleTagSelection(item);
-    handleCopyTag(item);
+    if (props.onCopyTag) handleCopyTag(item);
     props.onTapTag?.(item);
   };
 
@@ -136,10 +136,17 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
     );
   };
 
-  const handleBatchCopy = () => {
+  const handleBatchCopy = async () => {
     const names = selectedNames();
     if (names.length === 0) return;
     const text = names.join("\n");
+    if (!props.onBatchCopy && !props.onCopyTag) {
+      const status = await Clipboard.writeText(text).catch(() => "failed");
+      if (status !== "written") {
+        localFeedback.set(status === "failed" ? tr("detail.copy_failed") : null);
+        return;
+      }
+    }
     localCopiedTag.set(tr("detail.tags_copied_count", { count: names.length }));
     localFeedback.set(tr("detail.batch_copied_count", { count: names.length }));
     props.onBatchCopy?.(text);
@@ -172,7 +179,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
     <Card
       variant="filled"
       radius={20}
-      containerColor={c().surfaceContainerLow}
+      containerColor="surfaceContainerLow"
       style={{ backgroundColor: c().surfaceContainerLow }}
     >
       <View testID="ptilo-detail-tag-groups" style={{ padding: 14, rowGap: 10 }}>
@@ -309,9 +316,9 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
             selectedCount={selectedCount()}
             feedback={localFeedback()}
             onClear={handleClear}
-            onBatchSearch={handleBatchSearch}
-            onBatchFavorite={handleBatchFavorite}
-            onBatchMute={handleBatchMute}
+            onBatchSearch={props.onBatchSearch ? handleBatchSearch : undefined}
+            onBatchFavorite={props.onBatchFavorite ? handleBatchFavorite : undefined}
+            onBatchMute={props.onBatchMute ? handleBatchMute : undefined}
             onBatchCopy={handleBatchCopy}
           />
         ) : null}

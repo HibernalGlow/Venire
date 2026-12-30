@@ -270,7 +270,7 @@ export function BookmarkArtistAnchor(props: BookmarkArtistAnchorProps) {
       {cueActive ? (
         <View
           accessibilityLabel={`前往画师${props.artistName || "主页"}`}
-          onClick={handleOpenArtist}
+          onPress={handleOpenArtist}
           style={{ cursor: "pointer",
             position: "absolute",
             right: placement === BookmarkArtistCuePlacement.startAttached ? buttonSize + gap : undefined,
@@ -347,7 +347,7 @@ export function BookmarkArtistAnchor(props: BookmarkArtistAnchorProps) {
       <View
         accessibilityLabel={props.bookmarked ? "取消收藏并隐藏画师提示" : "收藏并显示画师快跳提示"}
         accessibilityState={{ selected: props.bookmarked, disabled: false }}
-        onClick={handleToggle}
+        onPress={handleToggle}
         style={{ cursor: "pointer",
           width: buttonSize,
           height: buttonSize,
