@@ -82,9 +82,9 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   const isCompact = () => viewportWidth() < 760;
 
   const gridSpacing = () =>
-    resolvePtiloGridSpacing(props.store ? props.store.cardGridSpacingDp() : 10);
-  const cornerRadius = () => (props.store ? props.store.cardCornerRadiusDp() : 16);
-  const cardMinWidth = () => (props.store ? props.store.cardMinWidthDp() : 180);
+    resolvePtiloGridSpacing(props.store ? props.store.cardGridSpacingDp() : 12);
+  const cornerRadius = () => (props.store ? props.store.cardCornerRadiusDp() : 8);
+  const cardMinWidth = () => (props.store ? props.store.cardMinWidthDp() : 210);
   const showTags = () => (props.store ? props.store.cardShowTags() : true);
   const showAiBadge = () => (props.store ? props.store.cardShowAiBadge() : true);
   const enableMultiCarousel = () =>

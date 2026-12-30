@@ -47,8 +47,8 @@ import {
 } from "../packages/venire-ui/src/components/expressive";
 
 export const K_CARD_LAYOUT_MODE_KEY = "cards.feedLayoutMode";
-export const K_CARD_ASPECT_MODE_KEY = "cards.aspectMode";
-export const K_CARD_INFO_STYLE_KEY = "cards.infoStyle";
+export const K_CARD_ASPECT_MODE_KEY = "cards.cardAspectMode";
+export const K_CARD_INFO_STYLE_KEY = "cards.cardInfoStyle";
 export const K_CARD_DENSITY_OFFSET_KEY = "cards.densityOffset";
 export const K_CARD_CORNER_RADIUS_KEY = "cards.cardCornerRadiusDp";
 export const K_CARD_GRID_SPACING_KEY = "cards.cardGridSpacingDp";
@@ -69,7 +69,7 @@ export const DEFAULT_CARD_DENSITY_CONFIG: CardDensityConfig = {
   aspectMode: "masonry",
   infoStyle: "overlay",
   densityOffset: 0,
-  cornerRadiusDp: 14,
+  cornerRadiusDp: 8,
   gridSpacingDp: PTILO_WATERFALL_SPACING_DEFAULT,
   cardMinWidthDp: PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
 };
@@ -229,7 +229,7 @@ export default function CardDensityCustomizerShowcase() {
   const isDark = signal(true);
   const draft = signal<CardDensityConfig>(DEFAULT_CARD_DENSITY_CONFIG);
   const previewWidth = signal<number>(720);
-  const status = signal("未修改（默认 masonry · overlay · offset:0 · gap:12 · r:14）");
+  const status = signal("未修改（默认 masonry · overlay · offset:0 · gap:12 · r:8）");
   const store = createInMemoryCardDensityStore();
 
   const resolvedColumns = () =>
