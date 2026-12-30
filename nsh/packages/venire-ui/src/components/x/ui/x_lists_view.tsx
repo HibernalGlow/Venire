@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/x/ui/x_lists_view.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
-import { Each, If, Pressable, ScrollView, Text, View, signal } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
 import { Button, Card, Dialog, Divider, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 
@@ -39,7 +39,7 @@ export function Tree_XListsView__buildListDirectory(props: XListsViewProps) {
   const lists = props.lists ?? [];
 
   return (
-    <ScrollView class="flex-1">
+    <Scroll class="flex-1">
       <View class="p-[16px] gap-[10px]">
         <View class="flex-row items-center justify-between">
           <Text class="text-[16px] font-semibold" style={{ color: theme().colors.onSurface }}>
@@ -47,62 +47,61 @@ export function Tree_XListsView__buildListDirectory(props: XListsViewProps) {
           </Text>
           <View class="flex-row gap-[8px]">
             <Button variant="text" label="刷新列表" onPress={() => props.onRefresh?.()} />
-            <If when={() => Boolean(props.onCreateList)}>
+            {props.onCreateList ? (
               <Button variant="filled" label="新建列表" onPress={() => props.onCreateList?.("", "")} />
-            </If>
+            ) : null}
           </View>
         </View>
-        <If when={() => Boolean(props.errorCode)}>
+        {props.errorCode ? (
           <Text class="text-[12px]" style={{ color: theme().colors.error }}>
             {`列表加载失败：${props.errorCode}`}
           </Text>
-        </If>
-        <If when={() => lists.length === 0}>
+        ) : null}
+        {lists.length === 0 ? (
           <Text class="text-[13px] py-[16px]" style={{ color: theme().colors.onSurfaceVariant }}>
             暂无列表
           </Text>
-        </If>
-        <Each items={() => lists} key={(item) => item.id}>
-          {(item) => (
-            <Pressable
-              accessibilityLabel={`打开列表：${item().name}`}
-              onPress={() => props.onSelectList?.(item().id)}
-            >
-              <Card variant="outlined" radius={14} containerColor="surfaceContainerLow">
-                <View class="p-[12px] gap-[4px]">
-                  <View class="flex-row items-center justify-between gap-[8px]">
-                    <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
-                      {item().name}
-                    </Text>
-                    <View class="flex-row gap-[6px]">
-                      <If when={() => Boolean(props.onEditList)}>
-                        <Button
-                          variant="text"
-                          label="编辑"
-                          onPress={() => props.onEditList?.(item().id, item().name, item().description ?? "")}
-                        />
-                      </If>
-                      <If when={() => Boolean(props.onDeleteList)}>
-                        <Button
-                          variant="text"
-                          label="删除"
-                          onPress={() => props.onDeleteList?.(item().id)}
-                        />
-                      </If>
-                    </View>
-                  </View>
-                  <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                    {item().description
-                      ? `${item().description} · ${item().memberCount ?? 0} 成员`
-                      : `${item().memberCount ?? 0} 成员`}
+        ) : null}
+        {lists.map((item) => (
+          <View
+            role="button"
+            accessibilityLabel={`打开列表：${item.name}`}
+            onPress={() => props.onSelectList?.(item.id)}
+          >
+            <Card variant="outlined" radius={14} containerColor="surfaceContainerLow">
+              <View class="p-[12px] gap-[4px]">
+                <View class="flex-row items-center justify-between gap-[8px]">
+                  <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
+                    {item.name}
                   </Text>
+                  <View class="flex-row gap-[6px]">
+                    {props.onEditList ? (
+                      <Button
+                        variant="text"
+                        label="编辑"
+                        onPress={() => props.onEditList?.(item.id, item.name, item.description ?? "")}
+                      />
+                    ) : null}
+                    {props.onDeleteList ? (
+                      <Button
+                        variant="text"
+                        label="删除"
+                        onPress={() => props.onDeleteList?.(item.id)}
+                      />
+                    ) : null}
+                  </View>
                 </View>
-              </Card>
-            </Pressable>
-          )}
-        </Each>
+                <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                  {item.description
+                    ? `${item.description} · ${item.memberCount ?? 0} 成员`
+                    : `${item.memberCount ?? 0} 成员`}
+                </Text>
+              </View>
+            </Card>
+          </View>
+        ))}
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
 
@@ -110,7 +109,7 @@ export function Tree_XListsView__buildActiveListDetail(props: XListsViewProps) {
   const theme = useVenireExpressiveTheme();
   const posts = props.posts ?? [];
   return (
-    <ScrollView class="flex-1">
+    <Scroll class="flex-1">
       <View class="p-[16px] gap-[10px]">
         <View class="flex-row items-center justify-between gap-[8px]">
           <Button variant="text" label="返回列表" onPress={() => props.onBack?.()} />
@@ -124,27 +123,25 @@ export function Tree_XListsView__buildActiveListDetail(props: XListsViewProps) {
           />
         </View>
         <Divider />
-        <If when={() => posts.length === 0}>
+        {posts.length === 0 ? (
           <Text class="text-[13px] py-[16px]" style={{ color: theme().colors.onSurfaceVariant }}>
             该列表暂无帖子
           </Text>
-        </If>
-        <Each items={() => posts} key={(post) => post.id}>
-          {(post) => (
-            <Card variant="outlined" radius={14} containerColor="surfaceContainerLow">
-              <View class="p-[12px] gap-[4px]">
-                <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSurface }}>
-                  {post().authorName}
-                </Text>
-                <Text class="text-[13px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                  {post().text}
-                </Text>
-              </View>
-            </Card>
-          )}
-        </Each>
+        ) : null}
+        {posts.map((post) => (
+          <Card variant="outlined" radius={14} containerColor="surfaceContainerLow">
+            <View class="p-[12px] gap-[4px]">
+              <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSurface }}>
+                {post.authorName}
+              </Text>
+              <Text class="text-[13px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                {post.text}
+              </Text>
+            </View>
+          </Card>
+        ))}
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
 
@@ -191,23 +188,21 @@ export function Tree_XListsView__showMembersDialog(props: {
         <Text class="text-[16px] font-semibold" style={{ color: theme().colors.onSurface }}>
           列表成员
         </Text>
-        <Each items={() => members} key={(m) => m.id}>
-          {(m) => (
-            <View class="flex-row items-center justify-between py-[6px]">
-              <View>
-                <Text class="text-[13px] font-medium" style={{ color: theme().colors.onSurface }}>
-                  {m().name}
-                </Text>
-                <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                  {`@${m().handle}`}
-                </Text>
-              </View>
-              <If when={() => Boolean(props.onRemoveMember)}>
-                <Button variant="text" label="移除" onPress={() => props.onRemoveMember?.(m().id)} />
-              </If>
+        {members.map((m) => (
+          <View class="flex-row items-center justify-between py-[6px]">
+            <View>
+              <Text class="text-[13px] font-medium" style={{ color: theme().colors.onSurface }}>
+                {m.name}
+              </Text>
+              <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                {`@${m.handle}`}
+              </Text>
             </View>
-          )}
-        </Each>
+            {props.onRemoveMember ? (
+              <Button variant="text" label="移除" onPress={() => props.onRemoveMember?.(m.id)} />
+            ) : null}
+          </View>
+        ))}
         <View class="flex-row justify-end">
           <Button variant="text" label="关闭" onPress={() => props.onClose?.()} />
         </View>
