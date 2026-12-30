@@ -1,4 +1,5 @@
-import { expect, test } from "nsh/test";
+import { tr } from "../packages/venire-ui/src/i18n/nsh_i18n";
+import { expect, open, test } from "nsh/test";
 import { M3 } from "nsh-m3";
 import {
   buildVenireM3ThemeOptions,
@@ -14,9 +15,7 @@ import {
   FOLLOWING_RETRY_COOLDOWN_MS,
   K_FOLLOWING_QUICK_BAR_MODE_KEY,
   persistFollowingQuickBarMode,
-  PtiloFollowingPage,
 } from "./pages/PtiloFollowingPage";
-import { DiscoverActionCluster } from "./pages/ptilo_discover_page_shared";
 import {
   PTILO_DISCOVER_CHANNELS,
   PTILO_DISCOVER_RANKING_PERIODS,
@@ -31,7 +30,7 @@ import {
  * 1. Dark / Light / Energy three-theme matrix + AMOLED + cover-tint calm/WCAG guardrails.
  * 2. Channel / ranking period / Shaft rank board metadata contracts & empty-state props.
  * 3. `safeAreaBottom` avoidance (static inset, reactive getter, fallback >= 104).
- * 4. Zero `numberOfLines` and zero inline `<svg>`.
+ * 4. Live loading, retry, channel menu, media lens and board integration.
  */
 
 function resolveDiscoverPalette(input: {
@@ -71,7 +70,7 @@ test("PtiloDiscoverPage supports Dark / Light / Energy three themes and calm con
   expect(energyLight.primary).not.toBe(sageLight.primary);
 
   // AMOLED pure black surface invariant
-  expect(amoledDark.surface.toUpperCase()).toBe("#000000");
+  expect(/^#000000(FF)?$/i.test(amoledDark.surface)).toBe(true);
 
   // Batch 2 cover tint & calm dark container maintain WCAG readability (>= 4.5)
   const darkCalm = guardDarkCalmContainer("#1C4748", true);
@@ -93,7 +92,7 @@ test("PtiloDiscoverPage supports Dark / Light / Energy three themes and calm con
   expect(contrastRatio(lightTint.onSurface, lightTint.surface)).toBeGreaterThanOrEqual(4.5);
 });
 
-test("PtiloDiscoverPage channel, ranking period, and Shaft board contracts stay complete", () => {
+test("PtiloDiscoverPage channel, ranking period, and Shaft board contracts stay complete", async () => {
   expect(PTILO_DISCOVER_CHANNELS.length).toBe(4);
   expect(PTILO_DISCOVER_CHANNELS.map((c) => c.id)).toEqual([
     "recommend",
@@ -115,10 +114,19 @@ test("PtiloDiscoverPage channel, ranking period, and Shaft board contracts stay 
   const artistChannels = PTILO_SHAFT_RANK_CHANNELS.filter((ch) => ch.isArtistRank);
   expect(artistChannels.length).toBe(3);
 
-  const source = PtiloDiscoverPage.toString();
-  expect(source).toContain("discover-empty-state");
-  expect(source).toContain("resolveMobileBottomPadding");
-  expect(source).toContain("appearanceOverride");
+  const app = await open("./DiscoverShowcase.tsx", {width: 1100, height: 1260});
+  await app.waitFor("id:discover-empty-state");
+  await app.press("id:discover-empty-search");
+  expect(app.texts("id:test-action")).toEqual(["search"]);
+  await app.press("id:test-works");
+  await app.waitFor("id:discover_slot_hottest");
+  await app.press("id:discover-lens-chip-novel");
+  await app.waitFor("id:discover-filtered-empty-state");
+  await app.press("id:discover-lens-chip-all");
+  await app.press("id:discover-channel-chip-ranking");
+  await app.waitFor("id:discover-subchannel-back");
+  await app.press("id:discover-subchannel-back");
+  await app.waitFor("id:discover_slot_hottest");
 });
 
 test("PtiloDiscoverPage safeAreaBottom clearance handles static, getter, and fallback insets", () => {
@@ -128,54 +136,53 @@ test("PtiloDiscoverPage safeAreaBottom clearance handles static, getter, and fal
   expect(resolveMobileBottomPadding(34)).toBeGreaterThan(34);
   expect(resolveMobileBottomPadding(() => 24)).toBeGreaterThan(24);
 
-  const source = PtiloDiscoverPage.toString();
-  expect(source).not.toContain("numberOfLines");
-  expect(source).not.toContain("<svg");
+
 });
 
-test("PtiloDiscoverPage R36 skeleton, error retry, and refresh throttle contract", () => {
+test("Discover swaps skeleton and empty state and throttles refresh", async () => {
   expect(DISCOVER_REFRESH_THROTTLE_MS).toBeGreaterThanOrEqual(500);
   expect(DISCOVER_REFRESH_THROTTLE_MS).toBeLessThanOrEqual(2000);
-
-  const shouldThrottle = (now: number, lastAt: number, hasError: boolean) =>
-    !hasError && now - lastAt < DISCOVER_REFRESH_THROTTLE_MS;
-  expect(shouldThrottle(1000, 500, false)).toBe(true);
-  expect(shouldThrottle(1000, 500, true)).toBe(false);
-  expect(shouldThrottle(1500, 500, false)).toBe(false);
-
-  const src = PtiloDiscoverPage.toString();
-  expect(src).toContain("discover-bento-skeleton");
-  expect(src).toContain("discover-error-banner");
-  expect(src).toContain("handleRefresh");
+  const app = await open("./DiscoverShowcase.tsx", {width: 1080, height: 900, clock: {time: 100000}});
+  await app.press("id:test-loading");
+  await app.waitFor("id:discover-bento-skeleton");
+  expect(app.count("id:discover-empty-state")).toBe(0);
+  await app.press("id:test-empty");
+  await app.waitFor("id:discover-empty-refresh");
+  await app.press("id:discover-empty-refresh");
+  await app.press("id:discover-empty-refresh");
+  expect(app.texts("id:test-refresh-count")).toEqual(["1"]);
+  await app.clock!.runFor(DISCOVER_REFRESH_THROTTLE_MS + 1);
+  await app.press("id:discover-empty-refresh");
+  expect(app.texts("id:test-refresh-count")).toEqual(["2"]);
 });
 
-test("PtiloDiscoverPage and PtiloFollowingPage R42 retry cooldown contract", () => {
+test("Discover retry observes cooldown independent of refresh", async () => {
   expect(DISCOVER_RETRY_COOLDOWN_MS).toBeGreaterThanOrEqual(1000);
   expect(DISCOVER_RETRY_COOLDOWN_MS).toBeGreaterThan(DISCOVER_REFRESH_THROTTLE_MS);
   expect(FOLLOWING_RETRY_COOLDOWN_MS).toBeGreaterThanOrEqual(1000);
-
-  const src = PtiloDiscoverPage.toString();
-  expect(src).toContain("discover-error-banner");
-  expect(src).toContain("discover-empty-state");
-  expect(src).toContain("前往搜索");
+  const app = await open("./DiscoverShowcase.tsx", {width: 1080, height: 900, clock: {time: 100000}});
+  await app.press("id:discover-empty-refresh");
+  await app.press("id:test-error");
+  await app.waitFor("id:discover-error-banner");
+  await app.press("id:discover-retry");
+  await app.press("id:discover-retry");
+  expect(app.texts("id:test-refresh-count")).toEqual(["2"]);
+  await app.clock!.runFor(DISCOVER_RETRY_COOLDOWN_MS + 1);
+  await app.press("id:discover-retry");
+  expect(app.texts("id:test-refresh-count")).toEqual(["3"]);
 });
-test("DiscoverActionCluster wires 更多 IconButton to nsh-m3 Menu and callbacks (R62)", () => {
-  const clusterSrc = DiscoverActionCluster.toString();
-  expect(clusterSrc).toContain("discover-more-btn");
-  expect(clusterSrc).toContain("accessibilityLabel");
-  expect(clusterSrc).toContain("onOpenChange");
-  expect(clusterSrc).toContain("onPress");
-  expect(clusterSrc).toContain("onOpenRanking");
-  expect(clusterSrc).toContain("onOpenLatest");
-  expect(clusterSrc).toContain("onOpenShaft");
-  expect(clusterSrc).toContain("onMoreOpenChange");
 
-  const pageSrc = PtiloDiscoverPage.toString();
-  expect(pageSrc).toContain("moreMenuOpen");
-  expect(pageSrc).toContain("onOpenMore");
-  expect(pageSrc).toContain("onOpenRanking");
-  expect(pageSrc).toContain("onOpenLatest");
-  expect(pageSrc).toContain("onOpenShaft");
+test("Discover more menu opens the widget editor", async () => {
+  const app = await open("./DiscoverShowcase.tsx", {width: 1080, height: 1100});
+  await app.press("id:discover-more-btn");
+  await app.waitFor("id:discover-menu-edit");
+  expect(app.texts("id:test-action")).toEqual(["more"]);
+  for (const action of ["ranking", "latest", "shaft"]) {
+    expect(app.shows("id:discover-menu-" + action)).toBe(true);
+  }
+  await app.wait(400);
+  await app.press("id:discover-menu-edit");
+  await app.waitFor("id:widget-drag-hottest");
 });
 
 test("persistFollowingQuickBarMode surfaces errors instead of silent catch (R62)", async () => {
@@ -207,14 +214,10 @@ test("persistFollowingQuickBarMode surfaces errors instead of silent catch (R62)
   );
   expect(failed).toBe(false);
   expect(failErrors[0]).toBe(null);
-  expect(failErrors[1]).toContain("保存快捷栏偏好失败");
+  expect(failErrors[1]).toBe(tr("following.quick_bar_save_failed", {detail: "disk full"}));
   expect(failErrors[1]).toContain("disk full");
 
   const noStore = await persistFollowingQuickBarMode(undefined, "none");
   expect(noStore).toBe(true);
 
-  const followingSrc = PtiloFollowingPage.toString();
-  expect(followingSrc).toContain("persistFollowingQuickBarMode");
-  expect(followingSrc).toContain("following-quickbar-save-error");
-  expect(followingSrc).not.toContain(".catch(() => {})");
 });

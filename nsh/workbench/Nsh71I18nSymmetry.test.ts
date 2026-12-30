@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
 import { DICT_CORE_EN, DICT_CORE_ZH_CN } from "../packages/venire-ui/src/i18n/dict_core";
 import { DICT_DETAIL_EN, DICT_DETAIL_ZH_CN } from "../packages/venire-ui/src/i18n/dict_detail";
+import { DICT_DISCOVER_EN, DICT_DISCOVER_ZH_CN } from "../packages/venire-ui/src/i18n/dict_discover";
 import { DICT_INGEST_EN, DICT_INGEST_ZH_CN } from "../packages/venire-ui/src/i18n/dict_ingest";
 import { DICT_SETTINGS_EN, DICT_SETTINGS_ZH_CN } from "../packages/venire-ui/src/i18n/dict_settings";
 import {
@@ -33,6 +34,7 @@ interface DictModuleSpec {
 const DICT_MODULES: readonly DictModuleSpec[] = [
   { name: "dict_core", en: DICT_CORE_EN, zhCN: DICT_CORE_ZH_CN },
   { name: "dict_detail", en: DICT_DETAIL_EN, zhCN: DICT_DETAIL_ZH_CN },
+  { name: "dict_discover", en: DICT_DISCOVER_EN, zhCN: DICT_DISCOVER_ZH_CN },
   { name: "dict_settings", en: DICT_SETTINGS_EN, zhCN: DICT_SETTINGS_ZH_CN },
   { name: "dict_ingest", en: DICT_INGEST_EN, zhCN: DICT_INGEST_ZH_CN },
 ];

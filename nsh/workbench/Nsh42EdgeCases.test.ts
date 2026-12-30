@@ -139,24 +139,26 @@ test("PB-2: createPredictiveBackDispatcher handles +Infinity cooldown and clock 
   expect(step1.debounced).toBe(false);
   expect(step1.action).toBe("close_modal");
 
-  // Clock rolls back before lastBackAtMs (900 - 1000 = -100 < 250)
+  // Clock rolls back before lastBackAtMs (900 < 1000): safeNow >= lastBackAtMs is false,
+  // so dispatcher recovers immediately instead of locking back navigation, and resets lastBackAtMs = 900.
   const rolledBack = dispatcher(step1.next, 900);
   expect(rolledBack.consumed).toBe(true);
-  expect(rolledBack.debounced).toBe(true);
-  expect(rolledBack.action).toBe("debounced");
-  expect(rolledBack.next).toBe(step1.next);
+  expect(rolledBack.debounced).toBe(false);
+  expect(rolledBack.action).toBe("close_detail");
+  expect(rolledBack.next.activeDetailId).toBeNull();
 
-  // Still inside 250ms window at 1249ms
-  const stillDebounced = dispatcher(step1.next, 1249);
+  // Still inside 250ms window relative to the new lastBackAtMs (900 -> 1149 < 250)
+  const stillDebounced = dispatcher(rolledBack.next, 1149);
+  expect(stillDebounced.consumed).toBe(true);
   expect(stillDebounced.debounced).toBe(true);
   expect(stillDebounced.action).toBe("debounced");
 
-  // Recovers cleanly at +250ms (1250ms)
-  const recovered = dispatcher(step1.next, 1250);
+  // Recovers cleanly at +250ms from 900 (1150ms)
+  const recovered = dispatcher(rolledBack.next, 1150);
   expect(recovered.consumed).toBe(true);
   expect(recovered.debounced).toBe(false);
-  expect(recovered.action).toBe("close_detail");
-  expect(recovered.next.activeDetailId).toBeNull();
+  expect(recovered.action).toBe("return_recommend");
+  expect(recovered.next.selectedNav).toBe("recommend");
 });
 
 test("PB-3: mixed arbitration closes detail before returning sub-tab (wulfperl/settings) to recommend then yields", () => {

@@ -145,7 +145,7 @@ test("NSH-42 R54: FreyaAndroidAuthGuideShowcase Desktop & Mobile UI parity, reda
   );
 
   // Also verify main.tsx _FreyaAndroidPermissionPrompt inside host runtime
-  await desktop.press("id:showcase-toggle-main-prompt");
+  await desktop.press("TOGGLE_MAIN_PROMPT");
   const mainPromptTexts = desktop.texts().join("\n");
   expect(mainPromptTexts).toContain("需要「所有文件访问权限」");
   expect(mainPromptTexts).toContain("导入/导出凭证包");
@@ -173,7 +173,7 @@ test("NSH-42 R54: FreyaAndroidAuthGuideShowcase Desktop & Mobile UI parity, reda
   );
 
   // Switch to Import tab: verify redacted summary and zero plaintext secret leaks
-  await mobile.press("id:freya-tab-import");
+  await mobile.press("导入凭证包");
   const mobileImportTexts = mobile.texts().join("\n");
   expect(mobileImportTexts).toContain("导入 Freya 凭证包");
   expect(mobileImportTexts).toContain("脱敏摘要：共 1 个账号");
@@ -187,12 +187,12 @@ test("NSH-42 R54: FreyaAndroidAuthGuideShowcase Desktop & Mobile UI parity, reda
   );
 
   // Switch to Export tab: verify redacted preview and export actions
-  await mobile.press("id:freya-tab-export");
+  await mobile.press("导出凭证包");
   const mobileExportTexts = mobile.texts().join("\n");
   expect(mobileExportTexts).toContain("导出 Freya 凭证包");
   expect(mobileExportTexts).toContain("FreyaTester (pixiv)");
   expect(mobileExportTexts).not.toContain(SAMPLE_ACCESS_TOKEN);
-  await mobile.press("id:freya-export-base64-btn");
+  await mobile.press("导出 Base64");
   expect(mobile.texts().join("\n")).toContain("已生成 Base64 凭证包");
   await shot(
     mobile,
@@ -200,8 +200,8 @@ test("NSH-42 R54: FreyaAndroidAuthGuideShowcase Desktop & Mobile UI parity, reda
   );
 
   // Switch back to Import and confirm import -> closes dialog and updates mobile auth card
-  await mobile.press("id:freya-tab-import");
-  await mobile.press("id:freya-import-confirm-btn");
+  await mobile.press("导入凭证包");
+  await mobile.press("确认导入到私有沙盒");
   const afterConfirmTexts = mobile.texts().join("\n");
   expect(afterConfirmTexts).toContain("已登录");
   expect(afterConfirmTexts).toContain("FreyaTester (pixiv)");

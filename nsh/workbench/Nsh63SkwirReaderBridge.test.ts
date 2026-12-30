@@ -356,3 +356,16 @@ test("NSH-63 slice1: failOpen during a book-step switch restores reading phase, 
 // AppWorkspacePages.tsx, and source import scans) were removed here because
 // the NSH test runtime does not expose node:* modules or import.meta.dir.
 // Keep those checks in host-side / bun:test suites (e.g. src/skwirReaderBridge.test.ts).
+
+test("Skwir keeps RGB channels of M3 CSS colors when stripping trailing alpha", () => {
+  const palette = buildSkwirThemePalette(true, {
+    bg: "#1b1111ff", sidebar: "#271d1dff", surface: "#000000ff",
+    text: "#f0dedeff", border: "#52434380", accent: "#ffaabb",
+  });
+  expect(palette.bg).toBe("#1B1111");
+  expect(palette.sidebar).toBe("#271D1D");
+  expect(palette.surface).toBe("#000000");
+  expect(palette.text).toBe("#F0DEDE");
+  expect(palette.border).toBe("#524343");
+  expect(palette.accent).toBe("#FFAABB");
+});
