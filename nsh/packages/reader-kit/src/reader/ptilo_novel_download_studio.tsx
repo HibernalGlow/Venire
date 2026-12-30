@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/reader/ptilo_novel_download_studio.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-READER-APP-R44]).
 
-import { Each, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import {
   Button,
   Card,
@@ -229,48 +229,47 @@ export function Tree__NovelDownloadStudioState_build(
             </Card>
           ) : (
             <View class="flex-col gap-[6px]">
-              <Each items={entries()} key={(item, idx) => `${item.id}_${idx}`}>
-                {(item, idx) => (
-                  <Card
-                    variant="outlined"
-                    radius={14}
-                    containerColor="surfaceContainerLow"
+              {entries().map((item, idx) => (
+                <Card
+                  key={`${item.id}_${idx}`}
+                  variant="outlined"
+                  radius={14}
+                  containerColor="surfaceContainerLow"
+                >
+                  <View
+                    class="flex-row items-center gap-[10px] px-[12px] py-[10px]"
+                    role="button"
+                    onPress={() => toggleId(item.id)}
                   >
-                    <View
-                      class="flex-row items-center gap-[10px] px-[12px] py-[10px]"
-                      role="button"
-                      onPress={() => toggleId(item().id)}
+                    <Checkbox
+                      checked={selectedIds().includes(item.id)}
+                      onChange={() => toggleId(item.id)}
+                    />
+                    <Text
+                      class="text-[12px] font-semibold"
+                      style={{ color: theme().colors.primary, width: 22 }}
                     >
-                      <Checkbox
-                        checked={selectedIds().includes(item().id)}
-                        onChange={() => toggleId(item().id)}
-                      />
+                      {`${idx + 1}`}
+                    </Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
-                        class="text-[12px] font-semibold"
-                        style={{ color: theme().colors.primary, width: 22 }}
+                        class="text-[13px] font-semibold truncate"
+                        style={{ color: theme().colors.onSurface }}
                       >
-                        {`${idx() + 1}`}
+                        {item.title}
                       </Text>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text
-                          class="text-[13px] font-semibold truncate"
-                          style={{ color: theme().colors.onSurface }}
-                        >
-                          {item().title}
-                        </Text>
-                        <Text
-                          class="text-[11px] truncate"
-                          style={{ color: theme().colors.onSurfaceVariant }}
-                        >
-                          {item().seriesName
-                            ? `${item().seriesName} · ${item().chapterCount ?? 1} 章`
-                            : `${item().chapterCount ?? 1} 章`}
-                        </Text>
-                      </View>
+                      <Text
+                        class="text-[11px] truncate"
+                        style={{ color: theme().colors.onSurfaceVariant }}
+                      >
+                        {item.seriesName
+                          ? `${item.seriesName} · ${item.chapterCount ?? 1} 章`
+                          : `${item.chapterCount ?? 1} 章`}
+                      </Text>
                     </View>
-                  </Card>
-                )}
-              </Each>
+                  </View>
+                </Card>
+              ))}
             </View>
           )}
         </View>

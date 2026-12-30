@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/workspace/ptilo_bulk_download_manager.dart
-import { Each, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import {
   Badge,
   Button,
@@ -256,24 +256,20 @@ export function Tree__PtiloBulkDownloadManagerPanelState__buildPlannerTab(
       />
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Each
-          of={TEMPLATE_PRESETS}
-          key={(preset) => preset.value}
-        >
-          {(preset) => (
-            <Button
-              testID={`ptilo_bulk_preset_${preset().label}`}
-              variant="outlined"
-              size="extraSmall"
-              shape="round"
-              label={preset().label}
-              onPress={() => {
-                props.onChangeTemplate?.(preset().value);
-                props.onRefreshPlan?.();
-              }}
-            />
-          )}
-        </Each>
+        {TEMPLATE_PRESETS.map((preset) => (
+          <Button
+            key={preset.value}
+            testID={`ptilo_bulk_preset_${preset.label}`}
+            variant="outlined"
+            size="extraSmall"
+            shape="round"
+            label={preset.label}
+            onPress={() => {
+              props.onChangeTemplate?.(preset.value);
+              props.onRefreshPlan?.();
+            }}
+          />
+        ))}
       </View>
 
       <View
@@ -310,19 +306,15 @@ export function Tree__PtiloBulkDownloadManagerPanelState__buildPlannerTab(
             并发：
           </Text>
           <ButtonGroup variant="connected" size="extraSmall">
-            <Each
-              of={CONCURRENCY_OPTIONS}
-              key={(n) => `concurrency-${n}`}
-            >
-              {(n) => (
-                <ButtonGroupItem
-                  testID={`ptilo_bulk_concurrency_${n()}`}
-                  label={`${n()}`}
-                  selected={concurrency() === n()}
-                  onPress={() => props.onChangeConcurrency?.(n())}
-                />
-              )}
-            </Each>
+            {CONCURRENCY_OPTIONS.map((n) => (
+              <ButtonGroupItem
+                key={`concurrency-${n}`}
+                testID={`ptilo_bulk_concurrency_${n}`}
+                label={`${n}`}
+                selected={concurrency() === n}
+                onPress={() => props.onChangeConcurrency?.(n)}
+              />
+            ))}
           </ButtonGroup>
         </View>
       </View>
@@ -384,41 +376,37 @@ export function Tree__PtiloBulkDownloadManagerPanelState__buildPlannerTab(
       ) : (
         <Scroll style={{ maxHeight: 240 }}>
           <View style={{ rowGap: 6 }}>
-            <Each
-              of={plannedItems()}
-              key={(item, idx) => `${item.sourceId}-${item.nativeId}-${idx}`}
-            >
-              {(item) => (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    columnGap: 8,
-                    paddingVertical: 4,
-                  }}
-                >
-                  <VenireGlyph
-                    name={item().action === "skip" ? "chevronRight" : "download"}
-                    size={15}
-                    color={() => c().onSurfaceVariant}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: "600",
-                        color: c().onSurface,
-                      }}
-                    >
-                      {item().destFilePath}
-                    </Text>
-                    <Text style={{ fontSize: 10.5, color: c().onSurfaceVariant }}>
-                      {`${item().sourceId} #${item().nativeId} · ${item().action}`}
-                    </Text>
-                  </View>
+            {plannedItems().map((item, idx) => (
+              <View
+                key={`${item.sourceId}-${item.nativeId}-${idx}`}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  columnGap: 8,
+                  paddingVertical: 4,
+                }}
+              >
+                <VenireGlyph
+                  name={item.action === "skip" ? "chevronRight" : "download"}
+                  size={15}
+                  color={() => c().onSurfaceVariant}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: c().onSurface,
+                    }}
+                  >
+                    {item.destFilePath}
+                  </Text>
+                  <Text style={{ fontSize: 10.5, color: c().onSurfaceVariant }}>
+                    {`${item.sourceId} #${item.nativeId} · ${item.action}`}
+                  </Text>
                 </View>
-              )}
-            </Each>
+              </View>
+            ))}
           </View>
         </Scroll>
       )}
@@ -467,16 +455,15 @@ export function Tree__PtiloBulkDownloadManagerPanelState__buildQueueTab(
   return (
     <View style={{ rowGap: 10 }}>
       <ButtonGroup variant="connected" size="extraSmall">
-        <Each of={QUEUE_FILTERS} key={(f) => f.id}>
-          {(f) => (
-            <ButtonGroupItem
-              testID={`ptilo_bulk_filter_${f().id.toLowerCase()}`}
-              label={f().label}
-              selected={activeFilter() === f().id}
-              onPress={() => props.onChangeQueueFilter?.(f().id)}
-            />
-          )}
-        </Each>
+        {QUEUE_FILTERS.map((f) => (
+          <ButtonGroupItem
+            key={f.id}
+            testID={`ptilo_bulk_filter_${f.id.toLowerCase()}`}
+            label={f.label}
+            selected={activeFilter() === f.id}
+            onPress={() => props.onChangeQueueFilter?.(f.id)}
+          />
+        ))}
       </ButtonGroup>
 
       {props.loadingQueue ? (
@@ -504,98 +491,97 @@ export function Tree__PtiloBulkDownloadManagerPanelState__buildQueueTab(
       ) : (
         <Scroll style={{ maxHeight: 280 }}>
           <View style={{ rowGap: 8 }}>
-            <Each of={tasks()} key={(t) => t.canonicalKey}>
-              {(task) => (
-                <Card
-                  variant="filled"
-                  radius={16}
-                  containerColor="surfaceContainer"
-                >
-                  <View style={{ padding: 12, rowGap: 6 }}>
-                    <View
+            {tasks().map((task) => (
+              <Card
+                key={task.canonicalKey}
+                variant="filled"
+                radius={16}
+                containerColor="surfaceContainer"
+              >
+                <View style={{ padding: 12, rowGap: 6 }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      columnGap: 8,
+                    }}
+                  >
+                    <Text
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        columnGap: 8,
+                        flex: 1,
+                        fontSize: 13,
+                        fontWeight: "700",
+                        color: c().onSurface,
                       }}
                     >
-                      <Text
-                        style={{
-                          flex: 1,
-                          fontSize: 13,
-                          fontWeight: "700",
-                          color: c().onSurface,
-                        }}
-                      >
-                        {task().title || task().canonicalKey}
-                      </Text>
-                      <Badge
-                        inline
-                        label={task().state}
-                        containerColor={
-                          task().state === "FAILED"
-                            ? "surfaceContainerHigh"
-                            : "primaryContainer"
-                        }
-                        contentColor={
-                          task().state === "FAILED"
-                            ? "error"
-                            : "onPrimaryContainer"
+                      {task.title || task.canonicalKey}
+                    </Text>
+                    <Badge
+                      inline
+                      label={task.state}
+                      containerColor={
+                        task.state === "FAILED"
+                          ? "surfaceContainerHigh"
+                          : "primaryContainer"
+                      }
+                      contentColor={
+                        task.state === "FAILED"
+                          ? "error"
+                          : "onPrimaryContainer"
+                      }
+                    />
+                  </View>
+                  <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+                    {task.destFilePath}
+                  </Text>
+                  {task.errorMessage ? (
+                    <Text style={{ fontSize: 11, color: c().error }}>
+                      {task.errorMessage}
+                    </Text>
+                  ) : null}
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "flex-end",
+                      columnGap: 6,
+                    }}
+                  >
+                    {task.state === "QUEUED" || task.state === "RUNNING" ? (
+                      <Button
+                        variant="text"
+                        size="extraSmall"
+                        label="暂停"
+                        onPress={() =>
+                          props.onQueueAction?.("pause", task.canonicalKey)
                         }
                       />
-                    </View>
-                    <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
-                      {task().destFilePath}
-                    </Text>
-                    {task().errorMessage ? (
-                      <Text style={{ fontSize: 11, color: c().error }}>
-                        {task().errorMessage}
-                      </Text>
                     ) : null}
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        justifyContent: "flex-end",
-                        columnGap: 6,
-                      }}
-                    >
-                      {task().state === "QUEUED" || task().state === "RUNNING" ? (
-                        <Button
-                          variant="text"
-                          size="extraSmall"
-                          label="暂停"
-                          onPress={() =>
-                            props.onQueueAction?.("pause", task().canonicalKey)
-                          }
-                        />
-                      ) : null}
-                      {task().state === "PAUSED" || task().state === "FAILED" ? (
-                        <Button
-                          variant="text"
-                          size="extraSmall"
-                          label="续传"
-                          onPress={() =>
-                            props.onQueueAction?.("resume", task().canonicalKey)
-                          }
-                        />
-                      ) : null}
-                      {task().state !== "COMPLETED" &&
-                      task().state !== "CANCELLED" ? (
-                        <Button
-                          variant="text"
-                          size="extraSmall"
-                          label="取消"
-                          onPress={() =>
-                            props.onQueueAction?.("cancel", task().canonicalKey)
-                          }
-                        />
-                      ) : null}
-                    </View>
+                    {task.state === "PAUSED" || task.state === "FAILED" ? (
+                      <Button
+                        variant="text"
+                        size="extraSmall"
+                        label="续传"
+                        onPress={() =>
+                          props.onQueueAction?.("resume", task.canonicalKey)
+                        }
+                      />
+                    ) : null}
+                    {task.state !== "COMPLETED" &&
+                    task.state !== "CANCELLED" ? (
+                      <Button
+                        variant="text"
+                        size="extraSmall"
+                        label="取消"
+                        onPress={() =>
+                          props.onQueueAction?.("cancel", task.canonicalKey)
+                        }
+                      />
+                    ) : null}
                   </View>
-                </Card>
-              )}
-            </Each>
+                </View>
+              </Card>
+            ))}
           </View>
         </Scroll>
       )}

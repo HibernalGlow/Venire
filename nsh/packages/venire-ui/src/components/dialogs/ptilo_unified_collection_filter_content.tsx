@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_unified_collection_filter_content.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
-import { Each, If, ScrollView, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { Button, Card, Chip, Divider, Switch, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -49,15 +49,15 @@ export function Tree__UnifiedFilterContentState_build_bentoCard(props: {
             <Text class="text-[13px] font-semibold" style={{ color: theme().colors.onSurface }}>
               {props.title ?? "筛选条件"}
             </Text>
-            <If when={() => Boolean(props.subtitle)}>
+            {props.subtitle ? (
               <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
                 {props.subtitle}
               </Text>
-            </If>
+            ) : null}
           </View>
-          <If when={() => Boolean(props.badge)}>
+          {props.badge ? (
             <Chip label={props.badge ?? ""} selected={false} />
-          </If>
+          ) : null}
         </View>
         {props.children}
       </View>
@@ -72,21 +72,17 @@ export function Tree__UnifiedFilterContentState_build_tonalPillRow(props: {
 }) {
   return (
     <View class="flex-row flex-wrap gap-[8px]">
-      <Each
-        items={() => props.items}
-        key={(item) => item.id}
-      >
-        {(item) => {
-          const isSelected = Boolean(item().selected ?? (props.activeId !== undefined && item().id === props.activeId));
-          return (
-            <Chip
-              label={item().label}
-              selected={isSelected}
-              onPress={() => props.onSelect?.(item().id)}
-            />
-          );
-        }}
-      </Each>
+      {props.items.map((item) => {
+        const isSelected = Boolean(item.selected ?? (props.activeId !== undefined && item.id === props.activeId));
+        return (
+          <Chip
+            key={item.id}
+            label={item.label}
+            selected={isSelected}
+            onPress={() => props.onSelect?.(item.id)}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -112,7 +108,7 @@ export function Tree__UnifiedFilterContentState_build(props: UnifiedFilterConten
   ];
 
   return (
-    <ScrollView class="flex-1">
+    <Scroll class="flex-1">
       <View class="p-[16px] gap-[12px]">
         <Tree__UnifiedFilterContentState_build_bentoCard
           title="排序方式"
@@ -155,14 +151,14 @@ export function Tree__UnifiedFilterContentState_build(props: UnifiedFilterConten
           />
         </Tree__UnifiedFilterContentState_build_bentoCard>
 
-        <If when={() => Boolean(props.aiFilterOptions && props.aiFilterOptions.length > 0)}>
+        {props.aiFilterOptions && props.aiFilterOptions.length > 0 ? (
           <Tree__UnifiedFilterContentState_build_bentoCard title="AI 作品过滤">
             <Tree__UnifiedFilterContentState_build_tonalPillRow
               items={props.aiFilterOptions ?? []}
               onSelect={props.onAiFilterToggle}
             />
           </Tree__UnifiedFilterContentState_build_bentoCard>
-        </If>
+        ) : null}
 
         <Tree__UnifiedFilterContentState_build_bentoCard
           title="投稿时间范围"
@@ -197,6 +193,6 @@ export function Tree__UnifiedFilterContentState_build(props: UnifiedFilterConten
           <Button variant="filled" label="应用筛选" onPress={() => props.onApply?.()} />
         </View>
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }

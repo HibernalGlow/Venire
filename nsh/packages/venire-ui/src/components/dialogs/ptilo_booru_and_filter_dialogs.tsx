@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_booru_and_filter_dialogs.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
-import { Each, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import { Button, Card, Chip, Icon, IconButton, Switch, TextField } from "nsh-m3";
 import { CLOSE, PUBLIC, SECURITY } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -196,33 +196,31 @@ export function Tree__LocalPoolManagerState_build(props: LocalPoolManagerProps =
           </Card>
         ) : (
           <View class="flex-col gap-[6px]">
-            <Each items={entries()} key={(item, idx) => `${item.id}_${idx}`}>
-              {(item) => (
-                <Card variant="outlined" radius={12} containerColor="surfaceContainerLow">
-                  <View class="flex-row items-center justify-between gap-[8px] px-[12px] py-[8px]">
-                    <Chip
-                      variant="filter"
-                      selected={item().enabled}
-                      label={item().label}
-                      onPress={() => props.onToggleEntry?.(item().id, !item().enabled)}
-                    />
-                    <View class="flex-row items-center gap-[6px]">
-                      <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                        {`${item().count} 条`}
-                      </Text>
-                      {props.onRemoveEntry ? (
-                        <IconButton
-                          size="small"
-                          tooltip="移除"
-                          icon={<Icon source={CLOSE} size={14} color="onSurfaceVariant" />}
-                          onPress={() => props.onRemoveEntry?.(item().id)}
-                        />
-                      ) : null}
-                    </View>
+            {entries().map((item, idx) => (
+              <Card key={`${item.id}_${idx}`} variant="outlined" radius={12} containerColor="surfaceContainerLow">
+                <View class="flex-row items-center justify-between gap-[8px] px-[12px] py-[8px]">
+                  <Chip
+                    variant="filter"
+                    selected={item.enabled}
+                    label={item.label}
+                    onPress={() => props.onToggleEntry?.(item.id, !item.enabled)}
+                  />
+                  <View class="flex-row items-center gap-[6px]">
+                    <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                      {`${item.count} 条`}
+                    </Text>
+                    {props.onRemoveEntry ? (
+                      <IconButton
+                        size="small"
+                        tooltip="移除"
+                        icon={<Icon source={CLOSE} size={14} color="onSurfaceVariant" />}
+                        onPress={() => props.onRemoveEntry?.(item.id)}
+                      />
+                    ) : null}
                   </View>
-                </Card>
-              )}
-            </Each>
+                </View>
+              </Card>
+            ))}
           </View>
         )}
       </Scroll>

@@ -3,7 +3,7 @@
  * Re-exported completely from `./media_player_extra_views_parity`.
  */
 
-import { ScrollView, Text, View, cleanup, signal, type JSX } from "nsh";
+import { Text, View, cleanup, signal, type JSX } from "nsh";
 import { Icon, IconButton, List, ListItem, Slider } from "nsh-m3";
 import {
   CLOSE,

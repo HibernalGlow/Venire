@@ -81,7 +81,14 @@ export function VenireMobileWorkspaceSheet(props: VenireMobileWorkspaceSheetProp
         accessibilityLabel="关闭站点切换面板"
         onPress={props.onDismiss}
         class="absolute inset-0"
-        style={{ backgroundColor: "rgba(0,0,0,0.42)" }}
+        style={{
+          backgroundColor: hexWithAlpha(
+            props.isDark()
+              ? expressive().colors.surfaceContainerLowest
+              : expressive().colors.onSurface,
+            0.42,
+          ),
+        }}
       />
 
       <View

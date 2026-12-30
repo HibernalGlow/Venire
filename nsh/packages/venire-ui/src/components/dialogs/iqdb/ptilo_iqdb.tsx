@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/dialogs/iqdb/ptilo_iqdb.dart
 
-import { Each, Image, Pressable, ScrollView, Show, Text, View, createSignal } from "nsh";
+import { Image, Scroll, Show, Text, View, createSignal } from "nsh";
 import { Button, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../../detail/DetailGlyph";
@@ -71,13 +71,13 @@ export function PtiloIqdbDialog(props: PtiloIqdbDialogProps) {
             {props.title ?? "IQDB 以图搜图结果"}
           </Text>
           <Show when={() => Boolean(props.onClose)}>
-            <Pressable
+            <View
               role="button"
-              onPress={() => props.onClose?.()}
-              style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+              onClick={() => props.onClose?.()}
+              style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center", cursor: "pointer" }}
             >
               <DetailGlyph name="close" size={18} color={() => theme().scheme.onSurfaceVariant} />
-            </Pressable>
+            </View>
           </Show>
         </View>
 
@@ -165,30 +165,28 @@ export function PtiloIqdbDialog(props: PtiloIqdbDialogProps) {
 
             <Divider />
 
-            <ScrollView style={{ maxHeight: 220 }}>
+            <Scroll style={{ maxHeight: 220 }}>
               <View style={{ flexDirection: "column", gap: 6 }}>
-                <Each
-                  of={hits()}
-                  key={(item, idx) => `${item.sourceId}_${item.id}_${idx}`}
-                >
-                  {(item, idx) => {
-                    const selected = () => idx === selectedIndex();
-                    return (
-                      <Pressable
-                        role="button"
-                        onPress={() => setSelectedIndex(idx)}
-                        style={() => ({
-                          paddingHorizontal: 10,
-                          paddingVertical: 8,
-                          borderRadius: 12,
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 10,
-                          backgroundColor: selected()
-                            ? theme().scheme.secondaryContainer
-                            : theme().scheme.surfaceContainer,
-                        })}
-                      >
+                {hits().map((item, idx) => {
+                  const selected = () => idx === selectedIndex();
+                  return (
+                    <View
+                      key={`${item.sourceId}_${item.id}_${idx}`}
+                      role="button"
+                      onClick={() => setSelectedIndex(idx)}
+                      style={() => ({
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        borderRadius: 12,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 10,
+                        cursor: "pointer",
+                        backgroundColor: selected()
+                          ? theme().scheme.secondaryContainer
+                          : theme().scheme.surfaceContainer,
+                      })}
+                    >
                         <View
                           style={() => ({
                             width: 44,
@@ -241,12 +239,11 @@ export function PtiloIqdbDialog(props: PtiloIqdbDialogProps) {
                         >
                           {`${item.similarity.toFixed(1)}%`}
                         </Text>
-                      </Pressable>
-                    );
-                  }}
-                </Each>
+                    </View>
+                  );
+                })}
               </View>
-            </ScrollView>
+            </Scroll>
 
             <Button
               variant="filled"

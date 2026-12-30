@@ -16,7 +16,8 @@
  * - `"mobileSheet"`: Local mobile bottom sheet (`VenireMobileWorkspaceSheet`).
  */
 
-import { Scroll, Text, TextInput, View, signal } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
+import { Input } from "nsh/base";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { AppGlyphs, VenireGlyph } from "../icons/VenireGlyph";
 import { VenireWorkspaceEmblem } from "../sidebar/VenireWorkspaceEmblem";
@@ -449,7 +450,7 @@ export function VenireWorkspaceSwitcherStage(props: VenireWorkspaceSwitcherStage
       {isFullscreenOpen() ? (
         <View
           testID="venire-ws-fullscreen-stage"
-          tabIndex={0}
+          focusable={true}
           onKeyDown={handleKeyDown}
           class="absolute inset-0 flex-col overflow-hidden"
           style={{
@@ -509,18 +510,20 @@ export function VenireWorkspaceSwitcherStage(props: VenireWorkspaceSwitcherStage
                     size={15}
                     color={() => scheme().onSurfaceVariant}
                   />
-                  <TextInput
-                    class="flex-1 ml-[6px] text-[12px]"
-                    style={{ color: scheme().onSurface }}
+                  <Input
+                    testID="venire-ws-switcher-filter"
+                    returnKeyType="search"
+                    style={{ flex: 1, minWidth: 0, marginLeft: 6, height: 32, fontSize: 12,
+                      color: scheme().onSurface, placeholderColor: scheme().onSurfaceVariant,
+                      backgroundColor: "transparent", borderWidth: 0 }}
                     placeholder="筛选站点…"
                     value={searchQuery()}
-                    onChange={(ev: any) =>
-                      searchQuery.set(typeof ev === "string" ? ev : ev?.value ?? ev?.text ?? "")
-                    }
+                    onChange={event => searchQuery.set(event.value)}
                   />
                   {searchQuery().length > 0 ? (
                     <View
                       role="button"
+                      testID="venire-ws-switcher-clear"
                       accessibilityLabel="清除筛选"
                       onPress={() => searchQuery.set("")}
                       class="p-[3px] rounded-full"

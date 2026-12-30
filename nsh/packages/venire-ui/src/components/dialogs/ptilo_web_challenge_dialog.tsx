@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_web_challenge_dialog.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
-import { Each, If, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { BottomSheet, Button, Card, Chip, LinearProgressIndicator } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -45,39 +45,35 @@ export function Tree__PtiloWebChallengePanelState_build(props: PtiloWebChallenge
         <Chip label={statusLabel} selected={props.status === "active"} />
       </View>
 
-      <If when={() => Boolean(props.loading)}>
-        <LinearProgressIndicator />
-      </If>
+      {props.loading ? <LinearProgressIndicator /> : null}
 
       <Card variant="outlined" radius={16} containerColor="surfaceContainerLow">
         <View class="p-[12px] gap-[6px]">
           <Text class="text-[12px] font-medium" style={{ color: theme().colors.onSurface }}>
             {props.baseUrl || "未配置站点基础地址"}
           </Text>
-          <If when={() => Boolean(props.statusMessage)}>
+          {props.statusMessage ? (
             <Text class="text-[12px]" style={{ color: theme().colors.primary }}>
               {props.statusMessage}
             </Text>
-          </If>
-          <If when={() => Boolean(props.errorMessage)}>
+          ) : null}
+          {props.errorMessage ? (
             <Text class="text-[12px]" style={{ color: theme().colors.error }}>
               {props.errorMessage}
             </Text>
-          </If>
+          ) : null}
         </View>
       </Card>
 
-      <If when={() => Boolean(props.tips && props.tips.length > 0)}>
+      {props.tips && props.tips.length > 0 ? (
         <View class="gap-[4px]">
-          <Each items={() => props.tips ?? []} key={(tip, idx) => `${idx}-${tip}`}>
-            {(tip) => (
-              <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                {`• ${tip()}`}
-              </Text>
-            )}
-          </Each>
+          {(props.tips ?? []).map((tip, idx) => (
+            <Text key={`${idx}-${tip}`} class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
+              {`• ${tip}`}
+            </Text>
+          ))}
         </View>
-      </If>
+      ) : null}
 
       <View class="flex-row flex-wrap items-center justify-between gap-[8px] pt-[4px]">
         <View class="flex-row gap-[8px]">

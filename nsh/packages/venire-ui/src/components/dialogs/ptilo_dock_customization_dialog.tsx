@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_dock_customization_dialog.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
-import { Each, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import { Button, Card, Checkbox, Icon, IconButton } from "nsh-m3";
 import { CLOSE } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -75,27 +75,26 @@ export function Tree_showPtiloDockCustomizationDialog(props: DockCustomizationDi
           </View>
           <Scroll style={{ maxHeight: 280 }}>
             <View class="flex-col gap-[6px]">
-              <Each items={draft()} key={(item, idx) => `${item.id}_${idx}`}>
-                {(item) => (
-                  <Card variant="outlined" radius={12} containerColor="surfaceContainerLow">
-                    <View
-                      class="flex-row items-center justify-between px-[12px] py-[8px]"
-                      role="button"
-                      onPress={() => toggle(item().id)}
-                    >
-                      <View class="flex-row items-center gap-[8px]">
-                        <Checkbox checked={item().visible} onChange={() => toggle(item().id)} />
-                        <Text class="text-[13px] font-semibold" style={{ color: theme().colors.onSurface }}>
-                          {item().label}
-                        </Text>
-                      </View>
-                      <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                        {item().group === "site" ? "站点" : "主导航"}
+              {draft().map((item, idx) => (
+                <Card key={`${item.id}_${idx}`} variant="outlined" radius={12} containerColor="surfaceContainerLow">
+                  <View
+                    class="flex-row items-center justify-between px-[12px] py-[8px]"
+                    role="button"
+                    style={{ cursor: "pointer" }}
+                    onClick={() => toggle(item.id)}
+                  >
+                    <View class="flex-row items-center gap-[8px]">
+                      <Checkbox checked={item.visible} onChange={() => toggle(item.id)} />
+                      <Text class="text-[13px] font-semibold" style={{ color: theme().colors.onSurface }}>
+                        {item.label}
                       </Text>
                     </View>
-                  </Card>
-                )}
-              </Each>
+                    <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                      {item.group === "site" ? "站点" : "主导航"}
+                    </Text>
+                  </View>
+                </Card>
+              ))}
             </View>
           </Scroll>
           <View class="flex-row items-center justify-end gap-[8px] pt-[4px]">

@@ -7,6 +7,7 @@
  */
 
 import { Scroll, Text, View } from "nsh";
+import { VenireWindowChromeScope } from "../chrome/venire_window_chrome_parity";
 import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
@@ -197,8 +198,8 @@ export function VenireSidebar(props: {
         ...resolveSidebarTransitionStyle(railSpec()),
       }}
     >
-      {/* Top vertical inset: 4px (_kSidebarVerticalInset) */}
-      <View class="h-[4px]" />
+      {/* Only a fused desktop title bar shares space with the sidebar header. */}
+      <View style={{ height: 4 + VenireWindowChromeScope.sidebarTrafficLightsAreaOf().height, flexShrink: 0 }} />
 
       {/* Workspace Header Card (guarded against empty workspaces) */}
       {props.workspaces.length > 0 ? (

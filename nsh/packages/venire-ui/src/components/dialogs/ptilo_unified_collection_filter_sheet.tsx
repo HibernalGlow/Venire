@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_unified_collection_filter_sheet.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { BottomSheet, Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -64,18 +64,14 @@ export function Tree__UnifiedFilterPillRow_build(props: {
 }) {
   return (
     <View class="flex-row flex-wrap gap-[8px]">
-      <Each
-        items={() => props.items}
-        key={(item) => item.id}
-      >
-        {(item) => (
-          <Chip
-            label={item().label}
-            selected={Boolean(item().selected)}
-            onPress={() => props.onToggle?.(item().id)}
-          />
-        )}
-      </Each>
+      {props.items.map((item) => (
+        <Chip
+          key={item.id}
+          label={item.label}
+          selected={Boolean(item.selected)}
+          onPress={() => props.onToggle?.(item.id)}
+        />
+      ))}
     </View>
   );
 }

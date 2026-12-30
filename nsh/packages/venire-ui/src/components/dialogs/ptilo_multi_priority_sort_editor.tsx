@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_multi_priority_sort_editor.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
-import { Each, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -134,41 +134,37 @@ export function Tree_PtiloMultiPrioritySortEditor_build(
           />
         </View>
         <View class="flex-row flex-wrap gap-[6px]">
-          <Each items={rules()} key={(r, idx) => `${r.id}_${idx}`}>
-            {(r, idx) => (
-              <Tree__ActivePriorityRuleChip_build
-                label={r().label}
-                priority={idx() + 1}
-                onRemove={() => updateRules(rules().filter((x) => x.id !== r().id))}
-              />
-            )}
-          </Each>
+          {rules().map((r, idx) => (
+            <Tree__ActivePriorityRuleChip_build
+              key={`${r.id}_${idx}`}
+              label={r.label}
+              priority={idx + 1}
+              onRemove={() => updateRules(rules().filter((x) => x.id !== r.id))}
+            />
+          ))}
         </View>
         <View class="flex-row flex-wrap gap-[6px]">
-          <Each
-            items={candidates.filter((c) => !rules().some((r) => r.id === c.id))}
-            key={(c) => c.id}
-          >
-            {(c) => (
+          {candidates
+            .filter((c) => !rules().some((r) => r.id === c.id))
+            .map((c) => (
               <Tree__CandidateSortChip_build
-                label={c().label}
-                onAdd={() => updateRules([...rules(), { id: c().id, label: c().label, weight: 5 }])}
+                key={c.id}
+                label={c.label}
+                onAdd={() => updateRules([...rules(), { id: c.id, label: c.label, weight: 5 }])}
               />
-            )}
-          </Each>
+            ))}
         </View>
         <View class="flex-col gap-[6px]">
-          <Each items={rules()} key={(r, idx) => `w_${r.id}_${idx}`}>
-            {(r) => (
-              <Tree__WeightSliderRow_build
-                label={r().label}
-                weight={r().weight}
-                onChange={(w) =>
-                  updateRules(rules().map((x) => (x.id === r().id ? { ...x, weight: w } : x)))
-                }
-              />
-            )}
-          </Each>
+          {rules().map((r, idx) => (
+            <Tree__WeightSliderRow_build
+              key={`w_${r.id}_${idx}`}
+              label={r.label}
+              weight={r.weight}
+              onChange={(w) =>
+                updateRules(rules().map((x) => (x.id === r.id ? { ...x, weight: w } : x)))
+              }
+            />
+          ))}
         </View>
       </View>
     </Card>
