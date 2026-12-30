@@ -33,62 +33,176 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
   const { request, colors } = props;
   const nav = request.bookNavigation;
   const footer = (
-      <View
-        testID="wulfperl-skwir-reader"
-        class="px-[14px] py-[8px] flex-row items-center gap-[8px] flex-wrap"
-        style={{
-          backgroundColor: colors.cardBg,
-          borderTopWidth: 1,
-          borderColor: colors.borderColor,
-        }}
-      >
-        {nav && nav.currentIndex > 0 ? <Button label="上一本" variant="text" onPress={() => props.onStepBook(-1)} /> : null}
-        {nav && nav.currentIndex + 1 < nav.items.length ? <Button label="下一本" variant="text" onPress={() => props.onStepBook(1)} /> : null}
-        <Text class="text-[11px] leading-[14px] font-bold" style={{ color: colors.textMuted }}>
-          Skwir 标签:
-        </Text>
-        {props.source()?.tags.map((t) => (
+    <View
+      testID="wulfperl-skwir-reader"
+      accessibilityLabel="阅读器底部操作栏与 Skwir 标签"
+      class="px-[14px] py-[10px] flex-row items-center gap-[10px] flex-wrap"
+      style={{
+        backgroundColor: colors.cardBg,
+        borderTopWidth: 1,
+        borderColor: colors.borderColor,
+      }}
+    >
+      {nav && nav.items.length > 0 ? (
+        <View
+          class="flex-row items-center gap-[6px] pr-[10px]"
+          style={{
+            borderRightWidth: 1,
+            borderColor: colors.borderColor,
+          }}
+        >
+          {nav.currentIndex > 0 ? (
+            <Button
+              label="上一本"
+              variant="text"
+              accessibilityLabel="切换到上一本"
+              onPress={() => props.onStepBook(-1)}
+            />
+          ) : null}
           <View
-            role="button"
-            onPress={() => props.onRemoveTag(t)}
+            accessibilityLabel={`第 ${nav.currentIndex + 1} 本，共 ${nav.items.length} 本`}
             class="px-[8px] py-[3px] rounded-full"
-            style={{ backgroundColor: colors.surfaceHigh }}
+            style={{
+              backgroundColor: colors.surfaceHigh,
+              borderWidth: 1,
+              borderColor: colors.borderColor,
+            }}
           >
-            <Text class="text-[11px] leading-[14px]" style={{ color: colors.textPrimary }}>
-              {`#${t.short || t.text} ×`}
+            <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
+              {`${nav.currentIndex + 1} / ${nav.items.length}`}
             </Text>
           </View>
-        ))}
+          {nav.currentIndex + 1 < nav.items.length ? (
+            <Button
+              label="下一本"
+              variant="text"
+              accessibilityLabel="切换到下一本"
+              onPress={() => props.onStepBook(1)}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      <View class="flex-row items-center gap-[6px] flex-wrap">
+        <Text class="text-[11px] leading-[15px] font-bold mr-[2px]" style={{ color: colors.textMuted }}>
+          Skwir 标签
+        </Text>
+        {(() => {
+          const source = props.source();
+          const tags = source?.tags ?? [];
+          if (!source) {
+            return (
+              <View
+                accessibilityLabel="当前未读取到书籍标签信息"
+                class="px-[9px] py-[4px] rounded-full"
+                style={{
+                  backgroundColor: colors.surfaceHigh,
+                  borderWidth: 1,
+                  borderColor: colors.borderColor,
+                }}
+              >
+                <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
+                  未读取到标签信息
+                </Text>
+              </View>
+            );
+          }
+          if (tags.length === 0) {
+            return (
+              <View
+                accessibilityLabel="当前暂无 Skwir 标签，可输入后点击打标签添加"
+                class="px-[9px] py-[4px] rounded-full"
+                style={{
+                  backgroundColor: colors.surfaceHigh,
+                  borderWidth: 1,
+                  borderColor: colors.borderColor,
+                }}
+              >
+                <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
+                  暂无标签，输入后可添加
+                </Text>
+              </View>
+            );
+          }
+          return tags.map((t) => {
+            const label = t.short || t.text;
+            return (
+              <View
+                role="button"
+                accessibilityLabel={`移除标签 ${label}`}
+                onPress={() => props.onRemoveTag(t)}
+                class="px-[9px] py-[4px] rounded-full flex-row items-center gap-[4px]"
+                style={{
+                  backgroundColor: colors.surfaceHigh,
+                  borderWidth: 1,
+                  borderColor: colors.borderColor,
+                }}
+              >
+                <Text class="text-[11px] leading-[15px]" style={{ color: colors.textPrimary }}>
+                  {`#${label}`}
+                </Text>
+                <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
+                  ×
+                </Text>
+              </View>
+            );
+          });
+        })()}
+      </View>
+
+      <View class="flex-row items-center gap-[6px] flex-wrap">
         <Input
           value={props.newTagDraft}
+          accessibilityLabel="新增本地标签输入框"
           onChange={(e) => props.onTagDraftChange(e.value)}
           onSubmit={props.onAddTag}
           placeholder="新增本地标签…"
-          class="h-[26px] w-[140px] px-[8px] rounded-[7px] text-[11px]"
-          style={{ backgroundColor: colors.surfaceHigh, color: colors.textPrimary }}
+          class="h-[28px] w-[156px] px-[10px] rounded-[8px] text-[11px]"
+          style={{
+            backgroundColor: colors.surfaceHigh,
+            borderWidth: 1,
+            borderColor: colors.borderColor,
+            color: colors.textPrimary,
+          }}
         />
         <View
           role="button"
+          accessibilityLabel="添加本地标签"
           onPress={props.onAddTag}
-          class="h-[26px] px-[10px] rounded-[7px] items-center justify-center"
-          style={{ backgroundColor: colors.accentSoft }}
+          class="h-[28px] px-[12px] rounded-[8px] items-center justify-center"
+          style={{
+            backgroundColor: colors.accentSoft,
+            borderWidth: 1,
+            borderColor: colors.accent,
+          }}
         >
-          <Text class="text-[11px] leading-[14px] font-bold" style={{ color: colors.accent }}>
+          <Text class="text-[11px] leading-[15px] font-bold" style={{ color: colors.accent }}>
             打标签
           </Text>
         </View>
         {props.tagEditFeedback ? (
-          <Text class="text-[11px] leading-[14px]" style={{ color: colors.textMuted }}>
-            {props.tagEditFeedback}
-          </Text>
+          <View
+            accessibilityLabel={`标签操作反馈：${props.tagEditFeedback}`}
+            class="px-[8px] py-[4px] rounded-[6px]"
+            style={{
+              backgroundColor: colors.surfaceHigh,
+              borderWidth: 1,
+              borderColor: colors.borderColor,
+            }}
+          >
+            <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
+              {props.tagEditFeedback}
+            </Text>
+          </View>
         ) : null}
       </View>
+    </View>
   );
   return (
     <PtiloReaderHost
       launch={{
         title: request.source.split("/").pop() ?? request.source,
-        source: {kind: "local", path: request.source, initialPageName: request.initialPageName},
+        source: { kind: "local", path: request.source, initialPageName: request.initialPageName },
       }}
       footer={footer}
       onPageChange={props.onPageChange}
