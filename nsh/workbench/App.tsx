@@ -57,6 +57,14 @@ import {
   type QuillNativeCommand,
 } from "./src/quillContract";
 import {
+  ROSSI_DEFAULT_TAB,
+  buildRossiMobileDockTabs,
+  buildRossiSidebarDestinations,
+  isRossiNavId,
+  isRossiWorkspaceId,
+  normalizeRossiNavId,
+} from "./src/rossiContract";
+import {
   AppFloatingNotificationsOverlay,
   AppShellChromeScope,
   createAppNotificationCenter,
@@ -80,6 +88,7 @@ export function App() {
     !isMobileOs && sharedStore.boolValue("wulfperlBackend.skwirEnabled", true);
   const isTelegramWorkspace = () =>
     !isMobileOs && activeWorkspaceId().trim().toLowerCase() === "telegram";
+  const isRossiWorkspace = () => isRossiWorkspaceId(activeWorkspaceId());
   const quillPendingCommand = signal<{
     readonly seq: number;
     readonly command: QuillNativeCommand;
@@ -122,9 +131,13 @@ export function App() {
   const desktopDestinations = () =>
     isTelegramWorkspace()
       ? buildQuillSidebarDestinations()
-      : sharedStore.resolveDesktopDestinations(undefined, skwirEnabled());
+      : isRossiWorkspace()
+        ? buildRossiSidebarDestinations(skwirEnabled())
+        : sharedStore.resolveDesktopDestinations(undefined, skwirEnabled());
   const mobileDockTabs = () =>
-    sharedStore.resolveMobileDockTabs(undefined, skwirEnabled());
+    isRossiWorkspace()
+      ? buildRossiMobileDockTabs()
+      : sharedStore.resolveMobileDockTabs(undefined, skwirEnabled());
   const topTabs = () => sharedStore.resolveTopBarTabs();
   const topBarConfig = () => sharedStore.resolveTopBarConfigForPage(selectedNav());
   const topBarBubblePlacement = (): PtiloMobileBubblePlacement =>
@@ -168,6 +181,10 @@ export function App() {
       }
       return;
     }
+    if (isRossiWorkspace() && (isRossiNavId(id) || id === "wulfperl" || id === "downloads" || id === "settings")) {
+      selectedNav.set(normalizeRossiNavId(id));
+      return;
+    }
     const normalizedId = normalizeNavId(id, skwirEnabled());
     const isChanging = selectedNav() !== normalizedId;
     selectedNav.set(normalizedId);
@@ -195,6 +212,10 @@ export function App() {
         if (!isMobileOs && targetWorkspaceId.trim().toLowerCase() === "telegram") {
           selectedNav.set("tg:chats");
           quillPendingCommand.set({ seq: ++quillCmdSeq, command: { type: "tab", tab: "chats" } });
+          return;
+        }
+        if (isRossiWorkspaceId(targetWorkspaceId)) {
+          selectedNav.set(ROSSI_DEFAULT_TAB);
           return;
         }
         const normalizedTab = normalizeNavId(res.targetTab, skwirEnabled());
@@ -254,6 +275,8 @@ export function App() {
     selectedNav,
     skwirEnabled,
     isTelegramWorkspace,
+    isRossiWorkspace,
+    onOpenExternalDetail: backend.openExternalDetail,
     quillPendingCommand,
     sharedStore,
     isDark,

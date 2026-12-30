@@ -1,3 +1,4 @@
+import { WidgetStatsPage } from "./WidgetStatsPage";
 import { cleanup, Scroll, signal, View } from "nsh";
 import { K_PTILO_DEFAULT_PATH_TEMPLATE } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadPathPlannerAdapter";
 import type { PtiloDownloadTaskSummary as DownloadCenterTaskSummary } from "../../packages/venire-ui/src/components/downloads/ptilo_download_models";
@@ -21,6 +22,10 @@ import { PtiloSettingsPage } from "../pages/PtiloSettingsPage";
 import { WulfperlSkwirTabView } from "../WulfperlSkwirTabView";
 import { QuillTelegramTabView } from "./QuillTelegramTabView";
 import type { QuillNativeCommand } from "./quillContract";
+import { RossiWorkspaceHost } from "../pages/rossi/RossiWorkspaceHost";
+import { isRossiNavId } from "./rossiContract";
+import type { BreezeComicSummary } from "./rossiBackend";
+import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import { FALLBACK_COVERS } from "./appFallbackData";
 import type { FreyaSharedStore } from "./freyaSharedStore";
 import type {
@@ -44,6 +49,8 @@ export interface AppWorkspacePagesProps {
   selectedNav: () => string;
   skwirEnabled: () => boolean;
   isTelegramWorkspace?: () => boolean;
+  isRossiWorkspace?: () => boolean;
+  onOpenExternalDetail?: (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork) => void;
   quillPendingCommand?: () => { readonly seq: number; readonly command: QuillNativeCommand } | null;
   sharedStore: FreyaSharedStore;
   isDark: () => boolean;
@@ -183,7 +190,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   const downloadThemeCfg = () => props.sharedStore.resolveThemeSeedConfig?.() ?? null;
   const downloadThemePreset = (): VenirePalettePreset =>
     (downloadThemeCfg()?.preset as VenirePalettePreset | undefined) ?? "system";
-  if ((props.selectedNav() === "me" || props.selectedNav() === "downloads") && props.backendReady() && !downloadQueueRequested) {
+  if ((props.selectedNav() === "me" || props.selectedNav() === "stats" || props.selectedNav() === "downloads") && props.backendReady() && !downloadQueueRequested) {
     downloadQueueRequested = true;
     refreshDownloadQueue();
   }
@@ -198,6 +205,37 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           isDark={props.isDark}
           onToggleTheme={props.onToggleDarkMode}
           pendingCommand={props.quillPendingCommand}
+        />
+      ) : props.isRossiWorkspace?.() &&
+        (isRossiNavId(props.selectedNav()) ||
+          (props.selectedNav() !== "wulfperl" &&
+            props.selectedNav() !== "downloads" &&
+            props.selectedNav() !== "settings")) ? (
+        <RossiWorkspaceHost
+          compact={compact}
+          selectedNav={props.selectedNav}
+          onSelectNav={props.onSelectNav}
+          onOpenComicDetail={(detail: PtiloArtworkDetailData, comic: BreezeComicSummary) => {
+            props.onOpenExternalDetail?.(detail, {
+              id: detail.id,
+              illustId: 0,
+              title: comic.title,
+              artistName: comic.author || comic.pluginId,
+              authorId: 0,
+              cover: comic.coverUrl,
+              previewUrl: comic.coverUrl,
+              width: 1200,
+              height: 1680,
+              pageCount: Math.max(1, detail.chapters?.length ?? 1),
+              bookmarkCount: 0,
+              viewCount: 0,
+              sourceLabel: `Rossi · ${comic.pluginId}`,
+              tags: comic.tags,
+              isBookmarked: false,
+              authorFollowed: false,
+              pageUrls: [],
+            } as unknown as LivePtiloArtwork);
+          }}
         />
       ) : props.selectedNav() === "search" ? (
         <PtiloSearchBoardView
@@ -294,6 +332,10 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenDetail={(item) => props.onOpenDetail(item.id)}
           onOpenLibrarySection={() => props.onSelectNav("library")}
         />
+      ) : props.selectedNav() === "stats" ? (
+        <WidgetStatsPage bookmarkedIds={props.bookmarkedIds}
+          downloads={() => downloadSnapshot().connected ? downloadSnapshot().tasks.length : undefined}
+          back={() => props.onSelectNav("me")} />
       ) : props.selectedNav() === "downloads" ? (
         <VenireExpressiveThemeProvider
           preset={downloadThemePreset()}
@@ -323,6 +365,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         </VenireExpressiveThemeProvider>
       ) : props.selectedNav() === "settings" ? (
         <PtiloSettingsPage
+          previewArtwork={props.artworks()[0]}
           store={props.sharedStore}
           compact={compact}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}

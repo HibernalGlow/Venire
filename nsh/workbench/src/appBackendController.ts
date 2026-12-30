@@ -37,6 +37,7 @@ export interface AppBackendControllerDeps {
 export function createAppBackendController(deps: AppBackendControllerDeps) {
   const artworks = signal<readonly LivePtiloArtwork[]>([]);
   const searchArtworksCache = signal<readonly LivePtiloArtwork[]>([]);
+  const externalDetailArtwork = signal<LivePtiloArtwork | null>(null);
   const trendingTags = signal<readonly LiveTrendingTag[]>([]);
   const backendReady = signal(false);
   const activeAccountId = signal(0);
@@ -105,6 +106,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
 
   const findArtworkById = (id: string | null): LivePtiloArtwork | null => {
     if (typeof id !== "string" || id.trim().length === 0) return null;
+    const ext = externalDetailArtwork();
+    if (ext && ext.id === id) return ext;
     return (
       artworks().find((a) => a.id === id) ??
       searchArtworksCache().find((a) => a.id === id) ??
@@ -415,6 +418,15 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     return items;
   };
 
+  const openExternalDetail = (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork) => {
+    externalDetailArtwork.set(artwork);
+    detailDataOverride.set(detail);
+    activeDetailId.set(detail.id);
+    detailPage.set(0);
+    selectedDetailTags.set([]);
+    detailError.set(null);
+  };
+
   return {
     artworks,
     trendingTags,
@@ -443,6 +455,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     triggerTabFeed,
     bootOriginalRustBackend,
     openDetail,
+    openExternalDetail,
     closeDetail,
     handleToggleBookmark,
     handleToggleFollow,

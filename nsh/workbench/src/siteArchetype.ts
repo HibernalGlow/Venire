@@ -179,7 +179,7 @@ export function resolvePtiloSiteArchetypeForInstance(instanceId: string): PtiloS
   const normalized = instanceId.trim().toLowerCase();
   if (normalized === "telegram") return "messaging";
   if (normalized === "x") return "social";
-  if (normalized.startsWith("breeze.")) return "comic";
+  if (normalized === "rossi" || normalized.startsWith("breeze.")) return "comic";
   if (!normalized || normalized === "pixiv" || normalized === "ptilo") {
     return "pixiv";
   }
@@ -202,7 +202,7 @@ export function resolvePtiloSiteArchetypeFromInstances(
     const wsId = (workspaceId ?? "").trim().toLowerCase();
     if (wsId === "telegram") return "messaging";
     if (wsId === "x") return "social";
-    if (wsId.startsWith("breeze.")) return "comic";
+    if (wsId === "rossi" || wsId.startsWith("breeze.")) return "comic";
     return "pixiv";
   }
   if (list.some((id) => id.toLowerCase() === "pixiv")) {
