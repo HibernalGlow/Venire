@@ -201,9 +201,12 @@ export function MeLibraryWidget(
               testID="me_library_open_section_btn"
               role="button"
               accessibilityLabel={`打开${labelForLibraryTab(activeTab())}`}
+              accessibilityState={{
+                disabled: !(props.onOpenLibrarySection || props.onOpenLibrary),
+              }}
               onPress={() => openTabSection()}
               class="w-[32px] h-[32px] rounded-full items-center justify-center"
-              style={{ backgroundColor: s().surfaceContainerHigh }}
+              style={{ backgroundColor: s().surfaceContainerHigh, flexShrink: 0 }}
             >
               <Text class="text-[15px] leading-[15px]" style={{ color: s().onSurface }}>
                 ›
@@ -219,9 +222,11 @@ export function MeLibraryWidget(
                   testID={`me_library_preview_${item.id}`}
                   role="button"
                   accessibilityLabel={item.title}
+                  accessibilityState={{ disabled: !props.onOpenDetail }}
                   onPress={() => props.onOpenDetail?.(item)}
                   class="flex-1 relative overflow-hidden"
                   style={{
+                    minWidth: 0,
                     borderRadius: 14,
                     backgroundColor: item.top,
                   }}
@@ -252,6 +257,7 @@ export function MeLibraryWidget(
                   onPress={() => openTabSection()}
                   class="w-[64px] items-center justify-center px-[6px]"
                   style={{
+                    flexShrink: 0,
                     borderRadius: 14,
                     backgroundColor: meHexAlpha(s().surfaceContainerHigh, 0.85),
                     borderWidth: 1,
@@ -363,7 +369,10 @@ export function MeDownloadsWidget(
     >
       {/* Headline percentage + progress bar */}
       <View class="flex-row items-center gap-[10px]">
-        <View class="w-[30px] h-[30px] items-center justify-center relative">
+        <View
+          class="w-[30px] h-[30px] items-center justify-center relative"
+          style={{ flexShrink: 0 }}
+        >
           <Canvas
             class="absolute left-0 top-0 w-[30px] h-[30px]"
             draw={(cx, sz) => {
@@ -389,13 +398,17 @@ export function MeDownloadsWidget(
             }}
           />
         </View>
-        <Text testID="me_downloads_pct" class="text-[26px] leading-[28px] font-black" style={{ color: accent().onContainer }}>
+        <Text
+          testID="me_downloads_pct"
+          class="text-[26px] leading-[28px] font-black"
+          style={{ color: accent().onContainer, flexShrink: 0 }}
+        >
           {`${progressPct()}%`}
         </Text>
         <View
           accessibilityLabel={`下载进度 ${progressPct()}%`}
           class="flex-1 h-[8px] rounded-full overflow-hidden"
-          style={{ backgroundColor: meHexAlpha(s().surface, 0.45) }}
+          style={{ backgroundColor: meHexAlpha(s().surface, 0.45), minWidth: 0 }}
         >
           <View
             class="h-full rounded-full"
@@ -420,8 +433,8 @@ export function MeDownloadsWidget(
       />
 
       {/* Bottom status badges & action buttons */}
-      <View class="flex-row items-center justify-between gap-[6px]">
-        <View class="flex-row items-center gap-[5px]">
+      <View class="flex-row flex-wrap items-center justify-between gap-[6px]">
+        <View class="flex-row flex-wrap items-center gap-[5px]" style={{ minWidth: 0 }}>
           <MeTinyBadge
             testID="me_downloads_done_badge"
             text={`完成 ${completed()}`}
@@ -444,7 +457,7 @@ export function MeDownloadsWidget(
             />
           ) : null}
         </View>
-        <View class="flex-row items-center gap-[4px]">
+        <View class="flex-row items-center gap-[4px]" style={{ flexShrink: 0 }}>
           <Button
             testID="me_downloads_dir_btn"
             variant="tonal"

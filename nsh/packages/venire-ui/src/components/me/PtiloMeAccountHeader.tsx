@@ -258,9 +258,12 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
           <View
             role="button"
             accessibilityLabel={isAuthed() ? "查看个人资料" : primaryBtnLabel()}
+            accessibilityState={{
+              disabled: !(isAuthed() ? props.onOpenProfile : props.onOpenAuth),
+            }}
             onPress={isAuthed() ? props.onOpenProfile : props.onOpenAuth}
             class="relative items-center justify-center"
-            style={{ width: avatarSize(), height: avatarSize() }}
+            style={{ width: avatarSize(), height: avatarSize(), flexShrink: 0 }}
           >
             <Canvas
               class="absolute inset-0"
@@ -288,7 +291,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
           <View style={{ width: isPhone() ? 12 : 16 }} />
 
           {/* Name + Status Chip + Subtitle */}
-          <View class="flex-1 flex-col gap-[4px]">
+          <View class="flex-1 flex-col gap-[4px]" style={{ minWidth: 0 }}>
             <View class="flex-row flex-wrap items-center gap-[8px]">
               <Text
                 class="font-extrabold truncate"
@@ -296,6 +299,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
                   fontSize: isPhone() ? 16 : 20,
                   lineHeight: isPhone() ? 21 : 26,
                   color: scheme().onSurface,
+                  minWidth: 0,
                 }}
               >
                 {p.displayName}
@@ -313,7 +317,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
 
             <Text
               class="text-[12px] leading-[16px] truncate"
-              style={{ color: scheme().onSurfaceVariant }}
+              style={{ color: scheme().onSurfaceVariant, minWidth: 0 }}
             >
               {subtitleText()}
             </Text>
@@ -321,7 +325,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
 
           {/* Desktop Action Buttons (right-aligned) */}
           {!isPhone() ? (
-            <View class="flex-row items-center gap-[8px] ml-[12px]">
+            <View class="flex-row items-center gap-[8px] ml-[12px]" style={{ flexShrink: 0 }}>
               {props.onOpenSettings ? (
                 <Button
                   testID="me-header-settings"
@@ -367,15 +371,17 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
               gap: 8,
             }}
           >
-            <View class="flex-row items-center flex-1" style={{ gap: 6, minWidth: 180 }}>
-              <VenireGlyph
-                name="sliders"
-                size={14}
-                color={() => scheme().onSurfaceVariant}
-              />
+            <View class="flex-row items-center flex-1" style={{ gap: 6, minWidth: 0 }}>
+              <View style={{ flexShrink: 0 }}>
+                <VenireGlyph
+                  name="sliders"
+                  size={14}
+                  color={() => scheme().onSurfaceVariant}
+                />
+              </View>
               <Text
                 class="text-[11px] leading-[15px] flex-1"
-                style={{ color: scheme().onSurfaceVariant }}
+                style={{ color: scheme().onSurfaceVariant, minWidth: 0 }}
               >
                 {authState() === "backendUninitialized"
                   ? "未检测到可用后端：请确认应用私有 filesDir 已初始化后重试"
@@ -383,14 +389,16 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
               </Text>
             </View>
             {props.onImportCredentials ? (
-              <Button
-                testID="me-header-import-credentials"
-                variant="outlined"
-                size="extraSmall"
-                label="导入凭证"
-                accessibilityLabel="导入 Freya 凭证包"
-                onPress={props.onImportCredentials}
-              />
+              <View style={{ flexShrink: 0 }}>
+                <Button
+                  testID="me-header-import-credentials"
+                  variant="outlined"
+                  size="extraSmall"
+                  label="导入凭证"
+                  accessibilityLabel="导入 Freya 凭证包"
+                  onPress={props.onImportCredentials}
+                />
+              </View>
             ) : null}
           </View>
         ) : null}
@@ -398,7 +406,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
         {/* Phone 2-column Bottom Action Row */}
         {isPhone() ? (
           <View class="flex-row items-center gap-[10px]">
-            <View class="flex-1">
+            <View class="flex-1" style={{ minWidth: 0 }}>
               <Button
                 testID="me-header-profile-mobile"
                 variant="tonal"
@@ -408,7 +416,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
                 onPress={props.onOpenProfile}
               />
             </View>
-            <View class="flex-1">
+            <View class="flex-1" style={{ minWidth: 0 }}>
               <Button
                 testID="me-header-auth-mobile"
                 variant="filled"

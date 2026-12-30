@@ -27,7 +27,7 @@ export function Tree_MeCardStyleWidget_build(props: {
 
   return (
     <Tree_PtiloMeWidgetCardShell_build title={() => "卡片与布局"}>
-      <View class="flex-row gap-[8px]">
+      <View class="flex-row flex-wrap gap-[8px]">
         <Chip label="瀑布流" selected={cur() === "masonry"} onPress={() => set("masonry")} />
         <Chip label="网格" selected={cur() === "grid"} onPress={() => set("grid")} />
         <Chip label="列表" selected={cur() === "list"} onPress={() => set("list")} />
@@ -48,14 +48,14 @@ export function Tree_MeAppearanceWidget_build(props: {
 
   return (
     <Tree_PtiloMeWidgetCardShell_build title={() => "外观主题"}>
-      <View class="flex-row items-center gap-[8px]">
+      <View class="flex-row flex-wrap items-center gap-[8px]">
         <Chip
-          label="Energy"
+          label="能量主题"
           selected={mode() === "energy"}
           onPress={() => props.onThemeModeChange?.("energy")}
         />
         <Chip
-          label="Expressive"
+          label="柔和主题"
           selected={mode() === "calm_m3e"}
           onPress={() => props.onThemeModeChange?.("calm_m3e")}
         />
@@ -96,7 +96,7 @@ export function Tree_MeDockNavWidget_build(props: {
         />
       }
     >
-      <View class="flex-row gap-[8px]">
+      <View class="flex-row flex-wrap gap-[8px]">
         <Chip label="始终显示" selected={cur() === "always"} onPress={() => set("always")} />
         <Chip label="仅选中" selected={cur() === "selected"} onPress={() => set("selected")} />
         <Chip label="纯图标" selected={cur() === "icon"} onPress={() => set("icon")} />
@@ -111,7 +111,7 @@ export function Tree_MeSystemQuickWidget_build(props: {
 }) {
   return (
     <Tree_PtiloMeWidgetCardShell_build title={() => "系统快捷操作"}>
-      <View class="flex-row gap-[8px]">
+      <View class="flex-row flex-wrap gap-[8px]">
         <Button variant="tonal" size="sm" label="打开设置" onPress={props.onOpenSettings} />
         <Button variant="outlined" size="sm" label="清理缓存" onPress={props.onClearCache} />
       </View>
@@ -197,6 +197,7 @@ export function Tree_PtiloDownloadTaskCard_build(props: {
     <View
       role="button"
       accessibilityLabel={props.title()}
+      accessibilityState={{ disabled: !props.onPress }}
       onPress={props.onPress}
       class="w-full rounded-[16px] p-[12px]"
       style={{

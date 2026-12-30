@@ -21,6 +21,8 @@ export function MeTinyBadge(props: MeTinyBadgeProps) {
         borderRadius: 999,
         backgroundColor: props.bg(),
         maxWidth: 120,
+        minWidth: 0,
+        flexShrink: 0,
         overflow: "hidden",
       }}
     >
@@ -31,6 +33,7 @@ export function MeTinyBadge(props: MeTinyBadgeProps) {
           lineHeight: 16,
           letterSpacing: 0.5,
           fontWeight: "600",
+          minWidth: 0,
           color: props.fg(),
         }}
       >

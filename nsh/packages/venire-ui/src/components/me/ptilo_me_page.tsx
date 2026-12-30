@@ -46,9 +46,11 @@ export function Tree__MeQuickActionBentoTile_build(props: {
       accessibilityLabel={
         props.caption ? `${props.label()}，${props.caption()}` : props.label()
       }
+      accessibilityState={{ disabled: !props.onPress }}
       onPress={props.onPress}
       class="flex-1 rounded-[18px] p-[14px]"
       style={{
+        minWidth: 0,
         backgroundColor: colors().surfaceContainerHigh,
         borderWidth: 1,
         borderColor: colors().outlineVariant,
@@ -76,18 +78,25 @@ export function Tree__MeDirectEntriesStrip_build_buildEntry(props: {
     <View
       role="button"
       accessibilityLabel={props.entry.label}
+      accessibilityState={{ disabled: !props.entry.onPress }}
       onPress={props.entry.onPress}
       class="flex-1 rounded-[14px] px-[12px] py-[10px] flex-row items-center justify-between gap-[6px]"
       style={{
+        minWidth: 0,
         backgroundColor: colors().surfaceContainer,
         borderWidth: 1,
         borderColor: colors().outlineVariant,
       }}
     >
-      <Text class="text-[13px] font-semibold truncate" style={{ color: colors().onSurface }}>
+      <Text
+        class="flex-1 min-w-0 text-[13px] font-semibold truncate"
+        style={{ color: colors().onSurface }}
+      >
         {props.entry.label}
       </Text>
-      <Icon source={CHEVRON_RIGHT} size={16} color={colors().onSurfaceVariant} />
+      <View style={{ flexShrink: 0 }}>
+        <Icon source={CHEVRON_RIGHT} size={16} color={colors().onSurfaceVariant} />
+      </View>
     </View>
   );
 }
@@ -102,6 +111,23 @@ export function Tree__MeDirectEntriesStrip_build(props: {
       </Each>
     </View>
   );
+}
+
+function resolveMeSlotLabel(slot: string): string {
+  switch (slot) {
+    case "downloads":
+      return "下载队列";
+    case "following":
+      return "关注画师";
+    case "appearance":
+      return "外观主题";
+    case "card_style":
+      return "卡片与布局";
+    case "dock_nav":
+      return "侧栏导航";
+    default:
+      return "自定义小组件";
+  }
 }
 
 export function Tree__PtiloMePageState__buildWidgetForSlot(
@@ -122,7 +148,7 @@ export function Tree__PtiloMePageState__buildWidgetForSlot(
     default:
       return (
         <Tree__MeQuickActionBentoTile_build
-          label={() => slot}
+          label={() => resolveMeSlotLabel(slot)}
           caption={() => "工作台小组件"}
         />
       );
@@ -149,19 +175,23 @@ export function Tree__PtiloMePageState_build(props: PtiloMePageProps) {
       style={{ backgroundColor: colors().surface }}
     >
       <View class="flex-row items-center justify-between gap-[8px]">
-        <View class="flex-row items-center gap-[8px]">
-          <Icon source={PERSON} size={20} color={colors().primary} />
-          <Text class="text-[20px] font-bold" style={{ color: colors().onSurface }}>
+        <View class="flex-row items-center gap-[8px] flex-1 min-w-0">
+          <View style={{ flexShrink: 0 }}>
+            <Icon source={PERSON} size={20} color={colors().primary} />
+          </View>
+          <Text class="text-[20px] font-bold truncate" style={{ color: colors().onSurface }}>
             我的工作台
           </Text>
         </View>
-        <Button
-          variant="tonal"
-          size="sm"
-          label="添加设置小组件"
-          leadingIcon={<Icon source={ADD} size={15} color={colors().onSecondaryContainer} />}
-          onPress={props.onAddWidget}
-        />
+        <View style={{ flexShrink: 0 }}>
+          <Button
+            variant="tonal"
+            size="sm"
+            label="添加设置小组件"
+            leadingIcon={<Icon source={ADD} size={15} color={colors().onSecondaryContainer} />}
+            onPress={props.onAddWidget}
+          />
+        </View>
       </View>
 
       <Tree__MeCompactAccountHeader_build
@@ -188,11 +218,33 @@ export function Tree__PtiloMePageState_build(props: PtiloMePageProps) {
         />
       </View>
 
-      <View accessibilityLabel="工作台小组件" class="flex-col gap-[10px]">
-        <Each of={slots} key={(slot) => slot}>
-          {(slot) => Tree__PtiloMePageState__buildWidgetForSlot(slot(), props)}
-        </Each>
-      </View>
+      {slots().length > 0 ? (
+        <View accessibilityLabel="工作台小组件" class="flex-col gap-[10px]">
+          <Each of={slots} key={(slot) => slot}>
+            {(slot) => Tree__PtiloMePageState__buildWidgetForSlot(slot(), props)}
+          </Each>
+        </View>
+      ) : (
+        <View
+          accessibilityLabel="暂无工作台小组件"
+          class="w-full rounded-[18px] p-[16px] flex-col items-center gap-[8px]"
+          style={{
+            backgroundColor: colors().surfaceContainerLow,
+            borderWidth: 1,
+            borderColor: colors().outlineVariant,
+          }}
+        >
+          <Text class="text-[13px] font-semibold" style={{ color: colors().onSurface }}>
+            暂无已添加的工作台小组件
+          </Text>
+          <Button
+            variant="tonal"
+            size="sm"
+            label="添加设置小组件"
+            onPress={props.onAddWidget}
+          />
+        </View>
+      )}
     </View>
   );
 }

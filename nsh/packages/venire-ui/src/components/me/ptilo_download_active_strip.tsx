@@ -38,6 +38,7 @@ export function Tree_PtiloDownloadActiveStrip_build(props: PtiloDownloadActiveSt
       testID={props.testID ?? "ptilo-download-active-strip"}
       role="button"
       accessibilityLabel={titleText()}
+      accessibilityState={{ disabled: !props.onPress }}
       onPress={props.onPress}
       class="w-full rounded-[16px] px-[14px] py-[10px] overflow-hidden"
       style={{
@@ -83,7 +84,9 @@ export function Tree_PtiloDownloadActiveStrip_build(props: PtiloDownloadActiveSt
             />
           </View>
         </View>
-        <Icon source={CHEVRON_RIGHT} size={18} color={colors().onSurfaceVariant} />
+        <View style={{ flexShrink: 0 }}>
+          <Icon source={CHEVRON_RIGHT} size={18} color={colors().onSurfaceVariant} />
+        </View>
       </View>
     </View>
   );
