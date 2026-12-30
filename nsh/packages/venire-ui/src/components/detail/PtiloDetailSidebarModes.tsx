@@ -220,10 +220,10 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
           height: "100%",
           flexShrink: 0,
           flexDirection: side === "left" ? "row" : "row-reverse",
-          backgroundColor: c().surfaceContainerLow,
+          backgroundColor: isDark() ? c().surfaceContainerLow : c().surface,
           borderLeftWidth: side === "right" ? 1 : 0,
           borderRightWidth: side === "left" ? 1 : 0,
-          borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.44 : 0.58),
+          borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.44 : 0.72),
           ...resolveDetailSidebarTransitionStyle(activeMotionSpec()),
         }}
       >
@@ -231,10 +231,11 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
           {props.showModeSwitcher !== false ? (
             <View
               style={{
-                paddingHorizontal: 10,
+                paddingHorizontal: 12,
                 paddingVertical: 8,
+                backgroundColor: isDark() ? undefined : c().surfaceContainerLow,
                 borderBottomWidth: 1,
-                borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.34 : 0.46),
+                borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.34 : 0.62),
               }}
             >
               <PtiloSidebarModeSwitcher
@@ -369,13 +370,34 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
             style={{
               position: "absolute",
               left: metrics().left,
+              right:
+                policy().effectiveMode === "floatingCenter" && !props.isPhone
+                  ? Math.max(DETAIL_CENTER_HORIZONTAL_INSET, metrics().left)
+                  : undefined,
               top: metrics().top,
               width: metrics().width,
               height: metrics().height,
               borderRadius: policy().effectiveMode === "floatingCenter" ? (props.isPhone ? 0 : 28) : 24,
-              backgroundColor: c().surfaceContainerLow,
+              backgroundColor: isDark() ? c().surfaceContainerLow : c().surface,
               borderWidth: props.isPhone && policy().effectiveMode === "floatingCenter" ? 0 : 1,
-              borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.48 : 0.62),
+              borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.48 : 0.78),
+              boxShadow:
+                props.isPhone && policy().effectiveMode === "floatingCenter"
+                  ? "none"
+                  : [
+                      {
+                        x: 0,
+                        y: 12,
+                        blur: 32,
+                        color: detailHexAlpha(c().scrim, isDark() ? 0.42 : 0.16),
+                      },
+                      {
+                        x: 0,
+                        y: 2,
+                        blur: 8,
+                        color: detailHexAlpha(c().scrim, isDark() ? 0.24 : 0.08),
+                      },
+                    ],
               overflow: "hidden",
               flexDirection: "column",
               ...resolveDetailSidebarTransitionStyle(activeMotionSpec()),
@@ -411,8 +433,9 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
                 style={{
                   paddingHorizontal: 14,
                   paddingVertical: 10,
+                  backgroundColor: isDark() ? undefined : c().surfaceContainerLow,
                   borderBottomWidth: 1,
-                  borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.34 : 0.46),
+                  borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.34 : 0.62),
                 }}
               >
                 <PtiloSidebarModeSwitcher

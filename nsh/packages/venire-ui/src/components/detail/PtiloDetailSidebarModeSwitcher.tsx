@@ -150,7 +150,7 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
       testID={props.testID ?? "ptilo_sidebar_mode_switcher"}
       accessibilityLabel="详情侧栏形态切换栏"
       class="flex-row items-center flex-wrap"
-      style={{ columnGap: 4, rowGap: 4 }}
+      style={{ columnGap: 6, rowGap: 6 }}
     >
       {PTILO_DETAIL_SIDEBAR_MODE_LIST.map((item) => {
         const active = props.mode === item.mode;
@@ -175,18 +175,21 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
             class="flex-row items-center justify-center"
             style={{
               flexShrink: 0,
-              paddingHorizontal: iconOnly() ? 7 : props.compact ? 8 : 10,
-              paddingVertical: iconOnly() ? 4 : props.compact ? 5 : 6,
+              paddingHorizontal: iconOnly() ? 7 : props.compact ? 9 : 12,
+              paddingVertical: iconOnly() ? 5 : props.compact ? 5 : 6,
               minWidth: iconOnly() ? 28 : undefined,
-              columnGap: iconOnly() ? 0 : 4,
+              columnGap: iconOnly() ? 0 : props.compact ? 5 : 6,
               borderRadius: 999,
+              borderCurve: "continuous",
               backgroundColor: active
                 ? c().secondaryContainer
-                : c().surfaceContainerHigh,
+                : isDark()
+                  ? c().surfaceContainerHigh
+                  : c().surfaceContainerHighest,
               borderWidth: 1,
               borderColor: active
-                ? detailHexAlpha(c().primary, isDark() ? 0.68 : 0.58)
-                : detailHexAlpha(c().outlineVariant, isDark() ? 0.56 : 0.72),
+                ? detailHexAlpha(c().primary, isDark() ? 0.68 : 0.78)
+                : detailHexAlpha(c().outlineVariant, isDark() ? 0.56 : 0.86),
             }}
           >
             <Text
@@ -202,7 +205,11 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
                 style={{
                   fontSize: 11,
                   fontWeight: active ? "700" : "500",
-                  color: active ? c().onSecondaryContainer : c().onSurfaceVariant,
+                  color: active
+                    ? c().onSecondaryContainer
+                    : isDark()
+                      ? c().onSurfaceVariant
+                      : c().onSurface,
                 }}
               >
                 {props.compact ? item.shortLabel : item.label}

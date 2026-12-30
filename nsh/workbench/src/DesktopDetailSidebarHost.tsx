@@ -5,6 +5,8 @@ import {
 } from "../../packages/venire-ui/src/components/detail";
 import { detailHexAlpha } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import {
+  DETAIL_CENTER_HORIZONTAL_INSET,
+  DETAIL_CENTER_VERTICAL_INSET,
   DETAIL_SIDEBAR_DEFAULT_WIDTH,
   PtiloFloatingDragHeader,
   PtiloSidebarResizeHandle,
@@ -325,12 +327,31 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           height: isFloating() ? m.height : "100%",
           maxHeight: isFloating() ? "92%" : "100%",
           flexDirection: mode === "dockedLeft" ? "row" : "row-reverse",
-          backgroundColor: c().surface,
+          backgroundColor: dark ? c().surfaceContainerLow : c().surface,
           borderRadius: mode === "floatingCenter" ? 28 : mode === "fullFloating" ? 24 : 0,
           borderLeftWidth: mode === "dockedRight" ? 1 : 0,
           borderRightWidth: mode === "dockedLeft" ? 1 : 0,
           borderWidth: isFloating() ? 1 : undefined,
-          borderColor: detailHexAlpha(c().outlineVariant, dark ? 0.5 : 0.42),
+          borderColor: detailHexAlpha(
+            c().outlineVariant,
+            isFloating() ? (dark ? 0.48 : 0.78) : dark ? 0.44 : 0.72,
+          ),
+          boxShadow: isFloating()
+            ? [
+                {
+                  x: 0,
+                  y: 12,
+                  blur: 32,
+                  color: detailHexAlpha(c().scrim, dark ? 0.42 : 0.16),
+                },
+                {
+                  x: 0,
+                  y: 2,
+                  blur: 8,
+                  color: detailHexAlpha(c().scrim, dark ? 0.24 : 0.08),
+                },
+              ]
+            : "none",
         }}
       >
         <View class="flex-1 flex-col overflow-hidden" style={{ minWidth: 0, height: "100%" }}>
@@ -438,7 +459,11 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           testID="desktop_detail_sidebar_floating_backdrop"
           class="absolute inset-0 items-center justify-center"
           style={{
-            backgroundColor: detailHexAlpha(c().surfaceContainerLowest, metrics().scrimOpacity),
+            backgroundColor: detailHexAlpha(c().scrim, metrics().scrimOpacity),
+            paddingHorizontal:
+              effectiveMode() === "floatingCenter" ? DETAIL_CENTER_HORIZONTAL_INSET : 0,
+            paddingVertical:
+              effectiveMode() === "floatingCenter" ? DETAIL_CENTER_VERTICAL_INSET : 0,
             zIndex: 45,
           }}
         >
