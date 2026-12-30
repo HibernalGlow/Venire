@@ -30,15 +30,15 @@ test("Group B real VenireWorkspaceSwitcherPopover Dark/Light & interactions (192
   // Real interaction 3: open manage panel and create a new workspace
   await app.press("label:管理 / 新建工作空间…");
   expect(app.texts()).toContain("管理工作空间");
-  await app.press("id:create-workspace");
+  await app.press("label:新建工作空间");
   expect(app.texts()).toContain("当前空间：新建空间 1");
 
   // Real interaction 4: dismiss popover & reopen via rail button
   await app.press("label:关闭工作区切换面板");
-  await app.press("id:open-switcher");
+  await app.press("label:打开工作区切换面板");
   expect(app.texts()).toContain("切换工作空间");
 
   // Light mode screenshot
-  await app.press("id:toggle-theme");
+  await app.press("label:切换主题");
   await app.screenshot("nsh/real_bubbles_popover_light.png");
 });

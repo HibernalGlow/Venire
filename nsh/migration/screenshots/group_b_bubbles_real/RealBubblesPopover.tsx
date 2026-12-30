@@ -12,6 +12,7 @@
  */
 
 import { mount, signal, Text, View } from "nsh";
+import { setShimAppearance } from "./nsh-m3.shim";
 import { VenireWorkspaceSwitcherPopover } from "../../../packages/venire-ui/src/components/bubbles/VenireWorkspaceSwitcherPopover";
 import type { VenireSwitcherWorkspaceItem } from "../../../packages/venire-ui/src/components/bubbles/types";
 import { VenireExpressiveThemeProvider } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
@@ -79,7 +80,9 @@ export function RealBubblesPopover() {
     );
   };
 
-  const renderStage = (dark: boolean) => (
+  const renderStage = (dark: boolean) => {
+    setShimAppearance(dark ? "dark" : "light");
+    return (
     <View
       class="w-[1920px] h-[1209px] relative"
       style={{
@@ -95,7 +98,7 @@ export function RealBubblesPopover() {
           }}
         >
           <View
-            id="open-switcher"
+            testID="open-switcher"
             role="button"
             accessibilityLabel="打开工作区切换面板"
             onPress={() => popoverOpen.set(!popoverOpen())}
@@ -236,7 +239,7 @@ export function RealBubblesPopover() {
       ) : null}
 
       <View
-        id="toggle-theme"
+        testID="toggle-theme"
         role="button"
         accessibilityLabel="切换主题"
         onPress={() => isDark.set(!isDark())}
@@ -255,7 +258,8 @@ export function RealBubblesPopover() {
         </Text>
       </View>
     </View>
-  );
+    );
+  };
 
   return isDark() ? (
     <VenireExpressiveThemeProvider preset="ptiloSage" appearanceOverride="dark">

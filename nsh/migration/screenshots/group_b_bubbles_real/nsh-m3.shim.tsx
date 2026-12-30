@@ -5,7 +5,7 @@ import {
 } from "../../../packages/venire-ui/src/components/icons/VenireGlyph";
 
 /**
- * Zero-native-dep `nsh-m3@0.3.3` UI shim for `group_recommend_shell_real` so
+ * Zero-native-dep `nsh-m3@0.3.3` UI shim for `group_b_bubbles_real` so
  * `nsh test --target macos` runs in 2–8s without hitting `.describe.lock`.
  * Renders real vector glyphs, real M3E shapes, and dark/light adaptive tokens.
  */
@@ -19,6 +19,7 @@ const DARK_COLORS: Record<string, string> = {
   surfaceContainerHighest: "#33372E",
   onSurface: "#E2E4DB",
   onSurfaceVariant: "#C3C8BB",
+  outline: "#8D9386",
   outlineVariant: "#43493E",
   primary: "#A3D38D",
   onPrimary: "#113805",
@@ -26,8 +27,12 @@ const DARK_COLORS: Record<string, string> = {
   onPrimaryContainer: "#BEEFA7",
   secondary: "#BCCBB0",
   onSecondary: "#273421",
+  secondaryContainer: "#3D4B36",
+  onSecondaryContainer: "#D8E7CB",
   tertiary: "#A0CFD0",
   onTertiary: "#003738",
+  tertiaryContainer: "#1E4E4F",
+  onTertiaryContainer: "#BCEBEC",
   error: "#FFB4AB",
   onError: "#690005",
   inverseSurface: "#E2E4DB",
@@ -44,6 +49,7 @@ const LIGHT_COLORS: Record<string, string> = {
   surfaceContainerHighest: "#E0E4DA",
   onSurface: "#191D17",
   onSurfaceVariant: "#43493E",
+  outline: "#73796D",
   outlineVariant: "#C3C8BB",
   primary: "#3D6830",
   onPrimary: "#FFFFFF",
@@ -51,8 +57,12 @@ const LIGHT_COLORS: Record<string, string> = {
   onPrimaryContainer: "#082100",
   secondary: "#54634C",
   onSecondary: "#FFFFFF",
+  secondaryContainer: "#D8E7CB",
+  onSecondaryContainer: "#121F0D",
   tertiary: "#386667",
   onTertiary: "#FFFFFF",
+  tertiaryContainer: "#BCEBEC",
+  onTertiaryContainer: "#002021",
   error: "#BA1A1A",
   onError: "#FFFFFF",
   inverseSurface: "#2E312B",
@@ -60,11 +70,28 @@ const LIGHT_COLORS: Record<string, string> = {
   scrim: "#000000",
 };
 
+function toM3CssVars(tokens: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = { ...tokens };
+  for (const [k, v] of Object.entries(tokens)) {
+    const kebab = k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+    out[`m3-${kebab}`] = v;
+  }
+  return out;
+}
+
 const currentIsDark = signal(true);
 
+export function setShimAppearance(appearance: "dark" | "light") {
+  currentIsDark.set(appearance === "dark");
+}
+
+function activeColors(): Record<string, string> {
+  return currentIsDark() ? DARK_COLORS : LIGHT_COLORS;
+}
+
 function resolveRole(role: string | null | undefined, fallback: string): string {
-  const map = currentIsDark() ? DARK_COLORS : LIGHT_COLORS;
-  if (!role) return fallback;
+  const map = activeColors();
+  if (!role) return map[fallback] ?? fallback;
   return map[role] ?? role;
 }
 
@@ -75,11 +102,21 @@ function resolveLabel(label?: string | (() => string)): string | undefined {
 
 export function ThemeProvider(props: {
   appearance?: "dark" | "light";
+  isDark?: boolean;
+  seed?: string | null;
+  scheme?: string;
+  contrast?: number;
+  colors?: any;
+  shapes?: any;
+  typography?: any;
+  components?: any;
+  containerColor?: string | null;
   children?: JSX.Element;
   style?: any;
 }) {
   if (props.appearance === "light") currentIsDark.set(false);
   else if (props.appearance === "dark") currentIsDark.set(true);
+  else if (typeof props.isDark === "boolean") currentIsDark.set(props.isDark);
   return <View style={props.style ?? { flex: 1 }}>{props.children}</View>;
 }
 
@@ -105,7 +142,7 @@ export function Shape(props: {
       <Canvas
         style={{ position: "absolute", top: 0, left: 0, width: s, height: s }}
         draw={(ctx, sz) => {
-          const fill = resolveRole(props.containerColor, DARK_COLORS.primary);
+          const fill = resolveRole(props.containerColor, "primary");
           const cx = sz.width / 2;
           const cy = sz.height / 2;
           const r = Math.min(cx, cy) * 0.94;
@@ -155,7 +192,7 @@ export function Badge(props: {
         paddingHorizontal: 7,
         paddingVertical: 2.5,
         borderRadius: 999,
-        backgroundColor: resolveRole(props.containerColor, DARK_COLORS.surfaceContainerHighest),
+        backgroundColor: resolveRole(props.containerColor, "surfaceContainerHighest"),
       }}
     >
       {txt ? (
@@ -163,7 +200,7 @@ export function Badge(props: {
           style={{
             fontSize: 10,
             fontWeight: "700",
-            color: resolveRole(props.contentColor, DARK_COLORS.onSurface),
+            color: resolveRole(props.contentColor, "onSurface"),
           }}
         >
           {txt}
@@ -193,7 +230,7 @@ export function Button(props: {
         borderRadius: 999,
         backgroundColor: isText
           ? "transparent"
-          : resolveRole("primaryContainer", DARK_COLORS.primaryContainer),
+          : resolveRole("primaryContainer", "primaryContainer"),
       }}
     >
       {props.label ? (
@@ -202,8 +239,8 @@ export function Button(props: {
             fontSize: 12,
             fontWeight: "700",
             color: isText
-              ? resolveRole("primary", DARK_COLORS.primary)
-              : resolveRole("onPrimaryContainer", DARK_COLORS.onPrimaryContainer),
+              ? resolveRole("primary", "primary")
+              : resolveRole("onPrimaryContainer", "onPrimaryContainer"),
           }}
         >
           {props.label}
@@ -236,8 +273,8 @@ export function IconButton(props: {
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: filled
-          ? resolveRole("primary", DARK_COLORS.primary)
-          : resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh),
+          ? resolveRole("primary", "primary")
+          : resolveRole("surfaceContainerHigh", "surfaceContainerHigh"),
       }}
     >
       {props.children}
@@ -280,8 +317,8 @@ export function ButtonGroupItem(props: {
         paddingHorizontal: props.label ? 12 : 10,
         borderRadius: props.selected ? 18 : 10,
         backgroundColor: props.selected
-          ? resolveRole("primaryContainer", DARK_COLORS.primaryContainer)
-          : resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh),
+          ? resolveRole("primaryContainer", "primaryContainer")
+          : resolveRole("surfaceContainerHigh", "surfaceContainerHigh"),
         gap: 4,
       }}
     >
@@ -292,8 +329,8 @@ export function ButtonGroupItem(props: {
             fontSize: 12,
             fontWeight: "600",
             color: props.selected
-              ? resolveRole("onPrimaryContainer", DARK_COLORS.onPrimaryContainer)
-              : resolveRole("onSurface", DARK_COLORS.onSurface),
+              ? resolveRole("onPrimaryContainer", "onPrimaryContainer")
+              : resolveRole("onSurface", "onSurface"),
           }}
         >
           {props.label}
@@ -314,7 +351,7 @@ export function Card(props: {
       testID={props.testID}
       style={{
         borderRadius: 16,
-        backgroundColor: resolveRole(props.containerColor, DARK_COLORS.surfaceContainer),
+        backgroundColor: resolveRole(props.containerColor, "surfaceContainer"),
         ...(props.style ?? {}),
       }}
     >
@@ -339,8 +376,8 @@ export function Chip(props: {
         paddingVertical: 5,
         borderRadius: 999,
         backgroundColor: props.selected
-          ? resolveRole("primaryContainer", DARK_COLORS.primaryContainer)
-          : resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh),
+          ? resolveRole("primaryContainer", "primaryContainer")
+          : resolveRole("surfaceContainerHigh", "surfaceContainerHigh"),
       }}
     >
       <Text
@@ -348,8 +385,8 @@ export function Chip(props: {
           fontSize: 11.5,
           fontWeight: "600",
           color: props.selected
-            ? resolveRole("onPrimaryContainer", DARK_COLORS.onPrimaryContainer)
-            : resolveRole("onSurface", DARK_COLORS.onSurface),
+            ? resolveRole("onPrimaryContainer", "onPrimaryContainer")
+            : resolveRole("onSurface", "onSurface"),
         }}
       >
         {props.label}
@@ -364,7 +401,7 @@ export function Icon(props: {
   color?: string | null;
 }) {
   const s = props.size ?? 16;
-  const col = () => props.color ?? resolveRole("onSurface", DARK_COLORS.onSurface);
+  const col = () => props.color ?? resolveRole("onSurface", "onSurface");
   const glyphMap: Record<string, string> = {
     sparkle: AppGlyphs.sparkle,
     tag: AppGlyphs.bookmark,
@@ -381,7 +418,7 @@ export function Divider() {
     <View
       style={{
         height: 1,
-        backgroundColor: resolveRole("outlineVariant", DARK_COLORS.outlineVariant),
+        backgroundColor: resolveRole("outlineVariant", "outlineVariant"),
       }}
     />
   );
@@ -413,7 +450,7 @@ export function Switch(props: { checked?: boolean; onChange?: (v: boolean) => vo
     <View
       role="button"
       onPress={() => props.onChange?.(!props.checked)}
-      style={{ width: 44, height: 24, borderRadius: 12, backgroundColor: props.checked ? resolveRole("primary", DARK_COLORS.primary) : resolveRole("surfaceContainerHighest", DARK_COLORS.surfaceContainerHighest) }}
+      style={{ width: 44, height: 24, borderRadius: 12, backgroundColor: props.checked ? resolveRole("primary", "primary") : resolveRole("surfaceContainerHighest", "surfaceContainerHighest") }}
     />
   );
 }
@@ -427,7 +464,7 @@ export function Checkbox(props: { checked?: boolean; onChange?: (v: boolean) => 
     <View
       role="button"
       onPress={() => props.onChange?.(!props.checked)}
-      style={{ width: 18, height: 18, borderRadius: 4, backgroundColor: props.checked ? resolveRole("primary", DARK_COLORS.primary) : "transparent" }}
+      style={{ width: 18, height: 18, borderRadius: 4, backgroundColor: props.checked ? resolveRole("primary", "primary") : "transparent" }}
     />
   );
 }
@@ -437,7 +474,7 @@ export function Tooltip(props: { children?: JSX.Element }) {
 }
 
 export function Slider(props: { value?: number }) {
-  return <View style={{ height: 6, borderRadius: 3, backgroundColor: resolveRole("surfaceContainerHighest", DARK_COLORS.surfaceContainerHighest) }} />;
+  return <View style={{ height: 6, borderRadius: 3, backgroundColor: resolveRole("surfaceContainerHighest", "surfaceContainerHighest") }} />;
 }
 
 export const M3 = {
@@ -445,7 +482,10 @@ export const M3 = {
   elevation: (_l: any) => 0,
   motion: (_t: string) => ({ stiffness: 380, damping: 32, mass: 1 }),
   theme: () => ({
-    cssVars: { light: LIGHT_COLORS, dark: DARK_COLORS },
+    cssVars: {
+      light: toM3CssVars(LIGHT_COLORS),
+      dark: toM3CssVars(DARK_COLORS),
+    },
   }),
 };
 
@@ -454,8 +494,8 @@ export function Dialog(props: { open?: boolean; title?: string; children?: JSX.E
   if (!props.open) return null;
   return (
     <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.45)" }}>
-      <View style={{ minWidth: 320, maxWidth: 520, padding: 20, borderRadius: 20, backgroundColor: resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh), gap: 12 }}>
-        {props.title ? <Text style={{ fontSize: 16, fontWeight: "700", color: resolveRole("onSurface", DARK_COLORS.onSurface) }}>{props.title}</Text> : null}
+      <View style={{ minWidth: 320, maxWidth: 520, padding: 20, borderRadius: 20, backgroundColor: resolveRole("surfaceContainerHigh", "surfaceContainerHigh"), gap: 12 }}>
+        {props.title ? <Text style={{ fontSize: 16, fontWeight: "700", color: resolveRole("onSurface", "onSurface") }}>{props.title}</Text> : null}
         {props.children}
         {props.actions}
       </View>
@@ -464,8 +504,8 @@ export function Dialog(props: { open?: boolean; title?: string; children?: JSX.E
 }
 export function TextField(props: { value?: string; placeholder?: string; accessibilityLabel?: string; onChange?: (e: { value: string }) => void; style?: any }) {
   return (
-    <View style={{ height: 38, paddingHorizontal: 12, borderRadius: 10, justifyContent: "center", backgroundColor: resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh), ...(props.style ?? {}) }}>
-      <Text style={{ fontSize: 12.5, color: props.value ? resolveRole("onSurface", DARK_COLORS.onSurface) : resolveRole("onSurfaceVariant", DARK_COLORS.onSurfaceVariant) }}>{props.value || props.placeholder || ""}</Text>
+    <View style={{ height: 38, paddingHorizontal: 12, borderRadius: 10, justifyContent: "center", backgroundColor: resolveRole("surfaceContainerHigh", "surfaceContainerHigh"), ...(props.style ?? {}) }}>
+      <Text style={{ fontSize: 12.5, color: props.value ? resolveRole("onSurface", "onSurface") : resolveRole("onSurfaceVariant", "onSurfaceVariant") }}>{props.value || props.placeholder || ""}</Text>
     </View>
   );
 }
@@ -475,29 +515,29 @@ export function SearchBar(props: { value?: string; placeholder?: string; style?:
 export function LinearProgressIndicator(props: { value?: number; style?: any }) {
   const pct = Math.max(0, Math.min(1, props.value ?? 0));
   return (
-    <View style={{ height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: resolveRole("surfaceContainerHighest", DARK_COLORS.surfaceContainerHighest), ...(props.style ?? {}) }}>
-      <View style={{ height: 4, width: `${Math.round(pct * 100)}%`, backgroundColor: resolveRole("primary", DARK_COLORS.primary) }} />
+    <View style={{ height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: resolveRole("surfaceContainerHighest", "surfaceContainerHighest"), ...(props.style ?? {}) }}>
+      <View style={{ height: 4, width: `${Math.round(pct * 100)}%`, backgroundColor: resolveRole("primary", "primary") }} />
     </View>
   );
 }
 export function ProgressIndicator(props: { size?: number }) {
   const s = props.size ?? 20;
-  return <View style={{ width: s, height: s, borderRadius: s / 2, borderWidth: 2, borderColor: resolveRole("primary", DARK_COLORS.primary) }} />;
+  return <View style={{ width: s, height: s, borderRadius: s / 2, borderWidth: 2, borderColor: resolveRole("primary", "primary") }} />;
 }
 export function ListTile(props: { title?: string; subtitle?: string; leading?: JSX.Element; trailing?: JSX.Element; onPress?: () => void; style?: any }) {
   return (
     <View role={props.onPress ? "button" : undefined} onPress={props.onPress} class="flex-row items-center" style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 10, ...(props.style ?? {}) }}>
       {props.leading}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        {props.title ? <Text style={{ fontSize: 13, fontWeight: "600", color: resolveRole("onSurface", DARK_COLORS.onSurface) }}>{props.title}</Text> : null}
-        {props.subtitle ? <Text style={{ fontSize: 11, color: resolveRole("onSurfaceVariant", DARK_COLORS.onSurfaceVariant) }}>{props.subtitle}</Text> : null}
+        {props.title ? <Text style={{ fontSize: 13, fontWeight: "600", color: resolveRole("onSurface", "onSurface") }}>{props.title}</Text> : null}
+        {props.subtitle ? <Text style={{ fontSize: 11, color: resolveRole("onSurfaceVariant", "onSurfaceVariant") }}>{props.subtitle}</Text> : null}
       </View>
       {props.trailing}
     </View>
   );
 }
 export function Radio(props: { selected?: boolean }) {
-  return <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: resolveRole(props.selected ? "primary" : "outlineVariant", DARK_COLORS.outlineVariant) }} />;
+  return <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: resolveRole(props.selected ? "primary" : "outlineVariant", "outlineVariant") }} />;
 }
 export function Popover(props: { open?: boolean; children?: JSX.Element }) { return props.open ? <View>{props.children}</View> : null; }
 export function Tabs(props: { children?: JSX.Element }) { return <View class="flex-row items-center" style={{ gap: 6 }}>{props.children}</View>; }
