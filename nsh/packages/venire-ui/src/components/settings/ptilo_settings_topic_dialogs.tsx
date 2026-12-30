@@ -38,10 +38,22 @@ export function Tree_showPtiloResetDataDialog(
         此操作将清除本地缓存与偏好设置，且不可撤销。
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="取消重置本地数据"
+          onPress={() => props.onCancel?.()}
+        >
           取消
         </Button>
-        <Button variant="filled" size="extraSmall" shape="round" onPress={() => props.onConfirm?.()}>
+        <Button
+          variant="filled"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="确认重置本地数据"
+          onPress={() => props.onConfirm?.()}
+        >
           确认重置
         </Button>
       </View>
@@ -71,7 +83,13 @@ export function Tree_showPtiloLicenseBottomSheet(
         Venire / Ptilo 使用开源组件构建，完整许可协议可在仓库 LICENSE 中查阅。
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="关闭开源许可"
+          onPress={() => props.onCancel?.()}
+        >
           关闭
         </Button>
       </View>
@@ -128,7 +146,12 @@ export function Tree__TopicShapeColorSection_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const shapes = ["pill", "squircle", "arch", "clover"];
-  const colors = ["#5B8DEF", "#6C9A76", "#D98A4E", "#B66DA8"];
+  const colors = [
+    { hex: theme().colors.primary, label: "主题主色" },
+    { hex: theme().colors.secondary, label: "辅助色" },
+    { hex: theme().colors.tertiary, label: "强调色" },
+    { hex: theme().colors.error, label: "警示色" },
+  ];
 
   return (
     <View testID="ptilo_topic_shape_color_section" style={{ rowGap: 8 }}>
@@ -148,14 +171,15 @@ export function Tree__TopicShapeColorSection_build(
         ))}
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        {colors.map((hex) => (
+        {colors.map((item) => (
           <View
+            accessibilityLabel={item.label}
             style={{
               width: 24,
               height: 24,
               borderRadius: 999,
-              backgroundColor: hex,
-              borderWidth: props.selectedColor === hex ? 2 : 0,
+              backgroundColor: item.hex,
+              borderWidth: props.selectedColor === item.hex ? 2 : 0,
               borderColor: theme().colors.onSurface,
             }}
           />
@@ -192,13 +216,20 @@ export function Tree_showPtiloCreateTopicBottomSheet(
       />
       <Tree__TopicShapeColorSection_build />
       <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="取消新建专题"
+          onPress={() => props.onCancel?.()}
+        >
           取消
         </Button>
         <Button
           variant="filled"
           size="extraSmall"
           shape="round"
+          accessibilityLabel="确认创建专题"
           onPress={() => props.onCreate?.(name())}
         >
           创建
@@ -228,10 +259,22 @@ export function Tree_showPtiloTopicShapeColorBottomSheet(
       </Text>
       <Tree__TopicShapeColorSection_build />
       <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="取消编辑专题外观"
+          onPress={() => props.onCancel?.()}
+        >
           取消
         </Button>
-        <Button variant="filled" size="extraSmall" shape="round" onPress={() => props.onConfirm?.()}>
+        <Button
+          variant="filled"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="保存专题外观"
+          onPress={() => props.onConfirm?.()}
+        >
           保存
         </Button>
       </View>
@@ -261,10 +304,22 @@ export function Tree_showPtiloDeleteTopicDialog(
         删除后仅移除该专题分组，不会删除本地图片文件。
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="取消删除专题"
+          onPress={() => props.onCancel?.()}
+        >
           取消
         </Button>
-        <Button variant="filled" size="extraSmall" shape="round" onPress={() => props.onConfirm?.()}>
+        <Button
+          variant="filled"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="确认删除专题"
+          onPress={() => props.onConfirm?.()}
+        >
           删除
         </Button>
       </View>

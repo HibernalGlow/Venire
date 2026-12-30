@@ -99,10 +99,12 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
               paddingHorizontal: 7,
               paddingVertical: 3,
               borderRadius: 999,
-              backgroundColor: "rgba(0,0,0,0.56)",
+              backgroundColor: theme().colors.surface,
             }}
           >
-            <Text style={{ fontSize: 10, fontWeight: "800", color: "#FFFFFF" }}>2P</Text>
+            <Text style={{ fontSize: 10, fontWeight: "800", color: theme().colors.onSurface }}>
+              2P
+            </Text>
           </View>
           <View
             style={{
@@ -112,19 +114,21 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
               paddingHorizontal: 7,
               paddingVertical: 3,
               borderRadius: 999,
-              backgroundColor: excludeAi ? theme().colors.errorContainer : "rgba(0,0,0,0.56)",
+              backgroundColor: excludeAi
+                ? theme().colors.errorContainer
+                : theme().colors.surface,
             }}
           >
             <SettingsGlyph
               name={excludeAi ? "visibility_off" : "auto_awesome"}
               size={11}
-              color={excludeAi ? theme().colors.onErrorContainer : "#FFFFFF"}
+              color={excludeAi ? theme().colors.onErrorContainer : theme().colors.onSurface}
             />
             <Text
               style={{
                 fontSize: 10,
                 fontWeight: "800",
-                color: excludeAi ? theme().colors.onErrorContainer : "#FFFFFF",
+                color: excludeAi ? theme().colors.onErrorContainer : theme().colors.onSurface,
               }}
             >
               {excludeAi ? "AI 已过滤" : "AI"}

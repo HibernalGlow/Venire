@@ -20,11 +20,12 @@ export type PtiloLanguageCode = "zh" | "en" | "ja";
 export function Tree__PtiloAppearanceLiveStageState__buildTrafficLights(
   props: { readonly scope?: Scope } = {},
 ): JSX.Element {
+  const theme = useVenireExpressiveTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-      <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: "#FF5F57" }} />
-      <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: "#FEBC2E" }} />
-      <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: "#28C840" }} />
+      <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: theme().colors.error }} />
+      <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: theme().colors.tertiary }} />
+      <View style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: theme().colors.primary }} />
     </View>
   );
 }

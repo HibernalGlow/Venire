@@ -391,6 +391,14 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
       ? withAlpha(sc.primary, 0.58)
       : withAlpha(sc.onSurfaceVariant, 0.28);
   }
+  function overlayScrim(): string {
+    const sc = props.scheme();
+    return sc.isDark ? sc.surface : sc.inverseSurface;
+  }
+  function overlayInk(): string {
+    const sc = props.scheme();
+    return sc.isDark ? sc.onSurface : sc.onInverseSurface;
+  }
 
   return (
     <View
@@ -444,7 +452,7 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
               height: 12,
               paddingHorizontal: 3,
               paddingVertical: 2,
-              backgroundColor: withAlpha("#000000", 0.48),
+              backgroundColor: withAlpha(overlayScrim(), 0.48),
               justifyContent: "flex-end",
               alignItems: "flex-start",
             }}
@@ -454,7 +462,7 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
                 height: 2,
                 width: 13,
                 borderRadius: 1,
-                backgroundColor: withAlpha("#FFFFFF", 0.90),
+                backgroundColor: withAlpha(overlayInk(), 0.90),
               }}
             />
             <View style={{ height: 1.5 }} />
@@ -463,7 +471,7 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
                 height: 1.5,
                 width: 8,
                 borderRadius: 1,
-                backgroundColor: withAlpha("#FFFFFF", 0.60),
+                backgroundColor: withAlpha(overlayInk(), 0.60),
               }}
             />
           </View>
@@ -479,7 +487,7 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
               width: 3.5,
               height: 3.5,
               borderRadius: 999,
-              backgroundColor: withAlpha("#FFFFFF", 0.72),
+              backgroundColor: withAlpha(overlayInk(), 0.72),
             }}
           />
         </View>
@@ -623,10 +631,10 @@ export function PtiloExpressiveScrubPill(props: PtiloExpressiveScrubPillProps) {
           step={stepSize()}
           disabled={isDisabled()}
           accessibilityLabel={props.label()}
-          trackStyle={{ height: pillHeight, justifyContent: "center", backgroundColor: "#00000000" }}
-          indicatorStyle={{ height: pillHeight, backgroundColor: "#00000000" }}
-          rangeStyle={{ height: pillHeight, backgroundColor: "#00000000" }}
-          thumbStyle={{ width: 14, height: pillHeight, backgroundColor: "#00000000" }}
+          trackStyle={{ height: pillHeight, justifyContent: "center", backgroundColor: withAlpha(props.scheme().surface, 0) }}
+          indicatorStyle={{ height: pillHeight, backgroundColor: withAlpha(props.scheme().surface, 0) }}
+          rangeStyle={{ height: pillHeight, backgroundColor: withAlpha(props.scheme().surface, 0) }}
+          thumbStyle={{ width: 14, height: pillHeight, backgroundColor: withAlpha(props.scheme().surface, 0) }}
           onChange={(event) => {
             if (isDisabled()) return;
             const raw = typeof event.value === "number" ? event.value : event.value[0];
