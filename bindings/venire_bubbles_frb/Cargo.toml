@@ -1,0 +1,17 @@
+[package]
+name = "venire_bubbles_frb"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Thin Flutter FRB 2.13.0 binding over pure core/venire_bubbles_core (legacy Flutter compatibility)."
+
+[lib]
+name = "venire_bubbles_core"
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+bubbles_core = { package = "venire_bubbles_core", path = "../../core/venire_bubbles_core" }
+flutter_rust_bridge = "=2.13.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

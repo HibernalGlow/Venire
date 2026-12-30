@@ -7,16 +7,8 @@ description = "Domain-agnostic Rust workspace bubble state machine, retention po
 
 [lib]
 name = "venire_bubbles_core"
-crate-type = ["rlib", "cdylib", "staticlib"]
-
-[features]
-default = []
-frb = ["dep:flutter_rust_bridge"]
+crate-type = ["rlib"]
 
 [dependencies]
-flutter_rust_bridge = { version = "=2.13.0", optional = true }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

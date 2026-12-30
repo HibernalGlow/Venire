@@ -1,10 +1,6 @@
 pub mod engine;
 mod engine_persistence;
 pub mod ffi;
-#[cfg(feature = "frb")]
-pub mod frb_api;
-#[cfg(feature = "frb")]
-mod frb_generated;
 pub mod model;
 pub mod placement;
 pub mod retention;

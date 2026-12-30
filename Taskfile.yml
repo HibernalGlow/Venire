@@ -635,26 +635,30 @@ tasks:
       - cargo build -p ptilo-uniffi --release
 
   rust:bubbles:
-    desc: 编译领域无关共享气泡核心动态库 libvenire_bubbles_core（供 Ptilo / Rossi / 外部项目共用）
-    dir: core/venire_bubbles_core
+    desc: 编译领域无关共享气泡核心 FRB 兼容动态库 libvenire_bubbles_core（供旧版 Flutter 消费，复用纯 core/venire_bubbles_core）
+    dir: bindings/venire_bubbles_frb
     cmds:
       - cargo build --release
 
   test:bubbles-rust:
-    desc: 运行 core/venire_bubbles_core 全部 Rust 单元测试
+    desc: 运行 core/venire_bubbles_core 与独立 FRB/NSH 绑定层全部 Rust 单元测试
     cmds:
       - cargo test --offline --manifest-path core/venire_bubbles_core/Cargo.toml
+      - cargo test --offline --manifest-path bindings/venire_bubbles_frb/Cargo.toml
+      - cargo test --offline --manifest-path nsh/workbench/ext/venire-bubbles-nshm/Cargo.toml
 
   rust:novel:
-    desc: 编译领域无关小说阅读器核心 libvenire_novel_core（ADR-0025）
-    dir: core/venire_novel_core
+    desc: 编译领域无关小说阅读器 FRB 兼容动态库 libvenire_novel_core（ADR-0025，复用纯 core/venire_novel_core）
+    dir: bindings/venire_novel_frb
     cmds:
       - cargo build --release
 
   test:novel-rust:
-    desc: 运行 core/venire_novel_core 全部 Rust 单元测试
+    desc: 运行 core/venire_novel_core 与独立 FRB/NSH 绑定层全部 Rust 单元测试
     cmds:
       - cargo test --offline --manifest-path core/venire_novel_core/Cargo.toml
+      - cargo test --offline --manifest-path bindings/venire_novel_frb/Cargo.toml
+      - cargo test --offline --manifest-path nsh/workbench/ext/venire-novel-nshm/Cargo.toml
 
   test:ptilo-rust:
     desc: 运行 vendor/ptilo/rust 统一工作区全部单元测试（含 ptilo-engine 与 ptilo-uniffi）

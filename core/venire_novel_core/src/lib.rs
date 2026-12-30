@@ -3,10 +3,6 @@
 
 pub mod anchor;
 pub mod document;
-#[cfg(feature = "frb")]
-pub mod frb_api;
-#[cfg(feature = "frb")]
-mod frb_generated;
 pub mod layout;
 pub mod marks;
 pub mod model;

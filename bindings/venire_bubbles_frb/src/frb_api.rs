@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use crate::engine::BubbleEngine;
-use crate::ffi::{
+use bubbles_core::engine::BubbleEngine;
+use bubbles_core::ffi::{
     create_engine_from_json, dispatch_engine_json, estimate_bytes_json, resolve_placement_json,
     snapshot_engine_json,
 };

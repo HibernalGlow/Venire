@@ -6,11 +6,11 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use crate::anchor::Anchor;
-use crate::document::Document;
-use crate::layout::{self, HostResults, LayoutCache, MeasureRequest, MeasureResult, Viewport};
-use crate::model::BlockKind;
-use crate::prefs::Preferences;
+use novel_core::anchor::Anchor;
+use novel_core::document::Document;
+use novel_core::layout::{self, HostResults, LayoutCache, MeasureRequest, MeasureResult, Viewport};
+use novel_core::model::BlockKind;
+use novel_core::prefs::Preferences;
 
 struct Entry {
     doc: Document,
@@ -39,7 +39,7 @@ pub fn init_venire_novel_frb() {
 
 /// 解析源文本并返回文档 handle（异步）。
 pub fn parse_document(source: String, local_txt: bool) -> u64 {
-    let doc = crate::parse::parse_str(&source, local_txt);
+    let doc = novel_core::parse::parse_str(&source, local_txt);
     let handle = NEXT.fetch_add(1, Ordering::Relaxed);
     if let Ok(mut map) = DOCS.lock() {
         map.insert(
@@ -134,7 +134,7 @@ pub fn paginate(
 
 pub fn search(handle: u64, query: String, regex: bool, case_sensitive: bool) -> String {
     with_entry(handle, |e| {
-        let r = crate::search::find(&e.doc, &query, regex, case_sensitive, None);
+        let r = novel_core::search::find(&e.doc, &query, regex, case_sensitive, None);
         serde_json::to_string(&r).unwrap_or_else(|_| "{}".into())
     })
 }
