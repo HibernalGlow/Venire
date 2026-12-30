@@ -73,8 +73,8 @@ export interface AppWorkspacePagesProps {
   mobileCardHeight: () => number;
   onToggleDarkMode: () => void;
   onSelectNav: (id: string) => void;
-  onOpenDetail: (id: string) => void;
-  onToggleBookmark: (id: string) => void;
+  onOpenDetail: (id: string, item?: LivePtiloArtwork) => void;
+  onToggleBookmark: (id: string, item?: LivePtiloArtwork) => void;
   onToggleKeep: (art: LivePtiloArtwork) => void;
   onLoadFeed: (
     tab: FeedTabKey,
@@ -88,6 +88,11 @@ export interface AppWorkspacePagesProps {
 }
 
 export function AppWorkspacePages(props: AppWorkspacePagesProps) {
+  let searchTerm = "";
+  const searchFor = (tag: string) => {
+    searchTerm = tag;
+    props.onSelectNav("search");
+  };
   const reader = signal<ReaderLaunch | null>(null);
   let pending = 0;
   cleanup(() => { pending++; });
@@ -240,6 +245,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         />
       ) : props.selectedNav() === "search" ? (
         <PtiloSearchBoardView
+          initialQuery={searchTerm} onInitialQueryUsed={() => { searchTerm = ""; }}
           compact={compact}
           isDark={props.isDark}
           onToggleTheme={props.onToggleDarkMode}
@@ -258,15 +264,15 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           sharedStore={props.sharedStore}
           isDark={props.isDark}
           viewportWidth={pageViewportWidth}
-          hotWorks={() => props.artworks()}
-          monthlyWorks={() =>
-            [...props.artworks()].sort((a, b) => b.bookmarkCount - a.bookmarkCount)
-          }
+          liveAccount={() => props.backendReady() ? props.activeAccountId() : null}
+          isLoading={props.feedLoading}
+          errorMessage={props.feedError}
           latestWorks={() => props.artworks()}
           trendingTags={props.trendingTags}
           bookmarkedIds={props.bookmarkedIds}
-          onOpenDetail={(art) => props.onOpenDetail(art.id)}
-          onOpenTagSearch={() => props.onSelectNav("search")}
+          onOpenDetail={(art) => props.onOpenDetail(art.id, art)}
+          onOpenArtist={(_, name) => searchFor(name)}
+          onOpenTagSearch={searchFor}
           onOpenSearch={() => props.onSelectNav("search")}
           onOpenSettings={() => props.onSelectNav("settings")}
           onRefresh={() => props.onLoadFeed("discover", { refresh: true })}
@@ -419,7 +425,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onToggleBookmark={props.onToggleBookmark}
           onOpenDetail={(art) => props.onOpenDetail(art.id)}
           onOpenArtist={() => props.onSelectNav("search")}
-          onOpenTagSearch={() => props.onSelectNav("search")}
+          onOpenTagSearch={searchFor}
           onOpenRanking={() => props.onSelectNav("ranking")}
           onOpenQuickReview={() => props.onSelectNav("quickReview")}
           onOpenSearch={() => props.onSelectNav("search")}

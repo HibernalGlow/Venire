@@ -88,6 +88,7 @@ export type PtiloDiscoverGlyphName =
   | "back";
 
 export interface PtiloDiscoverSpotlightArticle {
+  readonly articleUrl?: string;
   readonly id: string;
   readonly title: string;
   readonly categoryLabel: string;
@@ -114,6 +115,7 @@ export interface PtiloShaftArtistRankPreview {
 }
 
 export interface PtiloDiscoverPageProps {
+  readonly liveAccount?: () => number | null;
   /** Shared ~/.freya/ configuration store (optional for isolated harnesses). */
   readonly sharedStore?: FreyaSharedStore;
   /** Controlled theme override; defaults to sharedStore.isDark() or true (dark). */
@@ -153,7 +155,7 @@ export interface PtiloDiscoverPageProps {
   /** Optional external error message to display an inline retry banner. */
   readonly errorMessage?: string | null | (() => string | null);
   readonly onRefresh?: () => void | Promise<void>;
-  readonly onToggleBookmark?: (artworkId: string) => void;
+  readonly onToggleBookmark?: (artworkId: string, artwork?: LivePtiloArtwork) => void;
 }
 
 /** Minimum interval (ms) between consecutive Discover refresh triggers. */

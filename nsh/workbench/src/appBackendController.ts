@@ -355,7 +355,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       });
   };
 
-  const openDetail = (id: string) => {
+  const openDetail = (id: string, item?: LivePtiloArtwork) => {
+    if (item && item.id === id) externalDetailArtwork.set(item);
     if (typeof id !== "string" || id.trim().length === 0) return;
     activeDetailId.set(id);
     detailPage.set(0);
@@ -383,11 +384,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     detailError.set(null);
   };
 
-  const handleToggleBookmark = (id: string) => {
+  const handleToggleBookmark = (id: string, item?: LivePtiloArtwork) => {
     if (typeof id !== "string" || id.trim().length === 0) return;
     const next = !bookmarkedIds().includes(id);
     toggleIn(bookmarkedIds, id);
-    const art = findArtworkById(id);
+    const art = item?.id === id ? item : findArtworkById(id);
     if (backendReady() && art && art.illustId > 0) {
       void setBookmark(art.illustId, next).catch(() => toggleIn(bookmarkedIds, id));
     }

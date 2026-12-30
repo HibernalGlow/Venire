@@ -1,5 +1,6 @@
-import { PageTopBoard } from "../src/FreyaWidgetBoard";
-import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
+import { openUrl } from "nsh";
+import { bindDiscoverWidgets } from "../src/discoverWidgetSources";
+import { PageTopBoard, FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
 import { DEFAULT_DISCOVER_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 /** Standalone Ptilo 「发现 (Discover)」 page (NSH 0.11 + `nsh-m3@0.3.3` + Batch 2 Expressive). */
 
@@ -148,16 +149,17 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
   const isEditing = signal<boolean>(props.initialEditing ?? false);
   const moreMenuOpen = signal<boolean>(false);
   const shaftChannel = signal<PtiloShaftRankChannelId | null>(props.initialShaftChannel ?? null);
+  const live = props.liveAccount ? bindDiscoverWidgets(props.liveAccount, rankingPeriod, shaftChannel) : null;
   const refreshing = signal<boolean>(false);
   const localError = signal<string | null>(null);
   const lastRefreshAtMs = signal<number>(0);
   const lastRetryAtMs = signal<number>(0);
 
   const resolvedLoading = () =>
-    refreshing() ||
+    refreshing() || (live?.loading() && allFeedsEmpty()) ||
     (typeof props.isLoading === "function" ? props.isLoading() : Boolean(props.isLoading));
   const resolvedError = () =>
-    localError() ??
+    localError() ?? live?.error() ??
     (typeof props.errorMessage === "function"
       ? props.errorMessage()
       : (props.errorMessage ?? null));
@@ -176,6 +178,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
     refreshing.set(true);
     localError.set(null);
     try {
+      live?.refresh();
       await props.onRefresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -190,14 +193,25 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
   const width = () => (props.viewportWidth ? props.viewportWidth() : measuredWidth());
   const isCompact = () => width() < 760;
 
-  const rawHotWorks = () => props.hotWorks?.() ?? [];
-  const rawMonthlyWorks = () => props.monthlyWorks?.() ?? [];
+  const rawHotWorks = () => live?.day() ?? props.hotWorks?.() ?? [];
+  const rawMonthlyWorks = () => live?.month() ?? props.monthlyWorks?.() ?? [];
   const rawLatestWorks = () => props.latestWorks?.() ?? [];
   const tags = () => props.trendingTags?.() ?? [];
-  const articles = () => props.spotlightArticles?.() ?? [];
-  const shaftArtists = () => props.shaftArtists?.() ?? [];
+  const articles = () => live?.spotlight() ?? props.spotlightArticles?.() ?? [];
+  const shaftArtists = () => live?.artists() ?? props.shaftArtists?.() ?? [];
   const bookmarkedIds = () => props.bookmarkedIds?.() ?? [];
 
+  const toggleBookmark = (id: string) => {
+    const art = rawHotWorks().find(a => a.id === id) ?? rawLatestWorks().find(a => a.id === id);
+    props.onToggleBookmark?.(id, art);
+  };
+  const openArticle = async (a: PtiloDiscoverSpotlightArticle) => {
+    if (a.articleUrl && /^https:\/\/(?:www\.)?pixivision\.net\//i.test(a.articleUrl)) {
+      try { if ((await openUrl(a.articleUrl)).opened) return; }
+      catch (e) { localError.set(String(e)); return; }
+    }
+    props.onOpenTagSearch?.(a.title);
+  };
   const hotWorks = () => rawHotWorks().filter((art) => matchesMediaLens(art, mediaLens()));
   const monthlyWorks = () => rawMonthlyWorks().filter((art) => matchesMediaLens(art, mediaLens()));
   const latestWorks = () => rawLatestWorks().filter((art) => matchesMediaLens(art, mediaLens()));
@@ -224,7 +238,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
     const lens = mediaLens();
     let list: readonly LivePtiloArtwork[];
     if (ch === "ranking") {
-      list = resolveRankingItems(rankingPeriod(), rawHotWorks(), rawMonthlyWorks(), rawLatestWorks());
+      list = live?.ranking() ?? resolveRankingItems(rankingPeriod(), rawHotWorks(), rawMonthlyWorks(), rawLatestWorks());
     } else if (ch === "latest") {
       list = rawLatestWorks();
     } else if (ch === "following") {
@@ -432,7 +446,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     bookmarkedIds={bookmarkedIds}
                     onOpenDetail={props.onOpenDetail}
                     onOpenReader={props.onOpenReader}
-                    onToggleBookmark={props.onToggleBookmark}
+                    onToggleBookmark={props.onToggleBookmark ? toggleBookmark : undefined}
                     onOpenRanking={() => {
                       rankingPeriod.set("day");
                       subChannel.set("ranking");
@@ -454,7 +468,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     bookmarkedIds={bookmarkedIds}
                     onOpenDetail={props.onOpenDetail}
                     onOpenReader={props.onOpenReader}
-                    onToggleBookmark={props.onToggleBookmark}
+                    onToggleBookmark={props.onToggleBookmark ? toggleBookmark : undefined}
                     onOpenLatest={() => subChannel.set("latest")}
                   />;
                     case "monthly": return <DiscoverMonthlyCuratedBento
@@ -474,7 +488,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     isDark={isDark}
                     height={Math.max(80, scope.heightDp - 12)}
                     isEditing={false}
-                    onOpenArticle={(a) => props.onOpenTagSearch?.(a.title)}
+                    onOpenArticle={a => void openArticle(a)}
                   />;
                     case "shaft_ranks": return <DiscoverShaftRanksBento
                     isDark={isDark}

@@ -47,6 +47,8 @@ import {
 } from "./src/PtiloSearchBoardSections";
 
 export interface PtiloSearchBoardViewProps {
+  initialQuery?: string;
+  onInitialQueryUsed?: () => void;
   compact: boolean;
   isDark: () => boolean;
   onToggleTheme: () => void;
@@ -368,6 +370,11 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       })
       .finally(finish);
   };
+
+  if (props.initialQuery?.trim()) {
+    runSearch(props.initialQuery, false);
+    props.onInitialQueryUsed?.();
+  }
 
   const recheckBackendAndRefresh = () => {
     const avail = isBackendAvailable();

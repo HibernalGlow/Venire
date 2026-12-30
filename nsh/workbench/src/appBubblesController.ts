@@ -3,6 +3,11 @@
  *
  * Schema matches `PersistedBubbleState` in `core/venire_bubbles_core/src/model.rs`:
  * `{ workspaces, selectedWorkspaceId, focusStack, windowMode, barState }`
+ *
+ * Reuses 1:1 Flutter parity policies from `flutter_parity/venire_workspace_bubbles/models_and_policy.ts`:
+ * - `WorkspaceWindowMode`
+ * - `MobileBubblePlacementDecision` / `resolveMobileBubblePlacement`
+ * - `WorkspaceRetentionConfig` / `computeDormantWorkspaceIds`
  */
 
 import { signal } from "nsh";
@@ -12,9 +17,36 @@ import type {
   WorkspaceBubbleItem,
   WorkspaceBubbleKind,
 } from "../../packages/venire-ui/src/components/bubbles";
+import {
+  BubbleBarVisualState as ParityBubbleBarVisualState,
+  MobileBubblePlacement,
+  SpecialPanelKind as ParitySpecialPanelKind,
+  WorkspaceBubbleItem as ParityWorkspaceBubbleItem,
+  WorkspaceBubbleKind as ParityWorkspaceBubbleKind,
+  WorkspaceRetentionConfig,
+  WorkspaceWindowMode,
+  bubbleEnumByName,
+  computeDormantWorkspaceIds,
+  mobileBubblePlacementFromSetting,
+  resolveMobileBubblePlacement,
+  type MobileBubblePlacementDecision,
+  type WorkspaceMemorySnapshot,
+  type WorkspaceResourceUsage,
+} from "./flutter_parity/venire_workspace_bubbles/models_and_policy";
 import { dispatchRpc, getBackendStatus, type RpcDispatcher } from "./ptiloBackend";
 
-export type PersistedWindowMode = "collapsed" | "floating" | "fullscreen";
+export {
+  MobileBubblePlacement,
+  WorkspaceRetentionConfig,
+  WorkspaceWindowMode,
+  type MobileBubblePlacementDecision,
+};
+
+export type PersistedWindowMode = `${WorkspaceWindowMode}`;
+
+const WORKSPACE_WINDOW_MODE_VALUES = Object.values(WorkspaceWindowMode);
+const PARITY_KIND_VALUES = Object.values(ParityWorkspaceBubbleKind);
+const PARITY_SPECIAL_PANEL_VALUES = Object.values(ParitySpecialPanelKind);
 
 export interface PersistedBubbleState {
   readonly workspaces: readonly Record<string, unknown>[];
@@ -111,26 +143,131 @@ function extractBubbleState(raw: unknown): Record<string, unknown> | null {
   return rec;
 }
 
+function toParityWindowMode(raw: unknown): WorkspaceWindowMode {
+  return bubbleEnumByName(WORKSPACE_WINDOW_MODE_VALUES, raw) ?? WorkspaceWindowMode.collapsed;
+}
+
+function toParityBubbleItem(
+  item: WorkspaceBubbleItem,
+  rawMeta: Record<string, unknown> | undefined,
+  lastUsedAt: number,
+): ParityWorkspaceBubbleItem {
+  const kind = bubbleEnumByName(PARITY_KIND_VALUES, item.kind) ?? ParityWorkspaceBubbleKind.custom;
+  const specialPanelKind = bubbleEnumByName(PARITY_SPECIAL_PANEL_VALUES, item.specialPanelKind);
+  const rawStack = Array.isArray(rawMeta?.localDetailStack)
+    ? (rawMeta.localDetailStack as unknown[]).filter((v): v is string => typeof v === "string")
+    : [];
+  return new ParityWorkspaceBubbleItem({
+    workspaceId: item.workspaceId,
+    displayTitle: item.displayTitle,
+    kind,
+    customKind: item.customKind ?? null,
+    artistId: item.artistId ?? "",
+    avatarUrl: typeof rawMeta?.avatarUrl === "string" ? rawMeta.avatarUrl : null,
+    itemCount: item.itemCount ?? 0,
+    progress: item.progress ?? 0,
+    chapterCount: item.chapterCount ?? 0,
+    specialPanelKind,
+    lastUsedAt,
+    dormant: item.dormant === true,
+    backgroundLoading: item.backgroundLoading === true,
+    preferredWindowMode: toParityWindowMode(
+      rawMeta?.preferredWindowMode ?? WorkspaceWindowMode.fullscreen,
+    ),
+    localDetailStack: rawStack,
+  });
+}
+
 export interface AppBubblesControllerDeps {
   readonly accountId: () => number;
   readonly rpc?: RpcDispatcher;
+  readonly retentionConfig?: WorkspaceRetentionConfig;
+  readonly memorySnapshotProvider?: () => WorkspaceMemorySnapshot | null;
+  readonly isPhone?: () => boolean;
+  readonly mobilePlacementSetting?: () => string | null | undefined;
+  readonly topBarCollapsed?: () => boolean;
+  readonly workspaceBubblesInBottomDock?: () => boolean;
 }
 
 export function createAppBubblesController(deps: AppBubblesControllerDeps) {
   const rpc: RpcDispatcher = deps.rpc ?? dispatchRpc;
+  const retentionConfig = deps.retentionConfig ?? new WorkspaceRetentionConfig();
   const items = signal<readonly WorkspaceBubbleItem[]>([]);
   const activeBubbleId = signal<string | null>(null);
   const barState = signal<BubbleBarVisualState>("collapsed");
   const focusStack = signal<readonly string[]>([]);
-  const windowMode = signal<PersistedWindowMode>("collapsed");
+  const windowMode = signal<PersistedWindowMode>(WorkspaceWindowMode.collapsed);
   const loaded = signal(false);
   const lastError = signal<string | null>(null);
 
   // Keep raw persisted entries so we don't drop backend fields like `avatarUrl`, `localDetailStack`, `metadata`.
   const rawById = new Map<string, Record<string, unknown>>();
+  const lastUsedAtById = new Map<string, number>();
+  const usageById = new Map<string, WorkspaceResourceUsage>();
+  let tick = 1;
   let loadSeq = 0;
 
   const isAvailable = () => deps.rpc !== undefined || getBackendStatus().available;
+
+  const recomputeDormancy = (
+    protectedWorkspaceId: string | null = activeBubbleId(),
+    snapshotOverride?: WorkspaceMemorySnapshot | null,
+  ): number => {
+    const current = items();
+    if (current.length === 0) return 0;
+    const parityItems = current.map((item) =>
+      toParityBubbleItem(
+        item,
+        rawById.get(item.workspaceId),
+        lastUsedAtById.get(item.workspaceId) ?? 0,
+      ),
+    );
+    const dormantIds = computeDormantWorkspaceIds({
+      workspaces: parityItems,
+      protectedWorkspaceId,
+      usageById,
+      memorySnapshot: snapshotOverride ?? deps.memorySnapshotProvider?.() ?? null,
+      config: retentionConfig,
+    });
+    let recycled = 0;
+    let changed = false;
+    const next = current.map((item) => {
+      const shouldDormant = dormantIds.has(item.workspaceId);
+      if (item.dormant !== shouldDormant) {
+        changed = true;
+        if (shouldDormant) {
+          usageById.delete(item.workspaceId);
+          recycled++;
+        }
+        return {
+          ...item,
+          dormant: shouldDormant,
+          backgroundLoading: shouldDormant ? false : item.backgroundLoading,
+        };
+      }
+      return item;
+    });
+    if (changed) items.set(next);
+    return recycled;
+  };
+
+  const resolvePlacement = (): MobileBubblePlacementDecision => {
+    const parityBarState =
+      barState() === "expanded"
+        ? ParityBubbleBarVisualState.expanded
+        : ParityBubbleBarVisualState.collapsed;
+    const parityWindowMode = toParityWindowMode(windowMode());
+    return resolveMobileBubblePlacement({
+      isPhone: deps.isPhone?.() ?? false,
+      hasWorkspaces: items().length > 0,
+      placement: mobileBubblePlacementFromSetting(deps.mobilePlacementSetting?.()),
+      barState: parityBarState,
+      topBarCollapsed: deps.topBarCollapsed?.() ?? false,
+      workspaceBubblesInBottomDock: deps.workspaceBubblesInBottomDock?.() ?? false,
+      isWorkspaceFocused:
+        parityWindowMode !== WorkspaceWindowMode.collapsed && activeBubbleId() !== null,
+    });
+  };
 
   const persist = () => {
     if (!isAvailable()) return;
@@ -162,12 +299,14 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
       if (seq !== loadSeq) return;
       const state = extractBubbleState(raw);
       rawById.clear();
+      lastUsedAtById.clear();
+      usageById.clear();
 
       if (!state) {
         items.set([]);
         activeBubbleId.set(null);
         focusStack.set([]);
-        windowMode.set("collapsed");
+        windowMode.set(WorkspaceWindowMode.collapsed);
         barState.set("collapsed");
         return;
       }
@@ -175,15 +314,21 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
       const rawList = Array.isArray(state.workspaces) ? state.workspaces : [];
       const nextItems: WorkspaceBubbleItem[] = [];
       const seen = new Set<string>();
+      let maxUsed = 0;
       for (const entry of rawList) {
         const parsed = normalizeWorkspaceItem(entry);
         if (!parsed || seen.has(parsed.workspaceId)) continue;
         seen.add(parsed.workspaceId);
         if (entry && typeof entry === "object") {
-          rawById.set(parsed.workspaceId, entry as Record<string, unknown>);
+          const rec = entry as Record<string, unknown>;
+          rawById.set(parsed.workspaceId, rec);
+          const usedAt = typeof rec.lastUsedAt === "number" ? Math.trunc(rec.lastUsedAt) : 0;
+          lastUsedAtById.set(parsed.workspaceId, usedAt);
+          if (usedAt > maxUsed) maxUsed = usedAt;
         }
         nextItems.push(parsed);
       }
+      tick = maxUsed + 1;
 
       const nextFocus = Array.isArray(state.focusStack)
         ? state.focusStack.filter((id): id is string => typeof id === "string" && seen.has(id))
@@ -195,15 +340,14 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
       const rawBar = state.barState;
       const nextBar: BubbleBarVisualState =
         rawBar === "expanded" ? "expanded" : "collapsed";
-      const rawMode = state.windowMode;
-      const nextMode: PersistedWindowMode =
-        rawMode === "floating" || rawMode === "fullscreen" ? rawMode : "collapsed";
+      const nextMode: PersistedWindowMode = toParityWindowMode(state.windowMode);
 
       items.set(nextItems);
       activeBubbleId.set(nextSelected);
       focusStack.set(nextFocus);
       barState.set(nextBar);
       windowMode.set(nextMode);
+      recomputeDormancy(nextSelected);
     } catch {
       if (seq !== loadSeq) return;
       // Keep current list on transient RPC errors (never inject fake bubbles).
@@ -215,14 +359,23 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
   const select = (workspaceId: string): WorkspaceBubbleItem | null => {
     const target = items().find((b) => b.workspaceId === workspaceId) ?? null;
     if (!target) return null;
+    lastUsedAtById.set(workspaceId, ++tick);
     activeBubbleId.set(workspaceId);
     focusStack.update((prev) => [...prev.filter((id) => id !== workspaceId), workspaceId]);
+    if (target.dormant) {
+      items.update((prev) =>
+        prev.map((b) => (b.workspaceId === workspaceId ? { ...b, dormant: false } : b)),
+      );
+    }
+    recomputeDormancy(workspaceId);
     persist();
-    return target;
+    return items().find((b) => b.workspaceId === workspaceId) ?? target;
   };
 
   const dismiss = (workspaceId: string): void => {
     rawById.delete(workspaceId);
+    lastUsedAtById.delete(workspaceId);
+    usageById.delete(workspaceId);
     const next = items().filter((b) => b.workspaceId !== workspaceId);
     items.set(next);
     const nextFocus = focusStack().filter((id) => id !== workspaceId);
@@ -230,23 +383,33 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     if (activeBubbleId() === workspaceId) {
       activeBubbleId.set(nextFocus.length > 0 ? nextFocus[nextFocus.length - 1] : null);
     }
+    recomputeDormancy(activeBubbleId());
     persist();
   };
 
   const openOrFocus = (item: WorkspaceBubbleItem): void => {
+    lastUsedAtById.set(item.workspaceId, ++tick);
     const existing = items().find((b) => b.workspaceId === item.workspaceId);
     if (existing) {
       items.update((prev) =>
-        prev.map((b) => (b.workspaceId === item.workspaceId ? { ...b, ...item } : b)),
+        prev.map((b) =>
+          b.workspaceId === item.workspaceId ? { ...b, ...item, dormant: false } : b,
+        ),
       );
     } else {
-      items.update((prev) => [item, ...prev]);
+      items.update((prev) => [{ ...item, dormant: false }, ...prev]);
     }
     activeBubbleId.set(item.workspaceId);
     focusStack.update((prev) => [
       ...prev.filter((id) => id !== item.workspaceId),
       item.workspaceId,
     ]);
+    recomputeDormancy(item.workspaceId);
+    persist();
+  };
+
+  const setWindowMode = (mode: PersistedWindowMode): void => {
+    windowMode.set(toParityWindowMode(mode));
     persist();
   };
 
@@ -257,10 +420,12 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
 
   const clear = (): void => {
     rawById.clear();
+    lastUsedAtById.clear();
+    usageById.clear();
     items.set([]);
     activeBubbleId.set(null);
     focusStack.set([]);
-    windowMode.set("collapsed");
+    windowMode.set(WorkspaceWindowMode.collapsed);
     barState.set("collapsed");
     if (isAvailable()) {
       void rpc("bubbles.clear", { accountId: deps.accountId() }).catch((err) => {
@@ -271,6 +436,9 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     }
   };
 
+  const trimUnderMemoryPressure = (snapshot?: WorkspaceMemorySnapshot | null): number =>
+    recomputeDormancy(activeBubbleId(), snapshot ?? null);
+
   return {
     items,
     activeBubbleId,
@@ -279,12 +447,16 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     windowMode,
     loaded,
     lastError,
+    retentionConfig,
     load,
     select,
     dismiss,
     openOrFocus,
+    setWindowMode,
     toggleBarExpanded,
     clear,
+    resolvePlacement,
+    trimUnderMemoryPressure,
   };
 }
 
