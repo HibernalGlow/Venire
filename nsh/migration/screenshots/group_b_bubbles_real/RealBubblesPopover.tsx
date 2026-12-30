@@ -182,7 +182,7 @@ export function RealBubblesPopover() {
               管理工作空间
             </Text>
             <View
-              id="close-manage"
+              testID="close-manage"
               role="button"
               accessibilityLabel="关闭管理面板"
               onPress={() => manageOpen.set(false)}
@@ -224,7 +224,7 @@ export function RealBubblesPopover() {
           ))}
 
           <View
-            id="create-workspace"
+            testID="create-workspace"
             role="button"
             accessibilityLabel="新建工作空间"
             onPress={createWorkspace}
