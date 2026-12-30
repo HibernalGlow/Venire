@@ -22,7 +22,7 @@ import {
 } from "nsh";
 import { SkwirNative } from "venire-skwir-native";
 import type { RossiImageDetailPayload } from "../packages/reader-kit/src/rossi";
-import { VENIRE_EXPRESSIVE_SURFACES } from "../packages/venire-ui/src/tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../packages/venire-ui/src/components/expressive";
 import {
   editLocalTag,
   fetchAvailableRoots,
@@ -132,26 +132,34 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   let dirSeq = 0;
   let booted = false;
 
+  const expressiveTheme = useVenireExpressiveTheme();
+  const c = () => expressiveTheme().colors;
   const dark = () => props.isDark();
-  const palette = () => (dark() ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light);
-  const bg = () => palette().canvas;
-  const cardBg = () => palette().surfaceLow;
-  const panelBg = () => palette().sidebarBg;
-  const borderColor = () => palette().outlineHairline;
-  const surfaceHigh = () => palette().surfaceHigh;
-  const textPrimary = () => palette().onSurface;
-  const textMuted = () => palette().onSurfaceVariant;
-  const accent = () => (dark() ? "#3AD17A" : "#0B8A42");
-  const accentSoft = () => (dark() ? "rgba(58,209,122,0.16)" : "rgba(11,138,66,0.12)");
+  const bg = () => (dark() && props.amoledBlack ? "#000000" : c().surface);
+  const cardBg = () => c().surfaceContainerLow;
+  const panelBg = () => c().surfaceContainerLowest;
+  const borderColor = () => c().outlineVariant;
+  const surfaceHigh = () => c().surfaceContainerHigh;
+  const textPrimary = () => c().onSurface;
+  const textMuted = () => c().onSurfaceVariant;
+  const accent = () => c().primary;
+  const accentSoft = () => c().secondaryContainer;
 
   const skwirTheme = (): Record<string, unknown> => {
-    const p = palette();
+    const colors = c();
     return buildSkwirThemePalette(dark(), {
-      accent: props.themeSeedColor ?? p.primary,
-      bg: dark() && props.amoledBlack ? "#000000" : p.canvas,
-      surface: p.surfaceLow,
-      sidebar: p.sidebarBg,
-      outlineVariant: props.themeSeedColor ?? p.primary,
+      accent: colors.primary,
+      accentInk: colors.onPrimary,
+      bg: dark() && props.amoledBlack ? "#000000" : colors.surface,
+      surface: colors.surfaceContainerLow,
+      sidebar: colors.surfaceContainerLowest,
+      text: colors.onSurface,
+      textMuted: colors.onSurfaceVariant,
+      border: colors.outlineVariant,
+      outlineVariant: colors.primary,
+      selection: colors.secondaryContainer,
+      selectionText: colors.onSecondaryContainer,
+      error: colors.error,
     });
   };
 

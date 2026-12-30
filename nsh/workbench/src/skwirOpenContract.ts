@@ -320,15 +320,20 @@ export interface SkwirThemePaletteOverrides {
   readonly bg?: string;
   readonly surface?: string;
   readonly sidebar?: string;
+  readonly text?: string;
+  readonly textMuted?: string;
+  readonly border?: string;
   readonly outlineVariant?: string;
   readonly selection?: string;
   readonly selectionText?: string;
+  readonly error?: string;
 }
 
 function normalizeHex6(raw?: string): string | undefined {
   if (!raw) return undefined;
   const cleaned = raw.trim().replace(/^#/, "");
   if (/^[0-9a-fA-F]{6}$/.test(cleaned)) return `#${cleaned.toUpperCase()}`;
+  if (/^[0-9a-fA-F]{8}$/.test(cleaned)) return `#${cleaned.slice(2).toUpperCase()}`;
   return undefined;
 }
 
@@ -365,43 +370,31 @@ export function buildSkwirThemePalette(
   const baseBg = normalizeHex6(overrides?.bg) ?? (dark ? "#0B0C0E" : "#F5F7FA");
   const baseSurface = normalizeHex6(overrides?.surface) ?? (dark ? "#15171B" : "#FFFFFF");
   const baseSidebar = normalizeHex6(overrides?.sidebar) ?? (dark ? "#101215" : "#EEF1F6");
+  const text = normalizeHex6(overrides?.text) ?? (dark ? "#F2F4F8" : "#16181D");
+  const textMuted = normalizeHex6(overrides?.textMuted) ?? (dark ? "#9097A3" : "#5D6472");
+  const border = normalizeHex6(overrides?.border) ?? (dark ? "#2A2E36" : "#D5DAE3");
   const accent = normalizeHex6(overrides?.accent) ?? (dark ? "#3AD17A" : "#0B8A42");
   const accentInk = normalizeHex6(overrides?.accentInk) ?? pickContrastInk(accent);
   const outlineVariant = normalizeHex6(overrides?.outlineVariant) ?? accent;
   const selection =
     normalizeHex6(overrides?.selection) ?? blendHex(baseSurface, accent, dark ? 0.3 : 0.2);
   const selectionText =
-    normalizeHex6(overrides?.selectionText) ?? (dark ? "#F2F4F8" : "#16181D");
+    normalizeHex6(overrides?.selectionText) ?? text;
+  const error = normalizeHex6(overrides?.error) ?? (dark ? "#FF5E7E" : "#D9304E");
 
-  return dark
-    ? {
-        dark: true,
-        bg: baseBg,
-        surface: baseSurface,
-        sidebar: baseSidebar,
-        text: "#F2F4F8",
-        textMuted: "#9097A3",
-        border: "#2A2E36",
-        outlineVariant,
-        accent,
-        accentInk,
-        selection,
-        selectionText,
-        error: "#FF5E7E",
-      }
-    : {
-        dark: false,
-        bg: baseBg,
-        surface: baseSurface,
-        sidebar: baseSidebar,
-        text: "#16181D",
-        textMuted: "#5D6472",
-        border: "#D5DAE3",
-        outlineVariant,
-        accent,
-        accentInk,
-        selection,
-        selectionText,
-        error: "#D9304E",
-      };
+  return {
+    dark,
+    bg: baseBg,
+    surface: baseSurface,
+    sidebar: baseSidebar,
+    text,
+    textMuted,
+    border,
+    outlineVariant,
+    accent,
+    accentInk,
+    selection,
+    selectionText,
+    error,
+  };
 }
