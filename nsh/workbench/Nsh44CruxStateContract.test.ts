@@ -23,22 +23,24 @@ import {
 
 const VENIRE_ROOT_ENVELOPE_KEYS = ["data", "revision"] as const;
 
-/** Mirrors `core/venire_state_core/src/app.rs::VenireViewModel` (including `reader_progress`). */
+/** Mirrors `core/venire_state_core/src/app.rs::VenireViewModel` (11 lightweight domain projections). */
 const VENIRE_VIEW_MODEL_KEYS_CURRENT = [
   "account_sync",
   "active_opaque_surface_handle",
   "artist_workspace",
   "downloads",
+  "image_detail",
   "last_host_error",
   "last_shell_ack",
   "library_guard",
   "novel_progress",
   "reader_progress",
+  "widget_boards",
 ] as const;
 
-/** Legacy 8-key projection asserted by `ext/venire-state-nshm/src/lib.rs` & `StateNshmPoc.test.tsx`. */
+/** Legacy 8-key projection before `reader_progress`, `image_detail`, and `widget_boards`. */
 const VENIRE_VIEW_MODEL_KEYS_PRE_READER_PROGRESS = VENIRE_VIEW_MODEL_KEYS_CURRENT.filter(
-  (k) => k !== "reader_progress",
+  (k) => k !== "reader_progress" && k !== "image_detail" && k !== "widget_boards",
 );
 
 const FORBIDDEN_VIEW_MODEL_TOKENS = [
@@ -132,6 +134,16 @@ function createEmptySnapshot(revision = 0) {
       reader_progress: {
         entries: [],
       },
+      image_detail: {
+        id: "",
+        count: 0,
+        page: 0,
+        tags: [],
+        preload: [],
+      },
+      widget_boards: {
+        boards: {},
+      },
       artist_workspace: {
         followed_artist_keys: [],
         active_artist: null,
@@ -160,8 +172,10 @@ test("NSH-44: Revisioned<VenireViewModel> snapshot schema locks keys and exclude
   const dataKeys = Object.keys(parsed.data).sort();
   expect(dataKeys).toEqual([...VENIRE_VIEW_MODEL_KEYS_CURRENT]);
   expect(VENIRE_VIEW_MODEL_KEYS_PRE_READER_PROGRESS.length).toBe(8);
-  expect(VENIRE_VIEW_MODEL_KEYS_CURRENT.length).toBe(9);
+  expect(VENIRE_VIEW_MODEL_KEYS_CURRENT.length).toBe(11);
   expect(dataKeys.includes("reader_progress")).toBe(true);
+  expect(dataKeys.includes("image_detail")).toBe(true);
+  expect(dataKeys.includes("widget_boards")).toBe(true);
 
   // Confirm lightweight projection never embeds waterfall lists or UI transients.
   for (const token of FORBIDDEN_VIEW_MODEL_TOKENS) {
