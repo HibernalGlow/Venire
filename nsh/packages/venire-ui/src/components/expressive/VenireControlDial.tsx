@@ -356,7 +356,8 @@ export function VenireControlDialThumb(props: VenireControlDialThumbProps) {
   const thumbBody = () => (
     <View
       testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel}
+      accessibilityLabel={`${props.accessibilityLabel}${props.expanded ? "（已展开）" : ""}`}
+      accessibilityState={{ expanded: props.expanded === true }}
       role="button"
       onPress={props.onPress}
       style={{
@@ -498,6 +499,7 @@ export function VenireControlDial<T extends string = string>(props: VenireContro
                 return (
                   <IconButton
                     accessibilityLabel={`${action.label}${selected ? "（已选中）" : ""}${action.disabled === true ? "（已禁用）" : ""}`}
+                    accessibilityState={{ selected, disabled: action.disabled === true }}
                     variant={selected ? "filled" : "text"}
                     shape={selected ? "square" : "round"}
                     size="small"
@@ -596,6 +598,7 @@ export function VenireControlDial<T extends string = string>(props: VenireContro
                 >
                   <IconButton
                     accessibilityLabel={`${action.label}${selected ? "（已选中）" : ""}${action.disabled === true ? "（已禁用）" : ""}`}
+                    accessibilityState={{ selected, disabled: action.disabled === true }}
                     variant={selected ? "filled" : "tonal"}
                     shape={selected ? "square" : "round"}
                     size="medium"
@@ -685,12 +688,14 @@ export function VenireControlDialPreview<T extends string = string>(
         overflow: "hidden",
       }}
     >
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <Text
           style={{
             fontSize: 12,
             fontWeight: "600",
             color: theme().colors.onSurface,
+            flexShrink: 1,
+            minWidth: 0,
           }}
         >
           {`实时预览 · ${meta.label}`}
@@ -699,6 +704,7 @@ export function VenireControlDialPreview<T extends string = string>(
           style={{
             fontSize: 11,
             color: theme().colors.onSurfaceVariant,
+            flexShrink: 0,
           }}
         >
           {`${petals.length} 扇叶 · R${radius}`}

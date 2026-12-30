@@ -321,7 +321,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
           ) : null}
 
           {currentStop() ? (
-            <View class="flex-row items-baseline" style={{ gap: 8 }}>
+            <View class="flex-row items-baseline flex-wrap" style={{ gap: 8, minWidth: 0 }}>
               <Text
                 style={{
                   fontSize: 32,
@@ -329,6 +329,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
                   fontWeight: "800",
                   letterSpacing: -0.5,
                   color: c().onSurface,
+                  flexShrink: 1,
                 }}
               >
                 {resolveMetaphorHeadline(currentStop()!)}
@@ -339,6 +340,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
                     fontSize: 16,
                     fontWeight: "500",
                     color: c().onSurfaceVariant,
+                    flexShrink: 1,
                   }}
                 >
                   {currentStop()!.subtitle}
@@ -375,6 +377,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
           <View class="flex-row items-center">
             {props.stops.map((stop, idx) => {
               const isSelected = idx === selectedIndex();
+              const isDisabled = !enabled() || !props.onChanged;
               const textAlign =
                 idx === 0
                   ? "left"
@@ -384,9 +387,10 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
               return (
                 <View
                   role="button"
-                  accessibilityLabel={stop.label}
+                  accessibilityLabel={`${resolveMetaphorSemanticLabel(stop)}${isSelected ? "（已选中）" : ""}`}
+                  accessibilityState={{ selected: isSelected, disabled: isDisabled }}
                   onPress={() => selectIndex(idx)}
-                  style={{ flex: 1, paddingVertical: 2 }}
+                  style={{ flex: 1, minWidth: 0, paddingVertical: 2, opacity: isDisabled ? 0.56 : 1 }}
                 >
                   <Text
                     style={{
@@ -394,6 +398,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
                       fontSize: 12,
                       fontWeight: isSelected ? "700" : "500",
                       color: isSelected ? c().primary : c().onSurfaceVariant,
+                      flexShrink: 1,
                     }}
                   >
                     {stop.label}

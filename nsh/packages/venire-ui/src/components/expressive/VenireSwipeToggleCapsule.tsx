@@ -147,23 +147,35 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
   const paddingH = () => clampFinite(props.paddingHorizontal, 14.0, 0.0, 64.0);
 
   const palette = () => {
-    const c = theme().colors;
+    const { colors: c, isDark, isEnergy } = theme();
     if (!enabled()) {
       const fg = withHexAlpha(c.onSurface, 0.38);
       return {
-        track: withHexAlpha(c.onSurface, 0.08),
-        fill: withHexAlpha(c.onSurface, 0.12),
+        track: withHexAlpha(c.onSurface, isDark ? 0.10 : 0.08),
+        fill: withHexAlpha(c.onSurface, isDark ? 0.16 : 0.12),
         inactiveFg: fg,
         activeFg: fg,
         outline: "transparent",
+        indicatorAlpha: 0,
+        pressAlpha: 0,
+        dragAlpha: 0,
       };
     }
+    // EnergyUI 中 surfaceContainerHigh 与 secondaryContainer 同值，改用 Low/Highest 保证填充对比度
+    const defaultTrack = isEnergy ? c.surfaceContainerLow : c.surfaceContainerHigh;
+    const defaultFill = isEnergy ? c.surfaceContainerHighest : c.secondaryContainer;
+    const defaultOutline = isDark
+      ? lerpHexColor(c.outlineVariant, c.outline, 0.25)
+      : c.outlineVariant;
     return {
-      track: props.trackColor ?? c.surfaceContainerHigh,
-      fill: props.fillColor ?? c.secondaryContainer,
+      track: props.trackColor ?? defaultTrack,
+      fill: props.fillColor ?? defaultFill,
       inactiveFg: props.inactiveForegroundColor ?? c.onSurfaceVariant,
-      activeFg: props.activeForegroundColor ?? c.onSecondaryContainer,
-      outline: props.outlineColor ?? c.outlineVariant,
+      activeFg: props.activeForegroundColor ?? (isEnergy ? c.primary : c.onSecondaryContainer),
+      outline: props.outlineColor ?? defaultOutline,
+      indicatorAlpha: isDark ? 0.56 : 0.48,
+      pressAlpha: isDark ? 0.14 : 0.10,
+      dragAlpha: isDark ? 0.08 : 0.06,
     };
   };
 
@@ -297,7 +309,7 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
 
     // Drag edge indicator line while actively swiping
     if (dragging() && fill > 0.02 && fill < 0.98) {
-      ctx.strokeStyle = withHexAlpha(p.activeFg, 0.42);
+      ctx.strokeStyle = withHexAlpha(p.activeFg, p.indicatorAlpha);
       ctx.lineWidth = VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorStroke;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -315,8 +327,14 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
       ctx.stroke();
     }
 
-    // State layer overlay (desktop zero-ripple feel)
-    const stateAlpha = !enabled() ? 0 : pressed() ? 0.12 : 0;
+    // State layer overlay (desktop zero-ripple feel; light/dark adaptive contrast)
+    const stateAlpha = !enabled()
+      ? 0
+      : pressed()
+        ? p.pressAlpha
+        : dragging()
+          ? p.dragAlpha
+          : 0;
     if (stateAlpha > 0) {
       const fg = lerpHexColor(p.inactiveFg, p.activeFg, fill);
       ctx.fillStyle = withHexAlpha(fg, stateAlpha);
@@ -334,15 +352,25 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
     }
   };
 
+  const resolvedAccessibilityLabel = () => {
+    const base = props.accessibilityLabel?.trim() || props.tooltip?.trim();
+    if (!base) return undefined;
+    const status = props.active ? "已开启" : "已关闭";
+    if (!enabled()) return `${base}（${status}，已禁用）`;
+    const axisHint = axis() === "vertical" ? "上下滑动切换" : "左右滑动切换";
+    return `${base}（${status}，${axisHint}）`;
+  };
+
   const capsuleBody = (
     <View
       testID={props.testID}
       role="button"
-      accessibilityLabel={
-        props.accessibilityLabel
-          ? `${props.accessibilityLabel}（${props.active ? "已开启" : "已关闭"}）`
-          : undefined
-      }
+      accessibilityLabel={resolvedAccessibilityLabel()}
+      accessibilityState={{
+        checked: props.active,
+        selected: props.active,
+        disabled: !enabled(),
+      }}
       class="relative items-center justify-center"
       style={{
         minWidth: minWidth(),

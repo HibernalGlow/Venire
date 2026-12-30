@@ -20,6 +20,7 @@ import { VENIRE_SHAPE_TOKENS, VenireSuperellipseSurface } from "./VenireSuperell
 import {
   deriveCoverTintedSurface,
   VENIRE_SURFACE_TINT_TOKENS,
+  withHexAlpha,
   type VenireTintedSurfacePalette,
 } from "./VenireSurfaceTint";
 
@@ -146,12 +147,15 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
                 paddingHorizontal: 7,
                 paddingVertical: 3,
                 borderRadius: VENIRE_SHAPE_TOKENS.small,
-                backgroundColor: "rgba(0,0,0,0.68)",
+                backgroundColor: withHexAlpha(
+                  theme().isDark ? theme().colors.surfaceContainerLow : theme().colors.onSurface,
+                  0.84,
+                ),
               }}
             >
               <Text
                 style={{
-                  color: "#FFFFFF",
+                  color: theme().isDark ? theme().colors.onSurface : theme().colors.surfaceContainerLow,
                   fontSize: 11,
                   fontWeight: "600",
                 }}
@@ -162,13 +166,14 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
           ) : null}
         </VenireSuperellipseSurface>
 
-        <View style={{ gap: 3 }}>
+        <View style={{ gap: 3, minWidth: 0, flexShrink: 1 }}>
           <Text
             style={{
               color: palette().onSurface,
               fontSize: isCompact() ? 14 : 16,
               fontWeight: "700",
               lineHeight: isCompact() ? 19 : 22,
+              flexShrink: 1,
             }}
           >
             {props.title}
@@ -180,6 +185,7 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
                 color: palette().onSurfaceVariant,
                 fontSize: 12,
                 fontWeight: "500",
+                flexShrink: 1,
               }}
             >
               {props.subtitle}
@@ -235,7 +241,8 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
           pressed.set(false);
         }
       }}
-      accessibilityLabel={props.title}
+      accessibilityLabel={`${props.title}${props.selected ? "（已选中）" : ""}`}
+      accessibilityState={{ selected: props.selected === true }}
       style={{ padding: 0, backgroundColor: "transparent", borderWidth: 0 }}
     >
       {cardInner}

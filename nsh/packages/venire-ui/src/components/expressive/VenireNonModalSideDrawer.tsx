@@ -218,6 +218,18 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
     );
   };
 
+  const colors = () => theme().colors;
+  const isDark = () => theme().isDark;
+  const isAmoledDark = () => theme().isDark && theme().amoledBlack;
+  const drawerFillColor = () =>
+    isDark() ? colors().surfaceContainer : colors().surfaceContainerLow;
+  const drawerBorderColor = () =>
+    isDark() ? colors().outline : colors().outlineVariant;
+  const headerBackgroundColor = () =>
+    isDark() ? colors().surfaceContainerHigh : colors().surfaceContainer;
+  const closeButtonLabel = props.title ? `关闭${props.title}` : "关闭侧栏";
+  const drawerLabel = props.title ? `${props.title}侧栏` : "侧栏";
+
   return (
     <View
       testID={props.testID}
@@ -229,7 +241,8 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
     >
       {props.dismissOnContentTap && props.open ? (
         <View
-          accessibilityLabel="关闭侧栏"
+          accessibilityLabel={props.title ? `关闭${props.title}侧栏` : "关闭侧栏"}
+          accessibilityState={{ expanded: props.open, disabled: !props.open }}
           role="button"
           onPress={props.onDismiss}
           style={{ flex: 1 }}
@@ -242,6 +255,8 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
 
       {geometry().isVisible ? (
         <View
+          accessibilityLabel={drawerLabel}
+          accessibilityState={{ expanded: props.open }}
           style={{
             position: "absolute",
             top: drawerPadding,
@@ -256,8 +271,8 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
         >
           <VenireSuperellipseSurface
             radius={VENIRE_SHAPE_TOKENS.extraLargeIncreased}
-            fillColor={theme().colors.surfaceContainerLow}
-            borderColor={theme().colors.outlineVariant}
+            fillColor={drawerFillColor()}
+            borderColor={drawerBorderColor()}
             borderWidth={1}
             style={{
               flex: 1,
@@ -276,6 +291,7 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
                     paddingTop: 12,
                     paddingBottom: 10,
                     gap: 8,
+                    backgroundColor: headerBackgroundColor(),
                   }}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
@@ -283,7 +299,7 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
                       style={{
                         fontSize: 15,
                         fontWeight: "600",
-                        color: theme().colors.onSurface,
+                        color: colors().onSurface,
                       }}
                     >
                       {props.title}
@@ -292,7 +308,7 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
                       <Text
                         style={{
                           fontSize: 12,
-                          color: theme().colors.onSurfaceVariant,
+                          color: colors().onSurfaceVariant,
                         }}
                       >
                         {props.subtitle}
@@ -302,7 +318,8 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
                   {props.headerTrailing ?? null}
                   {props.onDismiss ? (
                     <IconButton
-                      accessibilityLabel="关闭"
+                      accessibilityLabel={closeButtonLabel}
+                      accessibilityState={{ expanded: props.open, disabled: !props.open }}
                       variant="text"
                       size="small"
                       disabled={!props.open}
@@ -310,15 +327,31 @@ export function VenireNonModalSideDrawer(props: VenireNonModalSideDrawerProps) {
                         if (props.open) props.onDismiss?.();
                       }}
                     >
-                      <Icon source={CLOSE} size={18} color="onSurfaceVariant" />
+                      <Icon
+                        source={CLOSE}
+                        size={18}
+                        color={isDark() ? "onSurface" : "onSurfaceVariant"}
+                      />
                     </IconButton>
                   ) : null}
                 </View>
-                <Divider orientation="horizontal" inset="inset" color="outlineVariant" />
+                <Divider
+                  orientation="horizontal"
+                  inset="inset"
+                  color={isAmoledDark() ? "outline" : "outlineVariant"}
+                />
               </View>
             ) : null}
 
-            <View style={{ flex: 1, padding: 12 }}>{props.drawerContent}</View>
+            <View
+              style={{
+                flex: 1,
+                padding: 12,
+                backgroundColor: drawerFillColor(),
+              }}
+            >
+              {props.drawerContent}
+            </View>
           </VenireSuperellipseSurface>
         </View>
       ) : null}

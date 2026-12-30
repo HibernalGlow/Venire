@@ -145,7 +145,8 @@ export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
           >
             <Button
               testID={`toggle-row-${item.id}`}
-              accessibilityLabel={item.title}
+              accessibilityLabel={item.description ? `${item.title}，${item.description}` : item.title}
+              accessibilityState={{ checked: item.value, disabled: !enabled }}
               disabled={!enabled}
               onPressDown={() => {
                 if (enabled) setPressed(index);
@@ -172,6 +173,7 @@ export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
                     fontSize: 15,
                     fontWeight: "600",
                     color: theme().colors.onSurface,
+                    flexShrink: 1,
                   }}
                 >
                   {item.title}
@@ -181,6 +183,7 @@ export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
                     style={{
                       fontSize: 12,
                       color: theme().colors.onSurfaceVariant,
+                      flexShrink: 1,
                     }}
                   >
                     {item.description}
@@ -192,6 +195,7 @@ export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
                   checked={item.value}
                   disabled={!enabled}
                   accessibilityLabel={item.title}
+                  accessibilityState={{ checked: item.value, disabled: !enabled }}
                   onChange={(e) => {
                     if (enabled) item.onChange(e.checked);
                   }}

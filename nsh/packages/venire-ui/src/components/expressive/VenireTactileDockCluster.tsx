@@ -93,7 +93,8 @@ function TactilePieceIconButton(props: {
         }}
       >
         <IconButton
-          accessibilityLabel={props.action.tooltip}
+          accessibilityLabel={`${props.action.tooltip}${props.action.active ? "（已选中）" : ""}${!enabled() ? "（已禁用）" : ""}`}
+          accessibilityState={{ selected: props.action.active === true, disabled: !enabled() }}
           variant={props.variant}
           shape={props.shape}
           selected={props.action.active ?? null}
@@ -124,6 +125,7 @@ function TactileThumbnailBlock(props: {
   onPress?: () => void;
   tooltip?: string;
 }) {
+  const theme = useVenireExpressiveTheme();
   const microMotion = useVenireMotionRole("microEffect");
   const pressed = signal(false);
   const enabled = () => Boolean(props.onPress);
@@ -138,6 +140,7 @@ function TactileThumbnailBlock(props: {
     <View style={{ transform: [{ scale: scale() }] }}>
       <VenireSuperellipseSurface
         radius={props.radius}
+        fillColor={theme().colors.surfaceContainerHigh}
         style={{ width: props.width, height: props.height, overflow: "hidden" }}
       >
         {props.thumbnail}
@@ -149,6 +152,7 @@ function TactileThumbnailBlock(props: {
     <View
       role="button"
       accessibilityLabel={props.tooltip ?? "当前项目缩略图"}
+      accessibilityState={{ disabled: false }}
       onPress={() => {
         pressed.set(true);
         props.onPress?.();
@@ -280,11 +284,11 @@ export function VenireTactileDockCluster(props: VenireTactileDockClusterProps) {
         />
 
         {props.sidebarTitle || props.sidebarSubtitle ? (
-          <View class="flex-1 flex-col gap-[2px] overflow-hidden">
+          <View class="flex-1 flex-col gap-[2px] overflow-hidden" style={{ minWidth: 0, flexShrink: 1 }}>
             {props.sidebarTitle ? (
               <Text
                 class="text-[12.5px] leading-[16px] font-bold"
-                style={{ color: colors().onSurface }}
+                style={{ color: colors().onSurface, flexShrink: 1 }}
               >
                 {props.sidebarTitle}
               </Text>
@@ -292,7 +296,7 @@ export function VenireTactileDockCluster(props: VenireTactileDockClusterProps) {
             {props.sidebarSubtitle ? (
               <Text
                 class="text-[11px] leading-[14px]"
-                style={{ color: colors().onSurfaceVariant }}
+                style={{ color: colors().onSurfaceVariant, flexShrink: 1 }}
               >
                 {props.sidebarSubtitle}
               </Text>

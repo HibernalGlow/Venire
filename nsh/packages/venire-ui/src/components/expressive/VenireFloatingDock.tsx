@@ -65,10 +65,14 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
       testID={props.testID ?? "venire-floating-dock"}
       style={{
         alignSelf: "center",
+        maxWidth: "100%",
         flexDirection: "row",
         alignItems: "center",
+        justifyContent: "center",
         columnGap: 8,
+        paddingHorizontal: 8,
         paddingBottom: safeBottom() > 0 ? safeBottom() : undefined,
+        overflow: "visible",
       }}
     >
       <Toolbar
@@ -90,9 +94,19 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
               return theme().isEnergy ? c.onSurfaceVariant : c.onPrimaryContainer;
             };
             const bg = () => {
+              const c = theme().colors;
+              if (disabled) return isSelected() ? c.surfaceContainerHighest : "transparent";
               if (!isSelected()) return "transparent";
-              return theme().colors.primary;
+              return c.primary;
             };
+            const showDarkCapsuleBorder = () => {
+              const t = theme();
+              return isSelected() && !disabled && t.isDark && (t.isEnergy || t.amoledBlack);
+            };
+            const borderColor = () =>
+              showDarkCapsuleBorder() ? theme().colors.outlineVariant : "transparent";
+            const a11yLabel = () =>
+              dest.label.trim().length > 0 ? dest.label : dest.id;
 
             return (
               <Button
@@ -100,7 +114,8 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
                 role="tab"
                 selected={isSelected()}
                 disabled={disabled}
-                accessibilityLabel={dest.label}
+                accessibilityLabel={a11yLabel()}
+                accessibilityState={{ selected: isSelected(), disabled }}
                 onPress={() => {
                   if (disabled) return;
                   const m = navMotion();
@@ -112,8 +127,12 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
                   alignItems: "center",
                   justifyContent: "center",
                   minWidth: 48,
+                  minHeight: 48,
                   height: 48,
+                  flexShrink: 0,
                   borderRadius: 999,
+                  borderWidth: showDarkCapsuleBorder() ? 1 : 0,
+                  borderColor: borderColor(),
                   paddingHorizontal: showLabel() ? 16 : 12,
                   columnGap: showLabel() ? 8 : 0,
                   backgroundColor: bg(),
@@ -129,8 +148,10 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
                   <Text
                     style={{
                       fontSize: 13,
+                      lineHeight: 18,
                       fontWeight: isSelected() ? "700" : "600",
                       color: fg(),
+                      flexShrink: 1,
                     }}
                   >
                     {dest.label}
@@ -139,7 +160,18 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
               </Button>
             );
           })}
-          {props.hub ? <View style={{ marginLeft: 4 }}>{props.hub}</View> : null}
+          {props.hub ? (
+            <View
+              style={{
+                marginLeft: 4,
+                flexShrink: 0,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {props.hub}
+            </View>
+          ) : null}
         </>
       </Toolbar>
     </View>
