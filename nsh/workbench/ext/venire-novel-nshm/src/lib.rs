@@ -725,3 +725,7 @@ impl NovelFacade {
         .to_string()
     }
 }
+
+#[cfg(test)]
+mod tests_nsh60;
+
