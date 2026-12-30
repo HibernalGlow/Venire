@@ -73,6 +73,9 @@ pub struct BoardEvent {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Edit {
+    Gesture {
+        gesture: super::widget_gesture::Gesture,
+    },
     Open {
         defaults: Items,
         #[serde(default)]
@@ -178,6 +181,7 @@ impl Boards {
             .ok_or_else(|| invalid("unopened board"))?;
         let exists = |id: &str| b.items.iter().any(|p| p.id == id);
         let valid = match &event.action {
+            Edit::Gesture { gesture } => exists(&gesture.id),
             Edit::Update { item } => exists(&item.id),
             Edit::Add { item } => item.dynamic() && !exists(&item.id),
             Edit::Stack { id, target } => {
@@ -225,7 +229,11 @@ impl Boards {
                 items,
                 ..Default::default()
             };
-            if self.0.get(&event.key) == Some(&board) {
+            if self
+                .0
+                .get(&event.key)
+                .is_some_and(|prev| prev.items == board.items && prev.defaults == board.defaults)
+            {
                 return false;
             }
             self.0.insert(event.key, board);
@@ -241,6 +249,11 @@ impl Board {
         let index = |id: &str| self.items.iter().position(|p| p.id == id).unwrap();
         match action {
             Edit::Open { .. } => return false,
+            Edit::Gesture { gesture } => {
+                return gesture
+                    .resolve(&self.items)
+                    .is_some_and(|intent| self.edit(intent));
+            }
             Edit::Undo => {
                 let Some(prev) = self.undo.pop_back() else {
                     return false;
@@ -271,10 +284,13 @@ impl Board {
             Edit::Unstack { id } => next[index(&id)].group_id = None,
             Edit::Stack { id, target } => {
                 let t = index(&target);
-                let group = next[t]
-                    .group_id
-                    .clone()
-                    .unwrap_or_else(|| format!("group:{target}"));
+                let group = next[t].group_id.clone().unwrap_or_else(|| {
+                    let mut candidate = format!("group:{target}");
+                    while next.iter().any(|p| p.group_id.as_ref() == Some(&candidate)) {
+                        candidate.push('_');
+                    }
+                    candidate
+                });
                 next[t].group_id = Some(group.clone());
                 let i = index(&id);
                 next[i].group_id = Some(group);
@@ -288,6 +304,16 @@ impl Board {
                 let i = index(&item.id);
                 item.group_id = next[i].group_id.clone();
                 item.visible = next[i].visible;
+                for (name, value) in &next[i].extra {
+                    if !matches!(
+                        name.as_str(),
+                        "shapeToken" | "presentation" | "surfaceStyle" | "chromeMode"
+                    ) {
+                        item.extra
+                            .entry(name.clone())
+                            .or_insert_with(|| value.clone());
+                    }
+                }
                 if item.group_id.is_some() {
                     for p in next.iter_mut().filter(|p| p.group_id == item.group_id) {
                         p.cols = item.cols;
@@ -318,7 +344,14 @@ impl Board {
                         (from as i64 + *delta as i64).clamp(0, slots.len() as i64 - 1) as usize
                     }
                     Edit::Drop { target, .. } => {
-                        slots.iter().position(|p| p.id == *target).unwrap_or(from)
+                        let dest = &next[index(target)];
+                        slots
+                            .iter()
+                            .position(|p| {
+                                p.id == *target
+                                    || (dest.group_id.is_some() && p.group_id == dest.group_id)
+                            })
+                            .unwrap_or(from)
                     }
                     _ => unreachable!(),
                 };
@@ -369,6 +402,7 @@ pub fn merge_document(
     key: &str,
     board: &BoardView,
 ) -> Result<Value, StateError> {
+    read_items(&document, key)?;
     if !document.is_object() {
         return Err(invalid("invalid document"));
     }

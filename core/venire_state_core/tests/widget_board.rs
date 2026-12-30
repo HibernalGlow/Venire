@@ -88,3 +88,34 @@ fn slot_projection_is_monotonic_collision_free_and_hides_inactive_items() {
         }
     }
 }
+
+#[test]
+fn pointer_commits_only_valid_moves_and_preserves_desktop_width() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"open","defaults":[{"id":"a","cols":4},{"id":"b"}]}),
+    )
+    .unwrap();
+    let board = || rt.view().data.widget_boards["discover"].clone();
+    let gesture = |dx, dy, resize| {
+        send(&rt,json!({"op":"gesture","gesture":{
+        "id":"a","dx":dx,"dy":dy,"resize":resize,"columns":2,"pitch":105,
+        "frames":[{"id":"a","left":0,"top":0,"width":200,"height":140,"contentHeight":140},
+                  {"id":"b","left":0,"top":150,"width":200,"height":140,"contentHeight":140}]
+    }})).unwrap()
+    };
+    let start = rt.view().revision;
+    assert_eq!(gesture(2, 2, false), start);
+    assert_eq!(gesture(0, 600, false), start);
+    gesture(0, 150, false);
+    assert_eq!(board().items[0].id, "b");
+    send(&rt, json!({"op":"undo"})).unwrap();
+    gesture(0, 50, true);
+    assert_eq!(board().items[0].cols, 4);
+    assert_eq!(board().items[0].custom_height_dp, Some(190.));
+    gesture(-105, 0, true);
+    assert_eq!(board().items[0].cols, 1);
+    assert_eq!(board().items[0].custom_height_dp, Some(190.));
+    assert_eq!(board().undo, 2);
+}

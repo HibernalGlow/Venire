@@ -5,3 +5,5 @@ pub mod library_guard;
 pub mod novel_progress;
 pub mod reader_transform;
 pub mod widget_board;
+pub mod widget_settings;
+pub mod widget_gesture;
