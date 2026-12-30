@@ -10,96 +10,28 @@
  * Pure TypeScript: zero DOM, zero `node:*`, zero reactive signal dependencies.
  */
 
-export type PtiloSiteArchetype =
-  | "pixiv"
-  | "creatorArchive"
-  | "booru"
-  | "comic"
-  | "messaging"
-  | "social";
+import {
+  CREATOR_ARCHIVE_INSTANCE_IDS,
+  DEFAULT_TAB_LABELS,
+  globalSpineTabNames,
+  PTILO_SITE_ARCHETYPE_LIST,
+  PTILO_SITE_ARCHETYPES,
+  RUST_ENGINE_BY_SOURCE,
+  type ActiveSiteWorkspaceInput,
+  type PtiloActiveSiteContext,
+  type PtiloSiteArchetype,
+  type PtiloSiteArchetypeMeta,
+} from "./siteArchetypeMeta";
 
-export interface PtiloSiteArchetypeMeta {
-  readonly archetype: PtiloSiteArchetype;
-  readonly id: string;
-  readonly categoryId: string;
-  readonly label: string;
-  readonly shortBadge: string;
-  readonly subtitle: string;
-  readonly defaultHomeTabName: string;
-  readonly isStandaloneSite: boolean;
-}
-
-export const PTILO_SITE_ARCHETYPES: Readonly<Record<PtiloSiteArchetype, PtiloSiteArchetypeMeta>> = {
-  pixiv: {
-    archetype: "pixiv",
-    id: "pixiv",
-    categoryId: "pixiv",
-    label: "Pixiv 原型",
-    shortBadge: "Pixiv",
-    subtitle: "社交算法流",
-    defaultHomeTabName: "RECOMMEND",
-    isStandaloneSite: false,
-  },
-  creatorArchive: {
-    archetype: "creatorArchive",
-    id: "creator_archive",
-    categoryId: "creator_archive",
-    label: "创作者归档",
-    shortBadge: "归档",
-    subtitle: "创作者目录 · 关注 · 投稿",
-    defaultHomeTabName: "SEARCH",
-    isStandaloneSite: false,
-  },
-  booru: {
-    archetype: "booru",
-    id: "booru",
-    categoryId: "booru",
-    label: "Booru 原型",
-    shortBadge: "Booru",
-    subtitle: "标签帖子流",
-    defaultHomeTabName: "SEARCH",
-    isStandaloneSite: false,
-  },
-  comic: {
-    archetype: "comic",
-    id: "comic",
-    categoryId: "comic",
-    label: "漫画插件",
-    shortBadge: "Breeze",
-    subtitle: "Rossi · Breeze 漫画插件",
-    defaultHomeTabName: "RECOMMEND",
-    isStandaloneSite: false,
-  },
-  messaging: {
-    archetype: "messaging",
-    id: "messaging",
-    categoryId: "social",
-    label: "Telegram",
-    shortBadge: "社交",
-    subtitle: "",
-    defaultHomeTabName: "CHATS",
-    isStandaloneSite: true,
-  },
-  social: {
-    archetype: "social",
-    id: "social",
-    categoryId: "social",
-    label: "X",
-    shortBadge: "社交",
-    subtitle: "",
-    defaultHomeTabName: "FEED",
-    isStandaloneSite: true,
-  },
+export {
+  globalSpineTabNames,
+  PTILO_SITE_ARCHETYPE_LIST,
+  PTILO_SITE_ARCHETYPES,
+  type ActiveSiteWorkspaceInput,
+  type PtiloActiveSiteContext,
+  type PtiloSiteArchetype,
+  type PtiloSiteArchetypeMeta,
 };
-
-export const PTILO_SITE_ARCHETYPE_LIST: readonly PtiloSiteArchetype[] = [
-  "pixiv",
-  "creatorArchive",
-  "booru",
-  "comic",
-  "messaging",
-  "social",
-];
 
 export function isPtiloSiteArchetype(raw: unknown): raw is PtiloSiteArchetype {
   return typeof raw === "string" && raw in PTILO_SITE_ARCHETYPES;
@@ -112,17 +44,6 @@ export function getSiteArchetypeMeta(archetype: PtiloSiteArchetype): PtiloSiteAr
 export function isStandaloneArchetype(archetype: PtiloSiteArchetype): boolean {
   return PTILO_SITE_ARCHETYPES[archetype].isStandaloneSite;
 }
-
-/** Global asset & tool spine tabs (shared across non-standalone sites). */
-export const globalSpineTabNames: ReadonlySet<string> = new Set([
-  "LIBRARY",
-  "QUICKREVIEW",
-  "STATS",
-  "ME",
-  "DOWNLOADS",
-  "SETTINGS",
-  "BROWSER",
-]);
 
 export function isGlobalSpineTabName(tabName: string): boolean {
   return globalSpineTabNames.has(tabName.trim().toUpperCase());
@@ -174,26 +95,6 @@ export function allowsTabName(
       return upper === "RECOMMEND" || upper === "SEARCH" || (allowDiscover && upper === "DISCOVER");
   }
 }
-
-const DEFAULT_TAB_LABELS: Readonly<Record<string, string>> = {
-  recommend: "推荐",
-  discover: "发现",
-  ranking: "榜单",
-  following: "动态",
-  search: "搜索",
-  library: "收藏",
-  keep: "留存",
-  watchlater: "收件",
-  quickreview: "回顾",
-  stats: "数据",
-  me: "我的",
-  downloads: "下载",
-  settings: "设置",
-  browser: "浏览器",
-  wulfperl: "Wulfperl",
-  chats: "会话",
-  feed: "动态",
-};
 
 /** Contextual navigation tab label per archetype (Pixiv stays 100% original). */
 export function tabLabel(
@@ -250,108 +151,9 @@ export function isSiteBrowseTab(archetype: PtiloSiteArchetype, tabId: string): b
  */
 export function ptiloResolveRustEngineForSource(sourceId: string): string | null {
   const s = sourceId.trim().toLowerCase();
-  switch (s) {
-    case "danbooru":
-    case "booru.danbooru":
-    case "aibooru":
-    case "booru.aibooru":
-      return "danbooru";
-    case "yandere":
-    case "booru.yandere":
-    case "konachan":
-    case "booru.konachan":
-    case "konachan_com":
-    case "booru.konachan_com":
-    case "moebooru":
-      return "moebooru";
-    case "gelbooru":
-    case "booru.gelbooru":
-    case "safebooru":
-    case "booru.safebooru":
-    case "rule34":
-    case "booru.rule34":
-    case "realbooru":
-    case "booru.realbooru":
-    case "tbib":
-    case "booru.tbib":
-      return "gelbooru";
-    case "e621":
-    case "e926":
-    case "booru.e621":
-      return "e621";
-    case "wallhaven":
-    case "booru.wallhaven":
-      return "wallhaven";
-    case "anime_pictures":
-    case "anime-pictures":
-    case "booru.anime_pictures":
-      return "anime_pictures";
-    case "pawchive":
-    case "pawarchive":
-    case "prisma.pawchive":
-      return "pawchive";
-    case "kemono":
-    case "prisma.kemono":
-    case "coomer":
-    case "prisma.coomer":
-    case "creator_archive":
-      return "creator_archive";
-    case "zerochan":
-    case "booru.zerochan":
-      return "zerochan";
-    case "sankaku":
-    case "booru.sankaku":
-      return "sankaku";
-    case "philomena":
-    case "booru.philomena":
-    case "derpibooru":
-    case "booru.derpibooru":
-    case "furbooru":
-      return "philomena";
-    case "szurubooru":
-    case "booru.szurubooru":
-      return "szurubooru";
-    case "hydrus":
-    case "booru.hydrus":
-      return "hydrus";
-    case "shimmie2":
-    case "shimmie":
-    case "booru.shimmie2":
-      return "shimmie2";
-    case "eshuushuu":
-    case "e-shuushuu":
-    case "e_shuushuu":
-    case "booru.eshuushuu":
-      return "eshuushuu";
-    case "nozomi":
-    case "booru.nozomi":
-      return "nozomi";
-    case "hybooru":
-    case "booru.hybooru":
-      return "hybooru";
-    case "rule34us":
-    case "rule34_us":
-    case "booru.rule34us":
-    case "booru.rule34_us":
-      return "rule34us";
-    case "paheal":
-    case "rule34_paheal":
-    case "booru.paheal":
-    case "booru.rule34_paheal":
-      return "paheal";
-    case "arena":
-    case "are.na":
-    case "are_na":
-    case "booru.arena":
-    case "prisma.arena":
-      return "arena";
-    case "fapello":
-    case "booru.fapello":
-    case "prisma.fapello":
-      return "fapello";
-    default:
-      return null;
-  }
+  return Object.prototype.hasOwnProperty.call(RUST_ENGINE_BY_SOURCE, s)
+    ? RUST_ENGINE_BY_SOURCE[s]
+    : null;
 }
 
 /** Canonical site key shared by workspace directory and site-level settings. */
@@ -381,19 +183,7 @@ export function resolvePtiloSiteArchetypeForInstance(instanceId: string): PtiloS
   if (!normalized || normalized === "pixiv" || normalized === "ptilo") {
     return "pixiv";
   }
-  if (
-    normalized === "pawchive" ||
-    normalized === "pawarchive" ||
-    normalized === "prisma.pawchive" ||
-    normalized === "kemono" ||
-    normalized === "prisma.kemono" ||
-    normalized === "coomer" ||
-    normalized === "prisma.coomer" ||
-    normalized === "fapello" ||
-    normalized === "booru.fapello" ||
-    normalized === "prisma.fapello" ||
-    normalized === "creator_archive"
-  ) {
+  if (CREATOR_ARCHIVE_INSTANCE_IDS.has(normalized)) {
     return "creatorArchive";
   }
   return "booru";
@@ -419,45 +209,6 @@ export function resolvePtiloSiteArchetypeFromInstances(
     return "pixiv";
   }
   return resolvePtiloSiteArchetypeForInstance(list[0]);
-}
-
-export interface ActiveSiteWorkspaceInput {
-  readonly id: string;
-  readonly name: string;
-  readonly subtitle?: string;
-  readonly providers?: ReadonlyArray<{
-    readonly providerId?: string;
-    readonly instanceId?: string;
-    readonly enabled?: boolean;
-  }>;
-  readonly defaultSearchInstanceId?: string;
-  readonly accentColorHex?: string;
-  readonly archetype?: PtiloSiteArchetype;
-  readonly isStandaloneSite?: boolean;
-}
-
-export interface PtiloActiveSiteContext {
-  readonly workspaceId: string;
-  readonly sourceId: string;
-  readonly canonicalKey: string;
-  readonly shortSourceKey: string;
-  readonly engine: string;
-  readonly displayName: string;
-  readonly subtitle: string;
-  readonly baseUrl: string;
-  readonly archetype: PtiloSiteArchetype;
-  readonly accentColorHex: string;
-  readonly defaultHomeTabName: string;
-  readonly isMultiSource: boolean;
-  readonly isStandaloneSite: boolean;
-  readonly isPixiv: boolean;
-  readonly isExternal: boolean;
-  readonly isCreatorArchive: boolean;
-  readonly isBooru: boolean;
-  readonly isComic: boolean;
-  readonly matchesSourceId: (rawSourceId: string | null | undefined) => boolean;
-  readonly matchesArtistId: (artistId: string) => boolean;
-  readonly matchesKeepKey: (keepKey: string) => boolean;
 }
 
 function buildActiveSiteContext(params: {
