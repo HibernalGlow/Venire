@@ -294,12 +294,16 @@ function PtiloConnectedActionGroup(props: {
     const hasLabel = showLabels && Boolean(act.label);
     const glyphColor = () =>
       isSel() ? palette().onSecondaryContainer : palette().onSurfaceVariant;
+    const actionA11yLabel = () => {
+      const base = act.label ?? act.id;
+      return isSel() ? `${base}，已选中` : base;
+    };
 
     if (hasLabel) {
       return (
         <Button
           label={act.label!}
-          accessibilityLabel={act.label!}
+          accessibilityLabel={actionA11yLabel()}
           variant={isSel() ? "tonal" : "outlined"}
           size={height}
           shape="round"
@@ -318,7 +322,7 @@ function PtiloConnectedActionGroup(props: {
 
     return (
       <IconButton
-        accessibilityLabel={act.label ?? act.id}
+        accessibilityLabel={actionA11yLabel()}
         variant={isSel() ? "tonal" : "outlined"}
         size={height}
         shape="round"
@@ -388,25 +392,34 @@ function PtiloConnectedActionGroup(props: {
             </IconButton>
           }
         >
-          {props.overflowEntries.map((entry) => (
-            <MenuItem
-              label={entry.item.label ?? entry.item.id}
-              leadingIcon={
-                <ChromeGlyphSlot
-                  glyph={entry.item.glyph}
-                  size={16}
-                  color={() => palette().onSurfaceVariant}
-                />
-              }
-              onSelect={() => {
-                entry.item.onPress();
-                if (props.overflowOpen()) {
-                  props.onToggleOverflow?.();
-                  props.onOverflowDismiss?.();
+          {props.overflowEntries.map((entry) => {
+            const isItemSel = () =>
+              entry.item.selected ? entry.item.selected() : false;
+            return (
+              <MenuItem
+                label={entry.item.label ?? entry.item.id}
+                leadingIcon={
+                  <ChromeGlyphSlot
+                    glyph={entry.item.glyph}
+                    size={16}
+                    color={() =>
+                      isItemSel()
+                        ? palette().onSecondaryContainer
+                        : palette().onSurfaceVariant
+                    }
+                    filled={isItemSel}
+                  />
                 }
-              }}
-            />
-          ))}
+                onSelect={() => {
+                  entry.item.onPress();
+                  if (props.overflowOpen()) {
+                    props.onToggleOverflow?.();
+                    props.onOverflowDismiss?.();
+                  }
+                }}
+              />
+            );
+          })}
         </Menu>
         </View>
       ) : null}
@@ -421,11 +434,13 @@ function PtiloInlineSearchPillView(props: {
   readonly onPress?: () => void;
 }) {
   const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
+  const searchA11yLabel = () =>
+    props.hint.includes("搜索") ? props.hint : `搜索：${props.hint}`;
   return (
     <Chip
       variant="assist"
       label={props.hint}
-      accessibilityLabel={props.hint}
+      accessibilityLabel={searchA11yLabel()}
       leadingIcon={
         <ChromeGlyphSlot
           glyph="search"
