@@ -126,11 +126,11 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
 
   // --- nsh-m3 control wrappers (preserving Venire testIDs & store semantics) ---
   const Pill = (opt: { label: string; active: boolean; onPress: () => void; testID?: string }) => (
-    <Button testID={opt.testID} label={opt.label} variant={opt.active ? "tonal" : "outlined"} size="extraSmall" shape="round" leadingIcon={opt.active ? <VenireGlyph name="check" size={12} color={() => scheme().primary} /> : undefined} onPress={opt.onPress} />
+    <Button testID={opt.testID} label={opt.label} accessibilityLabel={opt.active ? `${opt.label}，已选中` : opt.label} accessibilityState={{ selected: opt.active }} variant={opt.active ? "tonal" : "outlined"} size="extraSmall" shape="round" leadingIcon={opt.active ? <VenireGlyph name="check" size={12} color={() => scheme().primary} /> : undefined} onPress={opt.onPress} />
   );
 
   const Chip = (opt: { label: string; active: boolean; onPress: () => void; testID?: string; glyph?: VenireGlyphName }) => (
-    <M3Chip testID={opt.testID} variant="filter" label={opt.label} selected={opt.active} leadingIcon={opt.glyph ? <VenireGlyph name={opt.glyph} size={12} color={() => (opt.active ? scheme().primary : scheme().onSurfaceVariant)} /> : undefined} onPress={opt.onPress} />
+    <M3Chip testID={opt.testID} variant="filter" label={opt.label} accessibilityLabel={opt.active ? `${opt.label}，已选中` : opt.label} accessibilityState={{ selected: opt.active }} selected={opt.active} leadingIcon={opt.glyph ? <VenireGlyph name={opt.glyph} size={12} color={() => (opt.active ? scheme().primary : scheme().onSurfaceVariant)} /> : undefined} onPress={opt.onPress} />
   );
 
   const Stepper = (opt: { label: string; valueText: string; value: number; min: number; max: number; step: number; onValue: (n: number) => void; onDec: () => void; onInc: () => void; testID?: string }) => {
@@ -245,7 +245,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
                   <VenireGlyph name="arrowBack" size={15} color={() => sc.onSurface} />
                 </IconButton>
               ) : null}
-              <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: withAlpha(sc.primary, 0.22), alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: withAlpha(sc.primary, sc.isDark ? 0.24 : 0.16), alignItems: "center", justifyContent: "center" }}>
                 <VenireGlyph name="settings" size={15} color={() => sc.primary} />
               </View>
               <Text testID="settings-home-title" style={{ fontSize: 20, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
@@ -256,14 +256,15 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
               </IconButton>
             ) : null}
           </View>
-          <SearchBar testID="settings-search-input" size="compact" value={searchQuery()} placeholder="搜索设置：主题、画框、WebDAV、手势" clearable onChange={(e) => searchQuery.set(e.value)} onClear={() => searchQuery.set("")} />
+          <SearchBar testID="settings-search-input" size="compact" value={searchQuery()} placeholder="搜索设置：主题、画框、WebDAV、手势" accessibilityLabel={searchQuery().trim() ? `搜索设置，当前关键词 ${searchQuery().trim()}` : "搜索设置：主题、画框、WebDAV、手势"} clearable onChange={(e) => searchQuery.set(e.value)} onClear={() => searchQuery.set("")} />
         </View>
         <Scroll class="flex-1">
           {(() => {
             const tile = (sec: PtiloSettingSectionSpec, w: "100%" | "48%" | "47%", hero = false) => {
               const active = !mobile && selectedSection() === sec.id;
+              const secAccent = resolveAccent(sec.accent, tc());
               return (
-                <View role="button" testID={`settings-nav-${sec.id}`} onPress={() => selectSection(sec.id)} style={{ width: w, padding: 10, borderRadius: 20, backgroundColor: sc.isDark ? resolveSectionBg(sec.cardBg, tc()) : cardBg(sc), borderWidth: active ? 1.5 : 1, borderColor: active ? withAlpha(resolveAccent(sec.accent, tc()), 0.72) : withAlpha(sc.outlineVariant, 0.35), rowGap: hero ? 8 : 6, justifyContent: "space-between" }}>
+                <View role="button" testID={`settings-nav-${sec.id}`} accessibilityLabel={`${sec.title}，${sec.subtitle}${active ? "，当前选中" : ""}`} accessibilityState={{ selected: active }} onPress={() => selectSection(sec.id)} style={{ width: w, padding: 10, borderRadius: 20, backgroundColor: sc.isDark ? resolveSectionBg(sec.cardBg, tc()) : cardBg(sc), borderWidth: active ? 1.5 : 1, borderColor: active ? withAlpha(secAccent, sc.isDark ? 0.78 : 0.65) : withAlpha(sc.outlineVariant, sc.isDark ? 0.32 : 0.42), rowGap: hero ? 8 : 6, justifyContent: "space-between" }}>
                   <BentoCardVisual section={sec} isDark={sc.isDark} colors={tc()} heroTall={hero} />
                   <View style={{ rowGap: 1 }}>
                     <Text style={{ fontSize: hero ? 14.5 : 13.5, fontWeight: "800", color: sc.onSurface }}>{sec.title}</Text>
@@ -297,7 +298,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
           {PTILO_SETTINGS_SECTIONS.map((sec) => {
             const active = selectedSection() === sec.id;
             return (
-              <NavigationRailItem testID={`settings-rail-${sec.id}`} label={sec.title} selected={active} icon={<VenireGlyph name={sec.glyph} size={17} color={() => (active ? sc.onSurface : sc.onSurfaceVariant)} />} onPress={() => selectSection(sec.id)} />
+              <NavigationRailItem testID={`settings-rail-${sec.id}`} label={sec.title} accessibilityLabel={`${sec.title}，${sec.subtitle}${active ? "，当前选中" : ""}`} accessibilityState={{ selected: active }} selected={active} icon={<VenireGlyph name={sec.glyph} size={17} color={() => (active ? sc.onPrimaryContainer : sc.onSurfaceVariant)} />} onPress={() => selectSection(sec.id)} />
             );
           })}
         </Scroll>
@@ -330,15 +331,21 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
                   <Pill testID="settings-header-customize-layout" label="定制布局" active={false} onPress={props.onOpenTopBarCustomizer} />
                 ) : null}
                 <Pill testID="settings-header-shape-morph" label="换形" active={store.boolValue("appearance.shapeMorphEnabled", true)} onPress={() => toggleBool("appearance.shapeMorphEnabled", true)} />
-                <ButtonGroup variant="connected" size="extraSmall">
-                  {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => (
-                    <ButtonGroupItem
-                      testID={`settings-view-mode-${m}`}
-                      label={SETTINGS_STAGE_VIEW_MODES[m].label}
-                      selected={vm === m}
-                      onPress={() => writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m)}
-                    />
-                  ))}
+                <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel="设置布局视图模式">
+                  {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => {
+                    const modeSelected = vm === m;
+                    const modeLabel = SETTINGS_STAGE_VIEW_MODES[m].label;
+                    return (
+                      <ButtonGroupItem
+                        testID={`settings-view-mode-${m}`}
+                        label={modeLabel}
+                        accessibilityLabel={`视图模式：${modeLabel}${modeSelected ? "，当前选中" : ""}`}
+                        accessibilityState={{ selected: modeSelected }}
+                        selected={modeSelected}
+                        onPress={() => writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m)}
+                      />
+                    );
+                  })}
                 </ButtonGroup>
               </View>
             ) : null}
