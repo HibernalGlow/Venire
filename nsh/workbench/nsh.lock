@@ -19,6 +19,12 @@
       }
     },
     {
+      "name": "venire-breeze-native",
+      "version": "0.1.0",
+      "path": "ext/venire-breeze-native",
+      "module": "venire-breeze-native"
+    },
+    {
       "name": "venire-novel-nshm",
       "version": "0.1.0",
       "path": "ext/venire-novel-nshm",
