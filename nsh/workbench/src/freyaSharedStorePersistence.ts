@@ -29,9 +29,12 @@ import {
 } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   encodeSettingValue,
+  type WorkspaceDefRecord,
   type WorkspaceSessionSnapshot,
 } from "./ptiloBackend";
+import { isHiddenLegacyBreezeWorkspace } from "./rossiContract";
 import {
+  OFFLINE_FALLBACK_WORKSPACES,
   clampInt,
   decodeStringList,
   flattenKv,
@@ -252,8 +255,16 @@ export function createFreyaStorePersistence(
     }
 
     if (workspacesRes.status === "fulfilled" && workspacesRes.value.workspaces.length > 0) {
-      workspaces.set(workspacesRes.value.workspaces);
-      orderedWorkspaces.set(workspacesRes.value.orderedWorkspaces);
+      const mergeRossi = (list: readonly WorkspaceDefRecord[]): WorkspaceDefRecord[] => {
+        const filtered = list.filter((w) => !isHiddenLegacyBreezeWorkspace(w.id));
+        if (!filtered.some((w) => w.id.toLowerCase() === "rossi")) {
+          const rossiDef = OFFLINE_FALLBACK_WORKSPACES.find((w) => w.id === "rossi");
+          if (rossiDef) filtered.push(rossiDef);
+        }
+        return filtered;
+      };
+      workspaces.set(mergeRossi(workspacesRes.value.workspaces));
+      orderedWorkspaces.set(mergeRossi(workspacesRes.value.orderedWorkspaces));
       activeWorkspaceId.set(workspacesRes.value.activeWorkspaceId);
     }
 
@@ -468,8 +479,16 @@ export function createFreyaStorePersistence(
     try {
       const payload = await adapter.switchWorkspace(targetWorkspaceId);
       if (payload.workspaces.length > 0) {
-        workspaces.set(payload.workspaces);
-        orderedWorkspaces.set(payload.orderedWorkspaces);
+        const mergeRossi = (list: readonly WorkspaceDefRecord[]): WorkspaceDefRecord[] => {
+          const filtered = list.filter((w) => !isHiddenLegacyBreezeWorkspace(w.id));
+          if (!filtered.some((w) => w.id.toLowerCase() === "rossi")) {
+            const rossiDef = OFFLINE_FALLBACK_WORKSPACES.find((w) => w.id === "rossi");
+            if (rossiDef) filtered.push(rossiDef);
+          }
+          return filtered;
+        };
+        workspaces.set(mergeRossi(payload.workspaces));
+        orderedWorkspaces.set(mergeRossi(payload.orderedWorkspaces));
       }
       activeWorkspaceId.set(payload.activeWorkspaceId || targetWorkspaceId);
     } catch {

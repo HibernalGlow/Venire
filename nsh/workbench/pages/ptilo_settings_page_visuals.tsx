@@ -1,3 +1,5 @@
+import { PtiloOverlayArtworkCard } from "../../packages/venire-ui/src/components/cards";
+import { stageNodes, stagePin } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
 /**
  * Bento card visual previews and inline detail section renderers for `PtiloSettingsPage`.
  * Mechanically extracted from `PtiloSettingsPage.tsx` (r71), split with
@@ -169,9 +171,11 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
         : effectiveLocale === null
           ? tr("ptilo.follow_system")
           : tr("ptilo.simplified_chinese");
+  const langPin = stagePin(), hzPin = stagePin();
   return TwoColStage(
     "appearance",
-    <>
+    stageNodes(
+      { id: "stage", content: (
       <M3Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8, borderRadius: 18, borderWidth: 1, borderColor: withAlpha(sc.primary, 0.3) }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -182,12 +186,12 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
                 <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: withAlpha(tc().primary, 0.9) }} />
               </View>
               <Text
-                testID="appearance-lang-preview"
+                ref={langPin.ref} onLayout={langPin.measure} testID="appearance-lang-preview"
                 accessibilityLabel={`外观预览：${langDisplay}，动效等级${motionTierLabel}`}
                 style={{ fontSize: 11, fontWeight: "700", color: sc.primary }}
               >{`${langDisplay} · ${motionTierLabel}`}</Text>
             </View>
-            <Badge inline label={`${targetHz} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+            <View ref={hzPin.ref} onLayout={hzPin.measure}><Badge inline label={`${targetHz} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" /></View>
           </View>
           <View style={{ height: 126, borderRadius: 14, backgroundColor: tc().surfaceContainerHigh, padding: 12, justifyContent: "space-between", borderWidth: 1, borderColor: withAlpha(tc().primary, 0.36) }}>
             <View style={{ paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: withAlpha(sc.surfaceContainerLow, 0.88), alignSelf: "flex-start" }}>
@@ -203,6 +207,8 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
           </View>
         </View>
       </M3Card>
+      ) },
+      { id: "motion", title: "动效等级（性能与质感）", content: (
       <Card glyph="sparkle" title="动效等级（性能与质感）" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "动效等级", label: "关闭", active: motionTier === "off", onPress: () => writeSetting("appearance.motionTier", "off") })}
@@ -212,6 +218,8 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yChip(Chip, { group: "动效开关", testID: "toggle-shape-morph", label: "MD3E 形状形变动效", glyph: "sparkle", active: shapeMorphEnabled, onPress: () => toggleBool("appearance.shapeMorphEnabled", true) })}
         </View>
       </Card>
+      ) },
+      { id: "titlebar", title: "桌面窗口标题栏", content: (
       <Card glyph="windowMaximize" title="桌面窗口标题栏" subtitle="内容顶到窗口最上方，红绿灯浮在内容之上" accent={tc().tertiary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "窗口标题栏", label: "原生", active: titleBarMode === "native", onPress: () => writeSetting("appearance.desktopTitleBarMode", "native") })}
@@ -219,8 +227,10 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yPill(Pill, { group: "窗口标题栏", label: "内嵌", active: titleBarMode === "fused", onPress: () => writeSetting("appearance.desktopTitleBarMode", "fused") })}
         </View>
       </Card>
-    </>,
-    <>
+      ) },
+    ),
+    stageNodes(
+      { id: "language", title: tr("ptilo.interface_language"), target: "stage", pin: langPin, content: (
       <Card glyph="translate" title={tr("ptilo.interface_language")} accent={tc().primary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: tr("ptilo.interface_language"), testID: "lang-system", label: tr("ptilo.follow_system"), active: isSystemLang, onPress: () => applyLanguage("system") })}
@@ -229,6 +239,8 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yPill(Pill, { group: tr("ptilo.interface_language"), testID: "lang-ja", label: "日本語", active: effectiveLocale === "ja-JP", onPress: () => applyLanguage("ja-JP") })}
         </View>
       </Card>
+      ) },
+      { id: "detail", title: "详情布局与工具区", content: (
       <Card glyph="openInFull" title="详情布局与工具区" accent={tc().tertiary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "详情布局", testID: "toggle-hide-single-tab", label: "单作品隐藏标签栏", active: hideSingleArtworkTab, onPress: () => toggleBool("appearance.hideSingleArtworkTab", true) })}
@@ -237,6 +249,8 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yPill(Pill, { group: "详情导航", testID: "open-detail-components", label: "详情组件设置", active: false, onPress: () => selectSection("navigation") })}
         </View>
       </Card>
+      ) },
+      { id: "comments", title: "启用垃圾评论与非文字评论过滤", content: (
       <Card glyph="comment" title="启用垃圾评论与非文字评论过滤" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <Switch
@@ -251,19 +265,24 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yPill(Pill, { group: "弹幕控制", testID: "toggle-danmaku-drawer", label: "弹幕控制抽屉", active: danmakuDrawerOpen, onPress: () => toggleBool("appearance.danmakuDrawerOpen", false) })}
         </View>
       </Card>
+      ) },
+      { id: "performance", title: "性能模式", target: "stage", pin: hzPin, content: (
       <Card glyph="speed" title="性能模式" subtitle="屏幕为 60 Hz 或更低，或开启系统省电时，将自动启用省电档。" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "性能模式", testID: "perf-120", label: "120 Hz 流畅", active: targetHz >= 100, onPress: () => writeSetting("performance.targetHz", 120) })}
           {renderA11yPill(Pill, { group: "性能模式", testID: "perf-60", label: "60 Hz 省电", active: targetHz < 100, onPress: () => writeSetting("performance.targetHz", 60) })}
         </View>
       </Card>
-    </>,
+      ) },
+    ),
   );
 }
 
 export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
   const { store, scheme, tc, writeSetting, toggleBool, stepNumber, Pill, Chip, Stepper, Card, TwoColStage } = ctx;
   const sc = scheme();
+  const framePin = stagePin(), densityPin = stagePin(), metaPin = stagePin();
+  const artwork = ctx.previewArtwork?.();
   const infoStyle = store.stringValue("cards.cardInfoStyle", "overlay");
   const layoutMode = store.stringValue("cards.feedLayoutMode", "masonry");
   const aspect = store.stringValue("cards.cardAspectMode", "MASONRY").toUpperCase();
@@ -276,8 +295,29 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
   const tagDisplayFavOnly = store.stringValue("cards.cardTagDisplayMode", "FAVORITES_ONLY") === "FAVORITES_ONLY";
   return TwoColStage(
     "cards",
-    <>
+    stageNodes(
+      { id: "stage", content: (
       <View style={{ padding: 12, borderRadius: 18, backgroundColor: tc().surfaceContainerLow, borderWidth: 1, borderColor: withAlpha(sc.primary, 0.25), alignItems: "center", rowGap: 7 }}>
+        <View ref={framePin.ref} onLayout={framePin.measure}
+          style={{ borderRadius: clampInt(radius, 0, 28), borderWidth: borderW,
+            borderColor: withAlpha(sc.primary, 0.6), overflow: "hidden", maxWidth: "100%" }}>
+          {artwork ? (
+            <PtiloOverlayArtworkCard testID="settings-artwork-preview"
+              artwork={{ ...artwork,
+                title: store.boolValue("cards.cardShowTitle", true) ? artwork.title : "",
+                artistName: store.boolValue("cards.cardShowAuthor", true) ? artwork.artistName : "",
+                pageCount: store.boolValue("cards.cardShowPageBadge", true) ? artwork.pageCount : 1,
+                rankBadge: store.boolValue("cards.cardShowRankBadge", true) ? artwork.rankBadge : undefined,
+                isR18: store.boolValue("cards.cardShowR18Badge", true) && artwork.isR18 }}
+              width={Math.min(260, minWidth)} height={aspect === "SQUARE" ? Math.min(260, minWidth) : 244}
+              cornerRadius={radius} isDark={store.isDark} bookmarked={() => false}
+              onToggleBookmark={() => toggleBool("cards.cardShowBookmarks", true)}
+              infoStyle={infoStyle === "pure" || infoStyle === "classic" || infoStyle === "below" || infoStyle === "minimal" ? infoStyle : "overlay"}
+              showTags={store.boolValue("cards.cardShowTags", true)}
+              showAiBadge={store.boolValue("cards.cardShowAiBadge", true)}
+              tagDisplayMode={tagDisplayFavOnly ? "FAVORITES_ONLY" : "ALL"}
+              enableMultiCarousel={store.boolValue("cards.masonryMultiImageCarousel", true)} />
+          ) : (
         <View style={{ width: 158, height: 146, borderRadius: clampInt(radius, 0, 28), borderWidth: borderW, borderColor: withAlpha(sc.primary, 0.6), backgroundColor: tc().surfaceContainerHigh, padding: 9, justifyContent: "space-between" }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             {store.boolValue("cards.cardShowPageBadge", true) ? <Text style={{ fontSize: 9.5, fontWeight: "700", color: sc.onPrimary, backgroundColor: withAlpha(sc.onSurface, 0.55), paddingHorizontal: 5, paddingVertical: 1, borderRadius: 999 }}>3P</Text> : <View />}
@@ -293,8 +333,18 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
             </View>
           ) : null}
         </View>
-        <Text style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`${infoStyle === "overlay" ? "叠层" : infoStyle === "classic" || infoStyle === "below" ? "经典" : "纯图"} · 圆角 ${radius}dp · 间距 ${spacing}dp · 列宽 ${minWidth}dp`}</Text>
+          )}
+        </View>
+        <View ref={metaPin.ref} onLayout={metaPin.measure} style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+          <Switch label="作品标题" checked={store.boolValue("cards.cardShowTitle", true)}
+            onChange={e => writeSetting("cards.cardShowTitle", e.checked)} />
+          <Switch label="画师名" checked={store.boolValue("cards.cardShowAuthor", true)}
+            onChange={e => writeSetting("cards.cardShowAuthor", e.checked)} />
+        </View>
+        <Text ref={densityPin.ref} onLayout={densityPin.measure} style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`${infoStyle === "overlay" ? "叠层" : infoStyle === "classic" || infoStyle === "below" ? "经典" : "纯图"} · 圆角 ${radius}dp · 间距 ${spacing}dp · 列宽 ${minWidth}dp`}</Text>
       </View>
+      ) },
+      { id: "badges", title: "角标显示", content: (
       <Card glyph="sparkle" title="角标显示" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "角标显示", label: "3P", active: store.boolValue("cards.cardShowPageBadge", true), onPress: () => toggleBool("cards.cardShowPageBadge", true) })}
@@ -304,12 +354,16 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yChip(Chip, { group: "角标显示", label: "R-18", active: store.boolValue("cards.cardShowR18Badge", true), onPress: () => toggleBool("cards.cardShowR18Badge", true) })}
         </View>
       </Card>
+      ) },
+      { id: "interaction", title: "流式布局与交互 · 组件设置", content: (
       <Card glyph="gridView" title="流式布局与交互 · 组件设置" subtitle="卡片密度、快捷操作与长按菜单" accent={tc().tertiary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "流式布局", label: "双列自动切换", active: store.boolValue("cards.autoTwoColumn", true), onPress: () => toggleBool("cards.autoTwoColumn", true) })}
           {renderA11yChip(Chip, { group: "流式布局", label: "长按快速预览", active: store.boolValue("cards.longPressPreview", true), onPress: () => toggleBool("cards.longPressPreview", true) })}
         </View>
       </Card>
+      ) },
+      { id: "spotlight", title: "默认媒体聚光灯", content: (
       <Card glyph="sparkle" title="默认媒体聚光灯" accent={tc().tertiary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {(["bottom", "left", "right", "overflow"] as const).map((pos) =>
@@ -322,8 +376,10 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           )}
         </View>
       </Card>
-    </>,
-    <>
+      ) },
+    ),
+    stageNodes(
+      { id: "frame", title: "画框信息栏与质感", target: "stage", pin: framePin, content: (
       <Card glyph="dashboard" title="画框信息栏与质感" accent={tc().primary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "信息栏风格", label: "经典", active: infoStyle === "classic" || infoStyle === "below", onPress: () => writeSetting("cards.cardInfoStyle", "classic") })}
@@ -336,6 +392,8 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           <View style={{ flex: 1, minWidth: 0 }}><Stepper label="阴影" valueText={`${elevation}dp`} value={elevation} min={0} max={8} step={1} onValue={(n) => writeSetting("cards.cardElevationDp", n)} onDec={() => stepNumber("cards.cardElevationDp", 1, -1, 0, 8)} onInc={() => stepNumber("cards.cardElevationDp", 1, 1, 0, 8)} /></View>
         </View>
       </Card>
+      ) },
+      { id: "density", title: "网格密度与画幅比例", target: "stage", pin: densityPin, content: (
       <Card glyph="gridView" title="网格密度与画幅比例" accent={tc().tertiary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "网格布局", label: "瀑布流", active: layoutMode === "masonry", onPress: () => writeSetting("cards.feedLayoutMode", "masonry") })}
@@ -348,6 +406,8 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           <View style={{ flex: 1, minWidth: 0 }}><Stepper testID="card-spacing" label="间距" valueText={`${spacing}dp`} value={spacing} min={4} max={24} step={2} onValue={(n) => writeSetting("cards.cardGridSpacingDp", n)} onDec={() => stepNumber("cards.cardGridSpacingDp", 12, -2, 4, 24)} onInc={() => stepNumber("cards.cardGridSpacingDp", 12, 2, 4, 24)} /></View>
         </View>
       </Card>
+      ) },
+      { id: "metadata", title: "显示作品标题与作者", target: "stage", pin: metaPin, content: (
       <Card glyph="edit" title="显示作品标题与作者" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "卡片字段", label: "作品标题", active: store.boolValue("cards.cardShowTitle", true), onPress: () => toggleBool("cards.cardShowTitle", true) })}
@@ -358,6 +418,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yChip(Chip, { group: "卡片字段", label: "仅收藏标签", active: tagDisplayFavOnly, onPress: () => writeSetting("cards.cardTagDisplayMode", tagDisplayFavOnly ? "ALL" : "FAVORITES_ONLY") })}
         </View>
       </Card>
-    </>,
+      ) },
+    ),
   );
 }

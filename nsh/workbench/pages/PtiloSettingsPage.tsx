@@ -1,3 +1,5 @@
+import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
+import { createWidgetPlacement } from "../../packages/venire-ui/src/components/widget_board";
 /**
  * Standalone Ptilo Settings Page (`PtiloSettingsPage`) — migrated to `nsh-m3@0.3.3`
  * Material 3 Expressive primitives while preserving the 20 Dart settings sections,
@@ -68,6 +70,10 @@ import {
   renderNetworkSection,
   renderPermissionsSection,
 } from "./ptilo_settings_page_visuals";
+import {
+  RossiCloudSyncSettingsPanel,
+  RossiOperationBindingSettingsPanel,
+} from "./rossi/RossiSettingsPanels";
 
 export {
   PTILO_SETTINGS_SECTIONS,
@@ -209,11 +215,12 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
     );
   };
 
-  const TwoColStage = (variant: "appearance" | "cards" | "network" | "download" | "navigation" | "permissions", left: any, right: any) => (
+  const TwoColStage = (variant: "appearance" | "cards" | "network" | "download" | "navigation" | "permissions" | "fushiMedia", left: any, right: any) => (
     <SettingsDynamicStageFrame mode={viewMode} compact={isCompact()} variant={variant} left={left} right={right} />
   );
 
   const sectionCtx: SettingsSectionRenderCtx = {
+    previewArtwork: () => props.previewArtwork,
     store,
     scheme,
     tc,
@@ -245,7 +252,12 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
       case "theme": return <PtiloSettingsThemeLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
       case "aiTranslate": return <PtiloSettingsAiTranslateLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
       case "diagnostics": return <PtiloSettingsDiagnosticsLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
-      case "reader": return <PtiloSettingsReaderLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
+      case "reader": return (
+        <View class="flex-col" style={{ rowGap: 16 }}>
+          <PtiloSettingsReaderLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />
+          <RossiOperationBindingSettingsPanel />
+        </View>
+      );
       case "quickReview": return <PtiloSettingsQuickReviewLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
       case "stackReview": return <PtiloSettingsStackReviewLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
       case "pulseHub": return <PtiloSettingsPulseHubLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
@@ -253,7 +265,12 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
       case "browse": return <PtiloSettingsBrowseLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
       case "mute": return <PtiloSettingsMuteLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
       case "booruSources": return <PtiloSettingsBooruSourcesLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
-      case "backup": return <PtiloSettingsBackupLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
+      case "backup": return (
+        <View class="flex-col" style={{ rowGap: 16 }}>
+          <PtiloSettingsBackupLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />
+          <RossiCloudSyncSettingsPanel />
+        </View>
+      );
       case "about": return <PtiloSettingsAboutLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
     }
   };
@@ -344,10 +361,17 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
             };
             if (!searchQuery().trim()) {
               return (
-                <View style={{ paddingHorizontal: 10, paddingBottom: 20, flexDirection: "row", alignItems: "flex-start", columnGap: 8 }}>
-                  {[list.filter((_, i) => i === 0 || (i >= 3 && i % 2 === 1)), list.filter((_, i) => i === 1 || i === 2 || (i >= 4 && i % 2 === 0))].map((col) => (
-                    <View style={{ flex: 1, minWidth: 0, rowGap: 8 }}>{col.map((sec) => tile(sec, "100%", sec.id === "cards"))}</View>
-                  ))}
+                <View style={{ paddingHorizontal: 10, paddingBottom: 20 }}>
+                  <FreyaWidgetBoard boardKey="settings.home" title={tr("common.settings")} cellHeight={144}
+                    defaults={PTILO_SETTINGS_SECTIONS.map(sec => createWidgetPlacement({
+                      id: sec.id, span: { cols: 1, rows: sec.id === "cards" ? 2 : 1 },
+                      chromeMode: "ambient", surfaceStyle: "transparent",
+                    }))}
+                    titleFor={id => SECTION_BY_ID[id as PtiloSettingSectionId]?.title ?? id}
+                    render={scope => {
+                      const sec = SECTION_BY_ID[scope.id as PtiloSettingSectionId];
+                      return sec ? tile(sec, "100%", scope.effectiveSpan.rows > 1) : null;
+                    }} />
                 </View>
               );
             }

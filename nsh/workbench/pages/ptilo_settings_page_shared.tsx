@@ -1,3 +1,4 @@
+import type { PtiloOverlayArtworkData } from "../../packages/venire-ui/src/components/cards";
 /**
  * Shared section specs, props, and pure style helpers for `PtiloSettingsPage`.
  * Mechanically extracted from `PtiloSettingsPage.tsx` (r71).
@@ -56,6 +57,7 @@ export const PTILO_SETTINGS_SECTIONS: readonly PtiloSettingSectionSpec[] = [
 ];
 
 export interface PtiloSettingsPageProps {
+  readonly previewArtwork?: PtiloOverlayArtworkData;
   readonly store: FreyaSharedStore;
   readonly initialSection?: PtiloSettingSectionId;
   readonly compact?: boolean;
@@ -146,6 +148,7 @@ export interface SettingsThemeColorsSlice {
 }
 
 export interface SettingsSectionRenderCtx {
+  readonly previewArtwork?: () => PtiloOverlayArtworkData | undefined;
   readonly store: FreyaSharedStore;
   readonly scheme: () => SettingsScheme;
   readonly tc: () => SettingsThemeColorsSlice;
@@ -161,5 +164,5 @@ export interface SettingsSectionRenderCtx {
   readonly Chip: (opt: { label: string; active: boolean; onPress: () => void; testID?: string; glyph?: VenireGlyphName }) => any;
   readonly Stepper: (opt: { label: string; valueText: string; value: number; min: number; max: number; step: number; onValue: (n: number) => void; onDec: () => void; onInc: () => void; testID?: string }) => any;
   readonly Card: (opt: { glyph: VenireGlyphName; title: string; subtitle?: string; accent?: string; badge?: string; raised?: boolean; children: any }) => any;
-  readonly TwoColStage: (variant: "appearance" | "cards" | "network" | "download" | "navigation" | "permissions", left: any, right: any) => any;
+  readonly TwoColStage: (variant: "appearance" | "cards" | "network" | "download" | "navigation" | "permissions" | "fushiMedia", left: any, right: any) => any;
 }
