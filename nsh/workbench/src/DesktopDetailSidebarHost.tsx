@@ -333,10 +333,21 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     const mode = effectiveMode();
     const m = metrics();
     const docked = mode === "dockedLeft" || mode === "dockedRight";
+    const dark = props.isDark();
+    const modeA11yLabel =
+      mode === "dockedRight"
+        ? "桌面详情右侧停靠栏"
+        : mode === "dockedLeft"
+          ? "桌面详情左侧停靠栏"
+          : mode === "floatingCenter"
+            ? "桌面详情居中悬浮窗"
+            : "桌面详情自由悬浮窗";
 
     return (
       <View
         testID={`desktop_detail_sidebar_${mode}`}
+        accessibilityLabel={modeA11yLabel}
+        accessibilityState={{ expanded: props.expanded() }}
         class="flex-row overflow-hidden"
         style={{
           ...(mode === "fullFloating"
@@ -351,7 +362,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           borderLeftWidth: mode === "dockedRight" ? 1 : 0,
           borderRightWidth: mode === "dockedLeft" ? 1 : 0,
           borderWidth: isFloating() ? 1 : undefined,
-          borderColor: detailHexAlpha(c().outlineVariant, 0.35),
+          borderColor: detailHexAlpha(c().outlineVariant, dark ? 0.5 : 0.42),
         }}
       >
         <View class="flex-1 flex-col overflow-hidden" style={{ minWidth: 0, height: "100%" }}>
@@ -368,16 +379,19 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           ) : (
             <View
               testID="desktop_detail_docked_header"
-              class="flex-row flex-wrap items-center justify-between px-[10px] py-[6px] shrink-0"
+              accessibilityLabel="桌面详情侧栏顶栏"
+              class="flex-row flex-wrap items-center justify-between px-[10px] py-[6px] shrink-0 overflow-hidden"
               style={{
+                width: "100%",
+                minWidth: 0,
                 backgroundColor: c().surfaceContainerLow,
                 borderBottomWidth: 1,
-                borderBottomColor: detailHexAlpha(c().outlineVariant, 0.28),
+                borderBottomColor: detailHexAlpha(c().outlineVariant, dark ? 0.48 : 0.36),
                 columnGap: 6,
                 rowGap: 4,
               }}
             >
-              <View style={{ flexShrink: 1, minWidth: 0 }}>
+              <View style={{ flexShrink: 1, minWidth: 0, maxWidth: "100%" }}>
                 <PtiloSidebarModeSwitcher
                   mode={mode}
                   expanded={props.expanded()}
@@ -388,23 +402,44 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
                 />
               </View>
               <View
-                class="flex-row items-center"
-                style={{ columnGap: 4, flexShrink: 0, marginLeft: "auto" }}
+                class="flex-row flex-wrap items-center"
+                style={{
+                  columnGap: 4,
+                  rowGap: 4,
+                  flexShrink: 0,
+                  maxWidth: "100%",
+                  justifyContent: "flex-end",
+                  marginLeft: "auto",
+                }}
               >
-                <Button
-                  testID="desktop_detail_module_order_toggle"
-                  variant={orderEditorOpen() ? "filled" : "tonal"}
-                  size="extraSmall"
-                  label={orderEditorOpen() ? "完成排序" : "模块排序"}
-                  onPress={() => orderEditorOpen.update((v) => !v)}
-                />
-                <Button
-                  testID="desktop_detail_sidebar_close"
-                  variant="text"
-                  size="extraSmall"
-                  label="关闭"
-                  onPress={props.onClose}
-                />
+                <View
+                  accessibilityState={{
+                    expanded: orderEditorOpen(),
+                    selected: orderEditorOpen(),
+                  }}
+                  style={{ flexShrink: 0 }}
+                >
+                  <Button
+                    testID="desktop_detail_module_order_toggle"
+                    variant={orderEditorOpen() ? "filled" : "tonal"}
+                    size="extraSmall"
+                    accessibilityLabel={
+                      orderEditorOpen() ? "完成模块排序并收起面板" : "打开模块排序面板"
+                    }
+                    label={orderEditorOpen() ? "完成排序" : "模块排序"}
+                    onPress={() => orderEditorOpen.update((v) => !v)}
+                  />
+                </View>
+                <View accessibilityState={{ expanded: true }} style={{ flexShrink: 0 }}>
+                  <Button
+                    testID="desktop_detail_sidebar_close"
+                    variant="text"
+                    size="extraSmall"
+                    accessibilityLabel="关闭详情侧栏"
+                    label="关闭"
+                    onPress={props.onClose}
+                  />
+                </View>
               </View>
             </View>
           )}
@@ -418,7 +453,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
                 paddingBottom: 4,
                 backgroundColor: c().surfaceContainerLow,
                 borderBottomWidth: 1,
-                borderBottomColor: detailHexAlpha(c().outlineVariant, 0.2),
+                borderBottomColor: detailHexAlpha(c().outlineVariant, dark ? 0.34 : 0.26),
               }}
             >
               <PtiloDetailSidebarTabStrip
@@ -440,20 +475,32 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
 
           <View
             testID="desktop_detail_responsive_badge_row"
-            class="flex-row items-center justify-between px-[10px] py-[4px] shrink-0"
+            class="flex-row items-center justify-between px-[10px] py-[4px] shrink-0 overflow-hidden"
             style={{
-              backgroundColor: c().surfaceContainerLowest,
+              minWidth: 0,
+              columnGap: 8,
+              backgroundColor: dark ? c().surfaceContainerLowest : c().surfaceContainer,
               borderBottomWidth: 1,
-              borderBottomColor: detailHexAlpha(c().outlineVariant, 0.16),
+              borderBottomColor: detailHexAlpha(c().outlineVariant, dark ? 0.34 : 0.24),
             }}
           >
-            <Text style={{ fontSize: 10.5, color: c().onSurfaceVariant }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                fontSize: 10.5,
+                fontWeight: "500",
+                color: c().onSurfaceVariant,
+              }}
+            >
               {describeResponsiveMediaLayout(layoutInfo)}
             </Text>
             <View
               role="button"
               testID="desktop_detail_tab_style_cycle"
-              accessibilityLabel="切换标签栏显示样式"
+              accessibilityLabel={`切换标签栏显示样式，当前为 ${tabStyle()}`}
+              accessibilityState={{ selected: tabStyle() !== "standard" }}
               onPress={() => {
                 const order: readonly PtiloDetailTabStyle[] = [
                   "standard",
@@ -465,16 +512,28 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
                 tabStyle.set(order[(idx + 1) % order.length]);
               }}
               class="px-[6px] py-[2px] rounded-full"
-              style={{ backgroundColor: c().surfaceContainerHigh }}
+              style={{
+                flexShrink: 0,
+                backgroundColor: c().surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: detailHexAlpha(c().outline, dark ? 0.42 : 0.3),
+              }}
             >
-              <Text style={{ fontSize: 10, color: c().onSurfaceVariant }}>
+              <Text style={{ fontSize: 10, fontWeight: "600", color: c().onSurface }}>
                 {`标签:${tabStyle()}`}
               </Text>
             </View>
           </View>
 
           {orderEditorOpen() ? (
-            <View class="p-[10px] shrink-0" style={{ backgroundColor: c().surface }}>
+            <View
+              class="p-[10px] shrink-0"
+              style={{
+                backgroundColor: c().surface,
+                borderBottomWidth: 1,
+                borderBottomColor: detailHexAlpha(c().outlineVariant, dark ? 0.34 : 0.24),
+              }}
+            >
               <PtiloDetailModuleOrderCustomizer
                 modules={localModules()}
                 onChange={(next, json) => {
@@ -523,21 +582,28 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const renderCollapsedEdgePill = () => {
     const mode = effectiveMode();
     const isLeft = mode === "dockedLeft";
+    const dark = props.isDark();
     return (
       <View
         testID="desktop_detail_sidebar_collapsed_edge_pill"
+        accessibilityState={{ expanded: false }}
         style={{
           position: "absolute",
           top: "50%",
           left: isLeft ? 8 : undefined,
           right: isLeft ? undefined : 8,
           zIndex: 44,
+          borderRadius: 999,
+          borderWidth: 1,
+          borderColor: detailHexAlpha(c().outlineVariant, dark ? 0.48 : 0.36),
+          backgroundColor: c().surfaceContainerHigh,
         }}
       >
         <Button
           testID="desktop_detail_sidebar_expand_btn"
           variant="tonal"
           size="small"
+          accessibilityLabel={isLeft ? "展开左侧详情停靠栏" : "展开右侧详情停靠栏"}
           label={isLeft ? "展开 ›" : "‹ 展开"}
           onPress={props.onToggleExpanded}
         />
