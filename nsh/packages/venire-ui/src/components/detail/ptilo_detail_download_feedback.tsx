@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_download_feedback.dart
 
-import { Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -141,7 +141,7 @@ export function PtiloDetailDownloadProgressCard(
 
   return (
     <View
-      accessibilityLabel={() => statusLabel()}
+      accessibilityLabel={statusLabel()}
       accessibilityState={() => ({
         busy: active(),
         disabled: props.task.status === "idle",
@@ -165,11 +165,12 @@ export function PtiloDetailDownloadProgressCard(
       >
         <PtiloDetailDownloadButtonIcon task={props.task} size={16} />
         <Text
-          numberOfLines={1}
           style={() => ({
             flex: 1,
             minWidth: 0,
             flexShrink: 1,
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 12,
             fontWeight: "700",
             color: fgColor(),
@@ -183,20 +184,22 @@ export function PtiloDetailDownloadProgressCard(
             Boolean(completed() && props.task.outputPath && props.onOpenFile)
           }
         >
-          <Pressable
+          <View
             role="button"
             accessibilityLabel="定位已下载的原图文件"
             accessibilityState={{ disabled: false }}
-            onPress={() => props.onOpenFile?.(props.task.outputPath ?? "")}
+            onClick={() => props.onOpenFile?.(props.task.outputPath ?? "")}
             style={{
+              cursor: "pointer",
               paddingHorizontal: 8,
               paddingVertical: 4,
               flexShrink: 0,
             }}
           >
             <Text
-              numberOfLines={1}
               style={() => ({
+                maxLines: 1,
+                textOverflow: "ellipsis",
                 fontSize: 12,
                 fontWeight: "700",
                 color: fgColor(),
@@ -204,24 +207,26 @@ export function PtiloDetailDownloadProgressCard(
             >
               定位文件
             </Text>
-          </Pressable>
+          </View>
         </Show>
 
         <Show when={() => Boolean(failed() && props.onRetry)}>
-          <Pressable
+          <View
             role="button"
             accessibilityLabel="重试下载原图"
             accessibilityState={{ disabled: false }}
-            onPress={() => props.onRetry?.(props.task.taskId)}
+            onClick={() => props.onRetry?.(props.task.taskId)}
             style={{
+              cursor: "pointer",
               paddingHorizontal: 8,
               paddingVertical: 4,
               flexShrink: 0,
             }}
           >
             <Text
-              numberOfLines={1}
               style={() => ({
+                maxLines: 1,
+                textOverflow: "ellipsis",
                 fontSize: 12,
                 fontWeight: "700",
                 color: fgColor(),
@@ -229,13 +234,13 @@ export function PtiloDetailDownloadProgressCard(
             >
               重试
             </Text>
-          </Pressable>
+          </View>
         </Show>
       </View>
 
       <Show when={active}>
         <View
-          accessibilityLabel={() => `原图下载进度 ${pct()}%`}
+          accessibilityLabel={`原图下载进度 ${pct()}%`}
           style={() => ({
             height: 4,
             borderRadius: 999,

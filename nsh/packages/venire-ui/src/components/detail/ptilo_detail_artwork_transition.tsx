@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_artwork_transition.dart
 
-import { Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -35,9 +35,10 @@ export function PtiloDetailArtworkTransitionCanvas(
       <View style={{ flex: 1 }}>{props.children as any}</View>
 
       <Show when={hasPrev}>
-        <Pressable
-          onPress={() => props.onSwipePrevious?.()}
+        <View
+          onClick={() => props.onSwipePrevious?.()}
           style={() => ({
+            cursor: "pointer",
             position: "absolute",
             left: 10,
             top: "50%",
@@ -56,13 +57,14 @@ export function PtiloDetailArtworkTransitionCanvas(
             size={16}
             color={() => theme().scheme.onSurface}
           />
-        </Pressable>
+        </View>
       </Show>
 
       <Show when={hasNext}>
-        <Pressable
-          onPress={() => props.onSwipeNext?.()}
+        <View
+          onClick={() => props.onSwipeNext?.()}
           style={() => ({
+            cursor: "pointer",
             position: "absolute",
             right: 10,
             top: "50%",
@@ -81,7 +83,7 @@ export function PtiloDetailArtworkTransitionCanvas(
             size={16}
             color={() => theme().scheme.onSurface}
           />
-        </Pressable>
+        </View>
       </Show>
     </View>
   );

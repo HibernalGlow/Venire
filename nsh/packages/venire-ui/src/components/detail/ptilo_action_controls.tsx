@@ -296,19 +296,16 @@ export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCar
         class="flex-1 w-full h-full relative"
         onPress={props.onPress}
       >
-        <If
-          when={props.image}
-          else={
-            <View
-              class="w-full h-full items-center justify-center"
-              style={{ backgroundColor: s().surfaceContainerHigh }}
-            >
-              <DetailGlyph name="layers" size={24} color={() => s().onSurfaceVariant} />
-            </View>
-          }
-        >
-          {(src) => <Image src={src()} class="w-full h-full object-cover" />}
-        </If>
+        {props.image ? (
+          <Image src={props.image} class="w-full h-full" style={{ objectFit: "cover" }} />
+        ) : (
+          <View
+            class="w-full h-full items-center justify-center"
+            style={{ backgroundColor: s().surfaceContainerHigh }}
+          >
+            <DetailGlyph name="layers" size={24} color={() => s().onSurfaceVariant} />
+          </View>
+        )}
 
         <View
           class="absolute"
@@ -343,14 +340,14 @@ export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCar
           >
             {titleText}
           </Text>
-          <If when={artistText.length > 0}>
+          {artistText.length > 0 ? (
             <Text
               class="overflow-hidden"
               style={{ fontSize: 11, lineHeight: 14, color: s().onSurfaceVariant }}
             >
               {artistText}
             </Text>
-          </If>
+          ) : null}
         </View>
       </View>
     </Card>

@@ -1,5 +1,5 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_detail_comments_pane.dart
-import { Each, Input, Scroll, signal, Text, View } from "nsh";
+import { Input, Scroll, signal, Text, View } from "nsh";
 import { Button, Card, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -67,7 +67,7 @@ export function Tree_PtiloDetailFullCommentsPane_build(
       {/* Header */}
       <View class="flex-row items-center justify-between" style={{ paddingHorizontal: 4 }}>
         <View class="flex-row items-center" style={{ columnGap: 8 }}>
-          <If when={props.onClose}>
+          {props.onClose ? (
             <IconButton
               accessibilityLabel="返回"
               variant="text"
@@ -76,7 +76,7 @@ export function Tree_PtiloDetailFullCommentsPane_build(
             >
               <DetailGlyph name="back" size={18} color={s().onSurface} />
             </IconButton>
-          </If>
+          ) : null}
           <Text
             accessibilityLabel={props.title ?? "全部评论"}
             style={{ fontSize: 15, fontWeight: "bold", color: s().onSurface }}
@@ -96,84 +96,76 @@ export function Tree_PtiloDetailFullCommentsPane_build(
 
       {/* Comments list */}
       <View class="flex-1" style={{ minHeight: 120 }}>
-        <If
-          when={!props.loading && comments().length > 0}
-          else={
-            <View class="flex-1 items-center justify-center" style={{ paddingVertical: 24 }}>
-              <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>
-                {props.loading ? "正在加载评论..." : (props.emptyText ?? "暂无评论")}
-              </Text>
-            </View>
-          }
-        >
+        {!props.loading && comments().length > 0 ? (
           <Scroll style={{ flex: 1 }}>
             <View style={{ paddingVertical: 4, rowGap: 8 }}>
-              <Each
-                of={comments()}
-                key={(item: DetailCommentItem, idx: number) => item.id || `comment_${idx}`}
-              >
-                {(comment) => (
+              {comments().map((comment) => (
+                <View
+                  role="button"
+                  accessibilityLabel={`${comment.author} 的评论`}
+                  onPress={() => props.onPressComment?.(comment)}
+                  class="flex-row items-start rounded-[14px]"
+                  style={{
+                    padding: 10,
+                    columnGap: 10,
+                    backgroundColor: s().surfaceContainerLow,
+                    borderWidth: 1,
+                    borderColor: detailHexAlpha(s().outlineVariant, 0.16),
+                  }}
+                >
                   <View
-                    role="button"
-                    accessibilityLabel={`${comment().author} 的评论`}
-                    onPress={() => props.onPressComment?.(comment())}
-                    class="flex-row items-start rounded-[14px]"
+                    class="items-center justify-center rounded-full"
                     style={{
-                      padding: 10,
-                      columnGap: 10,
-                      backgroundColor: s().surfaceContainerLow,
-                      borderWidth: 1,
-                      borderColor: detailHexAlpha(s().outlineVariant, 0.16),
+                      width: 32,
+                      height: 32,
+                      backgroundColor: s().primaryContainer,
                     }}
                   >
-                    <View
-                      class="items-center justify-center rounded-full"
+                    <Text
                       style={{
-                        width: 32,
-                        height: 32,
-                        backgroundColor: s().primaryContainer,
+                        fontSize: 12,
+                        fontWeight: "bold",
+                        color: s().onPrimaryContainer,
                       }}
                     >
+                      {(comment.author.trim()[0] ?? "?").toUpperCase()}
+                    </Text>
+                  </View>
+                  <View class="flex-1" style={{ rowGap: 3 }}>
+                    <View class="flex-row items-center justify-between" style={{ columnGap: 8 }}>
                       <Text
                         style={{
                           fontSize: 12,
                           fontWeight: "bold",
-                          color: s().onPrimaryContainer,
+                          color: s().onSurface,
                         }}
                       >
-                        {(comment().author.trim()[0] ?? "?").toUpperCase()}
+                        {comment.author}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: s().onSurfaceVariant }}>
+                        {comment.timestamp}
                       </Text>
                     </View>
-                    <View class="flex-1" style={{ rowGap: 3 }}>
-                      <View class="flex-row items-center justify-between" style={{ columnGap: 8 }}>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: "bold",
-                            color: s().onSurface,
-                          }}
-                        >
-                          {comment().author}
-                        </Text>
-                        <Text style={{ fontSize: 11, color: s().onSurfaceVariant }}>
-                          {comment().timestamp}
-                        </Text>
-                      </View>
-                      <Text style={{ fontSize: 13, lineHeight: 18, color: s().onSurface }}>
-                        {comment().text}
-                      </Text>
-                    </View>
+                    <Text style={{ fontSize: 13, lineHeight: 18, color: s().onSurface }}>
+                      {comment.text}
+                    </Text>
                   </View>
-                )}
-              </Each>
+                </View>
+              ))}
             </View>
           </Scroll>
-        </If>
+        ) : (
+          <View class="flex-1 items-center justify-center" style={{ paddingVertical: 24 }}>
+            <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>
+              {props.loading ? "正在加载评论..." : (props.emptyText ?? "暂无评论")}
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* Composer */}
       <View class="flex-row items-center" style={{ columnGap: 8 }}>
-        <If when={props.onInsertStamp}>
+        {props.onInsertStamp ? (
           <Button
             variant="tonal"
             size="small"
@@ -182,7 +174,7 @@ export function Tree_PtiloDetailFullCommentsPane_build(
             leadingIcon={<DetailGlyph name="sparkle" size={14} color={s().onSurface} />}
             onPress={props.onInsertStamp}
           />
-        </If>
+        ) : null}
         <View class="flex-1">
           <Input
             value={currentDraft()}

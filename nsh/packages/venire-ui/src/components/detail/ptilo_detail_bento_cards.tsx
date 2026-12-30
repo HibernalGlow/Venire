@@ -1,5 +1,5 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart
-import { Each, Image, Text, View, type ImageAsset } from "nsh";
+import { Image, Text, View, type ImageAsset } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
@@ -89,7 +89,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
       }}
     >
       <View class="flex-row items-center flex-1" style={{ columnGap: 8, minWidth: 0 }}>
-        <If when={props.onBack}>
+        {props.onBack ? (
           <IconButton
             accessibilityLabel={tr("common.back")}
             variant="text"
@@ -98,20 +98,20 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
           >
             <DetailGlyph name="back" size={16} color={s().onSurface} />
           </IconButton>
-        </If>
+        ) : null}
         <Text
           class="flex-1 overflow-hidden"
           style={{ fontSize: 13, fontWeight: "bold", color: s().onSurface }}
         >
           {props.title?.trim() || tr("detail.artwork_detail")}
         </Text>
-        <If when={props.pageLabel}>
+        {props.pageLabel ? (
           <Text style={{ fontSize: 11, color: s().onSurfaceVariant }}>{props.pageLabel}</Text>
-        </If>
+        ) : null}
       </View>
 
       <View class="flex-row items-center" style={{ columnGap: 4 }}>
-        <If when={props.onTogglePin}>
+        {props.onTogglePin ? (
           <IconButton
             accessibilityLabel={props.pinned ? tr("detail.unpin") : tr("detail.pin")}
             variant={props.pinned ? "tonal" : "text"}
@@ -124,8 +124,8 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
               color={props.pinned ? s().onPrimaryContainer : s().onSurfaceVariant}
             />
           </IconButton>
-        </If>
-        <If when={props.onOpenCustomize}>
+        ) : null}
+        {props.onOpenCustomize ? (
           <IconButton
             accessibilityLabel={tr("detail.customize_layout")}
             variant="text"
@@ -134,8 +134,8 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
           >
             <DetailGlyph name="layers" size={15} color={s().onSurfaceVariant} />
           </IconButton>
-        </If>
-        <If when={props.onClose}>
+        ) : null}
+        {props.onClose ? (
           <IconButton
             accessibilityLabel={tr("detail.close_detail")}
             variant="text"
@@ -144,7 +144,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
           >
             <DetailGlyph name="close" size={15} color={s().onSurface} />
           </IconButton>
-        </If>
+        ) : null}
       </View>
     </View>
   );
@@ -173,47 +173,39 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
         borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.40 : 0.32),
       }}
     >
-      <Each
-        of={thumbs()}
-        key={(_item: string | ImageAsset | undefined, idx: number) => `thumb_${idx}`}
-      >
-        {(thumb, idx) => (
-          <View
-            role="button"
-            accessibilityLabel={tr("detail.switch_to_page_a11y", { page: idx + 1 })}
-            accessibilityState={{ selected: active() === idx }}
-            onPress={() => props.onSelectIndex?.(idx)}
-            class="overflow-hidden items-center justify-center rounded-[10px]"
-            style={{
-              width: 36,
-              height: 36,
-              backgroundColor: active() === idx ? s().primaryContainer : s().surfaceContainerHigh,
-              borderWidth: active() === idx ? 2 : 1,
-              borderColor:
-                active() === idx
-                  ? s().primary
-                  : detailHexAlpha(s().outlineVariant, s().isDark ? 0.46 : 0.38),
-            }}
-          >
-            <If
-              when={thumb()}
-              else={
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: active() === idx ? "bold" : "normal",
-                    color: active() === idx ? s().onPrimaryContainer : s().onSurfaceVariant,
-                  }}
-                >
-                  {idx + 1}
-                </Text>
-              }
+      {thumbs().map((thumb, idx) => (
+        <View
+          role="button"
+          accessibilityLabel={tr("detail.switch_to_page_a11y", { page: idx + 1 })}
+          accessibilityState={{ selected: active() === idx }}
+          onPress={() => props.onSelectIndex?.(idx)}
+          class="overflow-hidden items-center justify-center rounded-[10px]"
+          style={{
+            width: 36,
+            height: 36,
+            backgroundColor: active() === idx ? s().primaryContainer : s().surfaceContainerHigh,
+            borderWidth: active() === idx ? 2 : 1,
+            borderColor:
+              active() === idx
+                ? s().primary
+                : detailHexAlpha(s().outlineVariant, s().isDark ? 0.46 : 0.38),
+          }}
+        >
+          {thumb ? (
+            <Image src={thumb} class="w-full h-full object-cover" />
+          ) : (
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: active() === idx ? "bold" : "normal",
+                color: active() === idx ? s().onPrimaryContainer : s().onSurfaceVariant,
+              }}
             >
-              {(src) => <Image src={src()} class="w-full h-full object-cover" />}
-            </If>
-          </View>
-        )}
-      </Each>
+              {idx + 1}
+            </Text>
+          )}
+        </View>
+      ))}
 
       <View
         role="button"
@@ -290,27 +282,24 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
                   borderColor: detailHexAlpha(s().primary, s().isDark ? 0.38 : 0.22),
                 }}
               >
-                <If
-                  when={props.artistAvatar}
-                  else={
-                    <Text
-                      style={{
-                        fontSize: 10,
-                        fontWeight: "bold",
-                        color: s().onPrimaryContainer,
-                      }}
-                    >
-                      {initial()}
-                    </Text>
-                  }
-                >
-                  {(src) => <Image src={src()} class="w-full h-full object-cover" />}
-                </If>
+                {props.artistAvatar ? (
+                  <Image src={props.artistAvatar} class="w-full h-full object-cover" />
+                ) : (
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: "bold",
+                      color: s().onPrimaryContainer,
+                    }}
+                  >
+                    {initial()}
+                  </Text>
+                )}
               </View>
             }
           />
 
-          <If when={props.onOpenExternal}>
+          {props.onOpenExternal ? (
             <IconButton
               accessibilityLabel={tr("detail.open_source_link")}
               variant="tonal"
@@ -319,9 +308,9 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
             >
               <DetailGlyph name="openExternal" size={14} color={s().onSurface} />
             </IconButton>
-          </If>
+          ) : null}
 
-          <If when={props.onToggleFollow}>
+          {props.onToggleFollow ? (
             <Button
               variant={props.isFollowing ? "tonal" : "filled"}
               size="small"
@@ -329,9 +318,9 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
               label={props.isFollowing ? tr("detail.following") : tr("detail.follow")}
               onPress={props.onToggleFollow}
             />
-          </If>
+          ) : null}
 
-          <If when={props.seriesTitle}>
+          {props.seriesTitle ? (
             <Button
               variant="outlined"
               size="small"
@@ -340,7 +329,7 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
               leadingIcon={<DetailGlyph name="book" size={14} color={s().primary} />}
               onPress={props.onPressSeries}
             />
-          </If>
+          ) : null}
         </View>
       </View>
 
@@ -384,16 +373,16 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
           />
         </ButtonGroup>
 
-        <If when={props.showDragAction}>
+        {props.showDragAction ? (
           <Tree__PtiloDetailDragAction_build
             scheme={s()}
             onPress={props.onDragHint}
           />
-        </If>
+        ) : null}
       </View>
 
       {/* Download progress banner */}
-      <If when={props.isDownloading}>
+      {props.isDownloading ? (
         <View
           accessibilityLabel={tr("detail.downloading_original")}
           class="flex-row items-center justify-between rounded-[12px]"
@@ -410,7 +399,7 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
             {`${Math.round(Math.max(0, Math.min(100, (props.downloadProgress ?? 0) * 100)))}%`}
           </Text>
         </View>
-      </If>
+      ) : null}
     </Card>
   );
 }
@@ -426,7 +415,7 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
       class="flex-row items-center justify-between w-full"
       style={{ columnGap: 8 }}
     >
-      <If when={props.badgeText}>
+      {props.badgeText ? (
         <View
           class="rounded-full"
           style={{
@@ -441,16 +430,16 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
             {props.badgeText}
           </Text>
         </View>
-      </If>
+      ) : null}
       <View class="flex-1" />
       <ButtonGroup variant="connected" size="small">
-        <If when={props.onBack}>
+        {props.onBack ? (
           <ButtonGroupItem
             label={tr("common.back")}
             accessibilityLabel={tr("common.back")}
             onPress={props.onBack}
           />
-        </If>
+        ) : null}
         <ButtonGroupItem
           label={props.isBookmarked ? tr("detail.bookmarked") : tr("detail.bookmark")}
           selected={props.isBookmarked}
@@ -462,13 +451,13 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
           accessibilityLabel={tr("detail.download")}
           onPress={props.onDownload}
         />
-        <If when={props.onClose}>
+        {props.onClose ? (
           <ButtonGroupItem
             label={tr("common.close")}
             accessibilityLabel={tr("common.close")}
             onPress={props.onClose}
           />
-        </If>
+        ) : null}
       </ButtonGroup>
     </View>
   );
@@ -487,9 +476,9 @@ export function Tree__PtiloDetailDragAction_build(props: PtiloDetailDragActionPr
         leadingIcon={<DetailGlyph name="maximize" size={14} color={s().onSurface} />}
         onPress={props.onPress}
       />
-      <If when={props.toastMessage}>
+      {props.toastMessage ? (
         <Text style={{ fontSize: 11, color: s().onSurfaceVariant }}>{props.toastMessage}</Text>
-      </If>
+      ) : null}
     </View>
   );
 }

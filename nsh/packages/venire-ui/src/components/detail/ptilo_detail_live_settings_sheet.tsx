@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_live_settings_sheet.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip, Switch } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
@@ -107,12 +107,13 @@ export function PtiloDetailLiveSettingsBody(
           </Text>
         </View>
         <Show when={() => Boolean(props.onClose)}>
-          <Pressable
+          <View
             role="button"
             accessibilityLabel="关闭实时详情设置"
             accessibilityState={{ disabled: false }}
-            onPress={() => props.onClose?.()}
+            onClick={() => props.onClose?.()}
             style={() => ({
+              cursor: "pointer",
               width: 34,
               height: 34,
               flexShrink: 0,
@@ -123,21 +124,19 @@ export function PtiloDetailLiveSettingsBody(
             })}
           >
             <DetailGlyph name="close" size={18} color={() => theme().scheme.onSurface} />
-          </Pressable>
+          </View>
         </Show>
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
-        <Each of={CONTEXT_SCOPES} key={(sc) => sc.id}>
-          {(sc) => (
-            <Chip
-              variant="filter"
-              selected={scopeId() === sc.id}
-              label={tr(sc.labelKey)}
-              onPress={() => scopeId.set(sc.id)}
-            />
-          )}
-        </Each>
+        {CONTEXT_SCOPES.map((sc) => (
+          <Chip
+            variant="filter"
+            selected={scopeId() === sc.id}
+            label={tr(sc.labelKey)}
+            onPress={() => scopeId.set(sc.id)}
+          />
+        ))}
       </View>
 
       <Card
@@ -157,16 +156,14 @@ export function PtiloDetailLiveSettingsBody(
             {tr("detail.expand_and_pin")}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
-            <Each of={LAYOUT_CHOICES} key={(opt) => opt.id}>
-              {(opt) => (
-                <Chip
-                  variant="filter"
-                  selected={layoutChoice() === opt.id}
-                  label={tr(opt.labelKey)}
-                  onPress={() => layoutChoice.set(opt.id)}
-                />
-              )}
-            </Each>
+            {LAYOUT_CHOICES.map((opt) => (
+              <Chip
+                variant="filter"
+                selected={layoutChoice() === opt.id}
+                label={tr(opt.labelKey)}
+                onPress={() => layoutChoice.set(opt.id)}
+              />
+            ))}
           </View>
           <View
             style={{
@@ -338,16 +335,14 @@ export function PtiloDetailLiveSettingsBody(
             {tr("detail.video_player_backend")}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
-            <Each of={PLAYER_BACKENDS} key={(b) => b.id}>
-              {(b) => (
-                <Chip
-                  variant="filter"
-                  selected={playerBackend() === b.id}
-                  label={b.label}
-                  onPress={() => playerBackend.set(b.id)}
-                />
-              )}
-            </Each>
+            {PLAYER_BACKENDS.map((b) => (
+              <Chip
+                variant="filter"
+                selected={playerBackend() === b.id}
+                label={b.label}
+                onPress={() => playerBackend.set(b.id)}
+              />
+            ))}
           </View>
         </View>
       </Card>

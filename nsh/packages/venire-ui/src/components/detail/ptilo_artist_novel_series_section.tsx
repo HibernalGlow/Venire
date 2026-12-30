@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_novel_series_section.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -104,10 +104,11 @@ export function PtiloArtistNovelSeriesSection(
               containerColor={theme().scheme.secondaryContainer}
               contentColor={theme().scheme.onSecondaryContainer}
             />
-            <Pressable
+            <View
               accessibilityLabel="合并下载小说系列"
-              onPress={() => props.onMergeDownload?.()}
+              onClick={() => props.onMergeDownload?.()}
               style={() => ({
+                cursor: "pointer",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 5,
@@ -136,22 +137,22 @@ export function PtiloArtistNovelSeriesSection(
               >
                 {groups().length >= 2 ? "跨系列合并下载" : "合并下载"}
               </Text>
-            </Pressable>
+            </View>
           </View>
         </View>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, minWidth: 0 }}>
-          <Each of={groups} key={(group, idx) => `${idx}:${group.title}`}>
-            {(group, idx) => (
+          {groups().map((group, idx) => (
               <Card
                 variant="filled"
                 radius={18}
                 containerColor={theme().scheme.surfaceContainer}
               >
-                <Pressable
+                <View
                   accessibilityLabel={`打开小说系列：${group.title}，共 ${group.chapterCount} 章`}
-                  onPress={() => props.onOpenSeries?.(group, idx())}
+                  onClick={() => props.onOpenSeries?.(group, idx)}
                   style={{
+                    cursor: "pointer",
                     width: 248,
                     maxWidth: "100%",
                     minWidth: 0,
@@ -212,10 +213,9 @@ export function PtiloArtistNovelSeriesSection(
                       color={() => theme().scheme.onSurfaceVariant}
                     />
                   </View>
-                </Pressable>
+                </View>
               </Card>
-            )}
-          </Each>
+          ))}
         </View>
       </View>
     </Show>
@@ -241,13 +241,14 @@ export function PtiloArtistExpressiveNovelTile(
       radius={16}
       containerColor={theme().scheme.surfaceContainer}
     >
-      <Pressable
+      <View
         accessibilityLabel="打开小说详情"
-        onPress={() => {
+        onClick={() => {
           const n = novel();
           if (n) props.onOpenNovel?.(n);
         }}
         style={{
+          cursor: "pointer",
           paddingHorizontal: 12,
           paddingVertical: 10,
           flexDirection: "row",
@@ -293,10 +294,11 @@ export function PtiloArtistExpressiveNovelTile(
             {novel()?.title ?? "未命名小说"}
           </Text>
           <Show when={() => seriesTitle().length > 0}>
-            <Pressable
+            <View
               accessibilityLabel="查看所属小说系列"
-              onPress={() => props.onOpenSeries?.(seriesTitle())}
+              onClick={() => props.onOpenSeries?.(seriesTitle())}
               style={() => ({
+                cursor: "pointer",
                 alignSelf: "flex-start",
                 maxWidth: "100%",
                 flexDirection: "row",
@@ -325,7 +327,7 @@ export function PtiloArtistExpressiveNovelTile(
               >
                 {`系列 · 《${seriesTitle()}》`}
               </Text>
-            </Pressable>
+            </View>
           </Show>
           <Show when={() => (novel()?.tags?.length ?? 0) > 0}>
             <Text
@@ -346,7 +348,7 @@ export function PtiloArtistExpressiveNovelTile(
             color={() => theme().scheme.onSurfaceVariant}
           />
         </View>
-      </Pressable>
+      </View>
     </Card>
   );
 }

@@ -78,8 +78,7 @@ export function PtiloArtistMangaSeriesSection(props: {
 }) {
   const groups = () => groupPtiloArtistMangaSeries(props.works());
 
-  return (
-    <If when={groups().length > 0}>
+  return groups().length > 0 ? (
       <View style={{ flexDirection: "column", alignItems: "stretch" }}>
         <View style={{ paddingTop: 10, paddingLeft: 12, paddingRight: 12, paddingBottom: 6 }}>
           <LaneBSectionHeader
@@ -100,22 +99,20 @@ export function PtiloArtistMangaSeriesSection(props: {
             style={{ height: 112 }}
             contentStyle={{ flexDirection: "row", columnGap: 10, alignItems: "stretch" }}
           >
-            <Each of={groups()} key={(item, idx) => `${item.title}_${idx}`}>
-              {(group, index) => (
+            {groups().map((group, index) => (
                 <Button
-                  testID={`ptilo_artist_manga_series_${index()}`}
+                  testID={`ptilo_artist_manga_series_${index}`}
                   disabled={Boolean(props.disabled?.())}
-                  accessibilityLabel={`打开漫画系列：${group().title}，共 ${group().works.length} 话${group().totalPages > 0 ? `，${group().totalPages} 页` : ""}`}
+                  accessibilityLabel={`打开漫画系列：${group.title}，共 ${group.works.length} 话${group.totalPages > 0 ? `，${group.totalPages} 页` : ""}`}
                   accessibilityState={{ disabled: Boolean(props.disabled?.()) }}
                   onPress={() => {
                     if (props.disabled?.()) return;
-                    const g = group();
                     props.onOpenSeries({
-                      seriesTitle: g.title,
+                      seriesTitle: group.title,
                       artistId: props.artistId(),
                       authorName: props.authorName(),
-                      coverUrl: g.coverUrl,
-                      works: g.works,
+                      coverUrl: group.coverUrl,
+                      works: group.works,
                     });
                   }}
                   style={{
@@ -130,11 +127,26 @@ export function PtiloArtistMangaSeriesSection(props: {
                     opacity: props.disabled?.() ? 0.56 : 1,
                   }}
                 >
-                  <If
-                    when={group().coverUrl.length > 0}
-                    else={
+                  {group.coverUrl.length > 0 ? (
+                    <View
+                      testID={`ptilo_artist_manga_cover_${index}`}
+                      style={{
+                        width: 58,
+                        height: 82,
+                        borderRadius: 12,
+                        backgroundColor: props.scheme().surfaceContainerHighest,
+                        overflow: "hidden",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Image
+                        src={group.coverUrl}
+                        style={{ width: 58, height: 82, objectFit: "cover" }}
+                      />
+                    </View>
+                  ) : (
                       <LaneBShapedBox
-                        testID={`ptilo_artist_manga_badge_${index()}`}
+                        testID={`ptilo_artist_manga_badge_${index}`}
                         width={44}
                         height={44}
                         color={() => props.scheme().secondaryContainer}
@@ -147,25 +159,7 @@ export function PtiloArtistMangaSeriesSection(props: {
                           color={() => props.scheme().onSecondaryContainer}
                         />
                       </LaneBShapedBox>
-                    }
-                  >
-                    <View
-                      testID={`ptilo_artist_manga_cover_${index()}`}
-                      style={{
-                        width: 58,
-                        height: 82,
-                        borderRadius: 12,
-                        backgroundColor: props.scheme().surfaceContainerHighest,
-                        overflow: "hidden",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Image
-                        src={group().coverUrl}
-                        style={{ width: 58, height: 82, objectFit: "cover" }}
-                      />
-                    </View>
-                  </If>
+                  )}
                   <View style={{ width: 10, flexShrink: 0 }} />
                   <View
                     style={{
@@ -187,7 +181,7 @@ export function PtiloArtistMangaSeriesSection(props: {
                         flexShrink: 1,
                       }}
                     >
-                      {group().title}
+                      {group.title}
                     </Text>
                     <View style={{ height: 6 }} />
                     <View
@@ -202,15 +196,15 @@ export function PtiloArtistMangaSeriesSection(props: {
                     >
                       <LaneBMiniPill
                         scheme={props.scheme}
-                        label={() => `共 ${group().works.length} 话`}
+                        label={() => `共 ${group.works.length} 话`}
                         highlighted={() => true}
                       />
-                      <If when={group().totalPages > 0}>
+                      {group.totalPages > 0 ? (
                         <LaneBMiniPill
                           scheme={props.scheme}
-                          label={() => `${group().totalPages} 页`}
+                          label={() => `${group.totalPages} 页`}
                         />
-                      </If>
+                      ) : null}
                     </View>
                   </View>
                   <LaneBGlyph
@@ -219,11 +213,9 @@ export function PtiloArtistMangaSeriesSection(props: {
                     color={() => props.scheme().onSurfaceVariant}
                   />
                 </Button>
-              )}
-            </Each>
+            ))}
           </Scroll>
         </View>
       </View>
-    </If>
-  );
+  ) : null;
 }

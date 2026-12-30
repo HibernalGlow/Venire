@@ -102,13 +102,13 @@ export function Tree__ArtistStateMicroBadge_build(props: ArtistStateMicroBadgePr
     );
   const bg = () =>
     props.tone === "error"
-      ? s().errorContainer
+      ? detailHexAlpha(s().error, s().isDark ? 0.24 : 0.14)
       : props.tone === "secondary"
         ? s().secondaryContainer
         : s().primaryContainer;
   const fg = () =>
     props.tone === "error"
-      ? s().onErrorContainer
+      ? (s().isDark ? s().error : s().onSurface)
       : props.tone === "secondary"
         ? s().onSecondaryContainer
         : s().onPrimaryContainer;
@@ -166,42 +166,36 @@ export function Tree_PtiloArtistIdentityRow_build(props: PtiloArtistIdentityRowP
             borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.45 : 0.35),
           }}
         >
-          <If
-            when={props.avatar}
-            else={
-              <Text
-                style={{
-                  fontSize: props.compact ? 10 : 12,
-                  fontWeight: "bold",
-                  color: s().onPrimaryContainer,
-                }}
-              >
-                {initial()}
-              </Text>
-            }
-          >
-            {(src) => <Image src={src()} class="w-full h-full object-cover" />}
-          </If>
-        </View>
-        <If when={props.isFollowing || props.stateIcon}>
-          <View class="absolute" style={{ right: -2, bottom: -2 }}>
-            <If
-              when={props.isFollowing}
-              else={
-                <Tree__ArtistStateMicroBadge_build
-                  icon={props.stateIcon}
-                  scheme={s()}
-                />
-              }
+          {props.avatar ? (
+            <Image src={props.avatar} class="w-full h-full" style={{ objectFit: "cover" }} />
+          ) : (
+            <Text
+              style={{
+                fontSize: props.compact ? 10 : 12,
+                fontWeight: "bold",
+                color: s().onPrimaryContainer,
+              }}
             >
+              {initial()}
+            </Text>
+          )}
+        </View>
+        {props.isFollowing || props.stateIcon ? (
+          <View class="absolute" style={{ right: -2, bottom: -2 }}>
+            {props.isFollowing ? (
               <Tree_PtiloFollowMark_build
                 size={12}
                 isPrivateFollow={props.isPrivateFollow}
                 scheme={s()}
               />
-            </If>
+            ) : (
+              <Tree__ArtistStateMicroBadge_build
+                icon={props.stateIcon}
+                scheme={s()}
+              />
+            )}
           </View>
-        </If>
+        ) : null}
       </View>
 
       <Text
@@ -257,12 +251,12 @@ export function Tree_PtiloFollowDecoration_build(props: PtiloFollowDecorationPro
     return (
       <View
         testID="ptilo_follow_decoration"
-        accessibilityLabel={textLabel() || undefined}
+        {...(textLabel() ? { accessibilityLabel: textLabel() } : {})}
         class="flex-row items-center"
       >
-        <If when={textLabel()}>
+        {textLabel() ? (
           <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>{textLabel()}</Text>
-        </If>
+        ) : null}
       </View>
     );
   }
@@ -292,9 +286,9 @@ export function Tree_PtiloFollowDecoration_build(props: PtiloFollowDecorationPro
         borderColor: borderColor(),
       }}
     >
-      <If when={textLabel()}>
+      {textLabel() ? (
         <Text style={{ fontSize: 12, color: textColor() }}>{textLabel()}</Text>
-      </If>
+      ) : null}
       <Tree_PtiloFollowMark_build
         size={14}
         isPrivateFollow={props.isPrivateFollow}
@@ -334,7 +328,7 @@ export function Tree_PtiloTagPill_build(props: PtiloTagPillProps) {
   const chipStyle = () => {
     if (isBlocked) {
       return {
-        backgroundColor: s().errorContainer,
+        backgroundColor: detailHexAlpha(s().error, s().isDark ? 0.24 : 0.14),
         borderWidth: 1,
         borderColor: detailHexAlpha(s().error, s().isDark ? 0.52 : 0.42),
       };

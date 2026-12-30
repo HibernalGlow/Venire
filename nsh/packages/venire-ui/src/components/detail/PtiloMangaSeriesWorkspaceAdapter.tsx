@@ -144,7 +144,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
             >
               {effectiveTitle().length > 0 ? effectiveTitle() : "漫画系列工作空间"}
             </Text>
-            <If when={effectiveAuthor().length > 0}>
+            {effectiveAuthor().length > 0 ? (
+              <>
               <View style={{ height: 6 }} />
               <Button
                 testID="manga_series_open_artist_btn"
@@ -187,15 +188,16 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 >
                   {effectiveAuthor()}
                 </Text>
-                <If when={canOpenArtist()}>
+                {canOpenArtist() ? (
                   <LaneBGlyph
                     name={() => "chevronForward"}
                     size={14}
                     color={() => props.scheme().onSurfaceVariant}
                   />
-                </If>
+                ) : null}
               </Button>
-            </If>
+              </>
+            ) : null}
             <View style={{ height: 8 }} />
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
               <LaneBMiniPill
@@ -203,21 +205,21 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 label={() => `共 ${displayCount()} 话`}
                 highlighted={() => true}
               />
-              <If when={totalPages() > 0}>
+              {totalPages() > 0 ? (
                 <LaneBMiniPill
                   scheme={props.scheme}
                   label={() => `共 ${totalPages()} 页`}
                 />
-              </If>
-              <If when={(props.seriesId?.() ?? "").trim().length > 0}>
+              ) : null}
+              {(props.seriesId?.() ?? "").trim().length > 0 ? (
                 <LaneBMiniPill
                   scheme={props.scheme}
                   label={() => `系列 #${(props.seriesId?.() ?? "").trim()}`}
                 />
-              </If>
+              ) : null}
             </View>
           </View>
-          <If when={resolvedCover().length > 0}>
+          {resolvedCover().length > 0 ? (
             <View
               style={{
                 width: 62,
@@ -233,10 +235,10 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 style={{ width: 62, height: 84, objectFit: "cover" }}
               />
             </View>
-          </If>
+          ) : null}
         </View>
 
-        <If when={works().length > 0}>
+        {works().length > 0 ? (
           <View
             style={{
               flexDirection: "row",
@@ -285,7 +287,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 {"从第 1 话开看"}
               </Text>
             </Button>
-            <If when={works().length >= 2}>
+            {works().length >= 2 ? (
               <Button
                 testID="manga_series_read_latest_btn"
                 accessibilityLabel="阅读最新话"
@@ -315,7 +317,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                   {"最新话"}
                 </Text>
               </Button>
-            </If>
+            ) : null}
             <Button
               testID="manga_series_toggle_order_btn"
               accessibilityLabel={reversedOrder() ? "当前为倒序，切换为正序" : "当前为正序，切换为倒序"}
@@ -357,7 +359,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               </Text>
             </Button>
           </View>
-        </If>
+        ) : null}
       </View>
 
       <PtiloMangaSeriesConnectedActions
@@ -374,7 +376,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
       />
 
       {/* Progress / Error */}
-      <If when={isLoading()}>
+      {isLoading() ? (
         <View
           testID="manga_series_loading_bar"
           style={{
@@ -392,8 +394,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
             }}
           />
         </View>
-      </If>
-      <If when={(props.remoteError?.() ?? "").length > 0 && !props.isLoadingRemote?.()}>
+      ) : null}
+      {(props.remoteError?.() ?? "").length > 0 && !props.isLoadingRemote?.() ? (
         <View
           style={{
             backgroundColor: props.scheme().errorContainer,
@@ -435,7 +437,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
             </Text>
           </Button>
         </View>
-      </If>
+      ) : null}
 
       {/* Directory header */}
       <View
@@ -476,40 +478,35 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
       </View>
 
       {/* Episode List or Empty */}
-      <If
-        when={orderedWorks().length > 0}
-        else={
-          <View style={{ padding: 24, alignItems: "center", justifyContent: "center" }}>
-            <Text
-              style={{
-                fontSize: 13,
-                lineHeight: 20,
-                color: props.scheme().onSurfaceVariant,
-                textAlign: "center",
-              }}
-            >
-              {isLoading()
-                ? "正在拉取完整系列漫画…"
-                : "暂无系列作品记录，打开同系列任一作品后将自动收录至此。"}
-            </Text>
-          </View>
-        }
-      >
+      {orderedWorks().length > 0 ? (
         <View style={{ flexDirection: "column", rowGap: 2 }}>
-          <Each of={orderedWorks()} key={(item) => item.id}>
-            {(work, index) => (
-              <PtiloMangaSeriesEpisodeRow
-                scheme={props.scheme}
-                work={work}
-                order={() => (reversedOrder() ? orderedWorks().length - index() : index() + 1)}
-                isCurrent={() => work().id === props.currentArtworkId?.()}
-                radii={() => resolveMangaSegmentRadii(index(), orderedWorks().length)}
-                onOpenWork={props.onOpenWork}
-              />
-            )}
-          </Each>
+          {orderedWorks().map((work, index) => (
+            <PtiloMangaSeriesEpisodeRow
+              scheme={props.scheme}
+              work={() => work}
+              order={() => (reversedOrder() ? orderedWorks().length - index : index + 1)}
+              isCurrent={() => work.id === props.currentArtworkId?.()}
+              radii={() => resolveMangaSegmentRadii(index, orderedWorks().length)}
+              onOpenWork={props.onOpenWork}
+            />
+          ))}
         </View>
-      </If>
+      ) : (
+        <View style={{ padding: 24, alignItems: "center", justifyContent: "center" }}>
+          <Text
+            style={{
+              fontSize: 13,
+              lineHeight: 20,
+              color: props.scheme().onSurfaceVariant,
+              textAlign: "center",
+            }}
+          >
+            {isLoading()
+              ? "正在拉取完整系列漫画…"
+              : "暂无系列作品记录，打开同系列任一作品后将自动收录至此。"}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

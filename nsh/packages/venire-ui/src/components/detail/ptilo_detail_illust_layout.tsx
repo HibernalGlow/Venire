@@ -1,5 +1,5 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_layout.dart
-import { Each, Scroll, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { detailHexAlpha, detailSchemeFromExpressiveColors, type VenireDetailScheme } from "./detail_tokens";
@@ -40,8 +40,13 @@ export function Tree__PtiloIllustLayout__buildDetailLayout_controls(props: {
     >
       {props.controls ?? (
         <Text
-          numberOfLines={1}
-          style={() => ({ fontSize: 12, flexShrink: 1, color: s().onSurfaceVariant })}
+          style={() => ({
+            fontSize: 12,
+            flexShrink: 1,
+            maxLines: 1,
+            textOverflow: "ellipsis",
+            color: s().onSurfaceVariant,
+          })}
         >
           操作栏
         </Text>
@@ -93,9 +98,9 @@ export function Tree__PtiloIllustLayout__buildDetailLayout_cards(props: {
       class="flex-col w-full"
       style={{ rowGap: gap, minWidth: 0 }}
     >
-      <Each of={cards()} key={(_item: unknown, idx: number) => `illust_card_${idx}`}>
-        {(card) => <View class="w-full" style={{ minWidth: 0 }}>{card()}</View>}
-      </Each>
+      {cards().map((card) => (
+        <View class="w-full" style={{ minWidth: 0 }}>{card}</View>
+      ))}
     </View>
   );
 }
@@ -119,16 +124,16 @@ export function Tree__PtiloIllustLayout__buildDetailLayout(props: PtiloIllustLay
       })}
     >
       <View class="flex-1 flex-col" style={{ rowGap: 10, minWidth: 0, flexShrink: 1 }}>
-        <If when={props.header}>
+        {props.header ? (
           <View class="w-full" style={{ minWidth: 0 }}>{props.header}</View>
-        </If>
+        ) : null}
         <View class="flex-1 w-full" style={{ minWidth: 0 }}>{props.media}</View>
-        <If when={props.controls}>
+        {props.controls ? (
           <Tree__PtiloIllustLayout__buildDetailLayout_controls
             controls={props.controls}
             scheme={s()}
           />
-        </If>
+        ) : null}
       </View>
 
       <Scroll style={{ width: sideWidth, flexShrink: 0, minWidth: 0 }}>
@@ -169,16 +174,16 @@ export function Tree__PtiloIllustLayout__buildSideFirstLayout(props: PtiloIllust
       </Scroll>
 
       <View class="flex-1 flex-col" style={{ rowGap: 10, minWidth: 0, flexShrink: 1 }}>
-        <If when={props.header}>
+        {props.header ? (
           <View class="w-full" style={{ minWidth: 0 }}>{props.header}</View>
-        </If>
+        ) : null}
         <View class="flex-1 w-full" style={{ minWidth: 0 }}>{props.media}</View>
-        <If when={props.controls}>
+        {props.controls ? (
           <Tree__PtiloIllustLayout__buildDetailLayout_controls
             controls={props.controls}
             scheme={s()}
           />
-        </If>
+        ) : null}
       </View>
     </View>
   );
@@ -201,16 +206,16 @@ export function Tree__PtiloIllustLayout__buildStackedSpatialLayout(
         class="flex-col w-full"
         style={{ padding: gap, rowGap: gap, minWidth: 0 }}
       >
-        <If when={props.header}>
+        {props.header ? (
           <View class="w-full" style={{ minWidth: 0 }}>{props.header}</View>
-        </If>
+        ) : null}
         <View class="w-full" style={{ minWidth: 0 }}>{props.media}</View>
-        <If when={props.controls}>
+        {props.controls ? (
           <Tree__PtiloIllustLayout__buildDetailLayout_controls
             controls={props.controls}
             scheme={s()}
           />
-        </If>
+        ) : null}
         <Tree__PtiloIllustLayout__buildDetailLayout_cards
           cards={props.cards}
           gap={gap}

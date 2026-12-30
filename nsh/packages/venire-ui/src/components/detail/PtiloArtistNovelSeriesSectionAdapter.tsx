@@ -147,8 +147,7 @@ export function PtiloArtistNovelSeriesSection(props: {
   const groups = () => groupPtiloArtistNovelSeries(props.novels());
   const isMulti = () => groups().length >= 2;
 
-  return (
-    <If when={groups().length > 0}>
+  return groups().length > 0 ? (
       <View style={{ flexDirection: "column", alignItems: "stretch" }}>
         <View style={{ paddingTop: 12, paddingLeft: 12, paddingRight: 12, paddingBottom: 6 }}>
           <LaneBSectionHeader
@@ -223,23 +222,18 @@ export function PtiloArtistNovelSeriesSection(props: {
             style={{ height: 112 }}
             contentStyle={{ flexDirection: "row", columnGap: 10, alignItems: "stretch" }}
           >
-            <Each
-              of={groups()}
-              key={(item, idx) => `${item.seriesId ?? item.title}_${idx}`}
-            >
-              {(group, index) => (
+            {groups().map((group, index) => (
                 <Button
-                  testID={`ptilo_artist_novel_series_${index()}`}
-                  accessibilityLabel={`打开小说系列：${group().title}，共 ${group().chapters.length} 章`}
+                  testID={`ptilo_artist_novel_series_${index}`}
+                  accessibilityLabel={`打开小说系列：${group.title}，共 ${group.chapters.length} 章`}
                   onPress={() => {
-                    const g = group();
                     props.onOpenSeries({
                       artistId: props.artistId(),
                       authorName: props.authorName(),
-                      seriesTitle: g.title,
-                      seriesId: resolveNovelSeriesId(g.chapters),
-                      coverUrl: resolveNovelSeriesCoverUrl(g.chapters),
-                      chapters: g.chapters,
+                      seriesTitle: group.title,
+                      seriesId: resolveNovelSeriesId(group.chapters),
+                      coverUrl: resolveNovelSeriesCoverUrl(group.chapters),
+                      chapters: group.chapters,
                     });
                   }}
                   style={{
@@ -287,12 +281,12 @@ export function PtiloArtistNovelSeriesSection(props: {
                         flexShrink: 1,
                       }}
                     >
-                      {group().title}
+                      {group.title}
                     </Text>
                     <View style={{ height: 6 }} />
                     <LaneBMiniPill
                       scheme={props.scheme}
-                      label={() => `共 ${group().chapters.length} 章`}
+                      label={() => `共 ${group.chapters.length} 章`}
                       highlighted={() => true}
                     />
                   </View>
@@ -302,13 +296,11 @@ export function PtiloArtistNovelSeriesSection(props: {
                     color={() => props.scheme().onSurfaceVariant}
                   />
                 </Button>
-              )}
-            </Each>
+            ))}
           </Scroll>
         </View>
       </View>
-    </If>
-  );
+  ) : null;
 }
 
 /**
@@ -361,21 +353,18 @@ export function PtiloArtistExpressiveNovelTile(props: {
           flexShrink: 0,
         }}
       >
-        <If
-          when={props.novel().previewUrl.length > 0}
-          else={
-            <LaneBGlyph
-              name={() => "openBook"}
-              size={18}
-              color={() => props.scheme().onSurfaceVariant}
-            />
-          }
-        >
+        {props.novel().previewUrl.length > 0 ? (
           <Image
             src={props.novel().previewUrl}
             style={{ width: 40, height: 52, objectFit: "cover" }}
           />
-        </If>
+        ) : (
+          <LaneBGlyph
+            name={() => "openBook"}
+            size={18}
+            color={() => props.scheme().onSurfaceVariant}
+          />
+        )}
       </View>
       <View style={{ width: 12, flexShrink: 0 }} />
       <View
@@ -412,72 +401,76 @@ export function PtiloArtistExpressiveNovelTile(props: {
             {props.novel().title}
           </Text>
         </Button>
-        <If when={seriesTitle().length > 0}>
-          <View style={{ height: 5 }} />
-          <Button
-            testID={`ptilo_artist_novel_series_pill_${props.novel().id}`}
-            accessibilityLabel={`打开所属系列：${seriesTitle()}`}
-            onPress={() => {
-              const item = props.novel();
-              const title = (item.seriesTitle ?? "").trim();
-              const chapters = filterSameNovelSeries(props.allNovels(), item);
-              props.onOpenSeries({
-                artistId: props.artistId(),
-                authorName: props.authorName(),
-                seriesTitle: title,
-                seriesId: resolveNovelSeriesId(chapters, item.seriesId ?? null),
-                coverUrl: resolveNovelSeriesCoverUrl(chapters),
-                chapters,
-              });
-            }}
-            style={{
-              paddingHorizontal: 9,
-              paddingVertical: 3,
-              borderRadius: 999,
-              backgroundColor: detailHexAlpha(props.scheme().tertiaryContainer, 0.8),
-              flexDirection: "row",
-              alignItems: "center",
-              columnGap: 4,
-              maxWidth: "100%",
-              flexShrink: 1,
-            }}
-          >
-            <LaneBGlyph
-              name={() => "book"}
-              size={12}
-              filled={() => true}
-              color={() => props.scheme().onTertiaryContainer}
-            />
+        {seriesTitle().length > 0 ? (
+          <>
+            <View style={{ height: 5 }} />
+            <Button
+              testID={`ptilo_artist_novel_series_pill_${props.novel().id}`}
+              accessibilityLabel={`打开所属系列：${seriesTitle()}`}
+              onPress={() => {
+                const item = props.novel();
+                const title = (item.seriesTitle ?? "").trim();
+                const chapters = filterSameNovelSeries(props.allNovels(), item);
+                props.onOpenSeries({
+                  artistId: props.artistId(),
+                  authorName: props.authorName(),
+                  seriesTitle: title,
+                  seriesId: resolveNovelSeriesId(chapters, item.seriesId ?? null),
+                  coverUrl: resolveNovelSeriesCoverUrl(chapters),
+                  chapters,
+                });
+              }}
+              style={{
+                paddingHorizontal: 9,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: detailHexAlpha(props.scheme().tertiaryContainer, 0.8),
+                flexDirection: "row",
+                alignItems: "center",
+                columnGap: 4,
+                maxWidth: "100%",
+                flexShrink: 1,
+              }}
+            >
+              <LaneBGlyph
+                name={() => "book"}
+                size={12}
+                filled={() => true}
+                color={() => props.scheme().onTertiaryContainer}
+              />
+              <Text
+                style={{
+                  textOverflow: "ellipsis",
+                  fontSize: 11,
+                  lineHeight: 16,
+                  fontWeight: "700",
+                  color: props.scheme().onTertiaryContainer,
+                  flexShrink: 1,
+                  minWidth: 0,
+                }}
+              >
+                {`系列 · 《${seriesTitle()}》`}
+              </Text>
+            </Button>
+          </>
+        ) : null}
+        {tagsText().length > 0 ? (
+          <>
+            <View style={{ height: 4 }} />
             <Text
               style={{
                 textOverflow: "ellipsis",
                 fontSize: 11,
                 lineHeight: 16,
-                fontWeight: "700",
-                color: props.scheme().onTertiaryContainer,
+                color: props.scheme().onSurfaceVariant,
+                maxWidth: "100%",
                 flexShrink: 1,
-                minWidth: 0,
               }}
             >
-              {`系列 · 《${seriesTitle()}》`}
+              {tagsText()}
             </Text>
-          </Button>
-        </If>
-        <If when={tagsText().length > 0}>
-          <View style={{ height: 4 }} />
-          <Text
-            style={{
-              textOverflow: "ellipsis",
-              fontSize: 11,
-              lineHeight: 16,
-              color: props.scheme().onSurfaceVariant,
-              maxWidth: "100%",
-              flexShrink: 1,
-            }}
-          >
-            {tagsText()}
-          </Text>
-        </If>
+          </>
+        ) : null}
       </View>
       <View style={{ width: 8, flexShrink: 0 }} />
       <LaneBGlyph

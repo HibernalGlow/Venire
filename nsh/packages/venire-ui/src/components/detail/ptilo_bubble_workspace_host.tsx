@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_bubble_workspace_host.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -81,12 +81,13 @@ export function PtiloBubbleWithLocalDetail(props: {
             borderRadius: 999,
           })}
         >
-          <Pressable
-            onPress={() =>
+          <View
+            onClick={() =>
               props.onBack?.() ??
               props.onCloseLocalDetail?.(props.workspace.workspaceId)
             }
             style={() => ({
+              cursor: "pointer",
               width: 30,
               height: 30,
               borderRadius: 999,
@@ -100,16 +101,16 @@ export function PtiloBubbleWithLocalDetail(props: {
               size={15}
               color={() => theme().scheme.onSecondaryContainer}
             />
-          </Pressable>
-          <Each of={detailIds} key={(id, idx) => `${id}:${idx}`}>
-            {(id) => {
+          </View>
+          {detailIds().map((id) => {
               const active = () => activeDetailId() === id;
               return (
-                <Pressable
-                  onPress={() =>
+                <View
+                  onClick={() =>
                     props.onSelectDetailTab?.(props.workspace.workspaceId, id)
                   }
                   style={() => ({
+                    cursor: "pointer",
                     paddingHorizontal: 10,
                     paddingVertical: 4,
                     borderRadius: 999,
@@ -119,8 +120,9 @@ export function PtiloBubbleWithLocalDetail(props: {
                   })}
                 >
                   <Text
-                    numberOfLines={1}
                     style={() => ({
+                      maxLines: 1,
+                      textOverflow: "ellipsis",
                       fontSize: 12,
                       fontWeight: active() ? "800" : "600",
                       color: active()
@@ -130,10 +132,9 @@ export function PtiloBubbleWithLocalDetail(props: {
                   >
                     {id}
                   </Text>
-                </Pressable>
+                </View>
               );
-            }}
-          </Each>
+          })}
         </View>
         <View style={{ flex: 1 }}>{props.detailContent as any}</View>
       </View>
@@ -210,8 +211,7 @@ export function PtiloBubbleWorkspaceHost(props: PtiloBubbleWorkspaceHostProps) {
 
   return (
     <View style={{ flex: 1, position: "relative" }}>
-      <Each of={visibleWorkspaces} key={(ws, idx) => `${ws.workspaceId}:${idx}`}>
-        {(workspace) => (
+      {visibleWorkspaces().map((workspace) => (
           <Show when={() => activeId() === workspace.workspaceId}>
             <View style={{ flex: 1 }}>
               <PtiloBubbleWorkspaceView
@@ -225,8 +225,7 @@ export function PtiloBubbleWorkspaceHost(props: PtiloBubbleWorkspaceHostProps) {
               />
             </View>
           </Show>
-        )}
-      </Each>
+      ))}
     </View>
   );
 }

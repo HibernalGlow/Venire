@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_mix_controls.dart
 
-import { Each, Input, Pressable, Show, Text, View } from "nsh";
+import { Input, Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -32,15 +32,15 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
   return (
     <View style={{ flexDirection: "column", gap: 8 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Each of={SORT_OPTIONS} key={(opt) => opt.value}>
-          {(opt) => {
+        {SORT_OPTIONS.map((opt) => {
             const isSelected = () => activeSort() === opt.value;
             return (
-              <Pressable
+              <View
                 accessibilityLabel={opt.accessibilityLabel}
                 accessibilityState={{ selected: activeSort() === opt.value }}
-                onPress={() => props.onChangeSort?.(opt.value)}
+                onClick={() => props.onChangeSort?.(opt.value)}
                 style={() => ({
+                  cursor: "pointer",
                   paddingHorizontal: 12,
                   paddingVertical: 7,
                   borderRadius: 999,
@@ -65,10 +65,9 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
                 >
                   {opt.label}
                 </Text>
-              </Pressable>
+              </View>
             );
-          }}
-        </Each>
+          })}
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -89,13 +88,14 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
             onChange={(next) => props.onSubmitQuery?.(next)}
           />
         </View>
-        <Pressable
+        <View
           accessibilityLabel={
             props.favoritesOnly ? "取消仅看收藏" : "仅看收藏"
           }
           accessibilityState={{ selected: Boolean(props.favoritesOnly) }}
-          onPress={() => props.onToggleFavoritesOnly?.()}
+          onClick={() => props.onToggleFavoritesOnly?.()}
           style={() => ({
+            cursor: "pointer",
             flexDirection: "row",
             alignItems: "center",
             gap: 5,
@@ -132,7 +132,7 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
           >
             仅收藏
           </Text>
-        </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -162,7 +162,7 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
       fallback={
         <Show when={() => Boolean(props.hasMore)}>
           <View style={{ alignItems: "center", paddingVertical: 8 }}>
-            <Pressable
+            <View
               accessibilityLabel={
                 props.loading ? "正在加载更多作品" : "加载更多作品"
               }
@@ -170,9 +170,9 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
                 disabled: Boolean(props.loading),
                 busy: Boolean(props.loading),
               }}
-              disabled={() => Boolean(props.loading)}
-              onPress={() => props.onLoadMore?.()}
+              onClick={() => { if (!props.loading) props.onLoadMore?.(); }}
               style={() => ({
+                cursor: props.loading ? "default" : "pointer",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
@@ -208,7 +208,7 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
               >
                 {props.loading ? "正在加载…" : "加载更多"}
               </Text>
-            </Pressable>
+            </View>
           </View>
         </Show>
       }
@@ -222,12 +222,12 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
           paddingVertical: 6,
         }}
       >
-        <Pressable
+        <View
           accessibilityLabel="上一页"
           accessibilityState={{ disabled: !canGoPrev() }}
-          disabled={() => !canGoPrev()}
-          onPress={() => props.onPrevPage?.()}
+          onClick={() => { if (canGoPrev()) props.onPrevPage?.(); }}
           style={() => ({
+            cursor: canGoPrev() ? "pointer" : "default",
             width: 36,
             height: 36,
             borderRadius: 999,
@@ -252,7 +252,7 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
                 : theme().scheme.onSurfaceVariant
             }
           />
-        </Pressable>
+        </View>
         <Text
           accessibilityLabel={`当前第 ${page()} 页，共 ${total()} 页`}
           style={() => ({
@@ -264,12 +264,12 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
         >
           {`第 ${page()} / ${total()} 页`}
         </Text>
-        <Pressable
+        <View
           accessibilityLabel="下一页"
           accessibilityState={{ disabled: !canGoNext() }}
-          disabled={() => !canGoNext()}
-          onPress={() => props.onNextPage?.()}
+          onClick={() => { if (canGoNext()) props.onNextPage?.(); }}
           style={() => ({
+            cursor: canGoNext() ? "pointer" : "default",
             width: 36,
             height: 36,
             borderRadius: 999,
@@ -294,7 +294,7 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
                 : theme().scheme.onSurfaceVariant
             }
           />
-        </Pressable>
+        </View>
       </View>
     </Show>
   );

@@ -1,8 +1,9 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_mix_source_bar.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
+import { detailHexAlpha } from "./detail_tokens";
 
 export interface PtiloArtistMixSourceItem {
   readonly handle: string;
@@ -43,9 +44,8 @@ export function PtiloArtistMixSourceBar(props: PtiloArtistMixSourceBarProps) {
         accessibilityLabel="画师来源切换栏"
         style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0, flexShrink: 1 }}
       >
-        <Each of={items} key={(item) => item.handle}>
-          {(item) => (
-            <Pressable
+        {items().map((item) => (
+            <View
               accessibilityLabel={
                 item.failed
                   ? `${item.label}，加载失败，点击重试`
@@ -54,8 +54,9 @@ export function PtiloArtistMixSourceBar(props: PtiloArtistMixSourceBarProps) {
                     : `${item.label}，未选中，点击切换`
               }
               accessibilityState={{ selected: Boolean(item.selected) }}
-              onPress={() => props.onToggleSource?.(item.handle)}
+              onClick={() => props.onToggleSource?.(item.handle)}
               style={() => ({
+                cursor: "pointer",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 5,
@@ -72,7 +73,7 @@ export function PtiloArtistMixSourceBar(props: PtiloArtistMixSourceBarProps) {
                     ? theme().scheme.primary
                     : theme().scheme.outlineVariant,
                 backgroundColor: item.failed
-                  ? theme().scheme.errorContainer
+                  ? detailHexAlpha(theme().scheme.error, theme().isDark ? 0.24 : 0.14)
                   : item.selected
                     ? theme().scheme.primaryContainer
                     : theme().scheme.surfaceContainerHigh,
@@ -85,7 +86,7 @@ export function PtiloArtistMixSourceBar(props: PtiloArtistMixSourceBarProps) {
                     size={13}
                     color={() =>
                       item.failed
-                        ? theme().scheme.onErrorContainer
+                        ? (theme().isDark ? theme().scheme.error : theme().scheme.onSurface)
                         : theme().scheme.onPrimaryContainer
                     }
                   />
@@ -97,7 +98,7 @@ export function PtiloArtistMixSourceBar(props: PtiloArtistMixSourceBarProps) {
                   fontWeight: item.selected ? "800" : "600",
                   flexShrink: 1,
                   color: item.failed
-                    ? theme().scheme.onErrorContainer
+                    ? (theme().isDark ? theme().scheme.error : theme().scheme.onSurface)
                     : item.selected
                       ? theme().scheme.onPrimaryContainer
                       : theme().scheme.onSurfaceVariant,
@@ -105,9 +106,8 @@ export function PtiloArtistMixSourceBar(props: PtiloArtistMixSourceBarProps) {
               >
                 {item.label}
               </Text>
-            </Pressable>
-          )}
-        </Each>
+            </View>
+        ))}
       </View>
     </Show>
   );

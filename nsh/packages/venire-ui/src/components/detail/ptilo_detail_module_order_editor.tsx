@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_module_order_editor.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -93,8 +93,7 @@ export function PtiloDetailModuleOrderEditor(
           </Card>
         }
       >
-        <Each of={order} key={(id, idx) => `${id}_${idx}`}>
-          {(id, idx) => {
+        {order.map((id, idx) => {
             const meta = MODULE_META[id] ?? {
               label: "扩展模块",
               subtitle: "详情附加信息模块",
@@ -161,13 +160,15 @@ export function PtiloDetailModuleOrderEditor(
                     </Text>
                   </View>
 
-                  <Pressable
+                  <View
                     role="button"
-                    disabled={!canUp}
                     accessibilityLabel={`上移“${meta.label}”模块，当前第 ${idx + 1} 位`}
                     accessibilityState={{ disabled: !canUp }}
-                    onPress={() => move(idx, idx - 1)}
+                    onClick={() => {
+                      if (canUp) move(idx, idx - 1);
+                    }}
                     style={() => ({
+                      cursor: canUp ? "pointer" : "default",
                       width: 30,
                       height: 30,
                       flexShrink: 0,
@@ -189,14 +190,16 @@ export function PtiloDetailModuleOrderEditor(
                           : theme().scheme.outline
                       }
                     />
-                  </Pressable>
-                  <Pressable
+                  </View>
+                  <View
                     role="button"
-                    disabled={!canDown}
                     accessibilityLabel={`下移“${meta.label}”模块，当前第 ${idx + 1} 位`}
                     accessibilityState={{ disabled: !canDown }}
-                    onPress={() => move(idx, idx + 1)}
+                    onClick={() => {
+                      if (canDown) move(idx, idx + 1);
+                    }}
                     style={() => ({
+                      cursor: canDown ? "pointer" : "default",
                       width: 30,
                       height: 30,
                       flexShrink: 0,
@@ -218,12 +221,11 @@ export function PtiloDetailModuleOrderEditor(
                           : theme().scheme.outline
                       }
                     />
-                  </Pressable>
+                  </View>
                 </View>
               </Card>
             );
-          }}
-        </Each>
+          })}
       </Show>
 
       <Show when={() => order.length > 0 && !isDefault}>

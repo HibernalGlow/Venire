@@ -335,37 +335,41 @@ export function LaneBSectionHeader(props: {
         >
           {props.title()}
         </Text>
-        <If when={props.countText?.() != null}>
-          <View style={{ width: 6 }} />
-          <View
-            style={{
-              paddingHorizontal: 7,
-              paddingVertical: 2,
-              borderRadius: 999,
-              backgroundColor: props.scheme().surfaceContainerHigh,
-              flexShrink: 0,
-            }}
-          >
-            <Text
+        {props.countText?.() != null ? (
+          <>
+            <View style={{ width: 6 }} />
+            <View
               style={{
-                textOverflow: "ellipsis",
-                fontSize: 11,
-                lineHeight: 16,
-                fontWeight: "700",
-                color: props.scheme().onSurfaceVariant,
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+                borderRadius: 999,
+                backgroundColor: props.scheme().surfaceContainerHigh,
+                flexShrink: 0,
               }}
             >
-              {props.countText?.() ?? ""}
-            </Text>
-          </View>
-        </If>
+              <Text
+                style={{
+                  textOverflow: "ellipsis",
+                  fontSize: 11,
+                  lineHeight: 16,
+                  fontWeight: "700",
+                  color: props.scheme().onSurfaceVariant,
+                }}
+              >
+                {props.countText?.() ?? ""}
+              </Text>
+            </View>
+          </>
+        ) : null}
       </View>
-      <If when={props.trailing != null}>
-        <View style={{ width: 6 }} />
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 5, flexShrink: 0 }}>
-          {props.trailing}
-        </View>
-      </If>
+      {props.trailing != null ? (
+        <>
+          <View style={{ width: 6 }} />
+          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 5, flexShrink: 0 }}>
+            {props.trailing}
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -495,7 +499,7 @@ export function LaneBStatusNotice(props: {
         >
           {props.title()}
         </Text>
-        <If when={props.onDismiss != null}>
+        {props.onDismiss != null ? (
           <View
             role="button"
             accessibilityLabel={formatLaneBDismissA11yLabel(
@@ -521,9 +525,9 @@ export function LaneBStatusNotice(props: {
               }
             />
           </View>
-        </If>
+        ) : null}
       </View>
-      <If when={props.message?.() != null && (props.message?.() ?? "").length > 0}>
+      {props.message?.() != null && (props.message?.() ?? "").length > 0 ? (
         <Text
           style={{
             width: "100%",
@@ -537,14 +541,10 @@ export function LaneBStatusNotice(props: {
         >
           {props.message?.() ?? ""}
         </Text>
-      </If>
-      <If
-        when={
-          props.onAction != null &&
-          props.actionLabel?.() != null &&
-          (props.actionLabel?.() ?? "").length > 0
-        }
-      >
+      ) : null}
+      {props.onAction != null &&
+      props.actionLabel?.() != null &&
+      (props.actionLabel?.() ?? "").length > 0 ? (
         <View
           role="button"
           accessibilityLabel={formatLaneBRetryA11yLabel(props.actionLabel?.() ?? "重试", props.title())}
@@ -579,7 +579,7 @@ export function LaneBStatusNotice(props: {
             {props.actionLabel?.() ?? "重试"}
           </Text>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

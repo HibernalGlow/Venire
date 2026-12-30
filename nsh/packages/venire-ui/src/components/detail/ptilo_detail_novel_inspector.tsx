@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_novel_inspector.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -120,12 +120,13 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
         </View>
 
         <Show when={() => Boolean(seriesTitle)}>
-          <Pressable
+          <View
             role="button"
             accessibilityLabel={`查看系列：${seriesTitle}`}
             accessibilityState={{ disabled: false }}
-            onPress={() => props.onOpenSeries?.()}
+            onClick={() => props.onOpenSeries?.()}
             style={() => ({
+              cursor: "pointer",
               alignSelf: "flex-start",
               maxWidth: "100%",
               flexShrink: 1,
@@ -159,7 +160,7 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
               size={14}
               color={() => theme().scheme.onTertiaryContainer}
             />
-          </Pressable>
+          </View>
         </Show>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
@@ -215,11 +216,9 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
           }
         >
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
-            <Each of={tags} key={(tag, idx) => `novel_tag_${tag}_${idx}`}>
-              {(tag) => (
-                <Chip variant="assist" label={tag} onPress={() => props.onTapTag?.(tag)} />
-              )}
-            </Each>
+            {tags.map((tag) => (
+              <Chip variant="assist" label={tag} onPress={() => props.onTapTag?.(tag)} />
+            ))}
           </View>
         </Show>
       </View>

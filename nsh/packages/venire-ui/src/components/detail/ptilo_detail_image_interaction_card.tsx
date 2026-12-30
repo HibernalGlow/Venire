@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_image_interaction_card.dart
 
-import { Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Card, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -36,11 +36,12 @@ export function PtiloDetailImageInteractionCard(
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 }}>
           <DetailGlyph name="maximize" size={16} color={() => theme().scheme.primary} />
           <Text
-            numberOfLines={1}
             style={() => ({
               fontSize: 13,
               fontWeight: "700",
               flexShrink: 1,
+              maxLines: 1,
+              textOverflow: "ellipsis",
               color: theme().scheme.onSurface,
             })}
           >
@@ -173,22 +174,24 @@ export function PtiloDetailImageInteractionCard(
                 }}
               >
                 <Text
-                  numberOfLines={1}
                   style={() => ({
                     fontSize: 12,
                     fontWeight: "600",
                     flexShrink: 1,
+                    maxLines: 1,
+                    textOverflow: "ellipsis",
                     color: theme().scheme.onSurface,
                   })}
                 >
                   翻页距离阈值
                 </Text>
                 <Text
-                  numberOfLines={1}
                   style={() => ({
                     fontSize: 12,
                     fontWeight: "700",
                     flexShrink: 0,
+                    maxLines: 1,
+                    textOverflow: "ellipsis",
                     color: theme().scheme.primary,
                   })}
                 >
@@ -199,12 +202,13 @@ export function PtiloDetailImageInteractionCard(
                 {THRESHOLD_PRESETS.map((pct) => {
                   const active = () => Math.round(threshold()) === pct;
                   return (
-                    <Pressable
+                    <View
                       role="button"
                       accessibilityLabel={`设置翻页距离阈值为 ${pct}%`}
                       accessibilityState={() => ({ selected: active() })}
-                      onPress={() => props.onCarouselDistanceThresholdChange?.(pct)}
+                      onClick={() => props.onCarouselDistanceThresholdChange?.(pct)}
                       style={() => ({
+                        cursor: "pointer",
                         flex: 1,
                         minWidth: 44,
                         paddingVertical: 6,
@@ -218,8 +222,9 @@ export function PtiloDetailImageInteractionCard(
                       })}
                     >
                       <Text
-                        numberOfLines={1}
                         style={() => ({
+                          maxLines: 1,
+                          textOverflow: "ellipsis",
                           fontSize: 11,
                           fontWeight: active() ? "700" : "500",
                           color: active()
@@ -229,7 +234,7 @@ export function PtiloDetailImageInteractionCard(
                       >
                         {`${pct}%`}
                       </Text>
-                    </Pressable>
+                    </View>
                   );
                 })}
               </View>

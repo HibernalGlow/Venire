@@ -1,5 +1,5 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace_header.dart
-import { Each, Image, Scroll, Text, View, type ImageAsset } from "nsh";
+import { Image, Scroll, Text, View, type ImageAsset } from "nsh";
 import { Button, Chip, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -51,7 +51,7 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
       {/* Top Row: Back + Avatar + Artist Name + Actions */}
       <View class="flex-row items-center justify-between" style={{ columnGap: 10 }}>
         <View class="flex-row items-center flex-1" style={{ columnGap: 8, minWidth: 0 }}>
-          <If when={props.showBack !== false && props.onBack}>
+          {props.showBack !== false && props.onBack ? (
             <IconButton
               accessibilityLabel="返回"
               variant="text"
@@ -60,7 +60,7 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
             >
               <DetailGlyph name="back" size={18} color={s().onSurface} />
             </IconButton>
-          </If>
+          ) : null}
           <View
             class="items-center justify-center rounded-full overflow-hidden"
             style={{
@@ -72,28 +72,26 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
               borderColor: detailHexAlpha(s().primary, 0.28),
             }}
           >
-            <If
-              when={props.avatar}
-              else={
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: "bold",
-                    color: s().onPrimaryContainer,
-                  }}
-                >
-                  {(name()[0] ?? "A").toUpperCase()}
-                </Text>
-              }
-            >
-              {(src) => <Image src={src()} class="w-full h-full object-cover" />}
-            </If>
+            {props.avatar ? (
+              <Image src={props.avatar} class="w-full h-full" style={{ objectFit: "cover" }} />
+            ) : (
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: "bold",
+                  color: s().onPrimaryContainer,
+                }}
+              >
+                {(name()[0] ?? "A").toUpperCase()}
+              </Text>
+            )}
           </View>
           <View class="flex-1" style={{ minWidth: 0, flexShrink: 1 }}>
             <Text
-              numberOfLines={1}
               class="overflow-hidden"
               style={{
+                maxLines: 1,
+                textOverflow: "ellipsis",
                 fontSize: 15,
                 fontWeight: "bold",
                 lineHeight: 20,
@@ -103,11 +101,12 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
             >
               {name()}
             </Text>
-            <If when={props.artistSubtitle}>
+            {props.artistSubtitle ? (
               <Text
-                numberOfLines={1}
                 class="overflow-hidden"
                 style={{
+                  maxLines: 1,
+                  textOverflow: "ellipsis",
                   fontSize: 11,
                   lineHeight: 15,
                   flexShrink: 1,
@@ -116,12 +115,12 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
               >
                 {props.artistSubtitle}
               </Text>
-            </If>
+            ) : null}
           </View>
         </View>
 
         <View class="flex-row items-center" style={{ columnGap: 6, flexShrink: 0 }}>
-          <If when={props.onRefresh}>
+          {props.onRefresh ? (
             <IconButton
               accessibilityLabel="刷新画师空间"
               variant="tonal"
@@ -130,8 +129,8 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
             >
               <DetailGlyph name="refresh" size={16} color={s().onSurface} />
             </IconButton>
-          </If>
-          <If when={props.onOpenExternal}>
+          ) : null}
+          {props.onOpenExternal ? (
             <IconButton
               accessibilityLabel="打开外部主页"
               variant="tonal"
@@ -140,8 +139,8 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
             >
               <DetailGlyph name="openExternal" size={16} color={s().onSurface} />
             </IconButton>
-          </If>
-          <If when={props.onToggleFollow}>
+          ) : null}
+          {props.onToggleFollow ? (
             <Button
               variant={props.isFollowing ? "tonal" : "filled"}
               size="small"
@@ -150,36 +149,30 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
               label={props.isFollowing ? "已关注" : "关注"}
               onPress={props.onToggleFollow}
             />
-          </If>
+          ) : null}
         </View>
       </View>
 
       {/* Tabs Strip */}
-      <If when={tabs().length > 0}>
+      {tabs().length > 0 ? (
         <Scroll horizontal scrollbar={false}>
           <View class="flex-row items-center" style={{ columnGap: 6 }}>
-            <Each
-              of={tabs()}
-              key={(item: ArtistWorkspaceTabOption, idx: number) => item.id || `tab_${idx}`}
-            >
-              {(tab) => {
-                const labelText = () =>
-                  tab().count !== undefined ? `${tab().label} ${tab().count}` : tab().label;
-                return (
-                  <Chip
-                    variant="filter"
-                    label={labelText()}
-                    selected={props.activeTabId === tab().id}
-                    accessibilityLabel={labelText()}
-                    accessibilityState={{ selected: props.activeTabId === tab().id }}
-                    onPress={() => props.onSelectTab?.(tab().id)}
-                  />
-                );
-              }}
-            </Each>
+            {tabs().map((tab: ArtistWorkspaceTabOption) => {
+              const labelText = tab.count !== undefined ? `${tab.label} ${tab.count}` : tab.label;
+              return (
+                <Chip
+                  variant="filter"
+                  label={labelText}
+                  selected={props.activeTabId === tab.id}
+                  accessibilityLabel={labelText}
+                  accessibilityState={{ selected: props.activeTabId === tab.id }}
+                  onPress={() => props.onSelectTab?.(tab.id)}
+                />
+              );
+            })}
           </View>
         </Scroll>
-      </If>
+      ) : null}
     </View>
   );
 }

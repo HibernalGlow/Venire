@@ -119,14 +119,13 @@ export function PtiloMangaSeriesConnectedActions(props: {
   readonly onRunBatchDownload: () => void;
   readonly onRefreshRemote?: () => Promise<void> | void;
 }) {
-  return (
-    <If when={props.works().length > 0 || props.remoteSeriesId() != null}>
+  return props.works().length > 0 || props.remoteSeriesId() != null ? (
       <Scroll
         horizontal={true}
         scrollbar={false}
         contentStyle={{ flexDirection: "row", columnGap: 4, alignItems: "center" }}
       >
-        <If when={props.onHandoffWorks != null && props.works().length > 0}>
+        {props.onHandoffWorks != null && props.works().length > 0 ? (
           <Button
             testID="manga_series_handoff_rossi_btn"
             accessibilityLabel="整套移交 Rossi 连读"
@@ -164,8 +163,8 @@ export function PtiloMangaSeriesConnectedActions(props: {
               {"整套移交 Rossi 连读"}
             </Text>
           </Button>
-        </If>
-        <If when={props.works().length > 0}>
+        ) : null}
+        {props.works().length > 0 ? (
           <Button
             testID="manga_series_batch_download_btn"
             disabled={props.batchDownloading()}
@@ -204,8 +203,8 @@ export function PtiloMangaSeriesConnectedActions(props: {
               {props.batchDownloading() ? "正在加入队列…" : "批量下载系列"}
             </Text>
           </Button>
-        </If>
-        <If when={props.remoteSeriesId() != null}>
+        ) : null}
+        {props.remoteSeriesId() != null ? (
           <Button
             testID="manga_series_refresh_btn"
             disabled={Boolean(props.isLoadingRemote?.())}
@@ -243,10 +242,9 @@ export function PtiloMangaSeriesConnectedActions(props: {
               {"刷新目录"}
             </Text>
           </Button>
-        </If>
+        ) : null}
       </Scroll>
-    </If>
-  );
+  ) : null;
 }
 
 export function PtiloMangaSeriesEpisodeRow(props: {
@@ -320,21 +318,18 @@ export function PtiloMangaSeriesEpisodeRow(props: {
             flexShrink: 0,
           }}
         >
-          <If
-            when={props.work().previewUrl.length > 0}
-            else={
-              <LaneBGlyph
-                name={() => "openBook"}
-                size={16}
-                color={() => props.scheme().onSurfaceVariant}
-              />
-            }
-          >
+          {props.work().previewUrl.length > 0 ? (
             <Image
               src={props.work().previewUrl}
               style={{ width: 38, height: 50, objectFit: "cover" }}
             />
-          </If>
+          ) : (
+            <LaneBGlyph
+              name={() => "openBook"}
+              size={16}
+              color={() => props.scheme().onSurfaceVariant}
+            />
+          )}
         </View>
         <View style={{ flex: 1, minWidth: 0, flexDirection: "column", rowGap: 2 }}>
           <Text

@@ -1,5 +1,5 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_sections.dart
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -108,9 +108,9 @@ export function Tree__DetailExpressiveTagChipState_build(props: TagChipProps) {
 
   return (
     <View class="flex-col items-start" style={{ rowGap: 2 }}>
-      <If when={props.showCopiedBubble}>
+      {props.showCopiedBubble ? (
         <Tree__DetailExpressiveTagChipState__buildFloatingCopyBubble scheme={s()} />
-      </If>
+      ) : null}
       <Chip
         testID="detail_expressive_tag_chip"
         variant="filter"
@@ -144,9 +144,9 @@ export function Tree__CategoryGroupHeader_build(props: CategoryGroupHeaderProps)
       <Text style={{ fontSize: 11, fontWeight: "bold", color: s().onSurfaceVariant }}>
         {props.label ?? "分类"}
       </Text>
-      <If when={props.count !== undefined}>
+      {props.count !== undefined ? (
         <Text style={{ fontSize: 10, color: s().outline }}>{`(${props.count})`}</Text>
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -176,7 +176,7 @@ export function Tree__PtiloDetailTagsBentoCardState_build(props: PtiloDetailTags
         <Text style={{ fontSize: 13, fontWeight: "bold", color: s().onSurface }}>
           {`${props.title ?? "标签"}${tags().length > 0 ? ` (${tags().length})` : ""}`}
         </Text>
-        <If when={props.onTranslate}>
+        {props.onTranslate ? (
           <Button
             variant="text"
             size="small"
@@ -185,70 +185,45 @@ export function Tree__PtiloDetailTagsBentoCardState_build(props: PtiloDetailTags
             leadingIcon={<DetailGlyph name="translate" size={14} color={s().primary} />}
             onPress={props.onTranslate}
           />
-        </If>
+        ) : null}
       </View>
 
-      <If
-        when={groups().length > 0}
-        else={
-          <If
-            when={tags().length > 0}
-            else={
-              <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>
-                {props.emptyText ?? "暂无标签"}
-              </Text>
-            }
-          >
-            <View class="flex-row flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
-              <Each
-                of={tags()}
-                key={(item: DetailTagItem, idx: number) => `${item.label}_${idx}`}
-              >
-                {(tag) => (
+      {groups().length > 0 ? (
+        <View class="flex-col" style={{ rowGap: 8 }}>
+          {groups().map((group) => (
+            <View class="flex-col" style={{ rowGap: 6 }}>
+              <Tree__CategoryGroupHeader_build
+                label={group.group}
+                count={group.items.length}
+                scheme={s()}
+              />
+              <View class="flex-row flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
+                {group.items.map((tag) => (
                   <Tree__PtiloDetailTagsBentoCardState__buildTagChip
-                    tag={tag()}
+                    tag={tag}
                     scheme={s()}
                     onPress={props.onPressTag}
                   />
-                )}
-              </Each>
-            </View>
-          </If>
-        }
-      >
-        <View class="flex-col" style={{ rowGap: 8 }}>
-          <Each
-            of={groups()}
-            key={(g: { readonly group: string; readonly items: readonly DetailTagItem[] }, idx: number) =>
-              `${g.group}_${idx}`
-            }
-          >
-            {(group) => (
-              <View class="flex-col" style={{ rowGap: 6 }}>
-                <Tree__CategoryGroupHeader_build
-                  label={group().group}
-                  count={group().items.length}
-                  scheme={s()}
-                />
-                <View class="flex-row flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
-                  <Each
-                    of={group().items}
-                    key={(t: DetailTagItem, i: number) => `${t.label}_${i}`}
-                  >
-                    {(tag) => (
-                      <Tree__PtiloDetailTagsBentoCardState__buildTagChip
-                        tag={tag()}
-                        scheme={s()}
-                        onPress={props.onPressTag}
-                      />
-                    )}
-                  </Each>
-                </View>
+                ))}
               </View>
-            )}
-          </Each>
+            </View>
+          ))}
         </View>
-      </If>
+      ) : tags().length > 0 ? (
+        <View class="flex-row flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
+          {tags().map((tag) => (
+            <Tree__PtiloDetailTagsBentoCardState__buildTagChip
+              tag={tag}
+              scheme={s()}
+              onPress={props.onPressTag}
+            />
+          ))}
+        </View>
+      ) : (
+        <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>
+          {props.emptyText ?? "暂无标签"}
+        </Text>
+      )}
     </Card>
   );
 }
@@ -275,9 +250,9 @@ export function Tree__PtiloDetailStatsCaptionCardState__buildCopyablePill(
         borderColor: detailHexAlpha(s().outlineVariant, 0.24),
       }}
     >
-      <If when={props.label}>
+      {props.label ? (
         <Text style={{ fontSize: 11, color: s().onSurfaceVariant }}>{props.label}</Text>
-      </If>
+      ) : null}
       <Text
         style={{
           fontSize: 11,
@@ -317,29 +292,24 @@ export function Tree__PtiloDetailStatsCaptionCardState_build(
         {props.title ?? "作品信息"}
       </Text>
 
-      <If when={stats().length > 0}>
+      {stats().length > 0 ? (
         <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
-          <Each
-            of={stats()}
-            key={(item: DetailStatItem, idx: number) => `${item.label}_${idx}`}
-          >
-            {(stat) => (
-              <Tree__PtiloDetailStatsCaptionCardState__buildCopyablePill
-                label={stat().label}
-                value={stat().value}
-                scheme={s()}
-                onCopy={() => props.onCopyStat?.(stat())}
-              />
-            )}
-          </Each>
+          {stats().map((stat) => (
+            <Tree__PtiloDetailStatsCaptionCardState__buildCopyablePill
+              label={stat.label}
+              value={stat.value}
+              scheme={s()}
+              onCopy={() => props.onCopyStat?.(stat)}
+            />
+          ))}
         </View>
-      </If>
+      ) : null}
 
-      <If when={props.caption?.trim()}>
+      {props.caption?.trim() ? (
         <Text style={{ fontSize: 13, lineHeight: 20, color: s().onSurface }}>
           {props.caption}
         </Text>
-      </If>
+      ) : null}
     </Card>
   );
 }
@@ -370,7 +340,7 @@ export function Tree__PtiloDetailCommentsBentoCardState_build(
         <Text style={{ fontSize: 13, fontWeight: "bold", color: s().onSurface }}>
           {`${props.title ?? "评论"}${comments().length > 0 ? ` (${comments().length})` : ""}`}
         </Text>
-        <If when={props.onExpandAll}>
+        {props.onExpandAll ? (
           <Button
             variant="text"
             size="small"
@@ -378,50 +348,42 @@ export function Tree__PtiloDetailCommentsBentoCardState_build(
             label="查看全部"
             onPress={props.onExpandAll}
           />
-        </If>
+        ) : null}
       </View>
 
-      <If
-        when={comments().length > 0}
-        else={
-          <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>
-            {props.emptyText ?? "暂无评论"}
-          </Text>
-        }
-      >
+      {comments().length > 0 ? (
         <View class="flex-col" style={{ rowGap: 6 }}>
-          <Each
-            of={comments()}
-            key={(item: DetailCommentItem, idx: number) => item.id || `c_${idx}`}
-          >
-            {(comment) => (
-              <View
-                role="button"
-                accessibilityLabel={`${comment().author} 评论`}
-                onPress={() => props.onPressComment?.(comment())}
-                class="rounded-[12px]"
-                style={{
-                  padding: 8,
-                  rowGap: 2,
-                  backgroundColor: s().surfaceContainer,
-                }}
-              >
-                <View class="flex-row items-center justify-between">
-                  <Text style={{ fontSize: 12, fontWeight: "bold", color: s().onSurface }}>
-                    {comment().author}
-                  </Text>
-                  <Text style={{ fontSize: 10, color: s().onSurfaceVariant }}>
-                    {comment().timestamp}
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 12, lineHeight: 17, color: s().onSurface }}>
-                  {comment().text}
+          {comments().map((comment) => (
+            <View
+              role="button"
+              accessibilityLabel={`${comment.author} 评论`}
+              onPress={() => props.onPressComment?.(comment)}
+              class="rounded-[12px]"
+              style={{
+                padding: 8,
+                rowGap: 2,
+                backgroundColor: s().surfaceContainer,
+              }}
+            >
+              <View class="flex-row items-center justify-between">
+                <Text style={{ fontSize: 12, fontWeight: "bold", color: s().onSurface }}>
+                  {comment.author}
+                </Text>
+                <Text style={{ fontSize: 10, color: s().onSurfaceVariant }}>
+                  {comment.timestamp}
                 </Text>
               </View>
-            )}
-          </Each>
+              <Text style={{ fontSize: 12, lineHeight: 17, color: s().onSurface }}>
+                {comment.text}
+              </Text>
+            </View>
+          ))}
         </View>
-      </If>
+      ) : (
+        <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>
+          {props.emptyText ?? "暂无评论"}
+        </Text>
+      )}
     </Card>
   );
 }
@@ -443,15 +405,15 @@ export function Tree__ExtensionInfoPill_build(props: ExtensionInfoPillProps) {
         backgroundColor: s().secondaryContainer,
       }}
     >
-      <If when={props.icon}>
+      {props.icon ? (
         <DetailGlyph name={props.icon ?? "sparkle"} size={13} color={s().onSecondaryContainer} />
-      </If>
+      ) : null}
       <Text style={{ fontSize: 11, fontWeight: "bold", color: s().onSecondaryContainer }}>
         {props.label ?? ""}
       </Text>
-      <If when={props.value}>
+      {props.value ? (
         <Text style={{ fontSize: 11, color: s().onSecondaryContainer }}>{props.value}</Text>
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -481,21 +443,15 @@ export function Tree_PtiloDetailExtensionSlotsCard_build(
       <Text style={{ fontSize: 13, fontWeight: "bold", color: s().onSurface }}>
         {props.title ?? "扩展信息"}
       </Text>
-      <If
-        when={items().length > 0}
-        else={
-          <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>暂无扩展槽位</Text>
-        }
-      >
+      {items().length > 0 ? (
         <View class="flex-row flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
-          <Each
-            of={items()}
-            key={(item: ExtensionInfoPillProps, idx: number) => `${item.label ?? "ext"}_${idx}`}
-          >
-            {(item) => <Tree__ExtensionInfoPill_build {...item()} scheme={s()} />}
-          </Each>
+          {items().map((item) => (
+            <Tree__ExtensionInfoPill_build {...item} scheme={s()} />
+          ))}
         </View>
-      </If>
+      ) : (
+        <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>暂无扩展槽位</Text>
+      )}
     </Card>
   );
 }

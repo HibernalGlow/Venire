@@ -453,16 +453,7 @@ export function PtiloNovelExternalOpenButton(props: {
             opacity: isDisabled() ? 0.56 : 1,
           }}
         >
-          <If
-            when={busy()}
-            else={
-              <LaneBGlyph
-                name={() => "openExternal"}
-                size={18}
-                color={() => props.scheme().onSurfaceVariant}
-              />
-            }
-          >
+          {busy() ? (
             <View testID="ptilo_novel_external_open_busy">
               <LaneBGlyph
                 name={() => "spinner"}
@@ -470,68 +461,69 @@ export function PtiloNovelExternalOpenButton(props: {
                 color={() => props.scheme().onSurfaceVariant}
               />
             </View>
-          </If>
+          ) : (
+            <LaneBGlyph
+              name={() => "openExternal"}
+              size={18}
+              color={() => props.scheme().onSurfaceVariant}
+            />
+          )}
         </Button>
       }
     >
-      <Each of={menuEntries()} key={(item) => item.id}>
-        {(entry) => (
-          <If
-            when={entry().id === "divider"}
-            else={
-              <MenuItem
-                testID={entry().testID}
-                destructive={Boolean(entry().destructive)}
-                accessibilityLabel={entry().label ?? ""}
-                onSelect={() => {
-                  const id = entry().id;
-                  if (id !== "divider") {
-                    void handleAction(id);
-                  }
-                }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  paddingHorizontal: 14,
-                  paddingVertical: 10,
-                  columnGap: 10,
-                }}
-                hoverStyle={{
-                  backgroundColor: detailHexAlpha(props.scheme().onSurface, 0.08),
-                }}
-              >
-                <LaneBGlyph
-                  name={() => entry().icon ?? "openExternal"}
-                  size={18}
-                  color={() =>
-                    entry().destructive ? props.scheme().error : props.scheme().onSurfaceVariant
-                  }
-                />
-                <Text
-                  style={{
-                    textOverflow: "ellipsis",
-                    fontSize: 13,
-                    lineHeight: 18,
-                    color: entry().destructive ? props.scheme().error : props.scheme().onSurface,
-                    flexShrink: 1,
-                    minWidth: 0,
-                  }}
-                >
-                  {entry().label ?? ""}
-                </Text>
-              </MenuItem>
-            }
+      {menuEntries().map((entry) =>
+        entry.id === "divider" ? (
+          <MenuSeparator
+            style={{
+              height: 1,
+              backgroundColor: detailHexAlpha(props.scheme().outlineVariant, 0.35),
+              marginVertical: 4,
+            }}
+          />
+        ) : (
+          <MenuItem
+            testID={entry.testID}
+            destructive={Boolean(entry.destructive)}
+            accessibilityLabel={entry.label ?? ""}
+            onSelect={() => {
+              const id = entry.id;
+              if (id !== "divider") {
+                void handleAction(id);
+              }
+            }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              columnGap: 10,
+            }}
+            hoverStyle={{
+              backgroundColor: detailHexAlpha(props.scheme().onSurface, 0.08),
+            }}
           >
-            <MenuSeparator
-              style={{
-                height: 1,
-                backgroundColor: detailHexAlpha(props.scheme().outlineVariant, 0.35),
-                marginVertical: 4,
-              }}
+            <LaneBGlyph
+              name={() => entry.icon ?? "openExternal"}
+              size={18}
+              color={() =>
+                entry.destructive ? props.scheme().error : props.scheme().onSurfaceVariant
+              }
             />
-          </If>
-        )}
-      </Each>
+            <Text
+              style={{
+                textOverflow: "ellipsis",
+                fontSize: 13,
+                lineHeight: 18,
+                color: entry.destructive ? props.scheme().error : props.scheme().onSurface,
+                flexShrink: 1,
+                minWidth: 0,
+              }}
+            >
+              {entry.label ?? ""}
+            </Text>
+          </MenuItem>
+        )
+      )}
     </Menu>
   );
 }

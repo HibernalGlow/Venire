@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_presentation.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -41,21 +41,19 @@ export function PtiloDetailStyleSwitcher(props: PtiloDetailStyleSwitcherProps) {
 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-      <Each of={STYLE_OPTIONS} key={(opt) => `${opt.style}_${opt.side}`}>
-        {(opt) => {
-          const active =
-            opt.style === currentStyle &&
-            (opt.style !== "sidePanel" || opt.side === currentSide);
-          return (
-            <Chip
-              variant="filter"
-              selected={active}
-              label={opt.label}
-              onPress={() => props.onChangeStyle?.(opt.style, opt.side)}
-            />
-          );
-        }}
-      </Each>
+      {STYLE_OPTIONS.map((opt) => {
+        const active =
+          opt.style === currentStyle &&
+          (opt.style !== "sidePanel" || opt.side === currentSide);
+        return (
+          <Chip
+            variant="filter"
+            selected={active}
+            label={opt.label}
+            onPress={() => props.onChangeStyle?.(opt.style, opt.side)}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -65,9 +63,9 @@ export function PtiloSidebarResizeHandle(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable
-      onPress={() => props.onCollapse?.()}
-      style={{ width: 14, alignItems: "center", justifyContent: "center" }}
+    <View
+      onClick={() => props.onCollapse?.()}
+      style={{ cursor: "pointer", width: 14, alignItems: "center", justifyContent: "center" }}
     >
       <View
         style={() => ({
@@ -78,7 +76,7 @@ export function PtiloSidebarResizeHandle(props: {
           opacity: 0.35,
         })}
       />
-    </Pressable>
+    </View>
   );
 }
 

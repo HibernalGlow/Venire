@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_expressive_follow_button.dart
 
-import { Pressable, Show, Text, View, createSignal } from "nsh";
+import { Show, Text, View, createSignal } from "nsh";
 import {
   buildVenireTransitionStyle,
   useVenireExpressiveTheme,
@@ -70,7 +70,7 @@ export function PtiloExpressiveFollowButton(
   };
 
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={a11yLabel()}
       accessibilityState={{
@@ -78,17 +78,15 @@ export function PtiloExpressiveFollowButton(
         busy: busy(),
         disabled: isDisabled(),
       }}
-      disabled={isDisabled()}
-      onPress={() => {
-        if (!busy()) props.onPressed?.();
+      onClick={() => {
+        if (!isDisabled()) props.onPressed?.();
       }}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
       style={() => ({
         ...buildVenireTransitionStyle(
           motion(),
           "opacity",
         ),
+        cursor: isDisabled() ? "default" : "pointer",
         minHeight: height(),
         paddingHorizontal: 11,
         paddingVertical: 5,
@@ -145,7 +143,7 @@ export function PtiloExpressiveFollowButton(
           })}
         />
       </Show>
-    </Pressable>
+    </View>
   );
 }
 

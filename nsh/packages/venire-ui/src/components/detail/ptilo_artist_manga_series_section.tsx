@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_manga_series_section.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -91,17 +91,17 @@ export function PtiloArtistMangaSeriesSection(
         </View>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, minWidth: 0 }}>
-          <Each of={groups} key={(group, idx) => `${idx}:${group.title}`}>
-            {(group, idx) => (
+          {groups().map((group, idx) => (
               <Card
                 variant="filled"
                 radius={18}
                 containerColor={theme().scheme.surfaceContainer}
               >
-                <Pressable
+                <View
                   accessibilityLabel={`打开漫画系列：${group.title}，共 ${group.workCount} 话${group.totalPages > 0 ? `，${group.totalPages} 页` : ""}`}
-                  onPress={() => props.onOpenSeries?.(group, idx())}
+                  onClick={() => props.onOpenSeries?.(group, idx)}
                   style={{
+                    cursor: "pointer",
                     width: 262,
                     maxWidth: "100%",
                     flexShrink: 1,
@@ -172,10 +172,9 @@ export function PtiloArtistMangaSeriesSection(
                       color={() => theme().scheme.onSurfaceVariant}
                     />
                   </View>
-                </Pressable>
+                </View>
               </Card>
-            )}
-          </Each>
+          ))}
         </View>
       </View>
     </Show>

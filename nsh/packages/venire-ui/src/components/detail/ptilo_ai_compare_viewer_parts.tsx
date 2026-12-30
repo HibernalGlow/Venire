@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_ai_compare_viewer.dart
 // AI 对比查看器的独立 UI 面板与控制组件（由 ptilo_ai_compare_viewer.tsx 拆分并再导出）。
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 import { CompareBadge } from "./ptilo_ai_compare_viewer_extra";
@@ -72,7 +72,7 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
         />
       </Show>
 
-      <Pressable
+      <View
         testID="ai_compare_reset_button"
         role="button"
         accessibilityLabel={
@@ -81,8 +81,9 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
             : `重置分屏比例为 50%（当前原图 ${props.percentage()}%）`
         }
         accessibilityState={{ selected: props.isDefaultSplit() }}
-        onPress={props.onReset}
+        onClick={props.onReset}
         style={{
+          cursor: "pointer",
           width: 32,
           height: 32,
           borderRadius: 999,
@@ -106,15 +107,16 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
               : theme().scheme.onSurfaceVariant
           }
         />
-      </Pressable>
+      </View>
 
       <Show when={props.hasClose}>
-        <Pressable
+        <View
           testID="ai_compare_close_button"
           role="button"
           accessibilityLabel="关闭 AI 增强分屏对比"
-          onPress={() => props.onClose?.()}
+          onClick={() => props.onClose?.()}
           style={{
+            cursor: "pointer",
             width: 32,
             height: 32,
             borderRadius: 999,
@@ -130,7 +132,7 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
             size={16}
             color={() => theme().scheme.onSurface}
           />
-        </Pressable>
+        </View>
       </Show>
     </View>
   );
@@ -151,18 +153,18 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Pressable
+        <View
           testID="ai_compare_nudge_left"
           role="button"
-          disabled={!props.canNudgeLeft()}
           accessibilityLabel={
             props.canNudgeLeft()
               ? `向左微调分屏比例 5%（当前原图 ${props.percentage()}%）`
               : "已达原图最小分屏比例 5%"
           }
           accessibilityState={{ disabled: !props.canNudgeLeft() }}
-          onPress={() => props.onNudge(-0.05)}
+          onClick={() => { if (props.canNudgeLeft()) props.onNudge(-0.05); }}
           style={{
+            cursor: props.canNudgeLeft() ? "pointer" : "default",
             width: 30,
             height: 30,
             borderRadius: 999,
@@ -181,26 +183,26 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
             size={14}
             color={() => theme().scheme.onSurfaceVariant}
           />
-        </Pressable>
+        </View>
 
-        <Each of={AI_COMPARE_SPLIT_PRESETS} key={(preset) => String(preset)}>
-          {(preset) => {
-            const isSelected = () => props.activePreset() === preset;
-            const percent = Math.round(preset * 100);
-            const label = `${percent}%`;
-            return (
-              <Pressable
-                testID={`ai_compare_preset_${percent}`}
-                role="button"
-                accessibilityLabel={
-                  isSelected()
-                    ? `当前分屏比例 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
-                    : `切换分屏比例为 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
-                }
-                accessibilityState={{ selected: isSelected() }}
-                onPress={() => props.onSelectPreset(preset)}
-                style={{
-                  paddingHorizontal: 12,
+        {AI_COMPARE_SPLIT_PRESETS.map((preset) => {
+          const isSelected = () => props.activePreset() === preset;
+          const percent = Math.round(preset * 100);
+          const label = `${percent}%`;
+          return (
+            <View
+              testID={`ai_compare_preset_${percent}`}
+              role="button"
+              accessibilityLabel={
+                isSelected()
+                  ? `当前分屏比例 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
+                  : `切换分屏比例为 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
+              }
+              accessibilityState={{ selected: isSelected() }}
+              onClick={() => props.onSelectPreset(preset)}
+              style={{
+                cursor: "pointer",
+                paddingHorizontal: 12,
                   paddingVertical: 6,
                   borderRadius: 999,
                   backgroundColor: isSelected()
@@ -212,34 +214,33 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
                     : theme().scheme.outlineVariant,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "700",
-                    color: isSelected()
-                      ? theme().scheme.onPrimaryContainer
-                      : theme().scheme.onSurfaceVariant,
-                  }}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          }}
-        </Each>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: "700",
+                  color: isSelected()
+                    ? theme().scheme.onPrimaryContainer
+                    : theme().scheme.onSurfaceVariant,
+                }}
+              >
+                {label}
+              </Text>
+            </View>
+          );
+        })}
 
-        <Pressable
+        <View
           testID="ai_compare_nudge_right"
           role="button"
-          disabled={!props.canNudgeRight()}
           accessibilityLabel={
             props.canNudgeRight()
               ? `向右微调分屏比例 5%（当前原图 ${props.percentage()}%）`
               : "已达原图最大分屏比例 95%"
           }
           accessibilityState={{ disabled: !props.canNudgeRight() }}
-          onPress={() => props.onNudge(0.05)}
+          onClick={() => { if (props.canNudgeRight()) props.onNudge(0.05); }}
           style={{
+            cursor: props.canNudgeRight() ? "pointer" : "default",
             width: 30,
             height: 30,
             borderRadius: 999,
@@ -258,7 +259,7 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
             size={14}
             color={() => theme().scheme.onSurfaceVariant}
           />
-        </Pressable>
+        </View>
       </View>
 
       <Text

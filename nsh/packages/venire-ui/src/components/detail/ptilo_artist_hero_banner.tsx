@@ -69,41 +69,38 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
         onPress={props.onPressBackground}
         class="absolute top-0 left-0 right-0 bottom-0"
       >
-        <If
-          when={props.backgroundImage}
-          else={
+        {props.backgroundImage ? (
+          <Image src={props.backgroundImage} class="w-full h-full" style={{ objectFit: "cover" }} />
+        ) : (
+          <View
+            class="w-full h-full items-end justify-start"
+            style={{
+              padding: 12,
+              backgroundColor: s().surfaceContainer,
+            }}
+          >
             <View
-              class="w-full h-full items-end justify-start"
+              class="flex-row items-center rounded-full"
               style={{
-                padding: 12,
-                backgroundColor: s().surfaceContainer,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                backgroundColor: fallbackBadgeBg(),
+                borderWidth: 1,
+                borderColor: fallbackBadgeBorder(),
               }}
             >
-              <View
-                class="flex-row items-center rounded-full"
+              <Text
                 style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 4,
-                  backgroundColor: fallbackBadgeBg(),
-                  borderWidth: 1,
-                  borderColor: fallbackBadgeBorder(),
+                  fontSize: 11,
+                  fontWeight: "bold",
+                  color: s().onSurfaceVariant,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: "bold",
-                    color: s().onSurfaceVariant,
-                  }}
-                >
-                  暂无封面
-                </Text>
-              </View>
+                暂无封面
+              </Text>
             </View>
-          }
-        >
-          {(src) => <Image src={src()} class="w-full h-full object-cover" />}
-        </If>
+          </View>
+        )}
         <View
           class="absolute top-0 left-0 right-0 bottom-0"
           style={{ backgroundColor: coverOverlay() }}
@@ -131,22 +128,19 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
                 borderColor: avatarBorder(),
               }}
             >
-              <If
-                when={props.avatar}
-                else={
-                  <Text
-                    style={{
-                      fontSize: 22,
-                      fontWeight: "bold",
-                      color: s().onPrimaryContainer,
-                    }}
-                  >
-                    {(name()[0] ?? "A").toUpperCase()}
-                  </Text>
-                }
-              >
-                {(src) => <Image src={src()} class="w-full h-full object-cover" />}
-              </If>
+              {props.avatar ? (
+                <Image src={props.avatar} class="w-full h-full" style={{ objectFit: "cover" }} />
+              ) : (
+                <Text
+                  style={{
+                    fontSize: 22,
+                    fontWeight: "bold",
+                    color: s().onPrimaryContainer,
+                  }}
+                >
+                  {(name()[0] ?? "A").toUpperCase()}
+                </Text>
+              )}
             </View>
 
             <View class="flex-1" style={{ minWidth: 0, rowGap: 4 }}>
@@ -157,7 +151,7 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
                 >
                   {name()}
                 </Text>
-                <If when={props.isPro}>
+                {props.isPro ? (
                   <View
                     class="flex-row items-center rounded-full"
                     style={{
@@ -180,24 +174,24 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
                       PRO
                     </Text>
                   </View>
-                </If>
+                ) : null}
               </View>
-              <If when={props.artistSubtitle}>
+              {props.artistSubtitle ? (
                 <Text
                   class="overflow-hidden"
                   style={{ fontSize: 12, color: s().onSurfaceVariant }}
                 >
                   {props.artistSubtitle}
                 </Text>
-              </If>
-              <If when={props.platformHint}>
+              ) : null}
+              {props.platformHint ? (
                 <Text style={{ fontSize: 11, color: s().primary }}>{props.platformHint}</Text>
-              </If>
+              ) : null}
             </View>
           </View>
 
           <View class="flex-row items-center" style={{ columnGap: 8 }}>
-            <If when={props.onOpenExternal}>
+            {props.onOpenExternal ? (
               <IconButton
                 accessibilityLabel={`打开 ${name()} 的外部画师主页`}
                 variant="tonal"
@@ -206,8 +200,8 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
               >
                 <DetailGlyph name="openExternal" size={16} color={s().onSecondaryContainer} />
               </IconButton>
-            </If>
-            <If when={props.onToggleFollow}>
+            ) : null}
+            {props.onToggleFollow ? (
               <Button
                 variant={props.isFollowing ? "tonal" : "filled"}
                 size="small"
@@ -223,7 +217,7 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
                 }
                 onPress={props.onToggleFollow}
               />
-            </If>
+            ) : null}
           </View>
         </View>
       </View>
@@ -257,25 +251,22 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
         class="flex-1 w-full h-full items-center justify-center"
         style={{ padding: 20 }}
       >
-        <If
-          when={props.image}
-          else={
-            <View
-              class="items-center justify-center rounded-2xl"
-              style={{
-                paddingHorizontal: 20,
-                paddingVertical: 14,
-                backgroundColor: s().surfaceContainerHigh,
-                borderWidth: 1,
-                borderColor: panelBorder(),
-              }}
-            >
-              <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>暂无可预览图片</Text>
-            </View>
-          }
-        >
-          {(src) => <Image src={src()} class="w-full h-full object-contain" />}
-        </If>
+        {props.image ? (
+          <Image src={props.image} class="w-full h-full" style={{ objectFit: "contain" }} />
+        ) : (
+          <View
+            class="items-center justify-center rounded-2xl"
+            style={{
+              paddingHorizontal: 20,
+              paddingVertical: 14,
+              backgroundColor: s().surfaceContainerHigh,
+              borderWidth: 1,
+              borderColor: panelBorder(),
+            }}
+          >
+            <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>暂无可预览图片</Text>
+          </View>
+        )}
       </View>
 
       <View
@@ -299,7 +290,7 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
             {viewerTitle()}
           </Text>
         </View>
-        <If when={props.onSave}>
+        {props.onSave ? (
           <IconButton
             accessibilityLabel={`保存${props.title?.trim() ? `「${props.title.trim()}」` : "图片"}`}
             variant="filled"
@@ -308,7 +299,7 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
           >
             <DetailGlyph name="download" size={16} color={s().onPrimary} />
           </IconButton>
-        </If>
+        ) : null}
         <IconButton
           accessibilityLabel="关闭预览"
           variant="filled"

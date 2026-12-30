@@ -40,8 +40,7 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
     scroll?.scrollTo({ x, animated: true });
   });
 
-  return (
-    <If when={count > 1}>
+  return count > 1 ? (
       <View
         testID="venire_side_detail_thumbnail_strip"
         class="flex-row items-center rounded-full overflow-hidden"
@@ -105,9 +104,11 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
                     borderWidth: isActive() ? 2 : 1,
                   }}
                 >
-                  <If
-                    when={p.image(i)}
-                    else={
+                  {(() => {
+                    const url = p.image(i);
+                    return url ? (
+                      <Image src={url} class="w-full h-full object-cover" />
+                    ) : (
                       <Text
                         style={{
                           fontSize: 11,
@@ -122,10 +123,8 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
                       >
                         {i + 1}
                       </Text>
-                    }
-                  >
-                    {(url) => <Image src={url()} class="w-full h-full object-cover" />}
-                  </If>
+                    );
+                  })()}
                 </View>
               );
             })}
@@ -159,8 +158,7 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
           </Text>
         </View>
       </View>
-    </If>
-  );
+  ) : null;
 }
 
 export function PtiloDetailMedia(p: DetailMediaProps) {
@@ -219,54 +217,20 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                 ),
         }}
       >
-        <If when={p.image(i)}>
-          {(url) => (
+        {(() => {
+          const url = p.image(i);
+          return url ? (
             <Image
-              src={url()}
+              src={url}
               class={
                 count > 1 && !p.reader
                   ? "w-full h-full object-cover"
                   : "w-full h-full object-contain"
               }
             />
-          )}
-        </If>
-        <If
-          when={isFailed() && p.retry}
-          else={
-            <If when={!hasImage()}>
-              <View
-                class="px-3 py-2 rounded-full items-center justify-center"
-                style={{
-                  backgroundColor: isFailed()
-                    ? p.scheme().errorContainer
-                    : detailHexAlpha(
-                        p.scheme().surfaceContainerHigh,
-                        p.scheme().isDark ? 0.88 : 0.92,
-                      ),
-                  borderWidth: 1,
-                  borderColor: isFailed()
-                    ? detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.4 : 0.28)
-                    : detailHexAlpha(
-                        p.scheme().outlineVariant,
-                        p.scheme().isDark ? 0.28 : 0.2,
-                      ),
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: isFailed()
-                      ? p.scheme().onErrorContainer
-                      : p.scheme().onSurfaceVariant,
-                  }}
-                >
-                  {isFailed() ? `${pageLabel(i)}加载失败` : `${pageLabel(i)} · 图片加载中…`}
-                </Text>
-              </View>
-            </If>
-          }
-        >
+          ) : null;
+        })()}
+        {isFailed() && p.retry ? (
           <View
             class="absolute px-3 py-2 rounded-full"
             role="button"
@@ -284,7 +248,37 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
               {`${pageLabel(i)}加载失败，点击重试`}
             </Text>
           </View>
-        </If>
+        ) : !hasImage() ? (
+          <View
+            class="px-3 py-2 rounded-full items-center justify-center"
+            style={{
+              backgroundColor: isFailed()
+                ? p.scheme().errorContainer
+                : detailHexAlpha(
+                    p.scheme().surfaceContainerHigh,
+                    p.scheme().isDark ? 0.88 : 0.92,
+                  ),
+              borderWidth: 1,
+              borderColor: isFailed()
+                ? detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.4 : 0.28)
+                : detailHexAlpha(
+                    p.scheme().outlineVariant,
+                    p.scheme().isDark ? 0.28 : 0.2,
+                  ),
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 12,
+                color: isFailed()
+                  ? p.scheme().onErrorContainer
+                  : p.scheme().onSurfaceVariant,
+              }}
+            >
+              {isFailed() ? `${pageLabel(i)}加载失败` : `${pageLabel(i)} · 图片加载中…`}
+            </Text>
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -292,7 +286,8 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
   return (
     <View class="w-full" onLayout={(e) => width.set(e.bounds.size.width)}>
       <View class="relative w-full" style={{ height: p.height }}>
-        <If when={count > 1} else={tile(0)}>
+        {count > 1 ? (
+          <>
           <Carousel
             testID="ptilo_detail_media_pager"
             class="flex-1"
@@ -314,7 +309,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
               ))}
             </CarouselContent>
           </Carousel>
-          <If when={tabs()}>
+          {tabs() ? (
             <View
               class="absolute top-[8px] left-[12px] right-[12px] rounded-full overflow-hidden"
               style={{
@@ -364,14 +359,15 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                 </View>
               </Scroll>
             </View>
-          </If>
-        </If>
+          ) : null}
+          </>
+        ) : tile(0)}
       </View>
-      <If when={!tabs() && count > 1}>
+      {!tabs() && count > 1 ? (
         <View class="items-center mt-[8px]">
           <VenireDetailThumbnailStrip {...p} count={count} select={select} />
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

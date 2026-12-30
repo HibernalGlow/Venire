@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_danmaku.dart
 
-import { Each, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 
 export type DetailDanmakuSource = "comments" | "tags";
@@ -57,11 +57,9 @@ export function PtiloDetailIllustDanmaku(props: PtiloDetailIllustDanmakuProps) {
             minWidth: 0,
           })}
         >
-          <Each
-            of={visibleItems().slice(0, 12)}
-            key={(item, idx) => item.id ?? `${item.source}_${idx}_${item.text}`}
-          >
-            {(item) => {
+          {visibleItems()
+            .slice(0, 12)
+            .map((item) => {
               const displayText = () =>
                 item.source === "tags" && !item.text.startsWith("#")
                   ? `#${item.text}`
@@ -72,7 +70,7 @@ export function PtiloDetailIllustDanmaku(props: PtiloDetailIllustDanmakuProps) {
                   : `评论弹幕：${item.text}`;
               return (
                 <View
-                  accessibilityLabel={chipLabel}
+                  accessibilityLabel={chipLabel()}
                   style={() => ({
                     paddingHorizontal: 10,
                     paddingVertical: 4,
@@ -88,11 +86,12 @@ export function PtiloDetailIllustDanmaku(props: PtiloDetailIllustDanmakuProps) {
                   })}
                 >
                   <Text
-                    numberOfLines={1}
                     style={() => ({
                       fontSize: 11,
                       fontWeight: "600",
                       flexShrink: 1,
+                      maxLines: 1,
+                      textOverflow: "ellipsis",
                       color:
                         item.source === "tags"
                           ? theme().scheme.onSecondaryContainer
@@ -103,8 +102,7 @@ export function PtiloDetailIllustDanmaku(props: PtiloDetailIllustDanmakuProps) {
                   </Text>
                 </View>
               );
-            }}
-          </Each>
+            })}
         </View>
       </Show>
     </View>

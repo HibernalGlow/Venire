@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_live_host.dart
 
-import { Each, Pressable, Show, Text, View, createSignal } from "nsh";
+import { Show, Text, View, createSignal } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -69,22 +69,22 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
             borderColor: theme().scheme.outlineVariant,
           })}
         >
-          <Each of={tabs()} key={(tab, idx) => `${tab.id}_${idx}`}>
-            {(tab) => {
-              const selected = () => tab.id === activeTabId();
-              const titleText = tab.title?.trim() || "未命名标签";
-              const kindLabel = tab.kind === "novel" ? "小说" : "插画";
-              return (
-                <Pressable
-                  role="button"
-                  accessibilityLabel={`切换至${kindLabel}标签：${titleText}`}
-                  accessibilityState={{ selected: selected() }}
-                  onPress={() => {
-                    setLocalActiveTab(tab.id);
-                    props.onSelectTab?.(tab.id);
-                  }}
-                  style={() => ({
-                    flexDirection: "row",
+          {tabs().map((tab) => {
+            const selected = () => tab.id === activeTabId();
+            const titleText = tab.title?.trim() || "未命名标签";
+            const kindLabel = tab.kind === "novel" ? "小说" : "插画";
+            return (
+              <View
+                role="button"
+                accessibilityLabel={`切换至${kindLabel}标签：${titleText}`}
+                accessibilityState={{ selected: selected() }}
+                onClick={() => {
+                  setLocalActiveTab(tab.id);
+                  props.onSelectTab?.(tab.id);
+                }}
+                style={() => ({
+                  cursor: "pointer",
+                  flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
                     flexShrink: 1,
@@ -125,12 +125,13 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                     {titleText}
                   </Text>
                   <Show when={() => Boolean(props.onCloseTab)}>
-                    <Pressable
+                    <View
                       role="button"
                       accessibilityLabel={`关闭标签：${titleText}`}
                       accessibilityState={{ disabled: false }}
-                      onPress={() => props.onCloseTab?.(tab.id)}
+                      onClick={() => props.onCloseTab?.(tab.id)}
                       style={{
+                        cursor: "pointer",
                         padding: 2,
                         borderRadius: 999,
                         flexShrink: 0,
@@ -145,12 +146,11 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                             : theme().scheme.onSurfaceVariant
                         }
                       />
-                    </Pressable>
+                    </View>
                   </Show>
-                </Pressable>
+                </View>
               );
-            }}
-          </Each>
+            })}
         </View>
       </Show>
 
@@ -236,12 +236,13 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                     全部评论
                   </Text>
                   <Show when={() => Boolean(props.onCloseComments)}>
-                    <Pressable
+                    <View
                       role="button"
                       accessibilityLabel="关闭全部评论面板"
                       accessibilityState={{ disabled: false }}
-                      onPress={() => props.onCloseComments?.()}
+                      onClick={() => props.onCloseComments?.()}
                       style={() => ({
+                        cursor: "pointer",
                         width: 28,
                         height: 28,
                         flexShrink: 0,
@@ -256,7 +257,7 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                         size={16}
                         color={() => theme().scheme.onSurfaceVariant}
                       />
-                    </Pressable>
+                    </View>
                   </Show>
                 </View>
                 <Show

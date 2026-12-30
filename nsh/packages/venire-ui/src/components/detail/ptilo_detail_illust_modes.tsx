@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_modes.dart
 
-import { Each, Image, Pressable, Show, Text, View } from "nsh";
+import { Image, Show, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -36,14 +36,17 @@ export interface PtiloIllustInspectorPaneProps {
 function IllustPageTile(props: PtiloIllustModePageTileProps) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable
+    <View
       role="button"
-      accessibilityLabel={() =>
-        props.alt ? `查看图片：${props.alt}` : "查看插画大图"
-      }
+      accessibilityLabel={props.alt ? `查看图片：${props.alt}` : "查看插画大图"}
       accessibilityState={() => ({ disabled: !props.onPress })}
-      onPress={() => props.onPress?.()}
-      style={{ paddingHorizontal: 5, position: "relative", minWidth: 0 }}
+      onClick={() => props.onPress?.()}
+      style={{
+        cursor: props.onPress ? "pointer" : "default",
+        paddingHorizontal: 5,
+        position: "relative",
+        minWidth: 0,
+      }}
     >
       <View
         style={() => ({
@@ -60,10 +63,11 @@ function IllustPageTile(props: PtiloIllustModePageTileProps) {
           when={() => Boolean(props.imageUrl)}
           fallback={
             <Text
-              numberOfLines={2}
               style={() => ({
                 fontSize: 12,
                 flexShrink: 1,
+                maxLines: 2,
+                textOverflow: "ellipsis",
                 textAlign: "center",
                 paddingHorizontal: 12,
                 color: theme().scheme.onSurfaceVariant,
@@ -91,12 +95,13 @@ function IllustPageTile(props: PtiloIllustModePageTileProps) {
               justifyContent: "center",
             }}
           >
-            <Pressable
+            <View
               role="button"
               accessibilityLabel="重新加载图片"
               accessibilityState={() => ({ disabled: !props.onRetry })}
-              onPress={() => props.onRetry?.()}
+              onClick={() => props.onRetry?.()}
               style={() => ({
+                cursor: props.onRetry ? "pointer" : "default",
                 width: 40,
                 height: 40,
                 borderRadius: 999,
@@ -110,13 +115,13 @@ function IllustPageTile(props: PtiloIllustModePageTileProps) {
                 size={18}
                 color={() => theme().scheme.onSecondaryContainer}
               />
-            </Pressable>
+            </View>
           </View>
         </Show>
 
         {props.overlay as any}
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -156,44 +161,40 @@ function IllustTopThumbnailDock(props: PtiloIllustInspectorPaneProps) {
           minWidth: 0,
         }}
       >
-        <Each
-          of={pages()}
-          key={(item, idx) => `${item.imageUrl ?? "page"}_${idx}`}
-        >
-          {(item, idx) => {
-            const active = () => idx === activeIdx();
-            return (
-              <Pressable
-                role="button"
-                accessibilityLabel={() => `切换到第 ${idx + 1} 张图片`}
-                accessibilityState={() => ({
-                  selected: active(),
-                  disabled: !props.onSelectPage,
-                })}
-                onPress={() => props.onSelectPage?.(idx)}
-                style={() => ({
-                  width: 44,
-                  height: 44,
-                  borderRadius: 10,
-                  overflow: "hidden",
-                  flexShrink: 0,
-                  borderWidth: active() ? 2 : 1,
-                  borderColor: active()
-                    ? theme().scheme.primary
-                    : theme().scheme.outlineVariant,
-                  backgroundColor: theme().scheme.surfaceContainer,
-                })}
-              >
-                <Show when={() => Boolean(item.imageUrl)}>
-                  <Image
-                    source={{ uri: item.imageUrl ?? "" }}
-                    style={{ width: 44, height: 44 }}
-                  />
-                </Show>
-              </Pressable>
-            );
-          }}
-        </Each>
+        {pages().map((item, idx) => {
+          const active = () => idx === activeIdx();
+          return (
+            <View
+              role="button"
+              accessibilityLabel={`切换到第 ${idx + 1} 张图片`}
+              accessibilityState={() => ({
+                selected: active(),
+                disabled: !props.onSelectPage,
+              })}
+              onClick={() => props.onSelectPage?.(idx)}
+              style={() => ({
+                cursor: props.onSelectPage ? "pointer" : "default",
+                width: 44,
+                height: 44,
+                borderRadius: 10,
+                overflow: "hidden",
+                flexShrink: 0,
+                borderWidth: active() ? 2 : 1,
+                borderColor: active()
+                  ? theme().scheme.primary
+                  : theme().scheme.outlineVariant,
+                backgroundColor: theme().scheme.surfaceContainer,
+              })}
+            >
+              <Show when={() => Boolean(item.imageUrl)}>
+                <Image
+                  source={{ uri: item.imageUrl ?? "" }}
+                  style={{ width: 44, height: 44 }}
+                />
+              </Show>
+            </View>
+          );
+        })}
       </View>
     </Show>
   );
@@ -209,11 +210,12 @@ function SectionCard(props: { title: string; children?: unknown }) {
     >
       <View style={{ padding: 14, flexDirection: "column", gap: 8, minWidth: 0 }}>
         <Text
-          numberOfLines={2}
           style={() => ({
             fontSize: 13,
             fontWeight: "700",
             flexShrink: 1,
+            maxLines: 2,
+            textOverflow: "ellipsis",
             color: theme().scheme.onSurface,
           })}
         >

@@ -91,68 +91,7 @@ export function PtiloArtistWorkspaceProfile(props: {
   const canExpandBio = (bio: string) =>
     bio.split("\n").length > 6 || bio.length > 220;
 
-  return (
-    <If
-      when={props.profile() != null}
-      else={
-        <If
-          when={props.externalBioFallback != null}
-          else={
-            <View testID="ptilo_artist_external_bio_fallback">
-              <LaneBBentoSurface scheme={props.scheme}>
-                <View style={{ flexDirection: "column", rowGap: 8 }}>
-                  <LaneBSectionHeader
-                    scheme={props.scheme}
-                    title={() => (props.displayName?.() ?? "").trim() || "外部画师资料"}
-                  />
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      lineHeight: 18,
-                      color: props.scheme().onSurfaceVariant,
-                      flexShrink: 1,
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {`画师编号：${(props.artistId?.() ?? "").trim() || "未知"}`}
-                  </Text>
-                  <If when={props.onOpenPixiv != null}>
-                    <Button
-                      testID="ptilo_artist_open_pixiv_btn"
-                      accessibilityLabel="前往 Pixiv 查看该画师资料"
-                      onPress={() => props.onOpenPixiv?.()}
-                      style={{
-                        alignSelf: "flex-start",
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 999,
-                        backgroundColor: props.scheme().primaryContainer,
-                        maxWidth: "100%",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          lineHeight: 16,
-                          fontWeight: "700",
-                          color: props.scheme().onPrimaryContainer,
-                          flexShrink: 1,
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {"前往 Pixiv 查看"}
-                      </Text>
-                    </Button>
-                  </If>
-                </View>
-              </LaneBBentoSurface>
-            </View>
-          }
-        >
-          {props.externalBioFallback}
-        </If>
-      }
-    >
+  return props.profile() != null ? (
       <View
         style={{
           alignSelf: "center",
@@ -165,7 +104,7 @@ export function PtiloArtistWorkspaceProfile(props: {
           rowGap: 10,
         }}
       >
-        <If when={props.showHeaderCard?.() ?? true}>
+        {(props.showHeaderCard?.() ?? true) ? (
           <LaneBBentoSurface scheme={props.scheme} radius={24} padding={14}>
             <View style={{ flexDirection: "row", alignItems: "center", columnGap: 12 }}>
               <View
@@ -180,9 +119,12 @@ export function PtiloArtistWorkspaceProfile(props: {
                   flexShrink: 0,
                 }}
               >
-                <If
-                  when={(props.profile()?.avatarUrl ?? "").length > 0}
-                  else={
+                {(props.profile()?.avatarUrl ?? "").length > 0 ? (
+                  <Image
+                    src={props.profile()?.avatarUrl ?? ""}
+                    style={{ width: 60, height: 60, objectFit: "cover" }}
+                  />
+                ) : (
                     <Text
                       style={{
                         fontSize: 22,
@@ -192,13 +134,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                     >
                       {(props.profile()?.name ?? "").slice(0, 1) || "画"}
                     </Text>
-                  }
-                >
-                  <Image
-                    src={props.profile()?.avatarUrl ?? ""}
-                    style={{ width: 60, height: 60, objectFit: "cover" }}
-                  />
-                </If>
+                )}
               </View>
               <View style={{ flex: 1, minWidth: 0, flexDirection: "column", rowGap: 4 }}>
                 <View
@@ -223,7 +159,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                   >
                     {props.profile()?.name ?? ""}
                   </Text>
-                  <If when={Boolean(props.profile()?.isPremium)}>
+                  {Boolean(props.profile()?.isPremium) ? (
                     <View
                       style={{
                         flexDirection: "row",
@@ -253,7 +189,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                         {"高级会员"}
                       </Text>
                     </View>
-                  </If>
+                  ) : null}
                 </View>
                 <Text
                   style={{
@@ -272,23 +208,18 @@ export function PtiloArtistWorkspaceProfile(props: {
             </View>
             <View style={{ height: 10 }} />
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-              <Each
-                of={props.profile() ? buildArtistProfileMetrics(props.profile()!) : []}
-                key={(m) => m.label}
-              >
-                {(metric) => (
+              {(props.profile() ? buildArtistProfileMetrics(props.profile()!) : []).map((metric) => (
                   <LaneBMiniPill
                     scheme={props.scheme}
-                    label={() => `${metric().label} ${metric().count}`}
-                    highlighted={() => metric().highlighted}
+                    label={() => `${metric.label} ${metric.count}`}
+                    highlighted={() => metric.highlighted}
                   />
-                )}
-              </Each>
+              ))}
             </View>
           </LaneBBentoSurface>
-        </If>
+        ) : null}
 
-        <If when={(props.profile()?.comment ?? "").trim().length > 0}>
+        {(props.profile()?.comment ?? "").trim().length > 0 ? (
           <LaneBBentoSurface scheme={props.scheme}>
             <View style={{ flexDirection: "column", alignItems: "flex-start", rowGap: 8 }}>
               <LaneBSectionHeader scheme={props.scheme} title={() => "简介"} />
@@ -304,7 +235,7 @@ export function PtiloArtistWorkspaceProfile(props: {
               >
                 {(props.profile()?.comment ?? "").trim()}
               </Text>
-              <If when={canExpandBio((props.profile()?.comment ?? "").trim()) || bioExpanded()}>
+              {canExpandBio((props.profile()?.comment ?? "").trim()) || bioExpanded() ? (
                 <Button
                   testID="ptilo_artist_bio_toggle_btn"
                   accessibilityLabel={bioExpanded() ? "收起画师简介" : "展开画师简介"}
@@ -323,10 +254,10 @@ export function PtiloArtistWorkspaceProfile(props: {
                     {bioExpanded() ? "收起" : "展开"}
                   </Text>
                 </Button>
-              </If>
+              ) : null}
             </View>
           </LaneBBentoSurface>
-        </If>
+        ) : null}
 
         <LaneBBentoSurface scheme={props.scheme}>
           <View style={{ flexDirection: "column", rowGap: 8 }}>
@@ -338,11 +269,7 @@ export function PtiloArtistWorkspaceProfile(props: {
               }
             />
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}>
-              <Each
-                of={props.profile() ? buildArtistProfileFields(props.profile()!) : []}
-                key={(f) => f[0]}
-              >
-                {(field) => (
+              {(props.profile() ? buildArtistProfileFields(props.profile()!) : []).map((field) => (
                   <View
                     style={{
                       paddingHorizontal: 12,
@@ -363,7 +290,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                         flexShrink: 1,
                       }}
                     >
-                      {field()[0]}
+                      {field[0]}
                     </Text>
                     <Text
                       style={{
@@ -374,16 +301,15 @@ export function PtiloArtistWorkspaceProfile(props: {
                         textOverflow: "ellipsis",
                       }}
                     >
-                      {field()[1]}
+                      {field[1]}
                     </Text>
                   </View>
-                )}
-              </Each>
+              ))}
             </View>
           </View>
         </LaneBBentoSurface>
 
-        <If when={Boolean(props.isLiveBackend?.()) && (props.profile()?.id ?? 0) > 0}>
+        {Boolean(props.isLiveBackend?.()) && (props.profile()?.id ?? 0) > 0 ? (
           <LaneBBentoSurface scheme={props.scheme} padding={0}>
             <View
               style={{
@@ -452,8 +378,59 @@ export function PtiloArtistWorkspaceProfile(props: {
               />
             </View>
           </LaneBBentoSurface>
-        </If>
+        ) : null}
       </View>
-    </If>
+  ) : props.externalBioFallback != null ? (
+    props.externalBioFallback
+  ) : (
+            <View testID="ptilo_artist_external_bio_fallback">
+              <LaneBBentoSurface scheme={props.scheme}>
+                <View style={{ flexDirection: "column", rowGap: 8 }}>
+                  <LaneBSectionHeader
+                    scheme={props.scheme}
+                    title={() => (props.displayName?.() ?? "").trim() || "外部画师资料"}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 18,
+                      color: props.scheme().onSurfaceVariant,
+                      flexShrink: 1,
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {`画师编号：${(props.artistId?.() ?? "").trim() || "未知"}`}
+                  </Text>
+                  {props.onOpenPixiv != null ? (
+                    <Button
+                      testID="ptilo_artist_open_pixiv_btn"
+                      accessibilityLabel="前往 Pixiv 查看该画师资料"
+                      onPress={() => props.onOpenPixiv?.()}
+                      style={{
+                        alignSelf: "flex-start",
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        backgroundColor: props.scheme().primaryContainer,
+                        maxWidth: "100%",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          lineHeight: 16,
+                          fontWeight: "700",
+                          color: props.scheme().onPrimaryContainer,
+                          flexShrink: 1,
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {"前往 Pixiv 查看"}
+                      </Text>
+                    </Button>
+                  ) : null}
+                </View>
+              </LaneBBentoSurface>
+            </View>
   );
 }

@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace_grid.dart
 
-import { Each, Image, Pressable, Show, Text, View } from "nsh";
+import { Image, Show, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -43,7 +43,7 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
   };
 
   return (
-    <Pressable
+    <View
       accessibilityLabel={
         props.selecting
           ? `${props.selected ? "取消选择" : "选择"}作品 ${props.artwork.title}`
@@ -52,8 +52,9 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
       accessibilityState={() => ({
         selected: props.selecting ? Boolean(props.selected) : false,
       })}
-      onPress={handlePress}
+      onClick={handlePress}
       style={() => ({
+        cursor: "pointer",
         borderRadius: 14,
         overflow: "hidden",
         borderWidth: props.selected ? 2 : 1,
@@ -90,8 +91,9 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
 
       <View style={{ padding: 8, gap: 4, minWidth: 0 }}>
         <Text
-          numberOfLines={1}
           style={() => ({
+            maxLines: 1,
+            textOverflow: "ellipsis",
             fontSize: 12,
             fontWeight: "700",
             flexShrink: 1,
@@ -111,8 +113,9 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
         >
           <Show when={() => Boolean(props.artwork.pageCount && props.artwork.pageCount > 1)}>
             <Text
-              numberOfLines={1}
               style={() => ({
+                maxLines: 1,
+                textOverflow: "ellipsis",
                 fontSize: 11,
                 flexShrink: 0,
                 color: theme().scheme.onSurfaceVariant,
@@ -123,7 +126,7 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
           </Show>
           <Show when={() => !props.selecting}>
             <View style={{ flexDirection: "row", gap: 4, flexShrink: 0 }}>
-              <Pressable
+              <View
                 accessibilityLabel={
                   props.artwork.bookmarked
                     ? `取消收藏 ${props.artwork.title}`
@@ -132,8 +135,8 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
                 accessibilityState={() => ({
                   selected: Boolean(props.artwork.bookmarked),
                 })}
-                onPress={() => props.onToggleBookmark?.(props.artwork)}
-                style={{ padding: 2, borderRadius: 999 }}
+                onClick={() => props.onToggleBookmark?.(props.artwork)}
+                style={{ cursor: "pointer", padding: 2, borderRadius: 999 }}
               >
                 <DetailGlyph
                   name={props.artwork.bookmarked ? "heartFilled" : "heart"}
@@ -144,23 +147,23 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
                       : theme().scheme.onSurfaceVariant
                   }
                 />
-              </Pressable>
-              <Pressable
+              </View>
+              <View
                 accessibilityLabel={`快速下载 ${props.artwork.title}`}
-                onPress={() => props.onQuickDownload?.(props.artwork)}
-                style={{ padding: 2, borderRadius: 999 }}
+                onClick={() => props.onQuickDownload?.(props.artwork)}
+                style={{ cursor: "pointer", padding: 2, borderRadius: 999 }}
               >
                 <DetailGlyph
                   name="download"
                   size={14}
                   color={() => theme().scheme.onSurfaceVariant}
                 />
-              </Pressable>
+              </View>
             </View>
           </Show>
         </View>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -180,8 +183,7 @@ export function ArtistWorkGrid(props: ArtistWorkGridProps) {
 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-      <Each of={list} key={(art, idx) => `${art.id}:${idx}`}>
-        {(artwork) => (
+      {list().map((artwork) => (
           <View style={{ width: "48%", minWidth: 136, flexGrow: 1, flexShrink: 1 }}>
             <ArtistWorkCard
               artwork={artwork}
@@ -193,8 +195,7 @@ export function ArtistWorkGrid(props: ArtistWorkGridProps) {
               onQuickDownload={props.onQuickDownload}
             />
           </View>
-        )}
-      </Each>
+      ))}
     </View>
   );
 }
@@ -209,14 +210,15 @@ export function ArtistSectionTile(props: ArtistSectionTileProps) {
 
   return (
     <Card variant="outlined">
-      <Pressable
+      <View
         accessibilityLabel={props.item.title}
-        onPress={() => props.onPress?.(props.item)}
-        style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 2, minWidth: 0 }}
+        onClick={() => props.onPress?.(props.item)}
+        style={{ cursor: "pointer", paddingHorizontal: 12, paddingVertical: 10, gap: 2, minWidth: 0 }}
       >
         <Text
-          numberOfLines={3}
           style={() => ({
+            maxLines: 3,
+            textOverflow: "ellipsis",
             fontSize: 13,
             fontWeight: "600",
             flexShrink: 1,
@@ -231,8 +233,9 @@ export function ArtistSectionTile(props: ArtistSectionTileProps) {
           }
         >
           <Text
-            numberOfLines={1}
             style={() => ({
+              maxLines: 1,
+              textOverflow: "ellipsis",
               fontSize: 11,
               flexShrink: 1,
               color: theme().scheme.onSurfaceVariant,
@@ -241,7 +244,7 @@ export function ArtistSectionTile(props: ArtistSectionTileProps) {
             {props.item.subtitle ?? ""}
           </Text>
         </Show>
-      </Pressable>
+      </View>
     </Card>
   );
 }
@@ -261,11 +264,12 @@ export function ArtistSelectableTile(props: ArtistSelectableTileProps) {
       when={() => Boolean(props.selecting)}
       fallback={<View>{props.children as any}</View>}
     >
-      <Pressable
+      <View
         accessibilityLabel={props.selected ? "已选中项目，点击取消" : "未选中项目，点击选择"}
         accessibilityState={() => ({ selected: Boolean(props.selected) })}
-        onPress={() => props.onToggle?.()}
+        onClick={() => props.onToggle?.()}
         style={() => ({
+          cursor: "pointer",
           padding: 3,
           borderRadius: 16,
           borderWidth: props.selected ? 2 : 1,
@@ -275,7 +279,7 @@ export function ArtistSelectableTile(props: ArtistSelectableTileProps) {
         })}
       >
         {props.children as any}
-      </Pressable>
+      </View>
     </Show>
   );
 }

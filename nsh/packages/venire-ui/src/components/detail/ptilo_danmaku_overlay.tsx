@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_danmaku_overlay.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 
 export type DanmakuSourceKind =
@@ -190,13 +190,14 @@ export function PtiloDanmakuChip(props: {
       when={() => Boolean(props.interactive && props.onTapItem)}
       fallback={chipBody()}
     >
-      <Pressable
+      <View
         accessibilityLabel={`${sourceLabel(props.item.source)}弹幕：${props.item.text}`}
         accessibilityState={{ disabled: false }}
-        onPress={() => props.onTapItem?.(props.item)}
+        onClick={() => props.onTapItem?.(props.item)}
+        style={{ cursor: "pointer" }}
       >
         {chipBody()}
-      </Pressable>
+      </View>
     </Show>
   );
 }
@@ -246,27 +247,20 @@ export function PtiloDanmakuOverlay(props: PtiloDanmakuOverlayProps) {
           gap: 4,
         })}
       >
-        <Each of={lanes} key={(_, idx) => `lane-${idx}`}>
-          {(row) => (
-            <View style={{ flexDirection: "row", gap: 10, overflow: "hidden" }}>
-              <Each
-                of={() => row}
-                key={(item, idx) => `${item.source}:${item.text}:${idx}`}
-              >
-                {(item) => (
-                  <PtiloDanmakuChip
-                    item={item}
-                    stylePreset={props.stylePreset}
-                    colorMode={props.colorMode}
-                    fontScale={props.fontScale}
-                    interactive={props.allowInteraction !== false}
-                    onTapItem={props.onTapItem}
-                  />
-                )}
-              </Each>
-            </View>
-          )}
-        </Each>
+        {lanes().map((row) => (
+          <View style={{ flexDirection: "row", gap: 10, overflow: "hidden" }}>
+            {row.map((item) => (
+              <PtiloDanmakuChip
+                item={item}
+                stylePreset={props.stylePreset}
+                colorMode={props.colorMode}
+                fontScale={props.fontScale}
+                interactive={props.allowInteraction !== false}
+                onTapItem={props.onTapItem}
+              />
+            ))}
+          </View>
+        ))}
       </View>
     </Show>
   );

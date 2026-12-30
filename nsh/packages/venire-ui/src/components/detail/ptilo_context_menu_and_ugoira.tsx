@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_context_menu_and_ugoira.dart
 
-import { Each, Pressable, Show, Text, View, signal } from "nsh";
+import { Show, Text, View, signal } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -94,14 +94,14 @@ export function PtiloSceneContextMenuSheet(
   return (
     <Card variant="elevated">
       <View style={{ padding: 8, minWidth: 180, gap: 2 }}>
-        <Each of={actions} key={(a) => a.id}>
-          {(action) => (
-            <Pressable
-              onPress={() => {
+        {actions().map((action) => (
+            <View
+              onClick={() => {
                 action.onPress?.();
                 props.onCloseMenu?.();
               }}
               style={{
+                cursor: "pointer",
                 paddingHorizontal: 12,
                 paddingVertical: 8,
                 borderRadius: 10,
@@ -116,9 +116,8 @@ export function PtiloSceneContextMenuSheet(
               >
                 {action.label}
               </Text>
-            </Pressable>
-          )}
-        </Each>
+            </View>
+        ))}
       </View>
     </Card>
   );
@@ -129,12 +128,12 @@ export function PtiloSceneContextMenuRegion(
 ) {
   return (
     <View style={{ position: "relative" }}>
-      <Pressable
+      <View
         onLongPress={() => props.onShowMenu?.()}
-        style={{ width: "100%" }}
+        style={{ cursor: "pointer", width: "100%" }}
       >
         {props.children as any}
-      </Pressable>
+      </View>
       <Show when={() => Boolean(props.menuOpen)}>
         <View style={{ position: "absolute", right: 8, top: 8 }}>
           <PtiloSceneContextMenuSheet {...props} />
@@ -201,9 +200,10 @@ export function PtiloUgoiraControlsOverlay(
         borderColor: theme().scheme.outlineVariant,
       })}
     >
-      <Pressable
-        onPress={togglePlay}
+      <View
+        onClick={togglePlay}
         style={() => ({
+          cursor: "pointer",
           paddingHorizontal: 10,
           paddingVertical: 4,
           borderRadius: 999,
@@ -219,15 +219,15 @@ export function PtiloUgoiraControlsOverlay(
         >
           {isPlaying() ? "暂停" : "播放"}
         </Text>
-      </Pressable>
+      </View>
 
-      <Pressable onPress={() => stepFrame(-1)} style={{ padding: 4 }}>
+      <View onClick={() => stepFrame(-1)} style={{ cursor: "pointer", padding: 4 }}>
         <DetailGlyph
           name="back"
           size={14}
           color={() => theme().scheme.onSurfaceVariant}
         />
-      </Pressable>
+      </View>
 
       <Text
         style={() => ({
@@ -239,17 +239,18 @@ export function PtiloUgoiraControlsOverlay(
         {`${frame() + 1} / ${safeTotal()}`}
       </Text>
 
-      <Pressable onPress={() => stepFrame(1)} style={{ padding: 4 }}>
+      <View onClick={() => stepFrame(1)} style={{ cursor: "pointer", padding: 4 }}>
         <DetailGlyph
           name="chevronRight"
           size={14}
           color={() => theme().scheme.onSurfaceVariant}
         />
-      </Pressable>
+      </View>
 
-      <Pressable
-        onPress={cycleSpeed}
+      <View
+        onClick={cycleSpeed}
         style={() => ({
+          cursor: "pointer",
           paddingHorizontal: 9,
           paddingVertical: 4,
           borderRadius: 999,
@@ -265,7 +266,7 @@ export function PtiloUgoiraControlsOverlay(
         >
           {`${speed().toFixed(1)}×`}
         </Text>
-      </Pressable>
+      </View>
     </View>
   );
 }

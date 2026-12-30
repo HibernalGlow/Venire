@@ -1,8 +1,9 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace_profile.dart
 
-import { Each, Pressable, Show, Text, View, signal } from "nsh";
+import { Show, Text, View, signal } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
+import { detailHexAlpha } from "./detail_tokens";
 import {
   PtiloArtistPlatformIdentitiesCard,
   PtiloExternalArtistBioDetail,
@@ -145,8 +146,7 @@ export function PtiloArtistWorkspaceProfile(
                   : `UID ${props.profile?.id ?? ""}`}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                <Each of={metrics} key={(m) => m.label}>
-                  {(m) => (
+                {metrics().map((m) => (
                     <View
                       style={() => ({
                         paddingHorizontal: 10,
@@ -169,8 +169,7 @@ export function PtiloArtistWorkspaceProfile(
                         {`${m.label} ${m.count}`}
                       </Text>
                     </View>
-                  )}
-                </Each>
+                ))}
               </View>
             </View>
           </Card>
@@ -189,8 +188,8 @@ export function PtiloArtistWorkspaceProfile(
                 简介
               </Text>
               <Text
-                numberOfLines={() => (bioExpanded() ? undefined : 6)}
                 style={() => ({
+                  ...(bioExpanded() ? {} : { maxLines: 6, textOverflow: "ellipsis" }),
                   fontSize: 13,
                   lineHeight: 20,
                   color: theme().scheme.onSurface,
@@ -204,9 +203,9 @@ export function PtiloArtistWorkspaceProfile(
                   bioExpanded()
                 }
               >
-                <Pressable
-                  onPress={() => bioExpanded.set(!bioExpanded())}
-                  style={{ alignSelf: "flex-start", paddingVertical: 4 }}
+                <View
+                  onClick={() => bioExpanded.set(!bioExpanded())}
+                  style={{ cursor: "pointer", alignSelf: "flex-start", paddingVertical: 4 }}
                 >
                   <Text
                     style={() => ({
@@ -217,7 +216,7 @@ export function PtiloArtistWorkspaceProfile(
                   >
                     {bioExpanded() ? "收起" : "展开全部"}
                   </Text>
-                </Pressable>
+                </View>
               </Show>
             </View>
           </Card>
@@ -239,8 +238,7 @@ export function PtiloArtistWorkspaceProfile(
               <Badge count={String(fields().length)} />
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              <Each of={fields} key={(f) => f.label}>
-                {(f) => (
+              {fields().map((f) => (
                   <View
                     style={() => ({
                       paddingHorizontal: 12,
@@ -267,17 +265,17 @@ export function PtiloArtistWorkspaceProfile(
                       {f.value}
                     </Text>
                   </View>
-                )}
-              </Each>
+              ))}
             </View>
           </View>
         </Card>
 
         <Show when={() => Boolean(props.onToggleMute)}>
           <Card variant="outlined">
-            <Pressable
-              onPress={() => props.onToggleMute?.(!props.isMuted)}
+            <View
+              onClick={() => props.onToggleMute?.(!props.isMuted)}
               style={{
+                cursor: "pointer",
                 padding: 12,
                 flexDirection: "row",
                 alignItems: "center",
@@ -310,7 +308,7 @@ export function PtiloArtistWorkspaceProfile(
                   paddingVertical: 5,
                   borderRadius: 999,
                   backgroundColor: props.isMuted
-                    ? theme().scheme.errorContainer
+                    ? detailHexAlpha(theme().scheme.error, theme().isDark ? 0.24 : 0.14)
                     : theme().scheme.surfaceContainerHigh,
                 })}
               >
@@ -319,14 +317,14 @@ export function PtiloArtistWorkspaceProfile(
                     fontSize: 12,
                     fontWeight: "700",
                     color: props.isMuted
-                      ? theme().scheme.onErrorContainer
+                      ? (theme().isDark ? theme().scheme.error : theme().scheme.onSurface)
                       : theme().scheme.onSurfaceVariant,
                   })}
                 >
                   {props.isMuted ? "已屏蔽" : "未屏蔽"}
                 </Text>
               </View>
-            </Pressable>
+            </View>
           </Card>
         </Show>
 
