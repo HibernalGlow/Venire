@@ -155,7 +155,7 @@ Rossi 的既有约束见 [ADR-0018](../../vendor/rossi/docs/adr/0018-ocr-transla
 在 `vendor/rossi` 运行下列探针。`PAGES` 用冒号连接本地真页路径。`SR_PAGES` 用逗号连接要跑超分的文件名。`OCR_MODELS` 是现有 OCR 权重目录，`SR_MODEL` 是工作目录中可生成 CoreML 模型缓存的 `realcugan_4x_conservative.onnx`。`OUT` 是可写目录，建议留足空间保存 4× 成品。
 
 ```sh
-CARGO_TARGET_DIR=/Volumes/BOX/rossi-target \
+CARGO_TARGET_DIR=nsh/workbench/target \
 ROSSI_COMPACT_PROBE_PAGES="$PAGES" \
 ROSSI_COMPACT_PROBE_OUT="$OUT" \
 ROSSI_COMPACT_PROBE_OCR_MODELS="$OCR_MODELS" \
@@ -167,7 +167,7 @@ flutter test --no-pub --reporter expanded test/ocr/compact_translation_m4_probe_
 该探针通过真实 FRB，把同一进程里 OCR 后生成的两张译文 PNG 分别喂给 mImage ONNX。记录实际尺寸、分块数、推理和编码时间。
 
 ```sh
-CARGO_TARGET_DIR=/Volumes/BOX/rossi-target \
+CARGO_TARGET_DIR=nsh/workbench/target \
 flutter build macos --debug --no-pub -t tool/translated_gpu_macos_probe.dart \
   --dart-define="ROSSI_GPU_PROBE_ORIGINAL=$ORIGINAL" \
   --dart-define="ROSSI_GPU_PROBE_TRANSLATED=$TRANSLATED" \

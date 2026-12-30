@@ -6,7 +6,7 @@ Features:
 - Checks `.nsh/rust/.describe.lock` holders before running; optional `--force-unlock`
   cleanly terminates stale/blocking lock holders (SIGTERM -> SIGKILL).
 - Runs one or more `nsh test --offline <Showcase.test.tsx>` targets inside
-  `nsh/workbench` with `CARGO_TARGET_DIR=/Volumes/BOX/rossi-target`.
+  `nsh/workbench` with `CARGO_TARGET_DIR=<repo>/nsh/workbench/target`.
 - Automatically computes 4-panel parity (`Flutter Latest | NSH 0.11 | 50/50 Overlay |
   4x Diff Heatmap`) via `compare_parity.py` (or group matrix scripts) and prints a
   pass/fail summary against `--threshold` (default: 95.0%).
@@ -355,7 +355,7 @@ def main() -> int:
     ap.add_argument("--skip-compare", action="store_true", help="Only run nsh test without parity compare")
     ap.add_argument("--threshold", type=float, default=95.0, help="Match(<=12px) acceptance threshold (default 95.0)")
     ap.add_argument("--timeout", type=int, default=300, help="Timeout seconds for nsh test (default 300)")
-    ap.add_argument("--cargo-target-dir", default="/Volumes/BOX/rossi-target", help="External SSD CARGO_TARGET_DIR")
+    ap.add_argument("--cargo-target-dir", default=str(WORKBENCH_DIR / "target"), help="CARGO_TARGET_DIR (defaults to nsh/workbench/target)")
     ap.add_argument("--json-out", help="Optional path to write structured JSON results")
     args = ap.parse_args()
 

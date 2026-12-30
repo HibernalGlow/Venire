@@ -16,7 +16,7 @@
    - **重度 JVM 上游绑定 → 保留在 `core_jvm/`**：Android 端走 Gradle `includeBuild` + JNIgen 同进程直调；桌面端走懒启动本地 Daemon（开发期 OpenJDK 21，发版期 `jlink` 精简运行时，未用时 0 内存）。
    - **高频帧内 UI 几何与控件 → 留在 `flutter/packages/`**：如 `venire_swimlane` 帧内布局计算，避免每帧跨 FFI 开销。
 3. **跨项目共享构建缓存**：
-   - **Rust**：终端 `cargo` 指向 `/Volumes/BOX/rossi-target`；FRB `hook/build.dart` 指向 `/Volumes/BOX/rossi-target/native-assets-hook`（保留 macFUSE `CARGO_BUILD_JOBS=1` 与 macOS `CARGO_PROFILE_RELEASE_STRIP=none` 保护）。
+   - **Rust**：全仓统一指向 `nsh/workbench/target`（内盘）。
    - **Gradle**：共用本机 APFS `~/.gradle/caches` 与 `org.gradle.configuration-cache=true`（严禁将 `GRADLE_USER_HOME` 指向 `/Volumes/BOX` macfuse）。
 4. **数据库分治 + 统一索引层**：
    - 各引擎保留自身底层库（Rossi SQLite/ObjectBox、Ptilo Room v14、Fushi Drift、Prisma 缓存），保证上游升级零 schema 冲突。

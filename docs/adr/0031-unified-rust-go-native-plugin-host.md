@@ -33,7 +33,7 @@ Venire 已有 Rust 核心与 FRB 2.12.0 生成绑定、Rossi QuickJS 站点插�
 3. **Go Hub 是唯一 Go runtime**：`core_go/venire_go_hub` 在构建时聚合 Go 模块和注册表。Hub 暴露版本化 C ABI 与请求/响应/事件帧，覆盖发现、启动、调用、取消和停止。Go panic 在导出边界转为结构化错误；不得声称 `recover` 能隔离 Go runtime fatal、进程 abort 或内存破坏。
 4. **驱动协议由 Venire 维护**：`PluginRuntimeDriver` 定义版本化帧、相关 ID、插件 ID、capability、取消、事件与错误语义。协议不直接暴露 Rutis 内部类型，避免 Go ABI 随 Rutis 内部重构漂移。
 5. **首期采用同一 Go Hub 的薄 C ABI**。按任务 3.4 保留默认 Go 指针检查，使用 Tokio 异步调度和显式取消。rust2go 的生成式通道保留为候选，启用前须证明目标覆盖、取消与所有权安全。Rust 到 Go 的桥位于宿主内部，Flutter 仍只使用生成的 FRB。
-6. **Cargo 编排构建，工具链仍需安装**：`build.rs` 将 Go Hub 归档或共享库、链接信息和变更监听接入 Cargo。开发者仍需 Go、C linker、Android NDK 和 Xcode 等对应目标工具链。产物写入 Cargo `OUT_DIR`，Rust 缓存仍按 ADR-0002 使用 `/Volumes/BOX/rossi-target`。
+6. **Cargo 编排构建，工具链仍需安装**：`build.rs` 将 Go Hub 归档或共享库、链接信息和变更监听接入 Cargo。开发者仍需 Go、C linker、Android NDK 和 Xcode 等对应目标工具链。产物写入 Cargo `OUT_DIR`，Rust 缓存统一使用 `nsh/workbench/target`。
 7. **移动原生代码随 App 分发**：Android 与 iOS 只运行随应用构建并签名的原生插件代码。Android 保持现有 ABI 裁剪规则。安装后不下载或执行新的原生二进制。
 8. **现有 QuickJS 与 NativeSource 并存**：不改变 `VenireQjsPluginHost`、Breeze 插件 ABI、Cookie 凭据隔离或 `NativeSourceDriver` 路由。QuickJS 迁移须另有兼容性和安全提案。FRB 继续是 Flutter 调用 Rust 的生成边界，不新增 Dart 手写 FFI、Android JNI 业务层或 iOS Swift 业务层。
 
@@ -66,7 +66,7 @@ Venire 已有 Rust 核心与 FRB 2.12.0 生成绑定、Rossi QuickJS 站点插�
 本轮检查 `rust2go 0.4.3`、`rust2go-cli 0.4.2`、`rust2go-common 0.4.1`、`rust2go-macro 0.4.1` 和 `cgo 0.5.0`。在仓库根可复现生成代码检查。
 
 ```sh
-probe=$(mktemp -d /Volumes/BOX/rossi-target/rust2go-probe.XXXXXX)
+probe=$(mktemp -d "${TMPDIR:-/tmp}/rust2go-probe.XXXXXX")
 CARGO_TARGET_DIR="$probe/build" cargo install rust2go-cli --version '=0.4.2' --locked --root "$probe"
 cat > "$probe/api.rs" <<'RUST'
 #[rust2go::r2g]
@@ -86,7 +86,7 @@ grep -nE 'go func|ProbeImpl.invoke|CallFuncG0P2|KeepAlive|cancel' "$probe/genera
 ## 暂停前的复现命令与证据边界
 
 ```sh
-export CARGO_TARGET_DIR="$(mktemp -d /Volumes/BOX/rossi-target/venire-host.XXXXXX)"
+export CARGO_TARGET_DIR="$PWD/nsh/workbench/target"
 (cd core/venire_plugin_host && cargo fmt --check && cargo test --locked && cargo test --locked -v && cargo clippy --locked --all-targets -- -D warnings)
 (cd core_go/venire_go_hub && go test ./... && go vet ./... && go test -race -count=5 ./...)
 python3 tools/verify_plugin_host_mobile.py

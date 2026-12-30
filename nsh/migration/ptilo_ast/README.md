@@ -17,7 +17,7 @@
 从 nsh/migration/ptilo_ast 运行。首次或 Analyzer、依赖、本地扫描器变化后全量生成。仅改目标规则时可用 ./generate.sh --cached，先检查源集合与哈希。./generate.sh --strict 在保留可用结果后对 Dart 源错误返回 2。
 
 ```sh
-export CARGO_TARGET_DIR=/Volumes/BOX/rossi-target
+export CARGO_TARGET_DIR="$(git rev-parse --show-toplevel)/nsh/workbench/target"
 ./generate.sh
 dart --packages=../../../.dart_tool/package_config.json check.dart
 python3 bulk_emit.py --check

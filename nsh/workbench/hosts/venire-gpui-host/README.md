@@ -17,6 +17,9 @@
 
 ## 用法
 ```bash
+# NSH hosts share the internal workbench Cargo target.
+export CARGO_TARGET_DIR=nsh/workbench/target
+
 # 仅启动最轻宿主，连接 dev server（一个终端先跑 nsh dev --server-only）
 cargo run --manifest-path nsh/workbench/hosts/venire-gpui-host/Cargo.toml -- --dev-server ws://127.0.0.1:8790/ws
 

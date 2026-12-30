@@ -9,7 +9,7 @@ from datetime import datetime
 from reference import ROOT, HERE, PERF, BOOK, manifest, save
 from latency import summary
 
-LIB = Path("/Volumes/BOX/rossi-target/gpu_present/release/librossi_gpu_present.dylib")
+LIB = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "nsh/workbench/target")) / "gpu_present/release/librossi_gpu_present.dylib"
 
 
 def compile_swift(out):

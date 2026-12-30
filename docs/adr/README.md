@@ -5,7 +5,7 @@
 | 编号 | 标题 | 核心结论 | 状态 |
 | :--- | :--- | :--- | :--- |
 | [ADR-0001](./0001-platform-distribution-license.md) | 平台矩阵、薄壳独立分发与许可证治理 | `unified` 主打 macOS+Android；独立 Rossi/Ptilo 由子模块分发；全仓 GPL-3.0，源码复用优先 | 已采纳（ADR-0021 修订） |
-| [ADR-0002](./0002-core-flutter-separation-and-rust-first.md) | Core 与 Flutter 物理分离、Rust-First 与缓存/存储策略 | `core/`（纯 Rust）与 `flutter/` 严格分离；Rust-First 迁移；共享 `/Volumes/BOX/rossi-target` 与 APFS `~/.gradle`；引擎分库 + `venire_library` 统一索引 | 已采纳 |
+| [ADR-0002](./0002-core-flutter-separation-and-rust-first.md) | Core 与 Flutter 物理分离、Rust-First 与缓存/存储策略 | `core/`（纯 Rust）与 `flutter/` 严格分离；Rust-First 迁移；共享 `nsh/workbench/target` 与 APFS `~/.gradle`；引擎分库 + `venire_library` 统一索引 | 已采纳 |
 | [ADR-0003](./0003-per-module-vendor-and-upstream-sync.md) | Vendor Git Submodule 治理、独立 `venire` 分支隔离与上游双向反补 | `vendor/rossi` 与 `vendor/ptilo` 均为真实 git submodule 且各自工作在 `venire` 分支，互不撞车并支持随时 merge/cherry-pick 反补原仓库 | 已采纳（2026-12-06 修订） |
 | [ADR-0004](./0004-source-contracts-prisma-and-engines.md) | 统一图源协议、Prisma/Fushi 接入与权威引擎收敛 | 四路图源统一进 `venire_source_contracts`；图漫归 Rossi、小说/媒体/P2P 归 Fushi；Prisma 外站运行时由 ADR-0032 修订为 Ptilo Rust | 已采纳（部分条款由 ADR-0032 修订） |
 | [ADR-0005](./0005-shared-ui-packages-and-fushi-md3e.md) | 独立公共 UI 包、复用 Fushi MD3E 主题形状与交互协同 | 复用 Fushi 的 MD3E 主题/颜色/形状系统（剔除 Liquid Glass）；泳道/气泡/便当/回顾/手势全部抽成独立包 | 已采纳 |

@@ -53,7 +53,7 @@ touch vendor/rossi/.env.proxy flutter/apps/unified/.env.proxy
 
 </details>
 
-[Rust 构建缓存](./.cargo/config.toml)默认写入 `/Volumes/BOX/rossi-target`。请先确认该目录可写。没有挂载该卷时，可参考 [macOS 构建流程](./.github/workflows/unified-macos.yml) 设置 `CARGO_TARGET_DIR`。
+[Rust 构建缓存](./.cargo/config.toml)默认写入 `nsh/workbench/target`（内盘）。如需覆盖，可参考 [macOS 构建流程](./.github/workflows/unified-macos.yml) 设置 `CARGO_TARGET_DIR`。
 
 从仓库根目录启动聚合版，直接进入 **Ptilo**。
 

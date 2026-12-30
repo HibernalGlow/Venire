@@ -1,6 +1,6 @@
-# 与 Rossi 共用 /Volumes/BOX 上的 Rust 编译产物与增量缓存，避免重复编译大型依赖（ort/quickjs/wgpu 等）
+# 全仓 Rust 构建产物与增量缓存统一放在内盘 nsh/workbench/target（与 nsh/workbench/.cargo/config.toml 一致）
 [build]
-target-dir = "/Volumes/BOX/rossi-target"
+target-dir = "nsh/workbench/target"
 # 关掉 sccache 的 rustc-wrapper。~/.cargo/config.toml 全局接了
 # `rustc-wrapper = "/opt/homebrew/bin/sccache"`，而那个 sccache 是 Homebrew rust
 # 1.100.1 的：它转发 rustc 时用 brew 自己的 sysroot（/opt/homebrew/Cellar/rust），

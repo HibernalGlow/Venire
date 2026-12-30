@@ -6,7 +6,7 @@
 
 1. **NSH 0.11 + `nsh-ui 0.2.x` 与 Wulfperl GPUI 版本对齐**：
    - Wulfperl 现有 `embed/skwir-nsh-host` 使用 NSH 0.10.1 + GPUI 0.2.2。
-   - 接入 `nsh-ui 0.2.x` 需升级至 NSH 0.11，需在此宿主中先验证 `nsh-platform-gpui` `AppView` 的 GPUI 版本能否与 Wulfperl / Skwir 兼容并统一编译（Cargo target 仍指向 `/Volumes/BOX/rossi-target`）。
+   - 接入 `nsh-ui 0.2.x` 需升级至 NSH 0.11，需在此宿主中先验证 `nsh-platform-gpui` `AppView` 的 GPUI 版本能否与 Wulfperl / Skwir 兼容并统一编译（Cargo target 统一指向 `nsh/workbench/target`）。
 2. **原生 Rust 阅读视口同窗合成**：
    - NSH 0.10.1 GPUI 后端中 `MountItem::GpuView` 为空实现。
    - 需验证在 NSH 0.11 下是通过 `GpuView` 挂载还是由 GPUI 宿主直接分栏合成 Wulfperl 原生阅读画布与 NSH 工具栏/检查器。

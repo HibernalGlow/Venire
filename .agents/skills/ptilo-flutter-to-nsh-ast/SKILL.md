@@ -56,7 +56,7 @@ PY
 参考 rpc_codegen.dart 和 nsh/workbench/src/ptilo/search.gen.ts。rpc_catalog.py 生成同目录 catalog.gen.ts。out/rpc-catalog.json 的 chain 追溯多层调用，gaps 列出未确定路径。检查 switch、枚举、参数展开和可空省略。编译负例放 rpc/contracts.ts。核对方法 ID、参数键、空值、返回字段和错误分支。示例将 search.parse_smart_route 交给工作台已有的 venire-ptilo-native，通过 NSH 生成声明里的 PtiloBackend.dispatchJson 异步调用。核对 .nsh/types 下真实声明，Rust 下划线名称可变为 TS 驼峰。业务、存储与解析留在 Rust。专用 FRB、流、取消、二进制与 u64 分别核对契约。preview/ 是另一条直接链接 ptilo-frb 的实验，独立 Rust 单测不能证明 NSH 宿主已链接。
 
 ```sh
-export CARGO_TARGET_DIR=/Volumes/BOX/rossi-target
+export CARGO_TARGET_DIR="$(git rev-parse --show-toplevel)/nsh/workbench/target"
 (cd rpc && nsh check --offline && nsh test --offline)
 ```
 

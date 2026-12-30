@@ -7,7 +7,7 @@
 ## 背景与动机
 
 1. **双运行时维护成本**：Venire 现已通过 `ADR-0011` 与 `ADR-0014` 打通 Flutter ↔ Kotlin 真后端（Desktop 走 `PtiloDaemonMain` NDJSON 子进程，Android 走单入口 `MethodChannel + EventChannel` + Room 3），但长期来看仍需在 Android（Kotlin/JVM + Room3）、Desktop（独立 JVM Daemon + sqlite-jdbc）与 Rossi（Rust + FRB）之间维护多套运行时与桥接层。
-2. **Rust 基础设施已在仓内成熟**：`core/rossi_rust` 已验证 `flutter_rust_bridge = "=2.12.0"`、`tokio`、`reqwest`、`rusqlite (bundled)`、`rquickjs`（`quickjs-ng`）及三段互斥 `ort`（CoreML / DirectML / CPU），共享构建缓存 `/Volumes/BOX/rossi-target` 与 `cli/` Rust 可组合 CLI（ADR-0017）均已就位。
+2. **Rust 基础设施已在仓内成熟**：`core/rossi_rust` 已验证 `flutter_rust_bridge = "=2.12.0"`、`tokio`、`reqwest`、`rusqlite (bundled)`、`rquickjs`（`quickjs-ng`）及三段互斥 `ort`（CoreML / DirectML / CPU），共享构建缓存 `nsh/workbench/target` 与 `cli/` Rust 可组合 CLI（ADR-0017）均已就位。
 3. **保护 CMP 与现有用户数据**：原版 `Ptilo`（Compose Multiplatform）仍为生产基线，且拥有 483 个文件 / 73,647 行既有 Kotlin 后端代码与 Room 3.0.3 SQLite 用户数据。严禁一次性推倒重写，也不得要求用户迁移或重建数据库文件。
 
 ## 决策内容
@@ -16,7 +16,7 @@
 
 ### 1. 物理边界与对称目录（严守 ADR-0003 子模块隔离）
 
-- **真源目录**：在 `vendor/ptilo/rust/` 建立独立 Cargo Workspace（`edition = "2024"`、`resolver = "3"`），并在 Venire 根目录通过相对软链 `core/ptilo_rust -> ../vendor/ptilo/rust` 挂载（与 `core/rossi_rust -> ../vendor/rossi/rust` 完全对称），共用 `CARGO_TARGET_DIR=/Volumes/BOX/rossi-target`。
+- **真源目录**：在 `vendor/ptilo/rust/` 建立独立 Cargo Workspace（`edition = "2024"`、`resolver = "3"`），并在 Venire 根目录通过相对软链 `core/ptilo_rust -> ../vendor/ptilo/rust` 挂载（与 `core/rossi_rust -> ../vendor/rossi/rust` 完全对称），共用 `CARGO_TARGET_DIR=nsh/workbench/target`。
 - **Crate 分层**（所有自有源码文件保持单文件 `<= 1000` 物理行）：
   - `crates/ptilo-contracts`：跨语言 DTO、错误码、v1.1 事件帧与 Shared Fixture 模型。
   - `crates/ptilo-gesture`：`$1/Protractor` 纯 Rust 手势与命令引擎（M0 首发真业务模块）。

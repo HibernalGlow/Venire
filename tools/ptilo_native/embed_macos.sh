@@ -3,7 +3,7 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$repo/nsh/workbench/target}
 if [[ -n ${CARGO_BUILD_JOBS:-} ]]; then
   export CARGO_BUILD_JOBS
 fi

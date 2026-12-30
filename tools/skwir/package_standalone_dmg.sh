@@ -2,10 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-TARGET_DIR="${SKWIR_TARGET_DIR:-/Volumes/BOX/rossi-target/venire-skwir-011}"
-if [[ ! -d /Volumes/BOX && -z "${SKWIR_TARGET_DIR:-}" ]]; then
-  TARGET_DIR="$ROOT/build/skwir/target"
-fi
+TARGET_DIR="${SKWIR_TARGET_DIR:-$ROOT/nsh/workbench/target}"
 DIST_DIR="${SKWIR_DIST_DIR:-$ROOT/build/dist}"
 DISPLAY_NAME="Wulfperl"
 BUNDLE_ID="org.venire.wulfperl"

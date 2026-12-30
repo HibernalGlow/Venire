@@ -13,7 +13,7 @@
 
 ## 2. 构建与验证命令
 
-- **编译唯一动态库（macOS / Desktop）**：`task rust:ptilo`（`cargo build -p ptilo-uniffi --release`，复用 `/Volumes/BOX/rossi-target`）
+- **编译唯一动态库（macOS / Desktop）**：`task rust:ptilo`（`cargo build -p ptilo-uniffi --release`，复用 `nsh/workbench/target`）
 - **运行全量 Rust 单测（9 个 Crate 共 24 项）**：`task test:ptilo-rust`
 - **Android `arm64-v8a` 交叉编译**：
   ```bash

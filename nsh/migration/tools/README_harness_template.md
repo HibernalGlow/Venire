@@ -32,7 +32,7 @@ nsh/migration/screenshots/group_<id>_<name>_real/
 ```bash
 mkdir -p nsh compare
 export PATH="$HOME/.nsh/bin:$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-export CARGO_TARGET_DIR=/Volumes/BOX/rossi-target
+export CARGO_TARGET_DIR="$PWD/nsh/workbench/target"
 nsh test --target macos <Name>RealParity.test.tsx
 ```
 

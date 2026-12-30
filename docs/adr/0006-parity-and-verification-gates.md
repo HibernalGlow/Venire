@@ -6,7 +6,7 @@
 ## 四道验收门禁
 
 ### Gate 1：Rossi 阅读器 + 上游 Breeze 插件体系 + 泳道核心
-- [ ] `core/` Rust Workspace 复用 `/Volumes/BOX/rossi-target` 与 `/Volumes/BOX/rossi-target/native-assets-hook` 增量编译通过。
+- [ ] `core/` Rust Workspace 复用 `nsh/workbench/target` 增量编译通过。
 - [ ] 上游 Breeze `.js` / `.cjs` / `.br` 插件在 `rquickjs` 沙箱内实测跑通：列表拉取、聚合搜索、标签排除、章节详情、图片反混淆解码与缓存落盘。
 - [ ] Rossi 6 种阅读模式、每本独立覆写、本地 CBZ/CBR/JXL/AVIF 直读、Apple M4 Metal 零拷贝呈现与成品页 OCR 回归全绿。
 - [ ] `venire_swimlane` 继承并跑通 `strip_metrics_check`、`dwell_check`、`lane_focus_check`、`reveal_zones_check` 及 Widget 焦点/重建预算测试。

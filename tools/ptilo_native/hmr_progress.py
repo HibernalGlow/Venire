@@ -287,7 +287,7 @@ def main() -> int:
             cmd=["cargo", "build", "--manifest-path", rust_manifest, "--locked", "-p", "ptilo-uniffi"],
             log_path="/tmp/ptilo-embed-macos.log",
             env={
-                "CARGO_TARGET_DIR": os.environ.get("CARGO_TARGET_DIR", "/Volumes/BOX/rossi-target"),
+                "CARGO_TARGET_DIR": os.environ.get("CARGO_TARGET_DIR", os.path.join(repo_root, "nsh", "workbench", "target")),
                 "RUSTC_WRAPPER": "",
             },
             cwd=repo_root,

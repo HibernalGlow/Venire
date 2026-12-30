@@ -4,10 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 export PATH="$PATH:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin"
-export CARGO_TARGET_DIR="${SKWIR_TARGET_DIR:-/Volumes/BOX/rossi-target/venire-skwir-011}"
-if [[ ! -d /Volumes/BOX && -z "${SKWIR_TARGET_DIR:-}" ]]; then
-  export CARGO_TARGET_DIR="$root/build/skwir/target"
-fi
+export CARGO_TARGET_DIR="${SKWIR_TARGET_DIR:-$root/nsh/workbench/target}"
 export RUSTC_WRAPPER="" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 export CARGO_PROFILE_DEV_DEBUG="${SKWIR_DEV_DEBUG:-0}"
 export CARGO_PROFILE_DEV_OPT_LEVEL="${SKWIR_DEV_OPT_LEVEL:-1}"

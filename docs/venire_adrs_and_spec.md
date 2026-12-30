@@ -42,7 +42,7 @@
      - **Android 端**：通过 `gradle/shared-cache.gradle.kts` 使用 Gradle `includeBuild` 直接挂载 `upstreams/ptilo` 的纯核心模块（`:core:domain`、`:core:application`、`:infrastructure:pixiv-network`、`:infrastructure:booru-network`、`:infrastructure:storage`），经由 [Flutter JNIgen](https://docs.flutter.dev/interop/jnigen) 同进程直调。
      - **Desktop 端（macOS / Windows / Linux）**：复用 Ptilo 现有 `:cli` / `:core:application` 边界，封装为**按需懒启动本地 Daemon**（Unix Domain Socket / localhost JSON-RPC）。开发期复用本机 OpenJDK 21，正式分发版打包 `jlink` 精简运行时；未激活 Ptilo 模块时进程不启动（0 内存）。
   2. **共享构建缓存**：
-     - Rust（Cargo）：`.cargo/config.toml` 与 `Taskfile.yml` 统一指向 `/Volumes/BOX/rossi-target`，与 Rossi 共用增量编译缓存。
+     - Rust（Cargo）：`.cargo/config.toml`、`nsh/workbench/.cargo/config.toml` 与 `Taskfile.yml` 统一指向 `nsh/workbench/target`（内盘）。
      - Gradle：共用本机 APFS `~/.gradle/caches` 与 `org.gradle.configuration-cache=true`（严禁将 `GRADLE_USER_HOME` 指向 `/Volumes/BOX` macfuse）。
   3. **数据库分治 + 统一索引层（`venire_library`）**：
      - **底层引擎各管各库**：Rossi 保留既有 SQLite/ObjectBox，Ptilo 保留 Room v14（含按需标签池 5 表），Fushi 保留 Drift，Prisma 保留自身缓存库——确保任何上游 schema 升级零冲突。
@@ -117,7 +117,7 @@
 - **门禁执行铁律**：任何功能迁移必须同时通过「核心引擎/逻辑测试 + UI Golden/实机截图对齐 + 布局比例门禁」，否则不得标记完成。
 
 ### Gate 1：Rossi 阅读器 + Breeze 插件体系（首期优先）
-- [ ] `upstreams/rossi` 的 Rust `windcore` 通过 `/Volumes/BOX/rossi-target` 在 `Venire` 内增量编译通过。
+- [ ] `upstreams/rossi` 的 Rust `windcore` 通过 `nsh/workbench/target` 在 `Venire` 内增量编译通过。
 - [ ] 上游 Breeze `.js` / `.cjs` / `.br` 插件在 `rquickjs` 沙箱内完成：列表拉取、聚合搜索、标签排除、章节详情、图片反混淆解码与缓存落盘实测。
 - [ ] Rossi 6 种阅读模式、每本独立覆写、本地 CBZ/CBR/JXL/AVIF 直读、Apple M4 Metal 零拷贝呈现、成品页 OCR 翻译回归全绿。
 - [ ] `venire_swimlane` 继承 Rossi 原有 `strip_metrics_check`、`dwell_check`、`swimlane_runtime_test`、`lane_rebuild_budget_test` 全绿。

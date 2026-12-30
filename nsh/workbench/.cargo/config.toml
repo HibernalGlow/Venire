@@ -1,4 +1,4 @@
-# nsh/workbench 的 Rust 构建产物使用内置硬盘 target/（覆盖根 .cargo/config.toml 的 /Volumes/BOX/rossi-target）
+# 与根 .cargo/config.toml 的 target-dir = "nsh/workbench/target" 解析为同一目录（nsh/workbench/target）
 [build]
 target-dir = "target"
 

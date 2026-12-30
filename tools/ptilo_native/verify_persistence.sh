@@ -66,7 +66,7 @@ run_flutter_suite vendor/ptilo/flutter \
   test/workspace-navigation/ptilo_review_workspace_regression_test.dart \
   test/workspace-navigation/ptilo_bubble_persistence_test.dart
 
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/nsh/workbench/target}
 # Match the native build's serial default on the shared macFUSE cache.
 if [[ "$CARGO_TARGET_DIR" == /Volumes/BOX/* ]]; then
   export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-1}

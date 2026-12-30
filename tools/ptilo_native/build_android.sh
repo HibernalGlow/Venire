@@ -6,7 +6,7 @@ ndk=$1
 min_sdk=$2
 output=$3
 shift 3
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$repo/nsh/workbench/target}
 export PATH="$HOME/.cargo/bin:$PATH"
 RUSTC=$(rustup which rustc)
 export RUSTC

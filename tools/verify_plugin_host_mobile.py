@@ -44,7 +44,7 @@ def ndk_tools():
 
 def build(target, tools=None):
     env = os.environ.copy()
-    env.setdefault("CARGO_TARGET_DIR", "/Volumes/BOX/rossi-target/venire-plugin-host-mobile")
+    env.setdefault("CARGO_TARGET_DIR", str(ROOT / "nsh/workbench/target"))
     for compiler in ("rustc", "rustdoc"):
         env[compiler.upper()] = output("rustup", "which", "--toolchain", "stable", compiler)
     if target == ANDROID:

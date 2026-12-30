@@ -81,7 +81,7 @@
 ## 五、验证门禁记录
 
 - **Wave 2 / Wave 3 / Wave 4 验证命令**：
-  - Rust 核心：`CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/Volumes/BOX/rossi-target cargo test --offline -p ptilo-engine external_sites`（21 passed, 0 failed）
+  - Rust 核心：`CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=nsh/workbench/target cargo test --offline -p ptilo-engine external_sites`（21 passed, 0 failed）
   - Flutter 桥接：`cd bridges/ptilo_bridge && dart analyze lib/src/ptilo_core_client_external_sites_ext.dart`（No issues found）
   - Flutter 模块测试：`cd flutter/modules/module_ptilo && flutter test --no-pub test/ptilo_wave4_external_capabilities_test.dart test/ptilo_wave3_external_capabilities_test.dart test/ptilo_workspace_cmp_parity_test.dart test/ptilo_sidebar_shared_component_test.dart`
 - **架构红线自检**：

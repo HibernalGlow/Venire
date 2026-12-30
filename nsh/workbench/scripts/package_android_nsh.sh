@@ -4,7 +4,7 @@
 #
 # Pipeline:
 #   1. Cross-compile `ptilo-uniffi` for `aarch64-linux-android` (release)
-#      using CARGO_TARGET_DIR=/Volumes/BOX/rossi-target (or caller override).
+#      using CARGO_TARGET_DIR=<repo>/nsh/workbench/target (or caller override).
 #   2. Package NSH Android APK via `nsh package --target android` (or reuse
 #      existing APK when SKIP_NSH_PACKAGE=1).
 #   3. Inject `lib/arm64-v8a/libptilo_uniffi.so` (and verify no Skwir `.so`).
@@ -19,7 +19,7 @@ REPO_ROOT="$(cd "$WORKBENCH_DIR/../.." && pwd)"
 OUT_DIR="${OUT_DIR:-$WORKBENCH_DIR/.nsh/out-android}"
 APK_PATH="${APK_PATH:-$OUT_DIR/Venire.apk}"
 RUST_WORKSPACE="${PTILO_RUST_WORKSPACE:-$REPO_ROOT/vendor/ptilo/rust}"
-CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}"
+CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/nsh/workbench/target}"
 ANDROID_ABI="${ANDROID_ABI:-arm64-v8a}"
 RUST_TARGET="${RUST_TARGET:-aarch64-linux-android}"
 ANDROID_API="${ANDROID_API:-24}"

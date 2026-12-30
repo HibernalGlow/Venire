@@ -6,7 +6,7 @@
 
 ## 3. 构建缓存与验证门禁
 
-- Rust 构建缓存统一指向 `/Volumes/BOX/rossi-target`（含 `vendor/rossi/rust/target` 软链）；Gradle 缓存留在 APFS `~/.gradle/caches`（严禁放到 `/Volumes/BOX`）。
+- Rust 构建缓存统一指向内盘 `nsh/workbench/target`（与根 `.cargo/config.toml`、`nsh/workbench/.cargo/config.toml` 一致）；Gradle 缓存留在 APFS `~/.gradle/caches`（严禁放到 `/Volumes/BOX`）。
 - 任何功能迁移必须遵循 [ADR-0006](docs/adr/0006-parity-and-verification-gates.md)：同时通过后端引擎测试 + 桥接测试 + Flutter UI/比例门禁测试，拒绝仅交付静态画皮。
 - Android release APK 只打包 `--target-platform` 请求的 ABI，默认 `arm64-v8a`，并开启 R8（`isMinifyEnabled` + `isShrinkResources`）与 native 库压缩。Flutter 的 target-platform 仅约束 Dart AOT，第三方预编译 `.so` 由各 `android/app/build.gradle.kts` 按同一参数重建 `defaultConfig.ndk.abiFilters` 裁剪；`task build:ptilo:apk` / `task build:rossi:apk` / `task build:apk` 会在产物上校验不存在 `armeabi-v7a` / `x86_64` 目录。
 

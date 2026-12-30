@@ -11,7 +11,7 @@
 3. **物理边界与缓存约束**：
    - `vendor/rossi/rust/Cargo.toml` 的根包 `windcore` 仅输出 `cdylib`/`staticlib` 并强绑定 `flutter_rust_bridge = "=2.12.0"` 与三段互斥 `cfg` 的 `ort`，不适合让 CLI 直接依赖整个 `windcore`，也不能将 Venire 宿主 CLI 写入 `vendor/rossi` 污染 `venire` 子模块分支（ADR-0003）；
    - Ptilo 业务核心严禁在 Rust 中重写（ADR-0011），Rust 侧必须复用 `core_jvm/ptilo_bridge` NDJSON v1.1 协议（ADR-0014）；
-   - 全仓 Rust 产物共用 `CARGO_TARGET_DIR=/Volumes/BOX/rossi-target`（ADR-0002）。
+   - 全仓 Rust 产物共用 `CARGO_TARGET_DIR=nsh/workbench/target`（ADR-0002）。
 
 ## 决策内容
 

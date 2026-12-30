@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}"
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$REPO_ROOT/nsh/workbench/target}"
 tmp_db="$(mktemp /tmp/ptilo-lane-a-test-XXXXXX.db)"
 trap 'rm -f "$tmp_db" "$tmp_db-wal" "$tmp_db-shm"' EXIT
 export PTILO_RUST_DB_PATH="$tmp_db"

@@ -59,7 +59,7 @@ flutter test --no-pub test/ptilo_pawchive_qjs_test.dart test/ptilo_site_home_tes
 Danbooru 的站点限制和参考仓顺序见 [Danbooru 核对记录](danbooru.md)。改动采集或下载后，从根目录执行 `task rust:ptilo`，再到 `bridges/ptilo_bridge` 执行以下隔离测试。使用新数据库，保留现有应用队列。
 
 ```sh
-PTILO_RUST_LIB=/Volumes/BOX/rossi-target/release/libptilo_uniffi.dylib \
+PTILO_RUST_LIB=nsh/workbench/target/release/libptilo_uniffi.dylib \
 PTILO_RUST_DB_PATH="$(mktemp -d)/site.db" \
 flutter test --no-pub test/ptilo_site_frb_test.dart
 ```

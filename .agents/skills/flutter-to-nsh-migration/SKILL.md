@@ -8,7 +8,7 @@ Replicate Ptilo and Rossi Flutter components and pages into `Venire/nsh/` under 
 
 ## Architecture & Tooling Rules
 
-1. **Rust-first, TSX-replaceable, zero extra QuickJS/codegen**: Core business logic, storage, and media processing stay in Rust (`CARGO_TARGET_DIR=/Volumes/BOX/rossi-target`). NSH 0.11 + TSX is the UI layer; stable `@venire/ui` primitives graduate to Rust (`rossi-ui`/`venire-ui`) gradually without rewriting core logic or theme tokens.
+1. **Rust-first, TSX-replaceable, zero extra QuickJS/codegen**: Core business logic, storage, and media processing stay in Rust (`CARGO_TARGET_DIR=nsh/workbench/target`). NSH 0.11 + TSX is the UI layer; stable `@venire/ui` primitives graduate to Rust (`rossi-ui`/`venire-ui`) gradually without rewriting core logic or theme tokens.
 2. **Single-source `nsh/theme.json`**: Shared by TSX (`token()` / Tailwind) and Rust (`theme()`). Rossi and Ptilo share `theme.json`, `@venire/ui`, data contracts, and suitable Rust core modules while keeping product pages decoupled.
 3. **Official NSH Skills + MCP First**: Pair this skill with `longbridge/nsh` official skills (`nsh` + `nsh-design-guides`) and NSH MCP (`nsh.dev/docs/mcp/`). Avoid generic React/Flutter skills that hallucinate DOM/Node APIs unsupported by NSH.
 4. **Local Runner Priority**: Always use **Zeron CLI** (`/Users/glow/.local/zeron-cli/zeron mcp`) as primary local runner for NSH tests/builds/screenshots; use **Paseo** strictly as secondary fallback. Run Python Pillow scripts (`compare_parity.py`) with local managed `python3` if Zeron's system python lacks Pillow.

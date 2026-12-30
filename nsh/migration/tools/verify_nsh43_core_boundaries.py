@@ -147,7 +147,7 @@ def check_cargo_trees(repo_root: Path) -> list[str]:
     env["PATH"] = f"/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/Users/glow/.cargo/bin:{env.get('PATH', '')}"
     env.setdefault("RUSTUP_HOME", "/Users/glow/.rustup")
     env.setdefault("CARGO_HOME", "/Users/glow/.cargo")
-    env.setdefault("CARGO_TARGET_DIR", "/Volumes/BOX/rossi-target")
+    env.setdefault("CARGO_TARGET_DIR", str(repo_root / "nsh" / "workbench" / "target"))
 
     checks = [
         ("core/venire_novel_core/Cargo.toml", ["--no-default-features"], ["flutter_rust_bridge", "nsh-core"]),

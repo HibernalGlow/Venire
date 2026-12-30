@@ -14,7 +14,7 @@ Venire/
 │   └── ptilo_bridge/      # 通过 includeBuild("../../vendor/ptilo") 直连 vendor/ptilo 子模块，提供 NDJSON JSON-RPC + event 推流守护桥
 │
 ├── bridges/               # 【薄桥接层】只做语言胶水，不含业务逻辑
-│   ├── flutter_frb/       # FRB 2.12.0 + hook/build.dart（复用 /Volumes/BOX/rossi-target/native-assets-hook）
+│   ├── flutter_frb/       # FRB 2.12.0 + hook/build.dart（默认复用 nsh/workbench/target）
 │   └── ptilo_jvm/         # Ptilo 薄桥接客户端：FRB 为目标 Rust 通道，NDJSON / MethodChannel 保留 Kotlin 回退
 │
 ├── flutter/               # 【Flutter 专用层】全部与框架绑定的 UI、状态壳与分发入口
@@ -44,6 +44,6 @@ Ptilo 的领域逻辑以 `vendor/ptilo/rust/` 为单一真源，双端按 [ADR-0
 
 ## 4. 共享构建缓存
 
-- **Rust**：`.cargo/config.toml` 与 `Taskfile.yml` 指向 `/Volumes/BOX/rossi-target`；`bridges/flutter_frb/hook/build.dart` 指向 `/Volumes/BOX/rossi-target/native-assets-hook`（含 macFUSE 串行防丢 rlib 与 macOS `STRIP=none` 保护）。
+- **Rust**：`.cargo/config.toml`、`nsh/workbench/.cargo/config.toml` 与 `Taskfile.yml` 统一指向 `nsh/workbench/target`。
 - **Gradle**：共用本机 APFS `~/.gradle/caches`（避免 `/Volumes/BOX` macfuse 锁冲突）。
 - **Flutter**：锁定 `3.50.x` 与单一根 `pubspec.yaml` Pub Workspace。
