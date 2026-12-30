@@ -98,6 +98,101 @@ pub(crate) fn encode_booru_download_resume_params(canonical_key: &str) -> Result
     Ok(format!("{{\"canonicalKey\":{}}}", json_escape(key)))
 }
 
+pub(crate) fn encode_delivery_mode_params(mode: &str) -> Result<String, String> {
+    let clean = validate_non_empty_str("mode", mode)?;
+    match clean {
+        "direct_visible" | "private_with_one_way_publish" => {
+            Ok(format!("{{\"mode\":{}}}", json_escape(clean)))
+        }
+        _ => Err(format!(
+            "mode must be direct_visible or private_with_one_way_publish, got: {clean}"
+        )),
+    }
+}
+
+pub(crate) fn encode_android_unified_params(unified: bool) -> String {
+    format!("{{\"unified\":{unified}}}")
+}
+
+pub(crate) fn encode_root_id_params(root_id: &str) -> Result<String, String> {
+    let clean = validate_non_empty_str("rootId", root_id)?;
+    Ok(format!("{{\"rootId\":{}}}", json_escape(clean)))
+}
+
+pub(crate) fn encode_root_register_params(
+    root_id: &str,
+    location: &str,
+    kind: &str,
+    permission_ok: bool,
+    set_active: bool,
+) -> Result<String, String> {
+    let id = validate_non_empty_str("rootId", root_id)?;
+    let loc = validate_non_empty_str("location", location)?;
+    let k = validate_non_empty_str("kind", kind)?;
+    match k {
+        "fsPath" | "androidMediaStore" | "androidSafTree" => Ok(format!(
+            "{{\"rootId\":{},\"location\":{},\"kind\":{},\"permissionOk\":{permission_ok},\"setActive\":{set_active}}}",
+            json_escape(id),
+            json_escape(loc),
+            json_escape(k)
+        )),
+        _ => Err(format!(
+            "kind must be fsPath, androidMediaStore, or androidSafTree, got: {k}"
+        )),
+    }
+}
+
+pub(crate) fn encode_root_health_params(
+    root_id: &str,
+    permission_ok: bool,
+) -> Result<String, String> {
+    let id = validate_non_empty_str("rootId", root_id)?;
+    Ok(format!(
+        "{{\"rootId\":{},\"permissionOk\":{permission_ok}}}",
+        json_escape(id)
+    ))
+}
+
+pub(crate) fn encode_nomedia_set_params(
+    path: &str,
+    hidden: bool,
+    force: bool,
+) -> Result<String, String> {
+    let clean = validate_non_empty_str("path", path)?;
+    Ok(format!(
+        "{{\"path\":{},\"hidden\":{hidden},\"force\":{force}}}",
+        json_escape(clean)
+    ))
+}
+
+pub(crate) fn encode_migration_params(
+    target_root_id: &str,
+    delete_source_after_verify: bool,
+    resume_from_checkpoint: bool,
+) -> Result<String, String> {
+    let id = validate_non_empty_str("targetRootId", target_root_id)?;
+    Ok(format!(
+        "{{\"targetRootId\":{},\"deleteSourceAfterVerify\":{delete_source_after_verify},\"resumeFromCheckpoint\":{resume_from_checkpoint}}}",
+        json_escape(id)
+    ))
+}
+
+pub(crate) fn normalize_json_object_params(params_json: &str) -> Result<String, String> {
+    let trimmed = params_json.trim();
+    if trimmed.is_empty() {
+        return Ok("{}".to_owned());
+    }
+    if !trimmed.starts_with('{') || !trimmed.ends_with('}') {
+        return Err("params_json must be a JSON object".to_owned());
+    }
+    Ok(trimmed.to_owned())
+}
+
+pub(crate) fn encode_sync_import_zip_params(source_path: &str) -> Result<String, String> {
+    let clean = validate_non_empty_str("sourcePath", source_path)?;
+    Ok(format!("{{\"sourcePath\":{}}}", json_escape(clean)))
+}
+
 /// Returns `true` when `trimmed` is a JSON object containing a top-level `"ok"` key.
 /// Scans raw UTF-8 bytes without external JSON dependencies; ASCII structural bytes
 /// (`{`, `}`, `[`, `]`, `"`, `\`, `:`) cannot appear inside multi-byte UTF-8 sequences.
@@ -168,7 +263,7 @@ pub(crate) fn normalize_rpc_envelope(raw: String) -> String {
     format!("{{\"ok\":true,\"data\":{trimmed}}}")
 }
 
-async fn dispatch_facade_async(method: &str, params_json: String) -> String {
+pub(crate) async fn dispatch_facade_async(method: &str, params_json: String) -> String {
     normalize_rpc_envelope(dispatch_async(method.to_owned(), params_json).await)
 }
 
@@ -256,7 +351,7 @@ impl PtiloArtworkFacade {
     }
 }
 
-/// Typed `nshm` facade for Booru download queue inspection and retry RPCs.
+/// Typed `nshm` facade for download queue, Freya download storage roots, `.nomedia`, and migration RPCs (`NSH-48`).
 #[module]
 pub struct PtiloDownloadFacade;
 
@@ -271,6 +366,178 @@ impl PtiloDownloadFacade {
     pub async fn booru_download_resume(canonical_key: String) -> String {
         match encode_booru_download_resume_params(&canonical_key) {
             Ok(params) => dispatch_facade_async("booru_download.resume", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Pauses an active download task via `booru_download.pause`.
+    pub async fn booru_download_pause(canonical_key: String) -> String {
+        match encode_booru_download_resume_params(&canonical_key) {
+            Ok(params) => dispatch_facade_async("booru_download.pause", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Cancels a download task via `booru_download.cancel`.
+    pub async fn booru_download_cancel(canonical_key: String) -> String {
+        match encode_booru_download_resume_params(&canonical_key) {
+            Ok(params) => dispatch_facade_async("booru_download.cancel", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Clears completed download tasks via `booru_download.clear_completed`.
+    pub async fn booru_download_clear_completed() -> String {
+        dispatch_facade_async("booru_download.clear_completed", "{}".to_owned()).await
+    }
+
+    /// Returns the Rust-resolved default download directory via `download.default_dir`.
+    pub async fn download_default_dir() -> String {
+        dispatch_facade_async("download.default_dir", "{}".to_owned()).await
+    }
+
+    /// Returns the Freya download roots snapshot via `download.roots.get`.
+    pub async fn download_roots_get() -> String {
+        dispatch_facade_async("download.roots.get", "{}".to_owned()).await
+    }
+
+    /// Updates delivery mode (`direct_visible` | `private_with_one_way_publish`) via `download.roots.set_delivery_mode`.
+    pub async fn download_roots_set_delivery_mode(mode: String) -> String {
+        match encode_delivery_mode_params(&mode) {
+            Ok(params) => dispatch_facade_async("download.roots.set_delivery_mode", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Updates Android MediaStore unified downloads flag via `download.roots.set_android_unified`.
+    pub async fn download_roots_set_android_unified(unified: bool) -> String {
+        let params = encode_android_unified_params(unified);
+        dispatch_facade_async("download.roots.set_android_unified", params).await
+    }
+
+    /// Switches the active Freya download root via `download.roots.set_active`.
+    pub async fn download_roots_set_active(root_id: String) -> String {
+        match encode_root_id_params(&root_id) {
+            Ok(params) => dispatch_facade_async("download.roots.set_active", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Registers a desktop or Android SAF download root via `download.roots.register`.
+    pub async fn download_roots_register(
+        root_id: String,
+        location: String,
+        kind: String,
+        permission_ok: bool,
+        set_active: bool,
+    ) -> String {
+        match encode_root_register_params(&root_id, &location, &kind, permission_ok, set_active) {
+            Ok(params) => dispatch_facade_async("download.roots.register", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Updates SAF/root permission health via `download.roots.update_health`.
+    pub async fn download_roots_update_health(root_id: String, permission_ok: bool) -> String {
+        match encode_root_health_params(&root_id, permission_ok) {
+            Ok(params) => dispatch_facade_async("download.roots.update_health", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Lists `.nomedia` visibility entries across Freya directories via `download.nomedia.list`.
+    pub async fn download_nomedia_list() -> String {
+        dispatch_facade_async("download.nomedia.list", "{}".to_owned()).await
+    }
+
+    /// Toggles `.nomedia` visibility for a non-locked directory via `download.nomedia.set`.
+    pub async fn download_nomedia_set(path: String, hidden: bool, force: bool) -> String {
+        match encode_nomedia_set_params(&path, hidden, force) {
+            Ok(params) => dispatch_facade_async("download.nomedia.set", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Plans a download directory migration via `download.migration.plan`.
+    pub async fn download_migration_plan(
+        target_root_id: String,
+        delete_source_after_verify: bool,
+        resume_from_checkpoint: bool,
+    ) -> String {
+        match encode_migration_params(
+            &target_root_id,
+            delete_source_after_verify,
+            resume_from_checkpoint,
+        ) {
+            Ok(params) => dispatch_facade_async("download.migration.plan", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Executes a planned download directory migration via `download.migration.execute`.
+    pub async fn download_migration_execute(
+        target_root_id: String,
+        delete_source_after_verify: bool,
+        resume_from_checkpoint: bool,
+    ) -> String {
+        match encode_migration_params(
+            &target_root_id,
+            delete_source_after_verify,
+            resume_from_checkpoint,
+        ) {
+            Ok(params) => dispatch_facade_async("download.migration.execute", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+}
+
+/// Typed `nshm` facade for `venire_sync_core` / WebDAV & backup sync RPCs (`NSH-48`).
+#[module]
+pub struct PtiloSyncFacade;
+
+#[module]
+impl PtiloSyncFacade {
+    /// Queries current sync provider, schedule, and last sync status via `sync.status`.
+    pub async fn sync_status() -> String {
+        dispatch_facade_async("sync.status", "{}".to_owned()).await
+    }
+
+    /// Tests connectivity to the configured sync backend via `sync.test`.
+    pub async fn sync_test(params_json: String) -> String {
+        match normalize_json_object_params(&params_json) {
+            Ok(params) => dispatch_facade_async("sync.test", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Triggers an immediate sync cycle via `sync.now`.
+    pub async fn sync_now(params_json: String) -> String {
+        match normalize_json_object_params(&params_json) {
+            Ok(params) => dispatch_facade_async("sync.now", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Persists sync configuration into the unified Rust backend via `sync.config.save`.
+    pub async fn sync_config_save(params_json: String) -> String {
+        match normalize_json_object_params(&params_json) {
+            Ok(params) => dispatch_facade_async("sync.config.save", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Exports a backup archive via `sync.export_zip`.
+    pub async fn sync_export_zip(params_json: String) -> String {
+        match normalize_json_object_params(&params_json) {
+            Ok(params) => dispatch_facade_async("sync.export_zip", params).await,
+            Err(err) => invalid_argument_json(&err),
+        }
+    }
+
+    /// Imports a backup archive via `sync.import_zip`.
+    pub async fn sync_import_zip(source_path: String) -> String {
+        match encode_sync_import_zip_params(&source_path) {
+            Ok(params) => dispatch_facade_async("sync.import_zip", params).await,
             Err(err) => invalid_argument_json(&err),
         }
     }
@@ -450,5 +717,96 @@ mod tests {
         let dl_raw = dispatch_blocking("booru_download.list", "{}");
         assert!(has_top_level_ok_key(dl_raw.trim()));
         assert_eq!(normalize_rpc_envelope(dl_raw.clone()), dl_raw);
+    }
+
+    #[test]
+    fn encodes_and_validates_nsh48_download_storage_and_sync_params() {
+        assert_eq!(
+            encode_delivery_mode_params("direct_visible").unwrap(),
+            "{\"mode\":\"direct_visible\"}"
+        );
+        assert_eq!(
+            encode_delivery_mode_params("private_with_one_way_publish").unwrap(),
+            "{\"mode\":\"private_with_one_way_publish\"}"
+        );
+        assert!(encode_delivery_mode_params("two_way_sync").is_err());
+        assert!(encode_delivery_mode_params("   ").is_err());
+
+        assert_eq!(encode_android_unified_params(true), "{\"unified\":true}");
+        assert_eq!(encode_android_unified_params(false), "{\"unified\":false}");
+
+        assert_eq!(
+            encode_root_id_params("root-main").unwrap(),
+            "{\"rootId\":\"root-main\"}"
+        );
+        assert!(encode_root_id_params("  ").is_err());
+
+        assert_eq!(
+            encode_root_register_params(
+                "root-custom",
+                "/Users/demo/Downloads/Freya",
+                "fsPath",
+                true,
+                true,
+            )
+            .unwrap(),
+            "{\"rootId\":\"root-custom\",\"location\":\"/Users/demo/Downloads/Freya\",\"kind\":\"fsPath\",\"permissionOk\":true,\"setActive\":true}"
+        );
+        assert!(encode_root_register_params("", "/tmp", "fsPath", true, false).is_err());
+        assert!(encode_root_register_params("r1", "", "fsPath", true, false).is_err());
+        assert!(encode_root_register_params("r1", "/tmp", "invalidKind", true, false).is_err());
+
+        assert_eq!(
+            encode_root_health_params("root-saf", false).unwrap(),
+            "{\"rootId\":\"root-saf\",\"permissionOk\":false}"
+        );
+        assert!(encode_root_health_params("", true).is_err());
+
+        assert_eq!(
+            encode_nomedia_set_params("/tmp/downloads", true, false).unwrap(),
+            "{\"path\":\"/tmp/downloads\",\"hidden\":true,\"force\":false}"
+        );
+        assert!(encode_nomedia_set_params("  ", true, false).is_err());
+
+        assert_eq!(
+            encode_migration_params("root-2", false, true).unwrap(),
+            "{\"targetRootId\":\"root-2\",\"deleteSourceAfterVerify\":false,\"resumeFromCheckpoint\":true}"
+        );
+        assert!(encode_migration_params("", false, true).is_err());
+
+        assert_eq!(normalize_json_object_params("").unwrap(), "{}");
+        assert_eq!(
+            normalize_json_object_params(" {\"provider\":\"webdav\"} ").unwrap(),
+            "{\"provider\":\"webdav\"}"
+        );
+        assert!(normalize_json_object_params("[1,2]").is_err());
+        assert!(normalize_json_object_params("not-json").is_err());
+
+        assert_eq!(
+            encode_sync_import_zip_params("/tmp/backup.zip").unwrap(),
+            "{\"sourcePath\":\"/tmp/backup.zip\"}"
+        );
+        assert!(encode_sync_import_zip_params("").is_err());
+    }
+
+    #[test]
+    fn dispatches_live_nsh48_download_storage_and_sync_status() {
+        let roots_raw = normalize_rpc_envelope(dispatch_blocking("download.roots.get", "{}"));
+        assert!(
+            roots_raw.contains("\"ok\":true") && roots_raw.contains("roots"),
+            "unexpected download.roots.get reply: {roots_raw}"
+        );
+
+        let nomedia_raw = normalize_rpc_envelope(dispatch_blocking("download.nomedia.list", "{}"));
+        assert!(
+            nomedia_raw.contains("\"ok\":true"),
+            "unexpected download.nomedia.list reply: {nomedia_raw}"
+        );
+
+        let sync_raw = normalize_rpc_envelope(dispatch_blocking("sync.status", "{}"));
+        assert!(
+            sync_raw.contains("\"ok\":true"),
+            "unexpected sync.status reply: {sync_raw}"
+        );
     }
 }
