@@ -212,3 +212,53 @@ test("translateMediaCommandToMpvOps handles tracks, external subtitles, video to
     { kind: "command", args: ["screenshot"] },
   ]);
 });
+
+test("r145 guards: non-finite, fractional integer fields, and whitespace IDs", () => {
+  expect(toMpvFilterDelta(Number.NaN)).toBe(0);
+  expect(toMpvFilterDelta(Number.POSITIVE_INFINITY)).toBe(0);
+  expect(toMpvFilterDelta(100.5)).toBe(1);
+  expect(toMpvFilterDelta(99.5)).toBe(0);
+  expect(toMpvFilterDelta(101.2)).toBe(1);
+
+  expect(toMpvSubPos(Number.NaN)).toBe(100);
+  expect(toMpvSubPos(12.5)).toBe(87);
+
+  expect(toMpvSubBackColor(Number.NaN)).toBe("#00000000");
+  expect(toMpvSubBackColor(50.6)).toBe("#82000000");
+  expect(toMpvSubBackColor(50.6)).toMatch(/^#[0-9A-F]{2}000000$/);
+
+  expect(translateMediaCommandToMpvOps({ type: "setRate", rate: -0.5 })).toEqual([
+    { kind: "setPropertyDouble", name: "speed", value: PLAYBACK_RATE_MIN },
+  ]);
+  expect(translateMediaCommandToMpvOps({ type: "setVolume", percent: Number.NaN })).toEqual([
+    { kind: "setPropertyDouble", name: "volume", value: 100 },
+  ]);
+  expect(translateMediaCommandToMpvOps({ type: "setVolume", percent: 50.6 })).toEqual([
+    { kind: "setPropertyDouble", name: "volume", value: 51 },
+  ]);
+  expect(translateMediaCommandToMpvOps({ type: "seek", positionMs: 1234.5 })).toEqual([
+    { kind: "command", args: ["seek", "1.235", "absolute", "exact"] },
+  ]);
+  expect(
+    translateMediaCommandToMpvOps({ type: "setAbLoop", range: { aMs: 1.5, bMs: 5.5 } }),
+  ).toEqual([
+    { kind: "setPropertyString", name: "ab-loop-a", value: "0.002" },
+    { kind: "setPropertyString", name: "ab-loop-b", value: "0.006" },
+  ]);
+  expect(
+    translateMediaCommandToMpvOps({ type: "setAbLoop", range: { aMs: Number.NaN, bMs: 5000 } }),
+  ).toEqual([
+    { kind: "setPropertyString", name: "ab-loop-a", value: "no" },
+    { kind: "setPropertyString", name: "ab-loop-b", value: "no" },
+  ]);
+  expect(translateMediaCommandToMpvOps({ type: "setSubtitleDelay", delayMs: Number.NaN })).toEqual([
+    { kind: "setPropertyDouble", name: "sub-delay", value: 0 },
+  ]);
+  expect(translateMediaCommandToMpvOps({ type: "selectSubtitleTrack", trackId: " 2 " })).toEqual([
+    { kind: "setPropertyString", name: "sid", value: " 2 " },
+    { kind: "setPropertyFlag", name: "sub-visibility", value: true },
+  ]);
+  expect(translateMediaCommandToMpvOps({ type: "selectAudioTrack", trackId: " 1 " })).toEqual([
+    { kind: "setPropertyString", name: "aid", value: " 1 " },
+  ]);
+});

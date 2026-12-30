@@ -43,8 +43,23 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+function toClampedInt(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
+  return clamp(Math.round(value), min, max);
+}
+
+function toNonNegativeInt(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.round(value));
+}
+
 function formatSeconds(ms: number): string {
-  return (ms / 1000).toFixed(3);
+  const safeMs = Number.isFinite(ms) ? ms : 0;
+  return (safeMs / 1000).toFixed(3);
 }
 
 export function clampPlaybackRate(rate: number): number {
@@ -57,15 +72,26 @@ export function clampPlaybackRate(rate: number): number {
 }
 
 export function toMpvFilterDelta(value: number): number {
-  return clamp(value - FILTER_NEUTRAL, -100, 100);
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return clamp(Math.round(value) - FILTER_NEUTRAL, -100, 100);
 }
 
 export function toMpvSubPos(bottomPercent: number): number {
-  return 100 - clamp(bottomPercent, SUBTITLE_BOTTOM_MIN_PERCENT, SUBTITLE_BOTTOM_MAX_PERCENT);
+  return (
+    100 -
+    toClampedInt(bottomPercent, SUBTITLE_BOTTOM_MIN_PERCENT, SUBTITLE_BOTTOM_MAX_PERCENT, 0)
+  );
 }
 
 export function toMpvSubBackColor(opacityPercent: number): string {
-  const clamped = clamp(opacityPercent, SUBTITLE_BG_OPACITY_MIN, SUBTITLE_BG_OPACITY_MAX);
+  const clamped = toClampedInt(
+    opacityPercent,
+    SUBTITLE_BG_OPACITY_MIN,
+    SUBTITLE_BG_OPACITY_MAX,
+    0,
+  );
   const alpha = Math.round((clamped / 100) * 255);
   const hex = alpha.toString(16).toUpperCase().padStart(2, "0");
   return `#${hex}000000`;
@@ -96,7 +122,7 @@ export function translateMediaCommandToMpvOps(cmd: MediaTransportCommand): MpvOp
       return [
         {
           kind: "command",
-          args: ["seek", formatSeconds(cmd.positionMs), "absolute", "exact"],
+          args: ["seek", formatSeconds(toNonNegativeInt(cmd.positionMs)), "absolute", "exact"],
         },
       ];
     case "seekRelative":
@@ -133,7 +159,12 @@ export function translateMediaCommandToMpvOps(cmd: MediaTransportCommand): MpvOp
         {
           kind: "setPropertyDouble",
           name: "volume",
-          value: clamp(cmd.percent, VOLUME_MIN_PERCENT, VOLUME_BOOST_MAX_PERCENT),
+          value: toClampedInt(
+            cmd.percent,
+            VOLUME_MIN_PERCENT,
+            VOLUME_BOOST_MAX_PERCENT,
+            100,
+          ),
         },
       ];
     case "setMuted":
@@ -147,17 +178,22 @@ export function translateMediaCommandToMpvOps(cmd: MediaTransportCommand): MpvOp
         },
       ];
     case "setAbLoop":
-      if (cmd.range !== null && cmd.range.bMs > cmd.range.aMs) {
+      if (
+        cmd.range !== null &&
+        Number.isFinite(cmd.range.aMs) &&
+        Number.isFinite(cmd.range.bMs) &&
+        cmd.range.bMs > cmd.range.aMs
+      ) {
         return [
           {
             kind: "setPropertyString",
             name: "ab-loop-a",
-            value: formatSeconds(cmd.range.aMs),
+            value: formatSeconds(toNonNegativeInt(cmd.range.aMs)),
           },
           {
             kind: "setPropertyString",
             name: "ab-loop-b",
-            value: formatSeconds(cmd.range.bMs),
+            value: formatSeconds(toNonNegativeInt(cmd.range.bMs)),
           },
         ];
       }
@@ -212,7 +248,7 @@ export function translateMediaCommandToMpvOps(cmd: MediaTransportCommand): MpvOp
         {
           kind: "setPropertyDouble",
           name: "sub-delay",
-          value: cmd.delayMs / 1000,
+          value: Number.isFinite(cmd.delayMs) ? cmd.delayMs / 1000 : 0,
         },
       ];
     case "selectSubtitleTrack":
