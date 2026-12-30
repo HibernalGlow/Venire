@@ -1,0 +1,25 @@
+# V29-R183-HEL-PORT-SRC-MODELS Handoff
+
+- **Date**: 2026-12-30
+- **Task**: Flutter→NSH 1:1 port of `venire_source_contracts` (`source_models.dart`, `content_source.dart`).
+- **Source Truth**:
+  - `flutter/packages/venire_source_contracts/lib/src/source_models.dart`
+  - `flutter/packages/venire_source_contracts/lib/src/content_source.dart`
+- **Outputs** (both `<= 580` lines):
+  - `nsh/workbench/src/flutter_parity/venire_source_contracts/source_models.ts` (441 lines)
+  - `nsh/workbench/src/flutter_parity/venire_source_contracts/source_models_and_registry.ts` (225 lines, re-exports `*` from `./source_models.ts`)
+- **Ported Public Symbols**:
+  - Enums (+ `*Labels` frozen maps): `ContentSourceCategory`, `MediaWorkKind`, `CapabilitySupport`, `CreatorArchiveService`, `ContentRating`
+  - Classes: `ProviderCapabilities`, `SourceSiteCredentials` (`hasCredentials`, `copyWith`), `ContentSourceDescriptor`, `CreatorPostAttachment`, `SourceWorkComment`, `SourceCreatorProfile`, `SourceCreatorTag`, `SourceCreatorLink`, `SourceCreatorAnnouncement`, `SourceCreatorPostsQuery`, `MediaChapterSummary`, `MediaWork` (`isR18`, `canonicalKey`, `resolvedPageUrls`, `copyWith`), `SourceSearchQuery`, `TranslatedSiteQuery`, `SourceSearchResult`, `ContentSourceRegistry` (`instance`, `addListener`, `removeListener`, `register`, `registerAll`, `unregister`, `clear`, `byId`, `all`, `byCategory`, `byOrigin`, `enabledSources`, `credentialsFor`, `updateCredentials`, `searchAcrossSources`)
+  - Interfaces / Typedefs: `ContentSource`, `MediaHeaderProvider`, `WorkCommentProvider`, `CreatorArchiveProvider`, `RegistryChangeListener`
+  - Init/Option types: `SourceSiteCredentialsInit`, `MediaWorkInit`, `ListCreatorsOptions`, `SearchAcrossSourcesOptions`
+- **Guardrails**:
+  - Single files: 441 / 225 lines (`<= 580`).
+  - No `vendor/`, `theme.json`, `venire-ui/src/index.ts`, `ledger/`, `done_queue.jsonl`, `venire_swimlane`, or `venire_telegram_ui` touched.
+  - No forbidden tokens (`numberOfLines`, `accessibilityRole`, `errorContainer`, `outline`) or arrow-function UI props.
+- **Verification**:
+  - `/Users/glow/.local/zeron-cli/zeron status` -> exit `0` (engine running, pid 695, synced mode)
+  - `wc -l` + Python symbol/forbidden-token assertions -> exit `0` (`ALL_PARITY_ASSERTIONS_PASSED`)
+  - `/opt/homebrew/bin/deno check source_models.ts source_models_and_registry.ts` -> exit `0`
+  - `/opt/homebrew/bin/bun -e '<parity runtime smoke test>'` -> exit `0` (`BUN_RUNTIME_PARITY_OK`)
+  - Note: `/Users/glow/.nsh/bin` was outside the initial connected-folder grant before checking; used `deno check` + `bun` for strict TS and runtime verification. No cargo build needed (pure TS port).
