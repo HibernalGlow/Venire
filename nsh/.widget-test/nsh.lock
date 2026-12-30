@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "nsh-m3",
+      "version": "0.3.3",
+      "source": "crates.io",
+      "checksum": "sha256-372c79272ff9db1e4683e44ee1f1ad822f8407dceaa097cba11a4020a67d820c",
+      "dir": "nsh-m3/0.3.3",
+      "module": "nsh-m3",
+      "exports": {
+        "nsh-m3/icons": "src/icon/tsx/index.ts",
+        "nsh-m3/icons/filled": "src/icon/tsx/filled.ts",
+        "nsh-m3/icons/outlined": "src/icon/tsx/outlined.ts",
+        "nsh-m3/icons/rounded": "src/icon/tsx/rounded.ts",
+        "nsh-m3/icons/rounded-filled": "src/icon/tsx/rounded_filled.ts",
+        "nsh-m3/icons/sharp": "src/icon/tsx/sharp.ts",
+        "nsh-m3/icons/sharp-filled": "src/icon/tsx/sharp_filled.ts"
+      }
+    },
+    {
+      "name": "venire-ptilo-native",
+      "version": "0.1.0",
+      "path": "../workbench/ext/venire-ptilo-native",
+      "module": "venire-ptilo-native"
+    },
+    {
+      "name": "venire-state-nshm",
+      "version": "0.1.0",
+      "path": "../workbench/ext/venire-state-nshm",
+      "module": "venire-state-nshm"
+    }
+  ]
+}
