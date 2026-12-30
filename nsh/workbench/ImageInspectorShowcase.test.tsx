@@ -16,6 +16,10 @@ test("live narrow inspector selects pages with thumbnails and overview, zooms, c
   await app.press("venire_side_detail_strip_indicator");
   await app.press("detail-grid-2");
   expect(app.texts()).toContain("3/3");
+  await app.press("detail-tag-chip-原创");
+  expect(app.count("detail-tags-selection-bar")).toBe(1);
+  await app.press("detail-tags-clear-btn");
+  expect(app.count("detail-tags-selection-bar")).toBe(0);
   await app.press("detail-image-tools");
   await app.press("detail-zoom-in-btn");
   expect(app.texts()).toContain("125%");
@@ -33,4 +37,39 @@ test("wide inspector uses overlay tabs and independent module columns", async ()
   await app.press("detail-customize-toggle");
   await app.screenshot("/tmp/venire-inspector-custom.png");
   expect(app.count("detail-inspector-content")).toBe(1);
+});
+
+test("the workbench dock honors the preferred width and switches to centered detail", async () => {
+  const app = await open("./ImageInspectorShowcase.tsx", {platform:"macos", width:1280, height:800});
+  await app.screenshot("/tmp/venire-inspector-dock.png");
+  expect(app.layout("desktop_detail_sidebar_dockedRight")?.width).toBe(470);
+  await app.press("venire_side_detail_thumb_1");
+  expect(app.texts()).toContain("2/3");
+  await app.press("desktop_detail_module_order_toggle");
+  await app.press("detail-module-label-identity");
+  await app.press("desktop_detail_module_order_toggle");
+  expect(app.count("detail-action-keep-btn")).toBe(0);
+  await app.press("desktop_detail_module_order_toggle");
+  await app.press("detail-module-order-reset");
+  await app.press("desktop_detail_module_order_toggle");
+  expect(app.count("detail-action-keep-btn")).toBe(1);
+  await app.press("ptilo_sidebar_mode_floatingCenter");
+  await app.waitFor("desktop_detail_sidebar_floatingCenter");
+  expect(app.count("desktop_detail_sidebar_floatingCenter")).toBe(1);
+  await app.press("desktop_detail_sidebar_close");
+  expect(app.texts()).toContain("closed");
+});
+
+test("a related work opens a new tab and both tabs retain their artwork", async () => {
+  const app = await open("./ImageInspectorShowcase.tsx", {platform:"macos", width:1280, height:800});
+  await app.scroll("detail-column-all", 600);
+  await app.press("id:detail-shelf-item-illust:44");
+  await app.waitFor("id:detail-sidebar-tab-illust:42");
+  expect(app.count("id:detail-sidebar-tab-illust:42")).toBe(1);
+  expect(app.count("id:detail-sidebar-tab-illust:44")).toBe(1);
+  await app.press("id:detail-sidebar-tab-illust:42");
+  expect(app.count("venire_side_detail_thumb_1")).toBe(1);
+  await app.press("id:detail-sidebar-tab-close-illust:42");
+  expect(app.count("venire_side_detail_thumb_1")).toBe(0);
+  expect(app.texts()).toContain("朝霞");
 });

@@ -489,7 +489,7 @@ export interface DetailRelatedArtworkItem {
   readonly id: string;
   readonly title: string;
   readonly artistName: string;
-  readonly coverUrl?: string;
+  readonly coverUrl?: string | import("nsh").ImageAsset;
   readonly pageCount?: number;
   readonly tintHex?: string;
 }

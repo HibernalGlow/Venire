@@ -1,10 +1,15 @@
 import type { createImageDetail } from "./ptilo/imageDetail";
 import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_defaults";
-import { cleanup, openUrl, signal, View } from "nsh";
+import { cleanup, computed, linkedSignal, openUrl, signal, View } from "nsh";
 import {
   PtiloImageDetailPage,
   type PtiloArtworkDetailData,
 } from "../../packages/venire-ui/src/components/detail";
+import {
+  normalizePtiloDetailCustomizerConfig,
+  PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
+  type PtiloDetailCustomizerConfig,
+} from "../../packages/venire-ui/src/components/detail/detail_customizer_contract";
 import { detailHexAlpha } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import {
   DETAIL_CENTER_HORIZONTAL_INSET,
@@ -21,6 +26,7 @@ import {
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import {
   closeDetailTab,
+  DEFAULT_DETAIL_SIDEBAR_MODULES,
   deserializeDetailSidebarOrderConfig,
   openOrActivateDetailTab,
   type PtiloDetailModuleEntry,
@@ -65,6 +71,8 @@ export interface PtiloDetailViewHostProps {
   inspector?: ReturnType<typeof createImageDetail>;
   onOpenLinkedArtwork?: (id: string, item: LivePtiloArtwork) => void;
   moduleOrder?: () => readonly DetailModuleId[];
+  customizerConfig?: () => PtiloDetailCustomizerConfig;
+  onCustomizerChange?: (config: PtiloDetailCustomizerConfig) => void;
   bookmarkedIds: () => readonly string[];
   followedArtists: () => readonly string[];
   keptIds: () => readonly string[];
@@ -123,6 +131,8 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
           <PtiloImageDetailPage
             artwork={data}
             moduleOrder={props.moduleOrder?.()}
+            customizerConfig={props.customizerConfig}
+            onCustomizerChange={props.onCustomizerChange}
             imageAt={props.inspector?.image}
             imageFailed={props.inspector?.failed}
             retryImage={props.inspector?.retryImage}
@@ -195,7 +205,7 @@ export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostP
   onToggleExpanded: () => void;
   onChangeSidebarWidth?: (width: number) => void;
   onChangeFloatingPosition?: (pos: FloatingPoint) => void;
-  onSelectArtworkId?: (artworkId: string) => void;
+  onSelectArtworkId?: (artworkId: string, artwork?: LivePtiloArtwork) => void;
   onSaveModuleOrderJson?: (serializedJson: string, modules: readonly PtiloDetailModuleEntry[]) => void;
 }
 
@@ -203,39 +213,67 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
 
-  const tabs = signal<readonly PtiloDetailSidebarTab[]>([]);
-  const activeTabId = signal<string | null>(null);
   const tabStyle = signal<PtiloDetailTabStyle>("standard");
   const orderEditorOpen = signal(false);
-  const localModules = signal<readonly PtiloDetailModuleEntry[]>(
-    deserializeDetailSidebarOrderConfig(props.moduleOrderJson?.()),
-  );
+  // Both customization entry points edit the same presentation preferences.
+  const config = linkedSignal(() => {
+    const saved = props.moduleOrderJson?.();
+    const entries = deserializeDetailSidebarOrderConfig(saved);
+    const order = saved ? entries.map(e => e.id as DetailModuleId) : props.moduleOrder?.();
+    const zone = PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone;
+    return normalizePtiloDetailCustomizerConfig({
+      globalZone: {
+        ...zone,
+        moduleOrder: order ?? zone.moduleOrder,
+        hiddenModules: entries.filter(e => !e.visible).map(e => e.id as DetailModuleId),
+      },
+    });
+  });
+  const moduleEntries = () => {
+    const {moduleOrder, hiddenModules} = config().globalZone;
+    return moduleOrder.map(id => ({
+      id, label: DEFAULT_DETAIL_SIDEBAR_MODULES.find(e => e.id === id)?.label ?? id,
+      visible: !hiddenModules.includes(id),
+    }));
+  };
+  const setModules = (entries: readonly PtiloDetailModuleEntry[]) => {
+    const current = config();
+    config.set(normalizePtiloDetailCustomizerConfig({
+      ...current,
+      globalZone: {
+        ...current.globalZone,
+        moduleOrder: entries.map(e => e.id as DetailModuleId),
+        hiddenModules: entries.filter(e => !e.visible).map(e => e.id as DetailModuleId),
+      },
+    }));
+  };
   const localWidth = signal<number>(DETAIL_SIDEBAR_DEFAULT_WIDTH);
   const userResized = signal<boolean>(false);
   const localFloatingPos = signal<FloatingPoint | undefined>(undefined);
   const currentFloatingPos = () => props.floatingPosition?.() ?? localFloatingPos();
 
-  const syncArtworkTab = (): readonly PtiloDetailSidebarTab[] => {
+  // Keep the source with each visual tab so shelf items can be reopened
+  // even when they no longer occur in the active feed.
+  type Tab = PtiloDetailSidebarTab & { artwork: LivePtiloArtwork };
+  const closed = signal<{id: string} | null>(null);
+  const activeTabId = () => props.artwork()?.id ?? null;
+  const tabState = computed<{tabs: readonly Tab[]; closed: {id: string} | null}>((previous) => {
     const art = props.artwork();
-    const current = tabs();
-    if (!art) return current;
+    const event = closed();
+    if (!art) return {tabs: [], closed: event};
+    const current = previous?.tabs ?? [];
+    const remaining = event && event !== previous?.closed ? current.filter(t => t.id !== event.id) : current;
     const pageCount = Math.max(1, props.detailData()?.pageCount ?? art.pageCount ?? 1);
-    const nextTab: PtiloDetailSidebarTab = {
-      id: art.id,
+    const tab: Tab = {
+      id: art.id, artwork: art,
       title: art.title || `#${art.id}`,
       thumbnail: art.previewUrl || undefined,
       iconLabel: (art.title || "P").slice(0, 1).toUpperCase(),
       subtitle: pageCount > 1 ? `${pageCount}P` : art.artistName,
     };
-    const alreadyActive = activeTabId() === art.id && current.some((t) => t.id === art.id);
-    if (!alreadyActive) {
-      const updated = openOrActivateDetailTab(current, nextTab, 12);
-      tabs.set(updated.tabs);
-      activeTabId.set(updated.activeTabId);
-      return updated.tabs;
-    }
-    return current;
-  };
+    return {tabs: openOrActivateDetailTab(remaining, tab, 12).tabs as readonly Tab[], closed: event};
+  });
+  const tabs = () => tabState().tabs;
 
   const vpWidth = () => Math.max(360, props.viewportWidth());
   const vpHeight = () => Math.max(540, props.viewportHeight?.() ?? Math.round(vpWidth() * 0.64));
@@ -285,22 +323,17 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       floatingPosition: currentFloatingPos(),
     });
 
-  const handleCloseTab = (tabId: string) => {
-    const next = closeDetailTab(tabs(), activeTabId(), tabId);
-    tabs.set(next.tabs);
-    activeTabId.set(next.activeTabId);
-    if (!next.activeTabId) {
-      props.onClose();
-    } else if (next.activeTabId !== props.artwork()?.id) {
-      props.onSelectArtworkId?.(next.activeTabId);
+  const handleSelectTab = (tabId: string) => {
+    if (tabId !== activeTabId()) {
+      props.onSelectArtworkId?.(tabId, tabs().find(t => t.id === tabId)?.artwork);
     }
   };
 
-  const handleSelectTab = (tabId: string) => {
-    activeTabId.set(tabId);
-    if (tabId !== props.artwork()?.id) {
-      props.onSelectArtworkId?.(tabId);
-    }
+  const handleCloseTab = (tabId: string) => {
+    const next = closeDetailTab(tabs(), activeTabId(), tabId);
+    if (next.activeTabId) handleSelectTab(next.activeTabId);
+    else props.onClose();
+    closed.set({id: tabId});
   };
 
   const handleResizeDelta = (deltaWidth: number) => {
@@ -337,7 +370,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   };
 
   const renderPanelContent = () => {
-    const currentTabs = syncArtworkTab();
+    const currentTabs = tabs();
     const layoutInfo = mediaLayout();
     const mode = effectiveMode();
     const m = metrics();
@@ -418,11 +451,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
               dark={dark}
               onSelectTab={handleSelectTab}
               onCloseTab={handleCloseTab}
-              onCloseAllTabs={() => {
-                tabs.set([]);
-                activeTabId.set(null);
-                props.onClose();
-              }}
+              onCloseAllTabs={props.onClose}
             />
           ) : null}
 
@@ -435,20 +464,21 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
 
           {orderEditorOpen() ? (
             <DesktopDetailModuleOrderSection
-              modules={localModules()}
+              modules={moduleEntries()}
               dark={dark}
               onChange={(next, json) => {
-                localModules.set(next);
+                setModules(next);
                 props.onSaveModuleOrderJson?.(json, next);
               }}
-              onReset={(defaults) => localModules.set(defaults)}
+              onReset={setModules}
             />
           ) : null}
 
           <PtiloDetailViewHost
             inspector={props.inspector}
             onOpenLinkedArtwork={props.onOpenLinkedArtwork}
-            moduleOrder={props.moduleOrder}
+            customizerConfig={config}
+            onCustomizerChange={next => config.set(next)}
             artwork={props.artwork}
             detailData={props.detailData}
             activePage={props.activePage}

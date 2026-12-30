@@ -239,6 +239,19 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     }
   };
 
+  const dialActions = () => PTILO_DETAIL_DIAL_ACTION_SPECS.filter(({ id }) => {
+    switch (id) {
+      case "download": return !!props.onDownload;
+      case "keep": return !!props.onToggleKeep;
+      case "watchLater": return !!props.onToggleWatchLater;
+      case "translate": return !!props.onToggleTranslate;
+      case "reader": return !!props.onOpenReader;
+      case "openExternal": return !!props.onOpenInBrowser;
+      case "share": return !!props.onOpenPixivArtist;
+      default: return true;
+    }
+  });
+
   const handleDialAction = (id: PtiloDetailDialActionId) => {
     switch (id) {
       case "bookmark": return props.onToggleBookmark();
@@ -448,7 +461,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         >
           <VenireControlDial
             testID="detail-mobile-control-dial"
-            actions={PTILO_DETAIL_DIAL_ACTION_SPECS}
+            actions={dialActions()}
             bindings={currentConfig().controlDial}
             isPhone={true}
             expanded={dialExpanded()}

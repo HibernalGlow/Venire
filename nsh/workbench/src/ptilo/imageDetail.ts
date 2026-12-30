@@ -159,7 +159,7 @@ export function createImageDetail(client: Client = native) {
         const covers = await Promise.all(batch.map(row => client.image(row.previewUrl, row.sourceLabel)));
         if (session !== generation) return;
         for (const [index, row] of batch.entries()) {
-          const coverUrl = covers[index] ?? undefined;
+          const coverUrl = covers[index] ?? (row.previewUrl ? undefined : row.cover || undefined);
           linked.set(row.id, {...row, cover: coverUrl ?? row.cover});
           items.push({id: row.id, title: row.title, artistName: row.artistName, pageCount: row.pageCount, coverUrl});
         }
@@ -259,7 +259,7 @@ export function createImageDetail(client: Client = native) {
   return {
     art, data, page, tags, reader, detail, comments, actionError,
     download, downloadOriginal, loadShelf, linkedArtwork: (id: string) => linked.get(id),
-    canDownload: () => connected && art()?.sourceLabel === "Pixiv" && (art()?.illustId ?? 0) > 0,
+    canDownload: () => !!client.download && connected && art()?.sourceLabel === "Pixiv" && (art()?.illustId ?? 0) > 0,
     shelfError: (kind: Shelf) => shelves[kind]() === "failed" ? tr("detail.fetch_failed") : null,
     open, close, select, loadDetail, loadComments, retryImage, retrySession, retryComments,
     toggleTag: (tag: string) => navigation.set(dispatch({op: "toggle_tag", tag})),

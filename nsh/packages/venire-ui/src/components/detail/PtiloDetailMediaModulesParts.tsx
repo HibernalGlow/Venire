@@ -116,6 +116,12 @@ export function PtiloDetailCommentsList(props: PtiloDetailCommentsListProps) {
     );
   }
 
+  return <>{renderCommentRows(props)}</>;
+}
+
+// Read the request signals in a reactive JSX expression. A rejected request
+// changes the load state without replacing the artwork.
+function renderCommentRows(props: PtiloDetailCommentsListProps) {
   if (props.isCommentsLoading?.()) {
     return (
       <Card variant="outlined" style={{ padding: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -141,6 +147,7 @@ export function PtiloDetailCommentsList(props: PtiloDetailCommentsListProps) {
           <Button
             variant="tonal"
             size="small"
+            testID="detail-comments-retry"
             label={tr("detail.retry_comments")}
             accessibilityLabel={tr("detail.retry_comments_a11y")}
             onPress={props.onRetryComments}

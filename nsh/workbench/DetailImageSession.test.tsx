@@ -1,7 +1,10 @@
+import { setVenireLocale } from "../packages/venire-ui/src/i18n/nsh_i18n";
 import { buildBaseDetailData } from "./src/ptiloBackendCodec";
 import { expect, test } from "nsh/test";
 import { createImageDetail } from "./src/ptilo/imageDetail";
 import type { LivePtiloArtwork } from "./src/ptiloBackend";
+
+setVenireLocale("zh-CN");
 
 const MOCK_ART: LivePtiloArtwork = {
   id: "pixiv:12345",

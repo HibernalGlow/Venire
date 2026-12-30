@@ -17,6 +17,7 @@ import {
   REFRESH,
 } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { getPreloadNeighborIndices } from "../carousel/VenireGlobalCarousel";
 import { PtiloDetailMedia } from "./PtiloDetailMedia";
 import {
   clampPtiloDetailZoom,
@@ -374,7 +375,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
   const select = (index: number) => {
     props.onSelectPage(index);
     if (props.onPreloadPageIndices) {
-      props.onPreloadPageIndices([index - 1, index + 1].filter(i => i >= 0 && i < artwork.pageCount));
+      props.onPreloadPageIndices(getPreloadNeighborIndices(index, artwork.pageCount, 1, false));
     }
     grid.set(false);
   };

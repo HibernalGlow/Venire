@@ -9,6 +9,7 @@
 import { Image, Scroll, signal, Text, View, type ImageAsset } from "nsh";
 import { Badge, Button, Card, Divider, IconButton, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { tr } from "../../i18n/nsh_i18n";
 import { AppGlyphs, VenireGlyph } from "../icons/VenireGlyph";
 
 // ---------------------------------------------------------------------------
@@ -481,7 +482,7 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
                 flexShrink: 1,
               }}
             >
-              侧边栏模块顺序与显隐
+              {tr("detail.module_order_visibility")}
             </Text>
             <Text
               style={{
@@ -491,7 +492,7 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
                 flexShrink: 1,
               }}
             >
-              调整后自动输出序列化配置，供 ~/.freya/ 持久化
+              {tr("detail.module_order_hint")}
             </Text>
           </View>
           <Button
@@ -501,7 +502,7 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
             disabled={isDefault()}
             accessibilityLabel="恢复默认侧边栏模块顺序"
             accessibilityState={{ disabled: isDefault() }}
-            label="恢复默认"
+            label={tr("detail.reset_default")}
             onPress={handleReset}
           />
         </View>
@@ -525,7 +526,12 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
                   class="flex-row items-center justify-between"
                   style={{ paddingHorizontal: 10, paddingVertical: 8, gap: 8 }}
                 >
-                  <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
+                  <View class="flex-row items-center"
+                    testID={`detail-module-label-${entry.id}`}
+                    accessibilityLabel={tr("detail.toggle_module", {label: entry.label})}
+                    accessibilityState={{checked: entry.visible}}
+                    onPress={() => emit(toggleDetailSidebarModuleVisibility(currentModules(), entry.id, !entry.visible))}
+                    style={{gap: 8, flex: 1, minWidth: 0, minHeight: 32, cursor: "pointer"}}>
                     <Badge
                       inline={true}
                       label={String(idx + 1)}
