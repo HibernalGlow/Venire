@@ -6,6 +6,20 @@ import { Button, Card, Chip, TextField } from "nsh-m3";
 import { Reader } from "venire-reader";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
 import { RossiReaderBottomBar } from "./RossiReaderBottomBar";
+import { RossiRadialMenuOverlay } from "./RossiRadialMenuOverlay";
+import {
+  DEFAULT_NINE_GRID_LABELS,
+  NINE_GRID_AREAS,
+  actionDisplayLabel,
+  dispatchResolvedAction,
+  getNineGridActionMap,
+  loadActionCatalog,
+  loadRadialSlots,
+  resolveBindingForInput,
+  resolveNineGridCell,
+  type OperationBindingBridge,
+  type OperationBindingEntry,
+} from "./rossi_operation_binding";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
 import { applyReaderScale, openReaderSession, type ReaderEvents, type ReaderPageEvent, type ReaderSettings, type RossiSourceDescriptor } from "./rossi_native_session";
 import type { RossiReaderFitMode, RossiReaderLayoutMode, RossiReaderPanelId } from "./rossi_reader_contract";
@@ -64,6 +78,52 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const showBottom = () => visible() || bottomPinned();
   const thumbnails = signal(false);
   const loupe = signal(false);
+  const radialOpen = signal(false);
+  const nineGridPreview = signal(false);
+  const bindingBridge = () =>
+    ((globalThis as Record<string, unknown>).__VENIRE_OP_BINDING_BRIDGE__ as
+      | OperationBindingBridge
+      | undefined) ?? null;
+  const activeBindings = (): readonly OperationBindingEntry[] =>
+    ((globalThis as Record<string, unknown>).__VENIRE_ACTIVE_BINDINGS__ as
+      | readonly OperationBindingEntry[]
+      | undefined) ?? [];
+  const bindingHandlers = () => ({
+    onNextPage: next,
+    onPrevPage: prev,
+    onFirstPage: () => goTo(0),
+    onLastPage: () => { if (count() > 0) goTo(count() - 1); },
+    onToggleControls: toggle,
+    onZoomIn: () => zoomTo(Math.min(8, zoom() * 1.25)),
+    onZoomOut: () => zoomTo(Math.max(0.5, zoom() / 1.25)),
+    onResetView: () => zoomTo(1),
+    onToggleRadialMenu: () => radialOpen.update(v => !v),
+    onToggleBookmark: props.onToggleBookmark ? () => props.onToggleBookmark?.(sourcePage()) : undefined,
+    onOpenDetail: props.onOpenDetail ? () => props.onOpenDetail?.(sourcePage()) : undefined,
+  });
+  const handleNineGridTap = (normX: number, normY: number) => {
+    const bridge = bindingBridge();
+    const list = activeBindings();
+    if (!bridge || list.length === 0) {
+      toggle();
+      return;
+    }
+    const area = resolveNineGridCell(bridge, normX, normY);
+    if (!area) {
+      toggle();
+      return;
+    }
+    const match = resolveBindingForInput(
+      bridge,
+      list,
+      { device: "mouse", area, button: 0, action: "click" },
+      ["reader"],
+      directionLabel() === "rtl" ? "rtl" : "ltr",
+    );
+    if (!dispatchResolvedAction(match, bindingHandlers())) {
+      toggle();
+    }
+  };
   const panel = signal<RossiReaderPanelId | null>(null);
   const popup = signal<"jump" | "settings" | null>(null);
   const jump = signal("");
@@ -268,6 +328,10 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                           onPress={toggleThumbnails} />
                         <Chip label={readerLabel("loupe")} variant="filter" selected={loupe()}
                           onPress={() => { loupe.update(value => !value); popup.set(null); loupeX.set(0); loupeY.set(0); }} />
+                        <Chip testID="rossi-toggle-nine-grid-preview" label="九宫格预览" variant="filter"
+                          selected={nineGridPreview()} onPress={() => nineGridPreview.update(v => !v)} />
+                        <Chip testID="rossi-open-radial-menu" label="轮盘菜单" variant="filter"
+                          selected={radialOpen()} onPress={() => { radialOpen.set(true); popup.set(null); }} />
                       </View>
                     )}
                     <Button variant="text" label={readerLabel(popup() === "jump" ? "cancel" : "done")} onPress={() => popup.set(null)} />
@@ -294,6 +358,64 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
             </View>
           </Viewport>
       ) : null}
+      {nineGridPreview() ? (
+        <View
+          testID="rossi-nine-grid-overlay"
+          class="absolute inset-0 flex-col"
+          style={{ zIndex: 50, pointerEvents: "auto" }}
+        >
+          {[0, 1, 2].map(row => (
+            <View key={row} class="flex-1 flex-row">
+              {[0, 1, 2].map(col => {
+                const area = NINE_GRID_AREAS[row * 3 + col];
+                const act = getNineGridActionMap(activeBindings(), "mouse")[area];
+                return (
+                  <View
+                    key={area}
+                    role="button"
+                    accessibilityLabel={`${DEFAULT_NINE_GRID_LABELS[area]}：${actionDisplayLabel(act)}`}
+                    onPress={() => handleNineGridTap((col + 0.5) / 3, (row + 0.5) / 3)}
+                    class="flex-1 items-center justify-center"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: "rgba(255,255,255,0.28)",
+                      backgroundColor: area === "middle-center" ? "rgba(49,134,255,0.18)" : "rgba(0,0,0,0.16)",
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFFFFF" }}>
+                      {DEFAULT_NINE_GRID_LABELS[area]}
+                    </Text>
+                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.86)" }}>
+                      {actionDisplayLabel(act)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <RossiRadialMenuOverlay
+        open={radialOpen()}
+        slots={(() => {
+          const bridge = bindingBridge();
+          return bridge ? loadRadialSlots(bridge) : [];
+        })()}
+        catalog={(() => {
+          const bridge = bindingBridge();
+          return bridge ? loadActionCatalog(bridge) : [];
+        })()}
+        onSelectSlot={slot => {
+          radialOpen.set(false);
+          if (slot.legacyAction) {
+            dispatchResolvedAction(
+              { matched: true, action: slot.legacyAction },
+              bindingHandlers(),
+            );
+          }
+        }}
+        onClose={() => radialOpen.set(false)}
+      />
       {error() ? (
         <View class="absolute inset-0 items-center justify-center p-4">
           <Card variant="filled" containerColor="surfaceContainerHighest">
