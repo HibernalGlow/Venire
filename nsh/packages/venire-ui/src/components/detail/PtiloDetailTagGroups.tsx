@@ -353,29 +353,38 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
 
     const bg = () => {
       if (isFav) return c().tertiaryContainer;
-      if (isBlocked) return c().error;
+      if (isBlocked) return isSelected() ? c().error : c().surfaceContainerHighest;
       return isSelected() ? c().primaryContainer : c().surfaceContainerHigh;
     };
     const fg = () => {
       if (isFav) return c().onTertiaryContainer;
-      if (isBlocked) return c().onError;
+      if (isBlocked) return isSelected() ? c().onError : c().error;
       return isSelected() ? c().onPrimaryContainer : c().onSurfaceVariant;
     };
     const borderColor = () => {
-      if (isSelected()) return fg();
+      if (isFav) return isSelected() ? c().onTertiaryContainer : c().tertiary;
       if (isBlocked) return c().error;
-      return c().outlineVariant;
+      return isSelected() ? c().primary : c().outlineVariant;
     };
     const radius = () => {
       if (isFav) return isSelected() ? 12 : 18;
       if (isBlocked) return isSelected() ? 3 : 5;
       return isSelected() ? 6 : 8;
     };
+    const chipA11yLabel = () => {
+      const groupText = tr(`detail.tag_group_${item.category}`);
+      const base = `${label()} (${groupText})`;
+      return isSelected()
+        ? `${base}, ${tr("detail.tags_selected_count", { count: 1 })}`
+        : base;
+    };
 
     return (
       <View
         testID={`detail-tag-chip-${item.key}`}
         role="button"
+        accessibilityLabel={chipA11yLabel()}
+        accessibilityState={{ selected: isSelected() }}
         onPress={() => handleChipPress(item)}
         style={{
           flexDirection: "row",
@@ -443,27 +452,45 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
             />
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Button
-              testID="detail-tags-lang-toggle"
-              variant="tonal"
-              size="small"
-              label={displayMode() === "translated" ? tr("detail.tag_mode_translated") : tr("detail.tag_mode_original")}
-              onPress={handleToggleDisplayMode}
-            />
-            <Button
-              testID="detail-tags-group-toggle"
-              variant={grouped() ? "filled" : "outlined"}
-              size="small"
-              label={grouped() ? tr("detail.tag_view_grouped") : tr("detail.tag_view_flat")}
-              onPress={() => localGrouped.set(!grouped())}
-            />
-            <Button
-              testID="detail-tags-collapse-toggle"
-              variant="text"
-              size="small"
-              label={localCardCollapsed() ? tr("common.expand") : tr("common.collapse")}
-              onPress={() => localCardCollapsed.set(!localCardCollapsed())}
-            />
+            <View
+              accessibilityState={{
+                selected: displayMode() === "translated",
+              }}
+            >
+              <Button
+                testID="detail-tags-lang-toggle"
+                variant="tonal"
+                size="small"
+                label={displayMode() === "translated" ? tr("detail.tag_mode_translated") : tr("detail.tag_mode_original")}
+                onPress={handleToggleDisplayMode}
+              />
+            </View>
+            <View
+              accessibilityState={{
+                selected: grouped(),
+              }}
+            >
+              <Button
+                testID="detail-tags-group-toggle"
+                variant={grouped() ? "filled" : "outlined"}
+                size="small"
+                label={grouped() ? tr("detail.tag_view_grouped") : tr("detail.tag_view_flat")}
+                onPress={() => localGrouped.set(!grouped())}
+              />
+            </View>
+            <View
+              accessibilityState={{
+                expanded: !localCardCollapsed(),
+              }}
+            >
+              <Button
+                testID="detail-tags-collapse-toggle"
+                variant="text"
+                size="small"
+                label={localCardCollapsed() ? tr("common.expand") : tr("common.collapse")}
+                onPress={() => localCardCollapsed.set(!localCardCollapsed())}
+              />
+            </View>
           </View>
         </View>
 
@@ -521,10 +548,22 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
                 const isCollapsed = () =>
                   localCollapsedGroups().has(sec.category);
                 return (
-                  <View style={{ rowGap: 6 }}>
+                  <View
+                    style={{
+                      rowGap: 6,
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: 14,
+                      backgroundColor: c().surfaceContainer,
+                      borderWidth: 1,
+                      borderColor: c().outlineVariant,
+                    }}
+                  >
                     <View
                       testID={`detail-tag-group-header-${sec.category}`}
                       role="button"
+                      accessibilityLabel={`${tr(`detail.tag_group_${sec.category}`)} ${sec.items.length}, ${isCollapsed() ? tr("common.expand") : tr("common.collapse")}`}
+                      accessibilityState={{ expanded: !isCollapsed() }}
                       onPress={() =>
                         localCollapsedGroups.set(
                           toggleGroupCollapsed(
@@ -536,32 +575,51 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
+                        justifyContent: "space-between",
                         columnGap: 6,
                         paddingVertical: 2,
                       }}
                     >
-                      <VenireGlyph
-                        name={categoryIconName(sec.category)}
-                        size={14}
-                        color={() => c().primary}
-                      />
-                      <Text
+                      <View
                         style={{
-                          fontSize: 12.5,
-                          fontWeight: "700",
-                          color: c().primary,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          columnGap: 6,
                         }}
                       >
-                        {tr(`detail.tag_group_${sec.category}`)}
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 11.5,
-                          color: c().onSurfaceVariant,
-                        }}
-                      >
-                        {`${sec.items.length}`}
-                      </Text>
+                        <VenireGlyph
+                          name={categoryIconName(sec.category)}
+                          size={14}
+                          color={() => c().primary}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: "700",
+                            color: c().primary,
+                          }}
+                        >
+                          {tr(`detail.tag_group_${sec.category}`)}
+                        </Text>
+                        <View
+                          style={{
+                            paddingHorizontal: 6,
+                            paddingVertical: 1,
+                            borderRadius: 999,
+                            backgroundColor: c().surfaceContainerHigh,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: "600",
+                              color: c().onSurfaceVariant,
+                            }}
+                          >
+                            {`${sec.items.length}`}
+                          </Text>
+                        </View>
+                      </View>
                       <VenireGlyph
                         name={isCollapsed() ? "chevronDown" : "chevronUp"}
                         size={14}
