@@ -9,7 +9,7 @@
  * - `gestureCommands` (触控手势映射与扇形预览舞台)
  *
  * Reuses `nsh-m3@0.3.3` + `VenireSettingsToggleList` + `SettingsDynamicStageFrame`.
- * Zero hardcoded green hexes: every accent and Canvas stroke tracks `useVenireExpressiveTheme()`.
+ * Zero hardcoded hex colors: every accent and Canvas stroke tracks `useVenireExpressiveTheme()`.
  */
 
 import { Canvas, Text, View } from "nsh";
@@ -68,18 +68,20 @@ export function PtiloSettingsReaderLiveStage(props: StageProps) {
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="reader-live-stage" style={{ padding: 14, rowGap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>阅读器实时微缩舞台</Text>
-          <Badge inline label={`${fontSizeSp()}sp · ${direction().toUpperCase()}`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>阅读器实时微缩舞台</Text>
+          <View style={{ flexShrink: 0 }}>
+            <Badge inline label={`${fontSizeSp()}sp · ${direction() === "rtl" ? "从右到左" : "从左到右"}`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+          </View>
         </View>
         <View style={{ height: 128, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.3), padding: 10, flexDirection: "row", columnGap: 8 }}>
-          <View style={{ flex: 1, borderRadius: 10, backgroundColor: c().surface, padding: 8, justifyContent: "space-between" }}>
+          <View style={{ flex: 1, minWidth: 0, borderRadius: 10, backgroundColor: c().surface, padding: 8, justifyContent: "space-between" }}>
             <Text style={{ fontSize: 9.5, fontWeight: "700", color: c().primary }}>{direction() === "rtl" ? "右页" : "左页"}</Text>
             <Text style={{ fontSize: clampInt(fontSizeSp() - 6, 9, 14), color: c().onSurface }}>夜风拂过海面</Text>
             <Badge inline label={layout() === "scroll" ? "条漫" : "分页"} containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
           </View>
           {dualPage() ? (
-            <View style={{ flex: 1, borderRadius: 10, backgroundColor: c().surface, padding: 8, justifyContent: "space-between" }}>
+            <View style={{ flex: 1, minWidth: 0, borderRadius: 10, backgroundColor: c().surface, padding: 8, justifyContent: "space-between" }}>
               <Text style={{ fontSize: 9.5, fontWeight: "700", color: c().tertiary }}>{direction() === "rtl" ? "左页" : "右页"}</Text>
               <Text style={{ fontSize: clampInt(fontSizeSp() - 6, 9, 14), color: c().onSurface }}>星轨垂落天际</Text>
               <Badge inline label="双页" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
@@ -97,18 +99,18 @@ export function PtiloSettingsReaderLiveStage(props: StageProps) {
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>翻页模式与阅读方向</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             <ButtonGroup variant="connected" size="extraSmall">
-              <ButtonGroupItem testID="reader-mode-paged" label="分页" selected={layout() === "paged"} onPress={() => props.bridge.writeSetting("reader.pageMode", "paged")} />
-              <ButtonGroupItem testID="reader-mode-scroll" label="条漫" selected={layout() === "scroll"} onPress={() => props.bridge.writeSetting("reader.pageMode", "scroll")} />
+              <ButtonGroupItem testID="reader-mode-paged" label="分页" selected={layout() === "paged"} accessibilityLabel="翻页模式：分页" accessibilityState={{ selected: layout() === "paged" }} onPress={() => props.bridge.writeSetting("reader.pageMode", "paged")} />
+              <ButtonGroupItem testID="reader-mode-scroll" label="条漫" selected={layout() === "scroll"} accessibilityLabel="翻页模式：条漫" accessibilityState={{ selected: layout() === "scroll" }} onPress={() => props.bridge.writeSetting("reader.pageMode", "scroll")} />
             </ButtonGroup>
             <ButtonGroup variant="connected" size="extraSmall">
-              <ButtonGroupItem testID="reader-dir-ltr" label="LTR" selected={direction() === "ltr"} onPress={() => props.bridge.writeSetting("reader.direction", "ltr")} />
-              <ButtonGroupItem testID="reader-dir-rtl" label="RTL" selected={direction() === "rtl"} onPress={() => props.bridge.writeSetting("reader.direction", "rtl")} />
+              <ButtonGroupItem testID="reader-dir-ltr" label="从左到右" selected={direction() === "ltr"} accessibilityLabel="阅读方向：从左到右" accessibilityState={{ selected: direction() === "ltr" }} onPress={() => props.bridge.writeSetting("reader.direction", "ltr")} />
+              <ButtonGroupItem testID="reader-dir-rtl" label="从右到左" selected={direction() === "rtl"} accessibilityLabel="阅读方向：从右到左" accessibilityState={{ selected: direction() === "rtl" }} onPress={() => props.bridge.writeSetting("reader.direction", "rtl")} />
             </ButtonGroup>
           </View>
           <View style={{ rowGap: 4 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>正文字号</Text>
-              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface }}>{`${fontSizeSp()}sp`}</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant, flexShrink: 1 }}>正文字号</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface, flexShrink: 0 }}>{`${fontSizeSp()}sp`}</Text>
             </View>
             <Slider value={clampInt(fontSizeSp(), 12, 24)} min={12} max={24} step={1} size="extraSmall" accessibilityLabel={`正文字号，当前 ${clampInt(fontSizeSp(), 12, 24)}sp`} onChange={(e) => props.bridge.writeSetting("reader.fontSizeSp", clampInt(sliderNum(e.value), 12, 24))} />
           </View>
@@ -151,16 +153,18 @@ export function PtiloSettingsQuickReviewLiveStage(props: StageProps) {
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="quick-review-live-stage" style={{ padding: 14, rowGap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>快评操作布局预览</Text>
-          <Badge inline label={autoNext() ? "自动续批" : "手动续批"} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>快评操作布局预览</Text>
+          <View style={{ flexShrink: 0 }}>
+            <Badge inline label={autoNext() ? "自动续批" : "手动续批"} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+          </View>
         </View>
         <View style={{ height: 122, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, padding: 12, justifyContent: "space-between", borderWidth: 1, borderColor: withAlpha(c().primary, 0.28) }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
             {swipeHint() ? <Badge inline label="← 跳过" containerColor="secondaryContainer" contentColor="onSecondaryContainer" /> : <View />}
             {swipeHint() ? <Badge inline label="收藏 →" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" /> : null}
           </View>
-          <View style={{ flexDirection: "row", justifyContent: buttonLayout() === "center" ? "center" : "space-between", columnGap: 10 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: buttonLayout() === "center" ? "center" : "space-between", gap: 8 }}>
             <Badge inline label="跳过" containerColor="surfaceContainer" contentColor="onSurfaceVariant" />
             <Badge inline label="留存" containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
             <Badge inline label="收藏" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
@@ -176,8 +180,8 @@ export function PtiloSettingsQuickReviewLiveStage(props: StageProps) {
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>底部操作按钮分布</Text>
           <ButtonGroup variant="connected" size="extraSmall">
-            <ButtonGroupItem testID="qr-layout-split" label="两端分散" selected={buttonLayout() === "split"} onPress={() => props.bridge.writeSetting("quickReview.buttonLayout", "split")} />
-            <ButtonGroupItem testID="qr-layout-center" label="居中紧凑" selected={buttonLayout() === "center"} onPress={() => props.bridge.writeSetting("quickReview.buttonLayout", "center")} />
+            <ButtonGroupItem testID="qr-layout-split" label="两端分散" selected={buttonLayout() === "split"} accessibilityLabel="按钮分布：两端分散" accessibilityState={{ selected: buttonLayout() === "split" }} onPress={() => props.bridge.writeSetting("quickReview.buttonLayout", "split")} />
+            <ButtonGroupItem testID="qr-layout-center" label="居中紧凑" selected={buttonLayout() === "center"} accessibilityLabel="按钮分布：居中紧凑" accessibilityState={{ selected: buttonLayout() === "center" }} onPress={() => props.bridge.writeSetting("quickReview.buttonLayout", "center")} />
           </ButtonGroup>
         </View>
       </Card>
@@ -210,27 +214,26 @@ export function PtiloSettingsStackReviewLiveStage(props: StageProps) {
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="stack-review-live-stage" style={{ padding: 14, rowGap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>叠卡倾斜与阈值舞台</Text>
-          <Badge inline label={`${tiltDeg()}° · ${threshold()}dp`} containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>叠卡倾斜与阈值舞台</Text>
+          <View style={{ flexShrink: 0 }}>
+            <Badge inline label={`${tiltDeg()}° · ${threshold()}dp`} containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
+          </View>
         </View>
-        <View style={{ height: 128, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", position: "relative" }}>
+        <View style={{ height: 128, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden" }}>
           <Canvas
             class="w-[220px] h-[112px]"
             draw={(cx, sz) => {
               const cxm = sz.width / 2;
               const cym = sz.height / 2 + 4;
-              // Threshold guide lines
               cx.save();
               cx.strokeStyle = withAlpha(c().tertiary, 0.55);
               cx.lineWidth = 1.2;
               const offset = Math.min(88, Math.max(40, (threshold() / 200) * 86));
               cx.beginPath(); cx.moveTo(cxm - offset, 12); cx.lineTo(cxm - offset, sz.height - 12); cx.stroke();
               cx.beginPath(); cx.moveTo(cxm + offset, 12); cx.lineTo(cxm + offset, sz.height - 12); cx.stroke();
-              // Back card
               cx.fillStyle = withAlpha(c().secondaryContainer, 0.72);
               cx.fillRect(cxm - 38, cym - 36, 76, 72);
-              // Front tilted card
               cx.translate(cxm, cym);
               cx.rotate((tiltDeg() * Math.PI) / 180);
               cx.fillStyle = c().primaryContainer;
@@ -251,23 +254,23 @@ export function PtiloSettingsStackReviewLiveStage(props: StageProps) {
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <View style={{ rowGap: 4 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>最大倾斜角度</Text>
-              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface }}>{`${tiltDeg()}°`}</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant, flexShrink: 1 }}>最大倾斜角度</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface, flexShrink: 0 }}>{`${tiltDeg()}°`}</Text>
             </View>
             <Slider value={clampInt(tiltDeg(), 0, 24)} min={0} max={24} step={2} size="extraSmall" accessibilityLabel={`最大倾斜角度，当前 ${clampInt(tiltDeg(), 0, 24)}°`} onChange={(e) => props.bridge.writeSetting("stackReview.maxTiltDeg", clampInt(sliderNum(e.value), 0, 24))} />
           </View>
           <View style={{ rowGap: 4 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>触发阈值</Text>
-              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface }}>{`${threshold()}dp`}</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant, flexShrink: 1 }}>触发阈值</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface, flexShrink: 0 }}>{`${threshold()}dp`}</Text>
             </View>
             <Slider value={clampInt(threshold(), 60, 200)} min={60} max={200} step={10} size="extraSmall" accessibilityLabel={`触发阈值，当前 ${clampInt(threshold(), 60, 200)}dp`} onChange={(e) => props.bridge.writeSetting("stackReview.swipeThresholdDp", clampInt(sliderNum(e.value), 60, 200))} />
           </View>
           <ButtonGroup variant="connected" size="extraSmall">
-            <ButtonGroupItem testID="stack-damping-snappy" label="清脆" selected={damping() === "snappy"} onPress={() => props.bridge.writeSetting("stackReview.springDamping", "snappy")} />
-            <ButtonGroupItem testID="stack-damping-balanced" label="均衡" selected={damping() === "balanced"} onPress={() => props.bridge.writeSetting("stackReview.springDamping", "balanced")} />
-            <ButtonGroupItem testID="stack-damping-soft" label="柔和" selected={damping() === "soft"} onPress={() => props.bridge.writeSetting("stackReview.springDamping", "soft")} />
+            <ButtonGroupItem testID="stack-damping-snappy" label="清脆" selected={damping() === "snappy"} accessibilityLabel="回弹手感：清脆" accessibilityState={{ selected: damping() === "snappy" }} onPress={() => props.bridge.writeSetting("stackReview.springDamping", "snappy")} />
+            <ButtonGroupItem testID="stack-damping-balanced" label="均衡" selected={damping() === "balanced"} accessibilityLabel="回弹手感：均衡" accessibilityState={{ selected: damping() === "balanced" }} onPress={() => props.bridge.writeSetting("stackReview.springDamping", "balanced")} />
+            <ButtonGroupItem testID="stack-damping-soft" label="柔和" selected={damping() === "soft"} accessibilityLabel="回弹手感：柔和" accessibilityState={{ selected: damping() === "soft" }} onPress={() => props.bridge.writeSetting("stackReview.springDamping", "soft")} />
           </ButtonGroup>
         </View>
       </Card>
@@ -308,16 +311,24 @@ export function PtiloSettingsPulseHubLiveStage(props: StageProps) {
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="pulse-hub-live-stage" style={{ padding: 14, rowGap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>脉冲微胶囊预览</Text>
-          <Badge inline label={enabled() ? `${intervalSec()}s 轮播` : "已关闭"} containerColor={enabled() ? "primaryContainer" : "surfaceContainerHigh"} contentColor={enabled() ? "onPrimaryContainer" : "onSurfaceVariant"} />
-        </View>
-        <View style={{ height: 112, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", rowGap: 8, opacity: enabled() ? 1 : 0.55 }}>
-          <View style={{ paddingHorizontal: density() === "spacious" ? 18 : 12, paddingVertical: density() === "spacious" ? 10 : 6, borderRadius: 999, backgroundColor: c().primaryContainer, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-            <VenireGlyph name="sparkle" size={14} color={() => c().onPrimaryContainer} />
-            <Text style={{ fontSize: 11.5, fontWeight: "700", color: c().onPrimaryContainer }}>下载队列 3/5 · 关注画师更新</Text>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>脉冲微胶囊预览</Text>
+          <View style={{ flexShrink: 0 }}>
+            <Badge inline label={enabled() ? `${intervalSec()}s 轮播` : "已关闭"} containerColor={enabled() ? "primaryContainer" : "surfaceContainerHigh"} contentColor={enabled() ? "onPrimaryContainer" : "onSurfaceVariant"} />
           </View>
-          <Text style={{ fontSize: 10.5, color: c().onSurfaceVariant }}>{`密度：${density() === "spacious" ? "舒展" : "紧凑"}`}</Text>
+        </View>
+        <View style={{ height: 112, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", rowGap: 8, paddingHorizontal: 10, opacity: enabled() ? 1 : 0.6 }}>
+          <View style={{ maxWidth: "100%", paddingHorizontal: density() === "spacious" ? 18 : 12, paddingVertical: density() === "spacious" ? 10 : 6, borderRadius: 999, backgroundColor: c().primaryContainer, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+            <View style={{ flexShrink: 0 }}>
+              <VenireGlyph name="sparkle" size={14} color={() => c().onPrimaryContainer} />
+            </View>
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: c().onPrimaryContainer, flexShrink: 1 }}>下载队列 3/5 · 关注画师更新</Text>
+          </View>
+          <Text style={{ fontSize: 10.5, color: c().onSurfaceVariant }}>
+            {enabled()
+              ? `密度：${density() === "spacious" ? "舒展" : "紧凑"}`
+              : "已关闭，开启上方开关即可恢复顶栏脉冲轮播"}
+          </Text>
         </View>
       </View>
     </Card>
@@ -329,13 +340,13 @@ export function PtiloSettingsPulseHubLiveStage(props: StageProps) {
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>微胶囊密度与轮播间隔</Text>
           <ButtonGroup variant="connected" size="extraSmall">
-            <ButtonGroupItem testID="pulse-density-compact" label="紧凑" selected={density() === "compact"} onPress={() => props.bridge.writeSetting("pulseHub.density", "compact")} />
-            <ButtonGroupItem testID="pulse-density-spacious" label="舒展" selected={density() === "spacious"} onPress={() => props.bridge.writeSetting("pulseHub.density", "spacious")} />
+            <ButtonGroupItem testID="pulse-density-compact" label="紧凑" selected={density() === "compact"} accessibilityLabel="微胶囊密度：紧凑" accessibilityState={{ selected: density() === "compact" }} onPress={() => props.bridge.writeSetting("pulseHub.density", "compact")} />
+            <ButtonGroupItem testID="pulse-density-spacious" label="舒展" selected={density() === "spacious"} accessibilityLabel="微胶囊密度：舒展" accessibilityState={{ selected: density() === "spacious" }} onPress={() => props.bridge.writeSetting("pulseHub.density", "spacious")} />
           </ButtonGroup>
           <View style={{ rowGap: 4 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>轮播间隔</Text>
-              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface }}>{`${intervalSec()} 秒`}</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant, flexShrink: 1 }}>轮播间隔</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface, flexShrink: 0 }}>{`${intervalSec()} 秒`}</Text>
             </View>
             <Slider value={clampInt(intervalSec(), 3, 15)} min={3} max={15} step={1} size="extraSmall" accessibilityLabel={`轮播间隔，当前 ${clampInt(intervalSec(), 3, 15)} 秒`} onChange={(e) => props.bridge.writeSetting("pulseHub.rotateSeconds", clampInt(sliderNum(e.value), 3, 15))} />
           </View>
@@ -377,25 +388,25 @@ export function PtiloSettingsGestureCommandsLiveStage(props: StageProps) {
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="gesture-commands-live-stage" style={{ padding: 14, rowGap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>手势轨迹与扇形预览</Text>
-          <Badge inline label={`${radiusDp()}dp`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>手势轨迹与扇形预览</Text>
+          <View style={{ flexShrink: 0 }}>
+            <Badge inline label={`${radiusDp()}dp`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+          </View>
         </View>
-        <View style={{ height: 132, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ height: 132, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
           <Canvas
             class="w-[220px] h-[116px]"
             draw={(cx, sz) => {
               const mx = sz.width / 2;
               const my = sz.height / 2 + 12;
               const r = Math.min(52, Math.max(28, (radiusDp() / 140) * 52));
-              // Radial fan arc
               cx.save();
               cx.strokeStyle = withAlpha(c().primary, 0.45);
               cx.lineWidth = 1.6;
               cx.beginPath();
               cx.arc(mx, my, r, Math.PI, Math.PI * 2);
               cx.stroke();
-              // Fan nodes
               for (const deg of [-150, -120, -90, -60, -30]) {
                 const rad = (deg * Math.PI) / 180;
                 const nx = mx + Math.cos(rad) * r;
@@ -405,7 +416,6 @@ export function PtiloSettingsGestureCommandsLiveStage(props: StageProps) {
                 cx.arc(nx, ny, deg === -90 ? 7 : 5, 0, Math.PI * 2);
                 cx.fill();
               }
-              // Single-stroke Bezier trajectory
               cx.strokeStyle = c().primary;
               cx.lineWidth = 2.6;
               cx.lineCap = "round";
@@ -427,14 +437,14 @@ export function PtiloSettingsGestureCommandsLiveStage(props: StageProps) {
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>触发方式与扇形半径</Text>
           <ButtonGroup variant="connected" size="extraSmall">
-            <ButtonGroupItem testID="gesture-trigger-right" label="右键拖动" selected={trigger() === "rightClick"} onPress={() => props.bridge.writeSetting("gestureCommands.trigger", "rightClick")} />
-            <ButtonGroupItem testID="gesture-trigger-edge" label="边缘滑动" selected={trigger() === "edgeSwipe"} onPress={() => props.bridge.writeSetting("gestureCommands.trigger", "edgeSwipe")} />
-            <ButtonGroupItem testID="gesture-trigger-long" label="长按唤起" selected={trigger() === "longPress"} onPress={() => props.bridge.writeSetting("gestureCommands.trigger", "longPress")} />
+            <ButtonGroupItem testID="gesture-trigger-right" label="右键拖动" selected={trigger() === "rightClick"} accessibilityLabel="触发方式：右键拖动" accessibilityState={{ selected: trigger() === "rightClick" }} onPress={() => props.bridge.writeSetting("gestureCommands.trigger", "rightClick")} />
+            <ButtonGroupItem testID="gesture-trigger-edge" label="边缘滑动" selected={trigger() === "edgeSwipe"} accessibilityLabel="触发方式：边缘滑动" accessibilityState={{ selected: trigger() === "edgeSwipe" }} onPress={() => props.bridge.writeSetting("gestureCommands.trigger", "edgeSwipe")} />
+            <ButtonGroupItem testID="gesture-trigger-long" label="长按唤起" selected={trigger() === "longPress"} accessibilityLabel="触发方式：长按唤起" accessibilityState={{ selected: trigger() === "longPress" }} onPress={() => props.bridge.writeSetting("gestureCommands.trigger", "longPress")} />
           </ButtonGroup>
           <View style={{ rowGap: 4 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>扇形半径</Text>
-              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface }}>{`${radiusDp()}dp`}</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant, flexShrink: 1 }}>扇形半径</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "800", color: c().onSurface, flexShrink: 0 }}>{`${radiusDp()}dp`}</Text>
             </View>
             <Slider value={clampInt(radiusDp(), 64, 140)} min={64} max={140} step={4} size="extraSmall" accessibilityLabel={`扇形半径，当前 ${clampInt(radiusDp(), 64, 140)}dp`} onChange={(e) => props.bridge.writeSetting("gestureCommands.fanRadiusDp", clampInt(sliderNum(e.value), 64, 140))} />
           </View>

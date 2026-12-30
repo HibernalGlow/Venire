@@ -44,9 +44,17 @@ export function Tree__MiniWorkspaceEntryGlyph_build(
   const accent = selected ? theme().colors.primary : theme().colors.onSurfaceVariant;
   const showHeader = placement === "headerOnly" || placement === "both";
   const showDock = placement === "dockOnly" || placement === "both";
+  const placementLabel =
+    placement === "headerOnly"
+      ? "工作区入口仅在顶栏"
+      : placement === "dockOnly"
+        ? "工作区入口仅在底栏"
+        : "工作区入口同时在顶栏与底栏";
 
   return (
     <View
+      accessibilityLabel={placementLabel}
+      accessibilityState={{ selected }}
       style={{
         width: 20,
         height: 16,
@@ -56,6 +64,7 @@ export function Tree__MiniWorkspaceEntryGlyph_build(
         borderWidth: selected ? 1.2 : 0.9,
         borderColor: selected ? accent : theme().colors.outlineVariant,
         position: "relative",
+        flexShrink: 0,
       }}
     >
       {showHeader ? (
@@ -83,9 +92,17 @@ export function Tree__MiniDockMorphGlyph_build(
   const selected = props.selected ?? false;
   const mode = props.style ?? "floatingBottom";
   const accent = selected ? theme().colors.primary : theme().colors.onSurfaceVariant;
+  const modeLabel =
+    mode === "floatingBottom"
+      ? "悬浮底栏导航"
+      : mode === "dockedBottom"
+        ? "贴底固定导航栏"
+        : "侧边导航栏";
 
   return (
     <View
+      accessibilityLabel={modeLabel}
+      accessibilityState={{ selected }}
       style={{
         width: 24,
         height: 18,
@@ -96,6 +113,7 @@ export function Tree__MiniDockMorphGlyph_build(
         borderColor: selected ? accent : theme().colors.outlineVariant,
         justifyContent: mode === "sideRail" ? "center" : "flex-end",
         alignItems: mode === "sideRail" ? "flex-start" : "center",
+        flexShrink: 0,
       }}
     >
       {mode === "floatingBottom" ? (
@@ -155,9 +173,17 @@ export function Tree__MiniBubblePlacementGlyph_build(
         ? "flex-end"
         : "center";
   const alignItems = placement === "inBottomDock" ? "center" : "flex-end";
+  const placementLabel =
+    placement === "inTopBar"
+      ? "悬浮球位于顶栏"
+      : placement === "inBottomDock"
+        ? "悬浮球位于底栏"
+        : "悬浮球悬浮于底栏上方";
 
   return (
     <View
+      accessibilityLabel={placementLabel}
+      accessibilityState={{ selected }}
       style={{
         width: 20,
         height: 16,
@@ -168,6 +194,7 @@ export function Tree__MiniBubblePlacementGlyph_build(
         borderColor: selected ? accent : theme().colors.outlineVariant,
         justifyContent,
         alignItems,
+        flexShrink: 0,
       }}
     >
       <View
@@ -196,9 +223,13 @@ export function Tree__MiniStageStyleGlyph_build(
   const accent = selected ? theme().colors.tertiary : theme().colors.onSurfaceVariant;
   const fused = mode === "fused";
   const sidebar = mode === "sidebar";
+  const modeLabel =
+    mode === "floating" ? "悬浮舞台样式" : mode === "fused" ? "融合舞台样式" : "侧栏舞台样式";
 
   return (
     <View
+      accessibilityLabel={modeLabel}
+      accessibilityState={{ selected }}
       style={{
         width: 20,
         height: 16,
@@ -207,6 +238,7 @@ export function Tree__MiniStageStyleGlyph_build(
         backgroundColor: theme().colors.surfaceContainerLowest,
         borderWidth: selected ? 1.2 : 0.9,
         borderColor: selected ? accent : theme().colors.outlineVariant,
+        flexShrink: 0,
       }}
     >
       {sidebar ? (

@@ -7,7 +7,7 @@
 import { Text, View, signal, type JSX } from "nsh";
 import { Slider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { SettingsGlyph } from "./SettingsGlyph";
+import { SettingsGlyph, type SettingsGlyphName } from "./SettingsGlyph";
 import type { Scope } from "../../ptiloBindings";
 
 export type PtiloSettingsLocale = "zh" | "en";
@@ -35,18 +35,21 @@ export function Tree_ptiloSettingTranslations(props: {
 } = {}): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const locale = props.locale ?? "zh";
+  const localeLabel = locale === "en" ? "English" : "中文";
   return (
     <View
       testID={props.testID ?? "ptilo_settings_l10n_scope"}
+      accessibilityLabel={locale === "en" ? "当前语言：英文" : "当前语言：简体中文"}
       style={{
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 999,
         backgroundColor: theme().colors.surfaceContainerHighest,
+        flexShrink: 0,
       }}
     >
       <Text style={{ fontSize: 11, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
-        {locale === "en" ? "EN" : "ZH"}
+        {localeLabel}
       </Text>
     </View>
   );
@@ -62,7 +65,7 @@ export interface PtiloLabeledSliderRowProps {
   readonly step?: number;
   readonly divisions?: number;
   readonly onChanged?: (value: number) => void;
-  readonly trailingGlyph?: string;
+  readonly trailingGlyph?: SettingsGlyphName;
   readonly minLabel?: string;
   readonly midLabel?: string;
   readonly maxLabel?: string;
@@ -81,24 +84,37 @@ export function Tree_PtiloLabeledSliderRow_build(
   const label = props.label ?? props.scope?.n4?.text?.() ?? "数值调节";
   const displayValue = props.valueText ?? props.scope?.n5?.text?.() ?? `${Math.round(current())}`;
   const hasTicks = Boolean(props.minLabel || props.midLabel || props.maxLabel);
+  const trailingGlyph = props.trailingGlyph;
 
   return (
     <View
       testID={props.testID ?? "ptilo_labeled_slider_row"}
-      style={{ flexDirection: "column", alignItems: "stretch", rowGap: 4 }}
+      accessibilityLabel={`${label}，当前值 ${displayValue}`}
+      style={{ flexDirection: "column", alignItems: "stretch", rowGap: 4, minWidth: 0 }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
             {label}
           </Text>
         </View>
-        <Text style={{ fontSize: 13, fontWeight: "800", color: theme().colors.primary }}>
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "800",
+            color: theme().colors.primary,
+            flexShrink: 0,
+          }}
+        >
           {displayValue}
         </Text>
-        {props.trailingGlyph ? (
-          <View style={{ marginLeft: 2 }}>
-            <SettingsGlyph name={props.trailingGlyph} size={18} color={theme().colors.onSurfaceVariant} />
+        {trailingGlyph ? (
+          <View style={{ marginLeft: 2, flexShrink: 0 }}>
+            <SettingsGlyph
+              name={() => trailingGlyph}
+              size={18}
+              color={() => theme().colors.onSurfaceVariant}
+            />
           </View>
         ) : null}
       </View>
@@ -115,14 +131,22 @@ export function Tree_PtiloLabeledSliderRow_build(
       />
 
       {hasTicks ? (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            minWidth: 0,
+          }}
+        >
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             {props.minLabel ?? ""}
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             {props.midLabel ?? ""}
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             {props.maxLabel ?? ""}
           </Text>
         </View>

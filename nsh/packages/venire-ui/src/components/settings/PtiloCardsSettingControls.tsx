@@ -162,10 +162,11 @@ export function PtiloCompactSlider(props: PtiloCompactSliderProps) {
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             class="line-clamp-1"
             style={{
+              flexShrink: 1,
               fontFamily: SETTINGS_FONT_SANS,
               fontSize: 11,
               lineHeight: 15,
@@ -257,7 +258,7 @@ export function PtiloFrameStyleTileGroup(props: PtiloFrameStyleTileGroupProps) {
       style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}
     >
       {styles.map((itemStyle) => (
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <PtiloFrameStyleTile
             testID={props.testID ? `${props.testID}_${itemStyle}` : undefined}
             styleMode={itemStyle}
@@ -301,7 +302,7 @@ function PtiloFrameStyleTile(props: PtiloFrameStyleTileProps) {
       disabled={isDisabled()}
       selected={props.selected()}
       accessibilityLabel={props.label()}
-      accessibilityState={{ checked: props.selected() }}
+      accessibilityState={{ checked: props.selected(), disabled: isDisabled() }}
       onPress={() => {
         if (isDisabled()) return;
         props.onTap();
@@ -336,6 +337,7 @@ function PtiloFrameStyleTile(props: PtiloFrameStyleTileProps) {
       <Text
         class="line-clamp-1"
         style={{
+          flexShrink: 1,
           fontFamily: SETTINGS_FONT_SANS,
           fontSize: 12,
           lineHeight: 16,
@@ -673,10 +675,11 @@ export function PtiloExpressiveScrubPill(props: PtiloExpressiveScrubPillProps) {
             </View>
           )}
         </If>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             class="line-clamp-1"
             style={{
+              flexShrink: 1,
               fontFamily: SETTINGS_FONT_SANS,
               fontSize: 11,
               lineHeight: 15,
@@ -839,7 +842,7 @@ export function PtiloVisualOptionTile(props: PtiloVisualOptionTileProps) {
       disabled={isDisabled()}
       selected={props.selected()}
       accessibilityLabel={props.label()}
-      accessibilityState={{ checked: props.selected() }}
+      accessibilityState={{ checked: props.selected(), disabled: isDisabled() }}
       onPress={() => {
         if (isDisabled()) return;
         props.onTap();
@@ -859,6 +862,7 @@ export function PtiloVisualOptionTile(props: PtiloVisualOptionTileProps) {
         flexDirection: "row",
         alignItems: "center",
         alignSelf: "flex-start",
+        maxWidth: "100%",
         opacity: isDisabled() ? 0.45 : 1,
       }}
     >
@@ -867,6 +871,7 @@ export function PtiloVisualOptionTile(props: PtiloVisualOptionTileProps) {
       <Text
         class="line-clamp-1"
         style={{
+          flexShrink: 1,
           fontFamily: SETTINGS_FONT_SANS,
           fontSize: 11,
           lineHeight: 15,

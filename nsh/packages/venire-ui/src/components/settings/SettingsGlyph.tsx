@@ -41,16 +41,53 @@ export type SettingsGlyphName =
   | "motionPhotos"
   | "tune";
 
+const SETTINGS_GLYPH_LABELS: Record<SettingsGlyphName, string> = {
+  check: "已选",
+  checkCircle: "已完成",
+  close: "关闭",
+  chevronDown: "展开",
+  chevronUp: "收起",
+  chevronForward: "前往",
+  arrowBack: "返回",
+  split: "分栏",
+  bolt: "性能",
+  title: "标题",
+  person: "账号",
+  favorite: "收藏",
+  sparkle: "智能",
+  visibilityOff: "隐藏",
+  hd: "高清",
+  speed: "速度",
+  public: "网络",
+  lock: "安全",
+  gridView: "网格视图",
+  viewDay: "单日视图",
+  palette: "主题配色",
+  menuBook: "阅读",
+  bookmark: "书签",
+  backup: "备份",
+  restore: "恢复",
+  dataObject: "数据",
+  cropPortrait: "竖屏",
+  gradient: "渐变",
+  viewAgenda: "列表视图",
+  eco: "节能",
+  motionPhotos: "动效",
+  tune: "调节",
+};
+
 export interface SettingsGlyphProps {
   readonly name: () => SettingsGlyphName;
   readonly size: number;
   readonly color: () => string;
+  readonly accessibilityLabel?: string;
 }
 
 export function SettingsGlyph(props: SettingsGlyphProps) {
   return (
     <Canvas
-      style={{ width: props.size, height: props.size }}
+      accessibilityLabel={props.accessibilityLabel ?? SETTINGS_GLYPH_LABELS[props.name()]}
+      style={{ width: props.size, height: props.size, flexShrink: 0 }}
       draw={(cx, sz) => {
         const u = Math.min(sz.width, sz.height) / 24;
         const col = props.color();

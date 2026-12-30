@@ -55,15 +55,28 @@ export function Tree__SchemaFieldRow_build(
   return (
     <View
       testID={`schema_field_${field.key}`}
+      accessibilityLabel={field.label}
+      accessibilityState={
+        field.kind === "toggle" ? { checked: Boolean(field.boolValue) } : undefined
+      }
       style={{
         padding: 10,
         borderRadius: 12,
         backgroundColor: theme().colors.surfaceContainerLow,
         rowGap: 6,
+        minWidth: 0,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ flexShrink: 1, rowGap: 2 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          minWidth: 0,
+        }}
+      >
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0, rowGap: 2 }}>
           <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
             {field.label}
           </Text>
@@ -74,11 +87,13 @@ export function Tree__SchemaFieldRow_build(
           ) : null}
         </View>
         {field.kind === "toggle" ? (
-          <Switch
-            checked={Boolean(field.boolValue)}
-            accessibilityLabel={field.label}
-            onChange={(event) => props.onChangeBool?.(field.key, event.checked)}
-          />
+          <View style={{ flexShrink: 0 }}>
+            <Switch
+              checked={Boolean(field.boolValue)}
+              accessibilityLabel={field.label}
+              onChange={(event) => props.onChangeBool?.(field.key, event.checked)}
+            />
+          </View>
         ) : null}
       </View>
       {field.kind === "text" ? (
@@ -96,15 +111,23 @@ export function Tree__PtiloSchemaSettingsSectionState_build(
   props: {
     readonly title?: string;
     readonly fields?: readonly PtiloSchemaFieldItem[];
+    readonly emptyLabel?: string;
+    readonly isLoading?: boolean;
+    readonly errorMessage?: string;
+    readonly onRetry?: () => void;
+    readonly onChangeBool?: (key: string, value: boolean) => void;
+    readonly onChangeText?: (key: string, value: string) => void;
     readonly testID?: string;
   } = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const fields = props.fields ?? [];
+  const sectionLabel = props.title ?? "设置项分区";
 
   return (
     <View
       testID={props.testID ?? "ptilo_settings_schema_section"}
+      accessibilityLabel={sectionLabel}
       style={{
         padding: 14,
         borderRadius: 18,
@@ -112,6 +135,7 @@ export function Tree__PtiloSchemaSettingsSectionState_build(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 8,
+        minWidth: 0,
       }}
     >
       {props.title ? (
@@ -119,9 +143,51 @@ export function Tree__PtiloSchemaSettingsSectionState_build(
           {props.title}
         </Text>
       ) : null}
-      <Each items={fields}>
-        {(field) => <Tree__SchemaFieldRow_build field={field} />}
-      </Each>
+      {props.isLoading ? (
+        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          正在加载设置项…
+        </Text>
+      ) : props.errorMessage ? (
+        <View style={{ rowGap: 6, minWidth: 0 }}>
+          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
+            {props.errorMessage}
+          </Text>
+          {props.onRetry ? (
+            <View
+              role="button"
+              accessibilityLabel="重试加载设置项"
+              onPress={props.onRetry}
+              style={{
+                alignSelf: "flex-start",
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: theme().colors.primary,
+                flexShrink: 0,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.primary }}>
+                重试
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : fields.length === 0 ? (
+        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
+          {props.emptyLabel ?? "暂无可配置项，可刷新或返回上级设置查看"}
+        </Text>
+      ) : (
+        <Each items={fields}>
+          {(field) => (
+            <Tree__SchemaFieldRow_build
+              field={field}
+              onChangeBool={props.onChangeBool}
+              onChangeText={props.onChangeText}
+            />
+          )}
+        </Each>
+      )}
     </View>
   );
 }

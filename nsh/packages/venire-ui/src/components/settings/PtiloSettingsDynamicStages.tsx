@@ -7,7 +7,7 @@
  * - `VenireSettingsToggleList` (press-coordinated segmented toggle rows)
  * - `settings_dynamic_stage_contract.ts` (3-state view model, 20-section registry, store key defaults)
  *
- * Zero hardcoded green hexes: every accent, container, and Bezier leader line
+ * Zero hardcoded hex colors: every accent, container, and Bezier leader line
  * reacts live to dynamic color presets, EnergyUI neutral grayscale, and AMOLED black.
  */
 
@@ -148,8 +148,8 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
         columnGap: meta().showsLeaderLines ? 32 : 18,
       }}
     >
-      <View style={{ flex: 1, rowGap: 10 }}>{props.left}</View>
-      <View style={{ flex: 0.98, rowGap: 10 }}>{props.right}</View>
+      <View style={{ flex: 1, minWidth: 0, rowGap: 10 }}>{props.left}</View>
+      <View style={{ flex: 0.98, minWidth: 0, rowGap: 10 }}>{props.right}</View>
       <SettingsStageLeaderLines
         variant={variant}
         visible={() => meta().showsLeaderLines}
@@ -167,6 +167,7 @@ export function PtiloSettingsThemeLiveStage(props: {
   const themeState = useVenireExpressiveTheme();
   const c = () => themeState().colors;
   const seedDraft = signal(props.bridge.stringValue("appearance.customSeedColor", ""));
+  const seedError = signal("");
 
   const themePackId = () =>
     props.bridge.stringValue("appearance.themePackId", "material_3_expressive");
@@ -177,6 +178,7 @@ export function PtiloSettingsThemeLiveStage(props: {
       : props.bridge.stringValue("appearance.activeThemePresetId", "system");
 
   const applyPreset = (presetId: VenirePalettePreset) => {
+    seedError.set("");
     if (presetId === "energy") {
       props.bridge.writeSetting("appearance.themePackId", "venire_energy");
       props.bridge.writeSetting("appearance.activeThemePresetId", "energy");
@@ -193,13 +195,17 @@ export function PtiloSettingsThemeLiveStage(props: {
   const applyCustomSeed = () => {
     const clean = seedDraft().trim().toUpperCase();
     if (/^#[0-9A-F]{6}$/.test(clean)) {
+      seedError.set("");
       props.bridge.writeSetting("appearance.themePackId", "material_3_expressive");
       props.bridge.writeSetting("appearance.customSeedColor", clean);
+      return;
     }
+    seedError.set("请输入有效的 6 位十六进制色值（#RRGGBB），或点击重置恢复预设。");
   };
 
   const clearCustomSeed = () => {
     seedDraft.set("");
+    seedError.set("");
     props.bridge.writeSetting("appearance.customSeedColor", "");
   };
 
@@ -207,7 +213,7 @@ export function PtiloSettingsThemeLiveStage(props: {
     {
       id: "theme-dynamic-color",
       title: "跟随系统动态取色",
-      description: "优先读取系统强调色；不可用时回退苔青绿",
+      description: "优先读取系统强调色；不可用时回退默认主题色",
       leading: <VenireGlyph name="sparkle" size={16} color={() => c().primary} />,
       value: props.bridge.boolValue("appearance.useDynamicColor", false),
       onChange: (next) => props.bridge.writeSetting("appearance.useDynamicColor", next),
@@ -215,7 +221,7 @@ export function PtiloSettingsThemeLiveStage(props: {
     {
       id: "theme-amoled-black",
       title: "AMOLED 纯黑表面",
-      description: "深色模式下将画布背景压低至 #000000",
+      description: "深色模式下将画布背景压低至纯黑表面",
       leading: <VenireGlyph name="contrast" size={16} color={() => c().tertiary} />,
       value: props.bridge.boolValue("appearance.blackTheme", false),
       onChange: (next) => props.bridge.writeSetting("appearance.blackTheme", next),
@@ -234,19 +240,21 @@ export function PtiloSettingsThemeLiveStage(props: {
           borderColor: withAlpha(c().primary, 0.34),
         }}
       >
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 7 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 7, flex: 1, minWidth: 0 }}>
             <VenireGlyph name="palette" size={15} color={() => c().primary} />
-            <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>
+            <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
               实时色板预览舞台
             </Text>
           </View>
-          <Badge
-            inline
-            label={themeState().isDark ? "深色" : "浅色"}
-            containerColor="primaryContainer"
-            contentColor="onPrimaryContainer"
-          />
+          <View style={{ flexShrink: 0 }}>
+            <Badge
+              inline
+              label={themeState().isDark ? "深色" : "浅色"}
+              containerColor="primaryContainer"
+              contentColor="onPrimaryContainer"
+            />
+          </View>
         </View>
 
         <View
@@ -260,7 +268,7 @@ export function PtiloSettingsThemeLiveStage(props: {
             justifyContent: "space-between",
           }}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
             <Badge
               inline
               label={`${isEnergyPack() ? "EnergyUI" : "M3E"} · ${themeState().seed}`}
@@ -268,7 +276,7 @@ export function PtiloSettingsThemeLiveStage(props: {
               contentColor="onSecondaryContainer"
             />
             {themeState().amoledBlack ? (
-              <Badge inline label="AMOLED" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
+              <Badge inline label="AMOLED 纯黑" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
             ) : null}
           </View>
 
@@ -288,7 +296,7 @@ export function PtiloSettingsThemeLiveStage(props: {
           </View>
 
           <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
-            优先级：自定义种子色 &gt; 显式预设 &gt; 系统强调色 &gt; 苔青绿
+            优先级：自定义种子色 &gt; 显式预设 &gt; 系统强调色 &gt; 默认主题色
           </Text>
         </View>
       </View>
@@ -307,24 +315,32 @@ export function PtiloSettingsThemeLiveStage(props: {
               testID="theme-mode-dark"
               label="深色"
               selected={themeState().isDark}
+              accessibilityLabel="切换为深色模式"
+              accessibilityState={{ selected: themeState().isDark }}
               onPress={() => props.bridge.writeSetting("appearance.themeMode", "dark")}
             />
             <ButtonGroupItem
               testID="theme-mode-light"
               label="浅色"
               selected={!themeState().isDark}
+              accessibilityLabel="切换为浅色模式"
+              accessibilityState={{ selected: !themeState().isDark }}
               onPress={() => props.bridge.writeSetting("appearance.themeMode", "light")}
             />
             <ButtonGroupItem
               testID="theme-pack-m3e"
               label="M3E"
               selected={!isEnergyPack()}
+              accessibilityLabel="切换为 M3E 设计语言"
+              accessibilityState={{ selected: !isEnergyPack() }}
               onPress={() => props.bridge.writeSetting("appearance.themePackId", "material_3_expressive")}
             />
             <ButtonGroupItem
               testID="theme-pack-energy"
               label="EnergyUI"
               selected={isEnergyPack()}
+              accessibilityLabel="切换为 EnergyUI 设计语言"
+              accessibilityState={{ selected: isEnergyPack() }}
               onPress={() => applyPreset("energy")}
             />
           </ButtonGroup>
@@ -347,39 +363,56 @@ export function PtiloSettingsThemeLiveStage(props: {
                   variant={active ? "tonal" : "outlined"}
                   size="extraSmall"
                   shape="round"
+                  accessibilityLabel={`选择色板预设：${meta.label}`}
+                  accessibilityState={{ selected: active }}
                   onPress={() => applyPreset(id)}
                 />
               );
             })}
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <TextField
                 testID="theme-custom-seed-input"
                 variant="outlined"
                 size="compact"
                 value={seedDraft()}
                 placeholder="#RRGGBB 自定义种子色"
-                onChange={(e) => seedDraft.set(e.value)}
+                accessibilityLabel="自定义种子色输入框，格式为 #RRGGBB"
+                onChange={(e) => {
+                  seedDraft.set(e.value);
+                  if (seedError()) seedError.set("");
+                }}
               />
             </View>
-            <Button
-              testID="theme-custom-seed-apply"
-              label="应用"
-              variant="filled"
-              size="extraSmall"
-              shape="round"
-              onPress={applyCustomSeed}
-            />
-            <Button
-              testID="theme-custom-seed-clear"
-              label="重置"
-              variant="text"
-              size="extraSmall"
-              shape="round"
-              onPress={clearCustomSeed}
-            />
+            <View style={{ flexShrink: 0 }}>
+              <Button
+                testID="theme-custom-seed-apply"
+                label="应用"
+                variant="filled"
+                size="extraSmall"
+                shape="round"
+                accessibilityLabel="应用自定义种子色"
+                onPress={applyCustomSeed}
+              />
+            </View>
+            <View style={{ flexShrink: 0 }}>
+              <Button
+                testID="theme-custom-seed-clear"
+                label="重置"
+                variant="text"
+                size="extraSmall"
+                shape="round"
+                accessibilityLabel="重置自定义种子色"
+                onPress={clearCustomSeed}
+              />
+            </View>
           </View>
+          {seedError() ? (
+            <Text style={{ fontSize: 11, color: c().tertiary }}>
+              {seedError()}
+            </Text>
+          ) : null}
         </View>
       </Card>
 
@@ -432,16 +465,18 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View style={{ padding: 14, rowGap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
             双语翻译预览
           </Text>
-          <Badge
-            inline
-            label={engine() === "local" ? "端侧离线" : engine() === "cloud" ? "云端模型" : "混合自动"}
-            containerColor="primaryContainer"
-            contentColor="onPrimaryContainer"
-          />
+          <View style={{ flexShrink: 0 }}>
+            <Badge
+              inline
+              label={engine() === "local" ? "端侧离线" : engine() === "cloud" ? "云端模型" : "混合自动"}
+              containerColor="primaryContainer"
+              contentColor="onPrimaryContainer"
+            />
+          </View>
         </View>
         <View style={{ padding: 12, borderRadius: 14, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
           {showBilingual() ? (
@@ -483,18 +518,24 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
               testID="ai-engine-local"
               label="端侧离线"
               selected={engine() === "local"}
+              accessibilityLabel="翻译引擎：端侧离线"
+              accessibilityState={{ selected: engine() === "local" }}
               onPress={() => props.bridge.writeSetting("ai.translateEngine", "local")}
             />
             <ButtonGroupItem
               testID="ai-engine-hybrid"
               label="混合自动"
               selected={engine() === "hybrid"}
+              accessibilityLabel="翻译引擎：混合自动"
+              accessibilityState={{ selected: engine() === "hybrid" }}
               onPress={() => props.bridge.writeSetting("ai.translateEngine", "hybrid")}
             />
             <ButtonGroupItem
               testID="ai-engine-cloud"
               label="云端模型"
               selected={engine() === "cloud"}
+              accessibilityLabel="翻译引擎：云端模型"
+              accessibilityState={{ selected: engine() === "cloud" }}
               onPress={() => props.bridge.writeSetting("ai.translateEngine", "cloud")}
             />
           </ButtonGroup>
@@ -524,6 +565,8 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
   const themeState = useVenireExpressiveTheme();
   const c = () => themeState().colors;
   const logLevel = () => props.bridge.stringValue("diagnostics.logLevel", "INFO");
+  const logLevelLabel = (lvl: string) =>
+    lvl === "DEBUG" ? "调试" : lvl === "WARN" ? "警告" : "常规";
   const targetHz = () => props.bridge.numberValue("performance.targetHz", 60);
 
   const toggleItems = (): readonly VenireSettingToggleItem[] => [
@@ -548,18 +591,20 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View style={{ padding: 14, rowGap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
             运行时状态摘要
           </Text>
-          <Badge inline label={`${targetHz()} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+          <View style={{ flexShrink: 0 }}>
+            <Badge inline label={`${targetHz()} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+          </View>
         </View>
         <View style={{ padding: 12, borderRadius: 14, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
           <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
-            {`主题种子：${themeState().seed} · 包：${themeState().isEnergy ? "EnergyUI" : "M3E"}`}
+            {`主题种子：${themeState().seed} · 风格：${themeState().isEnergy ? "EnergyUI" : "M3E"}`}
           </Text>
           <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
-            {`日志级别：${logLevel()} · 配置真源：~/.freya/`}
+            {`日志级别：${logLevelLabel(logLevel())} · 配置真源：~/.freya/`}
           </Text>
         </View>
       </View>
@@ -577,8 +622,10 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
             {(["INFO", "WARN", "DEBUG"] as const).map((lvl) => (
               <ButtonGroupItem
                 testID={`diag-level-${lvl.toLowerCase()}`}
-                label={lvl}
+                label={logLevelLabel(lvl)}
                 selected={logLevel() === lvl}
+                accessibilityLabel={`日志采集级别：${logLevelLabel(lvl)}`}
+                accessibilityState={{ selected: logLevel() === lvl }}
                 onPress={() => props.bridge.writeSetting("diagnostics.logLevel", lvl)}
               />
             ))}
@@ -624,29 +671,31 @@ export function PtiloSettingsStageFallbackCard(props: {
   return (
     <Card variant="filled" radius={18} containerColor="surfaceContainer">
       <View style={{ padding: 14, rowGap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flex: 1, minWidth: 0 }}>
             <VenireGlyph name={props.glyph} size={16} color={() => c().primary} />
-            <Text style={{ fontSize: 13.5, fontWeight: "800", color: c().onSurface }}>
+            <Text style={{ fontSize: 13.5, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
               {spec.title}
             </Text>
           </View>
-          <Badge
-            inline
-            label={props.badge}
-            containerColor="secondaryContainer"
-            contentColor="onSecondaryContainer"
-          />
+          <View style={{ flexShrink: 0 }}>
+            <Badge
+              inline
+              label={props.badge}
+              containerColor="secondaryContainer"
+              contentColor="onSecondaryContainer"
+            />
+          </View>
         </View>
         <VenireSettingsToggleList
           testID={`fallback-toggle-${props.sectionId}`}
           items={toggleItems()}
         />
-        {spec.referenceStageFile ? (
-          <Text style={{ fontSize: 10.5, color: c().onSurfaceVariant }}>
-            {`参考舞台契约：${spec.referenceStageFile}`}
-          </Text>
-        ) : null}
+        <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+          {props.bridge.boolValue(`sections.${props.sectionId}.enabled`, true)
+            ? "已启用当前分组，可随时在对应动态舞台中调整细节。"
+            : "当前分组已停用，开启上方开关即可恢复默认体验。"}
+        </Text>
       </View>
     </Card>
   );
