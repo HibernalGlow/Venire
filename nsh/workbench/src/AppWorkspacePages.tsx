@@ -288,7 +288,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           fallbackCovers={FALLBACK_COVERS}
           bookmarkedIds={props.bookmarkedIds}
           onOpenDetail={(art) => props.onOpenDetail(art.id)}
-          onOpenArtist={() => props.onSelectNav("search")}
+          onOpenArtist={(_, name) => searchFor(name)}
           onToggleBookmark={props.onToggleBookmark}
           onOpenQuickReview={() => props.onSelectNav("quickReview")}
           onRefresh={() => props.onLoadFeed("following", { refresh: true })}

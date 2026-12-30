@@ -18,6 +18,7 @@ import type {
   VenirePalettePreset,
   VenireResolvedColors,
 } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
 import type { LivePtiloArtwork, LiveTrendingTag } from "../src/ptiloBackend";
 import { resolveRecommendFeedState, type RecommendFeedStatus } from "./recommendFeedState";
@@ -202,22 +203,23 @@ export function resolveTagSeedColor(family: string, palette: SagePalette): strin
 }
 
 export const INFO_STYLE_LABELS: Readonly<Record<PtiloCardInfoStyle, string>> = {
-  overlay: "浮层信息",
-  classic: "经典信息栏",
-  below: "下方信息栏",
-  pure: "纯图极简",
-  minimal: "纯图极简",
+  get overlay() { return tr("recommend.info_overlay"); },
+  get classic() { return tr("recommend.info_classic"); },
+  get below() { return tr("recommend.info_below"); },
+  get pure() { return tr("recommend.info_minimal"); },
+  get minimal() { return tr("recommend.info_minimal"); },
 };
 
 export const ASPECT_MODE_LABELS: Readonly<Record<PtiloCardAspectMode, string>> = {
-  masonry: "智能瀑布流",
-  square: "1:1 方图",
-  portrait: "3:4 竖图",
-  landscape: "4:3 横图",
+  get masonry() { return tr("recommend.aspect_masonry"); },
+  get square() { return tr("recommend.aspect_square"); },
+  get portrait() { return tr("recommend.aspect_portrait"); },
+  get landscape() { return tr("recommend.aspect_landscape"); },
 };
 
 export const LENS_LABELS: Readonly<Record<RecommendMediaLens, string>> = {
-  all: "全部",
-  illust: "插画·漫画",
-  novel: "小说",
+  get all() { return tr("common.all"); },
+  get illust() { return tr("recommend.lens_illust_manga"); },
+  get novel() { return tr("recommend.lens_novel"); },
 };
+

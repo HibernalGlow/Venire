@@ -14,6 +14,7 @@ import {
   SETTINGS,
 } from "nsh-m3/icons/rounded";
 import type { VenirePalettePreset } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   matchesHistoryTime,
   SECTION_META,
@@ -181,12 +182,12 @@ export interface PtiloLibraryPageProps {
 // ---------------------------------------------------------------------------
 
 export const LIBRARY_RAIL_ITEMS: readonly { id: string; icon: string; label: string }[] = [
-  { id: "recommend", icon: AUTO_AWESOME, label: "推荐" },
-  { id: "discover", icon: APPS, label: "发现" },
-  { id: "ranking", icon: LEADERBOARD, label: "榜单" },
-  { id: "search", icon: SEARCH, label: "搜索" },
-  { id: "me", icon: PERSON, label: "我的" },
-  { id: "settings", icon: SETTINGS, label: "设置" },
+  { id: "recommend", icon: AUTO_AWESOME, get label() { return tr("ptilo.tab_recommend"); } },
+  { id: "discover", icon: APPS, get label() { return tr("ptilo.tab_discover"); } },
+  { id: "ranking", icon: LEADERBOARD, get label() { return tr("ptilo.tab_ranking"); } },
+  { id: "search", icon: SEARCH, get label() { return tr("ptilo.tab_search"); } },
+  { id: "me", icon: PERSON, get label() { return tr("ptilo.tab_me"); } },
+  { id: "settings", icon: SETTINGS, get label() { return tr("ptilo.tab_settings"); } },
 ];
 
 export const DEFAULT_LOCAL_KEPT_FIXTURE_IDS: readonly string[] = [
@@ -335,11 +336,11 @@ export function resolveLibraryActiveMeta(activeSection: LibrarySectionId) {
 export function formatLibraryMirrorStatusLabel(
   status: LibraryMirrorStats["status"],
 ): string {
-  if (status === "READY") return "已校准";
-  if (status === "SYNCING") return "同步中";
-  if (status === "ERROR") return "同步异常";
-  if (status === "IDLE") return "未同步";
-  return "未校准完";
+  if (status === "READY") return tr("library.mirror_status_ready");
+  if (status === "SYNCING") return tr("library.mirror_status_syncing");
+  if (status === "ERROR") return tr("library.mirror_status_error");
+  if (status === "IDLE") return tr("library.mirror_status_idle");
+  return tr("library.mirror_status_partial");
 }
 
 export function formatLibraryMirrorStatusText(
@@ -347,7 +348,10 @@ export function formatLibraryMirrorStatusText(
   useLocalMirror: boolean,
 ): string {
   const prefix = formatLibraryMirrorStatusLabel(stats.status);
-  return `${prefix} · 本地 ${useLocalMirror ? stats.totalCount : stats.onlineCount} 件`;
+  return tr("library.mirror_status_text", {
+    status: prefix,
+    count: useLocalMirror ? stats.totalCount : stats.onlineCount,
+  });
 }
 
 export function hasLibraryThemeOverride(props: PtiloLibraryPageProps): boolean {

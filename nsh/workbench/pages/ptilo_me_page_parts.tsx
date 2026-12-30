@@ -34,32 +34,33 @@ import {
   type PtiloDownloadTaskSummary,
   type PtiloMeAccountProfile,
 } from "../../packages/venire-ui/src/components/me";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { PtiloMeAccountSummaryLike, PtiloMeArtworkLike } from "./PtiloMePage";
 
 export const DISCONNECTED_PROFILE: PtiloMeAccountProfile = {
-  displayName: "未登录账号",
+  get displayName() { return tr("me.signed_out_account"); },
   authenticated: false,
   authState: "unauthenticated",
   avatarInitial: "?",
 };
 
 export const EXPIRED_PROFILE: PtiloMeAccountProfile = {
-  displayName: "会话已过期",
+  get displayName() { return tr("me.session_expired"); },
   authenticated: false,
   authState: "expired",
   avatarInitial: "!",
 };
 
 export const BACKEND_UNINITIALIZED_PROFILE: PtiloMeAccountProfile = {
-  displayName: "离线模式",
+  get displayName() { return tr("me.offline_mode"); },
   authenticated: false,
   authState: "backendUninitialized",
   avatarInitial: "—",
 };
 
 export const LOADING_PROFILE: PtiloMeAccountProfile = {
-  displayName: "正在同步账号…",
-  handle: "读取登录状态",
+  get displayName() { return tr("me.syncing_account"); },
+  get handle() { return tr("me.reading_auth_status"); },
   authenticated: false,
   avatarInitial: "…",
 };
@@ -179,14 +180,14 @@ export function profileFromAccount(
   if (!account) {
     return options?.authenticated === true
       ? {
-          displayName: "Pixiv 用户",
+          displayName: tr("me.pixiv_user_fallback"),
           authenticated: true,
           authState: "authenticated",
           avatarInitial: "U",
         }
       : DISCONNECTED_PROFILE;
   }
-  const name = account.userName || account.userAccount || "Pixiv 用户";
+  const name = account.userName || account.userAccount || tr("me.pixiv_user_fallback");
   return {
     displayName: name,
     handle: account.userAccount || undefined,
@@ -268,8 +269,8 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
         ? ME_ICON_SVG.settings
         : ME_ICON_SVG.similarity;
   const actionA11yLabel = () => {
-    if (props.disconnected) return `${props.label}（未连接）`;
-    if (!props.onPress) return `${props.label}（暂不可用）`;
+    if (props.disconnected) return tr("me.action_disconnected_a11y", { label: props.label });
+    if (!props.onPress) return tr("me.action_unavailable_a11y", { label: props.label });
     return props.label;
   };
 
@@ -389,9 +390,9 @@ export function MeDirectEntryTile(props: DirectEntryProps) {
   };
   const size = () => (props.isPhone() ? 22 : 26);
   const entryA11yLabel = () => {
-    if (props.displayCount === "…") return `${props.label}，正在加载`;
-    if (props.displayCount === "—") return `${props.label}，暂无数据`;
-    return `${props.label}，共 ${props.displayCount} 项`;
+    if (props.displayCount === "…") return tr("me.entry_loading_a11y", { label: props.label });
+    if (props.displayCount === "—") return tr("me.entry_empty_a11y", { label: props.label });
+    return tr("me.entry_count_a11y", { label: props.label, count: props.displayCount });
   };
 
   return (
