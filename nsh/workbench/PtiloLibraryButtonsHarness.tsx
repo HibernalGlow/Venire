@@ -1,4 +1,4 @@
-import { signal, Text, View, type JSX } from "nsh";
+import { mount, signal, Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { PtiloLibraryPage } from "./pages/PtiloLibraryPage";
 
@@ -131,3 +131,5 @@ export default function PtiloLibraryButtonsHarness(): JSX.Element {
     </View>
   );
 }
+
+mount(PtiloLibraryButtonsHarness);

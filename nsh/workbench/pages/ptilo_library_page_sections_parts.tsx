@@ -212,7 +212,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
             testID="lib-history-empty-card"
             variant="outlined"
             radius={18}
-            containerColor={theme().colors.surfaceContainerLow}
+            containerColor="surfaceContainerLow"
             accessibilityLabel={emptyHistoryTitle}
           >
             <View
@@ -248,7 +248,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
             </View>
           </Card>
         ) : historyViewMode() === "list" ? (
-          <Card variant="outlined" radius={16} containerColor={theme().colors.surfaceContainerLow}>
+          <Card variant="outlined" radius={16} containerColor="surfaceContainerLow">
             <View>
               {items.map((h, idx) => {
                 const tones = resolveMeFallbackGradients(theme().colors);
@@ -320,7 +320,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
             <Card
               variant="outlined"
               radius={16}
-              containerColor={theme().colors.surfaceContainerLow}
+              containerColor="surfaceContainerLow"
               accessibilityLabel={tr("library.cache_card_a11y", { label: card.label, value: card.value, sub: card.sub })}
               style={{ flex: 1, minWidth: isCompact() ? 140 : 180 }}
             >
@@ -339,7 +339,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
           ))}
         </View>
 
-        <Card variant="outlined" radius={18} containerColor={theme().colors.surfaceContainerLow}>
+        <Card variant="outlined" radius={18} containerColor="surfaceContainerLow">
           <View style={{ padding: 14, gap: 10 }}>
             <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
               <ButtonGroup variant="connected" size="extraSmall">

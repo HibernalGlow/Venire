@@ -275,7 +275,10 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     });
   const mirrorStatusText = () => formatLibraryMirrorStatusText(mirrorStats(), useLocalMirror());
 
-  const handleOpenSettings = () => props.onOpenSettings?.() ?? props.onNavigateTab?.("settings");
+  const handleOpenSettings = () => {
+    if (props.onOpenSettings) props.onOpenSettings();
+    else props.onNavigateTab?.("settings");
+  };
   const canOpenSettings = Boolean(props.onOpenSettings || props.onNavigateTab);
   const canOpenQuickSettings = Boolean(props.onOpenQuickSettings || canOpenSettings);
   const handleQuickSettings =
@@ -334,7 +337,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
             <Card
               variant="filled"
               radius={12}
-              containerColor={theme().colors.secondaryContainer}
+              containerColor="secondaryContainer"
               accessibilityLabel={tr("library.status_banner_a11y", { message: statusBanner() })}
               style={{
                 marginHorizontal: padH(),

@@ -153,7 +153,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
   const renderLeftRail = () => (
     <View style={{ width: 64, backgroundColor: theme().colors.surfaceContainerLow, borderRightWidth: 1, borderRightColor: theme().colors.outlineVariant, paddingTop: 12, paddingBottom: 12, alignItems: "center", justifyContent: "space-between" }}>
       <View style={{ alignItems: "center", gap: 8 }}>
-        <Shape shape="square" size={38} containerColor={theme().colors.primaryContainer} contentColor={theme().colors.onPrimaryContainer}>
+        <Shape shape="square" size={38} containerColor="primaryContainer" contentColor="onPrimaryContainer">
           <Text class="text-[20px] font-bold">p</Text>
         </Shape>
         {LIBRARY_RAIL_ITEMS.map((it) => {
@@ -171,7 +171,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         })}
       </View>
       <View style={{ alignItems: "center", gap: 8 }}>
-        <Shape shape="circle" size={34} containerColor={theme().colors.secondaryContainer} contentColor={theme().colors.onSecondaryContainer}>
+        <Shape shape="circle" size={34} containerColor="secondaryContainer" contentColor="onSecondaryContainer">
           <Text class="text-[12px] font-bold">P</Text>
         </Shape>
         <IconButton testID="lib-rail-quick-settings" accessibilityLabel={tr("library.quick_settings_a11y")} accessibilityState={{ disabled: !canOpenQuickSettings }} variant="text" size="extraSmall" disabled={!canOpenQuickSettings} onPress={handleQuickSettings}>
@@ -235,7 +235,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
               <Text class="text-[17px] font-bold" style={{ color: theme().colors.onSurface }}>{tr("library.header_bookmarks")}</Text>
             </View>
             <View class="flex-row items-center" style={{ gap: 4, flexShrink: 0 }}>
-              <Shape shape="circle" size={28} containerColor={theme().colors.secondaryContainer} contentColor={theme().colors.onSecondaryContainer}>
+              <Shape shape="circle" size={28} containerColor="secondaryContainer" contentColor="onSecondaryContainer">
                 <Text class="text-[11px] font-bold">P</Text>
               </Shape>
               <IconButton testID="lib-header-settings-btn" accessibilityLabel={tr("common.settings")} accessibilityState={{ disabled: !canOpenSettings }} variant="tonal" size="extraSmall" disabled={!canOpenSettings} onPress={canOpenSettings ? handleOpenSettings : undefined}>
@@ -249,7 +249,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           <View class="flex-row items-center justify-between" style={{ gap: 6 }}>
             <View class="flex-row items-center" style={{ gap: 5, flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
               <View style={{ flexShrink: 0 }}>
-                <Shape shape={meta.badgeShape} size={26} containerColor={theme().colors.tertiaryContainer} contentColor={theme().colors.onTertiaryContainer}>
+                <Shape shape={meta.badgeShape} size={26} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
                   <Icon source={meta.iconFilled} size={13} />
                 </Shape>
               </View>
@@ -267,7 +267,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
             <Icon source={CHEVRON_LEFT} size={15} />
           </IconButton>
           <View style={{ flexShrink: 0 }}>
-            <Shape shape={meta.badgeShape} size={28} containerColor={theme().colors.tertiaryContainer} contentColor={theme().colors.onTertiaryContainer}>
+            <Shape shape={meta.badgeShape} size={28} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
               <Icon source={meta.iconFilled} size={14} />
             </Shape>
           </View>
@@ -349,7 +349,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         testID="lib-tag-filter-bar"
         variant="outlined"
         radius={16}
-        containerColor={theme().colors.surfaceContainerLow}
+        containerColor="surfaceContainerLow"
         accessibilityLabel={tr("library.filter_by_tag_a11y", { count: tags.length })}
         style={{ marginHorizontal: padH(), marginBottom: 8, borderColor: theme().colors.outlineVariant }}
       >
@@ -399,7 +399,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         testID="lib-batch-toolbar"
         variant="filled"
         radius={16}
-        containerColor={theme().colors.secondaryContainer}
+        containerColor="secondaryContainer"
         accessibilityLabel={selecting() ? tr("library.batch_bar_a11y", { count }) : tr("library.organize_toolbar_a11y")}
         style={{
           marginHorizontal: padH(),
@@ -471,7 +471,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           testID="lib-bookmarks-empty-card"
           variant="outlined"
           radius={20}
-          containerColor={theme().colors.surfaceContainerLow}
+          containerColor="surfaceContainerLow"
           accessibilityLabel={tr(hasFilter ? "library.empty_filtered_a11y" : "library.empty_no_data_a11y", { title: emptyTitle })}
           style={{
             marginHorizontal: padH(),
@@ -480,7 +480,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           }}
         >
           <View class="items-center justify-center" style={{ paddingHorizontal: isCompact() ? 16 : 24, paddingVertical: isCompact() ? 48 : 64, gap: isCompact() ? 10 : 8 }}>
-            <Shape shape="circle" size={56} containerColor={theme().colors.surfaceContainerHigh} contentColor={theme().colors.onSurfaceVariant}>
+            <Shape shape="circle" size={56} containerColor="surfaceContainerHigh" contentColor="onSurfaceVariant">
               <Icon source={BOOKMARK} size={28} color={theme().colors.onSurfaceVariant} />
             </Shape>
             <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface, textAlign: "center" }}>{emptyTitle}</Text>
