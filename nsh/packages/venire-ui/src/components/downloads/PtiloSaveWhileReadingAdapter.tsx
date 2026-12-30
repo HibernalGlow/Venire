@@ -3,7 +3,7 @@
  * (`vendor/ptilo/flutter/lib/features/downloads/ptilo_save_while_reading.dart`).
  */
 
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
   getDownloadScheme,
@@ -82,61 +82,59 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
           rowGap: 6,
         }}
       >
-        <Each of={sites()} key={(site) => site.id}>
-          {(site) => {
-            const selected = () => isEnabled(site().id);
-            return (
-              <View
-                testID={`dl_save_while_reading_${site().id}`}
-                role="button"
-                accessibilityLabel={
-                  isEn()
-                    ? `Toggle Save While Reading for ${site().labelEn}`
-                    : `切换 ${site().labelZh} 边看边存`
-                }
-                accessibilityState={{ selected: selected() }}
-                onPress={() => props.onToggle(site().id, !selected())}
+        {sites().map((site) => {
+          const selected = () => isEnabled(site.id);
+          return (
+            <View
+              testID={`dl_save_while_reading_${site.id}`}
+              role="button"
+              accessibilityLabel={
+                isEn()
+                  ? `Toggle Save While Reading for ${site.labelEn}`
+                  : `切换 ${site.labelZh} 边看边存`
+              }
+              accessibilityState={{ selected: selected() }}
+              onPress={() => props.onToggle(site.id, !selected())}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                columnGap: 5,
+                maxWidth: "100%",
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: selected()
+                  ? scheme().primary
+                  : scheme().outlineVariant,
+                backgroundColor: selected()
+                  ? scheme().secondaryContainer
+                  : scheme().surfaceContainerLow,
+              }}
+            >
+              {selected() ? (
+                <DownloadGlyph
+                  name="check"
+                  size={13}
+                  color={() => scheme().onSecondaryContainer}
+                />
+              ) : null}
+              <Text
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  columnGap: 5,
-                  maxWidth: "100%",
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: selected()
-                    ? scheme().primary
-                    : scheme().outlineVariant,
-                  backgroundColor: selected()
-                    ? scheme().secondaryContainer
-                    : scheme().surfaceContainerLow,
+                  fontSize: 12,
+                  lineHeight: 16,
+                  flexShrink: 1,
+                  fontWeight: selected() ? "700" : "500",
+                  color: selected()
+                    ? scheme().onSecondaryContainer
+                    : scheme().onSurface,
                 }}
               >
-                {selected() ? (
-                  <DownloadGlyph
-                    name="check"
-                    size={13}
-                    color={() => scheme().onSecondaryContainer}
-                  />
-                ) : null}
-                <Text
-                  style={{
-                    fontSize: 12,
-                    lineHeight: 16,
-                    flexShrink: 1,
-                    fontWeight: selected() ? "700" : "500",
-                    color: selected()
-                      ? scheme().onSecondaryContainer
-                      : scheme().onSurface,
-                  }}
-                >
-                  {isEn() ? site().labelEn : site().labelZh}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {isEn() ? site.labelEn : site.labelZh}
+              </Text>
+            </View>
+          );
+        })}
       </View>
     </View>
   );

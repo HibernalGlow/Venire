@@ -300,40 +300,38 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
           </Text>
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-            <Each of={tokens()} key={(t) => String(t.uid)}>
-              {(tok, idx) => {
-                const isSel = () => selectedIndex() === idx();
-                const st = () => tokenStyle(tok(), isSel());
-                return (
-                  <View
-                    testID={`path_token_idx_${idx()}`}
-                    role="button"
-                    accessibilityLabel={`路径标签 ${st().title}`}
-                    accessibilityState={{ selected: isSel() }}
-                    onPress={() => selectedIndex.set(isSel() ? null : idx())}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      columnGap: 4,
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: isSel() ? 10 : 999,
-                      backgroundColor: st().bg,
-                      flexShrink: 1,
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: "800", color: st().fg, flexShrink: 1 }}>{st().title}</Text>
-                    {st().sub.length > 0 ? (
-                      <Text style={{ fontSize: 10, color: st().fg, opacity: 0.78, flexShrink: 1 }}>{st().sub}</Text>
-                    ) : null}
-                  </View>
-                );
-              }}
-            </Each>
+            {tokens().map((tok, idx) => {
+              const isSel = () => selectedIndex() === idx;
+              const st = () => tokenStyle(tok, isSel());
+              return (
+                <View
+                  testID={`path_token_idx_${idx}`}
+                  role="button"
+                  accessibilityLabel={`路径标签 ${st().title}`}
+                  accessibilityState={{ selected: isSel() }}
+                  onPress={() => selectedIndex.set(isSel() ? null : idx)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    columnGap: 4,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: isSel() ? 10 : 999,
+                    backgroundColor: st().bg,
+                    flexShrink: 1,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: st().fg, flexShrink: 1 }}>{st().title}</Text>
+                  {st().sub.length > 0 ? (
+                    <Text style={{ fontSize: 10, color: st().fg, opacity: 0.78, flexShrink: 1 }}>{st().sub}</Text>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         )}
 
-        <If when={selectedIndex() !== null && selectedIndex()! < tokens().length}>
+        {selectedIndex() !== null && selectedIndex()! < tokens().length ? (
           <View
             testID="path_planner_selected_actions"
             style={{
@@ -409,13 +407,13 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
               <Text style={{ fontSize: 11, fontWeight: "700", color: c().onError }}>删除</Text>
             </View>
           </View>
-        </If>
+        ) : null}
       </View>
 
       <PathPlannerPaletteSection onInsertToken={insertToken} />
 
       {/* Raw Template Editor */}
-      <If when={showRawEditor()}>
+      {showRawEditor() ? (
         <View style={{ width: "100%", minWidth: 0, rowGap: 5 }}>
           <Text style={{ fontSize: 10, color: c().onSurfaceVariant }}>
             模板源码（支持补零 {"{page:000}"} 与条件块）
@@ -442,7 +440,7 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
             }}
           />
         </View>
-      </If>
+      ) : null}
 
       {/* Footer */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 8 }}>

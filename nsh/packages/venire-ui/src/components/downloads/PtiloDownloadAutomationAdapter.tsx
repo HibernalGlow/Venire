@@ -227,16 +227,14 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
           {isEn() ? "Auto-Retry" : "失败自动重试"}
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 4, rowGap: 4 }}>
-          <Each of={retryOptions} key={(opt) => String(opt.value)}>
-            {(opt) =>
-              pillOption({
-                testID: `dl_bg_retries_${opt().value}`,
-                label: isEn() ? opt().en : opt().zh,
-                selected: () => Math.max(0, Math.min(3, props.config().maxRetries)) === opt().value,
-                onPress: () => update({ maxRetries: opt().value }),
-              })
-            }
-          </Each>
+          {retryOptions.map((opt) =>
+            pillOption({
+              testID: `dl_bg_retries_${opt.value}`,
+              label: isEn() ? opt.en : opt.zh,
+              selected: () => Math.max(0, Math.min(3, props.config().maxRetries)) === opt.value,
+              onPress: () => update({ maxRetries: opt.value }),
+            }),
+          )}
         </View>
       </View>
 
@@ -278,7 +276,7 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
       </View>
 
       {/* Post-action trigger row */}
-      <If when={hasAnyDownloadPostAction(props.config()) || props.config().autoReact}>
+      {hasAnyDownloadPostAction(props.config()) || props.config().autoReact ? (
         <View
           testID="dl_post_trigger_row"
           style={{
@@ -309,10 +307,10 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
             })}
           </View>
         </View>
-      </If>
+      ) : null}
 
       {/* Emoji multi-select picker */}
-      <If when={props.config().autoReact}>
+      {props.config().autoReact ? (
         <View
           testID="dl_auto_react_emoji_picker"
           style={{
@@ -360,27 +358,25 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
           </View>
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-            <Each of={catalog()} key={(e) => e.emojiId}>
-              {(emoji) =>
-                toggleChip({
-                  testID: `dl_auto_emoji_${emoji().emojiId}`,
-                  label: emoji().label,
-                  selected: () => props.config().autoReactEmojiIds.includes(emoji().emojiId),
-                  onPress: () => toggleEmoji(emoji().emojiId),
-                })
-              }
-            </Each>
+            {catalog().map((emoji) =>
+              toggleChip({
+                testID: `dl_auto_emoji_${emoji.emojiId}`,
+                label: emoji.label,
+                selected: () => props.config().autoReactEmojiIds.includes(emoji.emojiId),
+                onPress: () => toggleEmoji(emoji.emojiId),
+              }),
+            )}
           </View>
 
-          <If when={props.config().autoReactEmojiIds.length === 0}>
+          {props.config().autoReactEmojiIds.length === 0 ? (
             <Text testID="dl_auto_emoji_empty_error" style={{ fontSize: 11, color: c().error, flexShrink: 1 }}>
               {isEn()
                 ? "Pick at least one emoji; reacting also keeps the work automatically."
                 : "请至少选择一个表情；添加表情也会自动加入留存库。"}
             </Text>
-          </If>
+          ) : null}
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

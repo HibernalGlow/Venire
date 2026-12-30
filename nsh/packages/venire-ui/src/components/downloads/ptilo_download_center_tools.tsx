@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_center_tools.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { Show, signal, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -255,40 +255,39 @@ export function PtiloDownloadCenterToolbar(
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Each of={filters} key={(item) => item.group}>
-          {(item) => (
-            <Pressable
-              role="button"
-              accessibilityLabel={`${item.label} ${count(item.group)}`}
-              accessibilityState={{ selected: activeFilter() === item.group }}
-              onPress={() => props.onFilterChanged?.(item.group)}
+        {filters().map((item) => (
+          <View
+            role="button"
+            accessibilityLabel={`${item.label} ${count(item.group)}`}
+            accessibilityState={{ selected: activeFilter() === item.group }}
+            onClick={() => props.onFilterChanged?.(item.group)}
+            style={() => ({
+              cursor: "pointer",
+              maxWidth: "100%",
+              paddingHorizontal: 11,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor:
+                activeFilter() === item.group
+                  ? theme().scheme.primaryContainer
+                  : theme().scheme.surfaceContainerHigh,
+            })}
+          >
+            <Text
               style={() => ({
-                maxWidth: "100%",
-                paddingHorizontal: 11,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor:
+                fontSize: 12,
+                flexShrink: 1,
+                fontWeight: activeFilter() === item.group ? "800" : "600",
+                color:
                   activeFilter() === item.group
-                    ? theme().scheme.primaryContainer
-                    : theme().scheme.surfaceContainerHigh,
+                    ? theme().scheme.onPrimaryContainer
+                    : theme().scheme.onSurfaceVariant,
               })}
             >
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  flexShrink: 1,
-                  fontWeight: activeFilter() === item.group ? "800" : "600",
-                  color:
-                    activeFilter() === item.group
-                      ? theme().scheme.onPrimaryContainer
-                      : theme().scheme.onSurfaceVariant,
-                })}
-              >
-                {`${item.label} ${count(item.group)}`}
-              </Text>
-            </Pressable>
-          )}
-        </Each>
+              {`${item.label} ${count(item.group)}`}
+            </Text>
+          </View>
+        ))}
       </View>
 
       <View
@@ -307,47 +306,47 @@ export function PtiloDownloadCenterToolbar(
             gap: 6,
           }}
         >
-          <Each of={groupOptions} key={(opt) => opt.value}>
-            {(opt) => (
-              <Pressable
-                role="button"
-                accessibilityLabel={`分组方式：${opt.label}`}
-                accessibilityState={{ selected: activeGrouping() === opt.value }}
-                onPress={() => props.onGroupingChanged?.(opt.value)}
+          {groupOptions().map((opt) => (
+            <View
+              role="button"
+              accessibilityLabel={`分组方式：${opt.label}`}
+              accessibilityState={{ selected: activeGrouping() === opt.value }}
+              onClick={() => props.onGroupingChanged?.(opt.value)}
+              style={() => ({
+                cursor: "pointer",
+                maxWidth: "100%",
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 999,
+                backgroundColor:
+                  activeGrouping() === opt.value
+                    ? theme().scheme.secondaryContainer
+                    : theme().scheme.surfaceContainerLow,
+              })}
+            >
+              <Text
                 style={() => ({
-                  maxWidth: "100%",
-                  paddingHorizontal: 12,
-                  paddingVertical: 7,
-                  borderRadius: 999,
-                  backgroundColor:
+                  fontSize: 12,
+                  flexShrink: 1,
+                  fontWeight: "700",
+                  color:
                     activeGrouping() === opt.value
-                      ? theme().scheme.secondaryContainer
-                      : theme().scheme.surfaceContainerLow,
+                      ? theme().scheme.onSecondaryContainer
+                      : theme().scheme.onSurfaceVariant,
                 })}
               >
-                <Text
-                  style={() => ({
-                    fontSize: 12,
-                    flexShrink: 1,
-                    fontWeight: "700",
-                    color:
-                      activeGrouping() === opt.value
-                        ? theme().scheme.onSecondaryContainer
-                        : theme().scheme.onSurfaceVariant,
-                  })}
-                >
-                  {opt.label}
-                </Text>
-              </Pressable>
-            )}
-          </Each>
+                {opt.label}
+              </Text>
+            </View>
+          ))}
         </View>
-        <Pressable
+        <View
           role="button"
           accessibilityLabel={menuOpen() ? "收起批量操作菜单" : "展开批量操作菜单"}
           accessibilityState={{ expanded: menuOpen() }}
-          onPress={() => menuOpen.set(!menuOpen())}
+          onClick={() => menuOpen.set(!menuOpen())}
           style={() => ({
+            cursor: "pointer",
             width: 36,
             height: 36,
             flexShrink: 0,
@@ -368,7 +367,7 @@ export function PtiloDownloadCenterToolbar(
                 : theme().scheme.onSecondaryContainer
             }
           />
-        </Pressable>
+        </View>
       </View>
 
       <Show when={menuOpen}>

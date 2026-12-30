@@ -103,8 +103,7 @@ export function PtiloDownloadMigrationWizardDialogAdapter(props: PtiloDownloadMi
   const busy = () => props.executing() || props.loadingPlan();
   const canExecute = () => !busy() && (props.plan?.()?.fileCount ?? 0) > 0;
 
-  return (
-    <If when={props.open()}>
+  return props.open() ? (
       <View
         testID={props.testID ?? "download_migration_wizard_dialog"}
         style={{
@@ -133,40 +132,38 @@ export function PtiloDownloadMigrationWizardDialogAdapter(props: PtiloDownloadMi
         ) : (
           <View style={{ rowGap: 10 }}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-              <Each of={props.eligibleTargets()} key={(r) => r.rootId}>
-                {(root) => {
-                  const sel = () => props.selectedTargetRootId() === root().rootId;
-                  return (
-                    <View
-                      testID={`migration_target_${root().rootId}`}
-                      role="button"
-                      accessibilityLabel={`选择迁移目标：${root().label}`}
-                      accessibilityState={{ selected: sel(), disabled: busy() }}
-                      onPress={() => {
-                        if (!busy()) props.onSelectTargetRoot(root().rootId);
-                      }}
+              {props.eligibleTargets().map((root) => {
+                const sel = () => props.selectedTargetRootId() === root.rootId;
+                return (
+                  <View
+                    testID={`migration_target_${root.rootId}`}
+                    role="button"
+                    accessibilityLabel={`选择迁移目标：${root.label}`}
+                    accessibilityState={{ selected: sel(), disabled: busy() }}
+                    onPress={() => {
+                      if (!busy()) props.onSelectTargetRoot(root.rootId);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: sel() ? c().primaryContainer : c().surfaceContainerHigh,
+                      flexShrink: 1,
+                    }}
+                  >
+                    <Text
                       style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 5,
-                        borderRadius: 999,
-                        backgroundColor: sel() ? c().primaryContainer : c().surfaceContainerHigh,
+                        fontSize: 11,
+                        fontWeight: "700",
+                        color: sel() ? c().onPrimaryContainer : c().onSurface,
                         flexShrink: 1,
                       }}
                     >
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: "700",
-                          color: sel() ? c().onPrimaryContainer : c().onSurface,
-                          flexShrink: 1,
-                        }}
-                      >
-                        {root().label}
-                      </Text>
-                    </View>
-                  );
-                }}
-              </Each>
+                      {root.label}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
 
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 6 }}>
@@ -224,13 +221,13 @@ export function PtiloDownloadMigrationWizardDialogAdapter(props: PtiloDownloadMi
               </View>
             </View>
 
-            <If when={Boolean(props.error?.())}>
+            {Boolean(props.error?.()) ? (
               <View style={{ padding: 10, borderRadius: 12, backgroundColor: c().error }}>
                 <Text style={{ fontSize: 11, color: c().onError, flexShrink: 1 }}>{props.error?.() ?? ""}</Text>
               </View>
-            </If>
+            ) : null}
 
-            <If when={!props.loadingPlan() && !props.error?.() && Boolean(props.plan?.())}>
+            {!props.loadingPlan() && !props.error?.() && Boolean(props.plan?.()) ? (
               <View
                 testID="download_migration_plan_summary"
                 style={{ padding: 12, borderRadius: 14, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}
@@ -261,9 +258,9 @@ export function PtiloDownloadMigrationWizardDialogAdapter(props: PtiloDownloadMi
                   ) : null}
                 </View>
               </View>
-            </If>
+            ) : null}
 
-            <If when={Boolean(props.report?.())}>
+            {Boolean(props.report?.()) ? (
               <View
                 testID="download_migration_report_summary"
                 style={{
@@ -298,7 +295,7 @@ export function PtiloDownloadMigrationWizardDialogAdapter(props: PtiloDownloadMi
                   {`已迁移 ${props.report?.()?.migratedCount ?? 0}/${props.report?.()?.planFileCount ?? 0} · ${ptiloFormatBytes(props.report?.()?.bytesCopied ?? 0)}`}
                 </Text>
               </View>
-            </If>
+            ) : null}
           </View>
         )}
 
@@ -349,6 +346,5 @@ export function PtiloDownloadMigrationWizardDialogAdapter(props: PtiloDownloadMi
           ) : null}
         </View>
       </View>
-    </If>
-  );
+  ) : null;
 }
