@@ -17,7 +17,17 @@
  * standalone UI sections moved to `ptilo_me_page_sections.tsx` (preserving all exports).
  */
 
-import { signal, View } from "nsh";
+import { cleanup, signal, Text, View } from "nsh";
+import {
+  VenireFeatureFaultRegistry,
+  VenirePerformanceMonitor,
+  VenirePerformanceSeverity,
+  type VenirePerformanceSnapshot,
+} from "../src/flutter_parity/venire_diagnostics_core";
+import {
+  SharedDownloadSiteRegistry,
+  SharedDownloadTransferCoordinator,
+} from "../../packages/venire-ui/src/components/downloads/shared_download_parity";
 import {
   FREYA_ME_PLACEMENTS,
   resolveMeSafeAreaTop,
@@ -75,11 +85,29 @@ export type {
   PtiloMeSharedStoreLike,
 } from "./ptilo_me_page_types";
 
+/** Singleflight coordinator for "我的" page shared download refresh calls. */
+const meDownloadCoordinator = new SharedDownloadTransferCoordinator();
+
 function PtiloMePageInner(props: PtiloMePageProps) {
   const theme = useVenireExpressiveTheme();
   const isEditing = signal(Boolean(props.initialEditing));
   const showAllWidgets = signal(Boolean(props.initialShowAllWidgets));
   const shapeSeed = signal(0);
+  const sharedRegistryTick = signal(0);
+  const perfSnap = signal<VenirePerformanceSnapshot>(
+    VenirePerformanceMonitor.instance.snapshot.value,
+  );
+
+  cleanup(
+    SharedDownloadSiteRegistry.instance.onChanged(() => {
+      sharedRegistryTick.update((n) => n + 1);
+    }),
+  );
+  cleanup(
+    VenirePerformanceMonitor.instance.snapshot.addListener((next) => {
+      perfSnap.set(next);
+    }),
+  );
 
   const isDark = () => theme().isDark;
   const isPhone = () => (props.isPhone ? props.isPhone() : false);
@@ -110,18 +138,68 @@ function PtiloMePageInner(props: PtiloMePageProps) {
   const projectedQueue = () =>
     props.downloadQueueView ? projectVenireDownloadQueue(props.downloadQueueView) : null;
 
+  const sharedSiteTasks = () => {
+    sharedRegistryTick();
+    return SharedDownloadSiteRegistry.instance.allTasks;
+  };
+  const sharedActiveCount = () =>
+    sharedSiteTasks().filter(
+      (t) => t.status === "downloading" || t.status === "queued" || t.status === "paused",
+    ).length;
+  const sharedCompletedCount = () =>
+    sharedSiteTasks().filter((t) => t.status === "completed").length;
+  const sharedFailedCount = () =>
+    sharedSiteTasks().filter((t) => t.status === "failed").length;
+  const sharedProviderCount = () => {
+    sharedRegistryTick();
+    return SharedDownloadSiteRegistry.instance.providers.length;
+  };
+  const quarantinedFaultCount = () => {
+    perfSnap();
+    return VenireFeatureFaultRegistry.shared.snapshot().filter((f) => f.quarantined).length;
+  };
+  const diagScore = () => Math.max(0, Math.min(100, Math.round(perfSnap().healthScore)));
+  const diagWarningCount = () => perfSnap().warningOrCriticalCount;
+  const hasDiagIssue = () =>
+    perfSnap().overallSeverity === VenirePerformanceSeverity.warning ||
+    perfSnap().overallSeverity === VenirePerformanceSeverity.critical ||
+    quarantinedFaultCount() > 0;
+  const diagBadgeText = () => {
+    if (quarantinedFaultCount() > 0) {
+      return `隔离 ${quarantinedFaultCount()} · 评分 ${diagScore()}`;
+    }
+    if (diagWarningCount() > 0) {
+      return `预警 ${diagWarningCount()} · 评分 ${diagScore()}`;
+    }
+    return `运行健康 ${diagScore()}`;
+  };
+  const sharedSiteBadgeText = () => {
+    const providers = sharedProviderCount();
+    const total = sharedSiteTasks().length;
+    if (providers === 0 && total === 0) return "";
+    const parts: string[] = [];
+    if (providers > 0) parts.push(`共享站点 ${providers}`);
+    if (sharedActiveCount() > 0) parts.push(`进行 ${sharedActiveCount()}`);
+    if (sharedFailedCount() > 0) parts.push(`失败 ${sharedFailedCount()}`);
+    if (sharedCompletedCount() > 0) parts.push(`完成 ${sharedCompletedCount()}`);
+    if (parts.length === 1 && total === 0) parts.push("待命");
+    return parts.join(" · ");
+  };
+
   const hasDownloadSource = () =>
     props.downloadTasks !== undefined ||
     (props.downloadQueueView !== undefined && props.downloadQueueView !== null) ||
     props.downloadCount !== undefined ||
-    props.completedDownloadCount !== undefined;
+    props.completedDownloadCount !== undefined ||
+    sharedSiteTasks().length > 0;
 
   const bookmarkCount = () => props.bookmarkCount ?? props.bookmarkItems?.length ?? 0;
   const keepCount = () => props.keepCount ?? 0;
   const watchLaterCount = () => props.watchLaterCount ?? props.watchLaterItems?.length ?? 0;
   const historyCount = () => props.historyCount ?? props.historyItems?.length ?? 0;
   const downloadCount = () =>
-    props.downloadCount ?? props.completedDownloadCount ?? projectedQueue()?.completedCount ?? 0;
+    (props.downloadCount ?? props.completedDownloadCount ?? projectedQueue()?.completedCount ?? 0) +
+    sharedCompletedCount();
   const followingArtistCount = () => props.followingArtistCount ?? 0;
 
   const formatEntryCount = (hasSource: boolean, value: number): string => {
@@ -132,30 +210,48 @@ function PtiloMePageInner(props: PtiloMePageProps) {
 
   const tasks = () => props.downloadTasks ?? projectedQueue()?.tasks ?? EMPTY_DOWNLOAD_TASKS;
   const activeDownloads = () =>
-    props.activeDownloadCount ??
-    projectedQueue()?.activeCount ??
-    tasks().filter(
-      (t) =>
-        t.status === "downloading" ||
-        t.status === "running" ||
-        t.status === "queued" ||
-        t.status === "paused",
-    ).length;
+    (props.activeDownloadCount ??
+      projectedQueue()?.activeCount ??
+      tasks().filter(
+        (t) =>
+          t.status === "downloading" ||
+          t.status === "running" ||
+          t.status === "queued" ||
+          t.status === "paused",
+      ).length) + sharedActiveCount();
 
   const completedDownloads = () =>
-    props.completedDownloadCount ??
-    projectedQueue()?.completedCount ??
-    tasks().filter((t) => t.status === "completed").length;
+    (props.completedDownloadCount ??
+      projectedQueue()?.completedCount ??
+      tasks().filter((t) => t.status === "completed").length) + sharedCompletedCount();
 
   const failedDownloads = () =>
-    props.failedDownloadCount ??
-    projectedQueue()?.failedCount ??
-    tasks().filter((t) => t.status === "failed").length;
+    (props.failedDownloadCount ??
+      projectedQueue()?.failedCount ??
+      tasks().filter((t) => t.status === "failed").length) + sharedFailedCount();
 
-  const progressPct = () =>
-    props.downloadProgressPct !== undefined
-      ? computeProgressPct(props.downloadProgressPct, tasks())
-      : (projectedQueue()?.progressPct ?? computeProgressPct(undefined, tasks()));
+  const progressPct = () => {
+    if (props.downloadProgressPct !== undefined) {
+      return computeProgressPct(props.downloadProgressPct, tasks());
+    }
+    const basePct = projectedQueue()?.progressPct ?? computeProgressPct(undefined, tasks());
+    const shared = sharedSiteTasks();
+    if (shared.length === 0) return basePct;
+    const sharedAvg = Math.round(
+      (shared.reduce((acc, t) => acc + Math.max(0, Math.min(1, t.progress)), 0) / shared.length) *
+        100,
+    );
+    return tasks().length === 0 ? sharedAvg : Math.round((basePct + sharedAvg) / 2);
+  };
+
+  const handleRefreshDownloads = props.onRefreshDownloads
+    ? () => {
+        void meDownloadCoordinator.resolveOnce("me:refresh-downloads", async () => {
+          props.onRefreshDownloads?.();
+          return "ok";
+        });
+      }
+    : undefined;
 
   // Bind control widget values directly to FreyaSharedStore when mounted live
   const themeMode = (): MeThemeMode => {
@@ -281,10 +377,10 @@ function PtiloMePageInner(props: PtiloMePageProps) {
         style={{
           minWidth: 0,
           maxWidth: isPhone() ? 390 : 880,
-          paddingHorizontal: isPhone() ? 10 : 0,
+          paddingHorizontal: isPhone() ? 12 : 0,
           paddingTop: contentPadTop(),
           paddingBottom: contentPadBottom(),
-          gap: isPhone() ? 5 : 8,
+          gap: isPhone() ? 10 : 12,
         }}
       >
         <MePageTitleRow
@@ -293,6 +389,8 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           s={s}
           activeDownloads={activeDownloads}
           downloadCount={downloadCount}
+          completedDownloads={completedDownloads}
+          failedDownloads={failedDownloads}
           showBackButton={props.showBackButton}
           onBack={props.onBack}
           openDownloads={openDownloads}
@@ -342,10 +440,67 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           progressPct={progressPct}
           downloadQueueError={props.downloadQueueError}
           openDownloads={openDownloads}
-          onRefreshDownloads={props.onRefreshDownloads}
+          onRefreshDownloads={handleRefreshDownloads}
           onRetryAllFailedDownloads={props.onRetryAllFailedDownloads}
           onOpenAuth={props.onOpenAuth}
         />
+
+        <View
+          testID="me_runtime_status_badges"
+          accessibilityLabel="共享下载与运行诊断状态"
+          class="flex-row flex-wrap items-center gap-[6px]"
+        >
+          {sharedSiteBadgeText() ? (
+            <View
+              testID="me_shared_download_status_badge"
+              role="button"
+              accessibilityLabel={`共享下载状态：${sharedSiteBadgeText()}`}
+              onPress={openDownloads}
+              class="rounded-full px-[9px] py-[3px]"
+              style={{
+                backgroundColor:
+                  sharedFailedCount() > 0
+                    ? s().surfaceContainerHighest
+                    : s().secondaryContainer,
+              }}
+            >
+              <Text
+                class="font-semibold"
+                style={{
+                  fontSize: 10.5,
+                  lineHeight: 13,
+                  color:
+                    sharedFailedCount() > 0 ? s().error : s().onSecondaryContainer,
+                }}
+              >
+                {sharedSiteBadgeText()}
+              </Text>
+            </View>
+          ) : null}
+          <View
+            testID="me_diagnostics_status_badge"
+            role="button"
+            accessibilityLabel={`运行诊断状态：${diagBadgeText()}`}
+            onPress={openSettings}
+            class="rounded-full px-[9px] py-[3px]"
+            style={{
+              backgroundColor: hasDiagIssue()
+                ? s().surfaceContainerHighest
+                : s().secondaryContainer,
+            }}
+          >
+            <Text
+              class="font-semibold"
+              style={{
+                fontSize: 10.5,
+                lineHeight: 13,
+                color: hasDiagIssue() ? s().error : s().onSecondaryContainer,
+              }}
+            >
+              {diagBadgeText()}
+            </Text>
+          </View>
+        </View>
 
         <MeWorkbenchBoardHeader
           isPhone={isPhone}

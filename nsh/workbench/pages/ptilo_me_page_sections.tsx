@@ -33,6 +33,8 @@ export interface MePageTitleRowProps {
   readonly s: () => MeColorScheme;
   readonly activeDownloads: () => number;
   readonly downloadCount: () => number;
+  readonly completedDownloads?: () => number;
+  readonly failedDownloads?: () => number;
   readonly showBackButton?: boolean;
   readonly onBack?: () => void;
   readonly openDownloads?: () => void;
@@ -40,13 +42,23 @@ export interface MePageTitleRowProps {
 }
 
 export function MePageTitleRow(p: MePageTitleRowProps) {
+  const completedCount = () => (p.completedDownloads ? p.completedDownloads() : 0);
+  const failedCount = () => (p.failedDownloads ? p.failedDownloads() : 0);
+  const summaryText = () => {
+    const parts: string[] = [];
+    if (p.activeDownloads() > 0) parts.push(`进行 ${p.activeDownloads()}`);
+    if (failedCount() > 0) parts.push(`失败 ${failedCount()}`);
+    if (completedCount() > 0) parts.push(`完成 ${completedCount()}`);
+    return parts.join(" · ");
+  };
+
   return (
     <View
       accessibilityLabel="我的页面标题栏"
       class="flex-row items-center justify-between"
-      style={{ height: p.isPhone() ? 26 : 24 }}
+      style={{ height: p.isPhone() ? 32 : 30 }}
     >
-      <View class="flex-row items-center gap-[6px]">
+      <View class="flex-row items-center gap-[8px]" style={{ minWidth: 0 }}>
         {p.showBackButton && p.onBack ? (
           <IconButton
             testID="ptilo_me_back_button"
@@ -64,26 +76,53 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
         ) : null}
         <Shape
           shape="cookie9Sided"
-          size={22}
+          size={p.isPhone() ? 24 : 26}
           containerColor="tertiary"
           contentColor="onTertiary"
         >
           <Icon
             source={ME_ICON_SVG.person}
-            size={13}
+            size={p.isPhone() ? 14 : 15}
             color="onTertiary"
           />
         </Shape>
         <Text
-          class="font-extrabold"
+          class="font-bold"
           style={{
-            fontSize: p.isPhone() ? 14 : 16,
-            lineHeight: p.isPhone() ? 18 : 20,
+            fontSize: p.isPhone() ? 18 : 20,
+            lineHeight: p.isPhone() ? 22 : 24,
             color: p.s().onSurface,
           }}
         >
           我的
         </Text>
+        {summaryText() ? (
+          <View
+            testID="me_download_summary_pill"
+            role="button"
+            accessibilityLabel={`共享下载汇总：${summaryText()}`}
+            onPress={p.openDownloads}
+            class="rounded-full px-[8px] py-[2px]"
+            style={{
+              backgroundColor:
+                failedCount() > 0
+                  ? p.s().surfaceContainerHighest
+                  : p.s().secondaryContainer,
+              flexShrink: 0,
+            }}
+          >
+            <Text
+              class="font-semibold"
+              style={{
+                fontSize: 10.5,
+                lineHeight: 13,
+                color: failedCount() > 0 ? p.s().error : p.s().onSecondaryContainer,
+              }}
+            >
+              {summaryText()}
+            </Text>
+          </View>
+        ) : null}
         {p.isLoading() ? (
           <Text
             testID="me_loading_indicator_label"
@@ -97,7 +136,7 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
       </View>
 
       {p.isPhone() ? (
-        <View class="flex-row items-center gap-[4px]">
+        <View class="flex-row items-center gap-[6px]">
           <Badge
             count={
               p.activeDownloads() > 0
@@ -167,7 +206,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
     return (
       <View
         accessibilityLabel="账户与快捷操作"
-        class="flex-col gap-[6px]"
+        class="flex-col gap-[8px]"
       >
         <PtiloMeAccountHeader
           profile={profile()}
@@ -178,7 +217,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
           onOpenProfile={props.onOpenProfile}
           onOpenSettings={openSettings}
         />
-        <View class="flex-row gap-[6px]" style={{ height: 39 }}>
+        <View class="flex-row gap-[8px]" style={{ height: 44 }}>
           <MeQuickActionTile
             testID="me_recommend_history_bento_tile"
             label="推荐历史"
@@ -201,7 +240,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
             onPress={openSettings}
           />
         </View>
-        <View class="flex-row" style={{ height: 39 }}>
+        <View class="flex-row" style={{ height: 44 }}>
           <MeQuickActionTile
             testID="me_bookmark_similarity"
             label="收藏查重"
@@ -219,8 +258,8 @@ export function MeHeroSection(h: MeHeroSectionProps) {
   return (
     <View
       accessibilityLabel="账户与快捷操作"
-      class="flex-row items-stretch gap-[10px]"
-      style={{ height: 106 }}
+      class="flex-row items-stretch gap-[12px]"
+      style={{ height: 116 }}
     >
       <View class="flex-col justify-center" style={{ flex: 3 }}>
         <PtiloMeAccountHeader
@@ -302,9 +341,9 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
     return (
       <View
         accessibilityLabel="常用内容直达入口"
-        class="flex-col gap-[6px]"
+        class="flex-col gap-[8px]"
       >
-        <View class="flex-row gap-[6px]" style={{ height: 38 }}>
+        <View class="flex-row gap-[8px]" style={{ height: 44 }}>
           <MeDirectEntryTile
             testID="me_direct_entry_bookmarks"
             label="收藏"
@@ -326,7 +365,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
             onPress={navTo("keep")}
           />
         </View>
-        <View class="flex-row gap-[6px]" style={{ height: 38 }}>
+        <View class="flex-row gap-[8px]" style={{ height: 44 }}>
           <MeDirectEntryTile
             testID="me_direct_entry_watch_later"
             label="收件"
@@ -354,8 +393,8 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
   return (
     <View
       accessibilityLabel="常用内容直达入口"
-      class="flex-row gap-[8px]"
-      style={{ height: 45 }}
+      class="flex-row gap-[10px]"
+      style={{ height: 52 }}
     >
       <MeDirectEntryTile
         testID="me_direct_entry_bookmarks"
