@@ -70,6 +70,7 @@ export interface ActionCatalogEntry {
   readonly label?: string;
   readonly displayName?: string;
   readonly category?: string;
+  readonly categoryLabel?: string;
   readonly context?: string;
   readonly implemented?: boolean;
 }
@@ -132,7 +133,14 @@ export interface ReaderBindingActionHandlers {
   readonly onZoomIn: () => void;
   readonly onZoomOut: () => void;
   readonly onResetView: () => void;
+  readonly onFitWindow?: () => void;
+  readonly onActualSize?: () => void;
   readonly onToggleFullscreen?: () => void;
+  readonly onToggleReadingDirection?: () => void;
+  readonly onToggleBookMode?: () => void;
+  readonly onRotateClockwise?: () => void;
+  readonly onRotate180?: () => void;
+  readonly onOpenSettings?: () => void;
   readonly onToggleRadialMenu?: () => void;
   readonly onToggleBookmark?: () => void;
   readonly onOpenDetail?: () => void;
@@ -145,6 +153,100 @@ export interface StoredOperationBindingBundle {
   readonly version: number;
   readonly bindings: readonly OperationBindingEntry[];
   readonly radialConfig?: unknown;
+}
+
+export function resolveOperationBindingBridge(
+  nativeModule?: unknown,
+): OperationBindingBridge | null {
+  const override = (globalThis as Record<string, unknown>).__VENIRE_OP_BINDING_BRIDGE__ as
+    | OperationBindingBridge
+    | undefined;
+  if (override && typeof override.resolveInput === "function") {
+    return override;
+  }
+  const mod = nativeModule as Record<string, unknown> | null | undefined;
+  if (!mod || typeof mod !== "object") return null;
+  if (typeof mod.resolveInput === "function") {
+    return mod as unknown as OperationBindingBridge;
+  }
+  if (typeof mod.resolve_input === "function") {
+    const m = mod as Record<string, (...args: unknown[]) => string>;
+    return {
+      actionCatalog: () => m.action_catalog(),
+      defaultConfig: () => m.default_config(),
+      presetBindings: (presetId) => m.preset_bindings(presetId),
+      resolveNineGridCell: (x, y) => m.resolve_nine_grid_cell(x, y),
+      resolveInput: (b, i, c, d) => m.resolve_input(b, i, c, d),
+      checkConflicts: (b) => m.check_conflicts(b),
+      validateAndMigrateBundle: (j) => m.validate_and_migrate_bundle(j),
+      radialLayout: (c) => m.radial_layout(c),
+      radialHitTest: (c, dx, dy) => m.radial_hit_test(c, dx, dy),
+    };
+  }
+  return null;
+}
+
+export function publishActiveBindings(bindings: readonly OperationBindingEntry[]): void {
+  (globalThis as Record<string, unknown>).__VENIRE_ACTIVE_BINDINGS__ = bindings;
+}
+
+export function readActiveBindings(): readonly OperationBindingEntry[] {
+  const raw = (globalThis as Record<string, unknown>).__VENIRE_ACTIVE_BINDINGS__;
+  return Array.isArray(raw) ? (raw as readonly OperationBindingEntry[]) : [];
+}
+
+export function keyEventToInputDescriptor(event: {
+  readonly key?: string;
+  readonly code?: string;
+  readonly modifiers?: {
+    readonly ctrl?: boolean;
+    readonly alt?: boolean;
+    readonly shift?: boolean;
+    readonly meta?: boolean;
+  };
+}): InputDescriptor | null {
+  const raw = (event.code || event.key || "").trim();
+  if (!raw) return null;
+  let code = raw;
+  if (raw.length === 1 && /[a-zA-Z]/.test(raw)) {
+    code = `Key${raw.toUpperCase()}`;
+  } else if (raw.length === 1 && /[0-9]/.test(raw)) {
+    code = `Digit${raw}`;
+  } else if (raw === " ") {
+    code = "Space";
+  }
+  return {
+    device: "keyboard",
+    code,
+    ctrl: Boolean(event.modifiers?.ctrl),
+    alt: Boolean(event.modifiers?.alt),
+    shift: Boolean(event.modifiers?.shift),
+    meta: Boolean(event.modifiers?.meta),
+  };
+}
+
+export function wheelEventToInputDescriptor(event: {
+  readonly delta?: { readonly x?: number; readonly y?: number };
+  readonly modifiers?: {
+    readonly ctrl?: boolean;
+    readonly alt?: boolean;
+    readonly shift?: boolean;
+    readonly meta?: boolean;
+  };
+}): InputDescriptor | null {
+  const dx = event.delta?.x ?? 0;
+  const dy = event.delta?.y ?? 0;
+  if (dx === 0 && dy === 0) return null;
+  const direction =
+    Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? "down" : "up") : dx > 0 ? "right" : "left";
+  return {
+    device: "wheel",
+    direction,
+    ctrl: Boolean(event.modifiers?.ctrl),
+    alt: Boolean(event.modifiers?.alt),
+    shift: Boolean(event.modifiers?.shift),
+    meta: Boolean(event.modifiers?.meta),
+  };
 }
 
 function unwrapOk<T>(raw: string): T | null {
@@ -178,12 +280,20 @@ export const ACTION_LABEL_FALLBACK: Readonly<Record<string, string>> = {
   "reader.previous-page": "上一页",
   "reader.first-page": "跳至首页",
   "reader.last-page": "跳至末页",
-  "reader.toggle-controls": "显隐菜单栏",
+  "reader.toggle-controls": "唤出/收起上下栏",
   "reader.zoom-in": "放大",
   "reader.zoom-out": "缩小",
+  "reader.fit-window": "适应窗口",
+  "reader.actual-size": "实际大小",
   "reader.reset-view": "重置视图",
-  "reader.fullscreen": "切换全屏",
-  "reader.open-radial-menu": "唤出轮盘菜单",
+  "reader.fullscreen": "全屏",
+  "reader.toggle-reading-direction": "阅读方向切换",
+  "reader.toggle-book-mode": "书籍模式",
+  "reader.rotate-clockwise": "旋转",
+  "reader.rotate-180": "旋转180度",
+  "reader.open-settings": "打开设置",
+  "radial.open-default": "打开轮盘菜单",
+  "reader.open-radial-menu": "打开轮盘菜单",
   "reader.toggle-bookmark": "书签开关",
   "reader.open-detail": "打开详情",
   "reader.next-chapter": "下一章",
@@ -269,13 +379,12 @@ export function migrateBindingBundle(
   readonly error?: string;
 } {
   try {
-    const parsed = JSON.parse(rawJson) as {
+    const raw = bridge.validateAndMigrateBundle(rawJson);
+    const res = JSON.parse(raw) as {
       ok?: boolean;
       error?: string;
       data?: { document?: StoredOperationBindingBundle; conflicts?: BindingConflict[] };
     };
-    const raw = bridge.validateAndMigrateBundle(rawJson);
-    const res = JSON.parse(raw) as typeof parsed;
     if (!res.ok || !res.data?.document) {
       return { ok: false, conflicts: [], error: res.error ?? "绑定包校验失败" };
     }
@@ -367,12 +476,34 @@ export function dispatchResolvedAction(
     case "reader.zoom-out":
       handlers.onZoomOut();
       return true;
+    case "reader.fit-window":
+      handlers.onFitWindow?.();
+      return true;
+    case "reader.actual-size":
+      handlers.onActualSize?.();
+      return true;
     case "reader.reset-view":
       handlers.onResetView();
       return true;
     case "reader.fullscreen":
       handlers.onToggleFullscreen?.();
       return true;
+    case "reader.toggle-reading-direction":
+      handlers.onToggleReadingDirection?.();
+      return true;
+    case "reader.toggle-book-mode":
+      handlers.onToggleBookMode?.();
+      return true;
+    case "reader.rotate-clockwise":
+      handlers.onRotateClockwise?.();
+      return true;
+    case "reader.rotate-180":
+      handlers.onRotate180?.();
+      return true;
+    case "reader.open-settings":
+      handlers.onOpenSettings?.();
+      return true;
+    case "radial.open-default":
     case "reader.open-radial-menu":
       handlers.onToggleRadialMenu?.();
       return true;

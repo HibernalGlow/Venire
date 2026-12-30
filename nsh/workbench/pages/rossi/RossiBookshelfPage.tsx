@@ -155,10 +155,10 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
                   }}
                 >
                   <View class="flex-1 flex-col" style={{ rowGap: 2 }}>
-                    <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
+                    <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface, numberOfLines: 1 }}>
                       {comic.title}
                     </Text>
-                    <Text numberOfLines={1} style={{ fontSize: 12, color: c().onSurfaceVariant }}>
+                    <Text style={{ fontSize: 12, color: c().onSurfaceVariant, numberOfLines: 1 }}>
                       {source}
                       {chapterTitle ? ` · ${chapterTitle}` : ""}
                       {pageIndex !== null ? ` · P.${pageIndex + 1}` : ""}

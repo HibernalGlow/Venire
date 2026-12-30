@@ -42,7 +42,7 @@ const QUICK_ACTIONS = [
   "reader.zoom-in",
   "reader.zoom-out",
   "reader.reset-view",
-  "reader.open-radial-menu",
+  "radial.open-default",
   "reader.toggle-bookmark",
   "reader.open-detail",
   "reader.next-chapter",
@@ -66,7 +66,10 @@ export function RossiNineGridEditor(props: RossiNineGridEditorProps) {
   const cellOptions = () => {
     const known = new Set<string>(QUICK_ACTIONS);
     for (const entry of props.catalog ?? []) {
-      if (entry.implemented !== false && entry.id.startsWith("reader.")) {
+      if (
+        entry.implemented !== false &&
+        (entry.id.startsWith("reader.") || entry.id === "radial.open-default")
+      ) {
         known.add(entry.id);
       }
     }
@@ -121,15 +124,14 @@ export function RossiNineGridEditor(props: RossiNineGridEditorProps) {
       </View>
 
       <View class="flex-col" style={{ rowGap: 8 }}>
-        {NINE_GRID_ROWS.map((row, rowIdx) => (
-          <View key={rowIdx} class="flex-row" style={{ columnGap: 8 }}>
+        {NINE_GRID_ROWS.map((row) => (
+          <View class="flex-row" style={{ columnGap: 8 }}>
             {row.map((area) => {
               const active = selectedArea() === area;
               const actionId = actionMap()[area];
               const isCenter = area === "middle-center";
               return (
                 <View
-                  key={area}
                   testID={`nine-grid-cell-${area}`}
                   role="button"
                   accessibilityLabel={`${DEFAULT_NINE_GRID_LABELS[area]}：${actionDisplayLabel(actionId, props.catalog)}`}
@@ -158,7 +160,6 @@ export function RossiNineGridEditor(props: RossiNineGridEditorProps) {
                     {DEFAULT_NINE_GRID_LABELS[area]}
                   </Text>
                   <Text
-                    numberOfLines={2}
                     style={{
                       fontSize: 12,
                       fontWeight: "700",
@@ -207,7 +208,6 @@ export function RossiNineGridEditor(props: RossiNineGridEditorProps) {
           <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
             {cellOptions().map((actId) => (
               <Chip
-                key={actId}
                 testID={`nine-grid-assign-${actId}`}
                 label={ACTION_LABEL_FALLBACK[actId] ?? actionDisplayLabel(actId, props.catalog)}
                 selected={actionMap()[selectedArea()!] === actId}

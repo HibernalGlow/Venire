@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { artworkReaderLaunch, downloadReaderLaunch, openReaderProgress, restoreReaderProgress } from "./readerLaunch";
+import { artworkReaderLaunch, breezeComicReaderLaunch, downloadReaderLaunch, openReaderProgress, restoreReaderProgress } from "./readerLaunch";
 import { SkwirReaderSessionController } from "../skwirReaderBridge";
 import { openReaderSession, type RossiReaderFacade } from "../../../packages/reader-kit/src/rossi/rossi_native_session";
 import type { LivePtiloArtwork } from "../ptiloBackend";
@@ -137,4 +137,72 @@ test("host reopens persisted progress and bookmarks without writing stale callba
   expect(next.returnPage()).toBe(undefined);
   expect(await restoreReaderProgress(bridge, launch, storage, () => false)).toBeNull();
   expect(events.length).toBe(4);
+});
+
+test("breezeComic launch constructs zero-copy descriptor, chapter key, and opens native session", () => {
+  const validPic = "venire-breeze://pic?d=eyJwIjoiam0iLCJ1IjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8xLmpwZyJ9";
+  expect(
+    breezeComicReaderLaunch({
+      title: "Comic A",
+      pluginId: "jm",
+      comicId: "9001",
+      chapterId: "ch-1",
+      chapterTitle: "第 1 话",
+      chapterOrder: 1,
+      chapters: [{ chapterId: "ch-1", title: "第 1 话", order: 1 }],
+      pages: ["data:image/png;base64,123"],
+    }),
+  ).toBeNull();
+
+  const launch = breezeComicReaderLaunch({
+    title: "Comic A",
+    artist: "Author X",
+    pluginId: "jm",
+    comicId: "9001",
+    chapterId: "ch-2",
+    chapterTitle: "第 2 话",
+    chapterOrder: 2,
+    chapters: [
+      { chapterId: "ch-1", title: "第 1 话", order: 1 },
+      { chapterId: "ch-2", title: "第 2 话", order: 2 },
+    ],
+    pages: [validPic, "https://example.com/2.jpg"],
+    requested: 1,
+  })!;
+  expect(launch.title).toBe("Comic A · 第 2 话");
+  expect(launch.count).toBe(2);
+  expect(launch.source.kind).toBe("breezeComic");
+
+  const dispatched: unknown[] = [];
+  const progress = openReaderProgress(
+    {
+      dispatch: (raw) => {
+        dispatched.push(JSON.parse(raw));
+        return '{"ok":true}';
+      },
+      getViewModel: () =>
+        '{"data":{"reader_progress":{"key":"breeze:jm:9001:ch-2","page":1,"bookmarks":[]}}}',
+    },
+    launch,
+  );
+  expect(dispatched).toEqual([
+    {
+      domain: "reader_progress",
+      payload: { key: "breeze:jm:9001:ch-2", action: "open", requested: 1, count: 2 },
+    },
+  ]);
+  expect(progress.descriptor.kind).toBe("breezeComic");
+  expect(progress.descriptor.page).toBe(1);
+
+  const calls: unknown[] = [];
+  const facade = {
+    open(source) { calls.push(source); return 7; },
+    setFit(fit) { calls.push(fit); },
+    zoomTo(zoom) { calls.push(zoom); },
+    close() { calls.push("close"); },
+  } as RossiReaderFacade;
+  const session = openReaderSession(facade, progress.descriptor)!;
+  expect(calls).toEqual([progress.descriptor, "original", 1]);
+  session.dispose();
+  expect(calls.at(-1)).toBe("close");
 });

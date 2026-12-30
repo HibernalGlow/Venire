@@ -5,7 +5,7 @@
  */
 
 import { Text, View } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, Card } from "nsh-m3";
 import {
   actionDisplayLabel,
   type ActionCatalogEntry,
@@ -24,83 +24,83 @@ export interface RossiRadialMenuOverlayProps {
 }
 
 export function RossiRadialMenuOverlay(props: RossiRadialMenuOverlayProps) {
-  if (!props.open) return null;
-  const dark = props.isDark ?? true;
-  const bgScrim = dark ? "rgba(0,0,0,0.52)" : "rgba(0,0,0,0.32)";
-  const ringBg = dark ? "rgba(28,30,36,0.94)" : "rgba(248,249,252,0.96)";
-  const borderCol = dark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)";
-  const textCol = dark ? "#F2F4F8" : "#1A1C22";
-  const selectable = props.slots.filter((s) => s.selectable);
-
   const stageSize = 360;
   const center = stageSize / 2;
 
   return (
-    <View
-      testID="rossi-radial-menu-overlay"
-      accessibilityLabel="径向轮盘菜单"
-      role="dialog"
-      class="absolute inset-0 items-center justify-center"
-      style={{ backgroundColor: bgScrim, zIndex: 80 }}
-      onPress={props.onClose}
-    >
-      <View
-        class="relative items-center justify-center"
-        style={{
-          width: stageSize,
-          height: stageSize,
-          borderRadius: stageSize / 2,
-          backgroundColor: dark ? "rgba(18,20,24,0.45)" : "rgba(255,255,255,0.45)",
-          borderWidth: 1,
-          borderColor: borderCol,
-        }}
-      >
-        {selectable.map((slot) => {
-          const rad = (slot.midDeg * Math.PI) / 180;
-          const r = Math.min(148, (slot.innerRadius + slot.outerRadius) * 0.5);
-          const x = center + Math.cos(rad) * r - 42;
-          const y = center + Math.sin(rad) * r - 18;
-          const label =
-            slot.label || actionDisplayLabel(slot.legacyAction, props.catalog);
-          return (
-            <View
-              key={`${slot.menuId}-${slot.level}-${slot.index}`}
-              testID={`rossi-radial-slot-${slot.level}-${slot.index}`}
-              role="button"
-              accessibilityLabel={`轮盘动作：${label}`}
-              onPress={() => props.onSelectSlot(slot)}
-              class="absolute items-center justify-center px-[8px] py-[6px] rounded-[12px]"
-              style={{
-                left: Math.round(x),
-                top: Math.round(y),
-                width: 84,
-                minHeight: 34,
-                backgroundColor: ringBg,
-                borderWidth: 1,
-                borderColor: borderCol,
-              }}
-            >
-              <Text
-                numberOfLines={1}
-                style={{ fontSize: 11, fontWeight: "600", color: textCol, textAlign: "center" }}
-              >
-                {label}
-              </Text>
-            </View>
-          );
-        })}
+    <>
+      {props.open ? (
+        <View
+          testID="rossi-radial-menu-overlay"
+          accessibilityLabel="径向轮盘菜单"
+          role="dialog"
+          class="absolute inset-0 items-center justify-center"
+          style={{
+            backgroundColor: (props.isDark ?? true) ? "rgba(0,0,0,0.52)" : "rgba(0,0,0,0.30)",
+            zIndex: 80,
+          }}
+          onPress={props.onClose}
+        >
+          <View
+            class="relative items-center justify-center"
+            style={{
+              width: stageSize,
+              height: stageSize,
+              borderRadius: stageSize / 2,
+              backgroundColor: (props.isDark ?? true) ? "rgba(0,0,0,0.38)" : "rgba(255,255,255,0.42)",
+              borderWidth: 1,
+              borderColor: (props.isDark ?? true) ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)",
+            }}
+          >
+            {props.slots
+              .filter((s) => s.selectable)
+              .map((slot) => {
+                const rad = (slot.midDeg * Math.PI) / 180;
+                const r = Math.min(148, (slot.innerRadius + slot.outerRadius) * 0.5);
+                const x = center + Math.cos(rad) * r - 44;
+                const y = center + Math.sin(rad) * r - 18;
+                const label =
+                  slot.label || actionDisplayLabel(slot.legacyAction, props.catalog);
+                return (
+                  <View
+                    testID={`rossi-radial-slot-${slot.level}-${slot.index}`}
+                    role="button"
+                    accessibilityLabel={`轮盘动作：${label}`}
+                    onPress={() => props.onSelectSlot(slot)}
+                    class="absolute"
+                    style={{
+                      left: Math.round(x),
+                      top: Math.round(y),
+                      width: 88,
+                      minHeight: 34,
+                    }}
+                  >
+                    <Card variant="filled" containerColor="surfaceContainerHigh" radius={12}>
+                      <View class="items-center justify-center px-[8px] py-[6px]">
+                        <Text
+                          style={{ fontSize: 11, fontWeight: "600", textAlign: "center" }}
+                        >
+                          {label}
+                        </Text>
+                      </View>
+                    </Card>
+                  </View>
+                );
+              })}
 
-        <View class="items-center justify-center">
-          <Button
-            testID="rossi-radial-close-btn"
-            variant="tonal"
-            size="small"
-            label="关闭"
-            accessibilityLabel="关闭轮盘菜单"
-            onPress={props.onClose}
-          />
+            <View class="items-center justify-center">
+              <Button
+                testID="rossi-radial-close-btn"
+                variant="tonal"
+                size="small"
+                label="关闭"
+                accessibilityLabel="关闭轮盘菜单"
+                onPress={props.onClose}
+              />
+            </View>
+          </View>
         </View>
-      </View>
-    </View>
+      ) : null}
+    </>
   );
 }

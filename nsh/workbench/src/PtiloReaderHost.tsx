@@ -10,12 +10,14 @@ import {
   createInitialReaderDetailState, openReaderImageDetail, closeReaderImageDetail,
   snapshotReaderViewport, updateReaderDetailSidebar, updateReaderDetailTransform,
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
-import { restoreReaderProgress, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
+import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
+import { recordBreezeReadingProgress } from "./rossiBackend";
 
 export interface PtiloReaderHostProps {
   launch: ReaderLaunch;
   onClose: (page?: number) => void;
   onPageChange?: (index: number) => void;
+  onSelectChapter?: (chapter: BreezeComicChapterRef) => void;
   footer?: JSX.Element;
 }
 
@@ -208,7 +210,28 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   const c = () => theme().colors;
   const launch = props.launch;
   const progress = props.progress;
-  const close = () => props.onClose(progress.returnPage());
+  const syncBreezeHistory = (pageIndex: number) => {
+    if (launch.source.kind !== "breezeComic") return;
+    try {
+      recordBreezeReadingProgress({
+        pluginId: launch.source.pluginId,
+        comicId: launch.source.comicId,
+        title: launch.title,
+        chapterId: launch.source.chapterId,
+        chapterTitle: launch.source.chapterTitle,
+        chapterOrder: launch.source.chapterOrder,
+        pageIndex,
+        pageCount: launch.count,
+      });
+    } catch {
+      // Offline/headless environments without BreezeFacade degrade cleanly.
+    }
+  };
+  const close = () => {
+    const lastPage = progress.returnPage();
+    if (lastPage !== undefined) syncBreezeHistory(lastPage);
+    props.onClose(lastPage);
+  };
   const bookmarkRevision = signal(0);
   const detail = signal(createInitialReaderDetailState());
   const toggle = (page: number) => {
@@ -249,6 +272,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       onClose={close}
       onPageChange={page => {
         progress.setPage(page);
+        syncBreezeHistory(page);
         props.onPageChange?.(page);
       }}
       onOpenDetail={showDetail}
@@ -292,6 +316,39 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
           onJumpToPage={page => { Reader.goTo(page); closeDetail(); }}
         />
         </View>
+        {launch.source.kind === "breezeComic" && launch.source.chapters.length > 1 && props.onSelectChapter ? (() => {
+          const src = launch.source;
+          const idx = src.chapters.findIndex(ch => ch.chapterId === src.chapterId);
+          const prevCh = idx > 0 ? src.chapters[idx - 1] : undefined;
+          const nextCh = idx >= 0 && idx + 1 < src.chapters.length ? src.chapters[idx + 1] : undefined;
+          return (
+            <View
+              testID="ptilo-rossi-breeze-chapter-bar"
+              class="flex-row items-center justify-between px-4 py-2"
+              style={{ backgroundColor: c().surfaceContainerHigh, borderTopWidth: 1, borderColor: detailHexAlpha(c().outlineVariant, 0.3) }}
+            >
+              <Button
+                testID="ptilo-rossi-breeze-prev-chapter"
+                variant="tonal"
+                size="small"
+                label="上一话"
+                disabled={!prevCh}
+                onPress={() => prevCh && props.onSelectChapter?.(prevCh)}
+              />
+              <Text style={{ fontSize: 12, fontWeight: "600", color: c().onSurface }}>
+                {src.chapterTitle}
+              </Text>
+              <Button
+                testID="ptilo-rossi-breeze-next-chapter"
+                variant="tonal"
+                size="small"
+                label="下一话"
+                disabled={!nextCh}
+                onPress={() => nextCh && props.onSelectChapter?.(nextCh)}
+              />
+            </View>
+          );
+        })() : null}
         {props.footer}
       </View>
     </Overlay>

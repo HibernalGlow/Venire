@@ -5,6 +5,7 @@
  */
 
 import { signal, Storage } from "nsh";
+import { OperationBinding } from "venire-reader";
 import {
   ROSSI_OPERATION_BINDINGS_STORAGE_KEY,
   checkBindingConflicts,
@@ -12,21 +13,15 @@ import {
   loadDefaultBundle,
   loadPresetBindings,
   migrateBindingBundle,
+  publishActiveBindings,
+  resolveOperationBindingBridge,
   type BindingConflict,
   type BindingPresetId,
-  type OperationBindingBridge,
   type OperationBindingEntry,
 } from "../../../packages/reader-kit/src/rossi/rossi_operation_binding";
 import { RossiCloudSyncSettingsSection } from "../../../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
 import { RossiOperationBindingEditor } from "../../../packages/venire-ui/src/components/settings/RossiOperationBindingEditor";
 import { runRossiCloudSync, testRossiCloudSync } from "../../src/rossiBackend";
-
-function getOperationBindingBridge(): OperationBindingBridge | null {
-  const raw = (globalThis as Record<string, unknown>).__VENIRE_OP_BINDING_BRIDGE__ as
-    | OperationBindingBridge
-    | undefined;
-  return raw ?? null;
-}
 
 const FALLBACK_NINE_GRID_BINDINGS: readonly OperationBindingEntry[] = [
   {
@@ -53,7 +48,7 @@ const FALLBACK_NINE_GRID_BINDINGS: readonly OperationBindingEntry[] = [
 ];
 
 export function RossiOperationBindingSettingsPanel() {
-  const bridge = getOperationBindingBridge();
+  const bridge = resolveOperationBindingBridge(OperationBinding);
   const initial = bridge ? loadDefaultBundle(bridge) : null;
   const catalog = bridge ? loadActionCatalog(bridge) : [];
   const bindings = signal<readonly OperationBindingEntry[]>(
@@ -62,6 +57,7 @@ export function RossiOperationBindingSettingsPanel() {
   const conflicts = signal<readonly BindingConflict[]>(
     bridge ? checkBindingConflicts(bridge, bindings()).conflicts : [],
   );
+  publishActiveBindings(bindings());
 
   void Storage.getItem(ROSSI_OPERATION_BINDINGS_STORAGE_KEY).then((saved) => {
     if (!saved) return;
@@ -69,6 +65,7 @@ export function RossiOperationBindingSettingsPanel() {
       const parsed = JSON.parse(saved) as { bindings?: OperationBindingEntry[] };
       if (Array.isArray(parsed.bindings)) {
         bindings.set(parsed.bindings);
+        publishActiveBindings(parsed.bindings);
         if (bridge) {
           conflicts.set(checkBindingConflicts(bridge, parsed.bindings).conflicts);
         }
@@ -150,6 +147,8 @@ export function RossiOperationBindingSettingsPanel() {
   };
 
   const save = () => {
+    const current = bindings();
+    publishActiveBindings(current);
     void Storage.setItem(ROSSI_OPERATION_BINDINGS_STORAGE_KEY, exportJson());
   };
 

@@ -15,6 +15,7 @@ import {
   type OperationBindingEntry,
 } from "../../../../reader-kit/src/rossi/rossi_operation_binding";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { withAlpha } from "../expressive/VenireActionGlowPalette";
 import { RossiNineGridEditor } from "./RossiNineGridEditor";
 
 export interface RossiOperationBindingEditorProps {
@@ -33,6 +34,7 @@ const CONTEXT_FILTERS = ["all", "reader", "global", "video", "panel", "modal"] a
 export function RossiOperationBindingEditor(props: RossiOperationBindingEditorProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const errorSurface = () => withAlpha(c().error, theme().isDark ? 0.22 : 0.14);
   const searchQuery = signal("");
   const contextFilter = signal<string>("all");
   const gridDevice = signal<"mouse" | "touch">("mouse");
@@ -120,21 +122,26 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
           style={{
             padding: 12,
             borderRadius: 12,
-            backgroundColor: c().errorContainer,
+            backgroundColor: errorSurface(),
+            borderWidth: 1,
+            borderColor: c().error,
           }}
         >
-          <Text style={{ fontSize: 12, fontWeight: "700", color: c().onErrorContainer }}>
+          <Text style={{ fontSize: 12, fontWeight: "700", color: c().error }}>
             检测到 {props.conflicts.length} 处同上下文输入冲突，请禁用或移除冲突项后再保存。
           </Text>
         </View>
       ) : null}
 
       {statusMsg() ? (
-        <Text style={{ fontSize: 12, color: c().primary }}>{statusMsg()}</Text>
+        <Text testID="binding-status-msg" style={{ fontSize: 12, color: c().primary }}>
+          {statusMsg()}
+        </Text>
       ) : null}
 
       {ioOpen() ? (
         <View
+          testID="binding-io-panel"
           class="flex-col"
           style={{
             rowGap: 8,
@@ -175,11 +182,13 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
 
       <View class="flex-row items-center" style={{ columnGap: 8 }}>
         <Chip
+          testID="binding-device-mouse"
           label="鼠标九宫格"
           selected={gridDevice() === "mouse"}
           onPress={() => gridDevice.set("mouse")}
         />
         <Chip
+          testID="binding-device-touch"
           label="触屏九宫格"
           selected={gridDevice() === "touch"}
           onPress={() => gridDevice.set("touch")}
@@ -201,7 +210,7 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
         <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
           {CONTEXT_FILTERS.map((ctx) => (
             <Chip
-              key={ctx}
+              testID={`binding-ctx-${ctx}`}
               label={ctx === "all" ? "全部" : ctx}
               selected={contextFilter() === ctx}
               onPress={() => contextFilter.set(ctx)}
@@ -221,10 +230,10 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
             const conflicted = conflictIds().has(b.id);
             return (
               <View
-                key={b.id}
+                testID={`binding-row-${b.id}`}
                 class="flex-row items-center justify-between px-[12px] py-[10px] rounded-[12px]"
                 style={{
-                  backgroundColor: conflicted ? c().errorContainer : c().surfaceContainerLow,
+                  backgroundColor: conflicted ? errorSurface() : c().surfaceContainerLow,
                   borderWidth: 1,
                   borderColor: conflicted ? c().error : c().outlineVariant,
                 }}

@@ -188,12 +188,12 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
                   )}
                   {railExpanded() ? (
                     <Text
-                      numberOfLines={1}
                       style={{
                         flex: 1,
                         fontSize: 13,
                         fontWeight: active ? "700" : "500",
                         color: active ? c().onSecondaryContainer : c().onSurface,
+                        numberOfLines: 1,
                       }}
                     >
                       {p.name}

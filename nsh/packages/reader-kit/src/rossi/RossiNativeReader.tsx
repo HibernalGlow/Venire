@@ -1,23 +1,30 @@
 import {
-  Animated, cleanup, createAnimatedValue, gpuView, keymap, reduceMotion, untracked,
+  Animated, cleanup, createAnimatedValue, gpuView, keymap, reduceMotion, Storage, untracked,
   signal, Text, View,
 } from "nsh";
 import { Button, Card, Chip, TextField } from "nsh-m3";
-import { Reader } from "venire-reader";
+import { OperationBinding, Reader } from "venire-reader";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
 import { RossiReaderBottomBar } from "./RossiReaderBottomBar";
 import { RossiRadialMenuOverlay } from "./RossiRadialMenuOverlay";
 import {
   DEFAULT_NINE_GRID_LABELS,
   NINE_GRID_AREAS,
+  ROSSI_OPERATION_BINDINGS_STORAGE_KEY,
   actionDisplayLabel,
   dispatchResolvedAction,
   getNineGridActionMap,
+  keyEventToInputDescriptor,
   loadActionCatalog,
+  loadDefaultBundle,
   loadRadialSlots,
+  publishActiveBindings,
+  readActiveBindings,
   resolveBindingForInput,
   resolveNineGridCell,
-  type OperationBindingBridge,
+  resolveOperationBindingBridge,
+  wheelEventToInputDescriptor,
+  type InputDescriptor,
   type OperationBindingEntry,
 } from "./rossi_operation_binding";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
@@ -58,7 +65,7 @@ const Viewport = gpuView<{
 export function RossiNativeReader(props: RossiNativeReaderProps) {
   registerReaderLabels();
   const source = props.sourceDescriptor;
-  const title = (source.kind === "local" ? source.path.split("/").pop() : source.artworkId)?.trim() || undefined;
+  const title = (source.kind === "local" ? source.path.split("/").pop() : source.kind === "ptilo" ? source.artworkId : `${source.comicId}/${source.chapterId}`)?.trim() || undefined;
   const width = signal(props.viewportWidth ?? 1280);
   const height = signal(props.viewportHeight ?? 800);
   const page = signal(0);
@@ -80,50 +87,37 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const loupe = signal(false);
   const radialOpen = signal(false);
   const nineGridPreview = signal(false);
-  const bindingBridge = () =>
-    ((globalThis as Record<string, unknown>).__VENIRE_OP_BINDING_BRIDGE__ as
-      | OperationBindingBridge
-      | undefined) ?? null;
-  const activeBindings = (): readonly OperationBindingEntry[] =>
-    ((globalThis as Record<string, unknown>).__VENIRE_ACTIVE_BINDINGS__ as
-      | readonly OperationBindingEntry[]
-      | undefined) ?? [];
-  const bindingHandlers = () => ({
-    onNextPage: next,
-    onPrevPage: prev,
-    onFirstPage: () => goTo(0),
-    onLastPage: () => { if (count() > 0) goTo(count() - 1); },
-    onToggleControls: toggle,
-    onZoomIn: () => zoomTo(Math.min(8, zoom() * 1.25)),
-    onZoomOut: () => zoomTo(Math.max(0.5, zoom() / 1.25)),
-    onResetView: () => zoomTo(1),
-    onToggleRadialMenu: () => radialOpen.update(v => !v),
-    onToggleBookmark: props.onToggleBookmark ? () => props.onToggleBookmark?.(sourcePage()) : undefined,
-    onOpenDetail: props.onOpenDetail ? () => props.onOpenDetail?.(sourcePage()) : undefined,
-  });
-  const handleNineGridTap = (normX: number, normY: number) => {
+
+  const bindingBridge = () => resolveOperationBindingBridge(OperationBinding);
+  const initialBindings = (() => {
+    const existing = readActiveBindings();
+    if (existing.length > 0) return existing;
     const bridge = bindingBridge();
-    const list = activeBindings();
-    if (!bridge || list.length === 0) {
-      toggle();
-      return;
-    }
-    const area = resolveNineGridCell(bridge, normX, normY);
-    if (!area) {
-      toggle();
-      return;
-    }
-    const match = resolveBindingForInput(
-      bridge,
-      list,
-      { device: "mouse", area, button: 0, action: "click" },
-      ["reader"],
-      directionLabel() === "rtl" ? "rtl" : "ltr",
-    );
-    if (!dispatchResolvedAction(match, bindingHandlers())) {
-      toggle();
-    }
+    const defaults = bridge ? loadDefaultBundle(bridge)?.bindings ?? [] : [];
+    if (defaults.length > 0) publishActiveBindings(defaults);
+    return defaults;
+  })();
+  const localBindings = signal<readonly OperationBindingEntry[]>(initialBindings);
+  const activeBindings = (): readonly OperationBindingEntry[] => {
+    const shared = readActiveBindings();
+    return shared.length > 0 ? shared : localBindings();
   };
+
+  untracked(() => {
+    void Storage.getItem(ROSSI_OPERATION_BINDINGS_STORAGE_KEY).then((saved) => {
+      if (!saved) return;
+      try {
+        const parsed = JSON.parse(saved) as { bindings?: OperationBindingEntry[] };
+        if (Array.isArray(parsed.bindings) && parsed.bindings.length > 0) {
+          localBindings.set(parsed.bindings);
+          publishActiveBindings(parsed.bindings);
+        }
+      } catch {
+        // Ignore corrupt persisted bundle and keep factory defaults.
+      }
+    });
+  });
+
   const panel = signal<RossiReaderPanelId | null>(null);
   const popup = signal<"jump" | "settings" | null>(null);
   const jump = signal("");
@@ -177,7 +171,8 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     props.onClose();
   };
   const dismiss = () => {
-    if (popup()) popup.set(null);
+    if (radialOpen()) radialOpen.set(false);
+    else if (popup()) popup.set(null);
     else if (panel()) panel.set(null);
     else if (loupe()) loupe.set(false);
     else close();
@@ -229,6 +224,63 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     panel.set(null);
     popup.set(popup() === "settings" ? null : "settings");
   };
+
+  const activeContexts = (): readonly string[] => {
+    if (popup() || radialOpen()) return ["modal", "reader", "global"];
+    if (panel()) return ["panel", "reader", "global"];
+    return ["reader", "global"];
+  };
+  const bindingHandlers = () => ({
+    onNextPage: next,
+    onPrevPage: prev,
+    onFirstPage: () => goTo(0),
+    onLastPage: () => { if (count() > 0) goTo(count() - 1); },
+    onToggleControls: toggle,
+    onZoomIn: () => zoomTo(Math.min(8, zoom() * 1.25)),
+    onZoomOut: () => zoomTo(Math.max(0.5, zoom() / 1.25)),
+    onFitWindow: () => selectScale("contain"),
+    onActualSize: () => zoomTo(1),
+    onResetView: () => zoomTo(1),
+    onToggleReadingDirection: toggleDirection,
+    onToggleBookMode: () => selectLayout(layoutLabel() === "double" ? "paged" : "double"),
+    onRotateClockwise: () => session()?.run(r => r.rotate(90)),
+    onRotate180: () => session()?.run(r => r.rotate(180)),
+    onOpenSettings: settings,
+    onToggleRadialMenu: () => radialOpen.update(v => !v),
+    onToggleBookmark: props.onToggleBookmark ? () => props.onToggleBookmark?.(sourcePage()) : undefined,
+    onOpenDetail: props.onOpenDetail ? () => props.onOpenDetail?.(sourcePage()) : undefined,
+  });
+  const dispatchInput = (descriptor: InputDescriptor | null): boolean => {
+    if (!descriptor) return false;
+    const bridge = bindingBridge();
+    const list = activeBindings();
+    if (!bridge || list.length === 0) return false;
+    const match = resolveBindingForInput(
+      bridge,
+      list,
+      descriptor,
+      activeContexts(),
+      directionLabel() === "rtl" ? "rtl" : "ltr",
+    );
+    return dispatchResolvedAction(match, bindingHandlers());
+  };
+  const handleNineGridTap = (normX: number, normY: number) => {
+    const bridge = bindingBridge();
+    const list = activeBindings();
+    if (!bridge || list.length === 0) {
+      toggle();
+      return;
+    }
+    const area = resolveNineGridCell(bridge, normX, normY);
+    if (!area) {
+      toggle();
+      return;
+    }
+    if (!dispatchInput({ device: "mouse", area, button: 0, action: "click" })) {
+      toggle();
+    }
+  };
+
   const jumpValid = () => /^\d+$/.test(jump()) && Number(jump()) >= 1 && Number(jump()) <= count();
   const submit = () => {
     if (!jumpValid()) return;
@@ -251,7 +303,8 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   keymap.bind("mod+0", () => zoomTo(1));
 
   return (
-    <View class="flex-1" testID="rossi-native-reader"
+    <View class="flex-1" testID="rossi-native-reader" focusable
+      onKeyDown={e => { dispatchInput(keyEventToInputDescriptor(e)); }}
       onLayout={e => { width.set(e.bounds.size.width); height.set(e.bounds.size.height); }}>
       {session() ? (
           <Viewport class="flex-1" session={session()!.session}
@@ -284,7 +337,19 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
             <View class="absolute inset-0" testID="rossi-native-gestures"
               pan={loupe() ? { x: loupeX, y: loupeY } : { x, y }} pinch={{ scale: pinch }}
               onPinchEnd={e => pinchLabel.set(e.scale)}
-              onPress={toggle} accessibilityLabel={readerLabel(visible() ? "hide" : "show")} />
+              onPress={e => handleNineGridTap(
+                e.position.x / Math.max(1, width()),
+                e.position.y / Math.max(1, height()),
+              )}
+              onWheel={e => { dispatchInput(wheelEventToInputDescriptor(e)); }}
+              onAuxClick={e => {
+                if (e.button === "right") {
+                  if (!dispatchInput({ device: "mouse", button: 2, action: "press" })) {
+                    radialOpen.update(v => !v);
+                  }
+                }
+              }}
+              accessibilityLabel={readerLabel(visible() ? "hide" : "show")} />
             <View class="absolute top-0 inset-x-0 transition-opacity"
               style={{ paddingTop: props.safeAreaTop ?? 0, opacity: showTop() ? 1 : 0,
                 transitionDuration: reduceMotion() ? 110 : 190,
@@ -343,7 +408,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
               style={{ opacity: showBottom() ? 1 : 0,
                 transitionDuration: reduceMotion() ? 110 : 190,
                 pointerEvents: showBottom() ? "auto" : "none" }}>
-              <RossiReaderBottomBar pages={source.kind === "ptilo" ? source.pages : []}
+              <RossiReaderBottomBar pages={source.kind === "local" ? [] : source.pages}
                 order={order()}
                 nativePageCount={count()} currentPage={page()} viewportWidth={width()}
                 rtl={directionLabel() === "rtl"} safeAreaBottom={props.safeAreaBottom} showThumbnailStrip={thumbnails()}
@@ -365,13 +430,12 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
           style={{ zIndex: 50, pointerEvents: "auto" }}
         >
           {[0, 1, 2].map(row => (
-            <View key={row} class="flex-1 flex-row">
+            <View class="flex-1 flex-row">
               {[0, 1, 2].map(col => {
                 const area = NINE_GRID_AREAS[row * 3 + col];
                 const act = getNineGridActionMap(activeBindings(), "mouse")[area];
                 return (
                   <View
-                    key={area}
                     role="button"
                     accessibilityLabel={`${DEFAULT_NINE_GRID_LABELS[area]}：${actionDisplayLabel(act)}`}
                     onPress={() => handleNineGridTap((col + 0.5) / 3, (row + 0.5) / 3)}
@@ -407,7 +471,10 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
         })()}
         onSelectSlot={slot => {
           radialOpen.set(false);
-          if (slot.legacyAction) {
+          const dispatched = slot.itemId
+            ? dispatchInput({ device: "radial", menuId: slot.menuId, itemId: slot.itemId })
+            : false;
+          if (!dispatched && slot.legacyAction) {
             dispatchResolvedAction(
               { matched: true, action: slot.legacyAction },
               bindingHandlers(),

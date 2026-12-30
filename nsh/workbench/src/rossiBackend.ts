@@ -453,3 +453,109 @@ export function buildComicDetailData(
     isFollowedComic: opts?.isFollowedComic,
   };
 }
+
+/**
+ * Fetches chapter picture list from `BreezeFacade.callPlugin` and encodes every
+ * page into a zero-copy `venire-breeze://pic?d=...` or direct URL string.
+ */
+export async function fetchBreezeChapterPages(params: {
+  pluginId: string;
+  comicId: string;
+  chapterId: string;
+  storageChapterId?: string;
+}): Promise<{ ok: true; pages: readonly string[] } | { ok: false; error: string }> {
+  const facade = getFacade();
+  if (!facade) return { ok: false, error: "Breeze 原生模块未加载" };
+  ensureRossiStorageInitialized();
+  const res = unwrap<Record<string, unknown>>(
+    await facade.callPlugin(
+      params.pluginId,
+      "getChapter",
+      JSON.stringify({
+        comicId: params.comicId,
+        cartoonId: params.comicId,
+        chapterId: params.chapterId,
+        extern: {},
+      }),
+      `chapter:${params.pluginId}:${params.comicId}:${params.chapterId}`,
+    ),
+  );
+  if (!res.ok) return res;
+  const data = (res.data?.data ?? res.data ?? {}) as Record<string, unknown>;
+  const rawList = Array.isArray(data.docs)
+    ? data.docs
+    : Array.isArray(data.images)
+      ? data.images
+      : Array.isArray(data.pages)
+        ? data.pages
+        : [];
+  const pages: string[] = [];
+  for (const item of rawList) {
+    if (typeof item === "string" && item.trim()) {
+      pages.push(item.trim());
+    } else if (item && typeof item === "object" && !Array.isArray(item)) {
+      const obj = item as Record<string, unknown>;
+      const url = String(obj.url ?? "");
+      const path = String(obj.path ?? "");
+      if (!url && !path) continue;
+      pages.push(
+        VenireBreezePictureUrl.encode(
+          new BreezePictureRef({
+            pluginId: params.pluginId,
+            url,
+            path,
+            cartoonId: params.comicId,
+            chapterId: params.chapterId,
+            storageChapterId: params.storageChapterId ?? params.chapterId,
+            pictureType: "comic",
+            extern:
+              obj.extern && typeof obj.extern === "object"
+                ? (obj.extern as Record<string, unknown>)
+                : undefined,
+          }),
+        ),
+      );
+    }
+  }
+  return { ok: true, pages };
+}
+
+/**
+ * Persists `UnifiedComicHistory` and `ComicReadChapter` back to Rust SQLite via
+ * `BreezeFacade.bookshelfMutate` (zero parallel TS persistence state).
+ */
+export function recordBreezeReadingProgress(params: {
+  pluginId: string;
+  comicId: string;
+  title: string;
+  chapterId: string;
+  chapterTitle: string;
+  chapterOrder: number;
+  pageIndex: number;
+  pageCount?: number;
+}): boolean {
+  const nowIso = new Date().toISOString();
+  const historyOk = mutateBookshelf("histories.put", {
+    uniqueKey: `${params.pluginId}:${params.comicId}`,
+    source: params.pluginId,
+    comicId: params.comicId,
+    title: params.title,
+    chapterId: params.chapterId,
+    epTitle: params.chapterTitle,
+    epId: params.chapterOrder,
+    epPage: params.pageIndex,
+    history: nowIso,
+    updatedAt: nowIso,
+  });
+  const chapterOk = mutateBookshelf("reader.chapter_put", {
+    uniqueKey: `${params.pluginId}:${params.comicId}:${params.chapterId}`,
+    source: params.pluginId,
+    comicId: params.comicId,
+    chapterId: params.chapterId,
+    chapterTitle: params.chapterTitle,
+    lastPageIndex: params.pageIndex,
+    pageCount: params.pageCount ?? 0,
+    updatedAt: nowIso,
+  });
+  return historyOk || chapterOk;
+}

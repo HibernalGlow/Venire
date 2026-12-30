@@ -161,11 +161,11 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
                   <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
                     {p.name} {p.version ? `v${p.version}` : ""}
                   </Text>
-                  <Text numberOfLines={1} style={{ fontSize: 12, color: c().onSurfaceVariant }}>
+                  <Text style={{ fontSize: 12, color: c().onSurfaceVariant, numberOfLines: 1 }}>
                     {p.description || p.uuid}
                   </Text>
                   {p.lastLoadError ? (
-                    <Text numberOfLines={1} style={{ fontSize: 11, color: c().error }}>
+                    <Text style={{ fontSize: 11, color: c().error, numberOfLines: 1 }}>
                       上次加载错误：{p.lastLoadError}
                     </Text>
                   ) : null}

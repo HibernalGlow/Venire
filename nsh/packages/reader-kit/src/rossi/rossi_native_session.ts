@@ -10,6 +10,13 @@ export type RossiSourceDescriptor = {
       readonly artworkId: string;
       readonly pages: readonly { readonly src: string; readonly thumbnailUrl?: string }[];
     }
+  | {
+      readonly kind: "breezeComic";
+      readonly pluginId: string;
+      readonly comicId: string;
+      readonly chapterId: string;
+      readonly pages: readonly { readonly src: string; readonly thumbnailUrl?: string }[];
+    }
 );
 
 export interface RossiReaderFacade {

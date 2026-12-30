@@ -141,8 +141,13 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
                     </View>
                   )}
                   <Text
-                    numberOfLines={2}
-                    style={{ fontSize: 12, fontWeight: "600", color: c().onSurface, textAlign: "center" }}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: c().onSurface,
+                      textAlign: "center",
+                      numberOfLines: 2,
+                    }}
                   >
                     {title}
                   </Text>
@@ -260,11 +265,11 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
           </View>
         )}
         <View class="flex-col p-[8px]" style={{ rowGap: 2 }}>
-          <Text numberOfLines={2} style={{ fontSize: 12, fontWeight: "600", color: c().onSurface }}>
+          <Text style={{ fontSize: 12, fontWeight: "600", color: c().onSurface, numberOfLines: 2 }}>
             {title}
           </Text>
           {subtitle ? (
-            <Text numberOfLines={1} style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+            <Text style={{ fontSize: 11, color: c().onSurfaceVariant, numberOfLines: 1 }}>
               {subtitle}
             </Text>
           ) : null}
