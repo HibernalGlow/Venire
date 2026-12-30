@@ -390,7 +390,7 @@ export function VenireActionGlowLayer(props: VenireActionGlowLayerProps) {
     <VenireActionGlowContext.Provider value={scopeValue}>
       <View
         testID={props.testID}
-        style={{ position: "relative", flex: 1 }}
+        style={{ position: "relative", flex: 1, minWidth: 0 }}
       >
         {active() && placement === "background" ? (
           <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, pointerEvents: "none" }}>
@@ -454,7 +454,9 @@ export function VenireActionGlowTrigger(props: VenireActionGlowTriggerProps) {
   return (
     <View
       testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel}
+      accessibilityLabel={props.accessibilityLabel ?? (props.isPlayHoldKey ? "播放控制光效触发区" : props.glowKind ? "操作光效触发区" : undefined)}
+      accessibilityState={{ disabled: props.enabled === false }}
+      style={{ minWidth: 0 }}
       onPressDown={handlePressDown}
       onPressUp={handlePressUp}
       onPress={handlePress}

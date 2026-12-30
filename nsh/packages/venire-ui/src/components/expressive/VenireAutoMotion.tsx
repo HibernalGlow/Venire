@@ -35,6 +35,16 @@ import {
   type VenireMotionRole,
   type VenireSpringSpec,
 } from "./expressive_motion";
+import { useVenireExpressiveTheme } from "./expressive_theme";
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length !== 6) return `rgba(0, 0, 0, ${alpha.toFixed(3)})`;
+  const r = parseInt(clean.slice(0, 2), 16) || 0;
+  const g = parseInt(clean.slice(2, 4), 16) || 0;
+  const b = parseInt(clean.slice(4, 6), 16) || 0;
+  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
+}
 
 // ---------------------------------------------------------------------------
 // Geometry & Constants

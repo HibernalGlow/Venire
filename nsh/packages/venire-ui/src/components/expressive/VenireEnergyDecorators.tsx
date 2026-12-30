@@ -14,6 +14,7 @@
 import { Canvas, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Icon, Shape, type MaterialShape } from "nsh-m3";
 import { VENIRE_ENERGY_HUE_PAIRS } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "./expressive_theme";
 
 /**
  * 6 single-hue Energy accent families: 4 official Google AI Era primaries
@@ -193,7 +194,7 @@ export interface VenireEnergyOverlapPairSpec {
 export const VENIRE_ENERGY_OVERLAP_PAIRS: readonly VenireEnergyOverlapPairSpec[] = [
   {
     id: "red",
-    label: "Red ∩ Pink",
+    label: "红 ∩ 粉",
     squareColor: "#FFDFF0",
     circleColor: "#FF293B",
     coreColor: "#FF86C4",
@@ -203,7 +204,7 @@ export const VENIRE_ENERGY_OVERLAP_PAIRS: readonly VenireEnergyOverlapPairSpec[]
   },
   {
     id: "blue",
-    label: "Blue ∩ Sky",
+    label: "蓝 ∩ 天青",
     squareColor: "#BFE6FF",
     circleColor: "#007BFF",
     coreColor: "#B5B0FF",
@@ -213,7 +214,7 @@ export const VENIRE_ENERGY_OVERLAP_PAIRS: readonly VenireEnergyOverlapPairSpec[]
   },
   {
     id: "yellow",
-    label: "Yellow ∩ Amber",
+    label: "黄 ∩ 琥珀",
     squareColor: "#FFE600",
     circleColor: "#FFA800",
     coreColor: "#FFD4F4",
@@ -223,7 +224,7 @@ export const VENIRE_ENERGY_OVERLAP_PAIRS: readonly VenireEnergyOverlapPairSpec[]
   },
   {
     id: "green",
-    label: "Green ∩ Mint",
+    label: "绿 ∩ 薄荷",
     squareColor: "#B3F4BA",
     circleColor: "#00B24A",
     coreColor: "#8CF4FF",

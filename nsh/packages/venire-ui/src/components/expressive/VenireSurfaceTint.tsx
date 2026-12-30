@@ -204,17 +204,29 @@ export function darkSearchHighlighter(scheme: Pick<VenireResolvedColors, "surfac
   );
 }
 
+export interface ContrastInkOptions {
+  readonly darkInk?: string;
+  readonly lightInk?: string;
+}
+
+const DEFAULT_DARK_INK = "#121417";
+const DEFAULT_LIGHT_INK = "#F6F8FA";
+
 /** Adjusts `foreground` across 12 steps toward dark/light ink until `minContrast` is satisfied. */
 export function ensureMinContrast(
   foregroundHex: string,
   backgroundHex: string,
   minContrast: number,
+  options?: ContrastInkOptions,
 ): string {
   if (contrastRatio(foregroundHex, backgroundHex) >= minContrast) {
     return foregroundHex;
   }
   const bgLum = relativeLuminance(backgroundHex);
-  const target = bgLum > 0.45 ? "#121417" : "#F6F8FA";
+  const target =
+    bgLum > 0.45
+      ? (options?.darkInk ?? DEFAULT_DARK_INK)
+      : (options?.lightInk ?? DEFAULT_LIGHT_INK);
   for (let step = 1; step <= 12; step++) {
     const candidate = lerpHexColor(foregroundHex, target, step / 12);
     if (contrastRatio(candidate, backgroundHex) >= minContrast) {
@@ -222,6 +234,16 @@ export function ensureMinContrast(
     }
   }
   return target;
+}
+
+function resolveThemeInkPair(
+  scheme: Pick<VenireResolvedColors, "onSurface" | "surfaceContainerLowest">,
+): ContrastInkOptions {
+  const onLum = relativeLuminance(scheme.onSurface);
+  const surfaceLum = relativeLuminance(scheme.surfaceContainerLowest);
+  return onLum >= surfaceLum
+    ? { darkInk: scheme.surfaceContainerLowest, lightInk: scheme.onSurface }
+    : { darkInk: scheme.onSurface, lightInk: scheme.surfaceContainerLowest };
 }
 
 export interface VenireTintedSurfacePalette {
@@ -252,6 +274,7 @@ export function deriveCoverTintedSurface(
   const appearance = isDark ? "dark" : "light";
   const coverTheme = M3.theme({ seed: coverSeed, scheme: "tonalSpot" });
   const coverScheme = resolveVenireThemeColors(coverTheme, appearance);
+  const themeInks = resolveThemeInkPair(baseScheme);
 
   const rawWashTarget = isDark
     ? guardDarkCalmContainer(coverScheme.primaryContainer, true)
@@ -268,12 +291,14 @@ export function deriveCoverTintedSurface(
     coverScheme.onPrimaryContainer,
     surface,
     VENIRE_SURFACE_TINT_TOKENS.textMinContrast,
+    themeInks,
   );
 
   const onSurfaceVariant = ensureMinContrast(
     lerpHexColor(onSurface, surface, 0.25),
     surface,
     VENIRE_SURFACE_TINT_TOKENS.bandLabelMinContrast,
+    themeInks,
   );
 
   const rankBadgeBackground = isDark ? coverScheme.primary : coverScheme.primaryContainer;
@@ -281,12 +306,14 @@ export function deriveCoverTintedSurface(
     isDark ? coverScheme.onPrimary : coverScheme.onPrimaryContainer,
     rankBadgeBackground,
     VENIRE_SURFACE_TINT_TOKENS.textMinContrast,
+    themeInks,
   );
 
   const bandLabelColor = ensureMinContrast(
     coverScheme.primary,
     surface,
     VENIRE_SURFACE_TINT_TOKENS.bandLabelMinContrast,
+    themeInks,
   );
 
   const borderColor = withHexAlpha(coverScheme.outlineVariant, isDark ? 0.42 : 0.55);

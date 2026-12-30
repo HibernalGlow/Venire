@@ -74,14 +74,14 @@ export function isRandomShapeToken(token: string | null | undefined): boolean {
 }
 
 export function labelForExpressiveShape(shape: MaterialShape): string {
-  return LABEL_BY_SHAPE.get(shape) ?? shape;
+  return LABEL_BY_SHAPE.get(shape) ?? "默认形状";
 }
 
 export function labelForShapeToken(token: string | null | undefined): string {
   if (!token) return "默认";
   if (token === VENIRE_RANDOM_SHAPE_TOKEN) return "随机形状";
   const shape = SHAPE_BY_TOKEN.get(token);
-  return shape ? labelForExpressiveShape(shape) : token;
+  return shape ? labelForExpressiveShape(shape) : "默认";
 }
 
 /** Deterministic FNV-style hash matching Flutter `VenireExpressiveShapes.pickRandom`. */

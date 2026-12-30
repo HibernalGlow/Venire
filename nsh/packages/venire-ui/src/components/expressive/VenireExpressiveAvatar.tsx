@@ -223,8 +223,12 @@ export function VenireExpressiveAvatar(props: VenireExpressiveAvatarProps) {
   return (
     <View
       testID={props.testID}
-      accessibilityLabel={props.label}
-      style={{ width: size(), height: size(), position: "relative" }}
+      accessibilityLabel={props.label.trim() ? props.label : "头像"}
+      accessibilityState={{
+        selected: props.selected ?? false,
+        checked: props.checked ?? false,
+      }}
+      style={{ width: size(), height: size(), flexShrink: 0, position: "relative" }}
     >
       {resolvedShape() ? (
         <Shape
@@ -249,13 +253,14 @@ export function VenireExpressiveAvatar(props: VenireExpressiveAvatarProps) {
       {props.online && !props.checked ? (
         <View
           testID={props.testID ? `${props.testID}-online` : undefined}
-          accessibilityLabel={`${props.label} 在线`}
+          accessibilityLabel={`${props.label.trim() || "用户"} 在线`}
           style={{
             position: "absolute",
             right: -1,
             bottom: -1,
             width: onlineDotSize(),
             height: onlineDotSize(),
+            flexShrink: 0,
             borderRadius: 999,
             backgroundColor: onlineDotColor(),
             borderWidth: 2,

@@ -292,6 +292,7 @@ export interface VenireSuperellipseSurfaceProps {
   readonly borderWidth?: number;
   readonly style?: Record<string, any>;
   readonly class?: string;
+  readonly accessibilityLabel?: string;
   readonly testID?: string;
   readonly children?: JSX.Element;
 }
@@ -332,8 +333,10 @@ export function VenireSuperellipseSurface(props: VenireSuperellipseSurfaceProps)
     <View
       testID={props.testID}
       class={props.class}
+      accessibilityLabel={props.accessibilityLabel}
       style={{
         position: "relative",
+        minWidth: 0,
         ...(props.style ?? {}),
       }}
     >

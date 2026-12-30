@@ -12,7 +12,6 @@
 import { computed, signal, View, type JSX } from "nsh";
 import { Button } from "nsh/base";
 import { Icon, Shape, type ColorRole, type MaterialShape } from "nsh-m3";
-import { VENIRE_ENERGY_HUE_PAIRS } from "../../tokens/venire_theme";
 import { useVenireMotion } from "./expressive_motion";
 import {
   resolveSurfaceShapeKind,
@@ -69,7 +68,7 @@ export function VenireShapedBox(props: VenireShapedBoxProps) {
   return (
     <>
       {resolvedShape() ? (
-        <View testID={props.testID}>
+        <View testID={props.testID} style={{ flexShrink: 0 }}>
           <Shape
             shape={resolvedShape()!}
             size={size()}
@@ -86,6 +85,7 @@ export function VenireShapedBox(props: VenireShapedBoxProps) {
           style={{
             width: size(),
             height: size(),
+            flexShrink: 0,
             borderRadius: props.fallbackRadius ?? 12,
             backgroundColor: fallbackBg(),
             alignItems: "center",
@@ -127,6 +127,7 @@ export function VenireShapedButton(props: VenireShapedButtonProps) {
     <Button
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{ disabled: props.disabled ?? false }}
       disabled={props.disabled ?? false}
       onPress={() => {
         if (!props.disabled) props.onPress?.();
@@ -138,6 +139,7 @@ export function VenireShapedButton(props: VenireShapedButtonProps) {
       style={{
         width: hitSize(),
         height: hitSize(),
+        flexShrink: 0,
         alignItems: "center",
         justifyContent: "center",
         opacity: props.disabled ? 0.42 : 1,
@@ -169,20 +171,23 @@ export interface VenirePageBadgeProps {
   readonly testID?: string;
 }
 
-function resolveEnergyBadgeColors(family: VenirePageBadgeFamily): { bg: string; fg: string } {
+function resolveEnergyBadgeColors(
+  family: VenirePageBadgeFamily,
+  colors: ReturnType<ReturnType<typeof useVenireExpressiveTheme>>["colors"],
+): { bg: string; fg: string } {
   switch (family) {
     case "blue":
-      return { bg: VENIRE_ENERGY_HUE_PAIRS.blue.core, fg: "#FFFFFF" };
+      return { bg: colors.primary, fg: colors.onPrimary };
     case "cyan":
-      return { bg: VENIRE_ENERGY_HUE_PAIRS.blue.shifted, fg: "#003452" };
+      return { bg: colors.tertiaryContainer, fg: colors.onTertiaryContainer };
     case "red":
-      return { bg: VENIRE_ENERGY_HUE_PAIRS.red.core, fg: "#FFFFFF" };
+      return { bg: colors.error, fg: colors.onError };
     case "violet":
-      return { bg: "#7C5CFF", fg: "#FFFFFF" };
+      return { bg: colors.secondaryContainer, fg: colors.onSecondaryContainer };
     case "yellow":
-      return { bg: VENIRE_ENERGY_HUE_PAIRS.yellow.core, fg: "#522600" };
+      return { bg: colors.primaryContainer, fg: colors.onPrimaryContainer };
     case "green":
-      return { bg: VENIRE_ENERGY_HUE_PAIRS.green.core, fg: "#003928" };
+      return { bg: colors.tertiary, fg: colors.onTertiary };
   }
 }
 
@@ -204,13 +209,13 @@ export function VenirePageBadge(props: VenirePageBadgeProps) {
     return { face: "secondary", ink: "onSecondary", underlay: "primaryContainer" };
   });
 
-  const energyColors = () => resolveEnergyBadgeColors(props.family);
+  const energyColors = () => resolveEnergyBadgeColors(props.family, theme().colors);
 
   return (
     <View
       testID={props.testID}
       accessibilityElementsHidden
-      style={{ width: size(), height: size(), position: "relative" }}
+      style={{ width: size(), height: size(), flexShrink: 0, position: "relative" }}
     >
       {theme().isEnergy ? (
         <View
@@ -285,9 +290,12 @@ export function VenireTonalIconBadge(props: VenireTonalIconBadgeProps) {
   return (
     <View
       testID={props.testID}
+      accessibilityElementsHidden
+      accessibilityState={{ selected: active() }}
       style={{
         width: size(),
         height: size(),
+        flexShrink: 0,
         borderRadius: active() ? 14 : 11,
         backgroundColor: bg(),
         borderWidth: theme().isEnergy && !active() ? 1 : 0,

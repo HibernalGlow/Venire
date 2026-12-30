@@ -100,12 +100,18 @@ export function VenireTriCheckbox(props: VenireTriCheckboxProps) {
     <View
       testID={props.testID}
       class="flex-row items-center justify-between"
+      accessibilityLabel={`${props.label}（${resolvedStateLabel()}）`}
+      accessibilityState={{
+        checked: props.state === "include",
+        disabled: Boolean(props.disabled),
+      }}
       style={{
         paddingHorizontal: props.compact ? 8 : 10,
         paddingVertical: props.compact ? 4 : 6,
         borderRadius: 10,
         backgroundColor: theme().colors.surfaceContainerLowest,
         gap: 8,
+        minWidth: 0,
       }}
     >
       <Checkbox
@@ -116,7 +122,7 @@ export function VenireTriCheckbox(props: VenireTriCheckboxProps) {
         accessibilityLabel={`${props.label}（${resolvedStateLabel()}）`}
         label={props.label}
         onChange={handleToggle}
-        style={{ flex: 1 }}
+        style={{ flex: 1, minWidth: 0 }}
       />
 
       {props.showStateLabel !== false ? (
