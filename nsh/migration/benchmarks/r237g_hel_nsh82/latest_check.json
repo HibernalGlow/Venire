@@ -1,0 +1,61 @@
+{
+  "task_id": "NSH-82",
+  "marker": "V29-R237G-HEL-NSH-82",
+  "timestamp_utc": "2026-12-30T23:40:20.332771+00:00",
+  "cargo_target_dir": "/Users/glow/Base/Code/Freya/Venire/nsh/workbench/target",
+  "rosier_ref": {
+    "path": "/Users/glow/Base/Code/Freya/Venire/vendor/rossi/vendor/rosier",
+    "head": "8ff696f9ab24761576d13aa001ff5197d699ebb1",
+    "status_rc": 0,
+    "clean": true,
+    "status_output": "",
+    "status_error": null
+  },
+  "artifacts": {
+    "nsh_bin_exists": true,
+    "existing_rosier_ref_bin_exists": true,
+    "rosier_app_exists": "BLOCKED_EPERM",
+    "libmpv_exists": true,
+    "unified_target_dir_exists": true
+  },
+  "dataset_a": {
+    "path": "/Volumes/BOX/1Hub/EH/艾西-刻晴.zip",
+    "status": "BLOCKED_EPERM",
+    "error": "[Errno 1] Operation not permitted: '/Volumes/BOX/1Hub/EH/艾西-刻晴.zip'"
+  },
+  "machine_readiness": {
+    "ac_power": true,
+    "low_power_mode": null,
+    "pmset_batt_rc": 0,
+    "pmset_batt_err": null,
+    "pmset_g_rc": 0,
+    "pmset_g_err": null
+  },
+  "unit_tests": {
+    "exit_code": 0,
+    "passed": true,
+    "summary": "OK"
+  },
+  "schema_contract": {
+    "operations_count": 14,
+    "operations": [
+      "startup.cold.open",
+      "book.next",
+      "book.previous",
+      "book.burst",
+      "book.last",
+      "book.first",
+      "book.spread-next",
+      "book.spread-previous",
+      "book.vertical-down",
+      "book.vertical-up",
+      "zoom.in",
+      "zoom.out",
+      "actual-size",
+      "pan.detail"
+    ],
+    "startup_trace_checked": true,
+    "synthetic_aa_all_passed": true
+  },
+  "verdict": "BLOCKED_PENDING_LIVE_BENCH_AND_ZERON_IPC"
+}
