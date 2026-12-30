@@ -1,3 +1,9 @@
+import { cleanup, signal } from "nsh";
+import { FreyaWidgetBoard } from "./FreyaWidgetBoard";
+import { DEFAULT_SEARCH_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import { loadTrendingTags } from "../search/searchBackendHelpers";
+import { dispatchRpc } from "./ptiloBackend";
 /**
  * Extracted cohesive UI sections and constants for `PtiloSearchBoardView`.
  * Uses locked `nsh-m3@0.3.3` components; zero mock data and zero undefined theme tokens.
@@ -277,8 +283,11 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
         ))}
       </View>
 
-      {/* Main Search Input Card */}
-      <View
+      <FreyaWidgetBoard boardKey="search" defaults={DEFAULT_SEARCH_WIDGET_PLACEMENTS}
+        editing={() => props.customizing} toggleEditing={props.onToggleCustomizing} cellHeight={182}
+        render={scope => {
+          switch (scope.id) {
+            case "search_bar": return <Scroll class="flex-1"><View
         class="rounded-[20px] p-[14px] gap-[10px]"
         style={{ backgroundColor: c().searchCardBg }}
       >
@@ -329,10 +338,8 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
             onPress={() => props.onRunSearch(props.queryDraft)}
           />
         </View>
-      </View>
-
-      {/* Local Search Presets Card (real `search.presets.list`) */}
-      <View
+      </View></Scroll>;
+            case "search_preset_bar": return <Scroll class="flex-1"><View
         class="rounded-[18px] p-[14px] gap-[10px]"
         style={{
           backgroundColor: c().pillBg,
@@ -399,10 +406,8 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
             </View>
           ))
         )}
-      </View>
-
-      {/* Search History & Pinned Card (real `search.history.list`) */}
-      <View
+      </View></Scroll>;
+            case "search_history_pinned": return <Scroll class="flex-1"><View
         class="rounded-[18px] p-[14px] gap-[10px]"
         style={{ backgroundColor: c().historyCardBg }}
       >
@@ -486,7 +491,13 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
             </View>
           ))
         )}
-      </View>
+      </View></Scroll>;
+            case "search_favorite_tags":
+            case "search_trending_tags":
+              return <SearchTags id={scope.id} run={props.onRunSearch} color={c().textPrimary} />;
+            default: return null;
+          }
+        }} />
     </View>
   );
 }
@@ -544,4 +555,35 @@ export function SearchBoardPreviewPane(props: SearchBoardPreviewPaneProps) {
       )}
     </View>
   );
+}
+
+function SearchTags(props: { id: string; run: (tag: string) => void; color: string }) {
+  const tags = signal<readonly string[]>([]);
+  const error = signal("");
+  const loaded = signal(false);
+  let disposed = false;
+  cleanup(() => { disposed = true; });
+  const load = async () => {
+    error.set("");
+    try {
+      if (props.id === "search_favorite_tags") {
+        const response = await dispatchRpc<{ tags: string[] }>("tags.favorites.list");
+        if (!disposed) tags.set(response.tags);
+      } else {
+        const response = await loadTrendingTags();
+        if (response.error) throw new Error(response.error);
+        if (!disposed) tags.set(response.items.map(t => t.name));
+      }
+    } catch (e) { if (!disposed) error.set(String(e)); }
+    finally { if (!disposed) loaded.set(true); }
+  };
+  void load();
+  return <Scroll class="flex-1"><View class="p-[12px] gap-[8px]">
+    <Text style={{ color: props.color }}>{tr("board." + props.id)}</Text>
+    {error() ? <Button label={tr("board.retry")} onPress={() => void load()} /> : null}
+    {loaded() && !error() && !tags().length ? <Text style={{ color: props.color }}>{tr("board.empty")}</Text> : null}
+    <View class="flex-row flex-wrap gap-[6px]">
+      {tags().map(tag => <Chip variant="suggestion" label={tag} onPress={() => props.run(tag)} />)}
+    </View>
+  </View></Scroll>;
 }

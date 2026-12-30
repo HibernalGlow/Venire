@@ -1,3 +1,5 @@
+import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
+import { DEFAULT_DISCOVER_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 /** Standalone Ptilo 「发现 (Discover)」 page (NSH 0.11 + `nsh-m3@0.3.3` + Batch 2 Expressive). */
 
 import { Scroll, signal, Text, View } from "nsh";
@@ -30,7 +32,6 @@ import {
 } from "./ptilo_discover_page_shared";
 import {
   DiscoverBentoSkeleton,
-  DiscoverEditBanner,
   DiscoverEmptyState,
   DiscoverErrorBanner,
   DiscoverHeaderBar,
@@ -349,9 +350,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
               </View>
             </Scroll>
 
-            {isEditing() ? (
-              <DiscoverEditBanner onDone={() => isEditing.set(false)} />
-            ) : null}
+
 
             {resolvedError() ? (
               <DiscoverErrorBanner
@@ -417,16 +416,17 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
               </View>
             ) : null}
 
-            {/* Main Bento Body: Desktop 2-Column vs Mobile Vertical Stack */}
-            {!allFeedsEmpty() ? (
-              isCompact() ? (
-                <View class="flex-col" style={{ gap: 16 }}>
-                  <DiscoverHottestHeroBento
+            {!allFeedsEmpty() || isEditing() ? (
+              <FreyaWidgetBoard boardKey="discover" defaults={DEFAULT_DISCOVER_WIDGET_PLACEMENTS}
+                cellHeight={isCompact() ? 168 : 188} editing={isEditing} toggleEditing={() => isEditing.update(v => !v)}
+                render={scope => {
+                  switch (scope.id) {
+                    case "hottest": return <DiscoverHottestHeroBento
                     items={hotWorks()}
                     isDark={isDark}
-                    height={296}
-                    compact={true}
-                    isEditing={isEditing()}
+                    height={Math.max(80, scope.heightDp - 12)}
+                    compact={scope.widthDp < 480}
+                    isEditing={false}
                     bookmarkedIds={bookmarkedIds}
                     onOpenDetail={props.onOpenDetail}
                     onOpenReader={props.onOpenReader}
@@ -435,130 +435,53 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                       rankingPeriod.set("day");
                       subChannel.set("ranking");
                     }}
-                  />
-                  <DiscoverHotTagsShelf
+                  />;
+                    case "hot_tags": return <DiscoverHotTagsShelf
                     tags={tags()}
                     isDark={isDark}
-                    compact={true}
-                    isEditing={isEditing()}
+                    compact={scope.widthDp < 480}
+                    isEditing={false}
                     onOpenTag={props.onOpenTagSearch}
                     onOpenAll={props.onOpenSearch}
-                  />
-                  <DiscoverLatestPulseStrip
+                  />;
+                    case "latest": return <DiscoverLatestPulseStrip
                     items={latestWorks()}
                     isDark={isDark}
-                    compact={true}
-                    isEditing={isEditing()}
+                    compact={scope.widthDp < 480}
+                    isEditing={false}
                     bookmarkedIds={bookmarkedIds}
                     onOpenDetail={props.onOpenDetail}
                     onOpenReader={props.onOpenReader}
                     onToggleBookmark={props.onToggleBookmark}
                     onOpenLatest={() => subChannel.set("latest")}
-                  />
-                  <DiscoverMonthlyCuratedBento
+                  />;
+                    case "monthly": return <DiscoverMonthlyCuratedBento
                     items={monthlyWorks()}
                     isDark={isDark}
-                    height={304}
-                    isEditing={isEditing()}
+                    height={Math.max(80, scope.heightDp - 12)}
+                    isEditing={false}
                     onOpenDetail={props.onOpenDetail}
                     onOpenReader={props.onOpenReader}
                     onOpenMonthly={() => {
                       rankingPeriod.set("month");
                       subChannel.set("ranking");
                     }}
-                  />
-                  <DiscoverPixivisionShelf
+                  />;
+                    case "pixivision": return <DiscoverPixivisionShelf
                     articles={articles()}
                     isDark={isDark}
-                    height={240}
-                    isEditing={isEditing()}
+                    height={Math.max(80, scope.heightDp - 12)}
+                    isEditing={false}
                     onOpenArticle={(a) => props.onOpenTagSearch?.(a.title)}
-                  />
-                  <DiscoverShaftRanksBento
+                  />;
+                    case "shaft_ranks": return <DiscoverShaftRanksBento
                     isDark={isDark}
-                    isEditing={isEditing()}
+                    isEditing={false}
                     onOpenChannel={(ch) => shaftChannel.set(ch)}
-                  />
-                </View>
-              ) : (
-                <View class="flex-col" style={{ gap: 18 }}>
-                  {/* Row 1: Hottest Bento (left) + Hot Tags & Latest Pulse Strip (right) */}
-                  <View class="flex-row" style={{ gap: 16 }}>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <DiscoverHottestHeroBento
-                        items={hotWorks()}
-                        isDark={isDark}
-                        height={432}
-                        compact={false}
-                        isEditing={isEditing()}
-                        bookmarkedIds={bookmarkedIds}
-                        onOpenDetail={props.onOpenDetail}
-                        onOpenReader={props.onOpenReader}
-                        onToggleBookmark={props.onToggleBookmark}
-                        onOpenRanking={() => {
-                          rankingPeriod.set("day");
-                          subChannel.set("ranking");
-                        }}
-                      />
-                    </View>
-                    <View class="flex-col justify-between" style={{ flex: 1, gap: 14, minWidth: 0 }}>
-                      <DiscoverHotTagsShelf
-                        tags={tags()}
-                        isDark={isDark}
-                        compact={false}
-                        isEditing={isEditing()}
-                        onOpenTag={props.onOpenTagSearch}
-                        onOpenAll={props.onOpenSearch}
-                      />
-                      <DiscoverLatestPulseStrip
-                        items={latestWorks()}
-                        isDark={isDark}
-                        compact={false}
-                        isEditing={isEditing()}
-                        bookmarkedIds={bookmarkedIds}
-                        onOpenDetail={props.onOpenDetail}
-                        onOpenReader={props.onOpenReader}
-                        onToggleBookmark={props.onToggleBookmark}
-                        onOpenLatest={() => subChannel.set("latest")}
-                      />
-                    </View>
-                  </View>
-
-                  {/* Row 2: Monthly Curated Bento (left) + Pixivision Spotlight Articles (right) */}
-                  <View class="flex-row" style={{ gap: 16 }}>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <DiscoverMonthlyCuratedBento
-                        items={monthlyWorks()}
-                        isDark={isDark}
-                        height={392}
-                        isEditing={isEditing()}
-                        onOpenDetail={props.onOpenDetail}
-                        onOpenReader={props.onOpenReader}
-                        onOpenMonthly={() => {
-                          rankingPeriod.set("month");
-                          subChannel.set("ranking");
-                        }}
-                      />
-                    </View>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <DiscoverPixivisionShelf
-                        articles={articles()}
-                        isDark={isDark}
-                        height={392}
-                        isEditing={isEditing()}
-                        onOpenArticle={(a) => props.onOpenTagSearch?.(a.title)}
-                      />
-                    </View>
-                  </View>
-
-                  {/* Row 3: Shaft Rankings Entry Strip */}
-                  <DiscoverShaftRanksBento
-                    isDark={isDark}
-                    isEditing={isEditing()}
-                    onOpenChannel={(ch) => shaftChannel.set(ch)}
-                  />
-                </View>
-              )
+                  />;
+                    default: return null;
+                  }
+                }} />
             ) : null}
           </View>
         </Scroll>
