@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feat/nsh-ui-migration
     paths:
       - "nsh/workbench/ext/**"
       - "nsh/workbench/nsh.json"
