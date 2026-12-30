@@ -1,3 +1,4 @@
+use crate::domain::image_detail::{ImageDetailEvent, ImageDetailView};
 use crate::domain::widget_board::{BoardEvent, BoardViews, Boards};
 use crux_core::{App, Command, render::render};
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,7 @@ pub enum VenireEvent {
     NovelProgress(NovelProgressEvent),
     ReaderProgress(crate::reader_source::ReaderProgressEvent),
     ArtistWorkspace(ArtistWorkspaceEvent),
+    ImageDetail(ImageDetailEvent),
     WidgetBoard(BoardEvent),
     /// Requests an opaque native surface handle via the `Parked` route.
     RequestOpaqueSurface {
@@ -73,6 +75,7 @@ pub struct VenireModel {
     pub novel_progress: NovelProgressState,
     pub reader_progress: crate::reader_source::ReaderProgress,
     pub artist_workspace: ArtistWorkspaceState,
+    pub image_detail: ImageDetailView,
     pub widget_boards: Boards,
     pub last_host_error: Option<String>,
     pub active_opaque_surface: Option<(String, u64)>,
@@ -111,6 +114,8 @@ pub struct VenireViewModel {
     #[serde(default)]
     pub artist_workspace: ArtistWorkspaceView,
     #[serde(default)]
+    pub image_detail: ImageDetailView,
+    #[serde(default)]
     pub widget_boards: BoardViews,
     pub last_host_error: Option<String>,
     pub active_opaque_surface_handle: Option<u64>,
@@ -135,6 +140,9 @@ impl VenireApp {
             VenireEvent::NovelProgress(ev) => model.novel_progress.validate(ev),
             VenireEvent::ReaderProgress(ev) => ev.validate(),
             VenireEvent::ArtistWorkspace(ev) => model.artist_workspace.validate(ev),
+            VenireEvent::ImageDetail(ImageDetailEvent::Open { id, .. }) if id.trim().is_empty() =>
+                Err(StateError::EmptyIdentifier { field: "artwork_id".into() }),
+            VenireEvent::ImageDetail(_) => Ok(()),
             VenireEvent::WidgetBoard(ev) => model.widget_boards.validate(ev),
             VenireEvent::RequestOpaqueSurface { surface_key } => {
                 if surface_key.trim().is_empty() {
@@ -341,6 +349,14 @@ impl App for VenireApp {
                 }
             }
 
+            VenireEvent::ImageDetail(ev) => {
+                if model.image_detail.apply(ev) {
+                    model.bump_revision();
+                    render()
+                } else {
+                    Command::done()
+                }
+            }
             VenireEvent::WidgetBoard(ev) => {
                 if model.widget_boards.apply(ev) {
                     model.bump_revision();
@@ -486,6 +502,7 @@ impl App for VenireApp {
                 novel_progress: model.novel_progress.view(),
                 reader_progress: model.reader_progress.view(),
                 artist_workspace: model.artist_workspace.view(),
+                image_detail: model.image_detail.clone(),
                 widget_boards: model.widget_boards.view(),
                 last_host_error: model.last_host_error.clone(),
                 active_opaque_surface_handle: model

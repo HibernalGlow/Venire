@@ -115,6 +115,18 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
+    /// Return only the inspector projection, atomically with the event.
+    pub fn image_detail(request_json: String) -> String {
+        let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let result = serde_json::from_str(&request_json)
+            .map_err(|e| e.to_string())
+            .and_then(|event| guard.dispatch(VenireEvent::ImageDetail(event)).map_err(|e| e.to_string()));
+        match result {
+            Ok(_) => serde_json::json!(guard.view().data.image_detail).to_string(),
+            Err(error) => serde_json::json!({ "error": error }).to_string(),
+        }
+    }
+
     /// Dispatch a board event and return only the affected projection.
     pub fn widget_board(request_json: String) -> String {
         widget_board::request(&request_json)
@@ -812,6 +824,7 @@ mod tests {
                 "downloads",
                 "novel_progress",
                 "reader_progress",
+                "image_detail",
                 "widget_boards",
                 "artist_workspace",
                 "last_host_error",
@@ -825,4 +838,16 @@ mod tests {
             assert!(!json.contains(forbidden), "unexpected field leak: {forbidden}");
         }
     }
+}
+
+
+#[test]
+fn image_detail_facade_round_trip() {
+    let call = |raw: &str| -> serde_json::Value {
+        serde_json::from_str(&StateFacade::image_detail(raw.to_string())).unwrap()
+    };
+    assert_eq!(call(r#"{"op":"open","id":"pixiv:7","count":3}"#)["count"], 3);
+    assert_eq!(call(r#"{"op":"select","index":5}"#)["page"], 2);
+    assert!(call(r#"{"op":"select"}"#)["error"].is_string());
+    assert_eq!(call(r#"{"op":"close"}"#)["id"], "");
 }
