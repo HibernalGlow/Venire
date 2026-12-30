@@ -50,10 +50,13 @@ export function PtiloSpotlightArticleCard(
     <View
       role="button"
       testID={props.testID ?? "ptilo-spotlight-article-card"}
-      accessibilityLabel={`${props.article.title}，${props.article.categoryLabel || "专题"}`}
+      accessibilityLabel={`${props.article.title}，${props.article.categoryLabel || "专题"}${dateOnly ? `，${dateOnly}` : ""}`}
+      accessibilityState={{ selected: false }}
       onPress={() => props.onPress?.()}
       style={{
         width: w,
+        maxWidth: "100%",
+        flexShrink: 0,
         cursor: "pointer",
         transform: [{ translateY: liftY() }],
       }}
@@ -63,6 +66,7 @@ export function PtiloSpotlightArticleCard(
         fillColor={cardBg()}
         style={{
           width: w,
+          maxWidth: "100%",
           overflow: "hidden",
           flexDirection: "column",
         }}
@@ -71,16 +75,18 @@ export function PtiloSpotlightArticleCard(
         <View
           style={{
             width: w,
+            maxWidth: "100%",
             height: coverH,
             position: "relative",
             backgroundColor: coverBg(),
+            overflow: "hidden",
           }}
         >
           <Image
             src={props.article.thumbnail}
             accessibilityLabel={props.article.title}
             style={{
-              width: w,
+              width: "100%",
               height: coverH,
               objectFit: "cover",
             }}
@@ -91,6 +97,8 @@ export function PtiloSpotlightArticleCard(
                 position: "absolute",
                 top: 8,
                 left: 8,
+                maxWidth: Math.max(0, w - 16),
+                overflow: "hidden",
               }}
             >
               <Badge
@@ -112,6 +120,7 @@ export function PtiloSpotlightArticleCard(
             paddingLeft: 12,
             paddingRight: 12,
             flexDirection: "column",
+            minWidth: 0,
           }}
         >
           <Text
@@ -122,18 +131,23 @@ export function PtiloSpotlightArticleCard(
               lineHeight: 20,
               color: onSurface(),
               textOverflow: "ellipsis",
+              flexShrink: 1,
+              minWidth: 0,
             }}
           >
             {props.article.title}
           </Text>
           {dateOnly ? (
             <Text
+              class="truncate"
               style={{
                 marginTop: 4,
                 fontSize: 11,
                 fontWeight: "500",
                 lineHeight: 16,
                 color: onSurfaceVariant(),
+                flexShrink: 1,
+                minWidth: 0,
               }}
             >
               {dateOnly}
