@@ -189,10 +189,13 @@ export function VenireSegmentedBar<T extends string = string>(
     props.options.length * itemWidth() +
     Math.max(0, props.options.length - 1) * spacing;
 
+  if (props.options.length === 0) return null;
+
   return (
     <View
+      accessibilityLabel="分段切换栏"
       class="relative flex-row items-center"
-      style={{ width: totalWidth(), height }}
+      style={{ width: totalWidth(), height, flexShrink: 0, maxWidth: "100%", overflow: "hidden" }}
     >
       {/* Background connected segments + sliding Energy/M3E selection pill */}
       <Canvas
@@ -297,6 +300,7 @@ export function VenireSegmentedBar<T extends string = string>(
             <View
               role="button"
               accessibilityLabel={opt.label}
+              accessibilityState={{ selected: isSelected() }}
               onPress={() => handleSelect(opt.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -308,10 +312,10 @@ export function VenireSegmentedBar<T extends string = string>(
                 }
               }}
               class="flex-row items-center justify-center overflow-hidden"
-              style={{ width: itemWidth(), height }}
+              style={{ width: itemWidth(), height, flexShrink: 0 }}
             >
               <Canvas
-                style={{ width: 16, height: 16 }}
+                style={{ width: 16, height: 16, flexShrink: 0 }}
                 draw={(cx, sz) => {
                   drawChromeGlyph(
                     cx,
@@ -329,7 +333,7 @@ export function VenireSegmentedBar<T extends string = string>(
                   class={`pl-[6px] text-[13px] truncate ${
                     isSelected() ? "font-bold" : "font-semibold"
                   }`}
-                  style={{ color: fgColor() }}
+                  style={{ color: fgColor(), flexShrink: 1, minWidth: 0 }}
                 >
                   {opt.label}
                 </Text>
@@ -377,8 +381,9 @@ export function VenireFullscreenWorkspaceSegments(
 
   return (
     <View
+      accessibilityLabel="工作区切换分段"
       class="flex-row items-center justify-center"
-      style={{ width: totalW(), height: segmentExtent }}
+      style={{ width: totalW(), height: segmentExtent, flexShrink: 0, maxWidth: "100%" }}
     >
       {props.items.map((item) => {
         const isSingle = () => props.items.length === 1;
@@ -394,7 +399,8 @@ export function VenireFullscreenWorkspaceSegments(
         return (
           <View
             role="button"
-            accessibilityLabel={isSelected() ? `管理工作区 ${item.id}` : `切换到工作区 ${item.id}`}
+            accessibilityLabel={isSelected() ? `管理工作区 ${item.title || item.id}` : `切换到工作区 ${item.title || item.id}`}
+            accessibilityState={{ selected: isSelected() }}
             onPress={() => {
               if (isSelected()) {
                 props.onManage?.();
@@ -402,7 +408,7 @@ export function VenireFullscreenWorkspaceSegments(
                 props.onSelect(item.id);
               }
             }}
-            style={{ width: segmentExtent, height: segmentExtent }}
+            style={{ width: segmentExtent, height: segmentExtent, flexShrink: 0 }}
           >
             <Canvas
               class="w-full h-full"
@@ -417,7 +423,10 @@ export function VenireFullscreenWorkspaceSegments(
 
                 // Soft shadow (blur 3, alpha 0.38)
                 cx.save();
-                cx.shadowColor = "rgba(0,0,0,0.38)";
+                cx.shadowColor = hexToRgba(
+                  VENIRE_EXPRESSIVE_SURFACES.light.onSurface,
+                  0.38,
+                );
                 cx.shadowBlur = 3;
                 cx.shadowOffsetX = 0;
                 cx.shadowOffsetY = 0;

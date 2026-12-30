@@ -283,9 +283,11 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
     overflowOpen() && hasOverflow() ? (
       <View
         testID="connected-overflow-menu"
+        accessibilityLabel="更多操作菜单"
         style={{
           alignSelf: direction() === "horizontal" ? "flex-end" : "stretch",
           minWidth: 120,
+          maxWidth: "100%",
           rowGap: 4,
           paddingHorizontal: 12,
           paddingVertical: 8,
@@ -296,7 +298,14 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
         }}
       >
         {hiddenItems().map((item) => (
-          <Text style={{ fontSize: spec().fontSize, color: palette().onSurface }}>
+          <Text
+            style={{
+              fontSize: spec().fontSize,
+              color: palette().onSurface,
+              flexShrink: 1,
+              minWidth: 0,
+            }}
+          >
             {item.overflowLabel ?? item.tooltip ?? item.label ?? item.id}
           </Text>
         ))}
@@ -334,6 +343,8 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
             });
           const leadingGlyph =
             props.showSelectedCheckmark && item.selected && !item.icon ? "✓" : item.icon;
+          const a11yBase = item.tooltip ?? item.label ?? item.id;
+          const a11yLabel = `${a11yBase}${item.selected ? "，已选中" : ""}${!enabled ? "，已禁用" : ""}`;
           return (
             <Button
               testID={`connected-segment-${item.id}`}
@@ -341,7 +352,7 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
               size={props.height ?? M3_SIZE_MAP[sizeKey()]}
               disabled={!enabled}
               label={item.label}
-              accessibilityLabel={item.tooltip ?? item.label}
+              accessibilityLabel={a11yLabel}
               leadingIcon={renderIconNode(leadingGlyph, spec().iconSize)}
               onPress={() => {
                 if (enabled) {
@@ -370,12 +381,14 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
             selected: overflowOpen(),
             pressed: false,
           });
+          const overflowLabel = props.overflowTooltip ?? "更多";
           return (
             <Button
               testID="connected-segment-__overflow__"
               variant={overflowOpen() ? "tonal" : m3Variant}
               size={props.height ?? M3_SIZE_MAP[sizeKey()]}
-              label={props.overflowTooltip ?? "更多"}
+              label={overflowLabel}
+              accessibilityLabel={`${overflowLabel}，${overflowOpen() ? "已展开" : "已收起"}`}
               leadingIcon={renderIconNode("⋯", spec().iconSize)}
               onPress={() => overflowOpen.set(!overflowOpen())}
               style={{
@@ -394,7 +407,7 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
 
   // Horizontal connected group delegated natively to `nsh-m3` `<ButtonGroup variant="connected">`.
   return (
-    <View style={{ rowGap: 6 }}>
+    <View style={{ rowGap: 6, minWidth: 0 }}>
       <ButtonGroup
         testID={props.testID ?? "connected-button-group"}
         variant="connected"
@@ -412,15 +425,17 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
               (mode === "selectedLabel" && !!item.selected) ||
               (mode !== "iconOnly" && !leadingGlyph);
             const effectiveLabel = showLabel && item.label ? item.label : "";
+            const a11yBase = item.tooltip ?? item.label ?? item.id;
+            const a11yLabel = `${a11yBase}${item.selected ? "，已选中" : ""}${!enabled ? "，已禁用" : ""}`;
             return (
               <ButtonGroupItem
                 testID={`connected-segment-${item.id}`}
                 label={effectiveLabel}
-                accessibilityLabel={item.tooltip ?? item.label}
+                accessibilityLabel={a11yLabel}
                 leadingIcon={renderIconNode(leadingGlyph, spec().iconSize)}
                 selected={!!item.selected}
                 disabled={!enabled}
-                style={props.equalWidth ? { flex: 1 } : undefined}
+                style={props.equalWidth ? { flex: 1, minWidth: 0 } : undefined}
                 onPress={() => {
                   if (enabled) {
                     item.onPress?.();
@@ -435,7 +450,7 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
               testID="connected-segment-__overflow__"
               label=""
               leadingIcon={renderIconNode("⋯", spec().iconSize)}
-              accessibilityLabel={props.overflowTooltip ?? "更多"}
+              accessibilityLabel={`${props.overflowTooltip ?? "更多"}，${overflowOpen() ? "已展开" : "已收起"}`}
               onPress={() => overflowOpen.set(!overflowOpen())}
             />
           ) : null}

@@ -573,14 +573,14 @@ export function PtiloTopBar<T extends string = string>(
             />
             <Text
               class="text-[22px] font-bold truncate"
-              style={{ color: palette().onSurface, flexShrink: 1 }}
+              style={{ color: palette().onSurface, flexShrink: 1, minWidth: 0 }}
             >
               {props.title()}
             </Text>
           </View>
 
           {/* Center: Connected Adaptive Segmented Tabs */}
-          <View style={{ flexShrink: 1, minWidth: 0, alignItems: "center" }}>
+          <View style={{ flexShrink: 1, minWidth: 0, alignItems: "center", overflow: "hidden" }}>
             <VenireSegmentedBar
               options={props.tabs}
               selected={props.selectedTab}
@@ -648,7 +648,7 @@ export function PtiloTopBar<T extends string = string>(
               />
               <Text
                 class={isMobile() ? "text-[17px] font-bold truncate" : "text-[22px] font-bold truncate"}
-                style={{ color: palette().onSurface, flexShrink: 1 }}
+                style={{ color: palette().onSurface, flexShrink: 1, minWidth: 0 }}
               >
                 {props.title()}
               </Text>
@@ -683,7 +683,7 @@ export function PtiloTopBar<T extends string = string>(
           </View>
 
           {/* Row 2: Segmented Tabs */}
-          <View class="w-full flex-row flex-wrap items-center justify-start" style={{ minWidth: 0 }}>
+          <View class="w-full flex-row flex-wrap items-center justify-start" style={{ minWidth: 0, overflow: "hidden" }}>
             <VenireSegmentedBar
               options={props.tabs}
               selected={props.selectedTab}

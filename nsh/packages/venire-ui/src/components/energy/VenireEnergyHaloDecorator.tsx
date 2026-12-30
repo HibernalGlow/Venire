@@ -80,11 +80,13 @@ export function VenireEnergyHaloDecorator(
         : undefined;
 
   return (
-    <View class="relative w-full">
+    <View class="relative w-full" style={{ minWidth: 0 }}>
       {/* Feathered 3-stop atmospheric under-glow (strictly below the pill, Energy mode only) */}
       {isEnergy() ? (
         <View
           class="absolute left-0 right-0"
+          role="none"
+          accessibilityLabel=""
           style={{
             top: 0,
             height: barH + bleedBottom,
@@ -162,12 +164,13 @@ export function VenireEnergyHaloDecorator(
       {isEnergy() && props.isLoading && props.isLoading() ? (
         <View
           class="absolute"
-          style={{ left: 24, right: 24, bottom: -3 }}
+          style={{ left: 24, right: 24, bottom: -3, minWidth: 0 }}
         >
           <VenireEnergyHeaderHorizon
             height={2.5}
             active={() => true}
             isDark={props.isDark}
+            accessibilityLabel="正在加载"
           />
         </View>
       ) : null}
