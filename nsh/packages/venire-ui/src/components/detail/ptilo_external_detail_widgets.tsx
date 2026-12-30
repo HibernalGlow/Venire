@@ -50,7 +50,7 @@ export function PtiloDtextRichView(props: {
   if (lines.length === 0) return null;
 
   return (
-    <View style={{ flexDirection: "column", gap: 3 }}>
+    <View style={{ flexDirection: "column", gap: 3, minWidth: 0 }}>
       <Each of={lines} key={(line, idx) => `dtext_${idx}_${line.slice(0, 12)}`}>
         {(line) => {
           const isQuote = line.startsWith("> ");
@@ -62,15 +62,19 @@ export function PtiloDtextRichView(props: {
                 paddingLeft: isQuote ? 8 : 0,
                 paddingVertical: headingMatch ? 2 : 1,
                 borderRadius: isQuote ? 4 : 0,
+                borderLeftWidth: isQuote ? 2 : 0,
+                borderLeftColor: isQuote ? theme().scheme.outlineVariant : "transparent",
                 backgroundColor: isQuote
                   ? theme().scheme.surfaceContainerHigh
                   : "transparent",
+                minWidth: 0,
               })}
             >
               <Text
                 style={() => ({
                   fontSize: headingMatch ? 14 : 12,
                   fontWeight: headingMatch ? "800" : "400",
+                  flexShrink: 1,
                   color: isQuote
                     ? theme().scheme.onSurfaceVariant
                     : theme().scheme.onSurface,
@@ -99,9 +103,11 @@ export function PtiloNotesOverlayLayer(props: {
   const activeNote = () => notes.find((n) => n.id === activeId()) ?? null;
 
   return (
-    <View style={{ flex: 1, flexDirection: "column", gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <View style={{ flex: 1, flexDirection: "column", gap: 8, minWidth: 0 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <Pressable
+          accessibilityLabel={visible() ? `隐藏注释（共 ${notes.length} 条）` : `显示注释（共 ${notes.length} 条）`}
+          accessibilityState={{ expanded: visible(), selected: visible() }}
           onPress={() => {
             const next = !visible();
             visible.set(next);
@@ -132,6 +138,7 @@ export function PtiloNotesOverlayLayer(props: {
             style={() => ({
               fontSize: 11,
               fontWeight: "700",
+              flexShrink: 1,
               color: visible()
                 ? theme().scheme.onPrimaryContainer
                 : theme().scheme.onSurfaceVariant,
@@ -142,7 +149,7 @@ export function PtiloNotesOverlayLayer(props: {
         </Pressable>
       </View>
 
-      <View style={{ flex: 1 }}>{props.children}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>{props.children}</View>
 
       <Show when={() => visible()}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -165,13 +172,18 @@ export function PtiloNotesOverlayLayer(props: {
           radius={16}
           containerColor={theme().scheme.surfaceContainerHighest}
         >
-          <View style={{ padding: 10, flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-            <View style={{ flex: 1 }}>
+          <View style={{ padding: 10, flexDirection: "row", alignItems: "flex-start", gap: 8, minWidth: 0 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <PtiloDtextRichView
                 markdown={activeNote()?.plainBody || activeNote()?.body || ""}
               />
             </View>
-            <Pressable onPress={() => activeId.set(null)}>
+            <Pressable
+              accessibilityLabel="关闭注释"
+              accessibilityState={{ selected: false }}
+              onPress={() => activeId.set(null)}
+              style={{ flexShrink: 0, padding: 2 }}
+            >
               <DetailGlyph name="close" size={16} color={() => theme().scheme.onSurfaceVariant} />
             </Pressable>
           </View>
@@ -193,6 +205,11 @@ const SERVICE_NAMES: Record<string, string> = {
   generic_video: "直链视频",
 };
 
+function formatCloudServiceLabel(service: string): string {
+  const key = service.trim().toLowerCase();
+  return SERVICE_NAMES[key] ?? "外部网盘";
+}
+
 export function PtiloCloudLinksBentoCard(props: {
   readonly links?: readonly PtiloCloudLinkItem[];
   readonly onOpenUrl?: (url: string) => void;
@@ -208,13 +225,20 @@ export function PtiloCloudLinksBentoCard(props: {
       radius={20}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 12, flexDirection: "column", gap: 8 }}>
-        <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+      <View style={{ padding: 12, flexDirection: "column", gap: 8, minWidth: 0 }}>
+        <Text
+          style={() => ({
+            fontSize: 13,
+            fontWeight: "700",
+            flexShrink: 1,
+            color: theme().scheme.onSurface,
+          })}
+        >
           {`云盘外链与附件 · ${links.length}`}
         </Text>
         <Each of={links} key={(item, idx) => `${item.url}_${idx}`}>
           {(item) => {
-            const label = item.title || SERVICE_NAMES[item.service.toLowerCase()] || item.service;
+            const label = item.title.trim() || formatCloudServiceLabel(item.service);
             return (
               <View
                 style={() => ({
@@ -222,21 +246,36 @@ export function PtiloCloudLinksBentoCard(props: {
                   borderRadius: 14,
                   flexDirection: "row",
                   alignItems: "center",
+                  flexWrap: "wrap",
                   gap: 10,
                   backgroundColor: theme().scheme.surfaceContainerHigh,
+                  minWidth: 0,
                 })}
               >
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={() => ({ fontSize: 12, fontWeight: "700", color: theme().scheme.onSurface })}>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <Text
+                    style={() => ({
+                      fontSize: 12,
+                      fontWeight: "700",
+                      flexShrink: 1,
+                      color: theme().scheme.onSurface,
+                    })}
+                  >
                     {label}
                   </Text>
-                  <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
+                  <Text
+                    style={() => ({
+                      fontSize: 11,
+                      flexShrink: 1,
+                      color: theme().scheme.onSurfaceVariant,
+                    })}
+                  >
                     {item.url}
                   </Text>
                   <Show when={() => Boolean(item.detectedCode)}>
                     <Chip
                       variant="assist"
-                      label={`提取码: ${item.detectedCode ?? ""}`}
+                      label={`提取码：${item.detectedCode ?? ""}`}
                       onPress={() => item.detectedCode && props.onCopyCode?.(item.detectedCode)}
                     />
                   </Show>
@@ -283,9 +322,24 @@ export function PtiloArtistCommentaryBentoCard(props: {
       radius={20}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 12, flexDirection: "column", gap: 6 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+      <View style={{ padding: 12, flexDirection: "column", gap: 6, minWidth: 0 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 8,
+          }}
+        >
+          <Text
+            style={() => ({
+              fontSize: 13,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: theme().scheme.onSurface,
+            })}
+          >
             画师说明
           </Text>
           <Show when={() => hasOriginal && hasTranslation}>
@@ -298,7 +352,14 @@ export function PtiloArtistCommentaryBentoCard(props: {
           </Show>
         </View>
         <Show when={() => title().length > 0}>
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+          <Text
+            style={() => ({
+              fontSize: 13,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: theme().scheme.onSurface,
+            })}
+          >
             {title()}
           </Text>
         </Show>

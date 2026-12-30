@@ -51,15 +51,34 @@ export function PtiloImageLoadFrameSettingsCard(
     props.onChanged?.(next);
   };
 
+  const previewLabel = () =>
+    showCenter() ? (showPct() ? "加载中 · 64%" : "正在加载…") : "仅占位框";
+
   return (
     <Card
       variant="filled"
       radius={20}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 14, flexDirection: "column", gap: 12 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={() => ({ fontSize: 14, fontWeight: "700", color: theme().scheme.onSurface })}>
+      <View style={{ padding: 14, flexDirection: "column", gap: 12, minWidth: 0 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            minWidth: 0,
+          }}
+        >
+          <Text
+            style={() => ({
+              flex: 1,
+              flexShrink: 1,
+              fontSize: 14,
+              fontWeight: "700",
+              color: theme().scheme.onSurface,
+            })}
+          >
             {props.title ?? "图片加载框与进度指示"}
           </Text>
           <Switch
@@ -69,18 +88,26 @@ export function PtiloImageLoadFrameSettingsCard(
         </View>
 
         <Show when={() => enabled()}>
-          <View style={{ flexDirection: "column", gap: 10 }}>
-            <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flexDirection: "column", gap: 10, minWidth: 0 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               <Each of={FRAME_STYLES} key={(opt) => opt.value}>
                 {(opt) => {
                   const selected = () => style() === opt.value;
                   return (
                     <Pressable
+                      accessibilityLabel={`加载框样式：${opt.label}`}
+                      accessibilityState={{ selected: selected() }}
                       onPress={() => emit({ style: opt.value })}
                       style={() => ({
                         flex: 1,
+                        minWidth: 72,
+                        paddingHorizontal: 8,
                         paddingVertical: 8,
                         borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: selected()
+                          ? theme().scheme.primary
+                          : theme().scheme.outlineVariant,
                         alignItems: "center",
                         backgroundColor: selected()
                           ? theme().scheme.primaryContainer
@@ -90,6 +117,7 @@ export function PtiloImageLoadFrameSettingsCard(
                       <Text
                         style={() => ({
                           fontSize: 12,
+                          flexShrink: 1,
                           fontWeight: selected() ? "700" : "500",
                           color: selected()
                             ? theme().scheme.onPrimaryContainer
@@ -104,8 +132,23 @@ export function PtiloImageLoadFrameSettingsCard(
               </Each>
             </View>
 
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                minWidth: 0,
+              }}
+            >
+              <Text
+                style={() => ({
+                  flex: 1,
+                  flexShrink: 1,
+                  fontSize: 13,
+                  color: theme().scheme.onSurface,
+                })}
+              >
                 显示居中加载指示器
               </Text>
               <Switch
@@ -114,8 +157,23 @@ export function PtiloImageLoadFrameSettingsCard(
               />
             </View>
 
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                minWidth: 0,
+              }}
+            >
+              <Text
+                style={() => ({
+                  flex: 1,
+                  flexShrink: 1,
+                  fontSize: 13,
+                  color: theme().scheme.onSurface,
+                })}
+              >
                 显示下载百分比
               </Text>
               <Switch
@@ -126,16 +184,30 @@ export function PtiloImageLoadFrameSettingsCard(
 
             <Show when={() => props.showPreview !== false}>
               <View
+                accessibilityLabel={`加载框效果预览：${previewLabel()}`}
                 style={() => ({
-                  height: 72,
+                  minHeight: 72,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
                   borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor:
+                    style() === "outline"
+                      ? theme().scheme.outline
+                      : theme().scheme.outlineVariant,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: theme().scheme.surfaceContainerHighest,
                 })}
               >
-                <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-                  {showCenter() ? (showPct() ? "加载中 · 64%" : "加载中…") : "仅占位框"}
+                <Text
+                  style={() => ({
+                    fontSize: 12,
+                    flexShrink: 1,
+                    color: theme().scheme.onSurfaceVariant,
+                  })}
+                >
+                  {previewLabel()}
                 </Text>
               </View>
             </Show>

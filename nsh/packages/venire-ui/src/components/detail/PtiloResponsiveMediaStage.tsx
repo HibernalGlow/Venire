@@ -23,6 +23,20 @@ export interface PtiloResponsiveMediaStageProps
   readonly onLayoutComputed?: (result: PtiloResponsiveMediaLayoutResult) => void;
 }
 
+function formatLayoutBadge(raw: string): string {
+  return raw
+    .replace(/\bfloatingCenter\b/g, "居中浮窗")
+    .replace(/\bsideRight\b/g, "右侧栏")
+    .replace(/\bsideLeft\b/g, "左侧栏")
+    .replace(/\bfloating\b/g, "浮窗")
+    .replace(/\bdocked\b/g, "停靠")
+    .replace(/\bbottom\b/g, "底部栏")
+    .replace(/\bportrait\b/gi, "竖屏")
+    .replace(/\blandscape\b/gi, "横屏")
+    .replace(/\bnarrow\b/gi, "窄屏")
+    .replace(/\bwide\b/gi, "宽屏");
+}
+
 export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
@@ -55,18 +69,19 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
   const relativeMediaY = Math.max(0, layout.mediaRect.y - layout.stageRect.y);
   const showSideSlot =
     Boolean(props.sidebar) && layout.effectiveSidebarForm !== "floatingCenter";
+  const layoutSummary = formatLayoutBadge(describeResponsiveMediaLayout(layout));
 
   return (
     <View
       testID={props.testID ?? "ptilo_responsive_media_stage"}
-      accessibilityLabel={describeResponsiveMediaLayout(layout)}
-      style={{
+      accessibilityLabel={`响应式媒体舞台，${layoutSummary}`}
+      style={() => ({
         position: "relative",
         width: props.viewportWidth,
         height: props.viewportHeight,
         backgroundColor: c().surface,
         overflow: "hidden",
-      }}
+      })}
     >
       <View
         testID="ptilo_responsive_stage_bounds"
@@ -81,7 +96,8 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
       >
         <View
           testID="ptilo_responsive_media_frame"
-          style={{
+          accessibilityLabel="媒体预览区"
+          style={() => ({
             position: "absolute",
             left: relativeMediaX,
             top: relativeMediaY,
@@ -92,16 +108,27 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
             overflow: "hidden",
             alignItems: "center",
             justifyContent: "center",
-          }}
+          })}
         >
-          {props.media ?? props.children}
+          {props.media ?? props.children ?? (
+            <Text
+              style={() => ({
+                fontSize: 12,
+                color: c().onSurfaceVariant,
+                flexShrink: 1,
+              })}
+            >
+              暂无媒体内容
+            </Text>
+          )}
         </View>
       </View>
 
       {showSideSlot ? (
         <View
           testID="ptilo_responsive_sidebar_slot"
-          style={{
+          accessibilityLabel="侧边详情栏"
+          style={() => ({
             position: "absolute",
             left: layout.sidebarRect.x,
             top: layout.sidebarRect.y,
@@ -112,7 +139,7 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
             borderWidth: 1,
             borderColor: c().outlineVariant,
             overflow: "hidden",
-          }}
+          })}
         >
           {props.sidebar}
         </View>
@@ -121,24 +148,28 @@ export function PtiloResponsiveMediaStage(props: PtiloResponsiveMediaStageProps)
       {Boolean(props.showLayoutBadge) ? (
         <View
           testID="ptilo_responsive_layout_badge"
-          style={{
+          accessibilityLabel={`布局模式：${layoutSummary}`}
+          style={() => ({
             position: "absolute",
             left: layout.stageRect.x + 8,
             top: layout.stageRect.y + 8,
+            maxWidth: Math.max(0, layout.stageRect.width - 16),
+            flexShrink: 1,
             paddingHorizontal: 10,
             paddingVertical: 4,
             borderRadius: 999,
             backgroundColor: c().secondaryContainer,
-          }}
+          })}
         >
           <Text
-            style={{
+            style={() => ({
               fontSize: 11,
               fontWeight: "600",
               color: c().onSecondaryContainer,
-            }}
+              flexShrink: 1,
+            })}
           >
-            {describeResponsiveMediaLayout(layout)}
+            {layoutSummary}
           </Text>
         </View>
       ) : null}

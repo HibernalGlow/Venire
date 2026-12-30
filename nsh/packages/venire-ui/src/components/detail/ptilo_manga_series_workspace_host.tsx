@@ -41,18 +41,19 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
   const latestWork = works.length >= 2 ? works[works.length - 1] : undefined;
 
   return (
-    <View style={{ padding: 16, flexDirection: "column", gap: 10 }}>
+    <View style={{ padding: 16, flexDirection: "column", gap: 10, minWidth: 0 }}>
       <Card
         variant="filled"
         radius={22}
         containerColor={theme().scheme.surfaceContainerLow}
       >
-        <View style={{ padding: 14, flexDirection: "column", gap: 10 }}>
-          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        <View style={{ padding: 14, flexDirection: "column", gap: 10, minWidth: 0 }}>
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, minWidth: 0 }}>
             <View
               style={() => ({
                 width: 42,
                 height: 42,
+                flexShrink: 0,
                 borderRadius: 14,
                 alignItems: "center",
                 justifyContent: "center",
@@ -65,15 +66,25 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                 color={() => theme().scheme.onSecondaryContainer}
               />
             </View>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={() => ({ fontSize: 16, fontWeight: "800", color: theme().scheme.onSurface })}>
+            <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+              <Text
+                style={() => ({
+                  fontSize: 16,
+                  fontWeight: "800",
+                  flexShrink: 1,
+                  color: theme().scheme.onSurface,
+                })}
+              >
                 {props.seriesTitle?.trim() || "漫画系列工作空间"}
               </Text>
               <Show when={() => Boolean(props.authorName?.trim())}>
                 <Pressable
+                  accessibilityLabel={`查看画师：${props.authorName ?? ""}`}
+                  accessibilityState={{ selected: false }}
                   onPress={() => props.onOpenArtist?.()}
                   style={() => ({
                     alignSelf: "flex-start",
+                    maxWidth: "100%",
                     paddingHorizontal: 10,
                     paddingVertical: 4,
                     borderRadius: 999,
@@ -83,7 +94,14 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                     gap: 4,
                   })}
                 >
-                  <Text style={() => ({ fontSize: 12, fontWeight: "700", color: theme().scheme.primary })}>
+                  <Text
+                    style={() => ({
+                      fontSize: 12,
+                      fontWeight: "700",
+                      flexShrink: 1,
+                      color: theme().scheme.primary,
+                    })}
+                  >
                     {props.authorName ?? ""}
                   </Text>
                   <DetailGlyph name="chevronRight" size={14} color={() => theme().scheme.onSurfaceVariant} />
@@ -95,7 +113,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                   <Chip variant="assist" label={`共 ${totalPages} 页`} />
                 </Show>
                 <Show when={() => Boolean(props.seriesId)}>
-                  <Chip variant="assist" label={`Series #${props.seriesId}`} />
+                  <Chip variant="assist" label={`系列 #${props.seriesId}`} />
                 </Show>
               </View>
             </View>
@@ -160,9 +178,26 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
           radius={12}
           containerColor={theme().scheme.errorContainer}
         >
-          <View style={{ padding: 10, flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={() => ({ flex: 1, fontSize: 12, color: theme().scheme.onErrorContainer })}>
-              {`远程目录拉取失败：${props.error ?? ""}`}
+          <View
+            style={{
+              padding: 10,
+              flexDirection: "row",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 8,
+              minWidth: 0,
+            }}
+          >
+            <Text
+              style={() => ({
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 12,
+                color: theme().scheme.onErrorContainer,
+              })}
+            >
+              {`系列目录加载失败：${props.error || "请稍后重试"}`}
             </Text>
             <Button variant="text" onPress={() => props.onRefresh?.()}>
               重试
@@ -171,26 +206,64 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
         </Card>
       </Show>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 }}>
-        <Text style={() => ({ fontSize: 13, fontWeight: "800", color: theme().scheme.onSurface })}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 8,
+          paddingHorizontal: 4,
+        }}
+      >
+        <Text
+          style={() => ({
+            fontSize: 13,
+            fontWeight: "800",
+            flexShrink: 1,
+            color: theme().scheme.onSurface,
+          })}
+        >
           {`系列目录 (${works.length})`}
         </Text>
-        <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-          {props.loading ? "正在同步完整目录…" : "点条目看详情 · 点阅读进 Rossi"}
+        <Text
+          style={() => ({
+            fontSize: 11,
+            flexShrink: 1,
+            color: theme().scheme.onSurfaceVariant,
+          })}
+        >
+          {props.loading ? "正在加载完整目录…" : "点条目查看详情 · 点阅读进入 Rossi"}
         </Text>
       </View>
 
       <Show
         when={() => works.length > 0}
         fallback={
-          <Text style={() => ({ padding: 20, fontSize: 13, color: theme().scheme.onSurfaceVariant })}>
-            {props.loading
-              ? "正在拉取完整系列漫画…"
-              : "暂无系列作品记录，打开同系列任一作品后将自动收录至此。"}
-          </Text>
+          <View
+            style={() => ({
+              padding: 20,
+              borderRadius: 14,
+              backgroundColor: theme().scheme.surfaceContainerLow,
+              alignItems: "center",
+            })}
+          >
+            <Text
+              style={() => ({
+                fontSize: 13,
+                flexShrink: 1,
+                textAlign: "center",
+                color: theme().scheme.onSurfaceVariant,
+              })}
+            >
+              {props.loading
+                ? "正在加载完整系列漫画…"
+                : "暂无系列作品记录，打开同系列任一作品后将自动收录至此。"}
+            </Text>
+          </View>
         }
       >
-        <View style={{ flexDirection: "column", gap: 4 }}>
+        <View style={{ flexDirection: "column", gap: 4, minWidth: 0 }}>
           <Each of={ordered()} key={(work, idx) => `${work.id}_${idx}`}>
             {(work, idx) => {
               const isCurrent = work.id === props.currentArtworkId;
@@ -198,6 +271,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
               const label = order < 10 ? `0${order}` : String(order);
               return (
                 <Pressable
+                  accessibilityLabel={`查看作品详情：${work.title}${isCurrent ? "（当前）" : ""}`}
+                  accessibilityState={{ selected: isCurrent }}
                   onPress={() => props.onOpenWork?.(work, false)}
                   style={() => ({
                     flexDirection: "row",
@@ -206,6 +281,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                     paddingHorizontal: 12,
                     paddingVertical: 10,
                     borderRadius: 14,
+                    minWidth: 0,
                     backgroundColor: isCurrent
                       ? theme().scheme.primaryContainer
                       : theme().scheme.surfaceContainerHigh,
@@ -215,6 +291,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                     style={() => ({
                       width: 30,
                       height: 30,
+                      flexShrink: 0,
                       borderRadius: 10,
                       alignItems: "center",
                       justifyContent: "center",
@@ -235,23 +312,33 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                       {label}
                     </Text>
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Text
                       style={() => ({
                         fontSize: 13,
+                        flexShrink: 1,
                         fontWeight: isCurrent ? "800" : "600",
                         color: theme().scheme.onSurface,
                       })}
                     >
                       {work.title}
                     </Text>
-                    <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-                      {`${work.pageCount}P · 收藏 ${work.bookmarkCount}`}
+                    <Text
+                      style={() => ({
+                        fontSize: 11,
+                        flexShrink: 1,
+                        color: theme().scheme.onSurfaceVariant,
+                      })}
+                    >
+                      {`${work.pageCount} 页 · 收藏 ${work.bookmarkCount}`}
                     </Text>
                   </View>
                   <Pressable
+                    accessibilityLabel={isCurrent ? `当前作品：${work.title}` : `在 Rossi 中阅读：${work.title}`}
+                    accessibilityState={{ selected: isCurrent }}
                     onPress={() => props.onOpenWork?.(work, true)}
                     style={() => ({
+                      flexShrink: 0,
                       paddingHorizontal: 10,
                       paddingVertical: 5,
                       borderRadius: 999,

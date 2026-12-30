@@ -23,6 +23,38 @@ function isAvailable(file: SiteAttachmentItem): boolean {
   return !file.previewOnly && file.url.length > 0;
 }
 
+function formatAttachmentKind(kind: string): string {
+  switch (kind.trim().toLowerCase()) {
+    case "image":
+    case "img":
+      return "图片";
+    case "video":
+      return "视频";
+    case "audio":
+      return "音频";
+    case "archive":
+    case "zip":
+      return "压缩包";
+    case "pdf":
+      return "文档";
+    case "text":
+    case "txt":
+      return "文本";
+    case "ugoira":
+      return "动图";
+    default:
+      return /[\u4e00-\u9fff]/.test(kind) ? kind : "文件";
+  }
+}
+
+function formatAttachmentBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "未知大小";
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
 export function SiteAttachmentList(props: SiteAttachmentListProps) {
   const theme = useVenireExpressiveTheme();
   const expanded = signal(props.initialExpanded ?? false);
@@ -59,17 +91,29 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
       radius={18}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 12, flexDirection: "column", gap: 8 }}>
+      <View style={{ padding: 12, flexDirection: "column", gap: 8, minWidth: 0 }}>
         <Pressable
+          role="button"
+          accessibilityLabel={`附件列表，已完成 ${doneCount()}/${availableCount}`}
+          accessibilityState={{ expanded: expanded() }}
           onPress={() => expanded.set(!expanded())}
           style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
+            gap: 8,
+            minWidth: 0,
           }}
         >
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-            {`附件 · ${doneCount()}/${availableCount}`}
+          <Text
+            style={() => ({
+              fontSize: 13,
+              fontWeight: "700",
+              color: theme().scheme.onSurface,
+              flexShrink: 1,
+            })}
+          >
+            {availableCount > 0 ? `附件 · ${doneCount()}/${availableCount}` : "附件 · 暂无可下载项"}
           </Text>
           <DetailGlyph
             name={expanded() ? "chevronUp" : "chevronDown"}
@@ -79,89 +123,151 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
         </Pressable>
 
         <Show when={() => expanded()}>
-          <View style={{ flexDirection: "column", gap: 8 }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              <Button
-                variant="tonal"
-                disabled={activeUrl() !== null || doneCount() >= availableCount}
-                onPress={() => triggerDownload(files.filter((f) => isAvailable(f) && !doneUrls()[f.url]))}
-              >
-                下载全部
-              </Button>
-              <Button
-                variant="text"
-                disabled={activeUrl() !== null}
-                onPress={() =>
-                  triggerDownload(
-                    files.filter((f) => isAvailable(f) && !doneUrls()[f.url] && f.kind === "image"),
-                  )
-                }
-              >
-                仅图片
-              </Button>
-            </View>
+          <View style={{ flexDirection: "column", gap: 8, minWidth: 0 }}>
+            <Show
+              when={() => files.length > 0}
+              fallback={
+                <Text
+                  style={() => ({
+                    fontSize: 12,
+                    color: theme().scheme.onSurfaceVariant,
+                    flexShrink: 1,
+                  })}
+                >
+                  暂无附件
+                </Text>
+              }
+            >
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <Button
+                  variant="tonal"
+                  disabled={activeUrl() !== null || doneCount() >= availableCount}
+                  onPress={() => triggerDownload(files.filter((f) => isAvailable(f) && !doneUrls()[f.url]))}
+                >
+                  {activeUrl() !== null ? "下载中…" : "下载全部"}
+                </Button>
+                <Button
+                  variant="text"
+                  disabled={activeUrl() !== null}
+                  onPress={() =>
+                    triggerDownload(
+                      files.filter((f) => isAvailable(f) && !doneUrls()[f.url] && f.kind.toLowerCase() === "image"),
+                    )
+                  }
+                >
+                  仅图片
+                </Button>
+              </View>
 
-            <Each of={files} key={(f, idx) => `${f.url || f.name}_${idx}`}>
-              {(f) => {
-                const avail = isAvailable(f);
-                const subtitle = !avail
-                  ? "仅预览"
-                  : (f.sizeBytes ?? 0) > 0
-                    ? `${f.kind} · ${f.sizeBytes} B`
-                    : f.kind;
-                return (
-                  <View
-                    style={() => ({
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 10,
-                      paddingVertical: 6,
-                      paddingHorizontal: 8,
-                      borderRadius: 12,
-                      backgroundColor: theme().scheme.surfaceContainerHigh,
-                    })}
-                  >
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={() => ({ fontSize: 12, fontWeight: "600", color: theme().scheme.onSurface })}>
-                        {f.name || f.kind}
-                      </Text>
-                      <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-                        {subtitle}
-                      </Text>
-                    </View>
-                    <Show
-                      when={() => Boolean(doneUrls()[f.url])}
-                      fallback={
-                        <Pressable
-                          disabled={activeUrl() !== null || !avail}
-                          onPress={() => triggerDownload([f])}
-                          style={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: 999,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <DetailGlyph
-                            name={failedUrls()[f.url] ? "refresh" : "download"}
-                            size={16}
-                            color={() =>
-                              avail
-                                ? theme().scheme.primary
-                                : theme().scheme.onSurfaceVariant
-                            }
-                          />
-                        </Pressable>
-                      }
+              <Each of={files} key={(f, idx) => `${f.url || f.name}_${idx}`}>
+                {(f) => {
+                  const avail = isAvailable(f);
+                  const kindLabel = formatAttachmentKind(f.kind);
+                  const displayName = f.name || kindLabel;
+                  const isFailed = () => Boolean(failedUrls()[f.url]);
+                  const isBusy = () => activeUrl() === f.url;
+                  const subtitle = () => {
+                    if (isBusy()) return `${kindLabel} · 下载中…`;
+                    if (isFailed()) return `${kindLabel} · 下载失败，点击重试`;
+                    if (!avail) return `${kindLabel} · 仅预览`;
+                    return (f.sizeBytes ?? 0) > 0
+                      ? `${kindLabel} · ${formatAttachmentBytes(f.sizeBytes!)}`
+                      : kindLabel;
+                  };
+                  return (
+                    <View
+                      style={() => ({
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        minWidth: 0,
+                        paddingVertical: 6,
+                        paddingHorizontal: 8,
+                        borderRadius: 12,
+                        backgroundColor: isFailed()
+                          ? theme().scheme.errorContainer
+                          : theme().scheme.surfaceContainerHigh,
+                      })}
                     >
-                      <DetailGlyph name="check" size={16} color={() => theme().scheme.primary} />
-                    </Show>
-                  </View>
-                );
-              }}
-            </Each>
+                      <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 2 }}>
+                        <Text
+                          style={() => ({
+                            fontSize: 12,
+                            fontWeight: "600",
+                            color: isFailed()
+                              ? theme().scheme.onErrorContainer
+                              : theme().scheme.onSurface,
+                            flexShrink: 1,
+                          })}
+                        >
+                          {displayName}
+                        </Text>
+                        <Text
+                          style={() => ({
+                            fontSize: 11,
+                            color: isFailed()
+                              ? theme().scheme.onErrorContainer
+                              : theme().scheme.onSurfaceVariant,
+                            flexShrink: 1,
+                          })}
+                        >
+                          {subtitle()}
+                        </Text>
+                      </View>
+                      <Show
+                        when={() => Boolean(doneUrls()[f.url])}
+                        fallback={
+                          <Pressable
+                            role="button"
+                            disabled={activeUrl() !== null || !avail}
+                            accessibilityLabel={
+                              !avail
+                                ? `${displayName} 仅预览，不可下载`
+                                : isFailed()
+                                  ? `重试下载 ${displayName}`
+                                  : `下载 ${displayName}`
+                            }
+                            accessibilityState={{
+                              disabled: activeUrl() !== null || !avail,
+                              busy: isBusy(),
+                            }}
+                            onPress={() => triggerDownload([f])}
+                            style={() => ({
+                              width: 30,
+                              height: 30,
+                              flexShrink: 0,
+                              borderRadius: 999,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              backgroundColor: isFailed()
+                                ? theme().scheme.errorContainer
+                                : "transparent",
+                            })}
+                          >
+                            <DetailGlyph
+                              name={isFailed() ? "refresh" : "download"}
+                              size={16}
+                              color={() =>
+                                isFailed()
+                                  ? theme().scheme.error
+                                  : avail
+                                    ? theme().scheme.primary
+                                    : theme().scheme.onSurfaceVariant
+                              }
+                            />
+                          </Pressable>
+                        }
+                      >
+                        <View accessibilityLabel={`${displayName} 已下载`} style={{ flexShrink: 0 }}>
+                          <DetailGlyph name="check" size={16} color={() => theme().scheme.primary} />
+                        </View>
+                      </Show>
+                    </View>
+                  );
+                }}
+              </Each>
+            </Show>
           </View>
         </Show>
       </View>

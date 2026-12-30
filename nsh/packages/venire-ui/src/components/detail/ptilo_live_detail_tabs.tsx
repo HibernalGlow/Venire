@@ -30,22 +30,37 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
   return (
     <View
       style={() => ({
-        height: 48,
+        minHeight: 48,
         paddingHorizontal: 8,
+        paddingVertical: 6,
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
         backgroundColor: theme().scheme.surfaceContainerLow,
+        minWidth: 0,
       })}
     >
-      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 6,
+        }}
+      >
         <Each of={tabs} key={(tab, idx) => `${tab.id}_${idx}`}>
           {(tab) => {
             const active = tab.id === props.activeTabId;
             return (
               <Pressable
+                accessibilityLabel={`切换到标签页：${tab.label}`}
+                accessibilityState={{ selected: active }}
                 onPress={() => props.onSelectTab?.(tab.id)}
                 style={() => ({
+                  maxWidth: "100%",
+                  minWidth: 0,
                   paddingHorizontal: 12,
                   paddingVertical: 6,
                   borderRadius: 999,
@@ -60,6 +75,7 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
                 <Text
                   style={() => ({
                     fontSize: 12,
+                    flexShrink: 1,
                     fontWeight: active ? "700" : "500",
                     color: active
                       ? theme().scheme.onPrimaryContainer
@@ -69,7 +85,12 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
                   {tab.label}
                 </Text>
                 <Show when={() => Boolean(props.onCloseTab)}>
-                  <Pressable onPress={() => props.onCloseTab?.(tab.id)}>
+                  <Pressable
+                    accessibilityLabel={`关闭标签页：${tab.label}`}
+                    accessibilityState={{ selected: false }}
+                    onPress={() => props.onCloseTab?.(tab.id)}
+                    style={{ flexShrink: 0, padding: 2 }}
+                  >
                     <DetailGlyph
                       name="close"
                       size={12}
@@ -89,8 +110,11 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
 
       <Show when={() => Boolean(props.onCloseAllTabs)}>
         <Pressable
+          accessibilityLabel={`关闭全部 ${tabs.length} 个标签页`}
+          accessibilityState={{ disabled: tabs.length === 0 }}
           onPress={() => props.onCloseAllTabs?.()}
           style={() => ({
+            flexShrink: 0,
             paddingHorizontal: 8,
             paddingVertical: 6,
             borderRadius: 999,
@@ -101,7 +125,13 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
           })}
         >
           <DetailGlyph name="close" size={14} color={() => theme().scheme.onSurfaceVariant} />
-          <Text style={() => ({ fontSize: 11, fontWeight: "700", color: theme().scheme.onSurfaceVariant })}>
+          <Text
+            style={() => ({
+              fontSize: 11,
+              fontWeight: "700",
+              color: theme().scheme.onSurfaceVariant,
+            })}
+          >
             {String(tabs.length)}
           </Text>
         </Pressable>
@@ -113,11 +143,11 @@ export function LiveDetailTabStrip(props: LiveDetailTabStripProps) {
 export function LiveDetailTabsWrapper(props: LiveDetailTabsWrapProps) {
   const mode = props.mode ?? "inline";
   return (
-    <View style={{ flex: 1, flexDirection: "column" }}>
+    <View style={{ flex: 1, flexDirection: "column", minWidth: 0 }}>
       <Show when={() => mode === "inline" || mode === "hover"}>
         <LiveDetailTabStrip {...props} />
       </Show>
-      <View style={{ flex: 1 }}>{props.children}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>{props.children}</View>
     </View>
   );
 }

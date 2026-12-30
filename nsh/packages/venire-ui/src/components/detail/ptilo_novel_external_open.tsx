@@ -35,14 +35,20 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
   };
 
   return (
-    <View style={{ flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+    <View style={{ flexDirection: "column", gap: 6, alignItems: "flex-end", minWidth: 0 }}>
       <Pressable
+        accessibilityLabel={busy ? "正在打开外部程序" : "用外部程序打开小说"}
+        accessibilityState={{ expanded: menuOpen(), busy, disabled: busy }}
         disabled={busy}
         onPress={() => menuOpen.set(!menuOpen())}
         style={() => ({
           width: 40,
           height: 40,
           borderRadius: 14,
+          borderWidth: 1,
+          borderColor: menuOpen()
+            ? theme().scheme.primary
+            : theme().scheme.outlineVariant,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: theme().scheme.surfaceContainerHigh,
@@ -62,13 +68,30 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
           radius={18}
           containerColor={theme().scheme.surfaceContainerHighest}
         >
-          <View style={{ padding: 6, minWidth: 220, flexDirection: "column", gap: 2 }}>
+          <View
+            style={{
+              padding: 6,
+              minWidth: 200,
+              maxWidth: "100%",
+              flexDirection: "column",
+              gap: 2,
+            }}
+          >
             <Pressable
+              accessibilityLabel="用系统默认程序打开小说"
+              accessibilityState={{ disabled: busy }}
               onPress={() => runAndClose(props.onOpenDefault)}
-              style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12 }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                padding: 10,
+                borderRadius: 12,
+                minWidth: 0,
+              }}
             >
               <DetailGlyph name="openExternal" size={16} color={() => theme().scheme.onSurface} />
-              <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+              <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                 用系统默认程序打开小说
               </Text>
             </Pressable>
@@ -77,11 +100,20 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
               when={() => supportsCustom}
               fallback={
                 <Pressable
+                  accessibilityLabel="选择其他程序打开小说"
+                  accessibilityState={{ disabled: busy }}
                   onPress={() => runAndClose(props.onOpenChooser)}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12 }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: 10,
+                    borderRadius: 12,
+                    minWidth: 0,
+                  }}
                 >
                   <DetailGlyph name="openExternal" size={16} color={() => theme().scheme.onSurface} />
-                  <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+                  <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                     选择其他程序打开小说…
                   </Text>
                 </Pressable>
@@ -89,33 +121,60 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
             >
               <Show when={() => savedName.length > 0}>
                 <Pressable
+                  accessibilityLabel={`用指定程序打开：${savedName}`}
+                  accessibilityState={{ disabled: busy }}
                   onPress={() => runAndClose(props.onOpenSavedProgram)}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12 }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: 10,
+                    borderRadius: 12,
+                    minWidth: 0,
+                  }}
                 >
                   <DetailGlyph name="layers" size={16} color={() => theme().scheme.onSurface} />
-                  <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+                  <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                     {`用指定程序打开 (${savedName})`}
                   </Text>
                 </Pressable>
               </Show>
 
               <Pressable
+                accessibilityLabel={savedName.length > 0 ? "更换指定程序并打开" : "选择指定程序打开"}
+                accessibilityState={{ disabled: busy }}
                 onPress={() => runAndClose(props.onPickProgram)}
-                style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12 }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: 10,
+                  borderRadius: 12,
+                  minWidth: 0,
+                }}
               >
                 <DetailGlyph name="book" size={16} color={() => theme().scheme.onSurface} />
-                <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+                <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                   {savedName.length > 0 ? "更换指定程序并打开…" : "选择指定程序打开…"}
                 </Text>
               </Pressable>
 
               <Show when={() => savedName.length > 0}>
                 <Pressable
+                  accessibilityLabel="清除已记住的指定程序"
+                  accessibilityState={{ disabled: busy }}
                   onPress={() => runAndClose(props.onClearProgram)}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12 }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: 10,
+                    borderRadius: 12,
+                    minWidth: 0,
+                  }}
                 >
                   <DetailGlyph name="close" size={16} color={() => theme().scheme.error} />
-                  <Text style={() => ({ fontSize: 13, color: theme().scheme.error })}>
+                  <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.error })}>
                     清除已记住的指定程序
                   </Text>
                 </Pressable>
@@ -125,22 +184,40 @@ export function PtiloNovelExternalOpenButton(props: PtiloNovelExternalOpenProps)
             <Divider />
 
             <Pressable
+              accessibilityLabel="在系统默认浏览器中打开原网页"
+              accessibilityState={{ disabled: busy }}
               onPress={() => runAndClose(props.onOpenWebDefault)}
-              style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12 }}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                padding: 10,
+                borderRadius: 12,
+                minWidth: 0,
+              }}
             >
               <DetailGlyph name="openExternal" size={16} color={() => theme().scheme.onSurface} />
-              <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+              <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                 在系统默认浏览器中打开原网页
               </Text>
             </Pressable>
 
             <Show when={() => supportsCustom && savedName.length > 0}>
               <Pressable
+                accessibilityLabel={`用指定程序打开原网页：${savedName}`}
+                accessibilityState={{ disabled: busy }}
                 onPress={() => runAndClose(props.onOpenWebSavedProgram)}
-                style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 12 }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: 10,
+                  borderRadius: 12,
+                  minWidth: 0,
+                }}
               >
                 <DetailGlyph name="openExternal" size={16} color={() => theme().scheme.onSurface} />
-                <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+                <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
                   {`用指定程序打开原网页 (${savedName})`}
                 </Text>
               </Pressable>

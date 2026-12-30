@@ -35,17 +35,18 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
       radius={20}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 14, flexDirection: "column", gap: 10 }}>
+      <View style={{ padding: 14, flexDirection: "column", gap: 10, minWidth: 0 }}>
         <Text
           style={() => ({
             fontSize: 13,
             fontWeight: "700",
             color: theme().scheme.onSurface,
+            flexShrink: 1,
           })}
         >
           {props.title ?? "动图进度条位置"}
         </Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, minWidth: 0 }}>
           <Each of={UGOIRA_OVERLAY_OPTIONS} key={(opt) => opt.key}>
             {(opt) => {
               const label = opt.value
@@ -54,12 +55,21 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
               const isSelected = () => selected() === opt.value;
               return (
                 <Pressable
+                  role="button"
+                  accessibilityLabel={`${props.title ?? "动图进度条位置"}：${label}`}
+                  accessibilityState={{ selected: isSelected() }}
                   onPress={() => handleSelect(opt.value)}
                   style={() => ({
                     flex: 1,
+                    flexShrink: 1,
+                    minWidth: 96,
                     paddingVertical: 10,
                     paddingHorizontal: 12,
                     borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: isSelected()
+                      ? theme().scheme.primary
+                      : theme().scheme.outlineVariant,
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
@@ -85,6 +95,7 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
                       color: isSelected()
                         ? theme().scheme.onPrimaryContainer
                         : theme().scheme.onSurfaceVariant,
+                      flexShrink: 1,
                     })}
                   >
                     {label}
