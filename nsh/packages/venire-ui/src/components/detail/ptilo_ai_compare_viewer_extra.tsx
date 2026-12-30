@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_ai_compare_viewer.dart
 // AI 对比查看器的分屏画布与语义徽章子组件（由 ptilo_ai_compare_viewer_parts.tsx 拆分并在原文件完整再导出）。
 
-import { Image, Show, Text, View } from "nsh";
+import { Image, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -90,37 +90,7 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
           backgroundColor: theme().scheme.primaryContainer,
         }}
       >
-        <Show
-          when={props.hasEnhanced}
-          fallback={
-            <View
-              style={{
-                flex: 1,
-                alignItems: "flex-end",
-                justifyContent: "flex-end",
-                gap: 4,
-                padding: 12,
-              }}
-            >
-              <Show when={props.hasOriginal}>
-                <DetailGlyph
-                  name="sparkle"
-                  size={16}
-                  color={() => theme().scheme.onPrimaryContainer}
-                />
-              </Show>
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: "600",
-                  color: theme().scheme.onPrimaryContainer,
-                }}
-              >
-                {props.hasOriginal() ? "AI 增强图待加载…" : "AI 增强画布"}
-              </Text>
-            </View>
-          }
-        >
+        {props.hasEnhanced() ? (
           <Image
             testID="ai_compare_enhanced_image"
             src={props.enhancedSrc()}
@@ -132,7 +102,34 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
               objectFit: "contain",
             }}
           />
-        </Show>
+        ) : (
+          <View
+            style={{
+              flex: 1,
+              alignItems: "flex-end",
+              justifyContent: "flex-end",
+              gap: 4,
+              padding: 12,
+            }}
+          >
+            {props.hasOriginal() ? (
+              <DetailGlyph
+                name="sparkle"
+                size={16}
+                color={() => theme().scheme.onPrimaryContainer}
+              />
+            ) : null}
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: "600",
+                color: theme().scheme.onPrimaryContainer,
+              }}
+            >
+              {props.hasOriginal() ? "AI 增强图待加载…" : "AI 增强画布"}
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* 顶层：原图按分屏比例裁切 */}
@@ -148,37 +145,7 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
           backgroundColor: theme().scheme.surfaceContainerHigh,
         }}
       >
-        <Show
-          when={props.hasOriginal}
-          fallback={
-            <View
-              style={{
-                flex: 1,
-                alignItems: "flex-start",
-                justifyContent: "flex-end",
-                gap: 4,
-                padding: 12,
-              }}
-            >
-              <Show when={props.hasEnhanced}>
-                <DetailGlyph
-                  name="layers"
-                  size={16}
-                  color={() => theme().scheme.onSurfaceVariant}
-                />
-              </Show>
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: "600",
-                  color: theme().scheme.onSurfaceVariant,
-                }}
-              >
-                {props.hasEnhanced() ? "原图待加载…" : "原图画布"}
-              </Text>
-            </View>
-          }
-        >
+        {props.hasOriginal() ? (
           <Image
             testID="ai_compare_original_image"
             src={props.originalSrc()}
@@ -190,11 +157,38 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
               objectFit: "contain",
             }}
           />
-        </Show>
+        ) : (
+          <View
+            style={{
+              flex: 1,
+              alignItems: "flex-start",
+              justifyContent: "flex-end",
+              gap: 4,
+              padding: 12,
+            }}
+          >
+            {props.hasEnhanced() ? (
+              <DetailGlyph
+                name="layers"
+                size={16}
+                color={() => theme().scheme.onSurfaceVariant}
+              />
+            ) : null}
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: "600",
+                color: theme().scheme.onSurfaceVariant,
+              }}
+            >
+              {props.hasEnhanced() ? "原图待加载…" : "原图画布"}
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* 双图均为空时的居中中文空态提示 */}
-      <Show when={() => !props.hasAnyImage()}>
+      {!props.hasAnyImage() ? (
         <View
           testID="ai_compare_empty_state"
           accessible
@@ -246,7 +240,7 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
             </Text>
           </View>
         </View>
-      </Show>
+      ) : null}
 
       {/* 左右角落语义徽章 */}
       <View
