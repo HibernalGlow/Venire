@@ -372,7 +372,8 @@ export interface NovelFloatingScrubberCapsuleProps {
 
 /** 底部 Material 3 Expressive 悬浮进度浮岛（粗轨滑块 + 章节胶囊 + 插图断点预览）。 */
 export function NovelFloatingScrubberCapsule(props: NovelFloatingScrubberCapsuleProps): JSX.Element {
-  const theme = useVenireExpressiveTheme(), colors = theme().colors;
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
   const dragProgress = signal<number | null>(null), pinnedIndex = signal<number | null>(null);
   const effectiveProgress = Math.max(0, Math.min(1, dragProgress() ?? props.progress));
   const pillText = dragProgress() !== null ? `${Math.round(effectiveProgress * 100)}%` : props.progressPillText;
@@ -383,22 +384,22 @@ export function NovelFloatingScrubberCapsule(props: NovelFloatingScrubberCapsule
       {activeMarker ? (
         <View
           testID={`novel_reader_image_preview_${activeMarker.index}`}
-          style={{ width: 186, borderRadius: 22, backgroundColor: colors.surfaceContainerHigh, padding: 8, gap: 6, alignSelf: activeMarker.fraction > 0.65 ? "flex-end" : activeMarker.fraction < 0.35 ? "flex-start" : "center" }}
+          style={{ width: 186, borderRadius: 22, backgroundColor: colors().surfaceContainerHigh, padding: 8, gap: 6, alignSelf: activeMarker.fraction > 0.65 ? "flex-end" : activeMarker.fraction < 0.35 ? "flex-start" : "center" }}
         >
-          <View style={{ width: "100%", height: 132, borderRadius: 12, backgroundColor: colors.surfaceContainer, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          <View style={{ width: "100%", height: 132, borderRadius: 12, backgroundColor: colors().surfaceContainer, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
             {activeMarker.imageUrl ? (
               <Image src={activeMarker.imageUrl} style={{ width: 170, height: 132, objectFit: "cover" }} />
             ) : (
               <View style={{ alignItems: "center", gap: 4 }}>
-                <VenireGlyph name="photos" size={28} color={() => colors.onSurfaceVariant} />
-                <Text style={{ fontSize: 11, color: colors.onSurfaceVariant }}>{`插图 ${activeMarker.index + 1}`}</Text>
+                <VenireGlyph name="photos" size={28} color={() => colors().onSurfaceVariant} />
+                <Text style={{ fontSize: 11, color: colors().onSurfaceVariant }}>{`插图 ${activeMarker.index + 1}`}</Text>
               </View>
             )}
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 2 }}>
-            <Text style={{ fontSize: 11, fontWeight: "600", color: colors.onSurface }}>{`插图 ${activeMarker.index + 1} · ${Math.round(activeMarker.fraction * 100)}%`}</Text>
-            <View testID={`novel_reader_image_jump_${activeMarker.index}`} role="button" accessibilityLabel={`跳转到第 ${activeMarker.index + 1} 张插图`} onPress={() => jumpToMarker(activeMarker)} style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.primaryContainer }}>
-              <Text style={{ fontSize: 11, fontWeight: "700", color: colors.onPrimaryContainer }}>跳转</Text>
+            <Text style={{ fontSize: 11, fontWeight: "600", color: colors().onSurface }}>{`插图 ${activeMarker.index + 1} · ${Math.round(activeMarker.fraction * 100)}%`}</Text>
+            <View testID={`novel_reader_image_jump_${activeMarker.index}`} role="button" accessibilityLabel={`跳转到第 ${activeMarker.index + 1} 张插图`} onPress={() => jumpToMarker(activeMarker)} style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors().primaryContainer }}>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: colors().onPrimaryContainer }}>跳转</Text>
             </View>
           </View>
         </View>
@@ -415,15 +416,15 @@ export function NovelFloatingScrubberCapsule(props: NovelFloatingScrubberCapsule
             {props.imageMarkers.length > 0 ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                 {props.imageMarkers.map((m) => (
-                  <View testID={`novel_reader_image_tick_${m.index}`} role="button" accessibilityLabel={`预览第 ${m.index + 1} 张插图位置`} onPress={() => pinnedIndex.set(pinnedIndex() === m.index ? null : m.index)} onLongPress={() => jumpToMarker(m)} style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: pinnedIndex() === m.index ? colors.primary : colors.surfaceContainerHighest }}>
-                    <Text style={{ fontSize: 10, fontWeight: "600", color: pinnedIndex() === m.index ? colors.onPrimary : colors.onSurfaceVariant }}>{`图${m.index + 1}`}</Text>
+                  <View testID={`novel_reader_image_tick_${m.index}`} role="button" accessibilityLabel={`预览第 ${m.index + 1} 张插图位置`} onPress={() => pinnedIndex.set(pinnedIndex() === m.index ? null : m.index)} onLongPress={() => jumpToMarker(m)} style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: pinnedIndex() === m.index ? colors().primary : colors().surfaceContainerHighest }}>
+                    <Text style={{ fontSize: 10, fontWeight: "600", color: pinnedIndex() === m.index ? colors().onPrimary : colors().onSurfaceVariant }}>{`图${m.index + 1}`}</Text>
                   </View>
                 ))}
               </View>
             ) : null}
           </View>
-          <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.primaryContainer }}>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: colors.onPrimaryContainer }}>{pillText}</Text>
+          <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors().primaryContainer }}>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: colors().onPrimaryContainer }}>{pillText}</Text>
           </View>
           {props.onNextChapter ? <Button variant="tonal" label="下一章" accessibilityLabel="下一章" onPress={props.onNextChapter} /> : null}
         </View>
@@ -441,9 +442,19 @@ export interface NovelReaderViewProps {
   readonly onExit?: () => void; readonly onOpenParagraphTranslate?: (text: string) => void;
 }
 
+function resolveEmbeddedImageUrl(
+  request: OpenNovelRequest | undefined,
+  block: NovelContentBlock,
+): string | undefined {
+  const map = request?.embeddedImageUrls;
+  if (!map) return undefined;
+  return map[`${block.imageKind ?? "uploadedimage"}:${block.imageId ?? ""}`] ?? map[block.imageId ?? ""];
+}
+
 /** Venire 的小说阅读界面：串联块解析、进度桥接、书签/搜索/朗读与沉浸式系统栏。 */
 export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
-  const theme = useVenireExpressiveTheme(), colors = theme().colors;
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
   const contentText = props.contentText ?? props.request?.contentText ?? "";
   const blocks = parseNovelContentBlocks(contentText), totalLen = Math.max(1, contentText.length);
   const pageStarts: number[] = [0], outline: NovelOutlineEntry[] = [], imageMarkers: NovelImageMarker[] = [];
@@ -451,8 +462,7 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
     if (b.kind === NovelBlockKind.pageBreak) pageStarts.push(b.endOffset);
     else if (b.kind === NovelBlockKind.chapter) outline.push({ title: b.text, offset: b.startOffset });
     else if (b.kind === NovelBlockKind.image) {
-      const map = props.request?.embeddedImageUrls;
-      const url = map ? map[`${b.imageKind ?? "uploadedimage"}:${b.imageId ?? ""}`] ?? map[b.imageId ?? ""] : undefined;
+      const url = resolveEmbeddedImageUrl(props.request, b);
       imageMarkers.push(new NovelImageMarker({ index: imageMarkers.length, offset: b.startOffset, fraction: Math.max(0, Math.min(1, b.startOffset / totalLen)), imageKey: b.imageId ?? b.text, imageUrl: url }));
     }
   }
@@ -465,16 +475,16 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
   const controlsVisible = signal<boolean>(true), activePanel = signal<ReaderPanel | null>(null);
   const marks = signal<NovelMarkItem[]>([]), ttsActive = signal<boolean>(false);
   const darkPaperOverride = signal<boolean | null>(null);
-  const defaultDarkPaper = computeHexLuminance(props.preferences.paper ?? colors.surface) < 0.179;
-  const isDarkPaper = () => darkPaperOverride() ?? defaultDarkPaper;
+  const defaultDarkPaper = () => computeHexLuminance(props.preferences.paper ?? colors().surface) < 0.179;
+  const isDarkPaper = () => darkPaperOverride() ?? defaultDarkPaper();
   const paper = () =>
     darkPaperOverride() === null
-      ? props.preferences.paper ?? colors.surface
+      ? props.preferences.paper ?? colors().surface
       : darkPaperOverride()
-        ? colors.surfaceContainerLowest
-        : colors.surface;
+        ? colors().surfaceContainerLowest
+        : colors().surface;
   const ink = () =>
-    darkPaperOverride() === null ? props.preferences.ink ?? colors.onSurface : colors.onSurface;
+    darkPaperOverride() === null ? props.preferences.ink ?? colors().onSurface : colors().onSurface;
   void parsePageTurnDurationMs(props.preferences.pageTurnSpeed);
   void formatNovelExportText(props.request, contentText, blocks, false);
 
@@ -516,14 +526,63 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
             onOpenSeriesToc={() => activePanel.set(activePanel() === "outline" ? null : "outline")}
           />
         ) : null}
-        <View role="button" accessibilityLabel={controlsVisible() ? "隐藏阅读控制栏" : "显示阅读控制栏"} onPress={() => controlsVisible.set(!controlsVisible())} style={{ flex: 1 }}>
+        <View
+          role="button"
+          accessibilityLabel={controlsVisible() ? "隐藏阅读控制栏" : "显示阅读控制栏"}
+          onPress={() => controlsVisible.set(!controlsVisible())}
+          style={{
+            flex: 1,
+            paddingRight:
+              activePanel() === "search"
+                ? 334
+                : activePanel() === "outline" || activePanel() === "marks"
+                  ? 320
+                  : 0,
+          }}
+        >
           <Scroll style={{ flex: 1 }} contentClass="px-5 py-4 gap-3">
             {blocks.map((b) => (
               <View>
                 {b.kind === NovelBlockKind.chapter ? (
                   <Text style={{ fontSize: 20, fontWeight: "700", color: ink(), paddingVertical: 6 }}>{b.text}</Text>
                 ) : b.kind === NovelBlockKind.pageBreak ? (
-                  <Text style={{ fontSize: 11, color: colors.onSurfaceVariant, textAlign: "center" }}>分页符</Text>
+                  <Text style={{ fontSize: 11, color: colors().onSurfaceVariant, textAlign: "center" }}>分页符</Text>
+                ) : b.kind === NovelBlockKind.image ? (
+                  <View
+                    testID={`novel_reader_image_block_${b.index}`}
+                    style={{
+                      borderRadius: 16,
+                      backgroundColor: colors().surfaceContainerHigh,
+                      borderWidth: 1,
+                      borderColor: colors().outlineVariant,
+                      padding: 16,
+                      gap: 8,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {resolveEmbeddedImageUrl(props.request, b) ? (
+                      <Image
+                        src={resolveEmbeddedImageUrl(props.request, b) as string}
+                        style={{ width: "100%", height: 220, borderRadius: 12, objectFit: "cover" }}
+                      />
+                    ) : (
+                      <View style={{ paddingVertical: 14, alignItems: "center", justifyContent: "center", gap: 6 }}>
+                        <VenireGlyph name="photos" size={30} color={() => colors().onSurfaceVariant} />
+                        <Text style={{ fontSize: 13, fontWeight: "600", color: colors().onSurface }}>
+                          {b.imageId ? `插图 · ${b.imageId}` : "插图"}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors().onSurfaceVariant }}>
+                          插画资源待加载
+                        </Text>
+                      </View>
+                    )}
+                    {resolveEmbeddedImageUrl(props.request, b) ? (
+                      <Text style={{ fontSize: 12, color: colors().onSurfaceVariant }}>
+                        {b.imageId ? `插图 · ${b.imageId}` : "插图"}
+                      </Text>
+                    ) : null}
+                  </View>
                 ) : (
                   <Text style={{ fontSize: 17, lineHeight: 28, color: ink() }}>{stripPixivInlineMarkup(b.text)}</Text>
                 )}
@@ -532,9 +591,9 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
           </Scroll>
         </View>
         {activePanel() === "outline" || activePanel() === "marks" ? (
-          <View style={{ position: "absolute", right: 12, top: 64, width: 296, maxHeight: 400, borderRadius: 16, backgroundColor: colors.surfaceContainerHigh, padding: 12, gap: 8 }}>
+          <View style={{ position: "absolute", right: 12, top: 72, width: 296, maxHeight: 400, borderRadius: 16, backgroundColor: colors().surfaceContainerHigh, borderWidth: 1, borderColor: colors().outlineVariant, padding: 12, gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 14, fontWeight: "700", color: colors.onSurface }}>{`目录（${outline.length}）· 书签（${marks().length}）`}</Text>
+              <Text style={{ fontSize: 14, fontWeight: "700", color: colors().onSurface }}>{`目录（${outline.length}）· 书签（${marks().length}）`}</Text>
               <Button variant="text" label="关闭" accessibilityLabel="关闭目录面板" onPress={() => activePanel.set(null)} />
             </View>
             <NovelTocMarksSheet
@@ -551,9 +610,9 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
             />
           </View>
         ) : activePanel() === "search" ? (
-          <View style={{ position: "absolute", right: 12, top: 64, width: 310, maxHeight: 400, borderRadius: 16, backgroundColor: colors.surfaceContainerHigh, padding: 12, gap: 8 }}>
+          <View style={{ position: "absolute", right: 12, top: 72, width: 310, maxHeight: 400, borderRadius: 16, backgroundColor: colors().surfaceContainerHigh, borderWidth: 1, borderColor: colors().outlineVariant, padding: 12, gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 14, fontWeight: "700", color: colors.onSurface }}>搜索正文</Text>
+              <Text style={{ fontSize: 14, fontWeight: "700", color: colors().onSurface }}>搜索正文</Text>
               <Button variant="text" label="关闭" accessibilityLabel="关闭搜索面板" onPress={() => activePanel.set(null)} />
             </View>
             <NovelSearchSheet

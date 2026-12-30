@@ -55,38 +55,43 @@ export interface NovelFloatingHeaderPillProps {
 /** 1:1 对齐 Flutter `NovelFloatingHeaderPill`。 */
 export function NovelFloatingHeaderPill(props: NovelFloatingHeaderPillProps) {
   const theme = useVenireExpressiveTheme();
-  const colors = theme().colors;
+  const colors = () => theme().colors;
   const subtitle = joinSubtitle(props.authorName, props.seriesTitle);
   const endInset = props.reserveTopTrailingSpace ? 156 : 16;
   const headerTap = props.onOpenSeriesToc ?? props.onOpenAuthor;
   const titleText = props.title.length > 0 ? props.title : "小说阅读";
-  const rootStyle: ViewStyle = {
-    opacity: props.visible ? 1 : 0, paddingLeft: 16, paddingRight: endInset, paddingTop: 12,
-    pointerEvents: props.visible ? "auto" : "none",
-  };
-  const pillStyle: ViewStyle = {
-    backgroundColor: colors.surfaceContainerHigh, borderRadius: 999, maxWidth: 360,
-    paddingLeft: 10, paddingRight: 16, paddingTop: 6, paddingBottom: 6,
-    flexDirection: "row", alignItems: "center", gap: 10,
-  };
-  const badgeStyle: ViewStyle = {
-    width: 34, height: 34, borderRadius: 12, backgroundColor: colors.secondaryContainer,
-    alignItems: "center", justifyContent: "center",
-  };
   const pillBody = (
     <>
-      <View style={badgeStyle}>
+      <View
+        style={{
+          width: 34,
+          height: 34,
+          borderRadius: 12,
+          backgroundColor: colors().secondaryContainer,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <VenireGlyph name="openBook" fill={1} size={16} color={() => theme().colors.onSecondaryContainer} />
       </View>
       <View class="flex-col flex-1 min-w-0">
-        <Text class="text-sm font-bold" style={{ color: colors.onSurface }}>{titleText}</Text>
-        {subtitle.length > 0 ? <Text class="text-xs" style={{ color: colors.onSurfaceVariant }}>{subtitle}</Text> : null}
+        <Text class="text-sm font-bold" style={{ color: colors().onSurface }}>{titleText}</Text>
+        {subtitle.length > 0 ? <Text class="text-xs" style={{ color: colors().onSurfaceVariant }}>{subtitle}</Text> : null}
       </View>
     </>
   );
 
   return (
-    <View testID="novel_floating_header_pill" style={rootStyle}>
+    <View
+      testID="novel_floating_header_pill"
+      style={{
+        opacity: props.visible ? 1 : 0,
+        paddingLeft: 16,
+        paddingRight: endInset,
+        paddingTop: 12,
+        pointerEvents: props.visible ? "auto" : "none",
+      }}
+    >
       <View class="flex-row items-center gap-2">
         {!props.reserveTopTrailingSpace && props.canPop ? (
           <Tooltip text="返回" placement="bottom">
@@ -96,11 +101,42 @@ export function NovelFloatingHeaderPill(props: NovelFloatingHeaderPillProps) {
           </Tooltip>
         ) : null}
         {headerTap ? (
-          <View role="button" accessibilityLabel={subtitle.length > 0 ? `${titleText}，${subtitle}` : titleText} onPress={headerTap} style={pillStyle}>
+          <View
+            role="button"
+            accessibilityLabel={subtitle.length > 0 ? `${titleText}，${subtitle}` : titleText}
+            onPress={headerTap}
+            style={{
+              backgroundColor: colors().surfaceContainerHigh,
+              borderRadius: 999,
+              maxWidth: 360,
+              paddingLeft: 10,
+              paddingRight: 16,
+              paddingTop: 6,
+              paddingBottom: 6,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
             {pillBody}
           </View>
         ) : (
-          <View style={pillStyle}>{pillBody}</View>
+          <View
+            style={{
+              backgroundColor: colors().surfaceContainerHigh,
+              borderRadius: 999,
+              maxWidth: 360,
+              paddingLeft: 10,
+              paddingRight: 16,
+              paddingTop: 6,
+              paddingBottom: 6,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            {pillBody}
+          </View>
         )}
         {props.onOpenInBubble ? (
           <Tooltip text="收起到气泡栏" placement="bottom">
@@ -230,13 +266,18 @@ export interface NovelCompactFloatingToolbarProps {
 /** 1:1 对齐 Flutter `NovelCompactFloatingToolbar`。 */
 export function NovelCompactFloatingToolbar(props: NovelCompactFloatingToolbarProps) {
   const theme = useVenireExpressiveTheme();
-  const barStyle: ViewStyle = {
-    backgroundColor: theme().colors.surfaceContainerHigh, borderRadius: 999, padding: 6,
-    flexDirection: "row", alignItems: "center", gap: 3,
-  };
   return (
     <View testID="novel_compact_floating_toolbar" class="flex-row items-center gap-2.5 px-3.5 py-1">
-      <View style={barStyle}>
+      <View
+        style={{
+          backgroundColor: theme().colors.surfaceContainerHigh,
+          borderRadius: 999,
+          padding: 6,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 3,
+        }}
+      >
         <IconButton testID="novel_reader_toc_btn" accessibilityLabel="目录" variant="tonal" size={40} onPress={props.onOpenToc}>
           <VenireGlyph name="layoutList" size={18} color={() => theme().colors.onSecondaryContainer} />
         </IconButton>
@@ -304,7 +345,7 @@ export interface NovelTocMarksSheetProps {
 /** 1:1 对齐 Flutter `NovelTocMarksSheet`。 */
 export function NovelTocMarksSheet(props: NovelTocMarksSheetProps) {
   const theme = useVenireExpressiveTheme();
-  const colors = theme().colors;
+  const colors = () => theme().colors;
   const tab = signal<number>(clampTab(props.initialTab ?? 0));
   const bookmarks = computed(() => props.marks.filter((m) => !m.isHighlight));
   const highlights = computed(() => props.marks.filter((m) => Boolean(m.isHighlight)));
@@ -314,14 +355,14 @@ export function NovelTocMarksSheet(props: NovelTocMarksSheetProps) {
     <View class="flex-1 gap-2.5">
       <Button variant="filled" label={actionLabel} accessibilityLabel={actionLabel} onPress={onAction} />
       {items.length === 0 ? (
-        <View class="flex-1 items-center justify-center py-6"><Text class="text-sm" style={{ color: colors.onSurfaceVariant }}>{emptyText}</Text></View>
+        <View class="flex-1 items-center justify-center py-6"><Text class="text-sm" style={{ color: colors().onSurfaceVariant }}>{emptyText}</Text></View>
       ) : (
         <Scroll class="flex-1" contentClass="gap-2 pb-2">
           {items.map((m) => {
             const label = (m.note ?? "").length > 0 ? (m.note as string) : m.quote.length > 0 ? m.quote : `位置 ${m.offset}`;
             return (
-              <View style={{ backgroundColor: colors.surfaceContainer, borderRadius: 16, padding: 12, gap: 8 }}>
-                <Text class="text-sm" style={{ color: colors.onSurface }}>{label}</Text>
+              <View style={{ backgroundColor: colors().surfaceContainer, borderRadius: 16, padding: 12, gap: 8 }}>
+                <Text class="text-sm" style={{ color: colors().onSurface }}>{label}</Text>
                 <View class="flex-row items-center gap-2">
                   <Button variant="tonal" label="跳转" accessibilityLabel="跳转到该位置" onPress={() => { props.onClose(); props.onJumpOffset(m.offset); }} />
                   <Button variant="text" label="删除" accessibilityLabel="删除该记录" onPress={() => props.onDeleteMark(m.id)} />
@@ -337,10 +378,10 @@ export function NovelTocMarksSheet(props: NovelTocMarksSheetProps) {
   return (
     <View testID="novel_toc_marks_sheet" class="flex-1 gap-2.5">
       {props.onOpenSeriesToc ? (
-        <View role="button" accessibilityLabel={seriesLabel} onPress={() => { props.onClose(); props.onOpenSeriesToc?.(); }} style={{ backgroundColor: colors.secondaryContainer, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <VenireGlyph name="book" fill={1} size={18} color={() => theme().colors.onSecondaryContainer} />
-          <Text class="flex-1 text-sm font-medium" style={{ color: colors.onSecondaryContainer }}>{seriesLabel}</Text>
-          <VenireGlyph name="chevronForward" size={18} color={() => theme().colors.onSecondaryContainer} />
+        <View role="button" accessibilityLabel={seriesLabel} onPress={() => { props.onClose(); props.onOpenSeriesToc?.(); }} style={{ backgroundColor: colors().secondaryContainer, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <VenireGlyph name="book" fill={1} size={18} color={() => theme().colors().onSecondaryContainer} />
+          <Text class="flex-1 text-sm font-medium" style={{ color: colors().onSecondaryContainer }}>{seriesLabel}</Text>
+          <VenireGlyph name="chevronForward" size={18} color={() => theme().colors().onSecondaryContainer} />
         </View>
       ) : null}
       <View class="flex-row flex-wrap gap-2">
@@ -350,18 +391,18 @@ export function NovelTocMarksSheet(props: NovelTocMarksSheetProps) {
       </View>
       {tab() === 0 ? (
         props.outline.length === 0 ? (
-          <View class="flex-1 items-center justify-center py-6"><Text class="text-sm" style={{ color: colors.onSurfaceVariant }}>本文无分节目录</Text></View>
+          <View class="flex-1 items-center justify-center py-6"><Text class="text-sm" style={{ color: colors().onSurfaceVariant }}>本文无分节目录</Text></View>
         ) : (
           <Scroll class="flex-1" contentClass="gap-1.5 pb-2">
             {props.outline.map((entry, i) => {
               const nextOffset = i + 1 < props.outline.length ? props.outline[i + 1].offset : Number.MAX_SAFE_INTEGER;
               const active = props.currentOffset >= entry.offset && props.currentOffset < nextOffset;
               return (
-                <View role="button" accessibilityLabel={`章节 ${i + 1}：${entry.title}`} onPress={() => { props.onClose(); props.onJumpOffset(entry.offset); }} style={{ backgroundColor: active ? colors.primaryContainer : colors.surfaceContainer, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors.primary : colors.surfaceContainerHighest }}>
-                    <Text class="text-xs font-bold" style={{ color: active ? colors.onPrimary : colors.onSurfaceVariant }}>{String(i + 1)}</Text>
+                <View role="button" accessibilityLabel={`章节 ${i + 1}：${entry.title}`} onPress={() => { props.onClose(); props.onJumpOffset(entry.offset); }} style={{ backgroundColor: active ? colors().primaryContainer : colors().surfaceContainer, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors().primary : colors().surfaceContainerHighest }}>
+                    <Text class="text-xs font-bold" style={{ color: active ? colors().onPrimary : colors().onSurfaceVariant }}>{String(i + 1)}</Text>
                   </View>
-                  <Text class={active ? "flex-1 text-sm font-bold" : "flex-1 text-sm"} style={{ color: active ? colors.onPrimaryContainer : colors.onSurface }}>{entry.title}</Text>
+                  <Text class={active ? "flex-1 text-sm font-bold" : "flex-1 text-sm"} style={{ color: active ? colors().onPrimaryContainer : colors().onSurface }}>{entry.title}</Text>
                 </View>
               );
             })}
@@ -385,7 +426,7 @@ export interface NovelSearchSheetProps {
 /** 1:1 对齐 Flutter `NovelSearchSheet`。 */
 export function NovelSearchSheet(props: NovelSearchSheetProps) {
   const theme = useVenireExpressiveTheme();
-  const colors = theme().colors;
+  const colors = () => theme().colors;
   const query = signal<string>("");
   const regex = signal<boolean>(false);
   const caseSensitive = signal<boolean>(false);
@@ -407,7 +448,7 @@ export function NovelSearchSheet(props: NovelSearchSheetProps) {
           <TextField testID="novel_reader_search" variant="filled" shape="large" value={query()} placeholder="搜索正文关键词" onChange={(e) => query.set(e.value)} />
         </View>
         <IconButton accessibilityLabel="执行搜索" variant="tonal" size={40} onPress={() => { void runSearch(); }}>
-          <VenireGlyph name="arrowForward" size={18} color={() => theme().colors.onSecondaryContainer} />
+          <VenireGlyph name="arrowForward" size={18} color={() => theme().colors().onSecondaryContainer} />
         </IconButton>
       </View>
       <View class="flex-row items-center gap-2">
@@ -415,18 +456,18 @@ export function NovelSearchSheet(props: NovelSearchSheetProps) {
         <Chip variant="filter" label="区分大小写" selected={caseSensitive()} onPress={() => { caseSensitive.set(!caseSensitive()); void runSearch(); }} />
         <View class="flex-1" />
         {searching() ? <LoadingIndicator size={20} /> : hits().length > 0 ? (
-          <View style={{ backgroundColor: colors.secondaryContainer, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text class="text-xs font-bold" style={{ color: colors.onSecondaryContainer }}>{`${hits().length} 处命中`}</Text>
+          <View style={{ backgroundColor: colors().secondaryContainer, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <Text class="text-xs font-bold" style={{ color: colors().onSecondaryContainer }}>{`${hits().length} 处命中`}</Text>
           </View>
         ) : null}
       </View>
       {hits().length === 0 ? (
-        <View class="flex-1 items-center justify-center py-6"><Text class="text-sm" style={{ color: colors.onSurfaceVariant }}>输入关键词搜索正文</Text></View>
+        <View class="flex-1 items-center justify-center py-6"><Text class="text-sm" style={{ color: colors().onSurfaceVariant }}>输入关键词搜索正文</Text></View>
       ) : (
         <Scroll class="flex-1" contentClass="gap-1.5 pb-2">
           {hits().map((hit, i) => (
-            <View role="button" accessibilityLabel={`跳转到搜索结果 ${i + 1}`} onPress={() => { props.onClose(); props.onJumpOffset(hit.start); }} style={{ backgroundColor: colors.surfaceContainer, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
-              <Text class="text-sm" style={{ color: colors.onSurface }}>{hit.snippet}</Text>
+            <View role="button" accessibilityLabel={`跳转到搜索结果 ${i + 1}`} onPress={() => { props.onClose(); props.onJumpOffset(hit.start); }} style={{ backgroundColor: colors().surfaceContainer, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
+              <Text class="text-sm" style={{ color: colors().onSurface }}>{hit.snippet}</Text>
             </View>
           ))}
         </Scroll>
