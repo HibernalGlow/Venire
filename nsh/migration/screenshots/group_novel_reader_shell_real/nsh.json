@@ -1,0 +1,15 @@
+{
+  "name": "VenireNovelReaderShellParity",
+  "id": "io.github.hibernalglow.venire.novelreadershell",
+  "version": "1.0.0",
+  "build": 1,
+  "resolve": {
+    "alias": {
+      "venire-ptilo-native": "./venire-ptilo-native.mock.ts",
+      "venire-state-nshm": "./venire-state-nshm.mock.ts",
+      "venire-reader": "./venire-reader.mock.tsx",
+      "nsh-m3": "./nsh-m3.shim.tsx",
+      "nsh-m3/icons/rounded": "./nsh-m3-icons.shim.ts"
+    }
+  }
+}
