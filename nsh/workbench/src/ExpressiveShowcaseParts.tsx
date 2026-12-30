@@ -30,6 +30,17 @@ import {
   type VenireDockLabelMode,
 } from "../../packages/venire-ui/src/components/expressive";
 
+const SHOWCASE_DEMO_COLORS = {
+  hotSeed: "#FF4FA3",
+  darkGuardSample: "#FF9ED2",
+  heroSeed: "#4A7CFF",
+  heroCoverBg: "#2C4C9B",
+  subSeed: "#E86A33",
+  subCoverBg: "#B34B1E",
+  feedCoverBg: "#9E2A64",
+  coverOverlayInk: "#FFFFFF",
+} as const;
+
 const DOCK_DESTINATIONS: readonly VenireDockDestination[] = [
   { id: "recommend", label: "推荐", iconSource: HOME },
   { id: "discover", label: "发现", iconSource: EXPLORE },
@@ -169,8 +180,8 @@ export function ExpressiveReuseStripSection() {
 export function ExpressiveBentoShowcaseSection() {
   const theme = useVenireExpressiveTheme();
   const c = theme().colors;
-  const hotSeed = "#FF4FA3";
-  const guarded = guardDarkCalmContainer("#FF9ED2", theme().isDark);
+  const hotSeed = SHOWCASE_DEMO_COLORS.hotSeed;
+  const guarded = guardDarkCalmContainer(SHOWCASE_DEMO_COLORS.darkGuardSample, theme().isDark);
   const tinted = deriveCoverTintedSurface({
     baseScheme: c,
     coverSeed: hotSeed,
@@ -232,7 +243,7 @@ export function ExpressiveBentoShowcaseSection() {
         <VenireCoverTintedBentoCard
           testID="bento-rank-hero"
           variant="rankHero"
-          coverSeedColor="#4A7CFF"
+          coverSeedColor={SHOWCASE_DEMO_COLORS.heroSeed}
           rankBadgeText="#1"
           durationBadgeText="12:34"
           title="日榜冠军封面染色英雄卡"
@@ -243,12 +254,12 @@ export function ExpressiveBentoShowcaseSection() {
               style={{
                 width: "100%",
                 height: "100%",
-                backgroundColor: "#2C4C9B",
+                backgroundColor: SHOWCASE_DEMO_COLORS.heroCoverBg,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "700" }}>
+              <Text style={{ color: SHOWCASE_DEMO_COLORS.coverOverlayInk, fontSize: 14, fontWeight: "700" }}>
                 {"HERO COVER"}
               </Text>
             </View>
@@ -274,7 +285,7 @@ export function ExpressiveBentoShowcaseSection() {
             <VenireCoverTintedBentoCard
               testID="bento-rank-sub"
               variant="rankSubCard"
-              coverSeedColor="#E86A33"
+              coverSeedColor={SHOWCASE_DEMO_COLORS.subSeed}
               rankBadgeText="#2"
               title="高饱和暖橙子卡"
               subtitle="暗色冷静护栏 T26"
@@ -283,12 +294,12 @@ export function ExpressiveBentoShowcaseSection() {
                   style={{
                     width: "100%",
                     height: "100%",
-                    backgroundColor: "#B34B1E",
+                    backgroundColor: SHOWCASE_DEMO_COLORS.subCoverBg,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "700" }}>
+                  <Text style={{ color: SHOWCASE_DEMO_COLORS.coverOverlayInk, fontSize: 12, fontWeight: "700" }}>
                     {"SUB #2"}
                   </Text>
                 </View>
@@ -310,12 +321,12 @@ export function ExpressiveBentoShowcaseSection() {
                   style={{
                     width: "100%",
                     height: "100%",
-                    backgroundColor: "#9E2A64",
+                    backgroundColor: SHOWCASE_DEMO_COLORS.feedCoverBg,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "700" }}>
+                  <Text style={{ color: SHOWCASE_DEMO_COLORS.coverOverlayInk, fontSize: 12, fontWeight: "700" }}>
                     {feedSelected() ? "SELECTED" : "FEED COVER"}
                   </Text>
                 </View>

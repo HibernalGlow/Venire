@@ -1,6 +1,17 @@
 import { Text, View } from "nsh";
 import { Button } from "nsh-m3";
-import { detailHexAlpha } from "../../packages/venire-ui/src/components/detail/detail_tokens";
+import {
+  DetailBentoSectionHeader,
+  DetailMiniPill,
+} from "../../packages/venire-ui/src/components/detail/bento_detail_surfaces_parity";
+import {
+  detailHexAlpha,
+  detailSchemeFromExpressiveColors,
+} from "../../packages/venire-ui/src/components/detail/detail_tokens";
+import {
+  VenireSideDetailTabStyle,
+  VenireSideDetailTabStyleScope,
+} from "../../packages/venire-ui/src/components/detail/side_detail_shell_parity";
 import {
   PtiloSidebarModeSwitcher,
   clampSidebarWidth,
@@ -72,6 +83,13 @@ export function resolveDesktopSidebarModeA11yLabel(mode: PtiloDetailSidebarMode)
   if (mode === "dockedLeft") return "桌面详情左侧停靠栏";
   if (mode === "floatingCenter") return "桌面详情居中悬浮窗";
   return "桌面详情自由悬浮窗";
+}
+
+function resolveVenireSideDetailTabStyle(style: PtiloDetailTabStyle): VenireSideDetailTabStyle {
+  if (style === "compact") return VenireSideDetailTabStyle.compact;
+  if (style === "coverOnly") return VenireSideDetailTabStyle.coverOnly;
+  if (style === "labelOnly") return VenireSideDetailTabStyle.labelOnly;
+  return VenireSideDetailTabStyle.standard;
 }
 
 export interface DesktopDetailDockedHeaderProps {
@@ -186,16 +204,18 @@ export function DesktopDetailTabStripSection(props: DesktopDetailTabStripSection
         borderBottomColor: detailHexAlpha(c().outlineVariant, props.dark ? 0.34 : 0.26),
       }}
     >
-      <PtiloDetailSidebarTabStrip
-        tabs={props.tabs}
-        activeTabId={props.activeTabId}
-        tabStyle={props.tabStyle}
-        showNewButton={false}
-        showCloseAll={props.tabs.length > 1}
-        onSelectTab={props.onSelectTab}
-        onCloseTab={props.onCloseTab}
-        onCloseAllTabs={props.onCloseAllTabs}
-      />
+      <VenireSideDetailTabStyleScope style={resolveVenireSideDetailTabStyle(props.tabStyle)}>
+        <PtiloDetailSidebarTabStrip
+          tabs={props.tabs}
+          activeTabId={props.activeTabId}
+          tabStyle={props.tabStyle}
+          showNewButton={false}
+          showCloseAll={props.tabs.length > 1}
+          onSelectTab={props.onSelectTab}
+          onCloseTab={props.onCloseTab}
+          onCloseAllTabs={props.onCloseAllTabs}
+        />
+      </VenireSideDetailTabStyleScope>
     </View>
   );
 }
@@ -210,6 +230,7 @@ export interface DesktopDetailResponsiveBadgeRowProps {
 export function DesktopDetailResponsiveBadgeRow(props: DesktopDetailResponsiveBadgeRowProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const scheme = () => detailSchemeFromExpressiveColors(c(), props.dark, theme().amoledBlack);
 
   return (
     <View
@@ -234,23 +255,15 @@ export function DesktopDetailResponsiveBadgeRow(props: DesktopDetailResponsiveBa
       >
         {describeResponsiveMediaLayout(props.layoutInfo)}
       </Text>
-      <View
-        role="button"
-        testID="desktop_detail_tab_style_cycle"
-        accessibilityLabel={`切换标签栏显示样式，当前为 ${props.tabStyle}`}
-        accessibilityState={{ selected: props.tabStyle !== "standard" }}
-        onPress={props.onCycleTabStyle}
-        class="px-[6px] py-[2px] rounded-full"
-        style={{
-          flexShrink: 0,
-          backgroundColor: c().surfaceContainerHigh,
-          borderWidth: 1,
-          borderColor: detailHexAlpha(c().outlineVariant, props.dark ? 0.42 : 0.3),
-        }}
-      >
-        <Text style={{ fontSize: 10, fontWeight: "600", color: c().onSurface }}>
-          {`标签:${props.tabStyle}`}
-        </Text>
+      <View style={{ flexShrink: 0 }}>
+        <DetailMiniPill
+          testID="desktop_detail_tab_style_cycle"
+          label={`标签:${props.tabStyle}`}
+          highlighted={props.tabStyle !== "standard"}
+          accessibilityLabel={`切换标签栏显示样式，当前为 ${props.tabStyle}`}
+          onTap={props.onCycleTabStyle}
+          scheme={scheme()}
+        />
       </View>
     </View>
   );
@@ -266,6 +279,7 @@ export interface DesktopDetailModuleOrderSectionProps {
 export function DesktopDetailModuleOrderSection(props: DesktopDetailModuleOrderSectionProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const scheme = () => detailSchemeFromExpressiveColors(c(), props.dark, theme().amoledBlack);
 
   return (
     <View
@@ -276,6 +290,16 @@ export function DesktopDetailModuleOrderSection(props: DesktopDetailModuleOrderS
         borderBottomColor: detailHexAlpha(c().outlineVariant, props.dark ? 0.34 : 0.24),
       }}
     >
+      <View style={{ marginBottom: 8 }}>
+        <DetailBentoSectionHeader
+          testID="desktop_detail_module_order_header"
+          title="模块排序"
+          countText={`${props.modules.length}`}
+          leadingShape="rounded"
+          leadingIconGlyph="↕"
+          scheme={scheme()}
+        />
+      </View>
       <PtiloDetailModuleOrderCustomizer
         modules={props.modules}
         onChange={props.onChange}
