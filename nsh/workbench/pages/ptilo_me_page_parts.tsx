@@ -38,7 +38,6 @@ import type { PtiloMeAccountSummaryLike, PtiloMeArtworkLike } from "./PtiloMePag
 
 export const DISCONNECTED_PROFILE: PtiloMeAccountProfile = {
   displayName: "未登录账号",
-  handle: "未连接账号服务",
   authenticated: false,
   authState: "unauthenticated",
   avatarInitial: "?",
@@ -46,7 +45,6 @@ export const DISCONNECTED_PROFILE: PtiloMeAccountProfile = {
 
 export const EXPIRED_PROFILE: PtiloMeAccountProfile = {
   displayName: "会话已过期",
-  handle: "请重新登录",
   authenticated: false,
   authState: "expired",
   avatarInitial: "!",
@@ -54,7 +52,6 @@ export const EXPIRED_PROFILE: PtiloMeAccountProfile = {
 
 export const BACKEND_UNINITIALIZED_PROFILE: PtiloMeAccountProfile = {
   displayName: "离线模式",
-  handle: "原生后端未就绪",
   authenticated: false,
   authState: "backendUninitialized",
   avatarInitial: "—",
@@ -178,8 +175,18 @@ export function profileFromAccount(
       avatarInitial: Array.from(name.trim())[0]?.toUpperCase() ?? "!",
     };
   }
-  if (!account || options?.authenticated === false) {
+  if (options?.authenticated === false) {
     return DISCONNECTED_PROFILE;
+  }
+  if (!account) {
+    return options?.authenticated === true
+      ? {
+          displayName: "Pixiv 用户",
+          authenticated: true,
+          authState: "authenticated",
+          avatarInitial: "U",
+        }
+      : DISCONNECTED_PROFILE;
   }
   const name = account.userName || account.userAccount || "Pixiv 用户";
   return {
@@ -262,6 +269,11 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
       : props.kind === "settings"
         ? ME_ICON_SVG.settings
         : ME_ICON_SVG.similarity;
+  const actionA11yLabel = () => {
+    if (props.disconnected) return `${props.label}（未连接）`;
+    if (!props.onPress) return `${props.label}（暂不可用）`;
+    return props.label;
+  };
 
   return (
     <VenireSuperellipseSurface
@@ -273,7 +285,7 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
     >
       <View
         testID={props.testID}
-        accessibilityLabel={props.label}
+        accessibilityLabel={actionA11yLabel()}
         role="button"
         onPress={props.onPress}
         class="flex-1 flex-row items-center"
@@ -378,6 +390,11 @@ export function MeDirectEntryTile(props: DirectEntryProps) {
     }
   };
   const size = () => (props.isPhone() ? 22 : 26);
+  const entryA11yLabel = () => {
+    if (props.displayCount === "…") return `${props.label}，正在加载`;
+    if (props.displayCount === "—") return `${props.label}，暂无数据`;
+    return `${props.label}，共 ${props.displayCount} 项`;
+  };
 
   return (
     <VenireSuperellipseSurface
@@ -387,7 +404,7 @@ export function MeDirectEntryTile(props: DirectEntryProps) {
     >
       <View
         testID={props.testID}
-        accessibilityLabel={`${props.label} ${props.displayCount}`}
+        accessibilityLabel={entryA11yLabel()}
         role="button"
         onPress={props.onPress}
         class="flex-1 flex-row items-center"

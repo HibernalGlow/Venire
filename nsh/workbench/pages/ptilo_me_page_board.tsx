@@ -102,9 +102,17 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
     handleDockLabelModeChange, props, navTo,
   } = b;
   return (
-            <View class="flex-row items-start gap-[10px]">
+            <View
+              testID="me_desktop_compact_board"
+              accessibilityLabel={`我的页面桌面小组件看板 ${isDark() ? "深色" : "浅色"}`}
+              class="flex-row items-start gap-[10px]"
+            >
               {/* Left 2-col packed lane: me_library (204dp) + me_downloads (117dp) */}
-              <View class="flex-col gap-[10px]" style={{ flex: 2, minWidth: 0 }}>
+              <View
+                accessibilityLabel="内容库与下载任务"
+                class="flex-col gap-[10px]"
+                style={{ flex: 2, minWidth: 0 }}
+              >
                 <MeLibraryWidget
                   placement={{ ...pLibrary(), customHeightDp: 204 }}
                   isDark={isDark}
@@ -137,7 +145,7 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
 
               {/* Right 2-col packed lane: stats+artists (118dp) + appearance (96dp) + frequent+dock (112dp) = 338dp (matches left 204+10+124) */}
               <View class="flex-col gap-[6px]" style={{ flex: 2, minWidth: 0 }}>
-                <View class="flex-row gap-[10px]">
+                <View accessibilityLabel="统计与关注画师" class="flex-row gap-[10px]">
                   <MeStatisticsWidget
                     placement={{ ...pStats(), customHeightDp: 118 }}
                     isDark={isDark}
@@ -164,7 +172,7 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
                   onChangeThemeMode={handleThemeModeChange}
                   onOpenThemeSettings={openSettings}
                 />
-                <View class="flex-row gap-[10px]">
+                <View accessibilityLabel="常用设置与导航栏" class="flex-row gap-[10px]">
                   <View style={{ flex: 1 }}>
                     <MeFrequentSettingsWidget
                       placement={{ ...pFrequent(), customHeightDp: 112 }}
@@ -202,7 +210,11 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
   } = b;
   return (
             /* Expanded settings/control panel exposing all 9 workbench widgets + Batch 2 featured Bento card */
-            <View class="flex-col gap-[10px]">
+            <View
+              testID="me_expanded_widgets_board"
+              accessibilityLabel={`我的页面展开小组件看板 ${isDark() ? "深色" : "浅色"}`}
+              class="flex-col gap-[10px]"
+            >
               {featuredBookmark() ? (
                 <VenireCoverTintedBentoCard
                   testID="me_featured_bookmark_bento"
@@ -215,12 +227,16 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                   rankBadgeText="1"
                   cover={
                     <View
+                      accessibilityLabel={`最近收藏封面：${featuredBookmark()!.title}`}
                       class="w-full h-full items-center justify-center"
-                      style={{ backgroundColor: s().surfaceContainerHighest }}
+                      style={{
+                        backgroundColor: s().surfaceContainerHighest,
+                        paddingHorizontal: 8,
+                      }}
                     >
                       <Text
                         class="text-[11px] font-semibold truncate"
-                        style={{ color: s().onSurfaceVariant, maxWidth: "100%" }}
+                        style={{ color: s().onSurface, maxWidth: "100%" }}
                       >
                         {featuredBookmark()!.title}
                       </Text>
@@ -239,8 +255,34 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                       : undefined
                   }
                 />
-              ) : null}
-              <View class="flex-row items-stretch gap-[10px]">
+              ) : (
+                <VenireSuperellipseSurface
+                  testID="me_featured_bookmark_empty"
+                  radius={14}
+                  fillColor={isDark() ? s().surfaceContainer : s().surfaceContainerLow}
+                  borderColor={isDark() ? s().outline : s().outlineVariant}
+                  borderWidth={1}
+                >
+                  <View
+                    accessibilityLabel="最近收藏为空，暂无可预览作品"
+                    class="flex-col gap-[2px] px-[12px] py-[10px]"
+                  >
+                    <Text
+                      class="text-[12px] font-semibold"
+                      style={{ color: s().onSurface }}
+                    >
+                      暂无最近收藏可预览
+                    </Text>
+                    <Text
+                      class="text-[11px]"
+                      style={{ color: s().onSurfaceVariant }}
+                    >
+                      添加收藏后将在此展示封面预览卡片
+                    </Text>
+                  </View>
+                </VenireSuperellipseSurface>
+              )}
+              <View accessibilityLabel="卡片样式、网络与快速筛选" class="flex-row items-stretch gap-[10px]">
                 <View style={{ flex: 2 }}>
                   <MeCardStyleWidget
                     placement={{ ...pCardStyle(), customHeightDp: 100 }}
@@ -277,7 +319,7 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                   />
                 </View>
               </View>
-              <View class="flex-row items-stretch gap-[10px]">
+              <View accessibilityLabel="下载队列、常用设置与导航栏" class="flex-row items-stretch gap-[10px]">
                 <View style={{ flex: 2 }}>
                   <MeDownloadsWidget
                     placement={{ ...pDownloads(), customHeightDp: 117 }}
@@ -345,56 +387,71 @@ export function MeControlGroupStrip(c: MeControlGroupStripProps) {
               borderColor={s().outlineVariant}
               borderWidth={1}
             >
-              <View class="flex-row items-center justify-between gap-[10px] px-[10px] py-[8px]">
-                <View class="flex-row items-center gap-[8px]">
-                  <Chip
-                    testID="me_quick_locale_btn"
-                    variant="assist"
-                    disabled={!props.store}
-                    label={`语言 · ${languageLabel()}`}
-                    leadingIcon={
-                      <Icon
-                        source={ME_ICON_SVG.language}
-                        size={14}
-                        color="primary"
-                      />
-                    }
-                    onPress={handleCycleLanguage}
-                  />
-                  <Switch
-                    testID="me_quick_network_btn"
-                    checked={directConnect()}
-                    disabled={!props.store}
-                    icons
-                    label="网络直连"
-                    onChange={() => handleToggleDirectConnect()}
-                  />
+              <View
+                accessibilityLabel="我的页面快捷控制条"
+                class="flex-col gap-[6px] px-[10px] py-[8px]"
+              >
+                <View class="flex-row items-center justify-between gap-[10px]">
+                  <View accessibilityLabel="语言与网络快捷切换" class="flex-row items-center gap-[8px]">
+                    <Chip
+                      testID="me_quick_locale_btn"
+                      variant="assist"
+                      disabled={!props.store}
+                      label={`语言 · ${languageLabel()}`}
+                      leadingIcon={
+                        <Icon
+                          source={ME_ICON_SVG.language}
+                          size={14}
+                          color="primary"
+                        />
+                      }
+                      onPress={handleCycleLanguage}
+                    />
+                    <Switch
+                      testID="me_quick_network_btn"
+                      checked={directConnect()}
+                      disabled={!props.store}
+                      icons
+                      label="网络直连"
+                      onChange={() => handleToggleDirectConnect()}
+                    />
+                  </View>
+                  <Divider orientation="vertical" inset="middleInset" />
+                  <ButtonGroup
+                    testID="me_quick_theme_btn"
+                    variant="connected"
+                    size="extraSmall"
+                  >
+                    <ButtonGroupItem
+                      label="跟随系统"
+                      selected={themeMode() === "system"}
+                      disabled={!props.store}
+                      onPress={() => handleThemeModeChange("system")}
+                    />
+                    <ButtonGroupItem
+                      label="浅色"
+                      selected={themeMode() === "light"}
+                      disabled={!props.store}
+                      onPress={() => handleThemeModeChange("light")}
+                    />
+                    <ButtonGroupItem
+                      label="深色"
+                      selected={themeMode() === "dark"}
+                      disabled={!props.store}
+                      onPress={() => handleThemeModeChange("dark")}
+                    />
+                  </ButtonGroup>
                 </View>
-                <Divider orientation="vertical" inset="middleInset" />
-                <ButtonGroup
-                  testID="me_quick_theme_btn"
-                  variant="connected"
-                  size="extraSmall"
-                >
-                  <ButtonGroupItem
-                    label="跟随系统"
-                    selected={themeMode() === "system"}
-                    disabled={!props.store}
-                    onPress={() => handleThemeModeChange("system")}
-                  />
-                  <ButtonGroupItem
-                    label="浅色"
-                    selected={themeMode() === "light"}
-                    disabled={!props.store}
-                    onPress={() => handleThemeModeChange("light")}
-                  />
-                  <ButtonGroupItem
-                    label="深色"
-                    selected={themeMode() === "dark"}
-                    disabled={!props.store}
-                    onPress={() => handleThemeModeChange("dark")}
-                  />
-                </ButtonGroup>
+                {!props.store ? (
+                  <Text
+                    testID="me_control_group_unbound_hint"
+                    accessibilityLabel="未绑定本地配置，快捷切换已暂停"
+                    class="text-[11px]"
+                    style={{ color: s().onSurfaceVariant }}
+                  >
+                    未绑定本地配置，快捷切换已暂停
+                  </Text>
+                ) : null}
               </View>
             </VenireSuperellipseSurface>
   );
@@ -410,7 +467,11 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
     handleDockLabelModeChange, props, navTo,
   } = b;
   return (
-            <View class="flex-col gap-[8px]">
+            <View
+              testID="me_phone_board"
+              accessibilityLabel={`我的页面移动小组件看板 ${isDark() ? "深色" : "浅色"}`}
+              class="flex-col gap-[8px]"
+            >
               <MeLibraryWidget
                 placement={{ ...pLibrary(), customHeightDp: 196 }}
                 isDark={isDark}
@@ -426,7 +487,7 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
                 onOpenLibrarySection={props.onOpenLibrarySection}
                 onOpenDetail={props.onOpenDetail}
               />
-              <View class="flex-row gap-[8px]">
+              <View accessibilityLabel="统计与关注画师" class="flex-row gap-[8px]">
                 <MeStatisticsWidget
                   placement={{ ...pStats(), customHeightDp: 124 }}
                   isDark={isDark}
@@ -467,7 +528,7 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
                 onRefresh={props.onRefreshDownloads}
                 onRetryAllFailed={props.onRetryAllFailedDownloads}
               />
-              <View class="flex-row gap-[8px]">
+              <View accessibilityLabel="常用设置与导航栏" class="flex-row gap-[8px]">
                 <View style={{ flex: 1 }}>
                   <MeFrequentSettingsWidget
                     placement={{ ...pFrequent(), customHeightDp: 124 }}

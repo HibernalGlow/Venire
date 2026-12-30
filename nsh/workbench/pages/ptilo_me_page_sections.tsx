@@ -90,8 +90,9 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
         {p.isLoading() ? (
           <Text
             testID="me_loading_indicator_label"
-            class="font-medium"
-            style={{ fontSize: 10, lineHeight: 12, color: p.s().onSurfaceVariant }}
+            accessibilityLabel="正在同步账户与本地数据"
+            class="font-semibold"
+            style={{ fontSize: 10.5, lineHeight: 13, color: p.s().onSurfaceVariant }}
           >
             同步中…
           </Text>
@@ -113,7 +114,13 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
           >
             <IconButton
               testID="me_mobile_downloads_icon"
-              accessibilityLabel="下载管理"
+              accessibilityLabel={
+                p.activeDownloads() > 0
+                  ? `下载管理，${p.activeDownloads()} 个任务进行中`
+                  : p.downloadCount() > 0
+                    ? `下载管理，共 ${p.downloadCount()} 个任务`
+                    : "下载管理"
+              }
               variant="tonal"
               size="extraSmall"
               disabled={!p.openDownloads}
@@ -128,7 +135,7 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
           </Badge>
           <IconButton
             testID="me_mobile_settings_icon"
-            accessibilityLabel="设置"
+            accessibilityLabel={p.openSettings ? "打开设置" : "设置（暂不可用）"}
             variant="tonal"
             size="extraSmall"
             disabled={!p.openSettings}
@@ -161,7 +168,10 @@ export function MeHeroSection(h: MeHeroSectionProps) {
   const { isPhone, isDark, pal, profile, props, openSettings, openLibrary, navTo } = h;
   if (isPhone()) {
     return (
-      <View class="flex-col gap-[6px]">
+      <View
+        accessibilityLabel="账户与快捷操作"
+        class="flex-col gap-[6px]"
+      >
         <PtiloMeAccountHeader
           profile={profile()}
           isPhone={() => true}
@@ -210,7 +220,11 @@ export function MeHeroSection(h: MeHeroSectionProps) {
     );
   }
   return (
-    <View class="flex-row items-stretch gap-[10px]" style={{ height: 106 }}>
+    <View
+      accessibilityLabel="账户与快捷操作"
+      class="flex-row items-stretch gap-[10px]"
+      style={{ height: 106 }}
+    >
       <View class="flex-col justify-center" style={{ flex: 3 }}>
         <PtiloMeAccountHeader
           profile={profile()}
@@ -289,7 +303,10 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
 
   if (isPhone()) {
     return (
-      <View class="flex-col gap-[6px]">
+      <View
+        accessibilityLabel="常用内容直达入口"
+        class="flex-col gap-[6px]"
+      >
         <View class="flex-row gap-[6px]" style={{ height: 38 }}>
           <MeDirectEntryTile
             testID="me_direct_entry_bookmarks"
@@ -338,7 +355,11 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
     );
   }
   return (
-    <View class="flex-row gap-[8px]" style={{ height: 45 }}>
+    <View
+      accessibilityLabel="常用内容直达入口"
+      class="flex-row gap-[8px]"
+      style={{ height: 45 }}
+    >
       <MeDirectEntryTile
         testID="me_direct_entry_bookmarks"
         label="收藏"
@@ -414,6 +435,7 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
     isLoading,
     pal,
     s,
+    profile,
     tasks,
     hasDownloadSource,
     activeDownloads,
@@ -423,14 +445,36 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
     openDownloads,
     onRefreshDownloads,
     onRetryAllFailedDownloads,
+    onOpenAuth,
   } = b;
+  const clampedPct = () => Math.round(Math.max(0, Math.min(100, progressPct())));
+  const isAuthed = () => profile().authenticated;
+  const isBackendUnavailable = () => profile().authState === "backendUninitialized";
+  const isExpired = () => profile().authState === "expired";
+  const emptyHintText = () =>
+    isLoading()
+      ? "正在读取下载队列，请稍候…"
+      : !hasDownloadSource()
+        ? isBackendUnavailable()
+          ? "后端尚未就绪，暂无法读取下载队列"
+          : isAuthed()
+            ? "暂未接入下载队列，刷新即可同步下载任务"
+            : isExpired()
+              ? "登录态已过期，重新登录后可同步下载任务"
+              : "暂未接入下载队列，登录后或刷新即可同步下载任务"
+        : "暂无下载任务，在作品详情页点击下载后将在此显示";
+  const showEmptyAuthBtn = () =>
+    !hasDownloadSource() && !isAuthed() && !isBackendUnavailable() && Boolean(onOpenAuth);
   return (
     <>
       {launch() ? <PtiloReaderHost launch={launch()!} onClose={() => launch.set(null)} /> : null}
       {activeDownloads() > 0 || failedDownloads() > 0 || tasks().some(t => downloadReaderLaunch(t)) ? (
         <View class="flex-col gap-[4px]">
           {activeDownloads() > 0 ? (
-            <View class="flex-row items-center gap-[8px] px-[4px]">
+            <View
+              accessibilityLabel={`当前有 ${activeDownloads()} 个下载任务进行中，总进度 ${clampedPct()}%`}
+              class="flex-row items-center gap-[8px] px-[4px]"
+            >
               <Badge
                 inline
                 count={activeDownloads()}
@@ -442,7 +486,7 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
                   value={Math.max(0, Math.min(1, progressPct() / 100))}
                   wavy
                   thickness={3}
-                  accessibilityLabel="下载进度"
+                  accessibilityLabel={`下载总进度 ${clampedPct()}%`}
                 />
               </View>
             </View>
@@ -466,7 +510,7 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
           variant="outlined"
           radius={12}
           containerColor="surfaceContainerLow"
-          accessibilityLabel="下载队列错误提示"
+          accessibilityLabel={`下载队列读取失败：${downloadQueueError}`}
         >
           <View
             class="flex-row items-center justify-between"
@@ -477,15 +521,15 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
             }}
           >
             <Text
-              class="flex-1 font-medium truncate"
+              class="flex-1 font-semibold truncate"
               style={{
-                fontSize: isPhone() ? 10.5 : 10,
-                lineHeight: 14,
+                fontSize: isPhone() ? 11 : 10.5,
+                lineHeight: 15,
                 minWidth: 0,
                 color: s().error,
               }}
             >
-              {`下载队列读取失败 · ${downloadQueueError}`}
+              {`下载队列读取失败：${downloadQueueError}，可点击重试恢复`}
             </Text>
             {onRetryAllFailedDownloads || onRefreshDownloads ? (
               <View style={{ flexShrink: 0 }}>
@@ -507,7 +551,7 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
           variant="outlined"
           radius={12}
           containerColor="surfaceContainerLow"
-          accessibilityLabel="下载队列空态提示"
+          accessibilityLabel={emptyHintText()}
         >
           <View
             class="flex-row items-center justify-between"
@@ -520,15 +564,26 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
             <Text
               class="flex-1 font-medium truncate"
               style={{
-                fontSize: isPhone() ? 10.5 : 10,
-                lineHeight: 14,
+                fontSize: isPhone() ? 11 : 10.5,
+                lineHeight: 15,
                 minWidth: 0,
-                color: s().onSurfaceVariant,
+                color: s().onSurface,
               }}
             >
-              {isLoading() ? "正在读取下载队列…" : "暂无下载任务"}
+              {emptyHintText()}
             </Text>
-            {onRefreshDownloads ? (
+            {showEmptyAuthBtn() ? (
+              <View style={{ flexShrink: 0 }}>
+                <Button
+                  testID="me_downloads_empty_auth_btn"
+                  variant="tonal"
+                  size="extraSmall"
+                  label={isExpired() ? "重新登录" : "登录"}
+                  accessibilityLabel={isExpired() ? "重新登录以同步下载队列" : "登录以同步下载队列"}
+                  onPress={onOpenAuth}
+                />
+              </View>
+            ) : onRefreshDownloads ? (
               <View style={{ flexShrink: 0 }}>
                 <Button
                   testID="me_downloads_empty_refresh_btn"
@@ -562,6 +617,7 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
   return (
     <>
       <View
+        accessibilityLabel="我的工作台"
         class="flex-row items-center justify-between"
         style={{ height: 24, marginTop: 4 }}
       >
@@ -588,6 +644,9 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
             size="extraSmall"
             radius={999}
             label={w.showAllWidgets() ? "返回看板" : "随机换形"}
+            accessibilityLabel={
+              w.showAllWidgets() ? "返回看板视图" : "随机换形切换模块外观"
+            }
             leadingIcon={
               <Icon
                 source={ME_ICON_SVG.shuffle}
@@ -603,6 +662,9 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
             size="extraSmall"
             radius={999}
             label={w.isEditing() ? "完成布局" : "定制布局"}
+            accessibilityLabel={
+              w.isEditing() ? "完成工作台布局定制" : "进入工作台布局定制"
+            }
             leadingIcon={
               <Icon
                 source={ME_ICON_SVG.tune}
@@ -621,15 +683,20 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
           variant="filled"
           radius={12}
           containerColor="secondaryContainer"
+          accessibilityLabel={
+            w.hasStore
+              ? "工作台编辑模式提示，可切换模块显隐与快捷策略"
+              : "工作台只读预览提示，未绑定本地配置"
+          }
         >
           <View class="flex-row items-center justify-between gap-[8px] px-[10px] py-[6px]">
             <Text
-              class="flex-1 text-[10px] leading-[13px] font-medium"
+              class="flex-1 text-[11px] leading-[15px] font-medium"
               style={{ color: w.s().onSecondaryContainer }}
             >
               {w.hasStore
-                ? "点击切换模块显隐与外观，或使用下方快捷开关调整语言、图床与网络策略。"
-                : "当前未绑定本地配置（只读预览），快捷开关暂不可持久化。"}
+                ? "编辑模式：点击模块切换显隐与外观，或使用下方快捷开关调整语言、图床与网络策略。"
+                : "只读预览：当前未绑定本地配置，快捷开关暂不支持保存修改。"}
             </Text>
             <Button
               testID="me_board_reset_btn"
@@ -637,6 +704,7 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
               size="extraSmall"
               radius={999}
               label="恢复默认"
+              accessibilityLabel="恢复工作台默认布局"
               onPress={w.onResetBoard}
             />
           </View>
