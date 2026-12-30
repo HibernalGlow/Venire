@@ -313,8 +313,8 @@ test("multi-workspace switching, session round-trip & sidebar/popover metadata",
   expect(initial.workspace.id).toBe("ptilo");
   expect(initial.startupTab).toBe("following");
 
-  // Sidebar & popover preserve orderedWorkspaces order and metadata
-  expect(store.sidebarWorkspaces().map((w) => w.id)).toEqual(["wallhaven", "ptilo", "minimal"]);
+  // Sidebar & popover preserve orderedWorkspaces order and metadata (built-in rossi is auto-merged by freyaSharedStorePersistence)
+  expect(store.sidebarWorkspaces().map((w) => w.id)).toEqual(["wallhaven", "ptilo", "minimal", "rossi"]);
   const popovers = store.popoverWorkspaces();
   expect(popovers[0].badgeText).toBe("单站");
   expect(popovers[0].pinned).toBe(true);

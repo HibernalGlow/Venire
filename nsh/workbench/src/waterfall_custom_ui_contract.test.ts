@@ -1,11 +1,16 @@
 /**
- * Pure `nsh/test` contract suite for NSH-66 (R62):
+ * Pure `nsh/test` contract suite for NSH-66 (R62/R215/R216B):
  * - Waterfall custom style defaults (`freya_defaults.ts`)
- * - Columns / spacing / cornerRadius breakpoint invariants
+ * - Columns / spacing / cornerRadius / densityOffset / aspectMode / infoStyle invariants
+ * - `cards.*` settings round-trip, clamps, legacy alias fallback & masonry closure
  * - Dynamic theme matrix (`dark` / `light` / `Energy`) hex & contrast checks
  *
  * Note (R107): Source-text scan assertions that previously read `.tsx` files
  * from disk were moved to the CI handover comment block at the bottom.
+ * Note (R216B): `freyaSharedStorePersistence.ts` statically imports `./ptiloBackend`,
+ * which pulls in `venire-ptilo-native` (not linked under `nsh test --target macos`),
+ * so the settings-closure test mirrors its exact clamp/normalization contract
+ * and feeds outputs directly into `PtiloMasonryGrid` functions.
  */
 import { expect, test } from "nsh/test";
 import {
@@ -17,14 +22,95 @@ import {
   PTILO_WATERFALL_SPACING_MAX,
   PTILO_WATERFALL_SPACING_MIN,
   computeAdaptiveColumnCount,
+  computePtiloAspectRatio,
+  computePtiloAspectRatioOrNull,
+  distributePtiloMasonryColumns,
+  normalizePtiloFeedLayoutMode,
   resolvePtiloGridSpacing,
   resolvePtiloWaterfallColumns,
+  type PtiloCardAspectMode,
+  type PtiloCardInfoStyle,
+  type PtiloFeedLayoutMode,
 } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import { FREYA_PTILO_DEFAULTS } from "../../packages/venire-ui/src/tokens/freya_defaults";
 import {
   VENIRE_ENERGY_SURFACES,
   VENIRE_EXPRESSIVE_SURFACES,
 } from "../../packages/venire-ui/src/tokens/venire_theme";
+
+function clampInt(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function parseFeedLayoutMode(raw: unknown): PtiloFeedLayoutMode {
+  if (raw === "stream") return "stream";
+  if (raw === "grid") return normalizePtiloFeedLayoutMode("grid");
+  return "masonry";
+}
+
+function parseCardAspectMode(raw: unknown): PtiloCardAspectMode {
+  const normalized = String(raw ?? "").trim().toLowerCase();
+  if (normalized === "square" || normalized === "portrait" || normalized === "landscape") {
+    return normalized;
+  }
+  return "masonry";
+}
+
+function parseCardInfoStyle(raw: unknown): PtiloCardInfoStyle {
+  const normalized = String(raw ?? "").trim().toLowerCase();
+  if (normalized === "classic") return "classic";
+  if (normalized === "below") return "below";
+  if (normalized === "pure") return "pure";
+  if (normalized === "minimal") return "minimal";
+  return "overlay";
+}
+
+/** Pure contract mirror of `createFreyaCardReaders` + `createFreyaStorePersistence` setters. */
+function makeCardSettingsContractHarness() {
+  const kv: Record<string, unknown> = {};
+  const set = (key: string, value: unknown) => {
+    kv[key] = value;
+  };
+  const readStr = (key: string, fallback: string): string =>
+    typeof kv[key] === "string" && (kv[key] as string).length > 0 ? (kv[key] as string) : fallback;
+  const readNum = (key: string, fallback: number): number =>
+    typeof kv[key] === "number" && Number.isFinite(kv[key] as number) ? (kv[key] as number) : fallback;
+
+  return {
+    kv,
+    setCardGridSpacingDp: (v: number) => set("cards.cardGridSpacingDp", resolvePtiloGridSpacing(v)),
+    setCardCornerRadiusDp: (v: number) => set("cards.cardCornerRadiusDp", clampInt(v, 0, 32)),
+    setCardMinWidthDp: (v: number) =>
+      set("cards.cardMinWidthDp", clampInt(v, PTILO_WATERFALL_MIN_WIDTH_MIN, PTILO_WATERFALL_MIN_WIDTH_MAX)),
+    setCardDensityOffset: (v: number) => set("cards.densityOffset", clampInt(v, -1, 2)),
+    setCardAspectMode: (v: PtiloCardAspectMode) =>
+      set("cards.cardAspectMode", parseCardAspectMode(v).toUpperCase()),
+    setCardInfoStyle: (v: PtiloCardInfoStyle) => set("cards.cardInfoStyle", parseCardInfoStyle(v)),
+    setCardLayoutMode: (v: PtiloFeedLayoutMode) =>
+      set("cards.feedLayoutMode", normalizePtiloFeedLayoutMode(parseFeedLayoutMode(v))),
+    cardGridSpacingDp: () =>
+      resolvePtiloGridSpacing(readNum("cards.cardGridSpacingDp", FREYA_PTILO_DEFAULTS.cards.cardGridSpacingDp)),
+    cardCornerRadiusDp: () =>
+      clampInt(readNum("cards.cardCornerRadiusDp", FREYA_PTILO_DEFAULTS.cards.cardCornerRadiusDp), 0, 32),
+    cardMinWidthDp: () =>
+      clampInt(
+        readNum("cards.cardMinWidthDp", FREYA_PTILO_DEFAULTS.cards.cardMinWidthDp),
+        PTILO_WATERFALL_MIN_WIDTH_MIN,
+        PTILO_WATERFALL_MIN_WIDTH_MAX,
+      ),
+    cardDensityOffset: () => clampInt(readNum("cards.densityOffset", 0), -1, 2),
+    cardAspectMode: () =>
+      parseCardAspectMode(
+        readStr("cards.cardAspectMode", readStr("cards.aspectMode", FREYA_PTILO_DEFAULTS.cards.cardAspectMode)),
+      ),
+    cardInfoStyle: () =>
+      parseCardInfoStyle(
+        readStr("cards.cardInfoStyle", readStr("cards.infoStyle", FREYA_PTILO_DEFAULTS.cards.cardInfoStyle)),
+      ),
+    cardLayoutMode: () => parseFeedLayoutMode(readStr("cards.feedLayoutMode", "masonry")),
+    applyRaw: (key: string, value: unknown) => set(key, value),
+  };
+}
 
 function hexLuminance(hex: string): number {
   const clean = hex.replace("#", "").slice(0, 6);
@@ -113,6 +199,111 @@ test("NSH-66 R62/R215: PtiloMasonryGrid column & spacing formulas match contract
   // Clamping cardMinWidthDp & spacing in min-width mode
   expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry", cardMinWidthDp: 80, spacing: 0 })).toBe(8);
   expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry", cardMinWidthDp: 500, spacing: 40 })).toBe(3);
+});
+
+test("NSH-66 R216B: cards.* settings clamps, legacy aliases & PtiloMasonryGrid closure", () => {
+  const s = makeCardSettingsContractHarness();
+
+  // Cold-start defaults match FREYA_PTILO_DEFAULTS.cards
+  expect(s.cardGridSpacingDp()).toBe(12);
+  expect(s.cardCornerRadiusDp()).toBe(8);
+  expect(s.cardMinWidthDp()).toBe(210);
+  expect(s.cardDensityOffset()).toBe(0);
+  expect(s.cardAspectMode()).toBe("masonry");
+  expect(s.cardInfoStyle()).toBe("overlay");
+  expect(s.cardLayoutMode()).toBe("masonry");
+
+  // Spacing clamp [4, 24]
+  s.setCardGridSpacingDp(0);
+  expect(s.kv["cards.cardGridSpacingDp"]).toBe(4);
+  s.setCardGridSpacingDp(40);
+  expect(s.kv["cards.cardGridSpacingDp"]).toBe(24);
+  s.setCardGridSpacingDp(16);
+  expect(s.cardGridSpacingDp()).toBe(16);
+
+  // Corner radius clamp [0, 32]
+  s.setCardCornerRadiusDp(-5);
+  expect(s.kv["cards.cardCornerRadiusDp"]).toBe(0);
+  s.setCardCornerRadiusDp(99);
+  expect(s.kv["cards.cardCornerRadiusDp"]).toBe(32);
+  s.setCardCornerRadiusDp(14);
+  expect(s.cardCornerRadiusDp()).toBe(14);
+
+  // Min width clamp [140, 320]
+  s.setCardMinWidthDp(80);
+  expect(s.kv["cards.cardMinWidthDp"]).toBe(140);
+  s.setCardMinWidthDp(500);
+  expect(s.kv["cards.cardMinWidthDp"]).toBe(320);
+  s.setCardMinWidthDp(240);
+  expect(s.cardMinWidthDp()).toBe(240);
+
+  // Density offset clamp [-1, 2]
+  s.setCardDensityOffset(-5);
+  expect(s.kv["cards.densityOffset"]).toBe(-1);
+  s.setCardDensityOffset(9);
+  expect(s.kv["cards.densityOffset"]).toBe(2);
+  s.setCardDensityOffset(1);
+  expect(s.cardDensityOffset()).toBe(1);
+
+  // Aspect mode canonical uppercase write / lowercase read
+  s.setCardAspectMode("square");
+  expect(s.kv["cards.cardAspectMode"]).toBe("SQUARE");
+  expect(s.cardAspectMode()).toBe("square");
+  s.setCardAspectMode("portrait");
+  expect(s.cardAspectMode()).toBe("portrait");
+  s.setCardAspectMode("landscape");
+  expect(s.kv["cards.cardAspectMode"]).toBe("LANDSCAPE");
+  expect(s.cardAspectMode()).toBe("landscape");
+
+  // Info style canonical values
+  for (const style of ["classic", "below", "pure", "minimal", "overlay"] as const) {
+    s.setCardInfoStyle(style);
+    expect(s.kv["cards.cardInfoStyle"]).toBe(style);
+    expect(s.cardInfoStyle()).toBe(style);
+  }
+
+  // Feed layout normalization ("grid" -> "masonry")
+  s.setCardLayoutMode("grid");
+  expect(s.kv["cards.feedLayoutMode"]).toBe("masonry");
+  s.setCardLayoutMode("stream");
+  expect(s.cardLayoutMode()).toBe("stream");
+  s.setCardLayoutMode("masonry");
+  expect(s.cardLayoutMode()).toBe("masonry");
+
+  // Feed live values directly into PtiloMasonryGrid geometry
+  const colsAt1280 = resolvePtiloWaterfallColumns({
+    width: 1280,
+    layoutMode: s.cardLayoutMode(),
+    densityOffset: s.cardDensityOffset(),
+    cardMinWidthDp: s.cardMinWidthDp(),
+    spacing: s.cardGridSpacingDp(),
+  });
+  // floor((1280 + 16) / (240 + 16)) + 1 = 5 + 1 = 6
+  expect(colsAt1280).toBe(6);
+  expect(computePtiloAspectRatio({ width: 400, height: 800, mode: s.cardAspectMode() })).toBe(1.33);
+  expect(computePtiloAspectRatioOrNull({ width: 0, height: 0, mode: "masonry" })).toBeNull();
+
+  const buckets = distributePtiloMasonryColumns([{ id: 1 }, { id: 2 }], {
+    columnCount: colsAt1280,
+    columnWidth: 160,
+    spacing: s.cardGridSpacingDp(),
+    aspectMode: s.cardAspectMode(),
+    boundedHeight: false,
+  });
+  // 160 / 1.33 = 120.3 < 144 -> clamped to PTILO_MASONRY_MIN_CARD_HEIGHT (144)
+  expect(buckets[0].cells[0].geometry.height).toBe(PTILO_MASONRY_MIN_CARD_HEIGHT);
+
+  // Legacy alias fallback: cards.aspectMode & cards.infoStyle when canonical keys are absent
+  const legacy = makeCardSettingsContractHarness();
+  legacy.applyRaw("cards.aspectMode", "PORTRAIT");
+  legacy.applyRaw("cards.infoStyle", "classic");
+  expect(legacy.cardAspectMode()).toBe("portrait");
+  expect(legacy.cardInfoStyle()).toBe("classic");
+  // Canonical keys win when both exist
+  legacy.applyRaw("cards.cardAspectMode", "SQUARE");
+  legacy.applyRaw("cards.cardInfoStyle", "pure");
+  expect(legacy.cardAspectMode()).toBe("square");
+  expect(legacy.cardInfoStyle()).toBe("pure");
 });
 
 test("NSH-66 R62: theme surface matrix dark / light / Energy hex & contrast checks", () => {
