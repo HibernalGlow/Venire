@@ -23,7 +23,7 @@ export function PtiloExpressiveSlimRail(props: PtiloExpressiveSlimRailProps) {
   const c = () => theme().colors;
   const dark = () => props.isDark?.() ?? theme().isDark;
   const railBg = () => c().surfaceContainerLow;
-  const railBorder = () => (dark() ? c().outline : c().outlineVariant);
+  const railBorder = () => c().outlineVariant;
   const pillBg = () => (dark() ? c().surfaceContainerHigh : c().surfaceContainer);
   const pillBorder = () => c().outlineVariant;
   const activeBg = () => c().primaryContainer;
