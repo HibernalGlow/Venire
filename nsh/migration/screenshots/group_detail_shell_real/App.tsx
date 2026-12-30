@@ -1,0 +1,1 @@
+export { DetailShellRealParity } from "./DetailShellRealParity";
