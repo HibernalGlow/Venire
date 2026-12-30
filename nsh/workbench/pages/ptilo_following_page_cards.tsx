@@ -53,6 +53,8 @@ export function FollowingArtworkCard(props: {
   const hasCover = hasUsableImage(art.cover);
   const scrimHeartColor = () =>
     props.isDark ? theme().colors.error : theme().colors.onError;
+  const scrimTextColor = () =>
+    props.isDark ? theme().colors.onSurface : theme().colors.inverseOnSurface;
 
   return (
     <View
@@ -103,7 +105,7 @@ export function FollowingArtworkCard(props: {
           )}
 
           {/* Top-left badges (1/NP, R-18, 系列) */}
-          <View class="absolute top-[8px] left-[8px] flex-row items-center gap-[5px]">
+          <View class="absolute top-[8px] left-[8px] right-[8px] flex-row flex-wrap items-center gap-[5px]">
             {art.pageCount && art.pageCount > 1 ? (
               <Badge
                 inline={true}
@@ -135,7 +137,8 @@ export function FollowingArtworkCard(props: {
             class="absolute left-0 right-0 bottom-0 p-[9px] gap-[4px] overflow-hidden"
             style={{
               backgroundColor: (() => {
-                const hex = theme().colors.scrim.replace("#", "").trim();
+                const raw = theme().colors.scrim;
+                const hex = raw.replace("#", "").trim();
                 const full =
                   hex.length === 3
                     ? hex
@@ -145,14 +148,14 @@ export function FollowingArtworkCard(props: {
                     : hex.slice(0, 6);
                 const n = Number.parseInt(full, 16);
                 const alpha = props.isDark ? 0.8 : 0.74;
-                if (Number.isNaN(n)) return `rgba(18, 18, 18, ${alpha})`;
+                if (Number.isNaN(n)) return raw;
                 return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
               })(),
             }}
           >
             <Text
               class="text-[11px] leading-[14px] font-extrabold truncate"
-              style={{ color: "rgba(255, 255, 255, 0.96)" }}
+              style={{ color: scrimTextColor(), minWidth: 0 }}
             >
               {safeTitle}
             </Text>
@@ -181,18 +184,32 @@ export function FollowingArtworkCard(props: {
                 accessibilityLabel={`查看作者：${safeArtist}`}
                 onPress={props.onOpenArtist}
                 class="flex-row items-center gap-[4px] px-[6px] h-[20px] rounded-full shrink overflow-hidden"
-                style={{ backgroundColor: theme().colors.primaryContainer }}
+                style={{
+                  backgroundColor: theme().colors.primaryContainer,
+                  minWidth: 0,
+                  flexShrink: 1,
+                }}
               >
-                <ArtistAvatarCircle name={safeArtist} size={14} tone="primary" />
+                <View style={{ flexShrink: 0 }}>
+                  <ArtistAvatarCircle name={safeArtist} size={14} tone="primary" />
+                </View>
                 <Text
                   class="text-[10px] font-bold truncate"
-                  style={{ color: theme().colors.onPrimaryContainer }}
+                  style={{
+                    color: theme().colors.onPrimaryContainer,
+                    minWidth: 0,
+                    flexShrink: 1,
+                  }}
                 >
                   {safeArtist}
                 </Text>
               </View>
 
-              <View class="flex-row items-center gap-[4px] shrink-0">
+              <View
+                class="flex-row items-center gap-[4px] shrink-0"
+                style={{ flexShrink: 0 }}
+                accessibilityState={{ selected: props.bookmarked }}
+              >
                 <Text class="text-[10px] font-bold" style={{ color: scrimHeartColor() }}>
                   {`♥ ${art.bookmarkCount ?? 0}`}
                 </Text>
@@ -209,7 +226,7 @@ export function FollowingArtworkCard(props: {
                     name="heart"
                     size={12}
                     color={() =>
-                      props.bookmarked ? theme().colors.error : "rgba(255, 255, 255, 0.92)"
+                      props.bookmarked ? theme().colors.error : scrimTextColor()
                     }
                   />
                 </IconButton>
@@ -260,18 +277,27 @@ export function FollowingStreamBentoCard(props: {
           accessibilityLabel={`查看作者：${safeArtist}`}
           onPress={props.onOpenArtist}
           class="flex-row items-center gap-[8px]"
+          style={{ minWidth: 0, flexShrink: 1 }}
         >
-          <ArtistAvatarCircle
-            source={props.artistAvatar}
-            name={safeArtist}
-            size={30}
-            tone="primary"
-          />
-          <View>
-            <Text class="text-[13px] font-extrabold" style={{ color: theme().colors.onSurface }}>
+          <View style={{ flexShrink: 0 }}>
+            <ArtistAvatarCircle
+              source={props.artistAvatar}
+              name={safeArtist}
+              size={30}
+              tone="primary"
+            />
+          </View>
+          <View style={{ minWidth: 0, flexShrink: 1 }}>
+            <Text
+              class="text-[13px] font-extrabold"
+              style={{ color: theme().colors.onSurface, minWidth: 0 }}
+            >
               {safeArtist}
             </Text>
-            <Text class="text-[10px]" style={{ color: theme().colors.onSurfaceVariant }}>
+            <Text
+              class="text-[10px]"
+              style={{ color: theme().colors.onSurfaceVariant, minWidth: 0 }}
+            >
               {safeDateLabel}
             </Text>
           </View>

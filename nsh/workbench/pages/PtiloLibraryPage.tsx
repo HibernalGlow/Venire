@@ -66,6 +66,7 @@ import {
   EMPTY_MIRROR_STATS,
   LibraryArtworkCard,
   SECTION_META,
+  SORT_LABELS,
 } from "./ptilo_library_page_fixtures";
 import { createLibraryExtractedSections } from "./ptilo_library_page_sections";
 import {
@@ -293,7 +294,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
                 ? () => props.onNavigateTab?.(it.id)
                 : undefined;
           return (
-            <IconButton testID={`lib-rail-${it.id}`} accessibilityLabel={it.label} variant="text" size="small" disabled={!onPress} onPress={onPress}>
+            <IconButton testID={`lib-rail-${it.id}`} accessibilityLabel={it.label} accessibilityState={{ disabled: !onPress }} variant="text" size="small" disabled={!onPress} onPress={onPress}>
               <Icon source={it.icon} size={20} />
             </IconButton>
           );
@@ -363,7 +364,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
               </IconButton>
               <Text class="text-[17px] font-bold" style={{ color: theme().colors.onSurface }}>收藏</Text>
             </View>
-            <View class="flex-row items-center" style={{ gap: 4 }}>
+            <View class="flex-row items-center" style={{ gap: 4, flexShrink: 0 }}>
               <Shape shape="circle" size={28} containerColor="secondaryContainer" contentColor="onSecondaryContainer">
                 <Text class="text-[11px] font-bold">P</Text>
               </Shape>
@@ -376,29 +377,33 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
             </View>
           </View>
           <View class="flex-row items-center justify-between" style={{ gap: 6 }}>
-            <View class="flex-row items-center" style={{ gap: 5, flexShrink: 1, overflow: "hidden" }}>
-              <Shape shape={meta.badgeShape} size={26} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
-                <Icon source={meta.iconFilled} size={13} />
-              </Shape>
-              <Text class="text-[13.5px] font-bold truncate" style={{ color: theme().colors.onSurface }}>{meta.headerTitle}</Text>
+            <View class="flex-row items-center" style={{ gap: 5, flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
+              <View style={{ flexShrink: 0 }}>
+                <Shape shape={meta.badgeShape} size={26} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
+                  <Icon source={meta.iconFilled} size={13} />
+                </Shape>
+              </View>
+              <Text class="text-[13.5px] font-bold truncate" style={{ color: theme().colors.onSurface, flexShrink: 1, minWidth: 0 }}>{meta.headerTitle}</Text>
             </View>
-            <Scroll horizontal style={{ maxWidth: "68%" }}>{renderSectionSwitcher(true)}</Scroll>
+            <Scroll horizontal style={{ maxWidth: "68%", flexShrink: 0 }}>{renderSectionSwitcher(true)}</Scroll>
           </View>
         </View>
       );
     }
     return (
-      <View class="flex-row items-center justify-between" style={{ paddingHorizontal: padH(), paddingTop: 6, paddingBottom: 4 }}>
-        <View class="flex-row items-center" style={{ gap: 8 }}>
+      <View class="flex-row items-center justify-between" style={{ paddingHorizontal: padH(), paddingTop: 6, paddingBottom: 4, gap: 8 }}>
+        <View class="flex-row items-center" style={{ gap: 8, flexShrink: 1, minWidth: 0 }}>
           <IconButton accessibilityLabel="返回" variant="tonal" size="extraSmall" onPress={props.onBack}>
             <Icon source={CHEVRON_LEFT} size={15} />
           </IconButton>
-          <Shape shape={meta.badgeShape} size={28} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
-            <Icon source={meta.iconFilled} size={14} />
-          </Shape>
-          <Text class="text-[17px] font-bold" style={{ color: theme().colors.onSurface }}>{meta.headerTitle}</Text>
+          <View style={{ flexShrink: 0 }}>
+            <Shape shape={meta.badgeShape} size={28} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
+              <Icon source={meta.iconFilled} size={14} />
+            </Shape>
+          </View>
+          <Text class="text-[17px] font-bold truncate" style={{ color: theme().colors.onSurface, flexShrink: 1, minWidth: 0 }}>{meta.headerTitle}</Text>
         </View>
-        <View class="flex-row items-center" style={{ gap: 6 }}>
+        <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
           <Icon source={KEYBOARD_ARROW_DOWN} size={15} color={theme().colors.onSurfaceVariant} />
           {renderSectionSwitcher(false)}
         </View>
@@ -436,7 +441,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
           testID="lib-sort-chip"
           variant="assist"
           label="排序"
-          accessibilityLabel={`切换作品排序方式，当前为 ${sortKey()}`}
+          accessibilityLabel={`切换作品排序方式，当前为${SORT_LABELS[sortKey()]}`}
           leadingIcon={<Icon source={SORT} size={14} />}
           trailingIcon={<Icon source={KEYBOARD_ARROW_DOWN} size={14} />}
           onPress={cycleSort}
@@ -680,9 +685,9 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   });
   const backendState = () => props.loadState;
   return (
-    <View testID="ptilo-library-page" accessibilityLabel={`书库页面 ${isDark() ? "深色" : "浅色"} bottomInset:${contentPadBottom()}`} class="w-full h-full flex-row" style={{ backgroundColor: theme().colors.surface }}>
+    <View testID="ptilo-library-page" accessibilityLabel={`书库页面，${activeMeta().headerTitle}`} class="w-full h-full flex-row" style={{ backgroundColor: theme().colors.surface }}>
       {props.showStandaloneShell && !isCompact() ? renderLeftRail() : null}
-      <View style={{ flex: 1, height: "100%" }}>
+      <View style={{ flex: 1, minWidth: 0, height: "100%" }}>
         {renderHeader()}
         {statusBanner().length > 0 ? (
           <Card

@@ -308,18 +308,23 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
 
   const renderQuickBarSheetContent = () => (
     <View class="gap-[10px]">
-      <View class="flex-row items-center justify-between">
-        <Text class="text-[15px] font-extrabold" style={{ color: pal().onSurface }}>
+      <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+        <Text
+          class="text-[15px] font-extrabold"
+          style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
+        >
           自定义快捷栏
         </Text>
-        <IconButton
-          accessibilityLabel="关闭快捷栏设置"
-          variant="tonal"
-          size={28}
-          onPress={() => quickBarSheetOpen.set(false)}
-        >
-          <VenireGlyph name="close" size={14} color={() => pal().onSurface} />
-        </IconButton>
+        <View style={{ flexShrink: 0 }}>
+          <IconButton
+            accessibilityLabel="关闭快捷栏设置"
+            variant="tonal"
+            size={28}
+            onPress={() => quickBarSheetOpen.set(false)}
+          >
+            <VenireGlyph name="close" size={14} color={() => pal().onSurface} />
+          </IconButton>
+        </View>
       </View>
       <Divider />
       {quickBarSaveError() ? (
@@ -328,7 +333,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
           class="text-[11px] font-semibold"
           style={{ color: pal().error }}
         >
-          {quickBarSaveError()}
+          {`${quickBarSaveError()}，可重新点击选项重试`}
         </Text>
       ) : null}
       {QUICK_BAR_MODE_META.map((mode) => {

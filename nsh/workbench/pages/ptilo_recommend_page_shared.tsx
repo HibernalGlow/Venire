@@ -117,12 +117,27 @@ export interface SagePalette {
   readonly textMuted: string;
   readonly heartCoral: string;
   readonly badgeDarkBg: string;
+  readonly scrim: string;
+  readonly overlayText: string;
+  readonly overlayTextMuted: string;
+}
+
+/** Converts a `#RGB` / `#RRGGBB` theme color into an `rgba(r, g, b, alpha)` string. */
+export function toRgba(hexColor: string, alpha: number): string {
+  const hex = hexColor.replace("#", "").trim();
+  const normalized =
+    hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex.slice(0, 6);
+  const n = Number.parseInt(normalized, 16);
+  const clamped = Math.max(0, Math.min(1, alpha));
+  if (Number.isNaN(n)) return `rgba(0, 0, 0, ${clamped})`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${clamped})`;
 }
 
 export function mapThemeColorsToPalette(
   colors: VenireResolvedColors,
-  _dark: boolean,
+  dark: boolean,
 ): SagePalette {
+  const overlayText = dark ? colors.onSurface : colors.inverseOnSurface;
   return {
     bg: colors.surface,
     surfaceContainerLow: colors.surfaceContainerLow,
@@ -142,6 +157,9 @@ export function mapThemeColorsToPalette(
     textMuted: colors.onSurfaceVariant,
     heartCoral: colors.error,
     badgeDarkBg: colors.surfaceContainerHigh,
+    scrim: colors.scrim,
+    overlayText,
+    overlayTextMuted: toRgba(overlayText, 0.84),
   };
 }
 

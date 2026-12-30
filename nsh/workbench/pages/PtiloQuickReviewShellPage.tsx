@@ -33,6 +33,13 @@ const PRESENTATION_LABELS: Readonly<Record<QuickReviewPresentationMode, string>>
   masonry: "瀑布流",
 };
 
+const PERSIST_OPERATION_LABELS: Readonly<Record<string, string>> = {
+  controlConfig: "控制配置",
+  presentation: "视图模式",
+  autoAdvance: "自动续批",
+  autoEnterReview: "自动进入回顾",
+};
+
 export interface QuickReviewPersistError {
   readonly key: string;
   readonly operation: string;
@@ -209,7 +216,7 @@ export function PtiloQuickReviewShellPage(
   const batchNumber = batchIndex() + 1;
   const activeBatch = hasActiveBatch();
   const errorText = persistError
-    ? `保存设置失败（${persistError.operation}）：${persistError.message}`
+    ? `保存设置失败（${PERSIST_OPERATION_LABELS[persistError.operation] ?? persistError.operation}）：${persistError.message}，请重试或稍后再试。`
     : null;
 
   return (
@@ -414,6 +421,7 @@ export function PtiloQuickReviewShellPage(
               {errorText}
             </Text>
             <View
+              style={{ flexShrink: 0 }}
               accessibilityLabel="关闭保存错误提示"
               accessibilityState={{ disabled: false }}
             >
@@ -464,6 +472,7 @@ export function PtiloQuickReviewShellPage(
                 style={{
                   width: 40,
                   height: 40,
+                  flexShrink: 0,
                   borderRadius: 14,
                   borderCurve: "continuous",
                   backgroundColor: scheme().primaryContainer,
@@ -473,12 +482,12 @@ export function PtiloQuickReviewShellPage(
               >
                 <Text
                   style={{
-                    fontSize: 15,
+                    fontSize: 13,
                     fontWeight: "800",
                     color: scheme().onPrimaryContainer,
                   }}
                 >
-                  QR
+                  快评
                 </Text>
               </View>
               <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>

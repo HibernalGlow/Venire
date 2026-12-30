@@ -230,12 +230,12 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
             <View style={{ paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: withAlpha(sc.surfaceContainerLow, 0.88), alignSelf: "flex-start" }}>
               <Text style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`弹幕流 · 全部评论 · ${titleBarMode === "fused" ? "内嵌" : titleBarMode === "transparent" ? "透明" : "原生"}`}</Text>
             </View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
-              <View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", columnGap: 8 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 14, fontWeight: "800", color: sc.onSurface }}>夏夜星轨与海风</Text>
                 <Text style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>纸风车工作室 · ♥ 4.8k</Text>
               </View>
-              <Badge inline label="悬浮居中" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+              <View style={{ flexShrink: 0 }}><Badge inline label="悬浮居中" containerColor="primaryContainer" contentColor="onPrimaryContainer" /></View>
             </View>
           </View>
         </View>
@@ -323,9 +323,9 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           {infoStyle !== "pure" && infoStyle !== "minimal" ? (
             <View style={{ rowGap: 2 }}>
               {store.boolValue("cards.cardShowTitle", true) ? <Text style={{ fontSize: 11.5, fontWeight: "700", color: tc().onSurface }}>夏夜星轨…</Text> : null}
-              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={{ fontSize: 9.5, color: tc().onSurfaceVariant }}>纸风车</Text>
-                <Text style={{ fontSize: 9.5, fontWeight: "700", color: tc().primary }}>♥ 4.8k</Text>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", columnGap: 4 }}>
+                <Text style={{ flex: 1, minWidth: 0, fontSize: 9.5, color: tc().onSurfaceVariant }}>纸风车</Text>
+                <Text style={{ flexShrink: 0, fontSize: 9.5, fontWeight: "700", color: tc().primary }}>♥ 4.8k</Text>
               </View>
             </View>
           ) : null}
@@ -369,8 +369,8 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         </View>
         <Stepper testID="card-radius" label="圆角半径" valueText={`${radius}dp`} value={radius} min={0} max={28} step={2} onValue={(n) => writeSetting("cards.cardCornerRadiusDp", n)} onDec={() => stepNumber("cards.cardCornerRadiusDp", 8, -2, 0, 28)} onInc={() => stepNumber("cards.cardCornerRadiusDp", 8, 2, 0, 28)} />
         <View style={{ flexDirection: "row", columnGap: 10 }}>
-          <View style={{ flex: 1 }}><Stepper label="边框" valueText={`${borderW}dp`} value={borderW} min={0} max={4} step={1} onValue={(n) => writeSetting("cards.cardBorderWidthDp", n)} onDec={() => stepNumber("cards.cardBorderWidthDp", 0, -1, 0, 4)} onInc={() => stepNumber("cards.cardBorderWidthDp", 0, 1, 0, 4)} /></View>
-          <View style={{ flex: 1 }}><Stepper label="阴影" valueText={`${elevation}dp`} value={elevation} min={0} max={8} step={1} onValue={(n) => writeSetting("cards.cardElevationDp", n)} onDec={() => stepNumber("cards.cardElevationDp", 1, -1, 0, 8)} onInc={() => stepNumber("cards.cardElevationDp", 1, 1, 0, 8)} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Stepper label="边框" valueText={`${borderW}dp`} value={borderW} min={0} max={4} step={1} onValue={(n) => writeSetting("cards.cardBorderWidthDp", n)} onDec={() => stepNumber("cards.cardBorderWidthDp", 0, -1, 0, 4)} onInc={() => stepNumber("cards.cardBorderWidthDp", 0, 1, 0, 4)} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Stepper label="阴影" valueText={`${elevation}dp`} value={elevation} min={0} max={8} step={1} onValue={(n) => writeSetting("cards.cardElevationDp", n)} onDec={() => stepNumber("cards.cardElevationDp", 1, -1, 0, 8)} onInc={() => stepNumber("cards.cardElevationDp", 1, 1, 0, 8)} /></View>
         </View>
       </Card>
       <Card glyph="gridView" title="网格密度与画幅比例" accent={tc().tertiary}>
@@ -381,8 +381,8 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yPill(Pill, { group: "画幅比例", label: "1:1", active: aspect === "SQUARE", onPress: () => writeSetting("cards.cardAspectMode", "SQUARE") })}
         </View>
         <View style={{ flexDirection: "row", columnGap: 10 }}>
-          <View style={{ flex: 1 }}><Stepper testID="card-min-width" label="列宽" valueText={`${minWidth}dp`} value={minWidth} min={140} max={320} step={10} onValue={(n) => writeSetting("cards.cardMinWidthDp", n)} onDec={() => stepNumber("cards.cardMinWidthDp", 210, -10, 140, 320)} onInc={() => stepNumber("cards.cardMinWidthDp", 210, 10, 140, 320)} /></View>
-          <View style={{ flex: 1 }}><Stepper testID="card-spacing" label="间距" valueText={`${spacing}dp`} value={spacing} min={4} max={24} step={2} onValue={(n) => writeSetting("cards.cardGridSpacingDp", n)} onDec={() => stepNumber("cards.cardGridSpacingDp", 12, -2, 4, 24)} onInc={() => stepNumber("cards.cardGridSpacingDp", 12, 2, 4, 24)} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Stepper testID="card-min-width" label="列宽" valueText={`${minWidth}dp`} value={minWidth} min={140} max={320} step={10} onValue={(n) => writeSetting("cards.cardMinWidthDp", n)} onDec={() => stepNumber("cards.cardMinWidthDp", 210, -10, 140, 320)} onInc={() => stepNumber("cards.cardMinWidthDp", 210, 10, 140, 320)} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Stepper testID="card-spacing" label="间距" valueText={`${spacing}dp`} value={spacing} min={4} max={24} step={2} onValue={(n) => writeSetting("cards.cardGridSpacingDp", n)} onDec={() => stepNumber("cards.cardGridSpacingDp", 12, -2, 4, 24)} onInc={() => stepNumber("cards.cardGridSpacingDp", 12, 2, 4, 24)} /></View>
         </View>
       </Card>
       <Card glyph="edit" title="显示作品标题与作者" accent={tc().secondary}>
@@ -417,7 +417,7 @@ export function renderNetworkSection(ctx: SettingsSectionRenderCtx) {
           <View style={{ flexDirection: "row", columnGap: 8 }}>
             {([["直连", direct, "wifi", tc().primary], ["DoH", doh, "lock", tc().tertiary], [hostModeLabel, true, "globe", tc().secondary]] as const).map(([label, on, glyph, col]) => (
               <View
-                style={{ flex: 1 }}
+                style={{ flex: 1, minWidth: 0 }}
                 accessibilityLabel={`网络状态：${label}，${on ? "已启用" : "未启用"}`}
                 accessibilityState={{ selected: on }}
               >
@@ -503,7 +503,7 @@ export function renderNetworkSection(ctx: SettingsSectionRenderCtx) {
       </View>
       <List variant="segmented">
         {(["App API", "OAuth"] as const).map((ep) => (
-          <View accessibilityLabel={`${ep} 端点策略：自动直连与回退策略`}>
+          <View accessibilityLabel={`${ep} 端点策略：自动直连与回退策略`} accessibilityState={{ selected: false }}>
             <ListItem headline={ep} supportingText="自动直连与回退策略" trailing={<VenireGlyph name="chevronRight" size={14} color={() => sc.onSurfaceVariant} />} />
           </View>
         ))}
@@ -623,9 +623,9 @@ export function renderFushiMediaSection(ctx: SettingsSectionRenderCtx) {
         </View>
         <Divider orientation="horizontal" inset="fullWidth" />
         <View style={{ rowGap: 6 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <Text style={{ fontSize: 11.5, color: sc.onSurfaceVariant }}>硬件解码 · 音频音高修正 · 自动播放</Text>
-            <Text style={{ fontSize: 10.5, color: sc.primary }}>最近来源</Text>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
+            <Text style={{ flex: 1, minWidth: 0, fontSize: 11.5, color: sc.onSurfaceVariant }}>硬件解码 · 音频音高修正 · 自动播放</Text>
+            <Text style={{ flexShrink: 0, fontSize: 10.5, color: sc.primary }}>最近来源</Text>
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {renderA11yChip(Chip, { group: "播放特性", label: "硬件解码", active: store.boolValue("media.hardwareDecode", true), onPress: () => toggleBool("media.hardwareDecode", true) })}

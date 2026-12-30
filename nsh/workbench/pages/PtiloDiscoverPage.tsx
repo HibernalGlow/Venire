@@ -201,20 +201,22 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                   style={{ gap: 10 }}
                   accessibilityLabel="发现页顶部栏"
                 >
-                  <View class="flex-row items-center justify-between">
+                  <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
                     <View
                       class="flex-row items-center"
-                      style={{ gap: 10 }}
+                      style={{ gap: 10, flex: 1, minWidth: 0 }}
                       accessibilityLabel="Ptilo 发现主页"
                     >
-                      <DiscoverShapeBadge
-                        size={32}
-                        shape="cookie4Sided"
-                        containerColor="tertiary"
-                        contentColor="onTertiary"
-                        glyph="apps"
-                      />
-                      <View class="flex-col">
+                      <View style={{ flexShrink: 0 }}>
+                        <DiscoverShapeBadge
+                          size={32}
+                          shape="cookie4Sided"
+                          containerColor="tertiary"
+                          contentColor="onTertiary"
+                          glyph="apps"
+                        />
+                      </View>
+                      <View class="flex-col" style={{ minWidth: 0, flexShrink: 1 }}>
                         <Text style={{ fontSize: 23, fontWeight: "900", color: p().onSurface }}>
                           发现
                         </Text>
@@ -223,13 +225,14 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                         </Text>
                       </View>
                     </View>
-                    <View class="flex-row items-center" style={{ gap: 8 }}>
+                    <View class="flex-row items-center" style={{ gap: 8, flexShrink: 0 }}>
                       <View
                         class="rounded-full items-center justify-center"
                         accessibilityLabel="当前 Ptilo 账户标识"
                         style={{
                           width: 34,
                           height: 34,
+                          flexShrink: 0,
                           backgroundColor: p().primaryContainer,
                           borderColor: p().outlineHairline,
                           borderWidth: 1,
@@ -241,6 +244,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                       </View>
                       <IconButton
                         accessibilityLabel="打开发现设置"
+                        accessibilityState={{ disabled: !props.onOpenSettings }}
                         variant="tonal"
                         size="extraSmall"
                         onPress={props.onOpenSettings}
@@ -273,21 +277,24 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
               ) : (
                 <View
                   class="flex-row items-center justify-between"
+                  style={{ gap: 12 }}
                   accessibilityLabel="发现页顶部栏"
                 >
                   <View
                     class="flex-row items-center"
-                    style={{ gap: 10 }}
+                    style={{ gap: 10, minWidth: 0, flexShrink: 1 }}
                     accessibilityLabel="Ptilo 发现主页"
                   >
-                    <DiscoverShapeBadge
-                      size={32}
-                      shape="cookie4Sided"
-                      containerColor="tertiary"
-                      contentColor="onTertiary"
-                      glyph="apps"
-                    />
-                    <View class="flex-col">
+                    <View style={{ flexShrink: 0 }}>
+                      <DiscoverShapeBadge
+                        size={32}
+                        shape="cookie4Sided"
+                        containerColor="tertiary"
+                        contentColor="onTertiary"
+                        glyph="apps"
+                      />
+                    </View>
+                    <View class="flex-col" style={{ minWidth: 0, flexShrink: 1 }}>
                       <Text style={{ fontSize: 24, fontWeight: "900", color: p().onSurface }}>
                         发现
                       </Text>
@@ -296,24 +303,26 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                       </Text>
                     </View>
                   </View>
-                  <DiscoverActionCluster
-                    compact={false}
-                    isEditing={isEditing}
-                    isRefreshing={resolvedLoading}
-                    moreOpen={moreMenuOpen}
-                    onMoreOpenChange={(open) => moreMenuOpen.set(open)}
-                    onOpenMore={props.onOpenMore}
-                    onToggleEdit={() => isEditing.update((v) => !v)}
-                    onOpenRanking={() => {
-                      rankingPeriod.set("day");
-                      subChannel.set("ranking");
-                    }}
-                    onOpenLatest={() => subChannel.set("latest")}
-                    onOpenShaft={() => shaftChannel.set("artistTotal")}
-                    onSearch={props.onOpenSearch}
-                    onRefresh={handleRefresh}
-                    onSettings={props.onOpenSettings}
-                  />
+                  <View style={{ flexShrink: 0 }}>
+                    <DiscoverActionCluster
+                      compact={false}
+                      isEditing={isEditing}
+                      isRefreshing={resolvedLoading}
+                      moreOpen={moreMenuOpen}
+                      onMoreOpenChange={(open) => moreMenuOpen.set(open)}
+                      onOpenMore={props.onOpenMore}
+                      onToggleEdit={() => isEditing.update((v) => !v)}
+                      onOpenRanking={() => {
+                        rankingPeriod.set("day");
+                        subChannel.set("ranking");
+                      }}
+                      onOpenLatest={() => subChannel.set("latest")}
+                      onOpenShaft={() => shaftChannel.set("artistTotal")}
+                      onSearch={props.onOpenSearch}
+                      onRefresh={handleRefresh}
+                      onSettings={props.onOpenSettings}
+                    />
+                  </View>
                 </View>
               )}
 
@@ -334,17 +343,19 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                   >
                     <Text
                       class="flex-1"
-                      style={{ fontSize: 12, fontWeight: "700", color: p().onSecondaryContainer }}
+                      style={{ fontSize: 12, fontWeight: "700", color: p().onSecondaryContainer, minWidth: 0 }}
                     >
                       编辑模式已开启：可自定义小组件顺序、跨度与异形容器
                     </Text>
-                    <Chip
-                      variant="assist"
-                      accessibilityLabel="完成小组件布局编辑"
-                      accessibilityState={{ selected: true }}
-                      label="完成"
-                      onPress={() => isEditing.set(false)}
-                    />
+                    <View style={{ flexShrink: 0 }}>
+                      <Chip
+                        variant="assist"
+                        accessibilityLabel="完成小组件布局编辑"
+                        accessibilityState={{ selected: true }}
+                        label="完成"
+                        onPress={() => isEditing.set(false)}
+                      />
+                    </View>
                   </VenireSuperellipseSurface>
                 </View>
               ) : null}
@@ -372,7 +383,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                         borderRadius: VENIRE_SHAPE_TOKENS.large,
                       }}
                     >
-                      <View class="flex-1 flex-col" style={{ gap: 2 }}>
+                      <View class="flex-1 flex-col" style={{ gap: 2, minWidth: 0 }}>
                         <Text
                           style={{ fontSize: 12.5, fontWeight: "800", color: p().error }}
                         >
@@ -516,6 +527,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                             variant="outlined"
                             size="small"
                             accessibilityLabel="前往搜索探索内容"
+                            accessibilityState={{ disabled: !props.onOpenSearch }}
                             label="前往搜索"
                             onPress={() => props.onOpenSearch?.()}
                           />
@@ -592,7 +604,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                 <View class="flex-col" style={{ gap: 16 }}>
                   {/* Row 1: Hottest Bento (left) + Hot Tags & Latest Pulse Strip (right) */}
                   <View class="flex-row" style={{ gap: 16 }}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <DiscoverHottestHeroBento
                         items={hotWorks()}
                         isDark={isDark}
@@ -609,7 +621,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                         }}
                       />
                     </View>
-                    <View class="flex-col justify-between" style={{ flex: 1, gap: 14 }}>
+                    <View class="flex-col justify-between" style={{ flex: 1, gap: 14, minWidth: 0 }}>
                       <DiscoverHotTagsShelf
                         tags={tags()}
                         isDark={isDark}
@@ -634,7 +646,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
 
                   {/* Row 2: Monthly Curated Bento (left) + Pixivision Spotlight Articles (right) */}
                   <View class="flex-row" style={{ gap: 16 }}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <DiscoverMonthlyCuratedBento
                         items={monthlyWorks()}
                         isDark={isDark}
@@ -648,7 +660,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                         }}
                       />
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <DiscoverPixivisionShelf
                         articles={articles()}
                         isDark={isDark}

@@ -138,12 +138,16 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
     return (
       <View style={{ rowGap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-          <IconButton testID={opt.testID ? `${opt.testID}-dec` : undefined} accessibilityLabel={`减少${opt.label}，当前 ${opt.valueText}`} variant="tonal" size="extraSmall" shape="round" onPress={opt.onDec}><Text style={{ fontSize: 13, fontWeight: "700", color: sc.onSurface }}>−</Text></IconButton>
-          <View style={{ flex: 1, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 4 }}>
-            <Text style={{ fontSize: 11.5, fontWeight: "600", color: sc.onSurfaceVariant }}>{opt.label}</Text>
-            <Text testID={opt.testID ? `${opt.testID}-val` : undefined} style={{ fontSize: 11.5, fontWeight: "800", color: sc.onSurface }}>{opt.valueText}</Text>
+          <View style={{ flexShrink: 0 }} accessibilityState={{ disabled: opt.value <= opt.min }}>
+            <IconButton testID={opt.testID ? `${opt.testID}-dec` : undefined} accessibilityLabel={`减少${opt.label}，当前 ${opt.valueText}`} variant="tonal" size="extraSmall" shape="round" onPress={opt.onDec}><Text style={{ fontSize: 13, fontWeight: "700", color: sc.onSurface }}>−</Text></IconButton>
           </View>
-          <IconButton testID={opt.testID ? `${opt.testID}-inc` : undefined} accessibilityLabel={`增加${opt.label}，当前 ${opt.valueText}`} variant="tonal" size="extraSmall" shape="round" onPress={opt.onInc}><Text style={{ fontSize: 13, fontWeight: "700", color: sc.onSurface }}>+</Text></IconButton>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 6, paddingHorizontal: 4 }}>
+            <Text style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontWeight: "600", color: sc.onSurfaceVariant }}>{opt.label}</Text>
+            <Text testID={opt.testID ? `${opt.testID}-val` : undefined} style={{ flexShrink: 0, fontSize: 11.5, fontWeight: "800", color: sc.onSurface }}>{opt.valueText}</Text>
+          </View>
+          <View style={{ flexShrink: 0 }} accessibilityState={{ disabled: opt.value >= opt.max }}>
+            <IconButton testID={opt.testID ? `${opt.testID}-inc` : undefined} accessibilityLabel={`增加${opt.label}，当前 ${opt.valueText}`} variant="tonal" size="extraSmall" shape="round" onPress={opt.onInc}><Text style={{ fontSize: 13, fontWeight: "700", color: sc.onSurface }}>+</Text></IconButton>
+          </View>
         </View>
         <Slider value={clampInt(opt.value, opt.min, opt.max)} min={opt.min} max={opt.max} step={opt.step} size="extraSmall" valueIndicator accessibilityLabel={`${opt.label}，当前 ${opt.valueText}`} onChange={(e) => opt.onValue(clampInt(sliderNumber(e.value), opt.min, opt.max))} />
       </View>
@@ -157,11 +161,11 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
       <M3Card variant="filled" radius={18} containerColor={opt.raised ? "surfaceContainerHigh" : "surfaceContainer"}>
         <View style={{ padding: 12, rowGap: 7, borderWidth: 1, borderRadius: 18, borderColor: withAlpha(tint, sc.isDark ? 0.24 : 0.2) }}>
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-            <View style={{ width: 24, height: 24, borderRadius: 8, backgroundColor: withAlpha(tint, sc.isDark ? 0.2 : 0.14), alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 8, backgroundColor: withAlpha(tint, sc.isDark ? 0.2 : 0.14), alignItems: "center", justifyContent: "center" }}>
               <VenireGlyph name={opt.glyph} size={13.5} color={() => tint} />
             </View>
-            <Text style={{ flex: 1, fontSize: 12.5, fontWeight: "800", color: sc.onSurface }}>{opt.title}</Text>
-            {opt.badge ? <Badge inline label={opt.badge} containerColor="primaryContainer" contentColor="onPrimaryContainer" /> : null}
+            <Text style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "800", color: sc.onSurface }}>{opt.title}</Text>
+            {opt.badge ? <View style={{ flexShrink: 0 }}><Badge inline label={opt.badge} containerColor="primaryContainer" contentColor="onPrimaryContainer" /></View> : null}
           </View>
           {opt.children}
           {opt.subtitle ? <Text style={{ fontSize: 10.5, lineHeight: 14, color: sc.onSurfaceVariant }}>{opt.subtitle}</Text> : null}
@@ -226,34 +230,38 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
     return (
       <View style={{ flex: 1, backgroundColor: railBg(sc) }}>
         <View style={{ paddingHorizontal: 12, paddingTop: mobile ? 10 : 14, paddingBottom: 8, rowGap: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
               {mobile && (props.onBack || props.onDismiss || props.onCancel || props.onBackPress) ? (
-                <IconButton
-                  testID="settings-home-back"
-                  accessibilityLabel="返回"
-                  variant="tonal"
-                  size="extraSmall"
-                  shape="round"
-                  onPress={() => {
-                    if (props.onBackPress?.()) return;
-                    props.onBack?.();
-                    props.onDismiss?.();
-                    props.onCancel?.();
-                  }}
-                >
-                  <VenireGlyph name="arrowBack" size={15} color={() => sc.onSurface} />
-                </IconButton>
+                <View style={{ flexShrink: 0 }}>
+                  <IconButton
+                    testID="settings-home-back"
+                    accessibilityLabel="返回"
+                    variant="tonal"
+                    size="extraSmall"
+                    shape="round"
+                    onPress={() => {
+                      if (props.onBackPress?.()) return;
+                      props.onBack?.();
+                      props.onDismiss?.();
+                      props.onCancel?.();
+                    }}
+                  >
+                    <VenireGlyph name="arrowBack" size={15} color={() => sc.onSurface} />
+                  </IconButton>
+                </View>
               ) : null}
-              <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: withAlpha(sc.primary, sc.isDark ? 0.24 : 0.16), alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 9, backgroundColor: withAlpha(sc.primary, sc.isDark ? 0.24 : 0.16), alignItems: "center", justifyContent: "center" }}>
                 <VenireGlyph name="settings" size={15} color={() => sc.primary} />
               </View>
-              <Text testID="settings-home-title" style={{ fontSize: 20, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
+              <Text testID="settings-home-title" style={{ flex: 1, minWidth: 0, fontSize: 20, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
             </View>
             {!mobile ? (
-              <IconButton testID="settings-bento-collapse" accessibilityLabel="收起侧栏" variant="tonal" size="extraSmall" shape="square" onPress={() => writeSetting("settings.bentoCollapsed", true)}>
-                <VenireGlyph name="sidebar" size={14} color={() => sc.onSurfaceVariant} />
-              </IconButton>
+              <View style={{ flexShrink: 0 }} accessibilityState={{ expanded: true }}>
+                <IconButton testID="settings-bento-collapse" accessibilityLabel="收起侧栏" variant="tonal" size="extraSmall" shape="square" onPress={() => writeSetting("settings.bentoCollapsed", true)}>
+                  <VenireGlyph name="sidebar" size={14} color={() => sc.onSurfaceVariant} />
+                </IconButton>
+              </View>
             ) : null}
           </View>
           <SearchBar testID="settings-search-input" size="compact" value={searchQuery()} placeholder="搜索设置：主题、画框、WebDAV、手势" accessibilityLabel={searchQuery().trim() ? `搜索设置，当前关键词 ${searchQuery().trim()}` : "搜索设置：主题、画框、WebDAV、手势"} clearable onChange={(e) => searchQuery.set(e.value)} onClear={() => searchQuery.set("")} />
@@ -264,22 +272,39 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
               const active = !mobile && selectedSection() === sec.id;
               const secAccent = resolveAccent(sec.accent, tc());
               return (
-                <View role="button" testID={`settings-nav-${sec.id}`} accessibilityLabel={`${sec.title}，${sec.subtitle}${active ? "，当前选中" : ""}`} accessibilityState={{ selected: active }} onPress={() => selectSection(sec.id)} style={{ width: w, padding: 10, borderRadius: 20, backgroundColor: sc.isDark ? resolveSectionBg(sec.cardBg, tc()) : cardBg(sc), borderWidth: active ? 1.5 : 1, borderColor: active ? withAlpha(secAccent, sc.isDark ? 0.78 : 0.65) : withAlpha(sc.outlineVariant, sc.isDark ? 0.32 : 0.42), rowGap: hero ? 8 : 6, justifyContent: "space-between" }}>
+                <View role="button" testID={`settings-nav-${sec.id}`} accessibilityLabel={`${sec.title}，${sec.subtitle}${active ? "，当前选中" : ""}`} accessibilityState={{ selected: active }} onPress={() => selectSection(sec.id)} style={{ width: w, minWidth: 0, padding: 10, borderRadius: 20, backgroundColor: sc.isDark ? resolveSectionBg(sec.cardBg, tc()) : cardBg(sc), borderWidth: active ? 1.5 : 1, borderColor: active ? withAlpha(secAccent, sc.isDark ? 0.78 : 0.65) : withAlpha(sc.outlineVariant, sc.isDark ? 0.32 : 0.42), rowGap: hero ? 8 : 6, justifyContent: "space-between" }}>
                   <BentoCardVisual section={sec} isDark={sc.isDark} colors={tc()} heroTall={hero} />
-                  <View style={{ rowGap: 1 }}>
+                  <View style={{ rowGap: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: hero ? 14.5 : 13.5, fontWeight: "800", color: sc.onSurface }}>{sec.title}</Text>
                     <Text style={{ fontSize: 10, color: sc.onSurfaceVariant }}>{sec.subtitle}</Text>
                   </View>
                 </View>
               );
             };
-            return !searchQuery().trim() ? (
-              <View style={{ paddingHorizontal: 10, paddingBottom: 20, flexDirection: "row", alignItems: "flex-start", columnGap: 8 }}>
-                {[list.filter((_, i) => i === 0 || (i >= 3 && i % 2 === 1)), list.filter((_, i) => i === 1 || i === 2 || (i >= 4 && i % 2 === 0))].map((col) => (
-                  <View style={{ flex: 1, rowGap: 8 }}>{col.map((sec) => tile(sec, "100%", sec.id === "cards"))}</View>
-                ))}
-              </View>
-            ) : (
+            if (!searchQuery().trim()) {
+              return (
+                <View style={{ paddingHorizontal: 10, paddingBottom: 20, flexDirection: "row", alignItems: "flex-start", columnGap: 8 }}>
+                  {[list.filter((_, i) => i === 0 || (i >= 3 && i % 2 === 1)), list.filter((_, i) => i === 1 || i === 2 || (i >= 4 && i % 2 === 0))].map((col) => (
+                    <View style={{ flex: 1, minWidth: 0, rowGap: 8 }}>{col.map((sec) => tile(sec, "100%", sec.id === "cards"))}</View>
+                  ))}
+                </View>
+              );
+            }
+            if (list.length === 0) {
+              return (
+                <View
+                  testID="settings-search-empty"
+                  accessibilityLabel={`未找到匹配“${searchQuery().trim()}”的设置项`}
+                  style={{ marginHorizontal: 12, marginTop: 12, padding: 18, borderRadius: 18, backgroundColor: cardBg(sc), borderWidth: 1, borderColor: withAlpha(sc.outlineVariant, 0.4), alignItems: "center", rowGap: 8 }}
+                >
+                  <VenireGlyph name="search" size={20} color={() => sc.onSurfaceVariant} />
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: sc.onSurface }}>未找到匹配的设置项</Text>
+                  <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>可尝试其他关键词，或清空搜索查看全部设置。</Text>
+                  <Button testID="settings-search-clear-btn" label="清空搜索" accessibilityLabel="清空设置搜索关键词" variant="tonal" size="extraSmall" shape="round" onPress={() => searchQuery.set("")} />
+                </View>
+              );
+            }
+            return (
               <View style={{ paddingHorizontal: 10, paddingBottom: 20, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {list.map((sec) => tile(sec, mobile ? "48%" : "47%"))}
               </View>
@@ -293,7 +318,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
   const renderCollapsedRail = () => {
     const sc = scheme();
     return (
-      <NavigationRail expanded={false} arrangement="top" containerColor="surfaceContainerLow" accessibilityLabel="设置分类导航" header={<IconButton testID="settings-bento-expand" accessibilityLabel="展开设置首页" variant="tonal" size="small" shape="square" onPress={() => writeSetting("settings.bentoCollapsed", false)}><VenireGlyph name="sidebar" size={16} color={() => sc.onSurface} /></IconButton>}>
+      <NavigationRail expanded={false} arrangement="top" containerColor="surfaceContainerLow" accessibilityLabel="设置分类导航" header={<View accessibilityState={{ expanded: false }}><IconButton testID="settings-bento-expand" accessibilityLabel="展开设置首页" variant="tonal" size="small" shape="square" onPress={() => writeSetting("settings.bentoCollapsed", false)}><VenireGlyph name="sidebar" size={16} color={() => sc.onSurface} /></IconButton></View>}>
         <Scroll class="flex-1">
           {PTILO_SETTINGS_SECTIONS.map((sec) => {
             const active = selectedSection() === sec.id;
@@ -314,19 +339,21 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
       <View style={{ flex: 1, backgroundColor: paneBg(sc) }}>
         <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingTop: showBack ? 12 : 16, paddingBottom: 8, rowGap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 10 }}>
-            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", columnGap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", columnGap: 10 }}>
               {showBack ? (
-                <IconButton testID="settings-detail-back" accessibilityLabel="返回设置列表" variant="tonal" size="extraSmall" shape="round" onPress={() => showDetailOnCompact.set(false)}>
-                  <VenireGlyph name="arrowBack" size={16} color={() => sc.onSurface} />
-                </IconButton>
+                <View style={{ flexShrink: 0 }}>
+                  <IconButton testID="settings-detail-back" accessibilityLabel="返回设置列表" variant="tonal" size="extraSmall" shape="round" onPress={() => showDetailOnCompact.set(false)}>
+                    <VenireGlyph name="arrowBack" size={16} color={() => sc.onSurface} />
+                  </IconButton>
+                </View>
               ) : null}
-              <View style={{ flex: 1, rowGap: 1 }}>
+              <View style={{ flex: 1, minWidth: 0, rowGap: 1 }}>
                 <Text style={{ fontSize: showBack ? 19 : 23, fontWeight: "800", color: sc.onSurface }}>{spec.headerTitle ?? spec.title}</Text>
                 <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>{spec.subtitle}</Text>
               </View>
             </View>
             {!showBack ? (
-              <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
+              <View style={{ flexDirection: "row", flexShrink: 0, alignItems: "center", columnGap: 6 }}>
                 {props.onOpenTopBarCustomizer ? (
                   <Pill testID="settings-header-customize-layout" label="定制布局" active={false} onPress={props.onOpenTopBarCustomizer} />
                 ) : null}
@@ -351,7 +378,17 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
             ) : null}
           </View>
           {lastWriteError() ? (
-            <Text style={{ fontSize: 11, color: sc.onErrorContainer, backgroundColor: sc.errorContainer, padding: 8, borderRadius: 10 }}>{`写入失败: ${lastWriteError()}`}</Text>
+            <View
+              testID="settings-write-error-banner"
+              accessibilityLabel={`设置写入失败：${lastWriteError()}，请重试或忽略`}
+              accessibilityState={{ expanded: true }}
+              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8, backgroundColor: sc.errorContainer, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
+            >
+              <Text style={{ flex: 1, minWidth: 0, fontSize: 11, color: sc.onErrorContainer }}>{`写入失败：${lastWriteError()}，请重试或稍后再试。`}</Text>
+              <View style={{ flexShrink: 0 }}>
+                <Button testID="settings-write-error-dismiss" label="知道了" accessibilityLabel="关闭写入失败提示" variant="text" size="extraSmall" onPress={() => lastWriteError.set(null)} />
+              </View>
+            </View>
           ) : null}
         </View>
         <Scroll class="flex-1">

@@ -82,12 +82,15 @@ export function FollowingFeedStream(props: {
           shape="extraLarge"
           containerColor="surfaceContainer"
         >
-          <View class="p-[28px] items-center gap-[10px]">
+          <View
+            accessibilityLabel="加载关注动态失败"
+            class="p-[28px] items-center gap-[10px]"
+          >
             <Text class="text-[16px] font-extrabold" style={{ color: pal().error }}>
               加载关注动态失败
             </Text>
             <Text class="text-[12px] text-center" style={{ color: pal().onSurfaceVariant }}>
-              {props.errorMessage() ?? ""}
+              {props.errorMessage() || "网络或服务暂时不可用，请检查连接后重试"}
             </Text>
             <Button
               testID="following-error-retry-btn"
@@ -130,7 +133,7 @@ export function FollowingFeedStream(props: {
                 ? "登录 Pixiv 账号即可在时间线查看已关注画师的最新插画与小说投稿"
                 : "尝试切换筛选条件，或关注更多创作者以接收最新作品更新"}
             </Text>
-            <View class="flex-row items-center" style={{ gap: 8 }}>
+            <View class="flex-row items-center flex-wrap justify-center" style={{ gap: 8 }}>
               {props.hasActiveFilters() ? (
                 <Button
                   variant="tonal"
@@ -167,27 +170,31 @@ export function FollowingFeedStream(props: {
                 onPress={() => props.onOpenArtist?.(group.id, group.name)}
                 class="flex-row items-center justify-between gap-[10px]"
               >
-                <View class="flex-row items-center gap-[10px]">
-                  <ArtistAvatarCircle
-                    source={props.artistAvatars?.[group.id]}
-                    name={group.name}
-                    size={36}
-                    tone="primary"
-                  />
-                  <View class="gap-[2px]">
-                    <Text class="text-[14px] font-extrabold" style={{ color: pal().onSurface }}>
+                <View class="flex-row items-center gap-[10px]" style={{ minWidth: 0, flex: 1 }}>
+                  <View style={{ flexShrink: 0 }}>
+                    <ArtistAvatarCircle
+                      source={props.artistAvatars?.[group.id]}
+                      name={group.name}
+                      size={36}
+                      tone="primary"
+                    />
+                  </View>
+                  <View class="gap-[2px]" style={{ minWidth: 0, flex: 1 }}>
+                    <Text class="text-[14px] font-extrabold" style={{ color: pal().onSurface, minWidth: 0 }}>
                       {group.name}
                     </Text>
-                    <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant }}>
+                    <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant, minWidth: 0 }}>
                       {`${group.works.length} 件最新投稿 · 点击进入画师工作空间`}
                     </Text>
                   </View>
                 </View>
-                <VenireGlyph
-                  name="chevronRight"
-                  size={16}
-                  color={() => pal().onSurfaceVariant}
-                />
+                <View style={{ flexShrink: 0 }}>
+                  <VenireGlyph
+                    name="chevronRight"
+                    size={16}
+                    color={() => pal().onSurfaceVariant}
+                  />
+                </View>
               </View>
 
               <Divider />
@@ -215,23 +222,31 @@ export function FollowingFeedStream(props: {
         <View class="gap-[18px]">
           {props.timeBuckets().map((bucket) => (
             <View testID={`following-time-bucket-${bucket.key}`} class="gap-[10px]">
-              <View class="flex-row items-center justify-between">
-                <View class="flex-row items-center gap-[8px]">
+              <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+                <View class="flex-row items-center gap-[8px]" style={{ minWidth: 0, flexShrink: 1 }}>
                   <View
                     class="w-[4px] h-[16px] rounded-full"
-                    style={{ backgroundColor: pal().primary }}
+                    style={{ backgroundColor: pal().primary, flexShrink: 0 }}
                   />
-                  <Text class="text-[15px] font-extrabold" style={{ color: pal().onSurface }}>
+                  <Text
+                    class="text-[15px] font-extrabold"
+                    style={{ color: pal().onSurface, minWidth: 0 }}
+                  >
                     {bucket.label}
                   </Text>
-                  <Badge
-                    inline={true}
-                    count={bucket.items.length}
-                    containerColor="surfaceContainerHigh"
-                    contentColor="onSurfaceVariant"
-                  />
+                  <View style={{ flexShrink: 0 }}>
+                    <Badge
+                      inline={true}
+                      count={bucket.items.length}
+                      containerColor="surfaceContainerHigh"
+                      contentColor="onSurfaceVariant"
+                    />
+                  </View>
                 </View>
-                <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant }}>
+                <Text
+                  class="text-[11px]"
+                  style={{ color: pal().onSurfaceVariant, flexShrink: 0 }}
+                >
                   {props.layoutMode() === "stream" ? "社交信息流" : "瀑布流"}
                 </Text>
               </View>

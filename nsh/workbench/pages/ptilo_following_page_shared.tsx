@@ -133,7 +133,7 @@ export async function persistFollowingQuickBarMode(
     return true;
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err || "未知错误");
-    const msg = `保存快捷栏偏好失败：${detail}`;
+    const msg = `保存快捷栏偏好失败：${detail}，请稍后重试`;
     console.warn("[PtiloFollowingPage]", msg);
     onError?.(msg);
     return false;
@@ -224,7 +224,7 @@ export const DATA_STATUS_META: Readonly<
   preset: { label: "预置", container: "secondaryContainer", content: "onSecondaryContainer" },
   walkthrough: { label: "游客推荐", container: "tertiaryContainer", content: "onTertiaryContainer" },
   loading: { label: "同步中", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
-  empty: { label: "空态", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
+  empty: { label: "暂无内容", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
   error: { label: "异常", container: "errorContainer", content: "onErrorContainer" },
 };
 

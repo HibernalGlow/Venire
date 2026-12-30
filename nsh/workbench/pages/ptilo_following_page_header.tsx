@@ -79,6 +79,7 @@ export function FollowingHeaderBar(props: {
           backgroundColor: selected()
             ? pal().primaryContainer
             : pal().surfaceHigh,
+          flexShrink: 0,
         }}
       >
         <VenireGlyph
@@ -129,7 +130,7 @@ export function FollowingHeaderBar(props: {
   );
 
   const renderHeaderActions = () => (
-    <View class="flex-row items-center shrink-0" style={{ gap: itemGap() }}>
+    <View class="flex-row items-center shrink-0" style={{ gap: itemGap(), flexShrink: 0 }}>
       <View
         class="shrink-0"
         accessibilityLabel={`数据状态：${DATA_STATUS_META[props.dataStatus()].label}`}
@@ -164,7 +165,11 @@ export function FollowingHeaderBar(props: {
           />
         </IconButton>
       </View>
-      <View class="shrink-0" accessibilityState={{ busy: isRefreshing() }}>
+      <View
+        class="shrink-0"
+        style={{ flexShrink: 0 }}
+        accessibilityState={{ busy: isRefreshing(), disabled: isRefreshing() }}
+      >
         <IconButton
           testID="following-refresh-btn"
           accessibilityLabel={
@@ -200,7 +205,10 @@ export function FollowingHeaderBar(props: {
   return (
     <View class="flex-col" style={{ gap: itemGap() }}>
       <View class="flex-row items-center justify-between" style={{ gap: itemGap() }}>
-        <View class="flex-row items-center shrink" style={{ gap: itemGap() }}>
+        <View
+          class="flex-row items-center shrink"
+          style={{ gap: itemGap(), minWidth: 0, flexShrink: 1 }}
+        >
           {props.onBack ? (
             <IconButton
               accessibilityLabel="返回上一页"
@@ -228,7 +236,7 @@ export function FollowingHeaderBar(props: {
                 ? "text-[20px] leading-[24px] font-extrabold"
                 : "text-[22px] leading-[26px] font-extrabold"
             }
-            style={{ color: pal().onSurface }}
+            style={{ color: pal().onSurface, minWidth: 0 }}
           >
             关注动态
           </Text>
@@ -238,7 +246,7 @@ export function FollowingHeaderBar(props: {
         {!isCompact() ? (
           renderHeaderActions()
         ) : (
-          <View class="flex-row items-center shrink-0" style={{ gap: itemGap() }}>
+          <View class="flex-row items-center shrink-0" style={{ gap: itemGap(), flexShrink: 0 }}>
             <Avatar name={props.headerAccountInitial()} size={controlHeight()} tone="primary" shape="full" />
             <IconButton
               accessibilityLabel="打开关注筛选与设置"
@@ -249,12 +257,17 @@ export function FollowingHeaderBar(props: {
               <VenireGlyph name="settings" size={actionIconSize()} color={() => pal().onSurface} />
             </IconButton>
             {props.headerBadgeText() ? (
-              <Badge
-                inline={true}
-                label={props.headerBadgeText()}
-                containerColor="secondaryContainer"
-                contentColor="onSecondaryContainer"
-              />
+              <View
+                style={{ flexShrink: 0 }}
+                accessibilityLabel={`未读更新 ${props.headerBadgeText()} 条`}
+              >
+                <Badge
+                  inline={true}
+                  label={props.headerBadgeText()}
+                  containerColor="secondaryContainer"
+                  contentColor="onSecondaryContainer"
+                />
+              </View>
             ) : null}
           </View>
         )}

@@ -330,20 +330,21 @@ export function resolveLibraryActiveMeta(activeSection: LibrarySectionId) {
   return SECTION_META.find((s) => s.id === activeSection) ?? SECTION_META[0];
 }
 
+export function formatLibraryMirrorStatusLabel(
+  status: LibraryMirrorStats["status"],
+): string {
+  if (status === "READY") return "已校准";
+  if (status === "SYNCING") return "同步中";
+  if (status === "ERROR") return "同步异常";
+  if (status === "IDLE") return "未同步";
+  return "未校准完";
+}
+
 export function formatLibraryMirrorStatusText(
   stats: LibraryMirrorStats,
   useLocalMirror: boolean,
 ): string {
-  const prefix =
-    stats.status === "READY"
-      ? "已校准"
-      : stats.status === "SYNCING"
-        ? "同步中"
-        : stats.status === "ERROR"
-          ? "同步异常"
-          : stats.status === "IDLE"
-            ? "未同步"
-            : "未校准完";
+  const prefix = formatLibraryMirrorStatusLabel(stats.status);
   return `${prefix} · 本地 ${useLocalMirror ? stats.totalCount : stats.onlineCount} 件`;
 }
 

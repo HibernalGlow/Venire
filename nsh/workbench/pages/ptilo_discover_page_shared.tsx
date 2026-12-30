@@ -353,19 +353,29 @@ export function DiscoverActionCluster(props: {
       >
         <DiscoverIcon name={props.isEditing() ? "check" : "sliders"} size={iconSize} />
       </IconButton>
-      <IconButton accessibilityLabel="搜索发现内容" variant="tonal" onPress={props.onSearch}>
+      <IconButton
+        accessibilityLabel="搜索发现内容"
+        accessibilityState={{ disabled: !props.onSearch }}
+        variant="tonal"
+        onPress={props.onSearch}
+      >
         <DiscoverIcon name="search" size={iconSize} />
       </IconButton>
       <IconButton
         accessibilityLabel={isRefreshing() ? "正在刷新发现内容" : "刷新发现内容"}
-        accessibilityState={{ busy: isRefreshing(), disabled: isRefreshing() }}
+        accessibilityState={{ busy: isRefreshing(), disabled: isRefreshing() || !props.onRefresh }}
         variant="tonal"
         onPress={props.onRefresh}
       >
         <DiscoverIcon name="refresh" size={iconSize} />
       </IconButton>
       {!props.compact ? (
-        <IconButton accessibilityLabel="打开发现设置" variant="tonal" onPress={props.onSettings}>
+        <IconButton
+          accessibilityLabel="打开发现设置"
+          accessibilityState={{ disabled: !props.onSettings }}
+          variant="tonal"
+          onPress={props.onSettings}
+        >
           <DiscoverIcon name="settings" size={iconSize} />
         </IconButton>
       ) : null}
@@ -477,17 +487,19 @@ export function DiscoverArtworkHeroTile(props: {
   showArtist?: boolean;
   onPress?: () => void;
 }) {
-  const theme = useVenireExpressiveTheme();
+  const p = useDiscoverSemanticPalette();
   return (
     <View
       role="button"
+      accessibilityLabel={`${props.artwork.title}，画师 ${props.artwork.artistName}`}
+      accessibilityState={{ disabled: !props.onPress }}
       onPress={props.onPress}
       class="flex-1"
-      style={{ height: props.height }}
+      style={{ height: props.height, minWidth: 0 }}
     >
       <VenireSuperellipseSurface
         radius={props.radius}
-        fillColor={theme().colors.surfaceContainer}
+        fillColor={p().surfaceContainer}
         class="relative overflow-hidden flex-1 w-full h-full"
         style={{ borderRadius: props.radius, overflow: "hidden" }}
       >
@@ -504,14 +516,19 @@ export function DiscoverArtworkHeroTile(props: {
           style={{
             paddingLeft: 12,
             paddingRight: 12,
-            paddingTop: 24,
-            paddingBottom: 12,
-            backgroundColor: "rgba(0,0,0,0.48)",
+            paddingTop: 14,
+            paddingBottom: 10,
+            backgroundColor: p().surfaceHighest,
+            minWidth: 0,
           }}
         >
           <Text
-            class="text-white font-extrabold"
-            style={{ fontSize: props.showArtist ? 13 : 12, lineHeight: 16 }}
+            style={{
+              fontSize: props.showArtist ? 13 : 12,
+              lineHeight: 16,
+              fontWeight: "800",
+              color: p().onSurface,
+            }}
           >
             {props.artwork.title}
           </Text>
@@ -520,7 +537,7 @@ export function DiscoverArtworkHeroTile(props: {
               style={{
                 fontSize: 10.5,
                 lineHeight: 14,
-                color: "rgba(255,255,255,0.82)",
+                color: p().onSurfaceVariant,
                 fontWeight: "600",
               }}
             >
@@ -551,15 +568,17 @@ export function WidgetEditHeader(props: {
       borderColor={p().outlineHairline}
       borderWidth={1}
       class="flex-row items-center justify-between"
-      style={{ paddingHorizontal: 10, paddingVertical: 4 }}
+      style={{ paddingHorizontal: 10, paddingVertical: 4, gap: 8 }}
     >
-      <View class="flex-row items-center" style={{ gap: 6 }}>
+      <View class="flex-row items-center" style={{ gap: 6, minWidth: 0, flexShrink: 1 }}>
         <DiscoverIcon name="apps" size={13} color="primary" />
-        <Text style={{ fontSize: 11.5, fontWeight: "800", color: p().onSurface }}>
+        <Text style={{ fontSize: 11.5, fontWeight: "800", color: p().onSurface, minWidth: 0, flexShrink: 1 }}>
           {props.title}
         </Text>
       </View>
-      <Chip variant="assist" accessibilityLabel={`小组件跨度：${props.spanLabel}`} label={props.spanLabel} />
+      <View style={{ flexShrink: 0 }}>
+        <Chip variant="assist" accessibilityLabel={`小组件跨度：${props.spanLabel}`} label={props.spanLabel} />
+      </View>
     </VenireSuperellipseSurface>
   );
 }

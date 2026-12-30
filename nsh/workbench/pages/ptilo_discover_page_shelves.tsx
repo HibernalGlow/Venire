@@ -40,16 +40,18 @@ export function DiscoverHotTagsShelf(props: {
   return (
     <View class="flex-col" style={{ gap: 10 }}>
       {props.isEditing ? <WidgetEditHeader title="热度标签" spanLabel="2×1" /> : null}
-      <View class="flex-row items-center justify-between">
-        <View class="flex-row items-center" style={{ gap: 8 }}>
-          <DiscoverShapeBadge
-            size={28}
-            shape="cookie6Sided"
-            containerColor="tertiary"
-            contentColor="onTertiary"
-            glyph="bookmark"
-          />
-          <Text style={{ fontSize: 16, fontWeight: "900", color: p().onSurface }}>
+      <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+        <View class="flex-row items-center" style={{ gap: 8, minWidth: 0, flexShrink: 1 }}>
+          <View style={{ flexShrink: 0 }}>
+            <DiscoverShapeBadge
+              size={28}
+              shape="cookie6Sided"
+              containerColor="tertiary"
+              contentColor="onTertiary"
+              glyph="bookmark"
+            />
+          </View>
+          <Text style={{ fontSize: 16, fontWeight: "900", color: p().onSurface, minWidth: 0, flexShrink: 1 }}>
             热度标签
           </Text>
         </View>
@@ -60,7 +62,7 @@ export function DiscoverHotTagsShelf(props: {
           accessibilityState={{ disabled: !props.onOpenAll }}
           onPress={props.onOpenAll}
           class="flex-row items-center"
-          style={{ gap: 4 }}
+          style={{ gap: 4, flexShrink: 0 }}
         >
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: p().tealBadgeBg }}>
             {`探索 ${Math.max(40, props.tags.length)} →`}
@@ -70,6 +72,17 @@ export function DiscoverHotTagsShelf(props: {
 
       <Scroll horizontal={true}>
         <View class="flex-row" style={{ gap: 10, paddingRight: 10 }}>
+          {props.tags.length === 0 ? (
+            <View
+              class="items-center justify-center"
+              style={{ paddingVertical: 14, paddingHorizontal: 12 }}
+              accessibilityLabel="暂无热度标签，可稍后刷新"
+            >
+              <Text style={{ fontSize: 12, color: p().onSurfaceVariant }}>
+                暂无热度标签，可稍后刷新
+              </Text>
+            </View>
+          ) : null}
           {props.tags.map((tag) => {
             const p0 = tag.previews[0];
             const p1 = tag.previews[1];
@@ -213,7 +226,7 @@ export function DiscoverPixivisionShelf(props: {
                     </View>
                   </View>
 
-                  <View class="flex-col" style={{ padding: 14, gap: 6 }}>
+                  <View class="flex-col" style={{ padding: 14, gap: 6, minWidth: 0 }}>
                     <Text
                       style={{
                         fontSize: isHero ? 15 : 13.5,
@@ -254,26 +267,31 @@ export function DiscoverShaftRanksBento(props: {
   return (
     <View class="flex-col" style={{ gap: 8 }}>
       {props.isEditing ? <WidgetEditHeader title="精选榜单" spanLabel="4×1" /> : null}
-      <View class="flex-row items-center justify-between">
-        <View class="flex-row items-center" style={{ gap: 8 }}>
-          <DiscoverShapeBadge
-            size={28}
-            shape="clover8Leaf"
-            containerColor="primary"
-            contentColor="onPrimary"
-            glyph="leaderboard"
-          />
-          <Text style={{ fontSize: 14.5, fontWeight: "900", color: p().onSurface }}>
+      <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+        <View class="flex-row items-center" style={{ gap: 8, minWidth: 0, flexShrink: 1 }}>
+          <View style={{ flexShrink: 0 }}>
+            <DiscoverShapeBadge
+              size={28}
+              shape="clover8Leaf"
+              containerColor="primary"
+              contentColor="onPrimary"
+              glyph="leaderboard"
+            />
+          </View>
+          <Text style={{ fontSize: 14.5, fontWeight: "900", color: p().onSurface, minWidth: 0, flexShrink: 1 }}>
             精选榜单 · 画师 / 系列 / 专题
           </Text>
         </View>
-        <Chip
-          variant="assist"
-          testID="discover-shaft-open-all"
-          accessibilityLabel={`查看全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 个精选榜单`}
-          label={`全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 榜 →`}
-          onPress={() => props.onOpenChannel("artistTotal")}
-        />
+        <View style={{ flexShrink: 0 }}>
+          <Chip
+            variant="assist"
+            testID="discover-shaft-open-all"
+            accessibilityLabel={`查看全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 个精选榜单`}
+            accessibilityState={{ disabled: false }}
+            label={`全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 榜 →`}
+            onPress={() => props.onOpenChannel("artistTotal")}
+          />
+        </View>
       </View>
 
       <Scroll horizontal={true}>

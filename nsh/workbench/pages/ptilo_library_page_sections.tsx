@@ -45,6 +45,7 @@ import {
   SORT_LABELS,
   formatVisitedLabel,
 } from "./ptilo_library_page_fixtures";
+import { formatLibraryMirrorStatusLabel } from "./ptilo_library_page_shared";
 import type {
   BookmarkRestrictMode,
   HistoryTimeFilter,
@@ -167,7 +168,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
       >
         <View style={{ paddingHorizontal: compact ? 8 : 12, paddingVertical: compact ? 6 : 7, gap: compact ? 3 : 4 }}>
           <View class="flex-row items-center justify-between" style={{ gap: compact ? 6 : 8 }}>
-            <View class="flex-row items-center" style={{ gap: compact ? 6 : 8, flexWrap: "wrap", flex: 1 }}>
+            <View class="flex-row items-center" style={{ gap: compact ? 6 : 8, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
               <ButtonGroup variant="connected" size="extraSmall">
                 <ButtonGroupItem
                   testID="lib-restrict-public"
@@ -201,7 +202,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               ) : null}
             </View>
 
-            <View class="flex-row items-center" style={{ gap: 4 }}>
+            <View class="flex-row items-center" style={{ gap: 4, flexShrink: 0 }}>
               {compact ? (
                 <IconButton
                   testID="lib-toggle-local"
@@ -714,9 +715,9 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                   >
                     {idx > 0 ? <Divider inset="inset" /> : null}
                     <View class="flex-row items-center justify-between" style={{ padding: 10, gap: 10 }}>
-                      <View style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: tone[0] }} />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text class="text-[14px] font-bold truncate" style={{ color: theme().colors.onSurface }}>
+                      <View style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: tone[0], flexShrink: 0 }} />
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <Text class="text-[14px] font-bold truncate" style={{ color: theme().colors.onSurface, minWidth: 0 }}>
                           {h.title}
                         </Text>
                         <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
@@ -763,16 +764,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
   const renderCacheSection = () => {
     const st = mirrorStats();
     const tags = filteredSiteTags();
-    const mirrorStatusLabel =
-      st.status === "READY"
-        ? "已校准"
-        : st.status === "SYNCING"
-          ? "同步中"
-          : st.status === "ERROR"
-            ? "同步异常"
-            : st.status === "IDLE"
-              ? "未同步"
-              : "未校准完";
+    const mirrorStatusLabel = formatLibraryMirrorStatusLabel(st.status);
     return (
       <View style={{ paddingHorizontal: padH(), paddingBottom: contentPadBottom(), gap: 12 }}>
         <View class="flex-row flex-wrap" style={{ gap: 10 }}>
@@ -785,7 +777,8 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               variant="outlined"
               radius={16}
               containerColor="surfaceContainerLow"
-              style={{ flex: 1, minWidth: isCompact() ? 150 : 200 }}
+              accessibilityLabel={`${card.label}：${card.value}，${card.sub}`}
+              style={{ flex: 1, minWidth: isCompact() ? 140 : 180 }}
             >
               <View style={{ padding: 14, gap: 4 }}>
                 <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>

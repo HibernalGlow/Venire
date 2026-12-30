@@ -226,7 +226,8 @@ export function LibraryArtworkCard(props: {
     >
       <View
         role="button"
-        accessibilityLabel={art.title}
+        accessibilityLabel={`${art.title}，画师 ${art.artistName}${props.isSelected ? "（已选中）" : ""}`}
+        accessibilityState={{ selected: props.isSelected }}
         onPress={props.onPress}
         style={{ width: "100%", height: "100%", position: "relative", backgroundColor: tone[1] }}
       >
@@ -251,9 +252,9 @@ export function LibraryArtworkCard(props: {
         {/* Top corner M3 Badges + selection Checkbox / Keep remove */}
         <View
           class="flex-row items-center justify-between"
-          style={{ position: "absolute", top: 6, left: 6, right: 6 }}
+          style={{ position: "absolute", top: 6, left: 6, right: 6, gap: 4 }}
         >
-          <View class="flex-row flex-wrap items-center" style={{ gap: 4 }}>
+          <View class="flex-row flex-wrap items-center" style={{ gap: 4, flex: 1, minWidth: 0 }}>
             {(art.pageCount ?? 1) > 1 ? (
               <Badge inline label={`${art.pageCount}P`} containerColor="inverseSurface" contentColor="inverseOnSurface" />
             ) : null}
@@ -268,29 +269,32 @@ export function LibraryArtworkCard(props: {
             ) : null}
           </View>
 
-          {props.selecting ? (
-            <Checkbox
-              checked={props.isSelected}
-              accessibilityLabel={`选择 ${art.title}`}
-              onChange={() => props.onPress()}
-            />
-          ) : props.onRemoveKeep ? (
-            <IconButton
-              accessibilityLabel="移出 Keep"
-              variant="tonal"
-              size="extraSmall"
-              onPress={props.onRemoveKeep}
-            >
-              <Icon source={CLOSE} size={14} />
-            </IconButton>
-          ) : props.isKept ? (
-            <View
-              class="items-center justify-center"
-              style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: theme().colors.surfaceContainerHigh }}
-            >
-              <Icon source={BOX_FILLED} size={12} color={theme().colors.primary} />
-            </View>
-          ) : null}
+          <View style={{ flexShrink: 0 }}>
+            {props.selecting ? (
+              <Checkbox
+                checked={props.isSelected}
+                accessibilityLabel={`选择 ${art.title}`}
+                accessibilityState={{ checked: props.isSelected }}
+                onChange={() => props.onPress()}
+              />
+            ) : props.onRemoveKeep ? (
+              <IconButton
+                accessibilityLabel="移出 Keep"
+                variant="tonal"
+                size="extraSmall"
+                onPress={props.onRemoveKeep}
+              >
+                <Icon source={CLOSE} size={14} />
+              </IconButton>
+            ) : props.isKept ? (
+              <View
+                class="items-center justify-center"
+                style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: theme().colors.surfaceContainerHigh }}
+              >
+                <Icon source={BOX_FILLED} size={12} color={theme().colors.primary} />
+              </View>
+            ) : null}
+          </View>
         </View>
 
         {/* Bottom dark scrim gradient + title + tags + artist + bookmark toggle */}
@@ -375,6 +379,7 @@ export function LibraryArtworkCard(props: {
             <View style={{ flexShrink: 0, marginLeft: 2 }}>
               <IconButton
                 accessibilityLabel={props.isBookmarked ? "取消收藏" : "收藏"}
+                accessibilityState={{ selected: props.isBookmarked }}
                 variant="text"
                 size="extraSmall"
                 selected={props.isBookmarked}
@@ -393,8 +398,4 @@ export function LibraryArtworkCard(props: {
     </Card>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Main Component: PtiloLibraryPage
-// ---------------------------------------------------------------------------
 

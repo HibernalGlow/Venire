@@ -34,8 +34,8 @@ export interface PtiloSettingSectionSpec {
 
 export const PTILO_SETTINGS_SECTIONS: readonly PtiloSettingSectionSpec[] = [
   { id: "cards", title: "画框与卡片", subtitle: "圆角 8dp · 智能瀑布流", badge: "8dp · 叠层", glyph: "dashboard", accent: "primary", cardBg: "primaryContainer", keywords: ["card", "grid", "density", "masonry", "radius", "卡片", "网格", "密度", "瀑布流", "圆角"] },
-  { id: "theme", title: "主题配色", subtitle: "Follow system · 色板预设", badge: "深色", glyph: "palette", accent: "tertiary", cardBg: "tertiaryContainer", keywords: ["theme", "color", "dark", "light", "amoled", "主题", "配色", "纯黑", "对比度"] },
-  { id: "reader", title: "阅读器与操作", subtitle: "17sp · 九宫格与轮盘", badge: "分页 · LTR", glyph: "openBook", accent: "primary", cardBg: "surfaceContainer", keywords: ["reader", "manga", "novel", "阅读", "漫画", "小说"] },
+  { id: "theme", title: "主题配色", subtitle: "跟随系统 · 色板预设", badge: "深色", glyph: "palette", accent: "tertiary", cardBg: "tertiaryContainer", keywords: ["theme", "color", "dark", "light", "amoled", "主题", "配色", "纯黑", "对比度"] },
+  { id: "reader", title: "阅读器与操作", subtitle: "17sp · 九宫格与轮盘", badge: "分页 · 左至右", glyph: "openBook", accent: "primary", cardBg: "surfaceContainer", keywords: ["reader", "manga", "novel", "阅读", "漫画", "小说"] },
   { id: "navigation", title: "导航与气泡", subtitle: "工作区侧栏、Dock 与顶栏定制", badge: "顶栏定制", glyph: "compass", accent: "primary", cardBg: "surfaceContainerHigh", keywords: ["nav", "topbar", "sidebar", "dock", "bubble", "导航", "顶栏", "侧栏", "气泡"] },
   { id: "appearance", title: "外观与详情", subtitle: "界面语言、作品详情打开方式与动效", badge: "简体中文", glyph: "devices", accent: "primary", cardBg: "surfaceContainer", keywords: ["appearance", "language", "motion", "performance", "外观", "语言", "动效", "性能", "标题栏"] },
   { id: "quickReview", title: "快速回顾", subtitle: "完成后自动下一批", badge: "自动下一批", glyph: "refresh", accent: "primary", cardBg: "surfaceContainer", keywords: ["review", "快速回顾", "批次"] },

@@ -52,7 +52,7 @@ export function DiscoverHottestHeroBento(props: {
       {props.isEditing ? <WidgetEditHeader title="当前最热" spanLabel="2×2" /> : null}
       <View class="flex-row" style={{ gap: 10 }}>
         {/* Left #1 Hero using real `VenireCoverTintedBentoCard` (rankHero + Cookie12 + Connected ButtonGroup) */}
-        <View style={{ flex: 6 }}>
+        <View style={{ flex: 6, minWidth: 0 }}>
           <VenireCoverTintedBentoCard
             testID="discover-hot-hero-card"
             variant="rankHero"
@@ -90,7 +90,7 @@ export function DiscoverHottestHeroBento(props: {
         </View>
 
         {/* Right #2 / #3 `VenireCoverTintedBentoCard` (rankSubCard) + CTA Pill (flex 4) */}
-        <View class="flex-col" style={{ flex: 4, gap: 8 }}>
+        <View class="flex-col" style={{ flex: 4, gap: 8, minWidth: 0 }}>
           {second ? (
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-2"
@@ -133,10 +133,12 @@ export function DiscoverHottestHeroBento(props: {
             role="button"
             testID="discover-open-hot-ranking"
             accessibilityLabel={`查看热榜，共 ${Math.max(30, props.items.length)}+ 部作品`}
+            accessibilityState={{ disabled: false }}
             onPress={props.onOpenRanking}
             class="flex-row items-center justify-center rounded-full"
             style={{
               height: props.compact ? 38 : 42,
+              flexShrink: 0,
               backgroundColor: p().primaryContainer,
               gap: 5,
             }}
@@ -191,9 +193,10 @@ export function DiscoverLatestPulseStrip(props: {
           role="button"
           testID="discover-open-latest"
           accessibilityLabel={`查看全部最新投稿，共 ${Math.max(30, props.items.length)} 部作品`}
+          accessibilityState={{ disabled: false }}
           onPress={props.onOpenLatest}
           class="flex-col justify-between shrink-0"
-          style={{ width: props.compact ? 82 : 90, paddingVertical: 4 }}
+          style={{ width: props.compact ? 82 : 90, paddingVertical: 4, flexShrink: 0 }}
         >
           <DiscoverShapeBadge
             size={38}
@@ -228,6 +231,17 @@ export function DiscoverLatestPulseStrip(props: {
         {/* Right Horizontal Artwork Strip */}
         <Scroll horizontal={true} class="flex-1">
           <View class="flex-row h-full" style={{ gap: 10, paddingRight: 8 }}>
+            {props.items.length === 0 ? (
+              <View
+                class="items-center justify-center"
+                style={{ minWidth: 180, paddingHorizontal: 14 }}
+                accessibilityLabel="暂无最新投稿，可点击刷新重新获取"
+              >
+                <Text style={{ fontSize: 12, fontWeight: "600", color: p().tealCardFg }}>
+                  暂无最新投稿，可稍后刷新
+                </Text>
+              </View>
+            ) : null}
             {props.items.map((art) => {
               const saved = props.bookmarkedIds().includes(art.id);
               const initial = Array.from(art.artistName)[0] ?? "画";
@@ -302,12 +316,13 @@ export function DiscoverLatestPulseStrip(props: {
                         {art.title}
                       </Text>
                       <View class="flex-row items-center justify-between" style={{ gap: 6 }}>
-                        <View class="flex-row items-center flex-1" style={{ gap: 5 }}>
+                        <View class="flex-row items-center flex-1" style={{ gap: 5, minWidth: 0 }}>
                           <View
                             class="rounded-full items-center justify-center shrink-0"
                             style={{
                               width: 18,
                               height: 18,
+                              flexShrink: 0,
                               backgroundColor: p().primaryContainer,
                             }}
                           >
@@ -320,6 +335,8 @@ export function DiscoverLatestPulseStrip(props: {
                               fontSize: 10.5,
                               color: p().onSurfaceVariant,
                               fontWeight: "600",
+                              minWidth: 0,
+                              flexShrink: 1,
                             }}
                           >
                             {art.artistName}
@@ -328,10 +345,10 @@ export function DiscoverLatestPulseStrip(props: {
                         <View
                           role="button"
                           accessibilityLabel={saved ? `取消收藏 ${art.title}` : `收藏 ${art.title}`}
-                          accessibilityState={{ selected: saved }}
+                          accessibilityState={{ selected: saved, disabled: !props.onToggleBookmark }}
                           onPress={() => props.onToggleBookmark?.(art.id)}
                           class="items-center justify-center shrink-0"
-                          style={{ width: 24, height: 24 }}
+                          style={{ width: 24, height: 24, flexShrink: 0 }}
                         >
                           <DiscoverIcon
                             name="heart"
@@ -385,27 +402,31 @@ export function DiscoverMonthlyCuratedBento(props: {
           gap: 12,
         }}
       >
-        <View class="flex-row items-center justify-between">
-          <View class="flex-row items-center" style={{ gap: 8 }}>
-            <DiscoverShapeBadge
-              size={30}
-              shape="cookie7Sided"
-              containerColor="secondary"
-              contentColor="onSecondary"
-              glyph="sparkle"
-            />
-            <Text style={{ fontSize: 18, fontWeight: "900", color: p().monthlyCardFg }}>
+        <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+          <View class="flex-row items-center" style={{ gap: 8, minWidth: 0, flexShrink: 1 }}>
+            <View style={{ flexShrink: 0 }}>
+              <DiscoverShapeBadge
+                size={30}
+                shape="cookie7Sided"
+                containerColor="secondary"
+                contentColor="onSecondary"
+                glyph="sparkle"
+              />
+            </View>
+            <Text style={{ fontSize: 18, fontWeight: "900", color: p().monthlyCardFg, minWidth: 0, flexShrink: 1 }}>
               本月收藏
             </Text>
           </View>
           <View
             role="button"
             accessibilityLabel={`查看本月收藏榜单，共 ${Math.max(30, props.items.length)} 件佳作`}
+            accessibilityState={{ disabled: false }}
             onPress={props.onOpenMonthly}
             class="flex-row items-center rounded-full"
             style={{
               paddingHorizontal: 12,
               paddingVertical: 5,
+              flexShrink: 0,
               backgroundColor: p().surfaceHigh,
               gap: 4,
             }}
@@ -418,7 +439,7 @@ export function DiscoverMonthlyCuratedBento(props: {
         </View>
 
         <View class="flex-row flex-1" style={{ gap: 10 }}>
-          <View style={{ flex: 5 }}>
+          <View style={{ flex: 5, minWidth: 0 }}>
             <DiscoverArtworkHeroTile
               artwork={first}
               radius={VENIRE_SHAPE_TOKENS.extraLarge}
@@ -442,7 +463,7 @@ export function DiscoverMonthlyCuratedBento(props: {
               }
             />
           </View>
-          <View class="flex-col" style={{ flex: 5, gap: 10 }}>
+          <View class="flex-col" style={{ flex: 5, gap: 10, minWidth: 0 }}>
             {second ? (
               <DiscoverArtworkHeroTile
                 artwork={second}

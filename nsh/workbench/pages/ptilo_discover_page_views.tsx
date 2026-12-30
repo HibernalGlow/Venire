@@ -56,8 +56,6 @@ export function DiscoverSubChannelView(props: {
   const cols = props.compact ? 2 : 4;
   const activeChannelMeta = () =>
     PTILO_DISCOVER_CHANNELS.find((ch) => ch.id === props.channel);
-  const scrimBg = () =>
-    props.isDark() ? "rgba(0,0,0,0.68)" : "rgba(0,0,0,0.58)";
 
   return (
     <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
@@ -71,22 +69,27 @@ export function DiscoverSubChannelView(props: {
         }}
       >
         <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
-          <View class="flex-row items-center flex-1" style={{ gap: 8 }}>
-            <IconButton
-              testID="discover-subchannel-back"
-              accessibilityLabel="返回发现"
-              variant="tonal"
-              size="small"
-              onPress={props.onBack}
-            >
-              <DiscoverIcon name="back" size={18} />
-            </IconButton>
+          <View class="flex-row items-center flex-1" style={{ gap: 8, minWidth: 0 }}>
+            <View style={{ flexShrink: 0 }}>
+              <IconButton
+                testID="discover-subchannel-back"
+                accessibilityLabel="返回发现"
+                accessibilityState={{ disabled: false }}
+                variant="tonal"
+                size="small"
+                onPress={props.onBack}
+              >
+                <DiscoverIcon name="back" size={18} />
+              </IconButton>
+            </View>
 
             <Scroll horizontal={true} class="flex-1">
               <Tabs variant="secondary" accessibilityLabel="发现频道">
                 {PTILO_DISCOVER_CHANNELS.map((ch) => (
                   <Tab
                     label={ch.label}
+                    accessibilityLabel={ch.label}
+                    accessibilityState={{ selected: props.channel === ch.id }}
                     icon={<DiscoverIcon name={ch.glyph} size={15} />}
                     selected={props.channel === ch.id}
                     onPress={() => props.onSelectChannel(ch.id)}
@@ -97,21 +100,25 @@ export function DiscoverSubChannelView(props: {
           </View>
 
           {!props.compact ? (
-            <ButtonGroup variant="connected" size="extraSmall">
-              {(
-                [
-                  { id: "all", label: "全部" },
-                  { id: "illust", label: "插画·漫画" },
-                  { id: "novel", label: "小说" },
-                ] as const
-              ).map((lens) => (
-                <ButtonGroupItem
-                  label={lens.label}
-                  selected={props.mediaLens() === lens.id}
-                  onPress={() => props.onSelectLens(lens.id)}
-                />
-              ))}
-            </ButtonGroup>
+            <View style={{ flexShrink: 0 }}>
+              <ButtonGroup variant="connected" size="extraSmall">
+                {(
+                  [
+                    { id: "all", label: "全部" },
+                    { id: "illust", label: "插画·漫画" },
+                    { id: "novel", label: "小说" },
+                  ] as const
+                ).map((lens) => (
+                  <ButtonGroupItem
+                    label={lens.label}
+                    accessibilityLabel={`筛选：${lens.label}`}
+                    accessibilityState={{ selected: props.mediaLens() === lens.id }}
+                    selected={props.mediaLens() === lens.id}
+                    onPress={() => props.onSelectLens(lens.id)}
+                  />
+                ))}
+              </ButtonGroup>
+            </View>
           ) : null}
         </View>
 
@@ -123,6 +130,7 @@ export function DiscoverSubChannelView(props: {
                   <Chip
                     variant="filter"
                     accessibilityLabel={`榜单周期：${period.label}`}
+                    accessibilityState={{ selected: props.rankingPeriod() === period.id }}
                     label={period.label}
                     selected={props.rankingPeriod() === period.id}
                     onPress={() => props.onSelectPeriod(period.id)}
@@ -131,11 +139,11 @@ export function DiscoverSubChannelView(props: {
               </View>
             </Scroll>
           ) : (
-            <Text style={{ fontSize: 12, fontWeight: "600", color: p().onSurfaceVariant }}>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: p().onSurfaceVariant, minWidth: 0, flexShrink: 1 }}>
               {activeChannelMeta()?.label ?? "发现频道"}
             </Text>
           )}
-          <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
+          <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant, flexShrink: 0 }}>
             {`${props.items.length} 项作品`}
           </Text>
         </View>
@@ -167,16 +175,11 @@ export function DiscoverSubChannelView(props: {
                   ? "当前榜单周期或筛选条件下暂无数据，可尝试切换周期或频道。"
                   : "当前频道暂无可展示作品，可切换其他频道或稍后刷新重试。"}
               </Text>
-              <View
-                role="button"
-                accessibilityLabel="返回发现主页"
-                accessibilityState={{ disabled: false }}
-                onPress={props.onBack}
-                style={{ marginTop: 4 }}
-              >
+              <View style={{ marginTop: 4 }}>
                 <Chip
                   variant="assist"
                   accessibilityLabel="返回发现主页"
+                  accessibilityState={{ disabled: false }}
                   label="返回发现主页"
                   onPress={props.onBack}
                 />
@@ -231,10 +234,11 @@ export function DiscoverSubChannelView(props: {
                     class="absolute left-0 right-0 bottom-0"
                     style={{
                       paddingHorizontal: 10,
-                      paddingTop: 18,
+                      paddingTop: 12,
                       paddingBottom: 9,
-                      backgroundColor: scrimBg(),
+                      backgroundColor: p().surfaceHighest,
                       gap: 2,
+                      minWidth: 0,
                     }}
                   >
                     <Text
@@ -242,7 +246,7 @@ export function DiscoverSubChannelView(props: {
                         fontSize: 12,
                         lineHeight: 16,
                         fontWeight: "800",
-                        color: "#FFFFFF",
+                        color: p().onSurface,
                       }}
                     >
                       {art.title}
@@ -252,7 +256,7 @@ export function DiscoverSubChannelView(props: {
                         fontSize: 10.5,
                         lineHeight: 14,
                         fontWeight: "600",
-                        color: "rgba(255,255,255,0.88)",
+                        color: p().onSurfaceVariant,
                       }}
                     >
                       {art.artistName}
@@ -296,17 +300,20 @@ export function DiscoverShaftRankBoardView(props: {
     <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
       <View class="flex-col" style={{ padding: 16, gap: 10 }}>
         <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
-          <View class="flex-row items-center" style={{ gap: 10 }}>
-            <IconButton
-              testID="discover-shaft-back"
-              accessibilityLabel="返回发现"
-              variant="tonal"
-              size="small"
-              onPress={props.onBack}
-            >
-              <DiscoverIcon name="back" size={18} />
-            </IconButton>
-            <View class="flex-col" style={{ gap: 1 }}>
+          <View class="flex-row items-center" style={{ gap: 10, minWidth: 0, flex: 1 }}>
+            <View style={{ flexShrink: 0 }}>
+              <IconButton
+                testID="discover-shaft-back"
+                accessibilityLabel="返回发现"
+                accessibilityState={{ disabled: false }}
+                variant="tonal"
+                size="small"
+                onPress={props.onBack}
+              >
+                <DiscoverIcon name="back" size={18} />
+              </IconButton>
+            </View>
+            <View class="flex-col" style={{ gap: 1, minWidth: 0, flexShrink: 1 }}>
               <Text style={{ fontSize: 19, fontWeight: "900", color: p().onSurface }}>
                 Shaft 精选榜单
               </Text>
@@ -322,6 +329,7 @@ export function DiscoverShaftRankBoardView(props: {
               <Chip
                 variant="filter"
                 accessibilityLabel={`榜单频道：${ch.shortLabel}，${ch.subtitle}`}
+                accessibilityState={{ selected: props.activeChannel === ch.id }}
                 label={ch.shortLabel}
                 selected={props.activeChannel === ch.id}
                 onPress={() => props.onSelectChannel(ch.id)}
@@ -349,6 +357,15 @@ export function DiscoverShaftRankBoardView(props: {
               <Text style={{ fontSize: 12, lineHeight: 18, color: p().onSurfaceVariant }}>
                 请尝试切换其他 Shaft 榜单频道，或返回发现页刷新内容。
               </Text>
+              <View style={{ marginTop: 4 }}>
+                <Chip
+                  variant="assist"
+                  accessibilityLabel="返回发现主页"
+                  accessibilityState={{ disabled: false }}
+                  label="返回发现主页"
+                  onPress={props.onBack}
+                />
+              </View>
             </VenireSuperellipseSurface>
           </View>
         ) : (
@@ -380,14 +397,16 @@ export function DiscoverShaftRankBoardView(props: {
                     style={{ padding: 14, gap: 10 }}
                   >
                     <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
-                      <View class="flex-row items-center" style={{ gap: 10 }}>
-                        <Badge
-                          inline={true}
-                          label={`#${rank}`}
-                          containerColor={roles.container}
-                          contentColor={roles.content}
-                        />
-                        <View class="flex-col">
+                      <View class="flex-row items-center" style={{ gap: 10, minWidth: 0, flex: 1 }}>
+                        <View style={{ flexShrink: 0 }}>
+                          <Badge
+                            inline={true}
+                            label={`#${rank}`}
+                            containerColor={roles.container}
+                            contentColor={roles.content}
+                          />
+                        </View>
+                        <View class="flex-col" style={{ minWidth: 0, flexShrink: 1 }}>
                           <Text style={{ fontSize: 15, fontWeight: "800", color: tint.onSurface }}>
                             {artist.name}
                           </Text>
@@ -396,7 +415,7 @@ export function DiscoverShaftRankBoardView(props: {
                           </Text>
                         </View>
                       </View>
-                      <View class="flex-row items-center" style={{ gap: 6 }}>
+                      <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
                         <Badge
                           inline={true}
                           label={artist.metricLabel}

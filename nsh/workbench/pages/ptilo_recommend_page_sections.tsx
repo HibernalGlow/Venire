@@ -38,6 +38,7 @@ import {
   LENS_LABELS,
   M3_ICONS,
   resolveTagSeedColor,
+  toRgba,
   type PtiloRecommendBatchInfo,
   type RecommendFeedStatus,
   type RecommendMediaLens,
@@ -64,24 +65,32 @@ export function RecommendRankingStrip(props: {
     >
       <View
         class="flex-row items-center justify-between"
-        style={{ paddingHorizontal: 16, marginBottom: 10 }}
+        style={{ paddingHorizontal: 16, marginBottom: 10, gap: 8 }}
       >
-        <View class="flex-row items-center" style={{ gap: 8 }}>
+        <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
           <Shape shape="clover4Leaf" size={14} containerColor="primary" contentColor="onPrimary" />
           <Text
             accessibilityLabel="今日排行榜分区"
-            style={{ fontSize: 16, fontWeight: "800", color: props.palette.text }}
+            style={{
+              fontSize: 16,
+              fontWeight: "800",
+              color: props.palette.text,
+              flexShrink: 1,
+              textOverflow: "ellipsis",
+            }}
           >
             {"今日排行榜"}
           </Text>
         </View>
-        <Button
-          variant="text"
-          size="extraSmall"
-          accessibilityLabel="查看完整今日排行榜"
-          label="查看更多 >"
-          onPress={() => props.onOpenFullRanking?.()}
-        />
+        <View style={{ flexShrink: 0 }}>
+          <Button
+            variant="text"
+            size="extraSmall"
+            accessibilityLabel="查看完整今日排行榜"
+            label="查看更多 >"
+            onPress={() => props.onOpenFullRanking?.()}
+          />
+        </View>
       </View>
 
       <Scroll horizontal>
@@ -132,8 +141,8 @@ export function RecommendRankingStrip(props: {
                 }}
                 draw={(ctx, sz) => {
                   const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
-                  grad.addColorStop(0.42, "rgba(0, 0, 0, 0)");
-                  grad.addColorStop(1.0, "rgba(0, 0, 0, 0.82)");
+                  grad.addColorStop(0.42, toRgba(props.palette.scrim, 0));
+                  grad.addColorStop(1.0, toRgba(props.palette.scrim, 0.82));
                   ctx.fillStyle = grad;
                   ctx.fillRect(0, 0, sz.width, sz.height);
                 }}
@@ -144,7 +153,7 @@ export function RecommendRankingStrip(props: {
               <View style={{ position: "absolute", left: 10, right: 10, bottom: 9, gap: 1.5 }}>
                 <Text
                   style={{
-                    color: "rgba(255,255,255,0.96)",
+                    color: props.palette.overlayText,
                     fontSize: 12,
                     fontWeight: "700",
                     textOverflow: "ellipsis",
@@ -154,7 +163,7 @@ export function RecommendRankingStrip(props: {
                 </Text>
                 <Text
                   style={{
-                    color: "rgba(255,255,255,0.80)",
+                    color: props.palette.overlayTextMuted,
                     fontSize: 10.5,
                     textOverflow: "ellipsis",
                   }}
@@ -331,15 +340,83 @@ export function RecommendHeaderBar(props: {
 
   return isCompact() ? (
     <View accessibilityLabel="推荐主页顶部控制条" style={{ gap: 12 }}>
-      <View class="flex-row items-center justify-between">
-        <View class="flex-row items-center" style={{ gap: 8 }}>
+      <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+        <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
           <VenireEnergyOverlapBadge icon="sparkle" family="green" size={28} isDark={props.dark} />
           <Text
             accessibilityLabel="Pixiv 推荐页"
-            style={{ fontSize: 18, fontWeight: "800", color: palette().text }}
+            style={{
+              fontSize: 18,
+              fontWeight: "800",
+              color: palette().text,
+              flexShrink: 1,
+              textOverflow: "ellipsis",
+            }}
           >
             {"Pixiv"}
           </Text>
+          <View style={{ flexShrink: 0 }}>
+            <Badge
+              inline={true}
+              accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
+              label={props.dataSourceLabel()}
+              containerColor={
+                props.effectiveStatus() === "error"
+                  ? "errorContainer"
+                  : props.effectiveStatus() === "loading"
+                    ? "primaryContainer"
+                    : "surfaceContainerHigh"
+              }
+              contentColor={
+                props.effectiveStatus() === "error"
+                  ? "onErrorContainer"
+                  : props.effectiveStatus() === "loading"
+                    ? "onPrimaryContainer"
+                    : "onSurfaceVariant"
+              }
+            />
+          </View>
+        </View>
+        <View style={{ flexShrink: 0 }}>
+          <IconButton
+            accessibilityLabel={props.showHistoryDrawer() ? "收起推荐历史" : "展开推荐历史"}
+            accessibilityState={{
+              expanded: props.showHistoryDrawer(),
+              selected: props.showHistoryDrawer(),
+            }}
+            variant={props.showHistoryDrawer() ? "filled" : "tonal"}
+            size={36}
+            selected={props.showHistoryDrawer()}
+            onPress={props.onToggleHistoryDrawer}
+          >
+            <VenireGlyph
+              name={AppGlyphs.history}
+              size={16}
+              color={() => (props.showHistoryDrawer() ? palette().onPrimary : palette().text)}
+            />
+          </IconButton>
+        </View>
+      </View>
+      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+        {tabOptions()}
+        {actionGroup()}
+      </View>
+    </View>
+  ) : (
+    <View
+      accessibilityLabel="推荐主页顶部控制条"
+      class="flex-row flex-wrap items-center justify-between"
+      style={{ gap: 8 }}
+    >
+      <View class="flex-row items-center" style={{ gap: 10, flexShrink: 1, minWidth: 0 }}>
+        <VenireEnergyOverlapBadge icon="sparkle" family="green" size={32} isDark={props.dark} />
+        <Text
+          accessibilityLabel="推荐页"
+          style={{ fontSize: 18, fontWeight: "800", color: palette().text, flexShrink: 0 }}
+        >
+          {"推荐"}
+        </Text>
+        <View style={{ flexShrink: 0 }}>
           <Badge
             inline={true}
             accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
@@ -360,62 +437,10 @@ export function RecommendHeaderBar(props: {
             }
           />
         </View>
-        <IconButton
-          accessibilityLabel={props.showHistoryDrawer() ? "收起推荐历史" : "展开推荐历史"}
-          accessibilityState={{
-            expanded: props.showHistoryDrawer(),
-            selected: props.showHistoryDrawer(),
-          }}
-          variant={props.showHistoryDrawer() ? "filled" : "tonal"}
-          size={36}
-          selected={props.showHistoryDrawer()}
-          onPress={props.onToggleHistoryDrawer}
-        >
-          <VenireGlyph
-            name={AppGlyphs.history}
-            size={16}
-            color={() => (props.showHistoryDrawer() ? palette().onPrimary : palette().text)}
-          />
-        </IconButton>
-      </View>
-      <View class="flex-row items-center justify-between">
-        {tabOptions()}
-        {actionGroup()}
-      </View>
-    </View>
-  ) : (
-    <View accessibilityLabel="推荐主页顶部控制条" class="flex-row items-center justify-between">
-      <View class="flex-row items-center" style={{ gap: 10 }}>
-        <VenireEnergyOverlapBadge icon="sparkle" family="green" size={32} isDark={props.dark} />
-        <Text
-          accessibilityLabel="推荐页"
-          style={{ fontSize: 18, fontWeight: "800", color: palette().text }}
-        >
-          {"推荐"}
-        </Text>
-        <Badge
-          inline={true}
-          accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
-          label={props.dataSourceLabel()}
-          containerColor={
-            props.effectiveStatus() === "error"
-              ? "errorContainer"
-              : props.effectiveStatus() === "loading"
-                ? "primaryContainer"
-                : "surfaceContainerHigh"
-          }
-          contentColor={
-            props.effectiveStatus() === "error"
-              ? "onErrorContainer"
-              : props.effectiveStatus() === "loading"
-                ? "onPrimaryContainer"
-                : "onSurfaceVariant"
-          }
-        />
         <View style={{ width: 2 }} />
         {tabOptions()}
       </View>
-      <View class="flex-row items-center" style={{ gap: 6 }}>
+      <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
         {actionGroup()}
       </View>
     </View>
@@ -466,19 +491,21 @@ export function RecommendInlinePanels(props: {
             class="flex-row items-center justify-between"
             style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 10 }}
           >
-            <View class="flex-row items-center" style={{ gap: 8, flex: 1 }}>
+            <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
               <VenireGlyph name={AppGlyphs.warning} size={18} color={props.errorColor} />
               <Text style={{ fontSize: 12.5, color: palette().text, flexShrink: 1 }}>
                 {`加载异常：${props.activeError()}`}
               </Text>
             </View>
-            <Button
-              variant="tonal"
-              size="extraSmall"
-              accessibilityLabel="重试加载推荐"
-              label="重试"
-              onPress={props.onRefresh}
-            />
+            <View style={{ flexShrink: 0 }}>
+              <Button
+                variant="tonal"
+                size="extraSmall"
+                accessibilityLabel="重试加载推荐"
+                label="重试"
+                onPress={props.onRefresh}
+              />
+            </View>
           </View>
         </Card>
       ) : null}
@@ -494,7 +521,7 @@ export function RecommendInlinePanels(props: {
             <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
               <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
                 <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                  {"画框信息密度:"}
+                  {"画框信息密度："}
                 </Text>
                 {(["overlay", "below", "minimal"] as const).map((style) => (
                   <Chip
@@ -510,7 +537,7 @@ export function RecommendInlinePanels(props: {
 
               <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
                 <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                  {"布局:"}
+                  {"布局："}
                 </Text>
                 <Chip
                   variant="assist"
@@ -534,7 +561,7 @@ export function RecommendInlinePanels(props: {
 
             <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
               <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                {"画幅比例:"}
+                {"画幅比例："}
               </Text>
               {(["masonry", "square", "portrait", "landscape"] as const).map((mode) => (
                 <Chip
@@ -575,6 +602,7 @@ export function RecommendInlinePanels(props: {
             <Chip
               variant="assist"
               accessibilityLabel="查看推荐批次历史"
+              accessibilityState={{ expanded: props.showHistoryDrawer() }}
               label="推荐批次历史"
               onPress={props.onOpenHistoryFromMenu}
             />
@@ -631,15 +659,21 @@ export function RecommendInlinePanels(props: {
           <View style={{ paddingVertical: 12, gap: 8 }}>
             <View
               class="flex-row items-center justify-between"
-              style={{ paddingHorizontal: 14 }}
+              style={{ paddingHorizontal: 14, gap: 8 }}
             >
               <Text
                 accessibilityLabel="推荐批次历史分区"
-                style={{ fontSize: 13.5, fontWeight: "800", color: palette().text }}
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: "800",
+                  color: palette().text,
+                  flexShrink: 1,
+                  minWidth: 0,
+                }}
               >
                 {"推荐批次历史"}
               </Text>
-              <Text style={{ fontSize: 11, color: palette().textMuted }}>
+              <Text style={{ fontSize: 11, color: palette().textMuted, flexShrink: 0 }}>
                 {`当前批次 #${props.activeBatchId().slice(0, 8)}`}
               </Text>
             </View>
@@ -650,6 +684,7 @@ export function RecommendInlinePanels(props: {
                     batch={b}
                     palette={palette()}
                     compact={props.isCompact()}
+                    selected={props.activeBatchId() === b.id}
                     onSelect={() => props.onSelectBatch(b.id)}
                   />
                 ))}
@@ -850,7 +885,7 @@ export function RecommendEmptyOrLoadingFeed(props: {
         <Text style={{ fontSize: 12, color: palette().textMuted, textAlign: "center" }}>
           {props.emptyHint()}
         </Text>
-        <View class="flex-row items-center" style={{ gap: 8 }}>
+        <View class="flex-row flex-wrap items-center justify-center" style={{ gap: 8 }}>
           <Button
             variant="tonal"
             size="small"
@@ -894,7 +929,7 @@ export function RecommendPagingFooter(props: {
   return (
     <View
       testID="recommend-paging-footer"
-      class="flex-row items-center justify-center"
+      class="flex-row flex-wrap items-center justify-center"
       style={{ paddingTop: 8, gap: 10 }}
     >
       {props.nextCursor() !== null ? (

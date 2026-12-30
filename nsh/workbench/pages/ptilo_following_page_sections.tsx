@@ -80,6 +80,7 @@ function FollowingTonalPill(props: {
         paddingRight: props.paddingRight ?? 12,
         gap: 6,
         backgroundColor: bgColor(),
+        flexShrink: 0,
       }}
     >
       {props.leadingIcon ?? null}
@@ -122,7 +123,7 @@ export function FollowingToolbarRow(props: {
     <View class="flex-row items-center justify-between" style={{ gap: itemGap() }}>
       <View
         class="flex-row items-center flex-1 overflow-hidden"
-        style={{ gap: itemGap() }}
+        style={{ gap: itemGap(), minWidth: 0 }}
       >
         {/* Single unified filter sheet entry (replaces duplicate right-side button) */}
         <FollowingTonalPill
@@ -256,7 +257,7 @@ export function FollowingToolbarRow(props: {
         ) : null}
       </View>
 
-      <View class="flex-row items-center shrink-0" style={{ gap: itemGap() }}>
+      <View class="flex-row items-center shrink-0" style={{ gap: itemGap(), flexShrink: 0 }}>
         {isCompact() ? (
           <IconButton
             testID="following-sort-toggle"
@@ -286,26 +287,31 @@ export function FollowingToolbarRow(props: {
         )}
 
         {isCompact() ? (
-          <IconButton
-            testID="following-layout-mode-toggle"
-            accessibilityLabel={
-              props.layoutMode() === "masonry" ? "切换到信息流" : "切换到瀑布流"
-            }
-            variant="tonal"
-            size={controlHeight()}
-            selected={props.layoutMode() === "stream"}
-            onPress={props.onToggleLayoutMode}
+          <View
+            style={{ flexShrink: 0 }}
+            accessibilityState={{ selected: props.layoutMode() === "stream" }}
           >
-            <VenireGlyph
-              name={props.layoutMode() === "masonry" ? "layers" : "apps"}
-              size={15}
-              color={() =>
-                props.layoutMode() === "stream"
-                  ? pal().onSecondaryContainer
-                  : pal().onSurface
+            <IconButton
+              testID="following-layout-mode-toggle"
+              accessibilityLabel={
+                props.layoutMode() === "masonry" ? "切换到信息流" : "切换到瀑布流"
               }
-            />
-          </IconButton>
+              variant="tonal"
+              size={controlHeight()}
+              selected={props.layoutMode() === "stream"}
+              onPress={props.onToggleLayoutMode}
+            >
+              <VenireGlyph
+                name={props.layoutMode() === "masonry" ? "layers" : "apps"}
+                size={15}
+                color={() =>
+                  props.layoutMode() === "stream"
+                    ? pal().onSecondaryContainer
+                    : pal().onSurface
+                }
+              />
+            </IconButton>
+          </View>
         ) : (
           <Button
             testID="following-layout-mode-toggle"
@@ -347,35 +353,41 @@ export function FollowingRecommendedStrip(props: {
   const { pal, isCompact } = props;
   return (
     <View class="gap-[10px]">
-      <View class="flex-row items-center justify-between">
-        <View class="flex-row items-center gap-[8px]">
+      <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+        <View class="flex-row items-center gap-[8px]" style={{ minWidth: 0, flexShrink: 1 }}>
           <View
             class="w-[26px] h-[26px] rounded-full items-center justify-center"
-            style={{ backgroundColor: pal().primaryContainer }}
+            style={{ backgroundColor: pal().primaryContainer, flexShrink: 0 }}
           >
             <VenireGlyph name="person" size={14} color={() => pal().onPrimaryContainer} />
           </View>
-          <Text class="text-[15px] font-extrabold" style={{ color: pal().onSurface }}>
+          <Text class="text-[15px] font-extrabold" style={{ color: pal().onSurface, minWidth: 0 }}>
             推荐画师
           </Text>
         </View>
 
-        <View class="flex-row items-center gap-[6px]">
-          <IconButton
-            accessibilityLabel={props.showRecommended() ? "收起推荐画师" : "展开推荐画师"}
-            variant="tonal"
-            size={28}
-            onPress={props.onToggleShowRecommended}
+        <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
+          <View
+            style={{ flexShrink: 0 }}
+            accessibilityState={{ expanded: props.showRecommended() }}
           >
-            <VenireGlyph
-              name={props.showRecommended() ? "chevronUp" : "chevronDown"}
-              size={14}
-              color={() => pal().onSurfaceVariant}
-            />
-          </IconButton>
+            <IconButton
+              accessibilityLabel={props.showRecommended() ? "收起推荐画师" : "展开推荐画师"}
+              variant="tonal"
+              size={28}
+              onPress={props.onToggleShowRecommended}
+            >
+              <VenireGlyph
+                name={props.showRecommended() ? "chevronUp" : "chevronDown"}
+                size={14}
+                color={() => pal().onSurfaceVariant}
+              />
+            </IconButton>
+          </View>
           <Button
             variant="tonal"
             size="extraSmall"
+            accessibilityLabel={`查看全部 ${props.recommended().length} 位推荐画师`}
             label={`${props.recommended().length} 位 →`}
             onPress={props.onOpenRecommendedArtists}
           />
@@ -400,29 +412,43 @@ export function FollowingRecommendedStrip(props: {
                   <View class="flex-row items-center justify-between gap-[6px]">
                     <View
                       role="button"
+                      accessibilityLabel={`打开画师主页：${artist.name}`}
                       onPress={() => props.onOpenArtist?.(artist.id, artist.name)}
                       class="flex-row items-center gap-[6px] shrink overflow-hidden"
+                      style={{ minWidth: 0, flexShrink: 1 }}
                     >
-                      <ArtistAvatarCircle
-                        source={artist.avatarUrl}
-                        name={artist.name}
-                        size={isCompact() ? 26 : 30}
-                        tone="primary"
-                      />
+                      <View style={{ flexShrink: 0 }}>
+                        <ArtistAvatarCircle
+                          source={artist.avatarUrl}
+                          name={artist.name}
+                          size={isCompact() ? 26 : 30}
+                          tone="primary"
+                        />
+                      </View>
                       <Text
                         class="text-[12px] font-extrabold truncate"
-                        style={{ color: pal().onSurface }}
+                        style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
                       >
                         {artist.name}
                       </Text>
                     </View>
 
-                    <Button
-                      variant={artist.followed ? "tonal" : "filled"}
-                      size={24}
-                      label={artist.followed ? "已关注" : "+ 关注"}
-                      onPress={() => props.onToggleFollowArtist?.(artist.id)}
-                    />
+                    <View
+                      style={{ flexShrink: 0 }}
+                      accessibilityState={{ selected: Boolean(artist.followed) }}
+                    >
+                      <Button
+                        variant={artist.followed ? "tonal" : "filled"}
+                        size={24}
+                        accessibilityLabel={
+                          artist.followed
+                            ? `取消关注：${artist.name}`
+                            : `关注画师：${artist.name}`
+                        }
+                        label={artist.followed ? "已关注" : "+ 关注"}
+                        onPress={() => props.onToggleFollowArtist?.(artist.id)}
+                      />
+                    </View>
                   </View>
 
                   <View class="flex-row gap-[6px]">
@@ -547,11 +573,14 @@ export function FollowingFilterSheetContent(props: {
   const { pal } = props;
   return (
     <View class="gap-[14px]">
-      <View class="flex-row items-center justify-between">
-        <Text class="text-[17px] font-extrabold" style={{ color: pal().onSurface }}>
+      <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+        <Text
+          class="text-[17px] font-extrabold"
+          style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
+        >
           筛选关注动态
         </Text>
-        <View class="flex-row items-center gap-[8px]">
+        <View class="flex-row items-center gap-[8px]" style={{ flexShrink: 0 }}>
           {props.hasActiveFilters() ? (
             <Button
               testID="following-filter-reset-btn"
@@ -637,20 +666,25 @@ export function FollowingFilterSheetContent(props: {
             class="rounded-[14px] px-[12px] py-[8px] flex-row items-center justify-between gap-[10px]"
             style={{ backgroundColor: pal().surfaceHigh }}
           >
-            <View class="gap-[2px] flex-1">
-              <Text class="text-[13px] font-bold" style={{ color: pal().onSurface }}>
+            <View class="gap-[2px] flex-1" style={{ minWidth: 0, flex: 1 }}>
+              <Text class="text-[13px] font-bold" style={{ color: pal().onSurface, minWidth: 0 }}>
                 {item.label}
               </Text>
-              <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant }}>
+              <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant, minWidth: 0 }}>
                 {item.desc}
               </Text>
             </View>
-            <Switch
-              checked={item.checked()}
-              icons={true}
-              accessibilityLabel={item.label}
-              onChange={(event) => item.set(event.checked)}
-            />
+            <View
+              style={{ flexShrink: 0 }}
+              accessibilityState={{ checked: item.checked() }}
+            >
+              <Switch
+                checked={item.checked()}
+                icons={true}
+                accessibilityLabel={item.label}
+                onChange={(event) => item.set(event.checked)}
+              />
+            </View>
           </View>
         ))}
       </View>

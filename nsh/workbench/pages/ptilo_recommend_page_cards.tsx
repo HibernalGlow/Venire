@@ -13,6 +13,7 @@ import type { LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   M3_ICONS,
   formatCompactCount,
+  toRgba,
   type PtiloRecommendBatchInfo,
   type SagePalette,
 } from "./ptilo_recommend_page_shared";
@@ -86,16 +87,18 @@ export function HistoryBatchCard(props: {
   batch: PtiloRecommendBatchInfo;
   palette: SagePalette;
   compact: boolean;
+  selected?: boolean;
   onSelect: () => void;
 }) {
   const { batch, palette } = props;
+  const isSelected = Boolean(props.selected);
   const shown = batch.previews.slice(0, 3);
   const batchStatusLabel = batch.complete ? "已完成" : `已加载 ${batch.pageCount} 页`;
   return (
     <Card
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainer"
+      containerColor={isSelected ? "primaryContainer" : "surfaceContainer"}
       style={{
         width: props.compact ? 250 : 280,
         flexShrink: 0,
@@ -103,7 +106,8 @@ export function HistoryBatchCard(props: {
     >
       <View
         role="button"
-        accessibilityLabel={`打开推荐批次 ${batch.label}，共 ${batch.count} 件，${batchStatusLabel}`}
+        accessibilityLabel={`打开推荐批次 ${batch.label}，共 ${batch.count} 件，${batchStatusLabel}${isSelected ? "（当前批次）" : ""}`}
+        accessibilityState={{ selected: isSelected }}
         onPress={props.onSelect}
         style={{
           padding: 10,
@@ -160,14 +164,20 @@ export function HistoryBatchCard(props: {
         </View>
 
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <View class="flex-row items-center" style={{ gap: 5 }}>
+          <View class="flex-row flex-wrap items-center" style={{ gap: 5, minWidth: 0 }}>
             <Badge
               inline={true}
               label={`${batch.count} 件`}
-              containerColor="primaryContainer"
-              contentColor="onPrimaryContainer"
+              containerColor={isSelected ? "surfaceContainerLowest" : "primaryContainer"}
+              contentColor={isSelected ? "onSurface" : "onPrimaryContainer"}
             />
-            <Text style={{ fontSize: 10, color: palette.textMuted }}>
+            <Text
+              style={{
+                fontSize: 10,
+                color: isSelected ? palette.onPrimaryContainer : palette.textMuted,
+                flexShrink: 0,
+              }}
+            >
               {batch.complete ? "已完成" : `${batch.pageCount} 页`}
             </Text>
           </View>
@@ -175,13 +185,19 @@ export function HistoryBatchCard(props: {
             style={{
               fontSize: 12,
               fontWeight: "700",
-              color: palette.text,
+              color: isSelected ? palette.onPrimaryContainer : palette.text,
               textOverflow: "ellipsis",
             }}
           >
             {batch.label}
           </Text>
-          <Text style={{ fontSize: 10, color: palette.textMuted }}>
+          <Text
+            style={{
+              fontSize: 10,
+              color: isSelected ? palette.onPrimaryContainer : palette.textMuted,
+              textOverflow: "ellipsis",
+            }}
+          >
             {`${batch.createdAt} · #${batch.id.slice(0, 8)}`}
           </Text>
         </View>
@@ -239,6 +255,7 @@ export function RecommendArtworkCard(props: {
 
   const coverFrame = (
     <View
+      accessibilityLabel={props.onOpenReader ? `快速阅读 ${art.title}` : undefined}
       onPress={props.onOpenReader ? () => props.onOpenReader?.() : undefined}
       onLongPress={props.onOpenDetail}
       style={{
@@ -285,18 +302,11 @@ export function RecommendArtworkCard(props: {
               pointerEvents: "none",
             }}
             draw={(ctx, sz) => {
+              const scrim = props.scrimColor ?? palette.scrim;
               const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
-              const hex = (props.scrimColor ?? "#121212").replace("#", "").trim();
-              const n = Number.parseInt(
-                hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex.slice(0, 6),
-                16,
-              );
-              const rgb = Number.isNaN(n)
-                ? "18, 18, 18"
-                : `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
-              grad.addColorStop(0.38, `rgba(${rgb}, 0)`);
-              grad.addColorStop(0.74, `rgba(${rgb}, 0.56)`);
-              grad.addColorStop(1.0, `rgba(${rgb}, 0.90)`);
+              grad.addColorStop(0.38, toRgba(scrim, 0));
+              grad.addColorStop(0.74, toRgba(scrim, 0.56));
+              grad.addColorStop(1.0, toRgba(scrim, 0.9));
               ctx.fillStyle = grad;
               ctx.fillRect(0, 0, sz.width, sz.height);
             }}
@@ -359,7 +369,7 @@ export function RecommendArtworkCard(props: {
             <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
               <Text
                 style={{
-                  color: "rgba(255,255,255,0.96)",
+                  color: palette.overlayText,
                   fontSize: 12.5,
                   fontWeight: "700",
                   lineHeight: 15,
@@ -370,12 +380,14 @@ export function RecommendArtworkCard(props: {
               </Text>
 
               {topTag && props.showTags !== false ? (
-                <View class="flex-row">
+                <View class="flex-row" style={{ minWidth: 0 }}>
                   <View
                     role="button"
                     accessibilityLabel={`按标签 ${topTag.name} 筛选`}
                     onPress={() => props.onTagPress(topTag.name)}
                     style={{
+                      maxWidth: "100%",
+                      flexShrink: 1,
                       paddingHorizontal: 7,
                       paddingVertical: 2,
                       borderRadius: 8,
@@ -398,7 +410,7 @@ export function RecommendArtworkCard(props: {
                 </View>
               ) : null}
 
-              <View class="flex-row items-center" style={{ gap: 5 }}>
+              <View class="flex-row items-center" style={{ gap: 5, minWidth: 0 }}>
                 <View
                   role="button"
                   accessibilityLabel={artistA11yLabel}
@@ -416,6 +428,7 @@ export function RecommendArtworkCard(props: {
                       backgroundColor: palette.surfaceContainerHighest,
                       alignItems: "center",
                       justifyContent: "center",
+                      flexShrink: 0,
                     }}
                   >
                     <Text style={{ fontSize: 8.5, fontWeight: "700", color: palette.text }}>
@@ -424,7 +437,7 @@ export function RecommendArtworkCard(props: {
                   </View>
                   <Text
                     style={{
-                      color: "rgba(255,255,255,0.86)",
+                      color: palette.overlayTextMuted,
                       fontSize: 10.5,
                       textOverflow: "ellipsis",
                       flexShrink: 1,
@@ -487,7 +500,7 @@ export function RecommendArtworkCard(props: {
               left: 0,
               right: 0,
               bottom: 0,
-              backgroundColor: "rgba(0, 0, 0, 0.22)",
+              backgroundColor: toRgba(props.scrimColor ?? palette.scrim, 0.22),
             }}
           />
         </View>
@@ -527,7 +540,7 @@ export function RecommendArtworkCard(props: {
             >
               {art.title}
             </Text>
-            <View class="flex-row items-center" style={{ gap: 5 }}>
+            <View class="flex-row items-center" style={{ gap: 5, minWidth: 0 }}>
               <View
                 role="button"
                 accessibilityLabel={artistA11yLabel}
@@ -545,7 +558,7 @@ export function RecommendArtworkCard(props: {
                   {art.artistName}
                 </Text>
               </View>
-              <View class="flex-row items-center" style={{ gap: 2 }}>
+              <View class="flex-row items-center" style={{ gap: 2, flexShrink: 0 }}>
                 <Icon source={M3_ICONS.heart} size={10} color={palette.heartCoral} />
                 <Text style={{ color: palette.heartCoral, fontSize: 10, fontWeight: "700" }}>
                   {formatCompactCount(art.bookmarkCount)}
@@ -560,7 +573,7 @@ export function RecommendArtworkCard(props: {
               borderColor: palette.outlineVariant,
               backgroundColor: props.bookmarked()
                 ? palette.surfaceContainerHigh
-                : "rgba(18, 18, 18, 0.34)",
+                : toRgba(props.scrimColor ?? palette.scrim, 0.34),
               flexShrink: 0,
             }}
           >
