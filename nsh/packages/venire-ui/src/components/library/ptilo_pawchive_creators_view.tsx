@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_pawchive_creators_view.dart
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -72,14 +72,12 @@ export function Tree__PtiloPawchiveCreatorsViewState_build(
         </Text>
       ) : (
         <View style={{ rowGap: 8 }}>
-          <Each of={creators()} key={(creator) => `creator-${creator.id}`}>
-            {(creator) => (
-              <Tree__PtiloPawchiveCreatorsViewState__buildCreatorCard
-                creator={creator()}
-                onPress={() => props.onOpenCreator?.(creator().id)}
-              />
-            )}
-          </Each>
+          {creators().map((creator) => (
+            <Tree__PtiloPawchiveCreatorsViewState__buildCreatorCard
+              creator={creator}
+              onPress={() => props.onOpenCreator?.(creator.id)}
+            />
+          ))}
         </View>
       )}
     </View>
@@ -151,8 +149,8 @@ export function Tree__PtiloPawchiveCreatorsViewState__buildCreatorCard(
           <Badge
             inline
             label={`${props.creator.postCount}`}
-            containerColor="secondaryContainer"
-            contentColor="onSecondaryContainer"
+            containerColor={c().secondaryContainer}
+            contentColor={c().onSecondaryContainer}
           />
         ) : null}
       </View>

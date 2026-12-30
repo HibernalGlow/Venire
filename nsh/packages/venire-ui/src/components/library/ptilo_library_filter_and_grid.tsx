@@ -119,30 +119,30 @@ export function Tree__PtiloLibraryFilterAndGrid__buildLibrarySelectionBar(
       </Text>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <If when={Boolean(props.onSelectAll)}>
+        {props.onSelectAll ? (
           <Button
             variant="text"
             size="small"
             label="全选"
             onPress={() => props.onSelectAll?.()}
           />
-        </If>
-        <If when={Boolean(props.onClearSelection && props.selectedCount > 0)}>
+        ) : null}
+        {props.onClearSelection && props.selectedCount > 0 ? (
           <Button
             variant="text"
             size="small"
             label="清空"
             onPress={() => props.onClearSelection?.()}
           />
-        </If>
-        <If when={Boolean(props.onExit)}>
+        ) : null}
+        {props.onExit ? (
           <Button
             variant="tonal"
             size="small"
             label="完成"
             onPress={() => props.onExit?.()}
           />
-        </If>
+        ) : null}
       </View>
     </Card>
   );
@@ -174,14 +174,14 @@ export function Tree__PtiloLibraryFilterAndGrid__buildMasonrySliverSection(
         <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>
           {props.emptySubtitle ?? "请尝试重置筛选或更换关键词"}
         </Text>
-        <If when={Boolean(props.onResetFilters)}>
+        {props.onResetFilters ? (
           <Button
             variant="tonal"
             size="small"
             label={props.resetLabel ?? "重置筛选"}
             onPress={() => props.onResetFilters?.()}
           />
-        </If>
+        ) : null}
       </Card>
     );
   }
@@ -224,15 +224,15 @@ export function Tree__PtiloLibraryFilterAndGrid__buildMasonrySliverSection(
                   <Text style={{ fontSize: 13, fontWeight: "700", color: colors.onSurface }}>
                     {item.title}
                   </Text>
-                  <If when={Boolean(item.authorName)}>
+                  {item.authorName ? (
                     <Text style={{ fontSize: 11, color: colors.onSurfaceVariant }}>
                       {item.authorName ?? ""}
                     </Text>
-                  </If>
+                  ) : null}
                 </View>
               </Card>
 
-              <If when={Boolean(props.onRemoveArtwork)}>
+              {props.onRemoveArtwork ? (
                 <View style={{ position: "absolute", top: 6, right: 6 }}>
                   <View
                     role="button"
@@ -252,7 +252,7 @@ export function Tree__PtiloLibraryFilterAndGrid__buildMasonrySliverSection(
                     </Text>
                   </View>
                 </View>
-              </If>
+              ) : null}
             </View>
           );
         }}

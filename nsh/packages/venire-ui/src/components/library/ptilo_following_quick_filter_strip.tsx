@@ -4,7 +4,7 @@
  * avatars only, restrict tabs, quick toggles) and a customize action button.
  */
 
-import { Image, ScrollView, Text, View } from "nsh";
+import { Image, Scroll, Text, View } from "nsh";
 import { IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -166,14 +166,12 @@ export function Tree__FollowingQuickArtistAvatar_build(
           justifyContent: "center",
         }}
       >
-        <If when={Boolean(props.artist.avatarUrl)}>
+        {props.artist.avatarUrl ? (
           <Image
             source={{ uri: props.artist.avatarUrl ?? "" }}
-            style={{ width: 28, height: 28, borderRadius: 999 }}
-            resizeMode="cover"
+            style={{ width: 28, height: 28, borderRadius: 999, objectFit: "cover" }}
           />
-        </If>
-        <If when={!props.artist.avatarUrl}>
+        ) : (
           <Text
             style={{
               fontSize: 12,
@@ -183,10 +181,10 @@ export function Tree__FollowingQuickArtistAvatar_build(
           >
             {initial}
           </Text>
-        </If>
+        )}
       </View>
 
-      <If when={count > 1}>
+      {count > 1 ? (
         <View
           style={{
             position: "absolute",
@@ -211,7 +209,7 @@ export function Tree__FollowingQuickArtistAvatar_build(
             {count > 99 ? "99+" : `${count}`}
           </Text>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -232,7 +230,7 @@ export function Tree__PtiloFollowingQuickFilterStripState_build(
 
   return (
     <View style={{ height: 44, justifyContent: "center" }}>
-      <ScrollView
+      <Scroll
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
@@ -242,69 +240,65 @@ export function Tree__PtiloFollowingQuickFilterStripState_build(
           gap: 6,
         }}
       >
-        <If when={showGroupChip && Boolean(props.onToggleGroupByArtist)}>
+        {showGroupChip && props.onToggleGroupByArtist ? (
           <Tree__PtiloFollowingQuickFilterStripState__buildToggleChip
             testID="following_quick_group_toggle"
             label="按画师分组"
             selected={props.groupByArtist}
             onPress={() => props.onToggleGroupByArtist?.()}
           />
-        </If>
+        ) : null}
 
-        <If when={showArtists && artists.length > 0}>
-          <Each of={artists} key={(item) => item.id}>
-            {(item) => (
+        {showArtists && artists.length > 0
+          ? artists.map((item) => (
               <View style={{ alignItems: "center", justifyContent: "center" }}>
                 <Tree__FollowingQuickArtistAvatar_build
-                  artist={item()}
-                  selected={props.selectedArtistId === item().id}
+                  artist={item}
+                  selected={props.selectedArtistId === item.id}
                   onPress={() => {
-                    const id = item().id;
+                    const id = item.id;
                     props.onSelectArtist?.(props.selectedArtistId === id ? null : id);
                   }}
                 />
               </View>
-            )}
-          </Each>
-        </If>
+            ))
+          : null}
 
-        <If when={showRestrict}>
-          <Each of={RESTRICT_OPTIONS} key={(opt) => opt.value}>
-            {(opt) => (
+        {showRestrict
+          ? RESTRICT_OPTIONS.map((opt) => (
               <Tree__PtiloFollowingQuickFilterStripState__buildToggleChip
-                testID={`following_quick_restrict_${opt().value}`}
-                label={opt().label}
-                selected={restrictFilter === opt().value}
-                onPress={() => props.onSelectRestrict?.(opt().value)}
+                testID={`following_quick_restrict_${opt.value}`}
+                label={opt.label}
+                selected={restrictFilter === opt.value}
+                onPress={() => props.onSelectRestrict?.(opt.value)}
               />
-            )}
-          </Each>
-        </If>
+            ))
+          : null}
 
-        <If when={showQuickToggles && Boolean(props.onToggleHideBookmarked)}>
+        {showQuickToggles && props.onToggleHideBookmarked ? (
           <Tree__PtiloFollowingQuickFilterStripState__buildToggleChip
             testID="following_quick_hide_bookmarked"
             label="仅看未收藏"
             selected={Boolean(props.hideBookmarked)}
             onPress={() => props.onToggleHideBookmarked?.()}
           />
-        </If>
+        ) : null}
 
-        <If when={showQuickToggles && Boolean(props.onToggleHideAi)}>
+        {showQuickToggles && props.onToggleHideAi ? (
           <Tree__PtiloFollowingQuickFilterStripState__buildToggleChip
             testID="following_quick_hide_ai"
             label="隐藏 AI"
             selected={Boolean(props.hideAi)}
             onPress={() => props.onToggleHideAi?.()}
           />
-        </If>
+        ) : null}
 
-        <If when={Boolean(props.showCustomizeButton && props.onCustomize)}>
+        {props.showCustomizeButton && props.onCustomize ? (
           <Tree__PtiloFollowingQuickFilterStripState__buildCustomizeButton
             onPress={() => props.onCustomize?.()}
           />
-        </If>
-      </ScrollView>
+        ) : null}
+      </Scroll>
     </View>
   );
 }

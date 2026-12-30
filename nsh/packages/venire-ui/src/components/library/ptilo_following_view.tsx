@@ -4,7 +4,7 @@
  * layout toggle (masonry/stream), grouped artist cards, and load-more footer.
  */
 
-import { Image, ScrollView, Text, View } from "nsh";
+import { Image, Scroll, Text, View } from "nsh";
 import { Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -112,28 +112,26 @@ export function Tree__PtiloFollowingViewState__buildFollowingArtworkCard(props: 
             justifyContent: "center",
           }}
         >
-          <If when={Boolean(props.item.imageUrl)}>
+          {props.item.imageUrl ? (
             <Image
               source={{ uri: props.item.imageUrl ?? "" }}
-              style={{ width: "100%", height: 180 }}
-              resizeMode="cover"
+              style={{ width: "100%", height: 180, objectFit: "cover" }}
             />
-          </If>
-          <If when={!props.item.imageUrl}>
+          ) : (
             <Text style={{ fontSize: 12, color: colors.onSurfaceVariant }}>
               暂无预览
             </Text>
-          </If>
+          )}
         </View>
         <View style={{ padding: 10, gap: 2 }}>
           <Text style={{ fontSize: 13, fontWeight: "700", color: colors.onSurface }}>
             {props.item.title}
           </Text>
-          <If when={Boolean(props.item.authorName)}>
+          {props.item.authorName ? (
             <Text style={{ fontSize: 11, color: colors.onSurfaceVariant }}>
               {props.item.authorName ?? ""}
             </Text>
-          </If>
+          ) : null}
         </View>
       </View>
     </Card>
@@ -147,16 +145,14 @@ export function Tree__PtiloFollowingViewState__buildGroupedArtistSliver(props: {
 }) {
   return (
     <View style={{ flexDirection: "column", gap: 12 }}>
-      <Each of={props.groups} key={(group) => group.artist.id}>
-        {(group) => (
-          <Tree_PtiloGroupedArtistSocialCard_build
-            artist={group().artist}
-            works={group().works}
-            onOpenArtist={props.onOpenArtist}
-            onOpenWork={props.onOpenArtwork}
-          />
-        )}
-      </Each>
+      {props.groups.map((group) => (
+        <Tree_PtiloGroupedArtistSocialCard_build
+          artist={group.artist}
+          works={group.works}
+          onOpenArtist={props.onOpenArtist}
+          onOpenWork={props.onOpenArtwork}
+        />
+      ))}
     </View>
   );
 }
@@ -213,7 +209,7 @@ export function Tree__PtiloFollowingViewState__buildBody(
       : "试试调整筛选条件或稍后下拉刷新");
 
   return (
-    <ScrollView
+    <Scroll
       contentContainerStyle={{
         paddingHorizontal: 16,
         paddingTop: 12,
@@ -232,53 +228,51 @@ export function Tree__PtiloFollowingViewState__buildBody(
         >
           {props.title ?? "关注"}
         </Text>
-        <If when={Boolean(props.loading)}>
+        {props.loading ? (
           <Text style={{ fontSize: 12, color: colors.onSurfaceVariant }}>同步中...</Text>
-        </If>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Each of={MEDIA_LENS_TABS} key={(tab) => tab.value}>
-          {(tab) => {
-            const active = props.mediaLens === tab().value;
-            return (
-              <View
-                role="button"
-                accessibilityLabel={tab().label}
-                onPress={() => props.onChangeMediaLens(tab().value)}
+        {MEDIA_LENS_TABS.map((tab) => {
+          const active = props.mediaLens === tab.value;
+          return (
+            <View
+              role="button"
+              accessibilityLabel={tab.label}
+              onPress={() => props.onChangeMediaLens(tab.value)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: active
+                  ? colors.primaryContainer
+                  : colors.surfaceContainerHigh,
+              }}
+            >
+              <Text
                 style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: active
-                    ? colors.primaryContainer
-                    : colors.surfaceContainerHigh,
+                  fontSize: 12,
+                  fontWeight: active ? "700" : "500",
+                  color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: active ? "700" : "500",
-                    color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
-                  }}
-                >
-                  {tab().label}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {tab.label}
+              </Text>
+            </View>
+          );
+        })}
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <If when={Boolean(props.onOpenFilterSheet)}>
+        {props.onOpenFilterSheet ? (
           <Button
             variant="tonal"
             size="small"
             label="筛选"
             onPress={() => props.onOpenFilterSheet?.()}
           />
-        </If>
+        ) : null}
 
         <View style={{ flex: 1 }}>
           <Tree__PtiloFollowingQuickFilterStripState_build
@@ -306,7 +300,7 @@ export function Tree__PtiloFollowingViewState__buildBody(
         />
       </View>
 
-      <If when={Boolean(props.showCustomizeBanner)}>
+      {props.showCustomizeBanner ? (
         <Card
           variant="filled"
           style={{
@@ -323,35 +317,35 @@ export function Tree__PtiloFollowingViewState__buildBody(
             布局自定义模式
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <If when={Boolean(props.onShuffleLayout)}>
+            {props.onShuffleLayout ? (
               <Button
                 variant="tonal"
                 size="small"
                 label="随机换形"
                 onPress={() => props.onShuffleLayout?.()}
               />
-            </If>
-            <If when={Boolean(props.onResetLayout)}>
+            ) : null}
+            {props.onResetLayout ? (
               <Button
                 variant="text"
                 size="small"
                 label="重置默认"
                 onPress={() => props.onResetLayout?.()}
               />
-            </If>
-            <If when={Boolean(props.onFinishCustomize)}>
+            ) : null}
+            {props.onFinishCustomize ? (
               <Button
                 variant="filled"
                 size="small"
                 label="完成"
                 onPress={() => props.onFinishCustomize?.()}
               />
-            </If>
+            ) : null}
           </View>
         </Card>
-      </If>
+      ) : null}
 
-      <If when={!hasContent}>
+      {!hasContent ? (
         <Card
           variant="outlined"
           style={{
@@ -370,43 +364,43 @@ export function Tree__PtiloFollowingViewState__buildBody(
           <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>
             {emptySubtitle}
           </Text>
-          <If when={Boolean(props.requiresLogin && props.onSignIn)}>
+          {props.requiresLogin && props.onSignIn ? (
             <Button
               variant="filled"
               size="small"
               label="前往登录"
               onPress={() => props.onSignIn?.()}
             />
-          </If>
+          ) : null}
         </Card>
-      </If>
+      ) : null}
 
-      <If when={hasContent && props.groupByArtist}>
+      {hasContent && props.groupByArtist ? (
         <Tree__PtiloFollowingViewState__buildGroupedArtistSliver
           groups={groups}
           onOpenArtist={props.onOpenArtist}
           onOpenArtwork={props.onOpenArtwork}
         />
-      </If>
+      ) : null}
 
-      <If when={hasContent && !props.groupByArtist && props.layoutMode === "masonry"}>
+      {hasContent && !props.groupByArtist && props.layoutMode === "masonry" ? (
         <Tree__PtiloFollowingViewState__buildMasonrySliver
           items={props.items}
           containerWidth={props.containerWidth}
           onOpenArtwork={props.onOpenArtwork}
         />
-      </If>
+      ) : null}
 
-      <If when={hasContent && !props.groupByArtist && props.layoutMode !== "masonry"}>
+      {hasContent && !props.groupByArtist && props.layoutMode !== "masonry" ? (
         <Tree__PtiloFollowingViewState__buildSocialSliverFeed
           items={props.items}
           layoutMode={props.layoutMode}
           containerWidth={props.containerWidth}
           onOpenArtwork={props.onOpenArtwork}
         />
-      </If>
+      ) : null}
 
-      <If when={Boolean(props.hasMore && props.onLoadMore)}>
+      {props.hasMore && props.onLoadMore ? (
         <View style={{ alignItems: "center", justifyContent: "center", paddingTop: 8 }}>
           <Button
             variant="tonal"
@@ -420,8 +414,8 @@ export function Tree__PtiloFollowingViewState__buildBody(
             onPress={() => props.onLoadMore?.()}
           />
         </View>
-      </If>
-    </ScrollView>
+      ) : null}
+    </Scroll>
   );
 }
 

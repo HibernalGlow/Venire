@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_library_keep_section.dart
-import { Each, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Badge, Button, ButtonGroup, ButtonGroupItem, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -57,8 +57,8 @@ export function Tree__PtiloLibraryKeepSection__buildKeepSlivers(
         <Badge
           inline
           label={`${items().length}`}
-          containerColor="primaryContainer"
-          contentColor="onPrimaryContainer"
+          containerColor={c().primaryContainer}
+          contentColor={c().onPrimaryContainer}
         />
         <View style={{ flex: 1 }} />
         {props.onOpenFilter ? (
@@ -106,51 +106,49 @@ export function Tree__PtiloLibraryKeepSection__buildKeepSlivers(
         </Text>
       ) : (
         <View style={{ rowGap: 8 }}>
-          <Each of={items()} key={(item) => `keep-${item.id}`}>
-            {(item) => (
-              <Card variant="filled" radius={16} containerColor="surfaceContainer">
-                <View
-                  role="button"
-                  testID={`keep-item-${item().id}`}
-                  onPress={() => props.onOpenItem?.(item().id)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                    columnGap: 8,
-                  }}
-                >
-                  <View style={{ flex: 1, rowGap: 2 }}>
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: "700",
-                        color: c().onSurface,
-                      }}
-                    >
-                      {item().title}
+          {items().map((item) => (
+            <Card variant="filled" radius={16} containerColor={c().surfaceContainer}>
+              <View
+                role="button"
+                testID={`keep-item-${item.id}`}
+                onPress={() => props.onOpenItem?.(item.id)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  columnGap: 8,
+                }}
+              >
+                <View style={{ flex: 1, rowGap: 2 }}>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: c().onSurface,
+                    }}
+                  >
+                    {item.title}
+                  </Text>
+                  {item.artistName ? (
+                    <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+                      {item.artistName}
                     </Text>
-                    {item().artistName ? (
-                      <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
-                        {item().artistName}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {props.onRemoveItem ? (
-                    <Button
-                      testID={`keep-remove-${item().id}`}
-                      variant="text"
-                      size="extraSmall"
-                      label="移出"
-                      onPress={() => props.onRemoveItem?.(item().id)}
-                    />
                   ) : null}
                 </View>
-              </Card>
-            )}
-          </Each>
+                {props.onRemoveItem ? (
+                  <Button
+                    testID={`keep-remove-${item.id}`}
+                    variant="text"
+                    size="extraSmall"
+                    label="移出"
+                    onPress={() => props.onRemoveItem?.(item.id)}
+                  />
+                ) : null}
+              </View>
+            </Card>
+          ))}
         </View>
       )}
     </View>

@@ -4,7 +4,7 @@
  * multi-select mode, batch download action, and masonry/stream artwork feed.
  */
 
-import { ScrollView, Text, TextInput, View } from "nsh";
+import { Scroll, Text, TextInput, View } from "nsh";
 import { Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloFeedLayoutMode } from "../discover/ptilo_masonry_grid";
@@ -53,7 +53,7 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
   const countText = props.countLabel ?? `${props.items.length} 项`;
 
   return (
-    <ScrollView
+    <Scroll
       contentContainerStyle={{
         paddingHorizontal: 16,
         paddingTop: 12,
@@ -83,17 +83,17 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
             {countText}
           </Text>
         </View>
-        <If when={Boolean(props.onDownloadAll && props.items.length > 0)}>
+        {props.onDownloadAll && props.items.length > 0 ? (
           <Button
             variant="tonal"
             size="small"
             label="全部下载"
             onPress={() => props.onDownloadAll?.()}
           />
-        </If>
+        ) : null}
       </View>
 
-      <If when={Boolean(props.statusMessage)}>
+      {props.statusMessage ? (
         <Card
           variant="filled"
           style={{
@@ -107,7 +107,7 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
             {props.statusMessage ?? ""}
           </Text>
         </Card>
-      </If>
+      ) : null}
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View
@@ -133,7 +133,7 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
               color: colors.onSurface,
             }}
           />
-          <If when={props.searchQuery.length > 0}>
+          {props.searchQuery.length > 0 ? (
             <IconButton
               variant="standard"
               size="small"
@@ -145,7 +145,7 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
             >
               <Text style={{ fontSize: 13, color: colors.onSurfaceVariant }}>×</Text>
             </IconButton>
-          </If>
+          ) : null}
         </View>
       </View>
 
@@ -158,7 +158,7 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
           rowGap: 6,
         }}
       >
-        <If when={Boolean(props.siteScopeLabel)}>
+        {props.siteScopeLabel ? (
           <View
             style={{
               paddingHorizontal: 10,
@@ -177,42 +177,40 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
               {props.siteScopeLabel ?? ""}
             </Text>
           </View>
-        </If>
+        ) : null}
 
-        <Each of={KEEP_SORT_OPTIONS} key={(opt) => opt.value}>
-          {(opt) => {
-            const active = props.sortOrder === opt().value;
-            return (
-              <View
-                role="button"
-                accessibilityLabel={opt().label}
-                onPress={() => props.onChangeSort(opt().value)}
+        {KEEP_SORT_OPTIONS.map((opt) => {
+          const active = props.sortOrder === opt.value;
+          return (
+            <View
+              role="button"
+              accessibilityLabel={opt.label}
+              onPress={() => props.onChangeSort(opt.value)}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+                backgroundColor: active
+                  ? colors.secondaryContainer
+                  : colors.surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: active ? colors.primary : colors.outlineVariant,
+              }}
+            >
+              <Text
                 style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  backgroundColor: active
-                    ? colors.secondaryContainer
-                    : colors.surfaceContainerHigh,
-                  borderWidth: 1,
-                  borderColor: active ? colors.primary : colors.outlineVariant,
+                  fontSize: 12,
+                  fontWeight: active ? "700" : "500",
+                  color: active ? colors.onSecondaryContainer : colors.onSurfaceVariant,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: active ? "700" : "500",
-                    color: active ? colors.onSecondaryContainer : colors.onSurfaceVariant,
-                  }}
-                >
-                  {opt().label}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {opt.label}
+              </Text>
+            </View>
+          );
+        })}
 
-        <If when={Boolean(props.onToggleSelectMode)}>
+        {props.onToggleSelectMode ? (
           <View
             role="button"
             accessibilityLabel={props.selectMode ? "退出多选" : "批量选择"}
@@ -238,10 +236,10 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
               {props.selectMode ? "退出多选" : "多选"}
             </Text>
           </View>
-        </If>
+        ) : null}
       </View>
 
-      <If when={Boolean(props.selectMode)}>
+      {props.selectMode ? (
         <Card
           variant="filled"
           style={{
@@ -258,27 +256,27 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
             {hasSelection ? `已选择 ${selectedIds.length} 项` : "请选择作品"}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <If when={Boolean(props.onSelectAll)}>
+            {props.onSelectAll ? (
               <Button
                 variant="text"
                 size="small"
                 label="全选"
                 onPress={() => props.onSelectAll?.()}
               />
-            </If>
-            <If when={Boolean(props.onClearSelection && hasSelection)}>
+            ) : null}
+            {props.onClearSelection && hasSelection ? (
               <Button
                 variant="text"
                 size="small"
                 label="清空"
                 onPress={() => props.onClearSelection?.()}
               />
-            </If>
+            ) : null}
           </View>
         </Card>
-      </If>
+      ) : null}
 
-      <If when={props.items.length === 0}>
+      {props.items.length === 0 ? (
         <Card
           variant="outlined"
           style={{
@@ -299,7 +297,7 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
               ? "尝试更换关键词或清除搜索条件"
               : "在浏览作品时点击留存即可离线保存"}
           </Text>
-          <If when={props.searchQuery.length > 0}>
+          {props.searchQuery.length > 0 ? (
             <Button
               variant="tonal"
               size="small"
@@ -309,11 +307,9 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
                 props.onChangeSearch("");
               }}
             />
-          </If>
+          ) : null}
         </Card>
-      </If>
-
-      <If when={props.items.length > 0}>
+      ) : (
         <Tree_buildPtiloArtworkFeedSliver
           items={props.items}
           layoutMode={props.layoutMode ?? "masonry"}
@@ -326,8 +322,8 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
             props.onOpenArtwork(item.id);
           }}
         />
-      </If>
-    </ScrollView>
+      )}
+    </Scroll>
   );
 }
 

@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_site_tag_panel.dart
-import { Each, Text, TextInput, View, signal } from "nsh";
+import { Text, TextInput, View, signal } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -453,58 +453,56 @@ export function Tree__PanelState_build(props: PtiloSiteTagPanelProps) {
           <Tree__PanelState__buildEmptyState query={query()} muted={muted()} />
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Each of={visibleTags()} key={(tag) => `site-tag-${source()}-${tag}`}>
-              {(tag) => (
-                <View
+            {visibleTags().map((tag) => (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  columnGap: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 10,
+                  backgroundColor: c().surfaceContainerHigh,
+                  borderWidth: 1,
+                  borderColor: c().outlineVariant,
+                }}
+              >
+                <Text
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    columnGap: 4,
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 10,
-                    backgroundColor: c().surfaceContainerHigh,
-                    borderWidth: 1,
-                    borderColor: c().outlineVariant,
+                    fontSize: 12.5,
+                    fontWeight: "500",
+                    color: c().onSurface,
                   }}
                 >
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: "500",
-                      color: c().onSurface,
-                    }}
-                  >
-                    {tag()}
-                  </Text>
-                  {!muted() && props.onSearch ? (
-                    <IconButton
-                      accessibilityLabel={`搜索标签 ${tag()}`}
-                      variant="standard"
-                      onPress={() => props.onSearch?.(tag())}
-                    >
-                      <VenireGlyph
-                        name="search"
-                        size={13}
-                        color={c().onSurfaceVariant}
-                      />
-                    </IconButton>
-                  ) : null}
+                  {tag}
+                </Text>
+                {!muted() && props.onSearch ? (
                   <IconButton
-                    accessibilityLabel={`移除标签 ${tag()}`}
+                    accessibilityLabel={`搜索标签 ${tag}`}
                     variant="standard"
-                    disabled={props.saving}
-                    onPress={() => props.onChangeTag?.(source(), tag(), false)}
+                    onPress={() => props.onSearch?.(tag)}
                   >
                     <VenireGlyph
-                      name="close"
+                      name="search"
                       size={13}
                       color={c().onSurfaceVariant}
                     />
                   </IconButton>
-                </View>
-              )}
-            </Each>
+                ) : null}
+                <IconButton
+                  accessibilityLabel={`移除标签 ${tag}`}
+                  variant="standard"
+                  disabled={props.saving}
+                  onPress={() => props.onChangeTag?.(source(), tag, false)}
+                >
+                  <VenireGlyph
+                    name="close"
+                    size={13}
+                    color={c().onSurfaceVariant}
+                  />
+                </IconButton>
+              </View>
+            ))}
           </View>
         )}
       </View>

@@ -256,9 +256,9 @@ export function PtiloWatchLaterTriageListAdapter(props: {
               role="button"
               onPress={() => props.onClearInbox?.(props.items)}
               class="px-[10px] py-[5px] rounded-full"
-              style={{ backgroundColor: s().errorContainer }}
+              style={{ backgroundColor: meHexAlpha(s().error, 0.18) }}
             >
-              <Text class="text-[11px] font-semibold" style={{ color: s().onErrorContainer }}>
+              <Text class="text-[11px] font-semibold" style={{ color: s().error }}>
                 清空收件
               </Text>
             </View>
@@ -589,9 +589,9 @@ export function PtiloLibraryHistoryListAdapter(props: {
               role="button"
               onPress={() => props.onClearHistory?.()}
               class="px-[10px] py-[5px] rounded-full"
-              style={{ backgroundColor: s().errorContainer }}
+              style={{ backgroundColor: meHexAlpha(s().error, 0.18) }}
             >
-              <Text class="text-[11px] font-semibold" style={{ color: s().onErrorContainer }}>
+              <Text class="text-[11px] font-semibold" style={{ color: s().error }}>
                 清空历史
               </Text>
             </View>

@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_watch_later_view.dart
-import { Each, Image, ScrollView, Text, TextInput, View, signal } from "nsh";
+import { Image, Scroll, Text, TextInput, View, signal } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -146,8 +146,9 @@ export function Tree__WatchLaterTriageRow_build(props: {
               fontSize: 13.5,
               fontWeight: "700",
               color: c().onSurface,
+              maxLines: 1,
+              textOverflow: "ellipsis",
             }}
-            numberOfLines={1}
           >
             {props.item.title}
           </Text>
@@ -157,8 +158,9 @@ export function Tree__WatchLaterTriageRow_build(props: {
                 fontSize: 12,
                 fontWeight: "600",
                 color: c().primary,
+                maxLines: 1,
+                textOverflow: "ellipsis",
               }}
-              numberOfLines={1}
             >
               {props.item.artistName}
             </Text>
@@ -245,7 +247,7 @@ export function Tree__PtiloWatchLaterViewState__buildContent(
   };
 
   return (
-    <ScrollView
+    <Scroll
       testID="ptilo_watch_later_standalone_scroll"
       style={{ flex: 1, backgroundColor: c().surface }}
       contentContainerStyle={{
@@ -286,8 +288,8 @@ export function Tree__PtiloWatchLaterViewState__buildContent(
           <Badge
             inline
             label={`${filtered().length} 待处理`}
-            containerColor="tertiaryContainer"
-            contentColor="onTertiaryContainer"
+            containerColor={c().tertiaryContainer}
+            contentColor={c().onTertiaryContainer}
           />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -447,104 +449,102 @@ export function Tree__PtiloWatchLaterViewState__buildContent(
         </Card>
       ) : viewMode() === 0 ? (
         <View style={{ rowGap: 8 }}>
-          <Each of={filtered()} key={(item) => `wl-row-${item.id}`}>
-            {(item) => (
-              <Tree__WatchLaterTriageRow_build
-                item={item()}
-                compact={props.compact}
-                onOpenDetail={props.onOpenDetail}
-                onOpenArtist={props.onOpenArtist}
-                onToggleBookmark={props.onToggleBookmark}
-                onToggleKeep={props.onToggleKeep}
-                onDownload={props.onDownload}
-                onMarkDone={props.onMarkDone}
-              />
-            )}
-          </Each>
+          {filtered().map((item) => (
+            <Tree__WatchLaterTriageRow_build
+              item={item}
+              compact={props.compact}
+              onOpenDetail={props.onOpenDetail}
+              onOpenArtist={props.onOpenArtist}
+              onToggleBookmark={props.onToggleBookmark}
+              onToggleKeep={props.onToggleKeep}
+              onDownload={props.onDownload}
+              onMarkDone={props.onMarkDone}
+            />
+          ))}
         </View>
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-          <Each of={filtered()} key={(item) => `wl-grid-${item.id}`}>
-            {(item) => (
-              <View style={{ width: 196 }}>
-                <Card
-                  variant="filled"
-                  radius={16}
-                  containerColor="surfaceContainerLow"
-                  onPress={() => props.onOpenDetail?.(item())}
-                >
-                  <View style={{ padding: 8, rowGap: 6 }}>
-                    <View
-                      style={{
-                        height: 156,
-                        borderRadius: 12,
-                        overflow: "hidden",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: c().surfaceContainerHigh,
-                      }}
-                    >
-                      {item().previewUrl ? (
-                        <Image
-                          source={{ uri: item().previewUrl }}
-                          style={{ width: "100%", height: "100%" }}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <VenireGlyph
-                          name="clock"
-                          size={24}
-                          color={c().onSurfaceVariant}
-                        />
-                      )}
-                    </View>
+          {filtered().map((item) => (
+            <View style={{ width: 196 }}>
+              <Card
+                variant="filled"
+                radius={16}
+                containerColor="surfaceContainerLow"
+                onPress={() => props.onOpenDetail?.(item)}
+              >
+                <View style={{ padding: 8, rowGap: 6 }}>
+                  <View
+                    style={{
+                      height: 156,
+                      borderRadius: 12,
+                      overflow: "hidden",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: c().surfaceContainerHigh,
+                    }}
+                  >
+                    {item.previewUrl ? (
+                      <Image
+                        source={{ uri: item.previewUrl }}
+                        style={{ width: "100%", height: "100%" }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <VenireGlyph
+                        name="clock"
+                        size={24}
+                        color={c().onSurfaceVariant}
+                      />
+                    )}
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: "600",
+                      color: c().onSurface,
+                      maxLines: 1,
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {item.title}
+                  </Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
                     <Text
                       style={{
-                        fontSize: 12.5,
-                        fontWeight: "600",
-                        color: c().onSurface,
+                        flex: 1,
+                        fontSize: 11.5,
+                        color: c().onSurfaceVariant,
+                        maxLines: 1,
+                        textOverflow: "ellipsis",
                       }}
-                      numberOfLines={1}
                     >
-                      {item().title}
+                      {item.artistName}
                     </Text>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                      }}
+                    <IconButton
+                      accessibilityLabel="已处理并移出收件"
+                      variant="filledTonal"
+                      onPress={() => props.onMarkDone?.(item)}
                     >
-                      <Text
-                        style={{
-                          flex: 1,
-                          fontSize: 11.5,
-                          color: c().onSurfaceVariant,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {item().artistName}
-                      </Text>
-                      <IconButton
-                        accessibilityLabel="已处理并移出收件"
-                        variant="filledTonal"
-                        onPress={() => props.onMarkDone?.(item())}
-                      >
-                        <VenireGlyph
-                          name="check"
-                          size={14}
-                          color={c().onSecondaryContainer}
-                        />
-                      </IconButton>
-                    </View>
+                      <VenireGlyph
+                        name="check"
+                        size={14}
+                        color={c().onSecondaryContainer}
+                      />
+                    </IconButton>
                   </View>
-                </Card>
-              </View>
-            )}
-          </Each>
+                </View>
+              </Card>
+            </View>
+          ))}
         </View>
       )}
-    </ScrollView>
+    </Scroll>
   );
 }
 

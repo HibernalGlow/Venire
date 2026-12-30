@@ -3,7 +3,7 @@
  * Horizontal artist filter rail and grouped artist social preview card.
  */
 
-import { Image, ScrollView, Text, View } from "nsh";
+import { Image, Scroll, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -52,7 +52,7 @@ export function Tree_PtiloFollowingUserRail_build(props: FollowingUserRailProps)
   return (
     <View style={{ flexDirection: "column", alignItems: "stretch" }}>
       <View style={{ height: 52, justifyContent: "center" }}>
-        <ScrollView
+        <Scroll
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{
@@ -62,7 +62,7 @@ export function Tree_PtiloFollowingUserRail_build(props: FollowingUserRailProps)
             paddingHorizontal: 2,
           }}
         >
-          <If when={Boolean(props.onToggleGroupByArtist)}>
+          {props.onToggleGroupByArtist ? (
             <View
               testID="following_rail_group_toggle"
               role="button"
@@ -91,7 +91,7 @@ export function Tree_PtiloFollowingUserRail_build(props: FollowingUserRailProps)
                 按画师分组
               </Text>
             </View>
-          </If>
+          ) : null}
 
           <View
             testID="following_rail_all_chip"
@@ -125,75 +125,71 @@ export function Tree_PtiloFollowingUserRail_build(props: FollowingUserRailProps)
             </Text>
           </View>
 
-          <Each of={props.artists} key={(artist) => artist.id}>
-            {(artist) => {
-              const selected = props.selectedArtistId === artist().id;
-              const initial = artist().name.slice(0, 1).toUpperCase() || "?";
-              return (
+          {props.artists.map((artist) => {
+            const selected = props.selectedArtistId === artist.id;
+            const initial = artist.name.slice(0, 1).toUpperCase() || "?";
+            return (
+              <View
+                testID={`following_rail_artist_${artist.id}`}
+                role="button"
+                accessibilityLabel={artist.name}
+                onPress={() => props.onSelectArtist(selected ? null : artist.id)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingLeft: 4,
+                  paddingRight: 10,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: selected
+                    ? colors.secondaryContainer
+                    : colors.surfaceContainerHigh,
+                  borderWidth: 1,
+                  borderColor: selected ? colors.primary : colors.outlineVariant,
+                }}
+              >
                 <View
-                  testID={`following_rail_artist_${artist().id}`}
-                  role="button"
-                  accessibilityLabel={artist().name}
-                  onPress={() => props.onSelectArtist(selected ? null : artist().id)}
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    paddingLeft: 4,
-                    paddingRight: 10,
-                    paddingVertical: 4,
+                    width: 24,
+                    height: 24,
                     borderRadius: 999,
-                    backgroundColor: selected
-                      ? colors.secondaryContainer
-                      : colors.surfaceContainerHigh,
-                    borderWidth: 1,
-                    borderColor: selected ? colors.primary : colors.outlineVariant,
+                    backgroundColor: colors.surfaceContainerHighest,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    overflow: "hidden",
                   }}
                 >
-                  <View
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 999,
-                      backgroundColor: colors.surfaceContainerHighest,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      overflow: "hidden",
-                    }}
-                  >
-                    <If when={Boolean(artist().avatarUrl)}>
-                      <Image
-                        source={{ uri: artist().avatarUrl ?? "" }}
-                        style={{ width: 24, height: 24, borderRadius: 999 }}
-                        resizeMode="cover"
-                      />
-                    </If>
-                    <If when={!artist().avatarUrl}>
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: "700",
-                          color: colors.onSurfaceVariant,
-                        }}
-                      >
-                        {initial}
-                      </Text>
-                    </If>
-                  </View>
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: selected ? "700" : "500",
-                      color: selected ? colors.onSecondaryContainer : colors.onSurface,
-                    }}
-                  >
-                    {`${artist().name} (${artist().workCount})`}
-                  </Text>
+                  {artist.avatarUrl ? (
+                    <Image
+                      source={{ uri: artist.avatarUrl ?? "" }}
+                      style={{ width: 24, height: 24, borderRadius: 999, objectFit: "cover" }}
+                    />
+                  ) : (
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "700",
+                        color: colors.onSurfaceVariant,
+                      }}
+                    >
+                      {initial}
+                    </Text>
+                  )}
                 </View>
-              );
-            }}
-          </Each>
-        </ScrollView>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: selected ? "700" : "500",
+                    color: selected ? colors.onSecondaryContainer : colors.onSurface,
+                  }}
+                >
+                  {`${artist.name} (${artist.workCount})`}
+                </Text>
+              </View>
+            );
+          })}
+        </Scroll>
       </View>
     </View>
   );
@@ -238,14 +234,12 @@ export function Tree_PtiloGroupedArtistSocialCard_build(
               overflow: "hidden",
             }}
           >
-            <If when={Boolean(props.artist.avatarUrl)}>
+            {props.artist.avatarUrl ? (
               <Image
                 source={{ uri: props.artist.avatarUrl ?? "" }}
-                style={{ width: 38, height: 38, borderRadius: 999 }}
-                resizeMode="cover"
+                style={{ width: 38, height: 38, borderRadius: 999, objectFit: "cover" }}
               />
-            </If>
-            <If when={!props.artist.avatarUrl}>
+            ) : (
               <Text
                 style={{
                   fontSize: 15,
@@ -255,7 +249,7 @@ export function Tree_PtiloGroupedArtistSocialCard_build(
               >
                 {initial}
               </Text>
-            </If>
+            )}
           </View>
 
           <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
@@ -271,61 +265,57 @@ export function Tree_PtiloGroupedArtistSocialCard_build(
         </View>
 
         <View style={{ height: 184 }}>
-          <ScrollView
+          <Scroll
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ flexDirection: "row", gap: 10 }}
           >
-            <Each of={props.works} key={(work) => work.id}>
-              {(work) => (
+            {props.works.map((work) => (
+              <View
+                role="button"
+                accessibilityLabel={work.title}
+                onPress={() => props.onOpenWork(work.id)}
+                style={{
+                  width: 146,
+                  height: 184,
+                  flexDirection: "column",
+                  alignItems: "stretch",
+                  gap: 6,
+                }}
+              >
                 <View
-                  role="button"
-                  accessibilityLabel={work().title}
-                  onPress={() => props.onOpenWork(work().id)}
                   style={{
-                    width: 146,
-                    height: 184,
-                    flexDirection: "column",
-                    alignItems: "stretch",
-                    gap: 6,
+                    flex: 1,
+                    borderRadius: 12,
+                    backgroundColor: colors.surfaceContainerHighest,
+                    overflow: "hidden",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
-                  <View
-                    style={{
-                      flex: 1,
-                      borderRadius: 12,
-                      backgroundColor: colors.surfaceContainerHighest,
-                      overflow: "hidden",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <If when={Boolean(work().thumbnailUrl)}>
-                      <Image
-                        source={{ uri: work().thumbnailUrl ?? "" }}
-                        style={{ width: 146, height: 156 }}
-                        resizeMode="cover"
-                      />
-                    </If>
-                    <If when={!work().thumbnailUrl}>
-                      <Text style={{ fontSize: 12, color: colors.onSurfaceVariant }}>
-                        暂无预览
-                      </Text>
-                    </If>
-                  </View>
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "600",
-                      color: colors.onSurface,
-                    }}
-                  >
-                    {work().title}
-                  </Text>
+                  {work.thumbnailUrl ? (
+                    <Image
+                      source={{ uri: work.thumbnailUrl ?? "" }}
+                      style={{ width: 146, height: 156, objectFit: "cover" }}
+                    />
+                  ) : (
+                    <Text style={{ fontSize: 12, color: colors.onSurfaceVariant }}>
+                      暂无预览
+                    </Text>
+                  )}
                 </View>
-              )}
-            </Each>
-          </ScrollView>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "600",
+                    color: colors.onSurface,
+                  }}
+                >
+                  {work.title}
+                </Text>
+              </View>
+            ))}
+          </Scroll>
         </View>
       </View>
     </Card>

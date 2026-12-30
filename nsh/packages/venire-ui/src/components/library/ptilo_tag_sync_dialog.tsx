@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_tag_sync_dialog.dart
-import { Each, ScrollView, Text, TextInput, View, signal } from "nsh";
+import { Scroll, Text, TextInput, View, signal } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -55,16 +55,14 @@ export function Tree__SyncState_edit(props: {
         </Text>
         {(props.candidates?.length ?? 0) > 0 ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Each of={props.candidates ?? []} key={(opt) => `cand-${opt}`}>
-              {(opt) => (
-                <Button
-                  variant="tonal"
-                  size="small"
-                  label={opt()}
-                  onPress={() => props.onSubmit?.(opt())}
-                />
-              )}
-            </Each>
+            {(props.candidates ?? []).map((opt) => (
+              <Button
+                variant="tonal"
+                size="small"
+                label={opt}
+                onPress={() => props.onSubmit?.(opt)}
+              />
+            ))}
           </View>
         ) : null}
         <TextInput
@@ -175,8 +173,8 @@ export function Tree__SyncState_build(props: PtiloTagSyncDialogProps) {
           <Badge
             inline
             label={props.sourceLabel ?? "当前站点"}
-            containerColor="secondaryContainer"
-            contentColor="onSecondaryContainer"
+            containerColor={c().secondaryContainer}
+            contentColor={c().onSecondaryContainer}
           />
           <VenireGlyph name="arrow_forward" size={16} color={c().onSurfaceVariant} />
           <Tree__siteMenu
@@ -198,69 +196,65 @@ export function Tree__SyncState_build(props: PtiloTagSyncDialogProps) {
           />
         ) : null}
 
-        <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ rowGap: 6 }}>
-          <Each of={rows()} key={(row) => `sync-row-${row.tag}`}>
-            {(row) => {
-              const subtitle = () => {
-                const parts: string[] = [row().mapped ?? "未匹配"];
-                if (row().existsInTarget) parts.push("目标已存在");
-                if (row().savedRemote) parts.push("已同步远端");
-                return parts.join(" · ");
-              };
-              return (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    columnGap: 8,
-                    paddingHorizontal: 10,
-                    paddingVertical: 8,
-                    borderRadius: 12,
-                    backgroundColor: c().surfaceContainer,
-                  }}
-                >
-                  <Button
-                    variant={row().selected ? "filled" : "outlined"}
-                    size="small"
-                    disabled={props.busy || !row().mapped}
-                    label={row().selected ? "已选" : "选择"}
-                    onPress={() =>
-                      props.onToggleSelect?.(row().tag, !row().selected)
-                    }
-                  />
-                  <View style={{ flex: 1, rowGap: 2 }}>
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: "600",
-                        color: c().onSurface,
-                      }}
-                    >
-                      {row().tag}
-                    </Text>
-                    <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
-                      {subtitle()}
-                    </Text>
-                  </View>
-                  {props.canTranslate ? (
-                    <IconButton
-                      accessibilityLabel={`查词典映射 ${row().tag}`}
-                      variant="standard"
-                      disabled={props.busy}
-                      onPress={() => props.onLookupWiki?.(row().tag)}
-                    >
-                      <VenireGlyph
-                        name="translate"
-                        size={16}
-                        color={c().onSurfaceVariant}
-                      />
-                    </IconButton>
-                  ) : null}
+        <Scroll style={{ maxHeight: 320 }} contentContainerStyle={{ rowGap: 6 }}>
+          {rows().map((row) => {
+            const parts: string[] = [row.mapped ?? "未匹配"];
+            if (row.existsInTarget) parts.push("目标已存在");
+            if (row.savedRemote) parts.push("已同步远端");
+            const subtitle = parts.join(" · ");
+            return (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  columnGap: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  backgroundColor: c().surfaceContainer,
+                }}
+              >
+                <Button
+                  variant={row.selected ? "filled" : "outlined"}
+                  size="small"
+                  disabled={props.busy || !row.mapped}
+                  label={row.selected ? "已选" : "选择"}
+                  onPress={() =>
+                    props.onToggleSelect?.(row.tag, !row.selected)
+                  }
+                />
+                <View style={{ flex: 1, rowGap: 2 }}>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "600",
+                      color: c().onSurface,
+                    }}
+                  >
+                    {row.tag}
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+                    {subtitle}
+                  </Text>
                 </View>
-              );
-            }}
-          </Each>
-        </ScrollView>
+                {props.canTranslate ? (
+                  <IconButton
+                    accessibilityLabel={`查词典映射 ${row.tag}`}
+                    variant="standard"
+                    disabled={props.busy}
+                    onPress={() => props.onLookupWiki?.(row.tag)}
+                  >
+                    <VenireGlyph
+                      name="translate"
+                      size={16}
+                      color={c().onSurfaceVariant}
+                    />
+                  </IconButton>
+                ) : null}
+              </View>
+            );
+          })}
+        </Scroll>
 
         {props.status ? (
           <Text style={{ fontSize: 12, color: c().primary }}>{props.status}</Text>

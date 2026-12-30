@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_similarity_page.dart
-import { Each, Image, ScrollView, Text, View, signal } from "nsh";
+import { Image, Scroll, Text, View, signal } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -99,20 +99,18 @@ export function Tree__SimilarityState__tabs(props: {
         minWidth: props.wide ? 320 : undefined,
       }}
     >
-      <Each of={options} key={(opt) => `sim-tab-${opt.value}`}>
-        {(opt) => (
-          <View style={{ flex: 1 }}>
-            <Button
-              testID={`similar-tab-${opt().value}`}
-              variant={props.mode === opt().value ? "filled" : "tonal"}
-              size={props.wide ? "medium" : "small"}
-              disabled={props.locked}
-              label={opt().label}
-              onPress={() => props.onSelect?.(opt().value)}
-            />
-          </View>
-        )}
-      </Each>
+      {options.map((opt) => (
+        <View style={{ flex: 1 }}>
+          <Button
+            testID={`similar-tab-${opt.value}`}
+            variant={props.mode === opt.value ? "filled" : "tonal"}
+            size={props.wide ? "medium" : "small"}
+            disabled={props.locked}
+            label={opt.label}
+            onPress={() => props.onSelect?.(opt.value)}
+          />
+        </View>
+      ))}
     </View>
   );
 }
@@ -462,8 +460,9 @@ export function Tree__SimilarityState__picture(props: {
             fontSize: 13,
             fontWeight: "600",
             color: c().onSurface,
+            maxLines: 1,
+            textOverflow: "ellipsis",
           }}
-          numberOfLines={1}
         >
           {title.length === 0 ? source : title}
         </Text>
@@ -476,7 +475,7 @@ export function Tree__SimilarityState__picture(props: {
           <VenireGlyph name="zoom_in" size={16} color={c().onSurfaceVariant} />
         </IconButton>
       </View>
-      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }} numberOfLines={2}>
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant, maxLines: 2, textOverflow: "ellipsis" }}>
         {title.length === 0 ? page : label}
       </Text>
     </View>
@@ -506,8 +505,9 @@ export function Tree__SimilarityState__picture_zoom(props: {
               fontSize: 14,
               fontWeight: "700",
               color: c().onSurface,
+              maxLines: 1,
+              textOverflow: "ellipsis",
             }}
-            numberOfLines={1}
           >
             {label}
           </Text>
@@ -564,26 +564,24 @@ export function Tree__SimilarityState__gallery(props: {
           gap: 12,
         }}
       >
-        <Each of={props.rows} key={(row) => `sim-gal-${row.id}`}>
-          {(row) => (
-            <View style={{ width: 204, rowGap: 8 }}>
-              <Tree__SimilarityState__picture
-                item={row()}
-                height={180}
-                onZoom={props.onZoom}
+        {props.rows.map((row) => (
+          <View style={{ width: 204, rowGap: 8 }}>
+            <Tree__SimilarityState__picture
+              item={row}
+              height={180}
+              onZoom={props.onZoom}
+            />
+            {row.members && row.members.length > 0 ? (
+              <Button
+                variant="tonal"
+                size="small"
+                disabled={props.locked}
+                label={`查看成员 (${row.members.length})`}
+                onPress={() => props.onOpenMembers?.(row.members!)}
               />
-              {row().members && row().members!.length > 0 ? (
-                <Button
-                  variant="tonal"
-                  size="small"
-                  disabled={props.locked}
-                  label={`查看成员 (${row().members!.length})`}
-                  onPress={() => props.onOpenMembers?.(row().members!)}
-                />
-              ) : null}
-            </View>
-          )}
-        </Each>
+            ) : null}
+          </View>
+        ))}
       </View>
       {(props.offset > 0 || props.hasNext) ? (
         <Tree__SimilarityState__pager
@@ -788,7 +786,7 @@ export function Tree__SimilarityState_build(props: PtiloSimilarityPageProps) {
           onSelectMode={handleSelectMode}
           onSync={props.onSync}
         />
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ rowGap: 10, paddingBottom: 24 }}>
+        <Scroll style={{ flex: 1 }} contentContainerStyle={{ rowGap: 10, paddingBottom: 24 }}>
           <Tree__SimilarityState__status
             scanning={props.scanning}
             incomplete={props.incomplete}
@@ -844,7 +842,7 @@ export function Tree__SimilarityState_build(props: PtiloSimilarityPageProps) {
               onClose={props.onCloseZoom}
             />
           ) : null}
-        </ScrollView>
+        </Scroll>
       </View>
     </View>
   );

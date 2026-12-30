@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_tag_conflict_dialog.dart
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -57,11 +57,9 @@ export function Tree__PtiloTagConflictDialogBody_build(
         </Text>
 
         <View style={{ rowGap: 6 }}>
-          <Each of={rules()} key={(rule) => `conflict-${rule.id}`}>
-            {(rule) => (
-              <Tree__PtiloTagConflictDialogBody__ruleSummaryRow rule={rule()} />
-            )}
-          </Each>
+          {rules().map((rule) => (
+            <Tree__PtiloTagConflictDialogBody__ruleSummaryRow rule={rule} />
+          ))}
         </View>
 
         <View
@@ -143,15 +141,17 @@ export function Tree__PtiloTagConflictDialogBody__miniBadge(props: {
   readonly label: string;
   readonly tone?: "local" | "remote";
 }) {
+  const themeState = useVenireExpressiveTheme();
+  const c = () => themeState().colors;
   return (
     <Badge
       inline
       label={props.label}
       containerColor={
-        props.tone === "remote" ? "tertiaryContainer" : "secondaryContainer"
+        props.tone === "remote" ? c().tertiaryContainer : c().secondaryContainer
       }
       contentColor={
-        props.tone === "remote" ? "onTertiaryContainer" : "onSecondaryContainer"
+        props.tone === "remote" ? c().onTertiaryContainer : c().onSecondaryContainer
       }
     />
   );

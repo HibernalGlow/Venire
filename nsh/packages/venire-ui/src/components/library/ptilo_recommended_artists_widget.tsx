@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_recommended_artists_widget.dart
-import { Each, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -112,8 +112,8 @@ export function Tree__PtiloRecommendedArtistsWidgetState__buildAmbientHeader(pro
         <Badge
           inline
           label={`${props.count}`}
-          containerColor="primaryContainer"
-          contentColor="onPrimaryContainer"
+          containerColor={c().primaryContainer}
+          contentColor={c().onPrimaryContainer}
         />
       ) : null}
       {props.onRefresh ? (
@@ -177,15 +177,13 @@ export function Tree__PtiloRecommendedArtistsWidgetState__buildFollowedRail(prop
   return (
     <Scroll horizontal>
       <View style={{ flexDirection: "row", columnGap: 10 }}>
-        <Each of={props.artists} key={(a) => `rec-artist-${a.id}`}>
-          {(artist) => (
-            <Tree__PtiloRecommendedArtistsWidgetState__buildArtistCard
-              artist={artist()}
-              onOpen={() => props.onOpenArtist?.(artist().id)}
-              onToggleFollow={() => props.onToggleFollow?.(artist().id)}
-            />
-          )}
-        </Each>
+        {props.artists.map((artist) => (
+          <Tree__PtiloRecommendedArtistsWidgetState__buildArtistCard
+            artist={artist}
+            onOpen={() => props.onOpenArtist?.(artist.id)}
+            onToggleFollow={() => props.onToggleFollow?.(artist.id)}
+          />
+        ))}
       </View>
     </Scroll>
   );

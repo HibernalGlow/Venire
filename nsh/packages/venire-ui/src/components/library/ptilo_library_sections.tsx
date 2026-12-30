@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_library_sections.dart
-import { Each, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Badge, Button, Card, SearchBar } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -28,7 +28,7 @@ export function Tree__PtiloLibrarySections__confirmClearHistory(
   }
 
   return (
-    <Card variant="elevated" radius={24} containerColor="surfaceContainerHigh">
+    <Card variant="elevated" radius={24} containerColor={c().surfaceContainerHigh}>
       <View
         testID="ptilo-confirm-clear-history"
         style={{ padding: 18, rowGap: 14, maxWidth: 380 }}
@@ -146,47 +146,45 @@ export function Tree__PtiloLibrarySections__buildTrailingSlivers(
         </Text>
       ) : (
         <View style={{ rowGap: 6 }}>
-          <Each of={items()} key={(it) => `hist-${it.id}`}>
-            {(it) => (
-              <Card variant="filled" radius={14} containerColor="surfaceContainer">
-                <View
-                  role="button"
-                  testID={`history-item-${it().id}`}
-                  onPress={() => props.onOpenItem?.(it().id)}
+          {items().map((it) => (
+            <Card variant="filled" radius={14} containerColor={c().surfaceContainer}>
+              <View
+                role="button"
+                testID={`history-item-${it.id}`}
+                onPress={() => props.onOpenItem?.(it.id)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  columnGap: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                }}
+              >
+                <VenireGlyph
+                  name="clock"
+                  size={14}
+                  color={() => c().onSurfaceVariant}
+                />
+                <Text
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    columnGap: 8,
-                    paddingHorizontal: 12,
-                    paddingVertical: 9,
+                    flex: 1,
+                    fontSize: 12.5,
+                    color: c().onSurface,
                   }}
                 >
-                  <VenireGlyph
-                    name="clock"
-                    size={14}
-                    color={() => c().onSurfaceVariant}
+                  {it.title}
+                </Text>
+                {it.visitedAt ? (
+                  <Badge
+                    inline
+                    label={it.visitedAt!}
+                    containerColor={c().surfaceContainerHigh}
+                    contentColor={c().onSurfaceVariant}
                   />
-                  <Text
-                    style={{
-                      flex: 1,
-                      fontSize: 12.5,
-                      color: c().onSurface,
-                    }}
-                  >
-                    {it().title}
-                  </Text>
-                  {it().visitedAt ? (
-                    <Badge
-                      inline
-                      label={it().visitedAt!}
-                      containerColor="surfaceContainerHigh"
-                      contentColor="onSurfaceVariant"
-                    />
-                  ) : null}
-                </View>
-              </Card>
-            )}
-          </Each>
+                ) : null}
+              </View>
+            </Card>
+          ))}
         </View>
       )}
     </View>

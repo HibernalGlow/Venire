@@ -4,7 +4,7 @@
  * search bar, sort selector, tag filter chips, select mode, and masonry/stream grid.
  */
 
-import { ScrollView, Text, TextInput, View } from "nsh";
+import { Scroll, Text, TextInput, View } from "nsh";
 import { Button, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloFeedLayoutMode } from "../discover/ptilo_masonry_grid";
@@ -119,7 +119,7 @@ export function Tree__PtiloLibraryViewState__buildContent(
   const countText = props.countLabel ?? `${props.items.length}`;
 
   return (
-    <ScrollView
+    <Scroll
       contentContainerStyle={{
         paddingHorizontal: 16,
         paddingTop: 12,
@@ -150,66 +150,64 @@ export function Tree__PtiloLibraryViewState__buildContent(
           </Text>
         </View>
         <View style={{ flex: 1 }} />
-        <If when={Boolean(props.onOpenFilter)}>
+        {props.onOpenFilter ? (
           <Button
             variant="tonal"
             size="small"
             label="筛选"
             onPress={() => props.onOpenFilter?.()}
           />
-        </If>
-        <If when={Boolean(props.onDownloadAll && props.items.length > 0)}>
+        ) : null}
+        {props.onDownloadAll && props.items.length > 0 ? (
           <Button
             variant="tonal"
             size="small"
             label="全部下载"
             onPress={() => props.onDownloadAll?.()}
           />
-        </If>
+        ) : null}
         <Tree__PtiloLibraryViewState__buildLayoutButton
           layoutMode={props.layoutMode}
           onToggle={props.onToggleLayoutMode}
         />
       </View>
 
-      <ScrollView
+      <Scroll
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ flexDirection: "row", alignItems: "center", gap: 6 }}
       >
-        <Each of={sections} key={(section) => `${section.id}`}>
-          {(section) => {
-            const active = props.activeSection === section().id;
-            return (
-              <View
-                role="button"
-                accessibilityLabel={section().label}
-                onPress={() => props.onSelectSection(section().id)}
+        {sections.map((section) => {
+          const active = props.activeSection === section.id;
+          return (
+            <View
+              role="button"
+              accessibilityLabel={section.label}
+              onPress={() => props.onSelectSection(section.id)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: active
+                  ? colors.primaryContainer
+                  : colors.surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: active ? colors.primary : colors.outlineVariant,
+              }}
+            >
+              <Text
                 style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: active
-                    ? colors.primaryContainer
-                    : colors.surfaceContainerHigh,
-                  borderWidth: 1,
-                  borderColor: active ? colors.primary : colors.outlineVariant,
+                  fontSize: 12,
+                  fontWeight: active ? "700" : "500",
+                  color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: active ? "700" : "500",
-                    color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
-                  }}
-                >
-                  {section().label}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
-      </ScrollView>
+                {section.label}
+              </Text>
+            </View>
+          );
+        })}
+      </Scroll>
 
       <View
         style={{
@@ -226,48 +224,46 @@ export function Tree__PtiloLibraryViewState__buildContent(
           onToggle={() => props.onToggleSelectMode?.()}
         />
 
-        <If when={Boolean(props.onMirrorAction)}>
+        {props.onMirrorAction ? (
           <Button
             variant="tonal"
             size="small"
             label={props.mirrorActionLabel ?? "镜像同步"}
             onPress={() => props.onMirrorAction?.()}
           />
-        </If>
+        ) : null}
 
-        <Each of={SORT_OPTIONS} key={(opt) => opt.value}>
-          {(opt) => {
-            const active = props.sortOrder === opt().value;
-            return (
-              <View
-                role="button"
-                accessibilityLabel={opt().label}
-                onPress={() => props.onChangeSort(opt().value)}
+        {SORT_OPTIONS.map((opt) => {
+          const active = props.sortOrder === opt.value;
+          return (
+            <View
+              role="button"
+              accessibilityLabel={opt.label}
+              onPress={() => props.onChangeSort(opt.value)}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+                backgroundColor: active
+                  ? colors.secondaryContainer
+                  : colors.surfaceContainerHigh,
+              }}
+            >
+              <Text
                 style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  backgroundColor: active
-                    ? colors.secondaryContainer
-                    : colors.surfaceContainerHigh,
+                  fontSize: 12,
+                  fontWeight: active ? "700" : "500",
+                  color: active ? colors.onSecondaryContainer : colors.onSurfaceVariant,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: active ? "700" : "500",
-                    color: active ? colors.onSecondaryContainer : colors.onSurfaceVariant,
-                  }}
-                >
-                  {opt().label}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {opt.label}
+              </Text>
+            </View>
+          );
+        })}
       </View>
 
-      <If when={Boolean(props.selectMode)}>
+      {props.selectMode ? (
         <Tree__PtiloLibraryFilterAndGrid__buildLibrarySelectionBar
           selectedCount={selectedIds.length}
           totalCount={props.items.length}
@@ -275,7 +271,7 @@ export function Tree__PtiloLibraryViewState__buildContent(
           onClearSelection={props.onClearSelection}
           onExit={() => props.onToggleSelectMode?.()}
         />
-      </If>
+      ) : null}
 
       <View
         style={{
@@ -301,7 +297,7 @@ export function Tree__PtiloLibraryViewState__buildContent(
         />
       </View>
 
-      <If when={tags.length > 0}>
+      {tags.length > 0 ? (
         <View
           style={{
             flexDirection: "row",
@@ -338,38 +334,36 @@ export function Tree__PtiloLibraryViewState__buildContent(
               全部
             </Text>
           </View>
-          <Each of={tags} key={(tag) => tag}>
-            {(tag) => {
-              const active = props.selectedTag === tag();
-              return (
-                <View
-                  role="button"
-                  accessibilityLabel={tag()}
-                  onPress={() => props.onSelectTag?.(active ? null : tag())}
+          {tags.map((tag) => {
+            const active = props.selectedTag === tag;
+            return (
+              <View
+                role="button"
+                accessibilityLabel={tag}
+                onPress={() => props.onSelectTag?.(active ? null : tag)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                  backgroundColor: active
+                    ? colors.secondaryContainer
+                    : colors.surfaceContainerHigh,
+                }}
+              >
+                <Text
                   style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    backgroundColor: active
-                      ? colors.secondaryContainer
-                      : colors.surfaceContainerHigh,
+                    fontSize: 12,
+                    fontWeight: active ? "700" : "500",
+                    color: active ? colors.onSecondaryContainer : colors.onSurfaceVariant,
                   }}
                 >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: active ? "700" : "500",
-                      color: active ? colors.onSecondaryContainer : colors.onSurfaceVariant,
-                    }}
-                  >
-                    {tag()}
-                  </Text>
-                </View>
-              );
-            }}
-          </Each>
+                  {tag}
+                </Text>
+              </View>
+            );
+          })}
         </View>
-      </If>
+      ) : null}
 
       <Tree__PtiloLibraryFilterAndGrid__buildMasonrySliverSection
         items={props.items}
@@ -385,7 +379,7 @@ export function Tree__PtiloLibraryViewState__buildContent(
         onRemoveArtwork={props.onRemoveArtwork}
       />
 
-      <If when={Boolean(props.hasMore && props.onLoadMore)}>
+      {props.hasMore && props.onLoadMore ? (
         <View style={{ alignItems: "center", justifyContent: "center", paddingTop: 8 }}>
           <Button
             variant="outlined"
@@ -394,8 +388,8 @@ export function Tree__PtiloLibraryViewState__buildContent(
             onPress={() => props.onLoadMore?.()}
           />
         </View>
-      </If>
-    </ScrollView>
+      ) : null}
+    </Scroll>
   );
 }
 

@@ -1,5 +1,5 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_site_tag_panel_parts.dart
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
@@ -27,75 +27,67 @@ export function Tree__AllowlistRuleChipWrap_build(props: {
   const c = () => themeState().colors;
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-      <Each
-        of={props.rules}
-        key={(rule) =>
-          `allow-${rule.sourceId}-${rule.filterMode}-${rule.tagName}`
-        }
-      >
-        {(rule) => {
-          const isRegex = () =>
-            Boolean(rule().isRegex ?? rule().filterMode === 1);
-          return (
-            <View
-              testID={`ptilo_allow_tag_chip_${rule().tagName}`}
+      {props.rules.map((rule) => {
+        const isRegex = Boolean(rule.isRegex ?? rule.filterMode === 1);
+        return (
+          <View
+            testID={`ptilo_allow_tag_chip_${rule.tagName}`}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              columnGap: 5,
+              paddingHorizontal: 9,
+              paddingVertical: 5,
+              borderRadius: 10,
+              backgroundColor: rule.enabled
+                ? c().primaryContainer
+                : c().surfaceContainerHigh,
+              borderWidth: 1,
+              borderColor: rule.enabled ? c().primary : c().outlineVariant,
+            }}
+          >
+            <VenireGlyph
+              name={rule.enabled ? "check" : "pause"}
+              size={13}
+              color={rule.enabled ? c().primary : c().onSurfaceVariant}
+            />
+            <Text
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                columnGap: 5,
-                paddingHorizontal: 9,
-                paddingVertical: 5,
-                borderRadius: 10,
-                backgroundColor: rule().enabled
-                  ? c().primaryContainer
-                  : c().surfaceContainerHigh,
-                borderWidth: 1,
-                borderColor: rule().enabled ? c().primary : c().outlineVariant,
+                fontSize: 12,
+                fontWeight: "600",
+                color: rule.enabled
+                  ? c().onPrimaryContainer
+                  : c().onSurfaceVariant,
+                textDecorationLine: rule.enabled ? "none" : "line-through",
               }}
             >
-              <VenireGlyph
-                name={rule().enabled ? "check" : "pause"}
-                size={13}
-                color={rule().enabled ? c().primary : c().onSurfaceVariant}
+              {rule.tagName}
+            </Text>
+            {isRegex ? (
+              <Badge
+                inline
+                label=".*"
+                containerColor={c().tertiaryContainer}
+                contentColor={c().onTertiaryContainer}
               />
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: "600",
-                  color: rule().enabled
-                    ? c().onPrimaryContainer
-                    : c().onSurfaceVariant,
-                  textDecorationLine: rule().enabled ? "none" : "line-through",
-                }}
-              >
-                {rule().tagName}
-              </Text>
-              {isRegex() ? (
-                <Badge
-                  inline
-                  label=".*"
-                  containerColor="tertiaryContainer"
-                  contentColor="onTertiaryContainer"
-                />
-              ) : null}
-              <Button
-                variant="text"
-                size="small"
-                disabled={props.saving}
-                label={rule().enabled ? "停用" : "启用"}
-                onPress={() => props.onToggle?.(rule())}
-              />
-              <Button
-                variant="text"
-                size="small"
-                disabled={props.saving}
-                label="移除"
-                onPress={() => props.onRemove?.(rule())}
-              />
-            </View>
-          );
-        }}
-      </Each>
+            ) : null}
+            <Button
+              variant="text"
+              size="small"
+              disabled={props.saving}
+              label={rule.enabled ? "停用" : "启用"}
+              onPress={() => props.onToggle?.(rule)}
+            />
+            <Button
+              variant="text"
+              size="small"
+              disabled={props.saving}
+              label="移除"
+              onPress={() => props.onRemove?.(rule)}
+            />
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -252,17 +244,15 @@ export function Tree__siteMenu(props: {
         }}
       >
         <VenireGlyph name="globe" size={14} color={c().onSurfaceVariant} />
-        <Each of={props.sites} key={(site) => `site-opt-${site.id}`}>
-          {(site) => (
-            <Button
-              variant={site().id === props.current ? "tonal" : "text"}
-              size="small"
-              disabled={props.disabled}
-              label={site().label}
-              onPress={() => props.onChange?.(site().id)}
-            />
-          )}
-        </Each>
+        {props.sites.map((site) => (
+          <Button
+            variant={site.id === props.current ? "tonal" : "text"}
+            size="small"
+            disabled={props.disabled}
+            label={site.label}
+            onPress={() => props.onChange?.(site.id)}
+          />
+        ))}
       </View>
     </Card>
   );
