@@ -1,5 +1,5 @@
 [build]
-target-dir = "/Volumes/BOX/rossi-target/venire-skwir-gpui-host"
+target-dir = "target"
 
 [profile.dev]
 opt-level = 0

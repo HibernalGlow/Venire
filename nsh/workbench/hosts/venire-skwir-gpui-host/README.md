@@ -5,7 +5,7 @@
 - **零 `dlopen` / 零 `libvenire_skwir_view.dylib` / 零 `nsh-platform-macos`**
 - **与 `WulfperlSkwirTabView.tsx` 零改动对接**：`SkwirNative.available()` 返回 `true`、`dylib_path()` 返回 `""`，复用现有 `dev.venire/skwir` prop / command / event 契约。
 - **不影响现有 `venire-gpui-host`（`gpui-fast`）**、AppKit、Android、iOS、Web、TUI 任何宿主。
-- **默认构建产物输出至 `/Volumes/BOX/rossi-target/venire-skwir-gpui-host`**（在 `.cargo/config.toml` 配置）。
+- **默认构建产物输出至 `nsh/workbench/hosts/venire-skwir-gpui-host/target`**（在 `.cargo/config.toml` 配置，可用 `CARGO_TARGET_DIR` 覆盖）。
 
 ## 用法
 ```bash

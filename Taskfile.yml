@@ -383,7 +383,7 @@ tasks:
         export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
         feats="${NSH_HOST_FEATURES-with-app-all}"
         port="${NSH_PORT:-8792}"
-        host_target="/Volumes/BOX/rossi-target/venire-skwir-gpui-host"
+        host_target="{{.ROOT_DIR}}/nsh/workbench/hosts/venire-skwir-gpui-host/target"
         describe_target="{{.ROOT_DIR}}/nsh/workbench/target"
         cflag=""
         if [ "${CARGO_QUIET:-0}" = "1" ]; then
