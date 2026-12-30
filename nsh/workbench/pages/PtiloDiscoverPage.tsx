@@ -196,30 +196,38 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
             <View
               class="flex-col"
               style={{
-                paddingHorizontal: isCompact() ? 14 : 20,
-                paddingTop: isCompact() ? 14 : 16,
-                paddingBottom: isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 28,
-                gap: isCompact() ? 14 : 16,
+                paddingHorizontal: isCompact() ? 14 : 22,
+                paddingTop: isCompact() ? 10 : 14,
+                paddingBottom: isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 32,
+                gap: isCompact() ? 14 : 18,
               }}
             >
-              <DiscoverHeaderBar
-                compact={isCompact()}
-                isEditing={isEditing}
-                isRefreshing={resolvedLoading}
-                moreMenuOpen={moreMenuOpen}
-                onMoreOpenChange={(open) => moreMenuOpen.set(open)}
-                onOpenMore={props.onOpenMore}
-                onToggleEdit={() => isEditing.update((v) => !v)}
-                onOpenRanking={() => {
-                  rankingPeriod.set("day");
-                  subChannel.set("ranking");
+              <View
+                style={{
+                  paddingTop: isCompact() ? 2 : 0,
+                  paddingBottom: 2,
+                  paddingRight: isCompact() ? 0 : 2,
                 }}
-                onOpenLatest={() => subChannel.set("latest")}
-                onOpenShaft={() => shaftChannel.set("artistTotal")}
-                onOpenSearch={props.onOpenSearch}
-                onRefresh={handleRefresh}
-                onOpenSettings={props.onOpenSettings}
-              />
+              >
+                <DiscoverHeaderBar
+                  compact={isCompact()}
+                  isEditing={isEditing}
+                  isRefreshing={resolvedLoading}
+                  moreMenuOpen={moreMenuOpen}
+                  onMoreOpenChange={(open) => moreMenuOpen.set(open)}
+                  onOpenMore={props.onOpenMore}
+                  onToggleEdit={() => isEditing.update((v) => !v)}
+                  onOpenRanking={() => {
+                    rankingPeriod.set("day");
+                    subChannel.set("ranking");
+                  }}
+                  onOpenLatest={() => subChannel.set("latest")}
+                  onOpenShaft={() => shaftChannel.set("artistTotal")}
+                  onOpenSearch={props.onOpenSearch}
+                  onRefresh={handleRefresh}
+                  onOpenSettings={props.onOpenSettings}
+                />
+              </View>
 
               {isEditing() ? (
                 <DiscoverEditBanner onDone={() => isEditing.set(false)} />
@@ -253,7 +261,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                   <DiscoverHottestHeroBento
                     items={hotWorks()}
                     isDark={isDark}
-                    height={280}
+                    height={296}
                     compact={true}
                     isEditing={isEditing()}
                     bookmarkedIds={bookmarkedIds}
@@ -287,7 +295,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                   <DiscoverMonthlyCuratedBento
                     items={monthlyWorks()}
                     isDark={isDark}
-                    height={290}
+                    height={304}
                     isEditing={isEditing()}
                     onOpenDetail={props.onOpenDetail}
                     onOpenReader={props.onOpenReader}
@@ -310,14 +318,14 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                   />
                 </View>
               ) : (
-                <View class="flex-col" style={{ gap: 16 }}>
+                <View class="flex-col" style={{ gap: 18 }}>
                   {/* Row 1: Hottest Bento (left) + Hot Tags & Latest Pulse Strip (right) */}
                   <View class="flex-row" style={{ gap: 16 }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <DiscoverHottestHeroBento
                         items={hotWorks()}
                         isDark={isDark}
-                        height={420}
+                        height={432}
                         compact={false}
                         isEditing={isEditing()}
                         bookmarkedIds={bookmarkedIds}
@@ -359,7 +367,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                       <DiscoverMonthlyCuratedBento
                         items={monthlyWorks()}
                         isDark={isDark}
-                        height={380}
+                        height={392}
                         isEditing={isEditing()}
                         onOpenDetail={props.onOpenDetail}
                         onOpenReader={props.onOpenReader}
@@ -373,7 +381,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                       <DiscoverPixivisionShelf
                         articles={articles()}
                         isDark={isDark}
-                        height={380}
+                        height={392}
                         isEditing={isEditing()}
                         onOpenArticle={(a) => props.onOpenTagSearch?.(a.title)}
                       />

@@ -44,13 +44,13 @@ export function DiscoverHottestHeroBento(props: {
   if (!hero) return null;
 
   const heroSaved = () => props.bookmarkedIds().includes(hero.id);
-  const heroCoverH = Math.max(120, props.height - (props.compact ? 140 : 158));
-  const subCoverH = Math.max(66, Math.round((props.height - (props.compact ? 140 : 162)) * 0.48));
+  const heroCoverH = Math.max(120, props.height - (props.compact ? 142 : 160));
+  const subCoverH = Math.max(68, Math.round((props.height - (props.compact ? 142 : 164)) * 0.48));
 
   return (
-    <View class="relative flex-col" style={{ gap: 6 }}>
+    <View class="relative flex-col" style={{ gap: 8 }}>
       {props.isEditing ? <WidgetEditHeader title="当前最热" spanLabel="2×2" /> : null}
-      <View class="flex-row" style={{ gap: 10 }}>
+      <View class="flex-row" style={{ gap: props.compact ? 8 : 12 }}>
         {/* Left #1 Hero using real `VenireCoverTintedBentoCard` (rankHero + Cookie12 + Connected ButtonGroup) */}
         <View style={{ flex: 6, minWidth: 0 }}>
           <VenireCoverTintedBentoCard
@@ -90,7 +90,7 @@ export function DiscoverHottestHeroBento(props: {
         </View>
 
         {/* Right #2 / #3 `VenireCoverTintedBentoCard` (rankSubCard) + CTA Pill (flex 4) */}
-        <View class="flex-col" style={{ flex: 4, gap: 8, minWidth: 0 }}>
+        <View class="flex-col" style={{ flex: 4, gap: props.compact ? 8 : 10, minWidth: 0 }}>
           {second ? (
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-2"
@@ -137,7 +137,8 @@ export function DiscoverHottestHeroBento(props: {
             onPress={props.onOpenRanking}
             class="flex-row items-center justify-center rounded-full"
             style={{
-              height: props.compact ? 38 : 42,
+              height: props.compact ? 38 : 44,
+              paddingHorizontal: 14,
               flexShrink: 0,
               backgroundColor: p().primaryContainer,
               gap: 5,
@@ -171,11 +172,11 @@ export function DiscoverLatestPulseStrip(props: {
   onOpenLatest: () => void;
 }) {
   const p = useDiscoverSemanticPalette();
-  const stripH = props.compact ? 186 : 216;
-  const cardW = props.compact ? 132 : 148;
+  const stripH = props.compact ? 188 : 224;
+  const cardW = props.compact ? 132 : 150;
 
   return (
-    <View class="flex-col" style={{ gap: 6 }}>
+    <View class="flex-col" style={{ gap: 8 }}>
       {props.isEditing ? <WidgetEditHeader title="最新作品" spanLabel="2×1" /> : null}
       <VenireSuperellipseSurface
         radius={VENIRE_SHAPE_TOKENS.extraLargeIncreased}
@@ -183,8 +184,8 @@ export function DiscoverLatestPulseStrip(props: {
         class="flex-row overflow-hidden"
         style={{
           height: stripH,
-          padding: 14,
-          gap: 10,
+          padding: props.compact ? 12 : 16,
+          gap: props.compact ? 10 : 12,
           overflow: "hidden",
         }}
       >
@@ -196,10 +197,10 @@ export function DiscoverLatestPulseStrip(props: {
           accessibilityState={{ disabled: false }}
           onPress={props.onOpenLatest}
           class="flex-col justify-between shrink-0"
-          style={{ width: props.compact ? 82 : 90, paddingVertical: 4, flexShrink: 0 }}
+          style={{ width: props.compact ? 78 : 94, paddingVertical: props.compact ? 4 : 6, flexShrink: 0 }}
         >
           <DiscoverShapeBadge
-            size={38}
+            size={props.compact ? 36 : 40}
             shape="verySunny"
             containerColor="tertiary"
             contentColor="onTertiary"
@@ -302,10 +303,10 @@ export function DiscoverLatestPulseStrip(props: {
                     <View
                       class="absolute left-0 right-0 bottom-0 flex-col"
                       style={{
-                        paddingLeft: 9,
-                        paddingRight: 9,
-                        paddingTop: 12,
-                        paddingBottom: 8,
+                        paddingLeft: 10,
+                        paddingRight: 10,
+                        paddingTop: 10,
+                        paddingBottom: 9,
                         backgroundColor: p().surfaceHighest,
                         gap: 4,
                       }}
@@ -390,7 +391,7 @@ export function DiscoverMonthlyCuratedBento(props: {
   if (!first) return null;
 
   return (
-    <View class="flex-col" style={{ gap: 6 }}>
+    <View class="flex-col" style={{ gap: 8 }}>
       {props.isEditing ? <WidgetEditHeader title="本月收藏" spanLabel="2×2" /> : null}
       <VenireSuperellipseSurface
         radius={VENIRE_SHAPE_TOKENS.extraLargeIncreased}
@@ -398,22 +399,22 @@ export function DiscoverMonthlyCuratedBento(props: {
         class="flex-col"
         style={{
           height: props.height,
-          padding: 16,
-          gap: 12,
+          padding: 18,
+          gap: 14,
         }}
       >
         <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
-          <View class="flex-row items-center" style={{ gap: 8, minWidth: 0, flexShrink: 1 }}>
+          <View class="flex-row items-center" style={{ gap: 9, minWidth: 0, flexShrink: 1 }}>
             <View style={{ flexShrink: 0 }}>
               <DiscoverShapeBadge
-                size={30}
+                size={32}
                 shape="cookie7Sided"
                 containerColor="secondary"
                 contentColor="onSecondary"
                 glyph="sparkle"
               />
             </View>
-            <Text style={{ fontSize: 18, fontWeight: "900", color: p().monthlyCardFg, minWidth: 0, flexShrink: 1 }}>
+            <Text style={{ fontSize: 19, fontWeight: "900", color: p().monthlyCardFg, minWidth: 0, flexShrink: 1 }}>
               本月收藏
             </Text>
           </View>
@@ -424,8 +425,8 @@ export function DiscoverMonthlyCuratedBento(props: {
             onPress={props.onOpenMonthly}
             class="flex-row items-center rounded-full"
             style={{
-              paddingHorizontal: 12,
-              paddingVertical: 5,
+              paddingHorizontal: 13,
+              paddingVertical: 5.5,
               flexShrink: 0,
               backgroundColor: p().surfaceHigh,
               gap: 4,

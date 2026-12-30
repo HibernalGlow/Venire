@@ -226,13 +226,19 @@ export function DiscoverIcon(props: { name: PtiloDiscoverGlyphName; size: number
   return <Icon source={DISCOVER_ICON_SVGS[props.name]} size={props.size} color={props.color ?? null} />;
 }
 
+const CONTRAST_FALLBACK_LIGHT = "#F6F8FA";
+const CONTRAST_FALLBACK_DARK = "#121417";
+
 /**
- * Picks the higher-contrast foreground (`preferredFg` if WCAG >= 4.5, else `#F6F8FA` / `#121417`)
+ * Picks the higher-contrast foreground (`preferredFg` if WCAG >= 4.5, else light/dark fallback ink)
  * using Batch 2 `contrastRatio`.
  */
 function pickContrastInk(bgHex: string, preferredFg: string): string {
   if (contrastRatio(preferredFg, bgHex) >= 4.5) return preferredFg;
-  return contrastRatio("#F6F8FA", bgHex) >= contrastRatio("#121417", bgHex) ? "#F6F8FA" : "#121417";
+  return contrastRatio(CONTRAST_FALLBACK_LIGHT, bgHex) >=
+    contrastRatio(CONTRAST_FALLBACK_DARK, bgHex)
+    ? CONTRAST_FALLBACK_LIGHT
+    : CONTRAST_FALLBACK_DARK;
 }
 
 /**
