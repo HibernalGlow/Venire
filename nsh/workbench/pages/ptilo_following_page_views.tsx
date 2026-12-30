@@ -125,17 +125,6 @@ export function buildFollowingFilterSummary(params: {
   return parts.join(" · ");
 }
 
-export function computeFollowingLayoutMetrics(width: number, isCompact: boolean) {
-  const hPad = isCompact ? 12 : 24;
-  const gap = isCompact ? 8 : 12;
-  const w = width - hPad * 2;
-  const colCount = isCompact ? 2 : w >= 960 ? 4 : w >= 640 ? 3 : 2;
-  const usable = Math.max(240, width - hPad * 2 - gap * (colCount - 1));
-  const cardWidth = Math.floor(usable / colCount);
-  const cardHeight = Math.round(cardWidth * (isCompact ? 1.38 : 1.34));
-  return { hPad, gap, colCount, cardWidth, cardHeight };
-}
-
 export function FollowingQuickBarSheetContent(props: {
   readonly pal: () => FollowingPalette;
   readonly quickBarMode: () => PtiloFollowingQuickBarMode;

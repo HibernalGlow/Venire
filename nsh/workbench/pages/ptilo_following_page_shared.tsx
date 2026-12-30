@@ -73,6 +73,7 @@ export interface PtiloFollowingPageProps {
   /** Explicit data origin label when `items` is provided externally (defaults to `"preset"`). */
   readonly dataSource?: "live" | "preset" | "walkthrough";
   /** Optional fixture/live recommended artists strip. */
+  readonly accountId?: () => number;
   readonly recommendedArtists?: readonly PtiloRecommendedArtistCardData[];
   /** Optional fallback cover images when fetching live feed. */
   readonly fallbackCovers?: readonly (string | ImageAsset)[];

@@ -1,3 +1,4 @@
+import { PageTopBoard } from "../src/FreyaWidgetBoard";
 import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
 import { DEFAULT_FOLLOWING_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 /**
@@ -5,14 +6,15 @@ import { DEFAULT_FOLLOWING_WIDGET_PLACEMENTS } from "../../packages/venire-ui/sr
  * Sub-views and fetch/filter/layout helpers live in `ptilo_following_page_views.tsx`.
  */
 
-import { Scroll, signal, View } from "nsh";
+import { cleanup, effect, Scroll, signal, Text, View } from "nsh";
+import { resolvePtiloGridSpacing } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import {
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
 } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import type { LivePtiloArtwork } from "../src/ptiloBackend";
+import { fetchAuxiliaryRecommendations, setFollow, type LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   FOLLOWING_RETRY_COOLDOWN_MS,
   K_FOLLOWING_QUICK_BAR_MODE_KEY,
@@ -43,7 +45,6 @@ import {
   FollowingLoadMoreButton,
   FollowingQuickBarSheetHost,
   buildFollowingFilterSummary,
-  computeFollowingLayoutMetrics,
   executeFollowingFeedFetch,
   filterAndSortFollowingItems,
   groupFollowingByArtist,
@@ -236,10 +237,55 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
     });
   };
 
-  const layout = () => computeFollowingLayoutMetrics(width(), isCompact());
-  const hPad = () => layout().hPad;
-  const gap = () => layout().gap;
-  const recommended = () => props.recommendedArtists ?? [];
+  const cardConfig = () => props.sharedStore?.cardDensityConfig() ?? null;
+  const hPad = () => (isCompact() ? 12 : 24);
+  const gap = () => (isCompact() ? 8 : 12);
+  const gridSpacing = () =>
+    resolvePtiloGridSpacing(cardConfig()?.gridSpacingDp ?? gap());
+  const cornerRadius = () => cardConfig()?.cornerRadiusDp ?? 8;
+  const cardMinWidth = () => cardConfig()?.cardMinWidthDp ?? 210;
+  const densityOffset = () => cardConfig()?.densityOffset ?? 0;
+  const aspectMode = () => cardConfig()?.aspectMode ?? "masonry";
+  const infoStyle = () => cardConfig()?.infoStyle ?? "overlay";
+  const showTags = () => cardConfig()?.cardShowTags ?? true;
+  const showAiBadge = () => cardConfig()?.cardShowAiBadge ?? true;
+  const enableMultiCarousel = () => cardConfig()?.masonryMultiImageCarousel ?? true;
+  const artists = signal<readonly PtiloRecommendedArtistCardData[]>([]);
+  const recommendationError = signal("");
+  let request = 0;
+  cleanup(() => { ++request; });
+  effect(() => {
+    const accountId = props.accountId?.() ?? 0;
+    const current = ++request;
+    artists.set([]);
+    recommendationError.set("");
+    if (!accountId || props.recommendedArtists) return;
+    const onEnter = props.sharedStore?.recommendedArtistsRefreshOnEnter() ?? false;
+    void fetchAuxiliaryRecommendations("artist", { accountId, onEnter }).then(items => {
+      if (current !== request) return;
+      artists.set(items.flatMap(item => {
+        const name = item.name ?? item.authorName;
+        if (!item.id || !name) return [];
+        return [{ id: String(item.id), name, followed: item.isFollowed,
+          avatarUrl: item.avatarUrl ?? item.authorAvatarUrl,
+          previews: (item.works ?? []).flatMap(w => w.previewUrl ? [w.previewUrl] : []) }];
+      }));
+    }).catch(e => { if (current === request) recommendationError.set(String(e)); });
+  });
+  const recommended = () => props.recommendedArtists ?? artists();
+  const pendingFollow = new Set<string>();
+  const toggleArtist = async (id: string) => {
+    const item = artists().find(a => a.id === id);
+    if (!item || pendingFollow.has(id)) return;
+    const current = request;
+    pendingFollow.add(id);
+    try {
+      await setFollow(Number(id), !item.followed);
+      if (current === request) artists.update(list => list.map(a => a.id === id ? { ...a, followed: !item.followed } : a));
+    } catch (e) {
+      if (current === request) recommendationError.set(String(e));
+    } finally { pendingFollow.delete(id); }
+  };
   const headerBadgeText = () =>
     props.unreadCountText ?? (activeArtists().length > 0 ? String(activeArtists().length) : null);
   const headerAccountInitial = () =>
@@ -253,6 +299,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
       style={{ backgroundColor: pal().canvas, minWidth: 0 }}
     >
       <Scroll class="flex-1">
+          <PageTopBoard page="following" />
         <View
           style={{
             minWidth: 0,
@@ -307,9 +354,10 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               layoutMode.update((m) => (m === "masonry" ? "stream" : "masonry"))
             }
           />
+          {recommendationError() ? <Text style={{ color: pal().onSurface }}>{recommendationError()}</Text> : null}
           {recommended().length > 0 ? (
             <FreyaWidgetBoard boardKey="following" defaults={DEFAULT_FOLLOWING_WIDGET_PLACEMENTS}
-              cellHeight={156} render={() => (
+              cellHeight={260} render={() => (
             <FollowingRecommendedStrip
               pal={pal}
               isCompact={isCompact}
@@ -318,7 +366,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               onToggleShowRecommended={() => showRecommended.update((v) => !v)}
               onOpenRecommendedArtists={props.onOpenRecommendedArtists}
               onOpenArtist={props.onOpenArtist}
-              onToggleFollowArtist={props.onToggleFollowArtist}
+              onToggleFollowArtist={props.onToggleFollowArtist ?? toggleArtist}
             />
               )} />
           ) : null}
@@ -336,9 +384,16 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             isCompact={isCompact}
             width={width}
             hPad={hPad}
-            contentWidth={layout().contentWidth}
             gap={gap}
-            waterfallConfig={waterfallConfig}
+            gridSpacing={gridSpacing}
+            cornerRadius={cornerRadius}
+            cardMinWidth={cardMinWidth}
+            densityOffset={densityOffset}
+            aspectMode={aspectMode}
+            infoStyle={infoStyle}
+            showTags={showTags}
+            showAiBadge={showAiBadge}
+            enableMultiCarousel={enableMultiCarousel}
             isLoading={isLoading}
             errorMessage={errorMessage}
             filteredItems={filteredItems}

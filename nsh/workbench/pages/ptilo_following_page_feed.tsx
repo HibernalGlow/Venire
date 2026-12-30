@@ -9,6 +9,15 @@
 import { type ImageAsset, Scroll, Text, View } from "nsh";
 import { Badge, Button, Divider, LoadingIndicator } from "nsh-m3";
 import {
+  PtiloMasonryGrid,
+  computePtiloAspectRatio,
+  resolvePtiloGridSpacing,
+  resolvePtiloWaterfallColumns,
+  type PtiloCardAspectMode,
+  type PtiloCardInfoStyle,
+} from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import {
   VENIRE_SHAPE_TOKENS,
   VenireSuperellipseSurface,
 } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
@@ -19,6 +28,8 @@ import {
   FollowingArtworkCard,
   FollowingStreamBentoCard,
 } from "./ptilo_following_page_cards";
+import { RecommendArtworkCard } from "./ptilo_recommend_page_cards";
+import { mapThemeColorsToPalette } from "./ptilo_recommend_page_shared";
 import {
   artistKeyOf,
   type FollowingPalette,
@@ -32,8 +43,15 @@ export function FollowingFeedStream(props: {
   readonly width: () => number;
   readonly hPad: () => number;
   readonly gap: () => number;
-  readonly cardWidth: () => number;
-  readonly cardHeight: () => number;
+  readonly gridSpacing: () => number;
+  readonly cornerRadius: () => number;
+  readonly cardMinWidth: () => number;
+  readonly densityOffset: () => number;
+  readonly aspectMode: () => PtiloCardAspectMode;
+  readonly infoStyle: () => PtiloCardInfoStyle;
+  readonly showTags: () => boolean;
+  readonly showAiBadge: () => boolean;
+  readonly enableMultiCarousel: () => boolean;
   readonly isLoading: () => boolean;
   readonly errorMessage: () => string | null;
   readonly filteredItems: () => readonly LivePtiloArtwork[];
@@ -60,6 +78,18 @@ export function FollowingFeedStream(props: {
   readonly onOpenArtist?: (artistId: string, artistName: string) => void;
 }) {
   const { pal } = props;
+  const themeState = useVenireExpressiveTheme();
+  const cardPalette = () => mapThemeColorsToPalette(themeState().colors, props.isDark());
+  const contentWidth = () => Math.max(240, props.width() - props.hPad() * 2);
+  const resolvedSpacing = () => resolvePtiloGridSpacing(props.gridSpacing());
+  const resolvedColumns = () =>
+    resolvePtiloWaterfallColumns({
+      width: contentWidth(),
+      layoutMode: "masonry",
+      densityOffset: props.densityOffset(),
+      cardMinWidthDp: props.cardMinWidth(),
+      spacing: resolvedSpacing(),
+    });
 
   return (
     <>
@@ -300,23 +330,47 @@ export function FollowingFeedStream(props: {
                   })}
                 </View>
               ) : (
-                <View class="flex-row flex-wrap" style={{ gap: props.gap() }}>
-                  {bucket.items.map((art, idx) => (
-                    <FollowingArtworkCard
-                      artwork={art}
-                      bookmarked={props.bookmarkedSet().has(art.id)}
-                      cardWidth={props.cardWidth()}
-                      cardHeight={props.cardHeight() + (idx % 3 === 1 ? 26 : 0)}
-                      isDark={props.isDark()}
-                      artistAvatar={props.artistAvatars?.[artistKeyOf(art)]}
-                      onOpenDetail={() => props.onOpenDetail?.(art)}
-                      onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
-                      onOpenArtist={() =>
-                        props.onOpenArtist?.(artistKeyOf(art), art.artistName)
-                      }
-                    />
-                  ))}
-                </View>
+                <PtiloMasonryGrid<LivePtiloArtwork>
+                  testID={`following-masonry-grid-${bucket.key}`}
+                  items={bucket.items}
+                  viewportWidth={contentWidth()}
+                  columnCount={resolvedColumns()}
+                  layoutMode="masonry"
+                  densityOffset={props.densityOffset()}
+                  cardMinWidthDp={props.cardMinWidth()}
+                  spacing={resolvedSpacing()}
+                  aspectMode={props.aspectMode()}
+                  getItemSize={(art) => ({ width: art.width, height: art.height })}
+                  renderItem={(art, geometry) => {
+                    const ratio = computePtiloAspectRatio({
+                      width: art.width,
+                      height: art.height,
+                      mode: props.aspectMode(),
+                    });
+                    const imgH = Math.round(geometry.width / ratio);
+                    return (
+                      <RecommendArtworkCard
+                        artwork={art}
+                        width={geometry.width}
+                        imageHeight={imgH}
+                        cornerRadius={props.cornerRadius()}
+                        infoStyle={props.infoStyle()}
+                        showTags={props.showTags()}
+                        showAiBadge={props.showAiBadge()}
+                        enableMultiCarousel={props.enableMultiCarousel()}
+                        scrimColor={themeState().colors.scrim}
+                        palette={cardPalette()}
+                        bookmarked={() => props.bookmarkedSet().has(art.id)}
+                        onOpenDetail={() => props.onOpenDetail?.(art)}
+                        onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
+                        onOpenArtist={() =>
+                          props.onOpenArtist?.(artistKeyOf(art), art.artistName)
+                        }
+                        onTagPress={() => props.onOpenDetail?.(art)}
+                      />
+                    );
+                  }}
+                />
               )}
             </View>
           ))}

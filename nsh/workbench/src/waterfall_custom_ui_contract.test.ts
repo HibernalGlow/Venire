@@ -8,34 +8,23 @@
  * from disk were moved to the CI handover comment block at the bottom.
  */
 import { expect, test } from "nsh/test";
+import {
+  PTILO_MASONRY_MIN_CARD_HEIGHT,
+  PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
+  PTILO_WATERFALL_MIN_WIDTH_MAX,
+  PTILO_WATERFALL_MIN_WIDTH_MIN,
+  PTILO_WATERFALL_SPACING_DEFAULT,
+  PTILO_WATERFALL_SPACING_MAX,
+  PTILO_WATERFALL_SPACING_MIN,
+  computeAdaptiveColumnCount,
+  resolvePtiloGridSpacing,
+  resolvePtiloWaterfallColumns,
+} from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import { FREYA_PTILO_DEFAULTS } from "../../packages/venire-ui/src/tokens/freya_defaults";
 import {
   VENIRE_ENERGY_SURFACES,
   VENIRE_EXPRESSIVE_SURFACES,
 } from "../../packages/venire-ui/src/tokens/venire_theme";
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-function computeAdaptiveColumnCount(viewportWidth: number, layoutMode: "masonry" | "stream", densityOffset = 0): number {
-  if (layoutMode === "stream") return 1;
-  const base =
-    viewportWidth < 520 ? 2 :
-    viewportWidth < 840 ? 3 :
-    viewportWidth < 1180 ? 4 :
-    viewportWidth < 1520 ? 5 : 6;
-  return clamp(base + densityOffset, 1, 7);
-}
-
-function resolveWaterfallColumns(width: number, layoutMode: "masonry" | "stream", cardMinWidthDp: number, spacing: number, densityOffset = 0): number {
-  if (layoutMode === "stream") return 1;
-  const minW = clamp(cardMinWidthDp, 140, 320);
-  const gap = clamp(spacing, 4, 24);
-  const raw = Math.floor((width + gap) / (minW + gap)) + densityOffset;
-  const minCols = width >= 300 ? 2 : 1;
-  return clamp(raw, minCols, 8);
-}
 
 function hexLuminance(hex: string): number {
   const clean = hex.replace("#", "").slice(0, 6);
@@ -57,35 +46,73 @@ function contrastRatio(fg: string, bg: string): number {
 
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 
-test("NSH-66 R62: FREYA_PTILO_DEFAULTS.cards canonical defaults match expected values", () => {
+test("NSH-66 R62/R215: FREYA_PTILO_DEFAULTS.cards all 23 keys match canonical defaults", () => {
   const c = FREYA_PTILO_DEFAULTS.cards;
+  expect(Object.keys(c).length).toBe(23);
+  expect(c.feedLayoutMode).toBe("masonry");
+  expect(c.cardAspectMode).toBe("MASONRY");
   expect(c.cardCornerRadiusDp).toBe(8);
   expect(c.cardGridSpacingDp).toBe(12);
   expect(c.cardMinWidthDp).toBe(210);
   expect(c.cardInfoStyle).toBe("overlay");
-  expect(c.feedLayoutMode).toBe("masonry");
-  expect(c.cardAspectMode).toBe("MASONRY");
+  expect(c.cardCompactBookmarkCount).toBe(true);
   expect(c.cardShowTags).toBe(true);
   expect(c.cardTagDisplayMode).toBe("FAVORITES_ONLY");
   expect(c.cardShowAiBadge).toBe(true);
-  expect(c.cardCompactBookmarkCount).toBe(true);
+  expect(c.cardDragFollow).toBe(false);
+  expect(c.masonryHorizontalMode).toBe(false);
+  expect(c.masonryHoverMagnifier).toBe(false);
   expect(c.masonryMultiImageCarousel).toBe(true);
+  expect(c.masonrySwipeStepScroll).toBe(false);
+  expect(c.mergeSingleImagePosts).toBe(true);
+  expect(c.recommendationHistoryFeedLayout).toBe("MASONRY");
+  expect(c.recommendedArtistPreviewCount).toBe(6);
+  expect(c.socialFeedMinWidthDp).toBe(460);
+  expect(c.socialHorizontalMode).toBe(false);
+  expect(c.socialMultiColumnThresholdDp).toBe(600);
+  expect(c.socialPostColumnMode).toBe("DOUBLE");
+  expect(c.socialSwipeStepScroll).toBe(false);
+
+  // Constants exported by PtiloMasonryGrid stay aligned with FREYA_PTILO_DEFAULTS.cards
+  expect(PTILO_WATERFALL_MIN_WIDTH_MIN).toBe(140);
+  expect(PTILO_WATERFALL_MIN_WIDTH_MAX).toBe(320);
+  expect(PTILO_WATERFALL_MIN_WIDTH_DEFAULT).toBe(c.cardMinWidthDp);
+  expect(PTILO_WATERFALL_SPACING_MIN).toBe(4);
+  expect(PTILO_WATERFALL_SPACING_MAX).toBe(24);
+  expect(PTILO_WATERFALL_SPACING_DEFAULT).toBe(c.cardGridSpacingDp);
+  expect(PTILO_MASONRY_MIN_CARD_HEIGHT).toBe(144);
 });
 
-test("NSH-66 R62: adaptive column breakpoints and min-width bucketing with Freya defaults", () => {
-  // Adaptive column breakpoints
-  expect(computeAdaptiveColumnCount(390, "masonry")).toBe(2);
-  expect(computeAdaptiveColumnCount(720, "masonry")).toBe(3);
-  expect(computeAdaptiveColumnCount(1024, "masonry")).toBe(4);
-  expect(computeAdaptiveColumnCount(1280, "masonry")).toBe(5);
-  expect(computeAdaptiveColumnCount(1920, "masonry")).toBe(6);
-  expect(computeAdaptiveColumnCount(1280, "stream")).toBe(1);
+test("NSH-66 R62/R215: PtiloMasonryGrid column & spacing formulas match contract", () => {
+  // Spacing clamp bounds
+  expect(resolvePtiloGridSpacing(0)).toBe(4);
+  expect(resolvePtiloGridSpacing(12)).toBe(12);
+  expect(resolvePtiloGridSpacing(40)).toBe(24);
+
+  // Adaptive column breakpoints (direct import from PtiloMasonryGrid)
+  expect(computeAdaptiveColumnCount({ viewportWidth: 390, layoutMode: "masonry" })).toBe(2);
+  expect(computeAdaptiveColumnCount({ viewportWidth: 720, layoutMode: "masonry" })).toBe(3);
+  expect(computeAdaptiveColumnCount({ viewportWidth: 1024, layoutMode: "masonry" })).toBe(4);
+  expect(computeAdaptiveColumnCount({ viewportWidth: 1280, layoutMode: "masonry" })).toBe(5);
+  expect(computeAdaptiveColumnCount({ viewportWidth: 1920, layoutMode: "masonry" })).toBe(6);
+  expect(computeAdaptiveColumnCount({ viewportWidth: 1280, layoutMode: "stream" })).toBe(1);
+  expect(computeAdaptiveColumnCount({ viewportWidth: 1920, layoutMode: "masonry", densityOffset: 2 })).toBe(7);
+  expect(computeAdaptiveColumnCount({ viewportWidth: 390, layoutMode: "masonry", densityOffset: -2 })).toBe(1);
+
+  // Fallback to adaptive when cardMinWidthDp is omitted
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry" })).toBe(5);
+  expect(resolvePtiloWaterfallColumns({ width: 1920, layoutMode: "masonry" })).toBe(6);
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "stream" })).toBe(1);
 
   // Min-width bucketing with Freya defaults (210dp / 12dp)
-  expect(resolveWaterfallColumns(280, "masonry", 210, 12)).toBe(1);
-  expect(resolveWaterfallColumns(390, "masonry", 210, 12)).toBe(2);
-  expect(resolveWaterfallColumns(1280, "masonry", 210, 12)).toBe(5);
-  expect(resolveWaterfallColumns(1920, "masonry", 210, 12)).toBe(8);
+  expect(resolvePtiloWaterfallColumns({ width: 280, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 12 })).toBe(1);
+  expect(resolvePtiloWaterfallColumns({ width: 390, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 12 })).toBe(2);
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 12 })).toBe(5);
+  expect(resolvePtiloWaterfallColumns({ width: 1920, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 12 })).toBe(8);
+
+  // Clamping cardMinWidthDp & spacing in min-width mode
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry", cardMinWidthDp: 80, spacing: 0 })).toBe(8);
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry", cardMinWidthDp: 500, spacing: 40 })).toBe(3);
 });
 
 test("NSH-66 R62: theme surface matrix dark / light / Energy hex & contrast checks", () => {
