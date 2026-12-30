@@ -7,6 +7,10 @@ description = "Thin NSH Native Module (nshm) facade over trimmed breeze-core (ze
 
 [workspace]
 
+[lib]
+name = "venire_breeze_ffi"
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
 anyhow = "1.0"
 base64 = "0.22"
