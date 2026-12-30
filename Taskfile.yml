@@ -1,6 +1,6 @@
 version: '3'
 
-# Venire 统一构建与分发编排（Core 与 Flutter 严格分离；共享 /Volumes/BOX/rossi-target 与 APFS ~/.gradle）
+# Venire 统一构建与分发编排（Core 与 Flutter 严格分离；共享 nsh/workbench/target 与 APFS ~/.gradle）
 #   task                 默认启动 Ptilo（= task dev，聚合壳 ENTRY=ptilo，--profile）
 #   task pub                 全工作区依赖解析
 #   task analyze             全工作区 Flutter/Dart 静态分析
@@ -11,7 +11,7 @@ version: '3'
 #   task dev:rossi           从 vendor/rossi 启动独立 Rossi（macOS）
 #   task dev:ptilo           从 vendor/ptilo 启动独立 Ptilo（Compose Desktop）
 #   task dev:ptilo:flutter   从 vendor/ptilo/flutter 启动独立版 Flutter Ptilo（macOS，含 Rossi/Fushi/Prisma/Venire）
-#   task nsh                 启动 Venire NSH 桌面版（= task dev:nsh，热重载；可传 NSH_ENTRY=xxx.tsx 或 NSH_TARGET=gpui）
+#   task nsh                 先选 NSH 启动模式与编译输出，再由目标任务构建和启动（NSH_TARGET=gpui 可跳过菜单）
 #   task test:nsh            运行 nsh/workbench 全部 NSH 无头测试
 #   task check:nsh           运行 nsh/workbench 类型检查
 #   task build:ptilo:macos   从 vendor/ptilo/flutter 编译独立版 Ptilo macOS release 应用
@@ -77,8 +77,8 @@ vars:
 
 env:
   DEVELOPER_DIR: '{{.XCODE_DEVELOPER}}'
-  # 与 Rossi 共用 /Volumes/BOX 上的 Rust 编译缓存
-  CARGO_TARGET_DIR: /Volumes/BOX/rossi-target
+  # 全仓 Rust 编译缓存统一放在内盘 nsh/workbench/target
+  CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
   # 与 Ptilo 共用 OpenJDK 21 与 APFS ~/.gradle 缓存
   JAVA_HOME: '{{.JDK21_HOME}}'
   GRADLE_USER_HOME: '{{.HOME}}/.gradle'
@@ -191,12 +191,11 @@ tasks:
     cmds:
       - task: dev:unified
 
+  # 入口只负责选择和分发，预编译由具体启动任务负责，取消菜单时不触发构建。
   nsh:
-    desc: 交互式 TUI 选择启动 Venire NSH 模式与 Rust 编译输出（native/gpui-slim/gpui-minimal/gpui/web/tui；传 NSH_TARGET=... 可跳过菜单直启）
+    desc: 交互式 TUI 选择启动 Venire NSH 模式与 Rust 编译输出（native/gpui-slim/gpui-minimal/gpui-skwir/gpui/web/tui；传 NSH_TARGET=... 可跳过菜单直启）
     interactive: true
     silent: true
-    deps:
-      - task: build:breeze:nsh
     cmds:
       - |
         target="{{.NSH_TARGET}}"
@@ -207,6 +206,16 @@ tasks:
             echo "非交互终端且未指定 NSH_TARGET，默认启动 native（可选：native|gpui-slim|gpui-minimal|gpui-skwir|gpui|web|tui）" >&2
             target="native"
           elif command -v fzf >/dev/null 2>&1; then
+            # Task 默认遇错退出。让空匹配和 Esc 走下方的取消分支，保留其他错误。
+            nsh_pick() {
+              fzf "$@" || {
+                status_code=$?
+                case "$status_code" in
+                  1|130) return 0 ;;
+                  *) return "$status_code" ;;
+                esac
+              }
+            }
             choice="$(printf '%s\n' \
               'native        — macOS 原生 AppKit (nsh dev)' \
               'gpui-slim     — 裁剪版 GPUI (with-app-all，关 editor/math/plot/shader/term/webview/updater)' \
@@ -215,7 +224,7 @@ tasks:
               'gpui          — 官方 nsh-gpui-host (nsh run --target gpui)' \
               'web           — 浏览器 (nsh run --target web)' \
               'tui           — 终端 TUI (nsh run --target tui)' \
-              | fzf --height=12 --layout=reverse --border \
+              | nsh_pick --height=12 --layout=reverse --border \
                   --prompt='NSH 模式 > ' \
                   --header='↑↓ 选择 · Enter 下一步 · Esc 取消')"
             [ -z "$choice" ] && { echo "已取消"; exit 0; }
@@ -225,7 +234,7 @@ tasks:
                 'normal   — 默认（简洁进度）' \
                 'verbose  — 详细（打印每个 crate 编译日志，无刷屏进度条）' \
                 'quiet    — 静默（仅显示警告与报错）' \
-                | fzf --height=8 --layout=reverse --border \
+                | nsh_pick --height=8 --layout=reverse --border \
                     --prompt='Rust 编译输出 > ' \
                     --header='↑↓ 选择 · Enter 启动 · Esc 取消')"
               [ -z "$log_choice" ] && { echo "已取消"; exit 0; }
@@ -320,11 +329,33 @@ tasks:
   build:breeze:nsh:
     desc: 预编译裁剪版 Breeze QJS/SQLite/WebDAV/S3 FFI 动态库，供 venire-breeze-native 以 RTLD_LOCAL 加载
     env:
-      CARGO_TARGET_DIR: '{{.CARGO_TARGET_DIR}}'
+      # Keep Breeze's Cargo outputs on the internal workspace disk. The shared
+      # /Volumes/BOX target is used by concurrent NSH/Rossi builds and can race
+      # while Cargo removes AppleDouble sidecars on that volume.
+      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
       RUSTUP_TOOLCHAIN: 'nightly'
       COPYFILE_DISABLE: '1'
     cmds:
       - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "{{.ROOT_DIR}}/nsh/workbench/ext/venire-breeze-ffi/Cargo.toml" --lib'
+
+  build:quill:nsh:
+    desc: 预编译 Quill AppKit 内嵌视图动态库 libvenire_quill_view.dylib，供 venire-quill-native 加载（可用 QUILL_DIR 指定仓库路径）
+    env:
+      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
+      RUSTUP_TOOLCHAIN: 'nightly'
+      RUSTC_WRAPPER: ''
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '1'
+      RUSTFLAGS: '-Z share-generics=y'
+      COPYFILE_DISABLE: '1'
+    cmds:
+      - |
+        quill_dir="${QUILL_DIR:-{{.ROOT_DIR}}/../quill}"
+        if [ ! -f "$quill_dir/Cargo.toml" ]; then
+          echo "未找到 Quill 仓库: $quill_dir（可通过 QUILL_DIR=... 指定路径）" >&2
+          exit 1
+        fi
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$quill_dir/Cargo.toml" --locked -p quill-macos-view
 
   dev:nsh:gpui-slim:
     desc: 启动裁剪版 GPUI 宿主（关掉 editor/math/plot/shader/term/highlight/rich-editor/webview/updater；按 profile 缓存二进制零重编切换；NSH_REBUILD=1 强制重编）
@@ -339,7 +370,7 @@ tasks:
         export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
         feats="${NSH_HOST_FEATURES-with-app-all}"
         port="${NSH_PORT:-8791}"
-        host_target="{{.ROOT_DIR}}/nsh/workbench/hosts/venire-gpui-host/target"
+        host_target="{{.ROOT_DIR}}/nsh/workbench/target"
         describe_target="{{.ROOT_DIR}}/nsh/workbench/target"
         case "$feats" in
           "") profile="minimal" ;;
@@ -396,7 +427,7 @@ tasks:
         export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
         feats="${NSH_HOST_FEATURES-with-app-all}"
         port="${NSH_PORT:-8792}"
-        host_target="{{.ROOT_DIR}}/nsh/workbench/hosts/venire-skwir-gpui-host/target"
+        host_target="{{.ROOT_DIR}}/nsh/workbench/target"
         describe_target="{{.ROOT_DIR}}/nsh/workbench/target"
         cflag=""
         if [ "${CARGO_QUIET:-0}" = "1" ]; then
@@ -588,7 +619,7 @@ tasks:
       - '{{.FLUTTER}} config --enable-windowing'
 
   rust:rossi:
-    desc: 增量编译 Rossi Rust 核心 windcore（复用 /Volumes/BOX/rossi-target）
+    desc: 增量编译 Rossi Rust 核心 windcore（复用 nsh/workbench/target）
     dir: core/rossi_rust
     env:
       CARGO_PROFILE_RELEASE_STRIP: none
@@ -598,7 +629,7 @@ tasks:
       - cargo build -p windcore --release
 
   rust:ptilo:
-    desc: 编译 Venire Flutter 与 Ptilo CMP 共用的唯一 Rust 动态库 libptilo_uniffi（复用 /Volumes/BOX/rossi-target）
+    desc: 编译 Venire Flutter 与 Ptilo CMP 共用的唯一 Rust 动态库 libptilo_uniffi（复用 nsh/workbench/target）
     dir: vendor/ptilo/rust
     cmds:
       - cargo build -p ptilo-uniffi --release
@@ -908,7 +939,7 @@ tasks:
         echo "✅ 已安装：$DEST"
 
   cli:build:
-    desc: 编译 Venire 统一 CLI（venire）及子模块独立 CLI（ptilo、rossi）（复用 /Volumes/BOX/rossi-target）
+    desc: 编译 Venire 统一 CLI（venire）及子模块独立 CLI（ptilo、rossi）（复用 nsh/workbench/target）
     cmds:
       - cargo build --manifest-path cli/Cargo.toml --workspace
       - cargo build --manifest-path vendor/ptilo/rust/Cargo.toml -p ptilo-cli --bin ptilo
@@ -936,7 +967,7 @@ tasks:
       FORMAT: 'human'
     cmds:
       - |
-        BIN="${CARGO_TARGET_DIR:-/Volumes/BOX/rossi-target}/debug/venire"
+        BIN="${CARGO_TARGET_DIR:-{{.ROOT_DIR}}/nsh/workbench/target}/debug/venire"
         if [ ! -x "$BIN" ]; then
           cargo build --manifest-path cli/Cargo.toml -p venire-cli --bin venire
         fi
