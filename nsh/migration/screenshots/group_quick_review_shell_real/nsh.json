@@ -1,0 +1,9 @@
+{
+  "name": "VenireQuickReviewShellParity",
+  "id": "io.github.hibernalglow.venire.quickreviewshell",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": "0.3.3"
+  }
+}
