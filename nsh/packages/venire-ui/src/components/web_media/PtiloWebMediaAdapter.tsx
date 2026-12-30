@@ -313,7 +313,7 @@ export function PtiloWebMediaRejectionDialogAdapter(props: PtiloWebMediaRejectio
   };
 
   return (
-    <If when={props.rejectedItems().length > 0}>
+    props.rejectedItems().length > 0 ? (
       <View
         testID={props.testID ?? "web_media_rejection_dialog"}
         style={{
@@ -331,35 +331,33 @@ export function PtiloWebMediaRejectionDialogAdapter(props: PtiloWebMediaRejectio
         </Text>
 
         <View style={{ flexDirection: "column", rowGap: 8 }}>
-          <Each of={props.rejectedItems()} key={(item) => `${item.kind}:${item.url}`}>
-            {(item, idx) => (
-              <View
-                testID={`web-media-rejected-${idx()}`}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "flex-start",
-                  columnGap: 10,
-                  paddingVertical: 6,
-                  borderTopWidth: idx() > 0 ? 1 : 0,
-                  borderColor: scheme().outlineVariant,
-                }}
-              >
-                <DownloadGlyph
-                  name={item().kind === "video" ? "video" : "error"}
-                  size={18}
-                  color={() => scheme().error}
-                />
-                <View style={{ flex: 1, flexDirection: "column", rowGap: 2 }}>
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSurface }}>
-                    {`第 ${idx() + 1} 项 · ${kindLabel(item().kind)}`}
-                  </Text>
-                  <Text style={{ fontSize: 11, lineHeight: 16, color: scheme().onSurfaceVariant }}>
-                    {item().localizedRejectionReason()}
-                  </Text>
-                </View>
+          {props.rejectedItems().map((item, idx) => (
+            <View
+              testID={`web-media-rejected-${idx}`}
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-start",
+                columnGap: 10,
+                paddingVertical: 6,
+                borderTopWidth: idx > 0 ? 1 : 0,
+                borderColor: scheme().outlineVariant,
+              }}
+            >
+              <DownloadGlyph
+                name={item.kind === "video" ? "video" : "error"}
+                size={18}
+                color={() => scheme().error}
+              />
+              <View style={{ flex: 1, flexDirection: "column", rowGap: 2 }}>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSurface }}>
+                  {`第 ${idx + 1} 项 · ${kindLabel(item.kind)}`}
+                </Text>
+                <Text style={{ fontSize: 11, lineHeight: 16, color: scheme().onSurfaceVariant }}>
+                  {item.localizedRejectionReason()}
+                </Text>
               </View>
-            )}
-          </Each>
+            </View>
+          ))}
         </View>
 
         <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
@@ -380,7 +378,7 @@ export function PtiloWebMediaRejectionDialogAdapter(props: PtiloWebMediaRejectio
           </View>
         </View>
       </View>
-    </If>
+    ) : null
   );
 }
 
@@ -442,7 +440,7 @@ export function PtiloBrowserTabViewAdapter(props: PtiloBrowserTabViewProps) {
 
   return (
     <View testID={props.testID ?? "ptilo_browser_tab_view"}>
-      <If when={hasMountedOnce()}>
+      {hasMountedOnce() ? (
         <View
           testID="ptilo_browser_tab_mounted"
           style={{
@@ -500,7 +498,7 @@ export function PtiloBrowserTabViewAdapter(props: PtiloBrowserTabViewProps) {
             />
           )}
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

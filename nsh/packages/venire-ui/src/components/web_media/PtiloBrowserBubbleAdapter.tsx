@@ -148,7 +148,7 @@ export function PtiloBrowserBubbleAdapter(props: PtiloBrowserBubbleAdapterProps)
         </View>
       ) : null}
 
-      <If when={Boolean(toastMessage())}>
+      {toastMessage() ? (
         <View
           testID="ptilo_browser_download_toast"
           style={{
@@ -168,7 +168,7 @@ export function PtiloBrowserBubbleAdapter(props: PtiloBrowserBubbleAdapterProps)
             {toastMessage() ?? ""}
           </Text>
         </View>
-      </If>
+      ) : null}
 
       <PtiloWebMediaRejectionDialogAdapter
         rejectedItems={rejectedItems}

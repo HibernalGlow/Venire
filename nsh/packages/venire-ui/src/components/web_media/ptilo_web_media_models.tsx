@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/web_media/ptilo_web_media_models.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloWebMediaItemModel, PtiloWebMediaKind } from "./ptilo_web_media_models";
@@ -87,71 +87,66 @@ export function Tree_showPtiloWebMediaRejectionDialog(
       ) : (
         <Scroll style={{ maxHeight: 360, width: "100%" }}>
           <View style={{ rowGap: 8 }}>
-            <Each
-              items={items}
-              key={(item, idx) => `${item.url || "empty"}-${idx}`}
-            >
-              {(item, idx) => {
-                const kindLabel = mediaKindLabel(item.kind);
-                const reason = item.localizedRejectionReason();
-                return (
-                  <View style={{ rowGap: 8 }}>
-                    {idx > 0 ? (
-                      <Divider
-                        orientation="horizontal"
-                        inset="fullWidth"
-                        color="outlineVariant"
-                      />
-                    ) : null}
-                    <View
-                      testID={`web-media-rejection-row-${idx}`}
-                      accessibilityLabel={`第 ${idx + 1} 项 ${kindLabel}，原因：${reason}`}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "flex-start",
-                        columnGap: 10,
-                        paddingVertical: 4,
-                      }}
-                    >
-                      <Badge
-                        inline
-                        accessibilityLabel={`类型 ${kindLabel}`}
-                        label={kindLabel}
-                        containerColor={
-                          item.kind === "video"
-                            ? "tertiaryContainer"
-                            : "secondaryContainer"
-                        }
-                        contentColor={
-                          item.kind === "video"
-                            ? "onTertiaryContainer"
-                            : "onSecondaryContainer"
-                        }
-                      />
-                      <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-                        <Text
-                          style={{
-                            fontSize: 13.5,
-                            fontWeight: "600",
-                            color: scheme().onSurface,
-                          }}
-                        >
-                          {`#${idx + 1} ${kindLabel}`}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            color: scheme().onSurfaceVariant,
-                          }}
-                        >
-                          {reason}
-                        </Text>
-                      </View>
+            {items.map((item, idx) => {
+              const kindLabel = mediaKindLabel(item.kind);
+              const reason = item.localizedRejectionReason();
+              return (
+                <View style={{ rowGap: 8 }}>
+                  {idx > 0 ? (
+                    <Divider
+                      orientation="horizontal"
+                      inset="fullWidth"
+                      color="outlineVariant"
+                    />
+                  ) : null}
+                  <View
+                    testID={`web-media-rejection-row-${idx}`}
+                    accessibilityLabel={`第 ${idx + 1} 项 ${kindLabel}，原因：${reason}`}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "flex-start",
+                      columnGap: 10,
+                      paddingVertical: 4,
+                    }}
+                  >
+                    <Badge
+                      inline
+                      accessibilityLabel={`类型 ${kindLabel}`}
+                      label={kindLabel}
+                      containerColor={
+                        item.kind === "video"
+                          ? "tertiaryContainer"
+                          : "secondaryContainer"
+                      }
+                      contentColor={
+                        item.kind === "video"
+                          ? "onTertiaryContainer"
+                          : "onSecondaryContainer"
+                      }
+                    />
+                    <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: "600",
+                          color: scheme().onSurface,
+                        }}
+                      >
+                        {`#${idx + 1} ${kindLabel}`}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: scheme().onSurfaceVariant,
+                        }}
+                      >
+                        {reason}
+                      </Text>
                     </View>
                   </View>
-                );
-              }}
-            </Each>
+                </View>
+              );
+            })}
           </View>
         </Scroll>
       )}
