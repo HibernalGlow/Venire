@@ -42,6 +42,14 @@ workflow_history:
 <!-- AC:BEGIN -->
 - [ ] #1 `rquickjs_playground` 单测通过且 `axum` 位于 `[dev-dependencies]`。
 - [ ] #2 `breeze-core` 裁剪 feature（`qjs-runtime,decode,db-core,breeze-sync`）与默认全开均可编译通过，新增动图头嗅探单测通过。
-- [ ] #3 `cargo tree` 验证 `venire-breeze-ffi` 零 `breeze-lmdb`、`sevenz-rust`、`rars`、`wulfperl`、`axum`、`flutter_rust_bridge`、`ort`。
-- [ ] #4 `venire-breeze-ffi` 单测覆盖 SQLite v5 初始化、插件配置、聚合搜索屏蔽词过滤、`venire-breeze://` 解码与缓存路径、WebDAV/S3 配置校验，并成功构建 `libvenire_breeze_ffi.dylib`；`venire-breeze-native` 单测通过。
+- [x] #3 `cargo tree` 验证 `venire-breeze-ffi` 零 `breeze-lmdb`、`sevenz-rust`、`rars`、`breeze-server`、`wulfperl`、`axum`、`flutter_rust_bridge`、`ort`。
+- [x] #4 `venire-breeze-ffi` 单测覆盖 SQLite v5 初始化、插件配置、聚合搜索屏蔽词过滤、`venire-breeze://` 解码与缓存路径、WebDAV/S3 配置校验，并成功构建 `libvenire_breeze_ffi.dylib`；`venire-breeze-native` 单测通过。
 <!-- AC:END -->
+
+## Validation (2026-12-30)
+
+- `cargo test --manifest-path nsh/workbench/ext/venire-breeze-ffi/Cargo.toml --lib` — 5 passed.
+- `cargo build --manifest-path nsh/workbench/ext/venire-breeze-ffi/Cargo.toml --lib` — built `libvenire_breeze_ffi.dylib`; `nm -gU` confirmed both C ABI exports.
+- `VENIRE_BREEZE_FFI_LIB=/Volumes/BOX/rossi-target/debug/libvenire_breeze_ffi.dylib cargo test --manifest-path nsh/workbench/ext/venire-breeze-native/Cargo.toml --lib` — 2 passed, including explicit dynamic-library load.
+- `cargo tree --offline --manifest-path nsh/workbench/ext/venire-breeze-ffi/Cargo.toml -e normal --prefix none` — no `breeze-lmdb`, `sevenz-rust`, `rars`, `breeze-server`, `wulfperl`, `flutter_rust_bridge`, `ort`, or `axum` package entries.
+- Both Breeze crates pass `cargo fmt --check`. The unrelated upstream `rquickjs_playground` build emitted two existing `filetime::set_file_times` deprecation warnings.
