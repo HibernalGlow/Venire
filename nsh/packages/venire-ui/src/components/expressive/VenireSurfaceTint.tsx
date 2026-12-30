@@ -209,6 +209,11 @@ export interface ContrastInkOptions {
   readonly lightInk?: string;
 }
 
+/**
+ * Pure non-component fallback ink anchors used only when `ensureMinContrast()`
+ * is called without explicit `ContrastInkOptions`. Dynamic callers such as
+ * `deriveCoverTintedSurface()` pass `baseScheme.onSurface` / `surfaceContainerLowest`.
+ */
 const DEFAULT_DARK_INK = "#121417";
 const DEFAULT_LIGHT_INK = "#F6F8FA";
 

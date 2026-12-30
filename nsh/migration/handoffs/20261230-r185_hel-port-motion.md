@@ -1,0 +1,21 @@
+# V29-R185-HEL-PORT-MOTION Handoff
+
+- **Task**: Flutter→NSH 1:1 Motion parity (`flutter/packages/venire_design_system/lib/src/motion/` 全部 `.dart` → `nsh/packages/venire-ui/src/components/expressive/motion_parity.tsx`)
+- **Output**: `nsh/packages/venire-ui/src/components/expressive/motion_parity.tsx` (**522 lines**, `<= 580`)
+- **Sources read (all 7 `.dart` files)**:
+  - `venire_motion_theme.dart` → `VenireMotionTheme` (`VenireMotionThemeInit`, `effectiveSpatial`, `effectiveEffects`, `effectiveSpatialCurve`, `copyWith`, `lerp`, `static of`)
+  - `venire_motion_role.dart` → `VenireMotionRole` (12 角色), `VenireMotionSpec`, `VenireMotionRegistry`, `venireMotionRole`, `VenireAutoMotion`
+  - `venire_auto_layout.dart` → `VenireAutoLayout`, `VenireAutoSize` (复用 `./VenireAutoMotion`)
+  - `venire_shared_origin.dart` → `VenireSharedOriginSnapshot`, `VenireSharedOriginRegistry`, `VenireSharedOriginScope`, `VenireSharedOriginAnchor`, `VenireSharedFlightHandle`, `VenireSharedFlightOverlay`
+  - `venire_action_glow_models.dart` → `VenireActionGlowMetrics`, `VenireActionGlowKind` (19 种), `VenireActionGlow`, `addVenireActionGlowHandingOver`, `VenireGlowHoldKind`, `VenireGlowHold`, `venireRatingGlowPoint`, `venireRatingGlowKind`, `VenireTapDots`, `VenireDirectBurst`, `VenireDirectSideFlow`, `VenireDirectFlowLight`, `venireArgbToHsl`, `VenireGlowPalette`, `VenireTransportPulse` (`VenirePulseNone`/`VenirePulseBurst`/`VenirePulseFlowLight`/`VenirePulseSideFlow`), `VenireTransportPulseKey`, `VenireTransportTapKind`, `VenireTransportTap`, `VenireLyricsHandover`, `VenirePlaySettle`, `venireSeekPlaySettle`, `VenireTransportPulseDecision`, `resolveVenireTransportPulse`, `venireGlowUptimeMs`, `VenireGlowRectProbe`, `RenderVenireGlowBounds`, `VenireActionGlowSignal`
+  - `venire_action_glow_painter.dart` → `VenireDotLayers`, `paintVenireActionGlow`, `paintVenireTapDots`, `paintVenirePlayGather`, `paintVenireTransportBurst`, `paintVenireGlowHold`, `paintVenireGlowWait`, `paintVenireLineBand`, `paintVenireSideFlow`, `paintVenireFlowLight`
+  - `venire_action_glow_layer.dart` → `VenireActionGlowPlacement`, `VenireActionGlowSignalContext`, `VenireActionGlowScope`, `venireActionGlow`, `fireVenireActionGlow`, `VenireReportGlowBounds`, `VenireActionGlowLayer`, `VenireActionGlowTrigger`
+- **Hard-rule audit**:
+  - `wc -l`: `522` (`<= 580`)
+  - Forbidden-token grep (`numberOfLines|accessibilityRole|errorContainer|outline|style={()|accessibilityLabel={()|accessibilityState={()`): `exit_code=0`, 0 hits
+  - Untouched hotspots: `vendor/`, `theme.json`, `venire-ui/src/index.ts`, `ledger/`, `done_queue.jsonl`
+- **Verification commands & exit codes**:
+  - `/Users/glow/.local/zeron-cli/zeron status` → `exit_code=0` (`Engine: running (pid 695)`, `IPC: not listening on 127.0.0.1:27654`)
+  - `wc -l ... && /usr/bin/grep -nE ...` → `exit_code=0` (`522` lines, 0 violations)
+  - `CARGO_TARGET_DIR=/Volumes/BOX/nsh-target ... /Users/glow/.nsh/bin/nsh check nsh/packages/venire-ui/src/components/expressive/motion_parity.tsx` → `exit_code=126` (`Operation not permitted`: `/Users/glow/.nsh/bin` 未在当前会话关联目录边界内，故无法直接调用 `nsh check`)
+  - `.../zeron shell --cwd ...` → `exit_code=0`（CLI 报 `unexpected argument '--cwd' found`，未执行命令）

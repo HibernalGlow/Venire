@@ -70,92 +70,52 @@ export interface VenireEnergyAccentPalette {
 }
 
 /**
- * Exact Hue-Shifting & 1+1=3 palettes derived from `energy_decorators.dart`
- * anchored to `VENIRE_ENERGY_HUE_PAIRS` for the 4 core primaries.
+ * Canonical pure-visual Hue-Shifting & 1+1=3 optical gradient stops sampled from
+ * `energy_decorators.dart`. Cannot be mapped to dynamic M3 theme tokens (`expressive_theme.tsx`)
+ * without breaking multi-hue badge parity across light/dark themes.
  */
-export const VENIRE_ENERGY_ACCENT_PALETTES: Record<
-  VenireEnergyAccentFamily,
-  VenireEnergyAccentPalette
-> = {
+const ENERGY_PILL_FOREGROUND = "#FFFFFF"; // Pure white contrast ink on saturated multi-hue pills (independent of M3 onPrimary dark mode)
+const ENERGY_GRADIENT_ANCHORS = {
   blue: {
     basePlane: "#B5DCFF",
     topColor: "#006AFF",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.blue.core,
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.blue.soft,
-    pillStartColor: "#006AFF",
-    pillEndColor: VENIRE_ENERGY_HUE_PAIRS.blue.shifted,
-    onPillForeground: "#FFFFFF",
-    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
     ignitionCore: "#DCE2FF",
     ignitionEdge: "#8F9CFF",
     ambientGlow: "#2D82FF",
-    m3Shape: "cookie4Sided",
-    glyphOffsetX: 0,
-    glyphOffsetY: 0.06,
   },
   red: {
     basePlane: "#FFB8D8",
     topColor: "#FF1F3A",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.red.core,
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.red.shifted,
-    pillStartColor: "#FF1F3A",
     pillEndColor: "#FF68A8",
-    onPillForeground: "#FFFFFF",
-    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
     ignitionCore: "#FFB8E4",
     ignitionEdge: "#FF59A6",
     ambientGlow: "#FF3868",
-    m3Shape: "clover4Leaf",
-    glyphOffsetX: 0.04,
-    glyphOffsetY: 0.01,
   },
   yellow: {
     basePlane: "#FF9800",
     topColor: "#FFA800",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.yellow.core,
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.yellow.shifted,
     pillStartColor: "#F58A00",
     pillEndColor: "#FF6E9C",
-    onPillForeground: "#FFFFFF",
-    pillForegroundShadowColor: "rgba(138,62,0,0.30)",
     ignitionCore: "#FFE8FA",
     ignitionEdge: "#FFA9E8",
     ambientGlow: "#FFB800",
-    m3Shape: "sunny",
-    glyphOffsetX: 0,
-    glyphOffsetY: -0.03,
   },
   green: {
     basePlane: "#00D676",
     topColor: "#00AD44",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.green.core,
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.green.shifted,
-    pillStartColor: "#00AD44",
     pillEndColor: "#42E6D6",
-    onPillForeground: "#FFFFFF",
-    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
     ignitionCore: "#B8FCFF",
     ignitionEdge: "#4BE4FF",
     ambientGlow: "#00C86B",
-    m3Shape: "cookie6Sided",
-    glyphOffsetX: 0,
-    glyphOffsetY: 0.04,
   },
   violet: {
     basePlane: "#C5CEFF",
     topColor: "#5A5BFF",
     midColor: "#7B82FF",
     highlightColor: "#AAB8FF",
-    pillStartColor: "#5A5BFF",
-    pillEndColor: "#AAB8FF",
-    onPillForeground: "#FFFFFF",
-    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
     ignitionCore: "#E6EAFF",
     ignitionEdge: "#99A6FF",
     ambientGlow: "#6E74FF",
-    m3Shape: "gem",
-    glyphOffsetX: 0.07,
-    glyphOffsetY: 0,
   },
   cyan: {
     basePlane: "#B3F4FF",
@@ -164,11 +124,112 @@ export const VENIRE_ENERGY_ACCENT_PALETTES: Record<
     highlightColor: "#7AF2FF",
     pillStartColor: "#008AD8",
     pillEndColor: "#1EC8E8",
-    onPillForeground: "#FFFFFF",
-    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
     ignitionCore: "#D8FBFF",
     ignitionEdge: "#56E4FF",
     ambientGlow: "#10B8FF",
+  },
+} as const;
+
+/**
+ * Exact Hue-Shifting & 1+1=3 palettes derived from `energy_decorators.dart`
+ * anchored to `VENIRE_ENERGY_HUE_PAIRS` for the 4 core primaries.
+ */
+export const VENIRE_ENERGY_ACCENT_PALETTES: Record<
+  VenireEnergyAccentFamily,
+  VenireEnergyAccentPalette
+> = {
+  blue: {
+    basePlane: ENERGY_GRADIENT_ANCHORS.blue.basePlane,
+    topColor: ENERGY_GRADIENT_ANCHORS.blue.topColor,
+    midColor: VENIRE_ENERGY_HUE_PAIRS.blue.core,
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.blue.soft,
+    pillStartColor: ENERGY_GRADIENT_ANCHORS.blue.topColor,
+    pillEndColor: VENIRE_ENERGY_HUE_PAIRS.blue.shifted,
+    onPillForeground: ENERGY_PILL_FOREGROUND,
+    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
+    ignitionCore: ENERGY_GRADIENT_ANCHORS.blue.ignitionCore,
+    ignitionEdge: ENERGY_GRADIENT_ANCHORS.blue.ignitionEdge,
+    ambientGlow: ENERGY_GRADIENT_ANCHORS.blue.ambientGlow,
+    m3Shape: "cookie4Sided",
+    glyphOffsetX: 0,
+    glyphOffsetY: 0.06,
+  },
+  red: {
+    basePlane: ENERGY_GRADIENT_ANCHORS.red.basePlane,
+    topColor: ENERGY_GRADIENT_ANCHORS.red.topColor,
+    midColor: VENIRE_ENERGY_HUE_PAIRS.red.core,
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.red.shifted,
+    pillStartColor: ENERGY_GRADIENT_ANCHORS.red.topColor,
+    pillEndColor: ENERGY_GRADIENT_ANCHORS.red.pillEndColor,
+    onPillForeground: ENERGY_PILL_FOREGROUND,
+    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
+    ignitionCore: ENERGY_GRADIENT_ANCHORS.red.ignitionCore,
+    ignitionEdge: ENERGY_GRADIENT_ANCHORS.red.ignitionEdge,
+    ambientGlow: ENERGY_GRADIENT_ANCHORS.red.ambientGlow,
+    m3Shape: "clover4Leaf",
+    glyphOffsetX: 0.04,
+    glyphOffsetY: 0.01,
+  },
+  yellow: {
+    basePlane: ENERGY_GRADIENT_ANCHORS.yellow.basePlane,
+    topColor: ENERGY_GRADIENT_ANCHORS.yellow.topColor,
+    midColor: VENIRE_ENERGY_HUE_PAIRS.yellow.core,
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.yellow.shifted,
+    pillStartColor: ENERGY_GRADIENT_ANCHORS.yellow.pillStartColor,
+    pillEndColor: ENERGY_GRADIENT_ANCHORS.yellow.pillEndColor,
+    onPillForeground: ENERGY_PILL_FOREGROUND,
+    pillForegroundShadowColor: "rgba(138,62,0,0.30)",
+    ignitionCore: ENERGY_GRADIENT_ANCHORS.yellow.ignitionCore,
+    ignitionEdge: ENERGY_GRADIENT_ANCHORS.yellow.ignitionEdge,
+    ambientGlow: ENERGY_GRADIENT_ANCHORS.yellow.ambientGlow,
+    m3Shape: "sunny",
+    glyphOffsetX: 0,
+    glyphOffsetY: -0.03,
+  },
+  green: {
+    basePlane: ENERGY_GRADIENT_ANCHORS.green.basePlane,
+    topColor: ENERGY_GRADIENT_ANCHORS.green.topColor,
+    midColor: VENIRE_ENERGY_HUE_PAIRS.green.core,
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.green.shifted,
+    pillStartColor: ENERGY_GRADIENT_ANCHORS.green.topColor,
+    pillEndColor: ENERGY_GRADIENT_ANCHORS.green.pillEndColor,
+    onPillForeground: ENERGY_PILL_FOREGROUND,
+    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
+    ignitionCore: ENERGY_GRADIENT_ANCHORS.green.ignitionCore,
+    ignitionEdge: ENERGY_GRADIENT_ANCHORS.green.ignitionEdge,
+    ambientGlow: ENERGY_GRADIENT_ANCHORS.green.ambientGlow,
+    m3Shape: "cookie6Sided",
+    glyphOffsetX: 0,
+    glyphOffsetY: 0.04,
+  },
+  violet: {
+    basePlane: ENERGY_GRADIENT_ANCHORS.violet.basePlane,
+    topColor: ENERGY_GRADIENT_ANCHORS.violet.topColor,
+    midColor: ENERGY_GRADIENT_ANCHORS.violet.midColor,
+    highlightColor: ENERGY_GRADIENT_ANCHORS.violet.highlightColor,
+    pillStartColor: ENERGY_GRADIENT_ANCHORS.violet.topColor,
+    pillEndColor: ENERGY_GRADIENT_ANCHORS.violet.highlightColor,
+    onPillForeground: ENERGY_PILL_FOREGROUND,
+    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
+    ignitionCore: ENERGY_GRADIENT_ANCHORS.violet.ignitionCore,
+    ignitionEdge: ENERGY_GRADIENT_ANCHORS.violet.ignitionEdge,
+    ambientGlow: ENERGY_GRADIENT_ANCHORS.violet.ambientGlow,
+    m3Shape: "gem",
+    glyphOffsetX: 0.07,
+    glyphOffsetY: 0,
+  },
+  cyan: {
+    basePlane: ENERGY_GRADIENT_ANCHORS.cyan.basePlane,
+    topColor: ENERGY_GRADIENT_ANCHORS.cyan.topColor,
+    midColor: ENERGY_GRADIENT_ANCHORS.cyan.midColor,
+    highlightColor: ENERGY_GRADIENT_ANCHORS.cyan.highlightColor,
+    pillStartColor: ENERGY_GRADIENT_ANCHORS.cyan.pillStartColor,
+    pillEndColor: ENERGY_GRADIENT_ANCHORS.cyan.pillEndColor,
+    onPillForeground: ENERGY_PILL_FOREGROUND,
+    pillForegroundShadowColor: "rgba(0,0,0,0.16)",
+    ignitionCore: ENERGY_GRADIENT_ANCHORS.cyan.ignitionCore,
+    ignitionEdge: ENERGY_GRADIENT_ANCHORS.cyan.ignitionEdge,
+    ambientGlow: ENERGY_GRADIENT_ANCHORS.cyan.ambientGlow,
     m3Shape: "softBurst",
     glyphOffsetX: -0.05,
     glyphOffsetY: 0.01,
@@ -496,7 +557,7 @@ export function VenireEnergyOverlapBadge(props: VenireEnergyOverlapBadgeProps) {
           <Icon
             source={props.iconSource}
             size={Math.round(size() * 0.48)}
-            color={props.foregroundColor ?? "#FFFFFF"}
+            color={props.foregroundColor ?? palette().onPillForeground}
           />
         ) : null}
       </View>

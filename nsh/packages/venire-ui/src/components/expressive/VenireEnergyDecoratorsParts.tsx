@@ -14,7 +14,11 @@ import { Badge, Button } from "nsh-m3";
 import { VENIRE_ENERGY_HUE_PAIRS } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "./expressive_theme";
 
-/** Default halo & spectrum color stops sampled from `venire_energy_tokens.dart`. */
+/**
+ * Default halo & spectrum color stops sampled from `venire_energy_tokens.dart`.
+ * Light halo stops are pure decorative pastel gradient stops with no 1:1 M3 theme
+ * token in `expressive_theme.tsx`.
+ */
 export const VENIRE_ENERGY_HALO_COLORS = {
   light: ["#BBD6FF", "#D4C6FF", "#F7C5E8", "#C9F5C4", "#BCE3FF"] as const,
   dark: [
@@ -170,13 +174,13 @@ export function VenireEnergyHeaderHorizon(props: VenireEnergyHeaderHorizonProps)
 
     const buildGrad = (peakAlpha: number) => {
       const grad = ctx.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, hexAlpha(stops[0] ?? "#3186FF", 0));
+      grad.addColorStop(0, hexAlpha(stops[0] ?? VENIRE_ENERGY_HUE_PAIRS.blue.core, 0));
       const count = stops.length;
       for (let i = 0; i < count; i++) {
         const pos = 0.08 + (i / Math.max(1, count - 1)) * 0.84;
         grad.addColorStop(pos, hexAlpha(stops[i], peakAlpha));
       }
-      grad.addColorStop(1, hexAlpha(stops[count - 1] ?? "#6CD4FF", 0));
+      grad.addColorStop(1, hexAlpha(stops[count - 1] ?? VENIRE_ENERGY_HUE_PAIRS.green.shifted, 0));
       return grad;
     };
 
@@ -242,13 +246,13 @@ export function VenireEnergyHaloDecorator(props: VenireEnergyHaloDecoratorProps)
     const peakAlpha = isDark() ? 0.56 : 0.68;
 
     const grad = ctx.createLinearGradient(padX, 0, w - padX, 0);
-    grad.addColorStop(0, hexAlpha(stops[0] ?? "#BBD6FF", 0));
+    grad.addColorStop(0, hexAlpha(stops[0] ?? VENIRE_ENERGY_HALO_COLORS.light[0], 0));
     const count = stops.length;
     for (let i = 0; i < count; i++) {
       const pos = 0.1 + (i / Math.max(1, count - 1)) * 0.8;
       grad.addColorStop(pos, hexAlpha(stops[i], peakAlpha));
     }
-    grad.addColorStop(1, hexAlpha(stops[count - 1] ?? "#BCE3FF", 0));
+    grad.addColorStop(1, hexAlpha(stops[count - 1] ?? VENIRE_ENERGY_HALO_COLORS.light[4], 0));
 
     // Feathered bottom ribbon (kept below input so it doesn't bleed upward)
     traceRoundedRect(

@@ -55,7 +55,7 @@ export const VENIRE_PALETTE_PRESETS: Readonly<Record<VenirePalettePreset, Venire
     id: "fuyunjian",
     seed: "#4F6D7A",
     label: "抚云间",
-    description: "白面鸮云青灰蓝",
+    description: "云青灰蓝",
   },
   rossiCrimson: {
     id: "rossiCrimson",
