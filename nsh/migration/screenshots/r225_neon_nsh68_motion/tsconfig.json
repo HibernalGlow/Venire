@@ -1,0 +1,3 @@
+{
+  "extends": "../../../../nsh/workbench/tsconfig.json"
+}
