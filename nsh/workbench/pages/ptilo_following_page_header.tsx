@@ -233,10 +233,10 @@ export function FollowingHeaderBar(props: {
           <Text
             class={
               isCompact()
-                ? "text-[20px] leading-[24px] font-extrabold"
-                : "text-[22px] leading-[26px] font-extrabold"
+                ? "text-[20px] leading-[24px] font-extrabold truncate"
+                : "text-[22px] leading-[26px] font-extrabold truncate"
             }
-            style={{ color: pal().onSurface, minWidth: 0 }}
+            style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
           >
             关注动态
           </Text>
@@ -247,7 +247,12 @@ export function FollowingHeaderBar(props: {
           renderHeaderActions()
         ) : (
           <View class="flex-row items-center shrink-0" style={{ gap: itemGap(), flexShrink: 0 }}>
-            <Avatar name={props.headerAccountInitial()} size={controlHeight()} tone="primary" shape="full" />
+            <View
+              class="shrink-0"
+              accessibilityLabel={`当前账号：${props.headerAccountInitial()}`}
+            >
+              <Avatar name={props.headerAccountInitial()} size={controlHeight()} tone="primary" shape="full" />
+            </View>
             <IconButton
               accessibilityLabel="打开关注筛选与设置"
               variant="tonal"
@@ -274,7 +279,10 @@ export function FollowingHeaderBar(props: {
       </View>
 
       {isCompact() ? (
-        <View class="flex-row items-center justify-between" style={{ gap: itemGap() }}>
+        <View
+          class="flex-row items-center justify-between flex-wrap"
+          style={{ gap: itemGap(), rowGap: itemGap(), minWidth: 0 }}
+        >
           {renderMediaLensPills()}
           {renderHeaderActions()}
         </View>

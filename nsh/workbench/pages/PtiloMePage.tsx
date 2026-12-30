@@ -279,6 +279,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
       <View
         class="w-full flex-col"
         style={{
+          minWidth: 0,
           maxWidth: isPhone() ? 390 : 880,
           paddingHorizontal: isPhone() ? 10 : 0,
           paddingTop: contentPadTop(),

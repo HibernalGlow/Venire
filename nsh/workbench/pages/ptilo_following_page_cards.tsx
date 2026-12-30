@@ -155,21 +155,27 @@ export function FollowingArtworkCard(props: {
           >
             <Text
               class="text-[11px] leading-[14px] font-extrabold truncate"
-              style={{ color: scrimTextColor(), minWidth: 0 }}
+              style={{ color: scrimTextColor(), minWidth: 0, maxWidth: "100%" }}
             >
               {safeTitle}
             </Text>
 
             {tags.length > 0 ? (
-              <View class="flex-row flex-wrap gap-[4px]">
+              <View class="flex-row flex-wrap gap-[4px]" style={{ minWidth: 0 }}>
                 {tags.map((tag) => (
                   <View
-                    class="px-[6px] h-[16px] rounded-full items-center justify-center"
-                    style={{ backgroundColor: theme().colors.primaryContainer }}
+                    class="px-[6px] h-[16px] rounded-full items-center justify-center overflow-hidden"
+                    style={{
+                      backgroundColor: theme().colors.primaryContainer,
+                      maxWidth: "100%",
+                    }}
                   >
                     <Text
-                      class="text-[9px] font-semibold"
-                      style={{ color: theme().colors.onPrimaryContainer }}
+                      class="text-[9px] font-semibold truncate"
+                      style={{
+                        color: theme().colors.onPrimaryContainer,
+                        maxWidth: "100%",
+                      }}
                     >
                       {`#${tag.name}`}
                     </Text>
@@ -289,14 +295,14 @@ export function FollowingStreamBentoCard(props: {
           </View>
           <View style={{ minWidth: 0, flexShrink: 1 }}>
             <Text
-              class="text-[13px] font-extrabold"
-              style={{ color: theme().colors.onSurface, minWidth: 0 }}
+              class="text-[13px] font-extrabold truncate"
+              style={{ color: theme().colors.onSurface, minWidth: 0, maxWidth: "100%" }}
             >
               {safeArtist}
             </Text>
             <Text
-              class="text-[10px]"
-              style={{ color: theme().colors.onSurfaceVariant, minWidth: 0 }}
+              class="text-[10px] truncate"
+              style={{ color: theme().colors.onSurfaceVariant, minWidth: 0, maxWidth: "100%" }}
             >
               {safeDateLabel}
             </Text>

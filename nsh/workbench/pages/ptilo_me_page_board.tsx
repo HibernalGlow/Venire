@@ -172,8 +172,8 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
                   onChangeThemeMode={handleThemeModeChange}
                   onOpenThemeSettings={openSettings}
                 />
-                <View accessibilityLabel="常用设置与导航栏" class="flex-row gap-[10px]">
-                  <View style={{ flex: 1 }}>
+                <View accessibilityLabel="常用设置与导航栏" class="flex-row gap-[10px]" style={{ minWidth: 0 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <MeFrequentSettingsWidget
                       placement={{ ...pFrequent(), customHeightDp: 112 }}
                       isDark={isDark}
@@ -182,7 +182,7 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
                       onOpenSettings={openSettings}
                     />
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <MeDockNavWidget
                       placement={{ ...pDock(), customHeightDp: 112 }}
                       isDark={isDark}
@@ -282,8 +282,12 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                   </View>
                 </VenireSuperellipseSurface>
               )}
-              <View accessibilityLabel="卡片样式、网络与快速筛选" class="flex-row items-stretch gap-[10px]">
-                <View style={{ flex: 2 }}>
+              <View
+                accessibilityLabel="卡片样式、网络与快速筛选"
+                class="flex-row items-stretch gap-[10px]"
+                style={{ minWidth: 0 }}
+              >
+                <View style={{ flex: 2, minWidth: 0 }}>
                   <MeCardStyleWidget
                     placement={{ ...pCardStyle(), customHeightDp: 100 }}
                     isDark={isDark}
@@ -293,7 +297,7 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                     onOpenCardSettings={openSettings}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <MeSystemQuickWidget
                     placement={{ ...pSystem(), customHeightDp: 100 }}
                     isDark={isDark}
@@ -304,7 +308,7 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                     onOpenNetworkSettings={openSettings}
                   />
                 </View>
-                <View style={{ flex: 2 }}>
+                <View style={{ flex: 2, minWidth: 0 }}>
                   <MeQuickReviewWidget
                     placement={{ ...pQuickReview(), customHeightDp: 100 }}
                     isDark={isDark}
@@ -319,8 +323,12 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                   />
                 </View>
               </View>
-              <View accessibilityLabel="下载队列、常用设置与导航栏" class="flex-row items-stretch gap-[10px]">
-                <View style={{ flex: 2 }}>
+              <View
+                accessibilityLabel="下载队列、常用设置与导航栏"
+                class="flex-row items-stretch gap-[10px]"
+                style={{ minWidth: 0 }}
+              >
+                <View style={{ flex: 2, minWidth: 0 }}>
                   <MeDownloadsWidget
                     placement={{ ...pDownloads(), customHeightDp: 117 }}
                     isDark={isDark}
@@ -336,7 +344,7 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                     onRetryAllFailed={props.onRetryAllFailedDownloads}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <MeFrequentSettingsWidget
                     placement={{ ...pFrequent(), customHeightDp: 117 }}
                     isDark={isDark}
@@ -345,7 +353,7 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                     onOpenSettings={openSettings}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <MeDockNavWidget
                     placement={{ ...pDock(), customHeightDp: 117 }}
                     isDark={isDark}
@@ -391,8 +399,13 @@ export function MeControlGroupStrip(c: MeControlGroupStripProps) {
                 accessibilityLabel="我的页面快捷控制条"
                 class="flex-col gap-[6px] px-[10px] py-[8px]"
               >
-                <View class="flex-row items-center justify-between gap-[10px]">
-                  <View accessibilityLabel="语言与网络快捷切换" class="flex-row items-center gap-[8px]">
+                <View class="flex-row items-center justify-between flex-wrap gap-[10px]" style={{ minWidth: 0 }}>
+                  <View
+                    accessibilityLabel="语言与网络快捷切换"
+                    accessibilityState={{ disabled: !props.store }}
+                    class="flex-row items-center flex-wrap gap-[8px]"
+                    style={{ minWidth: 0 }}
+                  >
                     <Chip
                       testID="me_quick_locale_btn"
                       variant="assist"

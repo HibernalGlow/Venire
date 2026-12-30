@@ -373,12 +373,14 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   return (
     <View
       testID="ptilo-following-page"
+      accessibilityLabel="关注动态页面"
       class="flex-1 relative"
-      style={{ backgroundColor: pal().canvas }}
+      style={{ backgroundColor: pal().canvas, minWidth: 0 }}
     >
       <Scroll class="flex-1">
         <View
           style={{
+            minWidth: 0,
             paddingLeft: hPad(),
             paddingRight: hPad(),
             paddingTop: isCompact() ? 42 : 18,
