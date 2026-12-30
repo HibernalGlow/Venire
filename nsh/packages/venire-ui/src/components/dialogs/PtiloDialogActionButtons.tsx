@@ -13,12 +13,83 @@
 import { signal, Text, View } from "nsh";
 import {
   detailHexAlpha,
+  detailParseHex,
   type VenireDetailScheme,
 } from "../detail/detail_tokens";
 import {
   createPtiloDialogSubmitGuard,
   type PtiloDialogSubmitGuard,
 } from "./ptilo_dialog_models";
+
+function channelLuminance(c: number): number {
+  const s = Math.max(0, Math.min(255, c)) / 255;
+  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = detailParseHex(hex);
+  return (
+    0.2126 * channelLuminance(r) +
+    0.7152 * channelLuminance(g) +
+    0.0722 * channelLuminance(b)
+  );
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * Picks the highest-contrast foreground token from the active scheme when a
+ * custom dynamic palette provides a low-contrast paired token (< 4.5:1).
+ */
+function ensureReadableForeground(
+  bgHex: string,
+  preferredFgHex: string,
+  scheme: VenireDetailScheme,
+  minRatio = 4.5,
+): string {
+  if (contrastRatio(bgHex, preferredFgHex) >= minRatio) {
+    return preferredFgHex;
+  }
+  const candidates = [
+    preferredFgHex,
+    scheme.onSurface,
+    scheme.surface,
+    scheme.onPrimary,
+    scheme.onErrorContainer,
+  ];
+  let best = preferredFgHex;
+  let bestRatio = contrastRatio(bgHex, preferredFgHex);
+  for (const candidate of candidates) {
+    const ratio = contrastRatio(bgHex, candidate);
+    if (ratio > bestRatio) {
+      best = candidate;
+      bestRatio = ratio;
+    }
+  }
+  return best;
+}
+
+function formatButtonA11yLabel(
+  rawLabel: string,
+  fallback: string,
+  options: { busy?: boolean; danger?: boolean },
+): string {
+  const base = rawLabel.trim() || fallback;
+  const parts: string[] = [base];
+  if (options.danger && !base.includes("危险") && !base.includes("不可撤销")) {
+    parts.push("危险操作");
+  }
+  if (options.busy && !base.includes("处理中")) {
+    parts.push("处理中");
+  }
+  return parts.join("，");
+}
 
 export interface PtiloDialogCancelButtonProps {
   readonly label: () => string;
@@ -33,10 +104,21 @@ export interface PtiloDialogCancelButtonProps {
 /** Independent TextButton cancel/reset control. Never triggers confirm. */
 export function PtiloDialogCancelButton(props: PtiloDialogCancelButtonProps) {
   const isDisabled = () => Boolean(props.disabled?.());
-  const fg = () =>
-    isDisabled()
-      ? detailHexAlpha(props.scheme().onSurface, 0.38)
-      : props.scheme().primary;
+  const isBusy = () =>
+    Boolean(props.guard?.isSettled()) && !Boolean(props.disabled?.());
+  const fg = () => {
+    const scheme = props.scheme();
+    if (isDisabled()) {
+      return detailHexAlpha(scheme.onSurface, scheme.isDark ? 0.42 : 0.38);
+    }
+    return ensureReadableForeground(
+      scheme.surfaceContainerHigh,
+      scheme.primary,
+      scheme,
+    );
+  };
+  const a11yLabel = () =>
+    formatButtonA11yLabel(props.label(), "取消", { busy: isBusy() });
 
   const handlePress = () => {
     if (isDisabled()) return;
@@ -52,8 +134,8 @@ export function PtiloDialogCancelButton(props: PtiloDialogCancelButtonProps) {
     <View
       role="button"
       testID={props.testID ?? "ptilo_dialog_cancel_btn"}
-      accessibilityLabel={props.label()}
-      accessibilityState={{ disabled: isDisabled() }}
+      accessibilityLabel={a11yLabel()}
+      accessibilityState={{ disabled: isDisabled(), busy: isBusy() }}
       onPress={handlePress}
       style={{
         minHeight: 40,
@@ -68,9 +150,23 @@ export function PtiloDialogCancelButton(props: PtiloDialogCancelButtonProps) {
       hoverStyle={
         isDisabled()
           ? {}
-          : { backgroundColor: detailHexAlpha(props.scheme().primary, 0.08) }
+          : {
+              backgroundColor: detailHexAlpha(
+                props.scheme().primary,
+                props.scheme().isDark ? 0.12 : 0.08,
+              ),
+            }
       }
-      activeStyle={isDisabled() ? {} : { opacity: 0.82 }}
+      activeStyle={
+        isDisabled()
+          ? {}
+          : {
+              backgroundColor: detailHexAlpha(
+                props.scheme().primary,
+                props.scheme().isDark ? 0.18 : 0.14,
+              ),
+            }
+      }
     >
       <Text
         style={{
@@ -125,22 +221,39 @@ export function PtiloDialogConfirmButton(props: PtiloDialogConfirmButtonProps) {
     if (props.guard) return props.guard.isSettled();
     return localFired();
   };
+  const isBusy = () => isLocked() && !Boolean(props.disabled?.());
   const isDisabled = () => Boolean(props.disabled?.()) || isLocked();
 
   const bg = () => {
+    const scheme = props.scheme();
     if (isDisabled()) {
-      return detailHexAlpha(props.scheme().onSurface, 0.12);
+      return detailHexAlpha(scheme.onSurface, scheme.isDark ? 0.14 : 0.12);
     }
-    return props.danger ? props.scheme().error : props.scheme().primary;
+    // Pair `errorContainer` with `onErrorContainer` for WCAG AA/AAA contrast
+    // across all light/dark palettes (avoiding dark-on-dark `error` + `onErrorContainer`).
+    return props.danger ? scheme.errorContainer : scheme.primary;
   };
   const fg = () => {
+    const scheme = props.scheme();
     if (isDisabled()) {
-      return detailHexAlpha(props.scheme().onSurface, 0.38);
+      return detailHexAlpha(scheme.onSurface, scheme.isDark ? 0.42 : 0.38);
     }
-    return props.danger
-      ? props.scheme().onErrorContainer
-      : props.scheme().onPrimary;
+    const surfaceBg = bg();
+    const preferredFg = props.danger
+      ? scheme.onErrorContainer
+      : scheme.onPrimary;
+    return ensureReadableForeground(surfaceBg, preferredFg, scheme);
   };
+  const borderColor = () => {
+    const scheme = props.scheme();
+    if (isDisabled() || !props.danger) return "transparent";
+    return detailHexAlpha(scheme.error, scheme.isDark ? 0.45 : 0.32);
+  };
+  const a11yLabel = () =>
+    formatButtonA11yLabel(props.label(), "确认", {
+      busy: isBusy(),
+      danger: props.danger,
+    });
 
   const handlePress = () => {
     syncReset();
@@ -161,8 +274,8 @@ export function PtiloDialogConfirmButton(props: PtiloDialogConfirmButtonProps) {
     <View
       role="button"
       testID={props.testID ?? "ptilo_dialog_confirm_btn"}
-      accessibilityLabel={props.label()}
-      accessibilityState={{ disabled: isDisabled() }}
+      accessibilityLabel={a11yLabel()}
+      accessibilityState={{ disabled: isDisabled(), busy: isBusy() }}
       onPress={handlePress}
       style={{
         minHeight: 40,
@@ -170,13 +283,23 @@ export function PtiloDialogConfirmButton(props: PtiloDialogConfirmButtonProps) {
         paddingVertical: 10,
         borderRadius: 999,
         backgroundColor: bg(),
+        borderWidth: props.danger && !isDisabled() ? 1 : 0,
+        borderColor: borderColor(),
         alignItems: "center",
         justifyContent: "center",
         flexShrink: 0,
         cursor: isDisabled() ? "default" : "pointer",
       }}
-      hoverStyle={isDisabled() ? {} : { opacity: 0.92 }}
-      activeStyle={isDisabled() ? {} : { opacity: 0.84 }}
+      hoverStyle={
+        isDisabled()
+          ? {}
+          : { opacity: props.scheme().isDark ? 0.9 : 0.92 }
+      }
+      activeStyle={
+        isDisabled()
+          ? {}
+          : { opacity: props.scheme().isDark ? 0.8 : 0.84 }
+      }
     >
       <Text
         style={{
