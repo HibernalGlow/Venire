@@ -111,7 +111,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
     }
     if (id !== pending || nav !== props.selectedNav()) return;
     if (next) reader.set(next);
-    else props.onOpenDetail(art.id);
+    else props.onOpenDetail(art.id, art);
   };
   const compact = props.compact;
   const pageViewportWidth = () =>
@@ -287,7 +287,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           items={props.artworks()}
           fallbackCovers={FALLBACK_COVERS}
           bookmarkedIds={props.bookmarkedIds}
-          onOpenDetail={(art) => props.onOpenDetail(art.id)}
+          onOpenDetail={(art) => props.onOpenDetail(art.id, art)}
           onOpenArtist={(_, name) => searchFor(name)}
           onToggleBookmark={props.onToggleBookmark}
           onOpenQuickReview={() => props.onSelectNav("quickReview")}
@@ -300,7 +300,11 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           isCompact={compact}
           isDark={props.isDark()}
           viewportWidth={pageViewportWidth()}
-          onOpenDetail={(art) => props.onOpenDetail(art.id)}
+          onOpenDetail={art => props.onOpenDetail(art.id, {
+            ...art,
+            artistRelation: art.authorFollowed ? "followed" : "neutral",
+            tags: art.tags?.map(({name}) => ({name})),
+          })}
           onToggleBookmark={(art) => props.onToggleBookmark(art.id)}
           onRefresh={() => props.onLoadFeed("library", { refresh: true })}
           onNavigateTab={(tab) => props.onSelectNav(tab)}
@@ -423,7 +427,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           liveTrendingTags={props.trendingTags}
           liveBookmarkedIds={props.bookmarkedIds}
           onToggleBookmark={props.onToggleBookmark}
-          onOpenDetail={(art) => props.onOpenDetail(art.id)}
+          onOpenDetail={(art) => props.onOpenDetail(art.id, art)}
           onOpenArtist={() => props.onSelectNav("search")}
           onOpenTagSearch={searchFor}
           onOpenRanking={() => props.onSelectNav("ranking")}

@@ -447,6 +447,25 @@ export async function fetchReaderSeries(seriesId: number) {
   return reply.items.map(item => mapIllustSummary(item, "", undefined, imageUrlCache));
 }
 
+export async function fetchArtworkShelf(art: LivePtiloArtwork, kind: "artistWorks" | "relatedWorks") {
+  const artist = kind === "artistWorks";
+  const reply = await dispatchRpc<{items: RawIllustSummary[]}>(
+    artist ? "user.illustrations" : "illustration.related",
+    artist ? {userId: art.authorId} : {illustId: art.illustId},
+  );
+  if (!Array.isArray(reply?.items)) throw new Error("Invalid artwork shelf");
+  return reply.items.map(item => mapIllustSummary(item, "", undefined, imageUrlCache));
+}
+
+export async function downloadArtwork(art: LivePtiloArtwork) {
+  const result = await dispatchRpc<{illustId: number; files: string[]}>("download.illust", {
+    illustId: art.illustId, title: art.title,
+  });
+  if (result?.illustId !== art.illustId || !Array.isArray(result.files) || !result.files.length) {
+    throw new Error("Incomplete artwork download");
+  }
+}
+
 export async function fetchArtworkDetail(art: LivePtiloArtwork) {
   const method = "illustration.detail";
   const raw = await PtiloArtworkFacade.illustrationDetail(art.illustId);

@@ -1,4 +1,6 @@
-import { cleanup, signal, View } from "nsh";
+import type { createImageDetail } from "./ptilo/imageDetail";
+import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_defaults";
+import { cleanup, openUrl, signal, View } from "nsh";
 import {
   PtiloImageDetailPage,
   type PtiloArtworkDetailData,
@@ -60,6 +62,9 @@ export interface PtiloDetailViewHostProps {
   artwork: () => LivePtiloArtwork | null;
   detailData: () => PtiloArtworkDetailData | null;
   activePage: () => number;
+  inspector?: ReturnType<typeof createImageDetail>;
+  onOpenLinkedArtwork?: (id: string, item: LivePtiloArtwork) => void;
+  moduleOrder?: () => readonly DetailModuleId[];
   bookmarkedIds: () => readonly string[];
   followedArtists: () => readonly string[];
   keptIds: () => readonly string[];
@@ -82,10 +87,17 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   let generation = 0;
   let requested: number | undefined;
   cleanup(() => { generation++; });
+  const openPixiv = async (art: LivePtiloArtwork, target: "users" | "artworks") => {
+    const id = target === "users" ? art.authorId : art.illustId;
+    if (art.sourceLabel !== "Pixiv" || !Number.isSafeInteger(id) || id <= 0) return;
+    const result = await openUrl(`https://www.pixiv.net/${target}/${id}`).catch(() => ({opened: false}));
+    if (!result.opened && props.artwork() === art) props.inspector?.actionError.set(tr("detail.link_failed"));
+  };
   const openReader = async (index?: number) => {
     const art = props.artwork();
     const data = props.detailData();
     if (!art || !data || launch()) return;
+    index ??= props.activePage();
     requested = index;
     unavailable.set(null);
     const attempt = ++generation;
@@ -110,6 +122,23 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
         return (
           <PtiloImageDetailPage
             artwork={data}
+            moduleOrder={props.moduleOrder?.()}
+            imageAt={props.inspector?.image}
+            imageFailed={props.inspector?.failed}
+            retryImage={props.inspector?.retryImage}
+            isCommentsLoading={props.inspector?.isCommentsLoading}
+            commentsError={props.inspector?.commentsError}
+            onRetryComments={props.inspector?.retryComments}
+            artistWorksError={() => props.inspector?.shelfError("artistWorks") ?? null}
+            relatedWorksError={() => props.inspector?.shelfError("relatedWorks") ?? null}
+            onRetryArtistWorks={() => void props.inspector?.loadShelf("artistWorks")}
+            onRetryRelatedWorks={() => void props.inspector?.loadShelf("relatedWorks")}
+            onOpenArtwork={item => {
+              const linked = props.inspector?.linkedArtwork(item.id);
+              if (linked) props.onOpenLinkedArtwork?.(linked.id, linked);
+            }}
+            onDownload={props.inspector?.canDownload() ? props.inspector.downloadOriginal : undefined}
+            downloadState={props.inspector?.download}
             activePage={props.activePage}
             isBookmarked={() => props.bookmarkedIds().includes(art.id)}
             isFollowed={() => props.followedArtists().includes(art.artistName)}
@@ -120,9 +149,11 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             showMobileControlDial={props.showMobileControlDial}
             onSelectPage={props.onSelectPage}
             onOpenReader={openReader}
+            onOpenPixivArtist={art.sourceLabel === "Pixiv" && art.authorId > 0 ? () => void openPixiv(art, "users") : undefined}
+            onOpenInBrowser={art.sourceLabel === "Pixiv" && art.illustId > 0 ? () => void openPixiv(art, "artworks") : undefined}
             onOpenSeries={() => series.set(data.seriesId ?? art.seriesId ?? null)}
-            sessionError={() => unavailable() === art.id ? tr("detail.original_unavailable") : null}
-            onRetrySession={() => void openReader(requested)}
+            sessionError={() => unavailable() === art.id ? tr("detail.original_unavailable") : props.inspector?.sessionError() ?? null}
+            onRetrySession={() => unavailable() === art.id ? void openReader(requested) : props.inspector?.retrySession()}
             onToggleBookmark={() => props.onToggleBookmark(art.id)}
             onToggleFollow={() => props.onToggleFollow(art)}
             onToggleKeep={() => props.onToggleKeep(art)}
@@ -226,7 +257,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
 
   const activeSidebarWidth = () =>
     resolveDesktopSidebarActiveWidth({
-      userResized: userResized(),
+      userResized: userResized() || props.sidebarWidth !== undefined,
       requestedWidth: requestedWidth(),
       recommendedWidth: mediaLayout().recommendedSidebarWidth,
       viewportWidth: vpWidth(),
@@ -379,7 +410,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             />
           )}
 
-          {currentTabs.length > 0 ? (
+          {currentTabs.length > 1 ? (
             <DesktopDetailTabStripSection
               tabs={currentTabs}
               activeTabId={activeTabId()}
@@ -395,12 +426,12 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             />
           ) : null}
 
-          <DesktopDetailResponsiveBadgeRow
+          {currentTabs.length > 1 ? <DesktopDetailResponsiveBadgeRow
             layoutInfo={layoutInfo}
             tabStyle={tabStyle()}
             dark={dark}
             onCycleTabStyle={handleCycleTabStyle}
-          />
+          /> : null}
 
           {orderEditorOpen() ? (
             <DesktopDetailModuleOrderSection
@@ -415,6 +446,9 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           ) : null}
 
           <PtiloDetailViewHost
+            inspector={props.inspector}
+            onOpenLinkedArtwork={props.onOpenLinkedArtwork}
+            moduleOrder={props.moduleOrder}
             artwork={props.artwork}
             detailData={props.detailData}
             activePage={props.activePage}
@@ -423,7 +457,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             keptIds={props.keptIds}
             selectedTags={props.selectedTags}
             isDark={props.isDark}
-            wideLayout={() => mode === "floatingCenter"}
+            wideLayout={() => m.width >= 640}
             showMobileControlDial={false}
             onSelectPage={props.onSelectPage}
             onToggleBookmark={props.onToggleBookmark}

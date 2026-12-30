@@ -1,8 +1,10 @@
+import { buildBaseDetailData } from "./src/ptiloBackendCodec";
 import { expect, test } from "nsh/test";
 import { createImageDetail } from "./src/ptilo/imageDetail";
 import type { LivePtiloArtwork } from "./src/ptiloBackend";
 
 const MOCK_ART: LivePtiloArtwork = {
+  id: "pixiv:12345",
   illustId: 12345,
   title: "温室之光",
   artistName: "TestArtist",
@@ -335,4 +337,39 @@ test("R40 comments refresh preserves existing list on pending & failure, and err
   expect(session.sessionError()).toBeNull();
   expect(session.data()?.comments?.length).toBe(2);
   session.close();
+});
+
+test("inspector keeps page holes, enriches both shelves and retries downloads without stale state", async () => {
+  const work = {...MOCK_ART, authorId: 8, pageCount: 3};
+  let failed = true;
+  let downloads = 0;
+  const session = createImageDetail({
+    detail: async () => ({data: buildBaseDetailData(work), slots: ["p0", "", "p2"]}),
+    comments: async () => [],
+    image: async url => "cached:" + url,
+    shelf: async (_, kind) => [{...work, id: kind, previewUrl: kind}],
+    download: async () => {
+      downloads++;
+      if (failed) throw new Error("offline");
+    },
+  });
+  session.open(work, true);
+  await flush();
+  session.select(1);
+  expect(session.failed(1)).toBe(true);
+  expect(session.image(2)).toBe("cached:p2");
+  expect(session.data()?.artistWorks?.[0].coverUrl).toBe("cached:artistWorks");
+  expect(session.linkedArtwork("relatedWorks")?.id).toBe("relatedWorks");
+  session.toggleTag("sky");
+  expect(session.tags()).toEqual(["sky"]);
+  await session.downloadOriginal();
+  expect(session.download()).toBe("failed");
+  failed = false;
+  await Promise.all([session.downloadOriginal(), session.downloadOriginal()]);
+  expect(session.download()).toBe("ready");
+  expect(downloads).toBe(2);
+  session.close();
+  expect(session.tags()).toEqual([]);
+  expect(session.linkedArtwork("relatedWorks")).toBeUndefined();
+  expect(session.download()).toBe("idle");
 });

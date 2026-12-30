@@ -1,0 +1,36 @@
+import { expect, open, test } from "nsh/test";
+import { inspectorGeometry } from "../packages/venire-ui/src/components/detail/PtiloDetailSpatialLayout";
+
+test("portrait uses the side panel, a landscape series stacks above two columns", () => {
+  expect(inspectorGeometry(1250, 800, "600×1300", 1).leftWingPanelRect.width).toBeGreaterThan(0);
+  expect(inspectorGeometry(1100, 800, "3000×1379", 3).isSideFirstLayout).toBe(false);
+  expect(inspectorGeometry(390, 844, "600×1300", 1).isSideFirstLayout).toBe(false);
+});
+
+test("live narrow inspector selects pages with thumbnails and overview, zooms, closes", async () => {
+  const app = await open("./ImageInspectorShowcase.tsx", {platform:"macos", width:390, height:806});
+  await app.screenshot("/tmp/venire-inspector-narrow.png");
+  expect(app.texts()).toContain("红之森");
+  await app.press("venire_side_detail_thumb_1");
+  expect(app.texts()).toContain("2/3");
+  await app.press("venire_side_detail_strip_indicator");
+  await app.press("detail-grid-2");
+  expect(app.texts()).toContain("3/3");
+  await app.press("detail-image-tools");
+  await app.press("detail-zoom-in-btn");
+  expect(app.texts()).toContain("125%");
+  await app.press("detail-rotate-btn");
+  await app.press("detail-back");
+  expect(app.texts()).toContain("closed");
+});
+
+test("wide inspector uses overlay tabs and independent module columns", async () => {
+  const app = await open("./ImageInspectorShowcase.tsx", {platform:"macos", width:1100, height:800});
+  await app.screenshot("/tmp/venire-inspector-wide.png");
+  expect(app.count("detail-column-first")).toBe(1);
+  expect(app.count("detail-column-last")).toBe(1);
+  await app.press("detail_tab_2");
+  await app.press("detail-customize-toggle");
+  await app.screenshot("/tmp/venire-inspector-custom.png");
+  expect(app.count("detail-inspector-content")).toBe(1);
+});

@@ -1,3 +1,4 @@
+import { createImageDetail } from "./ptilo/imageDetail";
 import { signal } from "nsh";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
 import { FALLBACK_COVERS } from "./appFallbackData";
@@ -5,8 +6,6 @@ import { fetchStartupCache, saveStartupCache } from "./appStartupCache";
 import { normalizeNavId, toFeedTabKey } from "./appNavHelpers";
 import type { FreyaSharedStore, PtiloNavTabId } from "./freyaSharedStore";
 import {
-  buildBaseDetailData,
-  fetchArtworkDetail,
   fetchAuthStatus,
   fetchAuxiliaryRecommendations,
   fetchFeed,
@@ -49,7 +48,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const feedError = signal<string | null>(null);
   const auxiliaryError = signal<string | null>(null);
   const trendingTagsError = signal<string | null>(null);
-  const detailError = signal<string | null>(null);
+  const inspector = createImageDetail();
   const feedSourceBadge = signal("");
   const recommendBatchId = signal<string | null>(null);
   const recommendHasLoaded = signal(false);
@@ -57,13 +56,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const bookmarkedIds = signal<readonly string[]>([]);
   const followedArtists = signal<readonly string[]>([]);
   const keptIds = signal<readonly string[]>([]);
-  const activeDetailId = signal<string | null>(null);
-  const detailDataOverride = signal<PtiloArtworkDetailData | null>(null);
-  const detailPage = signal(0);
-  const selectedDetailTags = signal<readonly string[]>([]);
+  const activeDetailId = () => inspector.art()?.id ?? null;
 
   let feedSeq = 0;
-  let detailSeq = 0;
   let booted = false;
 
   const persistStartupCache = () => {
@@ -113,15 +108,6 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       searchArtworksCache().find((a) => a.id === id) ??
       null
     );
-  };
-
-  const activeDetailArtwork = () => findArtworkById(activeDetailId());
-
-  const currentDetailData = (): PtiloArtworkDetailData | null => {
-    const art = activeDetailArtwork();
-    if (!art) return null;
-    const override = detailDataOverride();
-    return override && override.id === art.id ? override : buildBaseDetailData(art);
   };
 
   const hydrateArtworkCovers = (
@@ -358,30 +344,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const openDetail = (id: string, item?: LivePtiloArtwork) => {
     if (item && item.id === id) externalDetailArtwork.set(item);
     if (typeof id !== "string" || id.trim().length === 0) return;
-    activeDetailId.set(id);
-    detailPage.set(0);
-    detailDataOverride.set(null);
-    detailError.set(null);
     const art = findArtworkById(id);
-    if (!art || !backendReady() || art.illustId <= 0 || art.sourceLabel !== "Pixiv") return;
-    const seq = ++detailSeq;
-    void fetchArtworkDetail(art)
-      .then((full) => {
-        if (seq !== detailSeq || activeDetailId() !== id) return;
-        if (full?.data) detailDataOverride.set(full.data);
-      })
-      .catch((err) => {
-        if (seq !== detailSeq || activeDetailId() !== id) return;
-        const msg = formatErrorMessage(err, "加载作品详情失败，已保留基础信息");
-        console.warn(`[appBackendController] fetchArtworkDetail(${id}) failed; keeping base detail:`, msg);
-        detailError.set(msg);
-      });
-  };
-
-  const closeDetail = () => {
-    activeDetailId.set(null);
-    detailDataOverride.set(null);
-    detailError.set(null);
+    if (art) inspector.open(art, backendReady());
   };
 
   const handleToggleBookmark = (id: string, item?: LivePtiloArtwork) => {
@@ -421,11 +385,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
 
   const openExternalDetail = (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork) => {
     externalDetailArtwork.set(artwork);
-    detailDataOverride.set(detail);
-    activeDetailId.set(detail.id);
-    detailPage.set(0);
-    selectedDetailTags.set([]);
-    detailError.set(null);
+    inspector.open(artwork, false, detail);
   };
 
   return {
@@ -441,27 +401,28 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     feedError,
     auxiliaryError,
     trendingTagsError,
-    detailError,
+    inspector,
+    detailError: inspector.sessionError,
     feedSourceBadge,
     recommendHasLoaded,
     bookmarkedIds,
     followedArtists,
     keptIds,
     activeDetailId,
-    detailPage,
-    selectedDetailTags,
-    activeDetailArtwork,
-    currentDetailData,
+    detailPage: inspector.page,
+    selectedDetailTags: inspector.tags,
+    activeDetailArtwork: inspector.art,
+    currentDetailData: inspector.data,
     loadFeed,
     triggerTabFeed,
     bootOriginalRustBackend,
     openDetail,
     openExternalDetail,
-    closeDetail,
+    closeDetail: inspector.close,
     handleToggleBookmark,
     handleToggleFollow,
     handleToggleKeep,
-    handleToggleDetailTag: (tag: string) => toggleIn(selectedDetailTags, tag),
+    handleToggleDetailTag: inspector.toggleTag,
     handleSearchRemote,
   };
 }

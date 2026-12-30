@@ -247,7 +247,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   // --- Detail & Browsing reactive getters ---
 
   const detailSidebarWidthDp = (): number =>
-    numberValue("detail.sidebarWidthDp", FREYA_PTILO_DEFAULTS.detail.sidebarWidthDp);
+    numberValue("ptiloExtensions.detailSidebarWidthDp", numberValue("detail.sidebarWidthDp", FREYA_PTILO_DEFAULTS.detail.sidebarWidthDp));
 
   const detailModuleOrder = (): readonly DetailModuleId[] => {
     const raw =

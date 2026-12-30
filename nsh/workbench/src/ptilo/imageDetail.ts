@@ -1,14 +1,31 @@
 import { batch, cleanup, signal, type ImageAsset } from "nsh";
 import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail";
 import {
-  buildBaseDetailData, fetchArtworkComments, fetchArtworkDetail, resolveCachedImageUrl,
+  buildBaseDetailData, downloadArtwork, fetchArtworkShelf, fetchArtworkComments, fetchArtworkDetail, resolveCachedImageUrl,
   type LivePtiloArtwork,
 } from "../ptiloBackend";
+
+import { StateFacade } from "venire-state-nshm";
+import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+
+type Navigation = { page: number; tags: readonly string[]; preload: readonly number[] };
+type Event = {op: "open"; id: string; count: number} | {op: "resize"; count: number}
+  | {op: "select"; index: number} | {op: "toggle_tag"; tag: string} | {op: "close"};
+
+function dispatch(event: Event): Navigation {
+  const view = JSON.parse(StateFacade.imageDetail(JSON.stringify(event)));
+  if (!Number.isInteger(view.page) || !Array.isArray(view.tags) || !Array.isArray(view.preload)) {
+    throw new Error(view.error ?? "Invalid image_detail projection");
+  }
+  return view;
+}
 
 const native = {
   detail: fetchArtworkDetail,
   comments: fetchArtworkComments,
   image: resolveCachedImageUrl,
+  shelf: fetchArtworkShelf,
+  download: downloadArtwork,
 };
 
 type Load = "idle" | "pending" | "ready" | "failed";
@@ -16,16 +33,23 @@ type Page = { url?: string | ImageAsset; state: Load };
 
 // Mirrors _PtiloIllustInspectorPaneState + VenireDetailMediaView. A session belongs
 // to one open, even when the same id is closed and reopened before Rust answers.
-export function createImageDetail(client: typeof native = native) {
+type Shelf = "artistWorks" | "relatedWorks";
+type Client = Pick<typeof native, "image" | "detail" | "comments"> & Partial<Pick<typeof native, "shelf" | "download">>;
+
+export function createImageDetail(client: Client = native) {
   const art = signal<LivePtiloArtwork | null>(null);
   const data = signal<PtiloArtworkDetailData | null>(null);
-  const page = signal(0);
-  const tags = signal<readonly string[]>([]);
+  const navigation = signal<Navigation>({page: 0, preload: [], tags: []});
+  const page = () => navigation().page;
+  const tags = () => navigation().tags;
   const reader = signal(false);
   const detail = signal<Load>("idle");
   const comments = signal<Load>("idle");
   const pages = signal<readonly Page[]>([]);
   const actionError = signal("");
+  const download = signal<Load>("idle");
+  const shelves = {artistWorks: signal<Load>("idle"), relatedWorks: signal<Load>("idle")};
+  const linked = new Map<string, LivePtiloArtwork>();
   let generation = 0;
   let revision = 0;
   let slots: readonly string[] = [];
@@ -63,8 +87,7 @@ export function createImageDetail(client: typeof native = native) {
   }
 
   function requestWindow() {
-    const i = page();
-    queue = [i, i + 1, i - 1, i + 2, i - 2, i + 3, i - 3]
+    queue = navigation().preload
       .filter((index) => pages()[index]?.state === "idle");
     pump();
   }
@@ -74,7 +97,7 @@ export function createImageDetail(client: typeof native = native) {
     slots = urls;
     const count = Math.max(0, next.pageCount);
     data.set(next);
-    page.set(count === 0 ? 0 : Math.max(0, Math.min(page(), count - 1)));
+    navigation.set(dispatch({op: "resize", count}));
     pages.set(Array.from({ length: count }, (_, i): Page => {
       const url = next.pageImages?.[i];
       const load = connected && urls[i]?.trim();
@@ -85,26 +108,30 @@ export function createImageDetail(client: typeof native = native) {
 
   function loadDetail() {
     const work = art();
-    if (!work || detail() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
+    if (!work || work.illustId <= 0 || detail() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
     const session = generation;
     detail.set("pending");
     void client.detail(work).then(({data: next, slots: urls}) => {
       if (session !== generation) return;
       batch(() => {
-        install({...next, comments: data()?.comments}, urls);
+        const old = data();
+        install({...next, comments: old?.comments, artistWorks: old?.artistWorks, relatedWorks: old?.relatedWorks}, urls);
         detail.set("ready");
       });
     }).catch(() => {
       if (session !== generation) return;
       detail.set("failed");
       const current = data();
-      if (!slots.length && current) install(current, work.pageUrls);
+      if (!slots.length && current) {
+        // A compact feed cannot identify which middle slot was missing.
+        install(current, work.pageUrls.length === current.pageCount ? work.pageUrls : []);
+      }
     });
   }
 
   function loadComments() {
     const work = art();
-    if (!work || comments() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
+    if (!work || work.illustId <= 0 || comments() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
     const session = generation;
     comments.set("pending");
     void client.comments(work).then((rows) => {
@@ -116,16 +143,61 @@ export function createImageDetail(client: typeof native = native) {
     });
   }
 
+  async function loadShelf(kind: Shelf) {
+    const work = art();
+    if (!work || !client.shelf || !connected || work.sourceLabel !== "Pixiv" ||
+        (kind === "artistWorks" && work.authorId <= 0) || shelves[kind]() === "pending") return;
+    const session = generation;
+    shelves[kind].set("pending");
+    try {
+      const rows = await client.shelf(work, kind);
+      if (session !== generation) return;
+      const items = [];
+      // Resolve thumbnail URIs in small batches so the current image keeps priority.
+      for (let start = 0; start < rows.length; start += 3) {
+        const batch = rows.slice(start, start + 3);
+        const covers = await Promise.all(batch.map(row => client.image(row.previewUrl, row.sourceLabel)));
+        if (session !== generation) return;
+        for (const [index, row] of batch.entries()) {
+          const coverUrl = covers[index] ?? undefined;
+          linked.set(row.id, {...row, cover: coverUrl ?? row.cover});
+          items.push({id: row.id, title: row.title, artistName: row.artistName, pageCount: row.pageCount, coverUrl});
+        }
+      }
+      data.set({...data()!, [kind]: items});
+      shelves[kind].set("ready");
+    } catch {
+      if (session === generation) shelves[kind].set("failed");
+    }
+  }
+
+  async function downloadOriginal() {
+    const work = art();
+    if (!work || !client.download || !connected || work.sourceLabel !== "Pixiv" || work.illustId <= 0 ||
+        download() === "pending") return;
+    const session = generation;
+    download.set("pending");
+    try {
+      await client.download(work);
+      if (session === generation) download.set("ready");
+    } catch {
+      if (session === generation) download.set("failed");
+    }
+  }
+
   function close() {
     generation++;
     queue = [];
     slots = [];
     connected = false;
     batch(() => {
+      linked.clear();
+      download.set("idle");
+      shelves.artistWorks.set("idle");
+      shelves.relatedWorks.set("idle");
       art.set(null);
       data.set(null);
-      page.set(0);
-      tags.set([]);
+      navigation.set(dispatch({op: "close"}));
       reader.set(false);
       pages.set([]);
       detail.set("idle");
@@ -134,31 +206,39 @@ export function createImageDetail(client: typeof native = native) {
     });
   }
 
-  function open(work: LivePtiloArtwork, online: boolean) {
+  function open(work: LivePtiloArtwork, online: boolean, provided?: PtiloArtworkDetailData) {
     batch(() => {
       close();
       art.set(work);
+      const base = provided ?? buildBaseDetailData(work);
+      navigation.set(dispatch({op: "open", id: work.id, count: base.pageCount}));
       connected = online;
+      if (provided) {
+        install(provided, []);
+        return;
+      }
       // Don't use compact feed URLs while the authoritative slot map is pending.
       const pixiv = online && work.sourceLabel === "Pixiv" && work.illustId > 0;
-      install(buildBaseDetailData(work), pixiv ? [] : work.pageUrls);
+      install(pixiv ? {...base, comments: undefined} : base, pixiv ? [] : work.pageUrls);
       if (pixiv) {
         loadDetail();
         loadComments();
+        void loadShelf("artistWorks");
+        void loadShelf("relatedWorks");
       }
     });
   }
 
   function select(index: number) {
     if (!data() || !Number.isInteger(index)) return;
-    const next = Math.max(0, Math.min(index, pages().length - 1));
-    if (next === page()) return;
-    page.set(next);
+    if (index === page() || !Number.isSafeInteger(index)) return;
+    navigation.set(dispatch({op: "select", index}));
     requestWindow();
   }
 
   function retryImage(index: number) {
     if (!Number.isInteger(index) || index < 0 || !pages()[index]) return;
+    if (pages()[index].state === "pending" || !connected) return;
     if (!slots[index]) return loadDetail();
     update(index, {state: "idle"});
     queue = [index, ...queue.filter((item) => item !== index)];
@@ -178,12 +258,16 @@ export function createImageDetail(client: typeof native = native) {
 
   return {
     art, data, page, tags, reader, detail, comments, actionError,
+    download, downloadOriginal, loadShelf, linkedArtwork: (id: string) => linked.get(id),
+    canDownload: () => connected && art()?.sourceLabel === "Pixiv" && (art()?.illustId ?? 0) > 0,
+    shelfError: (kind: Shelf) => shelves[kind]() === "failed" ? tr("detail.fetch_failed") : null,
     open, close, select, loadDetail, loadComments, retryImage, retrySession, retryComments,
+    toggleTag: (tag: string) => navigation.set(dispatch({op: "toggle_tag", tag})),
     image: (index: number) => pages()[index]?.url,
     failed: (index: number) => detail() !== "pending" && pages()[index]?.state === "failed",
-    sessionError: () => actionError() || (detail() === "failed" ? "详情加载失败" : null),
+    sessionError: () => actionError() || (detail() === "failed" ? tr("detail.fetch_failed") : null),
     isCommentsLoading: () => comments() === "pending",
-    commentsError: () => (comments() === "failed" ? "评论加载失败" : null),
+    commentsError: () => (comments() === "failed" ? tr("detail.fetch_comments_failed") : null),
     coverLoadError: () => detail() !== "pending" && pages()[page()]?.state === "failed",
   };
 }

@@ -25,7 +25,6 @@ import {
   type VenireWorkspaceSwitcherMode,
 } from "../packages/venire-ui/src/components/bubbles";
 import {
-  DETAIL_SIDEBAR_DEFAULT_WIDTH,
   type PtiloDetailSidebarMode,
 } from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import { VenireEnergyFloatingDock } from "../packages/venire-ui/src/components/mobile";
@@ -115,7 +114,7 @@ export function App() {
   const topCustomizerOpen = signal(false);
   const detailSidebarMode = signal<PtiloDetailSidebarMode>("dockedRight");
   const detailSidebarExpanded = signal(true);
-  const detailSidebarWidth = signal<number>(DETAIL_SIDEBAR_DEFAULT_WIDTH);
+  const detailSidebarWidth = signal<number | null>(null);
 
   let userSelectedTab = false;
   let bubblesCtrl: ReturnType<typeof createAppBubblesController> | null = null;
@@ -274,7 +273,11 @@ export function App() {
     keptIds: backend.keptIds,
     selectedTags: backend.selectedDetailTags,
     isDark,
-    onSelectPage: (p: number) => backend.detailPage.set(p),
+    inspector: backend.inspector,
+    onOpenLinkedArtwork: backend.openDetail,
+    moduleOrder: sharedStore.detailModuleOrder,
+    onSelectPage: backend.inspector.select,
+    onSelectArtworkId: backend.openDetail,
     onToggleBookmark: backend.handleToggleBookmark,
     onToggleFollow: backend.handleToggleFollow,
     onToggleKeep: backend.handleToggleKeep,
@@ -446,9 +449,10 @@ export function App() {
               <DesktopDetailSidebarHost
                 {...detailHostProps}
                 viewportWidth={viewportWidth}
+                viewportHeight={viewportHeight}
                 mode={detailSidebarMode}
                 expanded={detailSidebarExpanded}
-                sidebarWidth={detailSidebarWidth}
+                sidebarWidth={() => detailSidebarWidth() ?? sharedStore.detailSidebarWidthDp()}
                 onChangeMode={(m) => detailSidebarMode.set(m)}
                 onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
                 onChangeSidebarWidth={(w) => detailSidebarWidth.set(w)}
@@ -463,9 +467,10 @@ export function App() {
               <DesktopDetailSidebarHost
                 {...detailHostProps}
                 viewportWidth={viewportWidth}
+                viewportHeight={viewportHeight}
                 mode={detailSidebarMode}
                 expanded={detailSidebarExpanded}
-                sidebarWidth={detailSidebarWidth}
+                sidebarWidth={() => detailSidebarWidth() ?? sharedStore.detailSidebarWidthDp()}
                 onChangeMode={(m) => detailSidebarMode.set(m)}
                 onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
                 onChangeSidebarWidth={(w) => detailSidebarWidth.set(w)}
