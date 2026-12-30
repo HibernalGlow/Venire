@@ -1,123 +1,37 @@
-import { expect, render, test } from "nsh/test";
-import { signal } from "nsh";
-import { PtiloImageDetailPage } from "../packages/venire-ui/src/components/detail/PtiloImageDetailPage";
-import type { PtiloArtworkDetailData } from "../packages/venire-ui/src/components/detail/detail_tokens";
-import type { ComicChapterItem } from "../packages/venire-ui/src/components/detail/PtiloComicChaptersModule";
+import { expect, open, test } from "nsh/test";
 import {
-  buildComicDetailData,
   fetchBreezeChapterPages,
   recordBreezeReadingProgress,
   setBreezeFacadeForRuntime,
 } from "./src/rossiBackend";
 import { breezeComicReaderLaunch, openReaderProgress } from "./src/ptilo/readerLaunch";
 
-const SAMPLE_CHAPTERS: readonly ComicChapterItem[] = [
-  { chapterId: "ch-1", title: "第 1 话 序章", order: 1, updatedAt: "2026-12-01" },
-  { chapterId: "ch-2", title: "第 2 话 零拷贝", order: 2, updatedAt: "2026-12-10" },
-  { chapterId: "ch-3", title: "第 3 话 续读", order: 3, updatedAt: "2026-12-20" },
-];
+test("NSH-93: PtiloImageDetailPage mounts PtiloComicChaptersModule and preserves Pixiv detail mode", async () => {
+  const app = await open("./Nsh93BreezeComicDetailShowcase.tsx", {
+    width: 1024,
+    height: 760,
+  });
 
-const COMIC_DETAIL: PtiloArtworkDetailData = buildComicDetailData(
-  {
-    pluginId: "jm",
-    comicId: "93001",
-    title: "NSH-93 测试漫画",
-    author: "Rossi Lab",
-    description: "验证详情页漫画模式与 Breeze 章节链路。",
-    coverUrl: "",
-    tags: ["科幻", "短篇"],
-    updatedAt: "2026-12-20",
-    raw: {},
-  },
-  SAMPLE_CHAPTERS,
-  {
-    lastReadChapterId: "ch-2",
-    lastReadPageIndex: 4,
-    readChapterIds: ["ch-1"],
-    downloadedChapterIds: ["ch-1"],
-    isFollowedComic: true,
-  },
-);
+  const comicTexts = app.texts();
+  expect(comicTexts).toContain("NSH-93 测试漫画");
+  expect(comicTexts).toContain("章节与分卷");
+  expect(comicTexts).toContain("共 3 话");
+  expect(comicTexts.some((t) => t.includes("继续阅读：第 2 话 零拷贝 · P.5"))).toBe(true);
+  expect(comicTexts).toContain("OPENED:none");
 
-const PIXIV_DETAIL: PtiloArtworkDetailData = {
-  id: "pixiv:93002",
-  title: "Pixiv 常规插画",
-  artistName: "Pixiv Author",
-  artistInitial: "P",
-  description: "常规 Pixiv 详情页回归检查",
-  sourceLabel: "Pixiv",
-  pageCount: 2,
-  bookmarks: 120,
-  views: 880,
-  resolution: "1200×1600",
-  publishDate: "2026-12-20",
-  pageImages: [],
-  tags: [{ label: "风景" }],
-};
+  // Tap resume-reading button -> opens ch-2 at page index 4
+  await app.press("继续阅读：第 2 话 零拷贝 · P.5");
+  expect(app.texts()).toContain("OPENED:ch-2@4");
 
-test("NSH-93: PtiloImageDetailPage mounts PtiloComicChaptersModule and dispatches chapter selection", async () => {
-  const opened: Array<{ chapterId: string; pageIndex?: number }> = [];
-  const activePage = signal(0);
-  const screen = await render(
-    () => (
-      <PtiloImageDetailPage
-        artwork={COMIC_DETAIL}
-        activePage={activePage}
-        isBookmarked={() => false}
-        isFollowed={() => true}
-        isDark={() => true}
-        preset="ptiloSage"
-        wideLayout={true}
-        viewportWidth={1024}
-        onSelectPage={(i) => activePage.set(i)}
-        onToggleBookmark={() => {}}
-        onToggleFollow={() => {}}
-        onOpenComicChapter={(ch, pageIndex) => opened.push({ chapterId: ch.chapterId, pageIndex })}
-        onClose={() => {}}
-      />
-    ),
-    { width: 1024, height: 760 },
-  );
+  // Tap chapter 3 directly via its label text -> opens ch-3 at page index 0
+  await app.press("第 3 话 续读");
+  expect(app.texts()).toContain("OPENED:ch-3@0");
 
-  expect(screen.findByTestId("ptilo-comic-chapters-module")).not.toBeNull();
-  const resumeBtn = screen.findByTestId("comic-resume-reading-btn");
-  expect(resumeBtn).not.toBeNull();
-  await screen.tap(resumeBtn!);
-  expect(opened).toEqual([{ chapterId: "ch-2", pageIndex: 4 }]);
-
-  const ch3Btn = screen.findByTestId("comic-chapter-item-ch-3");
-  expect(ch3Btn).not.toBeNull();
-  await screen.tap(ch3Btn!);
-  expect(opened).toEqual([
-    { chapterId: "ch-2", pageIndex: 4 },
-    { chapterId: "ch-3", pageIndex: 0 },
-  ]);
-});
-
-test("NSH-93: Pixiv/Booru detail mode remains unaffected without chapters", async () => {
-  const activePage = signal(0);
-  const screen = await render(
-    () => (
-      <PtiloImageDetailPage
-        artwork={PIXIV_DETAIL}
-        activePage={activePage}
-        isBookmarked={() => false}
-        isFollowed={() => false}
-        isDark={() => false}
-        preset="ptiloSage"
-        wideLayout={true}
-        viewportWidth={1024}
-        onSelectPage={(i) => activePage.set(i)}
-        onToggleBookmark={() => {}}
-        onToggleFollow={() => {}}
-        onClose={() => {}}
-      />
-    ),
-    { width: 1024, height: 760 },
-  );
-
-  expect(screen.findByTestId("detail-page-root")).not.toBeNull();
-  expect(screen.findByTestId("ptilo-comic-chapters-module")).toBeNull();
+  // Switch to Pixiv mode: comic chapters module must unmount with zero breakage
+  await app.press("SWITCH_MODE");
+  const pixivTexts = app.texts();
+  expect(pixivTexts).toContain("Pixiv 常规插画");
+  expect(pixivTexts).not.toContain("章节与分卷");
 });
 
 test("NSH-93: fetchBreezeChapterPages + breezeComicReaderLaunch + recordBreezeReadingProgress round-trip", async () => {
@@ -172,14 +86,18 @@ test("NSH-93: fetchBreezeChapterPages + breezeComicReaderLaunch + recordBreezeRe
     expect(pagesRes.pages[0].startsWith("venire-breeze://pic?d=")).toBe(true);
 
     const launch = breezeComicReaderLaunch({
-      title: COMIC_DETAIL.title,
-      artist: COMIC_DETAIL.artistName,
+      title: "NSH-93 测试漫画",
+      artist: "Rossi Lab",
       pluginId: "jm",
       comicId: "93001",
       chapterId: "ch-2",
       chapterTitle: "第 2 话 零拷贝",
       chapterOrder: 2,
-      chapters: SAMPLE_CHAPTERS.map((c) => ({ chapterId: c.chapterId, title: c.title, order: c.order })),
+      chapters: [
+        { chapterId: "ch-1", title: "第 1 话 序章", order: 1 },
+        { chapterId: "ch-2", title: "第 2 话 零拷贝", order: 2 },
+        { chapterId: "ch-3", title: "第 3 话 续读", order: 3 },
+      ],
       pages: pagesRes.pages,
       requested: 1,
     })!;
@@ -198,7 +116,7 @@ test("NSH-93: fetchBreezeChapterPages + breezeComicReaderLaunch + recordBreezeRe
     const wrote = recordBreezeReadingProgress({
       pluginId: "jm",
       comicId: "93001",
-      title: COMIC_DETAIL.title,
+      title: "NSH-93 测试漫画",
       chapterId: "ch-2",
       chapterTitle: "第 2 话 零拷贝",
       chapterOrder: 2,
