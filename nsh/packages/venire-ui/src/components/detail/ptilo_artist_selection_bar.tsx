@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_selection_bar.dart
 
-import { Each, Pressable, ScrollView, Show, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -78,7 +78,7 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
 
   return (
     <View
-      accessibilityLabel={countSummaryA11y}
+      accessibilityLabel={countSummaryA11y()}
       style={() => ({
         flexDirection: "row",
         flexWrap: "wrap",
@@ -89,13 +89,13 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
         borderRadius: 999,
         borderWidth: 1,
         borderColor: hasSelection()
-          ? theme().scheme.outline
+          ? theme().scheme.primary
           : theme().scheme.outlineVariant,
         backgroundColor: theme().scheme.surfaceContainerHigh,
       })}
     >
       <View
-        accessibilityLabel={countLabel}
+        accessibilityLabel={countLabel()}
         style={() => ({
           paddingHorizontal: 10,
           paddingVertical: 4,
@@ -122,8 +122,8 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
         </Text>
       </View>
 
-      <Pressable
-        accessibilityLabel={() =>
+      <View
+        accessibilityLabel={
           allSelected()
             ? "取消全选"
             : total() > 0
@@ -156,11 +156,11 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
         >
           {allSelected() ? "取消全选" : "全选"}
         </Text>
-      </Pressable>
+      </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-        <Pressable
-          accessibilityLabel={() =>
+        <View
+          accessibilityLabel={
             hasSelection()
               ? `批量收藏已选 ${selected()} 项`
               : "批量收藏（请先选择作品）"
@@ -180,10 +180,10 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
           >
             收藏
           </Text>
-        </Pressable>
+        </View>
 
-        <Pressable
-          accessibilityLabel={() =>
+        <View
+          accessibilityLabel={
             hasSelection()
               ? `批量加入 Keep 已选 ${selected()} 项`
               : "批量加入 Keep（请先选择作品）"
@@ -203,10 +203,10 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
           >
             Keep
           </Text>
-        </Pressable>
+        </View>
 
-        <Pressable
-          accessibilityLabel={() =>
+        <View
+          accessibilityLabel={
             hasSelection()
               ? `批量下载已选 ${selected()} 项`
               : "批量下载（请先选择作品）"
@@ -226,66 +226,68 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
           >
             下载
           </Text>
-        </Pressable>
+        </View>
       </View>
 
-      <Show
-        when={() =>
-          Boolean(props.onBatchAddReactions || props.onBatchRemoveReactions)
-        }
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Show when={() => Boolean(props.onBatchAddReactions)}>
-            <Pressable
-              accessibilityLabel={() =>
-                hasSelection()
-                  ? `批量表态已选 ${selected()} 项`
-                  : "批量表态（请先选择作品）"
-              }
-              accessibilityState={() => ({ disabled: !hasSelection() })}
-              disabled={() => !hasSelection()}
-              onPress={() => props.onBatchAddReactions?.()}
-              style={reactionButtonStyle}
-            >
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  fontWeight: "600",
-                  color: reactionFgColor(),
-                })}
-              >
-                批量表态
-              </Text>
-            </Pressable>
-          </Show>
-          <Show when={() => Boolean(props.onBatchRemoveReactions)}>
-            <Pressable
-              accessibilityLabel={() =>
-                hasSelection()
-                  ? `移除表态已选 ${selected()} 项`
-                  : "移除表态（请先选择作品）"
-              }
-              accessibilityState={() => ({ disabled: !hasSelection() })}
-              disabled={() => !hasSelection()}
-              onPress={() => props.onBatchRemoveReactions?.()}
-              style={reactionButtonStyle}
-            >
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  fontWeight: "600",
-                  color: reactionFgColor(),
-                })}
-              >
-                移除表态
-              </Text>
-            </Pressable>
-          </Show>
-        </View>
-      </Show>
+      {() =>
+        props.onBatchAddReactions || props.onBatchRemoveReactions ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            {() =>
+              props.onBatchAddReactions ? (
+                <View
+                  accessibilityLabel={
+                    hasSelection()
+                      ? `批量表态已选 ${selected()} 项`
+                      : "批量表态（请先选择作品）"
+                  }
+                  accessibilityState={() => ({ disabled: !hasSelection() })}
+                  disabled={() => !hasSelection()}
+                  onPress={() => props.onBatchAddReactions?.()}
+                  style={reactionButtonStyle}
+                >
+                  <Text
+                    style={() => ({
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: reactionFgColor(),
+                    })}
+                  >
+                    批量表态
+                  </Text>
+                </View>
+              ) : null
+            }
+            {() =>
+              props.onBatchRemoveReactions ? (
+                <View
+                  accessibilityLabel={
+                    hasSelection()
+                      ? `移除表态已选 ${selected()} 项`
+                      : "移除表态（请先选择作品）"
+                  }
+                  accessibilityState={() => ({ disabled: !hasSelection() })}
+                  disabled={() => !hasSelection()}
+                  onPress={() => props.onBatchRemoveReactions?.()}
+                  style={reactionButtonStyle}
+                >
+                  <Text
+                    style={() => ({
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: reactionFgColor(),
+                    })}
+                  >
+                    移除表态
+                  </Text>
+                </View>
+              ) : null
+            }
+          </View>
+        ) : null
+      }
 
-      <Pressable
-        accessibilityLabel={() =>
+      <View
+        accessibilityLabel={
           hasSelection()
             ? `取消多选并退出（已选 ${selected()} 项）`
             : "退出多选模式"
@@ -303,24 +305,24 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
           borderRadius: 999,
           borderWidth: 1,
           borderColor: theme().scheme.error,
-          backgroundColor: theme().scheme.errorContainer,
+          backgroundColor: theme().scheme.error,
         })}
       >
         <DetailGlyph
           name="close"
           size={15}
-          color={() => theme().scheme.onErrorContainer}
+          color={() => theme().scheme.onError}
         />
         <Text
           style={() => ({
             fontSize: 12,
             fontWeight: "700",
-            color: theme().scheme.onErrorContainer,
+            color: theme().scheme.onError,
           })}
         >
           取消
         </Text>
-      </Pressable>
+      </View>
     </View>
   );
 }
@@ -343,11 +345,11 @@ export function PtiloArtistArtworkTabStrip(
   const theme = useVenireExpressiveTheme();
   const list = () => props.openArtworks ?? [];
 
-  return (
-    <Show when={() => list().length > 0}>
-      <ScrollView direction="horizontal">
+  return () =>
+    list().length > 0 ? (
+      <Scroll horizontal={true}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Pressable
+          <View
             accessibilityLabel="返回作品墙"
             onPress={() => props.onBackToGrid?.()}
             style={() => ({
@@ -376,14 +378,14 @@ export function PtiloArtistArtworkTabStrip(
             >
               作品墙
             </Text>
-          </Pressable>
+          </View>
 
-          <Each of={list} key={(art, idx) => `${art.id}:${idx}`}>
-            {(art) => {
+          {() =>
+            list().map((art) => {
               const active = () => props.activeArtworkId === art.id;
               return (
-                <Pressable
-                  accessibilityLabel={() => `切换到作品 ${art.title}`}
+                <View
+                  accessibilityLabel={`切换到作品 ${art.title}`}
                   accessibilityState={() => ({ selected: active() })}
                   onPress={() => props.onSelectArtwork?.(art.id)}
                   style={() => ({
@@ -401,7 +403,6 @@ export function PtiloArtistArtworkTabStrip(
                   })}
                 >
                   <Text
-                    numberOfLines={1}
                     style={() => ({
                       fontSize: 12,
                       fontWeight: active() ? "800" : "600",
@@ -412,14 +413,13 @@ export function PtiloArtistArtworkTabStrip(
                   >
                     {art.title}
                   </Text>
-                </Pressable>
+                </View>
               );
-            }}
-          </Each>
+            })
+          }
         </View>
-      </ScrollView>
-    </Show>
-  );
+      </Scroll>
+    ) : null;
 }
 
 export function Tree_PtiloArtistSelectionBar_build(

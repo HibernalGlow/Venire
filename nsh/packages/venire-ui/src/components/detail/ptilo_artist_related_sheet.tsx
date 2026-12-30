@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_related_sheet.dart
 
-import { Each, Image, Pressable, ScrollView, Show, Text, View } from "nsh";
+import { Image, Scroll, Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -22,11 +22,11 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
   const list = () => (props.facets ?? []).slice(0, 18);
   const activeLower = () => (props.activeTag ?? "").trim().toLowerCase();
 
-  return (
-    <Show when={() => list().length > 0}>
-      <ScrollView direction="horizontal">
+  return () =>
+    list().length > 0 ? (
+      <Scroll horizontal={true}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Pressable
+          <View
             accessibilityLabel="全部标签"
             accessibilityState={() => ({
               selected: activeLower().length === 0,
@@ -44,7 +44,6 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
             })}
           >
             <Text
-              numberOfLines={1}
               style={() => ({
                 fontSize: 12,
                 fontWeight: activeLower().length === 0 ? "800" : "600",
@@ -56,19 +55,19 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
             >
               全部
             </Text>
-          </Pressable>
+          </View>
 
-          <Each of={list} key={(facet, idx) => `${facet.name}:${idx}`}>
-            {(facet) => {
+          {() =>
+            list().map((facet) => {
               const isSelected = () =>
                 activeLower() === facet.name.toLowerCase();
-              const label = () =>
+              const label =
                 facet.translatedName && facet.translatedName.length > 0
                   ? `#${facet.translatedName} (${facet.count})`
                   : `#${facet.name} (${facet.count})`;
               return (
-                <Pressable
-                  accessibilityLabel={() => label()}
+                <View
+                  accessibilityLabel={label}
                   accessibilityState={() => ({ selected: isSelected() })}
                   onPress={() =>
                     props.onSelectTag?.(isSelected() ? null : facet.name)
@@ -84,7 +83,6 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
                   })}
                 >
                   <Text
-                    numberOfLines={1}
                     style={() => ({
                       fontSize: 12,
                       fontWeight: isSelected() ? "800" : "600",
@@ -93,16 +91,15 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
                         : theme().scheme.onSurfaceVariant,
                     })}
                   >
-                    {label()}
+                    {label}
                   </Text>
-                </Pressable>
+                </View>
               );
-            }}
-          </Each>
+            })
+          }
         </View>
-      </ScrollView>
-    </Show>
-  );
+      </Scroll>
+    ) : null;
 }
 
 export interface RelatedArtistSummary {
@@ -141,7 +138,7 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
     <Card variant="outlined">
       <View style={{ padding: 12, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Pressable
+          <View
             accessibilityLabel={`打开画师 ${props.user.name}`}
             onPress={() =>
               props.onOpenArtist?.(props.user.artistId, props.user.name)
@@ -155,9 +152,19 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
               gap: 10,
             }}
           >
-            <Show
-              when={() => Boolean(props.user.avatarUrl)}
-              fallback={
+            {() =>
+              props.user.avatarUrl ? (
+                <Image
+                  src={props.user.avatarUrl ?? ""}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 999,
+                    flexShrink: 0,
+                    objectFit: "cover",
+                  }}
+                />
+              ) : (
                 <View
                   style={() => ({
                     width: 34,
@@ -179,16 +186,10 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
                     {(props.user.name || "?").slice(0, 1).toUpperCase()}
                   </Text>
                 </View>
-              }
-            >
-              <Image
-                source={{ uri: props.user.avatarUrl ?? "" }}
-                style={{ width: 34, height: 34, borderRadius: 999, flexShrink: 0 }}
-              />
-            </Show>
+              )
+            }
             <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 2 }}>
               <Text
-                numberOfLines={1}
                 style={() => ({
                   fontSize: 14,
                   fontWeight: "700",
@@ -198,22 +199,23 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
               >
                 {props.user.name}
               </Text>
-              <Show when={() => subtitle().length > 0}>
-                <Text
-                  numberOfLines={1}
-                  style={() => ({
-                    fontSize: 11,
-                    flexShrink: 1,
-                    color: theme().scheme.onSurfaceVariant,
-                  })}
-                >
-                  {subtitle()}
-                </Text>
-              </Show>
+              {() =>
+                subtitle().length > 0 ? (
+                  <Text
+                    style={() => ({
+                      fontSize: 11,
+                      flexShrink: 1,
+                      color: theme().scheme.onSurfaceVariant,
+                    })}
+                  >
+                    {subtitle()}
+                  </Text>
+                ) : null
+              }
             </View>
-          </Pressable>
+          </View>
 
-          <Pressable
+          <View
             accessibilityLabel={
               props.user.isFollowed
                 ? `已关注 ${props.user.name}`
@@ -248,7 +250,6 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
               }
             />
             <Text
-              numberOfLines={1}
               style={() => ({
                 fontSize: 12,
                 fontWeight: "700",
@@ -259,13 +260,40 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
             >
               {props.user.isFollowed ? "已关注" : "关注"}
             </Text>
-          </Pressable>
+          </View>
         </View>
 
-        <Show
-          when={() => previews().length > 0}
-          fallback={
-            <Pressable
+        {() =>
+          previews().length > 0 ? (
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {() =>
+                previews().map((url) => (
+                  <View
+                    accessibilityLabel={`预览 ${props.user.name} 的作品并进入主页`}
+                    onPress={() =>
+                      props.onOpenArtist?.(props.user.artistId, props.user.name)
+                    }
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      borderRadius: 10,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <Image
+                      src={url}
+                      style={{
+                        width: "100%",
+                        height: 96,
+                        objectFit: "cover",
+                      }}
+                    />
+                  </View>
+                ))
+              }
+            </View>
+          ) : (
+            <View
               accessibilityLabel={`浏览画师 ${props.user.name} 的作品`}
               onPress={() =>
                 props.onOpenArtist?.(props.user.artistId, props.user.name)
@@ -286,28 +314,9 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
               >
                 点击进入画师主页浏览作品
               </Text>
-            </Pressable>
-          }
-        >
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            <Each of={previews} key={(url, idx) => `${url}:${idx}`}>
-              {(url) => (
-                <Pressable
-                  accessibilityLabel={`预览 ${props.user.name} 的作品并进入主页`}
-                  onPress={() =>
-                    props.onOpenArtist?.(props.user.artistId, props.user.name)
-                  }
-                  style={{ flex: 1, minWidth: 0, borderRadius: 10, overflow: "hidden" }}
-                >
-                  <Image
-                    source={{ uri: url }}
-                    style={{ width: "100%", height: 96 }}
-                  />
-                </Pressable>
-              )}
-            </Each>
-          </View>
-        </Show>
+            </View>
+          )
+        }
       </View>
     </Card>
   );
@@ -347,9 +356,15 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
           />
         </View>
         <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 2 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              minWidth: 0,
+            }}
+          >
             <Text
-              numberOfLines={1}
               style={() => ({
                 fontSize: 16,
                 fontWeight: "800",
@@ -359,24 +374,27 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
             >
               相关画师
             </Text>
-            <Show when={() => list().length > 0}>
-              <Badge count={String(list().length)} />
-            </Show>
+            {() =>
+              list().length > 0 ? (
+                <Badge count={String(list().length)} />
+              ) : null
+            }
           </View>
-          <Show when={() => Boolean(props.artistName)}>
-            <Text
-              numberOfLines={1}
-              style={() => ({
-                fontSize: 12,
-                flexShrink: 1,
-                color: theme().scheme.onSurfaceVariant,
-              })}
-            >
-              {props.artistName ?? ""}
-            </Text>
-          </Show>
+          {() =>
+            props.artistName ? (
+              <Text
+                style={() => ({
+                  fontSize: 12,
+                  flexShrink: 1,
+                  color: theme().scheme.onSurfaceVariant,
+                })}
+              >
+                {props.artistName ?? ""}
+              </Text>
+            ) : null
+          }
         </View>
-        <Pressable
+        <View
           accessibilityLabel="刷新相关画师"
           accessibilityState={() => ({ disabled: Boolean(props.loading) })}
           disabled={() => Boolean(props.loading)}
@@ -397,27 +415,26 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
             size={18}
             color={() => theme().scheme.onSurfaceVariant}
           />
-        </Pressable>
+        </View>
       </View>
 
-      <Show
-        when={() => !props.loading || list().length > 0}
-        fallback={
-          <View style={{ paddingVertical: 32, alignItems: "center", gap: 8 }}>
-            <Text
-              style={() => ({
-                fontSize: 13,
-                color: theme().scheme.onSurfaceVariant,
-              })}
-            >
-              正在加载相关画师…
-            </Text>
-          </View>
-        }
-      >
-        <Show
-          when={() => list().length > 0}
-          fallback={
+      {() =>
+        !props.loading || list().length > 0 ? (
+          list().length > 0 ? (
+            <Scroll>
+              <View style={{ gap: 10 }}>
+                {() =>
+                  list().map((user) => (
+                    <RelatedArtistCard
+                      user={user}
+                      onOpenArtist={props.onOpenArtist}
+                      onToggleFollow={props.onToggleFollow}
+                    />
+                  ))
+                }
+              </View>
+            </Scroll>
+          ) : (
             <View style={{ paddingVertical: 28, alignItems: "center" }}>
               <Text
                 style={() => ({
@@ -428,23 +445,20 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
                 暂无相关画师推荐
               </Text>
             </View>
-          }
-        >
-          <ScrollView direction="vertical">
-            <View style={{ gap: 10 }}>
-              <Each of={list} key={(u, idx) => `${u.artistId}:${idx}`}>
-                {(user) => (
-                  <RelatedArtistCard
-                    user={user}
-                    onOpenArtist={props.onOpenArtist}
-                    onToggleFollow={props.onToggleFollow}
-                  />
-                )}
-              </Each>
-            </View>
-          </ScrollView>
-        </Show>
-      </Show>
+          )
+        ) : (
+          <View style={{ paddingVertical: 32, alignItems: "center", gap: 8 }}>
+            <Text
+              style={() => ({
+                fontSize: 13,
+                color: theme().scheme.onSurfaceVariant,
+              })}
+            >
+              正在加载相关画师…
+            </Text>
+          </View>
+        )
+      }
     </View>
   );
 }

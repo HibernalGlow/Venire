@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace.dart
 
-import { Each, Pressable, ScrollView, Show, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 import {
@@ -44,9 +44,17 @@ export function PtiloArtistWorkspaceStatus(
 
   return (
     <View style={{ padding: 24, alignItems: "center", gap: 10 }}>
-      <Show
-        when={() => Boolean(props.loading)}
-        fallback={
+      {() =>
+        props.loading ? (
+          <Text
+            style={() => ({
+              fontSize: 13,
+              color: theme().scheme.onSurfaceVariant,
+            })}
+          >
+            正在加载画师内容…
+          </Text>
+        ) : (
           <View style={{ alignItems: "center", gap: 8 }}>
             <Text
               style={() => ({
@@ -56,40 +64,33 @@ export function PtiloArtistWorkspaceStatus(
             >
               {props.failed ? "加载画师内容失败" : "暂无作品"}
             </Text>
-            <Show when={() => Boolean(props.failed && props.onRetry)}>
-              <Pressable
-                accessibilityLabel="重试加载画师内容"
-                onPress={() => props.onRetry?.()}
-                style={() => ({
-                  paddingHorizontal: 14,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: theme().scheme.secondaryContainer,
-                })}
-              >
-                <Text
+            {() =>
+              props.failed && props.onRetry ? (
+                <View
+                  accessibilityLabel="重试加载画师内容"
+                  onPress={() => props.onRetry?.()}
                   style={() => ({
-                    fontSize: 12,
-                    fontWeight: "700",
-                    color: theme().scheme.onSecondaryContainer,
+                    paddingHorizontal: 14,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: theme().scheme.secondaryContainer,
                   })}
                 >
-                  重试
-                </Text>
-              </Pressable>
-            </Show>
+                  <Text
+                    style={() => ({
+                      fontSize: 12,
+                      fontWeight: "700",
+                      color: theme().scheme.onSecondaryContainer,
+                    })}
+                  >
+                    重试
+                  </Text>
+                </View>
+              ) : null
+            }
           </View>
-        }
-      >
-        <Text
-          style={() => ({
-            fontSize: 13,
-            color: theme().scheme.onSurfaceVariant,
-          })}
-        >
-          正在加载画师内容…
-        </Text>
-      </Show>
+        )
+      }
     </View>
   );
 }
@@ -121,7 +122,7 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
         backgroundColor: theme().scheme.surfaceContainerHigh,
       })}
     >
-      <Pressable
+      <View
         accessibilityLabel="返回"
         onPress={() => props.onBack?.()}
         style={() => ({
@@ -139,60 +140,60 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
           size={17}
           color={() => theme().scheme.onSecondaryContainer}
         />
-      </Pressable>
+      </View>
 
-      <Show when={() => !props.hosted}>
-        <Pressable
-          accessibilityLabel="刷新画师工作台"
-          accessibilityState={() => ({ disabled: Boolean(props.loading) })}
-          disabled={() => Boolean(props.loading)}
-          onPress={() => props.onRefresh?.()}
-          style={() => ({
-            width: 34,
-            height: 34,
-            borderRadius: 999,
-            flexShrink: 0,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: theme().scheme.surfaceContainerHighest,
-            opacity: props.loading ? 0.5 : 1,
-          })}
-        >
-          <DetailGlyph
-            name="refresh"
-            size={17}
-            color={() => theme().scheme.onSurface}
-          />
-        </Pressable>
-      </Show>
+      {() =>
+        !props.hosted ? (
+          <View
+            accessibilityLabel="刷新画师工作台"
+            accessibilityState={() => ({ disabled: Boolean(props.loading) })}
+            disabled={() => Boolean(props.loading)}
+            onPress={() => props.onRefresh?.()}
+            style={() => ({
+              width: 34,
+              height: 34,
+              borderRadius: 999,
+              flexShrink: 0,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: theme().scheme.surfaceContainerHighest,
+              opacity: props.loading ? 0.5 : 1,
+            })}
+          >
+            <DetailGlyph
+              name="refresh"
+              size={17}
+              color={() => theme().scheme.onSurface}
+            />
+          </View>
+        ) : null
+      }
 
-      <Show
-        when={() =>
-          Boolean(props.showFloatingAction && props.onToggleFloating)
-        }
-      >
-        <Pressable
-          accessibilityLabel="切换浮动窗口"
-          onPress={() => props.onToggleFloating?.()}
-          style={() => ({
-            width: 34,
-            height: 34,
-            borderRadius: 999,
-            flexShrink: 0,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: theme().scheme.surfaceContainerHighest,
-          })}
-        >
-          <DetailGlyph
-            name="maximize"
-            size={16}
-            color={() => theme().scheme.onSurface}
-          />
-        </Pressable>
-      </Show>
+      {() =>
+        props.showFloatingAction && props.onToggleFloating ? (
+          <View
+            accessibilityLabel="切换浮动窗口"
+            onPress={() => props.onToggleFloating?.()}
+            style={() => ({
+              width: 34,
+              height: 34,
+              borderRadius: 999,
+              flexShrink: 0,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: theme().scheme.surfaceContainerHighest,
+            })}
+          >
+            <DetailGlyph
+              name="maximize"
+              size={16}
+              color={() => theme().scheme.onSurface}
+            />
+          </View>
+        ) : null
+      }
 
-      <Pressable
+      <View
         accessibilityLabel="关闭画师工作台"
         onPress={() => props.onClose?.()}
         style={() => ({
@@ -202,15 +203,15 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
           flexShrink: 0,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: theme().scheme.errorContainer,
+          backgroundColor: theme().scheme.error,
         })}
       >
         <DetailGlyph
           name="close"
           size={17}
-          color={() => theme().scheme.onErrorContainer}
+          color={() => theme().scheme.onError}
         />
-      </Pressable>
+      </View>
     </View>
   );
 }
@@ -248,130 +249,8 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
     (["all", "illustrations", "manga", "novels", "bookmarks", "info"] as const);
   const currentTab = () => props.activeTab ?? availableTabs()[0];
 
-  return (
-    <Show
-      when={() => Boolean(props.hosted && props.hostedContent)}
-      fallback={
-        <View style={{ flex: 1, minWidth: 0, position: "relative" }}>
-          <ScrollView direction="vertical">
-            <View style={{ padding: 12, gap: 10, paddingBottom: 88 }}>
-              <Show when={() => Boolean(props.artistName)}>
-                <View style={{ gap: 2, minWidth: 0 }}>
-                  <Text
-                    numberOfLines={1}
-                    style={() => ({
-                      fontSize: 18,
-                      fontWeight: "800",
-                      flexShrink: 1,
-                      color: theme().scheme.onSurface,
-                    })}
-                  >
-                    {props.artistName ?? ""}
-                  </Text>
-                  <Show when={() => Boolean(props.artistId)}>
-                    <Text
-                      numberOfLines={1}
-                      style={() => ({
-                        fontSize: 12,
-                        flexShrink: 1,
-                        color: theme().scheme.onSurfaceVariant,
-                      })}
-                    >
-                      {`ID ${props.artistId ?? ""}`}
-                    </Text>
-                  </Show>
-                </View>
-              </Show>
-
-              <ScrollView direction="horizontal">
-                <View style={{ flexDirection: "row", gap: 6 }}>
-                  <Each of={availableTabs} key={(t) => t}>
-                    {(tab) => {
-                      const active = () => currentTab() === tab;
-                      const tabLabel = () => TAB_LABELS[tab] ?? "分页";
-                      return (
-                        <Pressable
-                          accessibilityLabel={() => tabLabel()}
-                          accessibilityState={() => ({ selected: active() })}
-                          onPress={() => props.onSelectTab?.(tab)}
-                          style={() => ({
-                            paddingHorizontal: 12,
-                            paddingVertical: 6,
-                            borderRadius: 999,
-                            flexShrink: 0,
-                            backgroundColor: active()
-                              ? theme().scheme.primaryContainer
-                              : theme().scheme.surfaceContainerHigh,
-                          })}
-                        >
-                          <Text
-                            numberOfLines={1}
-                            style={() => ({
-                              fontSize: 12,
-                              fontWeight: active() ? "800" : "600",
-                              color: active()
-                                ? theme().scheme.onPrimaryContainer
-                                : theme().scheme.onSurfaceVariant,
-                            })}
-                          >
-                            {tabLabel()}
-                          </Text>
-                        </Pressable>
-                      );
-                    }}
-                  </Each>
-                </View>
-              </ScrollView>
-
-              <Show when={() => Boolean(props.selecting)}>
-                <PtiloArtistSelectionBar
-                  selectedCount={props.selectedCount}
-                  totalCount={props.totalCount}
-                  onSelectAll={props.onSelectAll}
-                  onBatchBookmark={props.onBatchBookmark}
-                  onBatchKeep={props.onBatchKeep}
-                  onBatchDownload={props.onBatchDownload}
-                  onExitSelection={props.onExitSelection}
-                />
-              </Show>
-
-              <Show
-                when={() => !props.loading && !props.failed && Boolean(props.children)}
-                fallback={
-                  <PtiloArtistWorkspaceStatus
-                    loading={props.loading}
-                    failed={props.failed}
-                    onRetry={props.onRetry ?? props.onRefresh}
-                  />
-                }
-              >
-                <View>{props.children as any}</View>
-              </Show>
-            </View>
-          </ScrollView>
-
-          <View
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              bottom: 18,
-              alignItems: "center",
-            }}
-          >
-            <PtiloArtistWorkspaceDock
-              loading={props.loading}
-              hosted={false}
-              showFloatingAction={Boolean(props.onToggleFloating)}
-              onBack={props.onBack}
-              onRefresh={props.onRefresh}
-              onToggleFloating={props.onToggleFloating}
-              onClose={props.onClose}
-            />
-          </View>
-        </View>
-      }
-    >
+  return () =>
+    props.hosted && props.hostedContent ? (
       <View style={{ flex: 1, minWidth: 0, position: "relative" }}>
         <View style={{ flex: 1 }}>{props.hostedContent as any}</View>
         <View
@@ -393,8 +272,128 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
           />
         </View>
       </View>
-    </Show>
-  );
+    ) : (
+      <View style={{ flex: 1, minWidth: 0, position: "relative" }}>
+        <Scroll>
+          <View style={{ padding: 12, gap: 10, paddingBottom: 88 }}>
+            {() =>
+              props.artistName ? (
+                <View style={{ gap: 2, minWidth: 0 }}>
+                  <Text
+                    style={() => ({
+                      fontSize: 18,
+                      fontWeight: "800",
+                      flexShrink: 1,
+                      color: theme().scheme.onSurface,
+                    })}
+                  >
+                    {props.artistName ?? ""}
+                  </Text>
+                  {() =>
+                    props.artistId ? (
+                      <Text
+                        style={() => ({
+                          fontSize: 12,
+                          flexShrink: 1,
+                          color: theme().scheme.onSurfaceVariant,
+                        })}
+                      >
+                        {`ID ${props.artistId ?? ""}`}
+                      </Text>
+                    ) : null
+                  }
+                </View>
+              ) : null
+            }
+
+            <Scroll horizontal={true}>
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                {() =>
+                  availableTabs().map((tab) => {
+                    const active = () => currentTab() === tab;
+                    const tabLabel = TAB_LABELS[tab] ?? "分页";
+                    return (
+                      <View
+                        accessibilityLabel={tabLabel}
+                        accessibilityState={() => ({ selected: active() })}
+                        onPress={() => props.onSelectTab?.(tab)}
+                        style={() => ({
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: 999,
+                          flexShrink: 0,
+                          backgroundColor: active()
+                            ? theme().scheme.primaryContainer
+                            : theme().scheme.surfaceContainerHigh,
+                        })}
+                      >
+                        <Text
+                          style={() => ({
+                            fontSize: 12,
+                            fontWeight: active() ? "800" : "600",
+                            color: active()
+                              ? theme().scheme.onPrimaryContainer
+                              : theme().scheme.onSurfaceVariant,
+                          })}
+                        >
+                          {tabLabel}
+                        </Text>
+                      </View>
+                    );
+                  })
+                }
+              </View>
+            </Scroll>
+
+            {() =>
+              props.selecting ? (
+                <PtiloArtistSelectionBar
+                  selectedCount={props.selectedCount}
+                  totalCount={props.totalCount}
+                  onSelectAll={props.onSelectAll}
+                  onBatchBookmark={props.onBatchBookmark}
+                  onBatchKeep={props.onBatchKeep}
+                  onBatchDownload={props.onBatchDownload}
+                  onExitSelection={props.onExitSelection}
+                />
+              ) : null
+            }
+
+            {() =>
+              !props.loading && !props.failed && Boolean(props.children) ? (
+                <View>{props.children as any}</View>
+              ) : (
+                <PtiloArtistWorkspaceStatus
+                  loading={props.loading}
+                  failed={props.failed}
+                  onRetry={props.onRetry ?? props.onRefresh}
+                />
+              )
+            }
+          </View>
+        </Scroll>
+
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 18,
+            alignItems: "center",
+          }}
+        >
+          <PtiloArtistWorkspaceDock
+            loading={props.loading}
+            hosted={false}
+            showFloatingAction={Boolean(props.onToggleFloating)}
+            onBack={props.onBack}
+            onRefresh={props.onRefresh}
+            onToggleFloating={props.onToggleFloating}
+            onClose={props.onClose}
+          />
+        </View>
+      </View>
+    );
 }
 
 export function Tree__PtiloArtistWorkspaceState__hostCreatorPage(
