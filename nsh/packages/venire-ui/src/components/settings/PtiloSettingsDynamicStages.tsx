@@ -30,6 +30,11 @@ import {
   SettingsDynamicStageFrame,
   type SettingsDynamicStageStoreBridge,
 } from "./PtiloSettingsDynamicStagesParts";
+import {
+  INDEX_TRANSLATION_MODEL_OPTIONS,
+  IndexTranslationModel,
+  formatIndexTranslationModelLabel,
+} from "../detail/translation/venire_translation_parity";
 
 export {
   PtiloSettingsDiagnosticsLiveStage,
@@ -324,6 +329,8 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
   const engine = () => props.bridge.stringValue("ai.translateEngine", "hybrid");
   const showBilingual = () => props.bridge.boolValue("ai.showBilingual", true);
   const autoTag = () => props.bridge.boolValue("ai.translateTags", true);
+  const selectedModel = () =>
+    props.bridge.stringValue("ai.indexTranslateModel", IndexTranslationModel.twoB);
 
   const toggleItems = (): readonly VenireSettingToggleItem[] => [
     {
@@ -384,6 +391,9 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
             />
           </View>
         </View>
+        <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+          {`当前模型：${formatIndexTranslationModelLabel(selectedModel())}`}
+        </Text>
       </View>
     </Card>
   );
@@ -421,6 +431,30 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
               onPress={() => props.bridge.writeSetting("ai.translateEngine", "cloud")}
             />
           </ButtonGroup>
+        </View>
+      </Card>
+      <Card variant="filled" radius={18} containerColor="surfaceContainer">
+        <View style={{ padding: 12, rowGap: 8 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>
+            Index-Translate 模型档位
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {INDEX_TRANSLATION_MODEL_OPTIONS.map((item) => {
+              const active = selectedModel() === item.id;
+              return (
+                <Button
+                  testID={`ai-model-${item.id}`}
+                  label={item.label}
+                  variant={active ? "tonal" : "outlined"}
+                  size="extraSmall"
+                  shape="round"
+                  accessibilityLabel={`选择翻译模型：${item.label}`}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => props.bridge.writeSetting("ai.indexTranslateModel", item.id)}
+                />
+              );
+            })}
+          </View>
         </View>
       </Card>
       <VenireSettingsToggleList testID="ai-translate-toggle-list" items={toggleItems()} />
