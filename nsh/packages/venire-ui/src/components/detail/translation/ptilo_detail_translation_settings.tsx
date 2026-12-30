@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_settings.dart
 
-import { Each, Scroll, Show, Text, View } from "nsh";
+import { Scroll, Show, Text, View } from "nsh";
 import { Button, Card, Chip, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
@@ -250,16 +250,14 @@ export function PtiloTranslationSettingsDialog(
               </View>
 
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                <Each of={INDEX_TRANSLATION_MODEL_OPTIONS} key={(item) => item.id}>
-                  {(item) => (
-                    <Chip
-                      selected={activeModel() === item.id}
-                      onPress={() => props.onSelectModel?.(item.id)}
-                    >
-                      {item.label}
-                    </Chip>
-                  )}
-                </Each>
+                {INDEX_TRANSLATION_MODEL_OPTIONS.map((item) => (
+                  <Chip
+                    selected={activeModel() === item.id}
+                    onPress={() => props.onSelectModel?.(item.id)}
+                  >
+                    {item.label}
+                  </Chip>
+                ))}
               </View>
 
               <Show when={() => hasModelError()}>
@@ -290,41 +288,39 @@ export function PtiloTranslationSettingsDialog(
                     管理词典
                   </Button>
                 </View>
-                <Each of={dictionaries()} key={(dict, idx) => `${dict.id}_${idx}`}>
-                  {(dict) => (
-                    <View
+                {dictionaries().map((dict) => (
+                  <View
+                    style={() => ({
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: 12,
+                      backgroundColor: theme().colors.surfaceContainer,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    })}
+                  >
+                    <Text
                       style={() => ({
-                        paddingHorizontal: 10,
-                        paddingVertical: 8,
-                        borderRadius: 12,
-                        backgroundColor: theme().colors.surfaceContainer,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
+                        fontSize: 12,
+                        fontWeight: "600",
+                        color: theme().colors.onSurface,
                       })}
                     >
+                      {dict.name}
+                    </Text>
+                    <Show when={() => typeof dict.entryCount === "number"}>
                       <Text
                         style={() => ({
-                          fontSize: 12,
-                          fontWeight: "600",
-                          color: theme().colors.onSurface,
+                          fontSize: 11,
+                          color: theme().colors.onSurfaceVariant,
                         })}
                       >
-                        {dict.name}
+                        {`${dict.entryCount} 条`}
                       </Text>
-                      <Show when={() => typeof dict.entryCount === "number"}>
-                        <Text
-                          style={() => ({
-                            fontSize: 11,
-                            color: theme().colors.onSurfaceVariant,
-                          })}
-                        >
-                          {`${dict.entryCount} 条`}
-                        </Text>
-                      </Show>
-                    </View>
-                  )}
-                </Each>
+                    </Show>
+                  </View>
+                ))}
               </View>
             </Show>
           </View>
@@ -347,6 +343,7 @@ export function Tree__TranslationSettingsDialogState__openDictionaryManager(prop
   children?: unknown;
   onClose?: () => void;
 }) {
+  const theme = useVenireExpressiveTheme();
   return (
     <Card
       variant="elevated"

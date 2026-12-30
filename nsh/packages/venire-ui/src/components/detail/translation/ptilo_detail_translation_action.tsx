@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_action.dart
 
-import { Each, Show, Text, View, createSignal } from "nsh";
+import { Show, Text, View, createSignal } from "nsh";
 import { Button, Card, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
@@ -240,19 +240,17 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
             {`推荐模型：${formatIndexTranslationModelLabel(model())}`}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Each of={INDEX_TRANSLATION_MODEL_OPTIONS} key={(item) => item.id}>
-              {(item) => (
-                <Chip
-                  selected={model() === item.id}
-                  onPress={() => {
-                    setModel(item.id);
-                    if (errorText()) setErrorText("");
-                  }}
-                >
-                  {item.label}
-                </Chip>
-              )}
-            </Each>
+            {INDEX_TRANSLATION_MODEL_OPTIONS.map((item) => (
+              <Chip
+                selected={model() === item.id}
+                onPress={() => {
+                  setModel(item.id);
+                  if (errorText()) setErrorText("");
+                }}
+              >
+                {item.label}
+              </Chip>
+            ))}
           </View>
         </View>
 

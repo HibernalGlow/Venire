@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_translation_route_editor.dart
 
-import { Each, Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
@@ -25,51 +25,50 @@ export function PtiloTranslationPriorityList(
 
   return (
     <View style={{ flexDirection: "column", gap: 4 }}>
-      <Each of={items()} key={(item, idx) => `${item.id}_${idx}`}>
-        {(item) => (
-          <Pressable
-            role="button"
-            accessibilityLabel={item.enabled ? `已启用：${item.label}` : item.label}
-            onPress={() => props.onSelectItem?.(item.id)}
-            style={{
-              paddingVertical: 6,
-              paddingHorizontal: 4,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
-            <View style={{ flex: 1, gap: 1 }}>
+      {items().map((item) => (
+        <View
+          role="button"
+          accessibilityLabel={item.enabled ? `已启用：${item.label}` : item.label}
+          onClick={() => props.onSelectItem?.(item.id)}
+          style={{
+            cursor: "pointer",
+            paddingVertical: 6,
+            paddingHorizontal: 4,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text
+              style={() => ({
+                fontSize: 13,
+                fontWeight: "600",
+                color: theme().colors.onSurface,
+              })}
+            >
+              {item.label}
+            </Text>
+            <Show when={() => Boolean(item.description)}>
               <Text
                 style={() => ({
-                  fontSize: 13,
-                  fontWeight: "600",
-                  color: theme().colors.onSurface,
+                  fontSize: 11,
+                  color: theme().colors.onSurfaceVariant,
                 })}
               >
-                {item.label}
+                {item.description ?? ""}
               </Text>
-              <Show when={() => Boolean(item.description)}>
-                <Text
-                  style={() => ({
-                    fontSize: 11,
-                    color: theme().colors.onSurfaceVariant,
-                  })}
-                >
-                  {item.description ?? ""}
-                </Text>
-              </Show>
-            </View>
-            <Show when={() => Boolean(item.enabled)}>
-              <DetailGlyph
-                name="check"
-                size={16}
-                color={() => theme().colors.primary}
-              />
             </Show>
-          </Pressable>
-        )}
-      </Each>
+          </View>
+          <Show when={() => Boolean(item.enabled)}>
+            <DetailGlyph
+              name="check"
+              size={16}
+              color={() => theme().colors.primary}
+            />
+          </Show>
+        </View>
+      ))}
     </View>
   );
 }
@@ -122,19 +121,17 @@ export function PtiloTranslationRouteEditor(
 
       <Show when={() => engines().length > 0}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each of={engines()} key={(item, idx) => `${item.id}_${idx}`}>
-            {(item) => {
-              const selected = () => route().includes(item.id);
-              return (
-                <Chip
-                  selected={selected()}
-                  onPress={() => props.onToggleEngine?.(item.id)}
-                >
-                  {item.label}
-                </Chip>
-              );
-            }}
-          </Each>
+          {engines().map((item) => {
+            const selected = () => route().includes(item.id);
+            return (
+              <Chip
+                selected={selected()}
+                onPress={() => props.onToggleEngine?.(item.id)}
+              >
+                {item.label}
+              </Chip>
+            );
+          })}
         </View>
       </Show>
 
@@ -145,88 +142,84 @@ export function PtiloTranslationRouteEditor(
           containerColor={theme().colors.surfaceContainer}
         >
           <View style={{ padding: 8, flexDirection: "column", gap: 6 }}>
-            <Each of={route()} key={(id, idx) => `${id}_${idx}`}>
-              {(id, idx) => (
+            {route().map((id, idx) => (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                  paddingHorizontal: 6,
+                  paddingVertical: 4,
+                }}
+              >
                 <View
-                  style={{
-                    flexDirection: "row",
+                  style={() => ({
+                    width: 22,
+                    height: 22,
+                    borderRadius: 999,
+                    backgroundColor: theme().colors.primaryContainer,
                     alignItems: "center",
-                    gap: 8,
-                    paddingHorizontal: 6,
-                    paddingVertical: 4,
-                  }}
+                    justifyContent: "center",
+                  })}
                 >
-                  <View
-                    style={() => ({
-                      width: 22,
-                      height: 22,
-                      borderRadius: 999,
-                      backgroundColor: theme().colors.primaryContainer,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    })}
-                  >
-                    <Text
-                      style={() => ({
-                        fontSize: 11,
-                        fontWeight: "700",
-                        color: theme().colors.onPrimaryContainer,
-                      })}
-                    >
-                      {String(idx + 1)}
-                    </Text>
-                  </View>
                   <Text
                     style={() => ({
-                      flex: 1,
-                      fontSize: 12,
-                      fontWeight: "600",
-                      color: theme().colors.onSurface,
+                      fontSize: 11,
+                      fontWeight: "700",
+                      color: theme().colors.onPrimaryContainer,
                     })}
                   >
-                    {engineLabel(id)}
+                    {String(idx + 1)}
                   </Text>
-                  <Pressable
-                    role="button"
-                    accessibilityLabel={`上移${engineLabel(id)}`}
-                    disabled={idx === 0}
-                    onPress={() => props.onMoveEngine?.(idx, idx - 1)}
-                    style={{ padding: 4, opacity: idx === 0 ? 0.35 : 1 }}
-                  >
-                    <DetailGlyph
-                      name="chevronUp"
-                      size={15}
-                      color={() => theme().colors.onSurfaceVariant}
-                    />
-                  </Pressable>
-                  <Pressable
-                    role="button"
-                    accessibilityLabel={`下移${engineLabel(id)}`}
-                    disabled={idx >= route().length - 1}
-                    onPress={() => props.onMoveEngine?.(idx, idx + 1)}
-                    style={{ padding: 4, opacity: idx >= route().length - 1 ? 0.35 : 1 }}
-                  >
-                    <DetailGlyph
-                      name="chevronDown"
-                      size={15}
-                      color={() => theme().colors.onSurfaceVariant}
-                    />
-                  </Pressable>
-                  <Pressable
-                    role="button"
-                    accessibilityLabel={`移除${engineLabel(id)}`}
-                    onPress={() => props.onRemoveEngine?.(id)}
-                    style={{ padding: 4 }}
-                  >
-                    <DetailGlyph
-                      name="close"
-                      size={14}
-                      color={() => theme().colors.onSurfaceVariant}
-                    />
-                  </Pressable>
                 </View>
-              )}
-            </Each>
+                <Text
+                  style={() => ({
+                    flex: 1,
+                    fontSize: 12,
+                    fontWeight: "600",
+                    color: theme().colors.onSurface,
+                  })}
+                >
+                  {engineLabel(id)}
+                </Text>
+                <View
+                  role="button"
+                  accessibilityLabel={`上移${engineLabel(id)}`}
+                  onClick={() => { if (idx !== 0) props.onMoveEngine?.(idx, idx - 1); }}
+                  style={{ cursor: idx === 0 ? "default" : "pointer", padding: 4, opacity: idx === 0 ? 0.35 : 1 }}
+                >
+                  <DetailGlyph
+                    name="chevronUp"
+                    size={15}
+                    color={() => theme().colors.onSurfaceVariant}
+                  />
+                </View>
+                <View
+                  role="button"
+                  accessibilityLabel={`下移${engineLabel(id)}`}
+                  onClick={() => { if (idx < route().length - 1) props.onMoveEngine?.(idx, idx + 1); }}
+                  style={{ cursor: idx >= route().length - 1 ? "default" : "pointer", padding: 4, opacity: idx >= route().length - 1 ? 0.35 : 1 }}
+                >
+                  <DetailGlyph
+                    name="chevronDown"
+                    size={15}
+                    color={() => theme().colors.onSurfaceVariant}
+                  />
+                </View>
+                <View
+                  role="button"
+                  accessibilityLabel={`移除${engineLabel(id)}`}
+                  onClick={() => props.onRemoveEngine?.(id)}
+                  style={{ cursor: "pointer", padding: 4 }}
+                >
+                  <DetailGlyph
+                    name="close"
+                    size={14}
+                    color={() => theme().colors.onSurfaceVariant}
+                  />
+                </View>
+              </View>
+            ))}
           </View>
         </Card>
       </Show>
@@ -266,7 +259,7 @@ export function Tree__RouteEditorState_build_action(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={
         props.icon === "chevronDown"
@@ -275,16 +268,15 @@ export function Tree__RouteEditorState_build_action(props: {
             ? "移除翻译引擎"
             : "上移翻译引擎"
       }
-      disabled={Boolean(props.disabled)}
-      onPress={() => props.onPress?.()}
-      style={{ padding: 4, opacity: props.disabled ? 0.35 : 1 }}
+      onClick={() => { if (!props.disabled) props.onPress?.(); }}
+      style={{ cursor: props.disabled ? "default" : "pointer", padding: 4, opacity: props.disabled ? 0.35 : 1 }}
     >
       <DetailGlyph
         name={props.icon ?? "chevronUp"}
         size={15}
         color={() => theme().colors.onSurfaceVariant}
       />
-    </Pressable>
+    </View>
   );
 }
 
