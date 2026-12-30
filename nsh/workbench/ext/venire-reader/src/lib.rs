@@ -196,6 +196,7 @@ impl Reader {
 
 mod controls;
 mod gpu;
+pub mod math_core;
 mod session;
 #[cfg(test)]
 mod tests;
