@@ -138,8 +138,10 @@ export function HistoryBatchCard(props: {
               <View
                 style={{
                   flex: 1,
+                  borderTopLeftRadius: 4,
+                  borderBottomLeftRadius: 4,
                   borderTopRightRadius: 12,
-                  borderRadius: 4,
+                  borderBottomRightRadius: shown[2] ? 4 : 12,
                   overflow: "hidden",
                   backgroundColor: palette.surfaceContainerHigh,
                 }}
@@ -150,8 +152,10 @@ export function HistoryBatchCard(props: {
                 <View
                   style={{
                     flex: 1,
+                    borderTopLeftRadius: 4,
+                    borderTopRightRadius: 4,
+                    borderBottomLeftRadius: 4,
                     borderBottomRightRadius: 12,
-                    borderRadius: 4,
                     overflow: "hidden",
                     backgroundColor: palette.surfaceContainerHigh,
                   }}
@@ -231,7 +235,7 @@ export function RecommendArtworkCard(props: {
 }) {
   const { artwork: art, width, imageHeight, cornerRadius, infoStyle, palette } = props;
   const isMultiPage = (art.pageCount ?? 1) > 1 && props.enableMultiCarousel !== false;
-  const peekWidth = isMultiPage && width >= 170 ? Math.min(34, Math.round(width * 0.14)) : 0;
+  const peekWidth = isMultiPage && width >= 170 ? Math.min(40, Math.round(width * 0.16)) : 0;
   const artistInitial = art.artistName.length > 0 ? art.artistName.slice(0, 1) : "?";
   const topTag = art.tags && art.tags.length > 0 ? art.tags[0] : null;
   const hasSecondaryCover = art.pagePreviewUrls && art.pagePreviewUrls.length > 1;
@@ -262,7 +266,7 @@ export function RecommendArtworkCard(props: {
         width,
         height: imageHeight,
         flexDirection: "row",
-        columnGap: peekWidth > 0 ? 4 : 0,
+        columnGap: peekWidth > 0 ? 6 : 0,
       }}
     >
       {/* Main Cover */}
@@ -306,9 +310,9 @@ export function RecommendArtworkCard(props: {
             draw={(ctx, sz) => {
               const scrim = props.scrimColor ?? palette.scrim;
               const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
-              grad.addColorStop(0.38, toRgba(scrim, 0));
-              grad.addColorStop(0.74, toRgba(scrim, 0.56));
-              grad.addColorStop(1.0, toRgba(scrim, 0.9));
+              grad.addColorStop(0.42, toRgba(scrim, 0));
+              grad.addColorStop(0.76, toRgba(scrim, 0.48));
+              grad.addColorStop(1.0, toRgba(scrim, 0.8));
               ctx.fillStyle = grad;
               ctx.fillRect(0, 0, sz.width, sz.height);
             }}
@@ -350,8 +354,8 @@ export function RecommendArtworkCard(props: {
             <Badge
               inline={true}
               label="R-18"
-              containerColor="errorContainer"
-              contentColor="onErrorContainer"
+              containerColor="surfaceContainerHighest"
+              contentColor="error"
             />
           ) : null}
         </View>
@@ -362,8 +366,8 @@ export function RecommendArtworkCard(props: {
             style={{
               position: "absolute",
               left: 10,
-              right: 8,
-              bottom: 8,
+              right: 10,
+              bottom: 10,
               flexDirection: "row",
               alignItems: "flex-end",
             }}
@@ -390,12 +394,10 @@ export function RecommendArtworkCard(props: {
                     style={{
                       maxWidth: "100%",
                       flexShrink: 1,
-                      paddingHorizontal: 7,
+                      paddingHorizontal: 6,
                       paddingVertical: 2,
-                      borderRadius: 8,
-                      borderWidth: 0.5,
-                      borderColor: palette.outlineVariant,
-                      backgroundColor: palette.primaryContainer,
+                      borderRadius: 6,
+                      backgroundColor: toRgba(palette.primaryContainer, 0.9),
                     }}
                   >
                     <Text
@@ -422,12 +424,10 @@ export function RecommendArtworkCard(props: {
                 >
                   <View
                     style={{
-                      width: 17,
-                      height: 17,
+                      width: 18,
+                      height: 18,
                       borderRadius: 999,
-                      borderWidth: 0.5,
-                      borderColor: palette.outlineVariant,
-                      backgroundColor: palette.surfaceContainerHighest,
+                      backgroundColor: toRgba(palette.surfaceContainerHighest, 0.92),
                       alignItems: "center",
                       justifyContent: "center",
                       flexShrink: 0,

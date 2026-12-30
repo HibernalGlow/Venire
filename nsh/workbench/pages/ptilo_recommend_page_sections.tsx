@@ -75,8 +75,10 @@ export function RecommendHeaderBar(props: {
   const showStatusBadge = () =>
     props.effectiveStatus() === "error" || props.effectiveStatus() === "loading";
 
+  const controlSize = () => (isCompact() ? 34 : 36);
+
   const tabOptions = () => (
-    <ButtonGroup testID="recommend-tab-group" variant="connected" size={36} spacing={2}>
+    <ButtonGroup testID="recommend-tab-group" variant="connected" size={controlSize()} spacing={2}>
       <ButtonGroupItem
         label=""
         accessibilityLabel={props.activePageTab() === 0 ? "推荐内容（已选中）" : "切换到推荐内容"}
@@ -109,7 +111,7 @@ export function RecommendHeaderBar(props: {
   );
 
   const actionGroup = () => (
-    <ButtonGroup testID="recommend-action-group" variant="connected" size={36} spacing={2}>
+    <ButtonGroup testID="recommend-action-group" variant="connected" size={controlSize()} spacing={2}>
       <IconButton
         accessibilityLabel={
           props.showDensityPopover()
@@ -121,7 +123,7 @@ export function RecommendHeaderBar(props: {
           selected: props.showDensityPopover(),
         }}
         variant={props.showDensityPopover() ? "filled" : "tonal"}
-        size={36}
+        size={controlSize()}
         selected={props.showDensityPopover()}
         onPress={props.onToggleDensityPopover}
       >
@@ -137,7 +139,7 @@ export function RecommendHeaderBar(props: {
         }
         accessibilityState={{ selected: props.r18Enabled() }}
         variant={props.r18Enabled() ? "filled" : "tonal"}
-        size={36}
+        size={controlSize()}
         selected={props.r18Enabled()}
         onPress={props.onToggleR18}
       >
@@ -155,7 +157,7 @@ export function RecommendHeaderBar(props: {
         accessibilityLabel={props.isLoading() ? "正在刷新推荐" : "刷新推荐"}
         accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
         variant="tonal"
-        size={36}
+        size={controlSize()}
         loading={props.isLoading()}
         onPress={props.onRefresh}
       >
@@ -175,7 +177,7 @@ export function RecommendHeaderBar(props: {
             selected: props.showFilterChips(),
           }}
           variant={props.showFilterChips() ? "filled" : "tonal"}
-          size={36}
+          size={controlSize()}
           selected={props.showFilterChips()}
           onPress={props.onToggleFilterChips}
         >
@@ -189,7 +191,7 @@ export function RecommendHeaderBar(props: {
       <IconButton
         accessibilityLabel="搜索作品或标签"
         variant="tonal"
-        size={36}
+        size={controlSize()}
         onPress={() => props.onOpenSearch?.()}
       >
         <Icon source={M3_ICONS.search} size={17} color={palette().text} />
@@ -201,7 +203,7 @@ export function RecommendHeaderBar(props: {
           selected: props.showMoreMenu(),
         }}
         variant={props.showMoreMenu() ? "filled" : "tonal"}
-        size={36}
+        size={controlSize()}
         selected={props.showMoreMenu()}
         onPress={props.onToggleMoreMenu}
       >
@@ -215,10 +217,10 @@ export function RecommendHeaderBar(props: {
   );
 
   return isCompact() ? (
-    <View accessibilityLabel="推荐主页顶部控制条" style={{ gap: 10 }}>
+    <View accessibilityLabel="推荐主页顶部控制条" style={{ gap: 6 }}>
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
-          <VenireEnergyOverlapBadge icon="sparkle" family="green" size={30} isDark={props.dark} />
+          <VenireEnergyOverlapBadge icon="sparkle" family="green" size={28} isDark={props.dark} />
           <Text
             accessibilityLabel="Pixiv 推荐页"
             style={{
@@ -260,7 +262,7 @@ export function RecommendHeaderBar(props: {
               selected: props.showHistoryDrawer(),
             }}
             variant={props.showHistoryDrawer() ? "filled" : "tonal"}
-            size={36}
+            size={controlSize()}
             selected={props.showHistoryDrawer()}
             onPress={props.onToggleHistoryDrawer}
           >
@@ -281,7 +283,7 @@ export function RecommendHeaderBar(props: {
     <View
       accessibilityLabel="推荐主页顶部控制条"
       class="flex-row flex-wrap items-center justify-between"
-      style={{ gap: 8, paddingVertical: 2 }}
+      style={{ gap: 6, paddingVertical: 0 }}
     >
       <View class="flex-row items-center" style={{ gap: 10, flexShrink: 1, minWidth: 0 }}>
         <VenireEnergyOverlapBadge icon="sparkle" family="green" size={30} isDark={props.dark} />
@@ -356,7 +358,7 @@ export function RecommendInlinePanels(props: {
 }) {
   const { palette } = props;
   return (
-    <View style={{ gap: props.isCompact() ? 10 : 12 }}>
+    <View style={{ gap: props.isCompact() ? 8 : 10 }}>
       {props.activeError() ? (
         <Card
           testID="recommend-error-banner"
