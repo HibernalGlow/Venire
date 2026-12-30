@@ -5,8 +5,8 @@
  * - macOS AppKit (`native` target) with `libvenire_quill_view.dylib`:
  *   mounts the borderless Quill `NSView` (`dev.venire/quill`) filling the
  *   content area and dispatches sidebar tab/search/menu/theme commands into it.
- * - GPUI target: keeps `nativeViewAvailable` strictly `false` (no `dlopen` of a
- *   second GPUI runtime) until the same-process `NativeComponent` host lands.
+ * - GPUI Fast target: mounts Quill directly through the host's registered
+ *   same-process `NativeComponent`, without loading a second GPUI runtime.
  * - Fallback before `libvenire_quill_view.dylib` is built: displays runtime
  *   paths (TDLib 1.8.73 in `~/.freya/shared`, isolated `QUILL_DATA_ROOT`) and
  *   allows Mode 2 external launch/stop.
@@ -204,7 +204,6 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
           const selected = activeTab() === tab.id;
           return (
             <View
-              key={tab.id}
               role="button"
               accessibilityLabel={tab.label}
               accessibilityState={{ selected }}
@@ -231,7 +230,7 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
       <Scroll class="flex-1">
         <View class="gap-[12px]">
           {ACTION_GROUPS.map((group) => (
-            <View key={group} class="gap-[4px]">
+            <View class="gap-[4px]">
               <Text
                 class="text-[10px] leading-[13px] font-bold px-[6px]"
                 style={{ color: textMuted() }}
@@ -240,7 +239,6 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
               </Text>
               {QUILL_SIDEBAR_ACTIONS.filter((a) => a.group === group).map((item) => (
                 <View
-                  key={item.id}
                   role="button"
                   accessibilityLabel={item.label}
                   onPress={() => handleNavigate(item.id, item.label)}
