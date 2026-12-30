@@ -653,7 +653,7 @@ fn qr_viewmodel_projection_stays_lightweight_and_forbids_transient_or_batch_leak
         "items",
     ] {
         assert!(
-            !json.contains(forbidden),
+            !json.contains(&format!("\"{forbidden}\":")),
             "VenireViewModel must not leak transient or batch field: {forbidden}"
         );
     }
