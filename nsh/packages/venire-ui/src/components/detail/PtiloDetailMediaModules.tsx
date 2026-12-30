@@ -740,7 +740,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
       {/* Explicit zoom & rotation controls */}
       <View
         testID="detail-zoom-controls"
-        class="mt-[8px] flex-row items-center justify-center gap-[6px]"
+        class="mt-[8px] flex-row flex-wrap items-center justify-center gap-[6px]"
       >
         <Button
           testID="detail-zoom-out-btn"
@@ -749,6 +749,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           label="−"
           disabled={effectiveZoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min}
           accessibilityLabel={tr("detail.zoom_out")}
+          accessibilityState={{ disabled: effectiveZoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min }}
           onPress={() => applyZoom(effectiveZoom() - 0.25)}
         />
         <Button
@@ -757,6 +758,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           size="small"
           label={`${Math.round(effectiveZoom() * 100)}%`}
           accessibilityLabel={tr("detail.zoom_reset")}
+          accessibilityState={{ selected: effectiveZoom() === PTILO_DETAIL_ZOOM_BOUNDS.default }}
           onPress={() => applyZoom(PTILO_DETAIL_ZOOM_BOUNDS.default)}
         />
         <Button
@@ -766,6 +768,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           label="+"
           disabled={effectiveZoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max}
           accessibilityLabel={tr("detail.zoom_in")}
+          accessibilityState={{ disabled: effectiveZoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max }}
           onPress={() => applyZoom(effectiveZoom() + 0.25)}
         />
         {props.onRotateStep ? (
