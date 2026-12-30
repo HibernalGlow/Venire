@@ -263,3 +263,37 @@ describe("Rossi bars responsive layout contract regression", () => {
     expect(resolveRossiBottomBarLayout(1280, true).moveSettingsToMoreMenu).toBe(false);
   });
 });
+
+describe("RossiNativeReader chrome visibility & pin contract (rossi-32)", () => {
+  test("toggle clears popup/panel while top/bottom visibility respects pin flags and motion timing", () => {
+    const readerSrc = readFileSync(join(ROSSI_DIR, "RossiNativeReader.tsx"), "utf8");
+    expect(readerSrc).toContain("const showTop = () => visible() || topPinned();");
+    expect(readerSrc).toContain("const showBottom = () => visible() || bottomPinned();");
+    expect(readerSrc).toMatch(/const toggle = \(\) => \{\s*popup\.set\(null\);\s*panel\.set\(null\);\s*visible\.update\(v => !v\);\s*\};/);
+    expect(readerSrc).toContain('testID="rossi-pin-top"');
+    expect(readerSrc).toContain('testID="rossi-pin-bottom"');
+    expect(readerSrc).toContain("opacity: showTop() ? 1 : 0");
+    expect(readerSrc).toContain('pointerEvents: showTop() ? "auto" : "none"');
+    expect(readerSrc).toContain("opacity: showBottom() ? 1 : 0");
+    expect(readerSrc).toContain('pointerEvents: showBottom() ? "auto" : "none"');
+    expect(readerSrc).toContain("transitionDuration: reduceMotion() ? 110 : 190");
+  });
+});
+
+describe("RossiNativeReader title trim fallback & thumbnail toggle contract (rossi-44, rossi-60)", () => {
+  test("rossi-44 trims title and falls back through source name/artworkId to i18n reading label", () => {
+    const readerSrc = readFileSync(join(ROSSI_DIR, "RossiNativeReader.tsx"), "utf8");
+    expect(readerSrc).toContain('const title = (source.kind === "local" ? source.path.split("/").pop() : source.artworkId)?.trim() || undefined;');
+    expect(readerSrc).toContain('<RossiReaderTopBar title={props.title?.trim() || title || readerLabel("reading")}');
+    expect(readerSrc).toContain("subtitle={scaleText()}");
+    expect(readerSrc).toContain("currentPage={page()} totalPages={count()}");
+  });
+
+  test("rossi-60 wires rossi-toggle-thumbs chip and bottom bar toggle to shared toggleThumbnails handler", () => {
+    const readerSrc = readFileSync(join(ROSSI_DIR, "RossiNativeReader.tsx"), "utf8");
+    expect(readerSrc).toContain("const toggleThumbnails = () => thumbnails.update(v => !v);");
+    expect(readerSrc).toContain('testID="rossi-toggle-thumbs"');
+    expect(readerSrc).toContain("onPress={toggleThumbnails}");
+    expect(readerSrc).toContain("onToggleThumbnailStrip={toggleThumbnails}");
+  });
+});
