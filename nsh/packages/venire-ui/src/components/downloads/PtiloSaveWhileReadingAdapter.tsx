@@ -3,7 +3,7 @@
  * (`vendor/ptilo/flutter/lib/features/downloads/ptilo_save_while_reading.dart`).
  */
 
-import { Text, View } from "nsh";
+import { Each, Text, View } from "nsh";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
   getDownloadScheme,
@@ -52,6 +52,7 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
           fontSize: 13,
           lineHeight: 18,
           fontWeight: "800",
+          flexShrink: 1,
           color: scheme().onSurface,
         }}
       >
@@ -64,6 +65,7 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
         style={{
           fontSize: 11,
           lineHeight: 16,
+          flexShrink: 1,
           color: scheme().onSurfaceVariant,
         }}
       >
@@ -87,12 +89,18 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
               <View
                 testID={`dl_save_while_reading_${site().id}`}
                 role="button"
-                accessibilityLabel={site().id}
+                accessibilityLabel={
+                  isEn()
+                    ? `Toggle Save While Reading for ${site().labelEn}`
+                    : `切换 ${site().labelZh} 边看边存`
+                }
+                accessibilityState={{ selected: selected() }}
                 onPress={() => props.onToggle(site().id, !selected())}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
                   columnGap: 5,
+                  maxWidth: "100%",
                   paddingHorizontal: 10,
                   paddingVertical: 6,
                   borderRadius: 10,
@@ -116,6 +124,7 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
                   style={{
                     fontSize: 12,
                     lineHeight: 16,
+                    flexShrink: 1,
                     fontWeight: selected() ? "700" : "500",
                     color: selected()
                       ? scheme().onSecondaryContainer

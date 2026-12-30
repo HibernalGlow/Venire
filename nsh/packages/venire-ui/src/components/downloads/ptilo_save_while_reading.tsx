@@ -69,7 +69,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
           }}
         >
           <Text
-            style={() => ({
+            style={{
               fontSize: 14,
               lineHeight: 20,
               fontWeight: "700",
@@ -77,7 +77,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
               flex: 1,
               flexShrink: 1,
               minWidth: 0,
-            })}
+            }}
           >
             {isEn()
               ? "Save While Reading (Auto-Save on Reader)"
@@ -92,12 +92,12 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
         </View>
 
         <Text
-          style={() => ({
+          style={{
             fontSize: 12,
             lineHeight: 17,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,
-          })}
+          }}
         >
           {isEn()
             ? "Opens local downloaded files first; uncached works view immediately and enqueue to Download Center with auto-resume."
@@ -129,7 +129,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
                   }
                   accessibilityState={{ selected: selected() }}
                   onPress={() => props.onToggle(site.id, !selected())}
-                  style={() => ({
+                  style={{
                     flexDirection: "row",
                     alignItems: "center",
                     columnGap: 6,
@@ -144,7 +144,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
                     backgroundColor: selected()
                       ? theme().colors.primaryContainer
                       : theme().colors.surfaceContainer,
-                  })}
+                  }}
                 >
                   <DownloadGlyph
                     name={selected() ? "check" : "download"}
@@ -156,7 +156,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
                     }
                   />
                   <Text
-                    style={() => ({
+                    style={{
                       fontSize: 12,
                       lineHeight: 16,
                       flexShrink: 1,
@@ -164,7 +164,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
                       color: selected()
                         ? theme().colors.onPrimaryContainer
                         : theme().colors.onSurface,
-                    })}
+                    }}
                   >
                     {label()}
                   </Text>

@@ -7,11 +7,11 @@
 
 import { Text, View } from "nsh";
 import { Input } from "nsh/base";
+import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
   DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS,
   formatDownloadHistoryTimestamp,
-  getDownloadScheme,
   ptiloFormatBytes,
   type PtiloDownloadCenterLabels,
   type PtiloDownloadHistoryFileFilter,
@@ -38,7 +38,8 @@ export interface PtiloDownloadHistoryControlsProps {
 }
 
 export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryControlsProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const isCompact = () => Boolean(props.compact?.());
 
   const filterBtn = (
@@ -51,14 +52,17 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
       <View
         testID={testID}
         role="button"
+        accessibilityLabel={label()}
+        accessibilityState={{ selected: selected() }}
         onPress={() => props.onFileFilterChanged(value)}
         style={{
           paddingHorizontal: 10,
           paddingVertical: 6,
           borderRadius: 999,
           backgroundColor: selected()
-            ? scheme().secondaryContainer
-            : scheme().surfaceContainerHigh,
+            ? c().secondaryContainer
+            : c().surfaceContainerHigh,
+          flexShrink: 1,
         }}
       >
         <Text
@@ -66,8 +70,9 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
             fontSize: 11,
             fontWeight: "700",
             color: selected()
-              ? scheme().onSecondaryContainer
-              : scheme().onSurfaceVariant,
+              ? c().onSecondaryContainer
+              : c().onSurfaceVariant,
+            flexShrink: 1,
           }}
         >
           {label()}
@@ -80,6 +85,7 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
     <View
       style={{
         flex: isCompact() ? undefined : 1,
+        minWidth: 0,
         flexDirection: "row",
         alignItems: "center",
         columnGap: 8,
@@ -87,30 +93,33 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
         paddingVertical: 6,
         borderRadius: 14,
         borderWidth: 1,
-        borderColor: scheme().outlineVariant,
-        backgroundColor: scheme().surfaceContainerLow,
+        borderColor: c().outlineVariant,
+        backgroundColor: c().surfaceContainerLow,
       }}
     >
-      <DownloadGlyph name="search" size={16} color={() => scheme().onSurfaceVariant} />
+      <DownloadGlyph name="search" size={16} color={() => c().onSurfaceVariant} />
       <Input
         testID="downloads_history_search_field"
+        accessibilityLabel="搜索下载历史"
         value={props.query()}
         placeholder="搜索标题、ID、来源或路径"
         onChange={(e) => props.onSearchChanged(e.value)}
         style={{
           flex: 1,
+          minWidth: 0,
           fontSize: 12,
-          color: scheme().onSurface,
+          color: c().onSurface,
         }}
       />
       {props.query().length > 0 ? (
         <View
           testID="downloads_history_search_clear"
           role="button"
+          accessibilityLabel="清空搜索词"
           onPress={() => props.onSearchChanged("")}
-          style={{ padding: 2 }}
+          style={{ padding: 2, flexShrink: 0 }}
         >
-          <DownloadGlyph name="close" size={14} color={() => scheme().onSurfaceVariant} />
+          <DownloadGlyph name="close" size={14} color={() => c().onSurfaceVariant} />
         </View>
       ) : null}
     </View>
@@ -119,7 +128,7 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
   const filterRow = (
     <View
       testID="downloads_history_file_filter_group"
-      style={{ flexDirection: "row", alignItems: "center", columnGap: 4 }}
+      style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4, rowGap: 4 }}
     >
       {filterBtn("all", () => `全部 (${props.totalCount()})`, "history-filter-all")}
       {filterBtn("exists", () => `本地可用 (${props.existingCount()})`, "history-filter-exists")}
@@ -131,6 +140,8 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
     <View
       testID="downloads_history_clear_btn"
       role="button"
+      accessibilityLabel="清空下载历史记录"
+      accessibilityState={{ disabled: props.totalCount() <= 0 }}
       onPress={() => {
         if (props.totalCount() > 0) props.onClearHistory();
       }}
@@ -142,20 +153,21 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
         paddingVertical: 6,
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: props.totalCount() > 0 ? scheme().error : scheme().outlineVariant,
+        borderColor: props.totalCount() > 0 ? c().error : c().outlineVariant,
         opacity: props.totalCount() > 0 ? 1 : 0.45,
+        flexShrink: 0,
       }}
     >
       <DownloadGlyph
         name="trash"
         size={14}
-        color={() => (props.totalCount() > 0 ? scheme().error : scheme().onSurfaceVariant)}
+        color={() => (props.totalCount() > 0 ? c().error : c().onSurfaceVariant)}
       />
       <Text
         style={{
           fontSize: 11,
           fontWeight: "700",
-          color: props.totalCount() > 0 ? scheme().error : scheme().onSurfaceVariant,
+          color: props.totalCount() > 0 ? c().error : c().onSurfaceVariant,
         }}
       >
         清空记录
@@ -167,6 +179,8 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
     <View
       testID={props.testID}
       style={{
+        width: "100%",
+        minWidth: 0,
         flexDirection: isCompact() ? "column" : "row",
         alignItems: isCompact() ? "stretch" : "center",
         columnGap: 10,
@@ -217,7 +231,8 @@ function historyToTaskSummary(item: PtiloDownloadHistoryItem): PtiloDownloadTask
 }
 
 export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const labels = () => props.labels ?? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS;
   const item = () => (typeof props.item === "function" ? props.item() : props.item);
   const isWide = () => (props.wide ? props.wide() : true);
@@ -241,9 +256,9 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
 
   const statusMeta = () => {
     const it = item();
-    const s = scheme();
+    const s = c();
     if (it.status === "failed") {
-      return { label: "下载失败", bg: s.errorContainer, fg: s.onErrorContainer };
+      return { label: "下载失败", bg: s.error, fg: s.onError };
     }
     if (it.status === "cancelled") {
       return { label: "已取消", bg: s.surfaceContainerHighest, fg: s.onSurfaceVariant };
@@ -259,7 +274,8 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
         paddingHorizontal: 7,
         paddingVertical: 2,
         borderRadius: 999,
-        backgroundColor: bg ?? scheme().surfaceContainerHigh,
+        backgroundColor: bg ?? c().surfaceContainerHigh,
+        flexShrink: 1,
       }}
     >
       <Text
@@ -267,7 +283,8 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
           fontSize: 11,
           lineHeight: 15,
           fontWeight: "600",
-          color: fg ?? scheme().onSurfaceVariant,
+          color: fg ?? c().onSurfaceVariant,
+          flexShrink: 1,
         }}
       >
         {text}
@@ -278,11 +295,12 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
   const canOpen = () => item().fileExists && item().destFilePath.trim().length > 0;
 
   const renderActions = () => (
-    <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 6, flexShrink: 0 }}>
       {canOpen() && props.onOpenFile ? (
         <View
           testID={`history-open-${item().taskId}`}
           role="button"
+          accessibilityLabel={`打开文件 ${displayTitle()}`}
           onPress={() => props.onOpenFile?.(item().destFilePath)}
           style={{
             flexDirection: "row",
@@ -292,11 +310,11 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
             paddingVertical: 6,
             borderRadius: 999,
             borderWidth: 1,
-            borderColor: scheme().outlineVariant,
+            borderColor: c().outlineVariant,
           }}
         >
-          <DownloadGlyph name="open" size={14} color={() => scheme().onSurface} />
-          <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>
+          <DownloadGlyph name="open" size={14} color={() => c().onSurface} />
+          <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurface }}>
             {labels().open}
           </Text>
         </View>
@@ -305,6 +323,8 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
       <View
         testID={`downloads_history_redownload_${item().taskId}`}
         role="button"
+        accessibilityLabel={`重新下载 ${displayTitle()}`}
+        accessibilityState={{ disabled: !item().canRedownload }}
         onPress={() => {
           if (item().canRedownload) props.onRedownload?.(item());
         }}
@@ -315,12 +335,12 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
           paddingHorizontal: 10,
           paddingVertical: 6,
           borderRadius: 999,
-          backgroundColor: scheme().secondaryContainer,
+          backgroundColor: c().secondaryContainer,
           opacity: item().canRedownload ? 1 : 0.45,
         }}
       >
-        <DownloadGlyph name="downloading" size={14} color={() => scheme().onSecondaryContainer} />
-        <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSecondaryContainer }}>
+        <DownloadGlyph name="downloading" size={14} color={() => c().onSecondaryContainer} />
+        <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSecondaryContainer }}>
           {labels().redownload}
         </Text>
       </View>
@@ -329,6 +349,7 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
         <View
           testID={`history-delete-${item().taskId}`}
           role="button"
+          accessibilityLabel={`删除记录 ${displayTitle()}`}
           onPress={() => props.onDeleteEntry?.(item().taskId)}
           style={{
             width: 30,
@@ -336,10 +357,10 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
             borderRadius: 999,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: scheme().surfaceContainerHigh,
+            backgroundColor: c().surfaceContainerHigh,
           }}
         >
-          <DownloadGlyph name="more" size={16} color={() => scheme().onSurfaceVariant} />
+          <DownloadGlyph name="more" size={16} color={() => c().onSurfaceVariant} />
         </View>
       ) : null}
     </View>
@@ -349,15 +370,18 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
     <View
       testID={props.testID ?? `downloads_history_item_${item().taskId}`}
       role={props.onOpenDetail ? "button" : undefined}
+      accessibilityLabel={props.onOpenDetail ? `查看详情 ${displayTitle()}` : undefined}
       onPress={() => props.onOpenDetail?.(item())}
       style={{
+        width: "100%",
+        minWidth: 0,
         padding: 12,
         borderRadius: 16,
-        backgroundColor: scheme().surfaceContainerLow,
+        backgroundColor: c().surfaceContainerLow,
         rowGap: 8,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "flex-start", columnGap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", columnGap: 12, minWidth: 0 }}>
         <PtiloDownloadThumbnailAdapter
           task={() => historyToTaskSummary(item())}
           isDark={props.isDark}
@@ -367,13 +391,14 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
           resolveLocalImage={props.resolveLocalImage}
         />
 
-        <View style={{ flex: 1, flexDirection: "column", rowGap: 5 }}>
+        <View style={{ flex: 1, minWidth: 0, flexShrink: 1, flexDirection: "column", rowGap: 5 }}>
           <Text
             style={{
               fontSize: 13,
               lineHeight: 18,
               fontWeight: "700",
-              color: scheme().onSurface,
+              color: c().onSurface,
+              flexShrink: 1,
             }}
           >
             {displayTitle()}
@@ -386,8 +411,8 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
             {item().downloadCount > 1
               ? badge(
                   `已下 ${item().downloadCount} 次`,
-                  scheme().primaryContainer,
-                  scheme().onPrimaryContainer,
+                  c().primaryContainer,
+                  c().onPrimaryContainer,
                 )
               : null}
             {badge(statusMeta().label, statusMeta().bg, statusMeta().fg)}

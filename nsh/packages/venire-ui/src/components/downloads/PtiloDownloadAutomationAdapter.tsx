@@ -5,8 +5,8 @@
  */
 
 import { Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
-import { getDownloadScheme } from "./ptilo_download_models";
 
 export type PtiloDownloadPostActionTrigger = "on_complete" | "on_enqueue";
 
@@ -68,7 +68,7 @@ export function describePtiloDownloadAutomationSteps(
         return hit && hit.glyph.length > 0 ? hit.glyph : id;
       })
       .join(" ");
-    steps.push(locale === "en" ? `Auto React (${glyphs})` : `自动打 Emoji (${glyphs})`);
+    steps.push(locale === "en" ? `Auto React (${glyphs})` : `自动添加表情 (${glyphs})`);
   }
   if (cfg.autoWatchLater) steps.push(locale === "en" ? "Auto Watch Later" : "自动加入稍后再看");
   return steps;
@@ -88,7 +88,8 @@ export interface PtiloDownloadAutomationSettingsSectionProps {
 export function PtiloDownloadAutomationSettingsSectionAdapter(
   props: PtiloDownloadAutomationSettingsSectionProps,
 ) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const isEn = () => props.locale === "en";
   const isCompact = () => Boolean(props.compact?.());
   const catalog = () => (props.catalog && props.catalog.length > 0 ? props.catalog : BUILTIN_AUTOMATION_EMOJIS);
@@ -122,19 +123,23 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
     <View
       testID={opts.testID}
       role="button"
+      accessibilityLabel={opts.label}
+      accessibilityState={{ selected: opts.selected() }}
       onPress={opts.onPress}
       style={{
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: 999,
-        backgroundColor: opts.selected() ? scheme().primaryContainer : scheme().surfaceContainerHigh,
+        backgroundColor: opts.selected() ? c().primaryContainer : c().surfaceContainerHigh,
+        flexShrink: 1,
       }}
     >
       <Text
         style={{
           fontSize: 11,
           fontWeight: "700",
-          color: opts.selected() ? scheme().onPrimaryContainer : scheme().onSurfaceVariant,
+          color: opts.selected() ? c().onPrimaryContainer : c().onSurfaceVariant,
+          flexShrink: 1,
         }}
       >
         {opts.label}
@@ -151,6 +156,8 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
     <View
       testID={opts.testID}
       role="button"
+      accessibilityLabel={opts.label}
+      accessibilityState={{ selected: opts.selected() }}
       onPress={opts.onPress}
       style={{
         flexDirection: "row",
@@ -160,18 +167,20 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
         paddingVertical: 6,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: opts.selected() ? scheme().primary : scheme().outlineVariant,
-        backgroundColor: opts.selected() ? scheme().secondaryContainer : scheme().surfaceContainerLow,
+        borderColor: opts.selected() ? c().primary : c().outlineVariant,
+        backgroundColor: opts.selected() ? c().secondaryContainer : c().surfaceContainerLow,
+        flexShrink: 1,
       }}
     >
       {opts.selected() ? (
-        <DownloadGlyph name="check" size={12} color={() => scheme().onSecondaryContainer} />
+        <DownloadGlyph name="check" size={12} color={() => c().onSecondaryContainer} />
       ) : null}
       <Text
         style={{
           fontSize: 11,
           fontWeight: opts.selected() ? "700" : "500",
-          color: opts.selected() ? scheme().onSecondaryContainer : scheme().onSurface,
+          color: opts.selected() ? c().onSecondaryContainer : c().onSurface,
+          flexShrink: 1,
         }}
       >
         {opts.label}
@@ -181,37 +190,40 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
 
   const retryOptions: readonly { value: number; zh: string; en: string }[] = [
     { value: 0, zh: "关闭", en: "Off" },
-    { value: 1, zh: "1次", en: "1x" },
-    { value: 2, zh: "2次", en: "2x" },
-    { value: 3, zh: "3次", en: "3x" },
+    { value: 1, zh: "1 次", en: "1x" },
+    { value: 2, zh: "2 次", en: "2x" },
+    { value: 3, zh: "3 次", en: "3x" },
   ];
 
   return (
     <View
       testID={props.testID ?? "download_automation_settings_section"}
-      style={{ flexDirection: "column", alignItems: "flex-start", rowGap: 8 }}
+      style={{ width: "100%", minWidth: 0, flexDirection: "column", alignItems: "flex-start", rowGap: 8 }}
     >
       {props.showHeader !== false ? (
-        <Text style={{ fontSize: 13, fontWeight: "800", color: scheme().onSurface }}>
+        <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
           {isEn() ? "Background Queue & Auto-Actions" : "后台下载调度与自动联动"}
         </Text>
       ) : null}
-      <Text style={{ fontSize: 11, lineHeight: 16, color: scheme().onSurfaceVariant }}>
+      <Text style={{ fontSize: 11, lineHeight: 16, color: c().onSurfaceVariant, flexShrink: 1 }}>
         {isEn()
           ? "Queues downloads with bounded concurrency & retries, and optionally bookmarks, keeps, or reacts with custom emojis."
-          : "按并发槽位后台排队并自动重试，下载时可按需自动收藏、留存、稍后再看或打上自定义 Emoji。"}
+          : "按并发槽位后台排队并自动重试，下载时可按需自动收藏、留存、稍后再看或添加自定义表情。"}
       </Text>
 
       {/* Auto-retry row */}
       <View
         style={{
+          width: "100%",
+          minWidth: 0,
           flexDirection: isCompact() ? "column" : "row",
+          flexWrap: isCompact() ? "nowrap" : "wrap",
           alignItems: isCompact() ? "flex-start" : "center",
           columnGap: 8,
           rowGap: 6,
         }}
       >
-        <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurfaceVariant }}>
+        <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurfaceVariant, flexShrink: 1 }}>
           {isEn() ? "Auto-Retry" : "失败自动重试"}
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 4, rowGap: 4 }}>
@@ -231,7 +243,7 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
       {/* Action chips */}
       <View
         testID="download_automation_action_chips"
-        style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}
+        style={{ width: "100%", flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}
       >
         {toggleChip({
           testID: "dl_auto_bookmark_chip",
@@ -247,7 +259,7 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
         })}
         {toggleChip({
           testID: "dl_auto_react_chip",
-          label: isEn() ? "Auto Emoji" : "自动打 Emoji",
+          label: isEn() ? "Auto Emoji" : "自动添加表情",
           selected: () => props.config().autoReact,
           onPress: toggleAutoReact,
         })}
@@ -270,16 +282,19 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
         <View
           testID="dl_post_trigger_row"
           style={{
+            width: "100%",
+            minWidth: 0,
             flexDirection: isCompact() ? "column" : "row",
+            flexWrap: isCompact() ? "nowrap" : "wrap",
             alignItems: isCompact() ? "flex-start" : "center",
             columnGap: 8,
             rowGap: 6,
           }}
         >
-          <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurfaceVariant, flexShrink: 1 }}>
             {isEn() ? "Trigger" : "触发时机"}
           </Text>
-          <View style={{ flexDirection: "row", columnGap: 4 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 4, rowGap: 4 }}>
             {pillOption({
               testID: "dl_post_trigger_on_complete",
               label: isEn() ? "On Complete" : "下载完成后",
@@ -302,27 +317,29 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
           testID="dl_auto_react_emoji_picker"
           style={{
             width: "100%",
+            minWidth: 0,
             padding: 10,
             borderRadius: 14,
-            backgroundColor: scheme().surfaceContainerLow,
+            backgroundColor: c().surfaceContainerLow,
             borderWidth: 1,
-            borderColor: scheme().outlineVariant,
+            borderColor: c().outlineVariant,
             rowGap: 8,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
-            <Text style={{ flex: 1, fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>
-              {isEn() ? "Select Emojis to Auto-Apply (Multi-Select)" : "选择下载后自动打上的 Emoji（可多选）"}
+            <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 11, fontWeight: "700", color: c().onSurface }}>
+              {isEn() ? "Select Emojis to Auto-Apply (Multi-Select)" : "选择下载后自动添加的表情（可多选）"}
             </Text>
             <View
               style={{
                 paddingHorizontal: 8,
                 paddingVertical: 2,
                 borderRadius: 999,
+                flexShrink: 0,
                 backgroundColor:
                   props.config().autoReactEmojiIds.length > 0
-                    ? scheme().primaryContainer
-                    : scheme().surfaceContainerHigh,
+                    ? c().primaryContainer
+                    : c().surfaceContainerHigh,
               }}
             >
               <Text
@@ -331,8 +348,8 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
                   fontWeight: "700",
                   color:
                     props.config().autoReactEmojiIds.length > 0
-                      ? scheme().onPrimaryContainer
-                      : scheme().onSurfaceVariant,
+                      ? c().onPrimaryContainer
+                      : c().onSurfaceVariant,
                 }}
               >
                 {isEn()
@@ -356,10 +373,10 @@ export function PtiloDownloadAutomationSettingsSectionAdapter(
           </View>
 
           <If when={props.config().autoReactEmojiIds.length === 0}>
-            <Text testID="dl_auto_emoji_empty_error" style={{ fontSize: 11, color: scheme().error }}>
+            <Text testID="dl_auto_emoji_empty_error" style={{ fontSize: 11, color: c().error, flexShrink: 1 }}>
               {isEn()
                 ? "Pick at least one emoji; reacting also keeps the work automatically."
-                : "请至少选择一个 Emoji；打上 Emoji 也会自动加入留存库。"}
+                : "请至少选择一个表情；添加表情也会自动加入留存库。"}
             </Text>
           </If>
         </View>

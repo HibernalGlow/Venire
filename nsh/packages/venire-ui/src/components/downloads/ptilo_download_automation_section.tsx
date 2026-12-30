@@ -80,7 +80,7 @@ function AutomationToggleChip(props: {
       accessibilityLabel={props.label}
       accessibilityState={{ selected: props.selected() }}
       onPress={props.onPress}
-      style={() => ({
+      style={{
         flexDirection: "row",
         alignItems: "center",
         columnGap: 5,
@@ -93,7 +93,7 @@ function AutomationToggleChip(props: {
         backgroundColor: props.selected()
           ? theme().colors.primaryContainer
           : theme().colors.surfaceContainer,
-      })}
+      }}
     >
       <DownloadGlyph
         name={props.icon}
@@ -103,13 +103,13 @@ function AutomationToggleChip(props: {
         }
       />
       <Text
-        style={() => ({
+        style={{
           fontSize: 12,
           lineHeight: 16,
           flexShrink: 1,
           fontWeight: props.selected() ? "700" : "500",
           color: props.selected() ? theme().colors.onPrimaryContainer : theme().colors.onSurface,
-        })}
+        }}
       >
         {props.label}
       </Text>
@@ -153,25 +153,25 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
       >
         <If when={props.showHeader !== false}>
           <Text
-            style={() => ({
+            style={{
               fontSize: 14,
               lineHeight: 20,
               fontWeight: "700",
               flexShrink: 1,
               color: theme().colors.onSurface,
-            })}
+            }}
           >
             {isEn() ? "Background Queue & Auto-Actions" : "后台下载调度与自动联动"}
           </Text>
         </If>
 
         <Text
-          style={() => ({
+          style={{
             fontSize: 12,
             lineHeight: 17,
             flexShrink: 1,
             color: theme().colors.onSurfaceVariant,
-          })}
+          }}
         >
           {isEn()
             ? "Queues downloads with bounded concurrency & retries, and optionally bookmarks, keeps, or reacts with custom emojis."
@@ -188,13 +188,13 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
           }}
         >
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               lineHeight: 16,
               fontWeight: "600",
               flexShrink: 1,
               color: theme().colors.onSurfaceVariant,
-            })}
+            }}
           >
             {isEn() ? "Auto-Retry" : "失败自动重试"}
           </Text>
@@ -211,17 +211,17 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                     }
                     accessibilityState={{ selected: active() }}
                     onPress={() => props.onChangeRetries(opt.value)}
-                    style={() => ({
+                    style={{
                       paddingHorizontal: 12,
                       paddingVertical: 6,
                       borderRadius: 999,
                       backgroundColor: active()
                         ? theme().colors.primary
                         : theme().colors.surfaceContainerHigh,
-                    })}
+                    }}
                   >
                     <Text
-                      style={() => ({
+                      style={{
                         fontSize: 12,
                         lineHeight: 16,
                         flexShrink: 1,
@@ -229,7 +229,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                         color: active()
                           ? theme().colors.onPrimary
                           : theme().colors.onSurface,
-                      })}
+                      }}
                     >
                       {opt.label}
                     </Text>
@@ -295,13 +295,13 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
             }}
           >
             <Text
-              style={() => ({
+              style={{
                 fontSize: 12,
                 lineHeight: 16,
                 fontWeight: "600",
                 flexShrink: 1,
                 color: theme().colors.onSurfaceVariant,
-              })}
+              }}
             >
               {isEn() ? "Trigger" : "触发时机"}
             </Text>
@@ -318,17 +318,17 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                       }
                       accessibilityState={{ selected: active() }}
                       onPress={() => props.onChangeTrigger(opt.value)}
-                      style={() => ({
+                      style={{
                         paddingHorizontal: 12,
                         paddingVertical: 6,
                         borderRadius: 999,
                         backgroundColor: active()
                           ? theme().colors.secondaryContainer
                           : theme().colors.surfaceContainerHigh,
-                      })}
+                      }}
                     >
                       <Text
-                        style={() => ({
+                        style={{
                           fontSize: 12,
                           lineHeight: 16,
                           flexShrink: 1,
@@ -336,7 +336,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                           color: active()
                             ? theme().colors.onSecondaryContainer
                             : theme().colors.onSurface,
-                        })}
+                        }}
                       >
                         {opt.label}
                       </Text>
@@ -352,14 +352,14 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
         <If when={cfg().autoReact}>
           <View
             testID="dl_auto_react_emoji_picker"
-            style={() => ({
+            style={{
               padding: 10,
               borderRadius: 14,
               backgroundColor: theme().colors.surfaceContainer,
               borderWidth: 1,
               borderColor: theme().colors.outlineVariant,
               rowGap: 8,
-            })}
+            }}
           >
             <View
               style={{
@@ -370,7 +370,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
               }}
             >
               <Text
-                style={() => ({
+                style={{
                   fontSize: 12,
                   lineHeight: 16,
                   fontWeight: "700",
@@ -378,7 +378,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                   flex: 1,
                   flexShrink: 1,
                   minWidth: 0,
-                })}
+                }}
               >
                 {isEn()
                   ? "Select Emojis to Auto-Apply (Multi-Select)"
@@ -402,12 +402,12 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
 
             <If when={props.emojiCatalog.length === 0}>
               <Text
-                style={() => ({
+                style={{
                   fontSize: 12,
                   lineHeight: 16,
                   flexShrink: 1,
                   color: theme().colors.onSurfaceVariant,
-                })}
+                }}
               >
                 {isEn()
                   ? "No emojis available yet. Add emojis to your catalog first."
@@ -429,7 +429,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                         }
                         accessibilityState={{ selected: selected() }}
                         onPress={() => props.onToggleEmoji(emoji.emojiId)}
-                        style={() => ({
+                        style={{
                           flexDirection: "row",
                           alignItems: "center",
                           columnGap: 4,
@@ -444,11 +444,11 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                           backgroundColor: selected()
                             ? theme().colors.tertiaryContainer
                             : theme().colors.surfaceContainerLow,
-                        })}
+                        }}
                       >
                         <Text style={{ fontSize: 13, lineHeight: 16 }}>{emoji.glyph}</Text>
                         <Text
-                          style={() => ({
+                          style={{
                             fontSize: 12,
                             lineHeight: 16,
                             flexShrink: 1,
@@ -456,7 +456,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                             color: selected()
                               ? theme().colors.onTertiaryContainer
                               : theme().colors.onSurface,
-                          })}
+                          }}
                         >
                           {emoji.label}
                         </Text>
@@ -469,12 +469,12 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
 
             <If when={selectedEmojiSet().size === 0}>
               <Text
-                style={() => ({
+                style={{
                   fontSize: 12,
                   lineHeight: 16,
                   flexShrink: 1,
                   color: theme().colors.error,
-                })}
+                }}
               >
                 {isEn()
                   ? "Pick at least one emoji; reacting also keeps the work automatically."

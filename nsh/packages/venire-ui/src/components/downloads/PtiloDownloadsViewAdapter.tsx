@@ -11,7 +11,7 @@
  * - Clear-completed / Clear-history / Delete-with-files confirmation dialogs
  */
 
-import { signal, Text, View } from "nsh";
+import { Each, If, signal, Text, View } from "nsh";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
   DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS,
@@ -160,10 +160,10 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
     >
       {/* Top bar: title + count + tabs + action toggles */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 8, rowGap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-          <Text style={{ fontSize: 17, fontWeight: "800", color: scheme().onSurface }}>下载中心</Text>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: scheme().secondaryContainer }}>
-            <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSecondaryContainer }}>
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flexShrink: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 17, fontWeight: "800", flexShrink: 1, color: scheme().onSurface }}>下载中心</Text>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: scheme().secondaryContainer, flexShrink: 0 }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", flexShrink: 1, color: scheme().onSecondaryContainer }}>
               {filterIndex() === 4
                 ? `${filteredHistory().length}/${props.history().length}`
                 : `${filteredTasks().length}/${visibleTasks().length}`}
@@ -176,11 +176,14 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
             <View
               testID="downloads_retry_all_btn"
               role="button"
+              accessibilityLabel={`全部重试 (${failedCount()})`}
+              accessibilityState={{ disabled: false }}
               onPress={props.onRetryAllFailed}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
                 columnGap: 4,
+                maxWidth: "100%",
                 paddingHorizontal: 10,
                 paddingVertical: 6,
                 borderRadius: 999,
@@ -188,7 +191,7 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
               }}
             >
               <DownloadGlyph name="retry" size={13} color={() => scheme().onErrorContainer} />
-              <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onErrorContainer }}>全部重试</Text>
+              <Text style={{ fontSize: 11, fontWeight: "700", flexShrink: 1, color: scheme().onErrorContainer }}>全部重试</Text>
             </View>
           ) : null}
 
@@ -196,26 +199,32 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
             <View
               testID="downloads_clear_completed_btn"
               role="button"
+              accessibilityLabel={`清理已完成 (${clearableCompleted().length})`}
+              accessibilityState={{ disabled: false }}
               onPress={() => confirmMode.set("clear_completed")}
               style={{
+                maxWidth: "100%",
                 paddingHorizontal: 10,
                 paddingVertical: 6,
                 borderRadius: 999,
                 backgroundColor: scheme().surfaceContainerHigh,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>清理已完成</Text>
+              <Text style={{ fontSize: 11, fontWeight: "700", flexShrink: 1, color: scheme().onSurface }}>清理已完成</Text>
             </View>
           ) : null}
 
           <View
             testID="downloads_toggle_template_btn"
             role="button"
+            accessibilityLabel="路径模板"
+            accessibilityState={{ selected: showTemplateEditor(), expanded: showTemplateEditor() }}
             onPress={() => showTemplateEditor.update((v) => !v)}
             style={{
               flexDirection: "row",
               alignItems: "center",
               columnGap: 4,
+              maxWidth: "100%",
               paddingHorizontal: 10,
               paddingVertical: 6,
               borderRadius: 999,
@@ -231,6 +240,7 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
               style={{
                 fontSize: 11,
                 fontWeight: "700",
+                flexShrink: 1,
                 color: showTemplateEditor() ? scheme().onPrimaryContainer : scheme().onSurface,
               }}
             >
@@ -249,8 +259,11 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
               <View
                 testID={`downloads_tab_${tab().idx}`}
                 role="button"
+                accessibilityLabel={tab().label()}
+                accessibilityState={{ selected: sel() }}
                 onPress={() => selectTab(tab().idx)}
                 style={{
+                  maxWidth: "100%",
                   paddingHorizontal: 11,
                   paddingVertical: 6,
                   borderRadius: 999,
@@ -261,6 +274,7 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
                   style={{
                     fontSize: 11,
                     fontWeight: "700",
+                    flexShrink: 1,
                     color: sel() ? scheme().onPrimaryContainer : scheme().onSurfaceVariant,
                   }}
                 >
@@ -278,8 +292,11 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
           <View
             testID="downloads_site_current"
             role="button"
+            accessibilityLabel={`仅看 ${props.activeSiteName}`}
+            accessibilityState={{ selected: siteFilter() === "current_site" }}
             onPress={() => siteFilter.set("current_site")}
             style={{
+              maxWidth: "100%",
               paddingHorizontal: 10,
               paddingVertical: 5,
               borderRadius: 999,
@@ -290,6 +307,7 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
               style={{
                 fontSize: 11,
                 fontWeight: "700",
+                flexShrink: 1,
                 color: siteFilter() === "current_site" ? scheme().onSecondaryContainer : scheme().onSurfaceVariant,
               }}
             >
@@ -300,8 +318,11 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
         <View
           testID="downloads_site_all"
           role="button"
+          accessibilityLabel="全部站点"
+          accessibilityState={{ selected: siteFilter() === "all_sites" }}
           onPress={() => siteFilter.set("all_sites")}
           style={{
+            maxWidth: "100%",
             paddingHorizontal: 10,
             paddingVertical: 5,
             borderRadius: 999,
@@ -312,6 +333,7 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
             style={{
               fontSize: 11,
               fontWeight: "700",
+              flexShrink: 1,
               color: siteFilter() === "all_sites" ? scheme().onSecondaryContainer : scheme().onSurfaceVariant,
             }}
           >
@@ -322,8 +344,11 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
           <View
             testID="downloads_site_rossi"
             role="button"
+            accessibilityLabel="Rossi 漫画"
+            accessibilityState={{ selected: siteFilter() === "rossi_only" }}
             onPress={() => siteFilter.set("rossi_only")}
             style={{
+              maxWidth: "100%",
               paddingHorizontal: 10,
               paddingVertical: 5,
               borderRadius: 999,
@@ -334,6 +359,7 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
               style={{
                 fontSize: 11,
                 fontWeight: "700",
+                flexShrink: 1,
                 color: siteFilter() === "rossi_only" ? scheme().onSecondaryContainer : scheme().onSurfaceVariant,
               }}
             >
@@ -364,36 +390,44 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
 
       {/* Conditional Active Sub-filter */}
       <If when={showActiveSubFilter()}>
-        <View testID="downloads_active_subfilter" style={{ flexDirection: "row", columnGap: 5 }}>
-          {(["all", "downloading", "waiting", "paused"] as const).map((g) => (
-            <View
-              testID={`downloads_subfilter_${g}`}
-              role="button"
-              onPress={() => statusGroup.set(g)}
-              style={{
-                paddingHorizontal: 9,
-                paddingVertical: 4,
-                borderRadius: 999,
-                backgroundColor: statusGroup() === g ? scheme().secondaryContainer : scheme().surfaceContainerHigh,
-              }}
-            >
-              <Text
+        <View testID="downloads_active_subfilter" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 5, rowGap: 5 }}>
+          {(["all", "downloading", "waiting", "paused"] as const).map((g) => {
+            const label =
+              g === "all"
+                ? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS.all
+                : g === "downloading"
+                  ? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS.downloading
+                  : g === "waiting"
+                    ? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS.waiting
+                    : DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS.paused;
+            return (
+              <View
+                testID={`downloads_subfilter_${g}`}
+                role="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: statusGroup() === g }}
+                onPress={() => statusGroup.set(g)}
                 style={{
-                  fontSize: 10,
-                  fontWeight: "700",
-                  color: statusGroup() === g ? scheme().onSecondaryContainer : scheme().onSurfaceVariant,
+                  maxWidth: "100%",
+                  paddingHorizontal: 9,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: statusGroup() === g ? scheme().secondaryContainer : scheme().surfaceContainerHigh,
                 }}
               >
-                {g === "all"
-                  ? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS.all
-                  : g === "downloading"
-                    ? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS.downloading
-                    : g === "waiting"
-                      ? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS.waiting
-                      : DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS.paused}
-              </Text>
-            </View>
-          ))}
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: "700",
+                    flexShrink: 1,
+                    color: statusGroup() === g ? scheme().onSecondaryContainer : scheme().onSurfaceVariant,
+                  }}
+                >
+                  {label}
+                </Text>
+              </View>
+            );
+          })}
         </View>
       </If>
 
@@ -469,7 +503,7 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
               testID="downloads_history_empty"
               style={{ padding: 24, borderRadius: 16, backgroundColor: scheme().surfaceContainerLow, alignItems: "center" }}
             >
-              <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>暂无下载记录</Text>
+              <Text style={{ fontSize: 12, flexShrink: 1, color: scheme().onSurfaceVariant }}>暂无下载记录</Text>
             </View>
           ) : (
             <Each of={filteredHistory()} key={(it) => it.taskId}>
@@ -502,18 +536,21 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
               rowGap: 10,
             }}
           >
-            <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
+            <Text style={{ fontSize: 12, flexShrink: 1, color: scheme().onSurfaceVariant }}>
               暂无下载任务，可在作品卡片或详情页点击下载原图
             </Text>
             {props.history().length > 0 ? (
               <View
                 testID="downloads_empty_open_history_btn"
                 role="button"
+                accessibilityLabel={`查看下载记录 (${props.history().length})`}
+                accessibilityState={{ disabled: false }}
                 onPress={() => selectTab(4)}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
                   columnGap: 5,
+                  maxWidth: "100%",
                   paddingHorizontal: 14,
                   paddingVertical: 7,
                   borderRadius: 999,
@@ -521,7 +558,7 @@ export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps)
                 }}
               >
                 <DownloadGlyph name="history" size={14} color={() => scheme().onSecondaryContainer} />
-                <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSecondaryContainer }}>
+                <Text style={{ fontSize: 12, fontWeight: "700", flexShrink: 1, color: scheme().onSecondaryContainer }}>
                   {`查看下载记录 (${props.history().length})`}
                 </Text>
               </View>

@@ -80,7 +80,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
         {/* Header */}
         <View style={{ flexDirection: "row", alignItems: "center", columnGap: 12 }}>
           <View
-            style={() => ({
+            style={{
               width: 40,
               height: 40,
               flexShrink: 0,
@@ -88,7 +88,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
               backgroundColor: theme().colors.primaryContainer,
               alignItems: "center",
               justifyContent: "center",
-            })}
+            }}
           >
             <DownloadGlyph
               name="folder"
@@ -98,23 +98,23 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
           </View>
           <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
             <Text
-              style={() => ({
+              style={{
                 fontSize: 18,
                 lineHeight: 24,
                 fontWeight: "700",
                 flexShrink: 1,
                 color: theme().colors.onSurface,
-              })}
+              }}
             >
               {isEn() ? "One-Click Download Migration" : "一键迁移下载目录"}
             </Text>
             <Text
-              style={() => ({
+              style={{
                 fontSize: 12,
                 lineHeight: 17,
                 flexShrink: 1,
                 color: theme().colors.onSurfaceVariant,
-              })}
+              }}
             >
               {isEn()
                 ? "Atomic copy, size verification & index rewrite with resumable checkpoints"
@@ -126,12 +126,12 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
         {/* Body */}
         <If when={eligibleTargets().length === 0}>
           <Text
-            style={() => ({
+            style={{
               fontSize: 13,
               lineHeight: 19,
               flexShrink: 1,
               color: theme().colors.error,
-            })}
+            }}
           >
             {isEn()
               ? "Register at least one filesystem download root before migrating."
@@ -142,13 +142,13 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
         <If when={eligibleTargets().length > 0}>
           <View style={{ rowGap: 10 }}>
             <Text
-              style={() => ({
+              style={{
                 fontSize: 13,
                 lineHeight: 18,
                 fontWeight: "700",
                 flexShrink: 1,
                 color: theme().colors.onSurface,
-              })}
+              }}
             >
               {isEn() ? "Target Download Root" : "目标下载根目录"}
             </Text>
@@ -171,7 +171,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                       onPress={() => {
                         if (!busy() && !scanning()) props.onSelectTargetRoot(root.rootId);
                       }}
-                      style={() => ({
+                      style={{
                         maxWidth: "100%",
                         paddingHorizontal: 12,
                         paddingVertical: 7,
@@ -184,10 +184,10 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                         backgroundColor: selected()
                           ? theme().colors.primaryContainer
                           : theme().colors.surfaceContainer,
-                      })}
+                      }}
                     >
                       <Text
-                        style={() => ({
+                        style={{
                           fontSize: 12,
                           lineHeight: 16,
                           flexShrink: 1,
@@ -195,7 +195,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                           color: selected()
                             ? theme().colors.onPrimaryContainer
                             : theme().colors.onSurface,
-                        })}
+                        }}
                       >
                         {root.label}
                       </Text>
@@ -221,7 +221,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                     props.onToggleDeleteSource(!props.deleteSourceAfterVerify());
                   }
                 }}
-                style={() => ({
+                style={{
                   flexDirection: "row",
                   alignItems: "center",
                   columnGap: 6,
@@ -237,7 +237,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                   backgroundColor: props.deleteSourceAfterVerify()
                     ? theme().colors.errorContainer
                     : theme().colors.surfaceContainer,
-                })}
+                }}
               >
                 <DownloadGlyph
                   name={props.deleteSourceAfterVerify() ? "check" : "trash"}
@@ -249,14 +249,14 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                   }
                 />
                 <Text
-                  style={() => ({
+                  style={{
                     fontSize: 12,
                     lineHeight: 16,
                     flexShrink: 1,
                     color: props.deleteSourceAfterVerify()
                       ? theme().colors.onErrorContainer
                       : theme().colors.onSurface,
-                  })}
+                  }}
                 >
                   {isEn() ? "Clean source files after verification" : "校验通过后清理旧目录源文件"}
                 </Text>
@@ -273,7 +273,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                 onPress={() => {
                   if (!busy() && !scanning()) props.onRescan();
                 }}
-                style={() => ({
+                style={{
                   flexDirection: "row",
                   alignItems: "center",
                   columnGap: 5,
@@ -284,7 +284,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                   opacity: busy() || scanning() ? 0.5 : 1,
                   borderColor: theme().colors.outlineVariant,
                   backgroundColor: theme().colors.surfaceContainer,
-                })}
+                }}
               >
                 <DownloadGlyph
                   name="refresh"
@@ -292,12 +292,12 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                   color={() => theme().colors.onSurface}
                 />
                 <Text
-                  style={() => ({
+                  style={{
                     fontSize: 12,
                     lineHeight: 16,
                     flexShrink: 1,
                     color: theme().colors.onSurface,
-                  })}
+                  }}
                 >
                   {isEn() ? "Rescan" : "重新扫描"}
                 </Text>
@@ -307,11 +307,11 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
             <If when={scanning()}>
               <View style={{ paddingVertical: 14, alignItems: "center" }}>
                 <Text
-                  style={() => ({
+                  style={{
                     fontSize: 13,
                     flexShrink: 1,
                     color: theme().colors.onSurfaceVariant,
-                  })}
+                  }}
                 >
                   {isEn() ? "Scanning migration plan..." : "正在预检扫描待迁移文件..."}
                 </Text>
@@ -320,19 +320,19 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
 
             <If when={Boolean(errorText()) && !scanning()}>
               <View
-                style={() => ({
+                style={{
                   padding: 10,
                   borderRadius: 12,
                   backgroundColor: theme().colors.errorContainer,
-                })}
+                }}
               >
                 <Text
-                  style={() => ({
+                  style={{
                     fontSize: 12,
                     lineHeight: 17,
                     flexShrink: 1,
                     color: theme().colors.onErrorContainer,
-                  })}
+                  }}
                 >
                   {errorText()!}
                 </Text>
@@ -342,42 +342,42 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
             <If when={Boolean(plan()) && !scanning()}>
               <View
                 testID="download_migration_plan_summary"
-                style={() => ({
+                style={{
                   padding: 12,
                   borderRadius: 14,
                   backgroundColor: theme().colors.surfaceContainer,
                   rowGap: 6,
-                })}
+                }}
               >
                 <Text
-                  style={() => ({
+                  style={{
                     fontSize: 13,
                     lineHeight: 18,
                     fontWeight: "700",
                     flexShrink: 1,
                     color: theme().colors.onSurface,
-                  })}
+                  }}
                 >
                   {isEn() ? "Dry-Run Preview" : "预检预览"}
                 </Text>
                 <If when={(plan()?.fileCount ?? 0) === 0}>
                   <Text
-                    style={() => ({
+                    style={{
                       fontSize: 12,
                       flexShrink: 1,
                       color: theme().colors.onSurfaceVariant,
-                    })}
+                    }}
                   >
                     {isEn() ? "No downloadable files found to migrate." : "未发现需要迁移的下载文件。"}
                   </Text>
                 </If>
                 <Text
-                  style={() => ({
+                  style={{
                     fontSize: 12,
                     lineHeight: 16,
                     flexShrink: 1,
                     color: theme().colors.onSurfaceVariant,
-                  })}
+                  }}
                 >
                   {`${plan()?.sourceDir ?? ""}  →  ${plan()?.targetDir ?? ""}`}
                 </Text>
@@ -429,17 +429,17 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
             <If when={Boolean(report())}>
               <View
                 testID="download_migration_report_summary"
-                style={() => ({
+                style={{
                   padding: 12,
                   borderRadius: 14,
                   backgroundColor: report()?.completed
                     ? theme().colors.primaryContainer
                     : theme().colors.tertiaryContainer,
                   rowGap: 6,
-                })}
+                }}
               >
                 <Text
-                  style={() => ({
+                  style={{
                     fontSize: 13,
                     lineHeight: 18,
                     fontWeight: "700",
@@ -447,7 +447,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                     color: report()?.completed
                       ? theme().colors.onPrimaryContainer
                       : theme().colors.onTertiaryContainer,
-                  })}
+                  }}
                 >
                   {report()?.completed
                     ? isEn()
@@ -494,7 +494,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
 
         {/* Footer actions */}
         <View
-          style={() => ({
+          style={{
             flexDirection: "row",
             flexWrap: "wrap",
             justifyContent: "flex-end",
@@ -503,7 +503,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
             paddingTop: 6,
             borderTopWidth: 1,
             borderTopColor: theme().colors.outlineVariant,
-          })}
+          }}
         >
           <View
             role="button"
@@ -513,19 +513,19 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
             onPress={() => {
               if (!busy()) props.onClose();
             }}
-            style={() => ({
+            style={{
               paddingHorizontal: 16,
               paddingVertical: 9,
               borderRadius: 999,
               opacity: busy() ? 0.5 : 1,
-            })}
+            }}
           >
             <Text
-              style={() => ({
+              style={{
                 fontSize: 13,
                 fontWeight: "600",
                 color: theme().colors.primary,
-              })}
+              }}
             >
               {report() ? (isEn() ? "Done" : "完成") : isEn() ? "Cancel" : "取消"}
             </Text>
@@ -555,7 +555,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
               onPress={() => {
                 if (canExecute()) props.onExecute();
               }}
-              style={() => ({
+              style={{
                 flexDirection: "row",
                 alignItems: "center",
                 columnGap: 6,
@@ -565,7 +565,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                 backgroundColor: canExecute()
                   ? theme().colors.primary
                   : theme().colors.surfaceContainer,
-              })}
+              }}
             >
               <DownloadGlyph
                 name="play"
@@ -575,14 +575,14 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
                 }
               />
               <Text
-                style={() => ({
+                style={{
                   fontSize: 13,
                   fontWeight: "700",
                   flexShrink: 1,
                   color: canExecute()
                     ? theme().colors.onPrimary
                     : theme().colors.onSurfaceVariant,
-                })}
+                }}
               >
                 {busy()
                   ? isEn()

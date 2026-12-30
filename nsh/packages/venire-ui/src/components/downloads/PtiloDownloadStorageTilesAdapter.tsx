@@ -36,7 +36,7 @@ export interface FreyaNomediaEntry {
 export function formatDownloadRootKindBadge(kind: FreyaDownloadRootKind): string {
   switch (kind) {
     case "androidSafTree":
-      return "SAF 目录";
+      return "系统授权目录";
     case "customDirectory":
       return "自定义目录";
     case "appDefault":
@@ -70,6 +70,8 @@ export function PtiloDownloadSelectableOptionTileAdapter(
     <View
       testID={props.testID}
       role="button"
+      accessibilityLabel={`${props.title}：${props.subtitle}`}
+      accessibilityState={{ selected: props.selected(), disabled: isDisabled() }}
       onPress={() => {
         if (!isDisabled() && props.onTap) {
           props.onTap();
@@ -79,23 +81,24 @@ export function PtiloDownloadSelectableOptionTileAdapter(
       style={{
         backgroundColor: bg(),
         opacity: isDisabled() ? 0.55 : 1,
+        minWidth: 0,
       }}
     >
-      <View class="pt-[1px]">
+      <View class="pt-[1px]" style={{ flexShrink: 0 }}>
         <DownloadGlyph name={props.icon} size={18} color={fg} />
       </View>
-      <View class="flex-1 flex-col gap-[2px]">
-        <Text class="text-[13.5px] leading-[18px] font-extrabold" style={{ color: fg() }}>
+      <View class="flex-1 flex-col gap-[2px]" style={{ minWidth: 0, flexShrink: 1 }}>
+        <Text class="text-[13.5px] leading-[18px] font-extrabold" style={{ color: fg(), flexShrink: 1 }}>
           {props.title}
         </Text>
         <Text
           class="text-[12px] leading-[16px]"
-          style={{ color: subFg(), opacity: props.selected() ? 0.82 : 1 }}
+          style={{ color: subFg(), opacity: props.selected() ? 0.82 : 1, flexShrink: 1 }}
         >
           {props.subtitle}
         </Text>
       </View>
-      <View class="pt-[2px]">
+      <View class="pt-[2px]" style={{ flexShrink: 0 }}>
         <DownloadGlyph
           name={() => (props.selected() ? "done" : "storage")}
           size={18}
@@ -138,24 +141,24 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
   const renderBadges = () => {
     const r = props.root();
     return (
-      <View class="flex-row flex-wrap items-center gap-[6px]">
+      <View class="flex-row flex-wrap items-center gap-[6px]" style={{ minWidth: 0 }}>
         {!isNarrow() ? (
-          <Text class="text-[13.5px] leading-[18px] font-extrabold" style={{ color: textPrimary() }}>
+          <Text class="text-[13.5px] leading-[18px] font-extrabold" style={{ color: textPrimary(), flexShrink: 1 }}>
             {r.label || "未命名目录"}
           </Text>
         ) : null}
         <View
           class="h-[22px] px-[8px] rounded-full items-center justify-center"
-          style={{ backgroundColor: chipBg(r.isActive) }}
+          style={{ backgroundColor: chipBg(r.isActive), flexShrink: 1 }}
         >
-          <Text class="text-[11px] leading-[14px] font-bold" style={{ color: chipFg(r.isActive) }}>
+          <Text class="text-[11px] leading-[14px] font-bold" style={{ color: chipFg(r.isActive), flexShrink: 1 }}>
             {formatDownloadRootKindBadge(r.kind)}
           </Text>
         </View>
         {r.isActive ? (
           <View
             class="h-[22px] px-[8px] rounded-full items-center justify-center"
-            style={{ backgroundColor: chipBg(true) }}
+            style={{ backgroundColor: chipBg(true), flexShrink: 0 }}
           >
             <Text class="text-[11px] leading-[14px] font-bold" style={{ color: chipFg(true) }}>
               当前使用
@@ -166,7 +169,7 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
           <View
             testID={`root-perm-lost-${r.rootId}`}
             class="h-[22px] px-[8px] rounded-full items-center justify-center"
-            style={{ backgroundColor: chipBg(false, true) }}
+            style={{ backgroundColor: chipBg(false, true), flexShrink: 0 }}
           >
             <Text class="text-[11px] leading-[14px] font-bold" style={{ color: chipFg(false, true) }}>
               权限失效
@@ -180,11 +183,13 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
   const renderActions = () => {
     const r = props.root();
     return (
-      <View class="flex-row flex-wrap items-center gap-[8px]">
+      <View class="flex-row flex-wrap items-center gap-[8px]" style={{ flexShrink: 0 }}>
         {r.kind === "androidSafTree" ? (
           <View
             testID={`verify-saf-${r.rootId}`}
             role="button"
+            accessibilityLabel={`检查 ${r.label || "未命名目录"} 目录授权`}
+            accessibilityState={{ disabled: isMutating() }}
             onPress={() => {
               if (!isMutating() && props.onVerifySafHealth) {
                 props.onVerifySafHealth(r);
@@ -199,7 +204,7 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
           >
             <DownloadGlyph name="check" size={14} color={textPrimary} />
             <Text class="text-[12px] leading-[15px] font-semibold" style={{ color: textPrimary() }}>
-              检查 SAF 授权
+              检查目录授权
             </Text>
           </View>
         ) : null}
@@ -208,6 +213,8 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
           <View
             testID={`activate-root-${r.rootId}`}
             role="button"
+            accessibilityLabel={`设为当前下载目录：${r.label || "未命名目录"}`}
+            accessibilityState={{ disabled: isMutating() }}
             onPress={() => {
               if (!isMutating() && props.onActivateRoot) {
                 props.onActivateRoot(r);
@@ -235,24 +242,24 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
     <View
       testID={`download-root-item-${props.root().rootId}`}
       class="rounded-[14px] p-[10px]"
-      style={{ backgroundColor: cardBg() }}
+      style={{ backgroundColor: cardBg(), width: "100%", minWidth: 0 }}
     >
       {isNarrow() ? (
-        <View class="flex-col gap-[6px]">
-          <Text class="text-[13.5px] leading-[18px] font-extrabold" style={{ color: textPrimary() }}>
+        <View class="flex-col gap-[6px]" style={{ minWidth: 0 }}>
+          <Text class="text-[13.5px] leading-[18px] font-extrabold" style={{ color: textPrimary(), flexShrink: 1 }}>
             {props.root().label || "未命名目录"}
           </Text>
           {renderBadges()}
-          <Text class="text-[12px] leading-[16px]" style={{ color: textMuted() }}>
+          <Text class="text-[12px] leading-[16px]" style={{ color: textMuted(), flexShrink: 1 }}>
             {props.root().location || "未配置路径"}
           </Text>
           {renderActions()}
         </View>
       ) : (
-        <View class="flex-row items-center justify-between gap-[10px]">
-          <View class="flex-1 flex-col gap-[4px]">
+        <View class="flex-row items-center justify-between gap-[10px]" style={{ minWidth: 0 }}>
+          <View class="flex-1 flex-col gap-[4px]" style={{ minWidth: 0, flexShrink: 1 }}>
             {renderBadges()}
-            <Text class="text-[12px] leading-[16px]" style={{ color: textMuted() }}>
+            <Text class="text-[12px] leading-[16px]" style={{ color: textMuted(), flexShrink: 1 }}>
               {props.root().location || "未配置路径"}
             </Text>
           </View>
@@ -284,9 +291,9 @@ export function PtiloDownloadNomediaEntryTileAdapter(
     <View
       testID={`nomedia-item-${props.entry().id}`}
       class="rounded-[14px] px-[12px] py-[10px] flex-row items-center justify-between gap-[10px]"
-      style={{ backgroundColor: bg() }}
+      style={{ backgroundColor: bg(), width: "100%", minWidth: 0 }}
     >
-      <View class="flex-row items-center gap-[10px] flex-1">
+      <View class="flex-row items-center gap-[10px] flex-1" style={{ minWidth: 0, flexShrink: 1 }}>
         <DownloadGlyph
           name={() =>
             props.entry().locked
@@ -298,11 +305,11 @@ export function PtiloDownloadNomediaEntryTileAdapter(
           size={18}
           color={() => (props.entry().locked ? textMuted() : c().primary)}
         />
-        <View class="flex-1 flex-col gap-[2px]">
-          <Text class="text-[13px] leading-[17px] font-bold" style={{ color: textPrimary() }}>
+        <View class="flex-1 flex-col gap-[2px]" style={{ minWidth: 0, flexShrink: 1 }}>
+          <Text class="text-[13px] leading-[17px] font-bold" style={{ color: textPrimary(), flexShrink: 1 }}>
             {props.entry().label}
           </Text>
-          <Text class="text-[11.5px] leading-[15px]" style={{ color: textMuted() }}>
+          <Text class="text-[11.5px] leading-[15px]" style={{ color: textMuted(), flexShrink: 1 }}>
             {props.entry().path}
           </Text>
         </View>
@@ -311,6 +318,11 @@ export function PtiloDownloadNomediaEntryTileAdapter(
       <View
         testID={`nomedia-toggle-${props.entry().id}`}
         role="button"
+        accessibilityLabel={`${props.entry().label}：${props.entry().locked ? "系统锁定" : props.entry().hasNomedia ? "已隐藏相册" : "相册可见"}`}
+        accessibilityState={{
+          selected: props.entry().hasNomedia,
+          disabled: props.entry().locked || isMutating(),
+        }}
         onPress={() => {
           const e = props.entry();
           if (!e.locked && !isMutating() && props.onToggleNomedia) {
@@ -319,6 +331,7 @@ export function PtiloDownloadNomediaEntryTileAdapter(
         }}
         class="h-[28px] px-[11px] rounded-full items-center justify-center"
         style={{
+          flexShrink: 0,
           backgroundColor: props.entry().locked
             ? c().surfaceContainerHighest
             : props.entry().hasNomedia

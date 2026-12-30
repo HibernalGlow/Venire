@@ -9,8 +9,8 @@
 
 import { effect, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
+import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
-import { getDownloadScheme } from "./ptilo_download_models";
 
 export type PtiloPathTokenKind = "variable" | "folder" | "separator" | "literal";
 
@@ -31,8 +31,8 @@ export interface PtiloPathVariableSpec {
 export const K_PTILO_PATH_VARIABLES: readonly PtiloPathVariableSpec[] = [
   { raw: "{source}", labelZh: "来源", labelEn: "Source", sampleValue: "pixiv", toneIndex: 0 },
   { raw: "{artist}", labelZh: "画师", labelEn: "Artist", sampleValue: "白面鸮画师", toneIndex: 1 },
-  { raw: "{artist_id}", labelZh: "画师ID", labelEn: "Artist ID", sampleValue: "29371886", toneIndex: 1 },
-  { raw: "{id}", labelZh: "作品ID", labelEn: "Work ID", sampleValue: "123456", toneIndex: 2 },
+  { raw: "{artist_id}", labelZh: "画师 ID", labelEn: "Artist ID", sampleValue: "29371886", toneIndex: 1 },
+  { raw: "{id}", labelZh: "作品 ID", labelEn: "Work ID", sampleValue: "123456", toneIndex: 2 },
   { raw: "{title}", labelZh: "标题", labelEn: "Title", sampleValue: "夏夜星轨", toneIndex: 0 },
   { raw: "{page}", labelZh: "页码", labelEn: "Page", sampleValue: "1", toneIndex: 2 },
   { raw: "{ext}", labelZh: "后缀", labelEn: "Ext", sampleValue: "png", toneIndex: 1 },
@@ -187,7 +187,8 @@ export interface PtiloDownloadPathPlannerCardProps {
 }
 
 export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlannerCardProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   let uidCounter = 0;
   const nextUid = () => ++uidCounter;
 
@@ -283,15 +284,8 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
     commitTokens(next, idx + 1);
   };
 
-  const applyDraft = () => {
-    const trimmed = draftTemplate().trim();
-    if (trimmed.length === 0) return;
-    props.onApply(trimmed);
-    selectedIndex.set(null);
-  };
-
   const tokenStyle = (t: PtiloPathToken, selected: boolean) => {
-    const s = scheme();
+    const s = c();
     if (t.kind === "variable") {
       const spec = findPtiloPathVariableSpec(t.raw);
       if (selected) return { bg: s.primary, fg: s.onPrimary, title: spec?.labelZh ?? t.raw, sub: spec ? t.raw : "" };
@@ -323,6 +317,13 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
     };
   };
 
+  const applyDraft = () => {
+    const trimmed = draftTemplate().trim();
+    if (trimmed.length === 0) return;
+    props.onApply(trimmed);
+    selectedIndex.set(null);
+  };
+
   const separators: readonly { key: string; kind: PtiloPathTokenKind; raw: string; label: string; emphasized?: boolean }[] = [
     { key: "folder", kind: "folder", raw: "/", label: "分目录 /", emphasized: true },
     { key: "underscore", kind: "separator", raw: "_", label: "_" },
@@ -335,19 +336,21 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
     <View
       testID={props.testID ?? "ptilo_download_path_planner_card"}
       style={{
+        width: "100%",
+        minWidth: 0,
         padding: 16,
         borderRadius: 24,
-        backgroundColor: scheme().surfaceContainerLow,
+        backgroundColor: c().surfaceContainerLow,
         borderWidth: 1,
-        borderColor: scheme().outlineVariant,
+        borderColor: c().outlineVariant,
         rowGap: 12,
       }}
     >
       {/* Header */}
       <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", columnGap: 10 }}>
-        <View style={{ flex: 1, rowGap: 3 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-            <Text style={{ fontSize: 15, fontWeight: "800", color: scheme().onSurface }}>
+        <View style={{ flex: 1, minWidth: 0, rowGap: 3 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4 }}>
+            <Text style={{ fontSize: 15, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
               下载路径规划器
             </Text>
             <View
@@ -356,40 +359,44 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
                 paddingHorizontal: 8,
                 paddingVertical: 2,
                 borderRadius: 999,
-                backgroundColor: hasUnsavedChanges() ? scheme().tertiaryContainer : scheme().secondaryContainer,
+                flexShrink: 0,
+                backgroundColor: hasUnsavedChanges() ? c().tertiaryContainer : c().secondaryContainer,
               }}
             >
               <Text
                 style={{
                   fontSize: 10,
                   fontWeight: "800",
-                  color: hasUnsavedChanges() ? scheme().onTertiaryContainer : scheme().onSecondaryContainer,
+                  color: hasUnsavedChanges() ? c().onTertiaryContainer : c().onSecondaryContainer,
                 }}
               >
                 {hasUnsavedChanges() ? "未应用" : "已生效"}
               </Text>
             </View>
           </View>
-          <Text style={{ fontSize: 11, color: scheme().onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: c().onSurfaceVariant, flexShrink: 1 }}>
             点选变量标签即可拼接目录与文件名，移动端无需手敲花括号
           </Text>
         </View>
         <View
           testID="path_planner_toggle_raw_btn"
           role="button"
+          accessibilityLabel={showRawEditor() ? "收起模板源码编辑" : "展开模板源码编辑"}
+          accessibilityState={{ expanded: showRawEditor(), selected: showRawEditor() }}
           onPress={() => showRawEditor.update((v) => !v)}
           style={{
             paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: 999,
-            backgroundColor: showRawEditor() ? scheme().primaryContainer : scheme().surfaceContainerHigh,
+            flexShrink: 0,
+            backgroundColor: showRawEditor() ? c().primaryContainer : c().surfaceContainerHigh,
           }}
         >
           <Text
             style={{
               fontSize: 11,
               fontWeight: "700",
-              color: showRawEditor() ? scheme().onPrimaryContainer : scheme().onSurfaceVariant,
+              color: showRawEditor() ? c().onPrimaryContainer : c().onSurfaceVariant,
             }}
           >
             源码
@@ -401,35 +408,37 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
       <View
         testID="path_planner_live_preview"
         style={{
+          width: "100%",
+          minWidth: 0,
           padding: 12,
           borderRadius: 18,
-          backgroundColor: scheme().surfaceContainerHigh,
+          backgroundColor: c().surfaceContainerHigh,
           rowGap: 8,
         }}
       >
-        <Text style={{ fontSize: 11, fontWeight: "800", color: scheme().primary }}>
+        <Text style={{ fontSize: 11, fontWeight: "800", color: c().primary }}>
           实时落盘路径预览
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 5, rowGap: 5 }}>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: scheme().surfaceContainerHighest }}>
-            <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurfaceVariant }}>downloads</Text>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().surfaceContainerHighest, flexShrink: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurfaceVariant, flexShrink: 1 }}>下载目录</Text>
           </View>
           <Each of={preview().autoPrefixFolders} key={(f) => `auto-${f}`}>
             {(f) => (
-              <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: scheme().tertiaryContainer }}>
-                <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onTertiaryContainer }}>{f()}</Text>
+              <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().tertiaryContainer, flexShrink: 1 }}>
+                <Text style={{ fontSize: 11, fontWeight: "700", color: c().onTertiaryContainer, flexShrink: 1 }}>{f()}</Text>
               </View>
             )}
           </Each>
           <Each of={preview().templateFolders} key={(f) => `tpl-${f}`}>
             {(f) => (
-              <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: scheme().secondaryContainer }}>
-                <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSecondaryContainer }}>{f()}</Text>
+              <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().secondaryContainer, flexShrink: 1 }}>
+                <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSecondaryContainer, flexShrink: 1 }}>{f()}</Text>
               </View>
             )}
           </Each>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: scheme().primaryContainer }}>
-            <Text style={{ fontSize: 11, fontWeight: "800", color: scheme().onPrimaryContainer }}>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().primaryContainer, flexShrink: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: "800", color: c().onPrimaryContainer, flexShrink: 1 }}>
               {preview().fileName}
             </Text>
           </View>
@@ -438,7 +447,7 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
 
       {/* Quick Presets */}
       <View style={{ rowGap: 6 }}>
-        <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurfaceVariant }}>快捷预设</Text>
+        <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurfaceVariant }}>快捷预设</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
           <Each of={K_PTILO_PATH_PRESETS} key={(p) => p.id}>
             {(preset) => {
@@ -447,19 +456,23 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
                 <View
                   testID={`path_preset_${preset().id}`}
                   role="button"
+                  accessibilityLabel={`应用预设 ${preset().labelZh}`}
+                  accessibilityState={{ selected: sel() }}
                   onPress={() => syncFromTemplate(preset().template)}
                   style={{
                     paddingHorizontal: 11,
                     paddingVertical: 6,
                     borderRadius: sel() ? 12 : 999,
-                    backgroundColor: sel() ? scheme().primaryContainer : scheme().surfaceContainerHigh,
+                    backgroundColor: sel() ? c().primaryContainer : c().surfaceContainerHigh,
+                    flexShrink: 1,
                   }}
                 >
                   <Text
                     style={{
                       fontSize: 11,
                       fontWeight: sel() ? "800" : "600",
-                      color: sel() ? scheme().onPrimaryContainer : scheme().onSurfaceVariant,
+                      color: sel() ? c().onPrimaryContainer : c().onSurfaceVariant,
+                      flexShrink: 1,
                     }}
                   >
                     {preset().labelZh}
@@ -475,15 +488,17 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
       <View
         testID="path_planner_token_canvas"
         style={{
+          width: "100%",
+          minWidth: 0,
           padding: 12,
           borderRadius: 18,
-          backgroundColor: scheme().surfaceContainer,
+          backgroundColor: c().surfaceContainer,
           rowGap: 8,
         }}
       >
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 12, fontWeight: "800", color: scheme().onSurface }}>路径结构编排</Text>
-          <Text style={{ fontSize: 10, color: selectedIndex() !== null ? scheme().primary : scheme().onSurfaceVariant }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: 8, rowGap: 4 }}>
+          <Text style={{ fontSize: 12, fontWeight: "800", color: c().onSurface }}>路径结构编排</Text>
+          <Text style={{ fontSize: 10, color: selectedIndex() !== null ? c().primary : c().onSurfaceVariant, flexShrink: 1 }}>
             {selectedIndex() !== null
               ? `已选中第 ${selectedIndex()! + 1} 项 · 点击下方标签将紧随插入`
               : "点选标签排序或删除"}
@@ -491,7 +506,7 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
         </View>
 
         {tokens().length === 0 ? (
-          <Text style={{ fontSize: 11, color: scheme().onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
             还没有路径标签，点击下方变量或快捷预设开始组合
           </Text>
         ) : (
@@ -504,6 +519,8 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
                   <View
                     testID={`path_token_idx_${idx()}`}
                     role="button"
+                    accessibilityLabel={`路径标签 ${st().title}`}
+                    accessibilityState={{ selected: isSel() }}
                     onPress={() => selectedIndex.set(isSel() ? null : idx())}
                     style={{
                       flexDirection: "row",
@@ -513,11 +530,12 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
                       paddingVertical: 6,
                       borderRadius: isSel() ? 10 : 999,
                       backgroundColor: st().bg,
+                      flexShrink: 1,
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: "800", color: st().fg }}>{st().title}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: "800", color: st().fg, flexShrink: 1 }}>{st().title}</Text>
                     {st().sub.length > 0 ? (
-                      <Text style={{ fontSize: 10, color: st().fg, opacity: 0.78 }}>{st().sub}</Text>
+                      <Text style={{ fontSize: 10, color: st().fg, opacity: 0.78, flexShrink: 1 }}>{st().sub}</Text>
                     ) : null}
                   </View>
                 );
@@ -536,53 +554,59 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
               rowGap: 6,
               padding: 8,
               borderRadius: 14,
-              backgroundColor: scheme().primaryContainer,
+              backgroundColor: c().primaryContainer,
             }}
           >
             <View
               testID="path_token_move_left"
               role="button"
+              accessibilityLabel="向左移动选中标签"
+              accessibilityState={{ disabled: (selectedIndex() ?? 0) <= 0 }}
               onPress={() => moveSelected(-1)}
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: 999,
-                backgroundColor: scheme().surfaceContainerLow,
+                backgroundColor: c().surfaceContainerLow,
                 opacity: (selectedIndex() ?? 0) > 0 ? 1 : 0.45,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>左移</Text>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurface }}>左移</Text>
             </View>
             <View
               testID="path_token_move_right"
               role="button"
+              accessibilityLabel="向右移动选中标签"
+              accessibilityState={{ disabled: (selectedIndex() ?? 0) >= tokens().length - 1 }}
               onPress={() => moveSelected(1)}
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: 999,
-                backgroundColor: scheme().surfaceContainerLow,
+                backgroundColor: c().surfaceContainerLow,
                 opacity: (selectedIndex() ?? 0) < tokens().length - 1 ? 1 : 0.45,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>右移</Text>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurface }}>右移</Text>
             </View>
             <View
               testID="path_token_insert_slash"
               role="button"
+              accessibilityLabel="在选中标签前插入目录分隔符"
               onPress={insertFolderBeforeSelected}
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: 999,
-                backgroundColor: scheme().surfaceContainerLow,
+                backgroundColor: c().surfaceContainerLow,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>前插 /</Text>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurface }}>前插 /</Text>
             </View>
             <View
               testID="path_token_delete"
               role="button"
+              accessibilityLabel="删除选中标签"
               onPress={() => {
                 if (selectedIndex() !== null) deleteAt(selectedIndex()!);
               }}
@@ -590,10 +614,10 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: 999,
-                backgroundColor: scheme().errorContainer,
+                backgroundColor: c().error,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onErrorContainer }}>删除</Text>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: c().onError }}>删除</Text>
             </View>
           </View>
         </If>
@@ -601,13 +625,14 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
 
       {/* Variable Palette */}
       <View style={{ rowGap: 6 }}>
-        <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurfaceVariant }}>点击添加变量标签</Text>
+        <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurfaceVariant }}>点击添加变量标签</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
           <Each of={K_PTILO_PATH_VARIABLES} key={(v) => v.raw}>
             {(spec) => (
               <View
                 testID={`path_var_${spec().raw}`}
                 role="button"
+                accessibilityLabel={`插入变量 ${spec().labelZh}`}
                 onPress={() => insertToken("variable", spec().raw)}
                 style={{
                   paddingHorizontal: 10,
@@ -615,10 +640,11 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
                   borderRadius: 999,
                   backgroundColor:
                     spec().toneIndex === 1
-                      ? scheme().secondaryContainer
+                      ? c().secondaryContainer
                       : spec().toneIndex === 2
-                        ? scheme().tertiaryContainer
-                        : scheme().primaryContainer,
+                        ? c().tertiaryContainer
+                        : c().primaryContainer,
+                  flexShrink: 1,
                 }}
               >
                 <Text
@@ -627,10 +653,11 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
                     fontWeight: "700",
                     color:
                       spec().toneIndex === 1
-                        ? scheme().onSecondaryContainer
+                        ? c().onSecondaryContainer
                         : spec().toneIndex === 2
-                          ? scheme().onTertiaryContainer
-                          : scheme().onPrimaryContainer,
+                          ? c().onTertiaryContainer
+                          : c().onPrimaryContainer,
+                    flexShrink: 1,
                   }}
                 >
                   {`+ ${spec().labelZh} ${spec().raw}`}
@@ -648,19 +675,20 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
             <View
               testID={`path_sep_${sep().key}`}
               role="button"
+              accessibilityLabel={`插入分隔符 ${sep().label}`}
               onPress={() => insertToken(sep().kind, sep().raw)}
               style={{
                 paddingHorizontal: 11,
                 paddingVertical: 6,
                 borderRadius: 12,
-                backgroundColor: sep().emphasized ? scheme().tertiaryContainer : scheme().surfaceContainerHigh,
+                backgroundColor: sep().emphasized ? c().tertiaryContainer : c().surfaceContainerHigh,
               }}
             >
               <Text
                 style={{
                   fontSize: 11,
                   fontWeight: "800",
-                  color: sep().emphasized ? scheme().onTertiaryContainer : scheme().onSurface,
+                  color: sep().emphasized ? c().onTertiaryContainer : c().onSurface,
                 }}
               >
                 {sep().label}
@@ -672,12 +700,13 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
 
       {/* Raw Template Editor */}
       <If when={showRawEditor()}>
-        <View style={{ rowGap: 5 }}>
-          <Text style={{ fontSize: 10, color: scheme().onSurfaceVariant }}>
+        <View style={{ width: "100%", minWidth: 0, rowGap: 5 }}>
+          <Text style={{ fontSize: 10, color: c().onSurfaceVariant }}>
             模板源码（支持补零 {"{page:000}"} 与条件块）
           </Text>
           <Input
             testID="path_planner_raw_input"
+            accessibilityLabel="路径模板源码输入"
             value={rawText()}
             placeholder={K_PTILO_DEFAULT_PATH_TEMPLATE}
             onChange={(e) => {
@@ -686,11 +715,13 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
               selectedIndex.set(null);
             }}
             style={{
+              width: "100%",
+              minWidth: 0,
               paddingHorizontal: 12,
               paddingVertical: 8,
               borderRadius: 12,
-              backgroundColor: scheme().surfaceContainerHigh,
-              color: scheme().onSurface,
+              backgroundColor: c().surfaceContainerHigh,
+              color: c().onSurface,
               fontSize: 12,
             }}
           />
@@ -702,6 +733,8 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
         <View
           testID="path_planner_apply_btn"
           role="button"
+          accessibilityLabel={hasUnsavedChanges() ? "应用路径模板" : "当前路径模板已应用"}
+          accessibilityState={{ disabled: draftTemplate().trim().length === 0 }}
           onPress={applyDraft}
           style={{
             flexDirection: "row",
@@ -710,12 +743,12 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
             paddingHorizontal: 16,
             paddingVertical: 9,
             borderRadius: 999,
-            backgroundColor: scheme().primary,
+            backgroundColor: c().primary,
             opacity: draftTemplate().trim().length === 0 ? 0.45 : 1,
           }}
         >
-          <DownloadGlyph name="check" size={14} color={() => scheme().onPrimary} />
-          <Text style={{ fontSize: 12, fontWeight: "800", color: scheme().onPrimary }}>
+          <DownloadGlyph name="check" size={14} color={() => c().onPrimary} />
+          <Text style={{ fontSize: 12, fontWeight: "800", color: c().onPrimary }}>
             {hasUnsavedChanges() ? "应用模板" : "已应用当前模板"}
           </Text>
         </View>
@@ -724,6 +757,7 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
           <View
             testID="path_planner_rollback_btn"
             role="button"
+            accessibilityLabel="撤回上一版路径模板"
             onPress={props.onRollback}
             style={{
               flexDirection: "row",
@@ -732,11 +766,11 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
               paddingHorizontal: 13,
               paddingVertical: 9,
               borderRadius: 999,
-              backgroundColor: scheme().tertiaryContainer,
+              backgroundColor: c().tertiaryContainer,
             }}
           >
-            <DownloadGlyph name="retry" size={14} color={() => scheme().onTertiaryContainer} />
-            <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onTertiaryContainer }}>
+            <DownloadGlyph name="retry" size={14} color={() => c().onTertiaryContainer} />
+            <Text style={{ fontSize: 12, fontWeight: "700", color: c().onTertiaryContainer }}>
               撤回上一版
             </Text>
           </View>
@@ -746,15 +780,16 @@ export function PtiloDownloadPathPlannerCardAdapter(props: PtiloDownloadPathPlan
           <View
             testID="path_planner_reset_default_btn"
             role="button"
+            accessibilityLabel="恢复默认路径模板"
             onPress={() => syncFromTemplate(K_PTILO_DEFAULT_PATH_TEMPLATE)}
             style={{
               paddingHorizontal: 12,
               paddingVertical: 9,
               borderRadius: 999,
-              backgroundColor: scheme().surfaceContainerHigh,
+              backgroundColor: c().surfaceContainerHigh,
             }}
           >
-            <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSurface }}>恢复默认</Text>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: c().onSurface }}>恢复默认</Text>
           </View>
         ) : null}
       </View>
