@@ -333,7 +333,8 @@ function normalizeHex6(raw?: string): string | undefined {
   if (!raw) return undefined;
   const cleaned = raw.trim().replace(/^#/, "");
   if (/^[0-9a-fA-F]{6}$/.test(cleaned)) return `#${cleaned.toUpperCase()}`;
-  if (/^[0-9a-fA-F]{8}$/.test(cleaned)) return `#${cleaned.slice(2).toUpperCase()}`;
+  // M3.theme().cssVars uses CSS #RRGGBBAA. Skwir expects opaque #RRGGBB.
+  if (/^[0-9a-fA-F]{8}$/.test(cleaned)) return `#${cleaned.slice(0, 6).toUpperCase()}`;
   return undefined;
 }
 
