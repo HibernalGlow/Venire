@@ -1,42 +1,18 @@
 /**
  * [V28-FIX-FOLLOWING-BENTO-R2] Standalone Ptilo "我的动态 / 关注动态 (Following)" Page.
- *
- * Batch 2 & real-data-state integration:
- * - Direct path imports (no `expressive/index.ts` barrel):
- *   - `VenireExpressiveThemeProvider`
- *   - `VenireSuperellipseSurface` / `VENIRE_SHAPE_TOKENS`
- *   - `VenireCoverTintedBentoCard` (stream feed Bento cards with Connected `ButtonGroup`)
- * - Real `nsh-m3@0.3.3` primitives matching `nsh/workbench/.nsh/types/nsh-m3.d.ts`
- * - Explicit data state model: `"live" | "preset" | "walkthrough" | "loading" | "empty" | "error"`
- *   (no silent `.catch(() => {})` swallowing, retryable error card, real `<Image>` covers/previews,
- *   no hardcoded `"99+"` / `"2026-12-27"` assumptions).
- *
- * Retained domain logic (from `vendor/ptilo/flutter/lib/features/library/`):
- * - `extractFollowingActiveArtists` / `groupArtworksByTimeBucket` / `isNovelArtwork`
- * - `FollowingArtworkCard` overlay scrim, R-18 / series / 1/NP badges, `#tag` pills
- * - Recommended artists multi-preview strip, artist-grouped stream, masonry/stream feed
- * - `VenireGlyph` minimal bridge pending verified `nsh-m3/icons/rounded` exports
+ * Sub-views and fetch/filter/layout helpers live in `ptilo_following_page_views.tsx`.
  */
 
-import { Scroll, signal, Text, View } from "nsh";
-import { BottomSheet, Button, Dialog, Divider, IconButton } from "nsh-m3";
+import { Scroll, signal, View } from "nsh";
 import {
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
 } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
-import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
-import {
-  dispatchRpc,
-  fetchFeed,
-  type LivePtiloArtwork,
-} from "../src/ptiloBackend";
+import type { LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   FOLLOWING_RETRY_COOLDOWN_MS,
   K_FOLLOWING_QUICK_BAR_MODE_KEY,
-  QUICK_BAR_MODE_META,
-  RESTRICT_LABELS,
-  artistKeyOf,
   extractFollowingActiveArtists,
   groupArtworksByTimeBucket,
   isNovelArtwork,
@@ -55,11 +31,21 @@ import {
 import { FollowingHeaderBar } from "./ptilo_following_page_header";
 import {
   FollowingArtistRail,
-  FollowingFilterSheetContent,
   FollowingRecommendedStrip,
   FollowingToolbarRow,
 } from "./ptilo_following_page_sections";
 import { FollowingFeedStream } from "./ptilo_following_page_feed";
+import {
+  FollowingFilterSheetHost,
+  FollowingLoadMoreButton,
+  FollowingQuickBarSheetHost,
+  buildFollowingFilterSummary,
+  computeFollowingLayoutMetrics,
+  executeFollowingFeedFetch,
+  filterAndSortFollowingItems,
+  groupFollowingByArtist,
+  resolveFollowingDataStatus,
+} from "./ptilo_following_page_views";
 
 export {
   FOLLOWING_RETRY_COOLDOWN_MS,
@@ -78,10 +64,6 @@ export {
   type PtiloRecommendedArtistCardData,
 };
 
-// ---------------------------------------------------------------------------
-// Main Component: PtiloFollowingPage
-// ---------------------------------------------------------------------------
-
 function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const isDark = () =>
     props.isDark ? props.isDark() : props.sharedStore ? props.sharedStore.isDark() : true;
@@ -89,7 +71,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const isCompact = () => width() < 600;
   const pal = useFollowingPalette();
 
-  // Interactive page states (1:1 with `_PtiloFollowingViewState` in Dart)
   const restrict = signal<PtiloFollowingRestrict>(props.initialRestrict ?? "all");
   const mediaLens = signal<PtiloFollowingMediaLens>(props.initialMediaLens ?? "all");
   const layoutMode = signal<PtiloFollowingLayoutMode>(props.initialLayoutMode ?? "masonry");
@@ -105,7 +86,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const quickBarSheetOpen = signal(false);
   const showRecommended = signal(props.initialShowRecommended ?? true);
 
-  // Explicit backend data states
   const internalLoading = signal(false);
   const internalError = signal<string | null>(null);
   const quickBarSaveError = signal<string | null>(null);
@@ -134,38 +114,16 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
     internalLoading.set(true);
     internalError.set(null);
 
-    const run = async () => {
-      if (nextRestrict !== "all") {
-        const raw = await dispatchRpc<{ items?: Array<Record<string, unknown>> }>(
-          "feed.following",
-          { restrict: nextRestrict, limit: 24 },
-        );
-        const list = Array.isArray(raw?.items) ? raw.items : [];
-        if (list.length > 0) {
-          const fallback = props.fallbackCovers ?? [];
-          const res = await fetchFeed(
-            "following",
-            fallback,
-            undefined,
-            async () => ({ items: list }) as never,
-          );
-          fetchedItems.set(res.items);
-          fetchedSource.set(res.sourceMethod === "feed.walkthrough" ? "walkthrough" : "live");
-          return;
-        }
-        fetchedItems.set([]);
-        fetchedSource.set("live");
-        return;
-      }
-      const res = await fetchFeed("following", props.fallbackCovers ?? []);
-      fetchedItems.set(res.items);
-      fetchedSource.set(res.sourceMethod === "feed.walkthrough" ? "walkthrough" : "live");
-    };
-
-    void run()
+    const stringFallbackCovers = (props.fallbackCovers ?? []).filter(
+      (cover): cover is string => typeof cover === "string",
+    );
+    void executeFollowingFeedFetch(nextRestrict, stringFallbackCovers)
+      .then((res) => {
+        fetchedItems.set(res.items);
+        fetchedSource.set(res.source);
+      })
       .catch((err) => {
-        const msg = err instanceof Error ? err.message : String(err || "加载关注动态失败");
-        internalError.set(msg);
+        internalError.set(err instanceof Error ? err.message : String(err || "加载关注动态失败"));
       })
       .finally(() => internalLoading.set(false));
   };
@@ -175,68 +133,44 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
     triggerBackendFetch(restrict());
   }
 
-  // Derived lists
   const allItems = () => sourceItems();
   const illustItems = () => allItems().filter((a) => !isNovelArtwork(a));
   const novelItems = () => allItems().filter((a) => isNovelArtwork(a));
-  const lensItems = () => {
-    const lens = mediaLens();
-    if (lens === "novel") return novelItems();
-    if (lens === "illust") return illustItems();
-    return allItems();
-  };
+  const lensItems = () =>
+    mediaLens() === "novel" ? novelItems() : mediaLens() === "illust" ? illustItems() : allItems();
 
-  const activeArtists = () =>
-    extractFollowingActiveArtists(lensItems(), props.artistAvatars);
-
-  const filteredItems = () => {
-    const selArtist = selectedArtistId();
-    const bm = bookmarkedSet();
-    const list = lensItems().filter((a) => {
-      if (selArtist && artistKeyOf(a) !== selArtist) return false;
-      if (hideBookmarked() && bm.has(a.id)) return false;
-      if (hideAi() && a.isAi) return false;
-      return true;
+  const activeArtists = () => extractFollowingActiveArtists(lensItems(), props.artistAvatars);
+  const filteredItems = () =>
+    filterAndSortFollowingItems({
+      items: lensItems(),
+      selectedArtistId: selectedArtistId(),
+      bookmarkedSet: bookmarkedSet(),
+      hideBookmarked: hideBookmarked(),
+      hideAi: hideAi(),
+      sortOrder: sortOrder(),
     });
-    if (sortOrder() === "popular") {
-      return [...list].sort((a, b) => b.bookmarkCount - a.bookmarkCount);
-    }
-    return [...list].sort((a, b) => (b.createDate || "").localeCompare(a.createDate || ""));
-  };
 
-  const dataStatus = (): PtiloFollowingDataStatus => {
-    if (isLoading()) return "loading";
-    if (errorMessage()) return "error";
-    if (filteredItems().length === 0) return "empty";
-    if (props.items !== undefined) return props.dataSource ?? "preset";
-    return fetchedSource() ?? "live";
-  };
+  const dataStatus = (): PtiloFollowingDataStatus =>
+    resolveFollowingDataStatus({
+      isLoading: isLoading(),
+      errorMessage: errorMessage(),
+      filteredCount: filteredItems().length,
+      hasControlledItems: props.items !== undefined,
+      dataSource: props.dataSource,
+      fetchedSource: fetchedSource(),
+    });
 
   const timeBuckets = () => groupArtworksByTimeBucket(filteredItems(), props.nowIso);
-
-  const groupedByArtistEntries = () => {
-    const map = new Map<string, { id: string; name: string; works: LivePtiloArtwork[] }>();
-    for (const art of filteredItems()) {
-      const id = artistKeyOf(art);
-      const existing = map.get(id);
-      if (existing) existing.works.push(art);
-      else map.set(id, { id, name: art.artistName || "未知画师", works: [art] });
-    }
-    return Array.from(map.values());
-  };
-
-  const filterSummary = () => {
-    const parts: string[] = [RESTRICT_LABELS[restrict()]];
-    const sel = selectedArtistId();
-    if (sel) {
-      const hit = activeArtists().find((a) => a.id === sel);
-      if (hit) parts.push(hit.name);
-    }
-    if (groupByArtist()) parts.push("分组");
-    if (hideBookmarked()) parts.push("未收藏");
-    if (hideAi()) parts.push("去 AI");
-    return parts.join(" · ");
-  };
+  const groupedByArtistEntries = () => groupFollowingByArtist(filteredItems());
+  const filterSummary = () =>
+    buildFollowingFilterSummary({
+      restrict: restrict(),
+      selectedArtistId: selectedArtistId(),
+      activeArtists: activeArtists(),
+      groupByArtist: groupByArtist(),
+      hideBookmarked: hideBookmarked(),
+      hideAi: hideAi(),
+    });
 
   const hasActiveFilters = () =>
     restrict() !== "all" ||
@@ -266,109 +200,16 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
     });
   };
 
-  const hPad = () => (isCompact() ? 12 : 24);
-  const gap = () => (isCompact() ? 8 : 12);
-  const colCount = () => {
-    const w = width() - hPad() * 2;
-    if (isCompact()) return 2;
-    if (w >= 960) return 4;
-    if (w >= 640) return 3;
-    return 2;
-  };
-  const cardWidth = () => {
-    const cols = colCount();
-    const usable = Math.max(240, width() - hPad() * 2 - gap() * (cols - 1));
-    return Math.floor(usable / cols);
-  };
-  const cardHeight = () => Math.round(cardWidth() * (isCompact() ? 1.38 : 1.34));
+  const layout = () => computeFollowingLayoutMetrics(width(), isCompact());
+  const hPad = () => layout().hPad;
+  const gap = () => layout().gap;
+  const cardWidth = () => layout().cardWidth;
+  const cardHeight = () => layout().cardHeight;
   const recommended = () => props.recommendedArtists ?? [];
   const headerBadgeText = () =>
     props.unreadCountText ?? (activeArtists().length > 0 ? String(activeArtists().length) : null);
   const headerAccountInitial = () =>
     props.accountInitial ?? (props.authenticated === false ? "客" : "PX");
-
-  const renderFilterSheetContent = () => (
-    <FollowingFilterSheetContent
-      pal={pal}
-      hasActiveFilters={hasActiveFilters}
-      restrict={restrict}
-      groupByArtist={groupByArtist}
-      hideBookmarked={hideBookmarked}
-      hideAi={hideAi}
-      quickBarMode={quickBarMode}
-      onResetAllFilters={resetAllFilters}
-      onClose={() => filterSheetOpen.set(false)}
-      onSelectRestrict={handleSelectRestrict}
-      onSetGroupByArtist={(v) => groupByArtist.set(v)}
-      onSetHideBookmarked={(v) => hideBookmarked.set(v)}
-      onSetHideAi={(v) => hideAi.set(v)}
-      onSelectQuickBarMode={handleSelectQuickBarMode}
-    />
-  );
-
-  const renderQuickBarSheetContent = () => (
-    <View class="gap-[10px]">
-      <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
-        <Text
-          class="text-[15px] font-extrabold"
-          style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
-        >
-          自定义快捷栏
-        </Text>
-        <View style={{ flexShrink: 0 }}>
-          <IconButton
-            accessibilityLabel="关闭快捷栏设置"
-            variant="tonal"
-            size={28}
-            onPress={() => quickBarSheetOpen.set(false)}
-          >
-            <VenireGlyph name="close" size={14} color={() => pal().onSurface} />
-          </IconButton>
-        </View>
-      </View>
-      <Divider />
-      {quickBarSaveError() ? (
-        <Text
-          testID="following-quickbar-save-error"
-          class="text-[11px] font-semibold"
-          style={{ color: pal().error }}
-        >
-          {`${quickBarSaveError()}，可重新点击选项重试`}
-        </Text>
-      ) : null}
-      {QUICK_BAR_MODE_META.map((mode) => {
-        const sel = quickBarMode() === mode.id;
-        return (
-          <View
-            role="button"
-            accessibilityLabel={`快捷栏模式：${mode.label}，${mode.description}`}
-            accessibilityState={{ selected: sel }}
-            onPress={() => {
-              handleSelectQuickBarMode(mode.id);
-              quickBarSheetOpen.set(false);
-            }}
-            class="rounded-[14px] px-[12px] py-[10px] gap-[2px]"
-            style={{
-              backgroundColor: sel ? pal().primaryContainer : pal().surfaceHigh,
-            }}
-          >
-            <Text
-              class="text-[13px] font-bold"
-              style={{ color: sel ? pal().onPrimaryContainer : pal().onSurface }}
-            >
-              {mode.label}
-            </Text>
-            <Text
-              class="text-[11px]"
-              style={{ color: sel ? pal().onPrimaryContainer : pal().onSurfaceVariant }}
-            >
-              {mode.description}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
 
   return (
     <View
@@ -390,7 +231,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             gap: gap(),
           }}
         >
-          {/* 1. Header Row */}
           <FollowingHeaderBar
             pal={pal}
             isCompact={isCompact}
@@ -407,8 +247,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             onRefresh={() => triggerBackendFetch(restrict())}
             onOpenFilterSheet={() => filterSheetOpen.set(true)}
           />
-
-          {/* 2. Filter & Layout Switch Toolbar Row */}
           <FollowingToolbarRow
             pal={pal}
             isCompact={isCompact}
@@ -435,8 +273,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               layoutMode.update((m) => (m === "masonry" ? "stream" : "masonry"))
             }
           />
-
-          {/* 3. Recommended Artists Strip */}
           {recommended().length > 0 ? (
             <FollowingRecommendedStrip
               pal={pal}
@@ -449,8 +285,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               onToggleFollowArtist={props.onToggleFollowArtist}
             />
           ) : null}
-
-          {/* 4. Top Horizontal Followed Artists Avatar Rail */}
           {activeArtists().length > 0 ? (
             <FollowingArtistRail
               isCompact={isCompact}
@@ -459,8 +293,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               onSelectArtistId={(id) => selectedArtistId.set(id)}
             />
           ) : null}
-
-          {/* 5. Main Feed Stream */}
           <FollowingFeedStream
             pal={pal}
             isDark={isDark}
@@ -487,90 +319,42 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             onToggleBookmark={props.onToggleBookmark}
             onOpenArtist={props.onOpenArtist}
           />
-
-          {/* 6. Load More Pill Button */}
           {filteredItems().length > 0 && !errorMessage() ? (
-            <View
-              class="items-center pt-[8px]"
-              accessibilityState={{ busy: isLoading(), disabled: isLoading() || !props.onLoadMore }}
-            >
-              <Button
-                testID="following-load-more-btn"
-                variant="tonal"
-                size="small"
-                loading={isLoading()}
-                accessibilityLabel={
-                  isLoading()
-                    ? "正在加载更多关注动态"
-                    : mediaLens() === "novel"
-                      ? "加载更多小说"
-                      : mediaLens() === "illust"
-                        ? "加载更多插画"
-                        : "加载更多动态"
-                }
-                label={
-                  isLoading()
-                    ? "加载中…"
-                    : mediaLens() === "novel"
-                      ? "加载更多小说"
-                      : mediaLens() === "illust"
-                        ? "加载更多插画"
-                        : "加载更多动态"
-                }
-                onPress={props.onLoadMore}
-              />
-            </View>
+            <FollowingLoadMoreButton
+              isLoading={isLoading}
+              mediaLens={mediaLens}
+              onLoadMore={props.onLoadMore}
+            />
           ) : null}
         </View>
       </Scroll>
-
-      {/* Advanced Filter Sheet (BottomSheet on compact mobile, Dialog on desktop) */}
-      {isCompact() ? (
-        <BottomSheet
-          testID="following-filter-sheet"
-          open={filterSheetOpen()}
-          modal={true}
-          showHandle={true}
-          accessibilityLabel="筛选关注动态"
-          onDismiss={() => filterSheetOpen.set(false)}
-        >
-          <View class="p-[16px] pb-[24px]">{renderFilterSheetContent()}</View>
-        </BottomSheet>
-      ) : (
-        <Dialog
-          testID="following-filter-sheet"
-          variant="basic"
-          open={filterSheetOpen()}
-          accessibilityLabel="筛选关注动态"
-          closeOnBackdrop={true}
-          onDismiss={() => filterSheetOpen.set(false)}
-        >
-          {renderFilterSheetContent()}
-        </Dialog>
-      )}
-
-      {/* Quick Bar Customizer Sheet */}
-      {isCompact() ? (
-        <BottomSheet
-          open={quickBarSheetOpen()}
-          modal={true}
-          showHandle={true}
-          accessibilityLabel="自定义快捷栏"
-          onDismiss={() => quickBarSheetOpen.set(false)}
-        >
-          <View class="p-[16px] pb-[24px]">{renderQuickBarSheetContent()}</View>
-        </BottomSheet>
-      ) : (
-        <Dialog
-          variant="basic"
-          open={quickBarSheetOpen()}
-          accessibilityLabel="自定义快捷栏"
-          closeOnBackdrop={true}
-          onDismiss={() => quickBarSheetOpen.set(false)}
-        >
-          {renderQuickBarSheetContent()}
-        </Dialog>
-      )}
+      <FollowingFilterSheetHost
+        pal={pal}
+        isCompact={isCompact}
+        open={filterSheetOpen}
+        hasActiveFilters={hasActiveFilters}
+        restrict={restrict}
+        groupByArtist={groupByArtist}
+        hideBookmarked={hideBookmarked}
+        hideAi={hideAi}
+        quickBarMode={quickBarMode}
+        onDismiss={() => filterSheetOpen.set(false)}
+        onResetAllFilters={resetAllFilters}
+        onSelectRestrict={handleSelectRestrict}
+        onSetGroupByArtist={(v) => groupByArtist.set(v)}
+        onSetHideBookmarked={(v) => hideBookmarked.set(v)}
+        onSetHideAi={(v) => hideAi.set(v)}
+        onSelectQuickBarMode={handleSelectQuickBarMode}
+      />
+      <FollowingQuickBarSheetHost
+        pal={pal}
+        isCompact={isCompact}
+        open={quickBarSheetOpen}
+        quickBarMode={quickBarMode}
+        quickBarSaveError={quickBarSaveError}
+        onSelectQuickBarMode={handleSelectQuickBarMode}
+        onDismiss={() => quickBarSheetOpen.set(false)}
+      />
     </View>
   );
 }

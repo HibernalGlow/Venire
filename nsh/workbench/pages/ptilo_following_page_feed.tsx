@@ -7,7 +7,7 @@
  */
 
 import { type ImageAsset, Scroll, Text, View } from "nsh";
-import { Badge, Button, Card, Divider, LoadingIndicator } from "nsh-m3";
+import { Badge, Button, Divider, LoadingIndicator } from "nsh-m3";
 import {
   VENIRE_SHAPE_TOKENS,
   VenireSuperellipseSurface,
@@ -64,50 +64,71 @@ export function FollowingFeedStream(props: {
   return (
     <>
       {props.isLoading() && props.filteredItems().length === 0 ? (
-        <View
+        <VenireSuperellipseSurface
           testID="following-loading-state"
-          accessibilityLabel="正在同步关注动态"
-          accessibilityState={{ busy: true }}
-          class="items-center justify-center py-[40px] gap-[10px]"
+          radius={VENIRE_SHAPE_TOKENS.extraLarge}
+          fillColor={pal().surfaceContainer}
+          borderWidth={0}
+          class="items-center justify-center px-[24px] py-[44px] gap-[12px]"
+          style={{ minHeight: 240 }}
         >
-          <LoadingIndicator size={40} accessibilityLabel="正在加载关注动态" />
-          <Text class="text-[12px]" style={{ color: pal().onSurfaceVariant }}>
-            正在同步关注动态…
-          </Text>
-        </View>
+          <View
+            accessibilityLabel="正在同步关注动态"
+            accessibilityState={{ busy: true }}
+            class="items-center justify-center gap-[12px]"
+          >
+            <LoadingIndicator size={40} accessibilityLabel="正在加载关注动态" />
+            <Text class="text-[12px] leading-[17px]" style={{ color: pal().onSurfaceVariant }}>
+              正在同步关注动态…
+            </Text>
+          </View>
+        </VenireSuperellipseSurface>
       ) : props.errorMessage() ? (
-        <Card
+        <VenireSuperellipseSurface
           testID="following-error-state"
-          variant="outlined"
-          shape="extraLarge"
-          containerColor="surfaceContainer"
+          radius={VENIRE_SHAPE_TOKENS.extraLarge}
+          fillColor={pal().surfaceContainer}
+          borderWidth={0}
+          class="items-center justify-center px-[24px] py-[44px]"
+          style={{ minHeight: 240 }}
         >
           <View
             accessibilityLabel="加载关注动态失败"
-            class="p-[28px] items-center gap-[10px]"
+            class="items-center justify-center gap-[12px]"
+            style={{ maxWidth: 340 }}
           >
-            <Text class="text-[16px] font-extrabold" style={{ color: pal().error }}>
+            <View
+              class="w-[52px] h-[52px] rounded-[18px] items-center justify-center"
+              style={{ backgroundColor: pal().surfaceHigh }}
+            >
+              <VenireGlyph name="refresh" size={22} color={() => pal().error} />
+            </View>
+            <Text class="text-[16px] leading-[22px] font-extrabold text-center" style={{ color: pal().error }}>
               加载关注动态失败
             </Text>
-            <Text class="text-[12px] text-center" style={{ color: pal().onSurfaceVariant }}>
+            <Text class="text-[12px] leading-[18px] text-center" style={{ color: pal().onSurfaceVariant }}>
               {props.errorMessage() || "网络或服务暂时不可用，请检查连接后重试"}
             </Text>
-            <Button
-              testID="following-error-retry-btn"
-              variant="tonal"
-              size="small"
-              accessibilityLabel="重试加载关注动态"
-              label="重试"
-              onPress={props.onRetry}
-            />
+            <View class="pt-[2px]">
+              <Button
+                testID="following-error-retry-btn"
+                variant="tonal"
+                size="small"
+                accessibilityLabel="重试加载关注动态"
+                label="重试"
+                onPress={props.onRetry}
+              />
+            </View>
           </View>
-        </Card>
+        </VenireSuperellipseSurface>
       ) : props.filteredItems().length === 0 ? (
-        <Card
+        <VenireSuperellipseSurface
           testID="following-empty-state"
-          variant="filled"
-          shape="extraLarge"
-          containerColor="surfaceContainer"
+          radius={VENIRE_SHAPE_TOKENS.extraLarge}
+          fillColor={pal().surfaceContainer}
+          borderWidth={0}
+          class="items-center justify-center px-[24px] py-[44px]"
+          style={{ minHeight: 240 }}
         >
           <View
             accessibilityLabel={
@@ -115,25 +136,26 @@ export function FollowingFeedStream(props: {
                 ? "登录后查看关注动态"
                 : "暂无符合条件的关注动态"
             }
-            class="p-[28px] items-center gap-[10px]"
+            class="items-center justify-center gap-[12px]"
+            style={{ maxWidth: 340 }}
           >
             <View
-              class="w-[48px] h-[48px] rounded-[16px] items-center justify-center"
+              class="w-[52px] h-[52px] rounded-[18px] items-center justify-center"
               style={{ backgroundColor: pal().primaryContainer }}
             >
               <VenireGlyph name="person" size={22} color={() => pal().onPrimaryContainer} />
             </View>
-            <Text class="text-[16px] font-extrabold" style={{ color: pal().onSurface }}>
+            <Text class="text-[16px] leading-[22px] font-extrabold text-center" style={{ color: pal().onSurface }}>
               {props.authenticated === false
                 ? "登录后查看关注动态"
                 : "暂无符合条件的关注动态"}
             </Text>
-            <Text class="text-[12px] text-center" style={{ color: pal().onSurfaceVariant }}>
+            <Text class="text-[12px] leading-[18px] text-center" style={{ color: pal().onSurfaceVariant }}>
               {props.authenticated === false
                 ? "登录 Pixiv 账号即可在时间线查看已关注画师的最新插画与小说投稿"
                 : "尝试切换筛选条件，或关注更多创作者以接收最新作品更新"}
             </Text>
-            <View class="flex-row items-center flex-wrap justify-center" style={{ gap: 8 }}>
+            <View class="flex-row items-center flex-wrap justify-center pt-[2px]" style={{ gap: 8 }}>
               {props.hasActiveFilters() ? (
                 <Button
                   variant="tonal"
@@ -144,7 +166,7 @@ export function FollowingFeedStream(props: {
                 />
               ) : null}
               <Button
-                variant={props.hasActiveFilters() ? "outlined" : "tonal"}
+                variant="tonal"
                 size="small"
                 accessibilityLabel="刷新关注动态"
                 label="刷新动态"
@@ -152,7 +174,7 @@ export function FollowingFeedStream(props: {
               />
             </View>
           </View>
-        </Card>
+        </VenireSuperellipseSurface>
       ) : props.groupByArtist() ? (
         <View class="gap-[12px]">
           {props.groupedByArtistEntries().map((group) => (
@@ -208,6 +230,7 @@ export function FollowingFeedStream(props: {
                       cardWidth={154}
                       cardHeight={184}
                       isDark={props.isDark()}
+                      artistAvatar={props.artistAvatars?.[group.id]}
                       onOpenDetail={() => props.onOpenDetail?.(art)}
                       onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
                       onOpenArtist={() => props.onOpenArtist?.(group.id, group.name)}
@@ -285,6 +308,7 @@ export function FollowingFeedStream(props: {
                       cardWidth={props.cardWidth()}
                       cardHeight={props.cardHeight() + (idx % 3 === 1 ? 26 : 0)}
                       isDark={props.isDark()}
+                      artistAvatar={props.artistAvatars?.[artistKeyOf(art)]}
                       onOpenDetail={() => props.onOpenDetail?.(art)}
                       onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
                       onOpenArtist={() =>

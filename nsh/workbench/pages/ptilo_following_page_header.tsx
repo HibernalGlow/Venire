@@ -73,9 +73,7 @@ export function FollowingHeaderBar(props: {
           minWidth: showExpandedLabel() ? undefined : controlHeight(),
           paddingLeft: showExpandedLabel() ? (isCompact() ? 10 : 12) : 0,
           paddingRight: showExpandedLabel() ? (isCompact() ? 10 : 12) : 0,
-          gap: showExpandedLabel() ? (isCompact() ? 4 : 6) : 0,
-          borderWidth: 1,
-          borderColor: selected() ? "transparent" : pal().outlineHairline,
+          gap: showExpandedLabel() ? (isCompact() ? 4 : 5) : 0,
           backgroundColor: selected()
             ? pal().primaryContainer
             : pal().surfaceHigh,
@@ -91,7 +89,7 @@ export function FollowingHeaderBar(props: {
         />
         {showExpandedLabel() ? (
           <Text
-            class="text-[12px] font-bold"
+            class="text-[12px] leading-[15px] font-bold"
             style={{
               color: selected()
                 ? pal().onPrimaryContainer
@@ -224,11 +222,11 @@ export function FollowingHeaderBar(props: {
             style={{
               width: brandSize(),
               height: brandSize(),
-              borderRadius: isCompact() ? 9 : 10,
+              borderRadius: isCompact() ? 10 : 11,
               backgroundColor: pal().primary,
             }}
           >
-            <VenireGlyph name="layers" size={16} color={() => pal().onPrimary} />
+            <VenireGlyph name="layers" size={isCompact() ? 15 : 16} color={() => pal().onPrimary} />
           </View>
           <Text
             class={

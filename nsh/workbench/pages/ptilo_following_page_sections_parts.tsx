@@ -73,13 +73,13 @@ export function FollowingTonalPill(props: {
         height: props.height(),
         paddingLeft: props.paddingLeft ?? 12,
         paddingRight: props.paddingRight ?? 12,
-        gap: 6,
+        gap: 5,
         backgroundColor: bgColor(),
         flexShrink: 0,
       }}
     >
       {props.leadingIcon ?? null}
-      <Text class="text-[12px] font-bold" style={{ color: fgColor() }}>
+      <Text class="text-[12px] leading-[15px] font-bold" style={{ color: fgColor() }}>
         {props.label}
       </Text>
       {props.trailingIcon ?? null}
@@ -149,11 +149,10 @@ export function FollowingRecommendedStrip(props: {
               const p1 = artist.previews[1];
               return (
                 <VenireSuperellipseSurface
-                  radius={VENIRE_SHAPE_TOKENS.large}
+                  radius={VENIRE_SHAPE_TOKENS.extraLarge}
                   fillColor={pal().surfaceContainer}
-                  borderColor={pal().outlineHairline}
-                  borderWidth={1}
-                  class="p-[10px] gap-[8px] shrink-0"
+                  borderWidth={0}
+                  class="p-[11px] gap-[9px] shrink-0"
                   style={{ width: isCompact() ? 196 : 272 }}
                 >
                   <View class="flex-row items-center justify-between gap-[6px]">
@@ -161,7 +160,7 @@ export function FollowingRecommendedStrip(props: {
                       role="button"
                       accessibilityLabel={`打开画师主页：${artist.name}`}
                       onPress={() => props.onOpenArtist?.(artist.id, artist.name)}
-                      class="flex-row items-center gap-[6px] shrink overflow-hidden"
+                      class="flex-row items-center gap-[7px] shrink overflow-hidden"
                       style={{ minWidth: 0, flexShrink: 1 }}
                     >
                       <View style={{ flexShrink: 0 }}>
@@ -173,7 +172,7 @@ export function FollowingRecommendedStrip(props: {
                         />
                       </View>
                       <Text
-                        class="text-[12px] font-extrabold truncate"
+                        class="text-[12px] leading-[16px] font-extrabold truncate"
                         style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
                       >
                         {artist.name}
@@ -278,7 +277,7 @@ export function FollowingArtistRail(props: {
               testID={`following-rail-artist-${artist.id}`}
               pal={pal}
               height={controlHeight}
-              paddingLeft={6}
+              paddingLeft={5}
               paddingRight={12}
               accessibilityLabel={`筛选画师：${artist.name}（${artist.count} 件作品）`}
               label={`${artist.name} ${artist.count}`}
@@ -288,7 +287,7 @@ export function FollowingArtistRail(props: {
                 <ArtistAvatarCircle
                   source={artist.avatarUrl}
                   name={artist.name}
-                  size={22}
+                  size={isCompact() ? 22 : 24}
                   tone={selected ? "primary" : "secondary"}
                 />
               }

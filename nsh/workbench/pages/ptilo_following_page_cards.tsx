@@ -40,6 +40,7 @@ export function FollowingArtworkCard(props: {
   cardWidth: number;
   cardHeight: number;
   isDark: boolean;
+  artistAvatar?: string | ImageAsset;
   onOpenDetail?: () => void;
   onToggleBookmark?: () => void;
   onOpenArtist?: () => void;
@@ -71,7 +72,7 @@ export function FollowingArtworkCard(props: {
         radius={VENIRE_SHAPE_TOKENS.large}
         fillColor={theme().colors.surfaceContainerHigh}
         borderColor={theme().colors.outlineVariant}
-        borderWidth={1}
+        borderWidth={props.isDark ? 0 : 1}
         class="w-full h-full overflow-hidden"
         style={{ width: props.cardWidth, height: props.cardHeight }}
       >
@@ -154,7 +155,7 @@ export function FollowingArtworkCard(props: {
             }}
           >
             <Text
-              class="text-[11px] leading-[14px] font-extrabold truncate"
+              class="text-[12px] leading-[15px] font-extrabold truncate"
               style={{ color: scrimTextColor(), minWidth: 0, maxWidth: "100%" }}
             >
               {safeTitle}
@@ -189,7 +190,7 @@ export function FollowingArtworkCard(props: {
                 role="button"
                 accessibilityLabel={`查看作者：${safeArtist}`}
                 onPress={props.onOpenArtist}
-                class="flex-row items-center gap-[4px] px-[6px] h-[20px] rounded-full shrink overflow-hidden"
+                class="flex-row items-center gap-[4px] pl-[3px] pr-[7px] h-[22px] rounded-full shrink overflow-hidden"
                 style={{
                   backgroundColor: theme().colors.primaryContainer,
                   minWidth: 0,
@@ -197,7 +198,12 @@ export function FollowingArtworkCard(props: {
                 }}
               >
                 <View style={{ flexShrink: 0 }}>
-                  <ArtistAvatarCircle name={safeArtist} size={14} tone="primary" />
+                  <ArtistAvatarCircle
+                    source={props.artistAvatar}
+                    name={safeArtist}
+                    size={16}
+                    tone="primary"
+                  />
                 </View>
                 <Text
                   class="text-[10px] font-bold truncate"
@@ -289,7 +295,7 @@ export function FollowingStreamBentoCard(props: {
             <ArtistAvatarCircle
               source={props.artistAvatar}
               name={safeArtist}
-              size={30}
+              size={32}
               tone="primary"
             />
           </View>
