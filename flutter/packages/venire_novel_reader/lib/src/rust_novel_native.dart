@@ -11,7 +11,7 @@ bool get isVenireNovelRustAvailable => VenireNovelRustLib.instance.initialized;
 
 /// 幂等初始化 `VenireNovelRustLib`（ADR-0025 §2.3）。
 /// 探测顺序：显式路径 → `VENIRE_NOVEL_LIB_PATH` → 应用包 → `CARGO_TARGET_DIR`
-/// → `/Volumes/BOX/rossi-target` → 仓库内 target → 默认加载器。
+/// → `nsh/workbench/target` → `/Volumes/BOX/rossi-target`（旧版回退）→ 仓库内 target → 默认加载器。
 Future<bool> ensureVenireNovelRustInitialized({String? libraryPath}) {
   if (VenireNovelRustLib.instance.initialized) return Future.value(true);
   return _initFuture ??= () async {
@@ -60,10 +60,18 @@ List<String> _candidates(String? explicit) {
       ..add('$target/release/$name')
       ..add('$target/debug/$name');
   }
+  var dir = Directory.current;
+  for (var i = 0; i < 6; i++) {
+    out
+      ..add('${dir.path}/nsh/workbench/target/release/$name')
+      ..add('${dir.path}/nsh/workbench/target/debug/$name');
+    if (dir.parent.path == dir.path) break;
+    dir = dir.parent;
+  }
   out
     ..add('/Volumes/BOX/rossi-target/release/$name')
     ..add('/Volumes/BOX/rossi-target/debug/$name');
-  var dir = Directory.current;
+  dir = Directory.current;
   for (var i = 0; i < 6; i++) {
     out
       ..add('${dir.path}/core/venire_novel_core/target/release/$name')

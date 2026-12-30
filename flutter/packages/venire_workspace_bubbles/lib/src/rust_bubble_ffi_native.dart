@@ -28,8 +28,8 @@ final class RustBubbleEngineHandle {
 
   /// 幂等初始化 FRB 2.13.0 `VenireBubblesRustLib`。
   /// 优先使用显式 [libraryPath]，否则按平台依次探测应用包 Frameworks、
-  /// `VENIRE_BUBBLES_LIB_PATH`、`CARGO_TARGET_DIR`、`/Volumes/BOX/rossi-target`
-  /// 及仓库内 `core/venire_bubbles_core/target`。
+  /// `VENIRE_BUBBLES_LIB_PATH`、`CARGO_TARGET_DIR`、`nsh/workbench/target`、
+  /// `/Volumes/BOX/rossi-target`（旧版回退）及仓库内 `core/venire_bubbles_core/target`。
   static Future<bool> ensureInitialized({String? libraryPath}) {
     if (VenireBubblesRustLib.instance.initialized) {
       return Future<bool>.value(true);
@@ -82,17 +82,25 @@ final class RustBubbleEngineHandle {
       out.add('$exeDir/../Frameworks/$fileName');
     }
 
-    // Venire 统一 Rust target 缓存（默认 /Volumes/BOX/rossi-target）
+    // Venire 统一 Rust target 缓存（默认 nsh/workbench/target，旧版回退 /Volumes/BOX/rossi-target）
     final cargoTarget = Platform.environment['CARGO_TARGET_DIR'];
     if (cargoTarget != null && cargoTarget.trim().isNotEmpty) {
       out.add('${cargoTarget.trim()}/release/$fileName');
       out.add('${cargoTarget.trim()}/debug/$fileName');
     }
+    var dir = Directory.current;
+    for (var depth = 0; depth < 6; depth++) {
+      out.add('${dir.path}/nsh/workbench/target/release/$fileName');
+      out.add('${dir.path}/nsh/workbench/target/debug/$fileName');
+      final parent = dir.parent;
+      if (parent.path == dir.path) break;
+      dir = parent;
+    }
     out.add('/Volumes/BOX/rossi-target/release/$fileName');
     out.add('/Volumes/BOX/rossi-target/debug/$fileName');
 
     // 向上探测 Venire 仓库内 core/venire_bubbles_core/target
-    var dir = Directory.current;
+    dir = Directory.current;
     for (var depth = 0; depth < 6; depth++) {
       out.add('${dir.path}/core/venire_bubbles_core/target/release/$fileName');
       out.add('${dir.path}/core/venire_bubbles_core/target/debug/$fileName');

@@ -33,7 +33,7 @@ export 'package:zephyr/service/app_identity/freya_preferences.dart'
 /// Rossi 隔离模块适配入口：
 /// - 真实运行时（`embeddedFullRossi: true`）直接惰性拉起完整 Rossi（Rust `windcore`/FRB 2.12.0 +
 ///   SQLite + BLoC + 书架 + 泳道工作区 + Breeze JS 插件 + 阅读器），0 阉割嵌入 Venire；
-/// - 缓存复用：Rust 编译目标自动走 `zephyr/hook/build.dart` → `/Volumes/BOX/rossi-target/native-assets-hook`；
+/// - 缓存复用：Rust 编译目标自动走 `zephyr/hook/build.dart` → `nsh/workbench/target/native-assets-hook`；
 /// - 原地组件复用：实现 `VenireEmbeddedImageReaderProvider`，直接向 Ptilo 等模块提供可内嵌的 `ComicReadPage` 组件；
 /// - 共享 QuickJS 宿主：将 Rossi 唯一的 `rquickjs` 运行时注册到 `VenireQjsPluginHostRegistry`，
 ///   供 Ptilo / Venire 的外站站点脚本共用同一份引擎与网络策略。

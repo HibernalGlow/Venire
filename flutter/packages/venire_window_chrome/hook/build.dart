@@ -13,7 +13,7 @@ void main(List<String> arguments) async {
         ? {
             'CARGO_TARGET_DIR':
                 Platform.environment['CARGO_TARGET_DIR'] ??
-                '/Volumes/BOX/rossi-target',
+                _resolveUnifiedTargetDir(),
           }
         : const {},
   );
@@ -21,4 +21,18 @@ void main(List<String> arguments) async {
     arguments,
     (input, output) => builder.run(input: input, output: output),
   );
+}
+
+String _resolveUnifiedTargetDir() {
+  var dir = Directory.current;
+  for (var i = 0; i < 8; i++) {
+    final candidate = Directory('${dir.path}/nsh/workbench');
+    if (candidate.existsSync()) {
+      return '${candidate.path}/target';
+    }
+    final parent = dir.parent;
+    if (parent.path == dir.path) break;
+    dir = parent;
+  }
+  return 'nsh/workbench/target';
 }

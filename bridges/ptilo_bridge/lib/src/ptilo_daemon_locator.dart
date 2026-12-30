@@ -38,6 +38,8 @@ final class PtiloDaemonLocator {
     final bundleFrameworks = '$exeDir/../Frameworks/$libName';
     if (File(bundleFrameworks).existsSync()) return bundleFrameworks;
     final relativePaths = [
+      'nsh/workbench/target/release/$libName',
+      'nsh/workbench/target/debug/$libName',
       'core/ptilo_rust/target/release/$libName',
       'core/ptilo_rust/target/debug/$libName',
     ];

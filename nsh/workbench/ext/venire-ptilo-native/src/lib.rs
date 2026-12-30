@@ -272,6 +272,12 @@ fn candidate_lib_paths() -> Vec<PathBuf> {
             paths.push(base.join("release").join(dylib_filename()));
             paths.push(base.join("debug").join(dylib_filename()));
         }
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        if let Some(workbench_dir) = manifest_dir.parent().and_then(|p| p.parent()) {
+            let workbench_target = workbench_dir.join("target");
+            paths.push(workbench_target.join("release").join(dylib_filename()));
+            paths.push(workbench_target.join("debug").join(dylib_filename()));
+        }
         paths.push(PathBuf::from(format!("/Volumes/BOX/rossi-target/release/{}", dylib_filename())));
         paths.push(PathBuf::from(format!("/Volumes/BOX/rossi-target/debug/{}", dylib_filename())));
         paths.push(PathBuf::from(format!(
