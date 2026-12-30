@@ -45,6 +45,7 @@ import {
   type PtiloDetailToolbarActionId,
 } from "./detail_customizer_contract";
 import { PtiloDetailInspectorPanel } from "./PtiloDetailInspectorPanel";
+import { PtiloComicChaptersModule } from "./PtiloComicChaptersModule";
 import {
   PtiloDetailCommentsList,
   PtiloDetailMediaStage,
@@ -325,6 +326,16 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const infoModules = (
     <View class="flex-col gap-[10px]">
+      {artwork.chapters && artwork.chapters.length > 0 ? (
+        <PtiloComicChaptersModule
+          chapters={artwork.chapters}
+          lastReadChapterId={artwork.lastReadChapterId}
+          lastReadPageIndex={artwork.lastReadPageIndex}
+          readChapterIds={artwork.readChapterIds}
+          downloadedChapterIds={artwork.downloadedChapterIds}
+          onOpenChapter={(_ch, pageIndex) => props.onOpenReader?.(pageIndex ?? 0)}
+        />
+      ) : null}
       {visibleModuleOrder().map((moduleId) => (
         <PtiloDetailModuleCard
           moduleId={moduleId}

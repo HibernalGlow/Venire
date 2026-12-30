@@ -520,6 +520,24 @@ export interface PtiloArtworkDetailData {
   /** Original, non-compacted slots for the native Reader. */
   readonly readerSlots?: readonly string[];
   readonly seriesId?: number;
+  /** Optional Rossi / Breeze comic extensions (`NSH-93`). */
+  readonly breezePluginId?: string;
+  readonly comicId?: string;
+  readonly chapters?: readonly {
+    readonly chapterId: string;
+    readonly title: string;
+    readonly order?: number;
+    readonly volume?: string;
+    readonly pageCount?: number;
+    readonly updatedAt?: string;
+  }[];
+  readonly lastReadChapterId?: string;
+  readonly lastReadPageIndex?: number;
+  readonly isFollowedComic?: boolean;
+  readonly folderIds?: readonly string[];
+  readonly cloudFavorited?: boolean;
+  readonly readChapterIds?: readonly string[];
+  readonly downloadedChapterIds?: readonly string[];
 }
 
 /**
