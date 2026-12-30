@@ -1,0 +1,525 @@
+/**
+ * Extracted cohesive UI sections and constants for `PtiloSearchBoardView`.
+ * Uses locked `nsh-m3@0.3.3` components; zero mock data and zero undefined theme tokens.
+ */
+
+import { Scroll, Text, View } from "nsh";
+import { Button, Card, Chip, SearchBar } from "nsh-m3";
+import {
+  PtiloOverlayArtworkCard,
+  type PtiloOverlayArtworkData,
+} from "../../packages/venire-ui/src/components/cards";
+import {
+  resolveBackendUnavailableMessage,
+  type GroupMode,
+  type HistoryGroup,
+  type PresetGroup,
+  type SearchCategoryTab,
+  type SearchHeaderMode,
+  type SearchInputMode,
+  type SearchMediaPill,
+  type SearchSource,
+} from "../search/searchBackend";
+import { SearchIcon } from "../search/SearchIcons";
+
+export const MEDIA_PILLS: readonly { id: SearchMediaPill; label: string }[] = [
+  { id: "all", label: "全部" },
+  { id: "illust", label: "插画" },
+  { id: "manga", label: "漫画" },
+  { id: "ugoira", label: "动图" },
+  { id: "novel", label: "小说" },
+];
+
+export const CATEGORY_TABS: readonly { id: SearchCategoryTab; label: string }[] = [
+  { id: "works", label: "作品" },
+  { id: "artist", label: "画师" },
+  { id: "novel", label: "小说" },
+];
+
+export const INPUT_MODES: readonly SearchInputMode[] = ["智能", "精确", "画师", "ID"];
+
+export interface SearchBoardPalette {
+  pillBg: string;
+  pillBorder: string;
+  activePillBg: string;
+  activePillText: string;
+  searchCardBg: string;
+  historyCardBg: string;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  accentGreen: string;
+  catTeal: string;
+}
+
+export interface SearchBoardHeaderProps {
+  compact: boolean;
+  isDark: boolean;
+  headerMode: SearchHeaderMode;
+  source: SearchSource;
+  mediaPill: SearchMediaPill;
+  sortLabel: string;
+  filterOpen: boolean;
+  rootBg: string;
+  activePillBg: string;
+  activePillText: string;
+  textPrimary: string;
+  accentGreen: string;
+  onPressBack: () => void;
+  onToggleTheme: () => void;
+  onSwitchHeaderMode: (mode: SearchHeaderMode) => void;
+  onToggleFilter: () => void;
+  onOpenFilter: () => void;
+  onCycleSource: () => void;
+  onSelectMediaPill: (id: SearchMediaPill) => void;
+}
+
+export function SearchBoardHeader(props: SearchBoardHeaderProps) {
+  return (
+    <View
+      class={
+        props.compact
+          ? "px-[14px] pb-[8px] gap-[10px]"
+          : "px-[18px] pt-[12px] pb-[10px] gap-[10px]"
+      }
+      style={{ paddingTop: props.compact ? 42 : 12, backgroundColor: props.rootBg }}
+    >
+      {/* Row 1: Title + Mobile controls */}
+      <View class="flex-row items-center justify-between gap-[8px]">
+        <View class="flex-row items-center gap-[10px]">
+          {props.compact ? (
+            <View
+              role="button"
+              onPress={props.onPressBack}
+              class="w-[32px] h-[32px] rounded-full items-center justify-center"
+              style={{ backgroundColor: props.activePillBg }}
+            >
+              <SearchIcon kind="back" color={props.activePillText} size={15} />
+            </View>
+          ) : (
+            <SearchIcon kind="clover" color={props.accentGreen} size={22} />
+          )}
+          <Text
+            class="text-[20px] leading-[24px] font-extrabold"
+            style={{ color: props.textPrimary }}
+          >
+            搜索
+          </Text>
+        </View>
+
+        {props.compact ? (
+          <Button
+            variant="tonal"
+            size="extraSmall"
+            label={props.isDark ? "浅色" : "深色"}
+            onPress={props.onToggleTheme}
+          />
+        ) : null}
+      </View>
+
+      {/* Row 2: Mode Segmented (`搜索`/`本地`) + Filter Button */}
+      <View class="flex-row items-center justify-between gap-[8px]">
+        <View class="flex-row items-center gap-[6px]">
+          <Chip
+            variant="filter"
+            label="在线搜索"
+            selected={props.headerMode === "search"}
+            onPress={() => props.onSwitchHeaderMode("search")}
+          />
+          <Chip
+            variant="filter"
+            label="本地采集"
+            selected={props.headerMode === "local"}
+            onPress={() => props.onSwitchHeaderMode("local")}
+          />
+        </View>
+
+        <View class="flex-row items-center gap-[6px]">
+          <Chip
+            variant="assist"
+            label={`筛选 · ${props.sortLabel}`}
+            selected={props.filterOpen}
+            onPress={props.onToggleFilter}
+          />
+        </View>
+      </View>
+
+      {/* Row 3: Single-row Source + Media Lens Strip */}
+      <Scroll horizontal={true}>
+        <View class="flex-row items-center gap-[7px]">
+          <Chip
+            variant="assist"
+            label="图源"
+            onPress={props.onOpenFilter}
+          />
+          <Chip
+            variant="filter"
+            label={props.source}
+            selected={true}
+            onPress={props.onCycleSource}
+          />
+          {MEDIA_PILLS.map((item) => (
+            <Chip
+              variant="filter"
+              label={item.label}
+              selected={props.mediaPill === item.id}
+              onPress={() => props.onSelectMediaPill(item.id)}
+            />
+          ))}
+        </View>
+      </Scroll>
+    </View>
+  );
+}
+
+export interface SearchBoardMainContentProps {
+  customizing: boolean;
+  backendStatus: { ok: boolean; error?: string };
+  categoryTab: SearchCategoryTab;
+  queryDraft: string;
+  inputModeIdx: number;
+  currentSource: SearchSource;
+  presetGroupMode: GroupMode;
+  presetsLoading: boolean;
+  presetsError: string | null;
+  presetGroups: readonly PresetGroup[];
+  historyGroupMode: GroupMode;
+  historyHidden: boolean;
+  historyLoading: boolean;
+  historyError: string | null;
+  historyGroups: readonly HistoryGroup[];
+  colors: SearchBoardPalette;
+  onToggleCustomizing: () => void;
+  onRecheckBackend: () => void;
+  onSelectCategoryTab: (id: SearchCategoryTab) => void;
+  onQueryDraftChange: (value: string) => void;
+  onRunSearch: (query: string) => void;
+  onSelectInputMode: (idx: number) => void;
+  onTogglePresetGroupMode: () => void;
+  onRefreshPresets: () => void;
+  onSelectPreset: (id: string, query: string) => void;
+  onToggleHistoryGroupMode: () => void;
+  onToggleHistoryHidden: () => void;
+  onClearHistory: () => void;
+  onRefreshHistory: () => void;
+  onRemoveHistoryTerm: (label: string) => void;
+  onTogglePinHistoryTerm: (label: string) => void;
+}
+
+export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
+  const c = props.colors;
+
+  return (
+    <View class="flex-col gap-[14px]">
+      <View class="flex-row items-center justify-between">
+        <Text
+          class="text-[15px] leading-[20px] font-extrabold"
+          style={{ color: c.textPrimary }}
+        >
+          搜索小组件看板
+        </Text>
+        <Button
+          variant="text"
+          size="extraSmall"
+          label={props.customizing ? "完成布局" : "定制布局"}
+          onPress={props.onToggleCustomizing}
+        />
+      </View>
+
+      {!props.backendStatus.ok ? (
+        <Card
+          variant="outlined"
+          testID="search-board-offline-banner"
+          style={{
+            backgroundColor: c.pillBg,
+            borderColor: c.pillBorder,
+            borderRadius: 16,
+            padding: 14,
+            rowGap: 8,
+          }}
+        >
+          <View class="flex-row items-center justify-between gap-[10px]">
+            <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
+              <Text class="text-[13px] font-bold" style={{ color: c.textPrimary }}>
+                离线降级提示 · Rust 后端暂不可用
+              </Text>
+              <Text class="text-[11.5px]" style={{ color: c.textSecondary }}>
+                {resolveBackendUnavailableMessage(props.backendStatus.error)}
+              </Text>
+            </View>
+            <Button
+              variant="tonal"
+              size="extraSmall"
+              label="重新检测后端"
+              accessibilityLabel="重新检测 Rust 后端连接状态"
+              onPress={props.onRecheckBackend}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {/* Category Tabs (`作品` / `画师` / `小说`) */}
+      <View class="flex-row items-center gap-[8px]">
+        {CATEGORY_TABS.map((tab) => (
+          <Chip
+            variant="filter"
+            label={tab.label}
+            selected={props.categoryTab === tab.id}
+            onPress={() => props.onSelectCategoryTab(tab.id)}
+          />
+        ))}
+      </View>
+
+      {/* Main Search Input Card */}
+      <View
+        class="rounded-[20px] p-[14px] gap-[10px]"
+        style={{ backgroundColor: c.searchCardBg }}
+      >
+        <SearchBar
+          value={props.queryDraft}
+          placeholder={
+            props.categoryTab === "artist"
+              ? "输入画师昵称或 ID..."
+              : props.categoryTab === "novel"
+                ? "输入小说标签或标题..."
+                : "输入标签、作品名、画师或作品 ID..."
+          }
+          clearable={true}
+          onChange={(e) => props.onQueryDraftChange(e.value)}
+          onSubmit={(e) => props.onRunSearch(e.value)}
+          onClear={() => props.onQueryDraftChange("")}
+        />
+        <View class="flex-row items-center justify-between flex-wrap gap-[8px]">
+          <View class="flex-row items-center gap-[6px] flex-wrap">
+            {INPUT_MODES.map((m, idx) => (
+              <Chip
+                variant="filter"
+                label={m}
+                selected={props.inputModeIdx === idx}
+                onPress={() => props.onSelectInputMode(idx)}
+              />
+            ))}
+          </View>
+          <Button
+            variant="filled"
+            size="small"
+            label="搜索"
+            onPress={() => props.onRunSearch(props.queryDraft)}
+          />
+        </View>
+      </View>
+
+      {/* Local Search Presets Card (real `search.presets.list`) */}
+      <View
+        class="rounded-[18px] p-[14px] gap-[10px]"
+        style={{
+          backgroundColor: c.pillBg,
+          borderWidth: 1,
+          borderColor: c.pillBorder,
+        }}
+      >
+        <View class="flex-row items-center justify-between">
+          <Text class="text-[13.5px] font-extrabold" style={{ color: c.textPrimary }}>
+            搜索预设
+          </Text>
+          <View class="flex-row items-center gap-[6px]">
+            <Button
+              variant="text"
+              size="extraSmall"
+              label={props.presetGroupMode === "grouped" ? "分组" : "时间线"}
+              onPress={props.onTogglePresetGroupMode}
+            />
+            <Button
+              variant="text"
+              size="extraSmall"
+              label="刷新"
+              onPress={props.onRefreshPresets}
+            />
+          </View>
+        </View>
+
+        {props.presetsLoading ? (
+          <Text class="text-[12px]" style={{ color: c.textSecondary }}>
+            正在读取本地预设...
+          </Text>
+        ) : props.presetsError ? (
+          <View class="flex-row items-center justify-between gap-[8px]">
+            <Text class="text-[12px]" style={{ color: c.textSecondary, flex: 1, minWidth: 0 }}>
+              读取预设失败：{props.presetsError}
+            </Text>
+            <Button
+              variant="text"
+              size="extraSmall"
+              label="重试"
+              accessibilityLabel="重试读取搜索预设"
+              onPress={props.onRefreshPresets}
+            />
+          </View>
+        ) : props.presetGroups.length === 0 ? (
+          <Text class="text-[12px]" style={{ color: c.textMuted }}>
+            暂无本地保存的搜索预设（已移除硬编码占位预设）。
+          </Text>
+        ) : (
+          props.presetGroups.map((group) => (
+            <View class="flex-col gap-[6px]">
+              <Text class="text-[11.5px] font-bold" style={{ color: c.textSecondary }}>
+                {group.category}
+              </Text>
+              <View class="flex-row flex-wrap gap-[6px]">
+                {group.items.map((item) => (
+                  <Chip
+                    variant="suggestion"
+                    label={`${item.label} · ${item.count}`}
+                    onPress={() => props.onSelectPreset(item.id, item.query)}
+                  />
+                ))}
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+
+      {/* Search History & Pinned Card (real `search.history.list`) */}
+      <View
+        class="rounded-[18px] p-[14px] gap-[10px]"
+        style={{ backgroundColor: c.historyCardBg }}
+      >
+        <View class="flex-row items-center justify-between">
+          <Text class="text-[13.5px] font-extrabold" style={{ color: c.catTeal }}>
+            搜索历史与置顶
+          </Text>
+          <View class="flex-row items-center gap-[6px]">
+            <Button
+              variant="text"
+              size="extraSmall"
+              label={props.historyGroupMode === "grouped" ? "分组" : "列表"}
+              onPress={props.onToggleHistoryGroupMode}
+            />
+            <Button
+              variant="text"
+              size="extraSmall"
+              label={props.historyHidden ? "显示" : "隐藏"}
+              onPress={props.onToggleHistoryHidden}
+            />
+            <Button
+              variant="text"
+              size="extraSmall"
+              label="清空"
+              onPress={props.onClearHistory}
+            />
+          </View>
+        </View>
+
+        {props.historyHidden ? (
+          <Text class="text-[12px]" style={{ color: c.textMuted }}>
+            搜索历史已隐藏。
+          </Text>
+        ) : props.historyLoading ? (
+          <Text class="text-[12px]" style={{ color: c.textSecondary }}>
+            正在读取 {props.currentSource} 搜索历史...
+          </Text>
+        ) : props.historyError ? (
+          <View class="flex-row items-center justify-between gap-[8px]">
+            <Text class="text-[12px]" style={{ color: c.textSecondary, flex: 1, minWidth: 0 }}>
+              读取历史失败：{props.historyError}
+            </Text>
+            <Button
+              variant="text"
+              size="extraSmall"
+              label="重试"
+              accessibilityLabel="重试读取搜索历史"
+              onPress={props.onRefreshHistory}
+            />
+          </View>
+        ) : props.historyGroups.length === 0 ? (
+          <Text class="text-[12px]" style={{ color: c.textMuted }}>
+            {props.currentSource} 暂无搜索历史（已移除硬编码占位历史）。
+          </Text>
+        ) : (
+          props.historyGroups.map((group) => (
+            <View class="flex-col gap-[6px]">
+              <Text class="text-[11.5px] font-bold" style={{ color: c.textSecondary }}>
+                {group.category}
+              </Text>
+              <View class="flex-row flex-wrap gap-[6px]">
+                {group.items.map((item) => (
+                  <View class="flex-row items-center gap-[2px]">
+                    <Chip
+                      variant="input"
+                      label={item.pinned ? `★ ${item.label}` : item.label}
+                      selected={Boolean(item.pinned)}
+                      closeable={!item.pinned}
+                      onPress={() => props.onRunSearch(item.label)}
+                      onClose={() => props.onRemoveHistoryTerm(item.label)}
+                    />
+                    <Button
+                      variant="text"
+                      size="extraSmall"
+                      label={item.pinned ? "取消" : "置顶"}
+                      onPress={() => props.onTogglePinHistoryTerm(item.label)}
+                    />
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+    </View>
+  );
+}
+
+export interface SearchBoardPreviewPaneProps {
+  artwork: PtiloOverlayArtworkData | null;
+  isDark: () => boolean;
+  bookmarkedIds: () => readonly string[];
+  sidePaneBg: string;
+  pillBorder: string;
+  textPrimary: string;
+  textMuted: string;
+  onToggleBookmark: (id: string) => void;
+  onOpenDetail: (id: string) => void;
+}
+
+export function SearchBoardPreviewPane(props: SearchBoardPreviewPaneProps) {
+  const art = props.artwork;
+  return (
+    <View
+      class="w-[290px] p-[18px] flex-col items-center justify-center gap-[12px]"
+      style={{
+        backgroundColor: props.sidePaneBg,
+        borderLeftWidth: 1,
+        borderLeftColor: props.pillBorder,
+      }}
+    >
+      {art ? (
+        <View class="w-full flex-col gap-[12px] items-center">
+          <PtiloOverlayArtworkCard
+            artwork={art}
+            width={240}
+            height={300}
+            isDark={props.isDark}
+            bookmarked={() => props.bookmarkedIds().includes(art.id)}
+            onToggleBookmark={() => props.onToggleBookmark(art.id)}
+            onOpenDetail={() => props.onOpenDetail(art.id)}
+          />
+          <Button
+            variant="filled"
+            label="打开作品详情"
+            onPress={() => props.onOpenDetail(art.id)}
+          />
+        </View>
+      ) : (
+        <View class="items-center gap-[10px]">
+          <SearchIcon kind="panel" color={props.textMuted} size={28} />
+          <Text class="text-[13.5px] font-bold" style={{ color: props.textPrimary }}>
+            尚未选择作品
+          </Text>
+          <Text class="text-[11.5px] text-center" style={{ color: props.textMuted }}>
+            发起真实搜索并点击结果卡片后，可在此快速预览与打开详情。
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}

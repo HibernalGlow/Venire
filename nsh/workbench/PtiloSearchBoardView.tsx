@@ -4,12 +4,8 @@
  * Zero hardcoded mock presets, zero mock history, zero silent fallback to unrelated recommend feeds.
  */
 
-import { Scroll, signal, Text, View } from "nsh";
-import { Button, Card, Chip, SearchBar } from "nsh-m3";
-import {
-  PtiloOverlayArtworkCard,
-  type PtiloOverlayArtworkData,
-} from "../packages/venire-ui/src/components/cards";
+import { Scroll, signal, View } from "nsh";
+import { type PtiloOverlayArtworkData } from "../packages/venire-ui/src/components/cards";
 import { useVenireExpressiveTheme } from "../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   clearHistoryTerms,
@@ -32,14 +28,18 @@ import {
   type SearchCategoryTab,
   type SearchFilterState,
   type SearchHeaderMode,
-  type SearchInputMode,
   type SearchMediaPill,
   type SearchNovelResult,
   type SearchSource,
 } from "./search/searchBackend";
 import { SearchFilterDialog } from "./search/SearchFilterDialog";
-import { SearchIcon } from "./search/SearchIcons";
 import { SearchResultsPane } from "./search/SearchResultsPane";
+import {
+  INPUT_MODES,
+  SearchBoardHeader,
+  SearchBoardMainContent,
+  SearchBoardPreviewPane,
+} from "./src/PtiloSearchBoardSections";
 
 export interface PtiloSearchBoardViewProps {
   compact: boolean;
@@ -59,22 +59,6 @@ export interface PtiloSearchBoardViewProps {
   mobileCardWidth: () => number;
   mobileCardHeight: () => number;
 }
-
-const MEDIA_PILLS: readonly { id: SearchMediaPill; label: string }[] = [
-  { id: "all", label: "全部" },
-  { id: "illust", label: "插画" },
-  { id: "manga", label: "漫画" },
-  { id: "ugoira", label: "动图" },
-  { id: "novel", label: "小说" },
-];
-
-const CATEGORY_TABS: readonly { id: SearchCategoryTab; label: string }[] = [
-  { id: "works", label: "作品" },
-  { id: "artist", label: "画师" },
-  { id: "novel", label: "小说" },
-];
-
-const INPUT_MODES: readonly SearchInputMode[] = ["智能", "精确", "画师", "ID"];
 
 export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const headerMode = signal<SearchHeaderMode>("search");
@@ -424,107 +408,34 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     <View class="flex-1 flex-row relative" style={{ backgroundColor: rootBg() }}>
       {/* ============ MAIN SEARCH COLUMN ============ */}
       <View class="flex-1 flex-col overflow-hidden">
-        {/* Top Header */}
-        <View
-          class={
-            props.compact
-              ? "px-[14px] pb-[8px] gap-[10px]"
-              : "px-[18px] pt-[12px] pb-[10px] gap-[10px]"
-          }
-          style={{ paddingTop: props.compact ? 42 : 12, backgroundColor: rootBg() }}
-        >
-          {/* Row 1: Title + Mobile controls */}
-          <View class="flex-row items-center justify-between gap-[8px]">
-            <View class="flex-row items-center gap-[10px]">
-              {props.compact ? (
-                <View
-                  role="button"
-                  onPress={() => {
-                    if (showResults() || headerMode() === "local") {
-                      showResults.set(false);
-                      headerMode.set("search");
-                    } else if (props.onPressBack) {
-                      props.onPressBack();
-                    }
-                  }}
-                  class="w-[32px] h-[32px] rounded-full items-center justify-center"
-                  style={{ backgroundColor: activePillBg() }}
-                >
-                  <SearchIcon kind="back" color={activePillText()} size={15} />
-                </View>
-              ) : (
-                <SearchIcon kind="clover" color={accentGreen()} size={22} />
-              )}
-              <Text
-                class="text-[20px] leading-[24px] font-extrabold"
-                style={{ color: textPrimary() }}
-              >
-                搜索
-              </Text>
-            </View>
-
-            {props.compact ? (
-              <Button
-                variant="tonal"
-                size="extraSmall"
-                label={dark() ? "浅色" : "深色"}
-                onPress={props.onToggleTheme}
-              />
-            ) : null}
-          </View>
-
-          {/* Row 2: Mode Segmented (`搜索`/`本地`) + Filter Button */}
-          <View class="flex-row items-center justify-between gap-[8px]">
-            <View class="flex-row items-center gap-[6px]">
-              <Chip
-                variant="filter"
-                label="在线搜索"
-                selected={headerMode() === "search"}
-                onPress={() => switchHeaderMode("search")}
-              />
-              <Chip
-                variant="filter"
-                label="本地采集"
-                selected={headerMode() === "local"}
-                onPress={() => switchHeaderMode("local")}
-              />
-            </View>
-
-            <View class="flex-row items-center gap-[6px]">
-              <Chip
-                variant="assist"
-                label={`筛选 · ${filters().sortLabel}`}
-                selected={filterOpen()}
-                onPress={() => filterOpen.update((v) => !v)}
-              />
-            </View>
-          </View>
-
-          {/* Row 3: Single-row Source + Media Lens Strip */}
-          <Scroll horizontal={true}>
-            <View class="flex-row items-center gap-[7px]">
-              <Chip
-                variant="assist"
-                label="图源"
-                onPress={() => filterOpen.set(true)}
-              />
-              <Chip
-                variant="filter"
-                label={currentSource()}
-                selected={true}
-                onPress={() => selectSource((sourceIdx() + 1) % SOURCE_OPTIONS.length)}
-              />
-              {MEDIA_PILLS.map((item) => (
-                <Chip
-                  variant="filter"
-                  label={item.label}
-                  selected={mediaPill() === item.id}
-                  onPress={() => selectMediaPill(item.id)}
-                />
-              ))}
-            </View>
-          </Scroll>
-        </View>
+        <SearchBoardHeader
+          compact={props.compact}
+          isDark={dark()}
+          headerMode={headerMode()}
+          source={currentSource()}
+          mediaPill={mediaPill()}
+          sortLabel={filters().sortLabel}
+          filterOpen={filterOpen()}
+          rootBg={rootBg()}
+          activePillBg={activePillBg()}
+          activePillText={activePillText()}
+          textPrimary={textPrimary()}
+          accentGreen={accentGreen()}
+          onPressBack={() => {
+            if (showResults() || headerMode() === "local") {
+              showResults.set(false);
+              headerMode.set("search");
+            } else if (props.onPressBack) {
+              props.onPressBack();
+            }
+          }}
+          onToggleTheme={props.onToggleTheme}
+          onSwitchHeaderMode={switchHeaderMode}
+          onToggleFilter={() => filterOpen.update((v) => !v)}
+          onOpenFilter={() => filterOpen.set(true)}
+          onCycleSource={() => selectSource((sourceIdx() + 1) % SOURCE_OPTIONS.length)}
+          onSelectMediaPill={selectMediaPill}
+        />
 
         {/* Scrollable Content */}
         <Scroll class="flex-1">
@@ -579,338 +490,90 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 onToggleBookmark={props.onToggleBookmark}
               />
             ) : (
-              /* ============ SUPER BOARD (`搜索小组件看板`) ============ */
-              <View class="flex-col gap-[14px]">
-                <View class="flex-row items-center justify-between">
-                  <Text
-                    class="text-[15px] leading-[20px] font-extrabold"
-                    style={{ color: textPrimary() }}
-                  >
-                    搜索小组件看板
-                  </Text>
-                  <Button
-                    variant="text"
-                    size="extraSmall"
-                    label={customizing() ? "完成布局" : "定制布局"}
-                    onPress={() => customizing.update((v) => !v)}
-                  />
-                </View>
-
-                {!backendStatus().ok ? (
-                  <Card
-                    variant="outlined"
-                    testID="search-board-offline-banner"
-                    style={{
-                      backgroundColor: pillBg(),
-                      borderColor: pillBorder(),
-                      borderRadius: 16,
-                      padding: 14,
-                      rowGap: 8,
-                    }}
-                  >
-                    <View class="flex-row items-center justify-between gap-[10px]">
-                      <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
-                        <Text class="text-[13px] font-bold" style={{ color: textPrimary() }}>
-                          离线降级提示 · Rust 后端暂不可用
-                        </Text>
-                        <Text class="text-[11.5px]" style={{ color: textSecondary() }}>
-                          {resolveBackendUnavailableMessage(backendStatus().error)}
-                        </Text>
-                      </View>
-                      <Button
-                        variant="tonal"
-                        size="extraSmall"
-                        label="重新检测后端"
-                        accessibilityLabel="重新检测 Rust 后端连接状态"
-                        onPress={recheckBackendAndRefresh}
-                      />
-                    </View>
-                  </Card>
-                ) : null}
-
-                {/* Category Tabs (`作品` / `画师` / `小说`) */}
-                <View class="flex-row items-center gap-[8px]">
-                  {CATEGORY_TABS.map((tab) => (
-                    <Chip
-                      variant="filter"
-                      label={tab.label}
-                      selected={categoryTab() === tab.id}
-                      onPress={() => selectCategoryTab(tab.id)}
-                    />
-                  ))}
-                </View>
-
-                {/* Main Search Input Card */}
-                <View
-                  class="rounded-[20px] p-[14px] gap-[10px]"
-                  style={{ backgroundColor: searchCardBg() }}
-                >
-                  <SearchBar
-                    value={queryDraft()}
-                    placeholder={
-                      categoryTab() === "artist"
-                        ? "输入画师昵称或 ID..."
-                        : categoryTab() === "novel"
-                          ? "输入小说标签或标题..."
-                          : "输入标签、作品名、画师或作品 ID..."
-                    }
-                    clearable={true}
-                    onChange={(e) => queryDraft.set(e.value)}
-                    onSubmit={(e) => runSearch(e.value, false)}
-                    onClear={() => queryDraft.set("")}
-                  />
-                  <View class="flex-row items-center justify-between flex-wrap gap-[8px]">
-                    <View class="flex-row items-center gap-[6px] flex-wrap">
-                      {INPUT_MODES.map((m, idx) => (
-                        <Chip
-                          variant="filter"
-                          label={m}
-                          selected={inputModeIdx() === idx}
-                          onPress={() => inputModeIdx.set(idx)}
-                        />
-                      ))}
-                    </View>
-                    <Button
-                      variant="filled"
-                      size="small"
-                      label="搜索"
-                      onPress={() => runSearch(queryDraft(), false)}
-                    />
-                  </View>
-                </View>
-
-                {/* Local Search Presets Card (real `search.presets.list`) */}
-                <View
-                  class="rounded-[18px] p-[14px] gap-[10px]"
-                  style={{
-                    backgroundColor: pillBg(),
-                    borderWidth: 1,
-                    borderColor: pillBorder(),
-                  }}
-                >
-                  <View class="flex-row items-center justify-between">
-                    <Text class="text-[13.5px] font-extrabold" style={{ color: textPrimary() }}>
-                      搜索预设
-                    </Text>
-                    <View class="flex-row items-center gap-[6px]">
-                      <Button
-                        variant="text"
-                        size="extraSmall"
-                        label={presetGroupMode() === "grouped" ? "分组" : "时间线"}
-                        onPress={() =>
-                          presetGroupMode.update((m) => (m === "grouped" ? "timeline" : "grouped"))
-                        }
-                      />
-                      <Button
-                        variant="text"
-                        size="extraSmall"
-                        label="刷新"
-                        onPress={refreshPresets}
-                      />
-                    </View>
-                  </View>
-
-                  {presetsLoading() ? (
-                    <Text class="text-[12px]" style={{ color: textSecondary() }}>
-                      正在读取本地预设...
-                    </Text>
-                  ) : presetsError() ? (
-                    <View class="flex-row items-center justify-between gap-[8px]">
-                      <Text class="text-[12px]" style={{ color: textSecondary(), flex: 1, minWidth: 0 }}>
-                        读取预设失败：{presetsError()}
-                      </Text>
-                      <Button
-                        variant="text"
-                        size="extraSmall"
-                        label="重试"
-                        accessibilityLabel="重试读取搜索预设"
-                        onPress={refreshPresets}
-                      />
-                    </View>
-                  ) : presetGroups().length === 0 ? (
-                    <Text class="text-[12px]" style={{ color: textMuted() }}>
-                      暂无本地保存的搜索预设（已移除硬编码占位预设）。
-                    </Text>
-                  ) : (
-                    presetGroups().map((group) => (
-                      <View class="flex-col gap-[6px]">
-                        <Text class="text-[11.5px] font-bold" style={{ color: textSecondary() }}>
-                          {group.category}
-                        </Text>
-                        <View class="flex-row flex-wrap gap-[6px]">
-                          {group.items.map((item) => (
-                            <Chip
-                              variant="suggestion"
-                              label={`${item.label} · ${item.count}`}
-                              onPress={() => {
-                                activeLocalPresetId.set(item.id);
-                                runSearch(item.query, false);
-                              }}
-                            />
-                          ))}
-                        </View>
-                      </View>
-                    ))
-                  )}
-                </View>
-
-                {/* Search History & Pinned Card (real `search.history.list`) */}
-                <View
-                  class="rounded-[18px] p-[14px] gap-[10px]"
-                  style={{ backgroundColor: historyCardBg() }}
-                >
-                  <View class="flex-row items-center justify-between">
-                    <Text class="text-[13.5px] font-extrabold" style={{ color: catTeal() }}>
-                      搜索历史与置顶
-                    </Text>
-                    <View class="flex-row items-center gap-[6px]">
-                      <Button
-                        variant="text"
-                        size="extraSmall"
-                        label={historyGroupMode() === "grouped" ? "分组" : "列表"}
-                        onPress={() =>
-                          historyGroupMode.update((m) => (m === "grouped" ? "timeline" : "grouped"))
-                        }
-                      />
-                      <Button
-                        variant="text"
-                        size="extraSmall"
-                        label={historyHidden() ? "显示" : "隐藏"}
-                        onPress={() => historyHidden.update((v) => !v)}
-                      />
-                      <Button
-                        variant="text"
-                        size="extraSmall"
-                        label="清空"
-                        onPress={() => {
-                          historyError.set(null);
-                          void clearHistoryTerms(currentSource())
-                            .then(() => refreshHistory(currentSource()))
-                            .catch((err) => historyError.set(formatSearchErrorMessage(err)));
-                        }}
-                      />
-                    </View>
-                  </View>
-
-                  {historyHidden() ? (
-                    <Text class="text-[12px]" style={{ color: textMuted() }}>
-                      搜索历史已隐藏。
-                    </Text>
-                  ) : historyLoading() ? (
-                    <Text class="text-[12px]" style={{ color: textSecondary() }}>
-                      正在读取 {currentSource()} 搜索历史...
-                    </Text>
-                  ) : historyError() ? (
-                    <View class="flex-row items-center justify-between gap-[8px]">
-                      <Text class="text-[12px]" style={{ color: textSecondary(), flex: 1, minWidth: 0 }}>
-                        读取历史失败：{historyError()}
-                      </Text>
-                      <Button
-                        variant="text"
-                        size="extraSmall"
-                        label="重试"
-                        accessibilityLabel="重试读取搜索历史"
-                        onPress={() => refreshHistory(currentSource())}
-                      />
-                    </View>
-                  ) : historyGroups().length === 0 ? (
-                    <Text class="text-[12px]" style={{ color: textMuted() }}>
-                      {currentSource()} 暂无搜索历史（已移除硬编码占位历史）。
-                    </Text>
-                  ) : (
-                    historyGroups().map((group) => (
-                      <View class="flex-col gap-[6px]">
-                        <Text class="text-[11.5px] font-bold" style={{ color: textSecondary() }}>
-                          {group.category}
-                        </Text>
-                        <View class="flex-row flex-wrap gap-[6px]">
-                          {group.items.map((item) => (
-                            <View class="flex-row items-center gap-[2px]">
-                              <Chip
-                                variant="input"
-                                label={item.pinned ? `★ ${item.label}` : item.label}
-                                selected={Boolean(item.pinned)}
-                                closeable={!item.pinned}
-                                onPress={() => runSearch(item.label, false)}
-                                onClose={() => {
-                                  historyError.set(null);
-                                  void removeHistoryTerm(currentSource(), item.label)
-                                    .then(() => refreshHistory(currentSource()))
-                                    .catch((err) =>
-                                      historyError.set(formatSearchErrorMessage(err)),
-                                    );
-                                }}
-                              />
-                              <Button
-                                variant="text"
-                                size="extraSmall"
-                                label={item.pinned ? "取消" : "置顶"}
-                                onPress={() => {
-                                  historyError.set(null);
-                                  void togglePinHistoryTerm(currentSource(), item.label)
-                                    .then(() => refreshHistory(currentSource()))
-                                    .catch((err) =>
-                                      historyError.set(formatSearchErrorMessage(err)),
-                                    );
-                                }}
-                              />
-                            </View>
-                          ))}
-                        </View>
-                      </View>
-                    ))
-                  )}
-                </View>
-              </View>
+              <SearchBoardMainContent
+                customizing={customizing()}
+                backendStatus={backendStatus()}
+                categoryTab={categoryTab()}
+                queryDraft={queryDraft()}
+                inputModeIdx={inputModeIdx()}
+                currentSource={currentSource()}
+                presetGroupMode={presetGroupMode()}
+                presetsLoading={presetsLoading()}
+                presetsError={presetsError()}
+                presetGroups={presetGroups()}
+                historyGroupMode={historyGroupMode()}
+                historyHidden={historyHidden()}
+                historyLoading={historyLoading()}
+                historyError={historyError()}
+                historyGroups={historyGroups()}
+                colors={{
+                  pillBg: pillBg(),
+                  pillBorder: pillBorder(),
+                  activePillBg: activePillBg(),
+                  activePillText: activePillText(),
+                  searchCardBg: searchCardBg(),
+                  historyCardBg: historyCardBg(),
+                  textPrimary: textPrimary(),
+                  textSecondary: textSecondary(),
+                  textMuted: textMuted(),
+                  accentGreen: accentGreen(),
+                  catTeal: catTeal(),
+                }}
+                onToggleCustomizing={() => customizing.update((v) => !v)}
+                onRecheckBackend={recheckBackendAndRefresh}
+                onSelectCategoryTab={selectCategoryTab}
+                onQueryDraftChange={(v) => queryDraft.set(v)}
+                onRunSearch={(v) => runSearch(v, false)}
+                onSelectInputMode={(idx) => inputModeIdx.set(idx)}
+                onTogglePresetGroupMode={() =>
+                  presetGroupMode.update((m) => (m === "grouped" ? "timeline" : "grouped"))
+                }
+                onRefreshPresets={refreshPresets}
+                onSelectPreset={(id, query) => {
+                  activeLocalPresetId.set(id);
+                  runSearch(query, false);
+                }}
+                onToggleHistoryGroupMode={() =>
+                  historyGroupMode.update((m) => (m === "grouped" ? "timeline" : "grouped"))
+                }
+                onToggleHistoryHidden={() => historyHidden.update((v) => !v)}
+                onClearHistory={() => {
+                  historyError.set(null);
+                  void clearHistoryTerms(currentSource())
+                    .then(() => refreshHistory(currentSource()))
+                    .catch((err) => historyError.set(formatSearchErrorMessage(err)));
+                }}
+                onRefreshHistory={() => refreshHistory(currentSource())}
+                onRemoveHistoryTerm={(label) => {
+                  historyError.set(null);
+                  void removeHistoryTerm(currentSource(), label)
+                    .then(() => refreshHistory(currentSource()))
+                    .catch((err) => historyError.set(formatSearchErrorMessage(err)));
+                }}
+                onTogglePinHistoryTerm={(label) => {
+                  historyError.set(null);
+                  void togglePinHistoryTerm(currentSource(), label)
+                    .then(() => refreshHistory(currentSource()))
+                    .catch((err) => historyError.set(formatSearchErrorMessage(err)));
+                }}
+              />
             )}
           </View>
         </Scroll>
       </View>
 
-      {/* ============ DESKTOP PREVIEW PANE ============ */}
       {!props.compact ? (
-        <View
-          class="w-[290px] p-[18px] flex-col items-center justify-center gap-[12px]"
-          style={{
-            backgroundColor: sidePaneBg(),
-            borderLeftWidth: 1,
-            borderLeftColor: pillBorder(),
-          }}
-        >
-          {previewArtwork() ? (
-            (() => {
-              const art = previewArtwork()!;
-              return (
-                <View class="w-full flex-col gap-[12px] items-center">
-                  <PtiloOverlayArtworkCard
-                    artwork={art}
-                    width={240}
-                    height={300}
-                    isDark={dark}
-                    bookmarked={() => props.bookmarkedIds().includes(art.id)}
-                    onToggleBookmark={() => props.onToggleBookmark(art.id)}
-                    onOpenDetail={() => props.onOpenDetail(art.id)}
-                  />
-                  <Button
-                    variant="filled"
-                    label="打开作品详情"
-                    onPress={() => props.onOpenDetail(art.id)}
-                  />
-                </View>
-              );
-            })()
-          ) : (
-            <View class="items-center gap-[10px]">
-              <SearchIcon kind="panel" color={textMuted()} size={28} />
-              <Text class="text-[13.5px] font-bold" style={{ color: textPrimary() }}>
-                尚未选择作品
-              </Text>
-              <Text class="text-[11.5px] text-center" style={{ color: textMuted() }}>
-                发起真实搜索并点击结果卡片后，可在此快速预览与打开详情。
-              </Text>
-            </View>
-          )}
-        </View>
+        <SearchBoardPreviewPane
+          artwork={previewArtwork()}
+          isDark={dark}
+          bookmarkedIds={props.bookmarkedIds}
+          sidePaneBg={sidePaneBg()}
+          pillBorder={pillBorder()}
+          textPrimary={textPrimary()}
+          textMuted={textMuted()}
+          onToggleBookmark={props.onToggleBookmark}
+          onOpenDetail={props.onOpenDetail}
+        />
       ) : null}
 
       <SearchFilterDialog
