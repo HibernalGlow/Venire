@@ -220,7 +220,7 @@ export function PtiloConnectedActionGroup(props: {
     const isSel = () => (act.selected ? act.selected() : false);
     const hasLabel = showLabels && Boolean(act.label);
     const glyphColor = () =>
-      isSel() ? palette().onSecondaryContainer : palette().onSurfaceVariant;
+      isSel() ? palette().onPrimary : palette().onSurfaceVariant;
     const actionA11yLabel = () => {
       const base = act.label ?? act.id;
       return isSel() ? `${base}，已选中` : base;
@@ -231,7 +231,7 @@ export function PtiloConnectedActionGroup(props: {
         <Button
           label={act.label!}
           accessibilityLabel={actionA11yLabel()}
-          variant={isSel() ? "tonal" : "outlined"}
+          variant={isSel() ? "filled" : "tonal"}
           size={height}
           shape="round"
           leadingIcon={
@@ -250,7 +250,7 @@ export function PtiloConnectedActionGroup(props: {
     return (
       <IconButton
         accessibilityLabel={actionA11yLabel()}
-        variant={isSel() ? "tonal" : "outlined"}
+        variant={isSel() ? "filled" : "tonal"}
         size={height}
         shape="round"
         selected={isSel()}
@@ -301,7 +301,7 @@ export function PtiloConnectedActionGroup(props: {
             trigger={
               <IconButton
                 accessibilityLabel={`更多操作 (${props.overflowEntries.length})，${props.overflowOpen() ? "已展开" : "已收起"}`}
-                variant={props.overflowOpen() ? "tonal" : "outlined"}
+                variant={props.overflowOpen() ? "filled" : "tonal"}
                 size={height}
                 shape="round"
                 selected={props.overflowOpen()}
@@ -311,7 +311,7 @@ export function PtiloConnectedActionGroup(props: {
                   size={16}
                   color={() =>
                     props.overflowOpen()
-                      ? palette().onSecondaryContainer
+                      ? palette().onPrimary
                       : palette().onSurfaceVariant
                   }
                   filled={props.overflowOpen}
