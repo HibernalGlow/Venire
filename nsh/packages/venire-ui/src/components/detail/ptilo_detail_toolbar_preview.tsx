@@ -56,7 +56,7 @@ export function LiveDetailToolbarPreview(props: LiveDetailToolbarPreviewProps) {
 
         <Show when={() => danmakuOn}>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Chip variant="assist" label="#白面鸮" />
+            <Chip variant="assist" label="#风景" />
             <Chip variant="assist" label="构图好棒" />
           </View>
         </Show>
