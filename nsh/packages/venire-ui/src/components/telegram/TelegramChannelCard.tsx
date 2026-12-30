@@ -54,7 +54,7 @@ export function TelegramChannelCard(props: TelegramChannelCardProps) {
       testID={`telegram-channel-card-${props.item.id}`}
       variant="filled"
       radius={16}
-      containerColor={props.selected ? "secondaryContainer" : "surfaceContainer"}
+      containerColor={props.selected ? props.scheme().secondaryContainer : props.scheme().surfaceContainer}
       accessibilityLabel={a11yLabel()}
     >
       <View
@@ -115,17 +115,17 @@ export function TelegramChannelCard(props: TelegramChannelCardProps) {
             >
               {previewText()}
             </Text>
-            <If when={props.item.unread > 0}>
+            {props.item.unread > 0 ? (
               <Badge
                 testID={`telegram-channel-unread-${props.item.id}`}
                 inline
                 count={props.item.unread}
                 maxCount={99}
-                containerColor="primary"
-                contentColor="onPrimary"
+                containerColor={props.scheme().primary}
+                contentColor={props.scheme().onPrimary}
                 accessibilityLabel={`${props.item.unread} 条未读消息`}
               />
-            </If>
+            ) : null}
           </View>
         </View>
       </View>

@@ -38,7 +38,7 @@ export function TelegramFeedMessageRow(props: {
       testID={`telegram-feed-card-${props.item.id}`}
       variant="filled"
       radius={16}
-      containerColor="surfaceContainerLow"
+      containerColor={props.scheme().surfaceLow}
       accessibilityLabel={tr("telegram.message_card_a11y", { sender: sender(), time: timeLabel() })}
     >
       <View style={{ padding: 12, flexDirection: "column", rowGap: 8 }}>
@@ -57,14 +57,14 @@ export function TelegramFeedMessageRow(props: {
               {timeLabel()}
             </Text>
           </View>
-          <If when={(props.item.forwardedFromName ?? "").length > 0}>
+          {(props.item.forwardedFromName ?? "").length > 0 ? (
             <Text style={{ fontSize: 11, fontWeight: "600", color: props.scheme().primary }}>
               {tr("telegram.forwarded_from", { name: truncateTelegramText(props.item.forwardedFromName, 20) })}
             </Text>
-          </If>
-          <If when={(props.item.mediaCount ?? 0) > 1}>
+          ) : null}
+          {(props.item.mediaCount ?? 0) > 1 ? (
             <TelegramMediaGroupBadge count={props.item.mediaCount ?? 0} />
-          </If>
+          ) : null}
           <Button
             testID={`telegram-feed-detail-${props.item.id}`}
             variant="tonal"
@@ -74,25 +74,23 @@ export function TelegramFeedMessageRow(props: {
             onPress={() => props.onOpenWork?.(props.item)}
           />
         </View>
-        <If when={bodyText().length > 0}>
+        {bodyText().length > 0 ? (
           <Text style={{ fontSize: 12.5, color: props.scheme().onSurface }}>
             {bodyText()}
           </Text>
-        </If>
-        <If when={(props.item.tags?.length ?? 0) > 0}>
+        ) : null}
+        {(props.item.tags?.length ?? 0) > 0 ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-            <Each of={props.item.tags ?? []} key={(t) => t}>
-              {(tag) => (
-                <Chip
-                  variant="assist"
-                  label={`#${tag()}`}
-                  accessibilityLabel={tr("telegram.search_tag_a11y", { tag: tag() })}
-                  onPress={() => props.onSearchTag?.(tag())}
-                />
-              )}
-            </Each>
+            {(props.item.tags ?? []).map((tag) => (
+              <Chip
+                variant="assist"
+                label={`#${tag}`}
+                accessibilityLabel={tr("telegram.search_tag_a11y", { tag })}
+                onPress={() => props.onSearchTag?.(tag)}
+              />
+            ))}
           </View>
-        </If>
+        ) : null}
       </View>
     </Card>
   );
@@ -110,12 +108,12 @@ export function TelegramFeedStatePane(props: {
 }) {
   return (
     <View style={{ flexDirection: "column", rowGap: 8, width: "100%" }}>
-      <If when={props.error != null}>
+      {props.error != null ? (
         <Card
           testID="tg_feed_error_banner"
           variant="outlined"
           radius={12}
-          containerColor="surfaceContainerHigh"
+          containerColor={props.scheme().surfaceHigh}
           accessibilityLabel={tr("telegram.load_error_a11y", { error: props.error ?? "" })}
         >
           <View
@@ -130,7 +128,7 @@ export function TelegramFeedStatePane(props: {
             <Text style={{ fontSize: 12, color: props.scheme().error, flex: 1 }}>
               {props.error ?? ""}
             </Text>
-            <If when={props.onRetry != null}>
+            {props.onRetry != null ? (
               <Button
                 testID="tg_feed_retry_btn"
                 variant="tonal"
@@ -143,11 +141,11 @@ export function TelegramFeedStatePane(props: {
                   if (!props.loading) props.onRetry?.();
                 }}
               />
-            </If>
+            ) : null}
           </View>
         </Card>
-      </If>
-      <If when={!!props.loading && props.items().length === 0}>
+      ) : null}
+      {!!props.loading && props.items().length === 0 ? (
         <View
           testID="tg_feed_loading"
           accessibilityLabel={tr("telegram.loading_messages_a11y")}
@@ -158,13 +156,13 @@ export function TelegramFeedStatePane(props: {
             {tr("telegram.syncing_messages")}
           </Text>
         </View>
-      </If>
-      <If when={props.items().length === 0 && props.error == null && !props.loading}>
+      ) : null}
+      {props.items().length === 0 && props.error == null && !props.loading ? (
         <Card
           testID="tg_feed_empty"
           variant="filled"
           radius={16}
-          containerColor="surfaceContainerLow"
+          containerColor={props.scheme().surfaceLow}
           accessibilityLabel={tr("telegram.no_messages")}
         >
           <View
@@ -178,20 +176,18 @@ export function TelegramFeedStatePane(props: {
             </Text>
           </View>
         </Card>
-      </If>
-      <If when={props.items().length > 0}>
-        <Each of={props.items()} key={(item) => item.id}>
-          {(item) => (
+      ) : null}
+      {props.items().length > 0
+        ? props.items().map((item) => (
             <TelegramFeedMessageRow
-              item={item()}
+              item={item}
               maxTextChars={props.maxTextChars}
               scheme={props.scheme}
               onOpenWork={props.onOpenWork}
               onSearchTag={props.onSearchTag}
             />
-          )}
-        </Each>
-      </If>
+          ))
+        : null}
     </View>
   );
 }

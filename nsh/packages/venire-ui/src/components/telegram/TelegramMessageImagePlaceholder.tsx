@@ -50,7 +50,7 @@ export function TelegramMessageImagePlaceholder(props: TelegramMessageImagePlace
         justifyContent: "center",
       }}
     >
-      <If when={props.state() === "spoiler"}>
+      {props.state() === "spoiler" ? (
         <Button
           testID="tg_image_spoiler_btn"
           variant="tonal"
@@ -59,8 +59,8 @@ export function TelegramMessageImagePlaceholder(props: TelegramMessageImagePlace
           accessibilityLabel="查看剧透内容"
           onPress={() => props.onOpen?.()}
         />
-      </If>
-      <If when={props.state() === "error"}>
+      ) : null}
+      {props.state() === "error" ? (
         <Button
           testID="tg_image_retry_btn"
           variant="tonal"
@@ -69,16 +69,16 @@ export function TelegramMessageImagePlaceholder(props: TelegramMessageImagePlace
           accessibilityLabel="图片加载失败，点击重试"
           onPress={() => props.onRetry?.()}
         />
-      </If>
-      <If when={props.state() === "loading"}>
+      ) : null}
+      {props.state() === "loading" ? (
         <View style={{ alignItems: "center", rowGap: 6 }}>
           <LoadingIndicator size={28} accessibilityLabel="图片加载中" />
           <Text style={{ fontSize: 11.5, color: props.scheme().onSurfaceVariant }}>
             {"加载中…"}
           </Text>
         </View>
-      </If>
-      <If when={props.state() === "ready"}>
+      ) : null}
+      {props.state() === "ready" ? (
         <View
           role={props.onOpen ? "button" : undefined}
           accessibilityLabel={props.onOpen ? `打开图片：${readyLabel()}` : readyLabel()}
@@ -95,7 +95,7 @@ export function TelegramMessageImagePlaceholder(props: TelegramMessageImagePlace
             {readyLabel()}
           </Text>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

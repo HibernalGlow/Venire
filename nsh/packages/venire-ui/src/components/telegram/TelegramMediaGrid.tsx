@@ -41,81 +41,76 @@ export function TelegramMediaGrid(props: TelegramMediaGridProps) {
   };
   const cellHeight = () => (layout().columns === 1 ? 180 : 112);
 
-  return (
-    <If when={props.items.length > 0}>
+  return props.items.length > 0 ? (
+    <View
+      testID={props.testID ?? "telegram-media-grid"}
+      accessibilityLabel={`媒体网格，共 ${props.items.length} 项`}
+      style={{ flexDirection: "column", rowGap: 6, width: "100%" }}
+    >
       <View
-        testID={props.testID ?? "telegram-media-grid"}
-        accessibilityLabel={`媒体网格，共 ${props.items.length} 项`}
-        style={{ flexDirection: "column", rowGap: 6, width: "100%" }}
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <Text style={{ fontSize: 11, color: props.scheme().onSurfaceVariant }}>
-            {layout().columns === 1 ? "单图/视频预览" : "相册网格预览"}
-          </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 4 }}>
-            <If when={props.items.length > 1}>
-              <TelegramMediaGroupBadge count={props.items.length} />
-            </If>
-            <If when={layout().overflowCount > 0}>
-              <Badge
-                testID="telegram-media-grid-overflow"
-                inline
-                label={`+${layout().overflowCount}`}
-                containerColor="secondaryContainer"
-                contentColor="onSecondaryContainer"
-                accessibilityLabel={`还有 ${layout().overflowCount} 项媒体`}
-              />
-            </If>
-          </View>
-        </View>
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            columnGap: 6,
-            rowGap: 6,
-            width: props.maxWidth ?? 360,
-          }}
-        >
-          <Each of={visibleItems()} key={(item) => item.id}>
-            {(media) => {
-              const m = () => media();
-              return m().kind === "video" ? (
-                <TelegramVideoPreviewPlaceholder
-                  testID={`tg_grid_video_${m().id}`}
-                  width={m().width}
-                  height={m().height}
-                  maxDisplayWidth={cellWidth()}
-                  maxDisplayHeight={cellHeight()}
-                  durationMs={m().durationMs}
-                  spoiler={m().spoiler}
-                  scheme={props.scheme}
-                  onOpen={() => props.onOpenItem?.(m())}
-                />
-              ) : (
-                <TelegramMessageImagePlaceholder
-                  testID={`tg_grid_image_${m().id}`}
-                  state={() => (m().spoiler ? "spoiler" : (m().state ?? "ready"))}
-                  width={m().width}
-                  height={m().height}
-                  maxDisplayWidth={cellWidth()}
-                  maxDisplayHeight={cellHeight()}
-                  label={m().label ?? "图片"}
-                  scheme={props.scheme}
-                  onOpen={() => props.onOpenItem?.(m())}
-                  onRetry={() => props.onRetryItem?.(m())}
-                />
-              );
-            }}
-          </Each>
+        <Text style={{ fontSize: 11, color: props.scheme().onSurfaceVariant }}>
+          {layout().columns === 1 ? "单图/视频预览" : "相册网格预览"}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 4 }}>
+          {props.items.length > 1 ? (
+            <TelegramMediaGroupBadge count={props.items.length} />
+          ) : null}
+          {layout().overflowCount > 0 ? (
+            <Badge
+              testID="telegram-media-grid-overflow"
+              inline
+              label={`+${layout().overflowCount}`}
+              containerColor={props.scheme().secondaryContainer}
+              contentColor={props.scheme().onSecondaryContainer}
+              accessibilityLabel={`还有 ${layout().overflowCount} 项媒体`}
+            />
+          ) : null}
         </View>
       </View>
-    </If>
-  );
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          columnGap: 6,
+          rowGap: 6,
+          width: props.maxWidth ?? 360,
+        }}
+      >
+        {visibleItems().map((m) =>
+          m.kind === "video" ? (
+            <TelegramVideoPreviewPlaceholder
+              testID={`tg_grid_video_${m.id}`}
+              width={m.width}
+              height={m.height}
+              maxDisplayWidth={cellWidth()}
+              maxDisplayHeight={cellHeight()}
+              durationMs={m.durationMs}
+              spoiler={m.spoiler}
+              scheme={props.scheme}
+              onOpen={() => props.onOpenItem?.(m)}
+            />
+          ) : (
+            <TelegramMessageImagePlaceholder
+              testID={`tg_grid_image_${m.id}`}
+              state={() => (m.spoiler ? "spoiler" : (m.state ?? "ready"))}
+              width={m.width}
+              height={m.height}
+              maxDisplayWidth={cellWidth()}
+              maxDisplayHeight={cellHeight()}
+              label={m.label ?? "图片"}
+              scheme={props.scheme}
+              onOpen={() => props.onOpenItem?.(m)}
+              onRetry={() => props.onRetryItem?.(m)}
+            />
+          ),
+        )}
+      </View>
+    </View>
+  ) : null;
 }
