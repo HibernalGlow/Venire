@@ -9,7 +9,7 @@
 1. `PtiloCardsSettingControls.tsx`
    - Confirmed all colors come dynamically from `props.scheme()` (`SettingsScheme`), zero hardcoded hex.
    - `PtiloExpressiveToggleChip`: fallback `accessibilityLabel` to `"切换选项"`, added `disabled` to `accessibilityState`, added `maxWidth: "100%"` and `flexShrink: 1` on `Text`.
-   - `PtiloCompactSlider`, `PtiloFrameStyleTileGroup`, `PtiloFrameStyleTile`, `PtiloExpressiveScrubPill`, `PtiloVisualOptionTile`: queued follow-up `minWidth: 0` / `flexShrink: 1` polish. (Wait: update in same pass below before closing.)
+   - `PtiloCompactSlider`, `PtiloFrameStyleTileGroup`, `PtiloFrameStyleTile`, `PtiloExpressiveScrubPill`, `PtiloVisualOptionTile`: added `minWidth: 0` / `flexShrink: 1` and `disabled` in `accessibilityState` on `PtiloFrameStyleTile` and `PtiloVisualOptionTile`.
 2. `ptilo_cards_setting_controls.tsx`
    - Confirmed all colors come from `useVenireExpressiveTheme()` (`VenireResolvedColors`), zero hardcoded hex.
    - Added `accessibilityState` (`checked`/`disabled`) on toggle chip, slider step buttons, and scrub pill step buttons.
