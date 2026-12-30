@@ -71,7 +71,7 @@ export function App() {
   const activeWorkspaceId = () => sharedStore.activeWorkspaceId();
   const activeWorkspace = () => sharedStore.activeWorkspace();
   const skwirEnabled = () =>
-    !isMobileOs && sharedStore.boolValue("wulfperlBackend.skwirEnabled", false);
+    !isMobileOs && sharedStore.boolValue("wulfperlBackend.skwirEnabled", true);
   const resolvedSeed = () => sharedStore.resolveThemeSeedConfig(accentColor());
 
   const initialTab = normalizeNavId(sharedStore.resolveStartupTab(), skwirEnabled());
