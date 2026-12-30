@@ -1,4 +1,5 @@
-import { stageNodes, stagePin } from "./SettingsLiveScene";
+import { tr } from "../../i18n/nsh_i18n";
+import { stageNodes, stageTarget } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules for Ptilo Settings (`PtiloSettingsDynamicStages`).
  *
@@ -119,7 +120,60 @@ export function PtiloSettingsThemeLiveStage(props: {
   const cardBorder = () => withAlpha(c().outlineVariant, themeState().isDark ? 0.55 : 0.35);
   const cardSurface = () => (themeState().amoledBlack ? c().surface : c().surfaceContainerLow);
 
-  const anchor = stagePin(), optionsAnchor = stagePin();
+  const optionsAnchor = stageTarget(binding => (
+    <View {...binding}
+      style={{
+        height: 132,
+        borderRadius: 16,
+        backgroundColor: c().surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: withAlpha(c().primary, themeState().isDark ? 0.36 : 0.24),
+        padding: 13,
+        justifyContent: "space-between",
+      }}
+    >
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+        <Badge
+          inline
+          label={`${isEnergyPack() ? "EnergyUI" : "M3E"} · ${themeState().seed}`}
+          containerColor="secondaryContainer"
+          contentColor="onSecondaryContainer"
+        />
+        {themeState().amoledBlack ? (
+          <Badge inline label="AMOLED 纯黑" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
+        ) : null}
+      </View>
+
+      <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
+        {[c().primary, c().secondary, c().tertiary, c().primaryContainer].map((hex) => (
+          <View
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 999,
+              backgroundColor: hex,
+              borderWidth: 1,
+              borderColor: withAlpha(c().outlineVariant, themeState().isDark ? 0.58 : 0.3),
+            }}
+          />
+        ))}
+      </View>
+
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+        优先级：自定义种子色 &gt; 显式预设 &gt; 系统强调色 &gt; 默认主题色
+      </Text>
+    </View>
+  ));
+  const anchor = stageTarget(binding => (
+    <View {...binding} style={{ flexShrink: 0 }}>
+      <Badge
+        inline
+        label={themeState().isDark ? "深色" : "浅色"}
+        containerColor="primaryContainer"
+        contentColor="onPrimaryContainer"
+      />
+    </View>
+  ));
   const left = (
     <Card variant="filled" radius={22} containerColor="surfaceContainer">
       <View
@@ -140,58 +194,10 @@ export function PtiloSettingsThemeLiveStage(props: {
               实时色板预览舞台
             </Text>
           </View>
-          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
-            <Badge
-              inline
-              label={themeState().isDark ? "深色" : "浅色"}
-              containerColor="primaryContainer"
-              contentColor="onPrimaryContainer"
-            />
-          </View>
+          {anchor.live()}
         </View>
 
-        <View ref={optionsAnchor.ref} onLayout={optionsAnchor.measure}
-          style={{
-            height: 132,
-            borderRadius: 16,
-            backgroundColor: c().surfaceContainerHigh,
-            borderWidth: 1,
-            borderColor: withAlpha(c().primary, themeState().isDark ? 0.36 : 0.24),
-            padding: 13,
-            justifyContent: "space-between",
-          }}
-        >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-            <Badge
-              inline
-              label={`${isEnergyPack() ? "EnergyUI" : "M3E"} · ${themeState().seed}`}
-              containerColor="secondaryContainer"
-              contentColor="onSecondaryContainer"
-            />
-            {themeState().amoledBlack ? (
-              <Badge inline label="AMOLED 纯黑" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
-            ) : null}
-          </View>
-
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
-            {[c().primary, c().secondary, c().tertiary, c().primaryContainer].map((hex) => (
-              <View
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 999,
-                  backgroundColor: hex,
-                  borderWidth: 1,
-                  borderColor: withAlpha(c().outlineVariant, themeState().isDark ? 0.58 : 0.3),
-                }}
-              />
-            ))}
-          </View>
-
-          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
-            优先级：自定义种子色 &gt; 显式预设 &gt; 系统强调色 &gt; 默认主题色
-          </Text>
-        </View>
+        {optionsAnchor.live()}
       </View>
     </Card>
   );
@@ -356,6 +362,18 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
   const selectedModel = () =>
     props.bridge.stringValue("ai.indexTranslateModel", IndexTranslationModel.twoB);
 
+  const sample = signal<{model: string; texts: string[]} | null>(null);
+  const busy = signal(false), error = signal("");
+  const result = () => engine() !== "local" && sample()?.model === selectedModel() ? sample()?.texts : undefined;
+  const run = async () => {
+    if (engine() === "local" || busy() || !props.bridge.translateExample) return;
+    const model = selectedModel();
+    error.set("");
+    busy.set(true);
+    try { sample.set({model, texts: await props.bridge.translateExample(model)}); }
+    catch (e) { error.set(String(e)); }
+    finally { busy.set(false); }
+  };
   const toggleItems = (): readonly VenireSettingToggleItem[] => [
     {
       id: "ai-bilingual",
@@ -377,7 +395,51 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
 
   const cardBorder = () => withAlpha(c().outlineVariant, themeState().isDark ? 0.55 : 0.35);
 
-  const anchor = stagePin(), optionsAnchor = stagePin();
+  const optionsAnchor = stageTarget(binding => (
+    <View {...binding}
+      style={{
+        padding: 13,
+        borderRadius: 16,
+        backgroundColor: c().surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: withAlpha(c().outlineVariant, themeState().isDark ? 0.48 : 0.32),
+        rowGap: 7,
+      }}
+    >
+      {showBilingual() ? (
+        <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+          夏の夜の星空と海風を感じて。
+        </Text>
+      ) : null}
+      <Text style={{ fontSize: 13.5, fontWeight: "700", color: c().onSurface }}>
+        {result()?.[0] ?? (showBilingual() ? tr("board.sampleHint") : "夏の夜の星空と海風を感じて。")}
+      </Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingTop: 2 }}>
+        <Badge
+          inline
+          label={autoTag() ? result()?.[1] ?? "星空" : "星空"}
+          containerColor="secondaryContainer"
+          contentColor="onSecondaryContainer"
+        />
+        <Badge
+          inline
+          label={autoTag() ? result()?.[2] ?? "海風" : "海風"}
+          containerColor="tertiaryContainer"
+          contentColor="onTertiaryContainer"
+        />
+      </View>
+    </View>
+  ));
+  const anchor = stageTarget(binding => (
+    <View {...binding} style={{ flexShrink: 0 }}>
+      <Badge
+        inline
+        label={engine() === "local" ? "端侧离线" : engine() === "cloud" ? "云端模型" : "混合自动"}
+        containerColor="primaryContainer"
+        contentColor="onPrimaryContainer"
+      />
+    </View>
+  ));
   const left = (
     <Card variant="filled" radius={22} containerColor="surfaceContainer">
       <View
@@ -393,51 +455,16 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
             双语翻译预览
           </Text>
-          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
-            <Badge
-              inline
-              label={engine() === "local" ? "端侧离线" : engine() === "cloud" ? "云端模型" : "混合自动"}
-              containerColor="primaryContainer"
-              contentColor="onPrimaryContainer"
-            />
-          </View>
+          {anchor.live()}
         </View>
-        <View ref={optionsAnchor.ref} onLayout={optionsAnchor.measure}
-          style={{
-            padding: 13,
-            borderRadius: 16,
-            backgroundColor: c().surfaceContainerHigh,
-            borderWidth: 1,
-            borderColor: withAlpha(c().outlineVariant, themeState().isDark ? 0.48 : 0.32),
-            rowGap: 7,
-          }}
-        >
-          {showBilingual() ? (
-            <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
-              夏の夜の星空と海風を感じて。
-            </Text>
-          ) : null}
-          <Text style={{ fontSize: 13.5, fontWeight: "700", color: c().onSurface }}>
-            感受夏夜的星空与海风。
-          </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingTop: 2 }}>
-            <Badge
-              inline
-              label={autoTag() ? "星空 (hoshizora)" : "星空"}
-              containerColor="secondaryContainer"
-              contentColor="onSecondaryContainer"
-            />
-            <Badge
-              inline
-              label={autoTag() ? "海风 (umikaze)" : "海風"}
-              containerColor="tertiaryContainer"
-              contentColor="onTertiaryContainer"
-            />
-          </View>
-        </View>
+        {optionsAnchor.live()}
         <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
           {`当前模型：${formatIndexTranslationModelLabel(selectedModel())}`}
         </Text>
+        {engine() !== "local" && props.bridge.translateExample ? <Button testID="translate-stage-example"
+          label={tr(busy() ? "board.loading" : "board.translateExample")} variant="tonal" size="small"
+          disabled={busy()} onPress={() => void run()} /> : null}
+        {error() ? <Text style={{color: c().error}}>{error()}</Text> : null}
       </View>
     </Card>
   );

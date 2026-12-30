@@ -1,4 +1,4 @@
-import { stageNodes, stagePin } from "./SettingsLiveScene";
+import { stageNodes, stageTarget } from "./SettingsLiveScene";
 /**
  * Shared Dynamic Stage frame, leader-line canvas, and standalone stage subcomponents
  * split out from `PtiloSettingsDynamicStages.tsx` to keep module size cohesive.
@@ -28,6 +28,8 @@ import {
 } from "./settings_dynamic_stage_contract";
 
 export interface SettingsDynamicStageStoreBridge {
+  readonly boardSnapshot?: (save: boolean) => Promise<number | null>;
+  readonly translateExample?: (model: string) => Promise<string[]>;
   readonly stringValue: (key: string, fallback: string) => string;
   readonly boolValue: (key: string, fallback: boolean) => boolean;
   readonly numberValue: (key: string, fallback: number) => number;
@@ -70,7 +72,16 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
     },
   ];
 
-  const anchor = stagePin();
+  const anchor = stageTarget(binding => (
+    <View {...binding} style={{ padding: 12, borderRadius: 14, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+        {`主题种子：${themeState().seed} · 风格：${themeState().isEnergy ? "EnergyUI" : "M3E"}`}
+      </Text>
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+        {`日志级别：${logLevelLabel(logLevel())} · 配置真源：~/.freya/`}
+      </Text>
+    </View>
+  ));
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View style={{ padding: 14, rowGap: 10 }}>
@@ -82,14 +93,7 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
             <Badge inline label={`${targetHz()} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
-        <View ref={anchor.ref} onLayout={anchor.measure} style={{ padding: 12, borderRadius: 14, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
-          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
-            {`主题种子：${themeState().seed} · 风格：${themeState().isEnergy ? "EnergyUI" : "M3E"}`}
-          </Text>
-          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
-            {`日志级别：${logLevelLabel(logLevel())} · 配置真源：~/.freya/`}
-          </Text>
-        </View>
+        {anchor.live()}
       </View>
     </Card>
   );

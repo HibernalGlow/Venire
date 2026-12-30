@@ -1,4 +1,5 @@
-import { stageNodes, stagePin } from "./SettingsLiveScene";
+import { tr } from "../../i18n/nsh_i18n";
+import { stageNodes, stageTarget } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules (Part 3 — Final 5 sections) for Ptilo Settings.
  *
@@ -64,15 +65,17 @@ export function PtiloSettingsBrowseLiveStage(props: StageProps) {
     },
   ];
 
-  const anchor = stagePin();
+  const anchor = stageTarget(binding => (
+    <View {...binding} style={{ flexShrink: 0 }}>
+      <Badge inline label={`${historyDays()} 天`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+    </View>
+  ));
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="browse-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>浏览过滤与足迹预览</Text>
-          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
-            <Badge inline label={`${historyDays()} 天`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-          </View>
+          {anchor.live()}
         </View>
         <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, rowGap: 8 }}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -164,15 +167,17 @@ export function PtiloSettingsMuteLiveStage(props: StageProps) {
     },
   ];
 
-  const anchor = stagePin();
+  const anchor = stageTarget(binding => (
+    <View {...binding} style={{ flexShrink: 0 }}>
+      <Badge inline label={`${sampleRules().length} 条`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+    </View>
+  ));
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="mute-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>已生效屏蔽规则</Text>
-          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
-            <Badge inline label={`${sampleRules().length} 条`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-          </View>
+          {anchor.live()}
         </View>
         <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {sampleRules().length > 0 ? (
@@ -263,15 +268,17 @@ export function PtiloSettingsBooruSourcesLiveStage(props: StageProps) {
     },
   ];
 
-  const anchor = stagePin();
+  const anchor = stageTarget(binding => (
+    <View {...binding} style={{ flexShrink: 0 }}>
+      <Badge inline label={`${danbooruWeight()}% 主源权重`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+    </View>
+  ));
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="booru-sources-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>图源健康度与权重</Text>
-          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
-            <Badge inline label={`${danbooruWeight()}% 主源权重`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-          </View>
+          {anchor.live()}
         </View>
         <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, rowGap: 8 }}>
           {([
@@ -330,7 +337,18 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
   const provider = () => props.bridge.stringValue("backup.provider", "webdav");
   const providerLabel = (p: string) =>
     p === "github" ? "GitHub" : p === "local" ? "本地归档" : "WebDAV";
-  const lastAction = signal("最近状态：等待同步快照");
+  const lastAction = signal("");
+  const busy = signal(false);
+  const snapshot = async (save: boolean) => {
+    if (!props.bridge.boardSnapshot || busy()) return;
+    busy.set(true);
+    lastAction.set("");
+    try {
+      const count = await props.bridge.boardSnapshot(save);
+      if (count !== null) lastAction.set(tr(save ? "board.savedFile" : "board.checkedFile", {count}));
+    } catch (e) { lastAction.set(String(e)); }
+    finally { busy.set(false); }
+  };
 
   const toggleItems = (): readonly VenireSettingToggleItem[] => [
     {
@@ -351,18 +369,20 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
     },
   ];
 
-  const anchor = stagePin();
+  const anchor = stageTarget(binding => (
+    <View {...binding} style={{ flexShrink: 0 }}>
+      <Badge inline label={providerLabel(provider())} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+    </View>
+  ));
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="backup-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>配置快照与同步舞台</Text>
-          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
-            <Badge inline label={providerLabel(provider())} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-          </View>
+          {anchor.live()}
         </View>
         <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
-          <Text style={{ fontSize: 11.5, fontWeight: "700", color: c().onSurface }}>{lastAction()}</Text>
+          <Text style={{ fontSize: 11.5, fontWeight: "700", color: c().onSurface }}>{busy() ? tr("board.loading") : lastAction() || tr("board.fileHint")}</Text>
           <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
             单一配置真源：~/.freya/（与 Rossi / Flutter 客户端双向互通）
           </Text>
@@ -382,8 +402,10 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
             <ButtonGroupItem testID="backup-provider-local" label="本地归档" selected={provider() === "local"} accessibilityLabel="同步目标：本地归档" accessibilityState={{ selected: provider() === "local" }} onPress={() => props.bridge.writeSetting("backup.provider", "local")} />
           </ButtonGroup>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            <Button testID="backup-export-btn" label="导出快照" variant="tonal" size="extraSmall" shape="round" accessibilityLabel="导出配置快照" onPress={() => lastAction.set(`已准备导出至 ${providerLabel(provider())}（待执行写入）`)} />
-            <Button testID="backup-import-btn" label="导入校验" variant="outlined" size="extraSmall" shape="round" accessibilityLabel="导入并校验配置快照" onPress={() => lastAction.set(`已切换至 ${providerLabel(provider())} 导入校验态`)} />
+            <Button testID="backup-export-btn" label={tr("board.saveFile")} variant="tonal" size="extraSmall"
+              disabled={!props.bridge.boardSnapshot || busy()} onPress={() => void snapshot(true)} />
+            <Button testID="backup-import-btn" label={tr("board.checkFile")} variant="outlined" size="extraSmall"
+              disabled={!props.bridge.boardSnapshot || busy()} onPress={() => void snapshot(false)} />
           </View>
         </View>
       </Card>
@@ -415,7 +437,13 @@ export function PtiloSettingsAboutLiveStage(props: StageProps) {
     },
   ];
 
-  const anchor = stagePin();
+  const anchor = stageTarget(binding => (
+    <View {...binding} style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.24), rowGap: 5 }}>
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`更新通道：${channelLabel(channel())} · 界面底座：nsh-m3@0.3.3`}</Text>
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>开源许可：GPL-3.0 · 配置真源：~/.freya/</Text>
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`当前主题种子：${themeState().seed} · 动态舞台覆盖：20 / 20`}</Text>
+    </View>
+  ));
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="about-live-stage" style={{ padding: 14, rowGap: 10 }}>
@@ -425,11 +453,7 @@ export function PtiloSettingsAboutLiveStage(props: StageProps) {
             <Badge inline label="v0.11.1" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
-        <View ref={anchor.ref} onLayout={anchor.measure} style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.24), rowGap: 5 }}>
-          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`更新通道：${channelLabel(channel())} · 界面底座：nsh-m3@0.3.3`}</Text>
-          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>开源许可：GPL-3.0 · 配置真源：~/.freya/</Text>
-          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`当前主题种子：${themeState().seed} · 动态舞台覆盖：20 / 20`}</Text>
-        </View>
+        {anchor.live()}
       </View>
     </Card>
   );

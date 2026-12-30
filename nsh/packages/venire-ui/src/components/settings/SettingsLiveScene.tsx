@@ -15,6 +15,8 @@ export type StageNode = {
   fragment?: { frame: StagePin; render: () => JSX.Element };
   /** Measured child, relative to its node. */
   pin?: StagePin;
+  /** Leave a badge row at its lower edge to avoid crossing adjacent labels. */
+  lowerPort?: boolean;
 };
 export interface StageNodes { nodes: StageNode[] }
 export const stageNodes = (...nodes: StageNode[]): StageNodes => ({ nodes });
@@ -27,7 +29,7 @@ export interface SettingsDynamicStageFrameProps {
 }
 
 /** Measure both views in one native layout pass. Discard stale async replies. */
-export function stagePin() {
+export function stagePin(copy?: () => JSX.Element) {
   const box = signal<Box | null>(null);
   let owner: ViewRef | null = null, target: ViewRef | null = null, revision = 0;
   const measure = async () => {
@@ -42,12 +44,21 @@ export function stagePin() {
     } : null);
   };
   return {
-    box, measure,
+    box, measure, copy,
     root: (v: ViewRef | null) => { owner = v; void measure(); },
     ref: (v: ViewRef | null) => { target = v; void measure(); },
   };
 }
 type StagePin = ReturnType<typeof stagePin>;
+
+// The live tree owns measurement. A layer can render the same target without
+// replacing its ref, duplicating input handlers or starting a second player.
+export function stageTarget(render: (binding: {
+  ref?: StagePin["ref"]; onLayout?: StagePin["measure"];
+}) => JSX.Element) {
+  const pin = stagePin(() => render({}));
+  return { ...pin, live: () => render({ref: pin.ref, onLayout: pin.measure}) };
+}
 
 export function SettingsStageLeaderLines(props: { edges: () => Edge[] }) {
   return <Canvas testID="settings-live-edges" class="absolute inset-0" style={{ pointerEvents: "none" }}
@@ -169,6 +180,7 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
         if (!line) continue;
         // Carry the line out of the preview first so it cannot cross controls below it.
         if (j === 1 && line.horizontal && pin) {
+          if (node.lowerPort) line.from.y = source.y + source.height;
           const exit = line.to.x > line.from.x ? parent.x + parent.width : parent.x;
           if ((exit - line.from.x) * (line.to.x - exit) >= 0) line.exitX = exit;
         }
@@ -184,11 +196,12 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
     : p;
   const screenEdges = computed(() => edges().map(e => ({ ...e, from: screen(e.from), to: screen(e.to),
     exitX: e.exitX === undefined ? undefined : screen({x: e.exitX, y: 0}).x })));
-  const zoom = (factor: number) => {
+  const zoom = (factor: number, center: Point = {x: width() / 2, y: viewport() / 2}) => {
+    if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return;
     const prev = camera();
     const scale = Math.min(2.5, Math.max(0.1, prev.scale * factor));
     const adjust = (pos: number, center: number) => center + (pos - center) * scale / prev.scale;
-    manualCamera.set({ scale, x: adjust(prev.x, width() / 2), y: adjust(prev.y, viewport() / 2) });
+    manualCamera.set({ scale, x: adjust(prev.x, center.x), y: adjust(prev.y, center.y) });
   };
   let start: Point = { x: 0, y: 0 }, origin = start;
   const drag = (id: string) => ({
@@ -257,7 +270,9 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
           if (h > 0 && h !== heights()[node.id]) heights.update(all => ({ ...all, [node.id]: h }));
           pins.forEach(n => void n.pin!.measure());
         }}
-        style={{ position: "absolute", left: box(node.id).x, top: box(node.id).y, width: box(node.id).width,
+        style={{ position: "absolute", left: screen(box(node.id)).x, top: screen(box(node.id)).y,
+          width: box(node.id).width, transformOrigin: "0% 0%",
+          transform: [{scale: canvas() ? camera().scale : 1}],
           zIndex: active() === node.id ? 2 : 0, rowGap: 4 }}>
         {canvas() ? (
           <View testID={"stage-drag-" + node.id} {...drag(node.id)} accessibilityLabel={title()}
@@ -288,14 +303,16 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
   };
 
   const fragment = (link: StageNode) => {
-    const frame = link.fragment?.frame.box(), target = link.pin?.box();
-    if (!link.fragment || !frame || !target || target.width <= 0 || target.height <= 0) return null;
+    const target = link.pin?.box();
+    const frame = link.fragment ? link.fragment.frame.box() : target;
+    const render = link.fragment?.render ?? link.pin?.copy;
+    if (!render || !frame || !target || target.width <= 0 || target.height <= 0) return null;
     const scale = Math.min(1, 162 / target.width, 128 / target.height);
     return <View testID={"stage-fragment-" + link.id} style={{ pointerEvents: "none",
       width: target.width * scale, height: target.height * scale, overflow: "hidden", alignSelf: "center" }}>
       <View style={{ position: "absolute", left: (frame.x - target.x) * scale, top: (frame.y - target.y) * scale,
         width: frame.width, height: frame.height, transformOrigin: "0% 0%", transform: [{scale}] }}>
-        {link.fragment.render()}
+        {render()}
       </View>
     </View>;
   };
@@ -318,7 +335,19 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       onLayout={e => { if (e.bounds.size.width > 0) width.set(e.bounds.size.width); }}>
       {workspace && props.mode() === "list" ? workspace.board({ section: variant, nodes }) : <>
       {canvas() ? toolbar() : null}
-      <View style={{ height: canvas() ? viewport() : layout().height, overflow: "hidden", position: "relative",
+      <View testID="stage-viewport"
+        onWheel={canvas() ? e => {
+          const unit = e.deltaMode === "lines" ? 32 : 1;
+          if (e.modifiers.control || e.modifiers.platform) {
+            zoom(Math.exp(-e.delta.y * unit / 280), e.position);
+          } else {
+            const {x, y, scale} = camera();
+            manualCamera.set({x: x - e.delta.x * unit, y: y - e.delta.y * unit, scale});
+          }
+        } : undefined}
+        onPinch={canvas() ? e => zoom(1 + e.delta, e.position) : undefined}
+        onPinchEnd={canvas() ? e => zoom(e.scale) : undefined}
+        style={{ height: canvas() ? viewport() : layout().height, overflow: "hidden", position: "relative",
         backgroundColor: canvas() ? c().surfaceContainerLow : undefined, borderRadius: canvas() ? 18 : 0 }}>
         {canvas() ? <Canvas class="absolute inset-0" style={{ pointerEvents: "none", opacity: 0.3 }}
           draw={(cx, size) => {
@@ -335,10 +364,9 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
             cx.fill();
           }} /> : null}
         {canvas() ? <View class="absolute inset-0" testID="stage-pan" accessibilityLabel={tr("board.pan")} {...drag("")} /> : null}
-        <View style={{ position: "absolute", left: canvas() ? camera().x : 0, top: canvas() ? camera().y : 0,
-          width: layout().width, height: layout().height, transformOrigin: "0% 0%",
-          transform: [{ scale: canvas() ? camera().scale : 1 }], pointerEvents: "box-none" }}
-          >
+        {/* Keep each native node at its actual screen origin so compact
+            viewports do not clip controls against a full-size world frame. */}
+        <View class="absolute inset-0" style={{pointerEvents: "box-none"}}>
           {split() ? links.map(layerView) : null}
           {nodes.map(nodeView)}
         </View>
@@ -346,6 +374,8 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       </View>
       {canvas() && layers() ? (
         <View class="flex-row flex-wrap gap-[6px]">
+          {links.length ? <Button testID="stage-focus-layers" size="extraSmall" variant="tonal" label={tr("board.focusLayers")}
+            onPress={() => focus(links.map(n => box(layerId(n.id))))} /> : null}
           {nodes.map((n, i) => <Button testID={"stage-focus-" + n.id} size="extraSmall" variant="tonal"
             label={String(i + 1) + " · " + (n.title ?? tr(left.includes(n) ? "board.stage" : "board.controls"))}
             onPress={() => focus([box(n.id)])} />)}
