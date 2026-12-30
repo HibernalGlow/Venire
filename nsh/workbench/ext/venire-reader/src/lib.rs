@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 #[native_module("venire-reader")]
 fn native(registry: &mut Registry) {
     registry.module::<Reader>();
+    registry.module::<bindings::OperationBinding>();
     registry.gpu_renderer("venire-reader/viewport", viewport::Viewport::default);
 }
 
@@ -194,6 +195,7 @@ impl Reader {
     }
 }
 
+mod bindings;
 mod controls;
 mod gpu;
 pub mod math_core;

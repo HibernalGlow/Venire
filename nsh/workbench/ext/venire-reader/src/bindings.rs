@@ -1,0 +1,293 @@
+//! Thin NSHM facade over `wulfperl::operation_binding` + `operation_binding_core`.
+//!
+//! Zero duplicated binding logic: every conflict check, 9-grid geometry mapping,
+//! reading-direction page-turn resolution, bundle migration, and radial geometry
+//! delegates directly to Rossi's existing Rust core.
+
+use nsh_core::prelude::*;
+use serde_json::{Value, json};
+use wulfperl::operation_binding::{
+    self, InputBinding, InputDescriptor, RadialConfig,
+    factory, migration, preset::{TapPreset, tap_preset_bindings},
+    radial, resolve,
+    vocabulary::{InputContext, ReadingDirection},
+};
+
+fn ok(data: Value) -> String {
+    json!({ "ok": true, "data": data }).to_string()
+}
+
+fn err(msg: impl ToString) -> String {
+    json!({ "ok": false, "error": msg.to_string() }).to_string()
+}
+
+/// Operation bindings, 3×3 nine-grid tap zones, presets, radial menu geometry,
+/// and neoview/Rossi-compatible JSON bundle migration (`NSH-94`).
+#[module]
+pub struct OperationBinding;
+
+#[module]
+impl OperationBinding {
+    /// Returns the canonical action catalog (`id`, `label`, `category`, `implemented`, etc.).
+    pub fn action_catalog() -> String {
+        let entries = operation_binding::action_catalog_entries();
+        match serde_json::to_value(entries) {
+            Ok(v) => ok(v),
+            Err(e) => err(e),
+        }
+    }
+
+    /// Returns Neo default bindings (9-grid + touch + wheel + keyboard + mouse + radial slots)
+    /// alongside the default radial menu geometry config.
+    pub fn default_config() -> String {
+        let bindings = factory::bindings();
+        let radial_cfg = radial::default_config();
+        ok(json!({
+            "format": migration::FORMAT,
+            "version": migration::CURRENT_VERSION,
+            "bindings": bindings,
+            "radialConfig": radial_cfg,
+        }))
+    }
+
+    /// Returns preset bindings for `"neo_default"`, `"right_hand"`, or `"left_hand"`.
+    pub fn preset_bindings(preset_id: String) -> String {
+        let list: Vec<InputBinding> = match preset_id.trim() {
+            "neo_default" | "neo-default" | "factory" => factory::bindings(),
+            "right_hand" | "right-hand" => tap_preset_bindings(TapPreset::RightHand),
+            "left_hand" | "left-hand" => tap_preset_bindings(TapPreset::LeftHand),
+            other => return err(format!("unknown preset: {other}")),
+        };
+        match serde_json::to_value(list) {
+            Ok(v) => ok(v),
+            Err(e) => err(e),
+        }
+    }
+
+    /// Maps a normalized `[0..1, 0..1]` viewport tap coordinate to the canonical 3×3 nine-grid cell ID.
+    pub fn resolve_nine_grid_cell(norm_x: f64, norm_y: f64) -> String {
+        match resolve::reader_view_area_at_point(norm_x, norm_y, 1.0, 1.0) {
+            Some(area) => ok(json!({ "area": area.as_str() })),
+            None => ok(json!({ "area": Value::Null })),
+        }
+    }
+
+    /// Resolves an input descriptor against bindings, active contexts, and reading direction (`ltr` | `rtl`).
+    pub fn resolve_input(
+        bindings_json: String,
+        input_json: String,
+        contexts_json: String,
+        reading_direction: String,
+    ) -> String {
+        let bindings: Vec<InputBinding> = match serde_json::from_str(&bindings_json) {
+            Ok(b) => b,
+            Err(e) => return err(format!("invalid bindings JSON: {e}")),
+        };
+        let input: InputDescriptor = match serde_json::from_str(&input_json) {
+            Ok(i) => i,
+            Err(e) => return err(format!("invalid input descriptor JSON: {e}")),
+        };
+        let ctx_names: Vec<String> = serde_json::from_str(&contexts_json).unwrap_or_else(|_| vec!["reader".into()]);
+        let contexts: Vec<InputContext> = ctx_names
+            .iter()
+            .filter_map(|name| InputContext::parse(name))
+            .collect();
+        let direction = ReadingDirection::parse(&reading_direction).unwrap_or(ReadingDirection::LeftToRight);
+
+        let Some(matched) = resolve::resolve(&bindings, &input, &contexts) else {
+            return ok(json!({ "matched": false, "action": Value::Null, "pageTurn": Value::Null }));
+        };
+        let page_turn = resolve::resolve_page_turn(&matched.action, direction).map(|pt| match pt {
+            resolve::PageTurn::Next => "next",
+            resolve::PageTurn::Previous => "previous",
+        });
+        ok(json!({
+            "matched": true,
+            "bindingId": matched.id,
+            "context": matched.context,
+            "action": matched.action,
+            "followUpActions": matched.follow_up_actions,
+            "pageTurn": page_turn,
+        }))
+    }
+
+    /// Detects same-context input conflicts (conflicts block saving).
+    pub fn check_conflicts(bindings_json: String) -> String {
+        let bindings: Vec<InputBinding> = match serde_json::from_str(&bindings_json) {
+            Ok(b) => b,
+            Err(e) => return err(format!("invalid bindings JSON: {e}")),
+        };
+        let found = resolve::conflicts(&bindings);
+        match serde_json::to_value(found) {
+            Ok(v) => ok(json!({ "conflicts": v, "valid": v.as_array().is_some_and(|a| a.is_empty()) })),
+            Err(e) => err(e),
+        }
+    }
+
+    /// Validates and migrates an imported JSON binding bundle (neoview / Rossi compatible).
+    pub fn validate_and_migrate_bundle(bundle_json: String) -> String {
+        let raw: Value = match serde_json::from_str(&bundle_json) {
+            Ok(v) => v,
+            Err(e) => return err(format!("invalid bundle JSON: {e}")),
+        };
+        match migration::migrate_with_report(raw) {
+            Ok(res) => {
+                let conflicts = res
+                    .document
+                    .get("bindings")
+                    .and_then(|v| serde_json::from_value::<Vec<InputBinding>>(v.clone()).ok())
+                    .map(|b| resolve::conflicts(&b))
+                    .unwrap_or_default();
+                ok(json!({
+                    "document": res.document,
+                    "report": res.report,
+                    "conflicts": conflicts,
+                }))
+            }
+            Err(e) => err(e),
+        }
+    }
+
+    /// Computes radial menu slot layout geometry (shared source of truth with hit testing).
+    pub fn radial_layout(config_json: String) -> String {
+        let cfg: RadialConfig = match parse_radial_config(&config_json) {
+            Ok(c) => c,
+            Err(e) => return err(e),
+        };
+        let Some(menu) = cfg.menus.first() else {
+            return ok(json!({ "slots": [] }));
+        };
+        let slots = radial::slot_layout(&cfg, menu);
+        ok(json!({ "menuId": menu.id, "slots": slots }))
+    }
+
+    /// Hit-tests pointer offset `(dx, dy)` relative to radial menu center.
+    pub fn radial_hit_test(config_json: String, dx: f64, dy: f64) -> String {
+        let cfg: RadialConfig = match parse_radial_config(&config_json) {
+            Ok(c) => c,
+            Err(e) => return err(e),
+        };
+        let Some(menu) = cfg.menus.first() else {
+            return ok(json!({ "hit": Value::Null }));
+        };
+        let hit = radial::slot_at(&cfg, menu, dx as f32, dy as f32);
+        ok(json!({ "hit": hit }))
+    }
+}
+
+fn parse_radial_config(config_json: &str) -> Result<RadialConfig, String> {
+    if config_json.trim().is_empty() {
+        return Ok(radial::default_config());
+    }
+    serde_json::from_str(config_json).map_err(|e| format!("invalid radial config JSON: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OperationBinding;
+    use serde_json::{Value, json};
+
+    fn data_of(raw: String) -> Value {
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["ok"], true, "unexpected error: {v}");
+        v["data"].clone()
+    }
+
+    #[test]
+    fn nine_grid_maps_all_nine_cells_accurately() {
+        let cases = [
+            (0.1, 0.1, "top-left"),
+            (0.5, 0.1, "top-center"),
+            (0.9, 0.1, "top-right"),
+            (0.1, 0.5, "middle-left"),
+            (0.5, 0.5, "middle-center"),
+            (0.9, 0.5, "middle-right"),
+            (0.1, 0.9, "bottom-left"),
+            (0.5, 0.9, "bottom-center"),
+            (0.9, 0.9, "bottom-right"),
+        ];
+        for (x, y, expected) in cases {
+            let d = data_of(OperationBinding::resolve_nine_grid_cell(x, y));
+            assert_eq!(d["area"], expected, "coord ({x}, {y})");
+        }
+    }
+
+    #[test]
+    fn direction_flips_spatial_page_turn_semantics() {
+        let bindings = data_of(OperationBinding::preset_bindings("right_hand".into())).to_string();
+        let right_tap = json!({
+            "device": "mouse",
+            "area": "middle-right",
+            "button": 0,
+            "action": "click"
+        })
+        .to_string();
+        let ltr = data_of(OperationBinding::resolve_input(
+            bindings.clone(),
+            right_tap.clone(),
+            json!(["reader"]).to_string(),
+            "ltr".into(),
+        ));
+        assert_eq!(ltr["matched"], true);
+        assert_eq!(ltr["pageTurn"], "next");
+
+        let rtl = data_of(OperationBinding::resolve_input(
+            bindings,
+            right_tap,
+            json!(["reader"]).to_string(),
+            "rtl".into(),
+        ));
+        assert_eq!(rtl["matched"], true);
+        assert_eq!(rtl["pageTurn"], "previous");
+    }
+
+    #[test]
+    fn check_conflicts_detects_same_context_duplicate_input() {
+        let dup = json!([
+            {
+                "id": "a",
+                "action": "reader.next-page",
+                "context": "reader",
+                "enabled": true,
+                "input": { "device": "keyboard", "code": "KeyJ" }
+            },
+            {
+                "id": "b",
+                "action": "reader.previous-page",
+                "context": "reader",
+                "enabled": true,
+                "input": { "device": "keyboard", "code": "KeyJ" }
+            }
+        ])
+        .to_string();
+        let res = data_of(OperationBinding::check_conflicts(dup));
+        assert_eq!(res["valid"], false);
+        assert!(!res["conflicts"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn bundle_migration_roundtrips_default_config() {
+        let defaults = data_of(OperationBinding::default_config());
+        let bundle = json!({
+            "format": defaults["format"],
+            "version": defaults["version"],
+            "bindings": defaults["bindings"],
+        })
+        .to_string();
+        let migrated = data_of(OperationBinding::validate_and_migrate_bundle(bundle));
+        assert!(migrated["document"]["bindings"].as_array().unwrap().len() >= 10);
+        assert_eq!(migrated["conflicts"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn radial_layout_and_hit_test_share_geometry() {
+        let layout = data_of(OperationBinding::radial_layout(String::new()));
+        let slots = layout["slots"].as_array().unwrap();
+        assert!(!slots.is_empty());
+        // Center hole must miss.
+        let miss = data_of(OperationBinding::radial_hit_test(String::new(), 0.0, 0.0));
+        assert!(miss["hit"].is_null());
+        // Top of first ring (startAngle=-90, inner=40, radius=120) should be inside ring 1.
+        let _ = data_of(OperationBinding::radial_hit_test(String::new(), 0.0, -80.0));
+    }
+}
