@@ -1,0 +1,1640 @@
+{
+  "schema_version": "1.0",
+  "task": "NSH-52",
+  "generated_at": "2026-12-31T04:22:50+09:00",
+  "repo_root": "/Users/glow/Base/Code/Freya/Venire",
+  "summary": {
+    "packages_count": 34,
+    "modules_count": 5,
+    "total_units": 39,
+    "packages_dart_files": 657,
+    "packages_lib_dart": 487,
+    "packages_test_dart": 168,
+    "packages_lib_lines": 162646,
+    "modules_dart_files": 94,
+    "modules_lib_dart": 76,
+    "modules_test_dart": 18,
+    "modules_lib_lines": 17987,
+    "total_dart_files": 751,
+    "total_lib_dart": 563,
+    "total_test_dart": 186,
+    "total_lib_lines": 180633
+  },
+  "top_10_roi_entrypoints": [
+    {
+      "rank": 1,
+      "target": "venire_workspace_bubbles",
+      "scale": "10,225 L / 27 lib",
+      "tasks": "NSH-45, NSH-43",
+      "rationale": "已有 venire_bubbles_core 与 FRB/NSHM 双绑定，最先退役重复 Dart 状态栈"
+    },
+    {
+      "rank": 2,
+      "target": "module_prisma",
+      "scale": "13,787 L / 61 lib",
+      "tasks": "NSH-47, NSH-48",
+      "rationale": "体量最大业务模块，按站点逐步收敛至 ptilo-rust + venire_source_core"
+    },
+    {
+      "rank": 3,
+      "target": "venire_novel_reader",
+      "scale": "9,039 L / 24 lib",
+      "tasks": "NSH-46, NSH-43",
+      "rationale": "已有 venire_novel_core + NSHM，优先完成宿主字体测量闭环"
+    },
+    {
+      "rank": 4,
+      "target": "venire_settings_kit",
+      "scale": "9,223 L / 29 lib",
+      "tasks": "NSH-51, NSH-44",
+      "rationale": "零内部依赖、高内聚，Schema/索引 Rust 化收益高"
+    },
+    {
+      "rank": 5,
+      "target": "venire_shared_download",
+      "scale": "794 L / 5 lib",
+      "tasks": "NSH-48",
+      "rationale": "体量小、ROI 高，可直接收敛至 freya_download_core 退役重复队列"
+    },
+    {
+      "rank": 6,
+      "target": "venire_gesture_commands",
+      "scale": "2,765 L / 7 lib",
+      "tasks": "NSH-50",
+      "rationale": "零内部依赖，识别与冲突裁决下沉 ptilo-gesture 后双端共享"
+    },
+    {
+      "rank": 7,
+      "target": "venire_search + venire_quick_review + venire_swimlane",
+      "scale": "5,281 L / 20 lib",
+      "tasks": "NSH-49",
+      "rationale": "三包同域内聚，统一走 venire_timeline_core 查询解析与分页游标"
+    },
+    {
+      "rank": 8,
+      "target": "venire_widget_grid + venire_widget_board + venire_undo",
+      "scale": "5,854 L / 21 lib",
+      "tasks": "NSH-51",
+      "rationale": "看板与撤销重做栈高内聚，收敛至 venire_state_core"
+    },
+    {
+      "rank": 9,
+      "target": "venire_translation + venire_network_direct + venire_request_scheduler",
+      "scale": "1,112 L / 9 lib",
+      "tasks": "NSH-48",
+      "rationale": "薄胶水层，最适合直接由已有 Rust crate 接管并退役重复逻辑"
+    },
+    {
+      "rank": 10,
+      "target": "venire_source_contracts + venire_contracts",
+      "scale": "2,313 L / 10 lib",
+      "tasks": "NSH-43, NSH-47",
+      "rationale": "解耦关键路径，收敛契约可解锁并行派单"
+    }
+  ],
+  "task_bidirectional_map": {
+    "NSH-43": [
+      "flutter_gpui_host",
+      "venire_contracts",
+      "venire_media_player",
+      "venire_novel_reader",
+      "venire_window_chrome",
+      "venire_workspace_bubbles",
+      "module_rossi"
+    ],
+    "NSH-44": [
+      "venire_bento_detail",
+      "venire_contracts",
+      "venire_design_system",
+      "venire_notifications",
+      "venire_runtime",
+      "venire_settings_kit",
+      "venire_shell_ui",
+      "venire_side_detail",
+      "module_ptilo"
+    ],
+    "NSH-45": [
+      "venire_shell_ui",
+      "venire_workspace_bubbles"
+    ],
+    "NSH-46": [
+      "venire_novel_reader",
+      "module_novel",
+      "module_rossi"
+    ],
+    "NSH-47": [
+      "venire_source_contracts",
+      "module_prisma",
+      "module_ptilo"
+    ],
+    "NSH-48": [
+      "venire_diagnostics",
+      "venire_media_ai",
+      "venire_media_player",
+      "venire_network_direct",
+      "venire_request_scheduler",
+      "venire_secure_store",
+      "venire_shared_download",
+      "venire_source_contracts",
+      "venire_telegram_ui",
+      "venire_translation",
+      "module_fushi",
+      "module_prisma"
+    ],
+    "NSH-49": [
+      "venire_quick_review",
+      "venire_search",
+      "venire_swimlane",
+      "module_prisma",
+      "module_rossi"
+    ],
+    "NSH-50": [
+      "venire_browser",
+      "venire_gesture_commands"
+    ],
+    "NSH-51": [
+      "venire_settings_kit",
+      "venire_undo",
+      "venire_widget_board",
+      "venire_widget_grid"
+    ]
+  },
+  "units": [
+    {
+      "kind": "package",
+      "dir": "flutter/packages/flutter_gpui_host",
+      "name": "flutter_gpui_host",
+      "description": "Embed GPUI views inside Flutter macOS apps via zero-copy IOSurface textures and native AppKit input.",
+      "total_dart": 4,
+      "lib_dart": 3,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 395,
+      "lib_lines": 273,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 2,
+          "lines": 271
+        },
+        "lib": {
+          "files": 1,
+          "lines": 2
+        }
+      },
+      "owner_category": "Platform Adapter",
+      "target_rust_crate": "venire-wulfperl-native (GPUI Host)",
+      "nsh_migration_status": "已对接 (NSH ext/venire-wulfperl-native)",
+      "related_tasks": [
+        "NSH-43"
+      ],
+      "flutter_compat_strategy": "仅供 Flutter 嵌入 GPUI 视图，NSH 直接原生托管",
+      "responsibility": "Flutter 嵌入 GPUI 宿主桥接",
+      "dependency_boundary": "纯 Flutter 桥接层"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_assets",
+      "name": "venire_assets",
+      "description": "三个分发壳（Rossi 独立版 / 独立版 Ptilo / unified）共用的随包资源：字体、图标、EhTagTranslation 字典。",
+      "total_dart": 1,
+      "lib_dart": 1,
+      "test_dart": 0,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 36,
+      "lib_lines": 36,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib": {
+          "files": 1,
+          "lines": 36
+        }
+      },
+      "owner_category": "NSH UI",
+      "target_rust_crate": "无 (静态资源)",
+      "nsh_migration_status": "已覆盖",
+      "related_tasks": [],
+      "flutter_compat_strategy": "共享资源引用保持只读兼容",
+      "responsibility": "静态资源索引常量",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_bento_detail",
+      "name": "venire_bento_detail",
+      "description": "Venire 领域无关便当详情页包（1:1 移植 Ptilo 零外滚约束求解器与收藏联体画师胶囊）",
+      "total_dart": 17,
+      "lib_dart": 11,
+      "test_dart": 6,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 4677,
+      "lib_lines": 3132,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 10,
+          "lines": 3122
+        },
+        "lib": {
+          "files": 1,
+          "lines": 10
+        }
+      },
+      "owner_category": "NSH UI",
+      "target_rust_crate": "无 (纯布局求解器 + 详情组件)",
+      "nsh_migration_status": "部分迁移 (@venire/ui/detail, detail_real 已建)",
+      "related_tasks": [
+        "NSH-44"
+      ],
+      "flutter_compat_strategy": "Flutter 与 NSH 各自实现约束求解，共享设计 token",
+      "responsibility": "领域无关便当详情页包（零外滚约束求解器与收藏联体画师胶囊）",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_browser",
+      "name": "venire_browser",
+      "description": "Shared Otoban browser surface for Venire workspaces.",
+      "total_dart": 20,
+      "lib_dart": 15,
+      "test_dart": 5,
+      "gen_dart": 3,
+      "other_dart": 0,
+      "total_lines": 5818,
+      "lib_lines": 4557,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src/extension_host": {
+          "files": 9,
+          "lines": 3112
+        },
+        "lib/i18n": {
+          "files": 3,
+          "lines": 907
+        },
+        "lib": {
+          "files": 2,
+          "lines": 465
+        },
+        "lib/src": {
+          "files": 1,
+          "lines": 73
+        }
+      },
+      "owner_category": "Platform Adapter + Rust Core",
+      "target_rust_crate": "venire_plugin_host / Otoban",
+      "nsh_migration_status": "未迁移 (扩展宿主边界待理清)",
+      "related_tasks": [
+        "NSH-50"
+      ],
+      "flutter_compat_strategy": "保留 Otoban 浏览器视图与扩展宿主桥接",
+      "responsibility": "共享 Otoban 浏览器视图（含 extension_host 9f/3112L）",
+      "dependency_boundary": "无 internal pubspec 依赖；与插件宿主边界耦合"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_contracts",
+      "name": "venire_contracts",
+      "description": "Venire 跨模块纯 Dart 契约层（零 Flutter 依赖，模块隔离边界）",
+      "total_dart": 7,
+      "lib_dart": 4,
+      "test_dart": 3,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 617,
+      "lib_lines": 485,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 3,
+          "lines": 482
+        },
+        "lib": {
+          "files": 1,
+          "lines": 3
+        }
+      },
+      "owner_category": "Rust Core + 可删除重复实现",
+      "target_rust_crate": "venire_state_core",
+      "nsh_migration_status": "待收敛",
+      "related_tasks": [
+        "NSH-43",
+        "NSH-44"
+      ],
+      "flutter_compat_strategy": "保留 Flutter 兼容，逐步替换为 Rust 生成/手写共享契约",
+      "responsibility": "Venire 跨模块通用接口契约",
+      "dependency_boundary": "底层契约包，被 venire_media_player 等依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_design_system",
+      "name": "venire_design_system",
+      "description": "Venire Material 3 Expressive 主题、色板（含 Ptilo 抚云间）、形状与弹簧动效系统（混用 Flutter 官方 M3E + m3e_collection + m3_expressive）",
+      "total_dart": 231,
+      "lib_dart": 165,
+      "test_dart": 66,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 82901,
+      "lib_lines": 67400,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src/ui": {
+          "files": 57,
+          "lines": 25526
+        },
+        "lib/src/navigation": {
+          "files": 25,
+          "lines": 12033
+        },
+        "lib/src/calm": {
+          "files": 19,
+          "lines": 7179
+        },
+        "lib/src/icons": {
+          "files": 10,
+          "lines": 5858
+        },
+        "lib/src": {
+          "files": 19,
+          "lines": 5165
+        },
+        "lib/src/energy": {
+          "files": 18,
+          "lines": 4405
+        },
+        "lib/src/motion": {
+          "files": 7,
+          "lines": 4031
+        },
+        "lib/src/context_menu": {
+          "files": 3,
+          "lines": 1554
+        },
+        "lib/src/desktop": {
+          "files": 2,
+          "lines": 1271
+        },
+        "lib/src/notify": {
+          "files": 1,
+          "lines": 196
+        },
+        "lib": {
+          "files": 4,
+          "lines": 182
+        }
+      },
+      "owner_category": "NSH UI",
+      "target_rust_crate": "无 (纯 UI，单源 nsh/theme.json)",
+      "nsh_migration_status": "部分迁移 (@venire/ui 已有 expressive/energy/icons/chrome 等)",
+      "related_tasks": [
+        "NSH-44"
+      ],
+      "flutter_compat_strategy": "Flutter 保留现有 M3E/EnergyUI，NSH 以 theme.json 为单源真值",
+      "responsibility": "Material 3 Expressive 主题、色板（抚云间）、形状、图标、动效、上下文菜单与导航原语",
+      "dependency_boundary": "基础底层包；被 venire_media_player 等广泛消费"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_diagnostics",
+      "name": "venire_diagnostics",
+      "description": "Venire 跨模块共享诊断与性能监控包（Rust+Flutter 统一日志、实时性能监控中心、全局截图与一键报错反馈，供 Ptilo / Rossi / Unified 共同复用）",
+      "total_dart": 13,
+      "lib_dart": 11,
+      "test_dart": 2,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 4337,
+      "lib_lines": 3911,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 10,
+          "lines": 3900
+        },
+        "lib": {
+          "files": 1,
+          "lines": 11
+        }
+      },
+      "owner_category": "Rust Core + Platform Adapter",
+      "target_rust_crate": "freya_core / venire_cli_core",
+      "nsh_migration_status": "未迁移",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "日志与指标收集下沉 Rust，截图反馈走平台适配器",
+      "responsibility": "跨模块统一日志、实时性能监控、全局截图与一键报错反馈",
+      "dependency_boundary": "无 internal pubspec 依赖，可独立派单"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_gesture_commands",
+      "name": "venire_gesture_commands",
+      "description": "Venire 通用单笔手势命令引擎 Flutter 适配层（无冲突跨平台触发、轨迹渲染、实时 HUD、录制测试画板与设置面板，供 Ptilo / Rossi / Unified 共享）",
+      "total_dart": 8,
+      "lib_dart": 7,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 3131,
+      "lib_lines": 2765,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 6,
+          "lines": 2750
+        },
+        "lib": {
+          "files": 1,
+          "lines": 15
+        }
+      },
+      "owner_category": "Rust Core + Platform Adapter",
+      "target_rust_crate": "ptilo-rust (ptilo-gesture)",
+      "nsh_migration_status": "部分迁移 (@venire/ui/gesture 已建)",
+      "related_tasks": [
+        "NSH-50"
+      ],
+      "flutter_compat_strategy": "手势识别与冲突裁决下沉 Rust，轨迹渲染留 UI",
+      "responsibility": "通用单笔手势命令引擎 Flutter 适配层（轨迹、HUD、录制画板）",
+      "dependency_boundary": "无 internal pubspec 依赖，独立内聚"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_media_ai",
+      "name": "venire_media_ai",
+      "description": "Venire 共享端侧媒体 AI（Shaft ncnn CLI：Real-CUGAN / Real-ESRGAN 超分、rembg 抠图、RIFE 补帧）。模型统一存放在 .freya/shared/models，由宿主注入目录；Rossi / Ptilo / unified 共用。",
+      "total_dart": 8,
+      "lib_dart": 6,
+      "test_dart": 2,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 617,
+      "lib_lines": 454,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 5,
+          "lines": 445
+        },
+        "lib": {
+          "files": 1,
+          "lines": 9
+        }
+      },
+      "owner_category": "Rust Core + Platform Adapter",
+      "target_rust_crate": "venire_model_runtime",
+      "nsh_migration_status": "未迁移",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "模型推理走 venire_model_runtime，保留平台加速适配",
+      "responsibility": "媒体 AI 能力接口与轻量封装",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_media_player",
+      "name": "venire_media_player",
+      "description": "Shared Material 3 Expressive media player package extracted from Rossi with open adapter contracts.",
+      "total_dart": 58,
+      "lib_dart": 43,
+      "test_dart": 15,
+      "gen_dart": 3,
+      "other_dart": 0,
+      "total_lines": 21133,
+      "lib_lines": 14864,
+      "has_frb": false,
+      "internal_deps": [
+        "venire_contracts",
+        "venire_design_system"
+      ],
+      "path_deps": [
+        "venire_design_system (../venire_design_system)",
+        "venire_contracts (../venire_contracts)"
+      ],
+      "lib_subdirs": {
+        "lib/src/view": {
+          "files": 20,
+          "lines": 7432
+        },
+        "lib/src/controller": {
+          "files": 6,
+          "lines": 2765
+        },
+        "lib/src/service": {
+          "files": 6,
+          "lines": 1793
+        },
+        "lib/src/model": {
+          "files": 3,
+          "lines": 909
+        },
+        "lib/src/fushi": {
+          "files": 2,
+          "lines": 683
+        },
+        "lib/src/contracts": {
+          "files": 1,
+          "lines": 609
+        },
+        "lib/i18n": {
+          "files": 3,
+          "lines": 387
+        },
+        "lib/src/subtitle": {
+          "files": 1,
+          "lines": 255
+        },
+        "lib": {
+          "files": 1,
+          "lines": 31
+        }
+      },
+      "owner_category": "NSH UI + Rust Core",
+      "target_rust_crate": "venire_media_core",
+      "nsh_migration_status": "部分迁移 (@venire/ui/media 已建)",
+      "related_tasks": [
+        "NSH-43",
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "保留 Flutter 播放器，抽象控制与字幕状态至 venire_media_core",
+      "responsibility": "跨模块 MD3E 媒体播放器（view 20f/controller 6f/service 6f/fushi/subtitle）",
+      "dependency_boundary": "依赖 venire_contracts, venire_design_system"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_native_drag_drop",
+      "name": "venire_native_drag_drop",
+      "description": "",
+      "total_dart": 3,
+      "lib_dart": 2,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 582,
+      "lib_lines": 283,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib": {
+          "files": 1,
+          "lines": 152
+        },
+        "lib/src": {
+          "files": 1,
+          "lines": 131
+        }
+      },
+      "owner_category": "Platform Adapter",
+      "target_rust_crate": "nsh 原生拖拽宿主",
+      "nsh_migration_status": "未迁移",
+      "related_tasks": [],
+      "flutter_compat_strategy": "保留 Flutter 平台插件，NSH 走宿主拖放事件",
+      "responsibility": "原生拖拽交互平台适配器",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_network_direct",
+      "name": "venire_network_direct",
+      "description": "Venire 跨平台免代理直连策略包（ADR-0010：Rust rhttp DoH/ECH/SNI-Bypass 主通道 + 原版 JVM 回退）",
+      "total_dart": 4,
+      "lib_dart": 3,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 646,
+      "lib_lines": 579,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 2,
+          "lines": 577
+        },
+        "lib": {
+          "files": 1,
+          "lines": 2
+        }
+      },
+      "owner_category": "Rust Core + 可删除重复实现",
+      "target_rust_crate": "venire_xqt_transport / freya_core",
+      "nsh_migration_status": "待收敛",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "直连调度统一收口 Rust HTTP/2 层",
+      "responsibility": "直连网络请求与代理策略封装",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_notifications",
+      "name": "venire_notifications",
+      "description": "Venire 统一应用内通知体系公用包（融合 Rossi ADR-0020 门禁/节流/九宫格可配 Toast 与原版 Ptilo 通知中心/通道认领/会话勿扰协议，供 Ptilo / Rossi / Unified 共享）",
+      "total_dart": 10,
+      "lib_dart": 9,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 2799,
+      "lib_lines": 2507,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 8,
+          "lines": 2499
+        },
+        "lib": {
+          "files": 1,
+          "lines": 8
+        }
+      },
+      "owner_category": "Rust Core + NSH UI",
+      "target_rust_crate": "venire_state_core",
+      "nsh_migration_status": "未迁移",
+      "related_tasks": [
+        "NSH-44"
+      ],
+      "flutter_compat_strategy": "门禁/节流/通道认领/免打扰状态收敛至 Rust，Toast 留 UI",
+      "responsibility": "统一应用内通知体系（九宫格 Toast + 通知中心/免打扰协议）",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_novel_reader",
+      "name": "venire_novel_reader",
+      "description": "Venire 领域无关小说阅读器（ADR-0025）：FRB 绑定 venire_novel_core + Night Reader 内核 + 功能超集 UI",
+      "total_dart": 29,
+      "lib_dart": 24,
+      "test_dart": 5,
+      "gen_dart": 3,
+      "other_dart": 0,
+      "total_lines": 10355,
+      "lib_lines": 9039,
+      "has_frb": true,
+      "internal_deps": [],
+      "path_deps": [
+        "night_reader (../../../vendor/Night-Reader)",
+        "night_reader_kernel (../../../vendor/Night-Reader/packages/night_reader_kernel)"
+      ],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 19,
+          "lines": 7958
+        },
+        "lib/src/rust": {
+          "files": 4,
+          "lines": 1064
+        },
+        "lib": {
+          "files": 1,
+          "lines": 17
+        }
+      },
+      "owner_category": "Rust Core + NSH UI",
+      "target_rust_crate": "venire_novel_core",
+      "nsh_migration_status": "进行中 (已有 ext/venire-novel-nshm 与 reader-kit/novel_font_adapter.ts)",
+      "related_tasks": [
+        "NSH-43",
+        "NSH-46"
+      ],
+      "flutter_compat_strategy": "Rust 解析/分页 + 宿主字体测量，兼容 Flutter FRB",
+      "responsibility": "领域无关小说阅读器（ADR-0025：FRB 绑定 venire_novel_core + Night Reader 内核）",
+      "dependency_boundary": "含 flutter_rust_bridge，依赖核心小说 Rust crate"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_quick_review",
+      "name": "venire_quick_review",
+      "description": "Venire 领域无关快速回顾引擎（1:1 移植 Ptilo QuickReview + StackReviewEngine 三态空间几何）",
+      "total_dart": 9,
+      "lib_dart": 6,
+      "test_dart": 3,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 2344,
+      "lib_lines": 1956,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 5,
+          "lines": 1952
+        },
+        "lib": {
+          "files": 1,
+          "lines": 4
+        }
+      },
+      "owner_category": "NSH UI + Rust Core",
+      "target_rust_crate": "venire_timeline_core",
+      "nsh_migration_status": "部分迁移 (@venire/ui/quick_review 已建)",
+      "related_tasks": [
+        "NSH-49"
+      ],
+      "flutter_compat_strategy": "筛选与游标推进走 Rust，快审卡片留 NSH",
+      "responsibility": "快速审核与筛选 UI 组件",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_request_scheduler",
+      "name": "venire_request_scheduler",
+      "description": "共享的前台请求调度与按需合并，支持视图失焦和退出。",
+      "total_dart": 2,
+      "lib_dart": 1,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 496,
+      "lib_lines": 241,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib": {
+          "files": 1,
+          "lines": 241
+        }
+      },
+      "owner_category": "Rust Core + 可删除重复实现",
+      "target_rust_crate": "venire_xqt_transport / venire_media_core",
+      "nsh_migration_status": "待收敛",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "HTTP/2 与优先级队列收口 Rust 调度器",
+      "responsibility": "图片/API 请求调度器封装",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_runtime",
+      "name": "venire_runtime",
+      "description": "Venire 动态主入口调度器、模块懒加载注册表与故障隔离运行时",
+      "total_dart": 3,
+      "lib_dart": 2,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 278,
+      "lib_lines": 150,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 1,
+          "lines": 149
+        },
+        "lib": {
+          "files": 1,
+          "lines": 1
+        }
+      },
+      "owner_category": "可删除重复实现",
+      "target_rust_crate": "venire_state_core",
+      "nsh_migration_status": "待收敛",
+      "related_tasks": [
+        "NSH-44"
+      ],
+      "flutter_compat_strategy": "NSH 由嵌入式同进程 Crux 运行时替代",
+      "responsibility": "轻量 Dart 运行时胶水",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_search",
+      "name": "venire_search",
+      "description": "Venire 公共搜索组件（原文照搬 FlClash scaffold 栏内搜索：按钮展开为输入框，GPL-3.0）",
+      "total_dart": 6,
+      "lib_dart": 5,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 2162,
+      "lib_lines": 2038,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src/scaffold": {
+          "files": 3,
+          "lines": 1996
+        },
+        "lib/src": {
+          "files": 1,
+          "lines": 35
+        },
+        "lib": {
+          "files": 1,
+          "lines": 7
+        }
+      },
+      "owner_category": "Rust Core + NSH UI",
+      "target_rust_crate": "venire_timeline_core",
+      "nsh_migration_status": "部分迁移 (@venire/ui/search_workspace 已建)",
+      "related_tasks": [
+        "NSH-49"
+      ],
+      "flutter_compat_strategy": "查询解析与筛选状态走 Rust，栏内展开框留 NSH",
+      "responsibility": "公共搜索组件（FlClash scaffold 栏内搜索，GPL-3.0）",
+      "dependency_boundary": "无 internal pubspec 依赖，注意 GPL-3.0 边界"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_secure_store",
+      "name": "venire_secure_store",
+      "description": "Venire 公共安全凭据存储（钥匙串 / Android Keystore / libsecret / DPAPI），供各模块保存会话 cookie、token 等敏感值，不落入设置 KV 明文。",
+      "total_dart": 2,
+      "lib_dart": 1,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 146,
+      "lib_lines": 83,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib": {
+          "files": 1,
+          "lines": 83
+        }
+      },
+      "owner_category": "Platform Adapter",
+      "target_rust_crate": "freya_core / OS Keychain",
+      "nsh_migration_status": "未迁移",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "平台密钥存储统一由 Rust/OS Keychain 封装",
+      "responsibility": "安全凭据存储适配器",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_settings_kit",
+      "name": "venire_settings_kit",
+      "description": "Venire 统一设置基础设施包（提取自 Rossi：响应式设置搜索、Scroll Spy、吸顶顶部导航条与分组跳转高亮，供 Rossi / Ptilo / Unified 共享）",
+      "total_dart": 39,
+      "lib_dart": 29,
+      "test_dart": 10,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 11357,
+      "lib_lines": 9223,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [
+        "scroll_spy (../../../vendor/rossi/vendor/scroll_spy)"
+      ],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 28,
+          "lines": 9204
+        },
+        "lib": {
+          "files": 1,
+          "lines": 19
+        }
+      },
+      "owner_category": "Rust Core + NSH UI",
+      "target_rust_crate": "venire_state_core (待建 settings schema/index)",
+      "nsh_migration_status": "部分迁移 (@venire/ui/settings 已建)",
+      "related_tasks": [
+        "NSH-51",
+        "NSH-44"
+      ],
+      "flutter_compat_strategy": "设置 Schema/搜索索引下沉 Rust，保留 Flutter UI 渲染",
+      "responsibility": "统一设置基础设施（搜索、Scroll Spy、吸顶导航与分组跳转）",
+      "dependency_boundary": "无 internal pubspec 依赖，高内聚可独立派单"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_shapes",
+      "name": "venire_shapes",
+      "description": "Venire 全局 Expressive 形状系统（超椭圆令牌、几何形变策略、全局 Scope 与共享形变容器/按钮）",
+      "total_dart": 5,
+      "lib_dart": 4,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 668,
+      "lib_lines": 583,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 3,
+          "lines": 577
+        },
+        "lib": {
+          "files": 1,
+          "lines": 6
+        }
+      },
+      "owner_category": "NSH UI",
+      "target_rust_crate": "无 (Canvas / nsh-m3 形状原语)",
+      "nsh_migration_status": "已覆盖 (@venire/ui/expressive)",
+      "related_tasks": [],
+      "flutter_compat_strategy": "保留 Flutter，NSH 以 Canvas/SVG 复刻 M3EShapeKind",
+      "responsibility": "M3E 形状原语与多边形工具",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_shared_download",
+      "name": "venire_shared_download",
+      "description": "Shared Freya cross-app download index, atomic publishing, and in-process transfer deduplication for images, Pixiv Ugoira animations, videos, and multi-source assets.",
+      "total_dart": 6,
+      "lib_dart": 5,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 947,
+      "lib_lines": 794,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 4,
+          "lines": 788
+        },
+        "lib": {
+          "files": 1,
+          "lines": 6
+        }
+      },
+      "owner_category": "Rust Core + 可删除重复实现",
+      "target_rust_crate": "freya_download_core",
+      "nsh_migration_status": "部分迁移 (@venire/ui/downloads 已建)",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "队列与持久化全面收敛 freya_download_core，淘汰重复 Dart 状态",
+      "responsibility": "跨模块共享下载队列与状态适配",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_shell_ui",
+      "name": "venire_shell_ui",
+      "description": "Venire 统一 MD3E 外壳、左侧导航轨、气泡工作区与泳道宿主容器",
+      "total_dart": 23,
+      "lib_dart": 16,
+      "test_dart": 7,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 6033,
+      "lib_lines": 4322,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 15,
+          "lines": 4307
+        },
+        "lib": {
+          "files": 1,
+          "lines": 15
+        }
+      },
+      "owner_category": "NSH UI",
+      "target_rust_crate": "venire_state_core",
+      "nsh_migration_status": "部分迁移 (@venire/ui/sidebar, chrome, mobile 已建)",
+      "related_tasks": [
+        "NSH-44",
+        "NSH-45"
+      ],
+      "flutter_compat_strategy": "外壳布局留 NSH TSX，导航/保活状态走 venire_state_core",
+      "responsibility": "统一 MD3E 外壳、左侧导航轨、气泡工作区与泳道宿主容器",
+      "dependency_boundary": "无 internal pubspec 依赖，壳层核心"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_side_detail",
+      "name": "venire_side_detail",
+      "description": "Venire 领域无关侧栏详情公共组件（Rossi / 泳道 / Ptilo 共用；多图内嵌标签页或缩略条，按宽度自动切换）",
+      "total_dart": 15,
+      "lib_dart": 10,
+      "test_dart": 5,
+      "gen_dart": 3,
+      "other_dart": 0,
+      "total_lines": 3664,
+      "lib_lines": 2771,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src/media": {
+          "files": 5,
+          "lines": 1458
+        },
+        "lib/src/shell": {
+          "files": 1,
+          "lines": 898
+        },
+        "lib/src/i18n": {
+          "files": 3,
+          "lines": 409
+        },
+        "lib": {
+          "files": 1,
+          "lines": 6
+        }
+      },
+      "owner_category": "NSH UI",
+      "target_rust_crate": "无 (纯 UI 侧栏详情)",
+      "nsh_migration_status": "部分迁移 (@venire/ui/detail)",
+      "related_tasks": [
+        "NSH-44"
+      ],
+      "flutter_compat_strategy": "保留 Flutter，NSH 合并至 @venire/ui/detail",
+      "responsibility": "侧栏详情公共组件（多图内嵌标签页/缩略条宽度自适应）",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_source_contracts",
+      "name": "venire_source_contracts",
+      "description": "Venire 统一内容源协议层（ADR-0004：Pixiv / Prisma Booru & 创作者归档 / 漫画轻小说 / 本地库统一契约）",
+      "total_dart": 9,
+      "lib_dart": 6,
+      "test_dart": 3,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 2209,
+      "lib_lines": 1828,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 5,
+          "lines": 1823
+        },
+        "lib": {
+          "files": 1,
+          "lines": 5
+        }
+      },
+      "owner_category": "Rust Core + 可删除重复实现",
+      "target_rust_crate": "venire_source_core",
+      "nsh_migration_status": "待收敛",
+      "related_tasks": [
+        "NSH-47",
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "保持 Flutter 契约兼容，核心 DTO 收敛为 Rust 导出契约",
+      "responsibility": "多源站点抽象契约（供 module_prisma 与 Ptilo/Rossi 解耦）",
+      "dependency_boundary": "契约包，被 module_prisma 等消费"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_swimlane",
+      "name": "venire_swimlane",
+      "description": "Venire 领域无关多泳道条带核心（纯 Dart 几何、驻留聚焦、边缘唤出区与面板栏布局）",
+      "total_dart": 13,
+      "lib_dart": 9,
+      "test_dart": 4,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 1935,
+      "lib_lines": 1287,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 8,
+          "lines": 1279
+        },
+        "lib": {
+          "files": 1,
+          "lines": 8
+        }
+      },
+      "owner_category": "NSH UI + Rust Core",
+      "target_rust_crate": "venire_timeline_core",
+      "nsh_migration_status": "未迁移",
+      "related_tasks": [
+        "NSH-49"
+      ],
+      "flutter_compat_strategy": "泳道列表分页与游标走 Rust，容器交互留 NSH",
+      "responsibility": "泳道工作区布局与交互组件",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_telegram_ui",
+      "name": "venire_telegram_ui",
+      "description": "Standalone Material 3 Expressive Telegram UI package (Pingogram-inspired, backend-agnostic, reusing Venire shared packages).",
+      "total_dart": 20,
+      "lib_dart": 16,
+      "test_dart": 4,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 9140,
+      "lib_lines": 7654,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src/ui": {
+          "files": 11,
+          "lines": 6235
+        },
+        "lib/src": {
+          "files": 4,
+          "lines": 1411
+        },
+        "lib": {
+          "files": 1,
+          "lines": 8
+        }
+      },
+      "owner_category": "NSH UI",
+      "target_rust_crate": "venire_social_core",
+      "nsh_migration_status": "部分迁移 (@venire/ui/telegram 已建)",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "后端无关 UI 包，NSH 复用 @venire/ui/telegram",
+      "responsibility": "独立 MD3E Telegram UI 组件包",
+      "dependency_boundary": "无 internal pubspec 依赖，高内聚"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_translation",
+      "name": "venire_translation",
+      "description": "Shared Flutter translation contract and adapter for the Rossi Apple system bridge.",
+      "total_dart": 6,
+      "lib_dart": 5,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 419,
+      "lib_lines": 292,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 4,
+          "lines": 286
+        },
+        "lib": {
+          "files": 1,
+          "lines": 6
+        }
+      },
+      "owner_category": "Rust Core + 可删除重复实现",
+      "target_rust_crate": "venire_translation_core",
+      "nsh_migration_status": "待收敛",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "翻译引擎与缓存全面收敛 venire_translation_core",
+      "responsibility": "标签/文本翻译薄封装",
+      "dependency_boundary": "无 internal pubspec 依赖"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_ui_parity",
+      "name": "venire_ui_parity",
+      "description": "框架无关的 Behavioral UI Parity（Action -> State -> Layout -> Animation -> Render）动态验证基础设施。",
+      "total_dart": 7,
+      "lib_dart": 5,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 1,
+      "total_lines": 1717,
+      "lib_lines": 1403,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 4,
+          "lines": 1399
+        },
+        "lib": {
+          "files": 1,
+          "lines": 4
+        }
+      },
+      "owner_category": "可删除重复实现",
+      "target_rust_crate": "无 (测试/比对工具)",
+      "nsh_migration_status": "已完成/工具化 (被 compare_parity.py 替代)",
+      "related_tasks": [],
+      "flutter_compat_strategy": "保留仅供老版 Flutter 基线比对",
+      "responsibility": "Flutter UI 对齐辅助与测试支撑包",
+      "dependency_boundary": "测试支撑包，不进运行时"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_undo",
+      "name": "venire_undo",
+      "description": "Workspace-scoped undo for local edits and domain-owned history.",
+      "total_dart": 5,
+      "lib_dart": 4,
+      "test_dart": 1,
+      "gen_dart": 3,
+      "other_dart": 0,
+      "total_lines": 397,
+      "lib_lines": 341,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src/i18n": {
+          "files": 3,
+          "lines": 255
+        },
+        "lib": {
+          "files": 1,
+          "lines": 86
+        }
+      },
+      "owner_category": "Rust Core",
+      "target_rust_crate": "venire_state_core",
+      "nsh_migration_status": "未迁移",
+      "related_tasks": [
+        "NSH-51"
+      ],
+      "flutter_compat_strategy": "历史栈/撤销重做逻辑下沉 Rust，确保跨端一致",
+      "responsibility": "通用撤销重做命令栈",
+      "dependency_boundary": "无 internal pubspec 依赖，小而内聚"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_widget_board",
+      "name": "venire_widget_board",
+      "description": "Venire 统一小组件网格体系（Rossi board_layout/grid 引擎底座 + Ptilo sizeClass/supportedSpans/accentRole 契约）",
+      "total_dart": 5,
+      "lib_dart": 4,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 1249,
+      "lib_lines": 1067,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 3,
+          "lines": 1064
+        },
+        "lib": {
+          "files": 1,
+          "lines": 3
+        }
+      },
+      "owner_category": "NSH UI + Rust Core",
+      "target_rust_crate": "venire_state_core",
+      "nsh_migration_status": "部分迁移 (@venire/ui/widget_board 已建)",
+      "related_tasks": [
+        "NSH-51"
+      ],
+      "flutter_compat_strategy": "看板配置持久化走 Rust，渲染留 NSH",
+      "responsibility": "小组件看板宿主与布局配置",
+      "dependency_boundary": "无 internal pubspec 依赖，与 venire_widget_grid 强内聚"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_widget_grid",
+      "name": "venire_widget_grid",
+      "description": "Venire 统一小组件网格渲染与交互层（移植自 Rossi SuperGrid/MotionGrid/Grid + VenireWidgetCardShell）",
+      "total_dart": 16,
+      "lib_dart": 13,
+      "test_dart": 3,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 5144,
+      "lib_lines": 4446,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 12,
+          "lines": 4434
+        },
+        "lib": {
+          "files": 1,
+          "lines": 12
+        }
+      },
+      "owner_category": "NSH UI + Rust Core",
+      "target_rust_crate": "venire_state_core",
+      "nsh_migration_status": "部分迁移 (@venire/ui/widget_board 已建)",
+      "related_tasks": [
+        "NSH-51"
+      ],
+      "flutter_compat_strategy": "网格布局状态/排序可下沉 Rust，渲染保留 NSH",
+      "responsibility": "统一小组件网格渲染与交互层（SuperGrid/MotionGrid/Grid）",
+      "dependency_boundary": "无 internal pubspec 依赖，与 venire_widget_board 强内聚"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_window_chrome",
+      "name": "venire_window_chrome",
+      "description": "Venire 桌面窗口外观原语：原生 / 透明 / 内嵌三档标题栏、红绿灯安全区与可拖拽标题栏区域（macOS / Windows / Linux）",
+      "total_dart": 17,
+      "lib_dart": 15,
+      "test_dart": 1,
+      "gen_dart": 3,
+      "other_dart": 1,
+      "total_lines": 2261,
+      "lib_lines": 1657,
+      "has_frb": true,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 10,
+          "lines": 895
+        },
+        "lib/src/rust": {
+          "files": 4,
+          "lines": 732
+        },
+        "lib": {
+          "files": 1,
+          "lines": 30
+        }
+      },
+      "owner_category": "Platform Adapter",
+      "target_rust_crate": "nsh 原生窗口 / ext",
+      "nsh_migration_status": "部分迁移 (@venire/ui/chrome 已建)",
+      "related_tasks": [
+        "NSH-43"
+      ],
+      "flutter_compat_strategy": "FRB 绑定剥离，NSH 直接走宿主窗口 API",
+      "responsibility": "跨平台窗口装饰与标题栏（含 rust/ FRB 绑定）",
+      "dependency_boundary": "含 flutter_rust_bridge，建议剥离绑定"
+    },
+    {
+      "kind": "package",
+      "dir": "flutter/packages/venire_workspace_bubbles",
+      "name": "venire_workspace_bubbles",
+      "description": "Venire 领域无关工作区气泡包（抽自 Ptilo：画师圆泡、阅读方泡、逐级回退栈与保活状态）",
+      "total_dart": 36,
+      "lib_dart": 27,
+      "test_dart": 9,
+      "gen_dart": 3,
+      "other_dart": 0,
+      "total_lines": 11841,
+      "lib_lines": 10225,
+      "has_frb": true,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 22,
+          "lines": 9514
+        },
+        "lib/src/rust": {
+          "files": 4,
+          "lines": 694
+        },
+        "lib": {
+          "files": 1,
+          "lines": 17
+        }
+      },
+      "owner_category": "Rust Core + NSH UI",
+      "target_rust_crate": "venire_bubbles_core",
+      "nsh_migration_status": "进行中 (已有 ext/venire-bubbles-nshm 与 @venire/ui/bubbles)",
+      "related_tasks": [
+        "NSH-43",
+        "NSH-45"
+      ],
+      "flutter_compat_strategy": "FRB 与 NSH 共享 venire_bubbles_core，双端并发运行",
+      "responsibility": "领域无关工作区气泡（画师圆泡、阅读方泡、回退栈与保活状态；含 rust/ FRB 绑定）",
+      "dependency_boundary": "含 flutter_rust_bridge，建议剥离绑定至独立 crate"
+    },
+    {
+      "kind": "module",
+      "dir": "flutter/modules/module_fushi",
+      "name": "module_fushi",
+      "description": "Fushi 媒体与学习套件隔离模块（仅消费独立包，隔离其 Riverpod 与 Drift 边界）",
+      "total_dart": 8,
+      "lib_dart": 6,
+      "test_dart": 2,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 2533,
+      "lib_lines": 2330,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 5,
+          "lines": 2212
+        },
+        "lib": {
+          "files": 1,
+          "lines": 118
+        }
+      },
+      "owner_category": "NSH UI + Platform Adapter",
+      "target_rust_crate": "venire_media_core / freya_core",
+      "nsh_migration_status": "未迁移 (隔离边界)",
+      "related_tasks": [
+        "NSH-48"
+      ],
+      "flutter_compat_strategy": "保留 Flutter Riverpod/Drift 边界直至媒体学习套件排期",
+      "responsibility": "Fushi 媒体与学习套件隔离模块",
+      "dependency_boundary": "仅消费独立包，隔离 Riverpod 与 Drift 边界"
+    },
+    {
+      "kind": "module",
+      "dir": "flutter/modules/module_novel",
+      "name": "module_novel",
+      "description": "Venire 小说阅读隔离模块（ADR-0025 §2.4）：薄装配 venire_novel_reader，不依赖 module_fushi",
+      "total_dart": 2,
+      "lib_dart": 1,
+      "test_dart": 1,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 111,
+      "lib_lines": 61,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib": {
+          "files": 1,
+          "lines": 61
+        }
+      },
+      "owner_category": "NSH UI",
+      "target_rust_crate": "venire_novel_core",
+      "nsh_migration_status": "薄装配 (随 venire_novel_reader 迁移)",
+      "related_tasks": [
+        "NSH-46"
+      ],
+      "flutter_compat_strategy": "保持薄装配层，直接委托 venire_novel_reader",
+      "responsibility": "Venire 小说阅读隔离模块（ADR-0025 §2.4）",
+      "dependency_boundary": "薄装配 venire_novel_reader，明确不依赖 module_fushi"
+    },
+    {
+      "kind": "module",
+      "dir": "flutter/modules/module_prisma",
+      "name": "module_prisma",
+      "description": "Venire Prisma 多源图站、创作者归档与漫画/轻小说隔离模块（继承 RarDog/Prisma 全站点适配并通过 venire_source_contracts 向 Ptilo/Rossi 开放）",
+      "total_dart": 71,
+      "lib_dart": 61,
+      "test_dart": 10,
+      "gen_dart": 3,
+      "other_dart": 0,
+      "total_lines": 16797,
+      "lib_lines": 13787,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 15,
+          "lines": 4972
+        },
+        "lib/src/prisma_port": {
+          "files": 33,
+          "lines": 4274
+        },
+        "lib/src/creator_ui": {
+          "files": 9,
+          "lines": 4060
+        },
+        "lib/i18n": {
+          "files": 3,
+          "lines": 471
+        },
+        "lib": {
+          "files": 1,
+          "lines": 10
+        }
+      },
+      "owner_category": "Rust Core + 可删除重复实现",
+      "target_rust_crate": "ptilo-rust / venire_source_core",
+      "nsh_migration_status": "待收敛 (Dart 运行时待退役)",
+      "related_tasks": [
+        "NSH-47",
+        "NSH-48",
+        "NSH-49"
+      ],
+      "flutter_compat_strategy": "保持 Flutter 兼容隔离边界，逐站点切换至 Rust PtiloBackendRouter 后退役",
+      "responsibility": "多源图站、创作者归档、漫画/轻小说隔离模块（含 prisma_port 33f 与 creator_ui 9f）",
+      "dependency_boundary": "通过 venire_source_contracts 向 Ptilo/Rossi 开放；无直接 internal pubspec 依赖"
+    },
+    {
+      "kind": "module",
+      "dir": "flutter/modules/module_ptilo",
+      "name": "module_ptilo",
+      "description": "Ptilo 聚合适配薄层（具体 Flutter UI 源码位于 vendor/ptilo/flutter，本模块仅负责与 Venire 聚合壳对接）",
+      "total_dart": 4,
+      "lib_dart": 3,
+      "test_dart": 1,
+      "gen_dart": 1,
+      "other_dart": 0,
+      "total_lines": 20,
+      "lib_lines": 8,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib": {
+          "files": 2,
+          "lines": 6
+        },
+        "lib/i18n": {
+          "files": 1,
+          "lines": 2
+        }
+      },
+      "owner_category": "可删除重复实现",
+      "target_rust_crate": "ptilo-rust / venire_state_core",
+      "nsh_migration_status": "薄壳 (源码位于 vendor/ptilo/flutter)",
+      "related_tasks": [
+        "NSH-44",
+        "NSH-47"
+      ],
+      "flutter_compat_strategy": "仅做 Venire 聚合壳对接，不承担业务逻辑",
+      "responsibility": "Ptilo 聚合适配薄层（实际 UI 在 vendor/ptilo/flutter）",
+      "dependency_boundary": "仅做聚合适配，6 行 lib 代码"
+    },
+    {
+      "kind": "module",
+      "dir": "flutter/modules/module_rossi",
+      "name": "module_rossi",
+      "description": "Rossi 漫画阅读器隔离模块（独立维护 BLoC、泳道工作区与 Rust windcore/FRB 边界）",
+      "total_dart": 9,
+      "lib_dart": 5,
+      "test_dart": 4,
+      "gen_dart": 0,
+      "other_dart": 0,
+      "total_lines": 2362,
+      "lib_lines": 1801,
+      "has_frb": false,
+      "internal_deps": [],
+      "path_deps": [],
+      "lib_subdirs": {
+        "lib/src": {
+          "files": 4,
+          "lines": 1101
+        },
+        "lib": {
+          "files": 1,
+          "lines": 700
+        }
+      },
+      "owner_category": "NSH UI + Rust Core",
+      "target_rust_crate": "rossi_rust (windcore) / venire_media_core",
+      "nsh_migration_status": "部分迁移 (NSH reader-kit / rossi 组件已起步)",
+      "related_tasks": [
+        "NSH-43",
+        "NSH-46",
+        "NSH-49"
+      ],
+      "flutter_compat_strategy": "独立维护 BLoC 与 FRB 边界，阅读器内核走共享 Rust",
+      "responsibility": "Rossi 漫画阅读器隔离模块（BLoC、泳道工作区与 Rust windcore 边界）",
+      "dependency_boundary": "隔离于 Ptilo/Fushi，依赖共享 reader/media Rust 契约"
+    }
+  ]
+}

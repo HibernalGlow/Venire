@@ -1,0 +1,1123 @@
+[
+  {
+    "kind": "package",
+    "dir": "flutter/packages/flutter_gpui_host",
+    "name": "flutter_gpui_host",
+    "description": "Embed GPUI views inside Flutter macOS apps via zero-copy IOSurface textures and native AppKit input.",
+    "total_dart": 4,
+    "lib_dart": 3,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 395,
+    "lib_lines": 273,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 2,
+        "lines": 271
+      },
+      "lib": {
+        "files": 1,
+        "lines": 2
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_assets",
+    "name": "venire_assets",
+    "description": "三个分发壳（Rossi 独立版 / 独立版 Ptilo / unified）共用的随包资源：字体、图标、EhTagTranslation 字典。",
+    "total_dart": 1,
+    "lib_dart": 1,
+    "test_dart": 0,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 36,
+    "lib_lines": 36,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib": {
+        "files": 1,
+        "lines": 36
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_bento_detail",
+    "name": "venire_bento_detail",
+    "description": "Venire 领域无关便当详情页包（1:1 移植 Ptilo 零外滚约束求解器与收藏联体画师胶囊）",
+    "total_dart": 17,
+    "lib_dart": 11,
+    "test_dart": 6,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 4677,
+    "lib_lines": 3132,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 10,
+        "lines": 3122
+      },
+      "lib": {
+        "files": 1,
+        "lines": 10
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_browser",
+    "name": "venire_browser",
+    "description": "Shared Otoban browser surface for Venire workspaces.",
+    "total_dart": 20,
+    "lib_dart": 15,
+    "test_dart": 5,
+    "gen_dart": 3,
+    "other_dart": 0,
+    "total_lines": 5818,
+    "lib_lines": 4557,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src/extension_host": {
+        "files": 9,
+        "lines": 3112
+      },
+      "lib/i18n": {
+        "files": 3,
+        "lines": 907
+      },
+      "lib": {
+        "files": 2,
+        "lines": 465
+      },
+      "lib/src": {
+        "files": 1,
+        "lines": 73
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_contracts",
+    "name": "venire_contracts",
+    "description": "Venire 跨模块纯 Dart 契约层（零 Flutter 依赖，模块隔离边界）",
+    "total_dart": 7,
+    "lib_dart": 4,
+    "test_dart": 3,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 617,
+    "lib_lines": 485,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 3,
+        "lines": 482
+      },
+      "lib": {
+        "files": 1,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_design_system",
+    "name": "venire_design_system",
+    "description": "Venire Material 3 Expressive 主题、色板（含 Ptilo 抚云间）、形状与弹簧动效系统（混用 Flutter 官方 M3E + m3e_collection + m3_expressive）",
+    "total_dart": 231,
+    "lib_dart": 165,
+    "test_dart": 66,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 82901,
+    "lib_lines": 67400,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src/ui": {
+        "files": 57,
+        "lines": 25526
+      },
+      "lib/src/navigation": {
+        "files": 25,
+        "lines": 12033
+      },
+      "lib/src/calm": {
+        "files": 19,
+        "lines": 7179
+      },
+      "lib/src/icons": {
+        "files": 10,
+        "lines": 5858
+      },
+      "lib/src": {
+        "files": 19,
+        "lines": 5165
+      },
+      "lib/src/energy": {
+        "files": 18,
+        "lines": 4405
+      },
+      "lib/src/motion": {
+        "files": 7,
+        "lines": 4031
+      },
+      "lib/src/context_menu": {
+        "files": 3,
+        "lines": 1554
+      },
+      "lib/src/desktop": {
+        "files": 2,
+        "lines": 1271
+      },
+      "lib/src/notify": {
+        "files": 1,
+        "lines": 196
+      },
+      "lib": {
+        "files": 4,
+        "lines": 182
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_diagnostics",
+    "name": "venire_diagnostics",
+    "description": "Venire 跨模块共享诊断与性能监控包（Rust+Flutter 统一日志、实时性能监控中心、全局截图与一键报错反馈，供 Ptilo / Rossi / Unified 共同复用）",
+    "total_dart": 13,
+    "lib_dart": 11,
+    "test_dart": 2,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 4337,
+    "lib_lines": 3911,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 10,
+        "lines": 3900
+      },
+      "lib": {
+        "files": 1,
+        "lines": 11
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_gesture_commands",
+    "name": "venire_gesture_commands",
+    "description": "Venire 通用单笔手势命令引擎 Flutter 适配层（无冲突跨平台触发、轨迹渲染、实时 HUD、录制测试画板与设置面板，供 Ptilo / Rossi / Unified 共享）",
+    "total_dart": 8,
+    "lib_dart": 7,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 3131,
+    "lib_lines": 2765,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 6,
+        "lines": 2750
+      },
+      "lib": {
+        "files": 1,
+        "lines": 15
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_media_ai",
+    "name": "venire_media_ai",
+    "description": "Venire 共享端侧媒体 AI（Shaft ncnn CLI：Real-CUGAN / Real-ESRGAN 超分、rembg 抠图、RIFE 补帧）。模型统一存放在 .freya/shared/models，由宿主注入目录；Rossi / Ptilo / unified 共用。",
+    "total_dart": 8,
+    "lib_dart": 6,
+    "test_dart": 2,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 617,
+    "lib_lines": 454,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 5,
+        "lines": 445
+      },
+      "lib": {
+        "files": 1,
+        "lines": 9
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_media_player",
+    "name": "venire_media_player",
+    "description": "Shared Material 3 Expressive media player package extracted from Rossi with open adapter contracts.",
+    "total_dart": 58,
+    "lib_dart": 43,
+    "test_dart": 15,
+    "gen_dart": 3,
+    "other_dart": 0,
+    "total_lines": 21133,
+    "lib_lines": 14864,
+    "has_frb": false,
+    "internal_deps": [
+      "venire_contracts",
+      "venire_design_system"
+    ],
+    "path_deps": [
+      "venire_design_system (../venire_design_system)",
+      "venire_contracts (../venire_contracts)"
+    ],
+    "lib_subdirs": {
+      "lib/src/view": {
+        "files": 20,
+        "lines": 7432
+      },
+      "lib/src/controller": {
+        "files": 6,
+        "lines": 2765
+      },
+      "lib/src/service": {
+        "files": 6,
+        "lines": 1793
+      },
+      "lib/src/model": {
+        "files": 3,
+        "lines": 909
+      },
+      "lib/src/fushi": {
+        "files": 2,
+        "lines": 683
+      },
+      "lib/src/contracts": {
+        "files": 1,
+        "lines": 609
+      },
+      "lib/i18n": {
+        "files": 3,
+        "lines": 387
+      },
+      "lib/src/subtitle": {
+        "files": 1,
+        "lines": 255
+      },
+      "lib": {
+        "files": 1,
+        "lines": 31
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_native_drag_drop",
+    "name": "venire_native_drag_drop",
+    "description": "",
+    "total_dart": 3,
+    "lib_dart": 2,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 582,
+    "lib_lines": 283,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib": {
+        "files": 1,
+        "lines": 152
+      },
+      "lib/src": {
+        "files": 1,
+        "lines": 131
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_network_direct",
+    "name": "venire_network_direct",
+    "description": "Venire 跨平台免代理直连策略包（ADR-0010：Rust rhttp DoH/ECH/SNI-Bypass 主通道 + 原版 JVM 回退）",
+    "total_dart": 4,
+    "lib_dart": 3,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 646,
+    "lib_lines": 579,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 2,
+        "lines": 577
+      },
+      "lib": {
+        "files": 1,
+        "lines": 2
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_notifications",
+    "name": "venire_notifications",
+    "description": "Venire 统一应用内通知体系公用包（融合 Rossi ADR-0020 门禁/节流/九宫格可配 Toast 与原版 Ptilo 通知中心/通道认领/会话勿扰协议，供 Ptilo / Rossi / Unified 共享）",
+    "total_dart": 10,
+    "lib_dart": 9,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 2799,
+    "lib_lines": 2507,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 8,
+        "lines": 2499
+      },
+      "lib": {
+        "files": 1,
+        "lines": 8
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_novel_reader",
+    "name": "venire_novel_reader",
+    "description": "Venire 领域无关小说阅读器（ADR-0025）：FRB 绑定 venire_novel_core + Night Reader 内核 + 功能超集 UI",
+    "total_dart": 29,
+    "lib_dart": 24,
+    "test_dart": 5,
+    "gen_dart": 3,
+    "other_dart": 0,
+    "total_lines": 10355,
+    "lib_lines": 9039,
+    "has_frb": true,
+    "internal_deps": [],
+    "path_deps": [
+      "night_reader (../../../vendor/Night-Reader)",
+      "night_reader_kernel (../../../vendor/Night-Reader/packages/night_reader_kernel)"
+    ],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 19,
+        "lines": 7958
+      },
+      "lib/src/rust": {
+        "files": 4,
+        "lines": 1064
+      },
+      "lib": {
+        "files": 1,
+        "lines": 17
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_quick_review",
+    "name": "venire_quick_review",
+    "description": "Venire 领域无关快速回顾引擎（1:1 移植 Ptilo QuickReview + StackReviewEngine 三态空间几何）",
+    "total_dart": 9,
+    "lib_dart": 6,
+    "test_dart": 3,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 2344,
+    "lib_lines": 1956,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 5,
+        "lines": 1952
+      },
+      "lib": {
+        "files": 1,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_request_scheduler",
+    "name": "venire_request_scheduler",
+    "description": "共享的前台请求调度与按需合并，支持视图失焦和退出。",
+    "total_dart": 2,
+    "lib_dart": 1,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 496,
+    "lib_lines": 241,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib": {
+        "files": 1,
+        "lines": 241
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_runtime",
+    "name": "venire_runtime",
+    "description": "Venire 动态主入口调度器、模块懒加载注册表与故障隔离运行时",
+    "total_dart": 3,
+    "lib_dart": 2,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 278,
+    "lib_lines": 150,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 1,
+        "lines": 149
+      },
+      "lib": {
+        "files": 1,
+        "lines": 1
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_search",
+    "name": "venire_search",
+    "description": "Venire 公共搜索组件（原文照搬 FlClash scaffold 栏内搜索：按钮展开为输入框，GPL-3.0）",
+    "total_dart": 6,
+    "lib_dart": 5,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 2162,
+    "lib_lines": 2038,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src/scaffold": {
+        "files": 3,
+        "lines": 1996
+      },
+      "lib/src": {
+        "files": 1,
+        "lines": 35
+      },
+      "lib": {
+        "files": 1,
+        "lines": 7
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_secure_store",
+    "name": "venire_secure_store",
+    "description": "Venire 公共安全凭据存储（钥匙串 / Android Keystore / libsecret / DPAPI），供各模块保存会话 cookie、token 等敏感值，不落入设置 KV 明文。",
+    "total_dart": 2,
+    "lib_dart": 1,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 146,
+    "lib_lines": 83,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib": {
+        "files": 1,
+        "lines": 83
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_settings_kit",
+    "name": "venire_settings_kit",
+    "description": "Venire 统一设置基础设施包（提取自 Rossi：响应式设置搜索、Scroll Spy、吸顶顶部导航条与分组跳转高亮，供 Rossi / Ptilo / Unified 共享）",
+    "total_dart": 39,
+    "lib_dart": 29,
+    "test_dart": 10,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 11357,
+    "lib_lines": 9223,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [
+      "scroll_spy (../../../vendor/rossi/vendor/scroll_spy)"
+    ],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 28,
+        "lines": 9204
+      },
+      "lib": {
+        "files": 1,
+        "lines": 19
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_shapes",
+    "name": "venire_shapes",
+    "description": "Venire 全局 Expressive 形状系统（超椭圆令牌、几何形变策略、全局 Scope 与共享形变容器/按钮）",
+    "total_dart": 5,
+    "lib_dart": 4,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 668,
+    "lib_lines": 583,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 3,
+        "lines": 577
+      },
+      "lib": {
+        "files": 1,
+        "lines": 6
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_shared_download",
+    "name": "venire_shared_download",
+    "description": "Shared Freya cross-app download index, atomic publishing, and in-process transfer deduplication for images, Pixiv Ugoira animations, videos, and multi-source assets.",
+    "total_dart": 6,
+    "lib_dart": 5,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 947,
+    "lib_lines": 794,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 4,
+        "lines": 788
+      },
+      "lib": {
+        "files": 1,
+        "lines": 6
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_shell_ui",
+    "name": "venire_shell_ui",
+    "description": "Venire 统一 MD3E 外壳、左侧导航轨、气泡工作区与泳道宿主容器",
+    "total_dart": 23,
+    "lib_dart": 16,
+    "test_dart": 7,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 6033,
+    "lib_lines": 4322,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 15,
+        "lines": 4307
+      },
+      "lib": {
+        "files": 1,
+        "lines": 15
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_side_detail",
+    "name": "venire_side_detail",
+    "description": "Venire 领域无关侧栏详情公共组件（Rossi / 泳道 / Ptilo 共用；多图内嵌标签页或缩略条，按宽度自动切换）",
+    "total_dart": 15,
+    "lib_dart": 10,
+    "test_dart": 5,
+    "gen_dart": 3,
+    "other_dart": 0,
+    "total_lines": 3664,
+    "lib_lines": 2771,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src/media": {
+        "files": 5,
+        "lines": 1458
+      },
+      "lib/src/shell": {
+        "files": 1,
+        "lines": 898
+      },
+      "lib/src/i18n": {
+        "files": 3,
+        "lines": 409
+      },
+      "lib": {
+        "files": 1,
+        "lines": 6
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_source_contracts",
+    "name": "venire_source_contracts",
+    "description": "Venire 统一内容源协议层（ADR-0004：Pixiv / Prisma Booru & 创作者归档 / 漫画轻小说 / 本地库统一契约）",
+    "total_dart": 9,
+    "lib_dart": 6,
+    "test_dart": 3,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 2209,
+    "lib_lines": 1828,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 5,
+        "lines": 1823
+      },
+      "lib": {
+        "files": 1,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_swimlane",
+    "name": "venire_swimlane",
+    "description": "Venire 领域无关多泳道条带核心（纯 Dart 几何、驻留聚焦、边缘唤出区与面板栏布局）",
+    "total_dart": 13,
+    "lib_dart": 9,
+    "test_dart": 4,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 1935,
+    "lib_lines": 1287,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 8,
+        "lines": 1279
+      },
+      "lib": {
+        "files": 1,
+        "lines": 8
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_telegram_ui",
+    "name": "venire_telegram_ui",
+    "description": "Standalone Material 3 Expressive Telegram UI package (Pingogram-inspired, backend-agnostic, reusing Venire shared packages).",
+    "total_dart": 20,
+    "lib_dart": 16,
+    "test_dart": 4,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 9140,
+    "lib_lines": 7654,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src/ui": {
+        "files": 11,
+        "lines": 6235
+      },
+      "lib/src": {
+        "files": 4,
+        "lines": 1411
+      },
+      "lib": {
+        "files": 1,
+        "lines": 8
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_translation",
+    "name": "venire_translation",
+    "description": "Shared Flutter translation contract and adapter for the Rossi Apple system bridge.",
+    "total_dart": 6,
+    "lib_dart": 5,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 419,
+    "lib_lines": 292,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 4,
+        "lines": 286
+      },
+      "lib": {
+        "files": 1,
+        "lines": 6
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_ui_parity",
+    "name": "venire_ui_parity",
+    "description": "框架无关的 Behavioral UI Parity（Action -> State -> Layout -> Animation -> Render）动态验证基础设施。",
+    "total_dart": 7,
+    "lib_dart": 5,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 1,
+    "total_lines": 1717,
+    "lib_lines": 1403,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 4,
+        "lines": 1399
+      },
+      "lib": {
+        "files": 1,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_undo",
+    "name": "venire_undo",
+    "description": "Workspace-scoped undo for local edits and domain-owned history.",
+    "total_dart": 5,
+    "lib_dart": 4,
+    "test_dart": 1,
+    "gen_dart": 3,
+    "other_dart": 0,
+    "total_lines": 397,
+    "lib_lines": 341,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src/i18n": {
+        "files": 3,
+        "lines": 255
+      },
+      "lib": {
+        "files": 1,
+        "lines": 86
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_widget_board",
+    "name": "venire_widget_board",
+    "description": "Venire 统一小组件网格体系（Rossi board_layout/grid 引擎底座 + Ptilo sizeClass/supportedSpans/accentRole 契约）",
+    "total_dart": 5,
+    "lib_dart": 4,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 1249,
+    "lib_lines": 1067,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 3,
+        "lines": 1064
+      },
+      "lib": {
+        "files": 1,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_widget_grid",
+    "name": "venire_widget_grid",
+    "description": "Venire 统一小组件网格渲染与交互层（移植自 Rossi SuperGrid/MotionGrid/Grid + VenireWidgetCardShell）",
+    "total_dart": 16,
+    "lib_dart": 13,
+    "test_dart": 3,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 5144,
+    "lib_lines": 4446,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 12,
+        "lines": 4434
+      },
+      "lib": {
+        "files": 1,
+        "lines": 12
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_window_chrome",
+    "name": "venire_window_chrome",
+    "description": "Venire 桌面窗口外观原语：原生 / 透明 / 内嵌三档标题栏、红绿灯安全区与可拖拽标题栏区域（macOS / Windows / Linux）",
+    "total_dart": 17,
+    "lib_dart": 15,
+    "test_dart": 1,
+    "gen_dart": 3,
+    "other_dart": 1,
+    "total_lines": 2261,
+    "lib_lines": 1657,
+    "has_frb": true,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 10,
+        "lines": 895
+      },
+      "lib/src/rust": {
+        "files": 4,
+        "lines": 732
+      },
+      "lib": {
+        "files": 1,
+        "lines": 30
+      }
+    }
+  },
+  {
+    "kind": "package",
+    "dir": "flutter/packages/venire_workspace_bubbles",
+    "name": "venire_workspace_bubbles",
+    "description": "Venire 领域无关工作区气泡包（抽自 Ptilo：画师圆泡、阅读方泡、逐级回退栈与保活状态）",
+    "total_dart": 36,
+    "lib_dart": 27,
+    "test_dart": 9,
+    "gen_dart": 3,
+    "other_dart": 0,
+    "total_lines": 11841,
+    "lib_lines": 10225,
+    "has_frb": true,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 22,
+        "lines": 9514
+      },
+      "lib/src/rust": {
+        "files": 4,
+        "lines": 694
+      },
+      "lib": {
+        "files": 1,
+        "lines": 17
+      }
+    }
+  },
+  {
+    "kind": "module",
+    "dir": "flutter/modules/module_fushi",
+    "name": "module_fushi",
+    "description": "Fushi 媒体与学习套件隔离模块（仅消费独立包，隔离其 Riverpod 与 Drift 边界）",
+    "total_dart": 8,
+    "lib_dart": 6,
+    "test_dart": 2,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 2533,
+    "lib_lines": 2330,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 5,
+        "lines": 2212
+      },
+      "lib": {
+        "files": 1,
+        "lines": 118
+      }
+    }
+  },
+  {
+    "kind": "module",
+    "dir": "flutter/modules/module_novel",
+    "name": "module_novel",
+    "description": "Venire 小说阅读隔离模块（ADR-0025 §2.4）：薄装配 venire_novel_reader，不依赖 module_fushi",
+    "total_dart": 2,
+    "lib_dart": 1,
+    "test_dart": 1,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 111,
+    "lib_lines": 61,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib": {
+        "files": 1,
+        "lines": 61
+      }
+    }
+  },
+  {
+    "kind": "module",
+    "dir": "flutter/modules/module_prisma",
+    "name": "module_prisma",
+    "description": "Venire Prisma 多源图站、创作者归档与漫画/轻小说隔离模块（继承 RarDog/Prisma 全站点适配并通过 venire_source_contracts 向 Ptilo/Rossi 开放）",
+    "total_dart": 71,
+    "lib_dart": 61,
+    "test_dart": 10,
+    "gen_dart": 3,
+    "other_dart": 0,
+    "total_lines": 16797,
+    "lib_lines": 13787,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 15,
+        "lines": 4972
+      },
+      "lib/src/prisma_port": {
+        "files": 33,
+        "lines": 4274
+      },
+      "lib/src/creator_ui": {
+        "files": 9,
+        "lines": 4060
+      },
+      "lib/i18n": {
+        "files": 3,
+        "lines": 471
+      },
+      "lib": {
+        "files": 1,
+        "lines": 10
+      }
+    }
+  },
+  {
+    "kind": "module",
+    "dir": "flutter/modules/module_ptilo",
+    "name": "module_ptilo",
+    "description": "Ptilo 聚合适配薄层（具体 Flutter UI 源码位于 vendor/ptilo/flutter，本模块仅负责与 Venire 聚合壳对接）",
+    "total_dart": 4,
+    "lib_dart": 3,
+    "test_dart": 1,
+    "gen_dart": 1,
+    "other_dart": 0,
+    "total_lines": 20,
+    "lib_lines": 8,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib": {
+        "files": 2,
+        "lines": 6
+      },
+      "lib/i18n": {
+        "files": 1,
+        "lines": 2
+      }
+    }
+  },
+  {
+    "kind": "module",
+    "dir": "flutter/modules/module_rossi",
+    "name": "module_rossi",
+    "description": "Rossi 漫画阅读器隔离模块（独立维护 BLoC、泳道工作区与 Rust windcore/FRB 边界）",
+    "total_dart": 9,
+    "lib_dart": 5,
+    "test_dart": 4,
+    "gen_dart": 0,
+    "other_dart": 0,
+    "total_lines": 2362,
+    "lib_lines": 1801,
+    "has_frb": false,
+    "internal_deps": [],
+    "path_deps": [],
+    "lib_subdirs": {
+      "lib/src": {
+        "files": 4,
+        "lines": 1101
+      },
+      "lib": {
+        "files": 1,
+        "lines": 700
+      }
+    }
+  }
+]
