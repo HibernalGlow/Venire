@@ -11,7 +11,7 @@
  *    `enterProgress` 0..1 for deterministic motion keyframe verification)
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Canvas, Scroll, Text, View } from "nsh";
 import { Popover } from "nsh/base";
 import {
   configureVenireLayoutSpring,
@@ -173,6 +173,9 @@ export interface VenireWorkspaceSwitcherPopoverProps {
    * or capturing deterministic motion keyframes):
    */
   readonly panelWidth?: number;
+  readonly maxPanelHeight?: number;
+  readonly viewportWidth?: number;
+  readonly viewportHeight?: number;
   readonly anchorLeft?: number;
   readonly anchorTop?: number;
   readonly showScrim?: boolean;
@@ -264,11 +267,18 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
       ? props.scheme()
       : getBubbleScheme(props.isDark(), props.themeMode?.() ?? "energy", expressive().colors);
 
+  const maxPanelH = Math.max(
+    220,
+    Math.min(props.maxPanelHeight ?? 500, (props.viewportHeight ?? 760) - 32),
+  );
+  const listMaxH = Math.max(100, maxPanelH - 63 - (showManageAction ? 51 : 0) - 4);
+
   return (
     <View
       class="flex-col overflow-hidden"
       style={{
         width: props.panelWidth ?? 336,
+        maxHeight: maxPanelH,
         borderRadius: 26,
         backgroundColor: scheme().surfaceContainerLow,
         borderWidth: 1,
@@ -319,7 +329,8 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
       </View>
 
       {/* M3E Connected Grouped List: rows 51(+2 border=53) / 50 / 50 + 2px gaps + 11px bottom pad */}
-      <View class="flex-col gap-[2px] pl-[8px] pt-[2px] pr-[8px] pb-[11px]">
+      <Scroll style={{ maxHeight: listMaxH, flexShrink: 1 }}>
+        <View class="flex-col gap-[2px] pl-[8px] pt-[2px] pr-[8px] pb-[11px]">
         {props.workspaces.map((ws, index) => {
           const isCurrent = () => props.activeWorkspaceId() === ws.id;
           const isFocused = () =>
@@ -425,7 +436,8 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
             </View>
           );
         })}
-      </View>
+        </View>
+      </Scroll>
 
       {/* Footer manage button: 41px pill + 10px bottom pad (+1px border = y=586 exact match) */}
       {showManageAction ? (
@@ -520,8 +532,30 @@ export function VenireWorkspaceSwitcherPopover(
 
   const isVisible = () => enter() > 0.001;
   const panelW = props.panelWidth ?? 336;
-  const estH = 286;
-  // Emulate Flutter Alignment.topLeft scale pivot around anchorLeft/anchorTop
+  const maxPanelH = Math.max(
+    220,
+    Math.min(props.maxPanelHeight ?? 500, (props.viewportHeight ?? 760) - 32),
+  );
+  const estRowsH = Math.max(53, props.workspaces.length * 52 + 12);
+  const estH = Math.min(
+    maxPanelH,
+    63 + estRowsH + ((props.showManageAction ?? true) ? 51 : 0) + 4,
+  );
+  const clampedLeft = Math.max(
+    12,
+    Math.min(
+      props.anchorLeft ?? 12,
+      Math.max(12, (props.viewportWidth ?? 1180) - panelW - 12),
+    ),
+  );
+  const clampedTop = Math.max(
+    16,
+    Math.min(
+      props.anchorTop ?? 300,
+      Math.max(16, (props.viewportHeight ?? 760) - estH - 16),
+    ),
+  );
+  // Emulate Flutter Alignment.topLeft scale pivot around clampedLeft/clampedTop
   const panelTransform = () =>
     resolveWorkspaceSwitcherTransform(enter(), panelW, estH, motionSpec());
 
@@ -539,6 +573,7 @@ export function VenireWorkspaceSwitcherPopover(
       class="absolute inset-0"
       style={{
         display: isVisible() ? "flex" : "none",
+        zIndex: 55,
       }}
     >
       {props.showScrim ? (
@@ -558,8 +593,8 @@ export function VenireWorkspaceSwitcherPopover(
         <View
           class="absolute"
           style={{
-            left: (props.anchorLeft ?? 12) - 6 + panelTransform().dx,
-            top: (props.anchorTop ?? 300) - 6 + panelTransform().dy,
+            left: clampedLeft - 6 + panelTransform().dx,
+            top: clampedTop - 6 + panelTransform().dy,
             width: panelW + 12,
             height: estH + 12,
             borderRadius: 32,
@@ -573,8 +608,8 @@ export function VenireWorkspaceSwitcherPopover(
       <View
         class="absolute"
         style={{
-          left: (props.anchorLeft ?? 12) + panelTransform().dx,
-          top: (props.anchorTop ?? 300) + panelTransform().dy,
+          left: clampedLeft + panelTransform().dx,
+          top: clampedTop + panelTransform().dy,
           opacity: panelTransform().opacity,
           transform: [{ scale: panelTransform().scale }],
         }}

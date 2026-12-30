@@ -15,3 +15,12 @@ export {
   VenireWorkspaceSwitcherPopover,
   type VenireWorkspaceSwitcherPopoverProps,
 } from "./VenireWorkspaceSwitcherPopover";
+export {
+  VenireMobileWorkspaceSheet,
+  type VenireMobileWorkspaceSheetProps,
+} from "./VenireMobileWorkspaceSheet";
+export {
+  VenireWorkspaceSwitcherStage,
+  type VenireWorkspaceSwitcherMode,
+  type VenireWorkspaceSwitcherStageProps,
+} from "./VenireWorkspaceSwitcherStage";

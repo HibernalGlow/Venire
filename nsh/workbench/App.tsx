@@ -21,7 +21,8 @@ import {
 import { bindAppRootBackHandler, createAppMobileSafeArea } from "./src/appMobileShell";
 import {
   VenireSidebarWorkspaceBubbles,
-  VenireWorkspaceSwitcherPopover,
+  VenireWorkspaceSwitcherStage,
+  type VenireWorkspaceSwitcherMode,
 } from "../packages/venire-ui/src/components/bubbles";
 import {
   DETAIL_SIDEBAR_DEFAULT_WIDTH,
@@ -74,6 +75,7 @@ import {
 export function App() {
   const isMobileOs = platform() === "ios" || platform() === "android";
   const viewportWidth = signal(isMobileOs ? 390 : 1180);
+  const viewportHeight = signal(isMobileOs ? 844 : 760);
   const isCompact = () => viewportWidth() < 760;
   const mobileShell = createAppMobileSafeArea();
   const notificationCenter = createAppNotificationCenter();
@@ -100,6 +102,15 @@ export function App() {
   const selectedNav = signal<string>(initialTab);
   const selectedTab = signal<string>(initialTab);
   const switcherOpen = signal(false);
+  const switcherMode = signal<VenireWorkspaceSwitcherMode>("fullscreen");
+  const openWorkspaceSwitcher = () => {
+    if (switcherOpen()) {
+      switcherOpen.set(false);
+      return;
+    }
+    switcherMode.set(viewportWidth() < 600 ? "mobileSheet" : "fullscreen");
+    switcherOpen.set(true);
+  };
   const topBarOverflowOpen = signal(false);
   const topCustomizerOpen = signal(false);
   const detailSidebarMode = signal<PtiloDetailSidebarMode>("dockedRight");
@@ -234,7 +245,7 @@ export function App() {
       isDark,
       switcherOpen,
       onToggleDarkMode: handleToggleDarkMode,
-      onToggleSwitcher: () => switcherOpen.update((v) => !v),
+      onToggleSwitcher: openWorkspaceSwitcher,
       onOpenSearch: () => handleSelectNav("search"),
       onOpenCustomizer: () => topCustomizerOpen.set(true),
     });
@@ -306,7 +317,7 @@ export function App() {
     onOpenTopBarCustomizer: () => topCustomizerOpen.set(true),
     onToggleBubbles: bubbles.toggleBarExpanded,
     onToggleSidebarExpanded: handleToggleSidebarExpanded,
-    onOpenMultiWindow: () => switcherOpen.update((v) => !v),
+    onOpenMultiWindow: openWorkspaceSwitcher,
   };
 
   return (
@@ -327,6 +338,9 @@ export function App() {
         onLayout={(e) => {
           if (e.bounds.size.width > 0 && Math.abs(e.bounds.size.width - viewportWidth()) > 4) {
             viewportWidth.set(e.bounds.size.width);
+          }
+          if (e.bounds.size.height > 0 && Math.abs(e.bounds.size.height - viewportHeight()) > 4) {
+            viewportHeight.set(e.bounds.size.height);
           }
         }}
       >
@@ -365,7 +379,7 @@ export function App() {
                 isDark={isDark}
                 workspaceShort={() => activeWorkspace().icon}
                 workspaceAccent={() => activeWorkspace().accentColorHex}
-                onPressWorkspace={() => switcherOpen.update((v) => !v)}
+                onPressWorkspace={openWorkspaceSwitcher}
                 safeAreaBottom={mobileShell.safeBottom}
               />
             ) : null}
@@ -382,7 +396,7 @@ export function App() {
                   workspaces={sidebarWorkspaces()}
                   activeWorkspaceId={activeWorkspaceId}
                   onSelectWorkspace={handleSwitchWorkspace}
-                  onManageWorkspaces={() => switcherOpen.update((v) => !v)}
+                  onManageWorkspaces={openWorkspaceSwitcher}
                   expanded={sidebarExpanded}
                   onToggleExpand={handleToggleSidebarExpanded}
                   isDark={isDark}
@@ -460,16 +474,21 @@ export function App() {
           </View>
         )}
 
-        {/* Workspace Switcher Anchored Popover (shared Desktop & Mobile) */}
-        <VenireWorkspaceSwitcherPopover
+        {/* Workspace Switcher: fullscreen stage on landscape/desktop (>=600px), local bottom sheet on phone (<600px) */}
+        <VenireWorkspaceSwitcherStage
           workspaces={popoverWorkspaces()}
           activeWorkspaceId={activeWorkspaceId}
-          isDark={isDark}
           open={switcherOpen}
-          panelWidth={isCompact() ? Math.min(344, Math.max(280, viewportWidth() - 28)) : 336}
+          mode={switcherMode}
+          onModeChange={(m) => switcherMode.set(m)}
+          viewportWidth={viewportWidth}
+          viewportHeight={viewportHeight}
+          isDark={isDark}
+          menuTitle="切换站点"
+          currentBadgeLabel="当前"
+          compactPanelWidth={isCompact() ? Math.min(344, Math.max(280, viewportWidth() - 28)) : 340}
           anchorLeft={isCompact() ? 14 : 16}
           anchorTop={isCompact() ? 420 : 56}
-          showScrim={true}
           onSelectWorkspace={handleSwitchWorkspace}
           onDismiss={() => switcherOpen.set(false)}
         />
