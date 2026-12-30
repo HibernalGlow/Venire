@@ -20,14 +20,16 @@ export function Tree__PtiloThemeLiveStageState_build_swatchDot(
   props: { readonly color?: string } = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const dotColor = () => props.color ?? theme().colors.primary;
 
   return (
     <View
+      accessibilityLabel="主题色板圆点"
       style={{
         width: 22,
         height: 22,
         borderRadius: 999,
-        backgroundColor: props.color ?? theme().colors.primary,
+        backgroundColor: dotColor(),
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
       }}
@@ -40,16 +42,21 @@ export function Tree__PtiloThemeLiveStageState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const dark = signal(props.isDark !== false);
-  const swatches = props.swatches ?? [
-    theme().colors.primary,
-    theme().colors.secondary,
-    theme().colors.tertiary,
-    theme().colors.primaryContainer,
-  ];
+  const displayPreset = () => props.presetName?.trim() || "主题实时预览";
+  const activeSwatches = () =>
+    props.swatches && props.swatches.length > 0
+      ? props.swatches
+      : [
+          theme().colors.primary,
+          theme().colors.secondary,
+          theme().colors.tertiary,
+          theme().colors.primaryContainer,
+        ];
 
   return (
     <View
       testID={props.testID ?? "ptilo_settings_theme_live_stage"}
+      accessibilityLabel="主题实时预览舞台"
       style={{
         padding: 16,
         borderRadius: 20,
@@ -59,12 +66,20 @@ export function Tree__PtiloThemeLiveStageState_build(
         rowGap: 12,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ rowGap: 2 }}>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
-            {props.presetName ?? "主题实时预览"}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flex: 1, flexShrink: 1, rowGap: 2 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
+            {displayPreset()}
           </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             {dark() ? "深色模式" : "浅色模式"}
           </Text>
         </View>
@@ -72,6 +87,8 @@ export function Tree__PtiloThemeLiveStageState_build(
           variant="tonal"
           size="extraSmall"
           shape="round"
+          accessibilityLabel={dark() ? "切换至浅色模式" : "切换至深色模式"}
+          accessibilityState={{ selected: dark() }}
           onPress={() => {
             const next = !dark();
             dark.set(next);
@@ -82,8 +99,8 @@ export function Tree__PtiloThemeLiveStageState_build(
         </Button>
       </View>
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {swatches.map((color) => (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {activeSwatches().map((color) => (
           <Tree__PtiloThemeLiveStageState_build_swatchDot color={color} />
         ))}
       </View>

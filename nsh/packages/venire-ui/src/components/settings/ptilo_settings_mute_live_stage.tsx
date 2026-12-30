@@ -73,6 +73,7 @@ export function Tree__PtiloMuteLiveStageState_build(
   return (
     <View
       testID={props.testID ?? "ptilo_settings_mute_live_stage"}
+      accessibilityLabel="屏蔽与过滤实时预览舞台"
       style={{
         padding: 16,
         borderRadius: 20,
@@ -82,28 +83,39 @@ export function Tree__PtiloMuteLiveStageState_build(
         rowGap: 12,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <SettingsGlyph name="block" size={16} color={theme().colors.error} />
-          <View>
-            <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
               屏蔽与过滤实时舞台
             </Text>
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
               对比正常作品与命中屏蔽标签的作品拦截效果
             </Text>
           </View>
         </View>
-        <PtiloMiniBadgePill
-          label={`${tags().length} 条屏蔽`}
-          tone={tags().length > 0 ? "primary" : "neutral"}
-        />
+        <View style={{ flexShrink: 0 }}>
+          <PtiloMiniBadgePill
+            label={`${tags().length} 条屏蔽`}
+            tone={tags().length > 0 ? "primary" : "neutral"}
+          />
+        </View>
       </View>
 
       <View style={{ flexDirection: "row", gap: 10 }}>
         <View
+          accessibilityLabel="正常作品卡片预览"
           style={{
             flex: 1,
+            minWidth: 0,
             height: 116,
             borderRadius: 14,
             backgroundColor: theme().colors.surfaceContainerHigh,
@@ -113,17 +125,19 @@ export function Tree__PtiloMuteLiveStageState_build(
             borderColor: theme().colors.outlineVariant,
           }}
         >
-          <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface }}>
+          <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
             正常作品卡片
           </Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             #插画 #风景
           </Text>
         </View>
 
         <View
+          accessibilityLabel={isIntercepted() ? "命中屏蔽标签已拦截预览" : "当前未拦截预览"}
           style={{
             flex: 1,
+            minWidth: 0,
             height: 116,
             borderRadius: 14,
             backgroundColor: theme().colors.surfaceContainerHigh,
@@ -146,26 +160,27 @@ export function Tree__PtiloMuteLiveStageState_build(
                 paddingVertical: 5,
                 borderRadius: 999,
                 backgroundColor: theme().colors.errorContainer,
+                maxWidth: "100%",
               }}
             >
               <SettingsGlyph name="visibility_off" size={13} color={theme().colors.onErrorContainer} />
-              <Text style={{ fontSize: 11, fontWeight: "800", color: theme().colors.onErrorContainer }}>
+              <Text style={{ fontSize: 11, fontWeight: "800", color: theme().colors.onErrorContainer, flexShrink: 1 }}>
                 已拦截
               </Text>
             </View>
           ) : (
-            <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface }}>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
               当前未拦截
             </Text>
           )}
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
-            {tags().slice(0, 3).map((t) => `#${t}`).join(" ") || "#无命中标签"}
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1, textAlign: "center" }}>
+            {tags().slice(0, 3).map((t) => `#${t}`).join(" ") || "未配置命中标签"}
           </Text>
         </View>
       </View>
 
       <View style={{ rowGap: 6 }}>
-        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
           浏览上下文屏蔽规则
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -173,6 +188,8 @@ export function Tree__PtiloMuteLiveStageState_build(
             variant={master() ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={master() ? "屏蔽总开关已开启，点击关闭" : "屏蔽总开关已关闭，点击开启"}
+            accessibilityState={{ selected: master() }}
             onPress={() => {
               const next = !master();
               master.set(next);
@@ -181,34 +198,46 @@ export function Tree__PtiloMuteLiveStageState_build(
           >
             {master() ? "总开关：开" : "总开关：关"}
           </Button>
-          {MUTE_CONTEXT_OPTIONS.map((opt) => (
-            <Button
-              variant={contextState()[opt.key] ? "tonal" : "outlined"}
-              size="extraSmall"
-              shape="round"
-              onPress={() => toggleCtx(opt.key)}
-            >
-              {opt.label}
-            </Button>
-          ))}
+          {MUTE_CONTEXT_OPTIONS.map((opt) => {
+            const active = Boolean(contextState()[opt.key]);
+            return (
+              <Button
+                key={opt.key}
+                variant={active ? "tonal" : "outlined"}
+                size="extraSmall"
+                shape="round"
+                accessibilityLabel={`切换${opt.label}屏蔽规则`}
+                accessibilityState={{ selected: active }}
+                onPress={() => toggleCtx(opt.key)}
+              >
+                {opt.label}
+              </Button>
+            );
+          })}
         </View>
       </View>
 
       <View style={{ rowGap: 6 }}>
-        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
           快速预设标签
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {MUTE_PRESET_TAGS.map((tag) => (
-            <Button
-              variant={tags().includes(tag) ? "filled" : "outlined"}
-              size="extraSmall"
-              shape="round"
-              onPress={() => toggleTag(tag)}
-            >
-              {`#${tag}`}
-            </Button>
-          ))}
+          {MUTE_PRESET_TAGS.map((tag) => {
+            const selected = tags().includes(tag);
+            return (
+              <Button
+                key={tag}
+                variant={selected ? "filled" : "outlined"}
+                size="extraSmall"
+                shape="round"
+                accessibilityLabel={`切换屏蔽标签 ${tag}`}
+                accessibilityState={{ selected }}
+                onPress={() => toggleTag(tag)}
+              >
+                {`#${tag}`}
+              </Button>
+            );
+          })}
         </View>
       </View>
     </View>

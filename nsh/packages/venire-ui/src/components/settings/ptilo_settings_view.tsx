@@ -32,6 +32,7 @@ export function Tree__PtiloSettingsViewState__buildCollapsedRail(
       testID="ptilo_settings_collapsed_rail"
       style={{
         width: 64,
+        flexShrink: 0,
         padding: 8,
         borderRadius: 16,
         backgroundColor: theme().colors.surfaceContainerLow,
@@ -40,19 +41,32 @@ export function Tree__PtiloSettingsViewState__buildCollapsedRail(
         rowGap: 6,
       }}
     >
-      <Each items={categories}>
-        {(cat) => (
-          <Button
-            variant={props.selectedCategory === cat ? "filled" : "text"}
-            size="extraSmall"
-            shape="round"
-            accessibilityLabel={cat}
-            onPress={() => props.onSelectCategory?.(cat)}
-          >
-            {cat.slice(0, 1)}
-          </Button>
-        )}
-      </Each>
+      {categories.length === 0 ? (
+        <Text
+          style={{
+            fontSize: 11,
+            color: theme().colors.onSurfaceVariant,
+            textAlign: "center",
+          }}
+        >
+          暂无
+        </Text>
+      ) : (
+        <Each items={categories}>
+          {(cat) => (
+            <Button
+              variant={props.selectedCategory === cat ? "filled" : "text"}
+              size="extraSmall"
+              shape="round"
+              accessibilityLabel={cat}
+              accessibilityState={{ selected: props.selectedCategory === cat }}
+              onPress={() => props.onSelectCategory?.(cat)}
+            >
+              {cat.slice(0, 1)}
+            </Button>
+          )}
+        </Each>
+      )}
     </View>
   );
 }
@@ -84,6 +98,7 @@ export function Tree__PtiloSettingsViewState__buildCategoryPane(
       testID="ptilo_settings_category_pane"
       style={{
         width: 210,
+        flexShrink: 0,
         padding: 12,
         borderRadius: 18,
         backgroundColor: theme().colors.surfaceContainerLow,
@@ -92,23 +107,43 @@ export function Tree__PtiloSettingsViewState__buildCategoryPane(
         rowGap: 6,
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 15,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         设置
       </Text>
       <Divider />
-      <Each items={categories}>
-        {(cat) => (
-          <Button
-            variant={props.selectedCategory === cat ? "tonal" : "text"}
-            size="extraSmall"
-            shape="round"
-            accessibilityLabel={cat}
-            onPress={() => props.onSelectCategory?.(cat)}
-          >
-            {cat}
-          </Button>
-        )}
-      </Each>
+      {categories.length === 0 ? (
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          暂无设置分类
+        </Text>
+      ) : (
+        <Each items={categories}>
+          {(cat) => (
+            <Button
+              variant={props.selectedCategory === cat ? "tonal" : "text"}
+              size="extraSmall"
+              shape="round"
+              accessibilityLabel={cat}
+              accessibilityState={{ selected: props.selectedCategory === cat }}
+              onPress={() => props.onSelectCategory?.(cat)}
+            >
+              {cat}
+            </Button>
+          )}
+        </Each>
+      )}
       <Tree__PtiloSettingsViewState__customizeSidebar
         onCustomizeSidebar={props.onCustomizeSidebar}
       />
@@ -126,6 +161,8 @@ export function Tree__PtiloSettingsViewState__buildDetailPane(
       testID="ptilo_settings_detail_pane"
       style={{
         flex: 1,
+        flexShrink: 1,
+        minWidth: 0,
         padding: 16,
         borderRadius: 18,
         backgroundColor: theme().colors.surfaceContainerLowest,
@@ -134,12 +171,25 @@ export function Tree__PtiloSettingsViewState__buildDetailPane(
         rowGap: 12,
       }}
     >
-      <Text style={{ fontSize: 17, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 17,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         {props.detailTitle ?? props.selectedCategory ?? "外观"}
       </Text>
       <Divider />
       {props.children ?? (
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
           请选择左侧设置分类以调整对应偏好
         </Text>
       )}
@@ -155,7 +205,7 @@ export function Tree__PtiloSettingsViewState_build(
   return (
     <View
       testID={props.testID ?? "ptilo_settings_view"}
-      style={{ flexDirection: "row", gap: 12, flex: 1 }}
+      style={{ flexDirection: "row", gap: 12, flex: 1, minWidth: 0 }}
     >
       {props.collapsed ? (
         <Tree__PtiloSettingsViewState__buildCollapsedRail

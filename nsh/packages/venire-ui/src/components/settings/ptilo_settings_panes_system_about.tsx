@@ -36,12 +36,26 @@ export function Tree__PtiloSystemDownloadAboutPanes__buildDownloadPane(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 6,
+        minWidth: 0,
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 15,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         {props.title ?? "下载与存储"}
       </Text>
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+      <Text
+        style={{
+          fontSize: 12,
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
         {props.subtitle ?? "目录、命名模板与并发线程设置"}
       </Text>
     </View>
@@ -72,52 +86,114 @@ export function Tree__PtiloAboutStageState_build(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 14,
+        minWidth: 0,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <View style={{ rowGap: 2, flex: 1 }}>
-          <Text style={{ fontSize: 18, fontWeight: "700", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 12,
+        }}
+      >
+        <View style={{ rowGap: 2, flex: 1, flexShrink: 1, minWidth: 0 }}>
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: "700",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
             Ptilo
           </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-            {props.version ?? "Venire NSH Edition"}
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
+            {props.version ?? "Venire NSH 版"}
           </Text>
         </View>
-        <Button variant="tonal" size="extraSmall" shape="round" onPress={props.onCopyVersion}>
+        <Button
+          variant="tonal"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="复制版本信息"
+          onPress={props.onCopyVersion}
+        >
           复制版本
         </Button>
       </View>
 
       <Divider />
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {links.map((item) => (
-          <View
-            key={item.id}
-            role="button"
-            onPress={item.onPress}
-            style={{
-              flex: 1,
-              minWidth: 180,
-              padding: 12,
-              borderRadius: 14,
-              backgroundColor: theme().colors.surfaceContainerHigh,
-              rowGap: 2,
-            }}
-          >
-            <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
-              {item.title}
-            </Text>
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
-              {item.subtitle}
-            </Text>
-          </View>
-        ))}
-      </View>
+      {links.length === 0 ? (
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          暂无相关链接
+        </Text>
+      ) : (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {links.map((item) => (
+            <View
+              key={item.id}
+              role="button"
+              accessibilityLabel={item.subtitle ? `${item.title}，${item.subtitle}` : item.title}
+              accessibilityState={{ disabled: !item.onPress }}
+              onPress={item.onPress}
+              style={{
+                flex: 1,
+                flexShrink: 1,
+                minWidth: 160,
+                padding: 12,
+                borderRadius: 14,
+                backgroundColor: theme().colors.surfaceContainerHigh,
+                rowGap: 2,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: "600",
+                  color: theme().colors.onSurface,
+                  flexShrink: 1,
+                }}
+              >
+                {item.title}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: theme().colors.onSurfaceVariant,
+                  flexShrink: 1,
+                }}
+              >
+                {item.subtitle}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
 
-      <View style={{ flexDirection: "row", justifyContent: "flex-start" }}>
-        <Button variant="tonal" size="extraSmall" shape="round" onPress={props.onOpenLicense}>
-          GNU GPL v3.0
+      <View style={{ flexDirection: "row", justifyContent: "flex-start", flexWrap: "wrap" }}>
+        <Button
+          variant="tonal"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="查看 GNU GPL v3.0 开源协议"
+          onPress={props.onOpenLicense}
+        >
+          GNU GPL v3.0 协议
         </Button>
       </View>
     </View>

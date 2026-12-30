@@ -58,6 +58,7 @@ export function Tree__PtiloSiteLoginBodyState_build(
   return (
     <View
       testID={props.testID ?? "ptilo_site_login_dialog"}
+      accessibilityLabel={`${props.siteName ?? "站点"} 登录对话框`}
       style={{
         padding: 18,
         borderRadius: 22,
@@ -67,10 +68,23 @@ export function Tree__PtiloSiteLoginBodyState_build(
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 16,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         {`登录 ${props.siteName ?? "站点"}`}
       </Text>
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+      <Text
+        style={{
+          fontSize: 12,
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
         {props.hint ??
           "在站点「My Account → API Key」生成 API Key；登录后可突破匿名 2 标签搜索限制。"}
       </Text>
@@ -93,18 +107,39 @@ export function Tree__PtiloSiteLoginBodyState_build(
         onChangeText={(text) => cookie.set(text)}
       />
 
-      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onLogout?.()}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel={`退出 ${props.siteName ?? "站点"} 登录`}
+          onPress={() => props.onLogout?.()}
+        >
           退出登录
         </Button>
-        <View style={{ flexDirection: "row", gap: 6 }}>
-          <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          <Button
+            variant="text"
+            size="extraSmall"
+            shape="round"
+            accessibilityLabel="取消登录"
+            onPress={() => props.onCancel?.()}
+          >
             取消
           </Button>
           <Button
             variant="filled"
             size="extraSmall"
             shape="round"
+            accessibilityLabel={`验证并保存 ${props.siteName ?? "站点"} 登录凭据`}
             onPress={() =>
               props.onVerifyAndSave?.({
                 username: username(),

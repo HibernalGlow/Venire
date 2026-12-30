@@ -17,6 +17,8 @@ export function Tree_PtiloSettingSectionJumpPill_build(
       variant={props.active ? "filled" : "outlined"}
       size="extraSmall"
       shape="round"
+      accessibilityLabel={props.label ?? "分节"}
+      accessibilityState={{ selected: Boolean(props.active) }}
       onPress={() => props.onPress?.()}
     >
       {props.label ?? "分节"}
@@ -45,14 +47,28 @@ export function Tree_PtiloSegmentedTile_build(
         alignItems: "center",
         justifyContent: "space-between",
         gap: 10,
+        minWidth: 0,
       }}
     >
-      <View style={{ flexShrink: 1, rowGap: 2 }}>
-        <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View style={{ flex: 1, flexShrink: 1, minWidth: 0, rowGap: 2 }}>
+        <Text
+          style={{
+            fontSize: 14,
+            fontWeight: "600",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           {props.title ?? "设置项"}
         </Text>
         {props.subtitle ? (
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
             {props.subtitle}
           </Text>
         ) : null}
@@ -68,12 +84,25 @@ export function Tree_PtiloSettingsPaneHeader_build(
   const theme = useVenireExpressiveTheme();
 
   return (
-    <View testID="ptilo_settings_pane_header" style={{ rowGap: 3 }}>
-      <Text style={{ fontSize: 20, fontWeight: "700", color: theme().colors.onSurface }}>
+    <View testID="ptilo_settings_pane_header" style={{ rowGap: 3, minWidth: 0 }}>
+      <Text
+        style={{
+          fontSize: 20,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         {props.title ?? "设置"}
       </Text>
       {props.subtitle ? (
-        <Text style={{ fontSize: 13, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          style={{
+            fontSize: 13,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
           {props.subtitle}
         </Text>
       ) : null}
@@ -96,6 +125,7 @@ export function Tree_PtiloSettingsGroupCard_build(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 8,
+        minWidth: 0,
       }}
     >
       {props.children ?? null}
@@ -109,12 +139,25 @@ export function Tree_PtiloSettingsSectionHeading_build(
   const theme = useVenireExpressiveTheme();
 
   return (
-    <View style={{ rowGap: 2 }}>
-      <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.primary }}>
+    <View style={{ rowGap: 2, minWidth: 0 }}>
+      <Text
+        style={{
+          fontSize: 13,
+          fontWeight: "700",
+          color: theme().colors.primary,
+          flexShrink: 1,
+        }}
+      >
         {props.title ?? "分组"}
       </Text>
       {props.subtitle ? (
-        <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          style={{
+            fontSize: 11,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
           {props.subtitle}
         </Text>
       ) : null}
@@ -129,7 +172,22 @@ export function Tree_PtiloConnectedPillGroup_build(
     readonly onSelect?: (item: string) => void;
   } = {},
 ): JSX.Element {
+  const theme = useVenireExpressiveTheme();
   const items = props.items ?? [];
+
+  if (items.length === 0) {
+    return (
+      <Text
+        style={{
+          fontSize: 12,
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
+        暂无可选项
+      </Text>
+    );
+  }
 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
@@ -139,6 +197,8 @@ export function Tree_PtiloConnectedPillGroup_build(
             variant={props.selected === item ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={item}
+            accessibilityState={{ selected: props.selected === item }}
             onPress={() => props.onSelect?.(item)}
           >
             {item}
@@ -157,6 +217,8 @@ export function Tree__PtiloWrapPillItemState_build(
       variant={props.selected ? "tonal" : "outlined"}
       size="extraSmall"
       shape="round"
+      accessibilityLabel={props.label ?? "选项"}
+      accessibilityState={{ selected: Boolean(props.selected) }}
       onPress={() => props.onPress?.()}
     >
       {props.label ?? "选项"}
@@ -180,6 +242,7 @@ export function Tree_PtiloSegmentedSwitchTile_build(
         <Switch
           checked={Boolean(props.checked)}
           accessibilityLabel={props.title ?? "开关"}
+          accessibilityState={{ checked: Boolean(props.checked) }}
           onChange={(event) => props.onChange?.(event.checked)}
         />
       }

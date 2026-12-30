@@ -47,22 +47,47 @@ export function Tree__PtiloTagDictionarySettingsSectionState_build(
         rowGap: 12,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ flexShrink: 1, rowGap: 2 }}>
-          <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
+          <Text
+            style={{
+              fontSize: 16,
+              fontWeight: "700",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
             标签词典
           </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-            {`已下载 ${installed()}/${total()}${props.mirrorLabel ? ` · 线路 ${props.mirrorLabel}` : ""}`}
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
+            {`${total() === 0 ? "暂无词典预设" : `已下载 ${installed()}/${total()}`}${props.mirrorLabel ? ` · 线路 ${props.mirrorLabel}` : ""}`}
           </Text>
         </View>
-        <View style={{ flexDirection: "row", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Button
             variant="outlined"
             size="extraSmall"
             shape="round"
-            accessibilityLabel="检查上游更新"
-            onPress={() => props.onCheckUpdates?.()}
+            disabled={checking()}
+            accessibilityLabel={checking() ? "正在检查上游更新" : "检查上游更新"}
+            accessibilityState={{ busy: checking(), disabled: checking() }}
+            onPress={() => {
+              if (!checking()) props.onCheckUpdates?.();
+            }}
           >
             {checking() ? "检查中…" : "检查上游更新"}
           </Button>
@@ -89,13 +114,19 @@ export function Tree__PtiloTagDictionarySettingsSectionState_build(
             backgroundColor: theme().colors.surfaceContainerHigh,
           }}
         >
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
             {props.statusMessage}
           </Text>
         </View>
       ) : null}
 
-      <View style={{ flexDirection: "row", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Button
           variant="tonal"
           size="extraSmall"
@@ -127,12 +158,13 @@ export function Tree__PtiloTagDictionarySettingsSectionState_build(
 
       <Divider />
 
-      <View style={{ flexDirection: "row", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Button
           variant={activeTab() === "lookup" ? "filled" : "outlined"}
           size="extraSmall"
           shape="round"
           accessibilityLabel="查询词典"
+          accessibilityState={{ selected: activeTab() === "lookup" }}
           onPress={() => activeTab.set("lookup")}
         >
           查询
@@ -142,6 +174,7 @@ export function Tree__PtiloTagDictionarySettingsSectionState_build(
           size="extraSmall"
           shape="round"
           accessibilityLabel="用户覆盖层"
+          accessibilityState={{ selected: activeTab() === "user" }}
           onPress={() => activeTab.set("user")}
         >
           用户层
@@ -151,6 +184,7 @@ export function Tree__PtiloTagDictionarySettingsSectionState_build(
           size="extraSmall"
           shape="round"
           accessibilityLabel="已观测标签"
+          accessibilityState={{ selected: activeTab() === "observed" }}
           onPress={() => activeTab.set("observed")}
         >
           观测

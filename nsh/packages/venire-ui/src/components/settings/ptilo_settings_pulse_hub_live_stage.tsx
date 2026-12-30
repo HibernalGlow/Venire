@@ -17,9 +17,12 @@ export function Tree__PtiloPulseHubLiveStageState_build(
   props: PtiloPulseHubLiveStageProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const statusText = props.statusLabel ?? "轮播与微胶囊状态正常";
+  const toastText = props.toastLabel ?? "脉搏通知微胶囊预览";
 
   return (
     <View
+      accessibilityLabel="脉搏通知枢纽实时预览舞台"
       style={{
         padding: 14,
         borderRadius: 18,
@@ -38,10 +41,11 @@ export function Tree__PtiloPulseHubLiveStageState_build(
           justifyContent: "space-between",
         }}
       >
-        <View style={{ flexDirection: "row", gap: 8, flex: 1 }}>
+        <View style={{ flexDirection: "row", gap: 8, flex: 1, minWidth: 0 }}>
           <View
             style={{
               flex: 1,
+              minWidth: 0,
               borderRadius: 10,
               backgroundColor: theme().colors.surfaceContainerHighest,
             }}
@@ -49,28 +53,39 @@ export function Tree__PtiloPulseHubLiveStageState_build(
           <View
             style={{
               flex: 1,
+              minWidth: 0,
               borderRadius: 10,
               backgroundColor: theme().colors.surfaceContainerHighest,
             }}
           />
         </View>
         <View
+          accessibilityLabel={toastText}
           style={{
             marginTop: 8,
             alignSelf: "center",
+            maxWidth: "100%",
             paddingHorizontal: 12,
             paddingVertical: 6,
             borderRadius: 999,
             backgroundColor: theme().colors.primaryContainer,
           }}
         >
-          <Text style={{ fontSize: 11, fontWeight: "600", color: theme().colors.onPrimaryContainer }}>
-            {props.toastLabel ?? "脉搏通知微胶囊预览"}
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: "600",
+              color: theme().colors.onPrimaryContainer,
+              flexShrink: 1,
+            }}
+          >
+            {toastText}
           </Text>
         </View>
       </View>
 
       <View
+        accessibilityLabel={statusText}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -85,12 +100,13 @@ export function Tree__PtiloPulseHubLiveStageState_build(
           style={{
             width: 8,
             height: 8,
+            flexShrink: 0,
             borderRadius: 999,
             backgroundColor: theme().colors.primary,
           }}
         />
-        <Text style={{ fontSize: 12, color: theme().colors.onSurface }}>
-          {props.statusLabel ?? "轮播与微胶囊状态正常"}
+        <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 12, color: theme().colors.onSurface }}>
+          {statusText}
         </Text>
       </View>
     </View>

@@ -150,13 +150,33 @@ export function Tree_PtiloExpressiveDialogShell_build(
         ...dialogTransition(),
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ flexShrink: 1, rowGap: 2 }}>
-          <Text style={{ fontSize: 17, fontWeight: "700", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0, rowGap: 2 }}>
+          <Text
+            style={{
+              fontSize: 17,
+              fontWeight: "700",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
             {props.title ?? "设置"}
           </Text>
           {props.subtitle ? (
-            <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+            <Text
+              style={{
+                fontSize: 12,
+                color: theme().colors.onSurfaceVariant,
+                flexShrink: 1,
+              }}
+            >
               {props.subtitle}
             </Text>
           ) : null}
@@ -177,7 +197,15 @@ export function Tree_PtiloExpressiveDialogShell_build(
       <Divider />
       {props.children ?? null}
       {props.actions ? (
-        <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: 8,
+          }}
+        >
           {props.actions}
         </View>
       ) : null}

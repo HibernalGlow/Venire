@@ -33,6 +33,13 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
   const wheelHorizontal = signal(true);
   const distancePaging = signal(false);
 
+  const containerStyleLabels: Record<"capsule" | "card" | "glass" | "minimal", string> = {
+    capsule: "胶囊",
+    card: "卡片",
+    glass: "毛玻璃",
+    minimal: "极简",
+  };
+
   const resetAll = () => {
     mediaMode.set("auto");
     tabsPlacement.set("overlay");
@@ -50,6 +57,7 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
   return (
     <View
       testID={props.testID ?? "ptilo_thumbnail_bar_customize_dialog"}
+      accessibilityLabel="多图缩略图底栏细节自定义对话框"
       style={{
         padding: 16,
         borderRadius: 22,
@@ -60,10 +68,23 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
       }}
     >
       <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 16, fontWeight: "800", color: theme().colors.onSurface }}>
+        <Text
+          style={{
+            fontSize: 16,
+            fontWeight: "800",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           多图缩略图底栏细节自定义
         </Text>
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
           自由调整数字按钮位置、图片数量与尺寸、容器与形变风格
         </Text>
       </View>
@@ -76,15 +97,44 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
           rowGap: 8,
         }}
       >
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 11, fontWeight: "700", color: theme().colors.primary }}>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: "700",
+              color: theme().colors.primary,
+              flexShrink: 1,
+            }}
+          >
             实时效果预览（可点击交互）
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
-            {`${counterPos() === "left" ? "左侧" : "右侧"} · ${containerStyle()}`}
+          <Text
+            style={{
+              fontSize: 11,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
+            {`${counterPos() === "left" ? "左侧" : "右侧"} · ${containerStyleLabels[containerStyle()]}`}
           </Text>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+          }}
+        >
           {showCounter() && counterPos() === "left" ? (
             <View
               style={{
@@ -102,6 +152,8 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
           {[0, 1, 2, 3, 4].map((idx) => (
             <View
               role="button"
+              accessibilityLabel={`预览第 ${idx + 1} 张缩略图`}
+              accessibilityState={{ selected: activePage() === idx }}
               onPress={() => activePage.set(idx)}
               style={{
                 width: Math.max(24, Math.round(thumbSize() * 0.85)),
@@ -147,17 +199,21 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
         <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.primary }}>
           多图切换模式
         </Text>
-        <View style={{ flexDirection: "row", gap: 6 }}>
-          {(["auto", "tabs", "strip"] as const).map((m) => (
-            <Button
-              variant={mediaMode() === m ? "filled" : "outlined"}
-              size="extraSmall"
-              shape="round"
-              onPress={() => mediaMode.set(m)}
-            >
-              {m === "auto" ? "自动" : m === "tabs" ? "标签页" : "缩略条"}
-            </Button>
-          ))}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {(["auto", "tabs", "strip"] as const).map((m) => {
+            const label = m === "auto" ? "自动" : m === "tabs" ? "标签页" : "缩略条";
+            return (
+              <Button
+                variant={mediaMode() === m ? "filled" : "outlined"}
+                size="extraSmall"
+                shape="round"
+                accessibilityLabel={`多图切换模式：${label}`}
+                onPress={() => mediaMode.set(m)}
+              >
+                {label}
+              </Button>
+            );
+          })}
         </View>
       </View>
 
@@ -170,6 +226,7 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
             variant={counterPos() === "right" ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel="数字按钮位置：右侧（默认）"
             onPress={() => counterPos.set("right")}
           >
             右侧（默认）
@@ -178,6 +235,7 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
             variant={counterPos() === "left" ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel="数字按钮位置：左侧"
             onPress={() => counterPos.set("left")}
           >
             左侧
@@ -186,6 +244,7 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
             variant={tabsPlacement() === "overlay" ? "tonal" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel="标签栏位置：画布内嵌"
             onPress={() => tabsPlacement.set("overlay")}
           >
             画布内嵌
@@ -194,6 +253,7 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
             variant={tabsPlacement() === "outside" ? "tonal" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel="标签栏位置：画布下方"
             onPress={() => tabsPlacement.set("outside")}
           >
             画布下方
@@ -218,43 +278,121 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
           单屏视窗图片数量限制
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {[0, 5, 7, 9, 11].map((n) => (
-            <Button
-              variant={visibleCount() === n ? "filled" : "outlined"}
-              size="extraSmall"
-              shape="round"
-              onPress={() => visibleCount.set(n)}
-            >
-              {n === 0 ? "全部滚动" : `${n}张`}
-            </Button>
-          ))}
+          {[0, 5, 7, 9, 11].map((n) => {
+            const label = n === 0 ? "全部滚动" : `${n}张`;
+            return (
+              <Button
+                variant={visibleCount() === n ? "filled" : "outlined"}
+                size="extraSmall"
+                shape="round"
+                accessibilityLabel={`单屏视窗图片数量：${label}`}
+                onPress={() => visibleCount.set(n)}
+              >
+                {label}
+              </Button>
+            );
+          })}
         </View>
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "600",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           显示数字角标按钮
         </Text>
-        <Switch checked={showCounter()} onChange={(v: boolean) => showCounter.set(v)} />
+        <Switch
+          checked={showCounter()}
+          accessibilityLabel="显示数字角标按钮"
+          onChange={(v: boolean) => showCounter.set(v)}
+        />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "600",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           图片上滚轮横向滚动
         </Text>
-        <Switch checked={wheelHorizontal()} onChange={(v: boolean) => wheelHorizontal.set(v)} />
+        <Switch
+          checked={wheelHorizontal()}
+          accessibilityLabel="图片上滚轮横向滚动"
+          onChange={(v: boolean) => wheelHorizontal.set(v)}
+        />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "600",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           按拖动距离翻页
         </Text>
-        <Switch checked={distancePaging()} onChange={(v: boolean) => distancePaging.set(v)} />
+        <Switch
+          checked={distancePaging()}
+          accessibilityLabel="按拖动距离翻页"
+          onChange={(v: boolean) => distancePaging.set(v)}
+        />
       </View>
 
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={resetAll}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="恢复缩略图底栏默认设置"
+          onPress={resetAll}
+        >
           恢复默认
         </Button>
-        <Button variant="tonal" size="extraSmall" shape="round" onPress={() => props.onClose?.()}>
+        <Button
+          variant="tonal"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="完成缩略图底栏自定义"
+          onPress={() => props.onClose?.()}
+        >
           完成
         </Button>
       </View>

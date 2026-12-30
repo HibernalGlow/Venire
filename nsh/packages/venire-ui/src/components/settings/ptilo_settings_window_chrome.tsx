@@ -16,6 +16,12 @@ export interface PtiloWindowChromeSettingsProps {
   readonly testID?: string;
 }
 
+const WINDOW_CHROME_LABELS: Record<PtiloWindowChromeMode, string> = {
+  native: "原生标题栏",
+  transparent: "透明标题栏",
+  inset: "内嵌标题栏",
+};
+
 export function Tree__buildTile(
   props: {
     readonly title?: string;
@@ -25,48 +31,63 @@ export function Tree__buildTile(
   } = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const title = props.title ?? "标题栏样式";
+  const selected = Boolean(props.selected);
 
   return (
     <View
+      accessibilityLabel={props.subtitle ? `${title}，${props.subtitle}` : title}
+      accessibilityState={{ selected }}
       style={{
         padding: 12,
         borderRadius: 14,
-        backgroundColor: props.selected
+        backgroundColor: selected
           ? theme().colors.primaryContainer
           : theme().colors.surfaceContainerLow,
         borderWidth: 1,
-        borderColor: props.selected ? theme().colors.primary : theme().colors.outlineVariant,
+        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
         gap: 8,
       }}
     >
-      <View style={{ flexShrink: 1, rowGap: 2 }}>
+      <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
             fontSize: 13,
             fontWeight: "700",
-            color: props.selected
+            color: selected
               ? theme().colors.onPrimaryContainer
               : theme().colors.onSurface,
+            flexShrink: 1,
           }}
         >
-          {props.title ?? "标题栏样式"}
+          {title}
         </Text>
         {props.subtitle ? (
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              fontSize: 11,
+              color: selected
+                ? theme().colors.onPrimaryContainer
+                : theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
             {props.subtitle}
           </Text>
         ) : null}
       </View>
       <Button
-        variant={props.selected ? "filled" : "outlined"}
+        variant={selected ? "filled" : "outlined"}
         size="extraSmall"
         shape="round"
+        accessibilityLabel={`${selected ? "已选用" : "选用"}${title}`}
+        accessibilityState={{ selected }}
         onPress={() => props.onPress?.()}
       >
-        {props.selected ? "当前" : "选用"}
+        {selected ? "当前" : "选用"}
       </Button>
     </View>
   );
@@ -86,14 +107,28 @@ export function Tree_buildPtiloWindowChromeSettings(
   return (
     <View
       testID={props.testID ?? "ptilo_settings_window_chrome"}
+      accessibilityLabel="桌面窗口标题栏设置"
       style={{ rowGap: 8 }}
     >
       <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 14, fontWeight: "700", color: theme().colors.onSurface }}>
+        <Text
+          style={{
+            fontSize: 14,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           桌面窗口标题栏
         </Text>
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          控制 macOS / Windows / Linux 窗口顶部那条栏的画法
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          控制 macOS / Windows / Linux 窗口顶部栏样式，当前：{WINDOW_CHROME_LABELS[mode()]}
         </Text>
       </View>
       <Tree__buildTile
@@ -110,7 +145,7 @@ export function Tree_buildPtiloWindowChromeSettings(
       />
       <Tree__buildTile
         title="内嵌标题栏"
-        subtitle="内容顶到窗口最上方，红绿灯浮在内容之上"
+        subtitle="内容顶到窗口最上方，窗口控制按钮浮在内容之上"
         selected={mode() === "inset"}
         onPress={() => select("inset")}
       />

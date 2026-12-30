@@ -40,13 +40,22 @@ export function Tree__PtiloSiteNetworkEditorState__buildBenchmarkResult(
   return (
     <View
       testID="ptilo_site_network_benchmark_result"
+      accessibilityLabel={label()}
       style={{
         padding: 10,
         borderRadius: 12,
-        backgroundColor: theme().colors.surfaceContainerHigh,
+        backgroundColor: theme().colors.surfaceContainerHighest,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
       }}
     >
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+      <Text
+        style={{
+          fontSize: 12,
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
         {label()}
       </Text>
     </View>
@@ -63,6 +72,7 @@ export function Tree__PtiloSiteNetworkEditorState_build(
   return (
     <View
       testID={props.testID ?? "ptilo_site_network_editor"}
+      accessibilityLabel={`${props.siteName ?? "站点"} 网络配置对话框`}
       style={{
         padding: 18,
         borderRadius: 22,
@@ -72,7 +82,14 @@ export function Tree__PtiloSiteNetworkEditorState_build(
         rowGap: 12,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 16,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         {`${props.siteName ?? "站点"} 网络配置`}
       </Text>
       <TextInput
@@ -95,18 +112,44 @@ export function Tree__PtiloSiteNetworkEditorState_build(
 
       <Divider />
 
-      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ flexDirection: "row", gap: 6 }}>
-          <Button variant="outlined" size="extraSmall" shape="round" onPress={() => props.onBenchmark?.()}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          <Button
+            variant="outlined"
+            size="extraSmall"
+            shape="round"
+            accessibilityLabel={`测试 ${props.siteName ?? "站点"} 连通性`}
+            onPress={() => props.onBenchmark?.()}
+          >
             测速
           </Button>
-          <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onReset?.()}>
+          <Button
+            variant="text"
+            size="extraSmall"
+            shape="round"
+            accessibilityLabel={`重置 ${props.siteName ?? "站点"} 网络配置`}
+            onPress={() => props.onReset?.()}
+          >
             重置
           </Button>
         </View>
-        <View style={{ flexDirection: "row", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
           {props.onClose ? (
-            <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onClose?.()}>
+            <Button
+              variant="text"
+              size="extraSmall"
+              shape="round"
+              accessibilityLabel="取消网络配置"
+              onPress={() => props.onClose?.()}
+            >
               取消
             </Button>
           ) : null}
@@ -114,6 +157,7 @@ export function Tree__PtiloSiteNetworkEditorState_build(
             variant="filled"
             size="extraSmall"
             shape="round"
+            accessibilityLabel={`保存 ${props.siteName ?? "站点"} 网络配置`}
             onPress={() =>
               props.onSave?.({ hostOverride: hostOverride(), proxyUrl: proxyUrl() })
             }

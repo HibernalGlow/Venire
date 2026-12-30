@@ -41,11 +41,32 @@ export interface PtiloDictAliasDialogProps extends PtiloDictDialogBaseProps {
   readonly onSave?: (sourceTag: string, targetTag: string) => void;
 }
 
+function formatDictSiteLabel(site: string): string {
+  const normalized = site.trim().toLowerCase();
+  const map: Record<string, string> = {
+    danbooru: "Danbooru",
+    gelbooru: "Gelbooru",
+    safebooru: "Safebooru",
+    yandere: "Yande.re",
+    konachan: "Konachan",
+    pixiv: "Pixiv",
+    eh: "E-Hentai",
+    "e-hentai": "E-Hentai",
+    exhentai: "ExHentai",
+    all: "全站通用",
+    global: "全局",
+    local: "本地",
+    user: "用户自定义",
+  };
+  return map[normalized] ?? site;
+}
+
 export function Tree_showPtiloDictImportDialog(
   props: PtiloDictImportDialogProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const filePath = signal(props.initialPath ?? "");
+  const canSubmit = () => filePath().trim().length > 0;
 
   return (
     <View
@@ -59,7 +80,14 @@ export function Tree_showPtiloDictImportDialog(
         rowGap: 12,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 16,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         导入标签词典
       </Text>
       <TextInput
@@ -68,15 +96,43 @@ export function Tree_showPtiloDictImportDialog(
         accessibilityLabel="词典文件路径"
         onChangeText={(text) => filePath.set(text)}
       />
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+      <Text
+        style={{
+          fontSize: 11,
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
+        支持本地 JSON 或 CSV 格式标签词典文件
+      </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="取消导入"
+          onPress={() => props.onCancel?.()}
+        >
           取消
         </Button>
         <Button
           variant="filled"
           size="extraSmall"
           shape="round"
-          onPress={() => props.onSubmit?.(filePath())}
+          disabled={!canSubmit()}
+          accessibilityLabel="开始导入标签词典"
+          accessibilityState={{ disabled: !canSubmit() }}
+          onPress={() => {
+            const trimmed = filePath().trim();
+            if (trimmed) props.onSubmit?.(trimmed);
+          }}
         >
           开始导入
         </Button>
@@ -103,47 +159,100 @@ export function Tree_showPtiloDictVersionsDialog(
         rowGap: 12,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 16,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         词典历史版本
       </Text>
       <Divider />
       {versions.length === 0 ? (
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          暂无可回滚的历史版本
-        </Text>
+        <View
+          style={{
+            padding: 14,
+            borderRadius: 14,
+            backgroundColor: theme().colors.surfaceContainerLow,
+            borderWidth: 1,
+            borderColor: theme().colors.outlineVariant,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
+            暂无可回滚的历史版本
+          </Text>
+        </View>
       ) : (
         <Each items={versions}>
-          {(item) => (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-              }}
-            >
-              <View style={{ flexShrink: 1 }}>
-                <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
-                  {`${item.site} · ${item.revision}`}
-                </Text>
-                <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
-                  {item.label}
-                </Text>
-              </View>
-              <Button
-                variant="outlined"
-                size="extraSmall"
-                shape="round"
-                onPress={() => props.onRollback?.(item.site, item.revision)}
+          {(item) => {
+            const siteLabel = formatDictSiteLabel(item.site);
+            return (
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                }}
               >
-                回滚
-              </Button>
-            </View>
-          )}
+                <View style={{ flexShrink: 1, minWidth: 0 }}>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "600",
+                      color: theme().colors.onSurface,
+                      flexShrink: 1,
+                    }}
+                  >
+                    {`${siteLabel} · ${item.revision}`}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: theme().colors.onSurfaceVariant,
+                      flexShrink: 1,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </View>
+                <Button
+                  variant="outlined"
+                  size="extraSmall"
+                  shape="round"
+                  accessibilityLabel={`回滚到 ${siteLabel} ${item.revision}`}
+                  onPress={() => props.onRollback?.(item.site, item.revision)}
+                >
+                  回滚
+                </Button>
+              </View>
+            );
+          }}
         </Each>
       )}
-      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+        }}
+      >
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="关闭词典历史版本弹窗"
+          onPress={() => props.onCancel?.()}
+        >
           关闭
         </Button>
       </View>
@@ -157,6 +266,7 @@ export function Tree_showPtiloDictOverrideDialog(
   const theme = useVenireExpressiveTheme();
   const rawTag = signal(props.rawTag ?? "");
   const translation = signal(props.translation ?? "");
+  const canSave = () => rawTag().trim().length > 0 && translation().trim().length > 0;
 
   return (
     <View
@@ -170,7 +280,14 @@ export function Tree_showPtiloDictOverrideDialog(
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 16,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         编辑覆盖译名
       </Text>
       <TextInput
@@ -185,15 +302,35 @@ export function Tree_showPtiloDictOverrideDialog(
         accessibilityLabel="自定义译名"
         onChangeText={(text) => translation.set(text)}
       />
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="取消编辑覆盖译名"
+          onPress={() => props.onCancel?.()}
+        >
           取消
         </Button>
         <Button
           variant="filled"
           size="extraSmall"
           shape="round"
-          onPress={() => props.onSave?.(rawTag(), translation())}
+          disabled={!canSave()}
+          accessibilityLabel="保存覆盖译名"
+          accessibilityState={{ disabled: !canSave() }}
+          onPress={() => {
+            const tag = rawTag().trim();
+            const zh = translation().trim();
+            if (tag && zh) props.onSave?.(tag, zh);
+          }}
         >
           保存
         </Button>
@@ -208,6 +345,7 @@ export function Tree_showPtiloDictAliasDialog(
   const theme = useVenireExpressiveTheme();
   const sourceTag = signal(props.sourceTag ?? "");
   const targetTag = signal(props.targetTag ?? "");
+  const canSave = () => sourceTag().trim().length > 0 && targetTag().trim().length > 0;
 
   return (
     <View
@@ -221,7 +359,14 @@ export function Tree_showPtiloDictAliasDialog(
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 16,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         编辑标签别名
       </Text>
       <TextInput
@@ -236,15 +381,35 @@ export function Tree_showPtiloDictAliasDialog(
         accessibilityLabel="目标规范标签"
         onChangeText={(text) => targetTag.set(text)}
       />
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="取消编辑标签别名"
+          onPress={() => props.onCancel?.()}
+        >
           取消
         </Button>
         <Button
           variant="filled"
           size="extraSmall"
           shape="round"
-          onPress={() => props.onSave?.(sourceTag(), targetTag())}
+          disabled={!canSave()}
+          accessibilityLabel="保存标签别名"
+          accessibilityState={{ disabled: !canSave() }}
+          onPress={() => {
+            const src = sourceTag().trim();
+            const dst = targetTag().trim();
+            if (src && dst) props.onSave?.(src, dst);
+          }}
         >
           保存
         </Button>

@@ -42,7 +42,10 @@ export function Tree__PtiloNavigationLiveStageState__buildWorkspaceEntryOptions(
         const selected = current() === mode;
         return (
           <View
+            key={mode}
             role="button"
+            accessibilityLabel={`工作空间入口摆位：${label}`}
+            accessibilityState={{ selected }}
             onPress={() => {
               current.set(mode);
               props.onSelect?.(mode);
@@ -66,6 +69,7 @@ export function Tree__PtiloNavigationLiveStageState__buildWorkspaceEntryOptions(
               style={{
                 fontSize: 11,
                 fontWeight: "700",
+                flexShrink: 1,
                 color: selected ? theme().colors.onPrimaryContainer : theme().colors.onSurface,
               }}
             >
@@ -92,6 +96,7 @@ export function Tree__PtiloNavigationLiveStageState__buildStage(props: {
 
   return (
     <View
+      accessibilityLabel="导航布局实时预览画布"
       style={{
         height: 128,
         padding: 10,
@@ -108,29 +113,33 @@ export function Tree__PtiloNavigationLiveStageState__buildStage(props: {
         <View
           style={{
             width: 52,
+            flexShrink: 0,
             borderRadius: 12,
             backgroundColor: theme().colors.surfaceContainerHigh,
             alignItems: "center",
             justifyContent: "space-evenly",
             paddingVertical: 6,
+            paddingHorizontal: 4,
           }}
         >
-          <Text style={{ fontSize: 10, fontWeight: "700", color: theme().colors.primary }}>推荐</Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>发现</Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>关注</Text>
+          <Text style={{ fontSize: 10, fontWeight: "700", color: theme().colors.primary, flexShrink: 1 }}>推荐</Text>
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>发现</Text>
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>关注</Text>
         </View>
       ) : null}
 
-      <View style={{ flex: 1, flexDirection: "row", gap: 8 }}>
-        <View style={{ flex: 1, borderRadius: 12, backgroundColor: theme().colors.primaryContainer }} />
-        <View style={{ flex: 1, borderRadius: 12, backgroundColor: theme().colors.secondaryContainer }} />
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "row", gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0, borderRadius: 12, backgroundColor: theme().colors.primaryContainer }} />
+        <View style={{ flex: 1, minWidth: 0, borderRadius: 12, backgroundColor: theme().colors.secondaryContainer }} />
       </View>
 
       {!isSideRail ? (
         <View
           style={{
             alignSelf: isDocked ? "stretch" : "center",
+            maxWidth: "100%",
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "center",
             gap: 14,
@@ -140,10 +149,10 @@ export function Tree__PtiloNavigationLiveStageState__buildStage(props: {
             backgroundColor: theme().colors.surfaceContainerHigh,
           }}
         >
-          <Text style={{ fontSize: 10, fontWeight: "800", color: theme().colors.primary }}>推荐</Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>发现</Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>关注</Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>我</Text>
+          <Text style={{ fontSize: 10, fontWeight: "800", color: theme().colors.primary, flexShrink: 1 }}>推荐</Text>
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>发现</Text>
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>关注</Text>
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>我</Text>
         </View>
       ) : null}
     </View>
@@ -164,6 +173,7 @@ export function Tree__PtiloNavigationLiveStageState_build(props: {
   return (
     <View
       testID={props.testID ?? "ptilo_settings_navigation_live_stage"}
+      accessibilityLabel="导航与 Dock 实时预览舞台"
       style={{
         padding: 16,
         borderRadius: 20,
@@ -175,11 +185,11 @@ export function Tree__PtiloNavigationLiveStageState_build(props: {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <SettingsGlyph name="dock" size={16} color={theme().colors.primary} />
-        <View>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
             导航与 Dock 实时舞台
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             切换 Dock 形态、工作区入口摆位与气泡风格
           </Text>
         </View>
@@ -192,7 +202,7 @@ export function Tree__PtiloNavigationLiveStageState_build(props: {
       />
 
       <View style={{ rowGap: 6 }}>
-        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
           Dock 与侧栏形态
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -204,7 +214,10 @@ export function Tree__PtiloNavigationLiveStageState_build(props: {
             const selected = dockStyle() === mode;
             return (
               <View
+                key={mode}
                 role="button"
+                accessibilityLabel={`切换 Dock 形态：${label}`}
+                accessibilityState={{ selected }}
                 onPress={() => dockStyle.set(mode)}
                 style={{
                   flexDirection: "row",
@@ -219,7 +232,14 @@ export function Tree__PtiloNavigationLiveStageState_build(props: {
                 }}
               >
                 <Tree__MiniDockMorphGlyph_build style={mode} selected={selected} />
-                <Text style={{ fontSize: 11, fontWeight: "700", color: theme().colors.onSurface }}>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: "700",
+                    flexShrink: 1,
+                    color: selected ? theme().colors.onPrimaryContainer : theme().colors.onSurface,
+                  }}
+                >
                   {label}
                 </Text>
               </View>
@@ -229,47 +249,63 @@ export function Tree__PtiloNavigationLiveStageState_build(props: {
       </View>
 
       <View style={{ rowGap: 6 }}>
-        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
           气泡位置与舞台风格
         </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
           {([
             ["inTopBar", "顶栏"],
             ["inBottomDock", "底栏"],
             ["floatingAboveDock", "悬浮"],
-          ] as const).map(([mode, label]) => (
-            <Button
-              variant={bubblePlacement() === mode ? "tonal" : "outlined"}
-              size="extraSmall"
-              shape="round"
-              onPress={() => bubblePlacement.set(mode)}
-            >
-              {label}
-            </Button>
-          ))}
+          ] as const).map(([mode, label]) => {
+            const selected = bubblePlacement() === mode;
+            return (
+              <Button
+                key={mode}
+                variant={selected ? "tonal" : "outlined"}
+                size="extraSmall"
+                shape="round"
+                accessibilityLabel={`切换气泡位置：${label}`}
+                accessibilityState={{ selected }}
+                onPress={() => bubblePlacement.set(mode)}
+              >
+                {label}
+              </Button>
+            );
+          })}
           <Tree__MiniBubblePlacementGlyph_build placement={bubblePlacement()} selected />
           <Tree__MiniStageStyleGlyph_build mode={stageStyle()} selected />
         </View>
       </View>
 
       <View style={{ rowGap: 6 }}>
-        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
           工作空间入口摆位（桌面端）
         </Text>
         <Tree__PtiloNavigationLiveStageState__buildWorkspaceEntryOptions />
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
           紧凑顶栏
         </Text>
-        <Switch checked={compactTopBar()} onChange={(v: boolean) => compactTopBar.set(v)} />
+        <Switch
+          checked={compactTopBar()}
+          accessibilityLabel="切换紧凑顶栏"
+          accessibilityState={{ checked: compactTopBar() }}
+          onChange={(v: boolean) => compactTopBar.set(v)}
+        />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
           预测性返回
         </Text>
-        <Switch checked={predictiveBack()} onChange={(v: boolean) => predictiveBack.set(v)} />
+        <Switch
+          checked={predictiveBack()}
+          accessibilityLabel="切换预测性返回"
+          accessibilityState={{ checked: predictiveBack() }}
+          onChange={(v: boolean) => predictiveBack.set(v)}
+        />
       </View>
     </View>
   );

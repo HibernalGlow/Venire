@@ -23,6 +23,7 @@ export function Tree__PtiloStackReviewLiveStageState_build(
   return (
     <View
       testID={props.testID ?? "ptilo_settings_stack_review_live_stage"}
+      accessibilityLabel="堆叠审阅预览"
       style={{
         padding: 16,
         borderRadius: 20,
@@ -32,14 +33,31 @@ export function Tree__PtiloStackReviewLiveStageState_build(
         rowGap: 12,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          flexWrap: "wrap",
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 15,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           堆叠审阅预览
         </Text>
         <Button
           variant="outlined"
           size="extraSmall"
           shape="round"
+          accessibilityLabel={`切换堆叠审阅密度，当前为${compact() ? "紧凑" : "标准"}模式`}
+          accessibilityState={{ selected: compact() }}
           onPress={() => {
             const next = !compact();
             compact.set(next);
@@ -51,18 +69,40 @@ export function Tree__PtiloStackReviewLiveStageState_build(
       </View>
 
       <View
+        accessibilityLabel={compact() ? "左右滑动快速归档，紧凑卡面预览" : "左右滑动快速归档，标准卡面预览"}
         style={{
-          height: compact() ? 76 : 108,
+          minHeight: compact() ? 76 : 108,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
           borderRadius: 16,
           backgroundColor: theme().colors.surfaceContainerHigh,
           borderWidth: 1,
-          borderColor: theme().colors.outlineVariant,
+          borderColor: compact() ? theme().colors.primary : theme().colors.outlineVariant,
           alignItems: "center",
           justifyContent: "center",
+          rowGap: 4,
         }}
       >
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "600",
+            color: theme().colors.onSurface,
+            textAlign: "center",
+            flexShrink: 1,
+          }}
+        >
           {compact() ? "左右滑动快速归档（紧凑卡面）" : "左右滑动快速归档（标准卡面）"}
+        </Text>
+        <Text
+          style={{
+            fontSize: 11,
+            color: theme().colors.onSurfaceVariant,
+            textAlign: "center",
+            flexShrink: 1,
+          }}
+        >
+          {compact() ? "紧凑布局适合高频快速筛选" : "标准布局展示更完整卡片信息"}
         </Text>
       </View>
     </View>

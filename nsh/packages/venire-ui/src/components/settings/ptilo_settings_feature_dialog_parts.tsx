@@ -59,6 +59,7 @@ export function Tree_showPtiloArtistDialog(
 
   return (
     <View
+      accessibilityLabel={`${artistName} 画师详情对话框`}
       style={{
         padding: 20,
         borderRadius: 28,
@@ -68,7 +69,15 @@ export function Tree_showPtiloArtistDialog(
         rowGap: 12,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", columnGap: 12 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          columnGap: 12,
+          rowGap: 8,
+        }}
+      >
         <View
           style={{
             width: 48,
@@ -83,23 +92,46 @@ export function Tree_showPtiloArtistDialog(
             {artistName.slice(0, 1) || "A"}
           </Text>
         </View>
-        <View style={{ flex: 1, rowGap: 2 }}>
-          <Text style={{ fontSize: 18, fontWeight: "800", color: theme().colors.onSurface }}>
+        <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: "800",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
             {artistName}
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              fontSize: 11,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
             {`UID ${artistId} · ${handle} · 插画 128 · 关注 0`}
           </Text>
         </View>
-        <Button
-          variant="tonal"
-          onPress={() => followed.set(!followed())}
-          label={followed() ? "已关注 ✓" : "关注"}
-        />
-        <Button variant="tonal" onPress={props.onClose} label="关闭" />
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6, flexShrink: 0 }}>
+          <Button
+            variant="tonal"
+            accessibilityLabel={followed() ? `取消关注 ${artistName}` : `关注 ${artistName}`}
+            onPress={() => followed.set(!followed())}
+            label={followed() ? "已关注 ✓" : "关注"}
+          />
+          <Button
+            variant="tonal"
+            accessibilityLabel="关闭画师详情对话框"
+            onPress={props.onClose}
+            label="关闭"
+          />
+        </View>
       </View>
 
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>{bio}</Text>
+      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
+        {bio}
+      </Text>
 
       <View style={{ flexDirection: "row", columnGap: 6 }}>
         {tabs.map((tab) => {
@@ -108,10 +140,14 @@ export function Tree_showPtiloArtistDialog(
             <View
               key={tab.id}
               role="button"
+              accessibilityLabel={tab.label}
+              accessibilityState={{ selected: isActive }}
               onPress={() => activeTab.set(tab.id)}
               style={{
                 flex: 1,
+                minWidth: 0,
                 paddingVertical: 8,
+                paddingHorizontal: 6,
                 borderRadius: 999,
                 alignItems: "center",
                 backgroundColor: isActive
@@ -126,6 +162,7 @@ export function Tree_showPtiloArtistDialog(
                   color: isActive
                     ? theme().colors.onPrimaryContainer
                     : theme().colors.onSurfaceVariant,
+                  flexShrink: 1,
                 }}
               >
                 {tab.label}
@@ -136,27 +173,43 @@ export function Tree_showPtiloArtistDialog(
       </View>
 
       {activeTab() === 0 ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          {works.map((work) => (
-            <View
-              key={work.id}
-              role="button"
-              onPress={() => props.onSelectArtwork?.(work.id)}
-              style={{
-                width: "48%",
-                height: 110,
-                borderRadius: 18,
-                backgroundColor: theme().colors.surfaceContainerHigh,
-                padding: 10,
-                justifyContent: "flex-end",
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface }}>
-                {work.title}
-              </Text>
-            </View>
-          ))}
-        </View>
+        works.length > 0 ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {works.map((work) => (
+              <View
+                key={work.id}
+                role="button"
+                accessibilityLabel={`查看作品 ${work.title}`}
+                onPress={() => props.onSelectArtwork?.(work.id)}
+                style={{
+                  width: "48%",
+                  height: 110,
+                  borderRadius: 18,
+                  backgroundColor: theme().colors.surfaceContainerHigh,
+                  padding: 10,
+                  justifyContent: "flex-end",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: theme().colors.onSurface,
+                    flexShrink: 1,
+                  }}
+                >
+                  {work.title}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={{ paddingVertical: 32, alignItems: "center" }}>
+            <Text style={{ fontSize: 13, color: theme().colors.onSurfaceVariant }}>
+              暂无公开作品
+            </Text>
+          </View>
+        )
       ) : (
         <View style={{ paddingVertical: 32, alignItems: "center" }}>
           <Text style={{ fontSize: 13, color: theme().colors.onSurfaceVariant }}>
@@ -192,6 +245,7 @@ export function Tree_showPtiloPrimeTagsDialog(
 
   return (
     <View
+      accessibilityLabel="热度标签目录对话框"
       style={{
         padding: 20,
         borderRadius: 28,
@@ -202,10 +256,23 @@ export function Tree_showPtiloPrimeTagsDialog(
       }}
     >
       <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 18, fontWeight: "800", color: theme().colors.onSurface }}>
+        <Text
+          style={{
+            fontSize: 18,
+            fontWeight: "800",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           热度标签目录
         </Text>
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
           {`精选 ${items.length} 个离线策展主题标签`}
         </Text>
       </View>
@@ -222,55 +289,77 @@ export function Tree_showPtiloPrimeTagsDialog(
         }}
       >
         <SettingsGlyph name="search" size={16} color={theme().colors.onSurfaceVariant} />
-        <Text style={{ fontSize: 13, color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ fontSize: 13, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
           搜索标签或译名...
         </Text>
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        {items.map((item, idx) => {
-          const swatchBg =
-            idx === 1
-              ? theme().colors.tertiaryContainer
-              : idx === 2
-                ? theme().colors.primaryContainer
-                : theme().colors.secondaryContainer;
-          return (
-            <View
-              key={item.tag}
-              role="button"
-              onPress={() => props.onSelectTag?.(item.tag)}
-              style={{ width: "47%", rowGap: 6 }}
-            >
-              <View style={{ height: 56, flexDirection: "row", columnGap: 4 }}>
-                <View style={{ flex: 1, borderRadius: 8, backgroundColor: swatchBg }} />
-                <View
-                  style={{
-                    flex: 1,
-                    borderRadius: 8,
-                    backgroundColor: theme().colors.surfaceContainerHigh,
-                  }}
-                />
-                <View
-                  style={{
-                    flex: 1,
-                    borderRadius: 8,
-                    backgroundColor: theme().colors.surfaceContainerHighest,
-                  }}
-                />
+      {items.length > 0 ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          {items.map((item, idx) => {
+            const swatchBg =
+              idx === 1
+                ? theme().colors.tertiaryContainer
+                : idx === 2
+                  ? theme().colors.primaryContainer
+                  : theme().colors.secondaryContainer;
+            return (
+              <View
+                key={item.tag}
+                role="button"
+                accessibilityLabel={`选择标签 ${item.zhName}（${item.tag}）`}
+                onPress={() => props.onSelectTag?.(item.tag)}
+                style={{ width: "47%", rowGap: 6 }}
+              >
+                <View style={{ height: 56, flexDirection: "row", columnGap: 4 }}>
+                  <View style={{ flex: 1, borderRadius: 8, backgroundColor: swatchBg }} />
+                  <View
+                    style={{
+                      flex: 1,
+                      borderRadius: 8,
+                      backgroundColor: theme().colors.surfaceContainerHigh,
+                    }}
+                  />
+                  <View
+                    style={{
+                      flex: 1,
+                      borderRadius: 8,
+                      backgroundColor: theme().colors.surfaceContainerHighest,
+                    }}
+                  />
+                </View>
+                <View style={{ rowGap: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "800",
+                      color: theme().colors.onSurface,
+                      flexShrink: 1,
+                    }}
+                  >
+                    {item.zhName}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      color: theme().colors.onSurfaceVariant,
+                      flexShrink: 1,
+                    }}
+                  >
+                    {item.tag}
+                  </Text>
+                </View>
               </View>
-              <View style={{ rowGap: 1 }}>
-                <Text style={{ fontSize: 12, fontWeight: "800", color: theme().colors.onSurface }}>
-                  {item.zhName}
-                </Text>
-                <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
-                  {item.tag}
-                </Text>
-              </View>
-            </View>
-          );
-        })}
-      </View>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={{ paddingVertical: 28, alignItems: "center" }}>
+          <Text style={{ fontSize: 13, color: theme().colors.onSurfaceVariant }}>
+            暂无匹配标签
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -299,6 +388,7 @@ export function Tree_showPtiloRankingDatePickerDialog(
 
   return (
     <View
+      accessibilityLabel="排行榜时光机对话框"
       style={{
         padding: 20,
         borderRadius: 28,
@@ -308,12 +398,33 @@ export function Tree_showPtiloRankingDatePickerDialog(
         rowGap: 12,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flex: 1, rowGap: 2 }}>
-          <Text style={{ fontSize: 18, fontWeight: "800", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: "800",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
             排行榜时光机
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              fontSize: 11,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
             选择任意历史日期查看当日 Pixiv 榜单
           </Text>
         </View>
@@ -338,6 +449,8 @@ export function Tree_showPtiloRankingDatePickerDialog(
             <View
               key={preset.label}
               role="button"
+              accessibilityLabel={`选择${preset.label}榜单`}
+              accessibilityState={{ selected: active }}
               onPress={() => initialPreset.set(preset.value)}
               style={{
                 paddingHorizontal: 10,
@@ -370,12 +483,31 @@ export function Tree_showPtiloRankingDatePickerDialog(
         ))}
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Button variant="text" onPress={() => initialPreset.set("2026-12-28")} label="回今天" />
-        <View style={{ flexDirection: "row", columnGap: 8 }}>
-          <Button variant="text" onPress={props.onCancel} label="取消" />
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          accessibilityLabel="回到今日榜单"
+          onPress={() => initialPreset.set("2026-12-28")}
+          label="回今天"
+        />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 }}>
+          <Button
+            variant="text"
+            accessibilityLabel="取消选择日期"
+            onPress={props.onCancel}
+            label="取消"
+          />
           <Button
             variant="filled"
+            accessibilityLabel={`前往 ${initialPreset()} 榜单`}
             onPress={() => props.onDateSelected?.(initialPreset())}
             label="穿越前往"
           />
@@ -404,6 +536,7 @@ export function Tree_showPtiloRecommendedArtistsDialog(
 
   return (
     <View
+      accessibilityLabel="推荐画师对话框"
       style={{
         padding: 20,
         borderRadius: 28,
@@ -413,16 +546,42 @@ export function Tree_showPtiloRecommendedArtistsDialog(
         rowGap: 12,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ rowGap: 2 }}>
-          <Text style={{ fontSize: 18, fontWeight: "800", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: "800",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
             推荐画师
           </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
             {`每位画师展示 6 张作品 · 共 ${artists.length} 位`}
           </Text>
         </View>
-        <Button variant="tonal" onPress={props.onClose} label="关闭" />
+        <Button
+          variant="tonal"
+          accessibilityLabel="关闭推荐画师对话框"
+          onPress={props.onClose}
+          label="关闭"
+        />
       </View>
 
       <View style={{ rowGap: 10 }}>
@@ -453,11 +612,24 @@ export function Tree_showPtiloRecommendedArtistsDialog(
                 {artist.name.slice(0, 1)}
               </Text>
             </View>
-            <View style={{ flex: 1, rowGap: 1 }}>
-              <Text style={{ fontSize: 13, fontWeight: "800", color: theme().colors.onSurface }}>
+            <View style={{ flex: 1, minWidth: 0, rowGap: 1 }}>
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: "800",
+                  color: theme().colors.onSurface,
+                  flexShrink: 1,
+                }}
+              >
                 {artist.name}
               </Text>
-              <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+              <Text
+                style={{
+                  fontSize: 11,
+                  color: theme().colors.onSurfaceVariant,
+                  flexShrink: 1,
+                }}
+              >
                 {`${artist.handle} · ${artist.count} 张作品`}
               </Text>
             </View>
