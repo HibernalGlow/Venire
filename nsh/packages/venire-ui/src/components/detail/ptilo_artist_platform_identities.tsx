@@ -82,8 +82,8 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
       <View
         accessibilityLabel={label()}
         accessibilityState={{ disabled: !props.onPress }}
-        onPress={() => props.onPress?.()}
-        style={() => ({
+        onClick={() => props.onPress?.()}
+        style={() => ({ cursor: "pointer",
           width: 34,
           height: 34,
           borderRadius: 999,
@@ -109,8 +109,8 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
       <View
         accessibilityLabel={label()}
         accessibilityState={{ disabled: !props.onPress }}
-        onPress={() => props.onPress?.()}
-        style={() => ({
+        onClick={() => props.onPress?.()}
+        style={() => ({ cursor: "pointer",
           flexDirection: "row",
           alignItems: "center",
           gap: 6,
@@ -197,8 +197,8 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
       <View
         accessibilityLabel={`打开 ${displayText()}`}
         accessibilityState={{ disabled: !props.onPress }}
-        onPress={() => props.onPress?.(props.item)}
-        style={{
+        onClick={() => props.onPress?.(props.item)}
+        style={{ cursor: "pointer",
           flexDirection: "row",
           alignItems: "center",
           gap: 5,
@@ -232,8 +232,8 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
         !props.dense && Boolean(props.onCopyId) ? (
           <View
             accessibilityLabel={`复制 ${platformLabel()} ID ${props.item.nativeId}`}
-            onPress={() => props.onCopyId?.(props.item)}
-            style={{ padding: 2, borderRadius: 999, flexShrink: 0 }}
+            onClick={() => props.onCopyId?.(props.item)}
+            style={{ cursor: "pointer", padding: 2, borderRadius: 999, flexShrink: 0 }}
           >
             <DetailGlyph
               name="layers"
@@ -492,8 +492,8 @@ export function Tree_PtiloArtistPlatformIdentitiesCard__copyPlatformId(
   return (
     <View
       accessibilityLabel={`复制 ${formatPlatformName(props.item.platform)} ID ${props.item.nativeId}`}
-      onPress={() => props.onCopyId?.(props.item)}
-      style={() => ({
+      onClick={() => props.onCopyId?.(props.item)}
+      style={() => ({ cursor: "pointer",
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 999,

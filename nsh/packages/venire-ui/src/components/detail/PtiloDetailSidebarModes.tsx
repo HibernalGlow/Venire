@@ -346,12 +346,11 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
           }}
         >
           <View
-            role="button"
             testID="ptilo_sidebar_overlay_scrim"
             accessibilityLabel="点击遮罩收起详情侧栏"
             accessibilityState={{ expanded: true }}
-            onPress={() => triggerExpandedChange(false)}
-            style={{
+            onClick={() => triggerExpandedChange(false)}
+            style={{ cursor: "pointer",
               position: "absolute",
               top: 0,
               left: 0,

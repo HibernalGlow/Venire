@@ -76,7 +76,6 @@ export function PtiloDetailTranslateAction(
   if (props.compactIconOnly) {
     return (
       <View
-        role="button"
         testID={props.testID ?? "ptilo_detail_translate"}
         accessibilityLabel={accessibleLabel()}
         accessibilityState={{
@@ -84,7 +83,7 @@ export function PtiloDetailTranslateAction(
           busy: isBusy(),
           disabled: isBusy(),
         }}
-        onPress={() => {
+        onClick={() => {
           if (!isBusy()) props.onToggle?.();
         }}
         style={{
@@ -110,7 +109,6 @@ export function PtiloDetailTranslateAction(
 
   return (
     <View
-      role="button"
       testID={props.testID ?? "ptilo_detail_translate"}
       accessibilityLabel={accessibleLabel()}
       accessibilityState={{
@@ -118,7 +116,7 @@ export function PtiloDetailTranslateAction(
         busy: isBusy(),
         disabled: isBusy(),
       }}
-      onPress={() => {
+      onClick={() => {
         if (!isBusy()) props.onToggle?.();
       }}
       style={{

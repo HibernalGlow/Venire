@@ -285,14 +285,13 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
         <View class="flex-row items-center justify-between gap-[8px]">
           <View
             class="flex-row items-center gap-[6px]"
-            style={{ flex: 1, minWidth: 0 }}
-            role={canOpenUser ? "button" : undefined}
+            style={{ cursor: "pointer", flex: 1, minWidth: 0 }}
             accessibilityLabel={
               canOpenUser
                 ? `${displayName}${cm.createdAtLabel ? ` · ${cm.createdAtLabel}` : ""}`
                 : undefined
             }
-            onPress={canOpenUser ? () => props.onOpenUser?.(cm.userId, displayName) : undefined}
+            onClick={canOpenUser ? () => props.onOpenUser?.(cm.userId, displayName) : undefined}
           >
             <Text
               class="text-[13px] font-bold truncate"

@@ -186,7 +186,6 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
     >
       <View
         testID="ai_compare_root"
-        role="region"
         accessibilityLabel={`AI 增强分屏对比${props.title ? `：${props.title}` : ""}`}
         style={{ padding: 16, flexDirection: "column", gap: 12 }}
       >
@@ -202,7 +201,6 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
 
         <View
           testID="ai_compare_stage"
-          role="adjustable"
           accessibilityLabel={stageAccessibilityLabel()}
           accessibilityState={{ disabled: !hasAnyImage() }}
           accessibilityValue={{

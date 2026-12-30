@@ -380,7 +380,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
     const pageUri = artwork.pageImages?.[idx];
     return (
       <View
-        onPress={() => {
+        onClick={() => {
           if (props.onOpenReader) return props.onOpenReader(idx);
           const now = Date.now();
           if (now - lastTap < 300) props.onDoubleTapZoom();
@@ -395,7 +395,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
         })}
         accessibilityState={{ disabled: false }}
         class="w-full overflow-hidden items-center justify-center relative"
-        style={{
+        style={{ cursor: "pointer",
           height: stageHeight(),
           borderRadius: 20,
           backgroundColor: pageTint(idx),

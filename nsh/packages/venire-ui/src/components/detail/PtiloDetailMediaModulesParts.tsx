@@ -242,12 +242,11 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
           <View class="flex-row gap-[8px] pb-[2px]">
             {props.items.map((item, idx) => (
               <View
-                role="button"
                 testID={`detail-shelf-item-${item.id}`}
                 accessibilityLabel={tr("detail.open_artwork_a11y", { title: item.title })}
                 accessibilityState={{ disabled: false }}
-                onPress={() => props.onOpenArtwork?.(item)}
-                style={{ width: 124, gap: 4, flexShrink: 0 }}
+                onClick={() => props.onOpenArtwork?.(item)}
+                style={{ cursor: "pointer", width: 124, gap: 4, flexShrink: 0 }}
               >
                 <View
                   class="w-full overflow-hidden rounded-[12px] items-center justify-center relative"

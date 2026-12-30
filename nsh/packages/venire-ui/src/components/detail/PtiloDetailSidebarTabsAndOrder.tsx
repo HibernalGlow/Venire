@@ -151,10 +151,9 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
               return (
                 <View
                   testID={`detail-sidebar-tab-${tab.id}`}
-                  role="button"
                   accessibilityLabel={`切换标签：${tab.title}`}
                   accessibilityState={{ selected: active }}
-                  onPress={() => props.onSelectTab?.(tab.id)}
+                  onClick={() => props.onSelectTab?.(tab.id)}
                   class="flex-row items-center"
                   style={{
                     width: resolvedWidth,

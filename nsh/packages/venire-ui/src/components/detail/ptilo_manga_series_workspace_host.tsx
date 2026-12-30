@@ -177,7 +177,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
         <Card
           variant="filled"
           radius={12}
-          containerColor={theme().scheme.errorContainer}
+          containerColor={theme().scheme.error}
         >
           <View
             style={{
@@ -195,7 +195,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
                 minWidth: 0,
                 flexShrink: 1,
                 fontSize: 12,
-                color: theme().scheme.onErrorContainer,
+                color: theme().scheme.onError,
               })}
             >
               {`系列目录加载失败：${props.error || "请稍后重试"}`}

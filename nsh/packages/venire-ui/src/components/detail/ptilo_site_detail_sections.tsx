@@ -93,7 +93,6 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
     >
       <View style={{ padding: 12, flexDirection: "column", gap: 8, minWidth: 0 }}>
         <View
-          role="button"
           accessibilityLabel={`附件列表，已完成 ${doneCount()}/${availableCount}`}
           accessibilityState={{ expanded: expanded() }}
           onClick={() => expanded.set(!expanded())}
@@ -219,7 +218,6 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                         when={() => Boolean(doneUrls()[f.url])}
                         fallback={
                           <View
-                            role="button"
                             accessibilityLabel={
                               !avail
                                 ? `${displayName} 仅预览，不可下载`

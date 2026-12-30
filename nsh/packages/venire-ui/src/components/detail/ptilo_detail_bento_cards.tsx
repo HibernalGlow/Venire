@@ -175,12 +175,11 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
     >
       {thumbs().map((thumb, idx) => (
         <View
-          role="button"
           accessibilityLabel={tr("detail.switch_to_page_a11y", { page: idx + 1 })}
           accessibilityState={{ selected: active() === idx }}
-          onPress={() => props.onSelectIndex?.(idx)}
+          onClick={() => props.onSelectIndex?.(idx)}
           class="overflow-hidden items-center justify-center rounded-[10px]"
-          style={{
+          style={{ cursor: "pointer",
             width: 36,
             height: 36,
             backgroundColor: active() === idx ? s().primaryContainer : s().surfaceContainerHigh,
@@ -208,11 +207,10 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
       ))}
 
       <View
-        role="button"
         accessibilityLabel={tr("detail.pages_open_grid_a11y", { total: total() })}
-        onPress={props.onOpenGrid}
+        onClick={props.onOpenGrid}
         class="items-center justify-center rounded-full"
-        style={{
+        style={{ cursor: "pointer",
           width: 36,
           height: 36,
           backgroundColor: s().primaryContainer,

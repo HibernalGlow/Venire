@@ -184,7 +184,6 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
     >
       <View
         testID="ugoira_controls_bar"
-        role="toolbar"
         accessibilityLabel="动图播放控制栏"
         style={{
           paddingHorizontal: 10,
@@ -196,7 +195,6 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
       >
         <View
           testID="ugoira_play_toggle"
-          role="button"
           accessibilityLabel={playing() ? "暂停动图播放" : "开始动图播放"}
           accessibilityState={{ pressed: playing() }}
           onClick={props.onTogglePlay}
@@ -221,7 +219,6 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
 
         <View
           testID="ugoira_prev_frame"
-          role="button"
           accessibilityLabel="上一帧"
           accessibilityState={{ disabled: frame() <= 0 }}
           onClick={() => { if (!(frame() <= 0)) { props.onStepFrame(-1); } }}
@@ -245,7 +242,6 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
 
         <Text
           testID="ugoira_frame_counter"
-          role="status"
           accessibilityLabel={`当前第 ${frame() + 1} 帧，共 ${totalFrames()} 帧`}
           style={() => ({
             flex: 1,
@@ -260,7 +256,6 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
 
         <View
           testID="ugoira_next_frame"
-          role="button"
           accessibilityLabel="下一帧"
           accessibilityState={{ disabled: frame() >= totalFrames() - 1 }}
           onClick={() => { if (!(frame() >= totalFrames() - 1)) { props.onStepFrame(1); } }}
@@ -284,7 +279,6 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
 
         <View
           testID="ugoira_speed_cycle"
-          role="button"
           accessibilityLabel={`切换倍速，当前 ${speed()} 倍速`}
           onClick={props.onCycleSpeed}
           style={() => ({
@@ -307,7 +301,6 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
         </View>
 
         <View
-          role="radiogroup"
           accessibilityLabel="播放倍速选项"
           style={{ flexDirection: "row", gap: 4 }}
         >
@@ -316,7 +309,6 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
               return (
                 <View
                   testID={`ugoira_speed_${String(s).replace(".", "_")}`}
-                  role="radio"
                   accessibilityLabel={`设置播放倍速为 ${s} 倍`}
                   accessibilityState={{ selected: active(), checked: active() }}
                   onClick={() => props.onSelectSpeed(s)}

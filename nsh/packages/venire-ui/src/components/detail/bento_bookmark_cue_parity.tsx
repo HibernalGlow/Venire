@@ -269,10 +269,9 @@ export function BookmarkArtistAnchor(props: BookmarkArtistAnchorProps) {
     <View testID={props.testID} style={{ position: "relative", alignItems: "center", justifyContent: "center" }}>
       {cueActive ? (
         <View
-          role="button"
           accessibilityLabel={`前往画师${props.artistName || "主页"}`}
-          onPress={handleOpenArtist}
-          style={{
+          onClick={handleOpenArtist}
+          style={{ cursor: "pointer",
             position: "absolute",
             right: placement === BookmarkArtistCuePlacement.startAttached ? buttonSize + gap : undefined,
             bottom: placement === BookmarkArtistCuePlacement.aboveCenter ? buttonSize + gap : undefined,
@@ -346,11 +345,10 @@ export function BookmarkArtistAnchor(props: BookmarkArtistAnchorProps) {
       ) : null}
 
       <View
-        role="button"
         accessibilityLabel={props.bookmarked ? "取消收藏并隐藏画师提示" : "收藏并显示画师快跳提示"}
         accessibilityState={{ selected: props.bookmarked, disabled: false }}
-        onPress={handleToggle}
-        style={{
+        onClick={handleToggle}
+        style={{ cursor: "pointer",
           width: buttonSize,
           height: buttonSize,
           borderRadius: buttonSize / 2,

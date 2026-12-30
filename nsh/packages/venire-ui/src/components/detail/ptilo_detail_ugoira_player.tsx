@@ -227,7 +227,6 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
   return (
     <View
       testID="ugoira_player_root"
-      role="region"
       accessibilityLabel={stageLabel}
       style={{
         position: "relative",
@@ -312,7 +311,6 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
           >
             <View
               testID="ugoira_loading_indicator"
-              role="status"
               accessibilityLabel="正在解码动图帧"
               style={{ alignItems: "center", paddingVertical: 8 }}
             >
@@ -330,12 +328,11 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
       >
         <View
           testID="ugoira_error_container"
-          role="alert"
           accessibilityLabel="动图加载失败"
           style={() => ({
             padding: 10,
             borderRadius: 14,
-            backgroundColor: theme().scheme.errorContainer,
+            backgroundColor: theme().scheme.error,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
@@ -346,7 +343,7 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
             style={() => ({
               fontSize: 12,
               fontWeight: "600",
-              color: theme().scheme.onErrorContainer,
+              color: theme().scheme.onError,
             })}
           >
             动图解码失败，请重试

@@ -276,11 +276,10 @@ export function DetailTagChip(props: DetailTagChipProps) {
   return (
     <View
       testID={`detail-tag-chip-${item.key}`}
-      role="button"
       accessibilityLabel={chipA11yLabel()}
       accessibilityState={{ selected: props.isSelected() }}
-      onPress={() => props.onPress(item)}
-      style={{
+      onClick={() => props.onPress(item)}
+      style={{ cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
         columnGap: 4,
@@ -399,11 +398,10 @@ export function DetailTagGroupSectionCard(
     >
       <View
         testID={`detail-tag-group-header-${sec.category}`}
-        role="button"
         accessibilityLabel={`${tr(`detail.tag_group_${sec.category}`)} ${sec.items.length}, ${props.isCollapsed() ? tr("common.expand") : tr("common.collapse")}`}
         accessibilityState={{ expanded: !props.isCollapsed() }}
-        onPress={() => props.onToggleCollapse(sec.category)}
-        style={{
+        onClick={() => props.onToggleCollapse(sec.category)}
+        style={{ cursor: "pointer",
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",

@@ -70,11 +70,10 @@ export function BentoTileSurface(props: BentoTileSurfaceProps) {
   return (
     <View
       testID={props.testID}
-      role={actionable ? "button" : undefined}
       accessibilityLabel={a11yLabel}
       accessibilityState={{ selected: props.selected, disabled: !actionable }}
-      onPress={actionable ? props.onTap : undefined}
-      style={{
+      onClick={actionable ? props.onTap : undefined}
+      style={{ cursor: "pointer",
         backgroundColor: bg,
         borderRadius: radius,
         borderWidth: props.selected ? 2.5 : 0,
@@ -212,11 +211,10 @@ export function DetailMiniPill(props: DetailMiniPillProps) {
   return (
     <View
       testID={props.testID}
-      role={clickable ? "button" : undefined}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityState={clickable ? { selected: highlighted, disabled: false } : undefined}
-      onPress={props.onTap}
-      style={{
+      onClick={props.onTap}
+      style={{ cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
         paddingHorizontal: 9,
@@ -270,10 +268,9 @@ export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
   return (
     <View
       testID={props.testID}
-      role="button"
       accessibilityLabel={props.label}
-      onPress={props.onPressed}
-      style={{
+      onClick={props.onPressed}
+      style={{ cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
@@ -421,10 +418,9 @@ export function VenireBentoDetailSurface(props: VenireBentoDetailSurfaceProps) {
           {showTopClose ? (
             <View
               testID="venire_bento_detail_top_close"
-              role="button"
               accessibilityLabel={props.closeTooltip ?? collapseLabel}
-              onPress={props.onClose}
-              style={{ width: 48, height: 48, marginLeft: 4, alignItems: "center", justifyContent: "center", borderRadius: 24 }}
+              onClick={props.onClose}
+              style={{ cursor: "pointer", width: 48, height: 48, marginLeft: 4, alignItems: "center", justifyContent: "center", borderRadius: 24 }}
             >
               <Text style={{ fontSize: 20, color: s.onSurfaceVariant }}>×</Text>
             </View>

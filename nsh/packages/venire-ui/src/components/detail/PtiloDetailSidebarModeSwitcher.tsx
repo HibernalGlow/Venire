@@ -156,7 +156,6 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
         const active = props.mode === item.mode;
         return (
           <View
-            role="button"
             testID={`ptilo_sidebar_mode_${item.mode}`}
             accessibilityLabel={
               active
@@ -164,7 +163,7 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
                 : `切换侧边栏形态：${item.label}，${item.subtitle}`
             }
             accessibilityState={{ selected: active }}
-            onPress={() => {
+            onClick={() => {
               configureVenireLayoutSpring(
                 resolveDetailSidebarMotionRole(item.mode),
                 effectiveTier(),
@@ -173,7 +172,7 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
               props.onChangeMode(item.mode);
             }}
             class="flex-row items-center justify-center"
-            style={{
+            style={{ cursor: "pointer",
               flexShrink: 0,
               paddingHorizontal: iconOnly() ? 7 : props.compact ? 9 : 12,
               paddingVertical: iconOnly() ? 5 : props.compact ? 5 : 6,

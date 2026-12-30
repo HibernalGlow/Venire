@@ -119,7 +119,7 @@ export function Tree__DetailExpressiveTagChipState_build(props: TagChipProps) {
         accessibilityLabel={text}
         style={
           tag.tone === "blocked"
-            ? { backgroundColor: s().errorContainer }
+            ? { backgroundColor: s().error }
             : undefined
         }
         onPress={() => props.onPress?.(tag)}
@@ -145,7 +145,7 @@ export function Tree__CategoryGroupHeader_build(props: CategoryGroupHeaderProps)
         {props.label ?? "分类"}
       </Text>
       {props.count !== undefined ? (
-        <Text style={{ fontSize: 10, color: s().outline }}>{`(${props.count})`}</Text>
+        <Text style={{ fontSize: 10, color: s().outlineVariant }}>{`(${props.count})`}</Text>
       ) : null}
     </View>
   );
@@ -237,11 +237,10 @@ export function Tree__PtiloDetailStatsCaptionCardState__buildCopyablePill(
   return (
     <View
       testID="detail_copyable_pill"
-      role="button"
       accessibilityLabel={`复制 ${props.label ?? ""} ${value}`}
-      onPress={() => props.onCopy?.(value)}
+      onClick={() => props.onCopy?.(value)}
       class="flex-row items-center rounded-full"
-      style={{
+      style={{ cursor: "pointer",
         paddingHorizontal: 10,
         paddingVertical: 5,
         columnGap: 6,
@@ -355,11 +354,10 @@ export function Tree__PtiloDetailCommentsBentoCardState_build(
         <View class="flex-col" style={{ rowGap: 6 }}>
           {comments().map((comment) => (
             <View
-              role="button"
               accessibilityLabel={`${comment.author} 评论`}
-              onPress={() => props.onPressComment?.(comment)}
+              onClick={() => props.onPressComment?.(comment)}
               class="rounded-[12px]"
-              style={{
+              style={{ cursor: "pointer",
                 padding: 8,
                 rowGap: 2,
                 backgroundColor: s().surfaceContainer,
@@ -394,11 +392,10 @@ export function Tree__ExtensionInfoPill_build(props: ExtensionInfoPillProps) {
   return (
     <View
       testID="detail_extension_info_pill"
-      role="button"
       accessibilityLabel={props.label ?? "扩展信息"}
-      onPress={props.onPress}
+      onClick={props.onPress}
       class="flex-row items-center rounded-full"
-      style={{
+      style={{ cursor: "pointer",
         paddingHorizontal: 10,
         paddingVertical: 6,
         columnGap: 6,

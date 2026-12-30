@@ -108,7 +108,6 @@ export function PtiloDetailLiveSettingsBody(
         </View>
         <Show when={() => Boolean(props.onClose)}>
           <View
-            role="button"
             accessibilityLabel="关闭实时详情设置"
             accessibilityState={{ disabled: false }}
             onClick={() => props.onClose?.()}

@@ -131,8 +131,8 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
               : "全选"
         }
         accessibilityState={() => ({ selected: allSelected() })}
-        onPress={() => props.onSelectAll?.()}
-        style={() => ({
+        onClick={() => props.onSelectAll?.()}
+        style={() => ({ cursor: "pointer",
           paddingHorizontal: 10,
           paddingVertical: 5,
           borderRadius: 999,
@@ -167,7 +167,7 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
           }
           accessibilityState={() => ({ disabled: !hasSelection() })}
           disabled={() => !hasSelection()}
-          onPress={() => props.onBatchBookmark?.()}
+          onClick={() => props.onBatchBookmark?.()}
           style={actionButtonStyle}
         >
           <DetailGlyph name="heartFilled" size={14} color={actionFgColor} />
@@ -190,7 +190,7 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
           }
           accessibilityState={() => ({ disabled: !hasSelection() })}
           disabled={() => !hasSelection()}
-          onPress={() => props.onBatchKeep?.()}
+          onClick={() => props.onBatchKeep?.()}
           style={actionButtonStyle}
         >
           <DetailGlyph name="bookmarkFilled" size={14} color={actionFgColor} />
@@ -213,7 +213,7 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
           }
           accessibilityState={() => ({ disabled: !hasSelection() })}
           disabled={() => !hasSelection()}
-          onPress={() => props.onBatchDownload?.()}
+          onClick={() => props.onBatchDownload?.()}
           style={actionButtonStyle}
         >
           <DetailGlyph name="download" size={14} color={actionFgColor} />
@@ -242,7 +242,7 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
                   }
                   accessibilityState={() => ({ disabled: !hasSelection() })}
                   disabled={() => !hasSelection()}
-                  onPress={() => props.onBatchAddReactions?.()}
+                  onClick={() => props.onBatchAddReactions?.()}
                   style={reactionButtonStyle}
                 >
                   <Text
@@ -267,7 +267,7 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
                   }
                   accessibilityState={() => ({ disabled: !hasSelection() })}
                   disabled={() => !hasSelection()}
-                  onPress={() => props.onBatchRemoveReactions?.()}
+                  onClick={() => props.onBatchRemoveReactions?.()}
                   style={reactionButtonStyle}
                 >
                   <Text
@@ -293,8 +293,8 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
             : "退出多选模式"
         }
         accessibilityState={{ disabled: false }}
-        onPress={() => props.onExitSelection?.()}
-        style={() => ({
+        onClick={() => props.onExitSelection?.()}
+        style={() => ({ cursor: "pointer",
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -351,8 +351,8 @@ export function PtiloArtistArtworkTabStrip(
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <View
             accessibilityLabel="返回作品墙"
-            onPress={() => props.onBackToGrid?.()}
-            style={() => ({
+            onClick={() => props.onBackToGrid?.()}
+            style={() => ({ cursor: "pointer",
               flexDirection: "row",
               alignItems: "center",
               gap: 5,
@@ -387,8 +387,8 @@ export function PtiloArtistArtworkTabStrip(
                 <View
                   accessibilityLabel={`切换到作品 ${art.title}`}
                   accessibilityState={() => ({ selected: active() })}
-                  onPress={() => props.onSelectArtwork?.(art.id)}
-                  style={() => ({
+                  onClick={() => props.onSelectArtwork?.(art.id)}
+                  style={() => ({ cursor: "pointer",
                     maxWidth: 180,
                     paddingHorizontal: 12,
                     paddingVertical: 6,

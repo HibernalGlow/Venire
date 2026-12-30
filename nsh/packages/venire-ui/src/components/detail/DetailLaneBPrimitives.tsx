@@ -510,13 +510,12 @@ export function LaneBStatusNotice(props: {
         </Text>
         {props.onDismiss != null ? (
           <View
-            role="button"
             accessibilityLabel={formatLaneBDismissA11yLabel(
               props.dismissLabel?.() ?? "关闭",
               props.title(),
             )}
             accessibilityState={{ disabled: false }}
-            onPress={props.onDismiss}
+            onClick={props.onDismiss}
             style={{
               width: 24,
               height: 24,
@@ -524,6 +523,7 @@ export function LaneBStatusNotice(props: {
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
+              cursor: "pointer",
             }}
           >
             <LaneBGlyph
@@ -561,10 +561,9 @@ export function LaneBStatusNotice(props: {
       props.actionLabel?.() != null &&
       (props.actionLabel?.() ?? "").length > 0 ? (
         <View
-          role="button"
           accessibilityLabel={formatLaneBRetryA11yLabel(props.actionLabel?.() ?? "重试", props.title())}
           accessibilityState={{ disabled: false }}
-          onPress={props.onAction}
+          onClick={props.onAction}
           style={{
             marginTop: 2,
             paddingHorizontal: 10,
@@ -577,6 +576,7 @@ export function LaneBStatusNotice(props: {
               : props.scheme().primaryContainer,
             flexShrink: 1,
             maxWidth: "100%",
+            cursor: "pointer",
           }}
         >
           <Text

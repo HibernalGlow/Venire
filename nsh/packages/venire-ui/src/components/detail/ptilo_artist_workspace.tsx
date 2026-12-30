@@ -68,8 +68,8 @@ export function PtiloArtistWorkspaceStatus(
               props.failed && props.onRetry ? (
                 <View
                   accessibilityLabel="重试加载画师内容"
-                  onPress={() => props.onRetry?.()}
-                  style={() => ({
+                  onClick={() => props.onRetry?.()}
+                  style={() => ({ cursor: "pointer",
                     paddingHorizontal: 14,
                     paddingVertical: 6,
                     borderRadius: 999,
@@ -124,8 +124,8 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
     >
       <View
         accessibilityLabel="返回"
-        onPress={() => props.onBack?.()}
-        style={() => ({
+        onClick={() => props.onBack?.()}
+        style={() => ({ cursor: "pointer",
           width: 34,
           height: 34,
           borderRadius: 999,
@@ -148,8 +148,8 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
             accessibilityLabel="刷新画师工作台"
             accessibilityState={() => ({ disabled: Boolean(props.loading) })}
             disabled={() => Boolean(props.loading)}
-            onPress={() => props.onRefresh?.()}
-            style={() => ({
+            onClick={() => props.onRefresh?.()}
+            style={() => ({ cursor: "pointer",
               width: 34,
               height: 34,
               borderRadius: 999,
@@ -173,8 +173,8 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
         props.showFloatingAction && props.onToggleFloating ? (
           <View
             accessibilityLabel="切换浮动窗口"
-            onPress={() => props.onToggleFloating?.()}
-            style={() => ({
+            onClick={() => props.onToggleFloating?.()}
+            style={() => ({ cursor: "pointer",
               width: 34,
               height: 34,
               borderRadius: 999,
@@ -195,8 +195,8 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
 
       <View
         accessibilityLabel="关闭画师工作台"
-        onPress={() => props.onClose?.()}
-        style={() => ({
+        onClick={() => props.onClose?.()}
+        style={() => ({ cursor: "pointer",
           width: 34,
           height: 34,
           borderRadius: 999,
@@ -316,8 +316,8 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
                       <View
                         accessibilityLabel={tabLabel}
                         accessibilityState={() => ({ selected: active() })}
-                        onPress={() => props.onSelectTab?.(tab)}
-                        style={() => ({
+                        onClick={() => props.onSelectTab?.(tab)}
+                        style={() => ({ cursor: "pointer",
                           paddingHorizontal: 12,
                           paddingVertical: 6,
                           borderRadius: 999,

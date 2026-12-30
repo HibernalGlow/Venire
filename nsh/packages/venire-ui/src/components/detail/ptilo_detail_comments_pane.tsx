@@ -101,11 +101,10 @@ export function Tree_PtiloDetailFullCommentsPane_build(
             <View style={{ paddingVertical: 4, rowGap: 8 }}>
               {comments().map((comment) => (
                 <View
-                  role="button"
                   accessibilityLabel={`${comment.author} 的评论`}
-                  onPress={() => props.onPressComment?.(comment)}
+                  onClick={() => props.onPressComment?.(comment)}
                   class="flex-row items-start rounded-[14px]"
-                  style={{
+                  style={{ cursor: "pointer",
                     padding: 10,
                     columnGap: 10,
                     backgroundColor: s().surfaceContainerLow,

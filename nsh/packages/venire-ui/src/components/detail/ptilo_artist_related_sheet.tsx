@@ -31,8 +31,8 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
             accessibilityState={() => ({
               selected: activeLower().length === 0,
             })}
-            onPress={() => props.onSelectTag?.(null)}
-            style={() => ({
+            onClick={() => props.onSelectTag?.(null)}
+            style={() => ({ cursor: "pointer",
               paddingHorizontal: 12,
               paddingVertical: 6,
               borderRadius: 999,
@@ -69,10 +69,10 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
                 <View
                   accessibilityLabel={label}
                   accessibilityState={() => ({ selected: isSelected() })}
-                  onPress={() =>
+                  onClick={() =>
                     props.onSelectTag?.(isSelected() ? null : facet.name)
                   }
-                  style={() => ({
+                  style={() => ({ cursor: "pointer",
                     paddingHorizontal: 12,
                     paddingVertical: 6,
                     borderRadius: 999,
@@ -140,10 +140,10 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <View
             accessibilityLabel={`打开画师 ${props.user.name}`}
-            onPress={() =>
+            onClick={() =>
               props.onOpenArtist?.(props.user.artistId, props.user.name)
             }
-            style={{
+            style={{ cursor: "pointer",
               flex: 1,
               minWidth: 0,
               flexShrink: 1,
@@ -224,10 +224,10 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
             accessibilityState={() => ({
               selected: Boolean(props.user.isFollowed),
             })}
-            onPress={() =>
+            onClick={() =>
               props.onToggleFollow?.(props.user.artistId, props.user.name)
             }
-            style={() => ({
+            style={() => ({ cursor: "pointer",
               flexDirection: "row",
               alignItems: "center",
               gap: 4,
@@ -270,10 +270,10 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
                 previews().map((url) => (
                   <View
                     accessibilityLabel={`预览 ${props.user.name} 的作品并进入主页`}
-                    onPress={() =>
+                    onClick={() =>
                       props.onOpenArtist?.(props.user.artistId, props.user.name)
                     }
-                    style={{
+                    style={{ cursor: "pointer",
                       flex: 1,
                       minWidth: 0,
                       borderRadius: 10,
@@ -295,10 +295,10 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
           ) : (
             <View
               accessibilityLabel={`浏览画师 ${props.user.name} 的作品`}
-              onPress={() =>
+              onClick={() =>
                 props.onOpenArtist?.(props.user.artistId, props.user.name)
               }
-              style={() => ({
+              style={() => ({ cursor: "pointer",
                 height: 92,
                 borderRadius: 12,
                 alignItems: "center",
@@ -398,8 +398,8 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
           accessibilityLabel="刷新相关画师"
           accessibilityState={() => ({ disabled: Boolean(props.loading) })}
           disabled={() => Boolean(props.loading)}
-          onPress={() => props.onRefresh?.()}
-          style={() => ({
+          onClick={() => props.onRefresh?.()}
+          style={() => ({ cursor: "pointer",
             width: 36,
             height: 36,
             borderRadius: 999,

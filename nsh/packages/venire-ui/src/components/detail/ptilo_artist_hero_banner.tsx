@@ -63,12 +63,11 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
     >
       {/* Background image or tonal surface */}
       <View
-        role="button"
         accessibilityLabel={hasBg() ? `${name()} 背景封面` : `${name()} 默认背景封面，暂无封面图片`}
         accessibilityState={{ disabled: !props.onPressBackground }}
-        onPress={props.onPressBackground}
+        onClick={props.onPressBackground}
         class="absolute top-0 left-0 right-0 bottom-0"
-      >
+       style={{ cursor: "pointer" }} >
         {props.backgroundImage ? (
           <Image src={props.backgroundImage} class="w-full h-full" style={{ objectFit: "cover" }} />
         ) : (
@@ -115,12 +114,11 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
         <View class="flex-row items-end justify-between" style={{ columnGap: 12 }}>
           <View class="flex-row items-center flex-1" style={{ columnGap: 12, minWidth: 0 }}>
             <View
-              role="button"
               accessibilityLabel={props.avatar ? `查看 ${name()} 头像` : `查看 ${name()} 默认头像`}
               accessibilityState={{ disabled: !props.onPressAvatar }}
-              onPress={props.onPressAvatar}
+              onClick={props.onPressAvatar}
               class="relative rounded-full overflow-hidden items-center justify-center"
-              style={{
+              style={{ cursor: "pointer",
                 width: 60,
                 height: 60,
                 backgroundColor: s().primaryContainer,
@@ -244,12 +242,11 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
       style={{ backgroundColor: backdropBg() }}
     >
       <View
-        role="button"
         accessibilityLabel="点击关闭大图预览"
         accessibilityState={{ disabled: !props.onClose }}
-        onPress={props.onClose}
+        onClick={props.onClose}
         class="flex-1 w-full h-full items-center justify-center"
-        style={{ padding: 20 }}
+        style={{ cursor: "pointer", padding: 20 }}
       >
         {props.image ? (
           <Image src={props.image} class="w-full h-full" style={{ objectFit: "contain" }} />

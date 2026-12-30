@@ -71,7 +71,6 @@ export function PtiloExpressiveFollowButton(
 
   return (
     <View
-      role="button"
       accessibilityLabel={a11yLabel()}
       accessibilityState={{
         selected: followed(),

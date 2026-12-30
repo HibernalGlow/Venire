@@ -183,7 +183,6 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
 
   return (
     <View
-      role="button"
       testID="ptilo_sidebar_resize_handle"
       accessibilityLabel={
         props.mode === "dockedRight"
@@ -191,7 +190,7 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
           : "左侧停靠栏调整握把，拖拽调整宽度，轻点收起"
       }
       accessibilityState={{ expanded: true, busy: dragging() }}
-      onPress={handlePress}
+      onClick={handlePress}
       onPressDown={(e) => {
         if (!controller.isTracking()) {
           controller.begin(e.pagePosition.x);
@@ -406,58 +405,54 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
 
       <View class="flex-row items-center" style={{ columnGap: 4 }}>
         <View
-          role="button"
           testID="ptilo_floating_dock_left_btn"
           accessibilityLabel="停靠左侧"
           accessibilityState={{ selected: snapLeft() }}
-          onPress={() => {
+          onClick={() => {
             triggerModeMotion("dockedLeft");
             props.onDockLeft();
           }}
           class="px-[6px] py-[4px] rounded-[8px]"
-          style={{ backgroundColor: headerActionBg(snapLeft()) }}
+          style={{ cursor: "pointer", backgroundColor: headerActionBg(snapLeft()) }}
         >
           <Text style={{ fontSize: 13, color: headerActionFg(snapLeft()) }}>◧</Text>
         </View>
         <View
-          role="button"
           testID="ptilo_floating_center_btn"
           accessibilityLabel="悬浮居中"
           accessibilityState={{ selected: false }}
-          onPress={() => {
+          onClick={() => {
             triggerModeMotion("floatingCenter");
             props.onCenter();
           }}
           class="px-[6px] py-[4px] rounded-[8px]"
-          style={{ backgroundColor: headerActionBg(false) }}
+          style={{ cursor: "pointer", backgroundColor: headerActionBg(false) }}
         >
           <Text style={{ fontSize: 13, color: headerActionFg(false) }}>▣</Text>
         </View>
         <View
-          role="button"
           testID="ptilo_floating_dock_right_btn"
           accessibilityLabel="停靠右侧"
           accessibilityState={{ selected: snapRight() }}
-          onPress={() => {
+          onClick={() => {
             triggerModeMotion("dockedRight");
             props.onDockRight();
           }}
           class="px-[6px] py-[4px] rounded-[8px]"
-          style={{ backgroundColor: headerActionBg(snapRight()) }}
+          style={{ cursor: "pointer", backgroundColor: headerActionBg(snapRight()) }}
         >
           <Text style={{ fontSize: 13, color: headerActionFg(snapRight()) }}>◨</Text>
         </View>
         <View
-          role="button"
           testID="ptilo_floating_close_btn"
           accessibilityLabel="收起详情侧栏"
           accessibilityState={{ expanded: true }}
-          onPress={() => {
+          onClick={() => {
             triggerModeMotion("fullFloating");
             props.onClose();
           }}
           class="px-[6px] py-[4px] rounded-[8px]"
-          style={{ backgroundColor: headerActionBg(false) }}
+          style={{ cursor: "pointer", backgroundColor: headerActionBg(false) }}
         >
           <Text style={{ fontSize: 13, color: headerActionFg(false) }}>✕</Text>
         </View>

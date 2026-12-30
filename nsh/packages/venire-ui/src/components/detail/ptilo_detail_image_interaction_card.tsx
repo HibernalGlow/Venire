@@ -203,7 +203,6 @@ export function PtiloDetailImageInteractionCard(
                   const active = () => Math.round(threshold()) === pct;
                   return (
                     <View
-                      role="button"
                       accessibilityLabel={`设置翻页距离阈值为 ${pct}%`}
                       accessibilityState={() => ({ selected: active() })}
                       onClick={() => props.onCarouselDistanceThresholdChange?.(pct)}

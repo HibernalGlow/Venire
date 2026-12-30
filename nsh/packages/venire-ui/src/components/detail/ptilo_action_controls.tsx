@@ -287,15 +287,14 @@ export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCar
       }}
     >
       <View
-        role="button"
         accessibilityLabel={a11yLabel}
         accessibilityState={{
           selected: false,
           disabled: !props.onPress,
         }}
         class="flex-1 w-full h-full relative"
-        onPress={props.onPress}
-      >
+        onClick={props.onPress}
+       style={{ cursor: "pointer" }} >
         {props.image ? (
           <Image src={props.image} class="w-full h-full" style={{ objectFit: "cover" }} />
         ) : (

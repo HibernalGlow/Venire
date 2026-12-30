@@ -121,7 +121,6 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
 
         <Show when={() => Boolean(seriesTitle)}>
           <View
-            role="button"
             accessibilityLabel={`查看系列：${seriesTitle}`}
             accessibilityState={{ disabled: false }}
             onClick={() => props.onOpenSeries?.()}

@@ -55,12 +55,11 @@ export function VenireDetailThumbnailDockPill(
 
         return (
           <View
-            role="button"
             accessibilityLabel={`第 ${i + 1} 页，共 ${props.pageCount} 页`}
             accessibilityState={{ selected: active() }}
-            onPress={() => props.onSelectPage(i)}
+            onClick={() => props.onSelectPage(i)}
             class="overflow-hidden"
-            style={{
+            style={{ cursor: "pointer",
               width: 36,
               height: 36,
               flexShrink: 0,

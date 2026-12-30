@@ -177,12 +177,11 @@ export function CenteredMediaCarousel(props: CenteredMediaCarouselProps) {
         {slots.map((slot) => (
           <View
             key={`slot-${slot.index}`}
-            role="button"
             accessibilityLabel={`第 ${slot.index + 1} 页媒体，共 ${count} 页`}
             accessibilityState={{ selected: slot.active }}
-            onPress={() => handleTap(slot.index)}
+            onClick={() => handleTap(slot.index)}
             class="overflow-hidden"
-            style={{
+            style={{ cursor: "pointer",
               flexGrow: slot.weight,
               flexShrink: 1,
               flexBasis: 0,
@@ -205,12 +204,11 @@ export function CenteredMediaCarousel(props: CenteredMediaCarouselProps) {
             return (
               <View
                 key={`thumb-${idx}`}
-                role="button"
                 accessibilityLabel={`切换到第 ${idx + 1} 页`}
                 accessibilityState={{ selected }}
-                onPress={() => setFocusedIndex(idx)}
+                onClick={() => setFocusedIndex(idx)}
                 class="items-center justify-center"
-                style={{
+                style={{ cursor: "pointer",
                   width: selected ? 44 : 36,
                   height: 36,
                   flexShrink: 0,

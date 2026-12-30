@@ -37,7 +37,6 @@ function IllustPageTile(props: PtiloIllustModePageTileProps) {
   const theme = useVenireExpressiveTheme();
   return (
     <View
-      role="button"
       accessibilityLabel={props.alt ? `查看图片：${props.alt}` : "查看插画大图"}
       accessibilityState={() => ({ disabled: !props.onPress })}
       onClick={() => props.onPress?.()}
@@ -96,7 +95,6 @@ function IllustPageTile(props: PtiloIllustModePageTileProps) {
             }}
           >
             <View
-              role="button"
               accessibilityLabel="重新加载图片"
               accessibilityState={() => ({ disabled: !props.onRetry })}
               onClick={() => props.onRetry?.()}
@@ -165,7 +163,6 @@ function IllustTopThumbnailDock(props: PtiloIllustInspectorPaneProps) {
           const active = () => idx === activeIdx();
           return (
             <View
-              role="button"
               accessibilityLabel={`切换到第 ${idx + 1} 张图片`}
               accessibilityState={() => ({
                 selected: active(),

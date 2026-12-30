@@ -51,7 +51,6 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
         color={() => theme().scheme.primary}
       />
       <Text
-        role="header"
         accessibilityLevel={2}
         style={{
           flex: 1,
@@ -74,7 +73,6 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
 
       <View
         testID="ai_compare_reset_button"
-        role="button"
         accessibilityLabel={
           props.isDefaultSplit()
             ? "当前已是默认 50% 分屏比例"
@@ -112,7 +110,6 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
       <Show when={props.hasClose}>
         <View
           testID="ai_compare_close_button"
-          role="button"
           accessibilityLabel="关闭 AI 增强分屏对比"
           onClick={() => props.onClose?.()}
           style={{
@@ -142,7 +139,6 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
   const theme = useVenireExpressiveTheme();
   return (
     <View
-      role="toolbar"
       accessibilityLabel="分屏比例快捷控制"
       style={{
         flexDirection: "row",
@@ -155,7 +151,6 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <View
           testID="ai_compare_nudge_left"
-          role="button"
           accessibilityLabel={
             props.canNudgeLeft()
               ? `向左微调分屏比例 5%（当前原图 ${props.percentage()}%）`
@@ -192,7 +187,6 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
           return (
             <View
               testID={`ai_compare_preset_${percent}`}
-              role="button"
               accessibilityLabel={
                 isSelected()
                   ? `当前分屏比例 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
@@ -231,7 +225,6 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
 
         <View
           testID="ai_compare_nudge_right"
-          role="button"
           accessibilityLabel={
             props.canNudgeRight()
               ? `向右微调分屏比例 5%（当前原图 ${props.percentage()}%）`

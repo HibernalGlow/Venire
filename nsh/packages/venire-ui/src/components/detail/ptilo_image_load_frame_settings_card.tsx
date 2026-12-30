@@ -192,7 +192,7 @@ export function PtiloImageLoadFrameSettingsCard(
                   borderWidth: 1,
                   borderColor:
                     style() === "outline"
-                      ? theme().scheme.outline
+                      ? theme().scheme.outlineVariant
                       : theme().scheme.outlineVariant,
                   alignItems: "center",
                   justifyContent: "center",

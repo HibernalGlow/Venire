@@ -77,7 +77,6 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
               const hasImage = () => Boolean(p.image(i));
               return (
                 <View
-                  role="button"
                   testID={`venire_side_detail_thumb_${i}`}
                   accessibilityLabel={
                     `${pageLabel(i)}${isActive() ? "，当前页" : ""}${
@@ -85,9 +84,9 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
                     }`
                   }
                   accessibilityState={{ selected: isActive() }}
-                  onPress={() => p.select(i)}
+                  onClick={() => p.select(i)}
                   class="overflow-hidden items-center justify-center"
-                  style={{
+                  style={{ cursor: "pointer",
                     width: size(i),
                     height: size(i),
                     borderRadius: isActive() ? size(i) / 2 : size(i) * 0.3,
@@ -137,12 +136,11 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
           </View>
         </Scroll>
         <View
-          role="button"
           testID="venire_side_detail_strip_indicator"
           accessibilityLabel={`当前第 ${p.active() + 1} 页，共 ${count} 页，点击打开网格总览`}
-          onPress={p.showGrid}
+          onClick={p.showGrid}
           class="rounded-full items-center justify-center overflow-hidden"
-          style={{
+          style={{ cursor: "pointer",
             width: dim,
             height: dim,
             backgroundColor: p.scheme().primaryContainer,
@@ -185,7 +183,6 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
     return (
       <View
         testID={`ptilo_detail_image_${i}`}
-        role="button"
         accessibilityLabel={
           isFailed()
             ? `${pageLabel(i)}，加载失败${isActive() ? "，点击查看大图" : ""}`
@@ -196,9 +193,9 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                 : `${pageLabel(i)}，点击切换`
         }
         accessibilityState={{ selected: isActive() }}
-        onPress={() => (isActive() ? p.open() : select(i))}
+        onClick={() => (isActive() ? p.open() : select(i))}
         class="flex-1 w-full overflow-hidden items-center justify-center"
-        style={{
+        style={{ cursor: "pointer",
           borderRadius: p.reader ? 0 : 24,
           borderWidth: p.reader ? 0 : 1,
           borderColor: isFailed()
@@ -239,12 +236,11 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
         {isFailed() && p.retry ? (
           <View
             class="absolute px-3 py-2 rounded-full"
-            role="button"
             accessibilityLabel={`重试加载${pageLabel(i)}`}
             accessibilityState={{ disabled: false }}
             testID={`detail_retry_${i}`}
-            onPress={() => p.retry?.(i)}
-            style={{
+            onClick={() => p.retry?.(i)}
+            style={{ cursor: "pointer",
               backgroundColor: detailAlphaBlend(
                 p.scheme().error,
                 p.scheme().isDark ? 0.24 : 0.14,
@@ -352,14 +348,13 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                     return (
                       <View
                         class="h-[34px] px-[12px] justify-center"
-                        role="button"
-                        onPress={() => select(i)}
+                        onClick={() => select(i)}
                         testID={`detail_tab_${i}`}
                         accessibilityLabel={
                           isActive() ? `${pageLabel(i)}，当前页` : `切换到${pageLabel(i)}`
                         }
                         accessibilityState={{ selected: isActive() }}
-                        style={{
+                        style={{ cursor: "pointer",
                           borderBottomWidth: 2,
                           borderBottomColor: isActive() ? p.scheme().primary : "transparent",
                         }}

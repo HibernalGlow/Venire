@@ -161,7 +161,6 @@ export function PtiloDetailModuleOrderEditor(
                   </View>
 
                   <View
-                    role="button"
                     accessibilityLabel={`上移“${meta.label}”模块，当前第 ${idx + 1} 位`}
                     accessibilityState={{ disabled: !canUp }}
                     onClick={() => {
@@ -187,12 +186,11 @@ export function PtiloDetailModuleOrderEditor(
                       color={() =>
                         canUp
                           ? theme().scheme.onSurface
-                          : theme().scheme.outline
+                          : theme().scheme.outlineVariant
                       }
                     />
                   </View>
                   <View
-                    role="button"
                     accessibilityLabel={`下移“${meta.label}”模块，当前第 ${idx + 1} 位`}
                     accessibilityState={{ disabled: !canDown }}
                     onClick={() => {
@@ -218,7 +216,7 @@ export function PtiloDetailModuleOrderEditor(
                       color={() =>
                         canDown
                           ? theme().scheme.onSurface
-                          : theme().scheme.outline
+                          : theme().scheme.outlineVariant
                       }
                     />
                   </View>

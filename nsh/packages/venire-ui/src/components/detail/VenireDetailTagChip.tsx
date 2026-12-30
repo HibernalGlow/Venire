@@ -106,12 +106,11 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
 
   return (
     <View
-      role="button"
       accessibilityLabel={chipA11yLabel}
       accessibilityState={{ selected: isChecked() }}
-      onPress={() => props.onPress?.()}
+      onClick={() => props.onPress?.()}
       class="flex-row items-center px-[11px] py-[6px]"
-      style={{
+      style={{ cursor: "pointer",
         minHeight: props.selectable ? 40 : 32,
         maxWidth: "100%",
         borderRadius: radius(),

@@ -169,11 +169,10 @@ export function VenireDetailIdentityActionCard(
 
         {props.onOpenPixivArtist ? (
           <View
-            role="button"
             accessibilityLabel="在 Pixiv 打开画师主页"
-            onPress={() => props.onOpenPixivArtist?.()}
+            onClick={() => props.onOpenPixivArtist?.()}
             class="h-[34px] px-[9px] rounded-full flex-row items-center justify-center gap-[3px]"
-            style={{
+            style={{ cursor: "pointer",
               backgroundColor: detailHexAlpha(scheme().primary, props.isDark() ? 0.2 : 0.12),
               borderWidth: 1,
               borderColor: detailHexAlpha(scheme().primary, props.isDark() ? 0.45 : 0.28),
@@ -214,11 +213,10 @@ export function VenireDetailIdentityActionCard(
       {props.seriesTitle && props.seriesTitle.trim().length > 0 ? (
         <View class="mt-[8px] flex-row">
           <View
-            role="button"
             accessibilityLabel={`打开系列《${props.seriesTitle.trim()}》`}
-            onPress={() => props.onOpenSeries?.()}
+            onClick={() => props.onOpenSeries?.()}
             class="px-[11px] py-[6px] rounded-full flex-row items-center gap-[5px]"
-            style={{
+            style={{ cursor: "pointer",
               backgroundColor: detailHexAlpha(scheme().secondaryContainer, 0.85),
               maxWidth: "100%",
               overflow: "hidden",
@@ -259,13 +257,12 @@ export function VenireDetailIdentityActionCard(
         >
           {/* Download */}
           <View
-            role="button"
             testID="detail-action-download-btn"
             accessibilityLabel={localDownloadQueued() && !props.onDownload ? "已加入下载队列" : "下载作品"}
             accessibilityState={{ selected: localDownloadQueued() && !props.onDownload }}
-            onPress={handleDownload}
+            onClick={handleDownload}
             class="w-[38px] h-[38px] items-center justify-center"
-            style={{
+            style={{ cursor: "pointer",
               flexShrink: 0,
               borderTopLeftRadius: 999,
               borderBottomLeftRadius: 999,
@@ -289,12 +286,11 @@ export function VenireDetailIdentityActionCard(
 
           {/* Bookmark (heart bounce) */}
           <View
-            role="button"
             accessibilityLabel={props.isBookmarked() ? "取消收藏" : "收藏作品"}
             accessibilityState={{ selected: props.isBookmarked() }}
-            onPress={props.onToggleBookmark}
+            onClick={props.onToggleBookmark}
             class="w-[38px] h-[38px] items-center justify-center"
-            style={{
+            style={{ cursor: "pointer",
               flexShrink: 0,
               borderRadius: props.isBookmarked() ? 999 : 8,
               backgroundColor: props.isBookmarked()
@@ -318,12 +314,11 @@ export function VenireDetailIdentityActionCard(
           {/* WatchLater */}
           {props.onToggleWatchLater ? (
             <View
-              role="button"
               accessibilityLabel={props.isWatchLater?.() ? "从稍后查看移除" : "加入稍后查看"}
               accessibilityState={{ selected: Boolean(props.isWatchLater?.()) }}
-              onPress={() => props.onToggleWatchLater?.()}
+              onClick={() => props.onToggleWatchLater?.()}
               class="w-[38px] h-[38px] items-center justify-center"
-              style={{
+              style={{ cursor: "pointer",
                 flexShrink: 0,
                 borderRadius: props.isWatchLater?.() ? 999 : 8,
                 backgroundColor: props.isWatchLater?.()
@@ -345,13 +340,12 @@ export function VenireDetailIdentityActionCard(
 
           {/* Keep */}
           <View
-            role="button"
             testID="detail-action-keep-btn"
             accessibilityLabel={kept() ? "取消保留" : "保留作品"}
             accessibilityState={{ selected: kept() }}
-            onPress={handleToggleKeep}
+            onClick={handleToggleKeep}
             class="w-[38px] h-[38px] items-center justify-center"
-            style={{
+            style={{ cursor: "pointer",
               flexShrink: 0,
               borderRadius: kept() ? 999 : 8,
               backgroundColor: kept()
@@ -372,11 +366,10 @@ export function VenireDetailIdentityActionCard(
 
           {/* Reader */}
           <View
-            role="button"
             accessibilityLabel="在阅读器中打开"
-            onPress={() => props.onOpenReader?.()}
+            onClick={() => props.onOpenReader?.()}
             class="w-[38px] h-[38px] items-center justify-center"
-            style={{
+            style={{ cursor: "pointer",
               flexShrink: 0,
               borderRadius: props.onOpenInBrowser ? 8 : undefined,
               borderTopLeftRadius: 8,
@@ -396,11 +389,10 @@ export function VenireDetailIdentityActionCard(
           {/* Open in Browser */}
           {props.onOpenInBrowser ? (
             <View
-              role="button"
               accessibilityLabel="在浏览器中打开"
-              onPress={() => props.onOpenInBrowser?.()}
+              onClick={() => props.onOpenInBrowser?.()}
               class="w-[38px] h-[38px] items-center justify-center"
-              style={{
+              style={{ cursor: "pointer",
                 flexShrink: 0,
                 borderTopLeftRadius: 8,
                 borderBottomLeftRadius: 8,

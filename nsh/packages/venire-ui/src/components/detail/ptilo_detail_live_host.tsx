@@ -75,7 +75,6 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
             const kindLabel = tab.kind === "novel" ? "小说" : "插画";
             return (
               <View
-                role="button"
                 accessibilityLabel={`切换至${kindLabel}标签：${titleText}`}
                 accessibilityState={{ selected: selected() }}
                 onClick={() => {
@@ -126,7 +125,6 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                   </Text>
                   <Show when={() => Boolean(props.onCloseTab)}>
                     <View
-                      role="button"
                       accessibilityLabel={`关闭标签：${titleText}`}
                       accessibilityState={{ disabled: false }}
                       onClick={() => props.onCloseTab?.(tab.id)}
@@ -237,7 +235,6 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                   </Text>
                   <Show when={() => Boolean(props.onCloseComments)}>
                     <View
-                      role="button"
                       accessibilityLabel="关闭全部评论面板"
                       accessibilityState={{ disabled: false }}
                       onClick={() => props.onCloseComments?.()}

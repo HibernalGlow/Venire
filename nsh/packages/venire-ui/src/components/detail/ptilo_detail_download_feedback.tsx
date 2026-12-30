@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_download_feedback.dart
 
-import { Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -47,45 +47,30 @@ export function PtiloDetailDownloadButtonIcon(
   const failed = () =>
     props.task?.status === "failed" || props.task?.status === "cancelled";
 
-  return (
-    <Show
-      when={active}
-      fallback={
-        <Show
-          when={completed}
-          fallback={
-            <Show
-              when={failed}
-              fallback={
-                <DetailGlyph
-                  name="download"
-                  size={size()}
-                  color={() => theme().scheme.onSurface}
-                />
-              }
-            >
-              <DetailGlyph
-                name="refresh"
-                size={size()}
-                color={() => theme().scheme.error}
-              />
-            </Show>
-          }
-        >
-          <DetailGlyph
-            name="check"
-            size={size()}
-            color={() => theme().scheme.primary}
-          />
-        </Show>
-      }
-    >
-      <DetailGlyph
-        name="clock"
-        size={size()}
-        color={() => theme().scheme.primary}
-      />
-    </Show>
+  return active() ? (
+    <DetailGlyph
+      name="clock"
+      size={size()}
+      color={() => theme().scheme.primary}
+    />
+  ) : completed() ? (
+    <DetailGlyph
+      name="check"
+      size={size()}
+      color={() => theme().scheme.primary}
+    />
+  ) : failed() ? (
+    <DetailGlyph
+      name="refresh"
+      size={size()}
+      color={() => theme().scheme.error}
+    />
+  ) : (
+    <DetailGlyph
+      name="download"
+      size={size()}
+      color={() => theme().scheme.onSurface}
+    />
   );
 }
 
@@ -107,13 +92,13 @@ export function PtiloDetailDownloadProgressCard(
   const pct = () => Math.round(progress() * 100);
   const bgColor = () =>
     failed()
-      ? theme().scheme.errorContainer
+      ? theme().scheme.error
       : completed()
         ? theme().scheme.secondaryContainer
         : theme().scheme.primaryContainer;
   const fgColor = () =>
     failed()
-      ? theme().scheme.onErrorContainer
+      ? theme().scheme.onError
       : completed()
         ? theme().scheme.onSecondaryContainer
         : theme().scheme.onPrimaryContainer;
@@ -179,13 +164,8 @@ export function PtiloDetailDownloadProgressCard(
           {statusLabel()}
         </Text>
 
-        <Show
-          when={() =>
-            Boolean(completed() && props.task.outputPath && props.onOpenFile)
-          }
-        >
+        {completed() && props.task.outputPath && props.onOpenFile ? (
           <View
-            role="button"
             accessibilityLabel="定位已下载的原图文件"
             accessibilityState={{ disabled: false }}
             onClick={() => props.onOpenFile?.(props.task.outputPath ?? "")}
@@ -208,11 +188,10 @@ export function PtiloDetailDownloadProgressCard(
               定位文件
             </Text>
           </View>
-        </Show>
+        ) : null}
 
-        <Show when={() => Boolean(failed() && props.onRetry)}>
+        {failed() && props.onRetry ? (
           <View
-            role="button"
             accessibilityLabel="重试下载原图"
             accessibilityState={{ disabled: false }}
             onClick={() => props.onRetry?.(props.task.taskId)}
@@ -235,10 +214,10 @@ export function PtiloDetailDownloadProgressCard(
               重试
             </Text>
           </View>
-        </Show>
+        ) : null}
       </View>
 
-      <Show when={active}>
+      {active() ? (
         <View
           accessibilityLabel={`原图下载进度 ${pct()}%`}
           style={() => ({
@@ -257,7 +236,7 @@ export function PtiloDetailDownloadProgressCard(
             })}
           />
         </View>
-      </Show>
+      ) : null}
     </View>
   );
 }
@@ -271,17 +250,15 @@ export interface PtiloDetailDownloadProgressBannerProps {
 export function PtiloDetailDownloadProgressBanner(
   props: PtiloDetailDownloadProgressBannerProps,
 ) {
-  return (
-    <Show when={() => Boolean(props.task)}>
-      <View style={{ paddingTop: 10 }}>
-        <PtiloDetailDownloadProgressCard
-          task={props.task!}
-          onOpenFile={props.onOpenFile}
-          onRetry={props.onRetry}
-        />
-      </View>
-    </Show>
-  );
+  return props.task ? (
+    <View style={{ paddingTop: 10 }}>
+      <PtiloDetailDownloadProgressCard
+        task={props.task}
+        onOpenFile={props.onOpenFile}
+        onRetry={props.onRetry}
+      />
+    </View>
+  ) : null;
 }
 
 export function Tree_PtiloDetailDownloadButtonIcon_build(

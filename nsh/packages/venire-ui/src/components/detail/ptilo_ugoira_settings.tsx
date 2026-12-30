@@ -55,7 +55,6 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
               const isSelected = () => selected() === opt.value;
               return (
                 <View
-                  role="button"
                   accessibilityLabel={`${props.title ?? tr("detail.ugoira_progress_position")}：${label}`}
                   accessibilityState={{ selected: isSelected() }}
                   onClick={() => handleSelect(opt.value)}
