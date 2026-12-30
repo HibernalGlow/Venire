@@ -41,6 +41,77 @@ mod skwir_stub {
     }
 }
 
+#[cfg(not(feature = "with-reader"))]
+mod reader_stub {
+    use nsh_core::{JsonValue, prelude::*};
+
+    /// GPUI minimal stub for `venire-reader`: allows `App.tsx` to boot without
+    /// compiling `rossi-reader-engine`, `wulfperl`, `skwir-core`, or `nsh-gpu`.
+    #[module]
+    pub struct Reader;
+
+    #[module]
+    impl Reader {
+        pub fn open(_source_descriptor: JsonValue) -> u32 {
+            0
+        }
+        pub fn go_to(_page: u32) {}
+        pub fn next() {}
+        pub fn prev() {}
+        pub fn set_sort(_order: String) {}
+        pub fn set_slideshow(_interval_ms: u32) {}
+        pub fn pause_slideshow(_paused: bool) {}
+        pub fn set_mode(_mode: String) {}
+        pub fn set_direction(_direction: String) {}
+        pub fn set_fit(_fit: String) {}
+        pub fn zoom_to(_zoom: f64) {}
+        pub fn rotate(_degrees: i32) {}
+        pub fn memory_pressure() {}
+        pub fn close() {}
+    }
+
+    pub fn registry() -> Registry {
+        let mut reg = Registry::ui_set("venire-reader");
+        reg.module::<Reader>();
+        reg
+    }
+}
+
+#[cfg(not(feature = "with-state"))]
+mod state_stub {
+    use nsh_core::prelude::*;
+
+    /// GPUI minimal stub for `venire-state-nshm`: allows `App.tsx` to boot without
+    /// compiling `venire_state_core`.
+    #[module]
+    pub struct StateFacade;
+
+    #[module]
+    impl StateFacade {
+        pub fn dispatch(_event_json: String) -> String {
+            r#"{"ok":false,"changed":false,"revision":0,"error":"venire-state-nshm disabled in minimal host"}"#.to_owned()
+        }
+
+        pub fn subscribe(since_revision: u64) -> String {
+            format!(r#"{{"revision":{since_revision},"changed":false}}"#)
+        }
+
+        pub fn get_view_model() -> String {
+            r#"{"revision":0}"#.to_owned()
+        }
+
+        pub async fn execute(_command_json: String) -> String {
+            r#"{"ok":false,"command":"stub","revision":0,"error":"venire-state-nshm disabled in minimal host"}"#.to_owned()
+        }
+    }
+
+    pub fn registry() -> Registry {
+        let mut reg = Registry::ui_set("venire-state-nshm");
+        reg.module::<StateFacade>();
+        reg
+    }
+}
+
 fn build_ui_sets() -> Vec<Registry> {
     let mut sets = vec![nsh_base::registry()];
 
@@ -72,12 +143,18 @@ fn build_ui_sets() -> Vec<Registry> {
         __nsh_native_module()
     });
 
+    #[cfg(not(feature = "with-reader"))]
+    sets.push(reader_stub::registry());
+
     #[cfg(feature = "with-state")]
     sets.push({
         #[allow(unused_imports)]
         use app_venire_state_nshm::*;
         __nsh_native_module()
     });
+
+    #[cfg(not(feature = "with-state"))]
+    sets.push(state_stub::registry());
 
     #[cfg(feature = "with-novel")]
     sets.push({
@@ -112,9 +189,13 @@ fn print_feature_summary() {
     }
     if cfg!(feature = "with-reader") {
         enabled.push("with-reader");
+    } else {
+        enabled.push("reader-stub");
     }
     if cfg!(feature = "with-state") {
         enabled.push("with-state");
+    } else {
+        enabled.push("state-stub");
     }
     if cfg!(feature = "with-novel") {
         enabled.push("with-novel");
@@ -222,5 +303,21 @@ mod tests {
     fn skwir_stub_never_reports_available() {
         assert!(!skwir_stub::SkwirNative::available());
         assert!(skwir_stub::SkwirNative::dylib_path().is_empty());
+    }
+
+    #[cfg(not(feature = "with-reader"))]
+    #[test]
+    fn reader_stub_open_returns_zero() {
+        assert_eq!(reader_stub::Reader::open(nsh_core::JsonValue::Null), 0);
+    }
+
+    #[cfg(not(feature = "with-state"))]
+    #[test]
+    fn state_stub_returns_valid_json() {
+        let disp = state_stub::StateFacade::dispatch("{}".to_owned());
+        assert!(disp.contains("\"ok\":false"));
+        let sub = state_stub::StateFacade::subscribe(3);
+        assert!(sub.contains("\"revision\":3"));
+        assert!(state_stub::StateFacade::get_view_model().contains("\"revision\":0"));
     }
 }
