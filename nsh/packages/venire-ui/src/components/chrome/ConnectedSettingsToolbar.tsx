@@ -29,6 +29,12 @@ const CARD_STYLE_OPTIONS: readonly PtiloConnectedPillOption<CardInfoSettingMode>
   { value: "minimal", label: "纯净画框", icon: CROP_SQUARE },
 ];
 
+const SORT_LABELS: Record<ToolbarSortMode, string> = {
+  latest: "最新",
+  score: "最高分",
+  random: "随机",
+};
+
 export interface ConnectedSettingsToolbarProps {
   readonly isDark?: () => boolean;
   readonly compact?: boolean;
@@ -43,15 +49,18 @@ export function ConnectedSettingsToolbar(props: ConnectedSettingsToolbarProps) {
   const isDark = () => (props.isDark ? props.isDark() : true);
   const palette = () =>
     isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
+  const cardStyleLabel = () =>
+    CARD_STYLE_OPTIONS.find((opt) => opt.value === cardStyle())?.label ?? cardStyle();
+  const sortLabel = () => SORT_LABELS[sortMode()];
 
   return (
     <View
       testID={props.testID ?? "connected-settings-toolbar"}
       style={{
-        padding: 14,
-        borderRadius: 20,
+        padding: props.compact ? 10 : 14,
+        borderRadius: props.compact ? 16 : 20,
         backgroundColor: palette().surfaceContainer,
-        rowGap: 10,
+        rowGap: props.compact ? 8 : 10,
       }}
     >
       <View
@@ -80,7 +89,7 @@ export function ConnectedSettingsToolbar(props: ConnectedSettingsToolbarProps) {
             color: palette().onSurfaceVariant,
           }}
         >
-          {`${cardStyle()} · ${sortMode()}`}
+          {`${cardStyleLabel()} · ${sortLabel()}`}
         </Text>
       </View>
 
@@ -102,9 +111,9 @@ export function ConnectedSettingsToolbar(props: ConnectedSettingsToolbarProps) {
         showSelectedCheckmark
         isDark={isDark}
         items={[
-          { id: "latest", label: "最新", selected: sortMode() === "latest" },
-          { id: "score", label: "最高分", selected: sortMode() === "score" },
-          { id: "random", label: "随机", selected: sortMode() === "random" },
+          { id: "latest", label: SORT_LABELS.latest, selected: sortMode() === "latest" },
+          { id: "score", label: SORT_LABELS.score, selected: sortMode() === "score" },
+          { id: "random", label: SORT_LABELS.random, selected: sortMode() === "random" },
           { id: "locked", label: "锁定", enabled: false },
         ]}
         onSelect={(id) => {
