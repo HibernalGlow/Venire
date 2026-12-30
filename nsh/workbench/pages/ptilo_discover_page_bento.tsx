@@ -56,7 +56,7 @@ export function DiscoverHottestHeroBento(props: {
           <VenireCoverTintedBentoCard
             testID="discover-hot-hero-card"
             variant="rankHero"
-            coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.primary}
+            coverSeedColor={theme().isEnergy ? theme().seed : theme().colors.primary}
             rankBadgeText="#1"
             durationBadgeText={(hero.pageCount ?? 1) > 1 ? `${hero.pageCount}P` : "当前最热"}
             title={hero.title}
@@ -95,7 +95,7 @@ export function DiscoverHottestHeroBento(props: {
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-2"
               variant="rankSubCard"
-              coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.secondary}
+              coverSeedColor={theme().isEnergy ? theme().seed : theme().colors.secondary}
               rankBadgeText="#2"
               title={second.title}
               subtitle={second.artistName}
@@ -114,7 +114,7 @@ export function DiscoverHottestHeroBento(props: {
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-3"
               variant="rankSubCard"
-              coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.tertiary}
+              coverSeedColor={theme().isEnergy ? theme().seed : theme().colors.tertiary}
               rankBadgeText="#3"
               title={third.title}
               subtitle={third.artistName}

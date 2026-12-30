@@ -277,7 +277,14 @@ export function deriveCoverTintedSurface(
 ): VenireTintedSurfacePalette {
   const { baseScheme, coverSeed, isDark } = input;
   const appearance = isDark ? "dark" : "light";
-  const coverTheme = M3.theme({ seed: coverSeed, scheme: "tonalSpot" });
+  // tonalSpot amplifies the residual hue of near-neutral / very dark seeds into
+  // saturated indigo (e.g. #1E2024 -> #221E67), breaking the active dynamic theme.
+  // Fall back to the theme's chromatic primary for such seeds.
+  const parsedSeed = parseHexRgb(coverSeed);
+  const seedHsl = parsedSeed ? rgbToHsl(parsedSeed) : null;
+  const effectiveSeed =
+    !seedHsl || seedHsl.s < 0.12 || seedHsl.l < 0.25 ? baseScheme.primary : coverSeed;
+  const coverTheme = M3.theme({ seed: effectiveSeed, scheme: "tonalSpot" });
   const coverScheme = resolveVenireThemeColors(coverTheme, appearance);
   const themeInks = resolveThemeInkPair(baseScheme);
 
