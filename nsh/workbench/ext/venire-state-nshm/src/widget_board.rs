@@ -12,7 +12,18 @@ fn query(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
     if msg["op"] == "settings_catalog" {
         return Ok(venire_state_core::domain::widget_settings::catalog());
     }
+    if msg["op"] == "tag_control" {
+        return Ok(venire_state_core::domain::widget_settings::tag_control(
+            msg["mode"].as_str(),
+            msg["legacy"].as_bool().unwrap_or(false),
+        ));
+    }
     let key = msg["key"].as_str().ok_or("missing board key")?.to_owned();
+    if msg["op"] == "open" && msg.get("defaults").is_none() {
+        let defaults = venire_state_core::domain::widget_board::defaults_for(&key)
+            .ok_or("missing defaults for custom board")?;
+        msg["defaults"] = json!(defaults);
+    }
     if msg["op"] == "merge" {
         let view = runtime.view();
         let board = view.data.widget_boards.get(&key).ok_or("unknown board")?;
@@ -51,4 +62,16 @@ fn board_facade_round_trip() {
     let doc = call("merge");
     assert_eq!(doc["widgetBoards"][key]["items"][0]["visible"], false);
     assert_eq!(doc["widgetBoards"]["other"]["items"], json!([]));
+}
+
+#[test]
+fn native_board_catalog_and_tag_mode() {
+    let rt = VenireStateRuntime::buffered();
+    let view = query(&rt, r#"{"op":"open","key":"discover","document":{}}"#).unwrap();
+    assert_eq!(view["board"]["items"].as_array().unwrap().len(), 6);
+    assert!(query(&rt, r#"{"op":"open","key":"other","document":{}}"#).is_err());
+    assert_eq!(
+        query(&rt, r#"{"op":"tag_control","mode":"OFF"}"#).unwrap()["next"],
+        "FAVORITES_ONLY"
+    );
 }
