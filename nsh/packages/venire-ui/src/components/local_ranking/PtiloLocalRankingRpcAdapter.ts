@@ -69,6 +69,9 @@ export interface LocalRankingRevisionSummary {
   readonly totalWorks: number;
   readonly newWorks: number;
   readonly updatedWorks: number;
+  readonly fingerprint?: string | null;
+  readonly archivedAt?: number | null;
+  readonly seenAt?: number | null;
   readonly status?: string | null;
   readonly note?: string | null;
 }
@@ -76,6 +79,7 @@ export interface LocalRankingRevisionSummary {
 export interface LocalRankingListResponse {
   readonly items: readonly Readonly<Record<string, unknown>>[];
   readonly total: number;
+  readonly collectedCount?: number;
   readonly hasMore: boolean;
 }
 
@@ -202,10 +206,16 @@ function parseRunRecord(raw: unknown): CollectionRunRecord | null {
   };
 }
 
-function parseRevisionSummary(raw: unknown): LocalRankingRevisionSummary | null {
+function parseRevisionSummary(
+  raw: unknown,
+  fallbackPresetId = "",
+): LocalRankingRevisionSummary | null {
   if (!isPlainRecord(raw)) return null;
   const id = typeof raw.id === "string" ? raw.id : "";
-  const presetId = typeof raw.presetId === "string" ? raw.presetId : "";
+  const presetId =
+    typeof raw.presetId === "string" && raw.presetId
+      ? raw.presetId
+      : fallbackPresetId;
   if (!id || !presetId) return null;
   return {
     id,
@@ -214,6 +224,9 @@ function parseRevisionSummary(raw: unknown): LocalRankingRevisionSummary | null 
     totalWorks: typeof raw.totalWorks === "number" && Number.isFinite(raw.totalWorks) ? Math.trunc(raw.totalWorks) : 0,
     newWorks: typeof raw.newWorks === "number" && Number.isFinite(raw.newWorks) ? Math.trunc(raw.newWorks) : 0,
     updatedWorks: typeof raw.updatedWorks === "number" && Number.isFinite(raw.updatedWorks) ? Math.trunc(raw.updatedWorks) : 0,
+    fingerprint: typeof raw.fingerprint === "string" ? raw.fingerprint : null,
+    archivedAt: typeof raw.archivedAt === "number" && Number.isFinite(raw.archivedAt) ? raw.archivedAt : null,
+    seenAt: typeof raw.seenAt === "number" && Number.isFinite(raw.seenAt) ? raw.seenAt : null,
     status: typeof raw.status === "string" ? raw.status : null,
     note: typeof raw.note === "string" ? raw.note : null,
   };
@@ -342,26 +355,44 @@ export function createLocalRankingRpcClient(
           ? res.data.filter(isPlainRecord)
           : [];
       const total =
-        typeof data.total === "number" && Number.isFinite(data.total)
-          ? Math.trunc(data.total)
-          : items.length;
+        typeof data.totalCount === "number" && Number.isFinite(data.totalCount)
+          ? Math.trunc(data.totalCount)
+          : typeof data.total === "number" && Number.isFinite(data.total)
+            ? Math.trunc(data.total)
+            : items.length;
+      const collectedCount =
+        typeof data.collectedCount === "number" && Number.isFinite(data.collectedCount)
+          ? Math.trunc(data.collectedCount)
+          : undefined;
       const hasMore =
         typeof data.hasMore === "boolean"
           ? data.hasMore
           : (options.offset ?? 0) + items.length < total;
-      return { ok: true, data: { items, total, hasMore } };
+      return {
+        ok: true,
+        data: collectedCount !== undefined
+          ? { items, total, collectedCount, hasMore }
+          : { items, total, hasMore },
+      };
     },
 
     async listRevisions(presetId) {
       const res = await call(LOCAL_RANKING_ADAPTER_RPC.revisionsList, { presetId });
       if (!res.ok) return res;
-      const list = isPlainRecord(res.data) && Array.isArray(res.data.revisions)
-        ? res.data.revisions
-        : Array.isArray(res.data)
-          ? res.data
-          : [];
+      const data = isPlainRecord(res.data) ? res.data : {};
+      const topPresetId =
+        typeof data.presetId === "string" && data.presetId
+          ? data.presetId
+          : presetId;
+      const list = Array.isArray(data.items)
+        ? data.items
+        : Array.isArray(data.revisions)
+          ? data.revisions
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
       const revisions = list
-        .map(parseRevisionSummary)
+        .map((entry) => parseRevisionSummary(entry, topPresetId))
         .filter((r): r is LocalRankingRevisionSummary => r !== null);
       return { ok: true, data: revisions };
     },

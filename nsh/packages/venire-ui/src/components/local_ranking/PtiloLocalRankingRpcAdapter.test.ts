@@ -202,3 +202,65 @@ test("run status, control, list items, revisions, and dispatch errors work end-t
   assert.equal(cleared.ok, false);
   if (!cleared.ok) assert.equal(cleared.code, "DISPATCH_ERROR");
 });
+
+test("listItems and listRevisions match Rust list_query.rs and collection_runs.rs response shapes", async () => {
+  const client = createLocalRankingRpcClient(async (method, paramsJson) => {
+    const params = JSON.parse(paramsJson) as Record<string, unknown>;
+    if (method === LOCAL_RANKING_ADAPTER_RPC.list) {
+      return JSON.stringify({
+        ok: true,
+        data: {
+          presetId: params.presetId,
+          collectedCount: 120,
+          totalCount: 80,
+          items: [{ id: 101 }, { id: 102 }],
+        },
+      });
+    }
+    if (method === LOCAL_RANKING_ADAPTER_RPC.revisionsList) {
+      return JSON.stringify({
+        ok: true,
+        data: {
+          presetId: params.presetId,
+          items: [
+            {
+              id: "rev_p_pixiv_100",
+              fingerprint: "q1|popular_desc|0|partial_match_for_tags",
+              createdAt: 100,
+              archivedAt: null,
+              seenAt: 105,
+            },
+            {
+              id: "rev_p_pixiv_50",
+              fingerprint: "q0|popular_desc|0|partial_match_for_tags",
+              createdAt: 50,
+              archivedAt: 100,
+              seenAt: 99,
+            },
+          ],
+        },
+      });
+    }
+    return JSON.stringify({ ok: false, error: "unexpected" });
+  });
+
+  const list = await client.listItems("preset-rust", DEFAULT_ADVANCED_SETTINGS, { offset: 0 });
+  assert.equal(list.ok, true);
+  if (list.ok) {
+    assert.equal(list.data.total, 80);
+    assert.equal(list.data.collectedCount, 120);
+    assert.equal(list.data.hasMore, true);
+    assert.equal(list.data.items.length, 2);
+  }
+
+  const revs = await client.listRevisions("preset-rust");
+  assert.equal(revs.ok, true);
+  if (revs.ok) {
+    assert.equal(revs.data.length, 2);
+    assert.equal(revs.data[0].presetId, "preset-rust");
+    assert.equal(revs.data[0].fingerprint, "q1|popular_desc|0|partial_match_for_tags");
+    assert.equal(revs.data[0].archivedAt, null);
+    assert.equal(revs.data[0].seenAt, 105);
+    assert.equal(revs.data[1].archivedAt, 100);
+  }
+});
