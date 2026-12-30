@@ -69,13 +69,13 @@ export type VenireAsyncSlotPacker = (visiblePlacements: readonly VenireWidgetPla
 export interface ResponsiveWidgetBoardMetrics { readonly columns: number; readonly cellHeight: number; readonly spacing: number; readonly cellWidth: number; }
 
 export function resolveResponsiveBoardMetrics(params: {
-  readonly availableWidth: number; readonly preferredColumns?: number | null; readonly baseCellHeight?: number | null;
+  readonly availableWidth: number; readonly preferredColumns?: number | null; readonly maxColumns?: number | null; readonly baseCellHeight?: number | null;
   readonly spacing?: number | null; readonly minCellHeight?: number; readonly maxCellHeight?: number; readonly targetAspectRatio?: number;
 }): ResponsiveWidgetBoardMetrics {
-  const { availableWidth, preferredColumns, baseCellHeight, spacing, minCellHeight = 128.0, maxCellHeight = 224.0, targetAspectRatio = 1.48 } = params;
+  const { availableWidth, preferredColumns, maxColumns, baseCellHeight, spacing, minCellHeight = 128.0, maxCellHeight = 224.0, targetAspectRatio = 1.48 } = params;
   const safeWidth = Number.isFinite(availableWidth) && availableWidth > 0 ? availableWidth : 360.0;
   const resolvedSpacing = spacing ?? (safeWidth < 560 ? 10.0 : 12.0);
-  const maxReasonableCols = safeWidth < 680 ? 2 : 4;
+  const maxReasonableCols = maxColumns != null && maxColumns > 0 ? maxColumns : (safeWidth < 680 ? 2 : 4);
   const cols = preferredColumns != null ? clampNumber(preferredColumns, 1, maxReasonableCols) : maxReasonableCols;
   const cellW = clampNumber((safeWidth - resolvedSpacing * (cols - 1)) / cols, 112.0, 480.0);
   const effMaxH = baseCellHeight != null && baseCellHeight > maxCellHeight ? baseCellHeight : maxCellHeight;

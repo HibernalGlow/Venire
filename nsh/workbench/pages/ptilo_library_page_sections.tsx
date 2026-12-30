@@ -88,9 +88,9 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
         variant="outlined"
         radius={16}
         containerColor="surfaceContainerLow"
-        style={{ marginHorizontal: padH(), marginBottom: compact ? 4 : 6 }}
+        style={{ marginHorizontal: padH(), marginBottom: compact ? 6 : 6 }}
       >
-        <View style={{ paddingHorizontal: compact ? 8 : 12, paddingVertical: compact ? 6 : 7, gap: compact ? 3 : 4 }}>
+        <View style={{ paddingHorizontal: compact ? 8 : 12, paddingVertical: compact ? 8 : 8, gap: compact ? 5 : 6 }}>
           <View class="flex-row items-center justify-between" style={{ gap: compact ? 6 : 8 }}>
             <View class="flex-row items-center" style={{ gap: compact ? 6 : 8, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
               <ButtonGroup variant="connected" size="extraSmall">

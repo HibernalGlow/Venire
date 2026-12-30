@@ -266,10 +266,11 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     resolveResponsiveBoardMetrics({
       availableWidth: contentWidth(),
       preferredColumns: cols(),
+      maxColumns: cols(),
       spacing: gridGap(),
-      minCellHeight: isCompact() ? 148 : 172,
-      maxCellHeight: isCompact() ? 228 : 264,
-      targetAspectRatio: 0.78,
+      minCellHeight: isCompact() ? 148 : 188,
+      maxCellHeight: isCompact() ? 228 : 272,
+      targetAspectRatio: 0.72,
     });
   const mirrorStatusText = () => formatLibraryMirrorStatusText(mirrorStats(), useLocalMirror());
 

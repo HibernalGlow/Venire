@@ -260,7 +260,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
       );
     }
     return (
-      <View class="flex-row items-center justify-between" style={{ paddingHorizontal: padH(), paddingTop: 6, paddingBottom: 4, gap: 8 }}>
+      <View class="flex-row items-center justify-between" style={{ paddingHorizontal: padH(), paddingTop: 14, paddingBottom: 14, gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, flexShrink: 1, minWidth: 0 }}>
           <IconButton accessibilityLabel="返回" variant="tonal" size="extraSmall" onPress={props.onBack}>
             <Icon source={CHEVRON_LEFT} size={15} />
@@ -285,7 +285,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     const compact = isCompact();
     const selCount = selectedIds().length;
     return (
-      <View class="flex-row flex-wrap items-center" style={{ paddingHorizontal: padH(), marginBottom: 6, gap: 6 }}>
+      <View class="flex-row flex-wrap items-center" style={{ paddingHorizontal: padH(), marginTop: compact ? 2 : 4, marginBottom: compact ? 8 : 16, gap: compact ? 6 : 8 }}>
         <Chip
           testID="lib-site-lock-pill"
           variant="filter"
@@ -508,8 +508,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           ? Math.max(0.62, Math.min(0.88, art.width / art.height))
           : 0.72;
       const computed = Math.round(baseWidth / ratio);
-      const minH = isCompact() ? 148 : 172;
-      const maxH = isCompact() ? 320 : 380;
+      const minH = isCompact() ? 148 : 188;
+      const maxH = isCompact() ? 320 : 340;
       return Math.max(minH, Math.min(maxH, computed));
     });
     const crossAxisExtent =
