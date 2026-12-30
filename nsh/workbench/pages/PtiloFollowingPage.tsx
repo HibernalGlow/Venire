@@ -1,3 +1,5 @@
+import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
+import { DEFAULT_FOLLOWING_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 /**
  * [V28-FIX-FOLLOWING-BENTO-R2] Standalone Ptilo "我的动态 / 关注动态 (Following)" Page.
  * Sub-views and fetch/filter/layout helpers live in `ptilo_following_page_views.tsx`.
@@ -237,8 +239,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const layout = () => computeFollowingLayoutMetrics(width(), isCompact());
   const hPad = () => layout().hPad;
   const gap = () => layout().gap;
-  const cardWidth = () => layout().cardWidth;
-  const cardHeight = () => layout().cardHeight;
   const recommended = () => props.recommendedArtists ?? [];
   const headerBadgeText = () =>
     props.unreadCountText ?? (activeArtists().length > 0 ? String(activeArtists().length) : null);
@@ -308,6 +308,8 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             }
           />
           {recommended().length > 0 ? (
+            <FreyaWidgetBoard boardKey="following" defaults={DEFAULT_FOLLOWING_WIDGET_PLACEMENTS}
+              cellHeight={156} render={() => (
             <FollowingRecommendedStrip
               pal={pal}
               isCompact={isCompact}
@@ -318,6 +320,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               onOpenArtist={props.onOpenArtist}
               onToggleFollowArtist={props.onToggleFollowArtist}
             />
+              )} />
           ) : null}
           {activeArtists().length > 0 ? (
             <FollowingArtistRail
@@ -333,9 +336,9 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             isCompact={isCompact}
             width={width}
             hPad={hPad}
+            contentWidth={layout().contentWidth}
             gap={gap}
-            cardWidth={cardWidth}
-            cardHeight={cardHeight}
+            waterfallConfig={waterfallConfig}
             isLoading={isLoading}
             errorMessage={errorMessage}
             filteredItems={filteredItems}
