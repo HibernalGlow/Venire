@@ -15,13 +15,15 @@ export interface PtiloRecommendationPagingProps {
 export function Tree_PtiloRecommendationSource_build(
   props: { readonly label?: string } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   return (
     <Badge
       inline
       label={props.label ?? "推荐源"}
       accessibilityLabel={`当前推荐源：${props.label ?? "推荐源"}`}
-      containerColor="secondaryContainer"
-      contentColor="onSecondaryContainer"
+      containerColor={scheme().secondaryContainer}
+      contentColor={scheme().onSecondaryContainer}
     />
   );
 }
@@ -38,11 +40,11 @@ export function Tree_PtiloRecommendationPaging_build(
         testID="rec_paging_error"
         variant="filled"
         shape="large"
-        containerColor="errorContainer"
+        containerColor={scheme().error}
         accessibilityLabel={`推荐历史操作失败：${props.errorText}`}
         style={{ padding: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}
       >
-        <Text style={{ flex: 1, fontSize: 12.5, color: scheme().onErrorContainer }}>
+        <Text style={{ flex: 1, fontSize: 12.5, color: scheme().onError }}>
           {props.errorText || "推荐历史操作失败"}
         </Text>
         <Button variant="tonal" size="extraSmall" label="重试" accessibilityLabel="重试加载推荐历史" onPress={() => props.onRetry?.()} />

@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_shaft_rank_cards.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, Text, View, type VNode } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -22,13 +22,15 @@ export interface PtiloShaftSeriesRankItem {
 export function Tree__MetricPill_build(
   props: { readonly label?: string } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   return (
     <Badge
       inline
       label={props.label ?? "--"}
       accessibilityLabel={props.label ?? "指标"}
-      containerColor="surfaceContainerHigh"
-      contentColor="onSurfaceVariant"
+      containerColor={scheme().surfaceContainerHigh}
+      contentColor={scheme().onSurfaceVariant}
     />
   );
 }
@@ -36,14 +38,16 @@ export function Tree__MetricPill_build(
 export function Tree_PtiloShaftRankBadge_build(
   props: { readonly rank?: number } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   const rank = props.rank ?? 1;
   return (
     <Badge
       inline
       label={`#${rank}`}
       accessibilityLabel={`Shaft 排名第 ${rank}`}
-      containerColor={rank <= 3 ? "primaryContainer" : "secondaryContainer"}
-      contentColor={rank <= 3 ? "onPrimaryContainer" : "onSecondaryContainer"}
+      containerColor={rank <= 3 ? scheme().primaryContainer : scheme().secondaryContainer}
+      contentColor={rank <= 3 ? scheme().onPrimaryContainer : scheme().onSecondaryContainer}
     />
   );
 }
@@ -56,7 +60,7 @@ export function Tree_PtiloShaftArtistRankCard_build(
   const item = props.item;
   if (!item) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="空画师榜单卡片" style={{ padding: 12 }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="空画师榜单卡片" style={{ padding: 12 }}>
         <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>暂无数据</Text>
       </Card>
     );
@@ -66,7 +70,7 @@ export function Tree_PtiloShaftArtistRankCard_build(
       testID={`shaft_artist_rank_${item.userId}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={`画师 #${item.rank} ${item.name}`}
       style={{ padding: 12, rowGap: 6 }}
     >
@@ -96,7 +100,7 @@ export function Tree_PtiloShaftSeriesRankCard_build(
   const item = props.item;
   if (!item) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="空系列榜单卡片" style={{ padding: 12 }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="空系列榜单卡片" style={{ padding: 12 }}>
         <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>暂无数据</Text>
       </Card>
     );
@@ -107,7 +111,7 @@ export function Tree_PtiloShaftSeriesRankCard_build(
       testID={`shaft_series_rank_${item.seriesId}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={`${kindLabel} #${item.rank} ${item.title}`}
       style={{ padding: 12, rowGap: 6 }}
     >
@@ -142,12 +146,8 @@ export function Tree_PtiloDiscoverShaftRanksBento_build(
           Shaft 精选榜单 · 画师 / 系列 / 专题
         </Text>
         <View style={{ rowGap: 8 }}>
-          <Each items={artists} key={(a) => a.userId}>
-            {(item) => <Tree_PtiloShaftArtistRankCard_build item={item} onOpen={props.onOpenArtist} />}
-          </Each>
-          <Each items={series} key={(s) => s.seriesId}>
-            {(item) => <Tree_PtiloShaftSeriesRankCard_build item={item} onOpen={props.onOpenSeries} />}
-          </Each>
+          {artists.map((item) => <Tree_PtiloShaftArtistRankCard_build item={item} onOpen={props.onOpenArtist} />)}
+          {series.map((item) => <Tree_PtiloShaftSeriesRankCard_build item={item} onOpen={props.onOpenSeries} />)}
         </View>
       </View>
     </Scroll>

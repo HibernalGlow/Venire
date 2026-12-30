@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_social_post_card.dart
-import { Each, Text, View, type VNode } from "nsh";
+import { Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -31,10 +31,12 @@ export function Tree__SocialPostAuthor_build_subtitle(
 export function Tree__SocialPostAuthor_build_buildTrailingPills(
   props: { readonly followed?: boolean; readonly kindLabel?: string; readonly onToggleFollow?: () => void } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
       {props.kindLabel ? (
-        <Badge inline label={props.kindLabel} accessibilityLabel={props.kindLabel} containerColor="surfaceContainerHigh" contentColor="onSurfaceVariant" />
+        <Badge inline label={props.kindLabel} accessibilityLabel={props.kindLabel} containerColor={scheme().surfaceContainerHigh} contentColor={scheme().onSurfaceVariant} />
       ) : null}
       {props.onToggleFollow ? (
         <Button
@@ -110,7 +112,7 @@ export function Tree_PtiloSocialIllustPost_build(
   const post = props.post;
   if (!post) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="暂无预览" style={{ padding: 14 }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="暂无预览" style={{ padding: 14 }}>
         <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>暂无预览</Text>
       </Card>
     );
@@ -121,7 +123,7 @@ export function Tree_PtiloSocialIllustPost_build(
       testID={`social_illust_post_${post.id}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={post.title ?? kindText(post)}
       style={{ padding: 14, rowGap: 10 }}
     >
@@ -170,7 +172,7 @@ export function Tree_PtiloCompactSocialPostTile_build(
   const post = props.post;
   if (!post) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="暂无预览" style={{ padding: 10 }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="暂无预览" style={{ padding: 10 }}>
         <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>暂无预览</Text>
       </Card>
     );
@@ -180,7 +182,7 @@ export function Tree_PtiloCompactSocialPostTile_build(
       testID={`compact_social_tile_${post.id}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={post.title ?? post.id}
       style={{ padding: 10, rowGap: 4 }}
     >
@@ -198,9 +200,7 @@ export function Tree_PtiloCompactSocialPostGroup_build(
   const posts = props.posts ?? [];
   return (
     <View style={{ width: "100%", rowGap: 8 }}>
-      <Each items={posts} key={(p) => p.id}>
-        {(post) => <Tree_PtiloCompactSocialPostTile_build post={post} onOpen={props.onOpen} />}
-      </Each>
+      {posts.map((post) => <Tree_PtiloCompactSocialPostTile_build post={post} onOpen={props.onOpen} />)}
     </View>
   );
 }

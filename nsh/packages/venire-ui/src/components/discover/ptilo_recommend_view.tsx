@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_recommend_view.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -33,14 +33,16 @@ export interface PtiloRecommendViewProps {
 export function Tree__ExpressiveRankBadge_build(
   props: { readonly rank?: number } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   const rank = props.rank ?? 1;
   return (
     <Badge
       inline
       label={`#${rank}`}
       accessibilityLabel={`排名第 ${rank}`}
-      containerColor={rank <= 3 ? "primaryContainer" : "secondaryContainer"}
-      contentColor={rank <= 3 ? "onPrimaryContainer" : "onSecondaryContainer"}
+      containerColor={rank <= 3 ? scheme().primaryContainer : scheme().secondaryContainer}
+      contentColor={rank <= 3 ? scheme().onPrimaryContainer : scheme().onSecondaryContainer}
     />
   );
 }
@@ -62,7 +64,7 @@ export function Tree__RecommendRankPreviewCard_build(
       <Card
         variant="outlined"
         shape="large"
-        containerColor="surfaceContainerLow"
+        containerColor={scheme().surfaceContainerLow}
         accessibilityLabel="空榜单预览"
         style={{ width: 148, padding: 10 }}
       >
@@ -78,7 +80,7 @@ export function Tree__RecommendRankPreviewCard_build(
       testID={`recommend_rank_preview_${item.id}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={`榜单预览 #${item.rank} ${item.title}`}
       style={{ width: 164, padding: 10, rowGap: 6 }}
     >
@@ -138,14 +140,12 @@ export function Tree__RecommendRankingStrip_build(
       ) : (
         <Scroll horizontal style={{ width: "100%" }}>
           <View style={{ flexDirection: "row", columnGap: 8 }}>
-            <Each items={items} key={(it) => it.id}>
-              {(item) => (
+            {items.map((item) => (
                 <Tree__RecommendRankPreviewCard_build
                   item={item}
                   onPress={props.onOpenItem}
                 />
-              )}
-            </Each>
+              ))}
           </View>
         </Scroll>
       )}
@@ -170,16 +170,14 @@ export function Tree__PtiloRecommendViewState__buildTrendingTagsSlivers(
   return (
     <Scroll horizontal style={{ width: "100%" }}>
       <View style={{ flexDirection: "row", columnGap: 6 }}>
-        <Each items={tags} key={(tag, idx) => `${tag}-${idx}`}>
-          {(tag) => (
+        {tags.map((tag) => (
             <Chip
               variant="assist"
               label={`#${tag}`}
               accessibilityLabel={`筛选推荐标签 ${tag}`}
               onPress={() => props.onSelectTag?.(tag)}
             />
-          )}
-        </Each>
+          ))}
       </View>
     </Scroll>
   );
@@ -212,7 +210,7 @@ export function Tree__PtiloRecommendViewState__buildBody(
           <Card
             variant="outlined"
             shape="large"
-            containerColor="surfaceContainerLow"
+            containerColor={scheme().surfaceContainerLow}
             accessibilityLabel="推荐内容"
             style={{ padding: 20, alignItems: "center" }}
           >
@@ -266,8 +264,7 @@ export function Tree__PtiloRecommendViewState_build(
           {props.title ?? "推荐内容"}
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 6 }}>
-          <Each items={lensOptions} key={(opt) => opt.id}>
-            {(opt) => (
+          {lensOptions.map((opt) => (
               <Chip
                 variant="filter"
                 selected={lens() === opt.id}
@@ -278,8 +275,7 @@ export function Tree__PtiloRecommendViewState_build(
                   props.onChangeLens?.(opt.id);
                 }}
               />
-            )}
-          </Each>
+            ))}
           <Button
             variant="outlined"
             size="extraSmall"

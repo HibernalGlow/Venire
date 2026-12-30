@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_social_post_flare_actions.dart
-import { Each, View, type VNode } from "nsh";
+import { View, type VNode } from "nsh";
 import { Button } from "nsh-m3";
 
 export interface PtiloFlareActionsProps {
@@ -73,9 +73,7 @@ export function Tree__PtiloFlareActionWheelButtonState__buildItems(
   ];
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-      <Each items={items} key={(it) => it.id}>
-        {(it) => <Tree__FlareActionPill_build label={it.label} onPress={it.onPress} />}
-      </Each>
+      {items.map((it) => <Tree__FlareActionPill_build label={it.label} onPress={it.onPress} />)}
     </View>
   );
 }

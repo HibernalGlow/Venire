@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_horizontal_feed_pager.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -83,8 +83,7 @@ export function Tree__PageDotStrip_build(
         columnGap: 6,
       }}
     >
-      <Each items={indices} key={(idx) => `dot-${idx}`}>
-        {(idx) => {
+      {indices.map((idx) => {
           const active = idx === current;
           return (
             <View
@@ -100,8 +99,7 @@ export function Tree__PageDotStrip_build(
               }}
             />
           );
-        }}
-      </Each>
+        })}
       {count > maxDots ? (
         <Text style={{ fontSize: 11, color: scheme().onSurfaceVariant }}>
           {`${current + 1}/${count}`}
@@ -176,7 +174,7 @@ export function Tree__PtiloHorizontalFeedPagerState_build(
           <Card
             variant="outlined"
             shape="large"
-            containerColor="surfaceContainerLow"
+            containerColor={scheme().surfaceContainerLow}
             accessibilityLabel="当前分页暂无内容"
             style={{ padding: 20, alignItems: "center" }}
           >
@@ -279,8 +277,8 @@ export function Tree_PtiloHorizontalMasonrySliver_build<T = unknown>(
           inline
           label={`第 ${current + 1} / ${totalPages} 页`}
           accessibilityLabel={`当前第 ${current + 1} 页，共 ${totalPages} 页`}
-          containerColor="secondaryContainer"
-          contentColor="onSecondaryContainer"
+          containerColor={scheme().secondaryContainer}
+          contentColor={scheme().onSecondaryContainer}
         />
         <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
           {`本页 ${slice.length} 项 · 共 ${items.length} 项`}
@@ -288,15 +286,14 @@ export function Tree_PtiloHorizontalMasonrySliver_build<T = unknown>(
       </View>
       <Scroll style={{ flex: 1, width: "100%" }}>
         <View style={{ rowGap: 8 }}>
-          <Each items={slice} key={(_, idx) => `hm-${current}-${idx}`}>
-            {(item, idx) =>
+          {slice.map((item, idx) =>
               props.renderItem ? (
                 props.renderItem(item, current * pageSize + idx)
               ) : (
                 <Card
                   variant="outlined"
                   shape="large"
-                  containerColor="surfaceContainerLow"
+                  containerColor={scheme().surfaceContainerLow}
                   accessibilityLabel={`第 ${current * pageSize + idx + 1} 项`}
                   style={{ padding: 12 }}
                 >
@@ -304,9 +301,7 @@ export function Tree_PtiloHorizontalMasonrySliver_build<T = unknown>(
                     {`#${current * pageSize + idx + 1}`}
                   </Text>
                 </Card>
-              )
-            }
-          </Each>
+              ))}
         </View>
       </Scroll>
     </View>

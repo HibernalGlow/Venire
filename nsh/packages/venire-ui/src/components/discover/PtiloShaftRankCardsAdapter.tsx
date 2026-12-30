@@ -84,21 +84,18 @@ export function PtiloShaftTrendingArtistRankCard(
           justifyContent: "center",
         }}
       >
-        <If
-          when={props.item.avatarUrl.length > 0}
-          else={
-            <ShaftDiscoverIcon
-              name="person_rounded"
-              size={22}
-              color={() => props.scheme().onTertiaryContainer}
-            />
-          }
-        >
+        {props.item.avatarUrl.length > 0 ? (
           <Image
             src={props.item.avatarUrl}
             style={{ width: 44, height: 44, objectFit: "cover" }}
           />
-        </If>
+        ) : (
+          <ShaftDiscoverIcon
+            name="person_rounded"
+            size={22}
+            color={() => props.scheme().onTertiaryContainer}
+          />
+        )}
       </View>
 
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
@@ -114,7 +111,7 @@ export function PtiloShaftTrendingArtistRankCard(
         >
           {title()}
         </Text>
-        <If when={props.item.account.length > 0}>
+        {props.item.account.length > 0 ? (
           <Text
             style={{
               fontFamily: "PingFang SC",
@@ -126,7 +123,7 @@ export function PtiloShaftTrendingArtistRankCard(
           >
             {`@${props.item.account}`}
           </Text>
-        </If>
+        ) : null}
       </View>
 
       <PtiloShaftRankMetricPill
@@ -207,21 +204,18 @@ export function PtiloShaftArtistRankCardAdapter(
             justifyContent: "center",
           }}
         >
-          <If
-            when={props.item.avatarUrl.length > 0}
-            else={
-              <ShaftDiscoverIcon
-                name="person_rounded"
-                size={22}
-                color={() => props.scheme().onPrimaryContainer}
-              />
-            }
-          >
+          {props.item.avatarUrl.length > 0 ? (
             <Image
               src={props.item.avatarUrl}
               style={{ width: 44, height: 44, objectFit: "cover" }}
             />
-          </If>
+          ) : (
+            <ShaftDiscoverIcon
+              name="person_rounded"
+              size={22}
+              color={() => props.scheme().onPrimaryContainer}
+            />
+          )}
         </View>
 
         <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
@@ -237,7 +231,7 @@ export function PtiloShaftArtistRankCardAdapter(
           >
             {title()}
           </Text>
-          <If when={props.item.account.length > 0}>
+          {props.item.account.length > 0 ? (
             <Text
               style={{
                 fontFamily: "PingFang SC",
@@ -249,7 +243,7 @@ export function PtiloShaftArtistRankCardAdapter(
             >
               {`@${props.item.account}`}
             </Text>
-          </If>
+          ) : null}
         </View>
 
         <View
@@ -267,51 +261,51 @@ export function PtiloShaftArtistRankCardAdapter(
             highlighted
             scheme={props.scheme}
           />
-          <If when={props.item.workCount > 0}>
+          {props.item.workCount > 0 ? (
             <PtiloShaftRankMetricPill
               icon="photo_library_outlined"
               label={() => `${props.item.workCount} 作`}
               scheme={props.scheme}
             />
-          </If>
+          ) : null}
         </View>
       </View>
 
-      <If when={previews().length > 0}>
-        <View style={{ height: 12 }} />
-        <Scroll horizontal={true} style={{ height: 128 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              columnGap: 8,
-            }}
-          >
-            <Each of={previews()} key={(art) => art.id}>
-              {(art) => (
+      {previews().length > 0 ? (
+        <>
+          <View style={{ height: 12 }} />
+          <Scroll horizontal={true} style={{ height: 128 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                columnGap: 8,
+              }}
+            >
+              {previews().map((art) => (
                 <View
                   role="button"
-                  testID={`shaft_artist_preview_${art().id}`}
-                  accessibilityLabel={art().title || `画师作品预览 ${art().id}`}
-                  onPress={() => props.onOpenDetail(art())}
+                  testID={`shaft_artist_preview_${art.id}`}
+                  accessibilityLabel={art.title || `画师作品预览 ${art.id}`}
+                  onPress={() => props.onOpenDetail(art)}
                   style={{
                     width: 109,
                     height: 128,
                     borderRadius: 14,
                     overflow: "hidden",
                     backgroundColor:
-                      art().fallbackColor || props.scheme().surfaceContainerHigh,
+                      art.fallbackColor || props.scheme().surfaceContainerHigh,
                     cursor: "pointer",
                     position: "relative",
                   }}
                 >
-                  <If when={art().thumbnailUrl.length > 0}>
+                  {art.thumbnailUrl.length > 0 ? (
                     <Image
-                      src={art().thumbnailUrl}
+                      src={art.thumbnailUrl}
                       style={{ width: 109, height: 128, objectFit: "cover" }}
                     />
-                  </If>
-                  <If when={art().bookmarkCount > 0}>
+                  ) : null}
+                  {art.bookmarkCount > 0 ? (
                     <View
                       style={{
                         position: "absolute",
@@ -340,16 +334,16 @@ export function PtiloShaftArtistRankCardAdapter(
                           color: props.scheme().onSurface,
                         }}
                       >
-                        {`♥ ${formatShaftCompactCount(art().bookmarkCount)}`}
+                        {`♥ ${formatShaftCompactCount(art.bookmarkCount)}`}
                       </Text>
                     </View>
-                  </If>
+                  ) : null}
                 </View>
-              )}
-            </Each>
-          </View>
-        </Scroll>
-      </If>
+              ))}
+            </View>
+          </Scroll>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -421,25 +415,22 @@ export function PtiloShaftSeriesRankCardAdapter<
           justifyContent: "center",
         }}
       >
-        <If
-          when={props.item.coverUrl.length > 0}
-          else={
-            <ShaftDiscoverIcon
-              name={
-                isNovel()
-                  ? "menu_book_rounded"
-                  : "collections_bookmark_rounded"
-              }
-              size={24}
-              color={() => props.scheme().onSecondaryContainer}
-            />
-          }
-        >
+        {props.item.coverUrl.length > 0 ? (
           <Image
             src={props.item.coverUrl}
             style={{ width: 72, height: 92, objectFit: "cover" }}
           />
-        </If>
+        ) : (
+          <ShaftDiscoverIcon
+            name={
+              isNovel()
+                ? "menu_book_rounded"
+                : "collections_bookmark_rounded"
+            }
+            size={24}
+            color={() => props.scheme().onSecondaryContainer}
+          />
+        )}
       </View>
 
       <View
@@ -462,38 +453,40 @@ export function PtiloShaftSeriesRankCardAdapter<
         >
           {title()}
         </Text>
-        <If when={props.item.userName.length > 0}>
-          <View style={{ height: 6 }} />
-          <View
-            role={props.item.userId > 0 ? "button" : undefined}
-            testID={`shaft_series_author_${props.item.seriesId}`}
-            onPress={() => {
-              if (props.item.userId > 0) {
-                props.onOpenArtist(
-                  shaftArtistKey(props.item.userId),
-                  props.item.userName,
-                );
-              }
-            }}
-            style={{
-              borderRadius: 8,
-              cursor: props.item.userId > 0 ? "pointer" : "default",
-            }}
-          >
-            <Text
+        {props.item.userName.length > 0 ? (
+          <>
+            <View style={{ height: 6 }} />
+            <View
+              role={props.item.userId > 0 ? "button" : undefined}
+              testID={`shaft_series_author_${props.item.seriesId}`}
+              onPress={() => {
+                if (props.item.userId > 0) {
+                  props.onOpenArtist(
+                    shaftArtistKey(props.item.userId),
+                    props.item.userName,
+                  );
+                }
+              }}
               style={{
-                fontFamily: "PingFang SC",
-                fontSize: 12,
-                lineHeight: 16,
-                fontWeight: "700",
-                color: props.scheme().primary,
-                textOverflow: "ellipsis",
+                borderRadius: 8,
+                cursor: props.item.userId > 0 ? "pointer" : "default",
               }}
             >
-              {props.item.userName}
-            </Text>
-          </View>
-        </If>
+              <Text
+                style={{
+                  fontFamily: "PingFang SC",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  fontWeight: "700",
+                  color: props.scheme().primary,
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {props.item.userName}
+              </Text>
+            </View>
+          </>
+        ) : null}
         <View style={{ height: 8 }} />
         <View
           style={{

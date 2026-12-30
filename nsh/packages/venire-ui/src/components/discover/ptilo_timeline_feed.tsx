@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_timeline_feed.dart
-import { Each, signal, Text, View, type VNode } from "nsh";
+import { signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -34,7 +34,7 @@ export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
         testID="ptilo_timeline_feed_empty"
         variant="outlined"
         shape="large"
-        containerColor="surfaceContainerLow"
+        containerColor={scheme().surfaceContainerLow}
         accessibilityLabel="暂无时间线分组"
         style={{ padding: 20, alignItems: "center" }}
       >
@@ -55,13 +55,12 @@ export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
           inline
           label={`${sections.length} 组`}
           accessibilityLabel={`共 ${sections.length} 个分组`}
-          containerColor="secondaryContainer"
-          contentColor="onSecondaryContainer"
+          containerColor={scheme().secondaryContainer}
+          contentColor={scheme().onSecondaryContainer}
         />
       </View>
 
-      <Each items={sections} key={(sec) => sec.key}>
-        {(sec) => {
+      {sections.map((sec) => {
           const expanded = signal(false);
           const visibleItems = () =>
             expanded() ? sec.items : sec.items.slice(0, previewLimit);
@@ -72,7 +71,7 @@ export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
               testID={`timeline_section_${sec.key}`}
               variant="outlined"
               shape="large"
-              containerColor="surfaceContainerLow"
+              containerColor={scheme().surfaceContainerLow}
               accessibilityLabel={`分组 ${sec.label}，${sec.items.length} 项`}
               style={{ padding: 12, rowGap: 8 }}
             >
@@ -85,8 +84,8 @@ export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
                     inline
                     label={`${sec.items.length} 项`}
                     accessibilityLabel={`${sec.items.length} 项`}
-                    containerColor="surfaceContainerHigh"
-                    contentColor="onSurfaceVariant"
+                    containerColor={scheme().surfaceContainerHigh}
+                    contentColor={scheme().onSurfaceVariant}
                   />
                 </View>
                 {props.onSelectSection ? (
@@ -101,17 +100,14 @@ export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
               </View>
 
               <View style={{ rowGap: 6 }}>
-                <Each items={visibleItems()} key={(_, idx) => `${sec.key}-${idx}`}>
-                  {(item, idx) =>
+                {visibleItems().map((item, idx) =>
                     props.renderItem ? (
                       props.renderItem(item, idx)
                     ) : (
                       <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>
                         {`#${idx + 1}`}
                       </Text>
-                    )
-                  }
-                </Each>
+                    ))}
               </View>
 
               {hiddenCount() > 0 ? (
@@ -127,8 +123,7 @@ export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
               ) : null}
             </Card>
           );
-        }}
-      </Each>
+        })}
     </View>
   );
 }

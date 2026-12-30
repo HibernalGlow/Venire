@@ -320,7 +320,7 @@ export function PtiloShaftBentoChannelChip(
         }}
       >
         <ShaftDiscoverIcon name={props.channel.icon} size={18} color={fg} />
-        <If when={highlighted}>
+        {highlighted ? (
           <View
             testID={`discover_shaft_chip_badge_${props.channel.id}`}
             style={{
@@ -342,7 +342,7 @@ export function PtiloShaftBentoChannelChip(
               {"画师"}
             </Text>
           </View>
-        </If>
+        ) : null}
       </View>
       <View style={{ width: "100%", flexDirection: "column", rowGap: 2 }}>
         <Text

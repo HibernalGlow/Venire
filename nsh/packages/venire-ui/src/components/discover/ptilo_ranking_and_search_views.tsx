@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_ranking_and_search_views.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -88,8 +88,8 @@ export function Tree__PtiloRankingViewState__buildContent(
           inline
           label="加载中"
           accessibilityLabel="榜单加载中"
-          containerColor="secondaryContainer"
-          contentColor="onSecondaryContainer"
+          containerColor={scheme().secondaryContainer}
+          contentColor={scheme().onSecondaryContainer}
         />
         <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>
           正在拉取最新榜单…
@@ -106,7 +106,7 @@ export function Tree__PtiloRankingViewState__buildContent(
     <Card
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel="暂无榜单内容"
       style={{ padding: 20, alignItems: "center" }}
     >
@@ -164,8 +164,8 @@ export function Tree__PtiloRankingViewState_build(
               inline
               label={props.selectedDateLabel}
               accessibilityLabel={`榜单日期 ${props.selectedDateLabel}`}
-              containerColor="secondaryContainer"
-              contentColor="onSecondaryContainer"
+              containerColor={scheme().secondaryContainer}
+              contentColor={scheme().onSecondaryContainer}
             />
           ) : null}
           {!props.isToday && props.onResetToday ? (
@@ -192,8 +192,7 @@ export function Tree__PtiloRankingViewState_build(
 
       <Scroll horizontal style={{ width: "100%" }}>
         <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-          <Each items={dimensions} key={(d) => d.id}>
-            {(dim) => (
+          {dimensions.map((dim) => (
               <Tree__RankingDimensionPill_build
                 label={dim.label}
                 selected={activeDim() === dim.id}
@@ -202,8 +201,7 @@ export function Tree__PtiloRankingViewState_build(
                   props.onSelectDimension?.(dim.id);
                 }}
               />
-            )}
-          </Each>
+            ))}
           <Tree__RankingFilterPill_build
             activeCount={props.filterCount}
             onPress={props.onOpenFilters}

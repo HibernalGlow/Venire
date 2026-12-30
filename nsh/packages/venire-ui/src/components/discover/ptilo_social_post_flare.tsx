@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_social_post_flare.dart
-import { Each, signal, Text, View, type VNode } from "nsh";
+import { signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -89,7 +89,7 @@ export function Tree__FlareMediaCollage__tile(
         justifyContent: "center",
       }}
     >
-      <Badge inline label={props.label ?? `P${(props.index ?? 0) + 1}`} accessibilityLabel={`媒体 ${props.label ?? ""}`} containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
+      <Badge inline label={props.label ?? `P${(props.index ?? 0) + 1}`} accessibilityLabel={`媒体 ${props.label ?? ""}`} containerColor={scheme().secondaryContainer} contentColor={scheme().onSecondaryContainer} />
     </View>
   );
 }
@@ -101,9 +101,7 @@ export function Tree__FlareMediaCollage_build(
   if (items.length === 0) return <View style={{ display: "none" }} />;
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-      <Each items={items} key={(lbl, idx) => `fmc-${idx}-${lbl}`}>
-        {(lbl, idx) => <Tree__FlareMediaCollage__tile label={lbl} index={idx} onPress={() => props.onOpenIndex?.(idx)} />}
-      </Each>
+      {items.map((lbl, idx) => <Tree__FlareMediaCollage__tile label={lbl} index={idx} onPress={() => props.onOpenIndex?.(idx)} />)}
     </View>
   );
 }
@@ -124,12 +122,14 @@ export function Tree__FlareSocialPostCard_build(
     readonly onOpenMedia?: (idx: number) => void;
   } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   return (
     <Card
       testID={`flare_social_post_${props.id ?? "default"}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={`动态卡片 ${props.authorName ?? ""}`}
       style={{ padding: 14, rowGap: 10 }}
     >

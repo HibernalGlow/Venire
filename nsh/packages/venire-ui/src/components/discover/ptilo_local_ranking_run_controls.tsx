@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_local_ranking_run_controls.dart
-import { Each, Text, View, type VNode } from "nsh";
+import { Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -43,7 +43,7 @@ export function Tree_PtiloLocalRankingRunControls__openVersions(
       testID="local_ranking_versions_panel"
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel="历史快照版本"
       style={{ padding: 14, rowGap: 8 }}
     >
@@ -55,8 +55,7 @@ export function Tree_PtiloLocalRankingRunControls__openVersions(
           暂无历史版本记录。
         </Text>
       ) : (
-        <Each items={versions} key={(v) => v.id}>
-          {(v) => (
+        {versions.map((v) => (
             <View
               role="button"
               accessibilityLabel={`切换到版本 ${v.label}`}
@@ -77,8 +76,7 @@ export function Tree_PtiloLocalRankingRunControls__openVersions(
                 </Text>
               ) : null}
             </View>
-          )}
-        </Each>
+          ))}
       )}
     </Card>
   );
@@ -99,7 +97,7 @@ export function Tree_PtiloLocalRankingRunControls__openStats(
       testID="local_ranking_stats_panel"
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel="采集统计信息"
       style={{ padding: 14, rowGap: 8 }}
     >
@@ -111,8 +109,7 @@ export function Tree_PtiloLocalRankingRunControls__openStats(
           暂无运行统计数据。
         </Text>
       ) : (
-        <Each items={stats} key={(s, idx) => `${s.label}-${idx}`}>
-          {(stat) => (
+        {stats.map((stat) => (
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>
                 {stat.label}
@@ -121,8 +118,7 @@ export function Tree_PtiloLocalRankingRunControls__openStats(
                 {stat.value}
               </Text>
             </View>
-          )}
-        </Each>
+          ))}
       )}
     </Card>
   );
@@ -179,6 +175,8 @@ export function Tree_PtiloLocalRankingRunControls__menu(
 export function Tree_PtiloLocalRankingRunControls_build(
   props: PtiloLocalRankingRunControlsProps = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   const running = props.running ?? false;
   const paused = props.paused ?? false;
 
@@ -199,8 +197,8 @@ export function Tree_PtiloLocalRankingRunControls_build(
           inline
           label={props.statusLabel ?? (running ? (paused ? "已暂停" : "采集中") : "空闲")}
           accessibilityLabel={`采集状态：${props.statusLabel ?? (running ? "采集中" : "空闲")}`}
-          containerColor={running ? "primaryContainer" : "secondaryContainer"}
-          contentColor={running ? "onPrimaryContainer" : "onSecondaryContainer"}
+          containerColor={running ? scheme().primaryContainer : scheme().secondaryContainer}
+          contentColor={running ? scheme().onPrimaryContainer : scheme().onSecondaryContainer}
         />
         {running ? (
           <Button

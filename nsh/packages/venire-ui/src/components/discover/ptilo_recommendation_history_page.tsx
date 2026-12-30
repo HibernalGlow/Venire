@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_recommendation_history_page.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -58,23 +58,21 @@ export function Tree__HistoryState__buildHistory(props: PtiloRecHistoryPageProps
   const batches = props.batches ?? [];
   if (batches.length === 0) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="暂无推荐历史" style={{ padding: 20, alignItems: "center" }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="暂无推荐历史" style={{ padding: 20, alignItems: "center" }}>
         <Text style={{ fontSize: 13, color: scheme().onSurfaceVariant }}>暂无推荐历史记录。</Text>
       </Card>
     );
   }
   return (
     <View style={{ rowGap: 10 }}>
-      <Each items={batches} key={(b) => b.id}>
-        {(batch) => (
+      {batches.map((batch) => (
           <Tree__HistoryBatchCard_build
             batch={batch}
             onOpen={props.onOpenBatch}
             onRestore={props.onRestoreBatch}
             onDelete={props.onDeleteBatch}
           />
-        )}
-      </Each>
+        ))}
     </View>
   );
 }
@@ -89,7 +87,7 @@ export function Tree__HistoryState_build(props: PtiloRecHistoryPageProps = {}): 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
             <Text style={{ fontSize: 17, fontWeight: "800", color: scheme().onSurface }}>推荐历史</Text>
-            <Badge inline label={`${batches.length}`} accessibilityLabel={`共 ${batches.length} 个批次`} containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
+            <Badge inline label={`${batches.length}`} accessibilityLabel={`共 ${batches.length} 个批次`} containerColor={scheme().secondaryContainer} contentColor={scheme().onSecondaryContainer} />
           </View>
           {props.onClose ? (
             <Button variant="text" size="extraSmall" label="关闭" accessibilityLabel="关闭推荐历史页面" onPress={props.onClose} />

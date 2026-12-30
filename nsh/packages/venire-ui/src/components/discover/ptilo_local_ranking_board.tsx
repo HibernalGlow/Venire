@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_local_ranking_board.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -78,6 +78,8 @@ export function Tree__PresetRankBadgeOverlay_build(
     readonly label?: string;
   } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   const rank = props.rank ?? 1;
   const isTop3 = rank <= 3;
 
@@ -87,8 +89,8 @@ export function Tree__PresetRankBadgeOverlay_build(
       testID={`local_rank_badge_${rank}`}
       label={props.label ?? `#${rank}`}
       accessibilityLabel={`第 ${rank} 名`}
-      containerColor={isTop3 ? "primaryContainer" : "secondaryContainer"}
-      contentColor={isTop3 ? "onPrimaryContainer" : "onSecondaryContainer"}
+      containerColor={isTop3 ? scheme().primaryContainer : scheme().secondaryContainer}
+      contentColor={isTop3 ? scheme().onPrimaryContainer : scheme().onSecondaryContainer}
     />
   );
 }
@@ -111,7 +113,7 @@ export function Tree__PtiloLocalRankingCollectedBoardState__buildRankHeroBentoCa
       <Card
         variant="outlined"
         shape="large"
-        containerColor="surfaceContainerLow"
+        containerColor={scheme().surfaceContainerLow}
         accessibilityLabel="暂无榜首作品"
         style={{ padding: 16 }}
       >
@@ -127,7 +129,7 @@ export function Tree__PtiloLocalRankingCollectedBoardState__buildRankHeroBentoCa
       testID={`local_rank_hero_${entry.id}`}
       variant="filled"
       shape="large"
-      containerColor="primaryContainer"
+      containerColor={scheme().primaryContainer}
       accessibilityLabel={`榜首作品 ${entry.title}`}
       style={{ padding: 16, rowGap: 10 }}
     >
@@ -145,8 +147,8 @@ export function Tree__PtiloLocalRankingCollectedBoardState__buildRankHeroBentoCa
             inline
             label={entry.scoreLabel}
             accessibilityLabel={`热度得分 ${entry.scoreLabel}`}
-            containerColor="secondaryContainer"
-            contentColor="onSecondaryContainer"
+            containerColor={scheme().secondaryContainer}
+            contentColor={scheme().onSecondaryContainer}
           />
         ) : null}
       </View>
@@ -201,7 +203,7 @@ export function Tree__PtiloLocalRankingCollectedBoardState__showWorkMetricsDialo
       testID="local_rank_metrics_dialog"
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={`作品热度指标：${entry?.title ?? ""}`}
       style={{ padding: 16, rowGap: 10 }}
     >
@@ -226,15 +228,13 @@ export function Tree__PtiloLocalRankingCollectedBoardState__showWorkMetricsDialo
         </Text>
       ) : (
         <View style={{ rowGap: 4 }}>
-          <Each items={metrics} key={(m, idx) => `${m.label}-${idx}`}>
-            {(m) => (
+          {metrics.map((m) => (
               <Tree__MetricStatRow_build
                 label={m.label}
                 value={m.value}
                 highlight={m.highlight}
               />
-            )}
-          </Each>
+            ))}
         </View>
       )}
     </Card>
@@ -287,7 +287,7 @@ export function Tree__PtiloLocalRankingCollectedBoardState_build(
           <Card
             variant="outlined"
             shape="large"
-            containerColor="surfaceContainerLow"
+            containerColor={scheme().surfaceContainerLow}
             accessibilityLabel="暂无采集榜单数据"
             style={{ padding: 20, alignItems: "center" }}
           >
@@ -303,13 +303,12 @@ export function Tree__PtiloLocalRankingCollectedBoardState_build(
               onShowMetrics={props.onShowMetrics}
             />
             <View style={{ rowGap: 8 }}>
-              <Each items={rest} key={(entry) => entry.id}>
-                {(entry) => (
+              {rest.map((entry) => (
                   <Card
                     testID={`local_rank_item_${entry.id}`}
                     variant="outlined"
                     shape="large"
-                    containerColor="surfaceContainerLow"
+                    containerColor={scheme().surfaceContainerLow}
                     accessibilityLabel={`第 ${entry.rank} 名：${entry.title}`}
                     style={{
                       padding: 12,
@@ -345,8 +344,7 @@ export function Tree__PtiloLocalRankingCollectedBoardState_build(
                       onPress={() => props.onShowMetrics?.(entry)}
                     />
                   </Card>
-                )}
-              </Each>
+                ))}
             </View>
           </>
         )}

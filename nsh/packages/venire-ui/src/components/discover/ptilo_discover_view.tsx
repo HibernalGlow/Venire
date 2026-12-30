@@ -4,7 +4,7 @@
  * spotlight specials) and switches into the sub-channel view using caller-supplied data/callbacks.
  */
 
-import { ScrollView, Text, View, type Child } from "nsh";
+import { Scroll, Text, View, type Child } from "nsh";
 import { Button, Shape } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -61,7 +61,7 @@ export function Tree__PtiloDiscoverViewState__buildDiscoverTitleRow(props: {
   const theme = useVenireExpressiveTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-      <Shape shape="sunny" size={28} containerColor="primaryContainer" />
+      <Shape shape="sunny" size={28} containerColor={theme().colors.primaryContainer} />
       <Text
         style={{
           fontSize: 20,
@@ -115,7 +115,6 @@ export function Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth_buil
             <View style={{ flexDirection: "row", columnGap: 8, overflow: "hidden" }}>
               {d.hotTags.map((tag) => (
                 <Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth_buildDiscoverWidget_buildTagCard
-                  key={tag.tag}
                   tag={tag}
                   onPress={() => d.onOpenTagSearch?.(tag.tag)}
                 />
@@ -212,7 +211,6 @@ export function Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth_buil
           <View style={{ flexDirection: "row", columnGap: 10, overflow: "hidden" }}>
             {articles.map((article) => (
               <Tree_PtiloSpotlightArticleCard_build
-                key={article.id ?? article.title}
                 article={article}
                 onPress={() => d.onOpenTagSearch?.(article.title)}
               />
@@ -231,12 +229,12 @@ export function Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth_scro
   readonly children?: Child;
 }) {
   return (
-    <ScrollView
+    <Scroll
       testID={props.testID ?? "ptilo_discover_page"}
       style={{ flex: 1, width: "100%" }}
     >
       {props.children}
-    </ScrollView>
+    </Scroll>
   );
 }
 
@@ -323,7 +321,6 @@ export function Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth(
 
         {widgetIds.map((widgetId) => (
           <Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth_buildDiscoverWidget
-            key={widgetId}
             widgetId={widgetId}
             data={props}
           />

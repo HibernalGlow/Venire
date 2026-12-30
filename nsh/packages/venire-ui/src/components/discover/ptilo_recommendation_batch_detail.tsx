@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_recommendation_batch_detail.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -32,7 +32,7 @@ export function Tree__BatchDetailState__review(
       testID="rec_batch_review_card"
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel="批次复核摘要"
       style={{ padding: 14, rowGap: 8 }}
     >
@@ -66,7 +66,7 @@ export function Tree__BatchDetailState__item(
   const item = props.item;
   if (!item) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="空作品项" style={{ padding: 12 }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="空作品项" style={{ padding: 12 }}>
         <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>暂无作品数据</Text>
       </Card>
     );
@@ -76,7 +76,7 @@ export function Tree__BatchDetailState__item(
       testID={`rec_batch_item_${item.id}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={item.title}
       style={{ padding: 12 }}
     >
@@ -93,7 +93,7 @@ export function Tree__BatchDetailState__item(
           ) : null}
         </View>
         {item.tagLabel ? (
-          <Badge inline label={item.tagLabel} accessibilityLabel={`标签 ${item.tagLabel}`} containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
+          <Badge inline label={item.tagLabel} accessibilityLabel={`标签 ${item.tagLabel}`} containerColor={scheme().secondaryContainer} contentColor={scheme().onSecondaryContainer} />
         ) : null}
       </View>
     </Card>
@@ -138,16 +138,14 @@ export function Tree__BatchDetailState__feed(
   const items = props.items ?? [];
   if (items.length === 0) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="批次暂无作品" style={{ padding: 20, alignItems: "center" }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="批次暂无作品" style={{ padding: 20, alignItems: "center" }}>
         <Text style={{ fontSize: 13, color: scheme().onSurfaceVariant }}>该批次暂无作品记录。</Text>
       </Card>
     );
   }
   return (
     <View style={{ rowGap: 8 }}>
-      <Each items={items} key={(it) => it.id}>
-        {(it) => <Tree__BatchDetailState__item item={it} onOpen={props.onOpenItem} />}
-      </Each>
+      {items.map((it) => <Tree__BatchDetailState__item item={it} onOpen={props.onOpenItem} />)}
     </View>
   );
 }

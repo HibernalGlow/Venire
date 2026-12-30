@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_recommended_artists_store.dart
-import { Each, Scroll, Text, View, type VNode } from "nsh";
+import { Scroll, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -26,20 +26,18 @@ export function Tree__RecommendedArtistsSkeletonList_build(): VNode {
   const rows = [0, 1, 2];
   return (
     <View style={{ rowGap: 8 }}>
-      <Each items={rows} key={(idx) => `skel-${idx}`}>
-        {(idx) => (
+      {rows.map((idx) => (
           <Card
             testID={`rec_artist_skeleton_${idx}`}
             variant="filled"
             shape="large"
-            containerColor="surfaceContainerHigh"
+            containerColor={scheme().surfaceContainerHigh}
             accessibilityLabel="正在加载推荐画师"
             style={{ padding: 14, rowGap: 6 }}
           >
             <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>正在发现相似创作者…</Text>
           </Card>
-        )}
-      </Each>
+        ))}
     </View>
   );
 }
@@ -56,7 +54,7 @@ export function Tree_PtiloArtistRecommendationsPanel__buildCreatorCard(
   const creator = props.creator;
   if (!creator) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="空创作者卡片" style={{ padding: 12 }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="空创作者卡片" style={{ padding: 12 }}>
         <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>暂无创作者数据</Text>
       </Card>
     );
@@ -69,7 +67,7 @@ export function Tree_PtiloArtistRecommendationsPanel__buildCreatorCard(
       testID={`rec_artist_card_${creator.userId}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={`推荐画师 ${creator.name}`}
       style={{ padding: 14, rowGap: 8 }}
     >
@@ -93,11 +91,9 @@ export function Tree_PtiloArtistRecommendationsPanel__buildCreatorCard(
       </View>
       {creator.sampleTitles && creator.sampleTitles.length > 0 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each items={creator.sampleTitles.slice(0, 3)} key={(t, idx) => `${creator.userId}-${idx}-${t}`}>
-            {(title) => (
-              <Badge inline label={title} accessibilityLabel={`代表作 ${title}`} containerColor="surfaceContainerHigh" contentColor="onSurfaceVariant" />
-            )}
-          </Each>
+          {creator.sampleTitles.slice(0, 3).map((title) => (
+              <Badge inline label={title} accessibilityLabel={`代表作 ${title}`} containerColor={scheme().surfaceContainerHigh} contentColor={scheme().onSurfaceVariant} />
+            ))}
         </View>
       ) : null}
     </Card>
@@ -115,22 +111,20 @@ export function Tree_PtiloArtistRecommendationsPanel__buildBody(
   }
   if (creators.length === 0) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="暂无推荐画师" style={{ padding: 20, alignItems: "center" }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="暂无推荐画师" style={{ padding: 20, alignItems: "center" }}>
         <Text style={{ fontSize: 13, color: scheme().onSurfaceVariant }}>暂无推荐创作者，稍后再试。</Text>
       </Card>
     );
   }
   return (
     <View style={{ rowGap: 10 }}>
-      <Each items={creators} key={(c) => c.userId}>
-        {(creator) => (
+      {creators.map((creator) => (
           <Tree_PtiloArtistRecommendationsPanel__buildCreatorCard
             creator={creator}
             onOpen={props.onOpenCreator}
             onToggleFollow={props.onToggleFollow}
           />
-        )}
-      </Each>
+        ))}
     </View>
   );
 }

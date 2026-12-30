@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_social_feed_layout.dart
-import { Each, View, type VNode } from "nsh";
+import { View, type VNode } from "nsh";
 
 export interface PtiloSocialFeedLayoutProps {
   readonly items?: readonly VNode[];
@@ -23,9 +23,7 @@ export function Tree__spacedList(
   const items = props.items ?? [];
   return (
     <View style={{ width: "100%", rowGap: props.spacing ?? 10 }}>
-      <Each items={items} key={(_, idx) => `sp-${idx}`}>
-        {(child) => child}
-      </Each>
+      {items.map((child) => child)}
     </View>
   );
 }
@@ -53,9 +51,7 @@ export function Tree_buildPtiloSocialFeedSliver_buildMergedGroup(
   const source = list.length > 0 ? list : pairs;
   return (
     <View style={{ width: "100%", rowGap: props.spacing ?? 10 }}>
-      <Each items={source} key={(_, idx) => `pair-${idx}`}>
-        {([left, right]) => <Tree__MergedPair_build left={left} right={right} spacing={props.spacing} />}
-      </Each>
+      {source.map(([left, right]) => <Tree__MergedPair_build left={left} right={right} spacing={props.spacing} />)}
     </View>
   );
 }

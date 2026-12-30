@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_recommendation_history_cards.dart
-import { Each, signal, Text, View, type VNode } from "nsh";
+import { signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -96,9 +96,7 @@ export function Tree__HistoryBatchPreview_build(
   }
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-      <Each items={labels} key={(lbl, idx) => `${lbl}-${idx}`}>
-        {(lbl) => <Tree__HistoryBatchPreview_build_tile label={lbl} />}
-      </Each>
+      {labels.map((lbl) => <Tree__HistoryBatchPreview_build_tile label={lbl} />)}
     </View>
   );
 }
@@ -116,7 +114,7 @@ export function Tree__HistoryBatchCard_build(
   const batch = props.batch;
   if (!batch) {
     return (
-      <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="空历史批次" style={{ padding: 14 }}>
+      <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="空历史批次" style={{ padding: 14 }}>
         <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>无批次数据</Text>
       </Card>
     );
@@ -126,7 +124,7 @@ export function Tree__HistoryBatchCard_build(
       testID={`history_batch_card_${batch.id}`}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={scheme().surfaceContainerLow}
       accessibilityLabel={`${batch.title}，${batch.count} 项`}
       style={{ padding: 14, rowGap: 8 }}
     >
@@ -137,7 +135,7 @@ export function Tree__HistoryBatchCard_build(
             <Text style={{ fontSize: 11.5, color: scheme().onSurfaceVariant }}>{batch.timestampLabel}</Text>
           ) : null}
         </View>
-        <Badge inline label={`${batch.count} 项`} accessibilityLabel={`共 ${batch.count} 项`} containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
+        <Badge inline label={`${batch.count} 项`} accessibilityLabel={`共 ${batch.count} 项`} containerColor={scheme().secondaryContainer} contentColor={scheme().onSecondaryContainer} />
       </View>
       <Tree__HistoryBatchPreview_build labels={batch.previewLabels} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
@@ -152,15 +150,15 @@ export function Tree__HistoryBatchCard_build(
 export function Tree__HistoryLocatorState_build(
   props: { readonly labels?: readonly string[]; readonly onJump?: (index: number) => void } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   const labels = props.labels ?? [];
   return (
-    <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="批次时间定位" style={{ padding: 12, rowGap: 8 }}>
+    <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="批次时间定位" style={{ padding: 12, rowGap: 8 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        <Each items={labels} key={(lbl, idx) => `loc-${lbl}-${idx}`}>
-          {(lbl, idx) => (
+        {labels.map((lbl, idx) => (
             <Chip variant="assist" label={lbl} accessibilityLabel={`定位到 ${lbl}`} onPress={() => props.onJump?.(idx)} />
-          )}
-        </Each>
+          ))}
       </View>
     </Card>
   );
@@ -169,13 +167,14 @@ export function Tree__HistoryLocatorState_build(
 export function Tree__HistoryRetentionState_build(
   props: { readonly days?: number; readonly onSelectDays?: (days: number) => void } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   const localDays = signal(props.days ?? 30);
   const options = [7, 30, 90, 180];
   return (
-    <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="历史保留策略" style={{ padding: 12, rowGap: 8 }}>
+    <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="历史保留策略" style={{ padding: 12, rowGap: 8 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        <Each items={options} key={(d) => `ret-${d}`}>
-          {(d) => (
+        {options.map((d) => (
             <Chip
               variant="filter"
               selected={(props.days ?? localDays()) === d}
@@ -186,8 +185,7 @@ export function Tree__HistoryRetentionState_build(
                 props.onSelectDays?.(d);
               }}
             />
-          )}
-        </Each>
+          ))}
       </View>
     </Card>
   );

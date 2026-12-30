@@ -1,18 +1,20 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_social_post_media.dart
-import { Each, signal, Text, View, type VNode } from "nsh";
+import { signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export function Tree__SocialMiniBadge_build(
   props: { readonly label?: string } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   return (
     <Badge
       inline
       label={props.label ?? "BADGE"}
       accessibilityLabel={props.label ?? "徽标"}
-      containerColor="secondaryContainer"
-      contentColor="onSecondaryContainer"
+      containerColor={scheme().secondaryContainer}
+      contentColor={scheme().onSecondaryContainer}
     />
   );
 }
@@ -24,9 +26,7 @@ export function Tree__SocialPostBadges_build(
   if (badges.length === 0) return <View style={{ display: "none" }} />;
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-      <Each items={badges} key={(b, idx) => `${b}-${idx}`}>
-        {(badge) => <Tree__SocialMiniBadge_build label={badge} />}
-      </Each>
+      {badges.map((badge) => <Tree__SocialMiniBadge_build label={badge} />)}
     </View>
   );
 }
@@ -102,16 +102,16 @@ export function Tree__SocialPostMediaState_build(
     readonly onQuickDownload?: () => void;
   } = {},
 ): VNode {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () => theme().colors;
   const collapsed = signal(false);
   const items = props.items ?? [];
   return (
-    <Card variant="outlined" shape="large" containerColor="surfaceContainerLow" accessibilityLabel="社交帖子媒体" style={{ padding: 12, rowGap: 8 }}>
+    <Card variant="outlined" shape="large" containerColor={scheme().surfaceContainerLow} accessibilityLabel="社交帖子媒体" style={{ padding: 12, rowGap: 8 }}>
       <Tree__SocialPostBadges_build badges={props.badges} />
       {!collapsed() ? (
         <View style={{ rowGap: 6 }}>
-          <Each items={items} key={(lbl, idx) => `spm-${idx}-${lbl}`}>
-            {(lbl, idx) => <Tree__SocialPostMediaState_build_buildImageTile label={lbl} index={idx} onPress={() => props.onOpenIndex?.(idx)} />}
-          </Each>
+          {items.map((lbl, idx) => <Tree__SocialPostMediaState_build_buildImageTile label={lbl} index={idx} onPress={() => props.onOpenIndex?.(idx)} />)}
         </View>
       ) : null}
       {props.collapsible && items.length > 0 ? (

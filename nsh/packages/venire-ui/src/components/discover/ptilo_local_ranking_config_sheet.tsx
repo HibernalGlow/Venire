@@ -1,7 +1,7 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_local_ranking_config_sheet.dart
 // Aligned 1:1 with Rust `collection_runs.rs` (13 exact `rawJson.collectionConfig` keys,
 // defaults, min/max clamping, and step sizes).
-import { Each, Input, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Input, Scroll, signal, Text, View, type VNode } from "nsh";
 import { Button, Card, Divider, IconButton, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -86,13 +86,12 @@ function renderToggleGroup(
 ): VNode {
   return (
     <View style={{ rowGap: 8 }}>
-      <Each items={items} key={(t) => t.key}>
-        {(opt) => (
+      {items.map((opt) => (
           <Card
             testID={`local_ranking_cfg_toggle_${opt.key}`}
             variant="outlined"
             shape="large"
-            containerColor="surfaceContainerLow"
+            containerColor={scheme().surfaceContainerLow}
             accessibilityLabel={opt.title}
             style={{
               paddingHorizontal: 12,
@@ -117,8 +116,7 @@ function renderToggleGroup(
               onChange={(next) => onChange(opt.key, next)}
             />
           </Card>
-        )}
-      </Each>
+        ))}
     </View>
   );
 }
@@ -201,7 +199,7 @@ export function Tree__ConfigBody_build(
         <Card
           variant="outlined"
           shape="medium"
-          containerColor="surfaceContainer"
+          containerColor={scheme().surfaceContainer}
           style={{ paddingHorizontal: 12, paddingVertical: 9 }}
         >
           <Text style={{ fontSize: 11.5, color: scheme().onSurfaceVariant }}>
@@ -223,21 +221,20 @@ export function Tree__ConfigBody_build(
           {renderToggleGroup(scopeToggles, draft, handleToggle, scheme)}
         </View>
 
-        <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+        <Divider orientation="horizontal" inset="fullWidth" color={scheme().outlineVariant} />
 
         <View style={{ rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "700", color: scheme().primary }}>
             频率与上限参数
           </Text>
-          <Each items={LOCAL_RANKING_NUMBER_FIELDS} key={(f) => f.key}>
-            {(field) => {
+          {LOCAL_RANKING_NUMBER_FIELDS.map((field) => {
               const current = () => draft()[field.key];
               return (
                 <Card
                   testID={`local_ranking_cfg_row_${field.key}`}
                   variant="outlined"
                   shape="large"
-                  containerColor="surfaceContainerLow"
+                  containerColor={scheme().surfaceContainerLow}
                   style={{
                     paddingHorizontal: 12,
                     paddingVertical: 10,
@@ -306,8 +303,7 @@ export function Tree__ConfigBody_build(
                   </View>
                 </Card>
               );
-            }}
-          </Each>
+            })}
         </View>
 
         <View style={{ flexDirection: "row", justifyContent: "flex-end", columnGap: 8 }}>
