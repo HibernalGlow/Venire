@@ -119,3 +119,36 @@ fn pointer_commits_only_valid_moves_and_preserves_desktop_width() {
     assert_eq!(board().items[0].custom_height_dp, Some(190.));
     assert_eq!(board().undo, 2);
 }
+
+#[test]
+fn cycle_uses_the_live_stack_size_and_respects_viewport_and_undo() {
+    let rt = VenireStateRuntime::buffered();
+    send(&rt, json!({"op":"open","defaults":[{"id":"a","customHeightDp":212,"rows":2,"plugin":1},{"id":"b"}]})).unwrap();
+    send(&rt, json!({"op":"stack","id":"b","target":"a"})).unwrap();
+    let board = || rt.view().data.widget_boards["discover"].clone();
+    let stacked = board().items;
+    send(&rt, json!({"op":"cycle","id":"b","columns":2})).unwrap();
+    assert!(
+        board()
+            .items
+            .iter()
+            .all(|p| (p.cols, p.rows, p.custom_height_dp) == (1, 1, None))
+    );
+    assert_eq!(board().items[0].extra["plugin"], 1);
+    send(&rt, json!({"op":"undo"})).unwrap();
+    assert_eq!(board().items, stacked);
+    send(&rt, json!({"op":"cycle","id":"b","columns":4})).unwrap();
+    assert!(board().items.iter().all(|p| (p.cols, p.rows) == (4, 1)));
+    send(
+        &rt,
+        json!({"op":"cycle","id":"b","columns":2,"spans":[[4,3]]}),
+    )
+    .unwrap();
+    assert!(board().items.iter().all(|p| (p.cols, p.rows) == (2, 3)));
+    let rev = rt.view().revision;
+    assert!(send(&rt, json!({"op":"cycle","id":"b","columns":1})).is_err());
+    assert_eq!(
+        send(&rt, json!({"op":"cycle","id":"b","columns":4,"spans":[]})).unwrap(),
+        rev
+    );
+}

@@ -66,7 +66,7 @@ references:
   - [x] Settings 实时预览与 Bento 布局接入 `settings_bento_layout` + `VenireWidgetBoard`
   - [x] Me / Following / Stats 接入对应默认目录与真实 Freya `__widget_boards__` 读写桥接
   - [x] 拖拽重排指针手势与右下角自由高度拖拽手柄（Rust 解析拖放和自由尺寸手势，保留原有按钮和 Slider）
-  - [ ] 1×1 `ambient` 异形卡片编辑态浮动药丸进一步精简（目前在 243px 宽 1×1 槽位上换行至 2 行会略遮挡顶部内容边缘）
+  - [x] 1×1 `ambient` 窄槽位采用单行横向工具栏。520 点宽度下实测五个操作都在同一行内，点击尺寸操作可恢复宽卡片。
   - [ ] 同尺寸 Flutter golden 4-Panel 像素对账（`>=95%` Match(<=12)）与 coordinator 合入 `nsh/packages/venire-ui/src/index.ts`。
 
 ## 2026-12-30 生产接线与共享状态（NSH-51 看板子项）
@@ -86,3 +86,10 @@ references:
 - [x] 发现子频道按需读取推荐和关注接口，五个周期由榜单接口排序。Rust 按来源顺序筛选去重，UI 保留图像对象。实测菜单触发器交由 M3 控制，避免一次点击重复切换。
 - [x] 20 个设置分区按分区标识挂载。画布独立变换节点，支持适配、聚焦、复位、拆层、拖动、滚轮平移、按住 Ctrl 或 Command 缩放及触控板缩放。拆层复用实测子视图边界，不重复挂载活动播放器。权限分区只读检查配置和系统通知状态，不推断整个文件系统可写。
 - [ ] 继续核对 Flutter 的所有设置编辑项、真实数据下的五套看板和持久化、视频宿主、手势设备、主题矩阵和动效关键帧。AppKit 测试使用独立内存配置，未写用户数据库。保持 `PARTIAL`，本轮五套看板 0/5 和设置分区 0/20 VERIFIED。
+
+### 2026-12-31 持久化、实机回归与截图诊断
+
+- `CARGO_TARGET_DIR` 全部指向仓库内的 `nsh/workbench/target`。AppKit 使用独立内存配置，`WidgetStageCapture.test.tsx` 在 390 与 1280 点通过 2/2。引线、画布、拆层、列表共 8 张实际截图在 `nsh/migration/screenshots/group_widget_board/live/`。
+- 独立 Python 进程通过已安装的 `libptilo_uniffi.dylib` 和 `ptilo_vendor_pixiv_dispatch_json` 验证读写。使用临时 HOME、禁用 Freya 并指定临时 `PTILO_RUST_DB_PATH`，先确认空库，随后写入五套默认看板、设置舞台及固定项，第二个进程重开，用导出结果和 SQLite 的 `__widget_boards__` 逐条核对。6 份布局共 35 项通过，覆盖六行扩展、分组、自定义高度和未知字段。该测试独立于联网账号和云端同步。
+- 对比 `flutter_latest/ptilo/{desktop,mobile}/settings-cards.png`，四图对照见 `live/compare/{desktop,mobile}-4panel.png`。桌面 MAE 37.19、Match(<=12) 31.5%，窄屏 MAE 34.47、Match(<=12) 35.1%。Flutter 有外层壳，NSH 用隔离配置与离线示例，比较器对尺寸进行了重采样。两者都低于 95%，仅作差异诊断。
+- 工作区切换器改用 `nsh/base` 的 `Input` 及 `focusable`，实测输入、筛选、选择和清空。GPUI 内嵌 Skwir 读取 M3 的 CSS RGBA 后剥离末尾透明度，避免把 `#1a1111ff` 转为 `#1111FF`。macOS 融合标题栏接入既有安全区，实测工作区卡片相对侧栏顶部为 40 点。

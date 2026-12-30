@@ -6,6 +6,7 @@ export type BoardCommand =
       frames: { id: string; left: number; top: number; width: number; height: number; contentHeight: number }[];
     } }
   | { op: "undo" | "redo" | "reset" }
+  | { op: "cycle"; id: string; columns: number; spans?: readonly [number, number][] }
   | { op: "move"; id: string; delta: number }
   | { op: "drop" | "stack"; id: string; target: string }
   | { op: "remove" | "restore" | "unstack"; id: string }

@@ -67,6 +67,7 @@ export interface HiddenWidgetEntry {
 
 export interface VenireWidgetEditControlsProps {
   readonly widgetId?: string;
+  readonly compact?: boolean;
   readonly colSpan: number;
   readonly rowSpan: number;
   readonly customHeightDp?: number;
@@ -92,15 +93,20 @@ export function VenireWidgetEditControls(props: VenireWidgetEditControlsProps) {
     <View
       style={{
         flexDirection: "row",
-        flexWrap: "wrap",
+        flexWrap: props.compact ? "nowrap" : "wrap",
         alignItems: "center",
         gap: 3,
       }}
     >
-      {props.onInspect ? (
+      {props.onInspect && props.compact ? (
+        <IconButton testID={`widget-inspect${idSuffix()}`} accessibilityLabel={tr("board.inspect")}
+          variant="tonal" size="extraSmall" onPress={props.onInspect}>
+          <Icon source={PALETTE} size={14} />
+        </IconButton>
+      ) : props.onInspect ? (
         <BaseButton
           testID={`widget-inspect${idSuffix()}`}
-          accessibilityLabel="外观与样式"
+          accessibilityLabel={tr("board.inspect")}
           onPress={props.onInspect}
           style={{
             flexDirection: "row",
@@ -127,7 +133,7 @@ export function VenireWidgetEditControls(props: VenireWidgetEditControlsProps) {
 
       <IconButton
         testID={`widget-move-up${idSuffix()}`}
-        accessibilityLabel={props.moveUpTooltip ?? "前移"}
+        accessibilityLabel={props.moveUpTooltip ?? tr("board.earlier")}
         variant="text"
         size="extraSmall"
         onPress={props.onMoveUp}
@@ -137,7 +143,7 @@ export function VenireWidgetEditControls(props: VenireWidgetEditControlsProps) {
 
       <IconButton
         testID={`widget-move-down${idSuffix()}`}
-        accessibilityLabel={props.moveDownTooltip ?? "后移"}
+        accessibilityLabel={props.moveDownTooltip ?? tr("board.later")}
         variant="text"
         size="extraSmall"
         onPress={props.onMoveDown}
@@ -145,12 +151,17 @@ export function VenireWidgetEditControls(props: VenireWidgetEditControlsProps) {
         <Icon source={ARROW_DOWNWARD} size={14} />
       </IconButton>
 
-      <Chip
+      {props.compact ? (
+        <IconButton testID={`widget-cycle-span${idSuffix()}`} accessibilityLabel={tr("board.cycle") + " " + sizeLabel()}
+          variant="tonal" size="extraSmall" onPress={props.onCycleSpan}>
+          <Text style={{ fontSize: 10, color: theme().colors.onSecondaryContainer }}>{props.colSpan}×{props.rowSpan}</Text>
+        </IconButton>
+      ) : <Chip
         testID={`widget-cycle-span${idSuffix()}`}
         variant="assist"
         label={sizeLabel()}
         onPress={props.onCycleSpan}
-      />
+      />}
 
       {props.onRemove ? (
         <IconButton
@@ -543,6 +554,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
     const editControls = (
       <VenireWidgetEditControls
         widgetId={placement.id}
+        compact={pos.width < 330 && (placement.chromeMode === "ambient" || placement.presentation === "native")}
         colSpan={pos.colSpan}
         rowSpan={pos.rowSpan}
         customHeightDp={placement.customHeightDp}
@@ -551,9 +563,14 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
         onMoveUp={() => move(-1)}
         onMoveDown={() => move(1)}
         onCycleSpan={() => {
-          const next = cycleWidgetSpan([placement], placement.id, availableSpansForColumns(cycleSpans(), metrics().columns))[0];
-          if (props.port) props.port.dispatch({ op: "update", item: next });
-          else commitLayout(updateSinglePlacement(props.placements, next));
+          const columns = metrics().columns;
+          if (props.port) {
+            props.port.dispatch({ op: "cycle", id: placement.id, columns,
+              spans: props.cycleSpans?.map(({ cols, rows }): [number, number] => [cols, rows]) });
+            return;
+          }
+          const next = cycleWidgetSpan([placement], placement.id, availableSpansForColumns(cycleSpans(), columns))[0];
+          commitLayout(updateSinglePlacement(props.placements, next));
         }}
         onRemove={removable ? () => handleRemove(placement.id) : undefined}
       />

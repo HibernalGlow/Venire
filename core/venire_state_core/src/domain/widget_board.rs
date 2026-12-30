@@ -81,6 +81,12 @@ pub enum Edit {
         #[serde(default)]
         saved: Option<Items>,
     },
+    Cycle {
+        id: String,
+        columns: i32,
+        #[serde(default)]
+        spans: Option<Vec<(i32, i32)>>,
+    },
     Update {
         item: Placement,
     },
@@ -182,6 +188,15 @@ impl Boards {
         let exists = |id: &str| b.items.iter().any(|p| p.id == id);
         let valid = match &event.action {
             Edit::Gesture { gesture } => exists(&gesture.id),
+            Edit::Cycle { id, columns, spans } => {
+                exists(id)
+                    && matches!(columns, 2 | 4)
+                    && spans.as_ref().is_none_or(|options| {
+                        options
+                            .iter()
+                            .all(|(c, r)| (1..=4).contains(c) && (1..=6).contains(r))
+                    })
+            }
             Edit::Update { item } => exists(&item.id),
             Edit::Add { item } => item.dynamic() && !exists(&item.id),
             Edit::Stack { id, target } => {
@@ -300,6 +315,32 @@ impl Board {
                 let item = next.remove(i);
                 next.insert(if i < t { t } else { t + 1 }, item);
             }
+            Edit::Cycle { id, columns, spans } => {
+                // Use the stored span, not a potentially stale host projection.
+                let mut item = next[index(&id)].clone();
+                let options = spans
+                    .as_deref()
+                    .unwrap_or(&[(1, 1), (2, 1), (2, 2), (4, 1), (4, 2)]);
+                let clamp_all = !options.iter().any(|&(c, _)| c <= columns);
+                let mut seen = HashSet::new();
+                let choices: Vec<_> = options
+                    .iter()
+                    .copied()
+                    .filter(|&(c, _)| clamp_all || c <= columns)
+                    .map(|(c, r)| (c.min(columns), r))
+                    .filter(|span| seen.insert(*span))
+                    .collect();
+                if choices.is_empty() {
+                    return false;
+                }
+                let pos = choices
+                    .iter()
+                    .position(|&span| span == (item.cols, item.rows))
+                    .map_or(0, |i| (i + 1) % choices.len());
+                (item.cols, item.rows) = choices[pos];
+                item.custom_height_dp = None;
+                return self.edit(Edit::Update { item });
+            }
             Edit::Update { mut item } => {
                 let i = index(&item.id);
                 item.group_id = next[i].group_id.clone();
@@ -402,13 +443,14 @@ pub fn merge_document(
     key: &str,
     board: &BoardView,
 ) -> Result<Value, StateError> {
-    read_items(&document, key)?;
     if !document.is_object() {
         return Err(invalid("invalid document"));
     }
     if document.get("widgetBoards").is_none() {
         document = json!({"widgetBoards":document});
     }
+    // The import replaces every board. Reject malformed siblings as well.
+    inspect_snapshot(&document)?;
     let boards = document["widgetBoards"]
         .as_object_mut()
         .ok_or_else(|| invalid("invalid widgetBoards"))?;

@@ -1,9 +1,11 @@
 pub mod account_sync;
 pub mod artist_workspace;
 pub mod download;
+pub mod image_detail;
 pub mod library_guard;
 pub mod novel_progress;
 pub mod reader_transform;
 pub mod widget_board;
-pub mod widget_settings;
+pub mod widget_feed;
 pub mod widget_gesture;
+pub mod widget_settings;

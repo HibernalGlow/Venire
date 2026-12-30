@@ -9,7 +9,7 @@ pub fn catalog() -> Value {
         {"id": "cards.tags", "keys": ["cards.cardTagDisplayMode", "cards.cardShowTags", "cards.cardMaxVisibleTags"], "key": "cards.cardShowTags"},
         {"id": "cards.badges", "keys": ["cards.cardShowBadges", "cards.cardShowPageBadge", "cards.cardShowAiBadge", "cards.cardShowRankBadge", "cards.cardShowR18Badge"], "key": "cards.cardShowBadges"},
         {"id": "cards.quick_dl", "keys": ["cards.cardShowQuickDownload"], "key": "cards.cardShowQuickDownload"},
-        {"id": "cards.feed_density_component", "keys": ["cards.cardAspectMode", "cards.cardMinWidthDp", "cards.cardGridSpacingDp", "cards.masonryHoverMagnifier", "cards.masonryMultiImageCarousel", "cards.masonryHorizontalMode", "cards.socialHorizontalMode", "cards.cardDragFollow"], "key": "cards.cardMinWidthDp", "range": [100, 360, 10, 210]},
+        {"id": "cards.feed_density_component", "keys": ["cards.cardAspectMode", "cards.cardMinWidthDp", "cards.cardGridSpacingDp", "cards.masonryHoverMagnifier", "cards.masonryMultiImageCarousel", "cards.masonryHorizontalMode", "cards.socialHorizontalMode", "cards.cardDragFollow"], "key": "cards.cardMinWidthDp", "range": [140, 320, 10, 210]},
         {"id": "cards.spotlight", "keys": ["cards.detailMediaSpotlightDefault", "cards.detailMediaSpotlightOverflowSidebar", "cards.detailMediaSpotlightToolbarDock"], "key": "cards.detailMediaSpotlightDefault", "fallback": false},
         {"id": "cards.recommended_artists", "keys": ["cards.recommendedArtistPreviewCount"], "key": "cards.recommendedArtistPreviewCount", "range": [1, 12, 1, 6]},
         {"id": "cards.reactions", "keys": ["reactions.wheelConfig", "reactions.autoBookmarkOnReact"], "key": "reactions.autoBookmarkOnReact", "fallback": false},

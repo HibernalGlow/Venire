@@ -13,6 +13,7 @@ pub mod effect;
 pub mod reader_source;
 pub mod revision;
 pub mod runtime;
+pub mod widget_protocol;
 
 pub use app::{VenireApp, VenireEvent, VenireModel, VenireViewModel};
 pub use domain::{
