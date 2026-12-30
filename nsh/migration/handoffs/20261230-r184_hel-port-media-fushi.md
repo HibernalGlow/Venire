@@ -1,0 +1,23 @@
+# V29-R184-HEL-PORT-MEDIA-FUSHI 回执
+
+- **日期**：2026-12-30（本地 2026-12-29）
+- **真源**：`flutter/packages/venire_media_player/lib/src/` 下 `fushi/fushi_desktop_player.dart`、`fushi/fushi_host_transport.dart`、`view/active_video_scope.dart`、`view/animation_progress_bar.dart`
+- **产物（均 <=580 行，总入口全量重导出同名符号）**：
+  - `nsh/packages/venire-ui/src/components/media/media_player_fushi_transport.ts`（524 行）
+  - `nsh/packages/venire-ui/src/components/media/media_player_video_scope_parity.ts`（287 行）
+  - `nsh/packages/venire-ui/src/components/media/media_player_fushi_and_views_parity.tsx`（141 行）
+- **1:1 同名导出符号**：
+  - `fushi_desktop_player.dart`：`FushiDesktopPlayer`、`FushiDesktopOpenException`（含 `FushiCliRunner`/`FushiDesktopPlayerOptions`）
+  - `fushi_host_transport.dart`：`FushiHostVideoTransport`、`FushiExtractedMediaBackend`、`FushiHostMediaAdapter`（含 `FushiVideoControllerPort`/`FushiStandaloneMpvOptions`）
+  - `active_video_scope.dart`：`MediaFormatSyncCallback`、`VideoLabels`（含 `zh` 与 `localizedFor`）、`ActiveVideoScope`、`VideoSettings`、`VideoSettingsStore`
+  - `animation_progress_bar.dart`：`animationStrings`、`AnimationProgressBar`
+- **测试捕获并修复**：
+  - 首次 `bun -e` 实跑捕获 `FushiHostVideoTransport.open()` 调用 `detectUntransferableSource(uri, options.mimeType)` 参数形态不匹配，已修正为 `detectUntransferableSource(uri, { mimeType: options.mimeType })` 并补充 `blob:` 拒绝路径断言。
+- **硬规与边界核对**：
+  - 未触碰 `vendor/`、`theme.json`、`venire-ui/src/index.ts`、`ledger/`、`done_queue.jsonl`、`App.tsx`；已跳过 `venire_swimlane` 与 `venire_telegram_ui`。
+  - 全部 `role="button"` 均带中文 `accessibilityLabel`；无箭头 `style`/`accessibilityLabel`/`accessibilityState`、无 `numberOfLines`/`accessibilityRole`/`errorContainer`/`outline`。
+- **实际运行命令与退出码**：
+  - `/Users/glow/.local/zeron-cli/zeron status` → `exit_code=0`（`Engine: running (pid 695)`，IPC 未监听 `127.0.0.1:27654`）
+  - `wc -l ... && grep -nE 'numberOfLines|accessibilityRole|errorContainer|\boutline\b|(style|accessibilityLabel|accessibilityState)=\{\(\)' ...` → `exit_code=0`（524 / 287 / 141 行，`RULE_SCAN_CLEAN`）
+  - `bun build --no-bundle <3个文件> --outdir /tmp/media_fushi_check` → `exit_code=0`（`TSX_PARSE_OK` / `TRANSPORT_PARSE_OK` / `SCOPE_PARSE_OK`）
+  - `bun -e '<断言脚本>'` → `exit_code=0`（`ALL_RUNTIME_TESTS_PASSED`，覆盖 HTTP/header 拒绝/chapter/screenshot/avDrift/blob 拒绝/VideoLabels 覆盖保留/VideoSettingsStore round-trip）
