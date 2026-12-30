@@ -261,13 +261,10 @@ test("allowDiscoverForLegacy toggles discover across booru, creatorArchive, and 
   for (const site of gatedSites) {
     // Default (legacy off): discover is blocked and falls back to default home
     expect(isRouteAllowedForSite({ siteKey: site.siteKey }, "discover")).toBe(false);
-    expect(coordinateSiteSwitch({ siteKey: site.siteKey }, "discover")).toEqual(
-      expect.objectContaining({
-        defaultRoute: site.defaultHome,
-        activeRoute: site.defaultHome,
-        didFallback: true,
-      }),
-    );
+    const blockedResult = coordinateSiteSwitch({ siteKey: site.siteKey }, "discover");
+    expect(blockedResult.defaultRoute).toBe(site.defaultHome);
+    expect(blockedResult.activeRoute).toBe(site.defaultHome);
+    expect(blockedResult.didFallback).toBe(true);
     expect(
       filterSidebarRoutesForSite({ siteKey: site.siteKey }, ALL_SIDEBAR_ROUTES, {
         includeSpine: false,
@@ -280,17 +277,16 @@ test("allowDiscoverForLegacy toggles discover across booru, creatorArchive, and 
         allowDiscoverForLegacy: true,
       }),
     ).toBe(true);
-    expect(
-      coordinateSiteSwitch({ siteKey: site.siteKey }, "  DISCOVER ", {
+    const legacyResult = coordinateSiteSwitch(
+      { siteKey: site.siteKey },
+      "  DISCOVER ",
+      {
         allowDiscoverForLegacy: true,
-      }),
-    ).toEqual(
-      expect.objectContaining({
-        defaultRoute: site.defaultHome,
-        activeRoute: "discover",
-        didFallback: false,
-      }),
+      },
     );
+    expect(legacyResult.defaultRoute).toBe(site.defaultHome);
+    expect(legacyResult.activeRoute).toBe("discover");
+    expect(legacyResult.didFallback).toBe(false);
     expect(
       filterSidebarRoutesForSite({ siteKey: site.siteKey }, ALL_SIDEBAR_ROUTES, {
         includeSpine: false,
