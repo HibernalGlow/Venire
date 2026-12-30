@@ -109,7 +109,7 @@ describe("NSH-68 R64 · VenireSidebar motion tokens & reducedMotion", () => {
     expect(isCriticallyDamped(rich.spring)).toBe(true);
     expect(resolveSidebarRailProgress(0.5, true, rich)).toBe(0.5);
     expect(computeSidebarRailWidth(0.5, true, rich)).toBe(142);
-    expect(resolveSidebarTransitionStyle(rich).transitionProperty).toBe("width, opacity");
+    expect(resolveSidebarTransitionStyle(rich).transitionProperty).toBe("opacity");
 
     const reducedTier = resolveSidebarMotionSpec("rail", "reduced");
     expect(reducedTier.isInstant).toBe(false);
@@ -175,7 +175,7 @@ describe("NSH-68 R64 · PtiloDetailSidebarModes 4-mode spring/curve transitions"
       const styleMid = resolveDetailSidebarPanelStyle(mode, 0.5, true, spec);
       expect(styleMid.opacity).toBeCloseTo(pMid, 4);
       expect(styleMid.transform).toBeDefined();
-      expect(styleMid.transitionProperty).toBe("opacity, transform, width, left, top");
+      expect(styleMid.transitionProperty).toBe("opacity, transform");
     }
   });
 

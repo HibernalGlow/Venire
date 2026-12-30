@@ -67,7 +67,7 @@ export function resolveDetailSidebarProgress(
 export function resolveDetailSidebarTransitionStyle(
   spec: VenireMotionSpec,
 ): VenireTransitionStyle {
-  return buildVenireTransitionStyle(spec, "opacity, transform, width, left, top", "opacity");
+  return buildVenireTransitionStyle(spec, "opacity, transform", "opacity");
 }
 
 /**

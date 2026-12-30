@@ -184,7 +184,7 @@ describe("NSH-68 R65 · Global M3 Expressive Motion Closure", () => {
     const richDock = resolveMobileDockMotionSpec("tab", "rich");
     expect(isCriticallyDamped(richDock.spring)).toBe(true);
     expect(resolveMobileDockIndicatorStyle(richDock).transitionProperty).toBe(
-      "flex, background-color, opacity",
+      "background-color, opacity",
     );
 
     const reducedDock = resolveMobileDockMotionSpec("tab", "reduced");

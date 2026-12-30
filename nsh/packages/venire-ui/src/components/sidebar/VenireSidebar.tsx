@@ -97,7 +97,7 @@ export function computeSidebarRailWidth(
 
 /** Resolves CSS-style transition tokens for the sidebar rail container. */
 export function resolveSidebarTransitionStyle(spec: VenireMotionSpec): VenireTransitionStyle {
-  return buildVenireTransitionStyle(spec, "width, opacity", "opacity");
+  return buildVenireTransitionStyle(spec, "opacity", "opacity");
 }
 
 export interface VenireSidebarDestinationSpec {

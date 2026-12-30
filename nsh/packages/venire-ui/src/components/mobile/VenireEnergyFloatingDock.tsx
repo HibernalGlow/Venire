@@ -56,7 +56,7 @@ export function resolveMobileDockMotionSpec(
 }
 
 export function resolveMobileDockIndicatorStyle(spec: VenireMotionSpec): VenireTransitionStyle {
-  return buildVenireTransitionStyle(spec, "flex, background-color, opacity", "opacity");
+  return buildVenireTransitionStyle(spec, "background-color, opacity", "opacity");
 }
 
 import {
