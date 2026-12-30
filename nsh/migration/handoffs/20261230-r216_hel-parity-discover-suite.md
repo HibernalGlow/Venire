@@ -88,3 +88,104 @@
      "Discover Mobile Dark R216 (585x1209)"
    ```
    （浅色两组待浅色 Flutter 基线补齐后以同样参数执行。）
+
+## 6. R217B 复测补充回执（2026-12-30）
+
+- **本轮任务 ID**: `V29-R217B-HEL-PARITY-DISCOVER-SUITE`
+- **边界确认**: 仅追加本节至 `nsh/migration/handoffs/20261230-r216_hel-parity-discover-suite.md`，未修改任何源码、`vendor/`、`backlog/` 或现有截图，未执行 `git commit`。
+- **目录与工具状态**: 已关联 `/Users/glow/Base/Code/Freya/Venire`、`/Users/glow/.local/zeron-cli`、`/Users/glow/.zeron`。
+  - `/Users/glow/.local/zeron-cli/zeron status` → 退出码 `0`（`Mode: synced`, `Engine: running (pid 695)`, `IPC: not listening on 127.0.0.1:27654`）。
+- **本轮实测命令与退出码**:
+  1. `timeout 60 env CARGO_TARGET_DIR=/Volumes/BOX/rossi-target /Users/glow/Base/Code/Freya/Venire/build/nsh/nsh-latest/bin/nsh test --target macos --offline DiscoverShellR215.test.tsx 2>&1`（`Cwd`: `nsh/migration/screenshots/group_discover_shell_real`, `RequiresNetworkAccess: true`）→ 退出码 `124`。
+     - 输出：
+       - `✗ DiscoverShellR215.test.tsx › PtiloDiscoverPage R215 desktop 1920x1209 (Dark & Light) (59.8s)`
+       - `open("./DiscoverShellR215Desktop.tsx"): the host exited with signal: 15 (SIGTERM) before it connected:`
+       - `IORegisterForSystemPower failed`
+       - `Connection Invalid error for service com.apple.hiservices-xpcservice.`
+       - `Error received in message reply handler: Connection invalid`
+     - 未出现 `Str("tertiaryContainer")` 类告警。
+  2. `uv run --no-project --with pillow python` 核验基线与现有 NSH 截图尺寸/亮度 → 退出码 `0`：
+     - `flutter_latest/ptilo/desktop/tab-discover.png`: `1920x1209` | `RGBA` | `mean_rgb=101.4 (R=102.0, G=102.4, B=99.8)`
+     - `flutter_latest/ptilo/mobile/tab-discover.png`: `585x1209` | `RGBA` | `mean_rgb=93.9 (R=93.4, G=98.0, B=90.3)`
+     - `group_discover_shell_real/nsh/discover_shell_dark.png`: `1280x800` | `RGBA` | `mean_rgb=89.7 (R=89.6, G=93.7, B=85.9)`
+     - `group_discover_shell_real/nsh/discover_shell_light.png`: `1280x800` | `RGBA` | `mean_rgb=193.8 (R=194.5, G=198.6, B=188.3)`
+     - `group_discover_shell_real/compare/discover_dark_4panel.png`: `7740x1265` | `RGB` | `mean_rgb=96.1 (R=114.0, G=79.9, B=94.5)`
+  3. `ls -la /Users/glow/Base/Code/Freya/Venire/nsh/migration/screenshots/flutter_latest/ptilo/{desktop,mobile}/*discover*` → 退出码 `0`（确认无浅色 Discover 基线）。
+  4. `nsh-m3.shim.tsx` 检索 `tertiaryContainer` → 共 4 处定义（`DARK_COLORS` `#1E4E4F` / `#BCEBEC`、`LIGHT_COLORS` `#BCEBEC` / `#002021`）。
+- **结论**: 保持 `BLOCKED`（缺 macOS GUI WindowServer/XPC 会话以产出 4 张同尺寸真实 NSH 截图，且缺浅色桌面/移动 Flutter `ptiloSage` 真实基线）。严禁将旧 `1280×800` 截图与 `1920×1209`/`585×1209` 基线混比，亦严禁标为 `VERIFIED`。
+
+## 7. R217F 复测补充回执（2026-12-30）
+
+- **本轮任务 ID**: `V29-R217F-HEL-PARITY-DISCOVER-SUITE`
+- **任务卡核对**: `NSH-13` — `[Home / Discover] 发现页 Bento 小组件看板、编辑模式与统一窄轨侧栏复刻（对齐最新实机图）`（`ordinal: 13000`, `milestone: m-0`, `dependencies: []`, `status: In Progress`）
+  - 注：`backlog/tasks/` 下存在两张同为 `id: NSH-13` 的卡片（另一张为 `迁移设置-以当前-freya-数据目录默认设置作为新迁移的全部默认设置.md`，`milestone: m-1`, `assignee: @coordinator`），本任务对应 Home/Discover 卡片。
+- **边界确认**: 仅追加本节至 `nsh/migration/handoffs/20261230-r216_hel-parity-discover-suite.md`，未修改任何源码、`vendor/`、`backlog/` 或已有截图；未执行 `git add/commit/push`。
+- **目录与 Zeron CLI 状态**: 已关联 `/Users/glow/Base/Code/Freya/Venire`、`/Users/glow/.local/zeron-cli`、`/Users/glow/.zeron`（后两处未翻阅或输出私密数据）。
+  - `/Users/glow/.local/zeron-cli/zeron status` → 退出码 `0`（`Mode: synced`, `Engine: running (pid 695)`, `IPC: not listening on 127.0.0.1:27654`）。
+- **本轮实测命令与退出码**:
+  1. `timeout 30 env CARGO_TARGET_DIR=/Volumes/BOX/rossi-target /Users/glow/Base/Code/Freya/Venire/build/nsh/nsh-latest/bin/nsh test --target macos --offline DiscoverShellR215.test.tsx 2>&1`（`Cwd`: `nsh/migration/screenshots/group_discover_shell_real`, `RequiresNetworkAccess: true`）→ 退出码 `124`。
+     - 输出：
+       - `✗ DiscoverShellR215.test.tsx › PtiloDiscoverPage R215 desktop 1920x1209 (Dark & Light) (29.6s)`
+       - `open("./DiscoverShellR215Desktop.tsx"): the host exited with signal: 15 (SIGTERM) before it connected:`
+       - `2026-12-30 23:56:36.291 nsh-macos-host[48689:22171500] IORegisterForSystemPower failed`
+       - `2026-12-30 23:56:36.439 nsh-macos-host[48689:22171653] Connection Invalid error for service com.apple.hiservices-xpcservice.`
+       - `2026-12-30 23:56:36.439 nsh-macos-host[48689:22171500] Error received in message reply handler: Connection invalid`
+     - **告警检查**：输出中无 `Str("tertiaryContainer")` 类告警。
+  2. `grep -n "tertiaryContainer" nsh/migration/screenshots/group_discover_shell_real/nsh-m3.shim.tsx` → 退出码 `0`（第 33 行 `DARK_COLORS`: `#1E4E4F`，第 64 行 `LIGHT_COLORS`: `#BCEBEC`）。
+  3. `ls -la nsh/migration/screenshots/flutter_latest/ptilo/desktop/*discover* nsh/migration/screenshots/flutter_latest/ptilo/mobile/*discover*` → 退出码 `0`（桌面/移动各 6 张，均为暗色基线，无浅色 Discover 基线）。
+  4. `uv run --no-project --with pillow python` 核验基线与现有 NSH 截图 → 退出码 `0`：
+     - `flutter_latest/ptilo/desktop/tab-discover.png`: `1920x1209` | `RGBA` | `mean_rgb=101.4 (R=102.0, G=102.4, B=99.8)`
+     - `flutter_latest/ptilo/mobile/tab-discover.png`: `585x1209` | `RGBA` | `mean_rgb=93.9 (R=93.4, G=98.0, B=90.3)`
+     - `group_discover_shell_real/nsh/discover_shell_dark.png`: `1280x800` | `RGBA` | `mean_rgb=89.7 (R=89.6, G=93.7, B=85.9)`
+     - `group_discover_shell_real/nsh/discover_shell_light.png`: `1280x800` | `RGBA` | `mean_rgb=193.8 (R=194.5, G=198.6, B=188.3)`
+     - `group_discover_shell_real/compare/discover_dark_4panel.png`: `7740x1265` | `RGB` | `mean_rgb=96.1 (R=114.0, G=79.9, B=94.5)`
+  5. `compare_parity.py` 四组对比 → **未执行**（缺同尺寸 4 张 NSH 原图及浅色桌面/移动 Flutter 基线，严禁跨尺寸/跨主题混比）。
+- **结论**: 保持 `BLOCKED`（缺 macOS GUI WindowServer/XPC 会话以产出 `1920×1209` / `585×1209` 四组真实 NSH 截图，且缺浅色桌面/移动 Flutter `ptiloSage` 真实基线）。缺证据不得标为 `VERIFIED`。
+
+## 8. R217J 复测补充回执（2026-12-30）
+
+- **本轮任务 ID**: `V29-R217J-HEL-PARITY-DISCOVER-SUITE`
+- **任务卡核对**: `NSH-13` — `nsh-13 - Home-Discover-发现页-Bento-小组件看板-编辑模式与统一窄轨侧栏复刻.md`（`ordinal: 13000`, `milestone: m-0`, `dependencies: []`, `status: In Progress`）
+  - 备注：`backlog/tasks/` 下仍存在两张 `NSH-13` 卡片（另一张为 `nsh-13 - 迁移设置-以当前-freya-数据目录默认设置作为新迁移的全部默认设置.md`），本任务对应 Home/Discover 卡片。
+- **边界确认**: 仅追加本节至 `nsh/migration/handoffs/20261230-r216_hel-parity-discover-suite.md`，未修改源码、`vendor/`、`backlog/` 或已有截图；未执行 `git add/commit/push`。
+- **目录与 Zeron CLI 状态**: 已关联 `/Users/glow/Base/Code/Freya/Venire`、`/Users/glow/.local/zeron-cli`、`/Users/glow/.zeron`（后两处未翻阅或输出私密数据）。
+  - `/Users/glow/.local/zeron-cli/zeron status` → 退出码 `0`（`Mode: synced`, `Engine: running (pid 695)`, `IPC: not listening on 127.0.0.1:27654`）。
+- **本轮实测命令与退出码**:
+  1. `ls -ld /Volumes/BOX/rossi-target 2>&1` → `Operation not permitted`（当前沙箱无法访问外部构建目录）。
+  2. `timeout 30 env CARGO_TARGET_DIR=/Volumes/BOX/rossi-target /Users/glow/Base/Code/Freya/Venire/build/nsh/nsh-latest/bin/nsh test --target macos --offline DiscoverShellR215.test.tsx 2>&1`（`Cwd`: `nsh/migration/screenshots/group_discover_shell_real`, `RequiresNetworkAccess: true`）→ 退出码 `124`（超时；`nsh/` 目录未新增 `r215_discover_*` PNG）。
+  3. `timeout 20 env CARGO_TARGET_DIR=/Volumes/BOX/rossi-target /Users/glow/Base/Code/Freya/Venire/build/nsh/nsh-latest/bin/nsh test --target macos --offline DiscoverShellR215.test.tsx > /tmp/nsh_r217j.log 2>&1; ec=$?; echo "EXIT_CODE=$ec"; cat /tmp/nsh_r217j.log` → `EXIT_CODE=124`，日志为空（在 20s 窗口内挂起等待 macOS GUI WindowServer/XPC 连接，无 `Str("tertiaryContainer")` 类告警）。
+  4. `grep -n "tertiaryContainer" nsh-m3.shim.tsx` → 退出码 `0`（第 33 行 `DARK_COLORS`: `#1E4E4F`；第 64 行 `LIGHT_COLORS`: `#BCEBEC`）。
+  5. `ls -la .../flutter_latest/ptilo/desktop/*discover* .../flutter_latest/ptilo/mobile/*discover*` → 退出码 `0`（桌面/移动各 6 张，均无浅色 Discover 基线）。
+  6. `uv run --no-project --with pillow python` 核验基线与现有 NSH 截图尺寸/亮度 → 退出码 `0`：
+     - `flutter_latest/ptilo/desktop/tab-discover.png`: `1920x1209 | RGBA | mean_rgb=101.4 (R=102.0, G=102.4, B=99.8)`（Dark）
+     - `flutter_latest/ptilo/mobile/tab-discover.png`: `585x1209 | RGBA | mean_rgb=93.9 (R=93.4, G=98.0, B=90.3)`（Dark）
+     - `group_discover_shell_real/nsh/discover_shell_dark.png`: `1280x800 | RGBA | mean_rgb=89.7 (R=89.6, G=93.7, B=85.9)`（Dark）
+     - `group_discover_shell_real/nsh/discover_shell_light.png`: `1280x800 | RGBA | mean_rgb=193.8 (R=194.5, G=198.6, B=188.3)`（Light）
+     - `group_discover_shell_real/compare/discover_dark_4panel.png`: `7740x1265 | RGB | mean_rgb=96.1 (R=114.0, G=79.9, B=94.5)`（Dark）
+  7. `compare_parity.py` 四组对比 → **未执行**（缺 4 张同尺寸真实 NSH 原图及浅色桌面/移动 Flutter 基线，严禁跨尺寸/跨主题混比）。
+- **结论**: 保持 `BLOCKED`（缺 macOS GUI WindowServer/XPC 会话、`/Volumes/BOX/rossi-target` 访问权限及浅色桌面/移动 Flutter 基线）。缺证据不得标为 `VERIFIED`。
+
+
+## 9. R217L 复测补充回执（2026-12-30）
+
+- **本轮任务 ID**: `V29-R217L-HEL-PARITY-DISCOVER-SUITE`
+- **任务卡核对**: `NSH-13` — `[Home / Discover] 发现页 Bento 小组件看板、编辑模式与统一窄轨侧栏复刻（对齐最新实机图）`（`ordinal: 13000`, `milestone: m-0`, `dependencies: []`, `status: In Progress`）
+  - 备注：`backlog/tasks/` 下仍存在两张同为 `NSH-13` 的卡片（另一张为 `nsh-13 - 迁移设置-以当前-freya-数据目录默认设置作为新迁移的全部默认设置.md`），本任务对应 Home/Discover 卡片。
+- **边界确认**: 仅追加本节至 `nsh/migration/handoffs/20261230-r216_hel-parity-discover-suite.md`，未修改任何源码、`vendor/`、`backlog/` 或已有截图；未执行 `git add/commit/push`。
+- **目录与 Zeron CLI 状态**: 已通过 `client:connect_folders` 确认并关联 `/Users/glow/Base/Code/Freya/Venire`、`/Users/glow/.local/zeron-cli`、`/Users/glow/.zeron`（后两处未翻阅或输出私密数据）。
+  - `/Users/glow/.local/zeron-cli/zeron status` → 退出码 `0`（`Mode: synced`, `Engine: running (pid 695)`, `IPC: not listening on 127.0.0.1:27654`）。
+- **本轮实测命令与退出码**:
+  1. `uv run --no-project --with pillow python` 核验基线与现有 NSH 截图精确尺寸与亮度 → 退出码 `0`：
+     - `flutter_latest/ptilo/desktop/tab-discover.png`: `1920x1209 | RGBA | mean_rgb=101.4 (R=102.0, G=102.4, B=99.8)`（Dark）
+     - `flutter_latest/ptilo/desktop/discover-recommend.png`: `1920x1209 | RGBA | mean_rgb=110.3 (R=115.1, G=107.4, B=108.4)`（Dark）
+     - `flutter_latest/ptilo/mobile/tab-discover.png`: `585x1209 | RGBA | mean_rgb=93.9 (R=93.4, G=98.0, B=90.3)`（Dark）
+     - `flutter_latest/ptilo/mobile/discover-recommend.png`: `585x1209 | RGBA | mean_rgb=95.9 (R=97.3, G=97.3, B=93.1)`（Dark）
+     - `group_discover_shell_real/nsh/discover_shell_dark.png`: `1280x800 | RGBA | mean_rgb=89.7 (R=89.6, G=93.7, B=85.9)`（Dark）
+     - `group_discover_shell_real/nsh/discover_shell_light.png`: `1280x800 | RGBA | mean_rgb=193.8 (R=194.5, G=198.6, B=188.3)`（Light）
+     - `group_discover_shell_real/compare/discover_dark_4panel.png`: `7740x1265 | RGB | mean_rgb=96.1 (R=114.0, G=79.9, B=94.5)`（Dark）
+  2. `grep -n "tertiaryContainer" nsh/migration/screenshots/group_discover_shell_real/nsh-m3.shim.tsx` → 退出码 `0`（第 33 行 `DARK_COLORS`: `#1E4E4F`；第 64 行 `LIGHT_COLORS`: `#BCEBEC`）。
+  3. `ls -la .../flutter_latest/ptilo/desktop/*discover* .../flutter_latest/ptilo/mobile/*discover*` → 退出码 `0`（桌面/移动各 6 张，均无浅色 Discover 基线）。
+  4. `ls -ld /Volumes/BOX/rossi-target 2>&1` → `Operation not permitted`（沙箱无外部构建目录访问权限）。
+  5. `timeout 30 env CARGO_TARGET_DIR=/Volumes/BOX/rossi-target /Users/glow/Base/Code/Freya/Venire/build/nsh/nsh-latest/bin/nsh test --target macos --offline DiscoverShellR215.test.tsx 2>&1`（`Cwd`: `nsh/migration/screenshots/group_discover_shell_real`, `RequiresNetworkAccess: true`）→ 退出码 `124`（超时，未输出 `Str("tertiaryContainer")` 类告警，`nsh/` 目录仍仅保留旧的 `discover_shell_{dark,light}.png`）。
+  6. `compare_parity.py` 四组对比 → **未执行**（缺 4 张同尺寸真实 NSH 原图及浅色桌面/移动 Flutter 基线，严禁跨尺寸/跨主题混比）。
+- **结论**: 保持 `BLOCKED`（缺 macOS GUI WindowServer/XPC 会话、`/Volumes/BOX/rossi-target` 访问权限及浅色桌面/移动 Flutter 基线）。缺证据不得标为 `VERIFIED`。

@@ -1,59 +1,56 @@
-# V29-R216-HEL-I18N-CONSOLIDATION 回执
+# V29-R218-HEL-I18N-CONSOLIDATION 回执
 
 - **日期**：2026-12-30
 - **任务卡**：`NSH-65` — `NSH i18n 接入（统一采用 nsh-i18n，淘汰 strings*.gen.tsx 占位）`（`backlog/tasks/nsh-65 - NSH-i18n-接入-统一采用-nsh-i18n.md`，status: `In Progress`，dependencies: `[]`）
-- **状态**：已完成本批 6 个组件文件的 `nsh-i18n` 文案接入与词典静态校验；**未标 `VERIFIED`**（`zeron` IPC 未监听且本轮未采集新截图/四联图）。**未提交。**
-- **边界遵守**：仅改动 `nsh/packages/venire-ui/src/i18n/dict_core.ts` 与本批 6 个未占用页面文件；未碰动态页/首页、既有未提交改动文件（`dict_settings.ts`、`PtiloFollowingPage.tsx`、`ptilo_following_page_sections_parts.tsx`、`PtiloSettingsPage.tsx` 等）、`theme.json`、`venire-ui/src/index.ts`、`ledger/`、`vendor/`、`flutter/`。
+- **状态**：**未标 `VERIFIED`**（6 个认领文件 `tr()` 接入与 EN/ZH-CN 词典对称性已通过独立静态复核：0 残留非注释硬编码中文、0 漏键、0 重复键、0 占位符不匹配、0 遗留 `strings*.g` 引用；受限于 `Wulfperl.git` 依赖 checkout 阻塞 `nsh test` / `nsh test --offline`，且 `nsh check --offline` 卡在 `Checking venire-breeze-native…`，未完成运行时单测与截图四联图验收）
+- **提交**：未执行 `git commit`
 
-## 1. 本轮改动（1 个词典 + 6 个认领文件）
+## 1. 本批改动边界（6 个认领组件 + 词典复核）
 
-### 1.1 词典补齐：`nsh/packages/venire-ui/src/i18n/dict_core.ts`
+本轮未对 6 个组件或词典做额外猜测性翻译修改；确认此前已接入的 6 个组件保持干净，且未触碰动态页（`PtiloFollowingPage.tsx`）、首页（`PtiloDiscoverPage.tsx`、`PtiloRecommendPage.tsx`）、`dict_settings.ts`（并行改动中）、共享热点文件及 `vendor/`、`backlog/`。
 
-- 行数：`707 -> 799`（保持 `<= 1000`）
-- 新增 **46 对**严格 EN/ZH-CN 对称词条（保持中文文案原文不变，复用既有 `common.*` / `ptilo.tab_*` / `following.*` / `recommend.*` / `me.*` 键）：
-  - `following.*`：新增 33 对（`unknown_error`、`quick_bar_save_failed`、`quick_bar_*_desc`、`status_empty_content`、`quick_*_a11y`、`hide_ai_short`、`restrict_scope_a11y`、`sort_to_*_full_a11y`、`layout_to_*_a11y`、`layout_social_stream`、`syncing_feed*`、`loading_feed_a11y`、`load_error_hint`、`retry_load_a11y`、`empty_guest_*`、`empty_filtered_*`、`reset_filters*`、`refresh_feed`、`open_artist_home_a11y`、`artist_latest_works_hint`）。
-  - `library.*`：新增 6 对（`mirror_status_{ready,syncing,error,idle,partial}`、`mirror_status_text`）。
-  - `me.*`：新增 7 对（`session_expired`、`offline_mode`、`action_{disconnected,unavailable}_a11y`、`entry_{loading,empty,count}_a11y`）。
-
-### 1.2 接入 `tr()` 的 6 个认领文件（导出常量采用 getter 保持实时语言切换）
-
-| 文件 | 行数 | `tr()` 调用数 | 残留硬编码中文 |
+| 文件 | `tr("...")` 字面量引用 | 非注释硬编码中文行 | 遗留 `strings*.g`/`.gen.tsx` 引用 |
 | --- | ---: | ---: | ---: |
-| `nsh/workbench/pages/ptilo_following_page_shared.tsx` | 321 | 27 | 1（仅数据标签匹配 `t.name === "小说"`，刻意保留） |
-| `nsh/workbench/pages/ptilo_following_page_sections.tsx` | 295 | 21 | 0 |
-| `nsh/workbench/pages/ptilo_following_page_feed.tsx` | 382 | 22 | 0 |
-| `nsh/workbench/pages/ptilo_library_page_shared.tsx` | 365 | 12 | 0 |
-| `nsh/workbench/pages/ptilo_recommend_page_shared.tsx` | 225 | 12 | 0 |
-| `nsh/workbench/pages/ptilo_me_page_parts.tsx` | 450 | 12 | 0 |
-| **合计** | — | **106** | **0 界面文案残留** |
+| `nsh/workbench/pages/ptilo_library_page_views.tsx` | `43` | `0` | `0` |
+| `nsh/workbench/pages/ptilo_library_page_sections_parts.tsx` | `49` | `0` | `0` |
+| `nsh/workbench/pages/ptilo_me_page_sections.tsx` | `29` | `0` | `0` |
+| `nsh/workbench/pages/ptilo_me_page_sections_parts.tsx` | `22` | `0` | `0` |
+| `nsh/workbench/pages/ptilo_me_page_board.tsx` | `24` | `0` | `0` |
+| `nsh/workbench/pages/ptilo_quick_review_shell_parts.tsx` | `49` | `0` | `0` |
 
-注：模块级导出常量（`QUICK_BAR_MODE_META`、`RESTRICT_LABELS`、`DATA_STATUS_META`、`LIBRARY_RAIL_ITEMS`、`INFO_STYLE_LABELS`、`ASPECT_MODE_LABELS`、`LENS_LABELS`、`DISCONNECTED_PROFILE`、`EXPIRED_PROFILE`、`BACKEND_UNINITIALIZED_PROFILE`、`LOADING_PROFILE`）均使用 `get` 属性器调用 `tr(...)`，在保留原有 TypeScript 类型与调用方式的同时支持运行时实时切换语言。
+### 词典静态复核汇总
+- `dict_core.ts`: EN=`545`, ZH=`544`, `dup_en=[]`, `dup_zh=[]`, `en_only=['common.en_only_fallback']`（既有测试探针）, `zh_only=[]`
+- `dict_detail.ts`: EN=`229`, ZH=`229`, `dup_en=[]`, `dup_zh=[]`, `en_only=[]`, `zh_only=[]`
+- `dict_ingest.ts`: EN=`182`, ZH=`182`, `dup_en=[]`, `dup_zh=[]`, `en_only=[]`, `zh_only=[]`
+- `dict_settings.ts`（只读核验，未修改）: EN=`191`, ZH=`191`, `dup_en=[]`, `dup_zh=[]`, `en_only=[]`, `zh_only=[]`
+- **合计**: `TOTAL: EN=1147, ZH=1146, dup_en=[], dup_zh=[], ph_mismatch=[]`
+- **引用完整性**: 216 处字面量 `tr("...")` 与 183 处含三元表达式的键字面量全部匹配，**`MISSING=[]`**
 
-## 2. 静态复核结果（退出码 `0`）
+## 2. 命令执行结果与退出码
 
-| 词典文件 | 行数 | EN 键 | ZH-CN 键 | `missing_zh` | `missing_en` |
-| --- | ---: | ---: | ---: | --- | --- |
-| `dict_core.ts` | 799 | 394 | 393 | `['common.en_only_fallback']`（预期单测探针） | `[]` |
-| `dict_detail.ts` | 467 | 229 | 229 | `[]` | `[]` |
-| `dict_ingest.ts` | 274 | 132 | 132 | `[]` | `[]` |
-| `dict_settings.ts` | 324 | 157 | 157 | `[]` | `[]` |
-| **合计** | — | **912** | **911** | 仅预期白名单 | `[]` |
+| 检查项 | 命令 | 退出码 | 结果 |
+| --- | --- | --- | --- |
+| Zeron 状态 | `/Users/glow/.local/zeron-cli/zeron status` | `0` | `Engine: running (pid 695)`；`IPC: not listening on 127.0.0.1:27654` |
+| 词典对称与 6 文件静态核验 | Python 校验 `dict_*.ts` + 6 个文件 | `0` | `EN=1147 ZH=1146 dup_en=[] dup_zh=[] ph_mismatch=[] MISSING=[]`；6 文件 `cjk_non_comment=0`、`legacy=[]` |
+| 三元表达式键校验 | Python 校验 6 个文件 `tr(...)` 内所有键字面量 | `0` | `ALL_TR_KEY_LITERALS_CHECKED=183 MISSING=[]` |
+| `nsh` 版本 | `HOME=/Users/glow RUSTUP_HOME=/Users/glow/.rustup CARGO_HOME=/Users/glow/.cargo /Users/glow/.nsh/bin/nsh --version` | `0` | `nsh 0.11.1 (9b9260c)` |
+| `nsh test`（stable 工具链） | `PATH="...stable-aarch64-apple-darwin/bin:..." nsh test ...` | `1` | `error: the option 'Z' is only accepted on the nightly compiler` |
+| `nsh test`（nightly 工具链，在线） | `PATH="...nightly-aarch64-apple-darwin/bin:..." nsh test workbench/Nsh71I18nSymmetry.test.ts workbench/Nsh65I18n.test.tsx workbench/Nsh65I18nKeyAudit.test.tsx` | `1` | 更新 `https://github.com/HibernalGlow/Wulfperl.git?rev=2d118cf2892e62827286b87d1dd62088c47104da` 时报错：`failed to stat '/Users/glow/.gitconfig'; class=Config (7)` |
+| `nsh test --offline`（nightly 工具链） | `PATH="...nightly-aarch64-apple-darwin/bin:..." nsh test --offline workbench/Nsh71I18nSymmetry.test.ts workbench/Nsh65I18n.test.tsx workbench/Nsh65I18nKeyAudit.test.tsx` | `1` | `can't checkout from 'https://github.com/HibernalGlow/Wulfperl.git': you are in the offline mode (--offline)` |
+| `nsh check --offline`（nightly 工具链） | `PATH="...nightly-aarch64-apple-darwin/bin:..." nsh check --offline`（`nsh/workbench`） | 已终止（运行 >2 分钟未返回） | 持续停留在 `Checking venire-breeze-native…` |
 
-- `dup_keys=[]`、`empty_vals=[]`、`ph_mismatch=[]`、`missing_tr=[]`（6 个文件全部 106 处 `tr()` 键 100% 命中 EN 与 ZH-CN）。
+## 3. 只读盘点：其余页面残留硬编码中文（未触碰）
 
-## 3. 执行命令、阻塞项与剩余步骤
+在 `nsh/workbench/pages/` 中，除本批 6 个已归零文件外，仍有 21 个文件含非注释硬编码中文（主要集中在 `ptilo_settings_page_visuals_parts.tsx` 109 行、`ptilo_settings_page_visuals.tsx` 77 行、`ptilo_library_page_fixtures.tsx` 51 行、`ptilo_recommend_page_sections.tsx` 39 行、`ptilo_discover_page_shared.tsx` 33 行等），可供后续批次按文件认领推进。
 
-1. **目录关联与 Zeron 状态**：
-   - 已发起并获准连接 `/Users/glow/Base/Code/Freya/Venire` 与 `/Users/glow/.local/zeron-cli`；`/Users/glow/.zeron` 申请时客户端 5s 超时（`CLIENT_TIMEOUT`）。
-   - `/Users/glow/.local/zeron-cli/zeron status`（退出码 `0`）：
-     - `rpc: cannot read the IPC token path=/Users/glow/.zeron/ipc-token error=Operation not permitted (os error 1)`
-     - `Engine: not running`、`IPC: not listening on 127.0.0.1:27654`
-2. **未采新截图 / 未生成四联图**：受 Zeron IPC 未运行且无法读取 `/Users/glow/.zeron/ipc-token` 阻塞，本轮未跑 `nsh test` / `nsh check` 及新截图四联图（缺证据，维持 `NSH-65` 非 `VERIFIED`）。
-3. **剩余步骤（供宿主机/调度者复跑）**：
-   - 在宿主机终端复跑：
-     ```bash
-     cd /Users/glow/Base/Code/Freya/Venire/nsh/workbench
-     CARGO_TARGET_DIR=/Volumes/BOX/rossi-target /Users/glow/Base/Code/Freya/Venire/build/nsh/nsh-latest/bin/nsh test --target macos --offline Nsh71I18nSymmetry.test.ts Nsh65I18n.test.tsx
-     CARGO_TARGET_DIR=/Volumes/BOX/rossi-target /Users/glow/Base/Code/Freya/Venire/build/nsh/nsh-latest/bin/nsh check --offline
-     ```
-   - 确认全工作台并行 TS 错误清空及真实窗口截图/四联图达标后，再更新 `NSH-65` 状态。
+## 4. 阻塞项与剩余步骤
+
+1. **环境/依赖阻塞**：
+   - `zeron` `IPC: not listening on 127.0.0.1:27654`。
+   - `vendor/rossi/rust/wulfperl` 依赖 `local-adjust-core` 指向 `https://github.com/HibernalGlow/Wulfperl.git?rev=2d118cf2892e62827286b87d1dd62088c47104da`，离线模式下 `nsh test --offline` 无法 checkout，在线模式下因沙盒无法访问 `/Users/glow/.gitconfig` 而失败。
+   - `nsh check --offline` 在 `nightly` 下持续停留在 `Checking venire-breeze-native…`。
+2. **截图与四联图**：未生成本轮新截图与四联图（缺可运行的 `nsh test` / harness 执行条件），不标 `VERIFIED`。
+3. **剩余步骤**（宿主机恢复 `Wulfperl.git` 缓存与 `nsh` 运行条件后）：
+   - 运行 `nsh test --offline workbench/Nsh71I18nSymmetry.test.ts workbench/Nsh65I18n.test.tsx workbench/Nsh65I18nKeyAudit.test.tsx`；
+   - 运行 `nsh check --offline`（`nsh/workbench`）确认本批 6 个组件及 `dict_core.ts`/`dict_ingest.ts` 0 TS 错误；
+   - 使用独立 harness 采集真实 Flutter 与 NSH 同尺寸/主题/状态的桌面与移动端原图，并用 `nsh/migration/tools/compare_parity.py` 生成四联图（报告 MAE、Match(<=12) 与差异）。
