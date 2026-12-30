@@ -1,3 +1,4 @@
+import { PageTopBoard } from "./src/FreyaWidgetBoard";
 /**
  * Ptilo Search Super Board ("搜索小组件看板") — real Rust backend wiring (`searchBackend.ts`).
  * Uses locked `nsh-m3@0.3.3` components for generic inputs, buttons, chips, progress indicators, and dialogs.
@@ -465,6 +466,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
 
         {/* Scrollable Content */}
         <Scroll class="flex-1">
+          <PageTopBoard page="search" />
           <View class="px-[16px] pb-[28px] gap-[14px]">
             {showResults() || headerMode() === "local" ? (
               <SearchResultsPane

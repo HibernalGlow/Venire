@@ -1,3 +1,4 @@
+import { PageTopBoard } from "../src/FreyaWidgetBoard";
 /**
  * PtiloLibraryPage — standalone NSH 0.11 page component for Ptilo's
  * 「收藏 / 书库（library）」tab, migrated onto `nsh-m3@0.3.3` Material 3
@@ -348,6 +349,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
             </Card>
           ) : null}
           <Scroll style={{ flex: 1 }}>
+          <PageTopBoard page="library" />
             {backendState() === "loading" ? renderBackendStateCard("loading") : backendState() === "error" ? renderBackendStateCard("error") : (
               <>
                 {activeSection() === "bookmarks" ? (

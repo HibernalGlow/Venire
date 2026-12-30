@@ -1,3 +1,4 @@
+import { PageTopBoard } from "../src/FreyaWidgetBoard";
 import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
 import { DEFAULT_DISCOVER_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 /** Standalone Ptilo 「发现 (Discover)」 page (NSH 0.11 + `nsh-m3@0.3.3` + Batch 2 Expressive). */
@@ -277,6 +278,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
         />
       ) : (
         <Scroll class="flex-1" accessibilityLabel="发现页主内容列表">
+          <PageTopBoard page="discover" />
           <View
             class="flex-col"
             style={{

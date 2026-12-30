@@ -220,8 +220,8 @@ export function DiscoverPixivisionShelf(props: {
                       <Badge
                         inline={true}
                         label={article.categoryLabel}
-                        containerColor={isHero ? theme().colors.primaryContainer : theme().colors.tertiaryContainer}
-                        contentColor={isHero ? theme().colors.onPrimaryContainer : theme().colors.onTertiaryContainer}
+                        containerColor={isHero ? "primaryContainer" : "tertiaryContainer"}
+                        contentColor={isHero ? "onPrimaryContainer" : "onTertiaryContainer"}
                       />
                     </View>
                   </View>

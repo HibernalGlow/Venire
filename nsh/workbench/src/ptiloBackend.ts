@@ -198,18 +198,38 @@ export async function fetchRecommendationHistoryFeed(
   };
 }
 
+interface RecommendationPreview {
+  id: string | number;
+  name?: string;
+  authorName?: string;
+  avatarUrl?: string;
+  authorAvatarUrl?: string;
+  isFollowed?: boolean;
+  works?: { previewUrl?: string }[];
+}
+
+// The tab controller and the board can request the same feed in one turn.
+// Only share the pending transport, never retain another account's results.
+const pendingFeeds = new Map<string, Promise<RecommendationPreview[]>>();
 export async function fetchAuxiliaryRecommendations(
   recommendationType: "artist" | "novel",
   opts: { accountId: number; refresh?: boolean; onEnter?: boolean },
   rpc: RpcDispatcher = dispatchRpc,
-): Promise<void> {
-  if (opts.accountId <= 0) return;
-  await rpc("recommendation_history.feed", {
-    accountId: opts.accountId,
-    recommendationType,
-    refresh: Boolean(opts.refresh),
-    onEnter: Boolean(opts.onEnter),
-  });
+): Promise<RecommendationPreview[]> {
+  if (opts.accountId <= 0) return [];
+  const params = {
+    accountId: opts.accountId, recommendationType,
+    refresh: Boolean(opts.refresh), onEnter: Boolean(opts.onEnter),
+  };
+  const key = JSON.stringify(params);
+  const live = rpc === dispatchRpc;
+  const pending = live && pendingFeeds.get(key);
+  if (pending) return pending;
+  const task = rpc<{ items?: RecommendationPreview[] }>("recommendation_history.feed", params)
+    .then(reply => reply?.items ?? []);
+  if (live) pendingFeeds.set(key, task);
+  try { return await task; }
+  finally { if (live) pendingFeeds.delete(key); }
 }
 
 export async function fetchFeed(
