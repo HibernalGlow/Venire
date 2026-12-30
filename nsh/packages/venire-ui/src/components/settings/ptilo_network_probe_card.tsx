@@ -40,12 +40,24 @@ const PROBE_STATUS_LABELS: Readonly<Record<string, string>> = {
   idle: "未检测",
   unknown: "未知状态",
   none: "未检测",
+  ready: "就绪",
+  connecting: "连接中…",
+  retrying: "重试中…",
+  canceled: "已取消",
+  cancelled: "已取消",
+  skipped: "已跳过",
+  blocked: "已被拦截",
+  dns_error: "DNS 解析失败",
+  tls_error: "TLS 握手失败",
+  ssl_error: "TLS 握手失败",
 };
 
 function formatProbeStatus(rawStatus: string): string {
   const key = rawStatus.trim().toLowerCase();
   if (!key) return "未知状态";
-  return PROBE_STATUS_LABELS[key] ?? rawStatus;
+  const mapped = PROBE_STATUS_LABELS[key];
+  if (mapped) return mapped;
+  return /^[a-z0-9_.\-\s]+$/i.test(rawStatus.trim()) ? "异常状态" : rawStatus.trim();
 }
 
 function resolveProbeStatusTone(
@@ -58,22 +70,35 @@ function resolveProbeStatusTone(
     key === "error" ||
     key === "unreachable" ||
     key === "timeout" ||
-    key === "offline"
+    key === "offline" ||
+    key === "blocked" ||
+    key === "dns_error" ||
+    key === "tls_error" ||
+    key === "ssl_error"
   ) {
     return "error";
   }
-  if (key === "slow" || key === "warn" || key === "warning" || key === "degraded") {
+  if (
+    key === "slow" ||
+    key === "warn" ||
+    key === "warning" ||
+    key === "degraded" ||
+    key === "retrying"
+  ) {
     return "warn";
   }
   if (
-    item.latencyMs != null ||
+    (typeof item.latencyMs === "number" &&
+      Number.isFinite(item.latencyMs) &&
+      item.latencyMs >= 0) ||
     key === "ok" ||
     key === "pass" ||
     key === "passed" ||
     key === "success" ||
     key === "reachable" ||
     key === "healthy" ||
-    key === "online"
+    key === "online" ||
+    key === "ready"
   ) {
     return "ok";
   }
@@ -141,7 +166,7 @@ export function Tree__PtiloNetworkProbeCardState_build(
       </View>
 
       {items().length === 0 ? (
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
           {running()
             ? "正在检测各端点连通性，请稍候…"
             : "暂无检测结果，点击“检测”开始测量各端点连通性"}
@@ -159,8 +184,10 @@ export function Tree__PtiloNetworkProbeCardState_build(
                 return c.onSurfaceVariant;
               };
               const valueText = () =>
-                item.latencyMs != null
-                  ? `${item.latencyMs} 毫秒`
+                typeof item.latencyMs === "number" &&
+                Number.isFinite(item.latencyMs) &&
+                item.latencyMs >= 0
+                  ? `${Math.round(item.latencyMs)} 毫秒`
                   : formatProbeStatus(item.status);
               return (
                 <View

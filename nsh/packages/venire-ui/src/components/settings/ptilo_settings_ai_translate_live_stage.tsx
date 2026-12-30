@@ -28,6 +28,8 @@ export function Tree__StagePresetQuickChip_build(
   const theme = useVenireExpressiveTheme();
   const hasUpdate = props.hasUpdate ?? false;
   const installed = props.installed ?? false;
+  const syncing = props.syncing ?? false;
+  const chipLabel = props.label ?? "Pixiv 中文";
   const bg = hasUpdate
     ? theme().colors.tertiaryContainer
     : installed
@@ -38,10 +40,13 @@ export function Tree__StagePresetQuickChip_build(
     : installed
       ? theme().colors.onPrimaryContainer
       : theme().colors.onSurfaceVariant;
+  const statusText = syncing ? "同步中" : hasUpdate ? "可更新" : installed ? "已安装" : "未安装";
 
   return (
     <View
       role="button"
+      accessibilityLabel={`${chipLabel}，${statusText}`}
+      accessibilityState={{ selected: installed, busy: syncing }}
       onPress={props.onPress}
       style={{
         flexDirection: "row",
@@ -51,15 +56,16 @@ export function Tree__StagePresetQuickChip_build(
         paddingVertical: 5,
         borderRadius: 999,
         backgroundColor: bg,
+        flexShrink: 1,
       }}
     >
       <SettingsGlyph
-        name={props.syncing ? "downloading" : hasUpdate ? "upgrade" : installed ? "check_circle" : "download"}
+        name={syncing ? "downloading" : hasUpdate ? "upgrade" : installed ? "check_circle" : "download"}
         size={13}
         color={fg}
       />
-      <Text style={{ fontSize: 11, fontWeight: "700", color: fg }}>
-        {props.label ?? "Pixiv 中文"}
+      <Text style={{ fontSize: 11, fontWeight: "700", color: fg, flexShrink: 1 }}>
+        {chipLabel}
       </Text>
     </View>
   );
@@ -82,19 +88,41 @@ export function Tree__PtiloAiTranslateLiveStageState__openDictionaryWorkbench(pr
         rowGap: 10,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text
+          style={{
+            flex: 1,
+            minWidth: 0,
+            flexShrink: 1,
+            fontSize: 15,
+            fontWeight: "800",
+            color: theme().colors.onSurface,
+          }}
+        >
           多站点标签词典工作台
         </Text>
         {props.onClose ? (
-          <Button variant="text" size="extraSmall" shape="round" onPress={props.onClose}>
+          <Button
+            variant="text"
+            size="extraSmall"
+            shape="round"
+            accessibilityLabel="关闭多站点标签词典工作台"
+            onPress={props.onClose}
+          >
             关闭
           </Button>
         ) : null}
       </View>
       {props.children ?? (
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          管理 Pixiv、Danbooru、Wiki 跨站与 Alias 别名词典同步。
+        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
+          管理 Pixiv、Danbooru、Wiki 跨站与别名词典同步。
         </Text>
       )}
     </View>
@@ -126,11 +154,11 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <SettingsGlyph name="auto_awesome" size={16} color={theme().colors.primary} />
-        <View>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
             翻译与 AI 实时舞台
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             云端引擎、双语译文、离线模型与多站点标签词典联动预览
           </Text>
         </View>
@@ -160,6 +188,8 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
               variant={displayMode() === value ? "filled" : "outlined"}
               size="extraSmall"
               shape="round"
+              accessibilityLabel={`双语显示方式：${label}`}
+              accessibilityState={{ selected: displayMode() === value }}
               onPress={() => displayMode.set(value)}
             >
               {label}
@@ -168,18 +198,39 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
         </View>
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text
+          style={{
+            flex: 1,
+            minWidth: 0,
+            flexShrink: 1,
+            fontSize: 13,
+            fontWeight: "600",
+            color: theme().colors.onSurface,
+          }}
+        >
           原地过滤 AI 生成作品
         </Text>
-        <Switch checked={hideAi()} onChange={(v: boolean) => hideAi.set(v)} />
+        <Switch
+          checked={hideAi()}
+          accessibilityLabel="原地过滤 AI 生成作品"
+          accessibilityState={{ checked: hideAi() }}
+          onChange={(v: boolean) => hideAi.set(v)}
+        />
       </View>
 
       <View style={{ rowGap: 6 }}>
         <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
           模型下载加速线路
         </Text>
-        <View style={{ flexDirection: "row", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {([
             ["DIRECT", "直连"],
             ["GH_PROXY", "gh-proxy"],
@@ -189,6 +240,8 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
               variant={mirror() === value ? "tonal" : "outlined"}
               size="extraSmall"
               shape="round"
+              accessibilityLabel={`模型下载加速线路：${label}`}
+              accessibilityState={{ selected: mirror() === value }}
               onPress={() => mirror.set(value)}
             >
               {label}
@@ -205,13 +258,15 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
           <Tree__StagePresetQuickChip_build label="Pixiv 中文" installed />
           <Tree__StagePresetQuickChip_build label="Danbooru 中文" installed />
           <Tree__StagePresetQuickChip_build label="Wiki 跨站" />
-          <Tree__StagePresetQuickChip_build label="Alias 别名" hasUpdate />
+          <Tree__StagePresetQuickChip_build label="别名词典" hasUpdate />
         </View>
-        <View style={{ flexDirection: "row", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Button
             variant="filled"
             size="extraSmall"
             shape="round"
+            accessibilityLabel={showWorkbench() ? "收起词典工作台" : "打开词典工作台"}
+            accessibilityState={{ expanded: showWorkbench() }}
             onPress={() => {
               showWorkbench.set(!showWorkbench());
               props.onOpenWorkbench?.();

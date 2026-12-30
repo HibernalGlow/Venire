@@ -26,18 +26,18 @@ function WorkbenchHeader(props: {
   const theme = useVenireExpressiveTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-      <View style={{ flex: 1, rowGap: 2 }}>
-        <Text style={{ fontSize: 16, fontWeight: "800", color: theme().colors.onSurface }}>
+      <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+        <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "800", color: theme().colors.onSurface }}>
           {props.title}
         </Text>
         {props.subtitle ? (
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
             {props.subtitle}
           </Text>
         ) : null}
       </View>
       {props.onClose ? (
-        <Button variant="text" size="extraSmall" shape="round" onPress={props.onClose}>
+        <Button variant="text" size="extraSmall" shape="round" accessibilityLabel="关闭" onPress={props.onClose}>
           关闭
         </Button>
       ) : null}
@@ -75,10 +75,10 @@ export function Tree_showPtiloDownloadStorageWorkbench(props: {
             rowGap: 4,
           }}
         >
-          <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+          <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
             下载存储根目录与系统相册联动
           </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
             {props.storageSummary ?? "管理默认下载目录、额外挂载目录及可见范围。"}
           </Text>
         </View>
@@ -116,14 +116,16 @@ export function Tree_showPtiloDownloadPathPlannerWorkbench(props: {
         <View style={{ rowGap: 10 }}>
           <TextInput
             value={tpl()}
+            accessibilityLabel="下载路径与命名模板"
             onChange={(next: string) => tpl.set(next)}
             placeholder="{site}/{artist}/{id}_{title}"
           />
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             <Button
               variant="filled"
               size="extraSmall"
               shape="round"
+              accessibilityLabel="应用模板"
               onPress={() => props.onApply?.(tpl())}
             >
               应用模板
@@ -132,6 +134,7 @@ export function Tree_showPtiloDownloadPathPlannerWorkbench(props: {
               variant="outlined"
               size="extraSmall"
               shape="round"
+              accessibilityLabel="回滚上一版"
               onPress={() => props.onRollback?.()}
             >
               回滚上一版
@@ -196,9 +199,10 @@ export function Tree_showPtiloSaveWhileReadingSitesSheet(props: {
       />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <SettingsGlyph name="search" size={16} color={theme().colors.onSurfaceVariant} />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <TextInput
             value={query()}
+            accessibilityLabel="筛选站点名称"
             onChange={(next: string) => query.set(next)}
             placeholder="筛选站点名称…"
           />
@@ -210,6 +214,8 @@ export function Tree_showPtiloSaveWhileReadingSitesSheet(props: {
             variant={enabledMap()[site.id] ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={site.labelZh}
+            accessibilityState={{ selected: Boolean(enabledMap()[site.id]) }}
             onPress={() => {
               const next = !(enabledMap()[site.id] ?? false);
               enabledMap.set({ ...enabledMap(), [site.id]: next });

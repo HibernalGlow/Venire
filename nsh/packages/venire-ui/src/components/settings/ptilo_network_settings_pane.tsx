@@ -29,6 +29,12 @@ export function Tree__PtiloNetworkSettingsPaneState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const secureDnsEnabled = () => props.useSecureDns !== false;
+  const timeoutSeconds = () =>
+    typeof props.imageTimeoutSeconds === "number" &&
+    Number.isFinite(props.imageTimeoutSeconds) &&
+    props.imageTimeoutSeconds > 0
+      ? Math.round(props.imageTimeoutSeconds)
+      : 20;
 
   return (
     <View
@@ -43,11 +49,18 @@ export function Tree__PtiloNetworkSettingsPaneState_build(
       }}
     >
       <View style={{ minWidth: 0, rowGap: 2 }}>
-        <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+        <Text
+          style={{
+            flexShrink: 1,
+            fontSize: 16,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+          }}
+        >
           网络与代理
         </Text>
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          {`传输策略、安全 DNS 与超时设置（图片读取超时 ${props.imageTimeoutSeconds ?? 20} 秒）`}
+        <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          {`传输策略、安全 DNS 与超时设置（图片读取超时 ${timeoutSeconds()} 秒）`}
         </Text>
       </View>
 
@@ -72,21 +85,30 @@ export function Tree__PtiloNetworkSettingsPaneState_build(
           paddingVertical: 10,
           borderRadius: 16,
           backgroundColor: theme().colors.surfaceContainerHigh,
+          borderWidth: 1,
+          borderColor: theme().colors.outlineVariant,
           columnGap: 12,
         }}
       >
         <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
-          <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
-            安全 DNS (DoH)
+          <Text
+            style={{
+              flexShrink: 1,
+              fontSize: 14,
+              fontWeight: "600",
+              color: theme().colors.onSurface,
+            }}
+          >
+            安全 DNS（DoH）
           </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
             使用加密 DNS 解析避免污染
           </Text>
         </View>
         <Switch
           checked={secureDnsEnabled()}
-          accessibilityLabel="安全 DNS (DoH)"
-          accessibilityState={{ checked: secureDnsEnabled() }}
+          accessibilityLabel="安全 DNS（DoH）"
+          accessibilityState={{ checked: secureDnsEnabled(), disabled: false }}
           onChange={(event) => props.onChangeSecureDns?.(event.checked)}
         />
       </View>

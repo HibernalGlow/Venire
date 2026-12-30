@@ -35,7 +35,16 @@ export function Tree_showPtiloPawchiveAccountDialog(
       onClose={props.onClose}
       testID={props.testID ?? "ptilo_pawchive_account_dialog"}
     >
-      <Tree__PtiloPawchiveAccountCardState_build {...props} />
+      <Tree__PtiloPawchiveAccountCardState_build
+        endpoint={props.endpoint}
+        username={props.username}
+        signedIn={props.signedIn}
+        busy={props.busy}
+        onChangeEndpoint={props.onChangeEndpoint}
+        onChangeUsername={props.onChangeUsername}
+        onSignIn={props.onSignIn}
+        onSignOut={props.onSignOut}
+      />
     </Tree_PtiloExpressiveDialogShell_build>
   );
 }

@@ -79,6 +79,7 @@ export function Tree_PtiloSyncExportSection_build(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 8,
+        minWidth: 0,
       }}
     >
       <Tree_PtiloSyncSectionHeading_build
@@ -97,6 +98,7 @@ export function Tree_PtiloSyncExportSection_build(
           flexWrap: "wrap",
           justifyContent: "flex-end",
           gap: 6,
+          minWidth: 0,
         }}
       >
         <Button
@@ -132,6 +134,7 @@ export function Tree_PtiloSyncImportSection_build(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 8,
+        minWidth: 0,
       }}
     >
       <Tree_PtiloSyncSectionHeading_build
@@ -150,6 +153,7 @@ export function Tree_PtiloSyncImportSection_build(
           flexWrap: "wrap",
           justifyContent: "flex-end",
           gap: 6,
+          minWidth: 0,
         }}
       >
         <Button
@@ -185,6 +189,7 @@ export function Tree_PtiloSyncJsonSection_build(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 8,
+        minWidth: 0,
       }}
     >
       <Tree_PtiloSyncSectionHeading_build
@@ -203,6 +208,7 @@ export function Tree_PtiloSyncJsonSection_build(
           flexWrap: "wrap",
           justifyContent: "flex-end",
           gap: 6,
+          minWidth: 0,
         }}
       >
         <Button
@@ -233,7 +239,7 @@ export function Tree_PtiloSyncDomainChipsWrap_build(
     return (
       <View
         testID={props.testID ?? "ptilo_sync_domain_chips_wrap"}
-        style={{ paddingVertical: 4 }}
+        style={{ paddingVertical: 4, minWidth: 0 }}
       >
         <Text
           style={{
@@ -256,6 +262,7 @@ export function Tree_PtiloSyncDomainChipsWrap_build(
         flexWrap: "wrap",
         alignItems: "center",
         gap: 6,
+        minWidth: 0,
       }}
     >
       <Each items={domains}>

@@ -51,10 +51,18 @@ export function Tree__PtiloBookmarkInteractionStageState_build(props: {
         rowGap: 10,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 160, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <SettingsGlyph name="favorite" size={16} color={theme().colors.primary} />
-          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+          <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
             收藏互动与卡片按钮演练台
           </Text>
         </View>
@@ -62,6 +70,8 @@ export function Tree__PtiloBookmarkInteractionStageState_build(props: {
           variant={inCollection() ? "filled" : "outlined"}
           size="extraSmall"
           shape="round"
+          accessibilityLabel={inCollection() ? "关闭我的收藏模拟" : "开启我的收藏模拟"}
+          accessibilityState={{ selected: inCollection() }}
           onPress={() => inCollection.set(!inCollection())}
         >
           {inCollection() ? "我的收藏：开" : "模拟我的收藏"}
@@ -71,6 +81,8 @@ export function Tree__PtiloBookmarkInteractionStageState_build(props: {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View
           role="button"
+          accessibilityLabel={starred() ? "取消模拟收藏" : "点击模拟收藏"}
+          accessibilityState={{ selected: starred() }}
           onPress={triggerBookmark}
           style={{
             width: 88,
@@ -80,6 +92,7 @@ export function Tree__PtiloBookmarkInteractionStageState_build(props: {
             alignItems: "center",
             justifyContent: "center",
             rowGap: 4,
+            flexShrink: 0,
           }}
         >
           <SettingsGlyph
@@ -92,12 +105,12 @@ export function Tree__PtiloBookmarkInteractionStageState_build(props: {
           </Text>
         </View>
 
-        <View style={{ flex: 1, rowGap: 6 }}>
-          <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface }}>
+        <View style={{ flex: 1, minWidth: 0, rowGap: 6 }}>
+          <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
             互动链路实时追踪
           </Text>
           {trace().length === 0 ? (
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
               点击左侧卡片爱心，检验收藏后的联动动作。
             </Text>
           ) : (
@@ -122,16 +135,44 @@ export function Tree__PtiloBookmarkInteractionStageState_build(props: {
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Button variant={privateStar() ? "tonal" : "outlined"} size="extraSmall" shape="round" onPress={() => privateStar.set(!privateStar())}>
+        <Button
+          variant={privateStar() ? "tonal" : "outlined"}
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="默认私密收藏"
+          accessibilityState={{ selected: privateStar() }}
+          onPress={() => privateStar.set(!privateStar())}
+        >
           默认私密收藏
         </Button>
-        <Button variant={showDialog() ? "tonal" : "outlined"} size="extraSmall" shape="round" onPress={() => showDialog.set(!showDialog())}>
+        <Button
+          variant={showDialog() ? "tonal" : "outlined"}
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="弹出标签框"
+          accessibilityState={{ selected: showDialog() }}
+          onPress={() => showDialog.set(!showDialog())}
+        >
           弹出标签框
         </Button>
-        <Button variant={autoFollow() ? "tonal" : "outlined"} size="extraSmall" shape="round" onPress={() => autoFollow.set(!autoFollow())}>
+        <Button
+          variant={autoFollow() ? "tonal" : "outlined"}
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="自动关注画师"
+          accessibilityState={{ selected: autoFollow() }}
+          onPress={() => autoFollow.set(!autoFollow())}
+        >
           自动关注画师
         </Button>
-        <Button variant={autoDownload() ? "tonal" : "outlined"} size="extraSmall" shape="round" onPress={() => autoDownload.set(!autoDownload())}>
+        <Button
+          variant={autoDownload() ? "tonal" : "outlined"}
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="自动加入下载"
+          accessibilityState={{ selected: autoDownload() }}
+          onPress={() => autoDownload.set(!autoDownload())}
+        >
           自动加入下载
         </Button>
       </View>
@@ -169,14 +210,22 @@ export function Tree__PtiloNovelCardAndFilterStageState_build(props: {
         rowGap: 10,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 160, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <SettingsGlyph name="menu_book" size={16} color={theme().colors.primary} />
-          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+          <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
             小说卡片展示、字数过滤与导出工坊
           </Text>
         </View>
-        <Text style={{ fontSize: 11, fontWeight: "700", color: theme().colors.primary }}>
+        <Text style={{ fontSize: 11, fontWeight: "700", color: theme().colors.primary, flexShrink: 0 }}>
           {`通过 ${passedCount()}/${novels.length}`}
         </Text>
       </View>
@@ -189,21 +238,39 @@ export function Tree__PtiloNovelCardAndFilterStageState_build(props: {
               style={{
                 padding: 10,
                 borderRadius: 12,
-                backgroundColor: ok ? theme().colors.surface : theme().colors.errorContainer,
-                opacity: ok ? 1 : 0.65,
+                backgroundColor: ok ? theme().colors.surface : theme().colors.surfaceContainerHighest,
+                borderWidth: ok ? 0 : 1,
+                borderColor: ok ? theme().colors.outlineVariant : theme().colors.error,
+                opacity: ok ? 1 : 0.72,
                 rowGap: 4,
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                <Text
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    flexShrink: 1,
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: theme().colors.onSurface,
+                  }}
+                >
                   {n.title}
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: "700", color: ok ? theme().colors.primary : theme().colors.error }}>
+                <Text
+                  style={{
+                    flexShrink: 0,
+                    fontSize: 11,
+                    fontWeight: "700",
+                    color: ok ? theme().colors.primary : theme().colors.error,
+                  }}
+                >
                   {`${n.chars} 字`}
                 </Text>
               </View>
               {showTags() ? (
-                <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+                <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
                   {n.tags.map((t) => `#${t}`).join(" ")}
                 </Text>
               ) : null}
@@ -212,28 +279,42 @@ export function Tree__PtiloNovelCardAndFilterStageState_build(props: {
         })}
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
           小说卡片显示标签
         </Text>
-        <Switch checked={showTags()} onChange={(v: boolean) => showTags.set(v)} />
+        <Switch
+          checked={showTags()}
+          accessibilityLabel="小说卡片显示标签"
+          accessibilityState={{ checked: showTags() }}
+          onChange={(v: boolean) => showTags.set(v)}
+        />
       </View>
 
       <Tree_PtiloLabeledSliderRow_build
         label="最小字数过滤"
-        valueText={minLen() === 0 ? "不限" : `${Math.round(minLen())}`}
+        valueText={minLen() === 0 ? "不限" : `${Math.round(minLen())} 字`}
         value={minLen()}
         min={0}
         max={10000}
         onChanged={(v) => minLen.set(Math.round(v / 1000) * 1000)}
       />
 
-      <View style={{ flexDirection: "row", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {(["TXT", "EPUB", "MD"] as const).map((fmt) => (
           <Button
             variant={exportFmt() === fmt ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={`导出格式：${fmt}`}
+            accessibilityState={{ selected: exportFmt() === fmt }}
             onPress={() => exportFmt.set(fmt)}
           >
             {fmt}
@@ -278,7 +359,7 @@ export function Tree__PtiloDownloadPipelineStageState_build(props: {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <SettingsGlyph name="downloading" size={16} color={theme().colors.primary} />
-        <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+        <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
           下载管线、日期分组与缓存配额工坊
         </Text>
       </View>
@@ -294,7 +375,7 @@ export function Tree__PtiloDownloadPipelineStageState_build(props: {
         <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
           实时推导落盘路径
         </Text>
-        <Text style={{ fontSize: 12, fontWeight: "800", color: theme().colors.primary }}>
+        <Text style={{ fontSize: 12, fontWeight: "800", color: theme().colors.primary, flexShrink: 1 }}>
           {previewPath()}
         </Text>
       </View>
@@ -310,6 +391,8 @@ export function Tree__PtiloDownloadPipelineStageState_build(props: {
             variant={dateMode() === key ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={`日期分组：${label}`}
+            accessibilityState={{ selected: dateMode() === key }}
             onPress={() => dateMode.set(key)}
           >
             {label}
@@ -318,13 +401,34 @@ export function Tree__PtiloDownloadPipelineStageState_build(props: {
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Button variant={subfolder() ? "tonal" : "outlined"} size="extraSmall" shape="round" onPress={() => subfolder.set(!subfolder())}>
+        <Button
+          variant={subfolder() ? "tonal" : "outlined"}
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="多图独立子目录"
+          accessibilityState={{ selected: subfolder() }}
+          onPress={() => subfolder.set(!subfolder())}
+        >
           多图独立子目录
         </Button>
-        <Button variant={writeExif() ? "tonal" : "outlined"} size="extraSmall" shape="round" onPress={() => writeExif.set(!writeExif())}>
+        <Button
+          variant={writeExif() ? "tonal" : "outlined"}
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="写入 EXIF"
+          accessibilityState={{ selected: writeExif() }}
+          onPress={() => writeExif.set(!writeExif())}
+        >
           写入 EXIF
         </Button>
-        <Button variant={exportCaption() ? "tonal" : "outlined"} size="extraSmall" shape="round" onPress={() => exportCaption.set(!exportCaption())}>
+        <Button
+          variant={exportCaption() ? "tonal" : "outlined"}
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="导出简介 .txt"
+          accessibilityState={{ selected: exportCaption() }}
+          onPress={() => exportCaption.set(!exportCaption())}
+        >
           导出简介 .txt
         </Button>
       </View>

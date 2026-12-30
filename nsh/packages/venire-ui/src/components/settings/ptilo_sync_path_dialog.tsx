@@ -33,6 +33,7 @@ export function Tree__PtiloSyncPathDialogState_build(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 12,
+        minWidth: 0,
       }}
     >
       <Text
@@ -80,6 +81,7 @@ export function Tree__PtiloSyncPathDialogState_build(
           flexWrap: "wrap",
           justifyContent: "flex-end",
           gap: 8,
+          minWidth: 0,
         }}
       >
         <Button

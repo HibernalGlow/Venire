@@ -14,6 +14,7 @@ export function Tree__promptNetworkUrl(
   props: {
     readonly value?: string;
     readonly placeholder?: string;
+    readonly accessibilityLabel?: string;
     readonly onChange?: (next: string) => void;
     readonly onSubmit?: (url: string) => void;
   } = {},
@@ -25,7 +26,7 @@ export function Tree__promptNetworkUrl(
     <TextInput
       value={props.value ?? url()}
       placeholder={props.placeholder ?? "输入脚本地址"}
-      accessibilityLabel="脚本地址"
+      accessibilityLabel={props.accessibilityLabel ?? "脚本地址"}
       accessibilityState={{ disabled: false }}
       onChange={(next) => {
         setUrl(next);
@@ -41,6 +42,7 @@ export function Tree__promptNetworkUrl(
         backgroundColor: theme().colors.surfaceContainerLowest,
         color: theme().colors.onSurface,
         fontSize: 13,
+        minWidth: 0,
         flexShrink: 1,
       }}
     />
@@ -58,7 +60,16 @@ export function Tree__PtiloQjsSiteOverrideDialogState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const [baseUrl, setBaseUrl] = signal(props.baseUrl ?? "");
-  const siteLabel = () => props.siteId ?? "自定义站点";
+  const trimmedBaseUrl = () => baseUrl().trim();
+  const isEmpty = () => trimmedBaseUrl().length === 0;
+  const hasInvalidScheme = () =>
+    !isEmpty() &&
+    !trimmedBaseUrl().startsWith("http://") &&
+    !trimmedBaseUrl().startsWith("https://");
+  const siteLabel = () => {
+    const raw = props.siteId?.trim();
+    return raw ? raw : "自定义站点";
+  };
 
   return (
     <View
@@ -77,9 +88,21 @@ export function Tree__PtiloQjsSiteOverrideDialogState_build(
       <Tree__promptNetworkUrl
         value={baseUrl()}
         placeholder="覆盖的基础地址（可选）"
+        accessibilityLabel="覆盖的基础地址"
         onChange={setBaseUrl}
       />
-      {baseUrl().trim().length === 0 ? (
+      {hasInvalidScheme() ? (
+        <Text
+          accessibilityLabel="覆盖地址格式提示"
+          style={{
+            fontSize: 12,
+            color: theme().colors.error,
+            flexShrink: 1,
+          }}
+        >
+          提示：建议填写 http:// 或 https:// 开头的完整地址
+        </Text>
+      ) : isEmpty() ? (
         <Text
           style={{
             fontSize: 12,
@@ -114,7 +137,7 @@ export function Tree__PtiloQjsSiteOverrideDialogState_build(
           accessibilityLabel="保存站点覆盖"
           accessibilityState={{ disabled: false }}
           onPress={() => {
-            props.onSave?.(baseUrl().trim());
+            props.onSave?.(trimmedBaseUrl());
             props.onClose?.();
           }}
         >
@@ -141,10 +164,14 @@ export function Tree__PtiloQjsSiteImportDialogState_build(
 
   return (
     <View accessibilityLabel="导入站点脚本表单" style={{ rowGap: 10 }}>
-      <Tree__promptNetworkUrl value={url()} onChange={setUrl} />
+      <Tree__promptNetworkUrl
+        value={url()}
+        accessibilityLabel="脚本地址"
+        onChange={setUrl}
+      />
       {hasInvalidScheme() ? (
         <Text
-          accessibilityLabel="地址格式提示"
+          accessibilityLabel="脚本地址格式提示"
           style={{
             fontSize: 12,
             color: theme().colors.error,
@@ -219,7 +246,12 @@ export function Tree_showPtiloQjsSiteOverrideDialog(
       onClose={props.onClose}
       testID="ptilo_qjs_site_override_dialog"
     >
-      <Tree__PtiloQjsSiteOverrideDialogState_build {...props} />
+      <Tree__PtiloQjsSiteOverrideDialogState_build
+        siteId={props.siteId}
+        baseUrl={props.baseUrl}
+        onSave={props.onSave}
+        onClose={props.onClose}
+      />
     </Tree_PtiloExpressiveDialogShell_build>
   );
 }
@@ -241,7 +273,10 @@ export function Tree_showPtiloQjsSiteImportDialog(
       onClose={props.onClose}
       testID="ptilo_qjs_site_import_dialog"
     >
-      <Tree__PtiloQjsSiteImportDialogState_build {...props} />
+      <Tree__PtiloQjsSiteImportDialogState_build
+        onImport={props.onImport}
+        onClose={props.onClose}
+      />
     </Tree_PtiloExpressiveDialogShell_build>
   );
 }

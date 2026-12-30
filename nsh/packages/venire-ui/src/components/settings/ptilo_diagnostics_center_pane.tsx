@@ -45,22 +45,60 @@ export function Tree__PtiloDiagnosticsCenterPaneState_build(
           gap: 8,
         }}
       >
-        <View style={{ flexShrink: 1, rowGap: 2 }}>
-          <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
-            {props.title ?? "调试与性能中心"}
-          </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-            {props.subtitle ?? props.statusText ?? "查看运行日志、探针诊断与性能指标"}
+        <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+            <Text
+              style={{
+                fontSize: 16,
+                fontWeight: "700",
+                color: theme().colors.onSurface,
+                flexShrink: 1,
+              }}
+            >
+              {props.title ?? "调试与性能中心"}
+            </Text>
+            {props.statusText ? (
+              <View
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                  borderRadius: 999,
+                  backgroundColor: theme().colors.secondaryContainer,
+                  flexShrink: 1,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: "600",
+                    color: theme().colors.onSecondaryContainer,
+                    flexShrink: 1,
+                  }}
+                >
+                  {props.statusText}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
+            {props.subtitle ?? "查看运行日志、探针诊断与性能指标"}
           </Text>
         </View>
 
-        <View style={{ flexDirection: "row", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {props.onRunSelfCheck ? (
             <Button
               variant="tonal"
               size="extraSmall"
               shape="round"
               accessibilityLabel="运行自检"
+              accessibilityState={{ disabled: false }}
               onPress={() => props.onRunSelfCheck?.()}
             >
               运行自检
@@ -72,6 +110,7 @@ export function Tree__PtiloDiagnosticsCenterPaneState_build(
               size="extraSmall"
               shape="round"
               accessibilityLabel="导出日志"
+              accessibilityState={{ disabled: false }}
               onPress={() => props.onExportLogs?.()}
             >
               导出日志

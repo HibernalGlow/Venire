@@ -38,6 +38,7 @@ export function Tree__PtiloSyncSettingsPaneState__showPathDialog(
         alignItems: "center",
         justifyContent: "space-between",
         gap: 8,
+        minWidth: 0,
       }}
     >
       <Text
@@ -74,12 +75,14 @@ export function Tree__PtiloSyncSettingsPaneState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const provider = signal<"local" | "webdav" | "s3">(props.provider ?? "webdav");
+  const isAutoSync = Boolean(props.autoSync);
   const statusText = props.statusText?.trim()
     ? props.statusText
     : "管理跨设备配置同步、导入与导出";
   const isError =
     statusText.includes("失败") ||
     statusText.includes("错误") ||
+    statusText.includes("无效") ||
     statusText.includes("异常");
   const displayRemotePath = props.remotePath?.trim()
     ? props.remotePath
@@ -95,6 +98,7 @@ export function Tree__PtiloSyncSettingsPaneState_build(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 12,
+        minWidth: 0,
       }}
     >
       <View style={{ rowGap: 2, minWidth: 0 }}>
@@ -119,7 +123,7 @@ export function Tree__PtiloSyncSettingsPaneState_build(
         </Text>
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
         {(["local", "webdav", "s3"] as const).map((item) => {
           const isSelected = provider() === item;
           const label = SYNC_PROVIDER_LABELS[item];
@@ -146,9 +150,11 @@ export function Tree__PtiloSyncSettingsPaneState_build(
       <View
         style={{
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 10,
+          minWidth: 0,
         }}
       >
         <Text
@@ -163,9 +169,9 @@ export function Tree__PtiloSyncSettingsPaneState_build(
           自动同步
         </Text>
         <Switch
-          checked={Boolean(props.autoSync)}
+          checked={isAutoSync}
           accessibilityLabel="自动同步"
-          accessibilityState={{ checked: Boolean(props.autoSync) }}
+          accessibilityState={{ checked: isAutoSync }}
           onChange={(event) => props.onChangeAutoSync?.(event.checked)}
         />
       </View>
@@ -177,6 +183,7 @@ export function Tree__PtiloSyncSettingsPaneState_build(
           alignItems: "center",
           justifyContent: "space-between",
           gap: 8,
+          minWidth: 0,
         }}
       >
         <Text
@@ -189,7 +196,7 @@ export function Tree__PtiloSyncSettingsPaneState_build(
         >
           {displayRemotePath}
         </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
           <Button
             variant="outlined"
             size="extraSmall"

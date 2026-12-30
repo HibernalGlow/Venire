@@ -137,12 +137,23 @@ export function PtiloSettingsMobileAuthCard(props: PtiloSettingsMobileAuthCardPr
         <View
           style={{
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
             columnGap: 8,
+            rowGap: 6,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flex: 1 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              columnGap: 8,
+              flex: 1,
+              minWidth: 0,
+              flexShrink: 1,
+            }}
+          >
             <VenireGlyph
               name={meta().status === "authenticated" ? "sparkle" : "sliders"}
               size={16}
@@ -150,7 +161,7 @@ export function PtiloSettingsMobileAuthCard(props: PtiloSettingsMobileAuthCardPr
                 meta().status === "authenticated" ? c().primary : c().onSurfaceVariant
               }
             />
-            <Text style={{ fontSize: 13.5, fontWeight: "800", color: c().onSurface }}>
+            <Text style={{ fontSize: 13.5, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
               {meta().title}
             </Text>
           </View>
@@ -158,11 +169,13 @@ export function PtiloSettingsMobileAuthCard(props: PtiloSettingsMobileAuthCardPr
             testID="settings-mobile-auth-status-chip"
             variant="assist"
             label={meta().chipLabel}
+            accessibilityLabel={`账号状态：${meta().chipLabel}`}
+            accessibilityState={{ selected: meta().status === "authenticated" }}
             selected={meta().status === "authenticated"}
           />
         </View>
 
-        <Text style={{ fontSize: 12, lineHeight: 17, color: c().onSurfaceVariant }}>
+        <Text style={{ fontSize: 12, lineHeight: 17, color: c().onSurfaceVariant, flexShrink: 1 }}>
           {meta().description}
         </Text>
 
@@ -173,6 +186,7 @@ export function PtiloSettingsMobileAuthCard(props: PtiloSettingsMobileAuthCardPr
               variant={meta().status === "authenticated" ? "tonal" : "filled"}
               size="small"
               label={meta().primaryActionLabel}
+              accessibilityLabel={meta().primaryActionLabel}
               onPress={props.onPrimaryAction}
             />
           ) : null}
@@ -182,6 +196,7 @@ export function PtiloSettingsMobileAuthCard(props: PtiloSettingsMobileAuthCardPr
               variant="outlined"
               size="small"
               label="导入 Freya 凭证"
+              accessibilityLabel="导入 Freya 凭证"
               onPress={props.onImportCredentials}
             />
           ) : null}

@@ -42,11 +42,18 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 14, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          flexShrink: 1,
+          fontSize: 14,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+        }}
+      >
         代理与图源通道
       </Text>
 
-      <View style={{ flexDirection: "row", columnGap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}>
         <TextInput
           value={props.proxyHost ?? ""}
           placeholder="代理主机（如 127.0.0.1）"
@@ -55,7 +62,7 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
           style={{
             flexGrow: 2,
             flexShrink: 1,
-            minWidth: 0,
+            minWidth: 140,
             height: 38,
             paddingHorizontal: 10,
             borderRadius: 10,
@@ -90,7 +97,7 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
       </View>
 
       {portInvalid() ? (
-        <Text style={{ fontSize: 12, color: theme().colors.error }}>
+        <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.error }}>
           端口格式有误，请输入 1 到 65535 之间的数字
         </Text>
       ) : null}
@@ -101,9 +108,14 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
             variant="filled"
             size="extraSmall"
             shape="round"
-            accessibilityLabel="保存代理设置"
-            accessibilityState={{ disabled: false }}
-            onPress={() => props.onSave?.()}
+            disabled={portInvalid()}
+            accessibilityLabel={
+              portInvalid() ? "保存代理设置（端口格式有误，暂不可保存）" : "保存代理设置"
+            }
+            accessibilityState={{ disabled: portInvalid() }}
+            onPress={() => {
+              if (!portInvalid()) props.onSave?.();
+            }}
           >
             保存代理
           </Button>

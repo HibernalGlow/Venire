@@ -76,6 +76,7 @@ export function Tree_PtiloExpressiveToggleChip_build(
       shape="round"
       disabled={Boolean(props.disabled)}
       accessibilityLabel={label()}
+      accessibilityState={{ checked: selected(), disabled: Boolean(props.disabled) }}
       onPress={() => props.onToggle?.(!selected())}
     >
       {selected() ? `✓ ${label()}` : label()}
@@ -101,10 +102,10 @@ export function Tree_PtiloCompactSlider_build(
   return (
     <View testID={props.testID ?? "ptilo_compact_slider"} style={{ rowGap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+        <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
           {props.label ?? "数值"}
         </Text>
-        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.primary }}>
+        <Text style={{ flexShrink: 0, fontSize: 12, fontWeight: "700", color: theme().colors.primary }}>
           {`${clamped()}${props.unit ?? ""}`}
         </Text>
       </View>
@@ -116,6 +117,7 @@ export function Tree_PtiloCompactSlider_build(
           shape="round"
           disabled={clamped() <= min()}
           accessibilityLabel={`减少${props.label ?? "数值"}`}
+          accessibilityState={{ disabled: clamped() <= min() }}
           onPress={() => props.onChange?.(Math.max(min(), clamped() - step()))}
         >
           −
@@ -124,6 +126,8 @@ export function Tree_PtiloCompactSlider_build(
         <View
           style={{
             flexGrow: 1,
+            flexShrink: 1,
+            minWidth: 40,
             height: 8,
             borderRadius: 999,
             backgroundColor: theme().colors.surfaceContainerHighest,
@@ -146,6 +150,7 @@ export function Tree_PtiloCompactSlider_build(
           shape="round"
           disabled={clamped() >= max()}
           accessibilityLabel={`增加${props.label ?? "数值"}`}
+          accessibilityState={{ disabled: clamped() >= max() }}
           onPress={() => props.onChange?.(Math.min(max(), clamped() + step()))}
         >
           +
@@ -176,6 +181,7 @@ export function Tree_PtiloMiniBadgePill_build(
     >
       <Text
         style={{
+          flexShrink: 1,
           fontSize: 10,
           lineHeight: 14,
           fontWeight: "700",
@@ -261,6 +267,7 @@ export function Tree__PtiloFrameStyleTile_build(
       <Tree__MiniArtworkFrameGlyph_build styleId={opt().id} active={selected()} />
       <Text
         style={{
+          flexShrink: 1,
           fontSize: 12,
           fontWeight: "600",
           color: selected()
@@ -333,18 +340,22 @@ export function Tree__PtiloExpressiveScrubPillState_build(
       <Button
         variant="text"
         size="extraSmall"
+        disabled={val() <= min()}
         accessibilityLabel="减小"
+        accessibilityState={{ disabled: val() <= min() }}
         onPress={() => props.onChange?.(Math.max(min(), val() - step()))}
       >
         −
       </Button>
-      <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSecondaryContainer }}>
+      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "700", color: theme().colors.onSecondaryContainer }}>
         {`${props.label ? `${props.label} ` : ""}${val()}${props.unit ?? ""}`}
       </Text>
       <Button
         variant="text"
         size="extraSmall"
+        disabled={val() >= max()}
         accessibilityLabel="增大"
+        accessibilityState={{ disabled: val() >= max() }}
         onPress={() => props.onChange?.(Math.min(max(), val() + step()))}
       >
         +
@@ -448,9 +459,10 @@ export function Tree_PtiloVisualOptionTile_build(
       }}
     >
       {props.preview ?? null}
-      <View style={{ flexShrink: 1, rowGap: 2 }}>
+      <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 13,
             fontWeight: "600",
             color: selected()
@@ -463,6 +475,7 @@ export function Tree_PtiloVisualOptionTile_build(
         {props.subtitle ? (
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 11,
               color: selected()
                 ? theme().colors.onPrimaryContainer

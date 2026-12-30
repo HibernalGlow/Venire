@@ -7,12 +7,33 @@ export interface PtiloMiniBadgePillProps {
   readonly text: () => string;
   readonly bg: () => string;
   readonly fg: () => string;
+  readonly accessibilityLabel?: string;
 }
 
 export function PtiloMiniBadgePill(props: PtiloMiniBadgePillProps) {
   return (
-    <View testID={props.testID} style={{ paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 6, backgroundColor: props.bg() }}>
-      <Text style={{ fontFamily: "PingFang SC", fontSize: 9.5, lineHeight: 9.5 * 1.1, letterSpacing: 0.5, fontWeight: "800", color: props.fg() }}>
+    <View
+      testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel ?? props.text()}
+      style={{
+        paddingHorizontal: 5,
+        paddingVertical: 1.5,
+        borderRadius: 6,
+        backgroundColor: props.bg(),
+        maxWidth: "100%",
+        flexShrink: 1,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 9.5,
+          lineHeight: 9.5 * 1.1,
+          letterSpacing: 0.5,
+          fontWeight: "800",
+          color: props.fg(),
+          flexShrink: 1,
+        }}
+      >
         {props.text()}
       </Text>
     </View>

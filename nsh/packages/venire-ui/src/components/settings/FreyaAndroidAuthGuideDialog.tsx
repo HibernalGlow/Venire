@@ -186,8 +186,11 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
           >
             <View class="p-[22px] gap-[14px]">
               {/* Header: matches Flutter VenireDialogShell icon + title */}
-              <View class="flex-row items-center justify-between gap-[10px]">
-                <View class="flex-row items-center gap-[10px] flex-1">
+              <View class="flex-row flex-wrap items-center justify-between gap-[10px]">
+                <View
+                  class="flex-row items-center gap-[10px] flex-1"
+                  style={{ minWidth: 0, flexShrink: 1 }}
+                >
                   <View
                     style={{
                       width: 36,
@@ -200,10 +203,15 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                   >
                     <Icon source={FOLDER_OPEN} size={20} color="primary" />
                   </View>
-                  <View class="flex-1 gap-[2px]">
+                  <View class="flex-1 gap-[2px]" style={{ minWidth: 0, flexShrink: 1 }}>
                     <Text
                       testID="freya-guide-title"
-                      style={{ fontSize: 16.5, fontWeight: "800", color: c().onSurface }}
+                      style={{
+                        fontSize: 16.5,
+                        fontWeight: "800",
+                        color: c().onSurface,
+                        flexShrink: 1,
+                      }}
                     >
                       {activeTab() === "permission"
                         ? "需要「所有文件访问权限」"
@@ -211,7 +219,13 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                           ? "导入 Freya 凭证包"
                           : "导出 Freya 凭证包"}
                     </Text>
-                    <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        color: c().onSurfaceVariant,
+                        flexShrink: 1,
+                      }}
+                    >
                       {storageMeta().detail}
                     </Text>
                   </View>
@@ -220,6 +234,8 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                   testID="freya-storage-mode-chip"
                   variant="assist"
                   label={storageMeta().label}
+                  accessibilityLabel={`存储模式：${storageMeta().label}`}
+                  accessibilityState={{ selected: hasPermission() }}
                   selected={hasPermission()}
                 />
               </View>
@@ -230,6 +246,8 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                   testID="freya-tab-permission"
                   variant="filter"
                   label="目录授权"
+                  accessibilityLabel="切换到目录授权"
+                  accessibilityState={{ selected: activeTab() === "permission" }}
                   selected={activeTab() === "permission"}
                   onPress={() => activeTab.set("permission")}
                 />
@@ -237,6 +255,8 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                   testID="freya-tab-import"
                   variant="filter"
                   label="导入凭证包"
+                  accessibilityLabel="切换到导入凭证包"
+                  accessibilityState={{ selected: activeTab() === "import" }}
                   selected={activeTab() === "import"}
                   onPress={() => activeTab.set("import")}
                 />
@@ -244,6 +264,8 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                   testID="freya-tab-export"
                   variant="filter"
                   label="导出凭证包"
+                  accessibilityLabel="切换到导出凭证包"
+                  accessibilityState={{ selected: activeTab() === "export" }}
                   selected={activeTab() === "export"}
                   onPress={() => activeTab.set("export")}
                 />
@@ -254,7 +276,14 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
               {/* Tab 1: Flutter _FreyaAndroidPermissionPrompt 1:1 parity */}
               {activeTab() === "permission" ? (
                 <View testID="freya-pane-permission" class="gap-[12px]">
-                  <Text style={{ fontSize: 13, lineHeight: 19, color: c().onSurfaceVariant }}>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      lineHeight: 19,
+                      color: c().onSurfaceVariant,
+                      flexShrink: 1,
+                    }}
+                  >
                     {`Ptilo 需要所有文件访问权限以读写 ${freyaRoot()} 共享目录，从而与 Rossi / Venire 互通书架、配置与数据库。`}
                   </Text>
                   <View
@@ -267,16 +296,33 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       borderColor: withAlpha(c().outlineVariant, 0.32),
                     }}
                   >
-                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: c().onSurface }}>
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: "700",
+                        color: c().onSurface,
+                        flexShrink: 1,
+                      }}
+                    >
                       当前应用私有数据目录（FREYA_HOME / filesDir）
                     </Text>
                     <Text
                       testID="freya-files-dir-text"
-                      style={{ fontSize: 11.5, color: c().onSurfaceVariant }}
+                      style={{
+                        fontSize: 11.5,
+                        color: c().onSurfaceVariant,
+                        flexShrink: 1,
+                      }}
                     >
                       {filesDir()}
                     </Text>
-                    <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: c().onSurfaceVariant,
+                        flexShrink: 1,
+                      }}
+                    >
                       {`共享目录目标：${freyaRoot()}（仅在用户授权后启用）`}
                     </Text>
                   </View>
@@ -286,6 +332,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       variant="tonal"
                       size="small"
                       label="改用凭证包迁移"
+                      accessibilityLabel="改用凭证包迁移"
                       onPress={() => activeTab.set("import")}
                     />
                     <Button
@@ -293,6 +340,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       variant="text"
                       size="small"
                       label="暂不授予"
+                      accessibilityLabel="暂不授予共享存储权限"
                       onPress={handleSkip}
                     />
                     <Button
@@ -300,6 +348,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       variant="filled"
                       size="small"
                       label="授予权限"
+                      accessibilityLabel="授予所有文件访问权限"
                       onPress={handleGrant}
                     />
                   </View>
@@ -309,14 +358,23 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
               {/* Tab 2: Compliant JSON / Base64 Credential Bundle Import */}
               {activeTab() === "import" ? (
                 <View testID="freya-pane-import" class="gap-[10px]">
-                  <Text style={{ fontSize: 12, lineHeight: 17, color: c().onSurfaceVariant }}>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 17,
+                      color: c().onSurfaceVariant,
+                      flexShrink: 1,
+                    }}
+                  >
                     粘贴来自桌面端或 SAF 导出的 freya.auth.bundle（JSON 或 Base64），校验通过后仅展示脱敏摘要并写入本应用私有目录。
                   </Text>
-                  <View class="flex-row items-center gap-[6px]">
+                  <View class="flex-row flex-wrap items-center gap-[6px]">
                     <Chip
                       testID="freya-format-auto"
                       variant="filter"
                       label="自动识别"
+                      accessibilityLabel="自动识别凭证包格式"
+                      accessibilityState={{ selected: importFormat() === "auto" }}
                       selected={importFormat() === "auto"}
                       onPress={() => importFormat.set("auto")}
                     />
@@ -324,6 +382,8 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       testID="freya-format-json"
                       variant="filter"
                       label="JSON"
+                      accessibilityLabel="使用 JSON 格式"
+                      accessibilityState={{ selected: importFormat() === "json" }}
                       selected={importFormat() === "json"}
                       onPress={() => importFormat.set("json")}
                     />
@@ -331,6 +391,8 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       testID="freya-format-base64"
                       variant="filter"
                       label="Base64"
+                      accessibilityLabel="使用 Base64 格式"
+                      accessibilityState={{ selected: importFormat() === "base64" }}
                       selected={importFormat() === "base64"}
                       onPress={() => importFormat.set("base64")}
                     />
@@ -340,6 +402,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                     variant="outlined"
                     value={importText()}
                     placeholder="粘贴 JSON 或 Base64 凭证包内容…"
+                    accessibilityLabel="粘贴 JSON 或 Base64 凭证包内容"
                     onChange={(e) => importText.set(e.value)}
                   />
 
@@ -355,7 +418,14 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       }}
                     >
                       <Icon source={WARNING} size={16} color="error" />
-                      <Text style={{ fontSize: 12, color: c().error, flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: c().error,
+                          flex: 1,
+                          flexShrink: 1,
+                        }}
+                      >
                         {validationOutcome()!.errorMessage ?? "凭证包校验失败"}
                       </Text>
                     </View>
@@ -377,25 +447,48 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                         ),
                       }}
                     >
-                      <View class="flex-row items-center justify-between gap-[8px]">
-                        <Text style={{ fontSize: 12.5, fontWeight: "700", color: c().onSurface }}>
+                      <View class="flex-row flex-wrap items-center justify-between gap-[8px]">
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: "700",
+                            color: c().onSurface,
+                            flexShrink: 1,
+                          }}
+                        >
                           {`脱敏摘要：共 ${validationOutcome()!.summary!.totalAccounts} 个账号（有效 ${validationOutcome()!.summary!.validAccountCount} / 过期 ${validationOutcome()!.summary!.expiredAccountCount}）`}
                         </Text>
                         <Chip
                           testID="freya-import-expiry-chip"
                           variant="assist"
                           label={validationOutcome()!.expired ? "已过期" : "可导入"}
+                          accessibilityLabel={
+                            validationOutcome()!.expired ? "凭证包已过期" : "凭证包可导入"
+                          }
+                          accessibilityState={{ selected: !validationOutcome()!.expired }}
                           selected={!validationOutcome()!.expired}
                         />
                       </View>
                       <Scroll style={{ maxHeight: 112 }}>
                         <View class="gap-[6px]">
                           {validationOutcome()!.summary!.accounts.map((acc) => (
-                            <View class="flex-row items-center justify-between gap-[8px]">
-                              <Text style={{ fontSize: 11.5, color: c().onSurface }}>
+                            <View class="flex-row flex-wrap items-center justify-between gap-[8px]">
+                              <Text
+                                style={{
+                                  fontSize: 11.5,
+                                  color: c().onSurface,
+                                  flexShrink: 1,
+                                }}
+                              >
                                 {`${acc.displayName} (${acc.provider})`}
                               </Text>
-                              <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+                              <Text
+                                style={{
+                                  fontSize: 11,
+                                  color: c().onSurfaceVariant,
+                                  flexShrink: 1,
+                                }}
+                              >
                                 {formatAccountMasks(acc)}
                               </Text>
                             </View>
@@ -411,6 +504,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       variant="text"
                       size="small"
                       label="关闭"
+                      accessibilityLabel="关闭导入弹窗"
                       onPress={handleClose}
                     />
                     <Button
@@ -418,6 +512,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       variant="tonal"
                       size="small"
                       label="校验凭证包"
+                      accessibilityLabel="校验凭证包"
                       onPress={handleValidate}
                     />
                     {validationOutcome()?.ok && !validationOutcome()?.expired ? (
@@ -426,6 +521,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                         variant="filled"
                         size="small"
                         label="确认导入到私有沙盒"
+                        accessibilityLabel="确认导入到私有沙盒"
                         onPress={handleConfirmImport}
                       />
                     ) : null}
@@ -436,7 +532,14 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
               {/* Tab 3: Compliant Redacted Export Preview */}
               {activeTab() === "export" ? (
                 <View testID="freya-pane-export" class="gap-[10px]">
-                  <Text style={{ fontSize: 12, lineHeight: 17, color: c().onSurfaceVariant }}>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 17,
+                      color: c().onSurfaceVariant,
+                      flexShrink: 1,
+                    }}
+                  >
                     将当前登录账号打包为标准 freya.auth.bundle v1，便于通过系统 SAF 或离线渠道安全迁移至另一台设备。页面仅显示脱敏掩码。
                   </Text>
                   <View
@@ -454,17 +557,36 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                           size={15}
                           color={() => c().onSurfaceVariant}
                         />
-                        <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            color: c().onSurfaceVariant,
+                            flexShrink: 1,
+                          }}
+                        >
                           当前暂无可导出的已登录账号，请先完成登录或导入凭证包。
                         </Text>
                       </View>
                     ) : (
                       exportAccounts().map((acc) => (
-                        <View class="flex-row items-center justify-between gap-[8px]">
-                          <Text style={{ fontSize: 12, fontWeight: "600", color: c().onSurface }}>
+                        <View class="flex-row flex-wrap items-center justify-between gap-[8px]">
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: "600",
+                              color: c().onSurface,
+                              flexShrink: 1,
+                            }}
+                          >
                             {`${acc.displayName} (${acc.provider})`}
                           </Text>
-                          <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              color: c().onSurfaceVariant,
+                              flexShrink: 1,
+                            }}
+                          >
                             {formatAccountMasks(acc)}
                           </Text>
                         </View>
@@ -474,7 +596,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                   {exportNotice() ? (
                     <Text
                       testID="freya-export-notice"
-                      style={{ fontSize: 11.5, color: c().primary }}
+                      style={{ fontSize: 11.5, color: c().primary, flexShrink: 1 }}
                     >
                       {exportNotice()}
                     </Text>
@@ -485,6 +607,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       variant="text"
                       size="small"
                       label="关闭"
+                      accessibilityLabel="关闭导出弹窗"
                       onPress={handleClose}
                     />
                     <Button
@@ -492,6 +615,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       variant="tonal"
                       size="small"
                       label="导出 JSON"
+                      accessibilityLabel="导出 JSON 凭证包"
                       onPress={() => handleExport("json")}
                     />
                     <Button
@@ -499,6 +623,7 @@ export function FreyaAndroidAuthGuideDialog(props: FreyaAndroidAuthGuideDialogPr
                       variant="filled"
                       size="small"
                       label="导出 Base64"
+                      accessibilityLabel="导出 Base64 凭证包"
                       onPress={() => handleExport("base64")}
                     />
                   </View>

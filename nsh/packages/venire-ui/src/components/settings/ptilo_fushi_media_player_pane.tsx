@@ -10,9 +10,11 @@ import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloFushiMediaPlayerPaneProps {
+  readonly title?: string;
   readonly sourceUrl?: string;
   readonly engineLabel?: string;
   readonly statusLabel?: string;
+  readonly isPlaying?: boolean;
   readonly onOpenFullscreen?: () => void;
   readonly onLoadSource?: () => void;
   readonly onTogglePlay?: () => void;
@@ -24,12 +26,16 @@ export interface PtiloFushiMediaPlayerPaneProps {
 export function Tree__PtiloFushiMediaPlayerPaneState__openFullscreen(
   props: { readonly onOpenFullscreen?: () => void } = {},
 ): JSX.Element {
+  const canOpen = Boolean(props.onOpenFullscreen);
+
   return (
     <Button
       variant="tonal"
       size="extraSmall"
       shape="round"
+      disabled={!canOpen}
       accessibilityLabel="全屏播放"
+      accessibilityState={{ disabled: !canOpen }}
       onPress={() => props.onOpenFullscreen?.()}
     >
       全屏
@@ -48,13 +54,23 @@ export function Tree__PtiloFushiMediaPlayerPaneState__buildSurface(
       testID="ptilo_fushi_media_surface"
       style={{
         height: 180,
+        paddingHorizontal: 16,
         borderRadius: 16,
         backgroundColor: theme().colors.surfaceContainerHighest,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
+      <Text
+        style={{
+          fontSize: 13,
+          fontWeight: "600",
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
         {props.statusLabel ?? "Fushi 媒体渲染面就绪"}
       </Text>
     </View>
@@ -78,17 +94,44 @@ export function Tree__PtiloFushiMediaPlayerPaneState__buildSourceCard(
         rowGap: 6,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           媒体源
         </Text>
         {props.onLoadSource ? (
-          <Button variant="text" size="extraSmall" accessibilityLabel="载入媒体源" onPress={() => props.onLoadSource?.()}>
+          <Button
+            variant="text"
+            size="extraSmall"
+            accessibilityLabel="载入媒体源"
+            accessibilityState={{ disabled: false }}
+            onPress={() => props.onLoadSource?.()}
+          >
             载入
           </Button>
         ) : null}
       </View>
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+      <Text
+        style={{
+          fontSize: 12,
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
         {props.sourceUrl ?? "未选择流媒体源"}
       </Text>
     </View>
@@ -100,6 +143,8 @@ export function Tree__PtiloFushiMediaPlayerPaneState__buildStageCard(
   props: PtiloFushiMediaPlayerPaneProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const playActionLabel =
+    props.isPlaying === undefined ? "播放/暂停" : props.isPlaying ? "暂停" : "播放";
 
   return (
     <View
@@ -113,17 +158,43 @@ export function Tree__PtiloFushiMediaPlayerPaneState__buildStageCard(
       }}
     >
       <Tree__PtiloFushiMediaPlayerPaneState__buildSurface statusLabel={props.statusLabel} />
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "600",
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
           {`引擎：${props.engineLabel ?? "Fushi"}`}
         </Text>
-        <View style={{ flexDirection: "row", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {props.onTogglePlay ? (
-            <Button variant="filled" size="extraSmall" shape="round" accessibilityLabel="播放或暂停" onPress={() => props.onTogglePlay?.()}>
-              播放/暂停
+            <Button
+              variant="filled"
+              size="extraSmall"
+              shape="round"
+              accessibilityLabel={playActionLabel}
+              accessibilityState={
+                props.isPlaying === undefined ? { disabled: false } : { checked: props.isPlaying }
+              }
+              onPress={() => props.onTogglePlay?.()}
+            >
+              {playActionLabel}
             </Button>
           ) : null}
-          <Tree__PtiloFushiMediaPlayerPaneState__openFullscreen onOpenFullscreen={props.onOpenFullscreen} />
+          <Tree__PtiloFushiMediaPlayerPaneState__openFullscreen
+            onOpenFullscreen={props.onOpenFullscreen}
+          />
         </View>
       </View>
     </View>
@@ -147,11 +218,24 @@ export function Tree__PtiloFushiMediaPlayerPaneState__buildDiagnosticCard(
         rowGap: 8,
       }}
     >
-      <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 13,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         {props.title ?? "播放诊断"}
       </Text>
       {props.children ?? (
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
           暂无活跃遥测数据
         </Text>
       )}
@@ -166,7 +250,14 @@ export function Tree__PtiloFushiMediaPlayerPaneState__buildPane_anchor(
   const theme = useVenireExpressiveTheme();
 
   return (
-    <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+    <Text
+      style={{
+        fontSize: 16,
+        fontWeight: "700",
+        color: theme().colors.onSurface,
+        flexShrink: 1,
+      }}
+    >
       {props.title ?? "媒体与播放"}
     </Text>
   );
@@ -178,7 +269,7 @@ export function Tree__PtiloFushiMediaPlayerPaneState__buildPane(
 ): JSX.Element {
   return (
     <View style={{ rowGap: 12 }}>
-      <Tree__PtiloFushiMediaPlayerPaneState__buildPane_anchor />
+      <Tree__PtiloFushiMediaPlayerPaneState__buildPane_anchor title={props.title} />
       <Divider />
       <Tree__PtiloFushiMediaPlayerPaneState__buildStageCard {...props} />
       <Tree__PtiloFushiMediaPlayerPaneState__buildSourceCard

@@ -42,14 +42,16 @@ export function Tree__PtiloPermissionCenterPaneState__statusPill(
       ? theme().colors.primaryContainer
       : status() === "denied"
         ? theme().colors.error
-        : theme().colors.surfaceContainerHighest;
+        : status() === "restricted"
+          ? theme().colors.secondaryContainer
+          : theme().colors.surfaceContainerHighest;
   const fg = () =>
     status() === "granted"
       ? theme().colors.onPrimaryContainer
       : status() === "denied"
         ? theme().colors.onError
         : status() === "restricted"
-          ? theme().colors.onSurface
+          ? theme().colors.onSecondaryContainer
           : theme().colors.onSurfaceVariant;
 
   return (
@@ -139,7 +141,7 @@ export function Tree__PtiloPermissionCenterPaneState__buildPermissionTile(
           gap: 8,
         }}
       >
-        <View style={{ flexShrink: 1, rowGap: 2 }}>
+        <View style={{ flex: 1, minWidth: 0, flexShrink: 1, rowGap: 2 }}>
           <Text
             style={{
               fontSize: 14,
@@ -163,21 +165,23 @@ export function Tree__PtiloPermissionCenterPaneState__buildPermissionTile(
         <Tree__PtiloPermissionCenterPaneState__statusPill status={item().status} />
       </View>
 
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          justifyContent: "flex-end",
-          gap: 8,
-        }}
-      >
-        <Tree__PtiloPermissionCenterPaneState_build_statusAction
-          status={item().status}
-          title={item().title}
-          onRequest={() => props.onRequest?.(item().id)}
-          onOpenSettings={() => props.onOpenSettings?.(item().id)}
-        />
-      </View>
+      {item().status !== "granted" ? (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+            gap: 8,
+          }}
+        >
+          <Tree__PtiloPermissionCenterPaneState_build_statusAction
+            status={item().status}
+            title={item().title}
+            onRequest={() => props.onRequest?.(item().id)}
+            onOpenSettings={() => props.onOpenSettings?.(item().id)}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -213,12 +217,13 @@ export function Tree__PtiloPermissionCenterPaneState_build(
       <View
         style={{
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 8,
         }}
       >
-        <View style={{ flexShrink: 1, rowGap: 2 }}>
+        <View style={{ flex: 1, minWidth: 0, flexShrink: 1, rowGap: 2 }}>
           <Text
             style={{
               fontSize: 16,
@@ -231,6 +236,7 @@ export function Tree__PtiloPermissionCenterPaneState_build(
           </Text>
           {permissions().length > 0 ? (
             <Text
+              accessibilityLabel={`已授权 ${grantedCount()} 项，共 ${permissions().length} 项`}
               style={{
                 fontSize: 12,
                 color: theme().colors.onSurfaceVariant,

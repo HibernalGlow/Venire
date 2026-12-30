@@ -24,6 +24,10 @@ export interface PtiloDownloadLiveStageProps {
   readonly testID?: string;
 }
 
+function conflictStrategyLabel(strategy: "SKIP" | "OVERWRITE" | "RENAME"): string {
+  return strategy === "SKIP" ? "跳过" : strategy === "OVERWRITE" ? "覆盖" : "重命名";
+}
+
 export function Tree__PtiloDownloadLiveStageState_build(
   props: PtiloDownloadLiveStageProps = {},
 ): JSX.Element {
@@ -35,7 +39,7 @@ export function Tree__PtiloDownloadLiveStageState_build(
   const aiSplit = signal(props.aiSplit ?? false);
   const delivery = signal<"DIRECT_VISIBLE" | "PRIVATE_PLUS_PUBLISH">("DIRECT_VISIBLE");
 
-  const folder = props.folderSummary ?? "Downloads / Ptilo";
+  const folder = props.folderSummary ?? "下载目录 / Ptilo";
 
   return (
     <View
@@ -51,11 +55,11 @@ export function Tree__PtiloDownloadLiveStageState_build(
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <SettingsGlyph name="drive_folder_upload" size={16} color={theme().colors.primary} />
-        <View>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
             下载输出与管线实时舞台
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             目录交付、并发队列、同名策略与动图格式即时预览
           </Text>
         </View>
@@ -69,10 +73,10 @@ export function Tree__PtiloDownloadLiveStageState_build(
           rowGap: 4,
         }}
       >
-        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface }}>
+        <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
           {folder}
         </Text>
-        <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
           {delivery() === "PRIVATE_PLUS_PUBLISH"
             ? "私有保存 + 单向发布"
             : "直落可见目录 · 历史多目录可读"}
@@ -80,11 +84,35 @@ export function Tree__PtiloDownloadLiveStageState_build(
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-        <PtiloMiniBadgePill label={`并发 ×${concurrent()}`} tone="primary" />
-        <PtiloMiniBadgePill label={`动图 ${format()}`} tone="secondary" />
-        <PtiloMiniBadgePill label={`同名 ${conflict()}`} tone="neutral" />
-        {r18Split() ? <PtiloMiniBadgePill label="R-18 分流" tone="primary" /> : null}
-        {aiSplit() ? <PtiloMiniBadgePill label="AI 分流" tone="secondary" /> : null}
+        <PtiloMiniBadgePill
+          text={() => `并发 ×${concurrent()}`}
+          bg={() => theme().colors.primaryContainer}
+          fg={() => theme().colors.onPrimaryContainer}
+        />
+        <PtiloMiniBadgePill
+          text={() => `动图 ${format()}`}
+          bg={() => theme().colors.secondaryContainer}
+          fg={() => theme().colors.onSecondaryContainer}
+        />
+        <PtiloMiniBadgePill
+          text={() => `同名 ${conflictStrategyLabel(conflict())}`}
+          bg={() => theme().colors.surfaceContainerHigh}
+          fg={() => theme().colors.onSurfaceVariant}
+        />
+        {r18Split() ? (
+          <PtiloMiniBadgePill
+            text={() => "R-18 分流"}
+            bg={() => theme().colors.primaryContainer}
+            fg={() => theme().colors.onPrimaryContainer}
+          />
+        ) : null}
+        {aiSplit() ? (
+          <PtiloMiniBadgePill
+            text={() => "AI 分流"}
+            bg={() => theme().colors.secondaryContainer}
+            fg={() => theme().colors.onSecondaryContainer}
+          />
+        ) : null}
       </View>
 
       <View style={{ rowGap: 6 }}>
@@ -97,6 +125,8 @@ export function Tree__PtiloDownloadLiveStageState_build(
               variant={concurrent() === n ? "filled" : "outlined"}
               size="extraSmall"
               shape="round"
+              accessibilityLabel={`并发数：×${n}`}
+              accessibilityState={{ selected: concurrent() === n }}
               onPress={() => concurrent.set(n)}
             >
               {`×${n}`}
@@ -108,6 +138,8 @@ export function Tree__PtiloDownloadLiveStageState_build(
             variant={delivery() === "DIRECT_VISIBLE" ? "tonal" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel="交付模式：直落可见目录"
+            accessibilityState={{ selected: delivery() === "DIRECT_VISIBLE" }}
             onPress={() => delivery.set("DIRECT_VISIBLE")}
           >
             直落可见目录
@@ -116,6 +148,8 @@ export function Tree__PtiloDownloadLiveStageState_build(
             variant={delivery() === "PRIVATE_PLUS_PUBLISH" ? "tonal" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel="交付模式：私有 + 单向发布"
+            accessibilityState={{ selected: delivery() === "PRIVATE_PLUS_PUBLISH" }}
             onPress={() => delivery.set("PRIVATE_PLUS_PUBLISH")}
           >
             私有 + 单向发布
@@ -133,9 +167,11 @@ export function Tree__PtiloDownloadLiveStageState_build(
               variant={conflict() === s ? "filled" : "outlined"}
               size="extraSmall"
               shape="round"
+              accessibilityLabel={`同名策略：${conflictStrategyLabel(s)}`}
+              accessibilityState={{ selected: conflict() === s }}
               onPress={() => conflict.set(s)}
             >
-              {s === "SKIP" ? "跳过" : s === "OVERWRITE" ? "覆盖" : "重命名"}
+              {conflictStrategyLabel(s)}
             </Button>
           ))}
           {(["GIF", "WebP", "ZIP"] as const).map((f) => (
@@ -143,6 +179,8 @@ export function Tree__PtiloDownloadLiveStageState_build(
               variant={format() === f ? "tonal" : "outlined"}
               size="extraSmall"
               shape="round"
+              accessibilityLabel={`动图格式：${f}`}
+              accessibilityState={{ selected: format() === f }}
               onPress={() => format.set(f)}
             >
               {f}
@@ -151,11 +189,13 @@ export function Tree__PtiloDownloadLiveStageState_build(
         </View>
       </View>
 
-      <View style={{ flexDirection: "row", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Button
           variant={r18Split() ? "filled" : "outlined"}
           size="extraSmall"
           shape="round"
+          accessibilityLabel="R-18 独立目录"
+          accessibilityState={{ selected: r18Split() }}
           onPress={() => r18Split.set(!r18Split())}
         >
           R-18 独立目录
@@ -164,6 +204,8 @@ export function Tree__PtiloDownloadLiveStageState_build(
           variant={aiSplit() ? "filled" : "outlined"}
           size="extraSmall"
           shape="round"
+          accessibilityLabel="AI 独立目录"
+          accessibilityState={{ selected: aiSplit() }}
           onPress={() => aiSplit.set(!aiSplit())}
         >
           AI 独立目录

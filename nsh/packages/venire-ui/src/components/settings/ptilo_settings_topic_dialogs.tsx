@@ -31,13 +31,13 @@ export function Tree_showPtiloResetDataDialog(
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
         重置本地数据
       </Text>
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
         此操作将清除本地缓存与偏好设置，且不可撤销。
       </Text>
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
         <Button
           variant="text"
           size="extraSmall"
@@ -73,16 +73,18 @@ export function Tree_showPtiloLicenseBottomSheet(
         padding: 18,
         borderRadius: 22,
         backgroundColor: theme().colors.surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
         开源许可
       </Text>
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
         Venire / Ptilo 使用开源组件构建，完整许可协议可在仓库 LICENSE 中查阅。
       </Text>
-      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end" }}>
         <Button
           variant="text"
           size="extraSmall"
@@ -114,10 +116,12 @@ export function Tree_showPtiloLocaleBottomSheet(
         padding: 18,
         borderRadius: 22,
         backgroundColor: theme().colors.surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
         rowGap: 8,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
         界面语言
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -126,6 +130,8 @@ export function Tree_showPtiloLocaleBottomSheet(
             variant={props.locale === item.id ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={`切换界面语言为${item.label}`}
+            accessibilityState={{ selected: props.locale === item.id }}
             onPress={() => props.onSelectLocale?.(item.id)}
           >
             {item.label}
@@ -145,7 +151,12 @@ export function Tree__TopicShapeColorSection_build(
   } = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
-  const shapes = ["pill", "squircle", "arch", "clover"];
+  const shapes = [
+    { id: "pill", label: "胶囊" },
+    { id: "squircle", label: "超椭圆" },
+    { id: "arch", label: "拱形" },
+    { id: "clover", label: "四叶草" },
+  ];
   const colors = [
     { hex: theme().colors.primary, label: "主题主色" },
     { hex: theme().colors.secondary, label: "辅助色" },
@@ -155,25 +166,28 @@ export function Tree__TopicShapeColorSection_build(
 
   return (
     <View testID="ptilo_topic_shape_color_section" style={{ rowGap: 8 }}>
-      <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
+      <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
         形状与主题色
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {shapes.map((shape) => (
           <Button
-            variant={props.selectedShape === shape ? "filled" : "outlined"}
+            variant={props.selectedShape === shape.id ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
-            onPress={() => props.onSelectShape?.(shape)}
+            accessibilityLabel={`选择${shape.label}形状`}
+            accessibilityState={{ selected: props.selectedShape === shape.id }}
+            onPress={() => props.onSelectShape?.(shape.id)}
           >
-            {shape}
+            {shape.label}
           </Button>
         ))}
       </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {colors.map((item) => (
           <View
             accessibilityLabel={item.label}
+            accessibilityState={{ selected: props.selectedColor === item.hex }}
             style={{
               width: 24,
               height: 24,
@@ -202,10 +216,12 @@ export function Tree_showPtiloCreateTopicBottomSheet(
         padding: 18,
         borderRadius: 22,
         backgroundColor: theme().colors.surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
         新建专题
       </Text>
       <TextInput
@@ -215,7 +231,7 @@ export function Tree_showPtiloCreateTopicBottomSheet(
         onChangeText={(text) => name.set(text)}
       />
       <Tree__TopicShapeColorSection_build />
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
         <Button
           variant="text"
           size="extraSmall"
@@ -251,14 +267,16 @@ export function Tree_showPtiloTopicShapeColorBottomSheet(
         padding: 18,
         borderRadius: 22,
         backgroundColor: theme().colors.surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
         rowGap: 12,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
         编辑专题外观
       </Text>
       <Tree__TopicShapeColorSection_build />
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
         <Button
           variant="text"
           size="extraSmall"
@@ -294,16 +312,18 @@ export function Tree_showPtiloDeleteTopicDialog(
         padding: 18,
         borderRadius: 22,
         backgroundColor: theme().colors.surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
         {`删除专题「${props.topicName ?? "未命名"}」`}
       </Text>
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
         删除后仅移除该专题分组，不会删除本地图片文件。
       </Text>
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
         <Button
           variant="text"
           size="extraSmall"

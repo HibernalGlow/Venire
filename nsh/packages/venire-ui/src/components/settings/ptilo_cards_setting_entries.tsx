@@ -40,6 +40,7 @@ export function Tree__PtiloRealArtworkPreviewCardState_build(
   return (
     <View
       testID={props.testID ?? "ptilo_real_artwork_preview_card"}
+      accessibilityLabel={`${props.title ?? "示例作品预览"}，${props.author ?? "Ptilo 预览"}`}
       style={{
         borderRadius: radius(),
         borderWidth: borderWidth(),
@@ -65,10 +66,10 @@ export function Tree__PtiloRealArtworkPreviewCardState_build(
               backgroundColor: theme().colors.surfaceContainerLow,
             }}
           >
-            <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+            <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
               {props.title ?? "示例作品预览"}
             </Text>
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+            <Text style={{ flexShrink: 1, fontSize: 11, color: theme().colors.onSurfaceVariant }}>
               {props.author ?? "Ptilo 预览"}
             </Text>
           </View>
@@ -77,10 +78,10 @@ export function Tree__PtiloRealArtworkPreviewCardState_build(
 
       {infoStyle() === "below" ? (
         <View style={{ padding: 10, rowGap: 2 }}>
-          <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+          <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
             {props.title ?? "示例作品预览"}
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ flexShrink: 1, fontSize: 11, color: theme().colors.onSurfaceVariant }}>
             {props.author ?? "Ptilo 预览"}
           </Text>
         </View>
@@ -112,14 +113,15 @@ export function Tree_ptiloCardsSettingEntries(
               borderWidth: 1,
               borderColor: theme().colors.outlineVariant,
               rowGap: 6,
+              minWidth: 0,
             }}
           >
-            <View style={{ rowGap: 2 }}>
-              <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
+            <View style={{ rowGap: 2, minWidth: 0 }}>
+              <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
                 {entry.title}
               </Text>
               {entry.subtitle ? (
-                <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+                <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
                   {entry.subtitle}
                 </Text>
               ) : null}

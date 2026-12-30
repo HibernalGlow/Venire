@@ -37,7 +37,8 @@ export function Tree__SyncLogin__loginFields(
   const isError =
     statusText.includes("失败") ||
     statusText.includes("错误") ||
-    statusText.includes("无效");
+    statusText.includes("无效") ||
+    statusText.includes("异常");
 
   return (
     <View
@@ -49,6 +50,7 @@ export function Tree__SyncLogin__loginFields(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         rowGap: 10,
+        minWidth: 0,
       }}
     >
       <Text
@@ -65,18 +67,21 @@ export function Tree__SyncLogin__loginFields(
         value={endpoint()}
         placeholder="服务地址（https://...）"
         accessibilityLabel="服务地址"
+        accessibilityState={{ disabled: isBusy }}
         onChangeText={(text) => endpoint.set(text)}
       />
       <TextInput
         value={username()}
         placeholder="用户名"
         accessibilityLabel="用户名"
+        accessibilityState={{ disabled: isBusy }}
         onChangeText={(text) => username.set(text)}
       />
       <TextInput
         value={password()}
         placeholder="密码或访问令牌"
         accessibilityLabel="密码或访问令牌"
+        accessibilityState={{ disabled: isBusy }}
         secureTextEntry={true}
         onChangeText={(text) => password.set(text)}
       />
@@ -97,6 +102,7 @@ export function Tree__SyncLogin__loginFields(
           flexWrap: "wrap",
           justifyContent: "flex-end",
           gap: 6,
+          minWidth: 0,
         }}
       >
         <Button

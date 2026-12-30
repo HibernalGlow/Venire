@@ -55,6 +55,7 @@ export function Tree__PtiloPawchiveAccountCardState__loginFields(
             backgroundColor: theme().colors.surfaceContainerLowest,
             color: theme().colors.onSurface,
             fontSize: 13,
+            minWidth: 0,
             flexShrink: 1,
           }}
         />
@@ -85,6 +86,7 @@ export function Tree__PtiloPawchiveAccountCardState__loginFields(
             backgroundColor: theme().colors.surfaceContainerLowest,
             color: theme().colors.onSurface,
             fontSize: 13,
+            minWidth: 0,
             flexShrink: 1,
           }}
         />
@@ -150,6 +152,18 @@ export function Tree__PtiloPawchiveAccountCardState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const statusLabel = () => (props.busy ? "处理中" : props.signedIn ? "已连接" : "未登录");
+  const statusBg = () =>
+    props.busy
+      ? theme().colors.secondaryContainer
+      : props.signedIn
+        ? theme().colors.primaryContainer
+        : theme().colors.surfaceContainerHighest;
+  const statusFg = () =>
+    props.busy
+      ? theme().colors.onSecondaryContainer
+      : props.signedIn
+        ? theme().colors.onPrimaryContainer
+        : theme().colors.onSurfaceVariant;
 
   return (
     <View
@@ -167,6 +181,7 @@ export function Tree__PtiloPawchiveAccountCardState_build(
       <View
         style={{
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 8,
@@ -177,6 +192,7 @@ export function Tree__PtiloPawchiveAccountCardState_build(
             fontSize: 14,
             fontWeight: "700",
             color: theme().colors.onSurface,
+            minWidth: 0,
             flexShrink: 1,
           }}
         >
@@ -188,9 +204,7 @@ export function Tree__PtiloPawchiveAccountCardState_build(
             paddingHorizontal: 8,
             paddingVertical: 3,
             borderRadius: 999,
-            backgroundColor: props.signedIn
-              ? theme().colors.primaryContainer
-              : theme().colors.surfaceContainerHighest,
+            backgroundColor: statusBg(),
             flexShrink: 0,
           }}
         >
@@ -198,9 +212,7 @@ export function Tree__PtiloPawchiveAccountCardState_build(
             style={{
               fontSize: 11,
               fontWeight: "700",
-              color: props.signedIn
-                ? theme().colors.onPrimaryContainer
-                : theme().colors.onSurfaceVariant,
+              color: statusFg(),
             }}
           >
             {statusLabel()}

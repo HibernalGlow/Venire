@@ -45,6 +45,7 @@ export function Tree_PtiloNetworkProxyBypassTile_build(
       <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
+            flexShrink: 1,
             fontSize: 14,
             fontWeight: "600",
             color: disabled()
@@ -54,7 +55,7 @@ export function Tree_PtiloNetworkProxyBypassTile_build(
         >
           {label()}
         </Text>
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
           {props.subtitle ?? "本地与直连域名不走代理通道"}
         </Text>
       </View>

@@ -67,11 +67,11 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <SettingsGlyph name="tune" size={16} color={theme().colors.primary} />
-        <View>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
             外观与详情实时舞台
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             语言、动效分级、帧率、桌面窗框与弹幕过滤联动预览
           </Text>
         </View>
@@ -82,6 +82,7 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 8,
           paddingHorizontal: 10,
           paddingVertical: 6,
           borderRadius: 14,
@@ -90,15 +91,19 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
           borderColor: theme().colors.outlineVariant,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={{ fontSize: 11, fontWeight: "800", color: theme().colors.primary }}>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text style={{ fontSize: 11, fontWeight: "800", color: theme().colors.primary, flexShrink: 1 }}>
             {langLabel()}
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             {`动效：${motionLabel()}`}
           </Text>
         </View>
-        <PtiloMiniBadgePill label={efficient() ? "60 Hz" : "120 Hz"} tone={efficient() ? "secondary" : "primary"} />
+        <PtiloMiniBadgePill
+          text={() => (efficient() ? "60 Hz" : "120 Hz")}
+          bg={() => (efficient() ? theme().colors.secondaryContainer : theme().colors.primaryContainer)}
+          fg={() => (efficient() ? theme().colors.onSecondaryContainer : theme().colors.onPrimaryContainer)}
+        />
       </View>
 
       <View
@@ -125,7 +130,16 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
           }}
         >
           <Tree__PtiloAppearanceLiveStageState__buildTrafficLights />
-          <Text style={{ fontSize: 10, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              flex: 1,
+              minWidth: 0,
+              flexShrink: 1,
+              fontSize: 10,
+              fontWeight: "700",
+              color: theme().colors.onSurfaceVariant,
+            }}
+          >
             {titleBar() === "native" ? "原生标题栏" : titleBar() === "transparent" ? "透明标题栏" : "内嵌融合"}
           </Text>
         </View>
@@ -137,9 +151,10 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
               borderRadius: 999,
               backgroundColor: theme().colors.surface,
               alignSelf: "flex-start",
+              maxWidth: "100%",
             }}
           >
-            <Text style={{ fontSize: 10, color: theme().colors.onSurface }}>
+            <Text style={{ fontSize: 10, color: theme().colors.onSurface, flexShrink: 1 }}>
               {spamFilter() ? "弹幕流 · 已过滤水军" : "弹幕流 · 全部评论"}
             </Text>
           </View>
@@ -156,6 +171,8 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
             variant={lang() === code ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={`界面语言：${label}`}
+            accessibilityState={{ selected: lang() === code }}
             onPress={() => lang.set(code)}
           >
             {label}
@@ -174,6 +191,8 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
             variant={motion() === tier ? "tonal" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={`动效分级：${label}`}
+            accessibilityState={{ selected: motion() === tier }}
             onPress={() => motion.set(tier)}
           >
             {label}
@@ -191,6 +210,8 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
             variant={titleBar() === mode ? "filled" : "outlined"}
             size="extraSmall"
             shape="round"
+            accessibilityLabel={`桌面标题栏样式：${label}`}
+            accessibilityState={{ selected: titleBar() === mode }}
             onPress={() => titleBar.set(mode)}
           >
             {label}
@@ -198,23 +219,59 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
         ))}
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
           MD3E 形状形变动效
         </Text>
-        <Switch checked={shapeMorph()} onChange={(v: boolean) => shapeMorph.set(v)} />
+        <Switch
+          checked={shapeMorph()}
+          accessibilityLabel="MD3E 形状形变动效"
+          accessibilityState={{ checked: shapeMorph() }}
+          onChange={(v: boolean) => shapeMorph.set(v)}
+        />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
           过滤水军弹幕
         </Text>
-        <Switch checked={spamFilter()} onChange={(v: boolean) => spamFilter.set(v)} />
+        <Switch
+          checked={spamFilter()}
+          accessibilityLabel="过滤水军弹幕"
+          accessibilityState={{ checked: spamFilter() }}
+          onChange={(v: boolean) => spamFilter.set(v)}
+        />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
           省电模式（60 Hz）
         </Text>
-        <Switch checked={efficient()} onChange={(v: boolean) => efficient.set(v)} />
+        <Switch
+          checked={efficient()}
+          accessibilityLabel="省电模式（60 Hz）"
+          accessibilityState={{ checked: efficient() }}
+          onChange={(v: boolean) => efficient.set(v)}
+        />
       </View>
     </View>
   );

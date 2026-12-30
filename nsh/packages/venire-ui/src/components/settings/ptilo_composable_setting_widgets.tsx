@@ -38,6 +38,7 @@ export function Tree_ptiloComposableSettingEntries(
           <View
             role="button"
             accessibilityLabel={item.title}
+            accessibilityState={{ selected: Boolean(item.pinned) }}
             onPress={() => props.onSelect?.(item)}
             style={{
               paddingHorizontal: 12,
@@ -49,19 +50,20 @@ export function Tree_ptiloComposableSettingEntries(
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
+              gap: 8,
             }}
           >
-            <View style={{ rowGap: 2 }}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
+            <View style={{ flex: 1, flexShrink: 1, minWidth: 0, rowGap: 2 }}>
+              <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: theme().colors.onSurface }}>
                 {item.title}
               </Text>
               {item.subtitle ? (
-                <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+                <Text style={{ flexShrink: 1, fontSize: 11, color: theme().colors.onSurfaceVariant }}>
                   {item.subtitle}
                 </Text>
               ) : null}
             </View>
-            <Text style={{ fontSize: 12, color: theme().colors.primary }}>
+            <Text style={{ flexShrink: 0, fontSize: 12, color: theme().colors.primary }}>
               {item.pinned ? "已固定" : "添加"}
             </Text>
           </View>
@@ -94,11 +96,12 @@ export function Tree_buildPtiloSettingBoardSlot(
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
         minWidth: 140,
+        maxWidth: "100%",
         rowGap: 4,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-        <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+        <Text style={{ flexShrink: 1, fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
           {item().title}
         </Text>
         {props.onRemove ? (
@@ -113,7 +116,7 @@ export function Tree_buildPtiloSettingBoardSlot(
         ) : null}
       </View>
       {item().subtitle ? (
-        <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ flexShrink: 1, fontSize: 11, color: theme().colors.onSurfaceVariant }}>
           {item().subtitle}
         </Text>
       ) : null}
@@ -129,6 +132,7 @@ export function Tree__PtiloSettingsActivityWidgetState_build(
 
   return (
     <View
+      accessibilityLabel={`${props.title ?? "设置概览"}：${props.metricLabel ?? "已就绪"}`}
       style={{
         padding: 14,
         borderRadius: 18,
@@ -136,14 +140,14 @@ export function Tree__PtiloSettingsActivityWidgetState_build(
         rowGap: 4,
       }}
     >
-      <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onPrimaryContainer }}>
+      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: "600", color: theme().colors.onPrimaryContainer }}>
         {props.title ?? "设置概览"}
       </Text>
-      <Text style={{ fontSize: 18, fontWeight: "700", color: theme().colors.onPrimaryContainer }}>
+      <Text style={{ flexShrink: 1, fontSize: 18, fontWeight: "700", color: theme().colors.onPrimaryContainer }}>
         {props.metricLabel ?? "已就绪"}
       </Text>
       {props.summary ? (
-        <Text style={{ fontSize: 12, color: theme().colors.onPrimaryContainer }}>
+        <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onPrimaryContainer }}>
           {props.summary}
         </Text>
       ) : null}
@@ -170,7 +174,7 @@ export function Tree_showPtiloPinSettingDialog(
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
         {props.title ?? "固定设置快捷方式"}
       </Text>
       <Divider />
@@ -203,7 +207,7 @@ export function Tree_showPtiloAddSettingWidgetDialog(
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text style={{ flexShrink: 1, fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
         {props.title ?? "添加设置小组件"}
       </Text>
       <Divider />

@@ -67,10 +67,19 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
           }}
         />
         <SettingsGlyph name="translate" size={14} color={theme().colors.primary} />
-        <Text style={{ flex: 1, fontSize: 11, fontWeight: "700", color: theme().colors.onSurface }}>
+        <Text
+          style={{
+            flex: 1,
+            minWidth: 0,
+            flexShrink: 1,
+            fontSize: 11,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+          }}
+        >
           {cloudEngine}
         </Text>
-        <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 0 }}>
           {transEnabled ? "自动译文" : "仅原文"}
         </Text>
       </View>
@@ -90,6 +99,7 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
             padding: 8,
             backgroundColor: theme().colors.primaryContainer,
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "flex-start",
             gap: 6,
           }}
@@ -114,21 +124,19 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
               paddingHorizontal: 7,
               paddingVertical: 3,
               borderRadius: 999,
-              backgroundColor: excludeAi
-                ? theme().colors.errorContainer
-                : theme().colors.surface,
+              backgroundColor: excludeAi ? theme().colors.error : theme().colors.surface,
             }}
           >
             <SettingsGlyph
               name={excludeAi ? "visibility_off" : "auto_awesome"}
               size={11}
-              color={excludeAi ? theme().colors.onErrorContainer : theme().colors.onSurface}
+              color={excludeAi ? theme().colors.onError : theme().colors.onSurface}
             />
             <Text
               style={{
                 fontSize: 10,
                 fontWeight: "800",
-                color: excludeAi ? theme().colors.onErrorContainer : theme().colors.onSurface,
+                color: excludeAi ? theme().colors.onError : theme().colors.onSurface,
               }}
             >
               {excludeAi ? "AI 已过滤" : "AI"}
@@ -139,15 +147,22 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
         <View style={{ padding: 10, rowGap: 6 }}>
           <View style={{ rowGap: 2 }}>
             {mode === "translatedBelow" ? (
-              <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+              <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
                 {originalTitle}
               </Text>
             ) : null}
-            <Text style={{ fontSize: 13, fontWeight: "800", color: theme().colors.onSurface }}>
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: "800",
+                color: theme().colors.onSurface,
+                flexShrink: 1,
+              }}
+            >
               {mode === "originalOnly" ? originalTitle : translatedTitle}
             </Text>
             {mode === "translatedAbove" ? (
-              <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+              <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
                 {originalTitle}
               </Text>
             ) : null}
@@ -163,7 +178,13 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
                   backgroundColor: theme().colors.secondaryContainer,
                 }}
               >
-                <Text style={{ fontSize: 10, fontWeight: "600", color: theme().colors.onSecondaryContainer }}>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: "600",
+                    color: theme().colors.onSecondaryContainer,
+                  }}
+                >
                   {`#${tag}`}
                 </Text>
               </View>
@@ -173,6 +194,7 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
                 style={{
                   fontSize: 10,
                   fontWeight: "600",
+                  flexShrink: 1,
                   color:
                     (props.updatesAvailable ?? 0) > 0
                       ? theme().colors.tertiary
@@ -184,11 +206,26 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
             ) : null}
           </View>
 
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 6,
+            }}
+          >
+            <Text
+              style={{
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 10,
+                color: theme().colors.onSurfaceVariant,
+              }}
+            >
               示例画师 · 词典 → 云端
             </Text>
-            <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+            <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 0 }}>
               ♥ 4.8K
             </Text>
           </View>
@@ -205,11 +242,27 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
           rowGap: 6,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontSize: 11, fontWeight: "700", color: theme().colors.onSurface }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 6,
+          }}
+        >
+          <Text
+            style={{
+              flex: 1,
+              minWidth: 0,
+              flexShrink: 1,
+              fontSize: 11,
+              fontWeight: "700",
+              color: theme().colors.onSurface,
+            }}
+          >
             MediaAI 离线模型 6/8
           </Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 0 }}>
             293.1 MB
           </Text>
         </View>
@@ -229,7 +282,7 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
             </View>
           ))}
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
           <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
             下载线路
           </Text>
@@ -241,7 +294,13 @@ export function Tree_PtiloAiTranslateStageCanvas_build(
               backgroundColor: theme().colors.secondaryContainer,
             }}
           >
-            <Text style={{ fontSize: 10, fontWeight: "700", color: theme().colors.onSecondaryContainer }}>
+            <Text
+              style={{
+                fontSize: 10,
+                fontWeight: "700",
+                color: theme().colors.onSecondaryContainer,
+              }}
+            >
               {mirrorLabel}
             </Text>
           </View>

@@ -317,12 +317,23 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
         <View
           style={{
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
             columnGap: 8,
+            rowGap: 6,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flex: 1 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              columnGap: 8,
+              flex: 1,
+              minWidth: 0,
+              flexShrink: 1,
+            }}
+          >
             <VenireGlyph
               name={meta().isError ? "sliders" : "sparkle"}
               size={16}
@@ -332,14 +343,14 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
                 return c().onSurfaceVariant;
               }}
             />
-            <View style={{ rowGap: 2, flex: 1 }}>
+            <View style={{ rowGap: 2, flex: 1, minWidth: 0, flexShrink: 1 }}>
               <Text
                 testID="venire-sync-status-title"
-                style={{ fontSize: 14.5, fontWeight: "800", color: c().onSurface }}
+                style={{ fontSize: 14.5, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}
               >
                 {meta().title}
               </Text>
-              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+              <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant, flexShrink: 1 }}>
                 {tr("settings.sync_last_sync", { time: formatVenireSyncTimestamp(props.lastTimestamp ?? 0) })}
               </Text>
             </View>
@@ -348,6 +359,8 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             testID="venire-sync-status-chip"
             variant="assist"
             label={meta().chipLabel}
+            accessibilityLabel={`同步状态：${meta().chipLabel}`}
+            accessibilityState={{ selected: meta().state === "success" || meta().state === "syncing" }}
             selected={meta().state === "success" || meta().state === "syncing"}
           />
         </View>
@@ -365,7 +378,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
         >
           <Text
             testID="venire-sync-endpoint-text"
-            style={{ fontSize: 12, color: c().onSurface }}
+            style={{ fontSize: 12, color: c().onSurface, flexShrink: 1 }}
           >
             {endpointSummary()}
           </Text>
@@ -380,7 +393,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
           >
             <Text
               testID="venire-sync-account-text"
-              style={{ fontSize: 11, color: c().onSurfaceVariant }}
+              style={{ fontSize: 11, color: c().onSurfaceVariant, flexShrink: 1 }}
             >
               {accountSummary()}
             </Text>
@@ -388,6 +401,8 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
               testID="venire-sync-data-root-chip"
               variant="assist"
               label={dataRootValid() ? tr("settings.sync_data_root", { path: dataRootPath() }) : tr("settings.sync_nonstandard_path", { path: dataRootPath() })}
+              accessibilityLabel={dataRootValid() ? tr("settings.sync_data_root", { path: dataRootPath() }) : tr("settings.sync_nonstandard_path", { path: dataRootPath() })}
+              accessibilityState={{ selected: dataRootValid() }}
               selected={dataRootValid()}
             />
           </View>
@@ -405,14 +420,14 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
               borderColor: withAlpha(c().error, 0.35),
             }}
           >
-            <Text style={{ fontSize: 12, lineHeight: 16, color: c().error }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, color: c().error, flexShrink: 1 }}>
               {props.errorMessage}
             </Text>
           </View>
         ) : props.lastSummary ? (
           <Text
             testID="venire-sync-summary-text"
-            style={{ fontSize: 12, lineHeight: 16, color: c().onSurfaceVariant }}
+            style={{ fontSize: 12, lineHeight: 16, color: c().onSurfaceVariant, flexShrink: 1 }}
           >
             {props.lastSummary}
           </Text>
@@ -425,15 +440,17 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
           <View
             style={{
               flexDirection: "row",
+              flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: 8,
+              columnGap: 8,
+              rowGap: 4,
             }}
           >
-            <Text style={{ fontSize: 13, fontWeight: "700", color: c().onSurface }}>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: c().onSurface, flexShrink: 1 }}>
               {tr("settings.sync_conflict_policy")}
             </Text>
-            <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+            <Text style={{ fontSize: 11, color: c().onSurfaceVariant, flexShrink: 1 }}>
               {policyHint()}
             </Text>
           </View>
@@ -449,6 +466,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
                 shape="round"
                 label={option.label}
                 accessibilityLabel={option.label}
+                accessibilityState={{ selected: props.conflictPolicy === option.value }}
                 onPress={() => props.onChangeConflictPolicy?.(option.value)}
               />
             ))}
@@ -466,13 +484,13 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             gap: 10,
           }}
         >
-          <View style={{ rowGap: 2, flex: 1 }}>
-            <Text style={{ fontSize: 13.5, fontWeight: "700", color: c().onSurface }}>
+          <View style={{ rowGap: 2, flex: 1, minWidth: 0, flexShrink: 1 }}>
+            <Text style={{ fontSize: 13.5, fontWeight: "700", color: c().onSurface, flexShrink: 1 }}>
               {tr("settings.auto_sync")}
             </Text>
             <Text
               testID="venire-sync-interval-text"
-              style={{ fontSize: 11.5, color: c().onSurfaceVariant }}
+              style={{ fontSize: 11.5, color: c().onSurfaceVariant, flexShrink: 1 }}
             >
               {tr("settings.sync_interval_desc", { minutes: safeIntervalMinutes() })}
             </Text>
@@ -481,6 +499,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             testID="venire-sync-auto-switch"
             checked={props.autoEnabled}
             accessibilityLabel={tr("settings.auto_sync")}
+            accessibilityState={{ checked: props.autoEnabled }}
             onChange={(event) => props.onChangeAutoEnabled?.(event.checked)}
           />
         </View>
@@ -501,6 +520,7 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
             disabled={props.runState === "syncing"}
             label={meta().actionLabel}
             accessibilityLabel={meta().actionLabel}
+            accessibilityState={{ disabled: props.runState === "syncing", busy: props.runState === "syncing" }}
             onPress={() => {
               if (props.runState !== "syncing") {
                 props.onSyncNow?.();
@@ -531,17 +551,17 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
                 gap: 6,
               }}
             >
-              <Text style={{ fontSize: 12.5, fontWeight: "700", color: c().onSurface }}>
+              <Text style={{ fontSize: 12.5, fontWeight: "700", color: c().onSurface, flexShrink: 1 }}>
                 {tr("settings.sync_merge_result", { direction: formatVenireSyncDirectionLabel(mergeResult()!.direction) })}
               </Text>
               <Text
                 testID="venire-sync-merge-counts"
-                style={{ fontSize: 11, color: c().onSurfaceVariant }}
+                style={{ fontSize: 11, color: c().onSurfaceVariant, flexShrink: 1 }}
               >
                 {tr("settings.sync_merge_counts", { local: mergeResult()!.localChanged, remote: mergeResult()!.remoteChanged, conflicts: mergeResult()!.conflictsResolved })}
               </Text>
             </View>
-            <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+            <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant, flexShrink: 1 }}>
               {preservedKeys().length > 0
                 ? tr("settings.sync_preserved_unknown_fields", { count: preservedKeys().length })
                 : tr("settings.sync_no_unknown_fields")}
@@ -556,6 +576,8 @@ export function VenireSyncStatusCard(props: VenireSyncStatusCardProps): JSX.Elem
                     testID={`venire-sync-preserved-key-${keyName}`}
                     variant="assist"
                     label={keyName}
+                    accessibilityLabel={`保留未知字段：${keyName}`}
+                    accessibilityState={{ selected: true }}
                     selected={true}
                   />
                 ))}

@@ -28,13 +28,18 @@ const MODE_LABEL_FALLBACKS: Readonly<Record<string, string>> = {
   socks5: "SOCKS5 代理",
 };
 
+function normalizeModeId(modeId: string): string {
+  return modeId.trim().toLowerCase();
+}
+
 function resolveModeLabel(
   modeId: string,
   options: readonly PtiloNetworkTransportOption[],
 ): string {
-  const matched = options.find((o) => o.id === modeId)?.label;
+  const normalized = normalizeModeId(modeId);
+  const matched = options.find((o) => normalizeModeId(o.id) === normalized)?.label;
   if (matched) return matched;
-  return MODE_LABEL_FALLBACKS[modeId] ?? "自定义模式";
+  return MODE_LABEL_FALLBACKS[normalized] ?? "自定义模式";
 }
 
 /** Transport mode picker panel matching `PtiloNetworkModeSection._showTransportPicker`. */
@@ -51,6 +56,7 @@ export function Tree_PtiloNetworkModeSection__showTransportPicker(
   const theme = useVenireExpressiveTheme();
   if (!props.open) return null;
   const options = () => props.options ?? DEFAULT_TRANSPORT_OPTIONS;
+  const selectedId = () => normalizeModeId(props.selectedMode ?? "direct");
 
   return (
     <View
@@ -87,6 +93,7 @@ export function Tree_PtiloNetworkModeSection__showTransportPicker(
           variant="text"
           size="extraSmall"
           accessibilityLabel="关闭传输模式选择器"
+          accessibilityState={{ disabled: false }}
           onPress={() => props.onClose?.()}
         >
           关闭
@@ -94,13 +101,13 @@ export function Tree_PtiloNetworkModeSection__showTransportPicker(
       </View>
       <Divider />
       {options().length === 0 ? (
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+        <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
           暂无可选传输模式
         </Text>
       ) : (
         <Each items={options()} key={(opt, idx) => `transport_${opt.id}_${idx}`}>
           {(opt) => {
-            const selected = () => props.selectedMode === opt.id;
+            const selected = () => selectedId() === normalizeModeId(opt.id);
             return (
               <View
                 role="button"
@@ -113,6 +120,7 @@ export function Tree_PtiloNetworkModeSection__showTransportPicker(
                   props.onClose?.();
                 }}
                 style={{
+                  minWidth: 0,
                   paddingHorizontal: 12,
                   paddingVertical: 8,
                   borderRadius: 12,
@@ -167,7 +175,7 @@ export function Tree_PtiloNetworkModeSection_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const [pickerOpen, setPickerOpen] = signal(false);
-  const mode = () => props.selectedMode ?? "direct";
+  const mode = () => normalizeModeId(props.selectedMode ?? "direct") || "direct";
   const options = () => props.options ?? DEFAULT_TRANSPORT_OPTIONS;
   const currentLabel = () => resolveModeLabel(mode(), options());
 
@@ -188,10 +196,23 @@ export function Tree_PtiloNetworkModeSection_build(
         }}
       >
         <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
-          <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
+          <Text
+            style={{
+              flexShrink: 1,
+              fontSize: 14,
+              fontWeight: "600",
+              color: theme().colors.onSurface,
+            }}
+          >
             网络传输模式
           </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              flexShrink: 1,
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+            }}
+          >
             {`当前：${currentLabel()}`}
           </Text>
         </View>
@@ -199,7 +220,9 @@ export function Tree_PtiloNetworkModeSection_build(
           variant="tonal"
           size="extraSmall"
           shape="round"
-          accessibilityLabel="切换网络传输模式"
+          accessibilityLabel={
+            pickerOpen() ? "收起网络传输模式选择器" : "切换网络传输模式"
+          }
           accessibilityState={{ expanded: pickerOpen() }}
           onPress={() => setPickerOpen(!pickerOpen())}
         >

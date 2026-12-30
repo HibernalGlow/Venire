@@ -63,8 +63,8 @@ export function PtiloExpressiveToggleChip(props: PtiloExpressiveToggleChipProps)
       testID={props.testID}
       disabled={isDisabled()}
       selected={props.selected()}
-      accessibilityLabel={props.accessibilityLabel?.() ?? (hasLabel() ? labelText() : null)}
-      accessibilityState={{ checked: props.selected() }}
+      accessibilityLabel={props.accessibilityLabel?.() ?? (hasLabel() ? labelText() : "切换选项")}
+      accessibilityState={{ checked: props.selected(), disabled: isDisabled() }}
       onPress={() => {
         if (isDisabled()) return;
         props.onTap();
@@ -73,6 +73,7 @@ export function PtiloExpressiveToggleChip(props: PtiloExpressiveToggleChipProps)
         flexDirection: "row",
         alignItems: "center",
         alignSelf: "flex-start",
+        maxWidth: "100%",
         paddingHorizontal: 8,
         paddingVertical: 4.5,
         borderRadius: props.selected() ? 14 : 999,
@@ -103,6 +104,7 @@ export function PtiloExpressiveToggleChip(props: PtiloExpressiveToggleChipProps)
         <Text
           class="line-clamp-1"
           style={{
+            flexShrink: 1,
             fontFamily: SETTINGS_FONT_SANS,
             fontSize: 11,
             lineHeight: 15,
