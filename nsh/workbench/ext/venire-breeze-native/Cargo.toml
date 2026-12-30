@@ -1,0 +1,12 @@
+[package]
+name = "venire-breeze-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Featherweight NSH native module (libc + nsh-core only) dynamically loading libvenire_breeze_ffi with RTLD_LOCAL isolation."
+
+[workspace]
+
+[dependencies]
+libc = "0.2"
+nsh-core = "=0.11.1"
