@@ -1,0 +1,29 @@
+import { PtiloOverlayArtworkCard, type PtiloOverlayArtworkCardProps } from "../../packages/venire-ui/src/components/cards";
+import type { FreyaSharedStore } from "./freyaSharedStore";
+
+/** One binding for the live settings target and production waterfall cells. */
+export function ConfiguredArtworkCard(props: Pick<PtiloOverlayArtworkCardProps,
+  "artwork" | "width" | "height" | "testID" | "metadataAnchor" | "bookmarked" |
+  "onToggleBookmark" | "onOpenReader" | "onOpenArtist" | "onOpenDetail" | "onTagPress" |
+  "infoStyle" | "cornerRadius"> & {store: FreyaSharedStore}) {
+  const store = props.store;
+  const enabled = (key: string) => store.boolValue("cards." + key, true);
+  const tagMode = () => store.stringValue("cards.cardTagDisplayMode", store.cardShowTags() ? "ALL" : "OFF").toUpperCase();
+  return <PtiloOverlayArtworkCard
+    testID={props.testID} metadataAnchor={props.metadataAnchor}
+    artwork={{ ...props.artwork,
+      maxVisibleTags: store.numberValue("cards.cardMaxVisibleTags", 3),
+      rankBadge: enabled("cardShowRankBadge") ? props.artwork.rankBadge : undefined,
+      isR18: enabled("cardShowR18Badge") && props.artwork.isR18 }}
+    width={props.width} height={props.height}
+    infoStyle={props.infoStyle ?? store.cardInfoStyle()} cornerRadius={props.cornerRadius ?? store.cardCornerRadiusDp()}
+    isDark={store.isDark} bookmarked={props.bookmarked}
+    onToggleBookmark={props.onToggleBookmark} onOpenArtist={props.onOpenArtist}
+    onOpenDetail={props.onOpenDetail} onOpenReader={props.onOpenReader} onTagPress={props.onTagPress}
+    showTitle={enabled("cardShowTitle")} showAuthor={enabled("cardShowAuthor")}
+    showAuthorAvatar={enabled("cardShowAuthorAvatar")} showBadges={enabled("cardShowBadges")}
+    showPageBadge={enabled("cardShowPageBadge")} showBookmarkCount={enabled("cardShowBookmarks")}
+    compactBookmarkCount={enabled("cardCompactBookmarkCount")}
+    showTags={tagMode() !== "OFF"} tagDisplayMode={tagMode()}
+    showAiBadge={enabled("cardShowAiBadge")} enableMultiCarousel={enabled("masonryMultiImageCarousel")} />;
+}

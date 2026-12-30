@@ -5,6 +5,8 @@
  * - `RecommendArtworkCard`
  */
 
+import { ConfiguredArtworkCard } from "../src/ConfiguredArtworkCard";
+import { BoardSettings } from "../src/SettingWidgets";
 import { Canvas, Image, Text, View } from "nsh";
 import { Badge, Card, Icon, Shape } from "nsh-m3";
 import type { PtiloCardInfoStyle } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
@@ -233,6 +235,12 @@ export function RecommendArtworkCard(props: {
   onOpenArtist: () => void;
   onTagPress: (tag: string) => void;
 }) {
+  const store = BoardSettings();
+  if (store) return <ConfiguredArtworkCard store={store} artwork={props.artwork}
+    width={props.width} height={props.imageHeight} infoStyle={props.infoStyle} cornerRadius={props.cornerRadius}
+    bookmarked={props.bookmarked} onToggleBookmark={props.onToggleBookmark}
+    onOpenDetail={props.onOpenDetail} onOpenReader={props.onOpenReader}
+    onTagPress={props.onTagPress} onOpenArtist={props.onOpenArtist} />;
   const { artwork: art, width, imageHeight, cornerRadius, infoStyle, palette } = props;
   const isMultiPage = (art.pageCount ?? 1) > 1 && props.enableMultiCarousel !== false;
   const peekWidth = isMultiPage && width >= 170 ? Math.min(40, Math.round(width * 0.16)) : 0;

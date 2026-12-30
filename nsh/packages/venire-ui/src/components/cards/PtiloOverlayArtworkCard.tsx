@@ -67,6 +67,8 @@ export interface PtiloOverlayArtworkCardProps {
   readonly artwork: PtiloOverlayArtworkData;
   readonly bookmarked: () => boolean;
   readonly onOpenDetail?: () => void;
+  readonly onOpenReader?: (index?: number) => void;
+  readonly onTagPress?: (tag: string) => void;
   readonly onToggleBookmark: () => void;
   readonly onOpenArtist?: () => void;
   readonly width?: number;
@@ -309,7 +311,8 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       role="button"
       testID={props.testID}
       accessibilityLabel={art.title}
-      onPress={() => props.onOpenDetail?.()}
+      onPress={() => props.onOpenReader ? props.onOpenReader(activePage()) : props.onOpenDetail?.()}
+      onLongPress={props.onOpenReader ? props.onOpenDetail : undefined}
       onMouseEnter={() => {
         internalHovered.set(true);
         const s = pressSpec();
@@ -387,7 +390,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             role={props.activePage === undefined ? "button" : undefined}
             accessibilityLabel={props.activePage === undefined ? "切换下一页预览" : undefined}
             testID={props.testID ? `${props.testID}-peek-slice` : undefined}
-            onPress={cyclePage}
+            onPress={props.onOpenReader ? () => props.onOpenReader?.((activePage() + 1) % pageCount) : cyclePage}
             style={{
               ...(resolvedPeekWidth !== undefined
                 ? { width: resolvedPeekWidth, flexShrink: 0 }
@@ -528,6 +531,8 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 const isBlk = tag.kind === "blocked";
                 return (
                   <View
+                    role={props.onTagPress ? "button" : undefined}
+                    onPress={props.onTagPress ? () => props.onTagPress?.(tag.name) : undefined}
                     style={{
                       paddingHorizontal: 5,
                       paddingVertical: 1.5,
