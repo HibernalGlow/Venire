@@ -30,6 +30,7 @@ import {
   resolveMeGridColumns,
   resolveMeSafeAreaTop,
 } from "../../packages/venire-ui/src/components/me";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   resolveResponsiveBoardMetrics,
   WorkspaceCardMetrics,
@@ -213,21 +214,26 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     const ids = selectedIds();
     if (ids.length === 0) return;
     localKeptIds.set(mergeUniqueIds(localKeptIds(), ids));
-    statusBanner.set(`已将 ${ids.length} 件作品加入本地 Keep`);
+    statusBanner.set(tr("library.batch_keep_done", { count: ids.length }));
   };
   const handleBatchMove = (folderId: string) => {
     const ids = selectedIds();
     if (ids.length === 0) return;
     props.onBatchMoveToFolder?.(ids, folderId);
     const target = customFolders().find((f) => f.id === folderId);
-    statusBanner.set(`已将 ${ids.length} 件作品移入「${target?.name ?? "策展夹"}」`);
+    statusBanner.set(
+      tr("library.batch_move_done", {
+        count: ids.length,
+        folder: target?.name ?? tr("library.curation_folder_fallback"),
+      }),
+    );
     clearSelection();
   };
   const handleBatchRemoveBookmarks = () => {
     const ids = selectedIds();
     if (ids.length === 0) return;
     localRemovedBookmarkIds.set(mergeUniqueIds(localRemovedBookmarkIds(), ids));
-    statusBanner.set(`已移除 ${ids.length} 件收藏`);
+    statusBanner.set(tr("library.batch_remove_done", { count: ids.length }));
     clearSelection();
   };
   const handleAddTag = () => {
@@ -318,7 +324,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
       crossAxisCount={boardMetrics().columns}
       band={gridBand()}
     >
-      <View testID="ptilo-library-page" accessibilityLabel={`书库页面，${activeMeta().headerTitle}`} class="w-full h-full flex-row" style={{ backgroundColor: theme().colors.surface }}>
+      <View testID="ptilo-library-page" accessibilityLabel={tr("library.page_a11y", { title: activeMeta().headerTitle })} class="w-full h-full flex-row" style={{ backgroundColor: theme().colors.surface }}>
         {props.showStandaloneShell && !isCompact() ? renderLeftRail() : null}
         <View style={{ flex: 1, minWidth: 0, height: "100%" }}>
           {renderHeader()}
@@ -327,7 +333,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
               variant="filled"
               radius={12}
               containerColor="secondaryContainer"
-              accessibilityLabel={`操作提示：${statusBanner()}`}
+              accessibilityLabel={tr("library.status_banner_a11y", { message: statusBanner() })}
               style={{
                 marginHorizontal: padH(),
                 marginBottom: 8,
@@ -349,7 +355,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
                     {renderFilterChipStrip()}
                     {renderTagFilterBar()}
                     {renderBatchToolbar()}
-                    {renderMasonryGrid(filteredBookmarks(), "暂无收藏作品")}
+                    {renderMasonryGrid(filteredBookmarks(), tr("library.bookmarks_empty"))}
                   </View>
                 ) : null}
                 {activeSection() === "curation" ? renderCurationSection() : null}

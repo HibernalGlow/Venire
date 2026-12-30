@@ -32,6 +32,7 @@ import {
   resolveMeFallbackGradients,
   truncateMeLabel,
 } from "../../packages/venire-ui/src/components/me";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   DEFAULT_GROUPS,
   SORT_LABELS,
@@ -95,8 +96,8 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               <ButtonGroup variant="connected" size="extraSmall">
                 <ButtonGroupItem
                   testID="lib-restrict-public"
-                  label={compact ? "公开" : "公开收藏"}
-                  accessibilityLabel="公开收藏"
+                  label={compact ? tr("library.restrict_public_short") : tr("library.restrict_public")}
+                  accessibilityLabel={tr("library.restrict_public")}
                   accessibilityState={{ selected: restrictMode() === "public" }}
                   selected={restrictMode() === "public"}
                   onPress={() => {
@@ -107,8 +108,8 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                 />
                 <ButtonGroupItem
                   testID="lib-restrict-private"
-                  label={compact ? "私密" : "私密收藏"}
-                  accessibilityLabel="私密收藏"
+                  label={compact ? tr("library.restrict_private_short") : tr("library.restrict_private")}
+                  accessibilityLabel={tr("library.restrict_private")}
                   accessibilityState={{ selected: restrictMode() === "private" }}
                   selected={restrictMode() === "private"}
                   onPress={() => {
@@ -129,7 +130,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               {compact ? (
                 <IconButton
                   testID="lib-toggle-local"
-                  accessibilityLabel={useLocalMirror() ? "切换在线列表" : "切换本地镜像"}
+                  accessibilityLabel={useLocalMirror() ? tr("library.switch_to_online_a11y") : tr("library.switch_to_local_a11y")}
                   accessibilityState={{ selected: useLocalMirror() }}
                   variant="text"
                   size="extraSmall"
@@ -140,17 +141,17 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               ) : (
                 <Button
                   testID="lib-toggle-local"
-                  accessibilityLabel={useLocalMirror() ? "切换在线列表" : "切换本地镜像"}
+                  accessibilityLabel={useLocalMirror() ? tr("library.switch_to_online_a11y") : tr("library.switch_to_local_a11y")}
                   accessibilityState={{ selected: useLocalMirror() }}
                   variant="text"
                   size="extraSmall"
-                  label={useLocalMirror() ? "在线列表" : "本地镜像"}
+                  label={useLocalMirror() ? tr("library.online_list") : tr("library.local_mirror")}
                   onPress={() => useLocalMirror.set(!useLocalMirror())}
                 />
               )}
               <IconButton
                 testID="lib-refresh-btn"
-                accessibilityLabel="刷新书库"
+                accessibilityLabel={tr("library.refresh_a11y")}
                 variant="tonal"
                 size="extraSmall"
                 onPress={() => props.onRefresh?.(activeSection())}
@@ -167,7 +168,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               </Text>
             ) : null}
             <Text class="text-[10.5px]" style={{ color: theme().colors.onSurfaceVariant }}>
-              上次同步 {st.lastSyncedText}
+              {tr("library.last_synced", { time: st.lastSyncedText })}
             </Text>
           </View>
 
@@ -177,10 +178,10 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
             <View style={{ flex: 1, minWidth: 0 }}>
               <SearchBar
                 testID="lib-search-input"
-                accessibilityLabel="搜索收藏标题、画师、标签或作品 ID"
+                accessibilityLabel={tr("library.search_bookmarks_a11y")}
                 size="compact"
                 value={searchQuery()}
-                placeholder={compact ? "搜索标题、画师…" : "搜索标题、画师、标签或作品 / 画师 ID"}
+                placeholder={compact ? tr("library.search_bookmarks_placeholder_compact") : tr("library.search_bookmarks_placeholder")}
                 onChange={(e) => searchQuery.set(e.value)}
                 onClear={() => searchQuery.set("")}
               />
@@ -188,7 +189,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
             <View style={{ flexShrink: 0 }}>
               <Button
                 testID="lib-sort-pill"
-                accessibilityLabel={`切换排序方式，当前为${SORT_LABELS[sortKey()]}`}
+                accessibilityLabel={tr("library.sort_toggle_a11y", { sort: SORT_LABELS[sortKey()] })}
                 variant="outlined"
                 size="extraSmall"
                 label={compact ? SORT_LABELS[sortKey()].slice(0, 2) : SORT_LABELS[sortKey()]}
@@ -200,8 +201,8 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                 testID="lib-filter-toggle"
                 accessibilityLabel={
                   selectedTag()
-                    ? `标签筛选，当前已选 #${selectedTag()}`
-                    : "展开或收起标签筛选栏"
+                    ? tr("library.tag_filter_selected_a11y", { tag: selectedTag()! })
+                    : tr("library.tag_filter_toggle_a11y")
                 }
                 accessibilityState={{
                   expanded: showTagFilterBar(),
@@ -209,7 +210,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                 }}
                 variant={showTagFilterBar() ? "filled" : "tonal"}
                 size="extraSmall"
-                label={selectedTag() ? `#${truncateMeLabel(selectedTag()!, compact ? 8 : 12)}` : "全部"}
+                label={selectedTag() ? `#${truncateMeLabel(selectedTag()!, compact ? 8 : 12)}` : tr("common.all")}
                 leadingIcon={compact ? undefined : <Icon source={TUNE} size={14} />}
                 onPress={() => showTagFilterBar.set(!showTagFilterBar())}
               />
@@ -229,7 +230,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
         variant="outlined"
         radius={20}
         containerColor="surfaceContainerLow"
-        accessibilityLabel={isLoading ? "书库数据加载中" : "书库数据加载失败"}
+        accessibilityLabel={isLoading ? tr("library.loading_a11y") : tr("library.load_error_title")}
         style={{ marginHorizontal: padH(), marginBottom: contentPadBottom() }}
       >
         <View
@@ -241,17 +242,17 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
           }}
         >
           {isLoading ? (
-            <CircularProgressIndicator size={28} accessibilityLabel="正在加载书库数据" />
+            <CircularProgressIndicator size={28} accessibilityLabel={tr("library.loading_indicator_a11y")} />
           ) : (
             <Icon source={CLOSE} size={32} color={theme().colors.error} />
           )}
           <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
-            {isLoading ? "正在加载书库数据..." : "书库数据加载失败"}
+            {isLoading ? tr("library.loading_title") : tr("library.load_error_title")}
           </Text>
           <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
             {isLoading
-              ? "正在从后端同步当前分区内容"
-              : (props.errorMessage?.trim() || "无法连接到后端服务，请检查网络或重试")}
+              ? tr("library.loading_subtitle")
+              : (props.errorMessage?.trim() || tr("library.load_error_subtitle"))}
           </Text>
           {!isLoading && onRetry ? (
             <View style={{ marginTop: 4, flexShrink: 0 }}>
@@ -259,8 +260,8 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                 testID="lib-state-retry-btn"
                 variant="filled"
                 size="extraSmall"
-                label="重试"
-                accessibilityLabel="重试加载书库数据"
+                label={tr("common.retry")}
+                accessibilityLabel={tr("library.retry_a11y")}
                 leadingIcon={<Icon source={REFRESH} size={14} />}
                 onPress={() => onRetry(activeSection())}
               />
@@ -279,10 +280,10 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
     const hasCurationFilter = trimmedSearch.length > 0 || activeGroup !== null;
     const activeGroupName =
       activeGroup === ""
-        ? "未分组"
+        ? tr("library.curation_ungrouped")
         : groups.find((g) => g.groupKey === activeGroup)?.name;
     const handleCreateFolder = () => {
-      const name = `新画单 ${customFolders().length + 1}`;
+      const name = tr("library.curation_new_folder_name", { index: customFolders().length + 1 });
       const nextFolder: LibraryCurationFolder = {
         id: `cf-${customFolders().length + 1}`,
         name,
@@ -300,12 +301,12 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               testID="lib-curation-search-input"
               accessibilityLabel={
                 trimmedSearch.length > 0
-                  ? `搜索策展画单，当前关键词 ${trimmedSearch}`
-                  : "搜索策展画单"
+                  ? tr("library.curation_search_active_a11y", { query: trimmedSearch })
+                  : tr("library.curation_search_a11y")
               }
               size="compact"
               value={curationSearch()}
-              placeholder={isCompact() ? "搜索画单…" : "搜索策展画单名称…"}
+              placeholder={isCompact() ? tr("library.curation_search_placeholder_compact") : tr("library.curation_search_placeholder")}
               onChange={(e) => curationSearch.set(e.value)}
               onClear={() => curationSearch.set("")}
             />
@@ -313,11 +314,11 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
           <Button
             testID="lib-curation-add-btn"
             accessibilityLabel={
-              activeGroupName ? `在${activeGroupName}中新建策展画单` : "新建策展画单"
+              activeGroupName ? tr("library.curation_new_in_group_a11y", { group: activeGroupName }) : tr("library.curation_new_folder_a11y")
             }
             variant="filled"
             size="small"
-            label="新建画单"
+            label={tr("library.curation_new_folder")}
             leadingIcon={<Icon source={ADD} size={16} />}
             onPress={handleCreateFolder}
           />
@@ -326,16 +327,16 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
         <View class="flex-row flex-wrap" style={{ gap: 6 }}>
           <Chip
             variant="filter"
-            label="全部"
-            accessibilityLabel="显示全部分组画单"
+            label={tr("common.all")}
+            accessibilityLabel={tr("library.curation_group_all_a11y")}
             accessibilityState={{ selected: activeGroup === null }}
             selected={activeGroup === null}
             onPress={() => selectedGroupKey.set(null)}
           />
           <Chip
             variant="filter"
-            label="未分组"
-            accessibilityLabel="显示未分组画单"
+            label={tr("library.curation_ungrouped")}
+            accessibilityLabel={tr("library.curation_group_ungrouped_a11y")}
             accessibilityState={{ selected: activeGroup === "" }}
             selected={activeGroup === ""}
             onPress={() => selectedGroupKey.set("")}
@@ -344,7 +345,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
             <Chip
               variant="filter"
               label={`${g.name} (${g.folderCount})`}
-              accessibilityLabel={`筛选分组 ${g.name}，共 ${g.folderCount} 个画单`}
+              accessibilityLabel={tr("library.curation_group_filter_a11y", { name: g.name, count: g.folderCount })}
               accessibilityState={{ selected: activeGroup === g.groupKey }}
               selected={activeGroup === g.groupKey}
               onPress={() => selectedGroupKey.set(g.groupKey)}
@@ -358,7 +359,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
             variant="outlined"
             radius={18}
             containerColor="surfaceContainerLow"
-            accessibilityLabel={hasCurationFilter ? "没有匹配的策展画单" : "暂无策展画单"}
+            accessibilityLabel={hasCurationFilter ? tr("library.curation_empty_filtered_title") : tr("library.curation_empty_title")}
           >
             <View
               class="items-center justify-center"
@@ -370,12 +371,12 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
             >
               <Icon source={FOLDER_FILLED} size={32} color={theme().colors.onSurfaceVariant} />
               <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
-                {hasCurationFilter ? "没有匹配的策展画单" : "暂无策展画单"}
+                {hasCurationFilter ? tr("library.curation_empty_filtered_title") : tr("library.curation_empty_title")}
               </Text>
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
                 {hasCurationFilter
-                  ? "可尝试清除搜索关键词或切换分组筛选"
-                  : "新建一个画单，将喜欢的作品按主题整理收藏"}
+                  ? tr("library.curation_empty_filtered_hint")
+                  : tr("library.curation_empty_hint")}
               </Text>
               <View style={{ marginTop: 4, flexShrink: 0 }}>
                 {hasCurationFilter ? (
@@ -383,8 +384,8 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                     testID="lib-curation-empty-reset-btn"
                     variant="tonal"
                     size="extraSmall"
-                    label="清除筛选"
-                    accessibilityLabel="清除画单搜索与分组筛选"
+                    label={tr("library.curation_clear_filters")}
+                    accessibilityLabel={tr("library.curation_clear_filters_a11y")}
                     onPress={() => {
                       curationSearch.set("");
                       selectedGroupKey.set(null);
@@ -395,9 +396,9 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                     testID="lib-curation-empty-add-btn"
                     variant="tonal"
                     size="extraSmall"
-                    label="新建画单"
+                    label={tr("library.curation_new_folder")}
                     accessibilityLabel={
-                      activeGroupName ? `在${activeGroupName}中新建策展画单` : "新建首个策展画单"
+                      activeGroupName ? tr("library.curation_new_in_group_a11y", { group: activeGroupName }) : tr("library.curation_new_first_a11y")
                     }
                     leadingIcon={<Icon source={ADD} size={14} />}
                     onPress={handleCreateFolder}
@@ -416,7 +417,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                   variant="outlined"
                   radius={16}
                   containerColor="surfaceContainerLow"
-                  accessibilityLabel={`画单 ${folder.name}，${folder.itemCount} 件作品${folder.isPinned ? "，已置顶" : ""}`}
+                  accessibilityLabel={folder.isPinned ? tr("library.curation_folder_card_pinned_a11y", { name: folder.name, count: folder.itemCount }) : tr("library.curation_folder_card_a11y", { name: folder.name, count: folder.itemCount })}
                   style={{ width: isCompact() ? "48.5%" : "24%", overflow: "hidden" }}
                 >
                   <View style={{ height: 108, backgroundColor: tone[0], alignItems: "center", justifyContent: "center" }}>
@@ -427,7 +428,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                       {folder.name}
                     </Text>
                     <Text class="text-[11.5px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                      {folder.itemCount} 件作品{folder.isPinned ? " · 置顶" : ""}
+                      {folder.isPinned ? tr("library.curation_folder_count_pinned", { count: folder.itemCount }) : tr("library.curation_folder_count", { count: folder.itemCount })}
                     </Text>
                   </View>
                 </Card>
@@ -455,27 +456,27 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               <View class="flex-row items-center" style={{ gap: 8 }}>
                 <Icon source={BOX_FILLED} size={18} color={theme().colors.primary} />
                 <Text class="text-[15px] font-bold" style={{ color: theme().colors.onSurface }}>
-                  本地留存 Keep ({items.length})
+                  {tr("library.keep_title_count", { count: items.length })}
                 </Text>
               </View>
               <ButtonGroup variant="connected" size="extraSmall">
                 <ButtonGroupItem
-                  label="最新留存"
-                  accessibilityLabel="按最新留存排序"
+                  label={tr("library.keep_sort_recent")}
+                  accessibilityLabel={tr("library.keep_sort_recent_a11y")}
                   accessibilityState={{ selected: keepSort() === "recent" }}
                   selected={keepSort() === "recent"}
                   onPress={() => keepSort.set("recent")}
                 />
                 <ButtonGroupItem
-                  label="最早留存"
-                  accessibilityLabel="按最早留存排序"
+                  label={tr("library.keep_sort_oldest")}
+                  accessibilityLabel={tr("library.keep_sort_oldest_a11y")}
                   accessibilityState={{ selected: keepSort() === "oldest" }}
                   selected={keepSort() === "oldest"}
                   onPress={() => keepSort.set("oldest")}
                 />
                 <ButtonGroupItem
-                  label="按热度"
-                  accessibilityLabel="按收藏热度排序"
+                  label={tr("library.keep_sort_bookmarks")}
+                  accessibilityLabel={tr("library.keep_sort_bookmarks_a11y")}
                   accessibilityState={{ selected: keepSort() === "bookmarks" }}
                   selected={keepSort() === "bookmarks"}
                   onPress={() => keepSort.set("bookmarks")}
@@ -483,11 +484,11 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
               </ButtonGroup>
             </View>
             <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-              本地留存独立于云端收藏与收件箱，无评分字段，由本地数据库持久化。
+              {tr("library.keep_description")}
             </Text>
           </View>
         </Card>
-        {renderMasonryGrid(items, "暂无本地留存作品，在作品卡片点击 Keep 即可保存", { allowRemoveKeep: true })}
+        {renderMasonryGrid(items, tr("library.keep_empty"), { allowRemoveKeep: true })}
       </View>
     );
   };
