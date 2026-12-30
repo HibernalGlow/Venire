@@ -1,8 +1,8 @@
 import { mount, View } from "nsh";
 import { PtiloArtistSelectionBar } from "../../../packages/venire-ui/src/components/detail/ptilo_artist_selection_bar";
 import { PtiloArtistWorkspace } from "../../../packages/venire-ui/src/components/detail/ptilo_artist_workspace";
-import { PtiloArtistRelatedSheet } from "../../../packages/venire-ui/src/components/detail/ptilo_artist_related_sheet";
-import { PtiloArtistPlatformIdentities } from "../../../packages/venire-ui/src/components/detail/ptilo_artist_platform_identities";
+import { PtiloRelatedArtistsSheet } from "../../../packages/venire-ui/src/components/detail/ptilo_artist_related_sheet";
+import { PtiloArtistPlatformIdentitiesCard } from "../../../packages/venire-ui/src/components/detail/ptilo_artist_platform_identities";
 
 export function ArtistCleanASmoke() {
   return (
@@ -15,8 +15,8 @@ export function ArtistCleanASmoke() {
         loading={false}
         failed={false}
       />
-      <PtiloArtistRelatedSheet open={false} items={[]} />
-      <PtiloArtistPlatformIdentities identities={[]} />
+      <PtiloRelatedArtistsSheet open={false} items={[]} />
+      <PtiloArtistPlatformIdentitiesCard identities={[]} />
     </View>
   );
 }
