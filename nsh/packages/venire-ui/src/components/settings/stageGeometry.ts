@@ -4,6 +4,7 @@ export interface Edge {
   from: Point;
   to: Point;
   horizontal: boolean;
+  exitX?: number;
   id: string;
   color: string;
 }

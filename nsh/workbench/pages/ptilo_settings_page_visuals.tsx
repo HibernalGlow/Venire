@@ -1,3 +1,4 @@
+import { SpotlightControls, ReactionControls } from "../src/WidgetMediaControls";
 import { WidgetTagControl } from "../src/WidgetTagControl";
 import { ConfiguredArtworkCard } from "../src/ConfiguredArtworkCard";
 import { stageNodes, stagePin } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
@@ -282,7 +283,7 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
 export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
   const { store, scheme, tc, writeSetting, toggleBool, stepNumber, Pill, Chip, Stepper, Card, TwoColStage } = ctx;
   const sc = scheme();
-  const framePin = stagePin(), densityPin = stagePin(), metaPin = stagePin();
+  const framePin = stagePin(), densityPin = stagePin(), metaPin = stagePin(), authorPin = stagePin();
   const artwork = ctx.previewArtwork?.();
   const previewBookmark = signal(false);
   const infoStyle = store.stringValue("cards.cardInfoStyle", "overlay");
@@ -293,26 +294,26 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
   const elevation = store.numberValue("cards.cardElevationDp", 1);
   const minWidth = store.numberValue("cards.cardMinWidthDp", 210);
   const spacing = store.numberValue("cards.cardGridSpacingDp", 12);
-  const spotlightDefault = store.stringValue("cards.detailMediaSpotlightDefault", "bottom");
+  const artistCount = store.numberValue("cards.recommendedArtistPreviewCount", 6);
+  const renderArtwork = (interactive: boolean) => artwork ? (
+    <ConfiguredArtworkCard testID={interactive ? "settings-artwork-preview" : undefined} store={store} artwork={artwork}
+      width={Math.min(260, minWidth)} height={aspect === "SQUARE" ? Math.min(260, minWidth) : 244}
+      cornerRadius={radius} bookmarked={previewBookmark}
+      onToggleBookmark={() => { if (interactive) previewBookmark.update(v => !v); }}
+      metadataAnchor={interactive ? metaPin : undefined} authorAnchor={interactive ? authorPin : undefined} />
+  ) : (
+    <View style={{ width: 158, height: 146, alignItems: "center", justifyContent: "center", backgroundColor: tc().surfaceContainerHigh }}>
+      <Text style={{ color: tc().onSurfaceVariant }}>{tr("board.emptyPreview")}</Text>
+    </View>
+  );
+  const fragment = { frame: framePin, render: () => renderArtwork(false) };
   return TwoColStage(
     "cards",
     stageNodes(
       { id: "stage", content: (
       <View style={{ padding: 12, borderRadius: 18, backgroundColor: tc().surfaceContainerLow, borderWidth: 1, borderColor: withAlpha(sc.primary, 0.25), alignItems: "center", rowGap: 7 }}>
-        <View ref={framePin.ref} onLayout={framePin.measure}
-          style={{ borderRadius: clampInt(radius, 0, 28), borderWidth: borderW,
-            borderColor: withAlpha(sc.primary, 0.6), overflow: "hidden", maxWidth: "100%" }}>
-          {artwork ? (
-            <ConfiguredArtworkCard testID="settings-artwork-preview" store={store} artwork={artwork}
-              width={Math.min(260, minWidth)} height={aspect === "SQUARE" ? Math.min(260, minWidth) : 244}
-              cornerRadius={radius} bookmarked={previewBookmark}
-              onToggleBookmark={() => previewBookmark.update(v => !v)}
-              metadataAnchor={metaPin} />
-          ) : (
-            <View style={{ width: 158, height: 146, alignItems: "center", justifyContent: "center", backgroundColor: tc().surfaceContainerHigh }}>
-              <Text style={{ color: tc().onSurfaceVariant }}>{tr("board.emptyPreview")}</Text>
-            </View>
-          )}
+        <View ref={framePin.ref} onLayout={framePin.measure} style={{ maxWidth: "100%" }}>
+          {renderArtwork(true)}
         </View>
         <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
           <Switch testID="preview-show-title" label={tr("board.title")} checked={store.boolValue("cards.cardShowTitle", true)}
@@ -325,7 +326,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
       </View>
       ) },
       { id: "badges", title: "角标显示", content: (
-      <Card glyph="sparkle" title="角标显示" accent={tc().secondary}>
+      <Card pin="cards.badges" glyph="sparkle" title="角标显示" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "角标显示", label: "3P", active: store.boolValue("cards.cardShowPageBadge", true), onPress: () => toggleBool("cards.cardShowPageBadge", true) })}
           {renderA11yChip(Chip, { group: "角标显示", label: "AI", active: store.boolValue("cards.cardShowAiBadge", true), onPress: () => toggleBool("cards.cardShowAiBadge", true) })}
@@ -344,23 +345,19 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
       </Card>
       ) },
       { id: "spotlight", title: "默认媒体聚光灯", content: (
-      <Card glyph="sparkle" title="默认媒体聚光灯" accent={tc().tertiary}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {(["bottom", "left", "right", "overflow"] as const).map((pos) =>
-            renderA11yPill(Pill, {
-              group: "默认媒体聚光灯",
-              label: pos === "bottom" ? "底部" : pos === "left" ? "左侧" : pos === "right" ? "右侧" : "越栏铺满",
-              active: spotlightDefault === pos,
-              onPress: () => writeSetting("cards.detailMediaSpotlightDefault", pos),
-            }),
-          )}
-        </View>
+      <Card pin="cards.spotlight" glyph="sparkle" title={tr("board.setting:cards.spotlight")} accent={tc().tertiary}>
+        <SpotlightControls store={store} onError={ctx.setLastWriteError} />
       </Card>
+      ) },
+      { id: "reactions", title: tr("board.setting:cards.reactions"), content: (
+        <Card pin="cards.reactions" glyph="heart" title={tr("board.setting:cards.reactions")} accent={tc().primary}>
+          <ReactionControls store={store} onError={ctx.setLastWriteError} />
+        </Card>
       ) },
     ),
     stageNodes(
-      { id: "frame", title: "画框信息栏与质感", target: "stage", pin: framePin, layer: () => infoStyle + " · " + radius + " dp", content: (
-      <Card glyph="dashboard" title="画框信息栏与质感" accent={tc().primary}>
+      { id: "frame", title: "画框信息栏与质感", target: "stage", pin: framePin, fragment, layer: () => infoStyle + " · " + radius + " dp", content: (
+      <Card pin="cards.surface" glyph="dashboard" title="画框信息栏与质感" accent={tc().primary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "信息栏风格", label: "经典", active: infoStyle === "classic" || infoStyle === "below", onPress: () => writeSetting("cards.cardInfoStyle", "classic") })}
           {renderA11yPill(Pill, { group: "信息栏风格", label: "叠层", active: infoStyle === "overlay", onPress: () => writeSetting("cards.cardInfoStyle", "overlay") })}
@@ -373,8 +370,25 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
+      { id: "metadata", title: tr("board.setting:cards.title"), target: "stage", pin: metaPin, fragment, layer: () => store.boolValue("cards.cardShowTitle", true) ? artwork?.title ?? "—" : "—", content: (
+      <Card pin="cards.title" glyph="edit" title={tr("board.setting:cards.title")} accent={tc().secondary}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {renderA11yChip(Chip, { group: "卡片字段", label: "作品标题", active: store.boolValue("cards.cardShowTitle", true), onPress: () => toggleBool("cards.cardShowTitle", true) })}
+          {renderA11yChip(Chip, { group: "卡片字段", label: "收藏数", active: store.boolValue("cards.cardShowBookmarks", true), onPress: () => toggleBool("cards.cardShowBookmarks", true) })}
+        </View>
+      </Card>
+      ) },
+      { id: "artist", title: tr("board.setting:cards.author"), target: "stage", pin: authorPin, fragment,
+        layer: () => store.boolValue("cards.cardShowAuthor", true) ? artwork?.artistName ?? "—" : "—", content: (
+      <Card pin="cards.author" glyph="edit" title={tr("board.setting:cards.author")} accent={tc().tertiary}>
+        <View class="flex-row flex-wrap gap-[6px]">
+          {renderA11yChip(Chip, { group: "卡片字段", label: "画师名", active: store.boolValue("cards.cardShowAuthor", true), onPress: () => toggleBool("cards.cardShowAuthor", true) })}
+          {renderA11yChip(Chip, { group: "卡片字段", label: "头像", active: store.boolValue("cards.cardShowAuthorAvatar", true), onPress: () => toggleBool("cards.cardShowAuthorAvatar", true) })}
+        </View>
+      </Card>
+      ) },
       { id: "density", title: "网格密度与画幅比例", target: "stage", pin: densityPin, layer: () => minWidth + " × " + spacing + " dp", content: (
-      <Card glyph="gridView" title="网格密度与画幅比例" accent={tc().tertiary}>
+      <Card pin="cards.feed_density_component" glyph="gridView" title="网格密度与画幅比例" accent={tc().tertiary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "网格布局", label: "瀑布流", active: layoutMode === "masonry", onPress: () => writeSetting("cards.feedLayoutMode", "masonry") })}
           {renderA11yPill(Pill, { group: "网格布局", label: "信息流", active: layoutMode === "stream", onPress: () => writeSetting("cards.feedLayoutMode", "stream") })}
@@ -387,15 +401,14 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
-      { id: "metadata", title: "显示作品标题与作者", target: "stage", pin: metaPin, layer: () => [store.boolValue("cards.cardShowTitle", true) && artwork?.title, store.boolValue("cards.cardShowAuthor", true) && artwork?.artistName].filter(Boolean).join(" · ") || "—", content: (
-      <Card glyph="edit" title="显示作品标题与作者" accent={tc().secondary}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {renderA11yChip(Chip, { group: "卡片字段", label: "作品标题", active: store.boolValue("cards.cardShowTitle", true), onPress: () => toggleBool("cards.cardShowTitle", true) })}
-          {renderA11yChip(Chip, { group: "卡片字段", label: "收藏数", active: store.boolValue("cards.cardShowBookmarks", true), onPress: () => toggleBool("cards.cardShowBookmarks", true) })}
-          {renderA11yChip(Chip, { group: "卡片字段", label: "画师名", active: store.boolValue("cards.cardShowAuthor", true), onPress: () => toggleBool("cards.cardShowAuthor", true) })}
-          {renderA11yChip(Chip, { group: "卡片字段", label: "头像", active: store.boolValue("cards.cardShowAuthorAvatar", true), onPress: () => toggleBool("cards.cardShowAuthorAvatar", true) })}
-        </View>
-      </Card>
+      { id: "artist-count", title: tr("board.setting:cards.recommended_artists"), content: (
+        <Card pin="cards.recommended_artists" glyph="gridView" title={tr("board.setting:cards.recommended_artists")}>
+          <Stepper testID="artist-preview-count" label={tr("board.setting:cards.recommended_artists")} valueText={String(artistCount)}
+            value={artistCount} min={1} max={12} step={1}
+            onValue={n => writeSetting("cards.recommendedArtistPreviewCount", n)}
+            onDec={() => stepNumber("cards.recommendedArtistPreviewCount", 6, -1, 1, 12)}
+            onInc={() => stepNumber("cards.recommendedArtistPreviewCount", 6, 1, 1, 12)} />
+        </Card>
       ) },
     ),
   );

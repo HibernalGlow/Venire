@@ -1,4 +1,4 @@
-import { Canvas, computed, context, effect, signal, Text, View, type JSX, type ViewRef } from "nsh";
+import { Canvas, computed, context, signal, Text, View, type JSX, type ViewRef } from "nsh";
 import { Button } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -11,6 +11,8 @@ export type StageNode = {
   target?: string;
   title?: string;
   layer?: () => string;
+  /** Re-render an inert copy of the target, clipped to the mounted child. */
+  fragment?: { frame: StagePin; render: () => JSX.Element };
   /** Measured child, relative to its node. */
   pin?: StagePin;
 };
@@ -50,13 +52,14 @@ type StagePin = ReturnType<typeof stagePin>;
 export function SettingsStageLeaderLines(props: { edges: () => Edge[] }) {
   return <Canvas testID="settings-live-edges" class="absolute inset-0" style={{ pointerEvents: "none" }}
     draw={(cx) => {
-      for (const { from: a, to: b, horizontal, color } of props.edges()) {
-        const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+      for (const { from: a, to: b, horizontal, color, exitX } of props.edges()) {
+        const x = ((exitX ?? a.x) + b.x) / 2, y = (a.y + b.y) / 2;
         cx.strokeStyle = color;
         cx.fillStyle = color;
         cx.lineWidth = 1.6;
         cx.beginPath();
         cx.moveTo(a.x, a.y);
+        if (exitX !== undefined) cx.lineTo(exitX, a.y);
         if (horizontal) cx.bezierCurveTo(x, a.y, x, b.y, b.x, b.y);
         else cx.bezierCurveTo(a.x, y, b.x, y, b.x, b.y);
         cx.stroke();
@@ -77,9 +80,8 @@ function unpack(input: JSX.Element | StageNodes, id: string, target?: string): S
 function viewportState() {
   return {
     offsets: signal<Record<string, Point>>({}),
-    camera: signal({ x: 0, y: 0, scale: 1 }),
+    manualCamera: signal<(Point & {scale: number}) | null>(null),
     layers: signal(false),
-    autoFit: signal(true),
   };
 }
 
@@ -104,7 +106,7 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
   const heights = signal<Record<string, number>>({});
   const workspace = StageWorkspace();
   const state = workspace?.state(variant) ?? viewportState();
-  const { offsets, camera, layers } = state;
+  const { offsets, manualCamera, layers } = state;
   const active = signal("");
   const hovered = signal("");
   const highlight = (id: string) => (active() || hovered()) === id;
@@ -164,29 +166,29 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       const path = split() ? [source, box(layerId(node.id)), box(node.id)] : [source, box(node.id)];
       for (let j = 1; j < path.length; ++j) {
         const line = connect(node.id, path[j - 1], path[j], accent(i));
-        if (line) lines.push(line);
+        if (!line) continue;
+        // Carry the line out of the preview first so it cannot cross controls below it.
+        if (j === 1 && line.horizontal && pin) {
+          const exit = line.to.x > line.from.x ? parent.x + parent.width : parent.x;
+          if ((exit - line.from.x) * (line.to.x - exit) >= 0) line.exitX = exit;
+        }
+        lines.push(line);
       }
     });
     return lines;
   });
+  const camera = computed(() => manualCamera() ?? fitScene(Object.values(layout().boxes), width(), viewport()));
+  const fit = () => manualCamera.set(null);
   const screen = (p: Point): Point => canvas()
     ? { x: camera().x + p.x * camera().scale, y: camera().y + p.y * camera().scale }
     : p;
-  const screenEdges = computed(() => edges().map(e => ({ ...e, from: screen(e.from), to: screen(e.to) })));
-  const fit = () => camera.set(fitScene(Object.values(layout().boxes), width(), viewport()));
-  effect(() => {
-    if (!canvas() || !state.autoFit()) return;
-    const all = Object.keys(layout().boxes);
-    if (all.every(id => heights()[id])) {
-      fit();
-    }
-  });
+  const screenEdges = computed(() => edges().map(e => ({ ...e, from: screen(e.from), to: screen(e.to),
+    exitX: e.exitX === undefined ? undefined : screen({x: e.exitX, y: 0}).x })));
   const zoom = (factor: number) => {
-    state.autoFit.set(false);
     const prev = camera();
     const scale = Math.min(2.5, Math.max(0.1, prev.scale * factor));
     const adjust = (pos: number, center: number) => center + (pos - center) * scale / prev.scale;
-    camera.set({ scale, x: adjust(prev.x, width() / 2), y: adjust(prev.y, viewport() / 2) });
+    manualCamera.set({ scale, x: adjust(prev.x, width() / 2), y: adjust(prev.y, viewport() / 2) });
   };
   let start: Point = { x: 0, y: 0 }, origin = start;
   const drag = (id: string) => ({
@@ -194,12 +196,12 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
     captureKeys: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"],
     onKeyDown: (e: { key: string }) => {
       if (!canvas() || !e.key.startsWith("Arrow")) return;
-      state.autoFit.set(false);
+      if (!manualCamera()) manualCamera.set(camera());
       const step = id ? 12 / camera().scale : 12;
       const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
       const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
       if (id) offsets.update(all => ({ ...all, [id]: { x: (all[id]?.x ?? 0) + dx, y: (all[id]?.y ?? 0) + dy } }));
-      else camera.update(c => ({ ...c, x: c.x + dx, y: c.y + dy }));
+      else manualCamera.set({ ...camera(), x: camera().x + dx, y: camera().y + dy });
     },
     onStartShouldSetResponder: () => canvas(),
     onResponderTerminationRequest: () => false,
@@ -210,11 +212,11 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       return true;
     },
     onResponderMove: (e: { pageX: number; pageY: number }) => {
-      state.autoFit.set(false);
+      if (!manualCamera()) manualCamera.set(camera());
       const scale = id ? camera().scale : 1;
       const next = { x: start.x + (e.pageX - origin.x) / scale, y: start.y + (e.pageY - origin.y) / scale };
       if (id) offsets.update(all => ({ ...all, [id]: next }));
-      else camera.set({ ...next, scale: camera().scale });
+      else manualCamera.set({ ...next, scale: camera().scale });
     },
     onResponderRelease: () => active.set(""),
     onResponderTerminate: () => active.set(""),
@@ -224,16 +226,15 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       <Button testID="stage-zoom-out" size="extraSmall" variant="tonal" label="−" accessibilityLabel={tr("board.zoomOut")} onPress={() => zoom(0.8)} />
       <Text testID="stage-scale" style={{ color: c().onSurface }}>{Math.round(camera().scale * 100)}%</Text>
       <Button testID="stage-zoom-in" size="extraSmall" variant="tonal" label="+" accessibilityLabel={tr("board.zoomIn")} onPress={() => zoom(1.25)} />
-      <Button testID="stage-fit" size="extraSmall" variant="tonal" label={tr("board.fit")} onPress={() => { state.autoFit.set(true); fit(); }} />
+      <Button testID="stage-fit" size="extraSmall" variant="tonal" label={tr("board.fit")} onPress={() => { fit(); }} />
       <Button testID="stage-layers" size="extraSmall" variant={layers() ? "filled" : "tonal"}
-        label={tr("board.layers")} onPress={() => { state.autoFit.set(true); layers.update(v => !v); fit(); }} />
+        label={tr("board.layers")} onPress={() => { layers.update(v => !v); fit(); }} />
       <Button testID="stage-reset" size="extraSmall" variant="outlined" label={tr("board.reset")}
-        onPress={() => { offsets.set({}); layers.set(false); state.autoFit.set(true); fit(); }} />
+        onPress={() => { offsets.set({}); layers.set(false); fit(); }} />
     </View>
   );
   const focus = (boxes: Box[]) => {
-    state.autoFit.set(false);
-    camera.set(fitScene(boxes, width(), viewport()));
+    manualCamera.set(fitScene(boxes, width(), viewport()));
   };
   const handles = new Map<string, ViewRef>();
   const nodeView = (node: StageNode) => {
@@ -286,15 +287,29 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
     );
   };
 
+  const fragment = (link: StageNode) => {
+    const frame = link.fragment?.frame.box(), target = link.pin?.box();
+    if (!link.fragment || !frame || !target || target.width <= 0 || target.height <= 0) return null;
+    const scale = Math.min(1, 162 / target.width, 128 / target.height);
+    return <View testID={"stage-fragment-" + link.id} style={{ pointerEvents: "none",
+      width: target.width * scale, height: target.height * scale, overflow: "hidden", alignSelf: "center" }}>
+      <View style={{ position: "absolute", left: (frame.x - target.x) * scale, top: (frame.y - target.y) * scale,
+        width: frame.width, height: frame.height, transformOrigin: "0% 0%", transform: [{scale}] }}>
+        {link.fragment.render()}
+      </View>
+    </View>;
+  };
   const layerView = (link: StageNode, i: number) => nodeView({
     id: layerId(link.id),
     title: link.title ?? tr("board.controls") + " " + (i + 1),
     content: <View role="button" testID={"stage-layer-focus-" + link.id}
       onPress={() => focus([box(link.target!), box(layerId(link.id)), box(link.id)])}
-      style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: accent(i), backgroundColor: c().surfaceContainer }}>
+      style={{ padding: 12, rowGap: 4, borderRadius: 12, borderWidth: 1, borderColor: accent(i), backgroundColor: c().surfaceContainer }}>
+      {fragment(link)}
       <Text style={{ color: accent(i), fontSize: 12, fontWeight: "700" }}>{link.layer?.() ?? link.title ?? tr("board.stage")}</Text>
       <Text style={{ color: c().onSurfaceVariant, fontSize: 11 }}>
-        {Math.round((link.pin?.box() ?? box(link.target!)).width)} × {Math.round((link.pin?.box() ?? box(link.target!)).height)}
+        {link.pin && !link.pin.box() ? "—" : Math.round((link.pin?.box() ?? box(link.target!)).width) + " × " +
+          Math.round((link.pin?.box() ?? box(link.target!)).height)}
       </Text>
     </View>,
   });
@@ -331,7 +346,7 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       </View>
       {canvas() && layers() ? (
         <View class="flex-row flex-wrap gap-[6px]">
-          {nodes.map((n, i) => <Button size="extraSmall" variant="tonal"
+          {nodes.map((n, i) => <Button testID={"stage-focus-" + n.id} size="extraSmall" variant="tonal"
             label={String(i + 1) + " · " + (n.title ?? tr(left.includes(n) ? "board.stage" : "board.controls"))}
             onPress={() => focus([box(n.id)])} />)}
         </View>
