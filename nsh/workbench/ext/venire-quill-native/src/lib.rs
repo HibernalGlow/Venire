@@ -249,6 +249,10 @@ mod macos_view {
         if let Ok(exe) = std::env::current_exe() {
             out.extend(bundle_dylib_candidates(&exe));
         }
+        #[cfg(debug_assertions)]
+        if let Some(workbench) = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2) {
+            out.push(workbench.join("target/debug").join(DYLIB_NAME));
+        }
         out.push(PathBuf::from("Frameworks").join(DYLIB_NAME));
         let roots = [
             std::env::var_os("VENIRE_ROOT")
