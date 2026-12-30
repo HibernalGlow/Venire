@@ -278,12 +278,12 @@ export default function App() {
         class="w-full flex-row items-center justify-between px-[16px]"
         style={{ height: 56, backgroundColor: "#0C0F09" }}
       >
-        <View testID="topcustom-title" role="button" accessibilityLabel="虚拟顶部功能区标题" onPress={() => isMobile.set(!isMobile())}>
+        <View testID="topcustom-title" role="button" accessibilityLabel="虚拟顶部功能区标题" onPress={() => isMobile.set(!isMobile())} style={{ flexShrink: 1 }}>
           <Text
             class="text-[22px] font-medium"
             style={{ color: palette().onSurface }}
           >
-            {isMobile() ? "虚拟顶部功能区（全..." : "虚拟顶部功能区（全局默认）"}
+            {isMobile() ? "虚拟顶部功..." : "虚拟顶部功能区（全局默认）"}
           </Text>
         </View>
         <View
@@ -556,31 +556,63 @@ export default function App() {
               </View>
             </View>
 
-            {/* Tab 样式 Row */}
-            <View class="w-full flex-row items-center justify-between">
-              <Text class="text-[14px] font-semibold" style={{ color: palette().onSurface }}>
-                Tab 样式
-              </Text>
-              <ConnectedMiniGroup
-                items={tabModeItems}
-                selected={() => defaultCfg().tabDisplayMode}
-                onSelect={(m) => updateDefault((c) => ({ ...c, tabDisplayMode: m }))}
-                testIdPrefix="topcustom-tabmode"
-              />
-            </View>
+            {/* Tab 样式 Row (wraps to 2 rows at narrow mobile width matching Flutter) */}
+            {isMobile() ? (
+              <View class="w-full" style={{ gap: 8 }}>
+                <Text class="text-[14px] font-semibold" style={{ color: palette().onSurface }}>
+                  Tab 样式
+                </Text>
+                <View class="w-full flex-row justify-end">
+                  <ConnectedMiniGroup
+                    items={tabModeItems}
+                    selected={() => defaultCfg().tabDisplayMode}
+                    onSelect={(m) => updateDefault((c) => ({ ...c, tabDisplayMode: m }))}
+                    testIdPrefix="topcustom-tabmode"
+                  />
+                </View>
+              </View>
+            ) : (
+              <View class="w-full flex-row items-center justify-between">
+                <Text class="text-[14px] font-semibold" style={{ color: palette().onSurface }}>
+                  Tab 样式
+                </Text>
+                <ConnectedMiniGroup
+                  items={tabModeItems}
+                  selected={() => defaultCfg().tabDisplayMode}
+                  onSelect={(m) => updateDefault((c) => ({ ...c, tabDisplayMode: m }))}
+                  testIdPrefix="topcustom-tabmode"
+                />
+              </View>
+            )}
 
-            {/* 气泡摆位 Row */}
-            <View class="w-full flex-row items-center justify-between">
-              <Text class="text-[14px] font-semibold" style={{ color: palette().onSurface }}>
-                气泡摆位
-              </Text>
-              <ConnectedMiniGroup
-                items={bubbleModeItems}
-                selected={bubblePlacement}
-                onSelect={setBubble}
-                testIdPrefix="topcustom-bubble"
-              />
-            </View>
+            {/* 气泡摆位 Row (wraps to 2 rows at narrow mobile width matching Flutter) */}
+            {isMobile() ? (
+              <View class="w-full" style={{ gap: 8 }}>
+                <Text class="text-[14px] font-semibold" style={{ color: palette().onSurface }}>
+                  气泡摆位
+                </Text>
+                <View class="w-full flex-row justify-end">
+                  <ConnectedMiniGroup
+                    items={bubbleModeItems}
+                    selected={bubblePlacement}
+                    onSelect={setBubble}
+                    testIdPrefix="topcustom-bubble"
+                  />
+                </View>
+              </View>
+            ) : (
+              <View class="w-full flex-row items-center justify-between">
+                <Text class="text-[14px] font-semibold" style={{ color: palette().onSurface }}>
+                  气泡摆位
+                </Text>
+                <ConnectedMiniGroup
+                  items={bubbleModeItems}
+                  selected={bubblePlacement}
+                  onSelect={setBubble}
+                  testIdPrefix="topcustom-bubble"
+                />
+              </View>
+            )}
           </View>
 
           {/* 4. Section Header: 默认右上角顶栏按钮组 */}
