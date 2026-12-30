@@ -11,6 +11,7 @@
  */
 
 import { Canvas, signal, View } from "nsh";
+import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 import {
   drawChromeGlyph,
   hexToRgba,
@@ -39,7 +40,11 @@ export function VenireEnergyOverlapBadge(
   props: VenireEnergyOverlapBadgeProps,
 ) {
   const size = props.size ?? 34;
-  const fg = props.foregroundColor ?? "#FFFFFF";
+  const resolveFg = () =>
+    props.foregroundColor ??
+    (props.isDark()
+      ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurface
+      : VENIRE_EXPRESSIVE_SURFACES.light.onPrimary);
   const hovered = signal(false);
 
   const igniteValue = () =>
@@ -270,9 +275,10 @@ export function VenireEnergyOverlapBadge(
 
           // Layer 4: Crisp top-left glass specular edge rim (boosted in high-contrast mode)
           const hc = isHighContrast();
+          const rimBase = VENIRE_EXPRESSIVE_SURFACES.light.onPrimary;
           const rimGrad = cx.createLinearGradient(fx, fy, fx + fw, fy + fh);
-          rimGrad.addColorStop(0.0, hc ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.42)");
-          rimGrad.addColorStop(1.0, hc ? "rgba(255,255,255,0.48)" : "rgba(255,255,255,0.04)");
+          rimGrad.addColorStop(0.0, hexToRgba(rimBase, hc ? 0.92 : 0.42));
+          rimGrad.addColorStop(1.0, hexToRgba(rimBase, hc ? 0.48 : 0.04));
           cx.beginPath();
           cx.roundRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1, Math.max(0, fr - 0.5));
           cx.strokeStyle = rimGrad;
@@ -284,7 +290,7 @@ export function VenireEnergyOverlapBadge(
             cx.beginPath();
             cx.roundRect(-2.5, -2.5, w + 5, h + 5, w * 0.34);
             cx.strokeStyle = dark
-              ? "rgba(255,255,255,0.94)"
+              ? hexToRgba(VENIRE_EXPRESSIVE_SURFACES.dark.onSurface, 0.94)
               : hexToRgba(fam.topColor, 0.95);
             cx.lineWidth = 2.0;
             cx.stroke();
@@ -293,7 +299,7 @@ export function VenireEnergyOverlapBadge(
           // Foreground vector glyph with per-family optical alignment (matches Flutter Align)
           const gx = w * (0.5 + fam.iconAlignX * 0.26);
           const gy = h * (0.5 + fam.iconAlignY * 0.26);
-          drawChromeGlyph(cx, props.icon, gx, gy, w * 0.48, fg, hc);
+          drawChromeGlyph(cx, props.icon, gx, gy, w * 0.48, resolveFg(), hc);
           cx.restore();
         }}
       />

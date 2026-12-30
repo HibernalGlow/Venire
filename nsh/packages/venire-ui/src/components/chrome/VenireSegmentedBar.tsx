@@ -20,6 +20,7 @@ import {
   type VenireMotionTier,
 } from "../expressive/expressive_motion";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
+import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 import {
   drawChromeGlyph,
   hexToRgba,
@@ -424,7 +425,7 @@ export function VenireFullscreenWorkspaceSegments(
                 cx.beginPath();
                 cx.roundRect(mx, my, mw, mh, r);
                 if (single) {
-                  cx.fillStyle = "#FFFFFF";
+                  cx.fillStyle = VENIRE_EXPRESSIVE_SURFACES.light.onPrimary;
                 } else {
                   const grad = cx.createLinearGradient(mx, my, mx + mw, my);
                   grad.addColorStop(0.36, item.startColor);
@@ -442,7 +443,10 @@ export function VenireFullscreenWorkspaceSegments(
                   const iy = (sz.height - ih) / 2;
                   cx.beginPath();
                   cx.roundRect(ix, iy, iw, ih, 1);
-                  cx.fillStyle = `rgba(255,255,255,${amt.toFixed(3)})`;
+                  cx.fillStyle = hexToRgba(
+                    VENIRE_EXPRESSIVE_SURFACES.light.onPrimary,
+                    amt,
+                  );
                   cx.fill();
                 }
               }}
