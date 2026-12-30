@@ -115,16 +115,20 @@ export function PtiloSettingsThemeLiveStage(props: {
     },
   ];
 
+  const cardBorder = () => withAlpha(c().outlineVariant, themeState().isDark ? 0.55 : 0.35);
+  const cardSurface = () => (themeState().amoledBlack ? c().surface : c().surfaceContainerLow);
+
   const left = (
-    <Card variant="filled" radius={20} containerColor="surfaceContainer">
+    <Card variant="filled" radius={22} containerColor="surfaceContainer">
       <View
         testID="theme-live-preview-stage"
         style={{
           padding: 14,
-          rowGap: 10,
-          borderRadius: 20,
+          rowGap: 12,
+          borderRadius: 22,
+          backgroundColor: cardSurface(),
           borderWidth: 1,
-          borderColor: withAlpha(c().primary, 0.34),
+          borderColor: withAlpha(c().primary, themeState().isDark ? 0.42 : 0.3),
         }}
       >
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
@@ -146,12 +150,12 @@ export function PtiloSettingsThemeLiveStage(props: {
 
         <View
           style={{
-            height: 126,
+            height: 132,
             borderRadius: 16,
             backgroundColor: c().surfaceContainerHigh,
             borderWidth: 1,
-            borderColor: withAlpha(c().primary, 0.3),
-            padding: 12,
+            borderColor: withAlpha(c().primary, themeState().isDark ? 0.36 : 0.24),
+            padding: 13,
             justifyContent: "space-between",
           }}
         >
@@ -167,22 +171,22 @@ export function PtiloSettingsThemeLiveStage(props: {
             ) : null}
           </View>
 
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
             {[c().primary, c().secondary, c().tertiary, c().primaryContainer].map((hex) => (
               <View
                 style={{
-                  width: 28,
-                  height: 28,
+                  width: 30,
+                  height: 30,
                   borderRadius: 999,
                   backgroundColor: hex,
                   borderWidth: 1,
-                  borderColor: withAlpha(c().outlineVariant, 0.45),
+                  borderColor: withAlpha(c().outlineVariant, themeState().isDark ? 0.58 : 0.3),
                 }}
               />
             ))}
           </View>
 
-          <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+          <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
             优先级：自定义种子色 &gt; 显式预设 &gt; 系统强调色 &gt; 默认主题色
           </Text>
         </View>
@@ -191,9 +195,17 @@ export function PtiloSettingsThemeLiveStage(props: {
   );
 
   const right = (
-    <View style={{ rowGap: 10 }}>
-      <Card variant="filled" radius={18} containerColor="surfaceContainer">
-        <View style={{ padding: 12, rowGap: 8 }}>
+    <View style={{ rowGap: 12 }}>
+      <Card variant="filled" radius={20} containerColor="surfaceContainer">
+        <View
+          style={{
+            padding: 14,
+            rowGap: 10,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: cardBorder(),
+          }}
+        >
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>
             明暗与设计语言
           </Text>
@@ -234,8 +246,16 @@ export function PtiloSettingsThemeLiveStage(props: {
         </View>
       </Card>
 
-      <Card variant="filled" radius={18} containerColor="surfaceContainer">
-        <View style={{ padding: 12, rowGap: 8 }}>
+      <Card variant="filled" radius={20} containerColor="surfaceContainer">
+        <View
+          style={{
+            padding: 14,
+            rowGap: 10,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: cardBorder(),
+          }}
+        >
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>
             色板预设（8 选 1）
           </Text>
@@ -296,7 +316,7 @@ export function PtiloSettingsThemeLiveStage(props: {
             </View>
           </View>
           {seedError() ? (
-            <Text style={{ fontSize: 11, color: c().tertiary }}>
+            <Text style={{ fontSize: 11.5, color: c().error }}>
               {seedError()}
             </Text>
           ) : null}
@@ -351,9 +371,19 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
     },
   ];
 
+  const cardBorder = () => withAlpha(c().outlineVariant, themeState().isDark ? 0.55 : 0.35);
+
   const left = (
-    <Card variant="filled" radius={20} containerColor="surfaceContainer">
-      <View style={{ padding: 14, rowGap: 10 }}>
+    <Card variant="filled" radius={22} containerColor="surfaceContainer">
+      <View
+        style={{
+          padding: 14,
+          rowGap: 12,
+          borderRadius: 22,
+          borderWidth: 1,
+          borderColor: withAlpha(c().primary, themeState().isDark ? 0.38 : 0.28),
+        }}
+      >
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
             双语翻译预览
@@ -367,7 +397,16 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
             />
           </View>
         </View>
-        <View style={{ padding: 12, borderRadius: 14, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
+        <View
+          style={{
+            padding: 13,
+            borderRadius: 16,
+            backgroundColor: c().surfaceContainerHigh,
+            borderWidth: 1,
+            borderColor: withAlpha(c().outlineVariant, themeState().isDark ? 0.48 : 0.32),
+            rowGap: 7,
+          }}
+        >
           {showBilingual() ? (
             <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
               夏の夜の星空と海風を感じて。
@@ -391,7 +430,7 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
             />
           </View>
         </View>
-        <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+        <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
           {`当前模型：${formatIndexTranslationModelLabel(selectedModel())}`}
         </Text>
       </View>
@@ -399,9 +438,17 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
   );
 
   const right = (
-    <View style={{ rowGap: 10 }}>
-      <Card variant="filled" radius={18} containerColor="surfaceContainer">
-        <View style={{ padding: 12, rowGap: 8 }}>
+    <View style={{ rowGap: 12 }}>
+      <Card variant="filled" radius={20} containerColor="surfaceContainer">
+        <View
+          style={{
+            padding: 14,
+            rowGap: 10,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: cardBorder(),
+          }}
+        >
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>
             翻译引擎策略
           </Text>
@@ -433,8 +480,16 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
           </ButtonGroup>
         </View>
       </Card>
-      <Card variant="filled" radius={18} containerColor="surfaceContainer">
-        <View style={{ padding: 12, rowGap: 8 }}>
+      <Card variant="filled" radius={20} containerColor="surfaceContainer">
+        <View
+          style={{
+            padding: 14,
+            rowGap: 10,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: cardBorder(),
+          }}
+        >
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>
             Index-Translate 模型档位
           </Text>
