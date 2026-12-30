@@ -624,6 +624,8 @@ fn qr_viewmodel_projection_stays_lightweight_and_forbids_transient_or_batch_leak
             "library_guard",
             "downloads",
             "novel_progress",
+            "reader_progress",
+            "widget_boards",
             "artist_workspace",
             "last_host_error",
             "active_opaque_surface_handle",

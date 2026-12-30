@@ -1,3 +1,4 @@
+use crate::domain::widget_board::{BoardEvent, BoardViews, Boards};
 use crux_core::{App, Command, render::render};
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +27,7 @@ pub enum VenireEvent {
     NovelProgress(NovelProgressEvent),
     ReaderProgress(crate::reader_source::ReaderProgressEvent),
     ArtistWorkspace(ArtistWorkspaceEvent),
+    WidgetBoard(BoardEvent),
     /// Requests an opaque native surface handle via the `Parked` route.
     RequestOpaqueSurface {
         surface_key: String,
@@ -71,6 +73,7 @@ pub struct VenireModel {
     pub novel_progress: NovelProgressState,
     pub reader_progress: crate::reader_source::ReaderProgress,
     pub artist_workspace: ArtistWorkspaceState,
+    pub widget_boards: Boards,
     pub last_host_error: Option<String>,
     pub active_opaque_surface: Option<(String, u64)>,
     pub last_shell_ack: Option<ShellBridgeAck>,
@@ -107,6 +110,8 @@ pub struct VenireViewModel {
     pub reader_progress: crate::reader_source::ReaderProgressView,
     #[serde(default)]
     pub artist_workspace: ArtistWorkspaceView,
+    #[serde(default)]
+    pub widget_boards: BoardViews,
     pub last_host_error: Option<String>,
     pub active_opaque_surface_handle: Option<u64>,
     pub last_shell_ack: Option<ShellBridgeAck>,
@@ -130,6 +135,7 @@ impl VenireApp {
             VenireEvent::NovelProgress(ev) => model.novel_progress.validate(ev),
             VenireEvent::ReaderProgress(ev) => ev.validate(),
             VenireEvent::ArtistWorkspace(ev) => model.artist_workspace.validate(ev),
+            VenireEvent::WidgetBoard(ev) => model.widget_boards.validate(ev),
             VenireEvent::RequestOpaqueSurface { surface_key } => {
                 if surface_key.trim().is_empty() {
                     Err(StateError::EmptyIdentifier {
@@ -335,6 +341,14 @@ impl App for VenireApp {
                 }
             }
 
+            VenireEvent::WidgetBoard(ev) => {
+                if model.widget_boards.apply(ev) {
+                    model.bump_revision();
+                    render()
+                } else {
+                    Command::done()
+                }
+            }
             VenireEvent::ReaderProgress(ev) => {
                 if model.reader_progress.apply(ev) {
                     model.bump_revision();
@@ -472,6 +486,7 @@ impl App for VenireApp {
                 novel_progress: model.novel_progress.view(),
                 reader_progress: model.reader_progress.view(),
                 artist_workspace: model.artist_workspace.view(),
+                widget_boards: model.widget_boards.view(),
                 last_host_error: model.last_host_error.clone(),
                 active_opaque_surface_handle: model
                     .active_opaque_surface

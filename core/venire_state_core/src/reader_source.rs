@@ -70,10 +70,24 @@ fn downloaded_original(
 pub fn resolve_image(
     src: &str,
     source_id: &str,
+    dispatch: impl FnMut(String, String) -> String,
+) -> Result<PathBuf, String> {
+    resolve_image_with_scheme(src, source_id, dispatch, |_, _| None)
+}
+
+/// Resolves an image source to a local file path, allowing the host to intercept
+/// custom schemes (such as `venire-breeze://`) without adding heavy crate deps here.
+pub fn resolve_image_with_scheme(
+    src: &str,
+    source_id: &str,
     mut dispatch: impl FnMut(String, String) -> String,
+    mut custom_scheme: impl FnMut(&str, &str) -> Option<Result<PathBuf, String>>,
 ) -> Result<PathBuf, String> {
     fn local(raw: &str) -> Result<PathBuf, String> {
         published(raw, None).ok_or_else(|| "Reader image file unavailable".into())
+    }
+    if let Some(result) = custom_scheme(src, source_id) {
+        return result;
     }
     if src.starts_with("file://") || std::path::Path::new(src).is_absolute() {
         return local(src);

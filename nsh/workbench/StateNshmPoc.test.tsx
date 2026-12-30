@@ -242,6 +242,8 @@ test("NSH-44: bookmark/keep trim, remove_account fallback, sync_status clamping,
     "last_shell_ack",
     "library_guard",
     "novel_progress",
+    "reader_progress",
+    "widget_boards",
   ]);
   expect(vm1.data.account_sync.sync_status.progress).toBe(1);
   expect(vm1.data.library_guard.bookmarked_ids).toEqual(["pixiv:99"]);
