@@ -167,6 +167,7 @@ export interface VenireExpressiveAvatarProps {
   readonly overrideShape?: MaterialShape | null;
   readonly followGlobalShape?: boolean;
   readonly applyGlobalShapeToPerson?: boolean;
+  readonly accessibilityLabel?: string;
   readonly testID?: string;
 }
 
@@ -223,7 +224,7 @@ export function VenireExpressiveAvatar(props: VenireExpressiveAvatarProps) {
   return (
     <View
       testID={props.testID}
-      accessibilityLabel={props.label.trim() ? props.label : "头像"}
+      accessibilityLabel={props.accessibilityLabel ?? (props.label.trim() ? props.label : "头像")}
       accessibilityState={{
         selected: props.selected ?? false,
         checked: props.checked ?? false,

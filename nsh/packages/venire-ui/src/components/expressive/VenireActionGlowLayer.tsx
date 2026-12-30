@@ -393,7 +393,10 @@ export function VenireActionGlowLayer(props: VenireActionGlowLayerProps) {
         style={{ position: "relative", flex: 1, minWidth: 0 }}
       >
         {active() && placement === "background" ? (
-          <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, pointerEvents: "none" }}>
+          <View
+            accessibilityElementsHidden
+            style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, pointerEvents: "none" }}
+          >
             <Canvas class="w-full h-full" draw={draw} />
           </View>
         ) : null}
@@ -401,7 +404,10 @@ export function VenireActionGlowLayer(props: VenireActionGlowLayerProps) {
         {props.children}
 
         {active() && placement === "foreground" ? (
-          <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, pointerEvents: "none" }}>
+          <View
+            accessibilityElementsHidden
+            style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, pointerEvents: "none" }}
+          >
             <Canvas class="w-full h-full" draw={draw} />
           </View>
         ) : null}

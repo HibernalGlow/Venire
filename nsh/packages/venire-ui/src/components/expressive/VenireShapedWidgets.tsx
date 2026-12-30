@@ -32,6 +32,7 @@ export interface VenireShapedBoxProps {
   readonly contentColor?: ColorRole;
   readonly fallbackRadius?: number;
   readonly rotation?: number;
+  readonly accessibilityLabel?: string;
   readonly children?: JSX.Element;
   readonly testID?: string;
 }
@@ -55,12 +56,37 @@ export function VenireShapedBox(props: VenireShapedBoxProps) {
   const fallbackBg = computed(() => {
     const role = props.containerColor ?? "primaryContainer";
     const c = theme().colors;
-    if (role === "primary") return c.primary;
-    if (role === "secondaryContainer") return c.secondaryContainer;
-    if (role === "tertiaryContainer") return c.tertiaryContainer;
-    if (role === "surfaceContainerHighest") return c.surfaceContainerHighest;
-    if (role === "surfaceContainerHigh") return c.surfaceContainerHigh;
-    return c.primaryContainer;
+    switch (role) {
+      case "primary":
+        return c.primary;
+      case "secondary":
+        return c.secondary;
+      case "secondaryContainer":
+        return c.secondaryContainer;
+      case "tertiary":
+        return c.tertiary;
+      case "tertiaryContainer":
+        return c.tertiaryContainer;
+      case "error":
+        return c.error;
+      case "errorContainer":
+        return c.error;
+      case "surface":
+        return c.surface;
+      case "surfaceContainerLowest":
+        return c.surfaceContainerLowest;
+      case "surfaceContainerLow":
+        return c.surfaceContainerLow;
+      case "surfaceContainer":
+        return c.surfaceContainer;
+      case "surfaceContainerHigh":
+        return c.surfaceContainerHigh;
+      case "surfaceContainerHighest":
+        return c.surfaceContainerHighest;
+      case "primaryContainer":
+      default:
+        return c.primaryContainer;
+    }
   });
 
   const size = () => props.size ?? 48;
@@ -68,7 +94,11 @@ export function VenireShapedBox(props: VenireShapedBoxProps) {
   return (
     <>
       {resolvedShape() ? (
-        <View testID={props.testID} style={{ flexShrink: 0 }}>
+        <View
+          testID={props.testID}
+          accessibilityLabel={props.accessibilityLabel}
+          style={{ flexShrink: 0 }}
+        >
           <Shape
             shape={resolvedShape()!}
             size={size()}
@@ -82,6 +112,7 @@ export function VenireShapedBox(props: VenireShapedBoxProps) {
       ) : (
         <View
           testID={props.testID}
+          accessibilityLabel={props.accessibilityLabel}
           style={{
             width: size(),
             height: size(),
