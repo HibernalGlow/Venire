@@ -7,6 +7,7 @@
 import { Image, Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import { VENIRE_EXPRESSIVE_SURFACES } from "../../packages/venire-ui/src/tokens/venire_theme";
 import type {
   SkwirTagFacet,
   SkwirTagIndexResult,
@@ -390,7 +391,11 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
           {props.dirError ? (
             <Text
               class="text-[12px] leading-[17px]"
-              style={{ color: props.isDark ? "#FF6B6B" : "#D9304E" }}
+              style={{
+                color: props.isDark
+                  ? VENIRE_EXPRESSIVE_SURFACES.dark.error
+                  : VENIRE_EXPRESSIVE_SURFACES.light.error,
+              }}
             >
               {props.dirError}
             </Text>

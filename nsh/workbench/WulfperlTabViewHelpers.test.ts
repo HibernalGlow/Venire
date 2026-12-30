@@ -10,6 +10,7 @@ import {
   buildWulfperlThemeToggleA11yLabel,
   buildWulfperlToolbarActionA11yLabel,
   buildWulfperlViewSwitchA11yLabel,
+  canMountSkwirNativeView,
   computeWulfperlThumbPrefetchWindow,
   createWulfperlThumbCacheController,
   filterWulfperlEntries,
@@ -586,4 +587,37 @@ test("all Wulfperl accessibility label builders produce expected Chinese labels"
   expect(buildWulfperlToolbarActionA11yLabel("switchFallback")).toBe(
     "切回回退视图",
   );
+});
+
+test("canMountSkwirNativeView allows only macOS AppKit backend when dylib is available", () => {
+  expect(
+    canMountSkwirNativeView({ os: "macos", name: "macos", idiom: "desktop" }, true),
+  ).toBe(true);
+  expect(
+    canMountSkwirNativeView({ os: "macos", name: "macos", idiom: "desktop" }, false),
+  ).toBe(false);
+  expect(
+    canMountSkwirNativeView({ os: "macos", name: "gpui", idiom: "desktop" }, true),
+  ).toBe(false);
+  expect(
+    canMountSkwirNativeView({ os: "macos", name: "gpui-fast", idiom: "desktop" }, true),
+  ).toBe(false);
+  expect(
+    canMountSkwirNativeView({ os: "macos", name: "macos", idiom: "terminal" }, true),
+  ).toBe(false);
+  expect(
+    canMountSkwirNativeView({ os: "macos", name: "web", idiom: "desktop" }, true),
+  ).toBe(false);
+  expect(
+    canMountSkwirNativeView({ os: "linux", name: "linux", idiom: "desktop" }, true),
+  ).toBe(false);
+  expect(
+    canMountSkwirNativeView({ os: "windows", name: "windows", idiom: "desktop" }, true),
+  ).toBe(false);
+  expect(
+    canMountSkwirNativeView({ os: "android", name: "android", idiom: "phone" }, true),
+  ).toBe(false);
+  expect(
+    canMountSkwirNativeView({ os: "ios", name: "ios", idiom: "phone" }, true),
+  ).toBe(false);
 });

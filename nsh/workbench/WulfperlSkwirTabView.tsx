@@ -14,6 +14,7 @@
 
 import {
   nativeComponent,
+  platform,
   signal,
   Text,
   View,
@@ -58,6 +59,7 @@ import {
 import {
   WULFPERL_LABELS,
   buildWulfperlToolbarActionA11yLabel,
+  canMountSkwirNativeView,
   filterWulfperlEntries,
   formatTagAdded,
   formatTagRemoved,
@@ -97,7 +99,7 @@ export interface WulfperlSkwirTabViewProps {
 
 export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const status = getWulfperlStatus();
-  const nativeAvailable = SkwirNative.available();
+  const nativeAvailable = canMountSkwirNativeView(platform, SkwirNative.available());
   const nativeMode = signal(nativeAvailable);
   const nativeStatus = signal<"idle" | "ready" | "failed">(nativeAvailable ? "idle" : "failed");
   const nativeError = signal<string | null>(null);

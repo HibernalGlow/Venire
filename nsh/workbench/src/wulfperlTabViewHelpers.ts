@@ -116,6 +116,36 @@ export type WulfperlToolbarActionKind =
   | "searchInput"
   | "switchFallback";
 
+export interface SkwirNativePlatformHint {
+  readonly name?: string;
+  readonly os?: string;
+  readonly idiom?: string;
+}
+
+/**
+ * Determine whether the original Skwir macOS `NSView` (`dev.venire/skwir`) can
+ * be mounted on the active NSH backend.
+ *
+ * `ext/venire-skwir-native` only registers `dev.venire/skwir` through
+ * `#[native_components(macos)]` (AppKit). Even on macOS hosts where the dylib
+ * exists on disk, `gpui`, `web`, and `terminal` backends do not register that
+ * native component and must fall back to the cross-platform browser panel.
+ */
+export function canMountSkwirNativeView(
+  platformInfo: SkwirNativePlatformHint,
+  dylibAvailable: boolean,
+): boolean {
+  if (!dylibAvailable) return false;
+  const os = (platformInfo.os ?? "").toLowerCase();
+  const name = (platformInfo.name ?? "").toLowerCase();
+  const idiom = (platformInfo.idiom ?? "").toLowerCase();
+  if (os !== "macos") return false;
+  if (name.includes("gpui")) return false;
+  if (name.length > 0 && name !== "macos") return false;
+  if (idiom === "terminal") return false;
+  return true;
+}
+
 const DEFAULT_AHEAD_COUNT = 12;
 const DEFAULT_BEHIND_COUNT = 4;
 const DEFAULT_CARD_TITLE_MAX_LENGTH = 64;
