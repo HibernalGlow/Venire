@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_translation_route_editor.dart
 
-import { Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
@@ -49,24 +49,24 @@ export function PtiloTranslationPriorityList(
             >
               {item.label}
             </Text>
-            <Show when={() => Boolean(item.description)}>
+            {item.description ? (
               <Text
                 style={() => ({
                   fontSize: 11,
                   color: theme().colors.onSurfaceVariant,
                 })}
               >
-                {item.description ?? ""}
+                {item.description}
               </Text>
-            </Show>
+            ) : null}
           </View>
-          <Show when={() => Boolean(item.enabled)}>
+          {item.enabled ? (
             <DetailGlyph
               name="check"
               size={16}
               color={() => theme().colors.primary}
             />
-          </Show>
+          ) : null}
         </View>
       ))}
     </View>
@@ -107,35 +107,32 @@ export function PtiloTranslationRouteEditor(
         >
           {props.title ?? "翻译引擎路由"}
         </Text>
-        <Show when={() => Boolean(props.subtitle)}>
+        {props.subtitle ? (
           <Text
             style={() => ({
               fontSize: 11,
               color: theme().colors.onSurfaceVariant,
             })}
           >
-            {props.subtitle ?? ""}
+            {props.subtitle}
           </Text>
-        </Show>
+        ) : null}
       </View>
 
-      <Show when={() => engines().length > 0}>
+      {engines().length > 0 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {engines().map((item) => {
-            const selected = () => route().includes(item.id);
-            return (
-              <Chip
-                selected={selected()}
-                onPress={() => props.onToggleEngine?.(item.id)}
-              >
-                {item.label}
-              </Chip>
-            );
-          })}
+          {engines().map((item) => (
+            <Chip
+              selected={route().includes(item.id)}
+              onPress={() => props.onToggleEngine?.(item.id)}
+            >
+              {item.label}
+            </Chip>
+          ))}
         </View>
-      </Show>
+      ) : null}
 
-      <Show when={() => route().length > 0}>
+      {route().length > 0 ? (
         <Card
           variant="filled"
           radius={14}
@@ -222,26 +219,26 @@ export function PtiloTranslationRouteEditor(
             ))}
           </View>
         </Card>
-      </Show>
+      ) : null}
 
-      <Show when={() => Boolean(props.onReset)}>
+      {props.onReset ? (
         <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
           <Button variant="text" onPress={() => props.onReset?.()}>
             恢复默认路由
           </Button>
         </View>
-      </Show>
+      ) : null}
 
-      <Show when={() => Boolean(props.hintText)}>
+      {props.hintText ? (
         <Text
           style={() => ({
             fontSize: 11,
             color: theme().colors.onSurfaceVariant,
           })}
         >
-          {props.hintText ?? ""}
+          {props.hintText}
         </Text>
-      </Show>
+      ) : null}
     </View>
   );
 }

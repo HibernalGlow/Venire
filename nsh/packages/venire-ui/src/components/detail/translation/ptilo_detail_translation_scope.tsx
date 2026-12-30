@@ -1,67 +1,77 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_scope.dart
 
-import { Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
 
-export type TagTranslationOrigin = "official" | "dictionary" | "machine" | "original";
+export type PtiloTagTranslationOrigin =
+  | "original"
+  | "official"
+  | "dictionary"
+  | "engine"
+  | "ai";
 
 export interface PtiloTagOriginBadgeProps {
-  readonly origin?: TagTranslationOrigin;
-  readonly size?: number;
+  readonly origin?: PtiloTagTranslationOrigin;
+  readonly label?: string;
 }
+
+const ORIGIN_LABELS: Record<PtiloTagTranslationOrigin, string> = {
+  original: "原文",
+  official: "官方",
+  dictionary: "词典",
+  engine: "机翻",
+  ai: "AI",
+};
 
 export function PtiloTagOriginBadge(props: PtiloTagOriginBadgeProps) {
   const theme = useVenireExpressiveTheme();
   const origin = () => props.origin ?? "original";
-  const label = () => {
+  const text = () => props.label ?? ORIGIN_LABELS[origin()];
+
+  const badgeColors = () => {
+    const c = theme().colors;
     switch (origin()) {
       case "official":
-        return "官方";
       case "dictionary":
-        return "词典";
-      case "machine":
-        return "机翻";
+        return { bg: c.primaryContainer, fg: c.onPrimaryContainer };
+      case "engine":
+      case "ai":
+        return { bg: c.secondaryContainer, fg: c.onSecondaryContainer };
       default:
-        return "原文";
-    }
-  };
-  const tint = () => {
-    switch (origin()) {
-      case "official":
-        return theme().colors.primary;
-      case "dictionary":
-        return theme().colors.tertiary;
-      case "machine":
-        return theme().colors.secondary;
-      default:
-        return theme().colors.onSurfaceVariant;
+        return { bg: c.surfaceContainerHighest, fg: c.onSurfaceVariant };
     }
   };
 
-  return (
-    <Show when={() => origin() !== "original"}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 3,
-          paddingHorizontal: 5,
-          paddingVertical: 1,
-          borderRadius: 999,
-        }}
+  return origin() !== "original" ? (
+    <View
+      accessibilityLabel={`翻译来源：${text()}`}
+      style={() => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 3,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 999,
+        backgroundColor: badgeColors().bg,
+      })}
+    >
+      <DetailGlyph
+        name="translate"
+        size={10}
+        color={() => badgeColors().fg}
+      />
+      <Text
+        style={() => ({
+          fontSize: 10,
+          fontWeight: "600",
+          color: badgeColors().fg,
+        })}
       >
-        <DetailGlyph
-          name={origin() === "dictionary" ? "book" : "sparkle"}
-          size={props.size ?? 11}
-          color={tint}
-        />
-        <Text style={() => ({ fontSize: 10, fontWeight: "600", color: tint() })}>
-          {label()}
-        </Text>
-      </View>
-    </Show>
-  );
+        {text()}
+      </Text>
+    </View>
+  ) : null;
 }
 
 export interface PtiloDetailTranslationScopeProps {
@@ -71,63 +81,15 @@ export interface PtiloDetailTranslationScopeProps {
 export function PtiloDetailTranslationScope(
   props: PtiloDetailTranslationScopeProps,
 ) {
-  return <View style={{ flex: 1 }}>{props.children as any}</View>;
+  return <View>{props.children as any}</View>;
 }
 
-export function Tree_PtiloTagOriginBadge_build(
-  props: PtiloTagOriginBadgeProps,
-) {
+export function Tree_PtiloTagOriginBadge_build(props: PtiloTagOriginBadgeProps) {
   return <PtiloTagOriginBadge {...props} />;
 }
 
-export function Tree_PtiloDetailTranslationScope_categoryTokens(props: {
-  children?: unknown;
-}) {
-  return <View>{props.children as any}</View>;
-}
-
-export function Tree_PtiloDetailTranslationScope_originOf(props: {
-  origin?: TagTranslationOrigin;
-}) {
-  return <PtiloTagOriginBadge origin={props.origin} />;
-}
-
-export function Tree_PtiloDetailTranslationScope_display(props: {
-  text?: string;
-}) {
-  const theme = useVenireExpressiveTheme();
-  return (
-    <Text style={() => ({ fontSize: 12, color: theme().colors.onSurface })}>
-      {props.text ?? ""}
-    </Text>
-  );
-}
-
-export function Tree_PtiloDetailTranslationScope_translatedTextOf(props: {
-  text?: string;
-}) {
-  const theme = useVenireExpressiveTheme();
-  return (
-    <Text style={() => ({ fontSize: 12, color: theme().colors.onSurface })}>
-      {props.text ?? ""}
-    </Text>
-  );
-}
-
-export function Tree__PtiloDetailTranslationState__openSettings(props: {
-  children?: unknown;
-}) {
-  return <View>{props.children as any}</View>;
-}
-
-export function Tree__PtiloDetailTranslationState__choose(props: {
-  children?: unknown;
-}) {
-  return <View>{props.children as any}</View>;
-}
-
-export function Tree__PtiloDetailTranslationState_build(
-  props: PtiloDetailTranslationScopeProps,
+export function Tree_PtiloTagOriginBadge_build_origin_chip(
+  props: PtiloTagOriginBadgeProps,
 ) {
-  return <PtiloDetailTranslationScope {...props} />;
+  return <PtiloTagOriginBadge {...props} />;
 }

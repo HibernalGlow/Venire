@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_action.dart
 
-import { Show, Text, View, createSignal } from "nsh";
+import { Text, View, signal } from "nsh";
 import { Button, Card, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
@@ -76,22 +76,7 @@ export function PtiloDetailTranslateAction(
                 : theme().colors.surfaceContainerHigh,
           })}
         >
-          <Show
-            when={() => busy()}
-            fallback={
-              <DetailGlyph
-                name={hasError() ? "refresh" : "translate"}
-                size={16}
-                color={() =>
-                  hasError()
-                    ? theme().colors.error
-                    : active()
-                      ? theme().colors.onPrimaryContainer
-                      : theme().colors.onSurface
-                }
-              />
-            }
-          >
+          {busy() ? (
             <View
               style={() => ({
                 width: 14,
@@ -103,8 +88,20 @@ export function PtiloDetailTranslateAction(
                   : theme().colors.primary,
               })}
             />
-          </Show>
-          <Show when={() => !props.compact}>
+          ) : (
+            <DetailGlyph
+              name={hasError() ? "refresh" : "translate"}
+              size={16}
+              color={() =>
+                hasError()
+                  ? theme().colors.error
+                  : active()
+                    ? theme().colors.onPrimaryContainer
+                    : theme().colors.onSurface
+              }
+            />
+          )}
+          {!props.compact ? (
             <Text
               style={() => ({
                 fontSize: 12,
@@ -118,10 +115,10 @@ export function PtiloDetailTranslateAction(
             >
               {buttonLabel()}
             </Text>
-          </Show>
+          ) : null}
         </View>
 
-        <Show when={() => Boolean(props.onOpenMenu)}>
+        {props.onOpenMenu ? (
           <View
             role="button"
             accessibilityLabel="打开翻译选项菜单"
@@ -141,10 +138,10 @@ export function PtiloDetailTranslateAction(
               color={() => theme().colors.onSurfaceVariant}
             />
           </View>
-        </Show>
+        ) : null}
       </View>
 
-      <Show when={() => hasError() && !props.compact}>
+      {hasError() && !props.compact ? (
         <Text
           style={() => ({
             fontSize: 11,
@@ -153,7 +150,7 @@ export function PtiloDetailTranslateAction(
         >
           {errorMessage()}
         </Text>
-      </Show>
+      ) : null}
     </View>
   );
 }
@@ -170,11 +167,11 @@ export interface PtiloLocalModelDialogProps {
 
 export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
   const theme = useVenireExpressiveTheme();
-  const [endpoint, setEndpoint] = createSignal(props.initialEndpoint ?? "");
-  const [model, setModel] = createSignal(
+  const endpoint = signal(props.initialEndpoint ?? "");
+  const model = signal(
     props.initialModel ?? props.selectedModel ?? IndexTranslationModel.twoB,
   );
-  const [errorText, setErrorText] = createSignal("");
+  const errorText = signal("");
 
   const hasEmbeddedCredential = (value: string) =>
     /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/\s?#]*:[^/\s?#]*@/.test(value) ||
@@ -184,14 +181,14 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
     const ep = endpoint().trim();
     const md = model().trim();
     if (!ep || !md) {
-      setErrorText("请填写本地服务地址和模型名称");
+      errorText.set("请填写本地服务地址和模型名称");
       return;
     }
     if (hasEmbeddedCredential(ep)) {
-      setErrorText("服务地址不可包含账号密码或 API Key/Token 参数");
+      errorText.set("服务地址不可包含账号密码或 API Key/Token 参数");
       return;
     }
-    setErrorText("");
+    errorText.set("");
     props.onSave?.(ep, md);
   };
 
@@ -219,16 +216,16 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
         >
           {props.title ?? "本地翻译模型"}
         </Text>
-        <Show when={() => Boolean(props.description)}>
+        {props.description ? (
           <Text
             style={() => ({
               fontSize: 12,
               color: theme().colors.onSurfaceVariant,
             })}
           >
-            {props.description ?? ""}
+            {props.description}
           </Text>
-        </Show>
+        ) : null}
 
         <View style={{ flexDirection: "column", gap: 6 }}>
           <Text
@@ -244,8 +241,8 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
               <Chip
                 selected={model() === item.id}
                 onPress={() => {
-                  setModel(item.id);
-                  if (errorText()) setErrorText("");
+                  model.set(item.id);
+                  if (errorText()) errorText.set("");
                 }}
               >
                 {item.label}
@@ -257,19 +254,19 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
         <TextField
           label="服务地址"
           value={endpoint()}
-          onChange={(event) => setEndpoint(String(event.value ?? ""))}
+          onChange={(event) => endpoint.set(String(event.value ?? ""))}
         />
         <TextField
           label="模型名称"
           value={model()}
-          onChange={(event) => setModel(String(event.value ?? ""))}
+          onChange={(event) => model.set(String(event.value ?? ""))}
         />
 
-        <Show when={() => errorText().length > 0}>
+        {errorText().length > 0 ? (
           <Text style={() => ({ fontSize: 12, color: theme().colors.error })}>
             {errorText()}
           </Text>
-        </Show>
+        ) : null}
 
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
           <Button variant="text" onPress={() => props.onCancel?.()}>

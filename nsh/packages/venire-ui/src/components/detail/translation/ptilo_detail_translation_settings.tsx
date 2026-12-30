@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_settings.dart
 
-import { Scroll, Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Button, Card, Chip, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
@@ -137,7 +137,7 @@ export function PtiloTranslationSettingsDialog(
           </Text>
         </View>
 
-        <Scroll style={{ maxHeight: 460 }}>
+        <View style={{ maxHeight: 460, overflow: "scroll" }}>
           <View style={{ flexDirection: "column", gap: 14 }}>
             <View
               style={() => ({
@@ -260,7 +260,7 @@ export function PtiloTranslationSettingsDialog(
                 ))}
               </View>
 
-              <Show when={() => hasModelError()}>
+              {hasModelError() ? (
                 <Text
                   style={() => ({
                     fontSize: 11,
@@ -269,10 +269,10 @@ export function PtiloTranslationSettingsDialog(
                 >
                   {formatTranslationError(props.modelError)}
                 </Text>
-              </Show>
+              ) : null}
             </View>
 
-            <Show when={() => dictionaries().length > 0}>
+            {dictionaries().length > 0 ? (
               <View style={{ flexDirection: "column", gap: 6 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                   <Text
@@ -309,7 +309,7 @@ export function PtiloTranslationSettingsDialog(
                     >
                       {dict.name}
                     </Text>
-                    <Show when={() => typeof dict.entryCount === "number"}>
+                    {typeof dict.entryCount === "number" ? (
                       <Text
                         style={() => ({
                           fontSize: 11,
@@ -318,13 +318,13 @@ export function PtiloTranslationSettingsDialog(
                       >
                         {`${dict.entryCount} 条`}
                       </Text>
-                    </Show>
+                    ) : null}
                   </View>
                 ))}
               </View>
-            </Show>
+            ) : null}
           </View>
-        </Scroll>
+        </View>
 
         <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
           <Button variant="text" onPress={() => props.onCancel?.()}>
@@ -351,7 +351,7 @@ export function Tree__TranslationSettingsDialogState__openDictionaryManager(prop
       containerColor={theme().colors.surfaceContainerHigh}
     >
       <View style={{ padding: 18, flexDirection: "column", gap: 12 }}>
-        <Scroll style={{ maxHeight: 360 }}>{props.children as any}</Scroll>
+        <View style={{ maxHeight: 360, overflow: "scroll" }}>{props.children as any}</View>
         <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
           <Button variant="text" onPress={() => props.onClose?.()}>
             关闭
