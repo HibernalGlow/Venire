@@ -424,8 +424,8 @@ mod macos_view {
     }
 
     impl NativeComponent for QuillNativeView {
-        fn view(&self) -> &NSView {
-            &self.view
+        fn view(&self) -> Retained<NSView> {
+            self.view.clone()
         }
 
         fn set_prop(&mut self, name: &str, value: Option<&JsonValue>) {
