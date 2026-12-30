@@ -1,3 +1,4 @@
+import { stageNodes } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules (Part 3 — Final 5 sections) for Ptilo Settings.
  *
@@ -85,8 +86,8 @@ export function PtiloSettingsBrowseLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>安全过滤等级与保留时长</Text>
@@ -104,11 +105,13 @@ export function PtiloSettingsBrowseLiveStage(props: StageProps) {
           </View>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="browse-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="appearance" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="browse" left={left} right={right} />;
 }
 
 /** 2. `mute` — Muted tags / artists rule management stage. */
@@ -187,8 +190,8 @@ export function PtiloSettingsMuteLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>新增规则与匹配模式</Text>
@@ -223,11 +226,13 @@ export function PtiloSettingsMuteLiveStage(props: StageProps) {
           </ButtonGroup>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="mute-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="cards" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="mute" left={left} right={right} />;
 }
 
 /** 3. `booruSources` — Multi-source connectivity, health & weight stage. */
@@ -287,8 +292,8 @@ export function PtiloSettingsBooruSourcesLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>多源调度策略与权重</Text>
@@ -306,11 +311,13 @@ export function PtiloSettingsBooruSourcesLiveStage(props: StageProps) {
           </View>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="booru-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="network" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="booruSources" left={left} right={right} />;
 }
 
 /** 4. `backup` — Config export/import & WebDAV snapshot stage. */
@@ -360,8 +367,8 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>同步目标与快照操作</Text>
@@ -376,11 +383,13 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
           </View>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="backup-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="download" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="backup" left={left} right={right} />;
 }
 
 /** 5. `about` — Version, build info, license & diagnostics entry stage. */
@@ -420,8 +429,8 @@ export function PtiloSettingsAboutLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>更新通道</Text>
@@ -432,11 +441,13 @@ export function PtiloSettingsAboutLiveStage(props: StageProps) {
           </ButtonGroup>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="about-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="permissions" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="about" left={left} right={right} />;
 }
 
 /** Complete 20 / 20 routing guide mapping every section id to its stage module. */

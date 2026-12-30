@@ -40,9 +40,9 @@ export const SETTINGS_STAGE_VIEW_MODES: Readonly<
   canvas: {
     id: "canvas",
     label: "画布",
-    description: "双列空间画布，隐藏引线，保持 Bento 预览与控制卡片间距。",
+    description: "拖动节点、平移和缩放画布，引线跟随预览目标。",
     twoColumn: true,
-    showsLeaderLines: false,
+    showsLeaderLines: true,
   },
   list: {
     id: "list",

@@ -1,3 +1,4 @@
+import { stageNodes } from "./SettingsLiveScene";
 /**
  * Shared Dynamic Stage frame, leader-line canvas, and standalone stage subcomponents
  * split out from `PtiloSettingsDynamicStages.tsx` to keep module size cohesive.
@@ -10,7 +11,7 @@
  * Zero hardcoded hex colors.
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Badge, ButtonGroup, ButtonGroupItem, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -34,123 +35,8 @@ export interface SettingsDynamicStageStoreBridge {
   readonly toggleBool: (key: string, fallback?: boolean) => void;
 }
 
-export interface SettingsDynamicStageFrameProps {
-  readonly mode: () => SettingsStageViewMode;
-  readonly compact: boolean;
-  readonly variant?: "default" | "appearance" | "cards" | "network" | "download" | "navigation" | "permissions" | "theme" | "aiTranslate" | "diagnostics";
-  readonly left: any;
-  readonly right: any;
-}
-
-/** Shared curved Bezier leader-line overlay reacting to live semantic colors. */
-export function SettingsStageLeaderLines(props: {
-  readonly variant: NonNullable<SettingsDynamicStageFrameProps["variant"]>;
-  readonly visible: () => boolean;
-}) {
-  const themeState = useVenireExpressiveTheme();
-  return (
-    <Canvas
-      class="absolute inset-0"
-      style={{ pointerEvents: "none" }}
-      draw={(cx, sz) => {
-        if (!props.visible() || sz.width < 460 || sz.height < 160) return;
-        const c = themeState().colors;
-        const w = sz.width;
-        const h = sz.height;
-        const leftX = w * 0.492;
-        const rightX = w * 0.524;
-        const routes: readonly { y0: number; y1: number; col: string }[] =
-          props.variant === "cards"
-            ? [
-                { y0: h * 0.2, y1: h * 0.14, col: c.primary },
-                { y0: h * 0.4, y1: h * 0.45, col: c.tertiary },
-                { y0: h * 0.62, y1: h * 0.74, col: c.secondary },
-              ]
-            : props.variant === "network"
-              ? [
-                  { y0: h * 0.18, y1: h * 0.14, col: c.primary },
-                  { y0: h * 0.34, y1: h * 0.45, col: c.tertiary },
-                  { y0: h * 0.54, y1: h * 0.76, col: c.secondary },
-                ]
-              : props.variant === "permissions"
-                ? [
-                    { y0: h * 0.34, y1: h * 0.24, col: c.primary },
-                    { y0: h * 0.58, y1: h * 0.68, col: c.tertiary },
-                  ]
-                : props.variant === "theme"
-                  ? [
-                      { y0: h * 0.24, y1: h * 0.18, col: c.primary },
-                      { y0: h * 0.52, y1: h * 0.52, col: c.tertiary },
-                      { y0: h * 0.74, y1: h * 0.78, col: c.secondary },
-                    ]
-                  : [
-                      { y0: h * 0.18, y1: h * 0.14, col: c.primary },
-                      { y0: h * 0.4, y1: h * 0.42, col: c.tertiary },
-                      { y0: h * 0.64, y1: h * 0.7, col: c.secondary },
-                    ];
-
-        for (const r of routes) {
-          cx.save();
-          cx.strokeStyle = withAlpha(r.col, 0.74);
-          cx.lineWidth = 1.6;
-          cx.beginPath();
-          cx.moveTo(leftX, r.y0);
-          cx.bezierCurveTo(
-            leftX + (rightX - leftX) * 0.55,
-            r.y0,
-            rightX - (rightX - leftX) * 0.45,
-            r.y1,
-            rightX,
-            r.y1,
-          );
-          cx.stroke();
-          cx.fillStyle = r.col;
-          cx.beginPath();
-          cx.arc(leftX, r.y0, 3.1, 0, Math.PI * 2);
-          cx.fill();
-          cx.beginPath();
-          cx.arc(rightX, r.y1, 3.1, 0, Math.PI * 2);
-          cx.fill();
-          cx.restore();
-        }
-      }}
-    />
-  );
-}
-
-/** Unified 3-mode stage shell (`callout` / `canvas` / `list`) from contract metadata. */
-export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps) {
-  const meta = () => SETTINGS_STAGE_VIEW_MODES[props.mode()];
-  const variant = props.variant ?? "default";
-
-  if (props.compact || !meta().twoColumn) {
-    return (
-      <View testID={`settings-stage-list-${variant}`} style={{ rowGap: 12 }}>
-        {props.left}
-        {props.right}
-      </View>
-    );
-  }
-
-  return (
-    <View
-      testID={`settings-stage-${props.mode()}-${variant}`}
-      style={{
-        position: "relative",
-        flexDirection: "row",
-        alignItems: "flex-start",
-        columnGap: meta().showsLeaderLines ? 32 : 18,
-      }}
-    >
-      <View style={{ flex: 1, minWidth: 0, rowGap: 10 }}>{props.left}</View>
-      <View style={{ flex: 0.98, minWidth: 0, rowGap: 10 }}>{props.right}</View>
-      <SettingsStageLeaderLines
-        variant={variant}
-        visible={() => meta().showsLeaderLines}
-      />
-    </View>
-  );
-}
+import { SettingsDynamicStageFrame } from "./SettingsLiveScene";
+export { SettingsDynamicStageFrame, SettingsStageLeaderLines, type SettingsDynamicStageFrameProps } from "./SettingsLiveScene";
 
 /** Live diagnostics & telemetry preview stage for `diagnostics`. */
 export function PtiloSettingsDiagnosticsLiveStage(props: {
@@ -207,8 +93,8 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>
@@ -228,8 +114,10 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
           </ButtonGroup>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="diagnostics-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
   return (

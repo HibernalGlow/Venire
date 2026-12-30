@@ -1,3 +1,4 @@
+import { stageNodes } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules for Ptilo Settings (`PtiloSettingsDynamicStages`).
  *
@@ -194,8 +195,8 @@ export function PtiloSettingsThemeLiveStage(props: {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 12 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={20} containerColor="surfaceContainer">
         <View
           style={{
@@ -245,7 +246,8 @@ export function PtiloSettingsThemeLiveStage(props: {
           </ButtonGroup>
         </View>
       </Card>
-
+    ) },
+    { id: "options", target: "stage", content: (
       <Card variant="filled" radius={20} containerColor="surfaceContainer">
         <View
           style={{
@@ -322,9 +324,10 @@ export function PtiloSettingsThemeLiveStage(props: {
           ) : null}
         </View>
       </Card>
-
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="theme-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
   return (
@@ -437,8 +440,8 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 12 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={20} containerColor="surfaceContainer">
         <View
           style={{
@@ -480,6 +483,8 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
           </ButtonGroup>
         </View>
       </Card>
+    ) },
+    { id: "options", target: "stage", content: (
       <Card variant="filled" radius={20} containerColor="surfaceContainer">
         <View
           style={{
@@ -512,8 +517,10 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
           </View>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="ai-translate-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
   return (

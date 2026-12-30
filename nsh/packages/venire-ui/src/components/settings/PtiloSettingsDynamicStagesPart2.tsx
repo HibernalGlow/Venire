@@ -1,3 +1,4 @@
+import { stageNodes } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules (Part 2) for Ptilo Settings.
  *
@@ -92,8 +93,8 @@ export function PtiloSettingsReaderLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>翻页模式与阅读方向</Text>
@@ -116,11 +117,13 @@ export function PtiloSettingsReaderLiveStage(props: StageProps) {
           </View>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="reader-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="appearance" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="reader" left={left} right={right} />;
 }
 
 /** 2. `quickReview` — Fast review card actions & button layout stage. */
@@ -174,8 +177,8 @@ export function PtiloSettingsQuickReviewLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>底部操作按钮分布</Text>
@@ -185,11 +188,13 @@ export function PtiloSettingsQuickReviewLiveStage(props: StageProps) {
           </ButtonGroup>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="quick-review-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="cards" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="quickReview" left={left} right={right} />;
 }
 
 /** 3. `stackReview` — Spatial card-stack tilt angle & swipe threshold stage. */
@@ -249,8 +254,8 @@ export function PtiloSettingsStackReviewLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <View style={{ rowGap: 4 }}>
@@ -274,11 +279,13 @@ export function PtiloSettingsStackReviewLiveStage(props: StageProps) {
           </ButtonGroup>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="stack-review-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="cards" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="stackReview" left={left} right={right} />;
 }
 
 /** 4. `pulseHub` — Dynamic pulse capsule & notification density stage. */
@@ -334,8 +341,8 @@ export function PtiloSettingsPulseHubLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>微胶囊密度与轮播间隔</Text>
@@ -352,11 +359,13 @@ export function PtiloSettingsPulseHubLiveStage(props: StageProps) {
           </View>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="pulse-hub-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="appearance" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="pulseHub" left={left} right={right} />;
 }
 
 /** 5. `gestureCommands` — Touch gesture mapping & radial fan preview stage. */
@@ -431,8 +440,8 @@ export function PtiloSettingsGestureCommandsLiveStage(props: StageProps) {
     </Card>
   );
 
-  const right = (
-    <View style={{ rowGap: 10 }}>
+  const right = stageNodes(
+    { id: "controls", target: "stage", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>触发方式与扇形半径</Text>
@@ -450,9 +459,11 @@ export function PtiloSettingsGestureCommandsLiveStage(props: StageProps) {
           </View>
         </View>
       </Card>
+    ) },
+    { id: "switches", content: (
       <VenireSettingsToggleList testID="gesture-commands-toggle-list" items={toggleItems()} />
-    </View>
+    ) },
   );
 
-  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="navigation" left={left} right={right} />;
+  return <SettingsDynamicStageFrame mode={props.mode} compact={props.compact} variant="gestureCommands" left={left} right={right} />;
 }
