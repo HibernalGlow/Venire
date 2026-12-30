@@ -1,0 +1,22 @@
+# 20261230-r182_hel-port-bubbles-b 回执
+
+- **任务**：`V29-R182-HEL-PORT-BUBBLES-B`（Flutter → NSH 1:1 `venire_workspace_bubbles` 浮层/底栏/灵动岛）
+- **产出文件**：`nsh/workbench/src/flutter_parity/venire_workspace_bubbles/stage_and_island.tsx`（约 470 行，≤600 行）
+- **精读真源**：
+  - `flutter/packages/venire_workspace_bubbles/lib/src/workspace_bottom_bar_customizer.dart`
+  - `flutter/packages/venire_workspace_bubbles/lib/src/workspace_bubble_drag_dismiss.dart`
+  - `flutter/packages/venire_workspace_bubbles/lib/src/workspace_dynamic_island.dart`（含 `workspace_island_segments.dart`）
+  - `flutter/packages/venire_workspace_bubbles/lib/src/workspace_floating_stage.dart`
+- **已复刻 Flutter 同名导出符号**：
+  - 底栏自定义：`WorkspaceBottomBarPlacement`、`workspaceBottomBarPlacementLabel`、`workspaceBottomBarPlacementFromWire`、`WorkspaceBottomBarAction`、`WorkspaceBottomBarRule`、`WorkspaceBottomBarConfig`、`WorkspaceBottomBarCustomizationController`、`showWorkspaceBottomBarCustomizer`
+  - 拖拽关闭：`WorkspaceBubbleDismissDirection`、`WorkspaceBubbleDragDismiss`
+  - 灵动岛与分段把手：`WorkspaceIslandPresentation`、`WorkspaceDynamicIsland`、`WorkspaceFullscreenIslandHandle`
+  - 悬浮舞台与气泡条：`WorkspaceStageScope`（含 `maybeOf`）、`WorkspaceFloatingStage`、`FloatingBubbleStrip`
+  - 兼容模型/协议：`WorkspaceBubbleKind`、`WorkspaceWindowMode`、`FloatingStageStyle`、`BubbleMenuAxis`、`WorkspaceBubbleItem`、`WorkspaceBubbleControllerLike`、`BubbleAvatarImageBuilder`
+- **约束自查**：
+  - 无 `style`/`accessibilityLabel`/`accessibilityState` 箭头函数
+  - 无 `numberOfLines` / `accessibilityRole`
+  - 无 `errorContainer` / `outline` 等未定义 token（使用文件内自包含 M3E 调色板 `C`）
+  - 所有 `role="button"` 均附带准确中文 `accessibilityLabel`
+  - 未触碰 `App.tsx`、`vendor/`、`theme.json`、`venire-ui/src/index.ts`、`ledger/`、`NSH-88`、`done_queue.jsonl`
+- **验证状态**：按约定零编译/零提交，待宿主机 AGY 兜底 `tsc` / 构建 / 提交。
