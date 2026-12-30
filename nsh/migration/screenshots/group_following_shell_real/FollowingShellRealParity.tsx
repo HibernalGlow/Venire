@@ -8,6 +8,11 @@ import {
   type FreyaBackendAdapter,
 } from "../../../workbench/src/freyaSharedStore";
 import type { LivePtiloArtwork } from "../../../workbench/src/ptiloBackend";
+import art0 from "./assets/art_0.jpg";
+import art1 from "./assets/art_1.jpg";
+import art2 from "./assets/art_2.jpg";
+import art3 from "./assets/art_3.jpg";
+import art4 from "./assets/art_4.jpg";
 
 const memoryKv: Record<string, string> = {
   "appearance.themeMode": "dark",
@@ -51,7 +56,7 @@ const FIXTURE_ARTWORKS: readonly LivePtiloArtwork[] = [
     artistName: "佐藤空気",
     artistRelation: "followed",
     bookmarkCount: 5,
-    cover: "",
+    cover: art0,
     previewUrl: "",
     pageUrls: [],
     pagePreviewUrls: [],
@@ -74,7 +79,7 @@ const FIXTURE_ARTWORKS: readonly LivePtiloArtwork[] = [
     artistName: "STOLOTA",
     artistRelation: "followed",
     bookmarkCount: 8,
-    cover: "",
+    cover: art1,
     previewUrl: "",
     pageUrls: [],
     pagePreviewUrls: [],
@@ -97,7 +102,7 @@ const FIXTURE_ARTWORKS: readonly LivePtiloArtwork[] = [
     artistName: "ATypo",
     artistRelation: "followed",
     bookmarkCount: 128,
-    cover: "",
+    cover: art2,
     previewUrl: "",
     pageUrls: [],
     pagePreviewUrls: [],
@@ -120,7 +125,7 @@ const FIXTURE_ARTWORKS: readonly LivePtiloArtwork[] = [
     artistName: "佐藤空気",
     artistRelation: "followed",
     bookmarkCount: 92,
-    cover: "",
+    cover: art3,
     previewUrl: "",
     pageUrls: [],
     pagePreviewUrls: [],
@@ -143,7 +148,7 @@ const FIXTURE_ARTWORKS: readonly LivePtiloArtwork[] = [
     artistName: "アイズキラー",
     artistRelation: "followed",
     bookmarkCount: 310,
-    cover: "",
+    cover: art4,
     previewUrl: "",
     pageUrls: [],
     pagePreviewUrls: [],
@@ -161,9 +166,9 @@ const FIXTURE_ARTWORKS: readonly LivePtiloArtwork[] = [
 ];
 
 const FIXTURE_RECOMMENDED: readonly PtiloRecommendedArtistCardData[] = [
-  { id: "rec:1", name: "というわけ", followed: false, previews: [] },
-  { id: "rec:2", name: "肆拾陆46", followed: false, previews: [] },
-  { id: "rec:3", name: "Ice", followed: true, previews: [] },
+  { id: "rec:1", name: "というわけ", followed: false, previews: [art0, art1] },
+  { id: "rec:2", name: "肆拾陆46", followed: false, previews: [art2, art3] },
+  { id: "rec:3", name: "Ice", followed: true, previews: [art4, art0] },
 ];
 
 export function FollowingShellRealParity() {
