@@ -311,6 +311,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   return (
     <View
       testID={props.testID ?? "ptilo-recommend-page"}
+      accessibilityLabel="Ptilo 推荐主页"
       style={{
         flex: 1,
         width: "100%",

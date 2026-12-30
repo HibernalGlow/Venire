@@ -20,55 +20,64 @@ import {
 /** M3E `#1` cookie7Sided / `#2` flower / `#3` softBurst / `#4+` Badge via `nsh-m3`. */
 export function ExpressiveRankBadge(props: { rank: number; palette: SagePalette }) {
   const { rank, palette } = props;
+  const rankA11yLabel = `排名第 ${rank} 名`;
   if (rank === 1) {
     return (
-      <Shape
-        shape="cookie7Sided"
-        size={28}
-        containerColor="primary"
-        contentColor="onPrimary"
-      >
-        <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onPrimary }}>
-          {"#1"}
-        </Text>
-      </Shape>
+      <View accessibilityLabel={rankA11yLabel}>
+        <Shape
+          shape="cookie7Sided"
+          size={28}
+          containerColor="primary"
+          contentColor="onPrimary"
+        >
+          <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onPrimary }}>
+            {"#1"}
+          </Text>
+        </Shape>
+      </View>
     );
   }
   if (rank === 2) {
     return (
-      <Shape
-        shape="flower"
-        size={28}
-        containerColor="secondary"
-        contentColor="onSecondary"
-      >
-        <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onSecondary }}>
-          {"#2"}
-        </Text>
-      </Shape>
+      <View accessibilityLabel={rankA11yLabel}>
+        <Shape
+          shape="flower"
+          size={28}
+          containerColor="secondary"
+          contentColor="onSecondary"
+        >
+          <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onSecondary }}>
+            {"#2"}
+          </Text>
+        </Shape>
+      </View>
     );
   }
   if (rank === 3) {
     return (
-      <Shape
-        shape="softBurst"
-        size={28}
-        containerColor="tertiary"
-        contentColor="onTertiary"
-      >
-        <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onTertiary }}>
-          {"#3"}
-        </Text>
-      </Shape>
+      <View accessibilityLabel={rankA11yLabel}>
+        <Shape
+          shape="softBurst"
+          size={28}
+          containerColor="tertiary"
+          contentColor="onTertiary"
+        >
+          <Text style={{ fontSize: 10.5, fontWeight: "800", color: palette.onTertiary }}>
+            {"#3"}
+          </Text>
+        </Shape>
+      </View>
     );
   }
   return (
-    <Badge
-      inline={true}
-      label={`#${rank}`}
-      containerColor="surfaceContainerHighest"
-      contentColor="onSurface"
-    />
+    <View accessibilityLabel={rankA11yLabel}>
+      <Badge
+        inline={true}
+        label={`#${rank}`}
+        containerColor="surfaceContainerHighest"
+        contentColor="onSurface"
+      />
+    </View>
   );
 }
 
@@ -81,6 +90,7 @@ export function HistoryBatchCard(props: {
 }) {
   const { batch, palette } = props;
   const shown = batch.previews.slice(0, 3);
+  const batchStatusLabel = batch.complete ? "已完成" : `已加载 ${batch.pageCount} 页`;
   return (
     <Card
       variant="outlined"
@@ -93,6 +103,7 @@ export function HistoryBatchCard(props: {
     >
       <View
         role="button"
+        accessibilityLabel={`打开推荐批次 ${batch.label}，共 ${batch.count} 件，${batchStatusLabel}`}
         onPress={props.onSelect}
         style={{
           padding: 10,
@@ -208,6 +219,23 @@ export function RecommendArtworkCard(props: {
   const artistInitial = art.artistName.length > 0 ? art.artistName.slice(0, 1) : "?";
   const topTag = art.tags && art.tags.length > 0 ? art.tags[0] : null;
   const hasSecondaryCover = art.pagePreviewUrls && art.pagePreviewUrls.length > 1;
+  const bookmarkA11yLabel = props.bookmarked()
+    ? `取消收藏 ${art.title}`
+    : `收藏 ${art.title}`;
+  const artistA11yLabel = `查看作者 ${art.artistName || "未知作者"}`;
+  const badgeParts = [
+    isMultiPage ? `1/${art.pageCount} 页` : "",
+    art.isAi && props.showAiBadge !== false ? "AI 生成" : "",
+    art.isR18 ? "R-18" : "",
+  ].filter(Boolean);
+  const detailA11yLabel = [
+    `打开作品详情：${art.title}`,
+    art.artistName ? `作者 ${art.artistName}` : "",
+    ...badgeParts,
+    art.bookmarkCount > 0 ? `${formatCompactCount(art.bookmarkCount)} 次收藏` : "",
+  ]
+    .filter(Boolean)
+    .join("，");
 
   const coverFrame = (
     <View
@@ -278,7 +306,17 @@ export function RecommendArtworkCard(props: {
         {/* Top-left badges via `nsh-m3` Badge */}
         <View
           class="flex-row items-center"
-          style={{ position: "absolute", top: 8, left: 8, gap: 4, pointerEvents: "none" }}
+          accessibilityLabel={badgeParts.length > 0 ? badgeParts.join("，") : undefined}
+          style={{
+            position: "absolute",
+            top: 8,
+            left: 8,
+            right: 8,
+            flexWrap: "wrap",
+            gap: 4,
+            rowGap: 4,
+            pointerEvents: "none",
+          }}
         >
           {isMultiPage ? (
             <Badge
@@ -335,11 +373,14 @@ export function RecommendArtworkCard(props: {
                 <View class="flex-row">
                   <View
                     role="button"
+                    accessibilityLabel={`按标签 ${topTag.name} 筛选`}
                     onPress={() => props.onTagPress(topTag.name)}
                     style={{
-                      paddingHorizontal: 6,
-                      paddingVertical: 1.5,
-                      borderRadius: 6,
+                      paddingHorizontal: 7,
+                      paddingVertical: 2,
+                      borderRadius: 8,
+                      borderWidth: 0.5,
+                      borderColor: palette.outlineVariant,
                       backgroundColor: palette.primaryContainer,
                     }}
                   >
@@ -360,6 +401,7 @@ export function RecommendArtworkCard(props: {
               <View class="flex-row items-center" style={{ gap: 5 }}>
                 <View
                   role="button"
+                  accessibilityLabel={artistA11yLabel}
                   onPress={props.onOpenArtist}
                   class="flex-row items-center"
                   style={{ gap: 4, flexShrink: 1, minWidth: 0 }}
@@ -369,6 +411,8 @@ export function RecommendArtworkCard(props: {
                       width: 17,
                       height: 17,
                       borderRadius: 999,
+                      borderWidth: 0.5,
+                      borderColor: palette.outlineVariant,
                       backgroundColor: palette.surfaceContainerHighest,
                       alignItems: "center",
                       justifyContent: "center",
@@ -380,7 +424,7 @@ export function RecommendArtworkCard(props: {
                   </View>
                   <Text
                     style={{
-                      color: "rgba(255,255,255,0.82)",
+                      color: "rgba(255,255,255,0.86)",
                       fontSize: 10.5,
                       textOverflow: "ellipsis",
                       flexShrink: 1,
@@ -402,6 +446,8 @@ export function RecommendArtworkCard(props: {
               <PtiloBookmarkHeartButton
                 bookmarked={props.bookmarked}
                 onToggle={props.onToggleBookmark}
+                accessibilityLabel={bookmarkA11yLabel}
+                color={palette.heartCoral}
                 compact
               />
             </View>
@@ -412,11 +458,19 @@ export function RecommendArtworkCard(props: {
       {/* Multi-page peeking second page strip */}
       {peekWidth > 0 ? (
         <View
+          role={props.onOpenReader && hasSecondaryCover ? "button" : undefined}
+          accessibilityLabel={
+            props.onOpenReader && hasSecondaryCover
+              ? `预览第 2 页：${art.title}`
+              : undefined
+          }
           onPress={props.onOpenReader && hasSecondaryCover ? () => props.onOpenReader?.(1) : undefined}
           style={{
             width: peekWidth,
             height: imageHeight,
             borderRadius: cornerRadius,
+            borderWidth: 0.5,
+            borderColor: palette.outlineVariant,
             overflow: "hidden",
             backgroundColor: palette.surfaceContainer,
             position: "relative",
@@ -444,7 +498,7 @@ export function RecommendArtworkCard(props: {
   return (
     <View
       role="button"
-      accessibilityLabel={art.title}
+      accessibilityLabel={detailA11yLabel}
       onPress={props.onOpenDetail}
       style={{ width, cursor: "pointer" }}
     >
@@ -474,16 +528,23 @@ export function RecommendArtworkCard(props: {
               {art.title}
             </Text>
             <View class="flex-row items-center" style={{ gap: 5 }}>
-              <Text
-                style={{
-                  color: palette.textMuted,
-                  fontSize: 10.5,
-                  textOverflow: "ellipsis",
-                  flexShrink: 1,
-                }}
+              <View
+                role="button"
+                accessibilityLabel={artistA11yLabel}
+                onPress={props.onOpenArtist}
+                style={{ flexShrink: 1, minWidth: 0, cursor: "pointer" }}
               >
-                {art.artistName}
-              </Text>
+                <Text
+                  style={{
+                    color: palette.textMuted,
+                    fontSize: 10.5,
+                    textOverflow: "ellipsis",
+                    flexShrink: 1,
+                  }}
+                >
+                  {art.artistName}
+                </Text>
+              </View>
               <View class="flex-row items-center" style={{ gap: 2 }}>
                 <Icon source={M3_ICONS.heart} size={10} color={palette.heartCoral} />
                 <Text style={{ color: palette.heartCoral, fontSize: 10, fontWeight: "700" }}>
@@ -492,11 +553,25 @@ export function RecommendArtworkCard(props: {
               </View>
             </View>
           </View>
-          <PtiloBookmarkHeartButton
-            bookmarked={props.bookmarked}
-            onToggle={props.onToggleBookmark}
-            compact
-          />
+          <View
+            style={{
+              borderRadius: 999,
+              borderWidth: 0.5,
+              borderColor: palette.outlineVariant,
+              backgroundColor: props.bookmarked()
+                ? palette.surfaceContainerHigh
+                : "rgba(18, 18, 18, 0.34)",
+              flexShrink: 0,
+            }}
+          >
+            <PtiloBookmarkHeartButton
+              bookmarked={props.bookmarked}
+              onToggle={props.onToggleBookmark}
+              accessibilityLabel={bookmarkA11yLabel}
+              color={palette.heartCoral}
+              compact
+            />
+          </View>
         </View>
       ) : null}
     </View>

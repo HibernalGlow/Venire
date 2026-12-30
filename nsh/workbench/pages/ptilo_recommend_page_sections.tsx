@@ -68,13 +68,17 @@ export function RecommendRankingStrip(props: {
       >
         <View class="flex-row items-center" style={{ gap: 8 }}>
           <Shape shape="clover4Leaf" size={14} containerColor="primary" contentColor="onPrimary" />
-          <Text style={{ fontSize: 16, fontWeight: "800", color: props.palette.text }}>
+          <Text
+            accessibilityLabel="今日排行榜分区"
+            style={{ fontSize: 16, fontWeight: "800", color: props.palette.text }}
+          >
             {"今日排行榜"}
           </Text>
         </View>
         <Button
           variant="text"
           size="extraSmall"
+          accessibilityLabel="查看完整今日排行榜"
           label="查看更多 >"
           onPress={() => props.onOpenFullRanking?.()}
         />
@@ -88,13 +92,15 @@ export function RecommendRankingStrip(props: {
           {props.items.slice(0, 12).map((art, idx) => (
             <View
               role="button"
-              accessibilityLabel={art.title}
+              accessibilityLabel={`今日排行榜第 ${idx + 1} 名：${art.title}，作者 ${art.artistName}`}
               onPress={() => props.onSelectArtwork?.(art)}
               style={{
                 width: cardW,
                 height: cardH,
                 borderRadius: 20,
                 borderCurve: "continuous",
+                borderWidth: 1,
+                borderColor: props.palette.outlineVariant,
                 overflow: "hidden",
                 backgroundColor: props.palette.surfaceContainerHigh,
                 position: "relative",
@@ -194,7 +200,8 @@ export function RecommendHeaderBar(props: {
     <ButtonGroup testID="recommend-tab-group" variant="connected" size={36} spacing={2}>
       <ButtonGroupItem
         label={isCompact() ? "" : "推荐"}
-        accessibilityLabel="推荐内容"
+        accessibilityLabel={props.activePageTab() === 0 ? "推荐内容（已选中）" : "切换到推荐内容"}
+        accessibilityState={{ selected: props.activePageTab() === 0 }}
         selected={props.activePageTab() === 0}
         leadingIcon={
           <Icon
@@ -207,7 +214,8 @@ export function RecommendHeaderBar(props: {
       />
       <ButtonGroupItem
         label={isCompact() ? "" : "标签"}
-        accessibilityLabel="热门标签"
+        accessibilityLabel={props.activePageTab() === 1 ? "热门标签（已选中）" : "切换到热门标签"}
+        accessibilityState={{ selected: props.activePageTab() === 1 }}
         selected={props.activePageTab() === 1}
         leadingIcon={
           <Icon
@@ -224,7 +232,15 @@ export function RecommendHeaderBar(props: {
   const actionGroup = () => (
     <ButtonGroup testID="recommend-action-group" variant="connected" size={36} spacing={2}>
       <IconButton
-        accessibilityLabel="切换布局与密度"
+        accessibilityLabel={
+          props.showDensityPopover()
+            ? `收起布局与密度设置（当前${props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}）`
+            : `切换布局与密度（当前${props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}）`
+        }
+        accessibilityState={{
+          expanded: props.showDensityPopover(),
+          selected: props.showDensityPopover(),
+        }}
         variant={props.showDensityPopover() ? "filled" : "tonal"}
         size={36}
         selected={props.showDensityPopover()}
@@ -237,7 +253,8 @@ export function RecommendHeaderBar(props: {
         />
       </IconButton>
       <IconButton
-        accessibilityLabel="R-18 频道"
+        accessibilityLabel={props.r18Enabled() ? "R-18 频道（已开启）" : "R-18 频道（已关闭）"}
+        accessibilityState={{ selected: props.r18Enabled() }}
         variant={props.r18Enabled() ? "filled" : "tonal"}
         size={36}
         selected={props.r18Enabled()}
@@ -254,16 +271,25 @@ export function RecommendHeaderBar(props: {
         </Text>
       </IconButton>
       <IconButton
-        accessibilityLabel="刷新推荐"
+        accessibilityLabel={props.isLoading() ? "正在刷新推荐" : "刷新推荐"}
+        accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
         variant="tonal"
         size={36}
         loading={props.isLoading()}
         onPress={props.onRefresh}
       >
-        <Icon source={M3_ICONS.refresh} size={16} color={palette().text} />
+        <Icon
+          source={M3_ICONS.refresh}
+          size={16}
+          color={props.isLoading() ? palette().textMuted : palette().text}
+        />
       </IconButton>
       <IconButton
-        accessibilityLabel="筛选推荐流"
+        accessibilityLabel={props.showFilterChips() ? "收起推荐流筛选" : "筛选推荐流"}
+        accessibilityState={{
+          expanded: props.showFilterChips(),
+          selected: props.showFilterChips(),
+        }}
         variant={props.showFilterChips() ? "filled" : "tonal"}
         size={36}
         selected={props.showFilterChips()}
@@ -276,7 +302,7 @@ export function RecommendHeaderBar(props: {
         />
       </IconButton>
       <IconButton
-        accessibilityLabel="搜索"
+        accessibilityLabel="搜索作品或标签"
         variant="tonal"
         size={36}
         onPress={() => props.onOpenSearch?.()}
@@ -284,7 +310,11 @@ export function RecommendHeaderBar(props: {
         <Icon source={M3_ICONS.search} size={16} color={palette().text} />
       </IconButton>
       <IconButton
-        accessibilityLabel="更多操作"
+        accessibilityLabel={props.showMoreMenu() ? "收起更多操作" : "更多操作"}
+        accessibilityState={{
+          expanded: props.showMoreMenu(),
+          selected: props.showMoreMenu(),
+        }}
         variant={props.showMoreMenu() ? "filled" : "tonal"}
         size={36}
         selected={props.showMoreMenu()}
@@ -300,24 +330,42 @@ export function RecommendHeaderBar(props: {
   );
 
   return isCompact() ? (
-    <View style={{ gap: 12 }}>
+    <View accessibilityLabel="推荐主页顶部控制条" style={{ gap: 12 }}>
       <View class="flex-row items-center justify-between">
         <View class="flex-row items-center" style={{ gap: 8 }}>
           <VenireEnergyOverlapBadge icon="sparkle" family="green" size={28} isDark={props.dark} />
-          <Text style={{ fontSize: 18, fontWeight: "800", color: palette().text }}>{"Pixiv"}</Text>
+          <Text
+            accessibilityLabel="Pixiv 推荐页"
+            style={{ fontSize: 18, fontWeight: "800", color: palette().text }}
+          >
+            {"Pixiv"}
+          </Text>
           <Badge
             inline={true}
+            accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
             label={props.dataSourceLabel()}
             containerColor={
-              props.effectiveStatus() === "error" ? "errorContainer" : "surfaceContainerHigh"
+              props.effectiveStatus() === "error"
+                ? "errorContainer"
+                : props.effectiveStatus() === "loading"
+                  ? "primaryContainer"
+                  : "surfaceContainerHigh"
             }
             contentColor={
-              props.effectiveStatus() === "error" ? "onErrorContainer" : "onSurfaceVariant"
+              props.effectiveStatus() === "error"
+                ? "onErrorContainer"
+                : props.effectiveStatus() === "loading"
+                  ? "onPrimaryContainer"
+                  : "onSurfaceVariant"
             }
           />
         </View>
         <IconButton
-          accessibilityLabel="推荐历史"
+          accessibilityLabel={props.showHistoryDrawer() ? "收起推荐历史" : "展开推荐历史"}
+          accessibilityState={{
+            expanded: props.showHistoryDrawer(),
+            selected: props.showHistoryDrawer(),
+          }}
           variant={props.showHistoryDrawer() ? "filled" : "tonal"}
           size={36}
           selected={props.showHistoryDrawer()}
@@ -336,18 +384,32 @@ export function RecommendHeaderBar(props: {
       </View>
     </View>
   ) : (
-    <View class="flex-row items-center justify-between">
+    <View accessibilityLabel="推荐主页顶部控制条" class="flex-row items-center justify-between">
       <View class="flex-row items-center" style={{ gap: 10 }}>
         <VenireEnergyOverlapBadge icon="sparkle" family="green" size={32} isDark={props.dark} />
-        <Text style={{ fontSize: 18, fontWeight: "800", color: palette().text }}>{"推荐"}</Text>
+        <Text
+          accessibilityLabel="推荐页"
+          style={{ fontSize: 18, fontWeight: "800", color: palette().text }}
+        >
+          {"推荐"}
+        </Text>
         <Badge
           inline={true}
+          accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
           label={props.dataSourceLabel()}
           containerColor={
-            props.effectiveStatus() === "error" ? "errorContainer" : "surfaceContainerHigh"
+            props.effectiveStatus() === "error"
+              ? "errorContainer"
+              : props.effectiveStatus() === "loading"
+                ? "primaryContainer"
+                : "surfaceContainerHigh"
           }
           contentColor={
-            props.effectiveStatus() === "error" ? "onErrorContainer" : "onSurfaceVariant"
+            props.effectiveStatus() === "error"
+              ? "onErrorContainer"
+              : props.effectiveStatus() === "loading"
+                ? "onPrimaryContainer"
+                : "onSurfaceVariant"
           }
         />
         <View style={{ width: 2 }} />
@@ -438,6 +500,7 @@ export function RecommendInlinePanels(props: {
                   <Chip
                     variant="filter"
                     accessibilityLabel={`画框信息密度：${INFO_STYLE_LABELS[style]}`}
+                    accessibilityState={{ selected: props.infoStyle() === style }}
                     label={INFO_STYLE_LABELS[style]}
                     selected={props.infoStyle() === style}
                     onPress={() => props.onSetInfoStyle(style)}
@@ -451,7 +514,8 @@ export function RecommendInlinePanels(props: {
                 </Text>
                 <Chip
                   variant="assist"
-                  accessibilityLabel={`切换布局：${props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}`}
+                  accessibilityLabel={`切换布局，当前为${props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}`}
+                  accessibilityState={{ selected: props.layoutMode() === "stream" }}
                   label={props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}
                   onPress={() => props.onSetLayoutMode(nextPtiloFeedLayoutMode(props.layoutMode()))}
                 />
@@ -459,6 +523,7 @@ export function RecommendInlinePanels(props: {
                   <Chip
                     variant="filter"
                     accessibilityLabel={`列数密度：${off === 0 ? "标准" : off > 0 ? `增加 ${off} 列` : `减少 ${Math.abs(off)} 列`}`}
+                    accessibilityState={{ selected: props.densityOffset() === off }}
                     label={off === 0 ? "标准" : off > 0 ? `+${off}列` : `${off}列`}
                     selected={props.densityOffset() === off}
                     onPress={() => props.onSetDensityOffset(off)}
@@ -475,6 +540,7 @@ export function RecommendInlinePanels(props: {
                 <Chip
                   variant="filter"
                   accessibilityLabel={`画幅比例：${ASPECT_MODE_LABELS[mode]}`}
+                  accessibilityState={{ selected: props.aspectMode() === mode }}
                   label={ASPECT_MODE_LABELS[mode]}
                   selected={props.aspectMode() === mode}
                   onPress={() => props.onSetAspectMode(mode)}
@@ -500,6 +566,7 @@ export function RecommendInlinePanels(props: {
               <Chip
                 variant="filter"
                 accessibilityLabel={`媒体透镜：${LENS_LABELS[lens]}`}
+                accessibilityState={{ selected: props.mediaLens() === lens }}
                 label={`媒体透镜：${LENS_LABELS[lens]}`}
                 selected={props.mediaLens() === lens}
                 onPress={() => props.onSelectMediaLens(lens)}
@@ -566,7 +633,10 @@ export function RecommendInlinePanels(props: {
               class="flex-row items-center justify-between"
               style={{ paddingHorizontal: 14 }}
             >
-              <Text style={{ fontSize: 13.5, fontWeight: "800", color: palette().text }}>
+              <Text
+                accessibilityLabel="推荐批次历史分区"
+                style={{ fontSize: 13.5, fontWeight: "800", color: palette().text }}
+              >
                 {"推荐批次历史"}
               </Text>
               <Text style={{ fontSize: 11, color: palette().textMuted }}>
@@ -611,6 +681,8 @@ export function RecommendTrendingTagsTab(props: {
       containerColor="surfaceContainerLow"
     >
       <View
+        accessibilityLabel="暂无热门标签数据"
+        accessibilityState={{ busy: props.isLoading() }}
         style={{
           paddingVertical: 32,
           paddingHorizontal: 16,
@@ -629,13 +701,15 @@ export function RecommendTrendingTagsTab(props: {
         <Text style={{ fontSize: 14, fontWeight: "700", color: palette().text }}>
           {"暂无热门标签数据"}
         </Text>
-        <Text style={{ fontSize: 12, color: palette().textMuted }}>
+        <Text style={{ fontSize: 12, color: palette().textMuted, textAlign: "center" }}>
           {"点击刷新从 Ptilo 后端获取实时热门标签"}
         </Text>
         <Button
           variant="tonal"
           size="small"
-          accessibilityLabel="刷新热门标签"
+          loading={props.isLoading()}
+          accessibilityLabel={props.isLoading() ? "正在刷新热门标签" : "刷新热门标签"}
+          accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
           label={props.isLoading() ? "正在加载…" : "刷新标签"}
           onPress={props.onRefresh}
         />
@@ -710,6 +784,8 @@ export function RecommendEmptyOrLoadingFeed(props: {
   return props.isLoading() ? (
     <View
       testID="recommend-waterfall-skeleton"
+      accessibilityLabel="正在加载推荐作品"
+      accessibilityState={{ busy: true }}
       class="flex-row"
       style={{ gap: props.gridSpacing() }}
     >
@@ -736,6 +812,8 @@ export function RecommendEmptyOrLoadingFeed(props: {
       containerColor="surfaceContainerLow"
     >
       <View
+        accessibilityLabel={props.activeError() ? "推荐作品加载失败" : "当前没有可展示的推荐作品"}
+        accessibilityState={{ busy: props.isLoading() }}
         style={{
           paddingVertical: 36,
           paddingHorizontal: 16,
@@ -746,15 +824,30 @@ export function RecommendEmptyOrLoadingFeed(props: {
         <Shape
           shape="clover4Leaf"
           size={48}
-          containerColor="surfaceContainerHigh"
-          contentColor="primary"
+          containerColor={props.activeError() ? "errorContainer" : "surfaceContainerHigh"}
+          contentColor={props.activeError() ? "onErrorContainer" : "primary"}
         >
-          <Icon source={M3_ICONS.sparkle} size={22} color={palette().primary} />
+          <Icon
+            source={M3_ICONS.sparkle}
+            size={22}
+            color={props.activeError() ? palette().heartCoral : palette().primary}
+          />
         </Shape>
-        <Text style={{ fontSize: 14.5, fontWeight: "700", color: palette().text }}>
-          {props.isLoading() ? "正在同步推荐作品…" : "当前没有可展示的推荐作品"}
+        <Text
+          style={{
+            fontSize: 14.5,
+            fontWeight: "700",
+            color: props.activeError() ? palette().heartCoral : palette().text,
+            textAlign: "center",
+          }}
+        >
+          {props.isLoading()
+            ? "正在同步推荐作品…"
+            : props.activeError()
+              ? "推荐作品加载失败"
+              : "当前没有可展示的推荐作品"}
         </Text>
-        <Text style={{ fontSize: 12, color: palette().textMuted }}>
+        <Text style={{ fontSize: 12, color: palette().textMuted, textAlign: "center" }}>
           {props.emptyHint()}
         </Text>
         <View class="flex-row items-center" style={{ gap: 8 }}>
@@ -762,7 +855,14 @@ export function RecommendEmptyOrLoadingFeed(props: {
             variant="tonal"
             size="small"
             loading={props.isLoading()}
-            accessibilityLabel={props.activeError() ? "重试加载推荐作品" : "刷新推荐作品"}
+            accessibilityLabel={
+              props.isLoading()
+                ? "正在刷新推荐作品"
+                : props.activeError()
+                  ? "重试加载推荐作品"
+                  : "刷新推荐作品"
+            }
+            accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
             label={
               props.isLoading() ? "正在加载…" : props.activeError() ? "重试加载" : "刷新推荐"
             }
@@ -803,7 +903,8 @@ export function RecommendPagingFooter(props: {
           size="small"
           shape="round"
           loading={props.isLoading()}
-          accessibilityLabel="加载更多推荐作品"
+          accessibilityLabel={props.isLoading() ? "正在加载更多推荐作品" : "加载更多推荐作品"}
+          accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
           label={props.isLoading() ? "正在加载…" : "加载更多推荐作品"}
           onPress={props.onLoadMore}
         />
@@ -813,7 +914,7 @@ export function RecommendPagingFooter(props: {
         variant="outlined"
         size="small"
         shape="round"
-        accessibilityLabel="推荐批次历史"
+        accessibilityLabel={`查看推荐批次历史，当前批次 #${props.activeBatchId().slice(0, 8)}`}
         label={`批次 #${props.activeBatchId().slice(0, 8)}`}
         onPress={props.onToggleHistoryDrawer}
       />
