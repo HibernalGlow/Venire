@@ -2,6 +2,7 @@
 # 1) nightly 默认已启用 -Zembed-metadata=no，减少 .rlib 与 .rmeta 元数据重复（实测省 22%–35% target 空间）。
 # 2) Apple M4 具备 4 个性能核，开启 --jobs-frontend=4 加速单 crate 前端编译（实测 release 快 ~24%）。
 # 3) 压掉 NSH 生成的 Cargo.toml 中 package 级别的 debug 符号（line-tables-only / true），进一步压缩 target 体积。
+# 4) 给第三方依赖开启 opt-level = 2（本地 ext/* 仍保持 opt-level = 0），提升 dev 模式下 GPUI/nsh-gpu/图像解码运行时帧率。
 # 临时需要调试符号时可用环境变量覆盖：CARGO_PROFILE_DEV_DEBUG=2。
 [build]
 rustflags = ["-Zunstable-options", "--jobs-frontend=4"]
@@ -11,6 +12,7 @@ debug = 0
 
 [profile.dev.package."*"]
 debug = 0
+opt-level = 2
 
 [profile.dev.package."venire-ptilo-native"]
 debug = 0
