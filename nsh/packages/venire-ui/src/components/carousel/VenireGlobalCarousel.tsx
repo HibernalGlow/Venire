@@ -328,18 +328,36 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
     }
   };
 
+  let lastWheelAtMs = 0;
+  const handleWheel = (event: { deltaX?: number; deltaY?: number }) => {
+    if (count() <= 1) return;
+    const now = Date.now();
+    if (now - lastWheelAtMs < 220) return;
+    const dx = event?.deltaX ?? 0;
+    const dy = event?.deltaY ?? 0;
+    const primary = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+    if (Math.abs(primary) < 8) return;
+    lastWheelAtMs = now;
+    goBy(primary > 0 ? 1 : -1);
+  };
+
   const handleDragStart = (clientX: number) => {
+    if (!Number.isFinite(clientX)) return;
     dragStartX.set(clientX);
   };
 
   const handleDragEnd = (clientX: number) => {
     const start = dragStartX();
     dragStartX.set(null);
-    if (start === null) return;
+    if (start === null || !Number.isFinite(clientX)) return;
     const delta = clientX - start;
     if (Math.abs(delta) >= swipeThreshold()) {
       goBy(delta < 0 ? 1 : -1);
     }
+  };
+
+  const handleDragCancel = () => {
+    dragStartX.set(null);
   };
 
   const showDots = computed(() => {
@@ -426,6 +444,16 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
               style={{
                 minHeight: slideHeight(),
                 backgroundColor: theme().colors.surfaceContainerHigh,
+              }}
+              onWheel={handleWheel}
+              onTouchStart={(e) => handleDragStart(e.pageX)}
+              onTouchEnd={(e) => handleDragEnd(e.pageX)}
+              onTouchCancel={() => handleDragCancel()}
+              onPressDown={(e) => {
+                if (dragStartX() === null) handleDragStart(e.pagePosition.x);
+              }}
+              onPressUp={(e) => {
+                if (dragStartX() !== null) handleDragEnd(e.pagePosition.x);
               }}
             >
               {activeItem()

@@ -24,6 +24,7 @@ import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   buildLocalCommentEntry,
   PtiloCommentFloorCard,
+  resolveKeyboardNavKey,
   resolveSwipeDeltaOutcome,
   toggleCommentExpanded,
   type PtiloCommentFloorItem,
@@ -318,6 +319,7 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
   const theme = useVenireExpressiveTheme();
   const boundaryHint = signal<string>("");
   const lastOffset = signal<number>(0);
+  const dragStartX = signal<number | null>(null);
 
   const unit = () => props.unitLabel ?? tr("detail.unit_item");
   const atStart = () => props.itemCount <= 1 || props.currentIndex <= 0;
@@ -346,18 +348,71 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
     applyOutcome(outcome);
   };
 
+  const handleDragStart = (clientX: number) => {
+    if (!Number.isFinite(clientX)) return;
+    dragStartX.set(clientX);
+  };
+
+  const handleDragEnd = (clientX: number) => {
+    const start = dragStartX();
+    dragStartX.set(null);
+    if (start === null || !Number.isFinite(clientX)) return;
+    const deltaX = clientX - start;
+    if (Math.abs(deltaX) < 12) return;
+    const outcome = resolveSwipeDeltaOutcome({
+      deltaX,
+      thresholdPx: props.thresholdPx ?? 72,
+      currentIndex: props.currentIndex,
+      itemCount: props.itemCount,
+    });
+    applyOutcome(outcome);
+  };
+
+  const handleDragCancel = () => {
+    dragStartX.set(null);
+    lastOffset.set(0);
+  };
+
+  const handleKeyDown = (event: { key?: string; preventDefault?: () => void }) => {
+    const key = event?.key ?? "";
+    const result = resolveKeyboardNavKey(key, props.currentIndex, props.itemCount);
+    if (result.action === "noop") return;
+    event.preventDefault?.();
+    if (result.action === "back") {
+      props.onBack?.();
+      return;
+    }
+    if (result.action === "boundary") {
+      if (result.boundaryMessage) boundaryHint.set(result.boundaryMessage);
+      return;
+    }
+    boundaryHint.set("");
+    lastOffset.set(0);
+    props.onIndexChange?.(result.nextIndex);
+  };
+
   return (
     <View
       testID="ptilo-detail-swipe-container"
       accessibilityLabel={tr("detail.swipe_container_a11y", { current: props.currentIndex + 1, total: Math.max(1, props.itemCount), unit: unit() })}
       class="w-full h-full flex-col gap-[8px]"
       style={{ backgroundColor: theme().colors.surface }}
+      onKeyDown={handleKeyDown}
     >
       <View
         class="w-full"
         style={{
           flex: 1,
           minHeight: 0,
+        }}
+        onTouchStart={(e) => handleDragStart(e.pageX)}
+        onTouchEnd={(e) => handleDragEnd(e.pageX)}
+        onTouchCancel={() => handleDragCancel()}
+        onPressDown={(e) => {
+          if (dragStartX() === null) handleDragStart(e.pagePosition.x);
+        }}
+        onPressUp={(e) => {
+          if (dragStartX() !== null) handleDragEnd(e.pagePosition.x);
         }}
       >
         {props.children as any}

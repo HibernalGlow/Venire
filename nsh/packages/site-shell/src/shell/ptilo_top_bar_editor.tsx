@@ -733,7 +733,7 @@ export function PtiloVirtualTopBarSettingsPanel(
           >
             各页面独立覆盖状态
           </Text>
-          {PTILO_TOP_BAR_PAGE_IDS.slice(0, 8).map((pageId, idx) => {
+          {PTILO_TOP_BAR_PAGE_IDS.map((pageId, idx) => {
             const overridden = () =>
               hasTopBarPageOverride(props.customization(), pageId);
             return (
@@ -770,7 +770,7 @@ export function PtiloVirtualTopBarSettingsPanel(
                     />
                   ) : null}
                 </View>
-                {idx < 7 ? (
+                {idx < PTILO_TOP_BAR_PAGE_IDS.length - 1 ? (
                   <Divider orientation="horizontal" inset="fullWidth" />
                 ) : null}
               </View>

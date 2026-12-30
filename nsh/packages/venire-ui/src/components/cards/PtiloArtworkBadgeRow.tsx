@@ -72,8 +72,8 @@ function CornerBadge(props: {
       style={{
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: 6,
-        paddingVertical: 2,
+        paddingHorizontal: 7,
+        paddingVertical: 2.5,
         borderRadius: 8,
         borderCurve: "continuous",
         backgroundColor: props.background(),

@@ -491,8 +491,10 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                paddingHorizontal: overlayLeft,
-                paddingVertical: isTight ? 5 : 7,
+                paddingLeft: 10,
+                paddingRight: 8,
+                paddingTop: 8,
+                paddingBottom: 9,
                 backgroundColor: colors().surfaceContainerLow,
                 flexDirection: "row",
                 alignItems: "flex-end",
@@ -501,7 +503,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 position: "absolute",
                 left: overlayLeft,
                 right: overlayRight,
-                bottom: isTight ? 6 : 10,
+                bottom: isTight ? 5 : 8,
                 maxHeight: maxOverlayHeight,
                 overflow: "hidden",
                 flexDirection: "row",
@@ -528,7 +530,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           {visibleTags.length > 0 ? (
             <View
               style={{
-                marginTop: isTight ? 3 : 4,
+                marginTop: isTight ? 3 : 5,
                 flexDirection: "row",
                 flexWrap: "wrap",
                 columnGap: 4,
@@ -597,7 +599,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           {/* Artist Identity + Bookmark Count Row */}
           <View
             style={{
-              marginTop: isTight ? 2 : 4,
+              marginTop: isTight ? 2 : 3,
               flexDirection: "row",
               alignItems: "center",
               columnGap: 4,
