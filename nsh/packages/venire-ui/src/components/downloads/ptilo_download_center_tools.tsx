@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_center_tools.dart
 
-import { Show, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -87,13 +87,13 @@ export function PtiloDownloadCompactStatsBar(
         text={`进行中 ${running()}`}
         backgroundColor={
           selected() === 1 || running() > 0
-            ? theme().scheme.primaryContainer
-            : theme().scheme.surfaceContainerHigh
+            ? theme().colors.primaryContainer
+            : theme().colors.surfaceContainerHigh
         }
         color={
           selected() === 1 || running() > 0
-            ? theme().scheme.onPrimaryContainer
-            : theme().scheme.onSurfaceVariant
+            ? theme().colors.onPrimaryContainer
+            : theme().colors.onSurfaceVariant
         }
         onPress={() =>
           props.onSelectFilterIndex?.(selected() === 1 ? 0 : 1)
@@ -104,78 +104,78 @@ export function PtiloDownloadCompactStatsBar(
         text={`已完成 ${completed()}`}
         backgroundColor={
           selected() === 2
-            ? theme().scheme.secondaryContainer
-            : theme().scheme.surfaceContainerHigh
+            ? theme().colors.secondaryContainer
+            : theme().colors.surfaceContainerHigh
         }
         color={
           selected() === 2
-            ? theme().scheme.onSecondaryContainer
-            : theme().scheme.onSurfaceVariant
+            ? theme().colors.onSecondaryContainer
+            : theme().colors.onSurfaceVariant
         }
         onPress={() =>
           props.onSelectFilterIndex?.(selected() === 2 ? 0 : 2)
         }
       />
-      <Show when={() => failed() > 0 || selected() === 3}>
+      {failed() > 0 || selected() === 3 ? (
         <MetricPill
           icon="error"
           text={`${l().failed} ${failed()}`}
-          backgroundColor={theme().scheme.errorContainer}
-          color={theme().scheme.onErrorContainer}
+          backgroundColor={theme().colors.error}
+          color={theme().colors.onError}
           onPress={() =>
             props.onSelectFilterIndex?.(selected() === 3 ? 0 : 3)
           }
         />
-      </Show>
-      <Show when={() => history() > 0 && Boolean(props.onOpenHistory)}>
+      ) : null}
+      {history() > 0 && Boolean(props.onOpenHistory) ? (
         <MetricPill
           icon="history"
           text={`历史 ${history()}`}
           backgroundColor={
             selected() === 4
-              ? theme().scheme.secondaryContainer
-              : theme().scheme.surfaceContainerHigh
+              ? theme().colors.secondaryContainer
+              : theme().colors.surfaceContainerHigh
           }
           color={
             selected() === 4
-              ? theme().scheme.onSecondaryContainer
-              : theme().scheme.onSurfaceVariant
+              ? theme().colors.onSecondaryContainer
+              : theme().colors.onSurfaceVariant
           }
           onPress={() => props.onOpenHistory?.()}
         />
-      </Show>
+      ) : null}
       <MetricPill
         icon="speed"
         text={`${ptiloFormatBytes(speed())}/s`}
         backgroundColor={
           speed() > 0
-            ? theme().scheme.tertiaryContainer
-            : theme().scheme.surfaceContainerLow
+            ? theme().colors.tertiaryContainer
+            : theme().colors.surfaceContainerLow
         }
         color={
           speed() > 0
-            ? theme().scheme.onTertiaryContainer
-            : theme().scheme.onSurfaceVariant
+            ? theme().colors.onTertiaryContainer
+            : theme().colors.onSurfaceVariant
         }
       />
       <MetricPill
         icon="storage"
         text={ptiloFormatBytes(storage())}
-        backgroundColor={theme().scheme.surfaceContainerLow}
-        color={theme().scheme.onSurfaceVariant}
+        backgroundColor={theme().colors.surfaceContainerLow}
+        color={theme().colors.onSurfaceVariant}
       />
       <MetricPill
         icon="group"
         text={groupingLabel()}
         backgroundColor={
           grouping() !== "none"
-            ? theme().scheme.secondaryContainer
-            : theme().scheme.surfaceContainerLow
+            ? theme().colors.secondaryContainer
+            : theme().colors.surfaceContainerLow
         }
         color={
           grouping() !== "none"
-            ? theme().scheme.onSecondaryContainer
-            : theme().scheme.onSurfaceVariant
+            ? theme().colors.onSecondaryContainer
+            : theme().colors.onSurfaceVariant
         }
         onPress={() => props.onCycleGrouping?.()}
       />
@@ -269,8 +269,8 @@ export function PtiloDownloadCenterToolbar(
               borderRadius: 999,
               backgroundColor:
                 activeFilter() === item.group
-                  ? theme().scheme.primaryContainer
-                  : theme().scheme.surfaceContainerHigh,
+                  ? theme().colors.primaryContainer
+                  : theme().colors.surfaceContainerHigh,
             })}
           >
             <Text
@@ -280,8 +280,8 @@ export function PtiloDownloadCenterToolbar(
                 fontWeight: activeFilter() === item.group ? "800" : "600",
                 color:
                   activeFilter() === item.group
-                    ? theme().scheme.onPrimaryContainer
-                    : theme().scheme.onSurfaceVariant,
+                    ? theme().colors.onPrimaryContainer
+                    : theme().colors.onSurfaceVariant,
               })}
             >
               {`${item.label} ${count(item.group)}`}
@@ -320,8 +320,8 @@ export function PtiloDownloadCenterToolbar(
                 borderRadius: 999,
                 backgroundColor:
                   activeGrouping() === opt.value
-                    ? theme().scheme.secondaryContainer
-                    : theme().scheme.surfaceContainerLow,
+                    ? theme().colors.secondaryContainer
+                    : theme().colors.surfaceContainerLow,
               })}
             >
               <Text
@@ -331,8 +331,8 @@ export function PtiloDownloadCenterToolbar(
                   fontWeight: "700",
                   color:
                     activeGrouping() === opt.value
-                      ? theme().scheme.onSecondaryContainer
-                      : theme().scheme.onSurfaceVariant,
+                      ? theme().colors.onSecondaryContainer
+                      : theme().colors.onSurfaceVariant,
                 })}
               >
                 {opt.label}
@@ -354,8 +354,8 @@ export function PtiloDownloadCenterToolbar(
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: menuOpen()
-              ? theme().scheme.primaryContainer
-              : theme().scheme.secondaryContainer,
+              ? theme().colors.primaryContainer
+              : theme().colors.secondaryContainer,
           })}
         >
           <DownloadGlyph
@@ -363,18 +363,18 @@ export function PtiloDownloadCenterToolbar(
             size={18}
             color={() =>
               menuOpen()
-                ? theme().scheme.onPrimaryContainer
-                : theme().scheme.onSecondaryContainer
+                ? theme().colors.onPrimaryContainer
+                : theme().colors.onSecondaryContainer
             }
           />
         </View>
       </View>
 
-      <Show when={menuOpen}>
+      {menuOpen() ? (
         <Card
           variant="filled"
           radius={16}
-          containerColor={theme().scheme.surfaceContainerHigh}
+          containerColor={theme().colors.surfaceContainerHigh}
         >
           <View style={{ padding: 8, flexDirection: "column", gap: 4 }}>
             <MenuRow
@@ -421,7 +421,7 @@ export function PtiloDownloadCenterToolbar(
             />
           </View>
         </Card>
-      </Show>
+      ) : null}
     </View>
   );
 }

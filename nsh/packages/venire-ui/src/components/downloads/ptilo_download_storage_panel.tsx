@@ -72,14 +72,14 @@ export function PtiloDownloadStoragePanel(
       value: v,
     }));
   const nomedia = () => props.nomediaEntries ?? [];
-  const errorContainer = () => theme().colors.error;
-  const onErrorContainer = () => theme().colors.onError;
+  const errorBg = () => theme().colors.error;
+  const errorFg = () => theme().colors.onError;
 
   return (
     <Card
       variant="filled"
       radius={22}
-      containerColor="surfaceContainerLow"
+      containerColor={theme().colors.surfaceContainerLow}
     >
       <View
         style={{
@@ -182,14 +182,14 @@ export function PtiloDownloadStoragePanel(
               paddingHorizontal: 10,
               paddingVertical: 7,
               borderRadius: 10,
-              backgroundColor: errorContainer(),
+              backgroundColor: errorBg(),
             }}
           >
             <Text
               style={{
                 fontSize: 12,
                 fontWeight: "600",
-                color: onErrorContainer(),
+                color: errorFg(),
               }}
             >
               {props.error}
@@ -409,8 +409,8 @@ export function PtiloDownloadStoragePanel(
                         <Badge
                           inline
                           label={`${entry.key}: ${entry.value}`}
-                          containerColor="surfaceContainerHigh"
-                          contentColor="onSurfaceVariant"
+                          containerColor={theme().colors.surfaceContainerHigh}
+                          contentColor={theme().colors.onSurfaceVariant}
                         />
                       ))}
                     </View>

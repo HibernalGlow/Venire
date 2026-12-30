@@ -3,7 +3,7 @@
  * Grounded in `vendor/ptilo/flutter/lib/features/downloads/ptilo_download_migration_wizard_dialog.dart`.
  */
 
-import { If, Overlay, Text, View } from "nsh";
+import { Overlay, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import {
@@ -70,14 +70,14 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
   const canExecute = () => !busy() && !scanning() && (plan()?.fileCount ?? 0) > 0;
 
   return (
-    <Card variant="filled" radius={24} containerColor="surfaceContainerHigh">
+    <Card variant="filled" radius={24} containerColor={theme().colors.surfaceContainerHigh}>
       <View
         testID={props.testID ?? "download_migration_wizard_dialog"}
         style={{ padding: 20, rowGap: 14, maxWidth: 520, width: "100%" }}
       >
         <MigrationWizardHeader isEn={isEn} />
 
-        <If when={eligibleTargets().length === 0}>
+        {eligibleTargets().length === 0 ? (
           <Text
             style={{
               fontSize: 13,
@@ -90,9 +90,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
               ? "Register at least one filesystem download root before migrating."
               : "请先注册至少一个文件系统下载根目录后再执行迁移。"}
           </Text>
-        </If>
-
-        <If when={eligibleTargets().length > 0}>
+        ) : (
           <View style={{ rowGap: 10 }}>
             <MigrationTargetSelector
               isEn={isEn}
@@ -113,7 +111,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
             />
             <MigrationReportSummary isEn={isEn} report={report} />
           </View>
-        </If>
+        )}
 
         <MigrationWizardFooter
           isEn={isEn}

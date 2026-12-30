@@ -3,7 +3,7 @@
  * Split from `ptilo_download_migration_wizard_dialog.tsx` to keep both files under limits.
  */
 
-import { Each, If, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Badge } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -112,7 +112,7 @@ export function MigrationTargetSelector(props: {
       </Text>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        <Each of={props.eligibleTargets()} key={(root, idx) => `${root.rootId}-${idx}`}>
+        {props.eligibleTargets().map((root) => {
           {(root) => {
             const selected = () => props.selectedTargetRootId() === root.rootId;
             return (
@@ -126,12 +126,13 @@ export function MigrationTargetSelector(props: {
                   selected: selected(),
                   disabled: props.busy() || props.scanning(),
                 }}
-                onPress={() => {
+                onClick={() => {
                   if (!props.busy() && !props.scanning()) {
                     props.onSelectTargetRoot(root.rootId);
                   }
                 }}
                 style={{
+                  cursor: props.busy() || props.scanning() ? "default" : "pointer",
                   maxWidth: "100%",
                   paddingHorizontal: 12,
                   paddingVertical: 7,
@@ -161,8 +162,7 @@ export function MigrationTargetSelector(props: {
                 </Text>
               </View>
             );
-          }}
-        </Each>
+          })}
       </View>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 6 }}>
@@ -178,12 +178,13 @@ export function MigrationTargetSelector(props: {
             checked: props.deleteSourceAfterVerify(),
             disabled: props.busy() || props.scanning(),
           }}
-          onPress={() => {
+          onClick={() => {
             if (!props.busy() && !props.scanning()) {
               props.onToggleDeleteSource(!props.deleteSourceAfterVerify());
             }
           }}
           style={{
+            cursor: props.busy() || props.scanning() ? "default" : "pointer",
             flexDirection: "row",
             alignItems: "center",
             columnGap: 6,
@@ -234,10 +235,11 @@ export function MigrationTargetSelector(props: {
             disabled: props.busy() || props.scanning(),
             busy: props.scanning(),
           }}
-          onPress={() => {
+          onClick={() => {
             if (!props.busy() && !props.scanning()) props.onRescan();
           }}
           style={{
+            cursor: props.busy() || props.scanning() ? "default" : "pointer",
             flexDirection: "row",
             alignItems: "center",
             columnGap: 5,
@@ -280,7 +282,7 @@ export function MigrationPlanPreview(props: {
   const theme = useVenireExpressiveTheme();
   return (
     <View style={{ rowGap: 10 }}>
-      <If when={props.scanning()}>
+      {props.scanning() ? (
         <View style={{ paddingVertical: 14, alignItems: "center" }}>
           <Text
             style={{
@@ -292,9 +294,9 @@ export function MigrationPlanPreview(props: {
             {props.isEn() ? "Scanning migration plan..." : "正在预检扫描待迁移文件..."}
           </Text>
         </View>
-      </If>
+      ) : null}
 
-      <If when={Boolean(props.errorText()) && !props.scanning()}>
+      {Boolean(props.errorText()) && !props.scanning() ? (
         <View
           style={{
             padding: 10,
@@ -313,9 +315,9 @@ export function MigrationPlanPreview(props: {
             {props.errorText()!}
           </Text>
         </View>
-      </If>
+      ) : null}
 
-      <If when={Boolean(props.plan()) && !props.scanning()}>
+      {Boolean(props.plan()) && !props.scanning() ? (
         <View
           testID="download_migration_plan_summary"
           style={{
@@ -336,7 +338,7 @@ export function MigrationPlanPreview(props: {
           >
             {props.isEn() ? "Dry-Run Preview" : "预检预览"}
           </Text>
-          <If when={(props.plan()?.fileCount ?? 0) === 0}>
+          {(props.plan()?.fileCount ?? 0) === 0 ? (
             <Text
               style={{
                 fontSize: 12,
@@ -348,7 +350,7 @@ export function MigrationPlanPreview(props: {
                 ? "No downloadable files found to migrate."
                 : "未发现需要迁移的下载文件。"}
             </Text>
-          </If>
+          ) : null}
           <Text
             style={{
               fontSize: 12,
@@ -367,16 +369,16 @@ export function MigrationPlanPreview(props: {
                   ? `${props.plan()?.fileCount ?? 0} files`
                   : `待迁移 ${props.plan()?.fileCount ?? 0} 个文件`
               }
-              containerColor="primaryContainer"
-              contentColor="onPrimaryContainer"
+              containerColor={theme().colors.primaryContainer}
+              contentColor={theme().colors.onPrimaryContainer}
             />
             <Badge
               inline
               label={ptiloFormatBytes(props.plan()?.totalBytes ?? 0)}
-              containerColor="surfaceContainerHigh"
-              contentColor="onSurfaceVariant"
+              containerColor={theme().colors.surfaceContainerHigh}
+              contentColor={theme().colors.onSurfaceVariant}
             />
-            <If when={(props.plan()?.skippedMissingCount ?? 0) > 0}>
+            {(props.plan()?.skippedMissingCount ?? 0) > 0 ? (
               <Badge
                 inline
                 label={
@@ -384,11 +386,11 @@ export function MigrationPlanPreview(props: {
                     ? `Missing ${props.plan()?.skippedMissingCount ?? 0}`
                     : `缺失跳过 ${props.plan()?.skippedMissingCount ?? 0}`
                 }
-                containerColor="surfaceContainerHigh"
-                contentColor="onSurfaceVariant"
+                containerColor={theme().colors.surfaceContainerHigh}
+                contentColor={theme().colors.onSurfaceVariant}
               />
-            </If>
-            <If when={(props.plan()?.conflictCount ?? 0) > 0}>
+            ) : null}
+            {(props.plan()?.conflictCount ?? 0) > 0 ? (
               <Badge
                 inline
                 label={
@@ -396,13 +398,13 @@ export function MigrationPlanPreview(props: {
                     ? `Conflicts ${props.plan()?.conflictCount ?? 0}`
                     : `目标同名 ${props.plan()?.conflictCount ?? 0}`
                 }
-                containerColor="tertiaryContainer"
-                contentColor="onTertiaryContainer"
+                containerColor={theme().colors.tertiaryContainer}
+                contentColor={theme().colors.onTertiaryContainer}
               />
-            </If>
+            ) : null}
           </View>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -413,7 +415,8 @@ export function MigrationReportSummary(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <If when={Boolean(props.report())}>
+    <View>
+      {Boolean(props.report()) ? (
       <View
         testID="download_migration_report_summary"
         style={{
@@ -452,16 +455,16 @@ export function MigrationReportSummary(props: {
                 ? `Migrated ${props.report()?.migratedCount ?? 0}/${props.report()?.planFileCount ?? 0}`
                 : `已迁移 ${props.report()?.migratedCount ?? 0}/${props.report()?.planFileCount ?? 0}`
             }
-            containerColor="surfaceContainer"
-            contentColor="onSurface"
+            containerColor={theme().colors.surfaceContainer}
+            contentColor={theme().colors.onSurface}
           />
           <Badge
             inline
             label={ptiloFormatBytes(props.report()?.bytesCopied ?? 0)}
-            containerColor="surfaceContainer"
-            contentColor="onSurface"
+            containerColor={theme().colors.surfaceContainer}
+            contentColor={theme().colors.onSurface}
           />
-          <If when={(props.report()?.failedCount ?? 0) > 0}>
+          {(props.report()?.failedCount ?? 0) > 0 ? (
             <Badge
               inline
               label={
@@ -469,13 +472,14 @@ export function MigrationReportSummary(props: {
                   ? `Failed ${props.report()?.failedCount ?? 0}`
                   : `失败 ${props.report()?.failedCount ?? 0}`
               }
-              containerColor="error"
-              contentColor="onError"
+              containerColor={theme().colors.error}
+              contentColor={theme().colors.onError}
             />
-          </If>
+          ) : null}
         </View>
       </View>
-    </If>
+      ) : null}
+    </View>
   );
 }
 
@@ -514,10 +518,11 @@ export function MigrationWizardFooter(props: {
               : "取消"
         }
         accessibilityState={{ disabled: props.busy() }}
-        onPress={() => {
+        onClick={() => {
           if (!props.busy()) props.onClose();
         }}
         style={{
+          cursor: props.busy() ? "default" : "pointer",
           paddingHorizontal: 16,
           paddingVertical: 9,
           borderRadius: 999,
@@ -541,7 +546,7 @@ export function MigrationWizardFooter(props: {
         </Text>
       </View>
 
-      <If when={!props.report()?.completed}>
+      {!props.report()?.completed ? (
         <View
           role="button"
           testID="download_migration_execute_btn"
@@ -562,10 +567,11 @@ export function MigrationWizardFooter(props: {
             disabled: !props.canExecute(),
             busy: props.busy(),
           }}
-          onPress={() => {
+          onClick={() => {
             if (props.canExecute()) props.onExecute();
           }}
           style={{
+            cursor: props.canExecute() ? "pointer" : "default",
             flexDirection: "row",
             alignItems: "center",
             columnGap: 6,
@@ -609,7 +615,7 @@ export function MigrationWizardFooter(props: {
                   : "开始迁移"}
           </Text>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_path_planner_widgets.dart
 
-import { Pressable, Show, Text } from "nsh";
+import { Show, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
 import type { PtiloPathVariableSpec } from "./ptilo_download_path_planner_widgets";
@@ -46,15 +46,15 @@ export function ActionPill(props: ActionPillProps) {
   };
 
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={props.label}
       accessibilityState={() => ({ disabled: !isEnabled() })}
-      disabled={() => !isEnabled()}
-      onPress={() => {
+      onClick={() => {
         if (isEnabled()) props.onPress?.();
       }}
       style={() => ({
+        cursor: isEnabled() ? "pointer" : "default",
         flexDirection: "row",
         alignItems: "center",
         flexShrink: 1,
@@ -82,7 +82,7 @@ export function ActionPill(props: ActionPillProps) {
       >
         {props.label}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -115,12 +115,13 @@ export function VariablePaletteChip(props: VariablePaletteChipProps) {
   };
 
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={`添加变量标签：${props.spec.label} ${props.spec.raw}`}
       accessibilityState={{ disabled: false }}
-      onPress={() => props.onPress?.()}
+      onClick={() => props.onPress?.()}
       style={() => ({
+        cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
         flexShrink: 1,
@@ -158,7 +159,7 @@ export function VariablePaletteChip(props: VariablePaletteChipProps) {
       >
         {props.spec.raw}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -172,12 +173,13 @@ export interface SeparatorPaletteChipProps {
 export function SeparatorPaletteChip(props: SeparatorPaletteChipProps) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={`插入符号：${props.label}`}
       accessibilityState={{ disabled: false }}
-      onPress={() => props.onPress?.()}
+      onClick={() => props.onPress?.()}
       style={() => ({
+        cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
         flexShrink: 1,
@@ -214,7 +216,7 @@ export function SeparatorPaletteChip(props: SeparatorPaletteChipProps) {
       >
         {props.label}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 

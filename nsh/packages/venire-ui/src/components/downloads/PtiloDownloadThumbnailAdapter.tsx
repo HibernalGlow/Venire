@@ -193,7 +193,7 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
     const tier = activeTier();
     if (tier === "loading") return s.surfaceContainerHigh;
     if (tier === "network") return s.secondaryContainer;
-    if (tier === "placeholder" && isFailureFallback()) return s.errorContainer;
+    if (tier === "placeholder" && isFailureFallback()) return s.error;
     return s.surfaceContainerHighest;
   };
 
@@ -262,7 +262,7 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
         ) : (
           <Image
             src={localResolved()!.path}
-            style={{ width: w, height: h }}
+            style={{ width: w, height: h, objectFit: props.fit ?? "cover" }}
           />
         )
       ) : activeTier() === "loading" ? (
@@ -310,7 +310,7 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
           style={{
             width: w,
             height: h,
-            backgroundColor: scheme().errorContainer,
+            backgroundColor: scheme().error,
             alignItems: "center",
             justifyContent: "center",
             rowGap: 2,
@@ -319,10 +319,10 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
           <DownloadGlyph
             name="error"
             size={iconSize}
-            color={() => scheme().onErrorContainer}
+            color={() => scheme().surface}
           />
           {props.placeholderLabel || w >= 72 ? (
-            <Text style={{ fontSize: 10, color: scheme().onErrorContainer, fontWeight: "600" }}>
+            <Text style={{ fontSize: 10, color: scheme().surface, fontWeight: "600" }}>
               {props.placeholderLabel ?? "预览失败"}
             </Text>
           ) : null}

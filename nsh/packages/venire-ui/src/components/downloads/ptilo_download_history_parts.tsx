@@ -1,6 +1,6 @@
 // 拆分自 ptilo_download_history_widgets.tsx：下载历史菜单、徽章与单条记录卡片
 
-import { Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
@@ -30,15 +30,15 @@ function HistoryMenuRow(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: Boolean(props.disabled) }}
-      disabled={props.disabled}
-      onPress={() => {
+      onClick={() => {
         if (!props.disabled) props.onPress?.();
       }}
       style={{
+        cursor: props.disabled ? "default" : "pointer",
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
@@ -65,7 +65,7 @@ function HistoryMenuRow(props: {
       >
         {props.label}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -184,8 +184,8 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
     if (it.status === "failed") {
       return {
         label: tr("common.failed"),
-        bg: scheme.errorContainer,
-        fg: scheme.onErrorContainer,
+        bg: scheme.error,
+        fg: scheme.onError,
       };
     }
     if (it.status === "cancelled") {
@@ -214,11 +214,12 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
       radius={16}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <Pressable
+      <View
         role="button"
         accessibilityLabel={displayTitle()}
-        onPress={() => props.onOpenDetail?.()}
+        onClick={() => props.onOpenDetail?.()}
         style={{
+          cursor: "pointer",
           padding: 12,
           flexDirection: "column",
           gap: 8,
@@ -301,11 +302,12 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
               Boolean(item()?.fileExists && item()?.destFilePath?.trim())
             }
           >
-            <Pressable
+            <View
               role="button"
               accessibilityLabel={tr("common.open")}
-              onPress={() => props.onOpenFile?.()}
+              onClick={() => props.onOpenFile?.()}
               style={() => ({
+                cursor: "pointer",
                 paddingHorizontal: 10,
                 paddingVertical: 6,
                 borderRadius: 999,
@@ -322,13 +324,14 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
               >
                 {tr("common.open")}
               </Text>
-            </Pressable>
+            </View>
           </Show>
-          <Pressable
+          <View
             role="button"
             accessibilityLabel={tr("ingest.dl_redownload")}
-            onPress={() => props.onRedownload?.()}
+            onClick={() => props.onRedownload?.()}
             style={() => ({
+              cursor: "pointer",
               paddingHorizontal: 12,
               paddingVertical: 6,
               borderRadius: 999,
@@ -344,12 +347,13 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
             >
               {tr("ingest.dl_redownload")}
             </Text>
-          </Pressable>
-          <Pressable
+          </View>
+          <View
             role="button"
             accessibilityLabel="更多操作"
-            onPress={() => props.onOpenMenu?.()}
+            onClick={() => props.onOpenMenu?.()}
             style={() => ({
+              cursor: "pointer",
               width: 30,
               height: 30,
               flexShrink: 0,
@@ -364,9 +368,9 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
               size={16}
               color={() => theme().scheme.onSurfaceVariant}
             />
-          </Pressable>
+          </View>
         </View>
-      </Pressable>
+      </View>
     </Card>
   );
 }

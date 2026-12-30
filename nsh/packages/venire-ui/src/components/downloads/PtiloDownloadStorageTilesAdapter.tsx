@@ -102,7 +102,7 @@ export function PtiloDownloadSelectableOptionTileAdapter(
         <DownloadGlyph
           name={() => (props.selected() ? "done" : "storage")}
           size={18}
-          color={() => (props.selected() ? c().primary : c().outline)}
+          color={() => (props.selected() ? c().primary : c().outlineVariant)}
         />
       </View>
     </View>

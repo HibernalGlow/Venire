@@ -57,7 +57,7 @@ export function PtiloDownloadStatusChip(props: PtiloDownloadStatusChipProps) {
     const t = currentTask();
     const s = scheme();
     if (t.status === "failed") {
-      return { bg: s.errorContainer, fg: s.onErrorContainer };
+      return { bg: s.error, fg: s.surface };
     }
     if (t.status === "cancelled") {
       return { bg: s.surfaceContainerHighest, fg: s.onSurfaceVariant };
@@ -244,8 +244,8 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
             icon: "error",
             text: () => `${labels().failed} ${failed()}`,
             selected: () => selectedIdx() === 3,
-            bg: () => scheme().errorContainer,
-            fg: () => scheme().onErrorContainer,
+            bg: () => scheme().error,
+            fg: () => scheme().surface,
             onPress: () => props.onSelectFilterIndex(selectedIdx() === 3 ? 0 : 3),
           })
         : null}

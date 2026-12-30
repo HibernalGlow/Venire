@@ -168,7 +168,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
       <View style={{ flexDirection: "row", alignItems: "flex-start", columnGap: 12 }}>
         <View
           role={props.onOpenDetail ? "button" : undefined}
-          accessibilityLabel={props.onOpenDetail ? `查看 ${displayTitle()} 详情` : undefined}
+          accessibilityLabel={props.onOpenDetail ? `查看 ${displayTitle()} 详情` : `${displayTitle()} 缩略图`}
           onPress={() => props.onOpenDetail?.(currentTask())}
           style={{ flexShrink: 0 }}
         >
@@ -326,8 +326,8 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
                   testID: `${props.testID ?? currentTask().taskId}-delete-files`,
                   icon: "trash",
                   label: () => labels().deleteWithFiles,
-                  bg: () => scheme().errorContainer,
-                  fg: () => scheme().onErrorContainer,
+                  bg: () => scheme().error,
+                  fg: () => scheme().surface,
                   onPress: () => props.onRequestDeleteWithFiles?.(currentTask()),
                 })
               : null}
@@ -408,7 +408,7 @@ export function PtiloDownloadConfirmDialog(props: PtiloDownloadConfirmDialogProp
             paddingHorizontal: 14,
             paddingVertical: 7,
             borderRadius: 999,
-            backgroundColor: props.danger ? scheme().errorContainer : scheme().primaryContainer,
+            backgroundColor: props.danger ? scheme().error : scheme().primaryContainer,
           }}
         >
           <Text
@@ -416,7 +416,7 @@ export function PtiloDownloadConfirmDialog(props: PtiloDownloadConfirmDialogProp
               fontSize: 12,
               fontWeight: "700",
               flexShrink: 1,
-              color: props.danger ? scheme().onErrorContainer : scheme().onPrimaryContainer,
+              color: props.danger ? scheme().surface : scheme().onPrimaryContainer,
             }}
           >
             {props.confirmLabel}

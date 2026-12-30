@@ -3,7 +3,7 @@
  * Grounded in `vendor/ptilo/flutter/lib/features/downloads/ptilo_save_while_reading.dart`.
  */
 
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -55,7 +55,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
     sites().filter((site) => isSiteEnabled(props.enabledSiteIds(), site.id)).length;
 
   return (
-    <Card variant="filled" radius={18} containerColor="surfaceContainerLow">
+    <Card variant="filled" radius={18} containerColor={theme().colors.surfaceContainerLow}>
       <View
         testID={props.testID ?? "download_save_while_reading_section"}
         style={{ padding: 14, rowGap: 8 }}
@@ -86,8 +86,8 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
           <Badge
             inline
             label={isEn() ? `${enabledCount()} active` : `已启用 ${enabledCount()}`}
-            containerColor={enabledCount() > 0 ? "primaryContainer" : "surfaceContainerHigh"}
-            contentColor={enabledCount() > 0 ? "onPrimaryContainer" : "onSurfaceVariant"}
+            containerColor={enabledCount() > 0 ? theme().colors.primaryContainer : theme().colors.surfaceContainerHigh}
+            contentColor={enabledCount() > 0 ? theme().colors.onPrimaryContainer : theme().colors.onSurfaceVariant}
           />
         </View>
 
@@ -114,7 +114,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
             paddingTop: 2,
           }}
         >
-          <Each of={sites()} key={(site, idx) => `${site.id}-${idx}`}>
+          {sites().map((site) => {
             {(site) => {
               const selected = () => isSiteEnabled(props.enabledSiteIds(), site.id);
               const label = () => (isEn() ? site.labelEn : site.labelZh);
@@ -128,8 +128,9 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
                       : `切换 ${site.labelZh} 边看边存`
                   }
                   accessibilityState={{ selected: selected() }}
-                  onPress={() => props.onToggle(site.id, !selected())}
+                  onClick={() => props.onToggle(site.id, !selected())}
                   style={{
+                    cursor: "pointer",
                     flexDirection: "row",
                     alignItems: "center",
                     columnGap: 6,
@@ -170,8 +171,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
                   </Text>
                 </View>
               );
-            }}
-          </Each>
+            })}
         </View>
       </View>
     </Card>

@@ -1,7 +1,7 @@
 // 由 ptilo_download_center_tools.tsx 拆出的独立工具子组件
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_center_tools.dart
 
-import { Pressable, Show, Text, View } from "nsh";
+import { Show, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
@@ -57,13 +57,14 @@ export function MetricPill(props: MetricPillProps) {
     return content();
   }
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={props.text}
-      onPress={() => props.onPress?.()}
+      onClick={() => props.onPress?.()}
+      style={{ cursor: "pointer" }}
     >
       {content()}
-    </Pressable>
+    </View>
   );
 }
 
@@ -80,15 +81,15 @@ export function MenuRow(props: {
       ? props.disabled()
       : Boolean(props.disabled);
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ disabled: isDisabled() }}
-      disabled={isDisabled}
-      onPress={() => {
+      onClick={() => {
         if (!isDisabled()) props.onPress?.();
       }}
       style={() => ({
+        cursor: isDisabled() ? "default" : "pointer",
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
@@ -115,7 +116,7 @@ export function MenuRow(props: {
       >
         {props.label}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -177,11 +178,11 @@ export function ConfirmDeleteWithFilesDialog(
             gap: 8,
           }}
         >
-          <Pressable
+          <View
             role="button"
             accessibilityLabel={l().cancel}
-            onPress={() => props.onCancel?.()}
-            style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}
+            onClick={() => props.onCancel?.()}
+            style={{ cursor: "pointer", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}
           >
             <Text
               style={() => ({
@@ -192,12 +193,13 @@ export function ConfirmDeleteWithFilesDialog(
             >
               {l().cancel}
             </Text>
-          </Pressable>
-          <Pressable
+          </View>
+          <View
             role="button"
             accessibilityLabel={l().confirmDelete}
-            onPress={() => props.onConfirm?.()}
+            onClick={() => props.onConfirm?.()}
             style={() => ({
+              cursor: "pointer",
               paddingHorizontal: 16,
               paddingVertical: 8,
               borderRadius: 999,
@@ -213,7 +215,7 @@ export function ConfirmDeleteWithFilesDialog(
             >
               {l().confirmDelete}
             </Text>
-          </Pressable>
+          </View>
         </View>
       </View>
     </Card>
@@ -257,7 +259,7 @@ export function PtiloDownloadTaskMenu(props: PtiloDownloadTaskMenuProps) {
             style={() => ({
               padding: 10,
               borderRadius: 12,
-              backgroundColor: theme().scheme.errorContainer,
+              backgroundColor: theme().scheme.error,
               flexDirection: "column",
               gap: 3,
             })}
@@ -267,7 +269,7 @@ export function PtiloDownloadTaskMenu(props: PtiloDownloadTaskMenuProps) {
                 fontSize: 12,
                 fontWeight: "800",
                 flexShrink: 1,
-                color: theme().scheme.onErrorContainer,
+                color: theme().scheme.onError,
               })}
             >
               {l().errorDetail}
@@ -276,7 +278,7 @@ export function PtiloDownloadTaskMenu(props: PtiloDownloadTaskMenuProps) {
               style={() => ({
                 fontSize: 12,
                 flexShrink: 1,
-                color: theme().scheme.onErrorContainer,
+                color: theme().scheme.onError,
               })}
             >
               {errorText()}
