@@ -98,3 +98,33 @@ test("broken board input never replaces the profile and can be retried", async (
   await app.waitFor("id:widget-board-toggle-edit");
   expect(app.texts("id:writes")).toEqual(["0"]);
 });
+
+test("live nodes auto-fit on resize until a manual zoom, and refit on reset", async () => {
+  const app = await open("./WidgetLiveSceneHarness.tsx", { width: 960, height: 900 });
+  await app.press("id:canvas");
+  const scale = () => Number.parseInt(app.texts("id:stage-scale")[0], 10);
+  await app.waitUntil(() => scale() === 100);
+  await app.setViewport(390, 844);
+  await app.waitUntil(() => scale() < 50);
+  await app.press("id:stage-zoom-in");
+  const manual = scale();
+  await app.setViewport(960, 900);
+  expect(scale()).toBe(manual);
+  await app.press("id:stage-reset");
+  await app.waitUntil(() => scale() === 100);
+});
+
+test("dragging the tag handle moves it into the first packed slot", async () => {
+  const app = await open("./WidgetLiveSceneHarness.tsx", { width: 1040, height: 1150, reducedMotion: true });
+  await app.press("id:board");
+  await app.waitFor("id:widget-board-toggle-edit");
+  await app.press("id:widget-board-toggle-edit");
+  const tags = () => app.layout("id:discover_slot_hot_tags")!;
+  const hero = app.layout("id:discover_slot_hottest")!;
+  const start = tags();
+  expect(start.x).toBeGreaterThan(hero.x);
+  await app.drag("id:widget-drag-hot_tags", { x: hero.x - start.x, y: 10 });
+  await app.waitUntil(() => Math.abs(tags().x - hero.x) < 2);
+  await app.press("id:widget-board-undo");
+  await app.waitUntil(() => Math.abs(tags().x - start.x) < 2);
+});
