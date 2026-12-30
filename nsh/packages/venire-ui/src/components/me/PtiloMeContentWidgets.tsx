@@ -36,16 +36,10 @@ export interface MeLibraryPreviewItem {
 }
 
 function resolveDefaultPreviewCovers(
-  isDark: boolean,
-  palette: MeThemePalette,
+  _isDark: boolean,
+  _palette: MeThemePalette,
 ): readonly MeLibraryPreviewItem[] {
-  const s = getMeScheme(isDark, palette);
-  return [
-    { id: "preview-1", title: "晨雾花房与白面鸮", top: s.primaryContainer, bottom: s.surfaceContainerLow },
-    { id: "preview-2", title: "雨夜霓虹站台", top: s.secondaryContainer, bottom: s.surfaceContainerLow },
-    { id: "preview-3", title: "海岸物语特辑", top: s.tertiaryContainer, bottom: s.surfaceContainerLow },
-    { id: "preview-4", title: "玻璃回廊", top: s.surfaceContainerHighest, bottom: s.surfaceContainerLow },
-  ];
+  return [];
 }
 
 function librarySectionForTab(tab: 0 | 1 | 2): number {
