@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_path_planner_widgets.dart
 
-import { Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
 import type { PtiloPathVariableSpec } from "./ptilo_download_path_planner_widgets";
@@ -193,7 +193,7 @@ export function SeparatorPaletteChip(props: SeparatorPaletteChipProps) {
           : theme().scheme.surfaceContainerHigh,
       })}
     >
-      <Show when={() => props.icon !== undefined}>
+      {props.icon !== undefined ? (
         <DownloadGlyph
           name={() => props.icon ?? "sliders"}
           size={14}
@@ -203,7 +203,7 @@ export function SeparatorPaletteChip(props: SeparatorPaletteChipProps) {
               : theme().scheme.onSurface
           }
         />
-      </Show>
+      ) : null}
       <Text
         style={() => ({
           fontSize: 12,

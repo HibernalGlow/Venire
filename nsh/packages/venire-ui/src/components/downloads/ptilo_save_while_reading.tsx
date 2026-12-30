@@ -5,6 +5,7 @@
 
 import { Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
@@ -43,6 +44,8 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
   props: PtiloSaveWhileReadingProps,
 ) {
   const theme = useVenireExpressiveTheme();
+  const localeOpt = () =>
+    props.locale === "en" ? "en" : props.locale === "zh" ? "zh-CN" : undefined;
   const isEn = () => props.locale === "en";
 
   const sites = (): readonly PtiloSaveWhileReadingSiteOption[] =>
@@ -79,13 +82,11 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
               minWidth: 0,
             }}
           >
-            {isEn()
-              ? "Save While Reading (Auto-Save on Reader)"
-              : "边看边存（发送到阅读器时自动保存）"}
+            {tr("ingest.dl_swr_title", { locale: localeOpt() })}
           </Text>
           <Badge
             inline
-            label={isEn() ? `${enabledCount()} active` : `已启用 ${enabledCount()}`}
+            label={tr("ingest.dl_swr_active_badge", { count: enabledCount(), locale: localeOpt() })}
             containerColor={enabledCount() > 0 ? theme().colors.primaryContainer : theme().colors.surfaceContainerHigh}
             contentColor={enabledCount() > 0 ? theme().colors.onPrimaryContainer : theme().colors.onSurfaceVariant}
           />
@@ -99,9 +100,7 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
             color: theme().colors.onSurfaceVariant,
           }}
         >
-          {isEn()
-            ? "Opens local downloaded files first; uncached works view immediately and enqueue to Download Center with auto-resume."
-            : "已下载的作品优先直读本地文件；未下载的直接打开阅读并后台自动加入下载中心，中断后自动续传。"}
+          {tr("ingest.dl_swr_desc", { locale: localeOpt() })}
         </Text>
 
         <View
@@ -122,11 +121,10 @@ export function Tree_PtiloSaveWhileReadingSettingsSection_build(
                 <View
                   role="button"
                   testID={`dl_save_while_reading_${site.id}`}
-                  accessibilityLabel={
-                    isEn()
-                      ? `Toggle Save While Reading for ${site.labelEn}`
-                      : `切换 ${site.labelZh} 边看边存`
-                  }
+                  accessibilityLabel={tr("ingest.dl_swr_toggle_a11y", {
+                    site: label(),
+                    locale: localeOpt(),
+                  })}
                   accessibilityState={{ selected: selected() }}
                   onClick={() => props.onToggle(site.id, !selected())}
                   style={{

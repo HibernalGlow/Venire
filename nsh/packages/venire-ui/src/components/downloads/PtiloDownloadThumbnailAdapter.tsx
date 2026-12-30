@@ -12,6 +12,7 @@
  */
 
 import { Canvas, effect, Image, signal, Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
   getDownloadScheme,
@@ -181,11 +182,11 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
     const title = currentTask()?.title?.trim();
     const suffix = title ? `：${title}` : "";
     const tier = activeTier();
-    if (tier === "loading") return `正在加载缩略图${suffix}`;
-    if (tier === "local") return `本地缩略图${suffix}`;
-    if (tier === "network") return `网络预览缩略图${suffix}`;
-    if (isFailureFallback()) return `缩略图加载失败${suffix}`;
-    return `${props.placeholderLabel?.trim() || "无缩略图"}${suffix}`;
+    if (tier === "loading") return tr("ingest.dl_thumb_loading_a11y", { suffix });
+    if (tier === "local") return tr("ingest.dl_thumb_local_a11y", { suffix });
+    if (tier === "network") return tr("ingest.dl_thumb_network_a11y", { suffix });
+    if (isFailureFallback()) return tr("ingest.dl_thumb_failed_a11y", { suffix });
+    return `${props.placeholderLabel?.trim() || tr("ingest.dl_thumb_empty")}${suffix}`;
   };
 
   const containerBg = () => {
@@ -283,7 +284,7 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
           />
           {w >= 72 ? (
             <Text style={{ fontSize: 10, color: scheme().onSurface, fontWeight: "600" }}>
-              加载中
+              {tr("ingest.dl_thumb_loading")}
             </Text>
           ) : null}
         </View>
@@ -301,7 +302,7 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
           <DownloadGlyph name="image" size={iconSize} color={() => scheme().onSecondaryContainer} />
           {w >= 72 ? (
             <Text style={{ fontSize: 10, color: scheme().onSecondaryContainer, fontWeight: "600" }}>
-              网络预览
+              {tr("ingest.dl_thumb_network")}
             </Text>
           ) : null}
         </View>
@@ -323,7 +324,7 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
           />
           {props.placeholderLabel || w >= 72 ? (
             <Text style={{ fontSize: 10, color: scheme().surface, fontWeight: "600" }}>
-              {props.placeholderLabel ?? "预览失败"}
+              {props.placeholderLabel ?? tr("ingest.dl_thumb_preview_failed")}
             </Text>
           ) : null}
         </View>

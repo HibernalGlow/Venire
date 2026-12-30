@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_path_planner_card.dart
 
-import { Show, signal, View } from "nsh";
+import { signal, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import {
@@ -266,7 +266,7 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildCard(props: {
         <Tree__PtiloDownloadPathPlannerCardState__buildLivePreviewPanel template={props.draftTemplate} />
         <Tree__PtiloDownloadPathPlannerCardState__buildPresetStrip currentTemplate={props.draftTemplate} onSelectPreset={props.onSelectPreset} />
         <Tree__PtiloDownloadPathPlannerCardState__buildComposerCanvas tokens={props.tokens} selectedIndex={props.selectedIndex} onSelectToken={props.onSelectToken} onDeleteToken={props.onDeleteToken} />
-        <Show when={() => sel() !== null}>
+        {sel() !== null ? (
           <Tree__PtiloDownloadPathPlannerCardState__buildSelectedActionBar
             canMoveLeft={(sel() ?? 0) > 0}
             canMoveRight={(sel() ?? 0) < list().length - 1}
@@ -281,13 +281,13 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildCard(props: {
             }}
             onDone={props.onClearSelection}
           />
-        </Show>
+        ) : null}
         <Tree__PtiloDownloadPathPlannerCardState__buildVariablePalette compact={props.isPhone} onInsertVariable={props.onInsertVariable} />
         <Tree__PtiloDownloadPathPlannerCardState__buildSeparatorPalette onInsertSeparator={props.onInsertSeparator} onOpenCustomText={props.onOpenCustomText} />
-        <Show when={rawOpen}>
+        {rawOpen() ? (
           <Tree__PtiloDownloadPathPlannerCardState__buildRawTemplateEditor value={props.rawDraft} onChange={props.onRawChanged} />
-        </Show>
-        <Show when={customOpen}>
+        ) : null}
+        {customOpen() ? (
           <Tree__PtiloDownloadPathPlannerCardState__showCustomTextDialog
             isEdit={(typeof props.customEditIndex === "function" ? props.customEditIndex() : props.customEditIndex) !== null}
             value={props.customTextDraft}
@@ -295,7 +295,7 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildCard(props: {
             onCancel={props.onCustomTextCancel}
             onConfirm={props.onCustomTextConfirm}
           />
-        </Show>
+        ) : null}
         <Tree__PtiloDownloadPathPlannerCardState__buildFooterActions
           hasUnsavedChanges={props.hasUnsavedChanges}
           isDefault={() => draft().trim() === K_PTILO_DEFAULT_PATH_TEMPLATE}

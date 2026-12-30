@@ -1,6 +1,6 @@
 // 拆分自 ptilo_download_history_widgets.tsx：下载历史菜单、徽章与单条记录卡片
 
-import { Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
@@ -81,13 +81,13 @@ export function PtiloDownloadHistoryMenu(props: PtiloDownloadHistoryMenuProps) {
       containerColor={theme().scheme.surfaceContainerLow}
     >
       <View style={{ padding: 10, flexDirection: "column", gap: 4 }}>
-        <Show when={() => Boolean(props.onOpenDetail)}>
+        {props.onOpenDetail ? (
           <HistoryMenuRow
             icon="image"
             label={tr("ingest.dl_view_detail")}
             onPress={props.onOpenDetail}
           />
-        </Show>
+        ) : null}
         <HistoryMenuRow
           icon="downloading"
           label={tr("ingest.dl_redownload")}
@@ -261,25 +261,25 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
               {displayTitle}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
-              <Show when={() => sourceLabel().length > 0}>
+              {sourceLabel().length > 0 ? (
                 <HistoryBadge text={sourceLabel()} />
-              </Show>
-              <Show when={() => Boolean(item()?.nativeId)}>
+              ) : null}
+              {item()?.nativeId ? (
                 <HistoryBadge text={`#${item()?.nativeId ?? ""}`} />
-              </Show>
-              <Show when={() => sizeBytes() > 0}>
+              ) : null}
+              {sizeBytes() > 0 ? (
                 <HistoryBadge text={ptiloFormatBytes(sizeBytes())} />
-              </Show>
-              <Show when={() => timeLabel().length > 0}>
+              ) : null}
+              {timeLabel().length > 0 ? (
                 <HistoryBadge text={timeLabel()} />
-              </Show>
-              <Show when={() => (item()?.downloadCount ?? 0) > 1}>
+              ) : null}
+              {(item()?.downloadCount ?? 0) > 1 ? (
                 <HistoryBadge
                   text={tr("ingest.dl_count_times", { count: item()?.downloadCount ?? 0 })}
                   backgroundColor={theme().scheme.primaryContainer}
                   color={theme().scheme.onPrimaryContainer}
                 />
-              </Show>
+              ) : null}
               <HistoryBadge
                 text={statusBadge().label}
                 backgroundColor={statusBadge().bg}
@@ -297,11 +297,7 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
             gap: 6,
           }}
         >
-          <Show
-            when={() =>
-              Boolean(item()?.fileExists && item()?.destFilePath?.trim())
-            }
-          >
+          {item()?.fileExists && item()?.destFilePath?.trim() ? (
             <View
               role="button"
               accessibilityLabel={tr("common.open")}
@@ -325,7 +321,7 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
                 {tr("common.open")}
               </Text>
             </View>
-          </Show>
+          ) : null}
           <View
             role="button"
             accessibilityLabel={tr("ingest.dl_redownload")}

@@ -1,7 +1,7 @@
 // 由 ptilo_download_center_tools.tsx 拆出的独立工具子组件
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_center_tools.dart
 
-import { Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
@@ -254,7 +254,7 @@ export function PtiloDownloadTaskMenu(props: PtiloDownloadTaskMenuProps) {
       containerColor={theme().scheme.surfaceContainerLow}
     >
       <View style={{ padding: 10, flexDirection: "column", gap: 4 }}>
-        <Show when={() => errorText().length > 0}>
+        {errorText().length > 0 ? (
           <View
             style={() => ({
               padding: 10,
@@ -284,21 +284,21 @@ export function PtiloDownloadTaskMenu(props: PtiloDownloadTaskMenuProps) {
               {errorText()}
             </Text>
           </View>
-        </Show>
-        <Show when={() => Boolean(props.onOpenDetail)}>
+        ) : null}
+        {props.onOpenDetail ? (
           <MenuRow
             icon="image"
             label={l().viewDetail}
             onPress={props.onOpenDetail}
           />
-        </Show>
-        <Show when={() => Boolean(props.onOpenInRossi)}>
+        ) : null}
+        {props.onOpenInRossi ? (
           <MenuRow
             icon="open"
             label="移交 Rossi 阅读器"
             onPress={props.onOpenInRossi}
           />
-        </Show>
+        ) : null}
         <MenuRow
           icon="open"
           label={l().open}
@@ -317,34 +317,34 @@ export function PtiloDownloadTaskMenu(props: PtiloDownloadTaskMenuProps) {
           disabled={() => !hasPath()}
           onPress={props.onCopyPath}
         />
-        <Show when={() => Boolean(props.onTogglePause)}>
+        {props.onTogglePause ? (
           <MenuRow
             icon={props.task?.status === "paused" ? "play" : "pause"}
             label={props.task?.status === "paused" ? l().start : l().pause}
             onPress={props.onTogglePause}
           />
-        </Show>
-        <Show when={() => Boolean(props.onCancelTask)}>
+        ) : null}
+        {props.onCancelTask ? (
           <MenuRow
             icon="cancel"
             label={l().cancel}
             onPress={props.onCancelTask}
           />
-        </Show>
-        <Show when={() => Boolean(props.onRetry)}>
+        ) : null}
+        {props.onRetry ? (
           <MenuRow
             icon="retry"
             label={l().retryDownload}
             onPress={props.onRetry}
           />
-        </Show>
-        <Show when={() => Boolean(props.onRedownload)}>
+        ) : null}
+        {props.onRedownload ? (
           <MenuRow
             icon="downloading"
             label={l().redownload}
             onPress={props.onRedownload}
           />
-        </Show>
+        ) : null}
         <MenuRow
           icon="close"
           label={l().deleteRecord}

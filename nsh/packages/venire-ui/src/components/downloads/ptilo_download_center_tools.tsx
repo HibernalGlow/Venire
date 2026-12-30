@@ -2,6 +2,7 @@
 
 import { signal, Text, View } from "nsh";
 import { Card } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
@@ -84,7 +85,7 @@ export function PtiloDownloadCompactStatsBar(
     >
       <MetricPill
         icon="downloading"
-        text={`进行中 ${running()}`}
+        text={tr("ingest.dl_stats_running", { count: running() })}
         backgroundColor={
           selected() === 1 || running() > 0
             ? theme().colors.primaryContainer
@@ -101,7 +102,7 @@ export function PtiloDownloadCompactStatsBar(
       />
       <MetricPill
         icon="done"
-        text={`已完成 ${completed()}`}
+        text={tr("ingest.dl_stats_completed", { count: completed() })}
         backgroundColor={
           selected() === 2
             ? theme().colors.secondaryContainer
@@ -130,7 +131,7 @@ export function PtiloDownloadCompactStatsBar(
       {history() > 0 && Boolean(props.onOpenHistory) ? (
         <MetricPill
           icon="history"
-          text={`历史 ${history()}`}
+          text={tr("ingest.dl_stats_history", { count: history() })}
           backgroundColor={
             selected() === 4
               ? theme().colors.secondaryContainer
@@ -309,7 +310,7 @@ export function PtiloDownloadCenterToolbar(
           {groupOptions().map((opt) => (
             <View
               role="button"
-              accessibilityLabel={`分组方式：${opt.label}`}
+              accessibilityLabel={tr("ingest.dl_grouping_a11y", { label: opt.label })}
               accessibilityState={{ selected: activeGrouping() === opt.value }}
               onClick={() => props.onGroupingChanged?.(opt.value)}
               style={() => ({
@@ -342,7 +343,7 @@ export function PtiloDownloadCenterToolbar(
         </View>
         <View
           role="button"
-          accessibilityLabel={menuOpen() ? "收起批量操作菜单" : "展开批量操作菜单"}
+          accessibilityLabel={menuOpen() ? tr("ingest.dl_menu_collapse") : tr("ingest.dl_menu_expand")}
           accessibilityState={{ expanded: menuOpen() }}
           onClick={() => menuOpen.set(!menuOpen())}
           style={() => ({

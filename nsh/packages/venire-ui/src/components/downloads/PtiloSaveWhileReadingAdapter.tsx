@@ -4,6 +4,7 @@
  */
 
 import { Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
   getDownloadScheme,
@@ -25,6 +26,8 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
   props: PtiloSaveWhileReadingSettingsSectionProps,
 ) {
   const scheme = () => getDownloadScheme(props.isDark());
+  const localeOpt = () =>
+    props.locale === "en" ? "en" : props.locale === "zh" ? "zh-CN" : undefined;
   const isEn = () => props.locale === "en";
 
   const sites = () =>
@@ -56,9 +59,7 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
           color: scheme().onSurface,
         }}
       >
-        {isEn()
-          ? "Save While Reading (Auto-Save on Reader)"
-          : "边看边存（发送到阅读器时自动保存）"}
+        {tr("ingest.dl_swr_title", { locale: localeOpt() })}
       </Text>
       <View style={{ height: 4 }} />
       <Text
@@ -69,9 +70,7 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
           color: scheme().onSurfaceVariant,
         }}
       >
-        {isEn()
-          ? "Opens local downloaded files first; uncached works view immediately and enqueue to Download Center with auto-resume."
-          : "已下载的作品优先直读本地文件；未下载的直接打开阅读并后台自动加入下载中心，中断后自动续传。"}
+        {tr("ingest.dl_swr_desc", { locale: localeOpt() })}
       </Text>
       <View style={{ height: 8 }} />
       <View
@@ -88,11 +87,10 @@ export function PtiloSaveWhileReadingSettingsSectionAdapter(
             <View
               testID={`dl_save_while_reading_${site.id}`}
               role="button"
-              accessibilityLabel={
-                isEn()
-                  ? `Toggle Save While Reading for ${site.labelEn}`
-                  : `切换 ${site.labelZh} 边看边存`
-              }
+              accessibilityLabel={tr("ingest.dl_swr_toggle_a11y", {
+                site: isEn() ? site.labelEn : site.labelZh,
+                locale: localeOpt(),
+              })}
               accessibilityState={{ selected: selected() }}
               onPress={() => props.onToggle(site.id, !selected())}
               style={{

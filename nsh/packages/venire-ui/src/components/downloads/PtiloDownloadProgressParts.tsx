@@ -8,6 +8,7 @@
  */
 
 import { Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
 import {
   clampDownloadProgress,
@@ -76,7 +77,7 @@ export function PtiloDownloadStatusChip(props: PtiloDownloadStatusChipProps) {
     <View
       testID={props.testID}
       role="button"
-      accessibilityLabel={`任务状态：${label()}`}
+      accessibilityLabel={tr("ingest.dl_status_a11y", { label: label() })}
       accessibilityState={{ disabled: false }}
       onPress={() => props.onPress?.(currentTask())}
       style={{
@@ -209,7 +210,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
       {renderPill({
         testID: "stats-pill-running",
         icon: "downloading",
-        text: () => `进行中 ${running()}`,
+        text: () => tr("ingest.dl_stats_running", { count: running() }),
         selected: () => selectedIdx() === 1,
         bg: () =>
           selectedIdx() === 1 || running() > 0
@@ -225,7 +226,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
       {renderPill({
         testID: "stats-pill-completed",
         icon: "done",
-        text: () => `已完成 ${completed()}`,
+        text: () => tr("ingest.dl_stats_completed", { count: completed() }),
         selected: () => selectedIdx() === 2,
         bg: () =>
           selectedIdx() === 2
@@ -254,7 +255,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
         ? renderPill({
             testID: "ptilo_download_history_pill",
             icon: "history",
-            text: () => `记录 ${history()}`,
+            text: () => tr("ingest.dl_stats_records", { count: history() }),
             selected: () => selectedIdx() === 4,
             bg: () =>
               selectedIdx() === 4

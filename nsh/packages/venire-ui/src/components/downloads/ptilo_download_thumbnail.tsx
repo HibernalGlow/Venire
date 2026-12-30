@@ -7,6 +7,7 @@
  */
 
 import { Image, signal, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
 
@@ -68,7 +69,7 @@ function ThumbnailFallback(props: {
   const theme = useVenireExpressiveTheme();
   return (
     <View
-      accessibilityLabel={props.accessibilityLabel ?? "下载缩略图占位"}
+      accessibilityLabel={props.accessibilityLabel ?? tr("ingest.dl_thumb_placeholder")}
       style={() => ({
         width: props.width,
         height: props.height,
@@ -100,7 +101,7 @@ export function Tree__PtiloDownloadThumbnailState__network(
   const h = () => props.height ?? props.size ?? 56;
   const radius = () => props.borderRadius ?? 12;
   const networkUri = () => resolveNetworkUri(readTask(props.task));
-  const label = () => props.accessibilityLabel ?? readTask(props.task).title ?? "下载任务缩略图";
+  const label = () => props.accessibilityLabel ?? readTask(props.task).title ?? tr("ingest.dl_thumb_task");
 
   return (
     <View
@@ -125,7 +126,7 @@ export function Tree__PtiloDownloadThumbnailState__network(
           width={w()}
           height={h()}
           borderRadius={radius()}
-          accessibilityLabel={`${label()}暂不可用`}
+          accessibilityLabel={tr("ingest.dl_thumb_unavailable", { label: label() })}
         />
       )}
     </View>
@@ -144,7 +145,7 @@ export function Tree__PtiloDownloadThumbnailState_build(
   const h = () => props.height ?? props.size ?? 56;
   const radius = () => props.borderRadius ?? 12;
   const localUri = () => resolveLocalUri(readTask(props.task));
-  const label = () => props.accessibilityLabel ?? readTask(props.task).title ?? "本地下载缩略图";
+  const label = () => props.accessibilityLabel ?? readTask(props.task).title ?? tr("ingest.dl_thumb_local");
 
   const content = () =>
     localUri() && !localFailed() ? (
@@ -163,7 +164,7 @@ export function Tree__PtiloDownloadThumbnailState_build(
       <View
         role="button"
         testID={props.testID ?? "download_thumbnail"}
-        accessibilityLabel={props.accessibilityLabel ?? readTask(props.task).title ?? "打开下载作品预览"}
+        accessibilityLabel={props.accessibilityLabel ?? readTask(props.task).title ?? tr("ingest.dl_thumb_open_preview")}
         accessibilityState={{ disabled: false }}
         onPress={props.onPress}
         style={() => ({
