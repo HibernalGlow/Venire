@@ -120,7 +120,7 @@ export function XActionButton(props: XActionButtonProps) {
           )
         }
       />
-      <If when={label().length > 0}>
+      {label().length > 0 ? (
         <Text
           style={{
             fontSize: 11,
@@ -131,7 +131,7 @@ export function XActionButton(props: XActionButtonProps) {
         >
           {label()}
         </Text>
-      </If>
+      ) : null}
     </View>
   );
 

@@ -60,7 +60,7 @@ export function Tree__PtiloXOptimisticLike__showLikeMirrorErrorNotice(
           style={{
             fontSize: 12.5,
             fontWeight: "600",
-            color: scheme().onErrorContainer,
+            color: scheme().error,
             flexShrink: 1,
             minWidth: 0,
           }}

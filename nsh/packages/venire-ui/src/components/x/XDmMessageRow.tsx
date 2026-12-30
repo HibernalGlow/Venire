@@ -81,7 +81,7 @@ export function XDmRoomRow(props: {
         >
           {title()}
         </Text>
-        <If when={preview().length > 0}>
+        {preview().length > 0 ? (
           <Text
             class="line-clamp-1"
             style={{
@@ -93,16 +93,16 @@ export function XDmRoomRow(props: {
           >
             {preview()}
           </Text>
-        </If>
+        ) : null}
       </View>
-      <If when={!!props.room.unread}>
+      {props.room.unread ? (
         <Badge
           testID={`${rowId()}_unread`}
           inline
           accessibilityLabel="未读消息"
           containerColor="primary"
         />
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -152,13 +152,13 @@ export function XDmMessageRow(props: {
           >
             {props.message.text}
           </Text>
-          <If when={(props.message.timeLabel ?? "").length > 0}>
+          {(props.message.timeLabel ?? "").length > 0 ? (
             <Text style={{ fontSize: 10.5, color: props.scheme().onSurfaceVariant }}>
               {props.message.timeLabel ?? ""}
             </Text>
-          </If>
+          ) : null}
         </View>
-        <If when={isMe()}>
+        {isMe() ? (
           <Button
             testID={`x_dm_delete_${props.message.id}`}
             accessibilityLabel="删除消息"
@@ -169,7 +169,7 @@ export function XDmMessageRow(props: {
               if (props.message.id.length > 0) props.onDeleteMessage?.(props.message.id);
             }}
           />
-        </If>
+        ) : null}
       </View>
     </View>
   );

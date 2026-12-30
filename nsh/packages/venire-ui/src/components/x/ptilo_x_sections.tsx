@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_sections.dart
-import { Each, Input, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Input, Scroll, signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -159,7 +159,7 @@ export function Tree__PtiloXSections__buildFeedbackBanner(
         containerColor="errorContainer"
         accessibilityLabel={`错误：${props.errorCode}`}
         child={
-          <Text style={{ fontSize: 12.5, color: scheme().onErrorContainer }}>
+          <Text style={{ fontSize: 12.5, color: scheme().error }}>
             {`错误代码：${props.errorCode}`}
           </Text>
         }
@@ -305,35 +305,31 @@ export function Tree__PtiloXSections__buildOverviewTab(
                     {`已记录账号 (${slots.length})`}
                   </Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-                    <Each items={slots} key={(s) => `${s.id}-${s.handle}`}>
-                      {(slot) => (
-                        <Chip
-                          testID={`x_account_slot_${slot.handle}`}
-                          variant="filter"
-                          selected={slot.active ?? false}
-                          label={`@${slot.handle}`}
-                          accessibilityLabel={`切换账号 @${slot.handle}`}
-                          onPress={() => props.onSelectAccountSlot?.(slot)}
-                        />
-                      )}
-                    </Each>
+                    {slots.map((slot) => (
+                      <Chip
+                        testID={`x_account_slot_${slot.handle}`}
+                        variant="filter"
+                        selected={slot.active ?? false}
+                        label={`@${slot.handle}`}
+                        accessibilityLabel={`切换账号 @${slot.handle}`}
+                        onPress={() => props.onSelectAccountSlot?.(slot)}
+                      />
+                    ))}
                   </View>
                 </View>
               ) : null}
 
               {caps.length > 0 ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-                  <Each items={caps} key={(c) => c.label}>
-                    {(cap) => (
-                      <Badge
-                        inline
-                        label={`${cap.label} · ${cap.available ? "可用" : "受限"}`}
-                        accessibilityLabel={`${cap.label}${cap.available ? "可用" : "受限"}`}
-                        containerColor={cap.available ? "secondaryContainer" : "surfaceContainerHigh"}
-                        contentColor={cap.available ? "onSecondaryContainer" : "onSurfaceVariant"}
-                      />
-                    )}
-                  </Each>
+                  {caps.map((cap) => (
+                    <Badge
+                      inline
+                      label={`${cap.label} · ${cap.available ? "可用" : "受限"}`}
+                      accessibilityLabel={`${cap.label}${cap.available ? "可用" : "受限"}`}
+                      containerColor={cap.available ? "secondaryContainer" : "surfaceContainerHigh"}
+                      contentColor={cap.available ? "onSecondaryContainer" : "onSurfaceVariant"}
+                    />
+                  ))}
                 </View>
               ) : null}
             </View>
@@ -564,20 +560,18 @@ export function Tree__PtiloXSections__buildSearchTab(
             <View style={{ rowGap: 10 }}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", rowGap: 6 }}>
                 <View testID="x_search_mode_switch" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-                  <Each items={modes} key={(m) => m.id}>
-                    {(m) => (
-                      <Chip
-                        variant="filter"
-                        label={m.label}
-                        selected={mode() === m.id}
-                        accessibilityLabel={`切换搜索模式：${m.label}`}
-                        onPress={() => {
-                          localMode.set(m.id);
-                          props.onModeChange?.(m.id);
-                        }}
-                      />
-                    )}
-                  </Each>
+                  {modes.map((m) => (
+                    <Chip
+                      variant="filter"
+                      label={m.label}
+                      selected={mode() === m.id}
+                      accessibilityLabel={`切换搜索模式：${m.label}`}
+                      onPress={() => {
+                        localMode.set(m.id);
+                        props.onModeChange?.(m.id);
+                      }}
+                    />
+                  ))}
                 </View>
                 {mode() !== "users" ? (
                   <Tree__PtiloXFeedViews__buildViewModeBar
@@ -589,39 +583,35 @@ export function Tree__PtiloXSections__buildSearchTab(
 
               {mode() === "posts" ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-                  <Each items={products} key={(p) => p.id}>
-                    {(p) => (
-                      <Chip
-                        testID={`x_search_product_${p.id}`}
-                        variant="filter"
-                        label={p.label}
-                        selected={product() === p.id}
-                        accessibilityLabel={`排序方式：${p.label}`}
-                        onPress={() => {
-                          localProduct.set(p.id);
-                          props.onProductChange?.(p.id);
-                        }}
-                      />
-                    )}
-                  </Each>
+                  {products.map((p) => (
+                    <Chip
+                      testID={`x_search_product_${p.id}`}
+                      variant="filter"
+                      label={p.label}
+                      selected={product() === p.id}
+                      accessibilityLabel={`排序方式：${p.label}`}
+                      onPress={() => {
+                        localProduct.set(p.id);
+                        props.onProductChange?.(p.id);
+                      }}
+                    />
+                  ))}
                 </View>
               ) : null}
 
               {history.length > 0 ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 6 }}>
-                  <Each items={history} key={(term, idx) => `${term}-${idx}`}>
-                    {(term) => (
-                      <Chip
-                        variant="assist"
-                        label={term}
-                        accessibilityLabel={`使用历史关键词 ${term}`}
-                        onPress={() => {
-                          localQuery.set(term);
-                          props.onSelectHistory?.(term);
-                        }}
-                      />
-                    )}
-                  </Each>
+                  {history.map((term) => (
+                    <Chip
+                      variant="assist"
+                      label={term}
+                      accessibilityLabel={`使用历史关键词 ${term}`}
+                      onPress={() => {
+                        localQuery.set(term);
+                        props.onSelectHistory?.(term);
+                      }}
+                    />
+                  ))}
                   <Button
                     variant="text"
                     size="extraSmall"
@@ -666,17 +656,15 @@ export function Tree__PtiloXSections__buildSearchTab(
         {mode() === "users" ? (
           users.length > 0 ? (
             <View style={{ rowGap: 8 }}>
-              <Each items={users} key={(u) => u.id}>
-                {(user) => (
-                  <Tree__PtiloXSections__buildUserResultCard
-                    user={user}
-                    canInteract={onlineReady && !busy}
-                    onOpenUser={props.onOpenUser}
-                    onViewTimeline={props.onViewUserTimeline}
-                    onToggleFollow={props.onToggleFollowUser}
-                  />
-                )}
-              </Each>
+              {users.map((user) => (
+                <Tree__PtiloXSections__buildUserResultCard
+                  user={user}
+                  canInteract={onlineReady && !busy}
+                  onOpenUser={props.onOpenUser}
+                  onViewTimeline={props.onViewUserTimeline}
+                  onToggleFollow={props.onToggleFollowUser}
+                />
+              ))}
             </View>
           ) : props.queryCompleted && onlineReady && !busy ? (
             <Text style={{ fontSize: 13, color: scheme().onSurfaceVariant, textAlign: "center" }}>

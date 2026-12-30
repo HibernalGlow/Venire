@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_work.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { Tree__buildXVideoSurface } from "./ptilo_x_video";
@@ -376,17 +376,15 @@ export function Tree__PtiloXWorkHost__wrapWithWorkDetail(
         {tabs.length > 1 ? (
           <Scroll horizontal style={{ width: "100%" }}>
             <View style={{ flexDirection: "row", columnGap: 6, padding: 8 }}>
-              <Each items={tabs} key={(t) => t.id}>
-                {(tab) => (
-                  <Chip
-                    variant="filter"
-                    label={tab.label}
-                    selected={props.activeTabId === tab.id}
-                    accessibilityLabel={`切换到标签 ${tab.label}`}
-                    onPress={() => props.onSelectTab?.(tab.id)}
-                  />
-                )}
-              </Each>
+              {tabs.map((tab) => (
+                <Chip
+                  variant="filter"
+                  label={tab.label}
+                  selected={props.activeTabId === tab.id}
+                  accessibilityLabel={`切换到标签 ${tab.label}`}
+                  onPress={() => props.onSelectTab?.(tab.id)}
+                />
+              ))}
             </View>
           </Scroll>
         ) : null}
