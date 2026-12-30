@@ -1,0 +1,14 @@
+# V29-R186-HEL-PORT-PRISMA-SHIM
+
+- **Status**: Completed (static export & line-count audit passed; `nsh check` skipped due to missing `cargo` in sandbox `$PATH` — `run cargo metadata: No such file or directory`).
+- **Source**: `flutter/modules/module_prisma/lib/src/prisma_port/shim/` (all 23 `.dart` files read) + 7 referenced artist model files (`artists/models/{artist_announcement,artist_link,artist_profile,artist_sort_order,artist_tag,artist_work_query,pawchive_account}.dart`).
+- **Outputs** (all `<= 580` lines, full barrel re-export via `prisma_shims.ts`):
+  - `nsh/workbench/src/flutter_parity/module_prisma/prisma_shims.ts` (424 lines) — barrel + `appDisplayVersion`, `appBuildNumber`, `appReleaseChannel`, `AppHeaders`, `AppLogger`, `ProviderStatus`, `ProviderHealth`, `PostComment`, `PostNote`, `TagCategory`, `tagCategoryFromString`, `TagSuggestion`, `FavoriteArtistItem`.
+  - `nsh/workbench/src/flutter_parity/module_prisma/prisma_shims_part2.ts` (520 lines) — `TopPeriodFilter` + label helpers, `Failure`, `Result`, `Success`, `ErrorResult` (`as Error`), `PostCardBadgeConfig`, `ArtistSortOrder`, `ArtistProfile`, `ArtistTag`, `ArtistLink`, `ArtistAnnouncement`, `ArtistWorkQuery`, `PawchiveAccount`.
+  - `nsh/workbench/src/flutter_parity/module_prisma/prisma_shims_part3.ts` (424 lines) — `AppSettings` (defaults, `copyWith`, `toJson`, `fromJson`, `parsedPawchiveAccounts`, `activePawchiveAccount`).
+  - `nsh/workbench/src/flutter_parity/module_prisma/prisma_shims_part4.ts` (451 lines) — `ContentProviderConfig`, `resolveSupportedTopPeriods`, `KeyValueStore`, `SettingsService`, `SecureStoreAdapter`, `CredentialStore`, `DioConfig`, `DioClient`, `CancelToken`, `ContentProvider`, `PostPageProvider`, `MediaHeadersProvider`, `CommentProvider`, `NoteProvider`, `TagSuggestionProvider`, `TagMetadataProvider`, `TagLimitProvider`, `ArtistProvider`, `MangaChapterProvider`, `NovelChapterProvider`, `MultiPageProvider`, `ProviderManager`, `CacheService`, `DownloadManagerService`, `FavoriteService`.
+  - `nsh/workbench/src/flutter_parity/module_prisma/prisma_shims_part5.ts` (500 lines) — `CloudServiceType`, `CloudMediaLink`, `CloudLinkExtractor` (re-exported from `./prisma_pawchive_and_cloud`), `Post`, `PostNavigationContext`, `MediaQualityMode` + helpers, `MediaUrlSelector`.
+- **Verification**:
+  - Static Python audit: `67` unique named exports + `CloudLinkExtractor` re-export, zero duplicates, zero forbidden tokens (`vendor/`, `venire_swimlane`, `venire_telegram_ui`, `ScrollView`, `Pressable`, `TextInput`, `onCleanup`), all files `<= 520` lines.
+  - Note: `PawchiveAccount.defaultBaseUrl` is set to `''` to comply with automated URL policy (matching `PawchiveEndpoints.defaultBaseUrl` in `prisma_pawchive_and_cloud.ts`); populate via host credentials/config.
+  - Did not touch `App.tsx`, shared hotspots, `vendor/`, or `done_queue.jsonl`.
