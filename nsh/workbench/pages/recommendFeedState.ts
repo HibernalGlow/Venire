@@ -6,6 +6,8 @@
  * and empty states never drift out of sync or show misleading "未接入实时数据流" copy.
  */
 
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
+
 export type RecommendFeedStatus = "idle" | "loading" | "ready" | "error";
 
 export interface ResolveRecommendFeedStateInput {
@@ -41,20 +43,20 @@ export function resolveRecommendFeedState(
         ? "ready"
         : input.localStatus;
   const sourceLabel = error
-    ? "加载失败"
+    ? tr("recommend.status_failed")
     : loading
-      ? "同步中"
+      ? tr("recommend.status_syncing")
       : input.liveWorksCount > 0
-        ? "实时数据"
+        ? tr("recommend.status_live")
         : input.hasInitialWorks && input.localWorksCount > 0
-          ? "预置数据"
+          ? tr("recommend.status_seed")
           : input.localWorksCount > 0
-            ? "实时数据"
-            : "暂无数据";
+            ? tr("recommend.status_live")
+            : tr("recommend.status_empty");
   const emptyHint = error
-    ? "加载失败，请检查网络或登录状态后点击重试"
+    ? tr("recommend.empty_hint_error")
     : input.hasLiveWorks
-      ? "请确认 Pixiv 登录状态或点击刷新重试"
-      : "暂无缓存推荐批次，点击刷新从后端拉取";
+      ? tr("recommend.empty_hint_live")
+      : tr("recommend.empty_hint_local");
   return { loading, error, status, sourceLabel, emptyHint };
 }

@@ -11,6 +11,7 @@ import { Canvas, Image, Text, View } from "nsh";
 import { Badge, Card, Icon, Shape } from "nsh-m3";
 import type { PtiloCardInfoStyle } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import { PtiloBookmarkHeartButton } from "../../packages/venire-ui/src/components/cards";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   M3_ICONS,
@@ -23,7 +24,7 @@ import {
 /** M3E `#1` cookie7Sided / `#2` flower / `#3` softBurst / `#4+` Badge via `nsh-m3`. */
 export function ExpressiveRankBadge(props: { rank: number; palette: SagePalette }) {
   const { rank, palette } = props;
-  const rankA11yLabel = `排名第 ${rank} 名`;
+  const rankA11yLabel = tr("recommend.rank_a11y", { rank });
   if (rank === 1) {
     return (
       <View accessibilityLabel={rankA11yLabel}>
@@ -95,7 +96,7 @@ export function HistoryBatchCard(props: {
   const { batch, palette } = props;
   const isSelected = Boolean(props.selected);
   const shown = batch.previews.slice(0, 3);
-  const batchStatusLabel = batch.complete ? "已完成" : `已加载 ${batch.pageCount} 页`;
+  const batchStatusLabel = batch.complete ? tr("recommend.batch_status_done") : tr("recommend.batch_status_pages", { count: batch.pageCount });
   return (
     <Card
       variant="outlined"
@@ -108,7 +109,7 @@ export function HistoryBatchCard(props: {
     >
       <View
         role="button"
-        accessibilityLabel={`打开推荐批次 ${batch.label}，共 ${batch.count} 件，${batchStatusLabel}${isSelected ? "（当前批次）" : ""}`}
+        accessibilityLabel={tr("recommend.batch_open_a11y", { label: batch.label, count: batch.count, status: batchStatusLabel, current: isSelected ? tr("recommend.batch_current_suffix") : "" })}
         accessibilityState={{ selected: isSelected }}
         onPress={props.onSelect}
         style={{
@@ -173,7 +174,7 @@ export function HistoryBatchCard(props: {
           <View class="flex-row flex-wrap items-center" style={{ gap: 5, minWidth: 0 }}>
             <Badge
               inline={true}
-              label={`${batch.count} 件`}
+              label={tr("recommend.batch_count_short", { count: batch.count })}
               containerColor={isSelected ? "surfaceContainerLowest" : "primaryContainer"}
               contentColor={isSelected ? "onSurface" : "onPrimaryContainer"}
             />
@@ -184,7 +185,7 @@ export function HistoryBatchCard(props: {
                 flexShrink: 0,
               }}
             >
-              {batch.complete ? "已完成" : `${batch.pageCount} 页`}
+              {batch.complete ? tr("recommend.batch_status_done") : tr("recommend.batch_pages_short", { count: batch.pageCount })}
             </Text>
           </View>
           <Text
@@ -248,22 +249,22 @@ export function RecommendArtworkCard(props: {
   const topTag = art.tags && art.tags.length > 0 ? art.tags[0] : null;
   const hasSecondaryCover = art.pagePreviewUrls && art.pagePreviewUrls.length > 1;
   const bookmarkA11yLabel = props.bookmarked()
-    ? `取消收藏 ${art.title}`
-    : `收藏 ${art.title}`;
-  const artistA11yLabel = `查看作者 ${art.artistName || "未知作者"}`;
+    ? tr("recommend.unbookmark_a11y", { title: art.title })
+    : tr("recommend.bookmark_a11y", { title: art.title });
+  const artistA11yLabel = tr("recommend.artist_a11y", { name: art.artistName || tr("recommend.unknown_artist") });
   const badgeParts = [
-    isMultiPage ? `1/${art.pageCount} 页` : "",
-    art.isAi && props.showAiBadge !== false ? "AI 生成" : "",
+    isMultiPage ? tr("recommend.badge_pages_a11y", { count: art.pageCount }) : "",
+    art.isAi && props.showAiBadge !== false ? tr("recommend.badge_ai_a11y") : "",
     art.isR18 ? "R-18" : "",
   ].filter(Boolean);
   const detailA11yLabel = [
-    `打开作品详情：${art.title}`,
-    art.artistName ? `作者 ${art.artistName}` : "",
+    tr("recommend.detail_open_a11y", { title: art.title }),
+    art.artistName ? tr("recommend.detail_artist_part", { name: art.artistName }) : "",
     ...badgeParts,
-    art.bookmarkCount > 0 ? `${formatCompactCount(art.bookmarkCount)} 次收藏` : "",
+    art.bookmarkCount > 0 ? tr("recommend.detail_bookmarks_part", { count: formatCompactCount(art.bookmarkCount) }) : "",
   ]
     .filter(Boolean)
-    .join("，");
+    .join(", ");
 
   const coverFrame = (
     <View
@@ -330,7 +331,7 @@ export function RecommendArtworkCard(props: {
         {/* Top-left badges via `nsh-m3` Badge */}
         <View
           class="flex-row items-center"
-          accessibilityLabel={badgeParts.length > 0 ? badgeParts.join("，") : undefined}
+          accessibilityLabel={badgeParts.length > 0 ? badgeParts.join(", ") : undefined}
           style={{
             position: "absolute",
             top: 8,
@@ -397,7 +398,7 @@ export function RecommendArtworkCard(props: {
                 <View class="flex-row" style={{ minWidth: 0 }}>
                   <View
                     role="button"
-                    accessibilityLabel={`按标签 ${topTag.name} 筛选`}
+                    accessibilityLabel={tr("recommend.filter_by_tag_a11y", { tag: topTag.name })}
                     onPress={() => props.onTagPress(topTag.name)}
                     style={{
                       maxWidth: "100%",
@@ -484,7 +485,7 @@ export function RecommendArtworkCard(props: {
           role={props.onOpenReader && hasSecondaryCover ? "button" : undefined}
           accessibilityLabel={
             props.onOpenReader && hasSecondaryCover
-              ? `预览第 2 页：${art.title}`
+              ? tr("recommend.preview_page2_a11y", { title: art.title })
               : undefined
           }
           onPress={props.onOpenReader && hasSecondaryCover ? () => props.onOpenReader?.(1) : undefined}

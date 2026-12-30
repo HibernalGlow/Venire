@@ -21,6 +21,7 @@ import { DICT_CORE_EN, DICT_CORE_ZH_CN } from "./dict_core";
 import { DICT_DETAIL_EN, DICT_DETAIL_ZH_CN } from "./dict_detail";
 import { DICT_DISCOVER_EN, DICT_DISCOVER_ZH_CN } from "./dict_discover";
 import { DICT_INGEST_EN, DICT_INGEST_ZH_CN } from "./dict_ingest";
+import { DICT_RECOMMEND_EN, DICT_RECOMMEND_ZH_CN } from "./dict_recommend";
 import { DICT_SETTINGS_EN, DICT_SETTINGS_ZH_CN } from "./dict_settings";
 
 export type VenireLocaleTag = "zh-CN" | "en" | "ja-JP";
@@ -65,6 +66,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
     ...DICT_CORE_EN,
     ...DICT_DETAIL_EN,
     ...DICT_DISCOVER_EN,
+    ...DICT_RECOMMEND_EN,
     ...DICT_SETTINGS_EN,
     ...DICT_INGEST_EN,
   },
@@ -72,6 +74,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
     ...DICT_CORE_ZH_CN,
     ...DICT_DETAIL_ZH_CN,
     ...DICT_DISCOVER_ZH_CN,
+    ...DICT_RECOMMEND_ZH_CN,
     ...DICT_SETTINGS_ZH_CN,
     ...DICT_INGEST_ZH_CN,
   },

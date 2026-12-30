@@ -17,6 +17,7 @@
  */
 
 import { Scroll, signal, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   PtiloMasonryGrid,
   computePtiloAspectRatio,
@@ -174,8 +175,8 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     return [
       {
         id: activeBatchId(),
-        label: `推荐批次 #${batchCounter()}`,
-        createdAt: "今日",
+        label: tr("recommend.batch_label", { num: batchCounter() }),
+        createdAt: tr("recommend.today"),
         count: sample.length,
         pageCount: Math.max(1, Math.ceil(sample.length / 12)),
         complete: true,
@@ -215,7 +216,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
         await setBookmark(art.illustId, shouldBookmark);
       } catch {
         bookmarkedIds.set(prev);
-        errorMessage.set("收藏状态同步失败，已回滚");
+        errorMessage.set(tr("recommend.bookmark_sync_rollback"));
         feedStatus.set("error");
       }
     }
@@ -258,7 +259,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
       activeBatchId.set(`rec-b${batchCounter()}-${Date.now().toString(36).slice(-4)}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      errorMessage.set(msg || "推荐流刷新失败");
+      errorMessage.set(msg || tr("recommend.refresh_failed"));
       feedStatus.set("error");
     } finally {
       loading.set(false);
@@ -288,7 +289,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
       feedStatus.set("ready");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      errorMessage.set(msg || "加载更多失败");
+      errorMessage.set(msg || tr("recommend.load_more_failed"));
       feedStatus.set("error");
     } finally {
       loading.set(false);
@@ -311,7 +312,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   return (
     <View
       testID={props.testID ?? "ptilo-recommend-page"}
-      accessibilityLabel="Ptilo 推荐主页"
+      accessibilityLabel={tr("recommend.page_a11y")}
       style={{
         flex: 1,
         width: "100%",

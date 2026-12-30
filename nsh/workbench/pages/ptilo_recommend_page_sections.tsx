@@ -27,6 +27,7 @@ import {
   type PtiloFeedLayoutMode,
 } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import { VenireEnergyOverlapBadge } from "../../packages/venire-ui/src/components/chrome";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { AppGlyphs, VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import {
   ASPECT_MODE_LABELS,
@@ -81,7 +82,7 @@ export function RecommendHeaderBar(props: {
     <ButtonGroup testID="recommend-tab-group" variant="connected" size={controlSize()} spacing={2}>
       <ButtonGroupItem
         label=""
-        accessibilityLabel={props.activePageTab() === 0 ? "推荐内容（已选中）" : "切换到推荐内容"}
+        accessibilityLabel={props.activePageTab() === 0 ? `${tr("recommend.tab_content_a11y")}${tr("recommend.selected_suffix")}` : tr("recommend.switch_to_content_a11y")}
         accessibilityState={{ selected: props.activePageTab() === 0 }}
         selected={props.activePageTab() === 0}
         leadingIcon={
@@ -95,7 +96,7 @@ export function RecommendHeaderBar(props: {
       />
       <ButtonGroupItem
         label=""
-        accessibilityLabel={props.activePageTab() === 1 ? "热门标签（已选中）" : "切换到热门标签"}
+        accessibilityLabel={props.activePageTab() === 1 ? `${tr("recommend.tab_tags_a11y")}${tr("recommend.selected_suffix")}` : tr("recommend.switch_to_tags_a11y")}
         accessibilityState={{ selected: props.activePageTab() === 1 }}
         selected={props.activePageTab() === 1}
         leadingIcon={
@@ -115,8 +116,8 @@ export function RecommendHeaderBar(props: {
       <IconButton
         accessibilityLabel={
           props.showDensityPopover()
-            ? `收起布局与密度设置（当前${props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}）`
-            : `切换布局与密度（当前${props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}）`
+            ? tr("recommend.collapse_density_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") })
+            : tr("recommend.toggle_density_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") })
         }
         accessibilityState={{
           expanded: props.showDensityPopover(),
@@ -135,7 +136,7 @@ export function RecommendHeaderBar(props: {
       </IconButton>
       <IconButton
         accessibilityLabel={
-          props.r18Enabled() ? "R-18 频道（已开启）" : "R-18 频道（已关闭）"
+          props.r18Enabled() ? tr("recommend.r18_on_a11y") : tr("recommend.r18_off_a11y")
         }
         accessibilityState={{ selected: props.r18Enabled() }}
         variant={props.r18Enabled() ? "filled" : "tonal"}
@@ -154,7 +155,7 @@ export function RecommendHeaderBar(props: {
         </Text>
       </IconButton>
       <IconButton
-        accessibilityLabel={props.isLoading() ? "正在刷新推荐" : "刷新推荐"}
+        accessibilityLabel={props.isLoading() ? tr("recommend.refreshing_a11y") : tr("recommend.action_refresh_a11y")}
         accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
         variant="tonal"
         size={controlSize()}
@@ -170,7 +171,7 @@ export function RecommendHeaderBar(props: {
       {!isCompact() ? (
         <IconButton
           accessibilityLabel={
-            props.showFilterChips() ? "收起推荐流筛选" : "筛选推荐流"
+            props.showFilterChips() ? tr("recommend.collapse_filter_a11y") : tr("recommend.action_filter_a11y")
           }
           accessibilityState={{
             expanded: props.showFilterChips(),
@@ -189,7 +190,7 @@ export function RecommendHeaderBar(props: {
         </IconButton>
       ) : null}
       <IconButton
-        accessibilityLabel="搜索作品或标签"
+        accessibilityLabel={tr("recommend.search_a11y")}
         variant="tonal"
         size={controlSize()}
         onPress={() => props.onOpenSearch?.()}
@@ -197,7 +198,7 @@ export function RecommendHeaderBar(props: {
         <Icon source={M3_ICONS.search} size={17} color={palette().text} />
       </IconButton>
       <IconButton
-        accessibilityLabel={props.showMoreMenu() ? "收起更多操作" : "更多操作"}
+        accessibilityLabel={props.showMoreMenu() ? tr("recommend.collapse_more_a11y") : tr("recommend.action_more_a11y")}
         accessibilityState={{
           expanded: props.showMoreMenu(),
           selected: props.showMoreMenu(),
@@ -217,12 +218,12 @@ export function RecommendHeaderBar(props: {
   );
 
   return isCompact() ? (
-    <View accessibilityLabel="推荐主页顶部控制条" style={{ gap: 6 }}>
+    <View accessibilityLabel={tr("recommend.header_bar_a11y")} style={{ gap: 6 }}>
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
           <VenireEnergyOverlapBadge icon="sparkle" family="green" size={28} isDark={props.dark} />
           <Text
-            accessibilityLabel="Pixiv 推荐页"
+            accessibilityLabel={tr("recommend.pixiv_page_a11y")}
             style={{
               fontSize: 20,
               fontWeight: "800",
@@ -238,7 +239,7 @@ export function RecommendHeaderBar(props: {
             <View style={{ flexShrink: 0 }}>
               <Badge
                 inline={true}
-                accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
+                accessibilityLabel={tr("recommend.data_source_a11y", { status: props.dataSourceLabel() })}
                 label={props.dataSourceLabel()}
                 containerColor={
                   props.effectiveStatus() === "error"
@@ -255,7 +256,7 @@ export function RecommendHeaderBar(props: {
         <View style={{ flexShrink: 0 }}>
           <IconButton
             accessibilityLabel={
-              props.showHistoryDrawer() ? "收起推荐历史" : "展开推荐历史"
+              props.showHistoryDrawer() ? tr("recommend.history_collapse_a11y") : tr("recommend.history_expand_a11y")
             }
             accessibilityState={{
               expanded: props.showHistoryDrawer(),
@@ -281,14 +282,14 @@ export function RecommendHeaderBar(props: {
     </View>
   ) : (
     <View
-      accessibilityLabel="推荐主页顶部控制条"
+      accessibilityLabel={tr("recommend.header_bar_a11y")}
       class="flex-row flex-wrap items-center justify-between"
       style={{ gap: 6, paddingVertical: 0 }}
     >
       <View class="flex-row items-center" style={{ gap: 10, flexShrink: 1, minWidth: 0 }}>
         <VenireEnergyOverlapBadge icon="sparkle" family="green" size={30} isDark={props.dark} />
         <Text
-          accessibilityLabel="推荐页"
+          accessibilityLabel={tr("recommend.page_short_a11y")}
           style={{
             fontSize: 18,
             fontWeight: "800",
@@ -297,13 +298,13 @@ export function RecommendHeaderBar(props: {
             flexShrink: 0,
           }}
         >
-          {"推荐"}
+          {tr("recommend.page_short_title")}
         </Text>
         {showStatusBadge() ? (
           <View style={{ flexShrink: 0 }}>
             <Badge
               inline={true}
-              accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
+              accessibilityLabel={tr("recommend.data_source_a11y", { status: props.dataSourceLabel() })}
               label={props.dataSourceLabel()}
               containerColor={
                 props.effectiveStatus() === "error"
@@ -373,15 +374,15 @@ export function RecommendInlinePanels(props: {
             <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
               <VenireGlyph name={AppGlyphs.warning} size={18} color={props.errorColor} />
               <Text style={{ fontSize: 12.5, color: palette().text, flexShrink: 1 }}>
-                {`加载异常：${props.activeError()}`}
+                {tr("recommend.load_error", { error: props.activeError() })}
               </Text>
             </View>
             <View style={{ flexShrink: 0 }}>
               <Button
                 variant="tonal"
                 size="extraSmall"
-                accessibilityLabel="重试加载推荐"
-                label="重试"
+                accessibilityLabel={tr("recommend.retry_load_a11y")}
+                label={tr("common.retry")}
                 onPress={props.onRefresh}
               />
             </View>
@@ -400,12 +401,12 @@ export function RecommendInlinePanels(props: {
             <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
               <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
                 <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                  {"画框信息密度："}
+                  {tr("recommend.info_density_label")}
                 </Text>
                 {(["overlay", "below", "minimal"] as const).map((style) => (
                   <Chip
                     variant="filter"
-                    accessibilityLabel={`画框信息密度：${INFO_STYLE_LABELS[style]}`}
+                    accessibilityLabel={tr("recommend.info_density_a11y", { style: INFO_STYLE_LABELS[style] })}
                     accessibilityState={{ selected: props.infoStyle() === style }}
                     label={INFO_STYLE_LABELS[style]}
                     selected={props.infoStyle() === style}
@@ -416,21 +417,21 @@ export function RecommendInlinePanels(props: {
 
               <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
                 <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                  {"布局："}
+                  {tr("recommend.layout_label")}
                 </Text>
                 <Chip
                   variant="assist"
-                  accessibilityLabel={`切换布局，当前为${props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}`}
+                  accessibilityLabel={tr("recommend.switch_layout_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") })}
                   accessibilityState={{ selected: props.layoutMode() === "stream" }}
-                  label={props.layoutMode() === "stream" ? "单列信息流" : "多列瀑布流"}
+                  label={props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry")}
                   onPress={() => props.onSetLayoutMode(nextPtiloFeedLayoutMode(props.layoutMode()))}
                 />
                 {([-1, 0, 1] as const).map((off) => (
                   <Chip
                     variant="filter"
-                    accessibilityLabel={`列数密度：${off === 0 ? "标准" : off > 0 ? `增加 ${off} 列` : `减少 ${Math.abs(off)} 列`}`}
+                    accessibilityLabel={tr("recommend.col_density_a11y", { value: off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_density_add", { count: off }) : tr("recommend.col_density_sub", { count: Math.abs(off) }) })}
                     accessibilityState={{ selected: props.densityOffset() === off }}
-                    label={off === 0 ? "标准" : off > 0 ? `+${off}列` : `${off}列`}
+                    label={off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_delta_pos", { count: off }) : tr("recommend.col_delta_neg", { count: off })}
                     selected={props.densityOffset() === off}
                     onPress={() => props.onSetDensityOffset(off)}
                   />
@@ -440,12 +441,12 @@ export function RecommendInlinePanels(props: {
 
             <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
               <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                {"画幅比例："}
+                {tr("recommend.aspect_label")}
               </Text>
               {(["masonry", "square", "portrait", "landscape"] as const).map((mode) => (
                 <Chip
                   variant="filter"
-                  accessibilityLabel={`画幅比例：${ASPECT_MODE_LABELS[mode]}`}
+                  accessibilityLabel={tr("recommend.aspect_a11y", { mode: ASPECT_MODE_LABELS[mode] })}
                   accessibilityState={{ selected: props.aspectMode() === mode }}
                   label={ASPECT_MODE_LABELS[mode]}
                   selected={props.aspectMode() === mode}
@@ -471,18 +472,18 @@ export function RecommendInlinePanels(props: {
             {(["all", "illust", "novel"] as const).map((lens) => (
               <Chip
                 variant="filter"
-                accessibilityLabel={`媒体透镜：${LENS_LABELS[lens]}`}
+                accessibilityLabel={tr("recommend.lens_label", { lens: LENS_LABELS[lens] })}
                 accessibilityState={{ selected: props.mediaLens() === lens }}
-                label={`媒体透镜：${LENS_LABELS[lens]}`}
+                label={tr("recommend.lens_label", { lens: LENS_LABELS[lens] })}
                 selected={props.mediaLens() === lens}
                 onPress={() => props.onSelectMediaLens(lens)}
               />
             ))}
             <Chip
               variant="assist"
-              accessibilityLabel="查看推荐批次历史"
+              accessibilityLabel={tr("recommend.history_view_a11y")}
               accessibilityState={{ expanded: props.showHistoryDrawer() }}
-              label="推荐批次历史"
+              label={tr("recommend.batch_history")}
               onPress={props.onOpenHistoryFromMenu}
             />
           </View>
@@ -496,7 +497,7 @@ export function RecommendInlinePanels(props: {
             style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 6 }}
           >
             <Text style={{ fontSize: 11.5, fontWeight: "700", color: palette().textMuted }}>
-              {`当前推荐流 · ${props.filteredCount()} 件`}
+              {tr("recommend.stream_count", { count: props.filteredCount() })}
             </Text>
             <Badge
               inline={true}
@@ -506,7 +507,7 @@ export function RecommendInlinePanels(props: {
             />
             <Badge
               inline={true}
-              label={`${props.resolvedColumns()} 列`}
+              label={tr("recommend.columns_count", { count: props.resolvedColumns() })}
               containerColor="surfaceContainerHigh"
               contentColor="onSurface"
             />
@@ -519,7 +520,7 @@ export function RecommendInlinePanels(props: {
             {props.autoLoadMore() ? (
               <Badge
                 inline={true}
-                label="自动翻页"
+                label={tr("recommend.auto_page")}
                 containerColor="surfaceContainerHigh"
                 contentColor="primary"
               />
@@ -541,7 +542,7 @@ export function RecommendInlinePanels(props: {
               style={{ paddingHorizontal: 14, gap: 8 }}
             >
               <Text
-                accessibilityLabel="推荐批次历史分区"
+                accessibilityLabel={tr("recommend.history_section_a11y")}
                 style={{
                   fontSize: 13.5,
                   fontWeight: "800",
@@ -550,10 +551,10 @@ export function RecommendInlinePanels(props: {
                   minWidth: 0,
                 }}
               >
-                {"推荐批次历史"}
+                {tr("recommend.batch_history")}
               </Text>
               <Text style={{ fontSize: 11, color: palette().textMuted, flexShrink: 0 }}>
-                {`当前批次 #${props.activeBatchId().slice(0, 8)}`}
+                {tr("recommend.batch_id", { id: props.activeBatchId().slice(0, 8) })}
               </Text>
             </View>
             <Scroll horizontal>

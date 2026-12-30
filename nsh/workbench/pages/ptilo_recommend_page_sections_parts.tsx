@@ -14,6 +14,7 @@ import {
   VenireSuperellipseSurface,
 } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
 import type { LivePtiloArtwork, LiveTrendingTag } from "../src/ptiloBackend";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   M3_ICONS,
   resolveTagSeedColor,
@@ -46,7 +47,7 @@ export function RecommendRankingStrip(props: {
         <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
           <Shape shape="clover4Leaf" size={14} containerColor="primary" contentColor="onPrimary" />
           <Text
-            accessibilityLabel="今日排行榜分区"
+            accessibilityLabel={tr("recommend.ranking_section_a11y")}
             style={{
               fontSize: 16,
               fontWeight: "800",
@@ -55,15 +56,15 @@ export function RecommendRankingStrip(props: {
               textOverflow: "ellipsis",
             }}
           >
-            {"今日排行榜"}
+            {tr("recommend.today_ranking")}
           </Text>
         </View>
         <View style={{ flexShrink: 0 }}>
           <Button
             variant="text"
             size="extraSmall"
-            accessibilityLabel="查看完整今日排行榜"
-            label="查看更多 >"
+            accessibilityLabel={tr("recommend.ranking_open_full_a11y")}
+            label={tr("recommend.view_more")}
             onPress={() => props.onOpenFullRanking?.()}
           />
         </View>
@@ -77,7 +78,7 @@ export function RecommendRankingStrip(props: {
           {props.items.slice(0, 12).map((art, idx) => (
             <View
               role="button"
-              accessibilityLabel={`今日排行榜第 ${idx + 1} 名：${art.title}，作者 ${art.artistName}`}
+              accessibilityLabel={tr("recommend.ranking_item_a11y", { rank: idx + 1, title: art.title, artist: art.artistName })}
               onPress={() => props.onSelectArtwork?.(art)}
               style={{
                 width: cardW,
@@ -176,7 +177,7 @@ export function RecommendTrendingTagsTab(props: {
       containerColor="surfaceContainerLow"
     >
       <View
-        accessibilityLabel="暂无热门标签数据"
+        accessibilityLabel={tr("recommend.tags_empty_title")}
         accessibilityState={{ busy: props.isLoading() }}
         style={{
           paddingVertical: 32,
@@ -194,18 +195,18 @@ export function RecommendTrendingTagsTab(props: {
           <Icon source={M3_ICONS.tag} size={20} color={palette().primary} />
         </Shape>
         <Text style={{ fontSize: 14, fontWeight: "700", color: palette().text }}>
-          {"暂无热门标签数据"}
+          {tr("recommend.tags_empty_title")}
         </Text>
         <Text style={{ fontSize: 12, color: palette().textMuted, textAlign: "center" }}>
-          {"点击刷新从 Ptilo 后端获取实时热门标签"}
+          {tr("recommend.tags_empty_hint")}
         </Text>
         <Button
           variant="tonal"
           size="small"
           loading={props.isLoading()}
-          accessibilityLabel={props.isLoading() ? "正在刷新热门标签" : "刷新热门标签"}
+          accessibilityLabel={props.isLoading() ? tr("recommend.tags_refreshing_a11y") : tr("recommend.tags_refresh_a11y")}
           accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
-          label={props.isLoading() ? "正在加载…" : "刷新标签"}
+          label={props.isLoading() ? tr("recommend.loading_short") : tr("recommend.tags_refresh")}
           onPress={props.onRefresh}
         />
       </View>
@@ -279,7 +280,7 @@ export function RecommendEmptyOrLoadingFeed(props: {
   return props.isLoading() ? (
     <View
       testID="recommend-waterfall-skeleton"
-      accessibilityLabel="正在加载推荐作品"
+      accessibilityLabel={tr("recommend.loading_works_a11y")}
       accessibilityState={{ busy: true }}
       class="flex-row"
       style={{ gap: props.gridSpacing() }}
@@ -307,7 +308,7 @@ export function RecommendEmptyOrLoadingFeed(props: {
       containerColor="surfaceContainerLow"
     >
       <View
-        accessibilityLabel={props.activeError() ? "推荐作品加载失败" : "当前没有可展示的推荐作品"}
+        accessibilityLabel={props.activeError() ? tr("recommend.load_failed_title") : tr("recommend.empty_title")}
         accessibilityState={{ busy: props.isLoading() }}
         style={{
           paddingVertical: 36,
@@ -337,10 +338,10 @@ export function RecommendEmptyOrLoadingFeed(props: {
           }}
         >
           {props.isLoading()
-            ? "正在同步推荐作品…"
+            ? tr("recommend.syncing_works")
             : props.activeError()
-              ? "推荐作品加载失败"
-              : "当前没有可展示的推荐作品"}
+              ? tr("recommend.load_failed_title")
+              : tr("recommend.empty_title")}
         </Text>
         <Text style={{ fontSize: 12, color: palette().textMuted, textAlign: "center" }}>
           {props.emptyHint()}
@@ -352,14 +353,14 @@ export function RecommendEmptyOrLoadingFeed(props: {
             loading={props.isLoading()}
             accessibilityLabel={
               props.isLoading()
-                ? "正在刷新推荐作品"
+                ? tr("recommend.refreshing_works_a11y")
                 : props.activeError()
-                  ? "重试加载推荐作品"
-                  : "刷新推荐作品"
+                  ? tr("recommend.retry_works_a11y")
+                  : tr("recommend.refresh_works_a11y")
             }
             accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
             label={
-              props.isLoading() ? "正在加载…" : props.activeError() ? "重试加载" : "刷新推荐"
+              props.isLoading() ? tr("recommend.loading_short") : props.activeError() ? tr("recommend.retry_load_short") : tr("recommend.action_refresh_a11y")
             }
             onPress={props.onRefresh}
           />
@@ -367,8 +368,8 @@ export function RecommendEmptyOrLoadingFeed(props: {
             <Button
               variant="outlined"
               size="small"
-              accessibilityLabel="前往搜索探索作品"
-              label="前往搜索"
+              accessibilityLabel={tr("recommend.go_search_a11y")}
+              label={tr("recommend.go_search")}
               onPress={() => props.onOpenSearch?.()}
             />
           ) : null}
@@ -398,9 +399,9 @@ export function RecommendPagingFooter(props: {
           size="small"
           shape="round"
           loading={props.isLoading()}
-          accessibilityLabel={props.isLoading() ? "正在加载更多推荐作品" : "加载更多推荐作品"}
+          accessibilityLabel={props.isLoading() ? tr("recommend.loading_more_a11y") : tr("recommend.load_more_works")}
           accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
-          label={props.isLoading() ? "正在加载…" : "加载更多推荐作品"}
+          label={props.isLoading() ? tr("recommend.loading_short") : tr("recommend.load_more_works")}
           onPress={props.onLoadMore}
         />
       ) : null}
@@ -409,8 +410,8 @@ export function RecommendPagingFooter(props: {
         variant="outlined"
         size="small"
         shape="round"
-        accessibilityLabel={`查看推荐批次历史，当前批次 #${props.activeBatchId().slice(0, 8)}`}
-        label={`批次 #${props.activeBatchId().slice(0, 8)}`}
+        accessibilityLabel={tr("recommend.batch_history_open_a11y", { id: props.activeBatchId().slice(0, 8) })}
+        label={tr("recommend.batch_chip", { id: props.activeBatchId().slice(0, 8) })}
         onPress={props.onToggleHistoryDrawer}
       />
     </View>
