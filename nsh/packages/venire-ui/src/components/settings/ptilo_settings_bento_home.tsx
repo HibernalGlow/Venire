@@ -16,7 +16,6 @@
 
 import { Text, View, type JSX } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { SettingsGlyph } from "./SettingsGlyph";
 import {
   Tree_PtiloAppearanceBentoTile_build,
   Tree_PtiloCardsHeroBentoTile_build,
@@ -30,149 +29,22 @@ import {
   Tree_PtiloQuickReviewBentoTile_build,
   Tree_PtiloStackReviewBentoTile_build,
 } from "./ptilo_settings_bento_interaction_tiles";
+import {
+  BentoBannerTile,
+  BentoRowTile,
+  BentoStatusTile,
+  Tree__CompactTrioTile_build,
+} from "./ptilo_settings_bento_home_parts";
 import type { Scope } from "../../ptiloBindings";
 
-export interface MiniPillProps {
-  readonly scope?: Scope;
-  readonly text?: string;
-  readonly backgroundColor?: string;
-  readonly color?: string;
-}
-
-export function Tree__MiniPill_build(props: MiniPillProps = {}): JSX.Element {
-  const theme = useVenireExpressiveTheme();
-  return (
-    <View
-      style={{
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 999,
-        maxWidth: "100%",
-        flexShrink: 1,
-        backgroundColor: props.backgroundColor ?? theme().colors.primaryContainer,
-      }}
-    >
-      <Text
-        numberOfLines={1}
-        style={{
-          fontSize: 10,
-          fontWeight: "700",
-          flexShrink: 1,
-          color: props.color ?? theme().colors.onPrimaryContainer,
-        }}
-      >
-        {props.text ?? ""}
-      </Text>
-    </View>
-  );
-}
-
-export interface BadgeIconProps {
-  readonly scope?: Scope;
-  readonly icon?: string;
-  readonly size?: number;
-  readonly backgroundColor?: string;
-  readonly color?: string;
-  readonly selected?: boolean;
-}
-
-export function Tree__BadgeIcon_build(props: BadgeIconProps = {}): JSX.Element {
-  const theme = useVenireExpressiveTheme();
-  const size = props.size ?? 38;
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        flexShrink: 0,
-        borderRadius: props.selected ? Math.round(size * 0.34) : Math.round(size * 0.44),
-        backgroundColor: props.backgroundColor ?? theme().colors.primaryContainer,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <SettingsGlyph
-        name={props.icon ?? "settings"}
-        size={Math.round(size * 0.48)}
-        color={props.color ?? theme().colors.onPrimaryContainer}
-      />
-    </View>
-  );
-}
-
-export interface CompactTrioTileProps {
-  readonly scope?: Scope;
-  readonly icon?: string;
-  readonly title?: string;
-  readonly caption?: string;
-  readonly backgroundColor?: string;
-  readonly color?: string;
-  readonly selected?: boolean;
-  readonly onPress?: () => void;
-}
-
-export function Tree__CompactTrioTile_build(
-  props: CompactTrioTileProps = {},
-): JSX.Element {
-  const theme = useVenireExpressiveTheme();
-  const selected = props.selected ?? false;
-  const title = props.title ?? "";
-  const caption = props.caption ?? "";
-  const a11yLabel = caption ? `${title}，${caption}` : title;
-
-  return (
-    <View
-      role="button"
-      accessibilityLabel={a11yLabel}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
-        flex: 1,
-        minWidth: 0,
-        paddingHorizontal: 8,
-        paddingVertical: 10,
-        borderRadius: 24,
-        backgroundColor: theme().colors.surfaceContainerHigh,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
-        alignItems: "center",
-        justifyContent: "center",
-        rowGap: 5,
-      }}
-    >
-      <Tree__BadgeIcon_build
-        icon={props.icon}
-        size={38}
-        backgroundColor={props.backgroundColor}
-        color={props.color}
-        selected={selected}
-      />
-      <Text
-        numberOfLines={1}
-        style={{
-          fontSize: 12,
-          fontWeight: "800",
-          flexShrink: 1,
-          textAlign: "center",
-          color: theme().colors.onSurface,
-        }}
-      >
-        {title}
-      </Text>
-      <Text
-        numberOfLines={1}
-        style={{
-          fontSize: 10,
-          flexShrink: 1,
-          textAlign: "center",
-          color: theme().colors.onSurfaceVariant,
-        }}
-      >
-        {caption}
-      </Text>
-    </View>
-  );
-}
+export {
+  Tree__BadgeIcon_build,
+  Tree__CompactTrioTile_build,
+  Tree__MiniPill_build,
+  type BadgeIconProps,
+  type CompactTrioTileProps,
+  type MiniPillProps,
+} from "./ptilo_settings_bento_home_parts";
 
 export interface PtiloSettingsBentoHomeProps {
   readonly scope?: Scope;
@@ -326,131 +198,32 @@ export function Tree_PtiloSettingsBentoHome_build(
 
       {/* Row 7: Network + Download */}
       <View style={{ height: 110, flexDirection: "row", columnGap: 12 }}>
-        <View
-          role="button"
+        <BentoStatusTile
+          icon="public"
+          badgeBg={theme().colors.primaryContainer}
+          badgeColor={theme().colors.onPrimaryContainer}
+          pillText={`${directConnect ? "直连开" : "直连关"}${secureDns ? " · 安全 DNS" : ""}`}
+          pillBg={directConnect ? theme().colors.primary : theme().colors.surfaceContainerHighest}
+          pillColor={directConnect ? theme().colors.onPrimary : theme().colors.onSurfaceVariant}
+          title="网络与直连"
+          subtitle="直连与安全 DNS 策略"
           accessibilityLabel={`网络与直连，${directConnect ? "直连开" : "直连关"}${secureDns ? "，安全 DNS 已启用" : ""}`}
-          accessibilityState={{ selected: isSelected("network") }}
+          selected={isSelected("network")}
           onPress={select("network")}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            padding: 14,
-            borderRadius: 24,
-            backgroundColor: theme().colors.surfaceContainerHigh,
-            borderWidth: isSelected("network") ? 2 : 1,
-            borderColor: isSelected("network") ? theme().colors.primary : theme().colors.outlineVariant,
-            justifyContent: "space-between",
-          }}
-        >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              columnGap: 6,
-            }}
-          >
-            <Tree__BadgeIcon_build
-              icon="public"
-              size={36}
-              backgroundColor={theme().colors.primaryContainer}
-              color={theme().colors.onPrimaryContainer}
-              selected={isSelected("network")}
-            />
-            <Tree__MiniPill_build
-              text={`${directConnect ? "直连开" : "直连关"}${secureDns ? " · 安全 DNS" : ""}`}
-              backgroundColor={
-                directConnect ? theme().colors.primary : theme().colors.surfaceContainerHighest
-              }
-              color={directConnect ? theme().colors.onPrimary : theme().colors.onSurfaceVariant}
-            />
-          </View>
-          <View style={{ minWidth: 0, rowGap: 2 }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 15,
-                fontWeight: "800",
-                flexShrink: 1,
-                color: theme().colors.onSurface,
-              }}
-            >
-              网络与直连
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 11,
-                flexShrink: 1,
-                color: theme().colors.onSurfaceVariant,
-              }}
-            >
-              直连与安全 DNS 策略
-            </Text>
-          </View>
-        </View>
-
-        <View
-          role="button"
+        />
+        <BentoStatusTile
+          icon="folder"
+          badgeBg={theme().colors.secondaryContainer}
+          badgeColor={theme().colors.onSecondaryContainer}
+          pillText={`${concurrent} 线程 · ${ugoiraFmt}`}
+          pillBg={theme().colors.secondaryContainer}
+          pillColor={theme().colors.onSecondaryContainer}
+          title="下载配置"
+          subtitle="目录、命名模板与动图"
           accessibilityLabel={`下载配置，${concurrent} 线程，${ugoiraFmt}`}
-          accessibilityState={{ selected: isSelected("download") }}
+          selected={isSelected("download")}
           onPress={select("download")}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            padding: 14,
-            borderRadius: 24,
-            backgroundColor: theme().colors.surfaceContainerHigh,
-            borderWidth: isSelected("download") ? 2 : 1,
-            borderColor: isSelected("download") ? theme().colors.primary : theme().colors.outlineVariant,
-            justifyContent: "space-between",
-          }}
-        >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              columnGap: 6,
-            }}
-          >
-            <Tree__BadgeIcon_build
-              icon="folder"
-              size={36}
-              backgroundColor={theme().colors.secondaryContainer}
-              color={theme().colors.onSecondaryContainer}
-              selected={isSelected("download")}
-            />
-            <Tree__MiniPill_build
-              text={`${concurrent} 线程 · ${ugoiraFmt}`}
-              backgroundColor={theme().colors.secondaryContainer}
-              color={theme().colors.onSecondaryContainer}
-            />
-          </View>
-          <View style={{ minWidth: 0, rowGap: 2 }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 15,
-                fontWeight: "800",
-                flexShrink: 1,
-                color: theme().colors.onSurface,
-              }}
-            >
-              下载配置
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 11,
-                flexShrink: 1,
-                color: theme().colors.onSurfaceVariant,
-              }}
-            >
-              目录、命名模板与动图
-            </Text>
-          </View>
-        </View>
+        />
       </View>
 
       {/* Row 8: System trio */}
@@ -485,165 +258,42 @@ export function Tree_PtiloSettingsBentoHome_build(
       </View>
 
       {/* Row 8.5: Fushi Media Player */}
-      <View
-        role="button"
+      <BentoBannerTile
+        icon="play_circle"
+        badgeBg={theme().colors.primaryContainer}
+        badgeColor={theme().colors.onPrimaryContainer}
+        pillText={playerLabel}
+        pillBg={theme().colors.secondaryContainer}
+        pillColor={theme().colors.onSecondaryContainer}
+        title="Fushi 播放器"
+        subtitle="流媒体直链 · 本地视频 · 独立内核测试"
         accessibilityLabel={`Fushi 播放器，${playerLabel}，流媒体直链与本地视频`}
-        accessibilityState={{ selected: isSelected("fushiMedia") }}
+        selected={isSelected("fushiMedia")}
         onPress={select("fushiMedia")}
-        style={{
-          height: 86,
-          minWidth: 0,
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-          borderRadius: 24,
-          backgroundColor: theme().colors.surfaceContainerHigh,
-          borderWidth: isSelected("fushiMedia") ? 2 : 1,
-          borderColor: isSelected("fushiMedia") ? theme().colors.primary : theme().colors.outlineVariant,
-          flexDirection: "row",
-          alignItems: "center",
-          columnGap: 12,
-        }}
-      >
-        <Tree__BadgeIcon_build
-          icon="play_circle"
-          size={40}
-          backgroundColor={theme().colors.primaryContainer}
-          color={theme().colors.onPrimaryContainer}
-          selected={isSelected("fushiMedia")}
-        />
-        <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-          <Text
-            numberOfLines={1}
-            style={{
-              fontSize: 14,
-              fontWeight: "800",
-              flexShrink: 1,
-              color: theme().colors.onSurface,
-            }}
-          >
-            Fushi 播放器
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={{
-              fontSize: 11,
-              flexShrink: 1,
-              color: theme().colors.onSurfaceVariant,
-            }}
-          >
-            流媒体直链 · 本地视频 · 独立内核测试
-          </Text>
-        </View>
-        <Tree__MiniPill_build
-          text={playerLabel}
-          backgroundColor={theme().colors.secondaryContainer}
-          color={theme().colors.onSecondaryContainer}
-        />
-      </View>
+      />
 
       {/* Row 9: Backup + About */}
       <View style={{ height: 78, flexDirection: "row", columnGap: 12 }}>
-        <View
-          role="button"
+        <BentoRowTile
+          icon="backup"
+          badgeBg={theme().colors.tertiaryContainer}
+          badgeColor={theme().colors.onTertiaryContainer}
+          title="同步与备份"
+          subtitle="WebDAV · GitHub"
           accessibilityLabel="同步与备份，WebDAV 与 GitHub"
-          accessibilityState={{ selected: isSelected("backup") }}
+          selected={isSelected("backup")}
           onPress={select("backup")}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            borderRadius: 24,
-            backgroundColor: theme().colors.surfaceContainerHigh,
-            borderWidth: isSelected("backup") ? 2 : 1,
-            borderColor: isSelected("backup") ? theme().colors.primary : theme().colors.outlineVariant,
-            flexDirection: "row",
-            alignItems: "center",
-            columnGap: 10,
-          }}
-        >
-          <Tree__BadgeIcon_build
-            icon="backup"
-            size={36}
-            backgroundColor={theme().colors.tertiaryContainer}
-            color={theme().colors.onTertiaryContainer}
-            selected={isSelected("backup")}
-          />
-          <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 14,
-                fontWeight: "800",
-                flexShrink: 1,
-                color: theme().colors.onSurface,
-              }}
-            >
-              同步与备份
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 11,
-                flexShrink: 1,
-                color: theme().colors.onSurfaceVariant,
-              }}
-            >
-              WebDAV · GitHub
-            </Text>
-          </View>
-        </View>
-
-        <View
-          role="button"
+        />
+        <BentoRowTile
+          icon="info"
+          badgeBg={theme().colors.primaryContainer}
+          badgeColor={theme().colors.onPrimaryContainer}
+          title="关于 Ptilo"
+          subtitle="致谢与开源许可"
           accessibilityLabel="关于 Ptilo，致谢与开源许可"
-          accessibilityState={{ selected: isSelected("about") }}
+          selected={isSelected("about")}
           onPress={select("about")}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            borderRadius: 24,
-            backgroundColor: theme().colors.surfaceContainerHigh,
-            borderWidth: isSelected("about") ? 2 : 1,
-            borderColor: isSelected("about") ? theme().colors.primary : theme().colors.outlineVariant,
-            flexDirection: "row",
-            alignItems: "center",
-            columnGap: 10,
-          }}
-        >
-          <Tree__BadgeIcon_build
-            icon="info"
-            size={36}
-            backgroundColor={theme().colors.primaryContainer}
-            color={theme().colors.onPrimaryContainer}
-            selected={isSelected("about")}
-          />
-          <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 14,
-                fontWeight: "800",
-                flexShrink: 1,
-                color: theme().colors.onSurface,
-              }}
-            >
-              关于 Ptilo
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 11,
-                flexShrink: 1,
-                color: theme().colors.onSurfaceVariant,
-              }}
-            >
-              致谢与开源许可
-            </Text>
-          </View>
-        </View>
+        />
       </View>
     </View>
   );
