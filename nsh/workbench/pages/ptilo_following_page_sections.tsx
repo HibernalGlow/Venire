@@ -9,6 +9,7 @@
 import { Scroll, View } from "nsh";
 import { Button, IconButton } from "nsh-m3";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   COMPACT_CONTROL_HEIGHT,
   DESKTOP_CONTROL_HEIGHT,
@@ -67,7 +68,7 @@ export function FollowingToolbarRow(props: {
           testID="following-filter-button"
           pal={pal}
           height={controlHeight}
-          accessibilityLabel={`打开筛选面板：${props.filterSummary()}`}
+          accessibilityLabel={tr("following.filter_open_a11y", { summary: props.filterSummary() })}
           label={props.filterSummary()}
           selected={props.hasActiveFilters()}
           selectedTone="primary"
@@ -101,8 +102,8 @@ export function FollowingToolbarRow(props: {
                   testID="following-quick-group-btn"
                   pal={pal}
                   height={controlHeight}
-                  accessibilityLabel="切换按画师分组"
-                  label="按画师分组"
+                  accessibilityLabel={tr("following.quick_group_a11y")}
+                  label={tr("following.group_by_artist")}
                   selected={props.groupByArtist()}
                   selectedTone="primary"
                   leadingIcon={
@@ -127,8 +128,8 @@ export function FollowingToolbarRow(props: {
                     testID="following-quick-hide-bookmarked-btn"
                     pal={pal}
                     height={controlHeight}
-                    accessibilityLabel="筛选仅看未收藏"
-                    label="仅看未收藏"
+                    accessibilityLabel={tr("following.quick_hide_bookmarked_a11y")}
+                    label={tr("following.hide_bookmarked")}
                     selected={props.hideBookmarked()}
                     selectedTone="primary"
                     leadingIcon={
@@ -148,8 +149,8 @@ export function FollowingToolbarRow(props: {
                     testID="following-quick-hide-ai-btn"
                     pal={pal}
                     height={controlHeight}
-                    accessibilityLabel="切换隐藏 AI 作品"
-                    label="隐藏 AI"
+                    accessibilityLabel={tr("following.quick_hide_ai_a11y")}
+                    label={tr("following.hide_ai_short")}
                     selected={props.hideAi()}
                     selectedTone="primary"
                     leadingIcon={
@@ -171,7 +172,7 @@ export function FollowingToolbarRow(props: {
                     <FollowingTonalPill
                       pal={pal}
                       height={controlHeight}
-                      accessibilityLabel={`公开范围：${RESTRICT_LABELS[r]}`}
+                      accessibilityLabel={tr("following.restrict_scope_a11y", { label: RESTRICT_LABELS[r] })}
                       label={RESTRICT_LABELS[r]}
                       selected={props.restrict() === r}
                       selectedTone="primary"
@@ -182,7 +183,7 @@ export function FollowingToolbarRow(props: {
 
               <IconButton
                 testID="following-quick-customize-btn"
-                accessibilityLabel="自定义快捷栏"
+                accessibilityLabel={tr("following.quick_bar_customize_a11y")}
                 variant="tonal"
                 size={controlHeight()}
                 onPress={props.onToggleQuickBarSheet}
@@ -199,7 +200,9 @@ export function FollowingToolbarRow(props: {
           <IconButton
             testID="following-sort-toggle"
             accessibilityLabel={
-              props.sortOrder() === "newest" ? "切换热度排序" : "切换最新排序"
+              props.sortOrder() === "newest"
+                ? tr("following.sort_to_popular_a11y")
+                : tr("following.sort_to_newest_a11y")
             }
             variant="tonal"
             size={controlHeight()}
@@ -213,9 +216,15 @@ export function FollowingToolbarRow(props: {
             variant="tonal"
             size={controlHeight()}
             accessibilityLabel={
-              props.sortOrder() === "newest" ? "切换为按热度排序" : "切换为按最新排序"
+              props.sortOrder() === "newest"
+                ? tr("following.sort_to_popular_full_a11y")
+                : tr("following.sort_to_newest_full_a11y")
             }
-            label={props.sortOrder() === "newest" ? "排序" : "热度"}
+            label={
+              props.sortOrder() === "newest"
+                ? tr("following.sort_newest")
+                : tr("following.sort_popular")
+            }
             leadingIcon={
               <VenireGlyph name="leaderboard" size={14} color={() => pal().onSurface} />
             }
@@ -231,7 +240,9 @@ export function FollowingToolbarRow(props: {
             <IconButton
               testID="following-layout-mode-toggle"
               accessibilityLabel={
-                props.layoutMode() === "masonry" ? "切换到信息流" : "切换到瀑布流"
+                props.layoutMode() === "masonry"
+                  ? tr("following.layout_to_stream_a11y")
+                  : tr("following.layout_to_masonry_a11y")
               }
               variant="tonal"
               size={controlHeight()}
@@ -255,9 +266,15 @@ export function FollowingToolbarRow(props: {
             variant="tonal"
             size={controlHeight()}
             accessibilityLabel={
-              props.layoutMode() === "masonry" ? "切换到社交信息流" : "切换到瀑布流"
+              props.layoutMode() === "masonry"
+                ? tr("following.layout_to_social_stream_a11y")
+                : tr("following.layout_to_masonry_a11y")
             }
-            label={props.layoutMode() === "masonry" ? "信息流" : "瀑布流"}
+            label={
+              props.layoutMode() === "masonry"
+                ? tr("following.layout_stream")
+                : tr("following.layout_masonry")
+            }
             leadingIcon={
               <VenireGlyph
                 name={props.layoutMode() === "masonry" ? "layers" : "apps"}

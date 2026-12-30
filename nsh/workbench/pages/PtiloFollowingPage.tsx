@@ -362,6 +362,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               pal={pal}
               isCompact={isCompact}
               recommended={recommended}
+              previewCount={() => props.sharedStore?.numberValue("cards.recommendedArtistPreviewCount", 6) ?? 6}
               showRecommended={showRecommended}
               onToggleShowRecommended={() => showRecommended.update((v) => !v)}
               onOpenRecommendedArtists={props.onOpenRecommendedArtists}

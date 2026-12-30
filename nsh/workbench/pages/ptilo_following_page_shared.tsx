@@ -10,6 +10,7 @@ import {
   useVenireExpressiveTheme,
   type VenirePalettePreset,
 } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
 import type { LivePtiloArtwork } from "../src/ptiloBackend";
 
@@ -133,8 +134,8 @@ export async function persistFollowingQuickBarMode(
     await sharedStore.setSettingValue(K_FOLLOWING_QUICK_BAR_MODE_KEY, mode);
     return true;
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err || "未知错误");
-    const msg = `保存快捷栏偏好失败：${detail}，请稍后重试`;
+    const detail = err instanceof Error ? err.message : String(err || tr("following.unknown_error"));
+    const msg = tr("following.quick_bar_save_failed", { detail });
     console.warn("[PtiloFollowingPage]", msg);
     onError?.(msg);
     return false;
@@ -188,17 +189,17 @@ export const QUICK_BAR_MODE_META: ReadonlyArray<{
   readonly label: string;
   readonly description: string;
 }> = [
-  { id: "groupAndArtists", label: "分组 + 画师", description: "按画师分组与活跃画师头像快捷条" },
-  { id: "artistsOnly", label: "仅画师头像", description: "横向展示更多活跃画师头像，单击筛选" },
-  { id: "restrictTabs", label: "关注范围", description: "全部 / 公开关注 / 悄悄关注一键切换" },
-  { id: "quickToggles", label: "快捷开关", description: "按画师分组、仅看未收藏、隐藏 AI 一键切换" },
-  { id: "none", label: "留空极简", description: "隐藏中段快捷栏，仅保留筛选按钮与布局切换" },
+  { id: "groupAndArtists", get label() { return tr("following.quick_bar_group_artists"); }, get description() { return tr("following.quick_bar_group_artists_desc"); } },
+  { id: "artistsOnly", get label() { return tr("following.quick_bar_artists_only"); }, get description() { return tr("following.quick_bar_artists_only_desc"); } },
+  { id: "restrictTabs", get label() { return tr("following.quick_bar_restrict_tabs"); }, get description() { return tr("following.quick_bar_restrict_tabs_desc"); } },
+  { id: "quickToggles", get label() { return tr("following.quick_bar_quick_toggles"); }, get description() { return tr("following.quick_bar_quick_toggles_desc"); } },
+  { id: "none", get label() { return tr("following.quick_bar_none"); }, get description() { return tr("following.quick_bar_none_desc"); } },
 ];
 
 export const RESTRICT_LABELS: Readonly<Record<PtiloFollowingRestrict, string>> = {
-  all: "全部",
-  public: "公开关注",
-  private: "悄悄关注",
+  get all() { return tr("common.all"); },
+  get public() { return tr("following.restrict_public"); },
+  get private() { return tr("following.restrict_private"); },
 };
 
 export const DATA_STATUS_META: Readonly<
@@ -221,12 +222,12 @@ export const DATA_STATUS_META: Readonly<
     }
   >
 > = {
-  live: { label: "实时", container: "primaryContainer", content: "onPrimaryContainer" },
-  preset: { label: "预置", container: "secondaryContainer", content: "onSecondaryContainer" },
-  walkthrough: { label: "游客推荐", container: "tertiaryContainer", content: "onTertiaryContainer" },
-  loading: { label: "同步中", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
-  empty: { label: "暂无内容", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
-  error: { label: "异常", container: "error", content: "onError" },
+  live: { get label() { return tr("following.status_live"); }, container: "primaryContainer", content: "onPrimaryContainer" },
+  preset: { get label() { return tr("following.status_preset"); }, container: "secondaryContainer", content: "onSecondaryContainer" },
+  walkthrough: { get label() { return tr("following.status_walkthrough"); }, container: "tertiaryContainer", content: "onTertiaryContainer" },
+  loading: { get label() { return tr("following.status_loading"); }, container: "surfaceContainerHigh", content: "onSurfaceVariant" },
+  empty: { get label() { return tr("following.status_empty_content"); }, container: "surfaceContainerHigh", content: "onSurfaceVariant" },
+  error: { get label() { return tr("following.status_error"); }, container: "error", content: "onError" },
 };
 
 export function artistKeyOf(art: LivePtiloArtwork): string {
@@ -263,7 +264,7 @@ export function extractFollowingActiveArtists(
     const id = artistKeyOf(art);
     if (!id) continue;
     counts.set(id, (counts.get(id) ?? 0) + 1);
-    if (!names.has(id)) names.set(id, art.artistName || "未知画师");
+    if (!names.has(id)) names.set(id, art.artistName || tr("following.unknown_artist"));
     if (!fallbackAvatars.has(id)) {
       const mapped = avatarMap?.[id] ?? avatarMap?.[art.artistName];
       fallbackAvatars.set(id, mapped ?? art.cover);
@@ -273,7 +274,7 @@ export function extractFollowingActiveArtists(
   for (const [id, count] of counts.entries()) {
     out.push({
       id,
-      name: names.get(id) ?? "未知画师",
+      name: names.get(id) ?? tr("following.unknown_artist"),
       avatarUrl: fallbackAvatars.get(id),
       count,
     });
@@ -294,10 +295,10 @@ export function groupArtworksByTimeBucket(
   readonly items: readonly LivePtiloArtwork[];
 }> {
   const buckets: Record<string, { label: string; items: LivePtiloArtwork[] }> = {
-    today: { label: "今天", items: [] },
-    yesterday: { label: "昨天", items: [] },
-    thisWeek: { label: "本周", items: [] },
-    earlier: { label: "更早", items: [] },
+    today: { label: tr("following.bucket_today"), items: [] },
+    yesterday: { label: tr("following.bucket_yesterday"), items: [] },
+    thisWeek: { label: tr("following.bucket_this_week"), items: [] },
+    earlier: { label: tr("following.bucket_earlier"), items: [] },
   };
   const anchor = (nowIso || new Date().toISOString()).slice(0, 10);
   const nowMs = Date.parse(anchor);

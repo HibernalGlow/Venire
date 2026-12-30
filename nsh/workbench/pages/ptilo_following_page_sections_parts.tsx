@@ -91,6 +91,7 @@ export function FollowingRecommendedStrip(props: {
   readonly pal: () => FollowingPalette;
   readonly isCompact: () => boolean;
   readonly recommended: () => readonly PtiloRecommendedArtistCardData[];
+  readonly previewCount?: () => number;
   readonly showRecommended: () => boolean;
   readonly onToggleShowRecommended: () => void;
   readonly onOpenRecommendedArtists?: () => void;
@@ -147,15 +148,20 @@ export function FollowingRecommendedStrip(props: {
         <Scroll horizontal={true}>
           <View class="flex-row gap-[10px] pr-[12px]">
             {props.recommended().map((artist) => {
-              const p0 = artist.previews[0];
-              const p1 = artist.previews[1];
+              const limit = Math.max(1, Math.min(12, Math.round(props.previewCount?.() ?? 6)));
+              const previews = artist.previews.filter(hasUsableImage).slice(0, limit);
+              const rows = Math.max(1, Math.ceil(previews.length / 4));
+              const columns = Math.max(1, Math.ceil(previews.length / rows));
+              const width = isCompact() ? 196 : 272;
+              const cellWidth = Math.floor((width - 22 - 4 * (columns - 1)) / columns);
+              const cellHeight = Math.floor(((isCompact() ? 124 : 96) - 4 * (rows - 1)) / rows);
               return (
                 <VenireSuperellipseSurface
                   radius={VENIRE_SHAPE_TOKENS.extraLarge}
                   fillColor={pal().surfaceContainer}
                   borderWidth={0}
                   class="p-[11px] gap-[9px] shrink-0"
-                  style={{ width: isCompact() ? 196 : 272 }}
+                  style={{ width }}
                 >
                   <View class="flex-row items-center justify-between gap-[6px]">
                     <View
@@ -199,39 +205,20 @@ export function FollowingRecommendedStrip(props: {
                     </View>
                   </View>
 
-                  <View class="flex-row gap-[6px]">
-                    <VenireSuperellipseSurface
-                      radius={VENIRE_SHAPE_TOKENS.medium}
-                      fillColor={pal().surfaceHigh}
-                      class="flex-1 overflow-hidden"
-                      style={{ height: isCompact() ? 124 : 96 }}
-                    >
-                      {hasUsableImage(p0) ? (
-                        <Image
-                          src={p0}
-                          class="w-full h-full"
-                          style={{ objectFit: "cover" }}
-                        />
-                      ) : null}
-                    </VenireSuperellipseSurface>
-                    <VenireSuperellipseSurface
-                      radius={VENIRE_SHAPE_TOKENS.medium}
-                      fillColor={pal().surfaceHighest}
-                      class="overflow-hidden"
-                      style={{
-                        width: isCompact() ? 64 : 82,
-                        height: isCompact() ? 124 : 96,
-                      }}
-                    >
-                      {hasUsableImage(p1) ? (
-                        <Image
-                          src={p1}
-                          class="w-full h-full"
-                          style={{ objectFit: "cover" }}
-                        />
-                      ) : null}
-                    </VenireSuperellipseSurface>
-                  </View>
+                  {previews.length > 0 ? (
+                    <View class="flex-row flex-wrap gap-[4px]" role="button"
+                      testID={"following-previews-" + artist.id}
+                      accessibilityLabel={artist.name}
+                      onPress={() => props.onOpenArtist?.(artist.id, artist.name)}>
+                      {previews.map((src, i) => (
+                        <View class="rounded-[8px] overflow-hidden"
+                          testID={"following-preview-" + artist.id + "-" + i}
+                          style={{ width: cellWidth, height: cellHeight, backgroundColor: pal().surfaceHigh }}>
+                          <Image src={src} class="w-full h-full" style={{ objectFit: "cover" }} />
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </VenireSuperellipseSurface>
               );
             })}

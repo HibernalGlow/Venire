@@ -22,6 +22,7 @@ import {
   VenireSuperellipseSurface,
 } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   ArtistAvatarCircle,
@@ -103,13 +104,13 @@ export function FollowingFeedStream(props: {
           style={{ minHeight: 240 }}
         >
           <View
-            accessibilityLabel="正在同步关注动态"
+            accessibilityLabel={tr("following.syncing_feed_a11y")}
             accessibilityState={{ busy: true }}
             class="items-center justify-center gap-[12px]"
           >
-            <LoadingIndicator size={40} accessibilityLabel="正在加载关注动态" />
+            <LoadingIndicator size={40} accessibilityLabel={tr("following.loading_feed_a11y")} />
             <Text class="text-[12px] leading-[17px]" style={{ color: pal().onSurfaceVariant }}>
-              正在同步关注动态…
+              {tr("following.syncing_feed")}
             </Text>
           </View>
         </VenireSuperellipseSurface>
@@ -123,7 +124,7 @@ export function FollowingFeedStream(props: {
           style={{ minHeight: 240 }}
         >
           <View
-            accessibilityLabel="加载关注动态失败"
+            accessibilityLabel={tr("following.load_failed")}
             class="items-center justify-center gap-[12px]"
             style={{ maxWidth: 340 }}
           >
@@ -134,18 +135,18 @@ export function FollowingFeedStream(props: {
               <VenireGlyph name="refresh" size={22} color={() => pal().error} />
             </View>
             <Text class="text-[16px] leading-[22px] font-extrabold text-center" style={{ color: pal().error }}>
-              加载关注动态失败
+              {tr("following.load_failed")}
             </Text>
             <Text class="text-[12px] leading-[18px] text-center" style={{ color: pal().onSurfaceVariant }}>
-              {props.errorMessage() || "网络或服务暂时不可用，请检查连接后重试"}
+              {props.errorMessage() || tr("following.load_error_hint")}
             </Text>
             <View class="pt-[2px]">
               <Button
                 testID="following-error-retry-btn"
                 variant="tonal"
                 size="small"
-                accessibilityLabel="重试加载关注动态"
-                label="重试"
+                accessibilityLabel={tr("following.retry_load_a11y")}
+                label={tr("common.retry")}
                 onPress={props.onRetry}
               />
             </View>
@@ -163,8 +164,8 @@ export function FollowingFeedStream(props: {
           <View
             accessibilityLabel={
               props.authenticated === false
-                ? "登录后查看关注动态"
-                : "暂无符合条件的关注动态"
+                ? tr("following.empty_guest_title")
+                : tr("following.empty_filtered_title")
             }
             class="items-center justify-center gap-[12px]"
             style={{ maxWidth: 340 }}
@@ -177,29 +178,29 @@ export function FollowingFeedStream(props: {
             </View>
             <Text class="text-[16px] leading-[22px] font-extrabold text-center" style={{ color: pal().onSurface }}>
               {props.authenticated === false
-                ? "登录后查看关注动态"
-                : "暂无符合条件的关注动态"}
+                ? tr("following.empty_guest_title")
+                : tr("following.empty_filtered_title")}
             </Text>
             <Text class="text-[12px] leading-[18px] text-center" style={{ color: pal().onSurfaceVariant }}>
               {props.authenticated === false
-                ? "登录 Pixiv 账号即可在时间线查看已关注画师的最新插画与小说投稿"
-                : "尝试切换筛选条件，或关注更多创作者以接收最新作品更新"}
+                ? tr("following.empty_guest_desc")
+                : tr("following.empty_filtered_desc")}
             </Text>
             <View class="flex-row items-center flex-wrap justify-center pt-[2px]" style={{ gap: 8 }}>
               {props.hasActiveFilters() ? (
                 <Button
                   variant="tonal"
                   size="small"
-                  accessibilityLabel="重置关注动态筛选条件"
-                  label="重置筛选"
+                  accessibilityLabel={tr("following.reset_filters_a11y")}
+                  label={tr("following.reset_filters")}
                   onPress={props.onResetFilters}
                 />
               ) : null}
               <Button
                 variant="tonal"
                 size="small"
-                accessibilityLabel="刷新关注动态"
-                label="刷新动态"
+                accessibilityLabel={tr("following.refresh_a11y")}
+                label={tr("following.refresh_feed")}
                 onPress={props.onRetry}
               />
             </View>
@@ -218,7 +219,7 @@ export function FollowingFeedStream(props: {
             >
               <View
                 role="button"
-                accessibilityLabel={`打开画师主页：${group.name}，共 ${group.works.length} 件最新投稿`}
+                accessibilityLabel={tr("following.open_artist_home_a11y", { name: group.name, count: group.works.length })}
                 onPress={() => props.onOpenArtist?.(group.id, group.name)}
                 class="flex-row items-center justify-between gap-[10px]"
               >
@@ -236,7 +237,7 @@ export function FollowingFeedStream(props: {
                       {group.name}
                     </Text>
                     <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant, minWidth: 0 }}>
-                      {`${group.works.length} 件最新投稿 · 点击进入画师工作空间`}
+                      {tr("following.artist_latest_works_hint", { count: group.works.length })}
                     </Text>
                   </View>
                 </View>
@@ -300,7 +301,7 @@ export function FollowingFeedStream(props: {
                   class="text-[11px]"
                   style={{ color: pal().onSurfaceVariant, flexShrink: 0 }}
                 >
-                  {props.layoutMode() === "stream" ? "社交信息流" : "瀑布流"}
+                  {props.layoutMode() === "stream" ? tr("following.layout_social_stream") : tr("following.layout_masonry")}
                 </Text>
               </View>
 
