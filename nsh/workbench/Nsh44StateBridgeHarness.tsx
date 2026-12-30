@@ -9,7 +9,7 @@
  * 4. UI transients (`popoverOpen`) stay strictly local in NSH and never cross into Rust.
  */
 
-import { mount, Pressable, signal, Text, View } from "nsh";
+import { mount, signal, Text, View } from "nsh";
 import { createVenireStateBridge } from "./src/venireStateBridge";
 
 export function Nsh44StateBridgeHarness() {
@@ -67,15 +67,15 @@ export function Nsh44StateBridgeHarness() {
       </View>
 
       <View class="flex-row flex-wrap gap-2">
-        <Pressable
+        <View
           class="px-3 py-2 rounded-lg"
           style={{ backgroundColor: "#2C332B" }}
           onPress={() => runAction("reset", async () => { await bridge.resetForTest(); })}
         >
           <Text style={{ color: "#E6ECE1", fontSize: 12 }}>Reset Runtime</Text>
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           class="px-3 py-2 rounded-lg"
           style={{ backgroundColor: "#2C332B" }}
           onPress={() =>
@@ -85,9 +85,9 @@ export function Nsh44StateBridgeHarness() {
           }
         >
           <Text style={{ color: "#E6ECE1", fontSize: 12 }}>Bookmark pixiv:100</Text>
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           class="px-3 py-2 rounded-lg"
           style={{ backgroundColor: "#2C332B" }}
           onPress={() =>
@@ -100,9 +100,9 @@ export function Nsh44StateBridgeHarness() {
           }
         >
           <Text style={{ color: "#E6ECE1", fontSize: 12 }}>Register acct_a</Text>
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           class="px-3 py-2 rounded-lg"
           style={{ backgroundColor: "#2C332B" }}
           onPress={() =>
@@ -112,9 +112,9 @@ export function Nsh44StateBridgeHarness() {
           }
         >
           <Text style={{ color: "#E6ECE1", fontSize: 12 }}>Execute Keep</Text>
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           class="px-3 py-2 rounded-lg"
           style={{ backgroundColor: "#2C332B" }}
           onPress={() =>
@@ -127,9 +127,9 @@ export function Nsh44StateBridgeHarness() {
           }
         >
           <Text style={{ color: "#E6ECE1", fontSize: 12 }}>Switch acct_b</Text>
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           class="px-3 py-2 rounded-lg"
           style={{ backgroundColor: "#2C332B" }}
           onPress={() =>
@@ -139,9 +139,9 @@ export function Nsh44StateBridgeHarness() {
           }
         >
           <Text style={{ color: "#E6ECE1", fontSize: 12 }}>Sync acct_a</Text>
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           class="px-3 py-2 rounded-lg"
           style={{ backgroundColor: "#2C332B" }}
           onPress={() =>
@@ -172,9 +172,9 @@ export function Nsh44StateBridgeHarness() {
           }
         >
           <Text style={{ color: "#E6ECE1", fontSize: 12 }}>Dispatch 3 Domains</Text>
-        </Pressable>
+        </View>
 
-        <Pressable
+        <View
           class="px-3 py-2 rounded-lg"
           style={{ backgroundColor: "#3A4238" }}
           onPress={() => {
@@ -183,7 +183,7 @@ export function Nsh44StateBridgeHarness() {
           }}
         >
           <Text style={{ color: "#E6ECE1", fontSize: 12 }}>Toggle Local Popover</Text>
-        </Pressable>
+        </View>
       </View>
     </View>
   );
