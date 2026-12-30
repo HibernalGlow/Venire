@@ -3,9 +3,16 @@ use serde_json::{Value, json};
 use venire_state_core::domain::widget_board::{BoardEvent, Edit, merge_document, read_items};
 
 pub(super) fn request(raw: &str) -> Result<Value, String> {
-    let mut msg: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
-    let key = msg["key"].as_str().ok_or("missing board key")?.to_owned();
     let runtime = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+    query(&runtime, raw)
+}
+
+fn query(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
+    let mut msg: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+    if msg["op"] == "settings_catalog" {
+        return Ok(venire_state_core::domain::widget_settings::catalog());
+    }
+    let key = msg["key"].as_str().ok_or("missing board key")?.to_owned();
     if msg["op"] == "merge" {
         let view = runtime.view();
         let board = view.data.widget_boards.get(&key).ok_or("unknown board")?;
@@ -34,9 +41,10 @@ pub(super) fn request(raw: &str) -> Result<Value, String> {
 
 #[test]
 fn board_facade_round_trip() {
+    let rt = VenireStateRuntime::buffered();
     let key = "test:board";
     let call = |op: &str| {
-        request(&json!({"op":op,"key":key,"document":{"widgetBoards":{"other":{"items":[]}}},"defaults":[{"id":"a"},{"id":"b"}],"id":"a"}).to_string()).unwrap()
+        query(&rt, &json!({"op":op,"key":key,"document":{"widgetBoards":{"other":{"items":[]}}},"defaults":[{"id":"a"},{"id":"b"}],"id":"a"}).to_string()).unwrap()
     };
     assert_eq!(call("open")["wide"].as_array().unwrap().len(), 2);
     assert_eq!(call("remove")["narrow"].as_array().unwrap().len(), 1);
