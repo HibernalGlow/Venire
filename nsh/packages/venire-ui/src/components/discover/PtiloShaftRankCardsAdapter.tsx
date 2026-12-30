@@ -299,7 +299,8 @@ export function PtiloShaftArtistRankCardAdapter(
                     height: 128,
                     borderRadius: 14,
                     overflow: "hidden",
-                    backgroundColor: art().fallbackColor,
+                    backgroundColor:
+                      art().fallbackColor || props.scheme().surfaceContainerHigh,
                     cursor: "pointer",
                     position: "relative",
                   }}
@@ -319,7 +320,15 @@ export function PtiloShaftArtistRankCardAdapter(
                         paddingHorizontal: 6,
                         paddingVertical: 2,
                         borderRadius: 999,
-                        backgroundColor: "rgba(0, 0, 0, 0.62)",
+                        backgroundColor: shaftHexAlpha(
+                          props.scheme().surfaceContainerLowest,
+                          props.scheme().isDark ? 0.82 : 0.88,
+                        ),
+                        borderWidth: 1,
+                        borderColor: shaftHexAlpha(
+                          props.scheme().outlineVariant,
+                          0.35,
+                        ),
                       }}
                     >
                       <Text
@@ -328,7 +337,7 @@ export function PtiloShaftArtistRankCardAdapter(
                           fontSize: 10,
                           lineHeight: 14,
                           fontWeight: "700",
-                          color: "#FFFFFF",
+                          color: props.scheme().onSurface,
                         }}
                       >
                         {`♥ ${formatShaftCompactCount(art().bookmarkCount)}`}

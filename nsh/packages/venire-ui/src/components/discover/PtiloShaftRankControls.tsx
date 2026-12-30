@@ -44,6 +44,7 @@ export function PtiloShaftRankMetricPill(props: PtiloShaftRankMetricPillProps) {
   return (
     <View
       testID={props.testID}
+      accessibilityLabel={props.label()}
       style={{
         paddingHorizontal: 8,
         paddingVertical: 4,
@@ -83,20 +84,22 @@ export interface PtiloShaftChannelTabProps {
 export function PtiloShaftChannelTab(props: PtiloShaftChannelTabProps) {
   const bg = () =>
     props.selected()
-      ? props.scheme().secondaryContainer
+      ? props.scheme().primaryContainer
       : props.scheme().surfaceContainerLow;
   const fg = () =>
     props.selected()
-      ? props.scheme().onSecondaryContainer
+      ? props.scheme().onPrimaryContainer
       : props.scheme().onSurface;
   const borderColor = () =>
-    props.selected() ? "rgba(0, 0, 0, 0)" : props.scheme().outlineVariant;
+    props.selected()
+      ? shaftHexAlpha(props.scheme().primary, 0.55)
+      : props.scheme().outlineVariant;
 
   return (
     <View
       role="button"
       testID={`shaft_channel_tab_${props.channel.id}`}
-      accessibilityLabel={props.channel.shortLabel}
+      accessibilityLabel={`${props.channel.label}，${props.selected() ? "已选中" : "未选中"}`}
       accessibilityState={{ selected: props.selected() }}
       onPress={() => props.onSelect(props.channel)}
       style={{
@@ -120,7 +123,7 @@ export function PtiloShaftChannelTab(props: PtiloShaftChannelTabProps) {
         size={16}
         color={() =>
           props.selected()
-            ? props.scheme().onSecondaryContainer
+            ? props.scheme().onPrimaryContainer
             : props.scheme().primary
         }
       />
@@ -130,7 +133,7 @@ export function PtiloShaftChannelTab(props: PtiloShaftChannelTabProps) {
           fontSize: 13,
           lineHeight: 18,
           letterSpacing: 0.1,
-          fontWeight: "600",
+          fontWeight: props.selected() ? "700" : "600",
           color: fg(),
         }}
       >
@@ -153,6 +156,7 @@ export function PtiloShaftChannelBar(props: PtiloShaftChannelBarProps) {
     <Scroll
       horizontal={true}
       testID={props.testID ?? "shaft_channel_bar"}
+      accessibilityLabel="Shaft 榜单分类筛选"
       style={{ flexGrow: 0 }}
     >
       <View
@@ -221,13 +225,15 @@ export function PtiloShaftBentoHeader(props: PtiloShaftBentoHeaderProps) {
       <View
         role="button"
         testID="discover_shaft_ranks_open_all"
-        accessibilityLabel={`全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 榜`}
+        accessibilityLabel={`查看全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 个 Shaft 榜单`}
         onPress={props.onOpenAll}
         style={{
           paddingHorizontal: 9,
           paddingVertical: 4,
           borderRadius: 999,
-          backgroundColor: shaftHexAlpha(props.scheme().surface, 0.78),
+          borderWidth: 1,
+          borderColor: shaftHexAlpha(props.scheme().primary, 0.24),
+          backgroundColor: shaftHexAlpha(props.scheme().surface, 0.9),
           cursor: "pointer",
         }}
         hoverStyle={{ opacity: 0.9 }}
@@ -269,12 +275,24 @@ export function PtiloShaftBentoChannelChip(
     highlighted
       ? props.scheme().onPrimaryContainer
       : props.scheme().onSurface;
+  const subtitleFg = () =>
+    highlighted
+      ? shaftHexAlpha(props.scheme().onPrimaryContainer, 0.86)
+      : props.scheme().onSurfaceVariant;
+  const borderColor = () =>
+    highlighted
+      ? shaftHexAlpha(props.scheme().primary, 0.36)
+      : shaftHexAlpha(props.scheme().outlineVariant, 0.45);
 
   return (
     <View
       role="button"
       testID={`discover_shaft_chip_${props.channel.id}`}
-      accessibilityLabel={props.channel.shortLabel}
+      accessibilityLabel={
+        highlighted
+          ? `${props.channel.label}，画师精选，${props.channel.subtitle}`
+          : `${props.channel.label}，${props.channel.subtitle}`
+      }
       onPress={() => props.onOpenChannel(props.channel)}
       style={{
         width: 126,
@@ -282,6 +300,8 @@ export function PtiloShaftBentoChannelChip(
         paddingHorizontal: 12,
         paddingVertical: 10,
         borderRadius: 18,
+        borderWidth: 1,
+        borderColor: borderColor(),
         backgroundColor: bg(),
         flexDirection: "column",
         alignItems: "flex-start",
@@ -307,7 +327,7 @@ export function PtiloShaftBentoChannelChip(
               paddingHorizontal: 6,
               paddingVertical: 2,
               borderRadius: 999,
-              backgroundColor: shaftHexAlpha(props.scheme().primary, 0.16),
+              backgroundColor: shaftHexAlpha(props.scheme().primary, 0.2),
             }}
           >
             <Text
@@ -342,7 +362,7 @@ export function PtiloShaftBentoChannelChip(
             fontFamily: "PingFang SC",
             fontSize: 11,
             lineHeight: 16,
-            color: shaftHexAlpha(fg(), 0.72),
+            color: subtitleFg(),
             textOverflow: "ellipsis",
           }}
         >
@@ -364,6 +384,7 @@ export function PtiloShaftEmptyState(props: PtiloShaftEmptyStateProps) {
   return (
     <View
       testID={props.testID ?? "ptilo_shaft_rank_empty"}
+      accessibilityLabel={shaftRankEmptyMessage(props.channel())}
       style={{
         padding: 24,
         alignItems: "center",
@@ -397,6 +418,7 @@ export function PtiloShaftErrorState(props: PtiloShaftErrorStateProps) {
   return (
     <View
       testID={props.testID ?? "ptilo_shaft_rank_error"}
+      accessibilityLabel={`加载 Shaft 榜单失败：${props.message()}`}
       style={{
         padding: 24,
         alignItems: "center",
@@ -437,12 +459,14 @@ export function PtiloShaftErrorState(props: PtiloShaftErrorStateProps) {
       <View
         role="button"
         testID="ptilo_shaft_rank_retry"
-        accessibilityLabel="重试"
+        accessibilityLabel="重试加载 Shaft 榜单"
         onPress={props.onRetry}
         style={{
           paddingHorizontal: 20,
           paddingVertical: 10,
           borderRadius: 999,
+          borderWidth: 1,
+          borderColor: shaftHexAlpha(props.scheme().secondary, 0.35),
           backgroundColor: props.scheme().secondaryContainer,
           cursor: "pointer",
         }}
