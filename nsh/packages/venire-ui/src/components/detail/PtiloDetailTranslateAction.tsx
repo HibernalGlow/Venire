@@ -10,6 +10,7 @@
  */
 
 import { Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import { detailAlphaBlend, detailSchemeFromExpressiveColors } from "./detail_tokens";
@@ -57,20 +58,20 @@ export function PtiloDetailTranslateAction(
   };
   const displayLabel = () =>
     isBusy()
-      ? "翻译中…"
+      ? tr("detail.translate_busy")
       : isFailed()
-        ? "重试"
+        ? tr("detail.translate_retry")
         : isActive()
-          ? "原文"
-          : (props.label ?? "翻译");
+          ? tr("detail.translate_original")
+          : (props.label ?? tr("detail.translate"));
   const accessibleLabel = () =>
     isBusy()
-      ? "正在翻译，请稍候"
+      ? tr("detail.translate_busy_a11y")
       : isFailed()
-        ? "翻译失败，点击重试"
+        ? tr("detail.translate_failed_a11y")
         : isActive()
-          ? "已翻译，点击切换回原文"
-          : (props.label ?? "翻译内容");
+          ? tr("detail.translate_active_a11y")
+          : (props.label ?? tr("detail.translate_content_a11y"));
 
   if (props.compactIconOnly) {
     return (

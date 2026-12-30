@@ -17,6 +17,7 @@ import {
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { detailHexAlpha } from "./detail_tokens";
 import {
+  DETAIL_CENTER_HORIZONTAL_INSET,
   DETAIL_FLOATING_EDGE_MARGIN,
   DETAIL_SIDEBAR_DEFAULT_WIDTH,
   clampFloatingPosition,

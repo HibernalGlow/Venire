@@ -2,6 +2,7 @@
 
 import { signal, Text, View } from "nsh";
 import { Card } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -16,8 +17,8 @@ export interface PtiloUgoiraSettingsProps {
 }
 
 const UGOIRA_OVERLAY_OPTIONS = [
-  { value: false, key: "below", defaultLabel: "置于下方", glyph: "layers" as const },
-  { value: true, key: "inside", defaultLabel: "叠于画内", glyph: "maximize" as const },
+  { value: false, key: "below", labelKey: "detail.ugoira_below", glyph: "layers" as const },
+  { value: true, key: "inside", labelKey: "detail.ugoira_inside", glyph: "maximize" as const },
 ] as const;
 
 export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
@@ -44,18 +45,18 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
             flexShrink: 1,
           })}
         >
-          {props.title ?? "动图进度条位置"}
+          {props.title ?? tr("detail.ugoira_progress_position")}
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, minWidth: 0 }}>
           {UGOIRA_OVERLAY_OPTIONS.map((opt) => {
               const label = opt.value
-                ? (props.insideLabel ?? opt.defaultLabel)
-                : (props.belowLabel ?? opt.defaultLabel);
+                ? (props.insideLabel ?? tr(opt.labelKey))
+                : (props.belowLabel ?? tr(opt.labelKey));
               const isSelected = () => selected() === opt.value;
               return (
                 <View
                   role="button"
-                  accessibilityLabel={`${props.title ?? "动图进度条位置"}：${label}`}
+                  accessibilityLabel={`${props.title ?? tr("detail.ugoira_progress_position")}：${label}`}
                   accessibilityState={{ selected: isSelected() }}
                   onClick={() => handleSelect(opt.value)}
                   style={() => ({
