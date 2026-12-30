@@ -5,9 +5,12 @@
  * - `quickReview.presentation` (`"stack" | "masonry" | "grid" | "social"`)
  * - `ptiloExtensions.completeBatchAdvances` (boolean)
  * - `quickReview.autoEnterReview` (boolean)
+ *
+ * Wired directly to the 1:1 Flutter `venire_quick_review` components:
+ * - `QuickReviewBottomBar`
+ * - `QuickReviewOptionsContent` (driven by `QuickReviewPreferences`)
  */
-import { signal, Text, View, type JSX } from "nsh";
-import { Badge, Button, Card } from "nsh-m3";
+import { signal, View, type JSX } from "nsh";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   DEFAULT_QUICK_REVIEW_CONTROL_CONFIG,
@@ -23,48 +26,28 @@ import {
   type QuickReviewArtworkItem,
 } from "../../packages/venire-ui/src/components/quick_review/ptilo_quick_review_page";
 import { FREYA_PTILO_DEFAULTS } from "../../packages/venire-ui/src/tokens/freya_defaults";
+import {
+  QuickReviewBottomBar,
+  QuickReviewOptionsContent,
+  type QuickReviewPreferences,
+  type QuickReviewResetScope,
+} from "../src/flutter_parity/venire_quick_review/quick_review_widgets";
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
 import type { LivePtiloArtwork } from "../src/ptiloBackend";
+import {
+  formatQuickReviewPersistError,
+  PERSIST_OPERATION_LABELS,
+  PRESENTATION_LABELS,
+  QuickReviewPersistErrorBanner,
+  QuickReviewShellEmptyState,
+  QuickReviewShellStatusBar,
+  type QuickReviewPersistError,
+} from "./ptilo_quick_review_shell_parts";
 
-const PRESENTATION_LABELS: Readonly<Record<QuickReviewPresentationMode, string>> = {
-  stack: "卡片栈",
-  social: "信息流",
-  grid: "网格",
-  masonry: "瀑布流",
-};
-
-const PERSIST_OPERATION_LABELS: Readonly<Record<string, string>> = {
-  controlConfig: "控制配置",
-  presentation: "视图模式",
-  autoAdvance: "自动续批",
-  autoEnterReview: "自动进入回顾",
-};
-
-export interface QuickReviewPersistError {
-  readonly key: string;
-  readonly operation: string;
-  readonly message: string;
-  readonly timestamp: string;
-}
-
-export function formatQuickReviewPersistError(
-  key: string,
-  operation: string,
-  err: unknown,
-): QuickReviewPersistError {
-  const message =
-    err instanceof Error && err.message.trim().length > 0
-      ? err.message
-      : typeof err === "string" && err.trim().length > 0
-        ? err
-        : "未知写入错误";
-  return {
-    key,
-    operation,
-    message,
-    timestamp: new Date().toISOString(),
-  };
-}
+export {
+  formatQuickReviewPersistError,
+  type QuickReviewPersistError,
+} from "./ptilo_quick_review_shell_parts";
 
 export interface PtiloQuickReviewShellPageProps {
   readonly store: FreyaSharedStore;
@@ -104,6 +87,7 @@ export function PtiloQuickReviewShellPage(
       FREYA_PTILO_DEFAULTS.quickReview.presentation,
     );
 
+  const initialPresentation = readPresentation();
   const batchIndex = signal(0);
   const batchHistoryCount = signal(1);
   const activeIndex = signal(0);
@@ -112,7 +96,7 @@ export function PtiloQuickReviewShellPage(
   );
   const undoStack = signal<readonly number[]>([]);
   const localConfig = signal<PtiloQuickReviewControlConfig>(readConfig());
-  const localPresentation = signal<QuickReviewPresentationMode>(readPresentation());
+  const localPresentation = signal<QuickReviewPresentationMode>(initialPresentation);
   const localAutoAdvance = signal(
     store.boolValue(
       QUICK_REVIEW_STORAGE_KEYS.autoAdvance,
@@ -122,38 +106,78 @@ export function PtiloQuickReviewShellPage(
   const localAutoEnter = signal(
     store.boolValue(QUICK_REVIEW_STORAGE_KEYS.autoEnterReview, true),
   );
+  const showOptionsPanel = signal(false);
+  const persistBusy = signal(false);
+  const reviewPreferences = signal<QuickReviewPreferences>({
+    layout: initialPresentation === "stack" ? "focused" : "grid",
+    source: "following",
+    batchSize: 40,
+    filterRead: true,
+    includePartialImages: true,
+    media: "illustrations",
+    openDetailOnImageTap: true,
+  });
   const lastPersistError = signal<QuickReviewPersistError | null>(null);
+
+  const resolveArtworkCover = (a: LivePtiloArtwork): string | undefined => {
+    if (typeof a.cover === "string" && a.cover.trim().length > 0) {
+      return a.cover.trim();
+    }
+    if (a.cover && typeof a.cover !== "string") {
+      return a.cover as unknown as string;
+    }
+    const candidates = [a.previewUrl, a.pagePreviewUrls?.[0], a.pageUrls?.[0]];
+    for (const url of candidates) {
+      if (typeof url === "string" && url.trim().length > 0) return url.trim();
+    }
+    return undefined;
+  };
 
   const reviewItems: readonly QuickReviewArtworkItem[] = props.artworks.map((a) => ({
     id: a.id,
     title: a.title,
     artistName: a.artistName,
+    previewUrl: resolveArtworkCover(a),
+    pageCount: a.pageCount ?? a.pageUrls?.length ?? 1,
+    width: a.width,
+    height: a.height,
     bookmarked: props.bookmarkedIds.includes(a.id),
     kept: props.keptIds.includes(a.id),
   }));
+
+  const persistSettingAsync = async (
+    key: string,
+    operation: string,
+    value: string | boolean,
+  ): Promise<boolean> => {
+    persistBusy.set(true);
+    try {
+      await store.setSettingValue(key, value);
+      const current = lastPersistError();
+      if (current && current.key === key) {
+        lastPersistError.set(null);
+      }
+      return true;
+    } catch (err: unknown) {
+      const record = formatQuickReviewPersistError(key, operation, err);
+      lastPersistError.set(record);
+      props.onPersistError?.(record);
+      console.error(
+        `[PtiloQuickReviewShellPage] Failed to persist "${record.key}" (${record.operation}) at ${record.timestamp}:`,
+        err,
+      );
+      return false;
+    } finally {
+      persistBusy.set(false);
+    }
+  };
 
   const persistSetting = (
     key: string,
     operation: string,
     value: string | boolean,
   ) => {
-    void store
-      .setSettingValue(key, value)
-      .then(() => {
-        const current = lastPersistError();
-        if (current && current.key === key) {
-          lastPersistError.set(null);
-        }
-      })
-      .catch((err: unknown) => {
-        const record = formatQuickReviewPersistError(key, operation, err);
-        lastPersistError.set(record);
-        props.onPersistError?.(record);
-        console.error(
-          `[PtiloQuickReviewShellPage] Failed to persist "${record.key}" (${record.operation}) at ${record.timestamp}:`,
-          err,
-        );
-      });
+    void persistSettingAsync(key, operation, value);
   };
 
   const persistConfig = (next: PtiloQuickReviewControlConfig) => {
@@ -164,14 +188,52 @@ export function PtiloQuickReviewShellPage(
     persistSetting(QUICK_REVIEW_STORAGE_KEYS.controlConfig, "controlConfig", encoded);
   };
 
+  const persistPresentationAsync = async (
+    mode: QuickReviewPresentationMode,
+  ): Promise<boolean> => {
+    const ok = await persistSettingAsync(
+      QUICK_REVIEW_STORAGE_KEYS.presentation,
+      "presentation",
+      mode,
+    );
+    if (ok) {
+      localPresentation.set(mode);
+      reviewPreferences.update((prev) => ({
+        ...prev,
+        layout: mode === "stack" ? "focused" : "grid",
+      }));
+    }
+    return ok;
+  };
+
   const persistPresentation = (mode: QuickReviewPresentationMode) => {
     localPresentation.set(mode);
     persistSetting(QUICK_REVIEW_STORAGE_KEYS.presentation, "presentation", mode);
   };
 
+  const persistAutoAdvanceAsync = async (enabled: boolean): Promise<boolean> => {
+    const ok = await persistSettingAsync(
+      QUICK_REVIEW_STORAGE_KEYS.autoAdvance,
+      "autoAdvance",
+      enabled,
+    );
+    if (ok) localAutoAdvance.set(enabled);
+    return ok;
+  };
+
   const persistAutoAdvance = (enabled: boolean) => {
     localAutoAdvance.set(enabled);
     persistSetting(QUICK_REVIEW_STORAGE_KEYS.autoAdvance, "autoAdvance", enabled);
+  };
+
+  const persistAutoEnterAsync = async (enabled: boolean): Promise<boolean> => {
+    const ok = await persistSettingAsync(
+      QUICK_REVIEW_STORAGE_KEYS.autoEnterReview,
+      "autoEnterReview",
+      enabled,
+    );
+    if (ok) localAutoEnter.set(enabled);
+    return ok;
   };
 
   const persistAutoEnter = (enabled: boolean) => {
@@ -205,6 +267,25 @@ export function PtiloQuickReviewShellPage(
     hasActiveBatch.set(true);
   };
 
+  const handleCompleteBatch = () => {
+    if (localAutoAdvance()) {
+      handleNextBatch();
+    } else {
+      hasActiveBatch.set(false);
+    }
+  };
+
+  const handleResetRead = (scope: QuickReviewResetScope) => {
+    undoStack.set([]);
+    activeIndex.set(0);
+    if (scope === "account") {
+      batchIndex.set(0);
+      batchHistoryCount.set(1);
+    }
+    hasActiveBatch.set(localAutoEnter());
+    showOptionsPanel.set(false);
+  };
+
   const isEmpty = props.artworks.length === 0;
   const persistError = lastPersistError();
   const reviewedCount = undoStack().length;
@@ -228,328 +309,53 @@ export function PtiloQuickReviewShellPage(
         flex: 1,
         width: "100%",
         height: "100%",
+        position: "relative",
         backgroundColor: scheme().surface,
-        rowGap: 8,
+        rowGap: 6,
       }}
     >
-      <View
-        testID="qr-shell-status-bar"
-        accessibilityLabel={`快速回顾状态：${modeLabel}，第 ${batchNumber} 批，已回顾 ${reviewedCount} 项，${isEmpty ? "暂无待回顾作品" : `共 ${props.artworks.length} 项`}`}
-        accessibilityState={{ busy: false, selected: activeBatch }}
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingHorizontal: props.isCompact ? 12 : 16,
-          paddingVertical: 8,
-          marginHorizontal: props.isCompact ? 12 : 20,
-          marginTop: 8,
-          borderRadius: 16,
-          borderCurve: "continuous",
-          borderWidth: 1,
-          borderColor: scheme().outlineVariant,
-          backgroundColor: scheme().surfaceContainerLow,
-          columnGap: 8,
-          rowGap: 6,
+      <QuickReviewShellStatusBar
+        isCompact={props.isCompact}
+        modeLabel={modeLabel}
+        batchNumber={batchNumber}
+        reviewedCount={reviewedCount}
+        artworkCount={props.artworks.length}
+        isEmpty={isEmpty}
+        activeBatch={activeBatch}
+        autoAdvance={localAutoAdvance()}
+        canPrevBatch={canPrevBatch}
+        canUndo={canUndo}
+        bubbleCount={bubbleCount}
+        optionsOpen={showOptionsPanel()}
+        onPreviousBatch={handlePreviousBatch}
+        onUndo={handleUndo}
+        onToggleBatch={() => {
+          if (activeBatch) {
+            hasActiveBatch.set(false);
+          } else {
+            activeIndex.set(0);
+            hasActiveBatch.set(true);
+          }
         }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            columnGap: 6,
-            rowGap: 4,
-          }}
-        >
-          <Badge
-            inline
-            accessibilityLabel={`当前视图模式：${modeLabel}`}
-            label={modeLabel}
-            containerColor="secondaryContainer"
-            contentColor="onSecondaryContainer"
-          />
-          <Badge
-            inline
-            accessibilityLabel={`第 ${batchNumber} 批，已回顾 ${reviewedCount} 项`}
-            label={`第 ${batchNumber} 批 · 已审 ${reviewedCount}`}
-            containerColor="primaryContainer"
-            contentColor="onPrimaryContainer"
-          />
-          {localAutoAdvance() ? (
-            <Badge
-              inline
-              accessibilityLabel="已完成自动进入下一批已开启"
-              label="自动续批"
-              containerColor="tertiaryContainer"
-              contentColor="onTertiaryContainer"
-            />
-          ) : null}
-          <Text
-            style={{
-              fontSize: 11.5,
-              fontWeight: "600",
-              color: scheme().onSurfaceVariant,
-            }}
-          >
-            {isEmpty ? "等待作品载入" : `${props.artworks.length} 项待浏览`}
-          </Text>
-        </View>
-
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            columnGap: 6,
-            rowGap: 4,
-          }}
-        >
-          <View
-            accessibilityLabel={canPrevBatch ? "返回上一批回顾" : "暂无上一批可返回"}
-            accessibilityState={{ disabled: !canPrevBatch }}
-          >
-            <Button
-              testID="qr-shell-prev-batch-btn"
-              variant="text"
-              size="extraSmall"
-              label="上一批"
-              disabled={!canPrevBatch}
-              accessibilityLabel={canPrevBatch ? "返回上一批回顾" : "暂无上一批可返回"}
-              onPress={handlePreviousBatch}
-            />
-          </View>
-          <View
-            accessibilityLabel={canUndo ? "撤销上一步回顾" : "暂无可撤销操作"}
-            accessibilityState={{ disabled: !canUndo }}
-          >
-            <Button
-              testID="qr-shell-undo-btn"
-              variant="text"
-              size="extraSmall"
-              label="撤销"
-              disabled={!canUndo}
-              accessibilityLabel={canUndo ? "撤销上一步回顾" : "暂无可撤销操作"}
-              onPress={handleUndo}
-            />
-          </View>
-          <View
-            accessibilityLabel={
-              isEmpty
-                ? "暂无作品，无法开始批次"
-                : activeBatch
-                  ? "暂停当前回顾批次"
-                  : "开始当前回顾批次"
-            }
-            accessibilityState={{ selected: activeBatch, disabled: isEmpty }}
-          >
-            <Button
-              testID="qr-shell-toggle-batch-btn"
-              variant={activeBatch ? "tonal" : "filled"}
-              size="extraSmall"
-              label={activeBatch ? "暂停批次" : "开始批次"}
-              disabled={isEmpty}
-              accessibilityLabel={
-                isEmpty
-                  ? "暂无作品，无法开始批次"
-                  : activeBatch
-                    ? "暂停当前回顾批次"
-                    : "开始当前回顾批次"
-              }
-              onPress={() => {
-                if (activeBatch) {
-                  hasActiveBatch.set(false);
-                } else {
-                  activeIndex.set(0);
-                  hasActiveBatch.set(true);
-                }
-              }}
-            />
-          </View>
-          {props.onOpenBubbles ? (
-            <View
-              accessibilityLabel={`打开气泡列表，当前 ${bubbleCount} 个气泡`}
-              accessibilityState={{ disabled: false }}
-            >
-              <Button
-                testID="qr-shell-bubbles-btn"
-                variant="outlined"
-                size="extraSmall"
-                label={bubbleCount > 0 ? `气泡 (${bubbleCount})` : "气泡"}
-                accessibilityLabel={`打开气泡列表，当前 ${bubbleCount} 个气泡`}
-                onPress={props.onOpenBubbles}
-              />
-            </View>
-          ) : null}
-        </View>
-      </View>
+        onToggleOptions={() => showOptionsPanel.update((v) => !v)}
+        onOpenBubbles={props.onOpenBubbles}
+      />
 
       {errorText ? (
-        <View
-          accessibilityLabel={`设置保存异常：${errorText}`}
-          accessibilityState={{ expanded: true }}
-          style={{
-            marginHorizontal: props.isCompact ? 12 : 20,
-          }}
-        >
-          <Card
-            testID="qr-shell-persist-error"
-            variant="outlined"
-            shape="medium"
-            containerColor="surfaceContainerHigh"
-            accessibilityLabel={`设置保存异常：${errorText}`}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderColor: scheme().error,
-              columnGap: 10,
-            }}
-          >
-            <Text
-              style={{
-                flex: 1,
-                minWidth: 0,
-                fontSize: 12.5,
-                fontWeight: "600",
-                color: scheme().error,
-              }}
-            >
-              {errorText}
-            </Text>
-            <View
-              style={{ flexShrink: 0 }}
-              accessibilityLabel="关闭保存错误提示"
-              accessibilityState={{ disabled: false }}
-            >
-              <Button
-                testID="qr-shell-dismiss-error-btn"
-                variant="text"
-                size="extraSmall"
-                label="知道了"
-                accessibilityLabel="关闭保存错误提示"
-                onPress={() => lastPersistError.set(null)}
-              />
-            </View>
-          </Card>
-        </View>
+        <QuickReviewPersistErrorBanner
+          isCompact={props.isCompact}
+          errorText={errorText}
+          onDismiss={() => lastPersistError.set(null)}
+        />
       ) : null}
 
       {isEmpty ? (
-        <View
-          testID="qr-shell-empty-state"
-          accessibilityLabel="快速回顾暂无待回顾作品"
-          accessibilityState={{ busy: false }}
-          style={{
-            flex: 1,
-            width: "100%",
-            alignItems: "center",
-            justifyContent: "center",
-            paddingHorizontal: props.isCompact ? 16 : 24,
-            paddingBottom: 24,
-          }}
-        >
-          <Card
-            variant="filled"
-            shape="extraLarge"
-            containerColor="surfaceContainerLow"
-            accessibilityLabel="快速回顾空态提示卡片"
-            style={{
-              width: "100%",
-              maxWidth: 460,
-              padding: props.isCompact ? 20 : 28,
-              rowGap: 12,
-              borderWidth: 1,
-              borderColor: scheme().outlineVariant,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
-              <View
-                accessibilityLabel="快速回顾空态徽标"
-                style={{
-                  width: 40,
-                  height: 40,
-                  flexShrink: 0,
-                  borderRadius: 14,
-                  borderCurve: "continuous",
-                  backgroundColor: scheme().primaryContainer,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: "800",
-                    color: scheme().onPrimaryContainer,
-                  }}
-                >
-                  快评
-                </Text>
-              </View>
-              <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-                <Text
-                  style={{
-                    fontSize: 18,
-                    fontWeight: "800",
-                    color: scheme().onSurface,
-                  }}
-                >
-                  暂无待回顾作品
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    color: scheme().onSurfaceVariant,
-                  }}
-                >
-                  请先载入浏览队列，或重置控制配置后重试。
-                </Text>
-              </View>
-            </View>
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                columnGap: 8,
-                rowGap: 8,
-                paddingTop: 4,
-              }}
-            >
-              <View
-                accessibilityLabel="恢复快速回顾默认控制配置"
-                accessibilityState={{ disabled: false }}
-              >
-                <Button
-                  testID="qr-shell-empty-reset-btn"
-                  variant="tonal"
-                  size="small"
-                  label="恢复默认配置"
-                  accessibilityLabel="恢复快速回顾默认控制配置"
-                  onPress={() => persistConfig(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG)}
-                />
-              </View>
-              {props.onOpenBubbles ? (
-                <View
-                  accessibilityLabel={`打开气泡列表，当前 ${bubbleCount} 个气泡`}
-                  accessibilityState={{ disabled: false }}
-                >
-                  <Button
-                    testID="qr-shell-empty-bubbles-btn"
-                    variant="outlined"
-                    size="small"
-                    label={bubbleCount > 0 ? `查看气泡 (${bubbleCount})` : "查看气泡"}
-                    accessibilityLabel={`打开气泡列表，当前 ${bubbleCount} 个气泡`}
-                    onPress={props.onOpenBubbles}
-                  />
-                </View>
-              ) : null}
-            </View>
-          </Card>
-        </View>
+        <QuickReviewShellEmptyState
+          isCompact={props.isCompact}
+          bubbleCount={bubbleCount}
+          onResetConfig={() => persistConfig(DEFAULT_QUICK_REVIEW_CONTROL_CONFIG)}
+          onOpenBubbles={props.onOpenBubbles}
+        />
       ) : (
         <View style={{ flex: 1, minHeight: 0, width: "100%" }}>
           <Tree__PtiloQuickReviewPageState_build
@@ -566,19 +372,15 @@ export function PtiloQuickReviewShellPage(
             autoAdvance={localAutoAdvance()}
             autoEnterReview={localAutoEnter()}
             controlConfig={localConfig()}
+            hideHeader={true}
+            hideControlDial={true}
             onStartBatch={() => {
               activeIndex.set(0);
               hasActiveBatch.set(true);
             }}
             onPreviousBatch={handlePreviousBatch}
             onNextBatch={handleNextBatch}
-            onCompleteBatch={() => {
-              if (localAutoAdvance()) {
-                handleNextBatch();
-              } else {
-                hasActiveBatch.set(false);
-              }
-            }}
+            onCompleteBatch={handleCompleteBatch}
             onEndBatch={() => hasActiveBatch.set(false)}
             onUndo={handleUndo}
             onAdvanceIndex={handleAdvanceIndex}
@@ -597,6 +399,84 @@ export function PtiloQuickReviewShellPage(
           />
         </View>
       )}
+
+      <View
+        style={{
+          width: "100%",
+          paddingHorizontal: props.isCompact ? 10 : 18,
+          paddingTop: 2,
+          paddingBottom: 10,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <QuickReviewBottomBar
+          hasActiveBatch={activeBatch}
+          enabled={!isEmpty && !persistBusy()}
+          canGoPreviousBatch={canPrevBatch}
+          canGoNextSavedBatch={batchIndex() + 1 < batchHistoryCount()}
+          onPreviousBatch={handlePreviousBatch}
+          onNextBatch={handleNextBatch}
+          onCompleteBatch={handleCompleteBatch}
+          onEndBatch={() => hasActiveBatch.set(false)}
+          onPopOutToBubble={props.onOpenBubbles}
+        />
+      </View>
+
+      {showOptionsPanel() ? (
+        <View
+          testID="qr-shell-options-panel"
+          accessibilityLabel="快速回顾原版选项面板"
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            width: props.isCompact ? "100%" : 420,
+            backgroundColor: scheme().surfaceContainerLow,
+            borderLeftWidth: props.isCompact ? 0 : 1,
+            borderColor: scheme().outlineVariant,
+            zIndex: 20,
+          }}
+        >
+          <QuickReviewOptionsContent
+            preferences={reviewPreferences()}
+            hasAccount={true}
+            hasBatch={activeBatch}
+            busy={persistBusy()}
+            presentation={currentMode}
+            gridLabel="网格"
+            autoAdvance={localAutoAdvance()}
+            autoEnterReview={localAutoEnter()}
+            saveError={() => lastPersistError()?.message ?? null}
+            onDismiss={() => showOptionsPanel.set(false)}
+            onPresentationChange={async (next) => {
+              if (
+                next !== "stack" &&
+                next !== "masonry" &&
+                next !== "grid" &&
+                next !== "social"
+              ) {
+                return false;
+              }
+              return await persistPresentationAsync(next);
+            }}
+            onAutoAdvanceChange={persistAutoAdvanceAsync}
+            onAutoEnterReviewChange={persistAutoEnterAsync}
+            onSave={async (next) => {
+              reviewPreferences.set(next);
+              if (next.layout === "focused" && localPresentation() !== "stack") {
+                return await persistPresentationAsync("stack");
+              }
+              if (next.layout === "grid" && localPresentation() === "stack") {
+                return await persistPresentationAsync("masonry");
+              }
+              return true;
+            }}
+            onReset={handleResetRead}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
