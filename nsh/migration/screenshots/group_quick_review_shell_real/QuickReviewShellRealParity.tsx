@@ -1,5 +1,11 @@
 import { mount, signal, Text, View } from "nsh";
-import { VenireExpressiveThemeProvider } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
+import type { ColorOverrides } from "nsh-m3";
+import {
+  buildVenireM3ThemeOptions,
+  resolveVenireM3ThemeSafe,
+  resolveVenireThemeColors,
+  VenireExpressiveThemeProvider,
+} from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { PtiloQuickReviewShellPage } from "../../../workbench/pages/PtiloQuickReviewShellPage";
 import type { FreyaSharedStore } from "../../../workbench/src/freyaSharedStore";
 import type { LivePtiloArtwork } from "../../../workbench/src/ptiloBackend";
@@ -8,6 +14,38 @@ import coverMain from "./assets/FeedCardsShowcase_cover_main.png";
 import coverA from "./assets/FeedCardsShowcase_tag_a.png";
 import coverB from "./assets/FeedCardsShowcase_tag_b.png";
 import coverC from "./assets/FeedCardsShowcase_tag_c.png";
+
+function buildAppearanceExtraColors(mode: "dark" | "light"): ColorOverrides | null {
+  if (mode === "dark") return null;
+  const theme = resolveVenireM3ThemeSafe(buildVenireM3ThemeOptions({ preset: "ptiloSage" }));
+  const c = resolveVenireThemeColors(theme, "light");
+  return {
+    primary: c.primary,
+    onPrimary: c.onPrimary,
+    primaryContainer: c.primaryContainer,
+    onPrimaryContainer: c.onPrimaryContainer,
+    secondary: c.secondary,
+    onSecondary: c.onSecondary,
+    secondaryContainer: c.secondaryContainer,
+    onSecondaryContainer: c.onSecondaryContainer,
+    tertiary: c.tertiary,
+    onTertiary: c.onTertiary,
+    tertiaryContainer: c.tertiaryContainer,
+    onTertiaryContainer: c.onTertiaryContainer,
+    surface: c.surface,
+    surfaceContainerLowest: c.surfaceContainerLowest,
+    surfaceContainerLow: c.surfaceContainerLow,
+    surfaceContainer: c.surfaceContainer,
+    surfaceContainerHigh: c.surfaceContainerHigh,
+    surfaceContainerHighest: c.surfaceContainerHighest,
+    onSurface: c.onSurface,
+    onSurfaceVariant: c.onSurfaceVariant,
+    outline: c.outline,
+    outlineVariant: c.outlineVariant,
+    error: c.error,
+    onError: c.onError,
+  };
+}
 
 function createInMemoryFreyaStore(): FreyaSharedStore {
   const kv = new Map<string, string>([
@@ -136,6 +174,7 @@ function QuickReviewShellRealParity() {
     <VenireExpressiveThemeProvider
       preset="ptiloSage"
       appearanceOverride={appearance()}
+      extraColors={buildAppearanceExtraColors(appearance())}
     >
       <View
         testID="quick-review-shell-parity-root"

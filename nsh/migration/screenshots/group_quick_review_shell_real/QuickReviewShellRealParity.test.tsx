@@ -21,7 +21,7 @@ test("QuickReviewShell real parity (Dark & Light + options panel)", async () => 
   await app.screenshot("nsh/quick_review_shell_light.png");
 
   // 3. Open real QuickReviewOptionsContent panel (Light & Dark)
-  await app.press("id:qr-shell-options-btn");
+  await app.press("选项面板");
   const optionsTexts = app.texts();
   expect(optionsTexts).toContain("回顾设置");
   expect(optionsTexts).toContain("浏览与交互");
