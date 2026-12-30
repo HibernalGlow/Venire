@@ -1,0 +1,233 @@
+/**
+ * Typed client wrapping the optional `WulfperlBridge` thumbnail-cache pool
+ * methods (`thumbCachePlan`, `thumbCacheFinish`, `thumbCacheSetSmall`,
+ * `thumbCacheClear`) for direct consumption by the gallery grid.
+ *
+ * Uses optional bridge calls with safe fallbacks so older native bindings
+ * without the thumbnail-cache exports remain compatible at both compile time
+ * and runtime.
+ */
+
+import { WulfperlBridge } from "venire-wulfperl-native";
+
+export interface ThumbCachePlanSnapshot {
+  readonly tiles: readonly number[];
+  readonly side: number;
+  readonly epoch: number;
+  readonly results: number;
+  readonly capacity: number;
+  readonly dropped: readonly string[];
+}
+
+export interface ThumbCacheFinishResult {
+  readonly used: boolean;
+  readonly evicted: readonly string[];
+}
+
+export interface ThumbCacheBudgetResult {
+  readonly small: boolean;
+  readonly capacity: number;
+  readonly evicted: readonly string[];
+}
+
+export interface ThumbCacheClearResult {
+  readonly epoch: number;
+  readonly dropped: readonly string[];
+}
+
+interface ThumbCacheBridgeLike {
+  readonly thumbCachePlan?: (
+    side: number,
+    visible: number[],
+    ahead: number[],
+  ) => string;
+  readonly thumbCacheFinish?: (
+    index: number,
+    side: number,
+    epoch: number,
+    uri: string | null,
+  ) => string;
+  readonly thumbCacheSetSmall?: (small: boolean) => string;
+  readonly thumbCacheClear?: () => string;
+}
+
+const bridge = WulfperlBridge as unknown as ThumbCacheBridgeLike;
+
+function toNonNegInt(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.floor(value);
+}
+
+function toNumberArray(value: unknown): readonly number[] {
+  if (!Array.isArray(value)) return [];
+  const out: number[] = [];
+  for (const item of value) {
+    if (typeof item === "number" && Number.isFinite(item)) {
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+function toStringArray(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string") {
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+function safeParseRecord(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function isThumbCacheBridgeAvailable(): boolean {
+  return (
+    typeof bridge.thumbCachePlan === "function" &&
+    typeof bridge.thumbCacheFinish === "function" &&
+    typeof bridge.thumbCacheSetSmall === "function" &&
+    typeof bridge.thumbCacheClear === "function"
+  );
+}
+
+export function planThumbCacheFrame(
+  side: number,
+  visible: readonly number[],
+  ahead: readonly number[] = [],
+): ThumbCachePlanSnapshot {
+  const safeSide = toNonNegInt(side);
+  const fallback: ThumbCachePlanSnapshot = {
+    tiles: [],
+    side: safeSide,
+    epoch: 0,
+    results: 0,
+    capacity: 0,
+    dropped: [],
+  };
+  if (typeof bridge.thumbCachePlan !== "function") {
+    return fallback;
+  }
+  try {
+    const raw = bridge.thumbCachePlan(
+      safeSide,
+      visible.map(toNonNegInt),
+      ahead.map(toNonNegInt),
+    );
+    const parsed = safeParseRecord(raw);
+    if (!parsed) return fallback;
+    return {
+      tiles: toNumberArray(parsed.tiles),
+      side:
+        typeof parsed.side === "number" && Number.isFinite(parsed.side)
+          ? parsed.side
+          : safeSide,
+      epoch:
+        typeof parsed.epoch === "number" && Number.isFinite(parsed.epoch)
+          ? parsed.epoch
+          : 0,
+      results:
+        typeof parsed.results === "number" && Number.isFinite(parsed.results)
+          ? parsed.results
+          : 0,
+      capacity:
+        typeof parsed.capacity === "number" && Number.isFinite(parsed.capacity)
+          ? parsed.capacity
+          : 0,
+      dropped: toStringArray(parsed.dropped),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function finishThumbCacheEntry(
+  index: number,
+  side: number,
+  epoch: number,
+  uri: string | null,
+): ThumbCacheFinishResult {
+  const fallback: ThumbCacheFinishResult = {
+    used: false,
+    evicted: [],
+  };
+  if (typeof bridge.thumbCacheFinish !== "function") {
+    return fallback;
+  }
+  try {
+    const raw = bridge.thumbCacheFinish(
+      toNonNegInt(index),
+      toNonNegInt(side),
+      toNonNegInt(epoch),
+      uri,
+    );
+    const parsed = safeParseRecord(raw);
+    if (!parsed) return fallback;
+    return {
+      used: Boolean(parsed.used),
+      evicted: toStringArray(parsed.evicted),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function setThumbCacheSmall(small: boolean): ThumbCacheBudgetResult {
+  const fallback: ThumbCacheBudgetResult = {
+    small,
+    capacity: 0,
+    evicted: [],
+  };
+  if (typeof bridge.thumbCacheSetSmall !== "function") {
+    return fallback;
+  }
+  try {
+    const raw = bridge.thumbCacheSetSmall(small);
+    const parsed = safeParseRecord(raw);
+    if (!parsed) return fallback;
+    return {
+      small: typeof parsed.small === "boolean" ? parsed.small : small,
+      capacity:
+        typeof parsed.capacity === "number" && Number.isFinite(parsed.capacity)
+          ? parsed.capacity
+          : 0,
+      evicted: toStringArray(parsed.evicted),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function clearThumbCache(): ThumbCacheClearResult {
+  const fallback: ThumbCacheClearResult = {
+    epoch: 0,
+    dropped: [],
+  };
+  if (typeof bridge.thumbCacheClear !== "function") {
+    return fallback;
+  }
+  try {
+    const raw = bridge.thumbCacheClear();
+    const parsed = safeParseRecord(raw);
+    if (!parsed) return fallback;
+    return {
+      epoch:
+        typeof parsed.epoch === "number" && Number.isFinite(parsed.epoch)
+          ? parsed.epoch
+          : 0,
+      dropped: toStringArray(parsed.dropped),
+    };
+  } catch {
+    return fallback;
+  }
+}
