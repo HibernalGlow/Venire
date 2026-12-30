@@ -1,0 +1,31 @@
+[package]
+name = "venire-breeze-nshm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Thin NSH Native Module (nshm) facade over trimmed breeze-core (zero windcore, zero ObjectBox/LMDB, zero breeze-server)."
+
+[workspace]
+
+[dependencies]
+anyhow = "1.0"
+base64 = "0.22"
+breeze-core = { path = "../../../../vendor/rossi/rust/breeze-core", default-features = false, features = [
+    "qjs-runtime",
+    "decode",
+    "db-core",
+    "breeze-sync",
+] }
+nsh-core = "=0.11.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.52", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+[profile.dev]
+debug = 0
+# macOS dyld rejects cargo-stripped proc-macro dylibs (rquickjs_macro).
+strip = "none"
+
+[patch.crates-io]
+rquickjs-sys = { git = "https://github.com/deretame/breeze-rquickjs-sys", rev = "e26cb76ba763f398cd3187c8bd1b508b23af3816" }
