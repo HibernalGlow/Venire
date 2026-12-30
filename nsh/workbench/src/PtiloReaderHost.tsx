@@ -1,8 +1,11 @@
-import { cleanup, Overlay, safeArea, signal, Storage, untracked, View, windowSize, type JSX } from "nsh";
+import { cleanup, Overlay, safeArea, signal, Storage, Text, untracked, View, windowSize, type JSX } from "nsh";
+import { Button } from "nsh-m3";
 import { StateFacade } from "venire-state-nshm";
 import { Reader } from "venire-reader";
 import { RossiNativeReader } from "../../packages/reader-kit/src/rossi/RossiNativeReader";
 import { PtiloReaderDetailAdapter } from "../../packages/venire-ui/src/components/detail/PtiloReaderDetailAdapter";
+import { detailHexAlpha } from "../../packages/venire-ui/src/components/detail/detail_tokens";
+import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   createInitialReaderDetailState, openReaderImageDetail, closeReaderImageDetail,
   snapshotReaderViewport, updateReaderDetailSidebar, updateReaderDetailTransform,
@@ -16,22 +19,193 @@ export interface PtiloReaderHostProps {
   footer?: JSX.Element;
 }
 
+function hasReadableContent(launch: ReaderLaunch): boolean {
+  return launch.source.kind === "ptilo"
+    ? launch.source.pages.length > 0
+    : launch.source.path.trim().length > 0;
+}
+
+function formatInitError(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message.trim();
+  }
+  return "阅读状态暂时不可用";
+}
+
 /** Only the overlay is removed on exit. The launching scroll view and detail
  * controls stay mounted and keep their native scroll position and focus. */
 export function PtiloReaderHost(props: PtiloReaderHostProps) {
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const progress = signal<ReturnType<typeof openReaderProgress> | null>(null);
+  const errorMessage = signal<string | null>(null);
+  const loading = signal(hasReadableContent(props.launch));
   let active = true;
+  let requestId = 0;
   cleanup(() => { active = false; });
-  void restoreReaderProgress(StateFacade, props.launch, Storage, () => active)
-    .then(value => { if (active && value) progress.set(value); })
-    .catch(e => {
-      console.warn("Reader progress initialization failed", e);
-      if (active) props.onClose();
-    });
-  return <>{progress() ? <ReaderOverlay {...props} progress={progress()!} /> : null}</>;
+
+  const loadProgress = () => {
+    if (!hasReadableContent(props.launch)) {
+      loading.set(false);
+      errorMessage.set(null);
+      return;
+    }
+    const currentRequest = ++requestId;
+    loading.set(true);
+    errorMessage.set(null);
+    void restoreReaderProgress(StateFacade, props.launch, Storage, () => active && currentRequest === requestId)
+      .then(value => {
+        if (!active || currentRequest !== requestId) return;
+        if (value) {
+          progress.set(value);
+        } else {
+          errorMessage.set("未能恢复阅读进度");
+        }
+        loading.set(false);
+      })
+      .catch(e => {
+        console.warn("Reader progress initialization failed", e);
+        if (!active || currentRequest !== requestId) return;
+        errorMessage.set(formatInitError(e));
+        loading.set(false);
+      });
+  };
+
+  if (hasReadableContent(props.launch)) {
+    loadProgress();
+  }
+
+  const closeOverlay = () => {
+    props.onClose();
+    return true;
+  };
+
+  const renderStatusOverlay = (opts: {
+    testID: string;
+    label: string;
+    title: string;
+    description: string;
+    isError?: boolean;
+    busy?: boolean;
+    onRetry?: () => void;
+    cancelLabel?: string;
+  }) => (
+    <Overlay onCancel={closeOverlay} style={{ top: 0, bottom: 0, left: 0, right: 0 }}>
+      <View
+        testID={opts.testID}
+        accessibilityLabel={opts.label}
+        accessibilityState={{ busy: Boolean(opts.busy) }}
+        class="flex-1 items-center justify-center"
+        style={{
+          backgroundColor: c().surface,
+          paddingTop: Math.max(24, safeArea().top),
+          paddingBottom: Math.max(24, safeArea().bottom),
+          paddingLeft: 24,
+          paddingRight: 24,
+        }}
+      >
+        <View
+          class="flex-col items-center"
+          style={{
+            maxWidth: 360,
+            width: "100%",
+            borderRadius: 20,
+            padding: 24,
+            rowGap: 12,
+            backgroundColor: c().surfaceContainerHigh,
+            borderWidth: 1,
+            borderColor: opts.isError
+              ? detailHexAlpha(c().error, 0.4)
+              : detailHexAlpha(c().outlineVariant, 0.32),
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 16,
+              fontWeight: "700",
+              color: opts.isError ? c().error : c().onSurface,
+              textAlign: "center",
+            }}
+          >
+            {opts.title}
+          </Text>
+          <Text
+            style={{
+              fontSize: 13,
+              lineHeight: 20,
+              color: c().onSurfaceVariant,
+              textAlign: "center",
+            }}
+          >
+            {opts.description}
+          </Text>
+          <View class="flex-row items-center justify-center flex-wrap" style={{ columnGap: 10, rowGap: 8, marginTop: 4 }}>
+            {opts.onRetry ? (
+              <Button
+                testID="ptilo-rossi-reader-retry-btn"
+                variant="filled"
+                size="small"
+                label="重试"
+                accessibilityLabel="重试初始化阅读进度"
+                accessibilityState={{ disabled: false }}
+                onPress={opts.onRetry}
+              />
+            ) : null}
+            <Button
+              testID="ptilo-rossi-reader-close-btn"
+              variant={opts.onRetry ? "tonal" : "filled"}
+              size="small"
+              label={opts.cancelLabel ?? "返回"}
+              accessibilityLabel="关闭阅读器并返回"
+              accessibilityState={{ disabled: false }}
+              onPress={closeOverlay}
+            />
+          </View>
+        </View>
+      </View>
+    </Overlay>
+  );
+
+  return (
+    <>
+      {progress() ? (
+        <ReaderOverlay {...props} progress={progress()!} />
+      ) : !hasReadableContent(props.launch) ? (
+        renderStatusOverlay({
+          testID: "ptilo-rossi-reader-empty",
+          label: `阅读器空态：${props.launch.title}`,
+          title: "暂无可阅读页面",
+          description:
+            props.launch.source.kind === "local"
+              ? "未获取到有效的本地文件路径，请返回列表确认文件是否存在后重新打开。"
+              : "当前作品缺少可用原图页面，请返回作品详情刷新后重试。",
+        })
+      ) : errorMessage() ? (
+        renderStatusOverlay({
+          testID: "ptilo-rossi-reader-error",
+          label: `阅读器加载失败：${props.launch.title}`,
+          title: "阅读进度初始化失败",
+          description: `${errorMessage()}。您可以点击重试恢复，或返回上一页后重新打开。`,
+          isError: true,
+          onRetry: loadProgress,
+        })
+      ) : loading() ? (
+        renderStatusOverlay({
+          testID: "ptilo-rossi-reader-loading",
+          label: `正在恢复阅读进度：${props.launch.title}`,
+          title: "正在打开阅读器…",
+          description: `正在为「${props.launch.title}」恢复上次阅读位置与书签。`,
+          busy: true,
+          cancelLabel: "取消",
+        })
+      ) : null}
+    </>
+  );
 }
 
 function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeof openReaderProgress>}) {
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const launch = props.launch;
   const progress = props.progress;
   const close = () => props.onClose(progress.returnPage());
@@ -86,8 +260,18 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     detail.update(state => updateReaderDetailSidebar(state, patch));
   return (
     <Overlay onCancel={back} style={{top: 0, bottom: 0, left: 0, right: 0}}>
-      <View testID="ptilo-rossi-reader" class="flex-1 relative flex-col">
-        <View class="flex-1 overflow-hidden">
+      <View
+        testID="ptilo-rossi-reader"
+        accessibilityLabel={`阅读器：${launch.title}`}
+        accessibilityState={{ expanded: detail().open }}
+        class="flex-1 relative flex-col"
+        style={{ backgroundColor: c().surface }}
+      >
+        <View
+          class="flex-1 overflow-hidden"
+          accessibilityLabel={`阅读内容区域：${launch.title}`}
+          style={{ backgroundColor: c().surfaceContainerLowest }}
+        >
         <PtiloReaderDetailAdapter
           readerContent={viewport}
           state={detail()}
