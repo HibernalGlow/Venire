@@ -35,6 +35,7 @@ import {
   VenireDetailBentoSurface,
   VenireDetailCollapsePill,
 } from "./VenireDetailBentoSurface";
+import { DanmakuOverlay } from "./bento_detail_media_parity";
 import { PtiloImageDetailPage } from "./PtiloImageDetailPage";
 
 function snapshotScheme(
@@ -130,12 +131,25 @@ test("getDetailThumbnailFallbackTints derives solely from live scheme tokens", (
   );
 });
 
+test("mediaScrim and onMediaScrim derive dynamically across themes and AMOLED", () => {
+  const dark = snapshotScheme("ptiloSage", "dark", false);
+  const light = snapshotScheme("ptiloSage", "light", false);
+  const amoled = snapshotScheme("ptiloSage", "dark", true);
+
+  expect(dark.mediaScrim).toMatch(/^rgba\(/);
+  expect(light.mediaScrim).toMatch(/^rgba\(/);
+  expect(dark.onMediaScrim).toBe(dark.onSurface);
+  expect(light.onMediaScrim).toBe(light.surfaceContainerLowest);
+  expect(amoled.mediaScrim).toBe("rgba(0, 0, 0, 0.7800)");
+});
+
 test("all core detail submodules and detail_real components are exported without hardcoded hex", () => {
   const fns = [
     VenireDetailIdentityActionCard,
     VenireDetailBentoSurface,
     VenireDetailBentoSectionHeader,
     VenireDetailCollapsePill,
+    DanmakuOverlay,
     PtiloImageDetailPage,
     PtiloDetailTagGroups,
     PtiloDetailCommentsPane,

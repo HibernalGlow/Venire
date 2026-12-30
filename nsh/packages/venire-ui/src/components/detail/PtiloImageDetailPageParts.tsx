@@ -46,6 +46,7 @@ import type {
   DetailRelatedArtworkItem,
   PtiloArtworkDetailData,
 } from "./detail_tokens";
+import type { ComicChapterItem } from "./PtiloComicChaptersModule";
 import type { PtiloCommentFloorItem } from "./PtiloDetailCommentsAndSwipe";
 import type { PtiloDetailSidebarMode } from "./PtiloDetailSidebarModes";
 import type { PtiloDetailModuleEntry } from "./PtiloDetailSidebarTabsAndOrder";
@@ -138,6 +139,10 @@ export interface PtiloImageDetailPageProps {
   readonly onSidebarModeChange?: (mode: PtiloDetailSidebarMode) => void;
   readonly onSidebarExpandedChange?: (expanded: boolean) => void;
   readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
+  // NSH-93 Breeze comic chapters wiring (all optional for Pixiv/Booru compatibility)
+  readonly onOpenComicChapter?: (chapter: ComicChapterItem, pageIndex?: number) => void;
+  readonly onBatchDownloadChapters?: (chapterIds: readonly string[]) => void;
+  readonly onBatchMarkChaptersRead?: (chapterIds: readonly string[]) => void;
 }
 
 export function sideDrawerVariantLabel(variant: string): string {

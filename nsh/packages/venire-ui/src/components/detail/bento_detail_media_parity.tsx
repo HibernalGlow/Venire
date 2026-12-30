@@ -379,6 +379,13 @@ export interface DanmakuOverlayProps {
 }
 
 export function DanmakuOverlay(props: DanmakuOverlayProps) {
+  const theme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      theme().colors,
+      theme().isDark,
+      theme().amoledBlack,
+    );
   const region = props.region ?? DanmakuRegion.topHalf;
   const lanes = layoutDanmakuTracks(
     props.entries,
@@ -429,13 +436,13 @@ export function DanmakuOverlay(props: DanmakuOverlayProps) {
                   paddingTop: 4,
                   paddingBottom: 4,
                   borderRadius: 999,
-                  backgroundColor: "rgba(0, 0, 0, 0.56)",
+                  backgroundColor: scheme().mediaScrim,
                 }}
               >
                 <Text
                   class="text-[12px]"
                   style={{
-                    color: "#FFFFFF",
+                    color: scheme().onMediaScrim,
                     lineHeight: 14.4,
                   }}
                 >

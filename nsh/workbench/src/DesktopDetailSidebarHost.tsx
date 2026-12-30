@@ -40,7 +40,9 @@ import { fetchArtworkDetail } from "./ptiloBackend";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { PtiloReaderHost } from "./PtiloReaderHost";
 import { ReaderSeriesOverlay } from "./ReaderSeriesOverlay";
-import { artworkReaderLaunch, type ReaderLaunch } from "./ptilo/readerLaunch";
+import { artworkReaderLaunch, breezeComicReaderLaunch, type BreezeComicChapterRef, type ReaderLaunch } from "./ptilo/readerLaunch";
+import { fetchBreezeChapterPages, mutateBookshelf } from "./rossiBackend";
+import type { ComicChapterItem } from "../../packages/venire-ui/src/components/detail/PtiloComicChaptersModule";
 import {
   DESKTOP_SIDEBAR_COMPACT_HEADER_WIDTH,
   DETAIL_TAB_STYLE_CYCLE,
@@ -121,6 +123,72 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     if (next) launch.set(next);
     else unavailable.set(art.id);
   };
+  const openComicChapter = async (chapter: ComicChapterItem | BreezeComicChapterRef, pageIndex?: number) => {
+    const data = props.detailData();
+    const art = props.artwork();
+    if (!data?.breezePluginId || !data.comicId || !art) return;
+    unavailable.set(null);
+    const attempt = ++generation;
+    const res = await fetchBreezeChapterPages({
+      pluginId: data.breezePluginId,
+      comicId: data.comicId,
+      chapterId: chapter.chapterId,
+    });
+    if (generation !== attempt || props.artwork()?.id !== art.id) return;
+    if (!res.ok || res.pages.length === 0) {
+      unavailable.set(art.id);
+      return;
+    }
+    const chapters: BreezeComicChapterRef[] = (data.chapters ?? []).map((ch, idx) => ({
+      chapterId: ch.chapterId,
+      title: ch.title,
+      order: ch.order ?? idx,
+    }));
+    const next = breezeComicReaderLaunch({
+      title: data.title,
+      artist: data.artistName,
+      tags: data.tags?.map(t => t.label),
+      pluginId: data.breezePluginId,
+      comicId: data.comicId,
+      chapterId: chapter.chapterId,
+      chapterTitle: chapter.title,
+      chapterOrder: chapter.order ?? 0,
+      chapters,
+      pages: res.pages,
+      requested: pageIndex,
+    });
+    if (next) launch.set(next);
+    else unavailable.set(art.id);
+  };
+  const batchDownloadChapters = (chapterIds: readonly string[]) => {
+    const data = props.detailData();
+    if (!data?.breezePluginId || !data.comicId) return;
+    for (const chapterId of chapterIds) {
+      mutateBookshelf("download_tasks.put", {
+        uniqueKey: `${data.breezePluginId}:${data.comicId}:${chapterId}`,
+        source: data.breezePluginId,
+        comicId: data.comicId,
+        chapterId,
+        title: data.title,
+        status: "queued",
+      });
+    }
+  };
+  const batchMarkChaptersRead = (chapterIds: readonly string[]) => {
+    const data = props.detailData();
+    if (!data?.breezePluginId || !data.comicId) return;
+    const nowIso = new Date().toISOString();
+    for (const chapterId of chapterIds) {
+      mutateBookshelf("reader.chapter_put", {
+        uniqueKey: `${data.breezePluginId}:${data.comicId}:${chapterId}`,
+        source: data.breezePluginId,
+        comicId: data.comicId,
+        chapterId,
+        lastPageIndex: 0,
+        updatedAt: nowIso,
+      });
+    }
+  };
   return (
     <View class="flex-1 overflow-hidden">
       {(() => {
@@ -159,6 +227,9 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             showMobileControlDial={props.showMobileControlDial}
             onSelectPage={props.onSelectPage}
             onOpenReader={openReader}
+            onOpenComicChapter={data.breezePluginId && data.comicId ? (ch, p) => void openComicChapter(ch, p) : undefined}
+            onBatchDownloadChapters={data.breezePluginId && data.comicId ? batchDownloadChapters : undefined}
+            onBatchMarkChaptersRead={data.breezePluginId && data.comicId ? batchMarkChaptersRead : undefined}
             onOpenPixivArtist={art.sourceLabel === "Pixiv" && art.authorId > 0 ? () => void openPixiv(art, "users") : undefined}
             onOpenInBrowser={art.sourceLabel === "Pixiv" && art.illustId > 0 ? () => void openPixiv(art, "artworks") : undefined}
             onOpenSeries={() => series.set(data.seriesId ?? art.seriesId ?? null)}
@@ -180,6 +251,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       {launch() ? (
         <PtiloReaderHost
           launch={launch()!}
+          onSelectChapter={ch => void openComicChapter(ch, 0)}
           onClose={lastPage => {
             const source = launch()?.source;
             launch.set(null);

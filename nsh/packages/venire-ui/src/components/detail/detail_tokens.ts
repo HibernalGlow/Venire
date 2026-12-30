@@ -47,6 +47,8 @@ export interface VenireDetailScheme {
   readonly onSurfaceVariant: string;
   readonly outline: string;
   readonly outlineVariant: string;
+  readonly mediaScrim: string;
+  readonly onMediaScrim: string;
 }
 
 import {
@@ -83,6 +85,8 @@ export const VENIRE_DETAIL_SCHEME_DARK: VenireDetailScheme = {
   onSurfaceVariant: "#9A9EA6",
   outline: "#767C88",
   outlineVariant: VENIRE_ENERGY_SURFACES.dark.outlineHairline,
+  mediaScrim: "rgba(0, 0, 0, 0.7200)",
+  onMediaScrim: VENIRE_ENERGY_SURFACES.dark.neutralInk,
 };
 
 export const VENIRE_DETAIL_SCHEME_LIGHT: VenireDetailScheme = {
@@ -112,6 +116,8 @@ export const VENIRE_DETAIL_SCHEME_LIGHT: VenireDetailScheme = {
   onSurfaceVariant: "#5B606B",
   outline: "#6D737F",
   outlineVariant: VENIRE_ENERGY_SURFACES.light.outlineHairline,
+  mediaScrim: "rgba(19, 20, 23, 0.6200)",
+  onMediaScrim: VENIRE_ENERGY_SURFACES.light.canvas,
 };
 
 export const VENIRE_DETAIL_SCHEME_CALM_DARK: VenireDetailScheme = {
@@ -141,6 +147,8 @@ export const VENIRE_DETAIL_SCHEME_CALM_DARK: VenireDetailScheme = {
   onSurfaceVariant: "#C4C8BA",
   outline: "#8E9285",
   outlineVariant: "#44483E",
+  mediaScrim: "rgba(12, 15, 10, 0.7200)",
+  onMediaScrim: "#E2E3D8",
 };
 
 export const VENIRE_DETAIL_SCHEME_CALM_LIGHT: VenireDetailScheme = {
@@ -170,6 +178,8 @@ export const VENIRE_DETAIL_SCHEME_CALM_LIGHT: VenireDetailScheme = {
   onSurfaceVariant: "#44483E",
   outline: "#6B7065",
   outlineVariant: "#C4C8BA",
+  mediaScrim: "rgba(25, 29, 22, 0.6200)",
+  onMediaScrim: "#FFFFFF",
 };
 
 export type VenireDetailPalette = "default" | "ptilo_sage";
@@ -202,6 +212,8 @@ export const VENIRE_DETAIL_SCHEME_SAGE_DARK: VenireDetailScheme = {
   onSurfaceVariant: "#C4C8BA",
   outline: "#8E9285",
   outlineVariant: "#44483E",
+  mediaScrim: "rgba(12, 15, 10, 0.7200)",
+  onMediaScrim: "#E2E3D8",
 };
 
 /** Exact `VenireTheme.build(preset: VenirePalettePreset.ptiloSage)` light scheme. */
@@ -232,6 +244,8 @@ export const VENIRE_DETAIL_SCHEME_SAGE_LIGHT: VenireDetailScheme = {
   onSurfaceVariant: "#44483E",
   outline: "#6B7065",
   outlineVariant: "#C4C8BA",
+  mediaScrim: "rgba(25, 29, 22, 0.6200)",
+  onMediaScrim: "#FFFFFF",
 };
 
 export function getDetailScheme(
@@ -296,6 +310,7 @@ export function applyDetailAmoledOverride(
     surface: "#000000",
     surfaceContainerLowest: "#000000",
     surfaceContainerLow: "#0A0C0E",
+    mediaScrim: "rgba(0, 0, 0, 0.7800)",
   };
 }
 
@@ -333,6 +348,11 @@ export function detailSchemeFromExpressiveColors(
     onSurfaceVariant: colors.onSurfaceVariant,
     outline: colors.outline,
     outlineVariant: colors.outlineVariant,
+    mediaScrim: detailHexAlpha(
+      isDark ? colors.surfaceContainerLowest : colors.onSurface,
+      isDark ? 0.72 : 0.62,
+    ),
+    onMediaScrim: isDark ? colors.onSurface : colors.surfaceContainerLowest,
   };
   return applyDetailAmoledOverride(base, isDark, amoledBlack);
 }

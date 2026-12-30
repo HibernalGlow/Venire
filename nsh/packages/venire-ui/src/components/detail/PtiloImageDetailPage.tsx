@@ -411,7 +411,12 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           lastReadPageIndex={artwork.lastReadPageIndex}
           readChapterIds={artwork.readChapterIds}
           downloadedChapterIds={artwork.downloadedChapterIds}
-          onOpenChapter={(_ch, pageIndex) => props.onOpenReader?.(pageIndex ?? 0)}
+          onOpenChapter={(ch, pageIndex) => {
+            if (props.onOpenComicChapter) props.onOpenComicChapter(ch, pageIndex);
+            else props.onOpenReader?.(pageIndex ?? 0);
+          }}
+          onBatchDownload={props.onBatchDownloadChapters}
+          onBatchMarkRead={props.onBatchMarkChaptersRead}
         />
       ) : null}
     </>
