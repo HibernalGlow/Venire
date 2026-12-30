@@ -234,18 +234,35 @@ export function Tree__PtiloDownloadPathPlannerCardState__showCustomTextDialog(pr
   return (
     <Card variant="filled" radius={20} containerColor={theme().scheme.surfaceContainerHigh}>
       <View style={{ padding: 14, flexDirection: "column", gap: 10 }}>
-        <Text style={() => ({ fontSize: 14, fontWeight: "800", color: theme().scheme.onSurface })}>
+        <Text style={() => ({ fontSize: 14, fontWeight: "800", flexShrink: 1, color: theme().scheme.onSurface })}>
           {props.isEdit ? "编辑固定文本" : "插入固定文本"}
         </Text>
         <View style={() => ({ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: theme().scheme.surfaceContainerLowest })}>
-          <Input value={val} placeholder="例如：p、[Pixiv]、_原图" onChange={(next) => props.onChange?.(next)} />
+          <Input
+            value={val}
+            placeholder="例如：p、[Pixiv]、_原图"
+            accessibilityLabel={props.isEdit ? "编辑固定文本内容" : "输入固定文本内容"}
+            onChange={(next) => props.onChange?.(next)}
+          />
         </View>
-        <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-          <Pressable onPress={() => props.onCancel?.()} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
-            <Text style={() => ({ fontSize: 12, fontWeight: "700", color: theme().scheme.onSurfaceVariant })}>取消</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
+          <Pressable
+            role="button"
+            accessibilityLabel="取消"
+            accessibilityState={{ disabled: false }}
+            onPress={() => props.onCancel?.()}
+            style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}
+          >
+            <Text style={() => ({ fontSize: 12, fontWeight: "700", flexShrink: 1, color: theme().scheme.onSurfaceVariant })}>取消</Text>
           </Pressable>
-          <Pressable onPress={() => props.onConfirm?.()} style={() => ({ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: theme().scheme.primary })}>
-            <Text style={() => ({ fontSize: 12, fontWeight: "700", color: theme().scheme.onPrimary })}>确定</Text>
+          <Pressable
+            role="button"
+            accessibilityLabel={props.isEdit ? "确认保存固定文本" : "确认插入固定文本"}
+            accessibilityState={{ disabled: false }}
+            onPress={() => props.onConfirm?.()}
+            style={() => ({ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: theme().scheme.primary })}
+          >
+            <Text style={() => ({ fontSize: 12, fontWeight: "700", flexShrink: 1, color: theme().scheme.onPrimary })}>确定</Text>
           </Pressable>
         </View>
       </View>
@@ -269,6 +286,7 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildHeader(props: {
           width: props.isPhone ? 36 : 40,
           height: props.isPhone ? 36 : 40,
           borderRadius: 14,
+          flexShrink: 0,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: theme().scheme.primaryContainer,
@@ -276,9 +294,9 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildHeader(props: {
       >
         <DownloadGlyph name="sliders" size={18} color={() => theme().scheme.onPrimaryContainer} />
       </View>
-      <View style={{ flex: 1, flexDirection: "column", gap: 3 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 3 }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-          <Text style={() => ({ fontSize: 16, fontWeight: "800", color: theme().scheme.onSurface })}>下载路径规划器</Text>
+          <Text style={() => ({ fontSize: 16, fontWeight: "800", flexShrink: 1, color: theme().scheme.onSurface })}>下载路径规划器</Text>
           <Badge
             inline
             label={() => (dirty() ? "未应用" : "已生效")}
@@ -286,20 +304,24 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildHeader(props: {
             contentColor={dirty() ? theme().scheme.onTertiaryContainer : theme().scheme.onSecondaryContainer}
           />
         </View>
-        <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
+        <Text style={() => ({ fontSize: 12, flexShrink: 1, color: theme().scheme.onSurfaceVariant })}>
           点选变量标签即可拼接目录与文件名，移动端无需手敲花括号
         </Text>
       </View>
       <Pressable
+        role="button"
+        accessibilityLabel={() => (rawOpen() ? "收起模板源码编辑" : "展开模板源码编辑")}
+        accessibilityState={() => ({ expanded: rawOpen(), selected: rawOpen() })}
         onPress={() => props.onToggleRaw?.()}
         style={() => ({
+          flexShrink: 0,
           paddingHorizontal: 10,
           paddingVertical: 6,
           borderRadius: 999,
           backgroundColor: rawOpen() ? theme().scheme.primaryContainer : theme().scheme.surfaceContainerHigh,
         })}
       >
-        <Text style={() => ({ fontSize: 11, fontWeight: "700", color: rawOpen() ? theme().scheme.onPrimaryContainer : theme().scheme.onSurfaceVariant })}>
+        <Text style={() => ({ fontSize: 11, fontWeight: "700", flexShrink: 1, color: rawOpen() ? theme().scheme.onPrimaryContainer : theme().scheme.onSurfaceVariant })}>
           源码
         </Text>
       </Pressable>
@@ -315,15 +337,31 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildLivePreviewPanel(p
   const preview = () => buildPtiloPathPreview(tpl());
   return (
     <View style={() => ({ padding: 12, borderRadius: 18, backgroundColor: theme().scheme.surfaceContainerHigh, flexDirection: "column", gap: 8 })}>
-      <Text style={() => ({ fontSize: 11, fontWeight: "800", color: theme().scheme.primary })}>实时落盘路径预览</Text>
+      <Text style={() => ({ fontSize: 11, fontWeight: "800", flexShrink: 1, color: theme().scheme.primary })}>实时落盘路径预览</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 5 }}>
-        <PreviewSegmentPill icon="storage" label="downloads" backgroundColor={theme().scheme.surfaceContainerHighest} color={theme().scheme.onSurfaceVariant} />
+        <PreviewSegmentPill
+          icon="storage"
+          label="下载目录"
+          backgroundColor={() => theme().scheme.surfaceContainerHighest}
+          color={() => theme().scheme.onSurfaceVariant}
+        />
         <Each of={() => preview().folders} key={(folder, idx) => `${idx}:${folder}`}>
           {(folder) => (
-            <PreviewSegmentPill icon="layers" label={folder} backgroundColor={theme().scheme.secondaryContainer} color={theme().scheme.onSecondaryContainer} />
+            <PreviewSegmentPill
+              icon="layers"
+              label={folder}
+              backgroundColor={() => theme().scheme.secondaryContainer}
+              color={() => theme().scheme.onSecondaryContainer}
+            />
           )}
         </Each>
-        <PreviewSegmentPill icon="image" label={preview().fileName} backgroundColor={theme().scheme.primaryContainer} color={theme().scheme.onPrimaryContainer} bold />
+        <PreviewSegmentPill
+          icon="image"
+          label={preview().fileName}
+          backgroundColor={() => theme().scheme.primaryContainer}
+          color={() => theme().scheme.onPrimaryContainer}
+          bold
+        />
       </View>
     </View>
   );
@@ -337,7 +375,7 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildPresetStrip(props:
   const current = () => (typeof props.currentTemplate === "function" ? props.currentTemplate() : (props.currentTemplate ?? "")).trim();
   return (
     <View style={{ flexDirection: "column", gap: 6 }}>
-      <Text style={() => ({ fontSize: 11, fontWeight: "700", color: theme().scheme.onSurfaceVariant })}>快捷预设</Text>
+      <Text style={() => ({ fontSize: 11, fontWeight: "700", flexShrink: 1, color: theme().scheme.onSurfaceVariant })}>快捷预设</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Each of={K_PTILO_PATH_PRESETS} key={(preset) => preset.id}>
           {(preset) => (
@@ -360,12 +398,12 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildComposerCanvas(pro
   const sel = () => (typeof props.selectedIndex === "function" ? props.selectedIndex() : (props.selectedIndex ?? null));
   return (
     <View style={() => ({ padding: 12, borderRadius: 18, backgroundColor: theme().scheme.surfaceContainerLowest, flexDirection: "column", gap: 8 })}>
-      <Text style={() => ({ fontSize: 12, fontWeight: "800", color: theme().scheme.onSurface })}>路径结构编排</Text>
+      <Text style={() => ({ fontSize: 12, fontWeight: "800", flexShrink: 1, color: theme().scheme.onSurface })}>路径结构编排</Text>
       <Show
         when={() => list().length > 0}
         fallback={
-          <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-            还没有路径标签，点击下方变量或快捷预设开始组合
+          <Text style={() => ({ fontSize: 12, flexShrink: 1, color: theme().scheme.onSurfaceVariant })}>
+            暂无路径标签，请点击下方变量或快捷预设开始组合
           </Text>
         }
       >
@@ -419,7 +457,7 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildVariablePalette(pr
   const theme = useVenireExpressiveTheme();
   return (
     <View style={{ flexDirection: "column", gap: 6 }}>
-      <Text style={() => ({ fontSize: 11, fontWeight: "700", color: theme().scheme.onSurfaceVariant })}>点击添加变量标签</Text>
+      <Text style={() => ({ fontSize: 11, fontWeight: "700", flexShrink: 1, color: theme().scheme.onSurfaceVariant })}>点击添加变量标签</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Each of={K_PTILO_PATH_VARIABLES} key={(spec) => spec.raw}>
           {(spec) => (
@@ -438,7 +476,7 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildSeparatorPalette(p
   const theme = useVenireExpressiveTheme();
   return (
     <View style={{ flexDirection: "column", gap: 6 }}>
-      <Text style={() => ({ fontSize: 11, fontWeight: "700", color: theme().scheme.onSurfaceVariant })}>目录层级与连接符</Text>
+      <Text style={() => ({ fontSize: 11, fontWeight: "700", flexShrink: 1, color: theme().scheme.onSurfaceVariant })}>目录层级与连接符</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <SeparatorPaletteChip icon="storage" label="分目录 /" emphasized onPress={() => props.onInsertSeparator?.("folder", "/")} />
         <SeparatorPaletteChip label="_" onPress={() => props.onInsertSeparator?.("separator", "_")} />
@@ -459,11 +497,16 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildRawTemplateEditor(
   const val = () => (typeof props.value === "function" ? props.value() : (props.value ?? ""));
   return (
     <View style={{ flexDirection: "column", gap: 6 }}>
-      <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
+      <Text style={() => ({ fontSize: 11, flexShrink: 1, color: theme().scheme.onSurfaceVariant })}>
         模板源码（高级：支持补零 {"{page:000}"} 与条件块）
       </Text>
       <View style={() => ({ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: theme().scheme.surfaceContainerHigh })}>
-        <Input value={val} placeholder={K_PTILO_DEFAULT_PATH_TEMPLATE} onChange={(next) => props.onChange?.(next)} />
+        <Input
+          value={val}
+          placeholder={K_PTILO_DEFAULT_PATH_TEMPLATE}
+          accessibilityLabel="下载路径模板源码"
+          onChange={(next) => props.onChange?.(next)}
+        />
       </View>
     </View>
   );
@@ -482,22 +525,40 @@ export function Tree__PtiloDownloadPathPlannerCardState__buildFooterActions(prop
   const isDefault = () => (typeof props.isDefault === "function" ? props.isDefault() : Boolean(props.isDefault));
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      <Pressable onPress={() => props.onApply?.()} style={() => ({ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, backgroundColor: theme().scheme.primary })}>
+      <Pressable
+        role="button"
+        accessibilityLabel={() => (dirty() ? "应用下载路径模板" : "当前模板已应用")}
+        accessibilityState={() => ({ selected: !dirty() })}
+        onPress={() => props.onApply?.()}
+        style={() => ({ flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, backgroundColor: theme().scheme.primary })}
+      >
         <DownloadGlyph name="check" size={15} color={() => theme().scheme.onPrimary} />
-        <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onPrimary })}>
+        <Text style={() => ({ fontSize: 13, fontWeight: "700", flexShrink: 1, color: theme().scheme.onPrimary })}>
           {dirty() ? "应用模板" : "已应用当前模板"}
         </Text>
       </Pressable>
       <Show when={() => Boolean(props.hasRollback && props.onRollback)}>
-        <Pressable onPress={() => props.onRollback?.()} style={() => ({ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: theme().scheme.tertiaryContainer })}>
+        <Pressable
+          role="button"
+          accessibilityLabel="撤回上一版下载路径模板"
+          accessibilityState={{ disabled: false }}
+          onPress={() => props.onRollback?.()}
+          style={() => ({ flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: theme().scheme.tertiaryContainer })}
+        >
           <DownloadGlyph name="retry" size={15} color={() => theme().scheme.onTertiaryContainer} />
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onTertiaryContainer })}>撤回上一版</Text>
+          <Text style={() => ({ fontSize: 13, fontWeight: "700", flexShrink: 1, color: theme().scheme.onTertiaryContainer })}>撤回上一版</Text>
         </Pressable>
       </Show>
       <Show when={() => !isDefault()}>
-        <Pressable onPress={() => props.onResetDefault?.()} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999 }}>
+        <Pressable
+          role="button"
+          accessibilityLabel="恢复默认下载路径模板"
+          accessibilityState={{ disabled: false }}
+          onPress={() => props.onResetDefault?.()}
+          style={{ flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingHorizontal: 12, paddingVertical: 9, borderRadius: 999 }}
+        >
           <DownloadGlyph name="retry" size={15} color={() => theme().scheme.onSurfaceVariant} />
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurfaceVariant })}>恢复默认</Text>
+          <Text style={() => ({ fontSize: 13, fontWeight: "700", flexShrink: 1, color: theme().scheme.onSurfaceVariant })}>恢复默认</Text>
         </Pressable>
       </Show>
     </View>

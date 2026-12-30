@@ -565,6 +565,8 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
       containerColor={theme().scheme.surfaceContainerLow}
     >
       <Pressable
+        role="button"
+        accessibilityLabel={displayTitle()}
         onPress={() => props.onOpenDetail?.()}
         style={{
           padding: 12,
@@ -583,6 +585,7 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
             style={() => ({
               width: 56,
               height: 56,
+              flexShrink: 0,
               borderRadius: 12,
               alignItems: "center",
               justifyContent: "center",
@@ -595,11 +598,12 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
               color={() => theme().scheme.onSurfaceVariant}
             />
           </View>
-          <View style={{ flex: 1, flexDirection: "column", gap: 5 }}>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 5 }}>
             <Text
               style={() => ({
                 fontSize: 14,
                 fontWeight: "700",
+                flexShrink: 1,
                 color: theme().scheme.onSurface,
               })}
             >
@@ -648,6 +652,8 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
             }
           >
             <Pressable
+              role="button"
+              accessibilityLabel={tr("common.open")}
               onPress={() => props.onOpenFile?.()}
               style={() => ({
                 paddingHorizontal: 10,
@@ -669,6 +675,8 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
             </Pressable>
           </Show>
           <Pressable
+            role="button"
+            accessibilityLabel={tr("ingest.dl_redownload")}
             onPress={() => props.onRedownload?.()}
             style={() => ({
               paddingHorizontal: 12,
@@ -688,10 +696,13 @@ export function PtiloDownloadHistoryTile(props: PtiloDownloadHistoryTileProps) {
             </Text>
           </Pressable>
           <Pressable
+            role="button"
+            accessibilityLabel="更多操作"
             onPress={() => props.onOpenMenu?.()}
             style={() => ({
               width: 30,
               height: 30,
+              flexShrink: 0,
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
@@ -737,6 +748,8 @@ export function PtiloDownloadHistorySliver(
             <Text
               style={() => ({
                 fontSize: 13,
+                flexShrink: 1,
+                textAlign: "center",
                 color: theme().scheme.onSurfaceVariant,
               })}
             >

@@ -664,6 +664,7 @@ export function PtiloDownloadTaskMenu(props: PtiloDownloadTaskMenuProps) {
               style={() => ({
                 fontSize: 12,
                 fontWeight: "800",
+                flexShrink: 1,
                 color: theme().scheme.onErrorContainer,
               })}
             >
@@ -672,6 +673,7 @@ export function PtiloDownloadTaskMenu(props: PtiloDownloadTaskMenuProps) {
             <Text
               style={() => ({
                 fontSize: 12,
+                flexShrink: 1,
                 color: theme().scheme.onErrorContainer,
               })}
             >

@@ -63,18 +63,21 @@ function ThumbnailFallback(props: {
   readonly width: number;
   readonly height: number;
   readonly borderRadius: number;
+  readonly accessibilityLabel?: string;
 }) {
   const theme = useVenireExpressiveTheme();
   return (
     <View
-      style={{
+      accessibilityLabel={props.accessibilityLabel ?? "下载缩略图占位"}
+      style={() => ({
         width: props.width,
         height: props.height,
         borderRadius: props.borderRadius,
+        flexShrink: 0,
         backgroundColor: theme().colors.surfaceContainerHigh,
         alignItems: "center",
         justifyContent: "center",
-      }}
+      })}
     >
       <DownloadGlyph
         name="image"
@@ -97,26 +100,33 @@ export function Tree__PtiloDownloadThumbnailState__network(
   const h = () => props.height ?? props.size ?? 56;
   const radius = () => props.borderRadius ?? 12;
   const networkUri = () => resolveNetworkUri(readTask(props.task));
+  const label = () => props.accessibilityLabel ?? readTask(props.task).title ?? "下载任务缩略图";
 
   return (
     <View
-      style={{
+      style={() => ({
         width: w(),
         height: h(),
         borderRadius: radius(),
+        flexShrink: 0,
         overflow: "hidden",
         backgroundColor: theme().colors.surfaceContainerHigh,
-      }}
+      })}
     >
       {networkUri() && !networkFailed() ? (
         <Image
           source={networkUri()!}
-          accessibilityLabel={props.accessibilityLabel ?? readTask(props.task).title ?? "下载任务缩略图"}
+          accessibilityLabel={label()}
           style={{ width: w(), height: h(), borderRadius: radius() }}
           onError={() => networkFailed.set(true)}
         />
       ) : (
-        <ThumbnailFallback width={w()} height={h()} borderRadius={radius()} />
+        <ThumbnailFallback
+          width={w()}
+          height={h()}
+          borderRadius={radius()}
+          accessibilityLabel={`${label()}暂不可用`}
+        />
       )}
     </View>
   );
@@ -134,12 +144,13 @@ export function Tree__PtiloDownloadThumbnailState_build(
   const h = () => props.height ?? props.size ?? 56;
   const radius = () => props.borderRadius ?? 12;
   const localUri = () => resolveLocalUri(readTask(props.task));
+  const label = () => props.accessibilityLabel ?? readTask(props.task).title ?? "本地下载缩略图";
 
   const content = () =>
     localUri() && !localFailed() ? (
       <Image
         source={localUri()!}
-        accessibilityLabel={props.accessibilityLabel ?? readTask(props.task).title ?? "本地下载缩略图"}
+        accessibilityLabel={label()}
         style={{ width: w(), height: h(), borderRadius: radius() }}
         onError={() => localFailed.set(true)}
       />
@@ -153,14 +164,16 @@ export function Tree__PtiloDownloadThumbnailState_build(
         role="button"
         testID={props.testID ?? "download_thumbnail"}
         accessibilityLabel={props.accessibilityLabel ?? readTask(props.task).title ?? "打开下载作品预览"}
+        accessibilityState={{ disabled: false }}
         onPress={props.onPress}
-        style={{
+        style={() => ({
           width: w(),
           height: h(),
           borderRadius: radius(),
+          flexShrink: 0,
           overflow: "hidden",
           backgroundColor: theme().colors.surfaceContainerHigh,
-        }}
+        })}
       >
         {content()}
       </View>
@@ -170,13 +183,15 @@ export function Tree__PtiloDownloadThumbnailState_build(
   return (
     <View
       testID={props.testID ?? "download_thumbnail"}
-      style={{
+      accessibilityLabel={label()}
+      style={() => ({
         width: w(),
         height: h(),
         borderRadius: radius(),
+        flexShrink: 0,
         overflow: "hidden",
         backgroundColor: theme().colors.surfaceContainerHigh,
-      }}
+      })}
     >
       {content()}
     </View>

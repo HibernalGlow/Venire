@@ -66,36 +66,46 @@ export function findPtiloPathVariableSpec(
 export interface PreviewSegmentPillProps {
   readonly icon?: DownloadGlyphName;
   readonly label: string;
-  readonly backgroundColor?: string;
-  readonly color?: string;
+  readonly backgroundColor?: string | (() => string);
+  readonly color?: string | (() => string);
   readonly bold?: boolean;
 }
 
 export function PreviewSegmentPill(props: PreviewSegmentPillProps) {
   const theme = useVenireExpressiveTheme();
+  const resolveBg = () =>
+    typeof props.backgroundColor === "function"
+      ? props.backgroundColor()
+      : (props.backgroundColor ?? theme().scheme.surfaceContainerHigh);
+  const resolveFg = () =>
+    typeof props.color === "function"
+      ? props.color()
+      : (props.color ?? theme().scheme.onSurface);
   return (
     <View
       style={() => ({
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
+        maxWidth: "100%",
         gap: 4,
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 10,
-        backgroundColor:
-          props.backgroundColor ?? theme().scheme.surfaceContainerHigh,
+        backgroundColor: resolveBg(),
       })}
     >
       <DownloadGlyph
         name={props.icon ?? "storage"}
         size={13}
-        color={() => props.color ?? theme().scheme.onSurface}
+        color={resolveFg}
       />
       <Text
         style={() => ({
           fontSize: 11,
+          flexShrink: 1,
           fontWeight: props.bold ? "800" : "700",
-          color: props.color ?? theme().scheme.onSurface,
+          color: resolveFg(),
         })}
       >
         {props.label}
@@ -119,10 +129,15 @@ export function PresetPillButton(props: PresetPillButtonProps) {
 
   return (
     <Pressable
+      role="button"
+      accessibilityLabel={`应用路径预设：${props.preset.label}`}
+      accessibilityState={() => ({ selected: isSelected() })}
       onPress={() => props.onPress?.()}
       style={() => ({
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
+        maxWidth: "100%",
         gap: 5,
         paddingHorizontal: 12,
         paddingVertical: 7,
@@ -144,6 +159,7 @@ export function PresetPillButton(props: PresetPillButtonProps) {
       <Text
         style={() => ({
           fontSize: 12,
+          flexShrink: 1,
           fontWeight: isSelected() ? "800" : "600",
           color: isSelected()
             ? theme().scheme.onPrimaryContainer
@@ -236,10 +252,15 @@ export function ComposerTokenChip(props: ComposerTokenChipProps) {
 
   return (
     <Pressable
+      role="button"
+      accessibilityLabel={() => `路径标签：${title()}`}
+      accessibilityState={() => ({ selected: isSelected() })}
       onPress={() => props.onPress?.()}
       style={() => ({
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
+        maxWidth: "100%",
         gap: 5,
         paddingHorizontal: props.token.kind === "separator" ? 10 : 11,
         paddingVertical: 8,
@@ -261,6 +282,7 @@ export function ComposerTokenChip(props: ComposerTokenChipProps) {
       <Text
         style={() => ({
           fontSize: 12,
+          flexShrink: 1,
           fontWeight: "800",
           color: colors().fg,
         })}
@@ -271,6 +293,7 @@ export function ComposerTokenChip(props: ComposerTokenChipProps) {
         <Text
           style={() => ({
             fontSize: 10,
+            flexShrink: 1,
             fontWeight: "600",
             color: colors().fg,
             opacity: 0.72,
@@ -281,8 +304,11 @@ export function ComposerTokenChip(props: ComposerTokenChipProps) {
       </Show>
       <Show when={isSelected}>
         <Pressable
+          role="button"
+          accessibilityLabel={() => `删除标签：${title()}`}
+          accessibilityState={{ disabled: false }}
           onPress={() => props.onDelete?.()}
-          style={{ paddingLeft: 2 }}
+          style={{ paddingLeft: 2, flexShrink: 0 }}
         >
           <DownloadGlyph name="close" size={14} color={() => colors().fg} />
         </Pressable>
@@ -333,6 +359,9 @@ export function ActionPill(props: ActionPillProps) {
 
   return (
     <Pressable
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={() => ({ disabled: !isEnabled() })}
       disabled={() => !isEnabled()}
       onPress={() => {
         if (isEnabled()) props.onPress?.();
@@ -340,6 +369,8 @@ export function ActionPill(props: ActionPillProps) {
       style={() => ({
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
+        maxWidth: "100%",
         gap: 4,
         paddingHorizontal: 11,
         paddingVertical: 7,
@@ -356,6 +387,7 @@ export function ActionPill(props: ActionPillProps) {
       <Text
         style={() => ({
           fontSize: 11,
+          flexShrink: 1,
           fontWeight: "700",
           color: colors().fg,
         })}
@@ -396,10 +428,15 @@ export function VariablePaletteChip(props: VariablePaletteChipProps) {
 
   return (
     <Pressable
+      role="button"
+      accessibilityLabel={`添加变量标签：${props.spec.label} ${props.spec.raw}`}
+      accessibilityState={{ disabled: false }}
       onPress={() => props.onPress?.()}
       style={() => ({
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
+        maxWidth: "100%",
         gap: 4,
         paddingHorizontal: props.compact ? 11 : 12,
         paddingVertical: props.compact ? 8 : 7,
@@ -415,6 +452,7 @@ export function VariablePaletteChip(props: VariablePaletteChipProps) {
       <Text
         style={() => ({
           fontSize: 12,
+          flexShrink: 1,
           fontWeight: "800",
           color: colors().fg,
         })}
@@ -424,6 +462,7 @@ export function VariablePaletteChip(props: VariablePaletteChipProps) {
       <Text
         style={() => ({
           fontSize: 10,
+          flexShrink: 1,
           fontWeight: "600",
           color: colors().fg,
           opacity: 0.72,
@@ -446,10 +485,15 @@ export function SeparatorPaletteChip(props: SeparatorPaletteChipProps) {
   const theme = useVenireExpressiveTheme();
   return (
     <Pressable
+      role="button"
+      accessibilityLabel={`插入符号：${props.label}`}
+      accessibilityState={{ disabled: false }}
       onPress={() => props.onPress?.()}
       style={() => ({
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
+        maxWidth: "100%",
         gap: 5,
         paddingHorizontal: 12,
         paddingVertical: 8,
@@ -473,6 +517,7 @@ export function SeparatorPaletteChip(props: SeparatorPaletteChipProps) {
       <Text
         style={() => ({
           fontSize: 12,
+          flexShrink: 1,
           fontWeight: "800",
           color: props.emphasized
             ? theme().scheme.onTertiaryContainer
