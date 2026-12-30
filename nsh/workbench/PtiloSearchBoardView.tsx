@@ -90,7 +90,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     const f = filters();
     return countActiveSearchFilters({
       sortLabel:
-        f.sortLabel === "最新" ? DEFAULT_SEARCH_FILTER_CRITERIA.sortLabel : f.sortLabel,
+        f.sortLabel === "最新" ? DEFAULT_SEARCH_FILTER_CRITERIA.sortLabel : f.sortLabel === DEFAULT_SEARCH_FILTER_CRITERIA.sortLabel ? "最新" : f.sortLabel,
       usersTier: f.usersTier,
       minBookmarks: f.minBookmarks === "不限" ? "" : f.minBookmarks,
       aiMode: f.aiMode,
@@ -604,18 +604,20 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         />
       ) : null}
 
-      <SearchFilterDialog
-        open={filterOpen()}
-        filters={filters()}
-        onChange={(next) => filters.set(next)}
-        onClose={() => filterOpen.set(false)}
-        onApply={() => {
-          filterOpen.set(false);
-          runSearch(queryDraft(), false);
-        }}
-        textPrimary={textPrimary()}
-        textSecondary={textSecondary()}
-      />
+      {filterOpen() ? (
+        <SearchFilterDialog
+          open={filterOpen()}
+          filters={filters()}
+          onChange={(next) => filters.set(next)}
+          onClose={() => filterOpen.set(false)}
+          onApply={() => {
+            filterOpen.set(false);
+            runSearch(queryDraft(), false);
+          }}
+          textPrimary={textPrimary()}
+          textSecondary={textSecondary()}
+        />
+      ) : null}
     </View>
   );
 }

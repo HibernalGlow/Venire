@@ -69,6 +69,10 @@ const LIGHT_COLORS: Record<string, string> = {
 
 const currentIsDark = signal(true);
 
+export function setShimIsDark(dark: boolean) {
+  currentIsDark.set(dark);
+}
+
 function resolveRole(role: string | null | undefined, fallback: string): string {
   const map = currentIsDark() ? DARK_COLORS : LIGHT_COLORS;
   if (!role) return fallback;
@@ -355,15 +359,17 @@ export function Chip(props: {
   onPress?: () => void;
   onClose?: () => void;
 }) {
-  const isSuggestion = props.variant === "suggestion";
-  const bg = props.selected
-    ? resolveRole("secondaryContainer", DARK_COLORS.secondaryContainer)
-    : isSuggestion
-      ? resolveRole("surfaceContainerHighest", DARK_COLORS.surfaceContainerHighest)
-      : resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh);
-  const fg = props.selected
-    ? resolveRole("onSecondaryContainer", DARK_COLORS.onSecondaryContainer)
-    : resolveRole("onSurface", DARK_COLORS.onSurface);
+  const isSuggestion = () => props.variant === "suggestion";
+  const bg = () =>
+    props.selected
+      ? resolveRole("secondaryContainer", DARK_COLORS.secondaryContainer)
+      : isSuggestion()
+        ? resolveRole("surfaceContainerHighest", DARK_COLORS.surfaceContainerHighest)
+        : resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh);
+  const fg = () =>
+    props.selected
+      ? resolveRole("onSecondaryContainer", DARK_COLORS.onSecondaryContainer)
+      : resolveRole("onSurface", DARK_COLORS.onSurface);
 
   return (
     <View
@@ -376,7 +382,7 @@ export function Chip(props: {
         paddingVertical: 5.5,
         borderRadius: 999,
         gap: 6,
-        backgroundColor: bg,
+        backgroundColor: bg(),
         borderWidth: props.selected ? 0 : 1,
         borderColor: resolveRole("outlineVariant", DARK_COLORS.outlineVariant),
       }}
@@ -385,7 +391,7 @@ export function Chip(props: {
         style={{
           fontSize: 11.5,
           fontWeight: "600",
-          color: fg,
+          color: fg(),
         }}
       >
         {props.label}
@@ -396,7 +402,7 @@ export function Chip(props: {
           accessibilityLabel={`移除 ${props.label}`}
           onPress={props.onClose}
         >
-          <Text style={{ fontSize: 11, fontWeight: "700", color: fg }}>×</Text>
+          <Text style={{ fontSize: 11, fontWeight: "700", color: fg() }}>×</Text>
         </View>
       ) : null}
     </View>
@@ -501,8 +507,7 @@ export function Dialog(props: {
   actions?: JSX.Element;
   onDismiss?: () => void;
 }) {
-  if (!props.open) return null;
-  return (
+  return props.open ? (
     <View
       style={{
         position: "absolute",
@@ -535,7 +540,7 @@ export function Dialog(props: {
         {props.actions}
       </View>
     </View>
-  );
+  ) : null;
 }
 
 export function TextField(props: {

@@ -1,13 +1,17 @@
 import { mount, signal, Text, View } from "nsh";
 import { VenireExpressiveThemeProvider } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { PtiloSearchBoardView } from "../../../workbench/PtiloSearchBoardView";
+import { setShimIsDark } from "./nsh-m3.shim";
 
 export function SearchShellRealParity() {
   const isDark = signal(true);
+  setShimIsDark(true);
   const bookmarkedIds = signal<readonly string[]>([]);
 
   const toggleTheme = () => {
-    isDark.update((v) => !v);
+    const next = !isDark();
+    isDark.set(next);
+    setShimIsDark(next);
   };
 
   return (

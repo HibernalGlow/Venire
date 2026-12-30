@@ -214,14 +214,14 @@ export interface SearchBoardMainContentProps {
 }
 
 export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
-  const c = props.colors;
+  const c = () => props.colors;
 
   return (
     <View class="flex-col gap-[14px]">
       <View class="flex-row items-center justify-between">
         <Text
           class="text-[15px] leading-[20px] font-extrabold"
-          style={{ color: c.textPrimary }}
+          style={{ color: c().textPrimary }}
         >
           搜索小组件看板
         </Text>
@@ -238,8 +238,8 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
           variant="outlined"
           testID="search-board-offline-banner"
           style={{
-            backgroundColor: c.pillBg,
-            borderColor: c.pillBorder,
+            backgroundColor: c().pillBg,
+            borderColor: c().pillBorder,
             borderRadius: 16,
             padding: 14,
             rowGap: 8,
@@ -247,10 +247,10 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
         >
           <View class="flex-row items-center justify-between gap-[10px]">
             <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
-              <Text class="text-[13px] font-bold" style={{ color: c.textPrimary }}>
+              <Text class="text-[13px] font-bold" style={{ color: c().textPrimary }}>
                 离线降级提示 · Rust 后端暂不可用
               </Text>
-              <Text class="text-[11.5px]" style={{ color: c.textSecondary }}>
+              <Text class="text-[11.5px]" style={{ color: c().textSecondary }}>
                 {resolveBackendUnavailableMessage(props.backendStatus.error)}
               </Text>
             </View>
@@ -280,7 +280,7 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
       {/* Main Search Input Card */}
       <View
         class="rounded-[20px] p-[14px] gap-[10px]"
-        style={{ backgroundColor: c.searchCardBg }}
+        style={{ backgroundColor: c().searchCardBg }}
       >
         <SearchBar
           value={props.queryDraft}
@@ -335,13 +335,13 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
       <View
         class="rounded-[18px] p-[14px] gap-[10px]"
         style={{
-          backgroundColor: c.pillBg,
+          backgroundColor: c().pillBg,
           borderWidth: 1,
-          borderColor: c.pillBorder,
+          borderColor: c().pillBorder,
         }}
       >
         <View class="flex-row items-center justify-between">
-          <Text class="text-[13.5px] font-extrabold" style={{ color: c.textPrimary }}>
+          <Text class="text-[13.5px] font-extrabold" style={{ color: c().textPrimary }}>
             搜索预设
           </Text>
           <View class="flex-row items-center gap-[6px]">
@@ -361,12 +361,12 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
         </View>
 
         {props.presetsLoading ? (
-          <Text class="text-[12px]" style={{ color: c.textSecondary }}>
+          <Text class="text-[12px]" style={{ color: c().textSecondary }}>
             正在读取本地预设...
           </Text>
         ) : props.presetsError ? (
           <View class="flex-row items-center justify-between gap-[8px]">
-            <Text class="text-[12px]" style={{ color: c.textSecondary, flex: 1, minWidth: 0 }}>
+            <Text class="text-[12px]" style={{ color: c().textSecondary, flex: 1, minWidth: 0 }}>
               读取预设失败：{props.presetsError}
             </Text>
             <Button
@@ -378,13 +378,13 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
             />
           </View>
         ) : props.presetGroups.length === 0 ? (
-          <Text class="text-[12px]" style={{ color: c.textMuted }}>
+          <Text class="text-[12px]" style={{ color: c().textMuted }}>
             暂无本地保存的搜索预设（已移除硬编码占位预设）。
           </Text>
         ) : (
           props.presetGroups.map((group) => (
             <View class="flex-col gap-[6px]">
-              <Text class="text-[11.5px] font-bold" style={{ color: c.textSecondary }}>
+              <Text class="text-[11.5px] font-bold" style={{ color: c().textSecondary }}>
                 {group.category}
               </Text>
               <View class="flex-row flex-wrap gap-[6px]">
@@ -404,10 +404,10 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
       {/* Search History & Pinned Card (real `search.history.list`) */}
       <View
         class="rounded-[18px] p-[14px] gap-[10px]"
-        style={{ backgroundColor: c.historyCardBg }}
+        style={{ backgroundColor: c().historyCardBg }}
       >
         <View class="flex-row items-center justify-between">
-          <Text class="text-[13.5px] font-extrabold" style={{ color: c.catTeal }}>
+          <Text class="text-[13.5px] font-extrabold" style={{ color: c().catTeal }}>
             搜索历史与置顶
           </Text>
           <View class="flex-row items-center gap-[6px]">
@@ -433,16 +433,16 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
         </View>
 
         {props.historyHidden ? (
-          <Text class="text-[12px]" style={{ color: c.textMuted }}>
+          <Text class="text-[12px]" style={{ color: c().textMuted }}>
             搜索历史已隐藏。
           </Text>
         ) : props.historyLoading ? (
-          <Text class="text-[12px]" style={{ color: c.textSecondary }}>
+          <Text class="text-[12px]" style={{ color: c().textSecondary }}>
             正在读取 {props.currentSource} 搜索历史...
           </Text>
         ) : props.historyError ? (
           <View class="flex-row items-center justify-between gap-[8px]">
-            <Text class="text-[12px]" style={{ color: c.textSecondary, flex: 1, minWidth: 0 }}>
+            <Text class="text-[12px]" style={{ color: c().textSecondary, flex: 1, minWidth: 0 }}>
               读取历史失败：{props.historyError}
             </Text>
             <Button
@@ -454,13 +454,13 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
             />
           </View>
         ) : props.historyGroups.length === 0 ? (
-          <Text class="text-[12px]" style={{ color: c.textMuted }}>
+          <Text class="text-[12px]" style={{ color: c().textMuted }}>
             {props.currentSource} 暂无搜索历史（已移除硬编码占位历史）。
           </Text>
         ) : (
           props.historyGroups.map((group) => (
             <View class="flex-col gap-[6px]">
-              <Text class="text-[11.5px] font-bold" style={{ color: c.textSecondary }}>
+              <Text class="text-[11.5px] font-bold" style={{ color: c().textSecondary }}>
                 {group.category}
               </Text>
               <View class="flex-row flex-wrap gap-[6px]">
