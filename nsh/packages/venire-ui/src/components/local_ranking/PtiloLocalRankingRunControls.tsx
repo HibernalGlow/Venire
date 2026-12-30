@@ -17,12 +17,19 @@ import {
   formatPaginationEndLabel,
   resolvePaginationFooterMode,
 } from "./PtiloLocalRankingPagination";
+import { deriveLocalRankingRunControlsState } from "./PtiloLocalRankingRunControlView";
+import type { CollectionRunRecord } from "./PtiloLocalRankingSettingsModel";
 
 export interface PtiloLocalRankingRunControlsProps {
   readonly presetName: string;
   readonly totalCount: number;
+  readonly rawCount?: number | null;
+  readonly filteredCount?: number | null;
   readonly siteLabel?: string;
   readonly busy: () => boolean;
+  readonly otherPresetBusy?: () => boolean;
+  readonly mixedSite?: () => boolean;
+  readonly run?: () => CollectionRunRecord | null;
   readonly statusText?: () => string;
   /** Optional error message; renders an inline error banner with retry action when non-empty. */
   readonly errorText?: () => string | null;
@@ -31,6 +38,8 @@ export interface PtiloLocalRankingRunControlsProps {
   readonly onToggleRun?: () => void;
   /** Optional dedicated callback when `totalCount === 0` and idle (`开始采集`). */
   readonly onEmptyStart?: () => void;
+  /** Optional cancel/stop callback when a run is busy or resumable. */
+  readonly onCancel?: () => void;
   /** Optional retry callback triggered by the inline error retry button. */
   readonly onRetry?: () => void;
   readonly onPressMore?: () => void;
@@ -55,13 +64,21 @@ export function PtiloLocalRankingRunControls(
   const borderColor = () => theme().colors.outlineVariant;
   const errorColor = () => theme().colors.error;
 
-  const isEmptyIdle = () => !props.busy() && props.totalCount <= 0;
-  const currentError = () => {
-    const raw = props.errorText?.();
-    return raw && raw.trim().length > 0 ? raw.trim() : null;
-  };
-  const actionLabel = () =>
-    props.busy() ? "暂停" : props.totalCount > 0 ? "刷新" : "开始采集";
+  const viewState = () =>
+    deriveLocalRankingRunControlsState({
+      busy: props.busy(),
+      otherPresetBusy: props.otherPresetBusy?.(),
+      mixedSite: props.mixedSite?.(),
+      totalCount: props.totalCount,
+      rawCount: props.rawCount,
+      filteredCount: props.filteredCount,
+      run: props.run?.() ?? null,
+      errorText: props.errorText?.() ?? null,
+      statusTextOverride: props.statusText?.() ?? null,
+    });
+  const isEmptyIdle = () => viewState().isEmptyIdle;
+  const currentError = () => viewState().errorText;
+  const actionLabel = () => viewState().primaryLabel;
   const progressValue = () => Math.max(0.02, Math.min(1, props.progress?.() ?? 0.5));
 
   const loadMoreGuard = createLoadMoreThrottleGuard(props.loadMoreThrottleMs);
@@ -171,15 +188,30 @@ export function PtiloLocalRankingRunControls(
           />
         ) : null}
 
-        {/* Primary Collect / Pause / Refresh Button (reusing nsh-m3 Button) */}
-        <Button
-          testID="ptilo-local-ranking-primary-btn"
-          variant="filled"
-          size="small"
-          label={actionLabel()}
-          accessibilityLabel={actionLabel()}
-          onPress={handlePrimaryPress}
-        />
+        {/* Primary Collect / Pause / Resume / Refresh Button (reusing nsh-m3 Button) */}
+        {viewState().showPrimaryButton ? (
+          <Button
+            testID="ptilo-local-ranking-primary-btn"
+            variant="filled"
+            size="small"
+            label={actionLabel()}
+            accessibilityLabel={actionLabel()}
+            onPress={handlePrimaryPress}
+          />
+        ) : null}
+
+        {/* Optional Cancel / Stop Button when busy or resumable (reusing nsh-m3 IconButton) */}
+        {viewState().showCancelAction && props.onCancel ? (
+          <IconButton
+            testID="ptilo-local-ranking-cancel-btn"
+            variant="tonal"
+            size="small"
+            accessibilityLabel="停止采集"
+            onPress={() => props.onCancel?.()}
+          >
+            <PtiloRankingGlyph name="close" size={16} color={errorColor} />
+          </IconButton>
+        ) : null}
 
         {/* More Menu Button (reusing nsh-m3 IconButton) */}
         <IconButton
@@ -239,7 +271,7 @@ export function PtiloLocalRankingRunControls(
       ) : null}
 
       {/* Status Detail Line (EdgeInsets.fromLTRB(6, 4, 6, 2)) */}
-      {props.statusText?.() && !currentError() ? (
+      {viewState().statusText && !currentError() ? (
         <View
           style={{
             paddingHorizontal: 6,
@@ -258,13 +290,13 @@ export function PtiloLocalRankingRunControls(
               textOverflow: "ellipsis",
             }}
           >
-            {props.statusText()}
+            {viewState().statusText}
           </Text>
         </View>
       ) : null}
 
-      {/* Linear Progress Bar (strokeWidth: 3 matching M3EProgressIndicator.linear) */}
-      {props.busy() ? (
+      {/* Linear Progress Bar (strokeWidth: 3 matching M3EProgressIndicator.linear; hidden while retrying) */}
+      {viewState().showProgressBar ? (
         <View
           testID="ptilo-local-ranking-progress-track"
           style={{

@@ -2,6 +2,7 @@ export * from "./PtiloLocalRankingMotion";
 export * from "./PtiloLocalRankingGlyph";
 export * from "./PtiloLocalRankingPagination";
 export * from "./PtiloLocalRankingSettingsModel";
+export * from "./PtiloLocalRankingRunControlView";
 export * from "./PtiloLocalRankingAdvancedSettingsModel";
 export * from "./PtiloLocalRankingAdvancedSettingsPanel";
 export * from "./PtiloLocalRankingPresetCrud";

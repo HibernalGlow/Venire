@@ -16,7 +16,8 @@ export type PtiloRankingGlyphName =
   | "more"
   | "search"
   | "bookmark"
-  | "stack";
+  | "stack"
+  | "close";
 
 export function PtiloRankingGlyph(props: {
   name: PtiloRankingGlyphName;
@@ -169,6 +170,16 @@ export function PtiloRankingGlyph(props: {
             ctx.lineTo(16 * u, 10 * u);
             ctx.moveTo(8 * u, 14 * u);
             ctx.lineTo(13 * u, 14 * u);
+            ctx.stroke();
+            break;
+          }
+          case "close": {
+            ctx.lineWidth = 2.0 * u;
+            ctx.beginPath();
+            ctx.moveTo(7 * u, 7 * u);
+            ctx.lineTo(17 * u, 17 * u);
+            ctx.moveTo(17 * u, 7 * u);
+            ctx.lineTo(7 * u, 17 * u);
             ctx.stroke();
             break;
           }
