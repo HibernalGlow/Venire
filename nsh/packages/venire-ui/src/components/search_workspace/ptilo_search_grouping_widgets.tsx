@@ -104,7 +104,7 @@ export function PtiloSearchHistoryPill(props: PtiloSearchHistoryPillProps) {
           <Icon
             source={STAR}
             size={13}
-            color={props.pinned ? "primary" : "onSurfaceVariant"}
+            color={props.pinned ? theme().colors.primary : theme().colors.onSurfaceVariant}
           />
         </IconButton>
       ) : null}
@@ -115,7 +115,7 @@ export function PtiloSearchHistoryPill(props: PtiloSearchHistoryPillProps) {
           size="small"
           onPress={props.onRemove}
         >
-          <Icon source={CLOSE} size={13} color="onSurfaceVariant" />
+          <Icon source={CLOSE} size={13} color={theme().colors.onSurfaceVariant} />
         </IconButton>
       ) : null}
     </View>

@@ -233,7 +233,7 @@ export function PtiloSearchEmptyStateCard(props: PtiloSearchEmptyStateCardProps)
         gap: 10,
       }}
     >
-      <Icon source={SEARCH} size={28} color="onSurfaceVariant" />
+      <Icon source={SEARCH} size={28} color={theme().colors.onSurfaceVariant} />
       <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onSurface }}>
         {props.title ?? "没有找到匹配结果"}
       </Text>
@@ -279,6 +279,7 @@ export interface PtiloSearchTopTabsRowProps {
 }
 
 export function PtiloSearchTopTabsRow(props: PtiloSearchTopTabsRowProps) {
+  const theme = useVenireExpressiveTheme();
   const activeScope = () => props.scope ?? "online";
   return (
     <View
@@ -309,7 +310,7 @@ export function PtiloSearchTopTabsRow(props: PtiloSearchTopTabsRowProps) {
             variant="assist"
             label="刷新"
             onPress={props.onRefresh}
-            leading={<Icon source={REFRESH} size={14} color="onSurfaceVariant" />}
+            leading={<Icon source={REFRESH} size={14} color={theme().colors.onSurfaceVariant} />}
           />
         ) : null}
       </View>
