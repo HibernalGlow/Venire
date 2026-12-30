@@ -30,6 +30,7 @@ export function MetricPill(props: MetricPillProps) {
         flexDirection: "row",
         alignItems: "center",
         gap: 4,
+        maxWidth: "100%",
         paddingHorizontal: 9,
         paddingVertical: 5,
         borderRadius: 999,
@@ -46,6 +47,7 @@ export function MetricPill(props: MetricPillProps) {
         style={() => ({
           fontSize: 11,
           fontWeight: "700",
+          flexShrink: 1,
           color: props.color ?? theme().scheme.onSurface,
         })}
       >
@@ -57,7 +59,15 @@ export function MetricPill(props: MetricPillProps) {
   if (!props.onPress) {
     return content();
   }
-  return <Pressable onPress={() => props.onPress?.()}>{content()}</Pressable>;
+  return (
+    <Pressable
+      role="button"
+      accessibilityLabel={props.text}
+      onPress={() => props.onPress?.()}
+    >
+      {content()}
+    </Pressable>
+  );
 }
 
 export interface PtiloDownloadCompactStatsBarProps {
@@ -286,8 +296,12 @@ export function PtiloDownloadCenterToolbar(
         <Each of={filters} key={(item) => item.group}>
           {(item) => (
             <Pressable
+              role="button"
+              accessibilityLabel={`${item.label} ${count(item.group)}`}
+              accessibilityState={{ selected: activeFilter() === item.group }}
               onPress={() => props.onFilterChanged?.(item.group)}
               style={() => ({
+                maxWidth: "100%",
                 paddingHorizontal: 11,
                 paddingVertical: 6,
                 borderRadius: 999,
@@ -300,6 +314,7 @@ export function PtiloDownloadCenterToolbar(
               <Text
                 style={() => ({
                   fontSize: 12,
+                  flexShrink: 1,
                   fontWeight: activeFilter() === item.group ? "800" : "600",
                   color:
                     activeFilter() === item.group
@@ -324,6 +339,7 @@ export function PtiloDownloadCenterToolbar(
         <View
           style={{
             flex: 1,
+            minWidth: 0,
             flexDirection: "row",
             flexWrap: "wrap",
             gap: 6,
@@ -332,8 +348,12 @@ export function PtiloDownloadCenterToolbar(
           <Each of={groupOptions} key={(opt) => opt.value}>
             {(opt) => (
               <Pressable
+                role="button"
+                accessibilityLabel={`分组方式：${opt.label}`}
+                accessibilityState={{ selected: activeGrouping() === opt.value }}
                 onPress={() => props.onGroupingChanged?.(opt.value)}
                 style={() => ({
+                  maxWidth: "100%",
                   paddingHorizontal: 12,
                   paddingVertical: 7,
                   borderRadius: 999,
@@ -346,6 +366,7 @@ export function PtiloDownloadCenterToolbar(
                 <Text
                   style={() => ({
                     fontSize: 12,
+                    flexShrink: 1,
                     fontWeight: "700",
                     color:
                       activeGrouping() === opt.value
@@ -360,10 +381,14 @@ export function PtiloDownloadCenterToolbar(
           </Each>
         </View>
         <Pressable
+          role="button"
+          accessibilityLabel={menuOpen() ? "收起批量操作菜单" : "展开批量操作菜单"}
+          accessibilityState={{ expanded: menuOpen() }}
           onPress={() => menuOpen.set(!menuOpen())}
           style={() => ({
             width: 36,
             height: 36,
+            flexShrink: 0,
             borderRadius: 999,
             alignItems: "center",
             justifyContent: "center",
@@ -454,6 +479,9 @@ function MenuRow(props: {
       : Boolean(props.disabled);
   return (
     <Pressable
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ disabled: isDisabled() }}
       disabled={isDisabled}
       onPress={() => {
         if (!isDisabled()) props.onPress?.();
@@ -479,6 +507,7 @@ function MenuRow(props: {
         style={() => ({
           fontSize: 13,
           fontWeight: "600",
+          flexShrink: 1,
           color: props.danger ? theme().scheme.error : theme().scheme.onSurface,
         })}
       >
@@ -521,6 +550,7 @@ export function ConfirmDeleteWithFilesDialog(
             style={() => ({
               fontSize: 16,
               fontWeight: "800",
+              flexShrink: 1,
               color: theme().scheme.onSurface,
             })}
           >
@@ -531,6 +561,7 @@ export function ConfirmDeleteWithFilesDialog(
           style={() => ({
             fontSize: 13,
             lineHeight: 19,
+            flexShrink: 1,
             color: theme().scheme.onSurfaceVariant,
           })}
         >
@@ -539,11 +570,14 @@ export function ConfirmDeleteWithFilesDialog(
         <View
           style={{
             flexDirection: "row",
+            flexWrap: "wrap",
             justifyContent: "flex-end",
             gap: 8,
           }}
         >
           <Pressable
+            role="button"
+            accessibilityLabel={l().cancel}
             onPress={() => props.onCancel?.()}
             style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}
           >
@@ -558,6 +592,8 @@ export function ConfirmDeleteWithFilesDialog(
             </Text>
           </Pressable>
           <Pressable
+            role="button"
+            accessibilityLabel={l().confirmDelete}
             onPress={() => props.onConfirm?.()}
             style={() => ({
               paddingHorizontal: 16,

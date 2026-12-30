@@ -39,6 +39,7 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
             style={() => ({
               fontSize: 16,
               fontWeight: "800",
+              flexShrink: 1,
               color: theme().scheme.onSurface,
             })}
           >
@@ -49,15 +50,23 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
           style={() => ({
             fontSize: 13,
             lineHeight: 19,
+            flexShrink: 1,
             color: theme().scheme.onSurfaceVariant,
           })}
         >
           {tr("ingest.dl_clear_completed_body", { count: count() })}
         </Text>
         <View
-          style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+            gap: 8,
+          }}
         >
           <Pressable
+            role="button"
+            accessibilityLabel={tr("common.cancel")}
             onPress={() => props.onCancel?.()}
             style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}
           >
@@ -72,6 +81,8 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
             </Text>
           </Pressable>
           <Pressable
+            role="button"
+            accessibilityLabel={tr("ingest.dl_confirm_clear")}
             onPress={() => props.onConfirm?.()}
             style={() => ({
               paddingHorizontal: 16,
@@ -117,6 +128,7 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
             style={() => ({
               fontSize: 16,
               fontWeight: "800",
+              flexShrink: 1,
               color: theme().scheme.onSurface,
             })}
           >
@@ -127,15 +139,23 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
           style={() => ({
             fontSize: 13,
             lineHeight: 19,
+            flexShrink: 1,
             color: theme().scheme.onSurfaceVariant,
           })}
         >
           {tr("ingest.dl_clear_history_body", { count: count() })}
         </Text>
         <View
-          style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+            gap: 8,
+          }}
         >
           <Pressable
+            role="button"
+            accessibilityLabel={tr("common.cancel")}
             onPress={() => props.onCancel?.()}
             style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}
           >
@@ -150,6 +170,8 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
             </Text>
           </Pressable>
           <Pressable
+            role="button"
+            accessibilityLabel={tr("ingest.dl_confirm_empty")}
             onPress={() => props.onConfirm?.()}
             style={() => ({
               paddingHorizontal: 16,
@@ -220,7 +242,7 @@ export function PtiloDownloadHistoryControls(
           size={16}
           color={() => theme().scheme.onSurfaceVariant}
         />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Input
             value={query}
             placeholder={tr("ingest.dl_search_placeholder")}
@@ -228,7 +250,11 @@ export function PtiloDownloadHistoryControls(
           />
         </View>
         <Show when={() => query().length > 0}>
-          <Pressable onPress={() => props.onSearchChanged?.("")}>
+          <Pressable
+            role="button"
+            accessibilityLabel="清空搜索关键词"
+            onPress={() => props.onSearchChanged?.("")}
+          >
             <DownloadGlyph
               name="close"
               size={15}
@@ -251,8 +277,12 @@ export function PtiloDownloadHistoryControls(
           <Each of={filterOptions} key={(opt) => opt.value}>
             {(opt) => (
               <Pressable
+                role="button"
+                accessibilityLabel={opt.label}
+                accessibilityState={{ selected: filter() === opt.value }}
                 onPress={() => props.onFileFilterChanged?.(opt.value)}
                 style={() => ({
+                  maxWidth: "100%",
                   paddingHorizontal: 11,
                   paddingVertical: 6,
                   borderRadius: 999,
@@ -265,6 +295,7 @@ export function PtiloDownloadHistoryControls(
                 <Text
                   style={() => ({
                     fontSize: 12,
+                    flexShrink: 1,
                     fontWeight: filter() === opt.value ? "800" : "600",
                     color:
                       filter() === opt.value
@@ -280,6 +311,9 @@ export function PtiloDownloadHistoryControls(
         </View>
 
         <Pressable
+          role="button"
+          accessibilityLabel={tr("ingest.dl_clear_history")}
+          accessibilityState={{ disabled: total() === 0 }}
           disabled={() => total() === 0}
           onPress={() => {
             if (total() > 0) props.onClearHistory?.();
@@ -311,6 +345,7 @@ export function PtiloDownloadHistoryControls(
           <Text
             style={() => ({
               fontSize: 12,
+              flexShrink: 1,
               fontWeight: "700",
               color:
                 total() > 0
@@ -346,6 +381,9 @@ function HistoryMenuRow(props: {
   const theme = useVenireExpressiveTheme();
   return (
     <Pressable
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ disabled: Boolean(props.disabled) }}
       disabled={props.disabled}
       onPress={() => {
         if (!props.disabled) props.onPress?.();
@@ -371,6 +409,7 @@ function HistoryMenuRow(props: {
         style={() => ({
           fontSize: 13,
           fontWeight: "600",
+          flexShrink: 1,
           color: props.danger ? theme().scheme.error : theme().scheme.onSurface,
         })}
       >

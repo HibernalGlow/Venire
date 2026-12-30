@@ -209,7 +209,6 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
   return (
     <View
       testID={props.testID}
-      accessibilityRole="image"
       accessibilityLabel={a11yLabel()}
       style={{
         width: w,

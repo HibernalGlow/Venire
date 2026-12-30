@@ -52,7 +52,7 @@ export function FollowingArtworkCard(props: {
   const safeSourceLabel = art.sourceLabel?.trim() || "暂无封面";
   const hasCover = hasUsableImage(art.cover);
   const scrimHeartColor = () =>
-    props.isDark ? theme().colors.error : theme().colors.errorContainer;
+    props.isDark ? theme().colors.error : theme().colors.onError;
 
   return (
     <View

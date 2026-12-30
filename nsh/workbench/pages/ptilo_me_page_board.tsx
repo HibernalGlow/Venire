@@ -260,7 +260,7 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                   testID="me_featured_bookmark_empty"
                   radius={14}
                   fillColor={isDark() ? s().surfaceContainer : s().surfaceContainerLow}
-                  borderColor={isDark() ? s().outline : s().outlineVariant}
+                  borderColor={s().outlineVariant}
                   borderWidth={1}
                 >
                   <View

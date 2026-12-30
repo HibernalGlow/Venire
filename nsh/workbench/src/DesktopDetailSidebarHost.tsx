@@ -485,7 +485,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             }}
           >
             <Text
-              numberOfLines={1}
               style={{
                 flex: 1,
                 minWidth: 0,
