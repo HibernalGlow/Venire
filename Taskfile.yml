@@ -192,32 +192,233 @@ tasks:
       - task: dev:unified
 
   nsh:
-    desc: 启动 Venire NSH 桌面版（热重载，默认 App.tsx；可传 NSH_ENTRY=xxx.tsx 或 NSH_TARGET=gpui）
+    desc: 交互式 TUI 选择启动 Venire NSH 模式与 Rust 编译输出（native/gpui-slim/gpui-minimal/gpui/web/tui；传 NSH_TARGET=... 可跳过菜单直启）
+    interactive: true
+    silent: true
     cmds:
-      - task: dev:nsh
+      - |
+        target="{{.NSH_TARGET}}"
+        verbose="${NSH_VERBOSE:-}"
+        quiet="${CARGO_QUIET:-}"
+        if [ -z "$target" ]; then
+          if [ ! -t 0 ] || [ ! -t 1 ]; then
+            echo "非交互终端且未指定 NSH_TARGET，默认启动 native（可选：native|gpui-slim|gpui-minimal|gpui-skwir|gpui|web|tui）" >&2
+            target="native"
+          elif command -v fzf >/dev/null 2>&1; then
+            choice="$(printf '%s\n' \
+              'native        — macOS 原生 AppKit (nsh dev)' \
+              'gpui-slim     — 裁剪版 GPUI (with-app-all，关 editor/math/plot/shader/term/webview/updater)' \
+              'gpui-minimal  — 最轻 GPUI 宿主 (带 stub 可直接跑 App.tsx，无 reader/state/skwir_core)' \
+              'gpui-skwir    — 同进程 GPUI + 内嵌 Skwir (零 dylib，dev.venire/skwir)' \
+              'gpui          — 官方 nsh-gpui-host (nsh run --target gpui)' \
+              'web           — 浏览器 (nsh run --target web)' \
+              'tui           — 终端 TUI (nsh run --target tui)' \
+              | fzf --height=12 --layout=reverse --border \
+                  --prompt='NSH 模式 > ' \
+                  --header='↑↓ 选择 · Enter 下一步 · Esc 取消')"
+            [ -z "$choice" ] && { echo "已取消"; exit 0; }
+            target="${choice%% *}"
+            if [ -z "$verbose" ] && [ -z "$quiet" ]; then
+              log_choice="$(printf '%s\n' \
+                'normal   — 默认（简洁进度）' \
+                'verbose  — 详细（打印每个 crate 编译日志，无刷屏进度条）' \
+                'quiet    — 静默（仅显示警告与报错）' \
+                | fzf --height=8 --layout=reverse --border \
+                    --prompt='Rust 编译输出 > ' \
+                    --header='↑↓ 选择 · Enter 启动 · Esc 取消')"
+              [ -z "$log_choice" ] && { echo "已取消"; exit 0; }
+              case "${log_choice%% *}" in
+                verbose) verbose=1; quiet=0 ;;
+                quiet) verbose=0; quiet=1 ;;
+                *) verbose=0; quiet=0 ;;
+              esac
+            fi
+          else
+            echo "请选择 Venire NSH 启动模式："
+            echo "  1) native        — macOS 原生 AppKit (nsh dev)"
+            echo "  2) gpui-slim     — 裁剪版 GPUI (with-app-all)"
+            echo "  3) gpui-minimal  — 最轻 GPUI 宿主 (带 stub 可直接跑 App.tsx，无 reader/state/skwir_core)"
+            echo "  4) gpui-skwir    — 同进程 GPUI + 内嵌 Skwir (零 dylib)"
+            echo "  5) gpui          — 官方 nsh-gpui-host (nsh run --target gpui)"
+            echo "  6) web           — 浏览器 (nsh run --target web)"
+            echo "  7) tui           — 终端 TUI (nsh run --target tui)"
+            printf "输入编号 [1-7，默认 1]: "
+            read -r idx
+            case "${idx:-1}" in
+              1|native) target="native" ;;
+              2|gpui-slim) target="gpui-slim" ;;
+              3|gpui-minimal) target="gpui-minimal" ;;
+              4|gpui-skwir) target="gpui-skwir" ;;
+              5|gpui) target="gpui" ;;
+              6|web) target="web" ;;
+              7|tui) target="tui" ;;
+              q|Q) echo "已取消"; exit 0 ;;
+              *) echo "无效选择: $idx" >&2; exit 1 ;;
+            esac
+            if [ -z "$verbose" ] && [ -z "$quiet" ]; then
+              echo "Rust 编译输出：1) 默认进度  2) 详细日志  3) 静默"
+              printf "输入编号 [1-3，默认 1]: "
+              read -r lidx
+              case "${lidx:-1}" in
+                2|verbose) verbose=1; quiet=0 ;;
+                3|quiet) verbose=0; quiet=1 ;;
+                *) verbose=0; quiet=0 ;;
+              esac
+            fi
+          fi
+        fi
+        verbose="${verbose:-0}"
+        quiet="${quiet:-0}"
+        case "$target" in
+          native) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" task dev:nsh NSH_TARGET="" NSH_ENTRY="{{.NSH_ENTRY}}" ;;
+          gpui-slim) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" NSH_HOST_FEATURES="with-app-all" task dev:nsh:gpui-slim NSH_ENTRY="{{.NSH_ENTRY}}" ;;
+          gpui-minimal) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" NSH_HOST_FEATURES="" task dev:nsh:gpui-slim NSH_ENTRY="{{.NSH_ENTRY}}" ;;
+          gpui-skwir) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" NSH_HOST_FEATURES="with-app-all" task dev:nsh:gpui-skwir NSH_ENTRY="{{.NSH_ENTRY}}" ;;
+          gpui|web|tui) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" task dev:nsh NSH_TARGET="$target" NSH_ENTRY="{{.NSH_ENTRY}}" ;;
+          *) echo "未知 NSH_TARGET: $target（可选：native|gpui-slim|gpui-minimal|gpui-skwir|gpui|web|tui）" >&2; exit 1 ;;
+        esac
 
   dev:nsh:
-    desc: 从 nsh/workbench 启动 Venire NSH 桌面版（热重载；NSH_ENTRY 默认 App.tsx，NSH_TARGET 可选 gpui/web/tui）
+    desc: 从 nsh/workbench 启动 Venire NSH 桌面版（热重载；NSH_ENTRY 默认 App.tsx，NSH_TARGET 可选 gpui/web/tui，NSH_VERBOSE=1 开 Rust 编译详情）
     dir: nsh/workbench
+    silent: true
     env:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
-      CARGO_INCREMENTAL: '0'
+      RUSTUP_TOOLCHAIN: 'nightly'
+      CARGO_INCREMENTAL: '1'
+      RUSTFLAGS: '-Z share-generics=y'
       COPYFILE_DISABLE: '1'
     cmds:
       - |
         export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-        if [ -n "{{.NSH_TARGET}}" ]; then
-          "{{.NSH}}" run --target "{{.NSH_TARGET}}" "{{.NSH_ENTRY}}"
-        else
-          "{{.NSH}}" dev "{{.NSH_ENTRY}}"
+        vflag=""
+        if [ "${NSH_VERBOSE:-0}" = "1" ]; then
+          vflag="-v"
+          # 避免 cargo 进度条（\r）与 nsh spinner 混排刷屏
+          export CARGO_TERM_PROGRESS_WHEN=never
+        elif [ "${CARGO_QUIET:-0}" = "1" ]; then
+          export CARGO_TERM_PROGRESS_WHEN=never
         fi
+        if [ -n "{{.NSH_TARGET}}" ]; then
+          if [ -n "$vflag" ]; then
+            "{{.NSH}}" run "$vflag" --target "{{.NSH_TARGET}}" "{{.NSH_ENTRY}}"
+          else
+            "{{.NSH}}" run --target "{{.NSH_TARGET}}" "{{.NSH_ENTRY}}"
+          fi
+        else
+          if [ -n "$vflag" ]; then
+            "{{.NSH}}" dev "$vflag" "{{.NSH_ENTRY}}"
+          else
+            "{{.NSH}}" dev "{{.NSH_ENTRY}}"
+          fi
+        fi
+
+  dev:nsh:gpui-slim:
+    desc: 启动裁剪版 GPUI 宿主（关掉 editor/math/plot/shader/term/highlight/rich-editor/webview/updater；按 profile 缓存二进制零重编切换；NSH_REBUILD=1 强制重编）
+    dir: nsh/workbench
+    silent: true
+    env:
+      RUSTUP_TOOLCHAIN: 'nightly'
+      CARGO_INCREMENTAL: '1'
+      COPYFILE_DISABLE: '1'
+    cmds:
+      - |
+        export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+        feats="${NSH_HOST_FEATURES-with-app-all}"
+        port="${NSH_PORT:-8791}"
+        host_target="{{.ROOT_DIR}}/nsh/workbench/hosts/venire-gpui-host/target"
+        describe_target="{{.ROOT_DIR}}/nsh/workbench/target"
+        case "$feats" in
+          "") profile="minimal" ;;
+          "with-app-all") profile="slim" ;;
+          *) profile="$(printf '%s' "$feats" | tr ',/ ' '---')" ;;
+        esac
+        cached_dir="$host_target/profiles"
+        cached_bin="$cached_dir/venire-gpui-host-${profile}"
+        # 1) 按 profile 复用已编好的 host 二进制；未命中或 NSH_REBUILD=1 时才编译
+        if [ "${NSH_REBUILD:-0}" = "1" ] || [ ! -x "$cached_bin" ]; then
+          cflag=""
+          if [ "${CARGO_QUIET:-0}" = "1" ]; then
+            cflag="--quiet"
+          elif [ "${NSH_VERBOSE:-0}" = "1" ]; then
+            export CARGO_TERM_PROGRESS_WHEN=never
+          fi
+          if [ -n "$feats" ]; then
+            CARGO_TARGET_DIR="$host_target" RUSTFLAGS="-Z share-generics=y" \
+              cargo build ${cflag:+$cflag} --manifest-path hosts/venire-gpui-host/Cargo.toml --features "$feats"
+          else
+            CARGO_TARGET_DIR="$host_target" RUSTFLAGS="-Z share-generics=y" \
+              cargo build ${cflag:+$cflag} --manifest-path hosts/venire-gpui-host/Cargo.toml
+          fi
+          mkdir -p "$cached_dir"
+          cp -c "$host_target/debug/venire-gpui-host" "$cached_bin" 2>/dev/null || cp "$host_target/debug/venire-gpui-host" "$cached_bin"
+        else
+          echo "✓ 复用缓存宿主: venire-gpui-host-${profile}（改了 Rust 请加 NSH_REBUILD=1）"
+        fi
+        # 2) 启动 dev server（单独复用 workbench/target 且不改变 RUSTFLAGS，避免触发 rust-describe 全量重编 751 crate）
+        if [ "${NSH_VERBOSE:-0}" = "1" ]; then
+          CARGO_TARGET_DIR="$describe_target" CARGO_TERM_PROGRESS_WHEN=never \
+            "{{.NSH}}" dev -v --server-only --port "$port" "{{.NSH_ENTRY}}" &
+        else
+          CARGO_TARGET_DIR="$describe_target" \
+            "{{.NSH}}" dev --server-only --port "$port" "{{.NSH_ENTRY}}" &
+        fi
+        srv=$!
+        trap 'kill "$srv" 2>/dev/null || true' EXIT
+        # 3) 直接拉起对应 profile 的缓存二进制
+        "$cached_bin" \
+          --dev-server "ws://127.0.0.1:${port}/ws" \
+          --app-id io.github.hibernalglow.venire
+
+  dev:nsh:gpui-skwir:
+    desc: 启动同进程 NSH 0.11.1 + 内嵌 Skwir GPUI 宿主（零 dylib；dev.venire/skwir 直挂；NSH_HOST_FEATURES 默认 with-app-all）
+    dir: nsh/workbench
+    silent: true
+    env:
+      RUSTUP_TOOLCHAIN: 'nightly'
+      CARGO_INCREMENTAL: '1'
+      COPYFILE_DISABLE: '1'
+    cmds:
+      - |
+        export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+        feats="${NSH_HOST_FEATURES-with-app-all}"
+        port="${NSH_PORT:-8792}"
+        host_target="/Volumes/BOX/rossi-target/venire-skwir-gpui-host"
+        describe_target="{{.ROOT_DIR}}/nsh/workbench/target"
+        cflag=""
+        if [ "${CARGO_QUIET:-0}" = "1" ]; then
+          cflag="--quiet"
+        elif [ "${NSH_VERBOSE:-0}" = "1" ]; then
+          export CARGO_TERM_PROGRESS_WHEN=never
+        fi
+        if [ -n "$feats" ]; then
+          CARGO_TARGET_DIR="$host_target" \
+            cargo build ${cflag:+$cflag} --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml --features "$feats"
+        else
+          CARGO_TARGET_DIR="$host_target" \
+            cargo build ${cflag:+$cflag} --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml
+        fi
+        if [ "${NSH_VERBOSE:-0}" = "1" ]; then
+          CARGO_TARGET_DIR="$describe_target" CARGO_TERM_PROGRESS_WHEN=never \
+            "{{.NSH}}" dev -v --server-only --port "$port" "{{.NSH_ENTRY}}" &
+        else
+          CARGO_TARGET_DIR="$describe_target" \
+            "{{.NSH}}" dev --server-only --port "$port" "{{.NSH_ENTRY}}" &
+        fi
+        srv=$!
+        trap 'kill "$srv" 2>/dev/null || true' EXIT
+        "$host_target/debug/venire-skwir-gpui-host" \
+          --dev-server "ws://127.0.0.1:${port}/ws" \
+          --app-id io.github.hibernalglow.venire
 
   test:nsh:
     desc: 运行 nsh/workbench 全部 NSH 无头测试
     dir: nsh/workbench
     env:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
-      CARGO_INCREMENTAL: '0'
+      RUSTUP_TOOLCHAIN: 'nightly'
+      CARGO_INCREMENTAL: '1'
+      RUSTFLAGS: '-Z share-generics=y'
       COPYFILE_DISABLE: '1'
     cmds:
       - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" test'
@@ -227,7 +428,9 @@ tasks:
     dir: nsh/workbench
     env:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
-      CARGO_INCREMENTAL: '0'
+      RUSTUP_TOOLCHAIN: 'nightly'
+      CARGO_INCREMENTAL: '1'
+      RUSTFLAGS: '-Z share-generics=y'
       COPYFILE_DISABLE: '1'
     cmds:
       - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" check "{{.NSH_ENTRY}}"'
