@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_page.dart
-import { Scroll, signal, Text, View, type JSX } from "nsh";
+import { Image, Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -18,6 +18,10 @@ export interface QuickReviewArtworkItem {
   readonly id: string;
   readonly title: string;
   readonly artistName: string;
+  readonly previewUrl?: string;
+  readonly pageCount?: number;
+  readonly width?: number;
+  readonly height?: number;
   readonly readBadge?: string | null;
   readonly bookmarked?: boolean;
   readonly kept?: boolean;
@@ -60,6 +64,8 @@ export interface PtiloQuickReviewPageProps {
   readonly onResetConfig?: () => void;
   readonly onOpenBubbles?: () => void;
   readonly onDispatchDialAction?: (action: QuickReviewDialActionId) => void;
+  readonly hideHeader?: boolean;
+  readonly hideControlDial?: boolean;
 }
 
 /**
@@ -135,6 +141,7 @@ export function Tree__PtiloQuickReviewPageState_build(
         rowGap: 10,
       }}
     >
+      {props.hideHeader ? null : (
       <Tree__QuickReviewExpressiveHeader_build
         reviewedCount={props.reviewedCount ?? 0}
         totalCount={items.length}
@@ -166,8 +173,11 @@ export function Tree__PtiloQuickReviewPageState_build(
           },
         ]}
       />
+      )}
 
+      {props.hideHeader ? null : (
       <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+      )}
 
       {confirmEndOpen() ? (
         <Tree__PtiloQuickReviewPageActions__confirmEndBatch
@@ -218,6 +228,10 @@ export function Tree__PtiloQuickReviewPageState_build(
               id: a.id,
               title: a.title,
               artistName: a.artistName,
+              previewUrl: a.previewUrl,
+              pageCount: a.pageCount,
+              width: a.width,
+              height: a.height,
               bookmarked: a.bookmarked,
               kept: a.kept,
             }))}
@@ -251,7 +265,15 @@ export function Tree__PtiloQuickReviewPageState_build(
                 paddingBottom: 16,
               }}
             >
-              {items.map((art) => (
+              {items.map((art) => {
+                const rawRatio = art.width && art.height && art.width > 0 ? art.height / art.width : 1.05;
+                const clampedRatio = Math.max(0.75, Math.min(1.42, rawRatio));
+                const coverHeight = mode === "social"
+                  ? Math.round(Math.min(420, Math.max(240, 360 * clampedRatio)))
+                  : mode === "grid"
+                    ? 210
+                    : Math.round((props.isPhone ? 170 : 250) * clampedRatio);
+                return (
                   <Card
                     testID={`qr-feed-card-${art.id}`}
                     variant="filled"
@@ -259,76 +281,111 @@ export function Tree__PtiloQuickReviewPageState_build(
                     containerColor="surfaceContainer"
                     accessibilityLabel={`${art.title}，画师 ${art.artistName}`}
                     style={{
-                      width: mode === "social" ? "100%" : props.isPhone ? "48%" : "31%",
-                      padding: 12,
-                      rowGap: 6,
+                      width: mode === "social" ? "100%" : props.isPhone ? "48%" : "31.5%",
+                      overflow: "hidden",
                     }}
                   >
                     <View
+                      role="button"
+                      accessibilityLabel={`查看 ${art.title} 详情`}
+                      onPress={() => props.onOpenDetail?.(art)}
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        columnGap: 6,
+                        width: "100%",
+                        height: coverHeight,
+                        position: "relative",
+                        overflow: "hidden",
+                        backgroundColor: scheme().surfaceContainerHigh,
                       }}
                     >
+                      {art.previewUrl ? (
+                        <Image
+                          src={art.previewUrl}
+                          accessibilityLabel={`${art.title} 缩略图`}
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                          }}
+                        />
+                      ) : null}
+                      {art.pageCount && art.pageCount > 1 ? (
+                        <View
+                          style={{
+                            position: "absolute",
+                            top: 8,
+                            right: 8,
+                            paddingHorizontal: 6,
+                            paddingVertical: 2,
+                            borderRadius: 999,
+                            backgroundColor: "rgba(0,0,0,0.62)",
+                          }}
+                        >
+                          <Text style={{ fontSize: 10, fontWeight: "700", color: "#FFFFFF" }}>
+                            {`P${art.pageCount}`}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {art.readBadge ? (
+                        <View style={{ position: "absolute", top: 8, left: 8 }}>
+                          <Badge
+                            inline
+                            accessibilityLabel={`已读状态 ${art.readBadge}`}
+                            label={art.readBadge}
+                            containerColor="secondaryContainer"
+                            contentColor="onSecondaryContainer"
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                    <View style={{ paddingHorizontal: 10, paddingVertical: 8, rowGap: 4 }}>
                       <Text
                         style={{
-                          fontSize: 13.5,
+                          fontSize: 12.5,
                           fontWeight: "700",
                           color: scheme().onSurface,
-                          flexShrink: 1,
-                          minWidth: 0,
                         }}
                       >
                         {art.title}
                       </Text>
-                      {art.readBadge ? (
-                        <Badge
-                          inline
-                          accessibilityLabel={`已读状态 ${art.readBadge}`}
-                          label={art.readBadge}
-                          containerColor="secondaryContainer"
-                          contentColor="onSecondaryContainer"
+                      <Text style={{ fontSize: 11, color: scheme().onSurfaceVariant }}>
+                        {art.artistName}
+                      </Text>
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 4, rowGap: 4, paddingTop: 2 }}>
+                        <Button
+                          testID={`qr-card-open-${art.id}`}
+                          variant="tonal"
+                          size="extraSmall"
+                          label="详情"
+                          accessibilityLabel={`查看 ${art.title} 详情`}
+                          onPress={() => props.onOpenDetail?.(art)}
                         />
-                      ) : null}
-                    </View>
-                    <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
-                      {art.artistName}
-                    </Text>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 4, paddingTop: 4 }}>
-                      <Button
-                        testID={`qr-card-open-${art.id}`}
-                        variant="tonal"
-                        size="extraSmall"
-                        label="详情"
-                        accessibilityLabel={`查看 ${art.title} 详情`}
-                        onPress={() => props.onOpenDetail?.(art)}
-                      />
-                      <Button
-                        testID={`qr-card-bookmark-${art.id}`}
-                        variant={art.bookmarked ? "filled" : "outlined"}
-                        size="extraSmall"
-                        label={art.bookmarked ? "已收藏" : "收藏"}
-                        accessibilityLabel={`${art.bookmarked ? "取消收藏" : "收藏"} ${art.title}`}
-                        onPress={() => props.onToggleBookmark?.(art)}
-                      />
-                      <Button
-                        testID={`qr-card-keep-${art.id}`}
-                        variant={art.kept ? "filled" : "text"}
-                        size="extraSmall"
-                        label={art.kept ? "已保留" : "保留"}
-                        accessibilityLabel={`${art.kept ? "取消本地保留" : "本地保留"} ${art.title}`}
-                        onPress={() => props.onToggleKeep?.(art)}
-                      />
+                        <Button
+                          testID={`qr-card-bookmark-${art.id}`}
+                          variant={art.bookmarked ? "filled" : "outlined"}
+                          size="extraSmall"
+                          label={art.bookmarked ? "已收藏" : "收藏"}
+                          accessibilityLabel={`${art.bookmarked ? "取消收藏" : "收藏"} ${art.title}`}
+                          onPress={() => props.onToggleBookmark?.(art)}
+                        />
+                        <Button
+                          testID={`qr-card-keep-${art.id}`}
+                          variant={art.kept ? "filled" : "text"}
+                          size="extraSmall"
+                          label={art.kept ? "已保留" : "保留"}
+                          accessibilityLabel={`${art.kept ? "取消本地保留" : "本地保留"} ${art.title}`}
+                          onPress={() => props.onToggleKeep?.(art)}
+                        />
+                      </View>
                     </View>
                   </Card>
-              ))}
+                );
+              })}
             </View>
           </Scroll>
         )}
       </View>
 
+      {props.hideControlDial ? null : (
       <Tree_PtiloQuickReviewControlDial_build
         config={props.controlConfig}
         isPhone={props.isPhone}
@@ -338,6 +395,7 @@ export function Tree__PtiloQuickReviewPageState_build(
         bubbleCount={props.bubbleCount}
         onDispatchAction={handleDialAction}
       />
+      )}
     </View>
   );
 }

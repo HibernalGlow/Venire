@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_stage.dart
-import { Scroll, signal, Text, View, type JSX } from "nsh";
+import { Image, Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -7,6 +7,10 @@ export interface StackReviewStageItem {
   readonly id: string;
   readonly title: string;
   readonly artistName: string;
+  readonly previewUrl?: string;
+  readonly pageCount?: number;
+  readonly width?: number;
+  readonly height?: number;
   readonly bookmarked?: boolean;
   readonly kept?: boolean;
 }
@@ -346,17 +350,63 @@ export function Tree__PtiloSpringStackReviewStageState_build(
           accessibilityLabel={`当前卡片 ${currentArt.title}，画师 ${currentArt.artistName}`}
           style={{
             flex: 1,
-            padding: 20,
+            position: "relative",
+            overflow: "hidden",
             justifyContent: "flex-end",
-            rowGap: 6,
           }}
         >
-          <Text style={{ fontSize: 19, fontWeight: "800", color: scheme().onSurface }}>
-            {currentArt.title}
-          </Text>
-          <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>
-            {`${currentArt.artistName} · 切换或展开多卡视图`}
-          </Text>
+          {currentArt.previewUrl ? (
+            <Image
+              src={currentArt.previewUrl}
+              accessibilityLabel={`${currentArt.title} 作品大图`}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: "100%",
+                height: "100%",
+                objectFit: "contain",
+                backgroundColor: scheme().surfaceContainerLowest,
+              }}
+            />
+          ) : null}
+          {currentArt.pageCount && currentArt.pageCount > 1 ? (
+            <View
+              style={{
+                position: "absolute",
+                top: 12,
+                right: 12,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: "rgba(0,0,0,0.62)",
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF" }}>
+                {`P${currentArt.pageCount}`}
+              </Text>
+            </View>
+          ) : null}
+          <View
+            role="button"
+            accessibilityLabel={`查看 ${currentArt.title} 详情`}
+            onPress={() => props.onOpenDetail?.(currentArt)}
+            style={{
+              paddingHorizontal: 20,
+              paddingVertical: 14,
+              backgroundColor: "rgba(0,0,0,0.52)",
+              rowGap: 4,
+            }}
+          >
+            <Text style={{ fontSize: 18, fontWeight: "800", color: "#FFFFFF" }}>
+              {currentArt.title}
+            </Text>
+            <Text style={{ fontSize: 12.5, color: "rgba(255,255,255,0.82)" }}>
+              {currentArt.artistName}
+            </Text>
+          </View>
         </Card>
       )}
 
