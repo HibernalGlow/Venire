@@ -224,7 +224,7 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                           color: active
                             ? themeState().colors.onSecondaryContainer
                             : themeState().colors.onSurface,
-                          whiteSpace: "nowrap",
+                          flexWrap: "nowrap",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           flexShrink: 1,
@@ -241,7 +241,7 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                             color: active
                               ? themeState().colors.onSecondaryContainer
                               : themeState().colors.onSurfaceVariant,
-                            whiteSpace: "nowrap",
+                            flexWrap: "nowrap",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             flexShrink: 1,
