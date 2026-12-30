@@ -228,7 +228,12 @@ export function MeLibraryWidget(
                 >
                   <View
                     class="absolute left-0 right-0 bottom-0 px-[6px] py-[4px]"
-                    style={{ backgroundColor: "rgba(0,0,0,0.68)" }}
+                    style={{
+                      backgroundColor: meHexAlpha(
+                        props.isDark() ? s().surface : s().onSurface,
+                        0.72,
+                      ),
+                    }}
                   >
                     <Text
                       class="text-[10px] leading-[12px] font-semibold truncate"
@@ -388,6 +393,7 @@ export function MeDownloadsWidget(
           {`${progressPct()}%`}
         </Text>
         <View
+          accessibilityLabel={`下载进度 ${progressPct()}%`}
           class="flex-1 h-[8px] rounded-full overflow-hidden"
           style={{ backgroundColor: meHexAlpha(s().surface, 0.45) }}
         >
