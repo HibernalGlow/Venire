@@ -304,6 +304,33 @@ test("NSH-66 R216B: cards.* settings clamps, legacy aliases & PtiloMasonryGrid c
   legacy.applyRaw("cards.cardInfoStyle", "pure");
   expect(legacy.cardAspectMode()).toBe("square");
   expect(legacy.cardInfoStyle()).toBe("pure");
+
+  // Non-finite numbers and empty strings fall back to FREYA_PTILO_DEFAULTS.cards
+  const bad = makeCardSettingsContractHarness();
+  bad.applyRaw("cards.cardGridSpacingDp", Number.NaN);
+  bad.applyRaw("cards.cardCornerRadiusDp", Number.POSITIVE_INFINITY);
+  bad.applyRaw("cards.cardMinWidthDp", Number.NEGATIVE_INFINITY);
+  bad.applyRaw("cards.densityOffset", Number.NaN);
+  bad.applyRaw("cards.cardAspectMode", "");
+  bad.applyRaw("cards.cardInfoStyle", "");
+  expect(bad.cardGridSpacingDp()).toBe(12);
+  expect(bad.cardCornerRadiusDp()).toBe(8);
+  expect(bad.cardMinWidthDp()).toBe(210);
+  expect(bad.cardDensityOffset()).toBe(0);
+  expect(bad.cardAspectMode()).toBe("masonry");
+  expect(bad.cardInfoStyle()).toBe("overlay");
+
+  // Float rounding & case-insensitive trimming for setters
+  s.setCardCornerRadiusDp(13.6);
+  expect(s.kv["cards.cardCornerRadiusDp"]).toBe(14);
+  s.setCardMinWidthDp(224.4);
+  expect(s.kv["cards.cardMinWidthDp"]).toBe(224);
+  s.setCardDensityOffset(1.6);
+  expect(s.kv["cards.densityOffset"]).toBe(2);
+  bad.applyRaw("cards.cardAspectMode", "  Landscape  ");
+  bad.applyRaw("cards.cardInfoStyle", "  BELOW  ");
+  expect(bad.cardAspectMode()).toBe("landscape");
+  expect(bad.cardInfoStyle()).toBe("below");
 });
 
 test("NSH-66 R62: theme surface matrix dark / light / Energy hex & contrast checks", () => {

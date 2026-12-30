@@ -30,6 +30,7 @@ import {
   PTILO_WATERFALL_SPACING_DEFAULT,
   PTILO_WATERFALL_SPACING_MAX,
   PTILO_WATERFALL_SPACING_MIN,
+  PtiloMasonryGrid,
   computeAdaptiveColumnCount,
   computePtiloAspectRatio,
   computePtiloAspectRatioOrNull,
@@ -89,7 +90,31 @@ const HEX6 = /^#[0-9a-fA-F]{6}$/;
 
 test("NSH-66: FREYA_PTILO_DEFAULTS.cards exposes exact canonical 23 keys and masonry defaults", () => {
   const c = FREYA_PTILO_DEFAULTS.cards;
-  expect(Object.keys(c).length).toBe(23);
+  expect(Object.keys(c).sort()).toEqual([
+    "cardAspectMode",
+    "cardCompactBookmarkCount",
+    "cardCornerRadiusDp",
+    "cardDragFollow",
+    "cardGridSpacingDp",
+    "cardInfoStyle",
+    "cardMinWidthDp",
+    "cardShowAiBadge",
+    "cardShowTags",
+    "cardTagDisplayMode",
+    "feedLayoutMode",
+    "masonryHorizontalMode",
+    "masonryHoverMagnifier",
+    "masonryMultiImageCarousel",
+    "masonrySwipeStepScroll",
+    "mergeSingleImagePosts",
+    "recommendationHistoryFeedLayout",
+    "recommendedArtistPreviewCount",
+    "socialFeedMinWidthDp",
+    "socialHorizontalMode",
+    "socialMultiColumnThresholdDp",
+    "socialPostColumnMode",
+    "socialSwipeStepScroll",
+  ]);
   expect(c.cardCornerRadiusDp).toBe(8);
   expect(c.cardGridSpacingDp).toBe(12);
   expect(c.cardMinWidthDp).toBe(210);
@@ -100,18 +125,38 @@ test("NSH-66: FREYA_PTILO_DEFAULTS.cards exposes exact canonical 23 keys and mas
   expect(c.cardTagDisplayMode).toBe("FAVORITES_ONLY");
   expect(c.cardShowAiBadge).toBe(true);
   expect(c.cardCompactBookmarkCount).toBe(true);
+  expect(c.cardDragFollow).toBe(false);
+  expect(c.masonryHorizontalMode).toBe(false);
+  expect(c.masonryHoverMagnifier).toBe(false);
   expect(c.masonryMultiImageCarousel).toBe(true);
+  expect(c.masonrySwipeStepScroll).toBe(false);
+  expect(c.mergeSingleImagePosts).toBe(true);
+  expect(c.recommendationHistoryFeedLayout).toBe("MASONRY");
+  expect(c.recommendedArtistPreviewCount).toBe(6);
+  expect(c.socialFeedMinWidthDp).toBe(460);
+  expect(c.socialHorizontalMode).toBe(false);
+  expect(c.socialMultiColumnThresholdDp).toBe(600);
   expect(c.socialPostColumnMode).toBe("DOUBLE");
+  expect(c.socialSwipeStepScroll).toBe(false);
 });
 
-test("NSH-66: PtiloMasonryGrid exports canonical width, spacing, and height constants", () => {
+test("NSH-66: PtiloMasonryGrid exports canonical width, spacing, height constants & empty guard", () => {
+  const c = FREYA_PTILO_DEFAULTS.cards;
   expect(PTILO_WATERFALL_MIN_WIDTH_MIN).toBe(140);
   expect(PTILO_WATERFALL_MIN_WIDTH_MAX).toBe(320);
-  expect(PTILO_WATERFALL_MIN_WIDTH_DEFAULT).toBe(210);
+  expect(PTILO_WATERFALL_MIN_WIDTH_DEFAULT).toBe(c.cardMinWidthDp);
   expect(PTILO_WATERFALL_SPACING_MIN).toBe(4);
   expect(PTILO_WATERFALL_SPACING_MAX).toBe(24);
-  expect(PTILO_WATERFALL_SPACING_DEFAULT).toBe(12);
+  expect(PTILO_WATERFALL_SPACING_DEFAULT).toBe(c.cardGridSpacingDp);
   expect(PTILO_MASONRY_MIN_CARD_HEIGHT).toBe(144);
+  expect(typeof PtiloMasonryGrid).toBe("function");
+  expect(
+    PtiloMasonryGrid({
+      items: [],
+      viewportWidth: 1280,
+      renderItem: () => null as never,
+    }),
+  ).toBeNull();
 });
 
 test("NSH-66: pure aspect-ratio, spacing, mode, and column math invariants", () => {
@@ -122,7 +167,10 @@ test("NSH-66: pure aspect-ratio, spacing, mode, and column math invariants", () 
   expect(nextPtiloFeedLayoutMode("stream")).toBe("masonry");
 
   expect(resolvePtiloGridSpacing(-10)).toBe(4);
+  expect(resolvePtiloGridSpacing(0)).toBe(4);
+  expect(resolvePtiloGridSpacing(4)).toBe(4);
   expect(resolvePtiloGridSpacing(12)).toBe(12);
+  expect(resolvePtiloGridSpacing(24)).toBe(24);
   expect(resolvePtiloGridSpacing(99)).toBe(24);
 
   expect(computePtiloAspectRatio({ width: 900, height: 1200, mode: "square" })).toBe(1.0);
@@ -146,11 +194,25 @@ test("NSH-66: pure aspect-ratio, spacing, mode, and column math invariants", () 
   expect(computeAdaptiveColumnCount({ viewportWidth: 390, layoutMode: "masonry", densityOffset: -5 })).toBe(1);
   expect(computeAdaptiveColumnCount({ viewportWidth: 1280, layoutMode: "stream", densityOffset: 2 })).toBe(1);
 
+  // Omitting cardMinWidthDp falls back to adaptive breakpoints
+  expect(resolvePtiloWaterfallColumns({ width: 390, layoutMode: "masonry" })).toBe(2);
+  expect(resolvePtiloWaterfallColumns({ width: 720, layoutMode: "masonry" })).toBe(3);
+  expect(resolvePtiloWaterfallColumns({ width: 1024, layoutMode: "masonry" })).toBe(4);
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry" })).toBe(5);
+  expect(resolvePtiloWaterfallColumns({ width: 1920, layoutMode: "masonry" })).toBe(6);
+  // stream ignores cardMinWidthDp & densityOffset
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "stream", cardMinWidthDp: 140, densityOffset: 2, spacing: 4 })).toBe(1);
+
   // Explicit min-width bucketing capped at [minCols, 8]
   expect(resolvePtiloWaterfallColumns({ width: 280, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 12 })).toBe(1);
+  expect(resolvePtiloWaterfallColumns({ width: 299, layoutMode: "masonry", cardMinWidthDp: 320, spacing: 12 })).toBe(1);
+  expect(resolvePtiloWaterfallColumns({ width: 300, layoutMode: "masonry", cardMinWidthDp: 320, spacing: 12 })).toBe(2);
   expect(resolvePtiloWaterfallColumns({ width: 390, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 12 })).toBe(2);
   expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 12 })).toBe(5);
   expect(resolvePtiloWaterfallColumns({ width: 1920, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 12 })).toBe(8);
+  // densityOffset + spacing clamping inside resolvePtiloWaterfallColumns
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 0, densityOffset: 2 })).toBe(8);
+  expect(resolvePtiloWaterfallColumns({ width: 1280, layoutMode: "masonry", cardMinWidthDp: 210, spacing: 99, densityOffset: -1 })).toBe(4);
   // Clamps extreme cardMinWidthDp to [140, 320]
   expect(resolvePtiloWaterfallColumns({ width: 640, layoutMode: "masonry", cardMinWidthDp: 50, spacing: 12 })).toBe(4);
   expect(resolvePtiloWaterfallColumns({ width: 640, layoutMode: "masonry", cardMinWidthDp: 900, spacing: 12 })).toBe(2);
@@ -177,6 +239,8 @@ test("NSH-66: distributePtiloMasonryColumns packs shortest column and honors bou
   expect(unbounded[0].cells[1].geometry.index).toBe(2);
   expect(unbounded[0].cells[0].geometry.aspectRatio).toBe(1.25);
   expect(unbounded[0].cells[1].geometry.aspectRatio).toBe(0.85);
+  // Spacing is counted only between cards in the same column
+  expect(Math.abs(unbounded[0].height - (144 + 12 + 160 / 0.85))).toBeLessThan(1e-6);
 
   const bounded = distributePtiloMasonryColumns(sample, {
     columnCount: 2,
@@ -186,6 +250,25 @@ test("NSH-66: distributePtiloMasonryColumns packs shortest column and honors bou
     getItemSize: (item) => item,
   });
   expect(Math.abs(bounded[0].cells[0].geometry.height - 128)).toBeLessThan(1e-6);
+
+  // Empty items & non-positive columnCount guards
+  const empty = distributePtiloMasonryColumns([], { columnCount: 3, columnWidth: 160, spacing: 12 });
+  expect(empty.length).toBe(3);
+  expect(empty.map((c) => c.height)).toEqual([0, 0, 0]);
+  const clampedCols = distributePtiloMasonryColumns(sample.slice(0, 1), { columnCount: 0, columnWidth: 160, spacing: 12 });
+  expect(clampedCols.length).toBe(1);
+
+  // Fixed aspectMode overrides intrinsic sizes inside distributePtiloMasonryColumns
+  const fixedSquare = distributePtiloMasonryColumns(sample.slice(0, 2), {
+    columnCount: 2,
+    columnWidth: 160,
+    spacing: 12,
+    aspectMode: "square",
+    boundedHeight: true,
+    getItemSize: (item) => item,
+  });
+  expect(fixedSquare[0].cells[0].geometry.height).toBe(160);
+  expect(fixedSquare[1].cells[0].geometry.height).toBe(160);
 });
 
 test("NSH-66: overlay card & badge row compile-time prop contract and R82 gap lock", () => {

@@ -77,7 +77,15 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
 
   const restrict = signal<PtiloFollowingRestrict>(props.initialRestrict ?? "all");
   const mediaLens = signal<PtiloFollowingMediaLens>(props.initialMediaLens ?? "all");
-  const layoutMode = signal<PtiloFollowingLayoutMode>(props.initialLayoutMode ?? "masonry");
+  const cardConfig = () => props.sharedStore?.cardDensityConfig() ?? null;
+  const layoutModeOverride = signal<PtiloFollowingLayoutMode | null>(
+    props.initialLayoutMode ?? null,
+  );
+  const layoutMode = (): PtiloFollowingLayoutMode => {
+    const override = layoutModeOverride();
+    if (override !== null) return override;
+    return cardConfig()?.layoutMode === "stream" ? "stream" : "masonry";
+  };
   const sortOrder = signal<PtiloFollowingSortOrder>("newest");
   const selectedArtistId = signal<string | null>(props.initialSelectedArtistId ?? null);
   const groupByArtist = signal(props.initialGroupByArtist ?? false);
@@ -237,7 +245,6 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
     });
   };
 
-  const cardConfig = () => props.sharedStore?.cardDensityConfig() ?? null;
   const hPad = () => (isCompact() ? 12 : 24);
   const gap = () => (isCompact() ? 8 : 12);
   const gridSpacing = () =>
@@ -351,7 +358,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               sortOrder.update((s) => (s === "newest" ? "popular" : "newest"))
             }
             onToggleLayoutMode={() =>
-              layoutMode.update((m) => (m === "masonry" ? "stream" : "masonry"))
+              layoutModeOverride.set(layoutMode() === "masonry" ? "stream" : "masonry")
             }
           />
           {recommendationError() ? <Text style={{ color: pal().onSurface }}>{recommendationError()}</Text> : null}

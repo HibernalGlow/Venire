@@ -9,6 +9,7 @@
 import { type ImageAsset, Scroll, Text, View } from "nsh";
 import { Badge, Button, Divider, LoadingIndicator } from "nsh-m3";
 import {
+  PTILO_MASONRY_MIN_CARD_HEIGHT,
   PtiloMasonryGrid,
   computePtiloAspectRatio,
   resolvePtiloGridSpacing,
@@ -348,7 +349,10 @@ export function FollowingFeedStream(props: {
                       height: art.height,
                       mode: props.aspectMode(),
                     });
-                    const imgH = Math.round(geometry.width / ratio);
+                    const imgH = Math.max(
+                      PTILO_MASONRY_MIN_CARD_HEIGHT,
+                      Math.round(geometry.width / ratio),
+                    );
                     return (
                       <RecommendArtworkCard
                         artwork={art}

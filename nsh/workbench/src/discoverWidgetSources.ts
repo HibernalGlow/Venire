@@ -1,7 +1,8 @@
+import { StateFacade } from "venire-state-nshm";
 import { shaftRankSources } from "./shaftRankSources";
 import { resource } from "nsh";
-import type { PtiloDiscoverRankingPeriod, PtiloShaftRankChannelId } from "../pages/ptilo_discover_page_shared";
-import { dispatchRpc, resolveCachedImageUrl, type RpcDispatcher } from "./ptiloBackend";
+import type { PtiloDiscoverChannel, PtiloDiscoverMediaLens, PtiloDiscoverRankingPeriod, PtiloShaftRankChannelId } from "../pages/ptilo_discover_page_shared";
+import { dispatchRpc, resolveCachedImageUrl, type LivePtiloArtwork, type RpcDispatcher } from "./ptiloBackend";
 import { mapIllustSummary, type RawIllustSummary } from "./ptiloBackendCodec";
 
 type Article = {
@@ -21,6 +22,14 @@ export function discoverWidgetSources(rpc: RpcDispatcher = dispatchRpc, resolve:
   const cover = async (url: string) => url ? await resolve(url) ?? url : "";
   return {
     ...shaftRankSources(rpc, cover),
+    async channel(name: "recommend" | "following") {
+      const page = await rpc<{items: RawIllustSummary[]}>(
+        name === "following" ? "feed.following" : "feed.home",
+        name === "following" ? { restrict: "all", limit: 24 } : { limit: 24 },
+      );
+      return Promise.all(page.items.map(async raw =>
+        mapIllustSummary(raw, await cover(raw.previewUrl ?? raw.pagePreviewUrls?.[0] ?? ""))));
+    },
     async ranking(period: PtiloDiscoverRankingPeriod) {
       const page = await rpc<{items: RawIllustSummary[]}>("ranking.feed", {
         mode: rankingModes[period], limit: 24, offset: 0, filterMuted: true,
@@ -58,6 +67,7 @@ export function bindDiscoverWidgets(
   account: () => number | null,
   period: () => PtiloDiscoverRankingPeriod,
   channel: () => PtiloShaftRankChannelId | null,
+  section: () => PtiloDiscoverChannel | null,
 ) {
   const api = discoverWidgetSources();
   function bind<K extends string, V>(source: () => K | null, fetch: (key: K) => Promise<V[]>) {
@@ -68,6 +78,7 @@ export function bindDiscoverWidgets(
     const reply = resource(request, async ({ id, key }) => ({ id, key, items: await fetch(key) }));
     return {
       items() {
+        if (!request() || reply.error()) return [];
         const value = reply();
         return value && value.id === account() && value.key === source() ? value.items : [];
       },
@@ -78,13 +89,22 @@ export function bindDiscoverWidgets(
   }
   const day = bind(() => "day" as const, api.ranking);
   const month = bind(() => "month" as const, api.ranking);
-  const extra = bind(() => ["day", "month"].includes(period()) ? null : period(), api.ranking);
+  const extra = bind(() => section() !== "ranking" || ["day", "month"].includes(period()) ? null : period(), api.ranking);
   const spotlight = bind(() => "all" as const, api.articles);
   const artists = bind(channel, api.artists);
-  const bindings = [day, month, extra, spotlight, artists];
+  const feed = bind(() => {
+    const ch = section();
+    return ch === "recommend" || ch === "following" ? ch : null;
+  }, api.channel);
+  const selected = () => section() !== "ranking" ? feed :
+    period() === "day" ? day : period() === "month" ? month : extra;
+  const bindings = [day, month, extra, spotlight, artists, feed];
   return {
     day: day.items, month: month.items, spotlight: spotlight.items, artists: artists.items,
-    ranking: () => period() === "day" ? day.items() : period() === "month" ? month.items() : extra.items(),
+    selected: () => selected().items(),
+    selectedError: () => selected().error(),
+    selectedLoading: () => selected().loading(),
+    retrySelected: () => selected().refresh(),
     refresh() { for (const source of bindings) source.refresh(); },
     loading: () => bindings.some(b => b.loading()),
     error() {
@@ -92,4 +112,17 @@ export function bindDiscoverWidgets(
       return e ? String(e) : null;
     },
   };
+}
+
+// Keep image objects in the host. Only the fields needed for lens selection,
+// source order and de-duplication are carried over the native boundary.
+export function projectDiscoverFeed(
+  works: readonly LivePtiloArtwork[], lens: PtiloDiscoverMediaLens, followedOnly = false,
+): LivePtiloArtwork[] {
+  if (!works.length) return [];
+  const items = works.map(({id, tags, sourceLabel, artistRelation, authorFollowed}) =>
+    ({id, tags: tags?.map(t => t.name), sourceLabel, artistRelation, authorFollowed}));
+  const result = JSON.parse(StateFacade.widgetBoard(JSON.stringify({ op: "discover_feed", items, lens, followedOnly })));
+  if (!Array.isArray(result.indices)) throw new Error(result.error ?? "Invalid feed projection");
+  return result.indices.map((i: number) => works[i]);
 }
