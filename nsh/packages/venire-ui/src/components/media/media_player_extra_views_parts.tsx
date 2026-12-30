@@ -12,7 +12,7 @@
  *   `VideoPanelController`
  */
 
-import { ScrollView, Text, View, cleanup, context, signal, type JSX } from "nsh";
+import { Scroll, Text, View, cleanup, context, signal, type JSX } from "nsh";
 import { CircularProgressIndicator, Icon, IconButton, List, ListItem } from "nsh-m3";
 import {
   CLOSE,
@@ -236,7 +236,7 @@ export function MediaHistoryView(props: MediaHistoryViewProps): JSX.Element {
           </View>
         </View>
       ) : null}
-      <ScrollView testID="venire-media-history" style={{ flexShrink: 1 }}>
+      <Scroll testID="venire-media-history" style={{ flexShrink: 1 }}>
         <List variant="standard">
           <>
             {props.entries.map((entry) => {
@@ -268,7 +268,7 @@ export function MediaHistoryView(props: MediaHistoryViewProps): JSX.Element {
             })}
           </>
         </List>
-      </ScrollView>
+      </Scroll>
     </View>
   );
 }
@@ -355,7 +355,7 @@ export function MediaPlaylistView(props: MediaPlaylistViewProps): JSX.Element {
   }
 
   return (
-    <ScrollView testID="venire-media-playlist" style={{ flexShrink: 1 }}>
+    <Scroll testID="venire-media-playlist" style={{ flexShrink: 1 }}>
       <List variant="standard">
         <>
           {props.items.map((item, index) => {
@@ -380,7 +380,7 @@ export function MediaPlaylistView(props: MediaPlaylistViewProps): JSX.Element {
           })}
         </>
       </List>
-    </ScrollView>
+    </Scroll>
   );
 }
 
@@ -489,7 +489,7 @@ export function showVideoInfoSheet(options: VideoInfoSheetOptions): JSX.Element 
           <Icon source={CLOSE} size={18} color="onSurfaceVariant" />
         </IconButton>
       </View>
-      <ScrollView style={{ flexShrink: 1 }}>
+      <Scroll style={{ flexShrink: 1 }}>
         <List variant="standard">
           <>
             {rows.map(([label, value]) => (
@@ -511,7 +511,7 @@ export function showVideoInfoSheet(options: VideoInfoSheetOptions): JSX.Element 
             </List>
           </View>
         ) : null}
-      </ScrollView>
+      </Scroll>
     </View>
   );
 }

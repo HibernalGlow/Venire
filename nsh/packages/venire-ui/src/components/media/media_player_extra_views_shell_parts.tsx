@@ -2,7 +2,7 @@
  * 1:1 NSH TSX parity part for `venire_media_player_shell.dart`.
  */
 
-import { ScrollView, Text, View, cleanup, signal, type JSX } from "nsh";
+import { Scroll, Text, View, cleanup, signal, type JSX } from "nsh";
 import { Icon, IconButton } from "nsh-m3";
 import {
   CLOSE,
@@ -86,7 +86,7 @@ export function VenireMediaPlayerShell(props: VenireMediaPlayerShellProps): JSX.
   ];
 
   const drawerContent = (
-    <ScrollView style={{ flex: 1 }}>
+    <Scroll style={{ flex: 1 }}>
       <View style={{ gap: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <Text style={{ flex: 1, fontSize: 16, fontWeight: "700", color: colors.onSurface }}>
@@ -156,7 +156,7 @@ export function VenireMediaPlayerShell(props: VenireMediaPlayerShellProps): JSX.
           })}
         </View>
       </View>
-    </ScrollView>
+    </Scroll>
   );
 
   return (

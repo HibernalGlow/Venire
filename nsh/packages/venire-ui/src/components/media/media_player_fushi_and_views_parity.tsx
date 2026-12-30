@@ -5,7 +5,7 @@
  * - `view/active_video_scope.dart` (re-exported from `./media_player_video_scope_parity`)
  * - `view/animation_progress_bar.dart` (`animationStrings`, `AnimationProgressBar`)
  */
-import { Pressable, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 import { clampParityNum } from "./media_player_fushi_transport";
 
@@ -80,11 +80,11 @@ export function AnimationProgressBar(props: AnimationProgressBarProps): JSX.Elem
         backgroundColor: props.overlay ? palette.surfaceContainerHigh : palette.surfaceContainer,
       }}
     >
-      <Pressable
+      <View
         testID={props.toggleKey ?? "animation-progress-toggle"}
         role="button"
         accessibilityLabel={action}
-        onPress={props.onToggle}
+        onClick={props.onToggle}
         style={{
           width: 36,
           height: 36,
@@ -92,23 +92,24 @@ export function AnimationProgressBar(props: AnimationProgressBarProps): JSX.Elem
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: palette.primary,
+          cursor: "pointer",
         }}
       >
         <Text style={{ fontSize: 13, fontWeight: "700", color: palette.onPrimary }}>
           {props.playing ? "❚❚" : "▶"}
         </Text>
-      </Pressable>
-      <Pressable
+      </View>
+      <View
         role="button"
         accessibilityLabel={`动图进度条，${frameLabel}，点击跳至下一帧`}
-        onPress={handleStepNext}
+        onClick={handleStepNext}
         onLongPress={handleStepBack}
-        style={{ flex: 1, height: 24, justifyContent: "center" }}
+        style={{ flex: 1, height: 24, justifyContent: "center", cursor: "pointer" }}
       >
         <View style={{ height: 6, borderRadius: 3, backgroundColor: palette.surfaceContainerHighest, overflow: "hidden" }}>
           <View style={{ height: 6, width: `${Math.round(progress * 100)}%`, borderRadius: 3, backgroundColor: palette.primary }} />
         </View>
-      </Pressable>
+      </View>
       <View style={{ width: props.compact ? 51 : 74, alignItems: "center" }}>
         <Text
           testID={props.counterKey ?? "animation-progress-counter"}
@@ -117,11 +118,11 @@ export function AnimationProgressBar(props: AnimationProgressBarProps): JSX.Elem
           {counter}
         </Text>
       </View>
-      <Pressable
+      <View
         testID={props.speedKey ?? "animation-progress-speed"}
         role="button"
         accessibilityLabel={`切换动图播放倍速，当前 ${speedText}`}
-        onPress={props.onChangeSpeed}
+        onClick={props.onChangeSpeed}
         style={{
           minWidth: 48,
           height: 36,
@@ -130,12 +131,13 @@ export function AnimationProgressBar(props: AnimationProgressBarProps): JSX.Elem
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: palette.secondaryContainer,
+          cursor: "pointer",
         }}
       >
         <Text style={{ fontSize: 12, fontWeight: "600", color: palette.onSecondaryContainer }}>
           {speedText}
         </Text>
-      </Pressable>
+      </View>
     </View>
   );
 }
