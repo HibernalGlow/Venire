@@ -19,6 +19,8 @@ import { PtiloRecommendPage } from "../pages/PtiloRecommendPage";
 import { PtiloQuickReviewShellPage } from "../pages/PtiloQuickReviewShellPage";
 import { PtiloSettingsPage } from "../pages/PtiloSettingsPage";
 import { WulfperlSkwirTabView } from "../WulfperlSkwirTabView";
+import { QuillTelegramTabView } from "./QuillTelegramTabView";
+import type { QuillNativeCommand } from "./quillContract";
 import { FALLBACK_COVERS } from "./appFallbackData";
 import type { FreyaSharedStore } from "./freyaSharedStore";
 import type {
@@ -41,6 +43,8 @@ export interface AppWorkspacePagesProps {
   compact: boolean;
   selectedNav: () => string;
   skwirEnabled: () => boolean;
+  isTelegramWorkspace?: () => boolean;
+  quillPendingCommand?: () => { readonly seq: number; readonly command: QuillNativeCommand } | null;
   sharedStore: FreyaSharedStore;
   isDark: () => boolean;
   viewportWidth: () => number;
@@ -187,7 +191,15 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   return (
     <>
       {reader() ? <PtiloReaderHost launch={reader()!} onClose={() => reader.set(null)} /> : null}
-      {props.selectedNav() === "search" ? (
+      {!compact && props.isTelegramWorkspace?.() ? (
+        <QuillTelegramTabView
+          compact={false}
+          hideSidebar={true}
+          isDark={props.isDark}
+          onToggleTheme={props.onToggleDarkMode}
+          pendingCommand={props.quillPendingCommand}
+        />
+      ) : props.selectedNav() === "search" ? (
         <PtiloSearchBoardView
           compact={compact}
           isDark={props.isDark}

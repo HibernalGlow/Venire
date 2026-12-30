@@ -51,6 +51,12 @@ import {
 } from "./src/DesktopDetailSidebarHost";
 import { AppWorkspacePages } from "./src/AppWorkspacePages";
 import {
+  buildQuillSidebarDestinations,
+  isQuillNavId,
+  resolveQuillNavCommand,
+  type QuillNativeCommand,
+} from "./src/quillContract";
+import {
   AppFloatingNotificationsOverlay,
   AppShellChromeScope,
   createAppNotificationCenter,
@@ -72,6 +78,13 @@ export function App() {
   const activeWorkspace = () => sharedStore.activeWorkspace();
   const skwirEnabled = () =>
     !isMobileOs && sharedStore.boolValue("wulfperlBackend.skwirEnabled", true);
+  const isTelegramWorkspace = () =>
+    !isMobileOs && activeWorkspaceId().trim().toLowerCase() === "telegram";
+  const quillPendingCommand = signal<{
+    readonly seq: number;
+    readonly command: QuillNativeCommand;
+  } | null>(null);
+  let quillCmdSeq = 0;
   const resolvedSeed = () => sharedStore.resolveThemeSeedConfig(accentColor());
 
   const initialTab = normalizeNavId(sharedStore.resolveStartupTab(), skwirEnabled());
@@ -107,7 +120,9 @@ export function App() {
   const panelBg = () => (isDark() ? "#0D0E10" : "#F7F8FA");
 
   const desktopDestinations = () =>
-    sharedStore.resolveDesktopDestinations(undefined, skwirEnabled());
+    isTelegramWorkspace()
+      ? buildQuillSidebarDestinations()
+      : sharedStore.resolveDesktopDestinations(undefined, skwirEnabled());
   const mobileDockTabs = () =>
     sharedStore.resolveMobileDockTabs(undefined, skwirEnabled());
   const topTabs = () => sharedStore.resolveTopBarTabs();
@@ -145,6 +160,14 @@ export function App() {
 
   const handleSelectNav = (id: string) => {
     userSelectedTab = true;
+    if (isTelegramWorkspace() && isQuillNavId(id)) {
+      selectedNav.set(id);
+      const command = resolveQuillNavCommand(id);
+      if (command) {
+        quillPendingCommand.set({ seq: ++quillCmdSeq, command });
+      }
+      return;
+    }
     const normalizedId = normalizeNavId(id, skwirEnabled());
     const isChanging = selectedNav() !== normalizedId;
     selectedNav.set(normalizedId);
@@ -169,6 +192,11 @@ export function App() {
     void sharedStore
       .switchActiveWorkspace(targetWorkspaceId, { activeTab: selectedNav() })
       .then((res) => {
+        if (!isMobileOs && targetWorkspaceId.trim().toLowerCase() === "telegram") {
+          selectedNav.set("tg:chats");
+          quillPendingCommand.set({ seq: ++quillCmdSeq, command: { type: "tab", tab: "chats" } });
+          return;
+        }
         const normalizedTab = normalizeNavId(res.targetTab, skwirEnabled());
         selectedNav.set(normalizedTab);
         if (topTabs().some((t) => t.value === normalizedTab)) {
@@ -225,6 +253,8 @@ export function App() {
   const workspacePagesCommonProps = {
     selectedNav,
     skwirEnabled,
+    isTelegramWorkspace,
+    quillPendingCommand,
     sharedStore,
     isDark,
     viewportWidth,
