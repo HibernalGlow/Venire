@@ -150,8 +150,23 @@ impl StateFacade {
         })
     }
 
-    /// Incremental revision subscription check. Returns the lightweight `Revisioned<VenireViewModel>`
-    /// only when the current `revision` is strictly greater than `since_revision`.
+    /// Incremental revision subscription check. Returns serialized `SubscribeResult`
+    /// JSON containing the current `u64` `revision`, a `changed` flag, and the lightweight
+    /// `Revisioned<VenireViewModel>` only when the current `revision` is strictly greater
+    /// than `since_revision`.
+    ///
+    /// # ABI boundary (`u32` cursor vs. internal `u64` revision)
+    ///
+    /// The parameter stays `u32` to preserve the stable `nshm` facade ABI signature
+    /// (`subscribe(since_revision: u32) -> String`) and its generated TSX bindings
+    /// without a breaking signature change (Option B).
+    ///
+    /// Internally, `VenireStateRuntime` maintains a monotonic `u64` `revision`, so
+    /// `since_revision` is widened losslessly via `u64::from(since_revision)` and
+    /// compared as `current > u64::from(since_revision)`. If `current` ever exceeds
+    /// `u32::MAX`, callers passing a `u32` cursor can no longer suppress updates past
+    /// `u32::MAX` — `changed` remains `true` and `SubscribeResult` continues to report
+    /// the full `u64` `revision` alongside the snapshot.
     pub fn subscribe(since_revision: u32) -> String {
         let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
         let snapshot = guard.view();
