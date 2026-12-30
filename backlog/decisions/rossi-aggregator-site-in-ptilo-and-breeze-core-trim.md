@@ -1,0 +1,51 @@
+# Rossi 作为 Ptilo 唯一总聚合漫画站点 + Breeze 内核裁剪 + 操作绑定与九宫格移植
+
+- **状态**: 已采纳（2026-12-30）
+- **适用范围**: Venire NSH 版 Ptilo 与 `vendor/rossi/rust/{breeze-core, rquickjs_playground}`
+- **关联任务**: `NSH-91`（总控）、`NSH-92`..`NSH-97`
+- **关联 ADR**: [ADR-0015](../../docs/adr/0015-reader-component-reuse-session-delegate-and-swimlane-responsive.md)、[ADR-0019](../../docs/adr/0019-freya-storage-and-breeze-compatibility.md)、[ADR-0023](../../docs/adr/0023-freya-dotdir-project-isolated-storage.md)、[ADR-0028](../../docs/adr/0028-crux-framework-agnostic-rust-state-core.md)
+
+## 1. 已拍板的 5 项用户决策
+
+1. **1a — 发现页模式**：按源 / 按插件切换浏览（桌面端二级可折叠源侧栏 + 主舞台插件横向 Tab；移动端顶部 Tab + 底部悬浮切源轻胶囊）。「追更」保留为独立侧栏项；「插件管理与商店」彻底从发现页独立出来。
+2. **唯一聚合入口**：Ptilo 工作区切换器中**只保留一个 `Rossi`（`id = "rossi"`）总聚合特殊站点**，不再把单个 Breeze 插件额外钉选成独立工作区（`breeze.<pluginId>` 仅作为内部源 ID 与插件身份）。
+3. **云同步保留 / Server 模式移除**：保留与上游 Breeze 互通的 **WebDAV / S3 云同步**（`breeze-core` 开启 `breeze-sync` feature）；**不保留 `breeze-server` 远程服务端连接模式**。
+4. **剔除旧 ObjectBox**：不再导入古早 ObjectBox 数据，默认剔除 C 编译的 `breeze-lmdb`（`lmdb_vl32`）与 `sevenz-rust`（通过 `legacy-objectbox` feature 门控，NSH 默认关闭）。
+5. **操作绑定自定义 + 九宫格为退役硬门槛**：复用纯 Rust `wulfperl::operation_binding` + `operation_binding_core`，完整移植九宫格点击区、键盘/鼠标/滚轮/轮盘绑定运行时与可视化设置编辑器（含冲突阻止、预设切换、JSON 导入导出）。OCR 翻译、ONNX 超分/上色、libmpv 视频页记入 `NSH-97` 后置跟踪，不阻塞本轮核心落地。
+
+## 2. 「合壳不分库」与侧栏拓扑
+
+- **数据隔离（ADR-0015 / ADR-0019）**：漫画业务表（`UnifiedComicFavorite`、`UnifiedComicHistory`、`UnifiedComicDownload`、`ComicFolder`、`ComicLink`、`ComicFollow`、`ComicReadPreference`、`ComicReadChapter`、`ComicChapterReadMark`、`PluginInfo`、`PluginScript`、`SearchBookmark`、`SearchSubscription`、`DownloadTask`、`PluginConfig`）继续落在 `~/.freya/projects/rossi/breeze.sqlite`（兼容 `schema_v3.sql` v5），由 `breeze-core::db` 读写，不强行并入 `ptilo.db`。
+- **桌面端 `VenireSidebar`（3 组 7–8 项）**：
+  - 漫画浏览：`rossi:discover`（发现，默认首页）、`rossi:search`（搜索）、`rossi:updates`（追更）
+  - 书架资产：`rossi:bookshelf`（书架：收藏文件夹/历史/离线/云收藏）、`wulfperl`（仅桌面且 `skwirEnabled` 时显示）
+  - 插件与工具：`rossi:plugins`（插件）、`downloads`（下载）、`settings`（设置）
+- **移动端 `VenireEnergyFloatingDock`（5 格）**：`发现`、`书架`、`搜索`、`追更`、`插件`。
+
+## 3. `breeze-core` Cargo Feature 裁剪矩阵（零破坏上游）
+
+`breeze-core` 的 `default` feature 保持全开，确保旧 `windcore`、`breeze-server` 与 `upstream/main` 完全兼容。为规避 NSH 生成工作区不继承子模块 `[patch.crates-io]` 以及与 NSH 内置 `quickjs-jit-sys` 的 C 符号冲突，沿用仓库既有 `venire-wulfperl-ffi` + `venire-wulfperl-native` 双 crate 隔离模式：
+
+- **`nsh/workbench/ext/venire-breeze-ffi/`**（`cdylib` + `rlib`，独立 `[workspace]` + `rquickjs-sys` git patch，零 `nsh-core`）：使用 `default-features = false, features = ["qjs-runtime", "decode", "db-core", "breeze-sync"]` 裁剪依赖 `breeze-core`，导出 C-ABI `venire_breeze_dispatch_json` / `venire_breeze_free_string`。
+- **`nsh/workbench/ext/venire-breeze-native/`**（仅依赖 `libc` + `nsh-core = "=0.11.1"`）：以 `dlopen(..., RTLD_LOCAL | RTLD_NOW)` 动态加载 `libvenire_breeze_ffi`，隔离 `quickjs-ng` 与 `quickjs-jit-sys` 符号，并向 TSX 暴露 `BreezeFacade`、向 `venire-reader` 暴露纯 Rust `resolve_picture_sync`。
+
+| Feature | 内容 | NSH 默认 | 依赖裁剪效果 |
+| --- | --- | --- | --- |
+| `qjs-runtime` | `qjs/`、`rquickjs_playground`、`opencc`、`.br` 解压 | 开 | 必留插件运行时；`rquickjs_playground` 将 `axum` 迁入 `[dev-dependencies]` |
+| `decode` | `decode/`（JM 反混淆） | 开 | 内联 ~45 行 APNG/WebP 动图头嗅探，彻底解除对 `wulfperl` 硬依赖 |
+| `db-core` | `db/{sql,schema,row,plugin_config,repos/*}`、`paths` | 开 | 复用 `rusqlite 0.43.0 (bundled)`，无 C/LMDB 依赖 |
+| `breeze-sync` | `webdav/`、`sync/`（WebDAV + S3） | 开 | 保持与上游 Breeze App 互通，不含 `breeze-server` |
+| `builtin-plugins` | `builtin_plugins.rs` + `build.rs` CDN 下载 | 关 | 避免离线/CI 构建卡死；改为运行时安装 |
+| `legacy-objectbox` | `db/{obx_reader,obx_archive}`、`repos::objectbox` | 关 | 剔除 `breeze-lmdb` (C) 与 `sevenz-rust` |
+| `archive-pack` | `comic_archive.rs`、`compressed/` 打包/解包 | 关 | 剔除 `rars`、`sevenz-rust`、`tar`、`tokio-tar`、`zip` |
+| `host-fronting` | 透传 `rquickjs_playground/host-fronting` | 关 | 按需开启 |
+
+## 4. 三层边界：操作绑定与九宫格
+
+- **Rust Core**：复用 `vendor/rossi/rust/wulfperl/src/operation_binding/` 与 `operation_binding_core`（零新增重复实现）。
+- **Thin NSHM**：在 `nsh/workbench/ext/venire-reader/src/bindings.rs` 注册 `OperationBinding` 模块（目录、预设、九宫格归一化、解析、冲突检测、绑定包迁移、轮盘几何）。
+- **TSX UI**：`rossi_operation_binding.ts` + `RossiRadialMenuOverlay.tsx` 接入 `RossiNativeReader.tsx`；`RossiNineGridEditor.tsx` 与 `RossiOperationBindingEditor.tsx` 挂入 `PtiloSettingsPage`「阅读器与操作」分组。
+
+## 5. 退役门禁与后置跟踪
+
+`NSH-97` 在所有核心任务（`NSH-93`..`NSH-96`）实机验证达标前保持 `To Do`。OCR 翻译、ONNX 超分/上色、libmpv 视频页在此记录为后置渐进项。

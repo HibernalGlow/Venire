@@ -1,0 +1,47 @@
+---
+id: NSH-92
+title: '[Rust 内核裁剪] 裁剪 breeze-core 与 rquickjs_playground 并新建 venire-breeze-nshm'
+status: In Progress
+assignee: []
+created_date: '2026-12-30T22:00:00Z'
+labels:
+  - nsh
+  - rossi
+  - breeze-core
+  - rust
+  - nshm
+milestone: m-2
+dependencies:
+  - NSH-91
+references:
+  - vendor/rossi/rust/breeze-core/Cargo.toml
+  - vendor/rossi/rust/rquickjs_playground/Cargo.toml
+  - nsh/workbench/ext/venire-breeze-nshm/
+priority: high
+ordinal: 92000
+workflow_history:
+  - at: '2026-12-30T22:00:00Z'
+    status: In Progress
+    note: 开始实施 Cargo feature 裁剪、axum 迁移与 venire-breeze-nshm 模块开发。
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+绕开 `windcore`，直接基于上游已解耦的 `breeze-core` + `rquickjs_playground` 提供双 crate 隔离的原生桥接（复用 `venire-wulfperl-ffi` + `venire-wulfperl-native` 模式，避免 NSH 生成工作区丢失 `rquickjs-sys` patch 以及与 `quickjs-jit-sys` 符号冲突）：
+- **`venire-breeze-ffi`**（`cdylib` + `rlib`，独立 `[workspace]` + `[patch.crates-io]`）：链接裁剪版 `breeze-core`，导出 `venire_breeze_dispatch_json` / `venire_breeze_free_string`；
+- **`venire-breeze-native`**（仅 `libc` + `nsh-core = "=0.11.1"`）：以 `RTLD_LOCAL | RTLD_NOW` 动态加载 `libvenire_breeze_ffi`，暴露 `BreezeFacade` 与纯 Rust `resolve_picture_sync`；
+- 保持 `breeze-core` 的 `default` feature 全开以兼容上游与旧 `windcore`；
+- 移除 `rquickjs_playground` 生产依赖中的 `axum`（仅单测使用）；
+- 内联 APNG/WebP 动图头嗅探替代 `wulfperl::animation::animated_container`，切断 `breeze-core -> wulfperl` 硬依赖；
+- 默认关闭 `builtin-plugins`、`legacy-objectbox`（剔除 `breeze-lmdb` 与 `sevenz-rust`）、`archive-pack`（剔除 `rars`、`tar`、`tokio-tar`、`zip`）；
+- 开启 `qjs-runtime`、`decode`、`db-core`、`breeze-sync`（保留 WebDAV/S3 云同步，不含 `breeze-server`）。
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `rquickjs_playground` 单测通过且 `axum` 位于 `[dev-dependencies]`。
+- [ ] #2 `breeze-core` 裁剪 feature（`qjs-runtime,decode,db-core,breeze-sync`）与默认全开均可编译通过，新增动图头嗅探单测通过。
+- [ ] #3 `cargo tree` 验证 `venire-breeze-ffi` 零 `breeze-lmdb`、`sevenz-rust`、`rars`、`wulfperl`、`axum`、`flutter_rust_bridge`、`ort`。
+- [ ] #4 `venire-breeze-ffi` 单测覆盖 SQLite v5 初始化、插件配置、聚合搜索屏蔽词过滤、`venire-breeze://` 解码与缓存路径、WebDAV/S3 配置校验，并成功构建 `libvenire_breeze_ffi.dylib`；`venire-breeze-native` 单测通过。
+<!-- AC:END -->
