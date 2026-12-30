@@ -4,7 +4,7 @@
  * Expressive Bento live-stage layouts, and `FreyaSharedStore` (`~/.freya/`) single source of truth.
  */
 import { accentColor, Scroll, signal, Text, View } from "nsh";
-import { Badge, Button, ButtonGroup, ButtonGroupItem, Card as M3Card, Chip as M3Chip, IconButton, NavigationRail, NavigationRailItem, SearchBar, Slider } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card as M3Card, Chip as M3Chip, IconButton, NavigationRail, NavigationRailItem, Slider } from "nsh-m3";
 import { VenireExpressiveThemeProvider, useVenireExpressiveTheme, type VenirePalettePreset } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { getSettingsScheme, withAlpha, type SettingsScheme } from "../../packages/venire-ui/src/components/settings/settings_tokens";
@@ -35,6 +35,12 @@ import {
   PtiloSettingsBrowseLiveStage,
   PtiloSettingsMuteLiveStage,
 } from "../../packages/venire-ui/src/components/settings/PtiloSettingsDynamicStagesPart3";
+import {
+  VenireSettingSearchBar,
+  VenireSettingSearchEngine,
+  type VenireSettingSearchCategory,
+} from "../../packages/venire-ui/src/components/settings/settings_kit_search_parity";
+import { VenireDiagnosticsCenterView } from "../src/flutter_parity/venire_diagnostics_widgets";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   PTILO_SETTINGS_SECTIONS,
@@ -71,6 +77,15 @@ export {
   type SettingsLayoutViewMode,
 };
 
+const SETTINGS_SEARCH_CATEGORIES: readonly VenireSettingSearchCategory<PtiloSettingSectionId>[] =
+  PTILO_SETTINGS_SECTIONS.map((s) => ({
+    id: s.id,
+    title: s.title,
+    subtitle: s.subtitle,
+    icon: s.badge,
+    keywords: s.keywords,
+  }));
+
 function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
   const store = props.store;
   const themeState = useVenireExpressiveTheme();
@@ -81,6 +96,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
   const selectedSection = signal<PtiloSettingSectionId>(props.initialSection ?? "appearance");
   const showDetailOnCompact = signal(Boolean(props.initialSection));
   const searchQuery = signal("");
+  const showDiagnosticsCenter = signal(false);
   const mediaUrlInput = signal("");
   const lastWriteError = signal<string | null>(null);
   const scheme = (): SettingsScheme => {
@@ -116,12 +132,31 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
     selectedSection.set(id);
     if (isCompact()) showDetailOnCompact.set(true);
   };
+  const toggleDiagnosticsCenter = () => {
+    const next = !showDiagnosticsCenter();
+    showDiagnosticsCenter.set(next);
+    if (next && isCompact()) showDetailOnCompact.set(true);
+  };
+  const searchHits = () => {
+    const q = searchQuery().trim();
+    if (!q) return [];
+    return VenireSettingSearchEngine.search({
+      query: q,
+      categories: SETTINGS_SEARCH_CATEGORIES,
+    });
+  };
   const filteredSections = () => {
-    const q = searchQuery().trim().toLowerCase();
+    const q = searchQuery().trim();
     if (!q) return PTILO_SETTINGS_SECTIONS;
-    return PTILO_SETTINGS_SECTIONS.filter(
-      (s) => s.title.toLowerCase().includes(q) || s.subtitle.toLowerCase().includes(q) || s.id.toLowerCase().includes(q) || s.keywords.some((kw) => kw.toLowerCase().includes(q)),
-    );
+    const seen = new Set<PtiloSettingSectionId>();
+    const matched: PtiloSettingSectionSpec[] = [];
+    for (const hit of searchHits()) {
+      if (seen.has(hit.categoryId)) continue;
+      seen.add(hit.categoryId);
+      const spec = SECTION_BY_ID[hit.categoryId];
+      if (spec) matched.push(spec);
+    }
+    return matched;
   };
 
   // --- nsh-m3 control wrappers (preserving Venire testIDs & store semantics) ---
@@ -264,7 +299,33 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
               </View>
             ) : null}
           </View>
-          <SearchBar testID="settings-search-input" size="compact" value={searchQuery()} placeholder="搜索设置：主题、画框、WebDAV、手势" accessibilityLabel={searchQuery().trim() ? `搜索设置，当前关键词 ${searchQuery().trim()}` : "搜索设置：主题、画框、WebDAV、手势"} clearable onChange={(e) => searchQuery.set(e.value)} onClear={() => searchQuery.set("")} />
+          <VenireSettingSearchBar
+            testID="settings-search-input"
+            query={searchQuery()}
+            hintText="搜索设置：主题、画框、WebDAV、手势"
+            clearTooltip="清空设置搜索关键词"
+            isDark={sc.isDark}
+            onChanged={(v) => searchQuery.set(v)}
+            onClear={() => searchQuery.set("")}
+          />
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
+            <Text style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>
+              {searchQuery().trim() ? `匹配 ${list.length} 项设置` : `共 ${PTILO_SETTINGS_SECTIONS.length} 项设置`}
+            </Text>
+            <View
+              role="button"
+              testID="settings-home-diagnostics-toggle"
+              accessibilityLabel={showDiagnosticsCenter() ? "收起调试与性能诊断中心" : "展开调试与性能诊断中心"}
+              accessibilityState={{ expanded: showDiagnosticsCenter() }}
+              onPress={toggleDiagnosticsCenter}
+              style={{ flexDirection: "row", alignItems: "center", columnGap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: showDiagnosticsCenter() ? sc.primaryContainer : sc.surfaceContainerHigh }}
+            >
+              <VenireGlyph name="bug" size={12} color={() => (showDiagnosticsCenter() ? sc.onPrimaryContainer : sc.onSurfaceVariant)} />
+              <Text style={{ fontSize: 10.5, fontWeight: "700", color: showDiagnosticsCenter() ? sc.onPrimaryContainer : sc.onSurfaceVariant }}>
+                {showDiagnosticsCenter() ? "收起诊断" : "诊断中心"}
+              </Text>
+            </View>
+          </View>
         </View>
         <Scroll class="flex-1">
           {(() => {
@@ -357,6 +418,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
                 {props.onOpenTopBarCustomizer ? (
                   <Pill testID="settings-header-customize-layout" label="定制布局" active={false} onPress={props.onOpenTopBarCustomizer} />
                 ) : null}
+                <Pill testID="settings-header-diagnostics-toggle" label={showDiagnosticsCenter() ? "收起诊断" : "诊断中心"} active={showDiagnosticsCenter()} onPress={toggleDiagnosticsCenter} />
                 <Pill testID="settings-header-shape-morph" label="换形" active={store.boolValue("appearance.shapeMorphEnabled", true)} onPress={() => toggleBool("appearance.shapeMorphEnabled", true)} />
                 <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel="设置布局视图模式">
                   {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => {
@@ -393,6 +455,21 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
         </View>
         <Scroll class="flex-1">
           <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingBottom: 24, rowGap: 10 }}>
+            {showDiagnosticsCenter() ? (
+              <View
+                testID="settings-diagnostics-center-panel"
+                style={{
+                  height: showBack ? 420 : 460,
+                  borderRadius: 20,
+                  overflow: "hidden",
+                  borderWidth: 1,
+                  borderColor: withAlpha(sc.outlineVariant, sc.isDark ? 0.42 : 0.5),
+                  backgroundColor: sc.surfaceContainerLow,
+                }}
+              >
+                <VenireDiagnosticsCenterView appName="Ptilo" onBack={() => showDiagnosticsCenter.set(false)} />
+              </View>
+            ) : null}
             {renderDetailBody()}
           </View>
         </Scroll>
