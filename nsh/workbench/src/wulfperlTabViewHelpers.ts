@@ -130,6 +130,11 @@ export interface SkwirNativePlatformHint {
  * `#[native_components(macos)]` (AppKit). Even on macOS hosts where the dylib
  * exists on disk, `gpui`, `web`, and `terminal` backends do not register that
  * native component and must fall back to the cross-platform browser panel.
+ *
+ * Note: `nsh-platform-gpui 0.11.1` leaves `Environment::platform = None`, so
+ * `platform.name` still reports `"macos"` on macOS GPUI hosts. Always pair this
+ * check with `SkwirNative.available()` (short-circuited on the right of `&&`),
+ * which gates `dlopen` behind actual `nsh-platform-macos` component registration.
  */
 export function canMountSkwirNativeView(
   platformInfo: SkwirNativePlatformHint,

@@ -99,7 +99,8 @@ export interface WulfperlSkwirTabViewProps {
 
 export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const status = getWulfperlStatus();
-  const nativeAvailable = canMountSkwirNativeView(platform, SkwirNative.available());
+  const nativeAvailable =
+    canMountSkwirNativeView(platform, true) && SkwirNative.available();
   const nativeMode = signal(nativeAvailable);
   const nativeStatus = signal<"idle" | "ready" | "failed">(nativeAvailable ? "idle" : "failed");
   const nativeError = signal<string | null>(null);

@@ -50,7 +50,10 @@ mod macos {
     use std::collections::HashMap;
     use std::ffi::{CStr, CString, c_char, c_void};
     use std::path::{Path, PathBuf};
-    use std::sync::{Mutex, OnceLock, atomic::AtomicI64, atomic::Ordering};
+    use std::sync::{
+        Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicI64, Ordering},
+    };
 
     use nsh_core::{FocusDirection, JsonValue};
     use nsh_platform_macos::{
@@ -83,6 +86,7 @@ mod macos {
 
     static EVENTS: Mutex<Option<HashMap<i64, ComponentContext>>> = Mutex::new(None);
     static WAKE_VIEWS: Mutex<Option<HashMap<i64, (usize, Lib)>>> = Mutex::new(None);
+    static MACOS_COMPONENT_REGISTERED: AtomicBool = AtomicBool::new(false);
     static NEXT_ID: AtomicI64 = AtomicI64::new(0);
     static LIB: OnceLock<Option<Lib>> = OnceLock::new();
     static PATH: OnceLock<Option<PathBuf>> = OnceLock::new();
@@ -197,7 +201,18 @@ mod macos {
             .clone()
     }
 
+    pub fn component_registered() -> bool {
+        MACOS_COMPONENT_REGISTERED.load(Ordering::Acquire)
+    }
+
+    /// Only probe/dlopen the legacy AppKit/Zed-GPUI dylib when `nsh-platform-macos`
+    /// actually registered `dev.venire/skwir`. On `nsh-platform-gpui` hosts,
+    /// `platform.name` still falls back to `"macos"` and dlopen'ing a second GPUI
+    /// runtime into the same process crashes.
     pub fn available() -> bool {
+        if !component_registered() {
+            return false;
+        }
         load_lib().is_some()
     }
 
@@ -483,6 +498,7 @@ mod macos {
     }
 
     pub fn register(components: &Components) {
+        MACOS_COMPONENT_REGISTERED.store(true, Ordering::Release);
         components.register(
             COMPONENT_NAME,
             std::rc::Rc::new(|ctx| Box::new(SkwirNativeView::new(ctx)) as Box<dyn NativeComponent>),
@@ -520,6 +536,13 @@ mod macos {
                     ),
                 ]
             );
+        }
+
+        #[test]
+        fn available_stays_false_without_macos_registration() {
+            assert!(!component_registered());
+            assert!(!available());
+            assert!(LIB.get().is_none(), "must not dlopen when unregistered");
         }
     }
 }
