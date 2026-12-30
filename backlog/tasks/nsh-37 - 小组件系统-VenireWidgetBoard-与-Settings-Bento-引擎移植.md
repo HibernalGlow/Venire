@@ -62,10 +62,10 @@ references:
 - [x] Headless 与 macOS headless 测试全部通过，并修复视觉巡检发现的 3 处问题（移动端顶栏换行防裁切、`setting:hover_zoom` 元数据缺失与底对齐、Inspector 重复标题去除）。
 - [x] 新增只追加 handoff，未提交、未改受保护共享文件。
 - [ ] 各消费页接入与持久化联动（**保持 `PARTIAL`**）：
-  - [ ] Discover（`NSH-13`）接入 `VenireWidgetBoard` + `DEFAULT_DISCOVER_WIDGET_PLACEMENTS`
-  - [ ] Settings 实时预览与 Bento 布局接入 `settings_bento_layout` + `VenireWidgetBoard`
-  - [ ] Me / Following / Stats 接入对应默认目录与真实 Freya `__widget_boards__` 读写桥接
-  - [ ] 拖拽重排指针手势与右下角自由高度拖拽手柄（当前已通过编辑按钮 `↑`/`↓`、跨度轮换与 Layer 3 `Slider` 覆盖）
+  - [x] Discover（`NSH-13`）接入 `VenireWidgetBoard` + `DEFAULT_DISCOVER_WIDGET_PLACEMENTS`
+  - [x] Settings 实时预览与 Bento 布局接入 `settings_bento_layout` + `VenireWidgetBoard`
+  - [x] Me / Following / Stats 接入对应默认目录与真实 Freya `__widget_boards__` 读写桥接
+  - [x] 拖拽重排指针手势与右下角自由高度拖拽手柄（Rust 解析拖放和自由尺寸手势，保留原有按钮和 Slider）
   - [ ] 1×1 `ambient` 异形卡片编辑态浮动药丸进一步精简（目前在 243px 宽 1×1 槽位上换行至 2 行会略遮挡顶部内容边缘）
   - [ ] 同尺寸 Flutter golden 4-Panel 像素对账（`>=95%` Match(<=12)）与 coordinator 合入 `nsh/packages/venire-ui/src/index.ts`。
 
@@ -78,3 +78,11 @@ references:
 - 修改设置时保持当前画布视点与手动布局。真实目标与编辑器双侧、单侧或编号对应，直接开关不绘制引线。切换分区清除旧锚点。画布可通过拖动、键盘方向键、缩放与适配操作，交互期间按帧更新位置与同色轮廓，不给手势叠加动画。
 - 固定设置、最近与常用设置遵守 ADR-0029。编辑入口使用 M3 按钮、开关与选择控件的按下、悬停及焦点反馈，内容变更沿用看板 surfaceCard，异步出错保留重试入口。减弱动效下不增加过渡。
 - 看板拖放及尺寸计算由 Rust 解释宿主提供的实际矩形，错位、取消、无效输入与小幅抖动不改变历史。
+
+### 2026-12-31 工作台接入与可移植性
+
+- [x] `core/venire_state_core/src/widget_protocol.rs` 为宿主公共入口。默认 5 套看板共 33 项，编辑与历史在 Crux 中处理，手势只传位移和矩形。独立宿主可回放相同请求。NSH 模块保留运行时锁、转发和序列化。其他看板损坏时拒绝整份导入。
+- [x] 发现、我的、动态、统计、搜索和设置使用共享布局桥接。设置支持固定、最近/常用、原生控件和卡片两种呈现。页顶目标含发现、动态、收藏和搜索。列表支持分区独立布局，保护预览舞台。
+- [x] 发现子频道按需读取推荐和关注接口，五个周期由榜单接口排序。Rust 按来源顺序筛选去重，UI 保留图像对象。实测菜单触发器交由 M3 控制，避免一次点击重复切换。
+- [x] 20 个设置分区按分区标识挂载。画布独立变换节点，支持适配、聚焦、复位、拆层、拖动、滚轮平移、按住 Ctrl 或 Command 缩放及触控板缩放。拆层复用实测子视图边界，不重复挂载活动播放器。权限分区只读检查配置和系统通知状态，不推断整个文件系统可写。
+- [ ] 继续核对 Flutter 的所有设置编辑项、真实数据下的五套看板和持久化、视频宿主、手势设备、主题矩阵和动效关键帧。AppKit 测试使用独立内存配置，未写用户数据库。保持 `PARTIAL`，本轮五套看板 0/5 和设置分区 0/20 VERIFIED。
