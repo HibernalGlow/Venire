@@ -455,54 +455,52 @@ export function PtiloQuickReviewControlDialAdapter(props: PtiloQuickReviewContro
           rowGap: 6,
         }}
       >
-        <Each of={layout().slots} key={(entry) => entry.slot}>
-          {(entry) => {
-            const available = () =>
-              isQuickReviewDialActionAvailable(entry().action, {
-                enabled: props.enabled(),
-                hasActiveBatch: props.hasActiveBatch(),
-                canGoPreviousBatch: props.canGoPreviousBatch(),
-              });
-            const fullLabel = () => quickReviewDialActionLabel(entry().action);
-            const displayLabel = () =>
-              layout().showIconOnly ? fullLabel().slice(0, 1) : fullLabel();
-            const badge = () =>
-              entry().action === "open_bubbles" && props.bubbleCount() > 0
-                ? ` (${props.bubbleCount()})`
-                : "";
-            return (
-              <View
-                testID={`qr-dial-${dialAdapterTestSlotName(entry())}`}
-                role="button"
-                accessibilityLabel={`${fullLabel()}${available() ? "" : "（当前不可用）"}`}
-                onPress={() => {
-                  if (available()) props.onDispatchAction(entry().action);
-                }}
+        {layout().slots.map((entry) => {
+          const available = () =>
+            isQuickReviewDialActionAvailable(entry.action, {
+              enabled: props.enabled(),
+              hasActiveBatch: props.hasActiveBatch(),
+              canGoPreviousBatch: props.canGoPreviousBatch(),
+            });
+          const fullLabel = () => quickReviewDialActionLabel(entry.action);
+          const displayLabel = () =>
+            layout().showIconOnly ? fullLabel().slice(0, 1) : fullLabel();
+          const badge = () =>
+            entry.action === "open_bubbles" && props.bubbleCount() > 0
+              ? ` (${props.bubbleCount()})`
+              : "";
+          return (
+            <View
+              testID={`qr-dial-${dialAdapterTestSlotName(entry)}`}
+              role="button"
+              accessibilityLabel={`${fullLabel()}${available() ? "" : "（当前不可用）"}`}
+              onPress={() => {
+                if (available()) props.onDispatchAction(entry.action);
+              }}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: available()
+                  ? scheme().secondaryContainer
+                  : scheme().surfaceContainerHigh,
+                opacity: available() ? 1 : 0.42,
+              }}
+            >
+              <Text
                 style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: available()
-                    ? scheme().secondaryContainer
-                    : scheme().surfaceContainerHigh,
-                  opacity: available() ? 1 : 0.42,
+                  fontSize: 11,
+                  fontWeight: "700",
+                  color: available()
+                    ? scheme().onSecondaryContainer
+                    : scheme().onSurfaceVariant,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: "700",
-                    color: available()
-                      ? scheme().onSecondaryContainer
-                      : scheme().onSurfaceVariant,
-                  }}
-                >
-                  {`${displayLabel()}${badge()}`}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {`${displayLabel()}${badge()}`}
+              </Text>
+            </View>
+          );
+        })}
       </View>
     </View>
   );

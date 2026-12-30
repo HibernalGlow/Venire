@@ -136,13 +136,11 @@ export function PtiloStackReviewPlaygroundPaneAdapter(props: PtiloStackReviewPla
             {`画师 · ${sample().artist} · 收藏 ${sample().bookmarks}`}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 4, marginTop: 4 }}>
-            <Each of={sample().tags} key={(t) => t}>
-              {(tag) => (
-                <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.16)" }}>
-                  <Text style={{ fontSize: 10, fontWeight: "600", color: onCardInk() }}>{tag()}</Text>
-                </View>
-              )}
-            </Each>
+            {sample().tags.map((tag) => (
+              <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.16)" }}>
+                <Text style={{ fontSize: 10, fontWeight: "600", color: onCardInk() }}>{tag}</Text>
+              </View>
+            ))}
           </View>
         </View>
       </View>

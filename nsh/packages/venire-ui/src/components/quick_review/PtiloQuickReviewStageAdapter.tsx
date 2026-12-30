@@ -239,7 +239,7 @@ export function PtiloSpringStackReviewStageAdapter(props: PtiloSpringStackReview
           </View>
 
           {/* Expanded Space vs Collapsed Stack */}
-          <If when={phase() === "expanded"}>
+          {phase() === "expanded" ? (
             <View testID="ptilo_stack_expanded_space" style={{ rowGap: 8 }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
                 <View style={{ flex: 1 }}>
@@ -260,39 +260,35 @@ export function PtiloSpringStackReviewStageAdapter(props: PtiloSpringStackReview
                 </View>
               </View>
 
-              <Each of={remainingArtworks()} key={(a) => a.id}>
-                {(art, relIdx) => (
-                  <View
-                    testID={`ptilo_stack_expanded_card_${art().id}`}
-                    role="button"
-                    onPress={() => {
-                      advanceWithHistory(safeIdx(), safeIdx() + relIdx());
-                      phase.set("collapsed");
-                    }}
+              {remainingArtworks().map((art, relIdx) => (
+                <View
+                  testID={`ptilo_stack_expanded_card_${art.id}`}
+                  role="button"
+                  onPress={() => {
+                    advanceWithHistory(safeIdx(), safeIdx() + relIdx);
+                    phase.set("collapsed");
+                  }}
+                  style={{
+                    padding: 14,
+                    borderRadius: 18,
+                    backgroundColor: art.topColor ?? scheme().surfaceContainerHigh,
+                    borderWidth: relIdx === 0 ? 1.5 : 1,
+                    borderColor: relIdx === 0 ? scheme().primary : scheme().outlineVariant,
+                  }}
+                >
+                  <Text
                     style={{
-                      padding: 14,
-                      borderRadius: 18,
-                      backgroundColor: art().topColor ?? scheme().surfaceContainerHigh,
-                      borderWidth: relIdx() === 0 ? 1.5 : 1,
-                      borderColor: relIdx() === 0 ? scheme().primary : scheme().outlineVariant,
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: cardTextColor(art.topColor, scheme().onSurface),
                     }}
                   >
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: "700",
-                        color: cardTextColor(art().topColor, scheme().onSurface),
-                      }}
-                    >
-                      {`${art().title} · ${art().artistName}`}
-                    </Text>
-                  </View>
-                )}
-              </Each>
+                    {`${art.title} · ${art.artistName}`}
+                  </Text>
+                </View>
+              ))}
             </View>
-          </If>
-
-          <If when={phase() !== "expanded"}>
+          ) : (
             <View
               testID="ptilo_stack_top_card"
               role="button"
@@ -328,7 +324,7 @@ export function PtiloSpringStackReviewStageAdapter(props: PtiloSpringStackReview
                 {`${currentArt()?.artistName ?? ""} · 下滑切换 / 深拉展开`}
               </Text>
             </View>
-          </If>
+          )}
 
           {/* Bottom Action Capsule */}
           <View

@@ -201,7 +201,7 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
       </View>
 
       {/* Main Content */}
-      <If when={!props.hasActiveBatch()}>
+      {!props.hasActiveBatch() ? (
         <PtiloQuickReviewStartCardAdapter
           isDark={props.isDark}
           state={() => ({
@@ -220,9 +220,9 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
           onPreviousBatch={props.onPreviousBatch}
           onSettings={props.onOpenSettings}
         />
-      </If>
+      ) : null}
 
-      <If when={props.hasActiveBatch() && activePresentation() === "stack"}>
+      {props.hasActiveBatch() && activePresentation() === "stack" ? (
         <PtiloSpringStackReviewStageAdapter
           artworks={props.artworks}
           currentIndex={stackIndex}
@@ -233,9 +233,9 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
           onToggleKeep={props.onToggleKeep}
           onOpenArtist={props.onOpenArtist}
         />
-      </If>
+      ) : null}
 
-      <If when={props.hasActiveBatch() && activePresentation() !== "stack"}>
+      {props.hasActiveBatch() && activePresentation() !== "stack" ? (
         <View
           testID="quick_review_feed_list"
           style={{
@@ -245,48 +245,46 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
             rowGap: 8,
           }}
         >
-          <Each of={props.artworks()} key={(a) => a.id}>
-            {(art) => (
-              <View
-                testID={`qr_feed_item_${art().id}`}
-                role="button"
-                onPress={() => {
-                  if (isEnabled()) props.onOpenDetail?.(art());
-                }}
-                style={{
-                  width:
-                    activePresentation() === "grid"
-                      ? props.isPhone?.()
-                        ? "48%"
-                        : "31%"
-                      : "100%",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: 12,
-                  borderRadius: 14,
-                  backgroundColor: scheme().surfaceContainerLow,
-                  borderWidth: 1,
-                  borderColor: scheme().outlineVariant,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSurface }}>{art().title}</Text>
-                  <Text style={{ fontSize: 11, color: scheme().onSurfaceVariant }}>{art().artistName}</Text>
-                </View>
-                <View
-                  testID={`qr_feed_artist_${art().id}`}
-                  role="button"
-                  onPress={() => props.onOpenArtist?.(art().artistId, art().artistName)}
-                  style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: scheme().secondaryContainer }}
-                >
-                  <Text style={{ fontSize: 10, fontWeight: "700", color: scheme().onSecondaryContainer }}>画师</Text>
-                </View>
+          {props.artworks().map((art) => (
+            <View
+              testID={`qr_feed_item_${art.id}`}
+              role="button"
+              onPress={() => {
+                if (isEnabled()) props.onOpenDetail?.(art);
+              }}
+              style={{
+                width:
+                  activePresentation() === "grid"
+                    ? props.isPhone?.()
+                      ? "48%"
+                      : "31%"
+                    : "100%",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: 12,
+                borderRadius: 14,
+                backgroundColor: scheme().surfaceContainerLow,
+                borderWidth: 1,
+                borderColor: scheme().outlineVariant,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSurface }}>{art.title}</Text>
+                <Text style={{ fontSize: 11, color: scheme().onSurfaceVariant }}>{art.artistName}</Text>
               </View>
-            )}
-          </Each>
+              <View
+                testID={`qr_feed_artist_${art.id}`}
+                role="button"
+                onPress={() => props.onOpenArtist?.(art.artistId, art.artistName)}
+                style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: scheme().secondaryContainer }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: "700", color: scheme().onSecondaryContainer }}>画师</Text>
+              </View>
+            </View>
+          ))}
         </View>
-      </If>
+      ) : null}
 
       {/* End Batch Confirm Dialog */}
       <PtiloDownloadConfirmDialog
@@ -422,7 +420,7 @@ export function PtiloScopedQuickReviewAdapter(props: PtiloScopedQuickReviewProps
   };
 
   return (
-    <If when={props.works().length > 0}>
+    props.works().length > 0 ? (
       <View style={{ flexDirection: "column", rowGap: 8 }}>
         <PtiloQuickReviewPageAdapter
           testID={props.testID ?? "ptilo_scoped_quick_review"}
@@ -527,6 +525,6 @@ export function PtiloScopedQuickReviewAdapter(props: PtiloScopedQuickReviewProps
           </View>
         ) : null}
       </View>
-    </If>
+    ) : null
   );
 }

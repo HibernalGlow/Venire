@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_stack_review_playground_pane.dart
-import { Each, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type VNode } from "nsh";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -164,17 +164,15 @@ export function Tree__PtiloStackReviewPlaygroundPaneState_build(
             {`画师 · ${sample.artist} · 收藏 ${sample.bookmarks}`}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6, paddingTop: 4 }}>
-            <Each items={sample.tags} key={(tag) => `${sample.id}-${tag}`}>
-              {(tag) => (
-                <Badge
-                  inline
-                  accessibilityLabel={`标签 ${tag}`}
-                  label={tag}
-                  containerColor="surfaceContainerHigh"
-                  contentColor="onSurfaceVariant"
-                />
-              )}
-            </Each>
+            {sample.tags.map((tag) => (
+              <Badge
+                inline
+                accessibilityLabel={`标签 ${tag}`}
+                label={tag}
+                containerColor="surfaceContainerHigh"
+                contentColor="onSurfaceVariant"
+              />
+            ))}
           </View>
         </View>
       </Card>
