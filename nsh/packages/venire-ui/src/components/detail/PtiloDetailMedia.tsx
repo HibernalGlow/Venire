@@ -52,7 +52,10 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
           maxWidth: "100%",
           backgroundColor: p.scheme().surfaceContainer,
           borderWidth: 1,
-          borderColor: detailHexAlpha(p.scheme().outlineVariant, 0.22),
+          borderColor: detailHexAlpha(
+            p.scheme().outlineVariant,
+            p.scheme().isDark ? 0.3 : 0.22,
+          ),
         }}
       >
         <Scroll
@@ -69,55 +72,69 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
           }}
         >
           <View class="flex-row items-center" style={{ columnGap: THUMB_GAP }}>
-            {indices.map((i) => (
-              <View
-                role="button"
-                testID={`venire_side_detail_thumb_${i}`}
-                accessibilityLabel={pageLabel(i)}
-                accessibilityState={{ selected: p.active() === i }}
-                onPress={() => p.select(i)}
-                class="overflow-hidden items-center justify-center"
-                style={{
-                  width: size(i),
-                  height: size(i),
-                  borderRadius: p.active() === i ? size(i) / 2 : size(i) * 0.3,
-                  backgroundColor:
-                    p.active() === i
-                      ? p.scheme().primaryContainer
-                      : p.scheme().surfaceContainerHigh,
-                  borderColor:
-                    p.active() === i ? p.scheme().primary : p.scheme().outlineVariant,
-                  borderWidth: p.active() === i ? 2 : 1,
-                }}
-              >
-                <If
-                  when={p.image(i)}
-                  else={
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        lineHeight: 16,
-                        fontWeight: p.active() === i ? "bold" : "normal",
-                        color:
-                          p.active() === i
-                            ? p.scheme().onPrimaryContainer
-                            : p.scheme().onSurfaceVariant,
-                      }}
-                    >
-                      {i + 1}
-                    </Text>
+            {indices.map((i) => {
+              const isActive = () => p.active() === i;
+              const isFailed = () => Boolean(p.failed?.(i));
+              const hasImage = () => Boolean(p.image(i));
+              return (
+                <View
+                  role="button"
+                  testID={`venire_side_detail_thumb_${i}`}
+                  accessibilityLabel={
+                    `${pageLabel(i)}${isActive() ? "，当前页" : ""}${
+                      isFailed() ? "，加载失败" : !hasImage() ? "，加载中" : ""
+                    }`
                   }
+                  accessibilityState={{ selected: isActive() }}
+                  onPress={() => p.select(i)}
+                  class="overflow-hidden items-center justify-center"
+                  style={{
+                    width: size(i),
+                    height: size(i),
+                    borderRadius: isActive() ? size(i) / 2 : size(i) * 0.3,
+                    backgroundColor: isActive()
+                      ? p.scheme().primaryContainer
+                      : isFailed()
+                        ? p.scheme().errorContainer
+                        : p.scheme().surfaceContainerHigh,
+                    borderColor: isActive()
+                      ? p.scheme().primary
+                      : isFailed()
+                        ? p.scheme().error
+                        : p.scheme().outlineVariant,
+                    borderWidth: isActive() ? 2 : 1,
+                  }}
                 >
-                  {(url) => <Image src={url()} class="w-full h-full object-cover" />}
-                </If>
-              </View>
-            ))}
+                  <If
+                    when={p.image(i)}
+                    else={
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          lineHeight: 16,
+                          fontWeight: isActive() ? "bold" : "normal",
+                          color: isActive()
+                            ? p.scheme().onPrimaryContainer
+                            : isFailed()
+                              ? p.scheme().onErrorContainer
+                              : p.scheme().onSurfaceVariant,
+                        }}
+                      >
+                        {i + 1}
+                      </Text>
+                    }
+                  >
+                    {(url) => <Image src={url()} class="w-full h-full object-cover" />}
+                  </If>
+                </View>
+              );
+            })}
           </View>
         </Scroll>
         <View
           role="button"
           testID="venire_side_detail_strip_indicator"
-          accessibilityLabel={`共 ${count} 页，点击打开网格总览`}
+          accessibilityLabel={`当前第 ${p.active() + 1} 页，共 ${count} 页，点击打开网格总览`}
           onPress={p.showGrid}
           class="rounded-full items-center justify-center overflow-hidden"
           style={{
@@ -125,7 +142,10 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
             height: dim,
             backgroundColor: p.scheme().primaryContainer,
             borderWidth: 1,
-            borderColor: detailHexAlpha(p.scheme().primary, 0.25),
+            borderColor: detailHexAlpha(
+              p.scheme().primary,
+              p.scheme().isDark ? 0.32 : 0.25,
+            ),
           }}
         >
           <Text
@@ -154,60 +174,120 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
     if (next !== p.active()) p.select(next);
   };
 
-  const tile = (i: number) => (
-    <View
-      testID={`ptilo_detail_image_${i}`}
-      role="button"
-      accessibilityLabel={pageLabel(i)}
-      onPress={() => (i === p.active() ? p.open() : select(i))}
-      class="flex-1 w-full overflow-hidden items-center justify-center"
-      style={{
-        borderRadius: p.reader ? 0 : 24,
-        borderWidth: p.reader ? 0 : 1,
-        borderColor: detailHexAlpha(
-          p.scheme().outlineVariant,
-          i === p.active() && count > 1 ? 0.26 : 0.14,
-        ),
-        backgroundColor: p.reader
-          ? p.scheme().surfaceContainerLowest
-          : count > 1
-            ? detailHexAlpha(p.scheme().surfaceContainer, 0.78)
-            : detailHexAlpha(p.scheme().surfaceContainerHigh, 0.56),
-      }}
-    >
-      <If when={p.image(i)}>
-        {(url) => (
-          <Image
-            src={url()}
-            class={
-              count > 1 && !p.reader
-                ? "w-full h-full object-cover"
-                : "w-full h-full object-contain"
-            }
-          />
-        )}
-      </If>
-      <If
-        when={p.failed?.(i) && p.retry}
-        else={
-          <If when={!p.image(i)}>
-            <Text style={{ color: p.scheme().onSurfaceVariant }}>{pageLabel(i)}</Text>
-          </If>
+  const tile = (i: number) => {
+    const isActive = () => i === p.active();
+    const isFailed = () => Boolean(p.failed?.(i));
+    const hasImage = () => Boolean(p.image(i));
+    return (
+      <View
+        testID={`ptilo_detail_image_${i}`}
+        role="button"
+        accessibilityLabel={
+          isFailed()
+            ? `${pageLabel(i)}，加载失败${isActive() ? "，点击查看大图" : ""}`
+            : !hasImage()
+              ? `${pageLabel(i)}，图片加载中`
+              : isActive()
+                ? `${pageLabel(i)}，点击查看大图`
+                : `${pageLabel(i)}，点击切换`
         }
+        accessibilityState={{ selected: isActive() }}
+        onPress={() => (isActive() ? p.open() : select(i))}
+        class="flex-1 w-full overflow-hidden items-center justify-center"
+        style={{
+          borderRadius: p.reader ? 0 : 24,
+          borderWidth: p.reader ? 0 : 1,
+          borderColor: isFailed()
+            ? detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.48 : 0.36)
+            : detailHexAlpha(
+                p.scheme().outlineVariant,
+                isActive() && count > 1
+                  ? p.scheme().isDark
+                    ? 0.34
+                    : 0.26
+                  : p.scheme().isDark
+                    ? 0.2
+                    : 0.14,
+              ),
+          backgroundColor: p.reader
+            ? p.scheme().surfaceContainerLowest
+            : count > 1
+              ? detailHexAlpha(p.scheme().surfaceContainer, p.scheme().isDark ? 0.84 : 0.78)
+              : detailHexAlpha(
+                  p.scheme().surfaceContainerHigh,
+                  p.scheme().isDark ? 0.64 : 0.56,
+                ),
+        }}
       >
-        <View
-          class="absolute px-3 py-2 rounded-full"
-          role="button"
-          accessibilityLabel={`重试加载${pageLabel(i)}`}
-          testID={`detail_retry_${i}`}
-          onPress={() => p.retry?.(i)}
-          style={{ backgroundColor: p.scheme().surfaceContainerHigh }}
+        <If when={p.image(i)}>
+          {(url) => (
+            <Image
+              src={url()}
+              class={
+                count > 1 && !p.reader
+                  ? "w-full h-full object-cover"
+                  : "w-full h-full object-contain"
+              }
+            />
+          )}
+        </If>
+        <If
+          when={isFailed() && p.retry}
+          else={
+            <If when={!hasImage()}>
+              <View
+                class="px-3 py-2 rounded-full items-center justify-center"
+                style={{
+                  backgroundColor: isFailed()
+                    ? p.scheme().errorContainer
+                    : detailHexAlpha(
+                        p.scheme().surfaceContainerHigh,
+                        p.scheme().isDark ? 0.88 : 0.92,
+                      ),
+                  borderWidth: 1,
+                  borderColor: isFailed()
+                    ? detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.4 : 0.28)
+                    : detailHexAlpha(
+                        p.scheme().outlineVariant,
+                        p.scheme().isDark ? 0.28 : 0.2,
+                      ),
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    color: isFailed()
+                      ? p.scheme().onErrorContainer
+                      : p.scheme().onSurfaceVariant,
+                  }}
+                >
+                  {isFailed() ? `${pageLabel(i)}加载失败` : `${pageLabel(i)} · 图片加载中…`}
+                </Text>
+              </View>
+            </If>
+          }
         >
-          <Text style={{ color: p.scheme().onSurface }}>图片加载失败，重试</Text>
-        </View>
-      </If>
-    </View>
-  );
+          <View
+            class="absolute px-3 py-2 rounded-full"
+            role="button"
+            accessibilityLabel={`重试加载${pageLabel(i)}`}
+            accessibilityState={{ disabled: false }}
+            testID={`detail_retry_${i}`}
+            onPress={() => p.retry?.(i)}
+            style={{
+              backgroundColor: p.scheme().errorContainer,
+              borderWidth: 1,
+              borderColor: detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.42 : 0.3),
+            }}
+          >
+            <Text style={{ fontSize: 12, color: p.scheme().onErrorContainer }}>
+              {`${pageLabel(i)}加载失败，点击重试`}
+            </Text>
+          </View>
+        </If>
+      </View>
+    );
+  };
 
   return (
     <View class="w-full" onLayout={(e) => width.set(e.bounds.size.width)}>
@@ -217,7 +297,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             testID="ptilo_detail_media_pager"
             class="flex-1"
             index={p.active()}
-            accessibilityLabel="作品图片"
+            accessibilityLabel={`作品图片，共 ${count} 页，当前第 ${p.active() + 1} 页`}
             onChange={(event) => select(event.index)}
           >
             <CarouselContent
@@ -238,35 +318,49 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             <View
               class="absolute top-[8px] left-[12px] right-[12px] rounded-full overflow-hidden"
               style={{
-                backgroundColor: detailHexAlpha(p.scheme().surfaceContainerHigh, 0.86),
+                backgroundColor: detailHexAlpha(
+                  p.scheme().surfaceContainerHigh,
+                  p.scheme().isDark ? 0.88 : 0.9,
+                ),
+                borderWidth: 1,
+                borderColor: detailHexAlpha(
+                  p.scheme().outlineVariant,
+                  p.scheme().isDark ? 0.28 : 0.2,
+                ),
               }}
             >
               <Scroll horizontal scrollbar={false} testID="venire_side_detail_tabs">
                 <View class="flex-row">
-                  {indices.map((i) => (
-                    <View
-                      class="h-[34px] px-[12px] justify-center"
-                      role="button"
-                      onPress={() => select(i)}
-                      testID={`detail_tab_${i}`}
-                      accessibilityLabel={pageLabel(i)}
-                      accessibilityState={{ selected: p.active() === i }}
-                      style={{
-                        borderBottomWidth: 2,
-                        borderBottomColor:
-                          p.active() === i ? p.scheme().primary : "transparent",
-                      }}
-                    >
-                      <Text
+                  {indices.map((i) => {
+                    const isActive = () => p.active() === i;
+                    return (
+                      <View
+                        class="h-[34px] px-[12px] justify-center"
+                        role="button"
+                        onPress={() => select(i)}
+                        testID={`detail_tab_${i}`}
+                        accessibilityLabel={
+                          isActive() ? `${pageLabel(i)}，当前页` : `切换到${pageLabel(i)}`
+                        }
+                        accessibilityState={{ selected: isActive() }}
                         style={{
-                          color:
-                            p.active() === i ? p.scheme().primary : p.scheme().onSurface,
+                          borderBottomWidth: 2,
+                          borderBottomColor: isActive() ? p.scheme().primary : "transparent",
                         }}
                       >
-                        {pageLabel(i)}
-                      </Text>
-                    </View>
-                  ))}
+                        <Text
+                          style={{
+                            fontWeight: isActive() ? "bold" : "normal",
+                            color: isActive()
+                              ? p.scheme().primary
+                              : p.scheme().onSurfaceVariant,
+                          }}
+                        >
+                          {pageLabel(i)}
+                        </Text>
+                      </View>
+                    );
+                  })}
                 </View>
               </Scroll>
             </View>
