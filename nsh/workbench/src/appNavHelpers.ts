@@ -1,3 +1,4 @@
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { PtiloTopBarActionItem } from "../../packages/venire-ui/src/components/chrome";
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import type { PtiloTopBarEditorActionMeta } from "../../packages/site-shell/src/shell/ptilo_top_bar_editor";
@@ -9,6 +10,8 @@ export type PtiloShellNavId =
   | "following"
   | "library"
   | "me"
+  | "stats"
+  | "downloads"
   | "settings"
   | "search"
   | "quickReview"
@@ -36,7 +39,9 @@ export function normalizeNavId(
     case "library":
       return "library";
     case "me":
-      return "me";
+    case "stats":
+    case "downloads":
+      return raw!.trim() as PtiloShellNavId;
     case "settings":
       return "settings";
     case "search":
@@ -87,6 +92,10 @@ export function resolveShellPageTitle(
       return "搜索";
     case "library":
       return "收藏";
+    case "stats":
+      return tr("board.stats");
+    case "downloads":
+      return tr("board.me_downloads");
     case "me":
       return "我的";
     case "settings":
