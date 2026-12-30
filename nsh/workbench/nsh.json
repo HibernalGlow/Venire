@@ -16,6 +16,9 @@
     "venire-skwir-native": {
       "path": "ext/venire-skwir-native"
     },
+    "venire-quill-native": {
+      "path": "ext/venire-quill-native"
+    },
     "venire-novel-nshm": {
       "path": "ext/venire-novel-nshm"
     },
