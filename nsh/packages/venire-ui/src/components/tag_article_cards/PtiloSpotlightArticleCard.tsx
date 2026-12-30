@@ -104,8 +104,8 @@ export function PtiloSpotlightArticleCard(
               <Badge
                 inline
                 label={props.article.categoryLabel}
-                containerColor="tertiaryContainer"
-                contentColor="onTertiaryContainer"
+                containerColor={theme().colors.tertiaryContainer}
+                contentColor={theme().colors.onTertiaryContainer}
                 accessibilityLabel={`分类 ${props.article.categoryLabel}`}
               />
             </View>
