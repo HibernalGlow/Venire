@@ -1,0 +1,190 @@
+//! Quill's same-process GPUI Fast component for the NSH GPUI host.
+//!
+//! This mounts Quill's actual `QuillShell` into the host's GPUI application.
+//! It does not load `libvenire_quill_view.dylib` or start a second GPUI app.
+
+use std::collections::HashMap;
+use std::ffi::{CStr, c_char};
+use std::path::PathBuf;
+use std::sync::{Mutex, atomic::{AtomicI64, Ordering}};
+
+use nsh_core::{JsonValue, element::Registry, prelude::*};
+use nsh_platform_gpui::{ComponentContext, Components, NativeComponent, gpui::{AnyElement, App, Window}};
+use quill_macos_view::{EmbeddedQuill, EventCallback};
+use serde_json::json;
+
+const COMPONENT_NAME: &str = "dev.venire/quill";
+static NEXT_ID: AtomicI64 = AtomicI64::new(1);
+static EVENTS: Mutex<Option<HashMap<i64, ComponentContext>>> = Mutex::new(None);
+
+extern "C" fn on_event(id: i64, text: *const c_char) {
+    if text.is_null() {
+        return;
+    }
+    let Ok(raw) = (unsafe { CStr::from_ptr(text) }).to_str() else {
+        return;
+    };
+    let Ok(payload) = serde_json::from_str::<JsonValue>(raw) else {
+        return;
+    };
+    let context = EVENTS
+        .lock()
+        .ok()
+        .and_then(|map| map.as_ref().and_then(|contexts| contexts.get(&id)).cloned());
+    if let Some(context) = context {
+        context.emit("event", payload);
+    }
+}
+
+/// NSH module API for the same-process GPUI Fast host.
+#[module]
+pub struct QuillNative;
+
+#[module]
+impl QuillNative {
+    pub fn native_view_available() -> bool { true }
+    pub fn available() -> bool { tdjson_path().is_some() }
+    pub fn view_dylib_path() -> String { String::new() }
+    pub fn quill_path() -> String { String::new() }
+    pub fn tdjson_path() -> String {
+        tdjson_path().map(|path| path.to_string_lossy().into_owned()).unwrap_or_default()
+    }
+    pub fn data_dir() -> String { data_dir().to_string_lossy().into_owned() }
+    pub fn status_json() -> String {
+        let tdjson = tdjson_path();
+        serde_json::to_string(&json!({
+            "ok": true,
+            "available": tdjson.is_some(),
+            "nativeViewAvailable": true,
+            "platformSupported": true,
+            "tdlibVersion": "1.8.73",
+            "running": false,
+            "quillPath": "",
+            "viewDylibPath": "",
+            "tdjsonPath": tdjson.map(|path| path.to_string_lossy().into_owned()).unwrap_or_default(),
+            "dataDir": data_dir().to_string_lossy().into_owned(),
+            "credentialsConfigured": false
+        })).unwrap_or_else(|_| "{}".to_owned())
+    }
+    pub fn launch(_options_json: String) -> String {
+        r#"{"ok":false,"error":"Quill is embedded in this GPUI host"}"#.to_owned()
+    }
+    pub fn stop() -> String {
+        r#"{"ok":false,"error":"Quill is embedded in this GPUI host"}"#.to_owned()
+    }
+}
+
+pub fn module_registry() -> Registry {
+    let mut registry = Registry::ui_set("venire-quill-native");
+    registry.module::<QuillNative>();
+    registry
+}
+
+pub fn register_component(components: &Components) {
+    components.register(
+        COMPONENT_NAME,
+        std::rc::Rc::new(|context| Box::new(QuillComponent::new(context))),
+    );
+}
+
+struct QuillComponent {
+    context: ComponentContext,
+    id: i64,
+    view: Option<EmbeddedQuill>,
+    dark: bool,
+}
+
+impl QuillComponent {
+    fn new(context: ComponentContext) -> Self {
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        Self { context, id, view: None, dark: true }
+    }
+
+    fn ensure_view(&mut self, window: &mut Window, cx: &mut App) {
+        if self.view.is_some() {
+            return;
+        }
+        if let Ok(mut contexts) = EVENTS.lock() {
+            contexts.get_or_insert_with(HashMap::new).insert(self.id, self.context.clone());
+        }
+        self.view = Some(EmbeddedQuill::new(window, cx));
+        EmbeddedQuill::set_event_sink(self.id, Some(on_event as EventCallback));
+        if let Some(view) = self.view.as_ref() {
+            view.set_theme(self.dark, window, cx);
+        }
+    }
+}
+
+impl NativeComponent for QuillComponent {
+    fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        self.ensure_view(window, cx);
+        self.view.as_ref().map(EmbeddedQuill::element)
+    }
+
+    fn set_prop(&mut self, name: &str, value: Option<&JsonValue>, window: &mut Window, cx: &mut App) {
+        match name {
+            "theme" => {
+                self.dark = value
+                    .and_then(JsonValue::as_str)
+                    .is_none_or(|theme| theme != "light");
+                if let Some(view) = self.view.as_ref() {
+                    view.set_theme(self.dark, window, cx);
+                }
+            }
+            "tab" => {
+                let tab = value.and_then(JsonValue::as_str).unwrap_or("chats");
+                if let Some(view) = self.view.as_ref() {
+                    let command = json!({ "type": "tab", "tab": tab });
+                    let _ = view.command(&command, window, cx);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn command(&mut self, name: &str, args: &JsonValue, window: &mut Window, cx: &mut App) {
+        self.ensure_view(window, cx);
+        if let Some(view) = self.view.as_ref() {
+            let command = if args.get("type").and_then(JsonValue::as_str).is_some() {
+                args.clone()
+            } else {
+                let mut command = args.clone();
+                if let Some(object) = command.as_object_mut() {
+                    object.insert("type".to_owned(), name.into());
+                }
+                command
+            };
+            let _ = view.command(&command, window, cx);
+        }
+    }
+}
+
+impl Drop for QuillComponent {
+    fn drop(&mut self) {
+        EmbeddedQuill::set_event_sink(self.id, None);
+        if let Ok(mut contexts) = EVENTS.lock() {
+            if let Some(contexts) = contexts.as_mut() {
+                contexts.remove(&self.id);
+            }
+        }
+    }
+}
+
+fn tdjson_path() -> Option<PathBuf> {
+    std::env::var_os("QUILL_TDJSON_PATH")
+        .map(PathBuf::from)
+        .filter(|path| path.is_file())
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .map(|home| home.join(".freya/shared/runtime/tdlib/1.8.73/libtdjson.dylib"))
+                .filter(|path| path.is_file())
+        })
+}
+
+fn data_dir() -> PathBuf {
+    std::env::var_os("QUILL_DATA_ROOT")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(PathBuf::from).map(|home| home.join(".freya/projects/quill")))
+        .unwrap_or_else(|| PathBuf::from("quill-data"))
+}

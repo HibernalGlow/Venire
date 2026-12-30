@@ -11,8 +11,11 @@ use std::process::ExitCode;
 
 use nsh_core::element::Registry;
 use nsh_platform_gpui::{
-    AppOptions, AppSource, AssetBase, Bundle, Limits, WindowDisplay, dev, run_app,
+    AppOptions, AppSource, AssetBase, Bundle, Components, Limits, WindowDisplay, dev, run_app,
 };
+
+#[cfg(feature = "with-quill")]
+mod quill_component;
 
 #[cfg(not(feature = "with-skwir-native"))]
 mod skwir_stub {
@@ -41,6 +44,7 @@ mod skwir_stub {
     }
 }
 
+#[cfg(not(feature = "with-quill"))]
 mod quill_stub {
     use nsh_core::prelude::*;
 
@@ -219,6 +223,10 @@ fn build_ui_sets() -> Vec<Registry> {
     #[cfg(not(feature = "with-skwir-native"))]
     sets.push(skwir_stub::registry());
 
+    #[cfg(feature = "with-quill")]
+    sets.push(quill_component::module_registry());
+
+    #[cfg(not(feature = "with-quill"))]
     sets.push(quill_stub::registry());
 
     sets
@@ -268,8 +276,13 @@ fn main() -> ExitCode {
     dev::init_logging();
     nsh_platform_gpui::set_ui_sets(build_ui_sets());
 
+    let components = Components::default();
+    #[cfg(feature = "with-quill")]
+    quill_component::register_component(&components);
+
     let mut source = None;
     let mut options = AppOptions {
+        components,
         limits: Limits::standalone(),
         ..AppOptions::default()
     };
