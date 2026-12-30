@@ -96,25 +96,52 @@ export function Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth_buil
   readonly widgetId: string;
   readonly data: PtiloDiscoverViewProps;
 }) {
+  const theme = useVenireExpressiveTheme();
   const d = props.data;
   switch (props.widgetId) {
     case "hotTags":
       return (
         <Tree_PtiloDiscoverSectionCard_build
           title="趋势标签"
-          subtitle={`${d.hotTags.length} 个热门标签`}
+          subtitle={
+            d.loading && d.hotTags.length === 0
+              ? "正在同步热门标签…"
+              : `${d.hotTags.length} 个热门标签`
+          }
           actionLabel="探索"
           onActionTap={d.onOpenSearch}
         >
-          <View style={{ flexDirection: "row", columnGap: 8, overflow: "hidden" }}>
-            {d.hotTags.map((tag) => (
-              <Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth_buildDiscoverWidget_buildTagCard
-                key={tag.tag}
-                tag={tag}
-                onPress={() => d.onOpenTagSearch?.(tag.tag)}
-              />
-            ))}
-          </View>
+          {d.hotTags.length > 0 ? (
+            <View style={{ flexDirection: "row", columnGap: 8, overflow: "hidden" }}>
+              {d.hotTags.map((tag) => (
+                <Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth_buildDiscoverWidget_buildTagCard
+                  key={tag.tag}
+                  tag={tag}
+                  onPress={() => d.onOpenTagSearch?.(tag.tag)}
+                />
+              ))}
+            </View>
+          ) : (
+            <View
+              accessibilityLabel={
+                d.loading
+                  ? "正在加载趋势标签"
+                  : "暂无趋势标签，可点击刷新重试或前往搜索"
+              }
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 14,
+                borderRadius: 12,
+                backgroundColor: theme().colors.surfaceContainerLow,
+              }}
+            >
+              <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+                {d.loading
+                  ? "正在加载趋势标签…"
+                  : "暂无趋势标签，点击右上角“刷新”重试或前往搜索"}
+              </Text>
+            </View>
+          )}
         </Tree_PtiloDiscoverSectionCard_build>
       );
     case "hottest":
@@ -256,7 +283,11 @@ export function Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth(
                 variant={props.isReordering ? "filled" : "text"}
                 size="extraSmall"
                 label={props.isReordering ? "完成" : "定制"}
-                accessibilityLabel="定制发现页小组件布局"
+                accessibilityLabel={
+                  props.isReordering
+                    ? "完成发现页小组件布局编辑"
+                    : "定制发现页小组件布局"
+                }
                 onPress={props.onToggleReorder}
               />
             ) : null}
@@ -265,7 +296,9 @@ export function Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth(
                 variant="text"
                 size="extraSmall"
                 label="刷新"
-                accessibilityLabel="刷新发现页货架"
+                accessibilityLabel={
+                  props.loading ? "正在刷新发现页货架" : "刷新发现页货架"
+                }
                 onPress={props.onRefresh}
               />
             ) : null}
@@ -274,6 +307,7 @@ export function Tree__PtiloDiscoverViewState__buildShelfHomeContentForWidth(
 
         {props.isReordering ? (
           <View
+            accessibilityLabel="编辑模式：可调整发现页货架与展示顺序"
             style={{
               paddingHorizontal: 12,
               paddingVertical: 8,

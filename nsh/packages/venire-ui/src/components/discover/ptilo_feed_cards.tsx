@@ -31,6 +31,7 @@ export function Tree__CornerBadge_build(props: CornerBadgeProps) {
   return (
     <View
       testID={props.testID}
+      accessibilityLabel={props.label}
       style={{
         paddingHorizontal: 7,
         paddingVertical: 2.5,
@@ -57,8 +58,10 @@ export function Tree__PreviewHiddenAnchorSlot_build(
   props: PreviewHiddenAnchorSlotProps,
 ) {
   const theme = useVenireExpressiveTheme();
+  const label = props.label ?? (props.showDownloadIcon ? "下载已隐藏" : "已隐藏");
   return (
     <View
+      accessibilityLabel={label}
       style={{
         paddingHorizontal: 6,
         paddingVertical: 2,
@@ -82,7 +85,7 @@ export function Tree__PreviewHiddenAnchorSlot_build(
           textDecorationLine: "line-through",
         }}
       >
-        {props.label ?? (props.showDownloadIcon ? "下载已隐藏" : "已隐藏")}
+        {label}
       </Text>
     </View>
   );
@@ -112,6 +115,7 @@ export function Tree__PtiloOverlayArtworkCardState__buildCard_buildImageArea(
 ) {
   const theme = useVenireExpressiveTheme();
   const art = props.artwork;
+  const displayTitle = art.title?.trim() || "无标题作品";
   const infoStyle = props.infoStyle ?? "overlay";
   const ratio =
     props.aspectRatio ??
@@ -132,10 +136,31 @@ export function Tree__PtiloOverlayArtworkCardState__buildCard_buildImageArea(
       {art.thumbnailUrl ? (
         <Image
           source={art.thumbnailUrl}
-          accessibilityLabel={art.title}
+          accessibilityLabel={displayTitle}
           style={{ width: "100%", height: "100%", objectFit: "cover" }}
         />
-      ) : null}
+      ) : (
+        <View
+          accessibilityLabel={`${displayTitle} 暂无预览图`}
+          style={{
+            width: "100%",
+            height: "100%",
+            alignItems: "center",
+            justifyContent: "center",
+            paddingHorizontal: 12,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: "600",
+              color: theme().colors.onSurfaceVariant,
+            }}
+          >
+            暂无预览
+          </Text>
+        </View>
+      )}
 
       <View style={{ position: "absolute", top: 8, left: 8, right: props.isKept ? 48 : 8 }}>
         <Tree__PtiloArtworkCardMetadata__buildCardBadges
@@ -166,6 +191,7 @@ export function Tree__PtiloOverlayArtworkCardState__buildCard_buildImageArea(
             bottom: 0,
             paddingHorizontal: 10,
             paddingVertical: 8,
+            // Preserve high-contrast scrim over arbitrary artwork imagery.
             backgroundColor: "rgba(0,0,0,0.52)",
           }}
         >
@@ -189,7 +215,11 @@ export function Tree__PtiloOverlayArtworkCardState__buildCard_buildImageArea(
             variant={props.bookmarked ? "filled" : "tonal"}
             size="extraSmall"
             label={props.bookmarked ? "已收藏" : "收藏"}
-            accessibilityLabel={props.bookmarked ? "取消收藏" : "收藏作品"}
+            accessibilityLabel={
+              props.bookmarked
+                ? `取消收藏 ${displayTitle}`
+                : `收藏作品 ${displayTitle}`
+            }
             onPress={props.onToggleBookmark}
           />
         </View>
@@ -202,13 +232,14 @@ export function Tree__PtiloOverlayArtworkCardState__buildCard(
   props: OverlayArtworkCardProps,
 ) {
   const theme = useVenireExpressiveTheme();
+  const displayTitle = props.artwork.title?.trim() || "无标题作品";
   const infoStyle = props.infoStyle ?? "overlay";
 
   return (
     <Card
       variant="filled"
       testID={props.testID ?? `ptilo-artwork-card-${props.artwork.id}`}
-      accessibilityLabel={`打开作品 ${props.artwork.title}`}
+      accessibilityLabel={`打开作品 ${displayTitle}`}
       onPress={props.onOpenDetail}
       style={{
         borderRadius: 18,
@@ -258,6 +289,7 @@ export function Tree_PtiloDiscoverSectionCard_build(
   props: PtiloDiscoverSectionCardProps,
 ) {
   const theme = useVenireExpressiveTheme();
+  const hasSubtitle = props.subtitle.trim().length > 0;
 
   return (
     <Card
@@ -290,22 +322,28 @@ export function Tree_PtiloDiscoverSectionCard_build(
           >
             {props.title}
           </Text>
-          <Text
-            style={{
-              fontSize: 11.5,
-              color: theme().colors.onSurfaceVariant,
-              textOverflow: "ellipsis",
-            }}
-          >
-            {props.subtitle}
-          </Text>
+          {hasSubtitle ? (
+            <Text
+              style={{
+                fontSize: 11.5,
+                color: theme().colors.onSurfaceVariant,
+                textOverflow: "ellipsis",
+              }}
+            >
+              {props.subtitle}
+            </Text>
+          ) : null}
         </View>
         {props.onActionTap ? (
           <Button
             variant="tonal"
             size="extraSmall"
             label={props.actionLabel ?? "更多"}
-            accessibilityLabel={`查看全部 ${props.title}`}
+            accessibilityLabel={
+              props.actionLabel
+                ? `${props.actionLabel} ${props.title}`
+                : `查看全部 ${props.title}`
+            }
             onPress={props.onActionTap}
           />
         ) : null}

@@ -49,10 +49,14 @@ export function Tree__DiscoverArtworkHeroTile_build(
   props: DiscoverArtworkHeroTileProps,
 ) {
   const theme = useVenireExpressiveTheme();
+  const overlayTextColor = () =>
+    theme().isDark ? theme().colors.onSurface : theme().colors.inverseOnSurface;
+  const a11ySummary = () =>
+    [props.rankLabel, props.artwork.title, props.subtitle].filter(Boolean).join("，");
   return (
     <View
       role="button"
-      accessibilityLabel={`打开精选作品 ${props.artwork.title}`}
+      accessibilityLabel={`打开精选作品 ${a11ySummary()}`}
       onPress={props.onPress}
       style={{
         flex: 1,
@@ -87,14 +91,25 @@ export function Tree__DiscoverArtworkHeroTile_build(
           bottom: 0,
           paddingHorizontal: 10,
           paddingVertical: 8,
-          backgroundColor: "rgba(0,0,0,0.56)",
+          rowGap: 2,
         }}
       >
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: theme().colors.scrim,
+            opacity: theme().isDark ? 0.62 : 0.56,
+          }}
+        />
         <Text
           style={{
             fontSize: 12,
             fontWeight: "800",
-            color: theme().colors.inverseOnSurface,
+            color: overlayTextColor(),
             textOverflow: "ellipsis",
           }}
         >
@@ -105,7 +120,8 @@ export function Tree__DiscoverArtworkHeroTile_build(
             style={{
               fontSize: 10,
               fontWeight: "600",
-              color: theme().colors.inverseOnSurface,
+              color: overlayTextColor(),
+              opacity: 0.9,
               textOverflow: "ellipsis",
             }}
           >
@@ -199,15 +215,23 @@ export function Tree__DiscoverShelfPlaceholderCard_build(
   return (
     <Card
       variant="outlined"
+      accessibilityLabel={`${props.title}，${props.emptyMessage}`}
       style={{
         borderRadius: 26,
-        padding: 14,
+        padding: 16,
         backgroundColor: theme().colors.surfaceContainerLow,
         borderColor: theme().colors.outlineVariant,
-        rowGap: 10,
+        rowGap: 12,
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: "900", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 15,
+          fontWeight: "900",
+          lineHeight: 20,
+          color: theme().colors.onSurface,
+        }}
+      >
         {props.title}
       </Text>
       <Tree__DiscoverInlineEmptyBody_build
@@ -300,7 +324,7 @@ export function Tree__DiscoverHottestHeroBento_build(
   }
   const [hero, second, third] = props.items;
   return (
-    <View style={{ flexDirection: "row", columnGap: 8, minHeight: 220 }}>
+    <View style={{ flexDirection: "row", columnGap: 10, minHeight: 220 }}>
       <View style={{ flex: 6 }}>
         <Tree__DiscoverArtworkHeroTile_build
           artwork={hero}
@@ -334,7 +358,7 @@ export function Tree__DiscoverHottestHeroBento_build(
             variant="tonal"
             size="extraSmall"
             label={`热榜 ${props.items.length}+`}
-            accessibilityLabel="查看完整热榜"
+            accessibilityLabel={`查看完整当前最热榜单，共 ${props.items.length} 件以上作品`}
             onPress={props.onOpenFull}
           />
         ) : null}
@@ -351,12 +375,16 @@ export function Tree__DiscoverLatestPulseStrip_build(
     <View style={{ flexDirection: "row", columnGap: 10, alignItems: "stretch" }}>
       <View
         role="button"
-        accessibilityLabel="查看全部最新投稿"
+        accessibilityLabel={`查看全部最新投稿，当前 ${props.items.length} 件作品`}
         onPress={() => props.onOpenFull?.()}
         style={{
-          width: 86,
+          width: 88,
           justifyContent: "space-between",
-          paddingVertical: 6,
+          paddingHorizontal: 10,
+          paddingVertical: 10,
+          borderRadius: 18,
+          borderCurve: "continuous",
+          backgroundColor: theme().colors.tertiaryContainer,
           rowGap: 8,
         }}
       >
@@ -402,22 +430,31 @@ export function Tree__DiscoverMonthlyCuratedBento_build(
   props: DiscoverShelfBentoProps,
 ) {
   const theme = useVenireExpressiveTheme();
+  const actionA11yLabel = () =>
+    props.items.length === 0 && !props.loading
+      ? "重试加载本月收藏精选"
+      : props.items.length === 0 && props.loading
+        ? "正在加载本月收藏精选"
+        : `查看全部本月收藏精选，当前 ${props.items.length} 件佳作`;
   return (
-    <View style={{ flexDirection: "column", rowGap: 10 }}>
+    <View style={{ flexDirection: "column", rowGap: 12 }}>
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          columnGap: 8,
+          columnGap: 10,
+          paddingBottom: 2,
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flex: 1 }}>
           <Shape shape="flower" size={28} containerColor="secondary" />
           <Text
+            accessibilityLabel="本月收藏精选"
             style={{
               fontSize: 14.5,
               fontWeight: "900",
+              lineHeight: 20,
               color: theme().colors.onSurface,
               textOverflow: "ellipsis",
             }}
@@ -434,7 +471,7 @@ export function Tree__DiscoverMonthlyCuratedBento_build(
                 ? "加载中…"
                 : `${props.items.length} 佳作`
             }
-            accessibilityLabel="查看本月收藏精选"
+            accessibilityLabel={actionA11yLabel()}
             onPress={() => {
               if (props.items.length === 0 && !props.loading) {
                 props.onRetry?.();
