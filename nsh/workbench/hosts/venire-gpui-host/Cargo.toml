@@ -1,0 +1,49 @@
+[package]
+name = "venire-gpui-host"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "venire-gpui-host"
+path = "src/main.rs"
+
+[features]
+# 最快开发态宿主：不含 rossi-reader-engine / venire_state_core / venire_novel_core / nsh-platform-macos
+default = ["with-m3", "with-ptilo", "with-wulfperl"]
+
+# 完整运行 nsh/workbench/App.tsx 所需扩展（仍裁剪掉 editor/math/plot/shader/term/highlight/rich-editor/emoji-picker/webview/updater/novel/nsh-platform-macos）
+with-app-all = ["with-m3", "with-ptilo", "with-wulfperl", "with-reader", "with-state"]
+
+# 含测试用 novel 模块与 legacy macOS AppKit skwir dylib 桥（仅在对照验证时开启）
+with-full = ["with-app-all", "with-novel", "with-skwir-native"]
+
+with-m3 = ["dep:app_nsh_m3"]
+with-ptilo = ["dep:app_venire_ptilo_native"]
+with-wulfperl = ["dep:app_venire_wulfperl_native"]
+with-reader = ["dep:app_venire_reader"]
+with-state = ["dep:app_venire_state_nshm"]
+with-novel = ["dep:app_venire_novel_nshm"]
+with-skwir-native = ["dep:app_venire_skwir_native"]
+with-shot = ["nsh-platform-gpui/shot"]
+runtime-shaders = ["nsh-platform-gpui/runtime-shaders"]
+
+[dependencies]
+log = "0.4"
+nsh-core = "=0.11.1"
+nsh-base = { version = "=0.11.1", default-features = false }
+nsh-dev = "=0.11.1"
+nsh-engine = { version = "=0.11.1", default-features = false, features = ["js"] }
+# 裁剪掉官方 nsh-gpui-host 硬编码打开的重型 feature：
+# editor / math / plot / shader / term / highlight / rich-editor / emoji-picker / webview / updater / video / shot
+nsh-platform-gpui = { version = "=0.11.1", default-features = false, features = ["dev", "js", "net", "svg", "websocket"] }
+
+app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/nsh-m3/0.3.3", optional = true }
+app_venire_ptilo_native = { package = "venire-ptilo-native", path = "../../ext/venire-ptilo-native", optional = true }
+app_venire_wulfperl_native = { package = "venire-wulfperl-native", path = "../../ext/venire-wulfperl-native", optional = true }
+app_venire_reader = { package = "venire-reader", path = "../../ext/venire-reader", optional = true }
+app_venire_state_nshm = { package = "venire-state-nshm", path = "../../ext/venire-state-nshm", optional = true }
+app_venire_novel_nshm = { package = "venire-novel-nshm", path = "../../ext/venire-novel-nshm", optional = true }
+app_venire_skwir_native = { package = "venire-skwir-native", path = "../../ext/venire-skwir-native", optional = true }
