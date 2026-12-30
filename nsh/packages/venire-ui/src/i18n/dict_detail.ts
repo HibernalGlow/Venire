@@ -222,6 +222,16 @@ export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
   "detail.sidebar_tab_style_cycle_a11y": "Cycle tab bar display style",
   "detail.sidebar_tab_style_badge": "Tab:%{style}",
   "detail.sidebar_scrim_collapse_a11y": "Tap scrim to collapse detail sidebar",
+  "detail.translate_busy": "Translating…",
+  "detail.translate_retry": "Retry",
+  "detail.translate_original": "Original",
+  "detail.translate_busy_a11y": "Translating, please wait",
+  "detail.translate_failed_a11y": "Translation failed, tap to retry",
+  "detail.translate_active_a11y": "Translated, tap to show original",
+  "detail.translate_content_a11y": "Translate content",
+  "detail.ugoira_progress_position": "Ugoira progress bar position",
+  "detail.ugoira_below": "Below image",
+  "detail.ugoira_inside": "Overlay inside",
 };
 
 export const DICT_DETAIL_ZH_CN: Readonly<Record<string, string>> = {
@@ -444,4 +454,14 @@ export const DICT_DETAIL_ZH_CN: Readonly<Record<string, string>> = {
   "detail.sidebar_tab_style_cycle_a11y": "切换标签栏显示样式",
   "detail.sidebar_tab_style_badge": "标签:%{style}",
   "detail.sidebar_scrim_collapse_a11y": "点击遮罩收起详情侧栏",
+  "detail.translate_busy": "翻译中…",
+  "detail.translate_retry": "重试",
+  "detail.translate_original": "原文",
+  "detail.translate_busy_a11y": "正在翻译，请稍候",
+  "detail.translate_failed_a11y": "翻译失败，点击重试",
+  "detail.translate_active_a11y": "已翻译，点击切换回原文",
+  "detail.translate_content_a11y": "翻译内容",
+  "detail.ugoira_progress_position": "动图进度条位置",
+  "detail.ugoira_below": "置于下方",
+  "detail.ugoira_inside": "叠于画内",
 };
