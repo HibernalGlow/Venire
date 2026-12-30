@@ -172,7 +172,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
     <Card
       variant="filled"
       radius={20}
-      containerColor="surfaceContainerLow"
+      containerColor={c().surfaceContainerLow}
       style={{ backgroundColor: c().surfaceContainerLow }}
     >
       <View testID="ptilo-detail-tag-groups" style={{ padding: 14, rowGap: 10 }}>

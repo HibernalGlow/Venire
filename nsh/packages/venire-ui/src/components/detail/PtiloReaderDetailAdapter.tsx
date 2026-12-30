@@ -187,7 +187,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
             accessibilityLabel="重置缩放与旋转"
             onPress={props.onResetTransform}
           >
-            <Icon source={REFRESH} size={16} color="onSurfaceVariant" />
+            <Icon source={REFRESH} size={16} color={theme().colors.onSurfaceVariant} />
           </IconButton>
         </View>
 
@@ -441,7 +441,7 @@ export function PtiloReaderDetailAdapter(props: PtiloReaderDetailAdapterProps) {
               accessibilityLabel="关闭图片详情并返回阅读位置"
               onPress={handleBack}
             >
-              <Icon source={CLOSE} size={18} color="onSurfaceVariant" />
+              <Icon source={CLOSE} size={18} color={theme().colors.onSurfaceVariant} />
             </IconButton>
           </View>
 

@@ -413,7 +413,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
               class="w-[56px] h-[56px] rounded-[18px] items-center justify-center"
               style={{ backgroundColor: detailHexAlpha(props.scheme().surfaceContainerLowest, 0.78) }}
             >
-              <Icon source={LAYERS} size={24} color="onSurface" />
+              <Icon source={LAYERS} size={24} color={props.scheme().onSurface} />
             </View>
             <Text
               class="text-[13px] leading-[18px] font-bold"
@@ -523,7 +523,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
             accessibilityLabel={tr("detail.rotate_cw")}
             onPress={() => props.onRotateStep?.(stepPtiloDetailRotation(props.rotationDeg?.() ?? 0, 90))}
           >
-            <Icon source={REFRESH} size={15} color="onSurfaceVariant" />
+            <Icon source={REFRESH} size={15} color={props.scheme().onSurfaceVariant} />
           </IconButton>
         ) : null}
         {props.coverLoadError?.() && props.onRetryCover ? (
@@ -533,7 +533,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
             accessibilityLabel={tr("detail.retry_clear_error")}
             onPress={props.onRetryCover}
           >
-            <Icon source={CLOSE} size={14} color="error" />
+            <Icon source={CLOSE} size={14} color={props.scheme().error} />
           </IconButton>
         ) : null}
       </View>

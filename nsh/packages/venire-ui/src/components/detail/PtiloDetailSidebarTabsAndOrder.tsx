@@ -131,7 +131,7 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
       testID={props.testID ?? "ptilo-detail-multi-tab-strip"}
       variant="filled"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={themeState().colors.surfaceContainerLow}
       style={{ backgroundColor: themeState().colors.surfaceContainerLow }}
     >
       <View
@@ -468,7 +468,7 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
       testID={props.testID ?? "ptilo-detail-module-order-list"}
       variant="outlined"
       shape="extraLarge"
-      containerColor="surfaceContainerLow"
+      containerColor={themeState().colors.surfaceContainerLow}
     >
       <View class="flex-col" style={{ padding: 14, gap: 10 }}>
         <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
@@ -530,8 +530,8 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
                     <Badge
                       inline={true}
                       label={String(idx + 1)}
-                      containerColor="primaryContainer"
-                      contentColor="onPrimaryContainer"
+                      containerColor={themeState().colors.primaryContainer}
+                      contentColor={themeState().colors.onPrimaryContainer}
                     />
                     <Text
                       style={{

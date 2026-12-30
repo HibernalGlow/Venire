@@ -63,7 +63,7 @@ export function PtiloCloudCredentialsDialog(
     <Card
       variant="elevated"
       radius={24}
-      containerColor="surfaceContainerHigh"
+      containerColor={theme().colors.surfaceContainerHigh}
     >
       <View
         style={{

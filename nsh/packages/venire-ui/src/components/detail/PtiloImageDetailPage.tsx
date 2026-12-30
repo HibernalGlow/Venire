@@ -403,7 +403,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         onOpenInspector={openInspector}
         onCycleLayout={cycleLayoutMode}
       />
-      <Divider orientation="horizontal" color="outlineVariant" />
+      <Divider orientation="horizontal" color={scheme().outlineVariant} />
       <Scroll class="flex-1">
         <View class="p-[14px] gap-[12px]">
           {sessionError ? (

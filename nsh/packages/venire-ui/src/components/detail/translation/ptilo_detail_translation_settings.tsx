@@ -113,7 +113,7 @@ export function PtiloTranslationSettingsDialog(
     <Card
       variant="elevated"
       radius={24}
-      containerColor="surfaceContainerHigh"
+      containerColor={theme().colors.surfaceContainerHigh}
     >
       <View
         style={{
@@ -351,7 +351,7 @@ export function Tree__TranslationSettingsDialogState__openDictionaryManager(prop
     <Card
       variant="elevated"
       radius={24}
-      containerColor="surfaceContainerHigh"
+      containerColor={theme().colors.surfaceContainerHigh}
     >
       <View style={{ padding: 18, flexDirection: "column", gap: 12 }}>
         <Scroll style={{ maxHeight: 360 }}>{props.children as any}</Scroll>

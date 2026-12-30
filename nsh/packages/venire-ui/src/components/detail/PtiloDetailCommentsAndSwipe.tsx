@@ -136,7 +136,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
       testID="ptilo_full_comments_pane"
       variant="outlined"
       radius={20}
-      containerColor="surface"
+      containerColor={theme().colors.surface}
       style={{ flex: 1, height: "100%" }}
     >
       <View class="w-full h-full flex-col p-[12px] gap-[8px]">
@@ -166,7 +166,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               </Text>
             </View>
           ) : props.errorMessage && props.errorMessage.trim().length > 0 ? (
-            <Card variant="filled" radius={16} containerColor="surfaceContainerHigh">
+            <Card variant="filled" radius={16} containerColor={theme().colors.surfaceContainerHigh}>
               <View class="p-[18px] items-center gap-[8px]">
                 <Text
                   class="text-[13px] font-semibold"
@@ -188,7 +188,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               </View>
             </Card>
           ) : totalCount() === 0 ? (
-            <Card variant="filled" radius={16} containerColor="surfaceContainerLow">
+            <Card variant="filled" radius={16} containerColor={theme().colors.surfaceContainerLow}>
               <View
                 class="w-full items-center justify-center p-[28px] gap-[4px]"
                 accessibilityLabel={`${tr("detail.no_comments")}，${tr("detail.comments_empty_prompt")}`}
@@ -262,7 +262,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               size="small"
               label={tr("common.back")}
               accessibilityLabel={tr("common.back")}
-              leadingIcon={<Icon source={ARROW_BACK} size={16} color="onSecondaryContainer" />}
+              leadingIcon={<Icon source={ARROW_BACK} size={16} color={theme().colors.onSecondaryContainer} />}
               onPress={props.onBack}
             />
           ) : null}
@@ -284,7 +284,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               busy: Boolean(props.isSending),
               disabled: Boolean(props.isSending) || draft().trim().length === 0,
             }}
-            leadingIcon={<Icon source={SEND} size={15} color="onPrimary" />}
+            leadingIcon={<Icon source={SEND} size={15} color={theme().colors.onPrimary} />}
             onPress={handleSend}
           />
         </View>

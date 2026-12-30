@@ -363,7 +363,7 @@ export function BookmarkArtistAnchor(props: BookmarkArtistAnchorProps) {
           style={{
             fontSize: iconSize,
             lineHeight: iconSize + 2,
-            color: props.bookmarked ? "#81D4C2" : "rgba(255,255,255,0.72)",
+            color: props.bookmarked ? s.primary : detailHexAlpha(s.onSurface, 0.72),
           }}
         >
           {props.bookmarked ? "♥" : "♡"}

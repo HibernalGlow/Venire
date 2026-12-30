@@ -151,7 +151,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       {/* Layout mode + Desktop Side Drawer variant/width slider */}
       <Card
         variant="outlined"
-        containerColor="surfaceContainerLow"
+        containerColor={s().surfaceContainerLow}
         style={{
           padding: 10,
           gap: 8,
@@ -311,7 +311,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       {/* Toolbar Actions Reordering (up/down) & Visibility */}
       <Card
         variant="outlined"
-        containerColor="surfaceContainerLow"
+        containerColor={s().surfaceContainerLow}
         style={{
           padding: 10,
           gap: 6,
@@ -378,7 +378,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                   disabled={atTop}
                   onPress={() => props.onMoveToolbarAction(rule.id, -1)}
                 >
-                  <Icon source={ARROW_UPWARD} size={14} color="onSurfaceVariant" />
+                  <Icon source={ARROW_UPWARD} size={14} color={s().onSurfaceVariant} />
                 </IconButton>
                 <IconButton
                   accessibilityLabel={tr("detail.move_tool_down", { label })}
@@ -388,7 +388,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                   disabled={atBottom}
                   onPress={() => props.onMoveToolbarAction(rule.id, 1)}
                 >
-                  <Icon source={ARROW_DOWNWARD} size={14} color="onSurfaceVariant" />
+                  <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
                 </IconButton>
                 <IconButton
                   accessibilityLabel={tr("detail.toggle_tool", { label })}
@@ -412,7 +412,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       {/* Module Reordering & Visibility */}
       <Card
         variant="outlined"
-        containerColor="surfaceContainerLow"
+        containerColor={s().surfaceContainerLow}
         style={{
           padding: 10,
           gap: 6,
@@ -480,7 +480,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                   disabled={atTop}
                   onPress={() => props.onMoveModule(id, -1)}
                 >
-                  <Icon source={ARROW_UPWARD} size={14} color="onSurfaceVariant" />
+                  <Icon source={ARROW_UPWARD} size={14} color={s().onSurfaceVariant} />
                 </IconButton>
                 <IconButton
                   accessibilityLabel={tr("detail.move_module_down", { label })}
@@ -490,7 +490,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                   disabled={atBottom}
                   onPress={() => props.onMoveModule(id, 1)}
                 >
-                  <Icon source={ARROW_DOWNWARD} size={14} color="onSurfaceVariant" />
+                  <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
                 </IconButton>
                 <IconButton
                   accessibilityLabel={tr("detail.toggle_module", { label })}
@@ -553,7 +553,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           size="small"
           label={tr("detail.reset_default")}
           accessibilityLabel={tr("detail.reset_default")}
-          leadingIcon={<Icon source={RESTART_ALT} size={14} color="onSurfaceVariant" />}
+          leadingIcon={<Icon source={RESTART_ALT} size={14} color={s().onSurfaceVariant} />}
           onPress={() => props.onUpdateConfig(PTILO_DETAIL_CUSTOMIZER_DEFAULTS)}
         />
       </View>

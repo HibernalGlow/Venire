@@ -142,7 +142,7 @@ export function PtiloTranslationRouteEditor(
         <Card
           variant="filled"
           radius={14}
-          containerColor="surfaceContainer"
+          containerColor={theme().colors.surfaceContainer}
         >
           <View style={{ padding: 8, flexDirection: "column", gap: 6 }}>
             <Each of={route()} key={(id, idx) => `${id}_${idx}`}>

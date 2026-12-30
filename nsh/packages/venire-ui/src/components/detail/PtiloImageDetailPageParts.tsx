@@ -197,7 +197,7 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
           size="small"
           onPress={props.onBackClose}
         >
-          <Icon source={CHEVRON_LEFT} size={18} color="onSurface" />
+          <Icon source={CHEVRON_LEFT} size={18} color={props.scheme().onSurface} />
         </IconButton>
         <Text
           class="text-[16px] leading-[22px] font-extrabold"
@@ -239,7 +239,7 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
                 size="small"
                 onPress={props.onCycleLayout}
               >
-                <Icon source={LAYERS} size={16} color="onSurfaceVariant" />
+                <Icon source={LAYERS} size={16} color={props.scheme().onSurfaceVariant} />
               </IconButton>
             );
           }
@@ -251,7 +251,7 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
                 size="small"
                 onPress={props.onBackClose}
               >
-                <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
+                <Icon source={CLOSE} size={16} color={props.scheme().onSurfaceVariant} />
               </IconButton>
             );
           }
@@ -263,7 +263,7 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
               size="small"
               onPress={() => props.onOpenInspector("comments")}
             >
-              <Icon source={iconMap[rule.id] ?? TAG} size={16} color="onSurfaceVariant" />
+              <Icon source={iconMap[rule.id] ?? TAG} size={16} color={props.scheme().onSurfaceVariant} />
             </IconButton>
           );
         })}
@@ -323,7 +323,7 @@ export function PtiloDetailMobileInspectorCard(props: PtiloDetailMobileInspector
           {props.panel === "customize" ? tr("detail.customize_detail") : tr("detail.full_comments")}
         </Text>
         <IconButton accessibilityLabel={tr("detail.close_panel")} variant="text" size="small" onPress={props.onClose}>
-          <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
+          <Icon source={CLOSE} size={16} color={props.scheme().onSurfaceVariant} />
         </IconButton>
       </View>
       {props.content}

@@ -261,7 +261,7 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
                   {item.coverUrl ? (
                     <Image src={item.coverUrl} class="w-full h-full object-cover" />
                   ) : (
-                    <Icon source={LAYERS} size={20} color="onSurfaceVariant" />
+                    <Icon source={LAYERS} size={20} color={props.scheme().onSurfaceVariant} />
                   )}
                   {item.pageCount && item.pageCount > 1 ? (
                     <View
