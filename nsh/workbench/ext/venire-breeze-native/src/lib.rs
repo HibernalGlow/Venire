@@ -301,6 +301,11 @@ fn candidate_paths() -> Vec<PathBuf> {
         let ffi_dir = ext_dir.join("venire-breeze-ffi");
         out.push(ffi_dir.join("target").join("release").join(name));
         out.push(ffi_dir.join("target").join("debug").join(name));
+        if let Some(workbench_dir) = ext_dir.parent() {
+            let workbench_target = workbench_dir.join("target");
+            out.push(workbench_target.join("release").join(name));
+            out.push(workbench_target.join("debug").join(name));
+        }
     }
     out.push(PathBuf::from("/Volumes/BOX/rossi-target/release").join(name));
     out.push(PathBuf::from("/Volumes/BOX/rossi-target/debug").join(name));
