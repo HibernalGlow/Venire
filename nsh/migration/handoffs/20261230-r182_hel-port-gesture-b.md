@@ -1,0 +1,22 @@
+# V29-R182-HEL-PORT-GESTURE-B 回执
+
+- 源真源（已 `view_file` 精读）：
+  - `flutter/packages/venire_gesture_commands/lib/src/gesture_command_host.dart`
+  - `flutter/packages/venire_gesture_commands/lib/src/gesture_recorder_pad.dart`
+  - `flutter/packages/venire_gesture_commands/lib/src/gesture_settings_pane.dart`
+  - `flutter/packages/venire_gesture_commands/lib/src/{gesture_backend,gesture_command_store,gesture_models}.dart`
+- 复用已有模型：`nsh/workbench/src/flutter_parity/venire_gesture_commands/gesture_models.ts`
+- 新增文件：
+  - `nsh/workbench/src/flutter_parity/venire_gesture_commands/gesture_widget_types.ts`（共享契约、默认中文文案与纯函数辅助，~199 行）
+  - `nsh/workbench/src/flutter_parity/venire_gesture_commands/gesture_widgets.tsx`（<=600 行）
+- 已 1:1 复刻并导出的同名符号：
+  - `VenireGestureTrailPainter`（平滑二次贝塞尔发光轨迹画笔 + `paint` + `shouldRepaint`）
+  - `VenireGestureCommandHost`（无冲突触发解析、长按 220ms 定时器、18px slop、4px 采样稀疏、实时预览节流与代数防竞态、淡出/停留定时器、Canvas 轨迹与顶部 HUD 胶囊）
+  - `VenireGestureRecorderPad`（单笔测试/录制画板、3px 稀疏采样、轨迹重绘、`previewStroke` 与 `onStrokeCaptured`、匹配/未命中与方向链展示）
+  - `VenireGestureSettingsPane`（4 大分区：总开关/预览开关/导入导出/恢复默认、4 选 1 触发预设、测试/录制画板与自定义模板表单、模板绑定列表 + 重绑/解除绑定弹窗 + 删除自定义模板 + JSON 导入导出弹窗、可选 `layoutBuilder` 与 `trailingTestWidget`）
+  - 配套导出类型：`VenireGestureCanvasLike`、`VenireGestureCommandStoreLike`、`VenireGestureStringsLike`、`VenireGestureCommandHostProps`、`VenireGestureRecorderPadProps`、`VenireGestureSettingsPaneProps`
+- 硬规自查：
+  - 未调用 `run_command` / `grep_search` / `list_dir`；未修改 `App.tsx`、`vendor/`、`theme.json`、`venire-ui/src/index.ts`、`ledger/`、`NSH-88`、`done_queue.jsonl`。
+  - 未将 `style` / `accessibilityLabel` / `accessibilityState` 写成箭头函数；未使用 `numberOfLines` / `accessibilityRole` / `errorContainer` / `outline`。
+  - 所有 `role="button"` 均附带准确中文 `accessibilityLabel`。
+  - 零编译/测试/构建/提交，待宿主机 AGY 兜底校验。
