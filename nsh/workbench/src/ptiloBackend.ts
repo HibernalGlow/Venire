@@ -418,17 +418,27 @@ export async function searchWorks(
     Konachan: { sourceId: "konachan", engine: "moebooru" },
   };
   const cfg = sourceMap[opts.source] ?? { sourceId: "danbooru", engine: "danbooru" };
-  const method = query.length > 0 ? "booru.search" : "booru.popular";
+  const isSearch = query.length > 0;
+  const method = isSearch ? "booru.search" : "booru.popular";
+  const params: Record<string, unknown> = isSearch
+    ? {
+        sourceId: cfg.sourceId,
+        engine: cfg.engine,
+        query,
+        tags: query.split(/\s+/).filter(Boolean),
+        page: 1,
+        limit: 24,
+      }
+    : {
+        sourceId: cfg.sourceId,
+        engine: cfg.engine,
+        range: "day",
+        page: 1,
+        limit: 24,
+      };
   const data = await dispatchRpc<{ items?: RawBooruPost[]; posts?: RawBooruPost[] } | RawBooruPost[]>(
     method,
-    {
-      sourceId: cfg.sourceId,
-      engine: cfg.engine,
-      query,
-      tags: query,
-      page: 1,
-      limit: 24,
-    },
+    params,
   );
   const rawPosts = Array.isArray(data)
     ? data

@@ -81,7 +81,12 @@ export class PtiloBridgeClient {
     siteIds: readonly string[];
     page?: number;
   }): Promise<unknown> {
-    return this.transport.invoke('booru.fanout_search', params);
+    const tags = params.query.trim().split(/\s+/).filter(Boolean);
+    return this.transport.invoke('booru.fanout_search', {
+      ...params,
+      sources: params.siteIds,
+      tags,
+    });
   }
 
   getTrendingTags(siteId: string): Promise<unknown> {

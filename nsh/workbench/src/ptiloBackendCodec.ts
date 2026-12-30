@@ -148,18 +148,51 @@ export interface RawIllustSummary {
 
 export interface RawBooruPost {
   id?: string | number;
+  nativeId?: string | number;
   title?: string;
   author?: string;
+  authorName?: string;
   artist?: string;
+  originalUrl?: string;
   previewUrl?: string;
   sampleUrl?: string;
   fileUrl?: string;
   width?: number;
   height?: number;
   score?: number;
+  totalBookmarks?: number;
   tags?: string[];
   rating?: string;
+  isR18?: boolean;
   sourceId?: string;
+  publishedAt?: string | null;
+  primaryFileType?: string;
+}
+
+export function normalizeBooruSourceKey(raw: string): string {
+  const lowered = raw.trim().toLowerCase();
+  if (lowered === "yande.re") return "yandere";
+  if (lowered === "konachan.net") return "konachan";
+  if (lowered === "konachan.com") return "konachan_com";
+  return lowered.replace(/^booru\./, "").replace(/^prisma\./, "");
+}
+
+export function canonicalBooruArtworkId(
+  sourceIdOrLabel: string,
+  nativeId: string | number,
+): string {
+  return `booru:${normalizeBooruSourceKey(sourceIdOrLabel)}:${String(nativeId).trim()}`;
+}
+
+export function isExternalRatingR18(raw: { rating?: string; isR18?: boolean }): boolean {
+  if (typeof raw.isR18 === "boolean") return raw.isR18;
+  const normalized = (raw.rating ?? "").trim().toLowerCase();
+  return (
+    normalized === "e" ||
+    normalized === "explicit" ||
+    normalized === "nsfw" ||
+    normalized === "r18"
+  );
 }
 
 export interface RawTrendingTag {
@@ -290,32 +323,35 @@ export function mapBooruPost(
   fallbackCover: string | ImageAsset,
   imageCache?: ReadonlyMap<string, string>,
 ): LivePtiloArtwork {
-  const rawId = String(raw.id ?? Math.random().toString(36).slice(2));
-  const previewUrl = (raw.previewUrl ?? raw.sampleUrl ?? raw.fileUrl ?? "").trim();
-  const fullUrl = (raw.fileUrl ?? raw.sampleUrl ?? previewUrl).trim();
+  const nativeId = String(raw.nativeId ?? raw.id ?? "").trim();
+  const sourceKey = normalizeBooruSourceKey(raw.sourceId || sourceLabel);
+  const previewUrl = (raw.previewUrl ?? raw.sampleUrl ?? raw.originalUrl ?? raw.fileUrl ?? "").trim();
+  const originalUrl = (raw.originalUrl ?? raw.fileUrl ?? "").trim();
+  const fullUrl = (originalUrl || raw.sampleUrl || previewUrl).trim();
   const cachedCover = previewUrl ? imageCache?.get(previewUrl) : undefined;
   const tags = (raw.tags ?? []).slice(0, 6).map((name) => ({ name }));
+  const bookmarkCount = Number(raw.totalBookmarks ?? raw.score ?? 0);
 
   return {
-    id: `booru:${sourceLabel.toLowerCase()}:${rawId}`,
-    illustId: Number(raw.id ?? 0) || 0,
+    id: canonicalBooruArtworkId(sourceKey, nativeId),
+    illustId: Number(nativeId) || 0,
     authorId: 0,
-    title: (raw.title || tags[0]?.name || `${sourceLabel} #${rawId}`).trim(),
-    artistName: (raw.artist || raw.author || sourceLabel).trim(),
+    title: (raw.title || tags[0]?.name || `${sourceLabel} #${nativeId}`).trim(),
+    artistName: (raw.authorName || raw.artist || raw.author || sourceLabel).trim(),
     artistRelation: "neutral",
-    bookmarkCount: Number(raw.score ?? 0),
+    bookmarkCount,
     cover: cachedCover ?? fallbackCover,
     previewUrl,
     pageUrls: fullUrl ? [fullUrl] : [],
-    originalFileUrls: raw.fileUrl?.trim() ? [raw.fileUrl.trim()] : [],
+    originalFileUrls: originalUrl ? [originalUrl] : [],
     pagePreviewUrls: previewUrl ? [previewUrl] : [],
     pageCount: 1,
-    isR18: raw.rating === "e" || raw.rating === "explicit",
+    isR18: isExternalRatingR18(raw),
     tags,
     width: Number(raw.width ?? 0),
     height: Number(raw.height ?? 0),
-    totalViews: Number(raw.score ?? 0),
-    createDate: "",
+    totalViews: 0,
+    createDate: raw.publishedAt ?? "",
     sourceLabel,
     isBookmarked: false,
     authorFollowed: false,
