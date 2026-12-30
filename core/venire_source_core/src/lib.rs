@@ -1,6 +1,7 @@
 pub mod download_transport;
 pub mod error;
 pub mod export_projector;
+pub mod prisma;
 pub mod ptilo_adapter;
 pub mod rossi_host;
 pub mod source_driver;
