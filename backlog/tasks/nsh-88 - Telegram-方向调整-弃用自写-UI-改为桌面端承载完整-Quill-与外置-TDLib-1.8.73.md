@@ -27,6 +27,9 @@ workflow_history:
   - at: '2026-12-30T02:36:00Z'
     status: To Do
     note: 用户明确调整 Telegram 方向：弃用自写 UI，仅桌面端承载完整 Quill（保留其 GPUI 前端与 Rust 后端），外置 TDLib 1.8.73（QUILL_TDJSON_PATH），移动端完全不编译以释放空间。
+  - at: '2026-12-30T11:16:00Z'
+    status: To Do
+    note: 用户拍板两项决策：(1) 因需与 Venire Reader/详情页联动，fork shinycake/quill 为独立仓库 HibernalGlow/quill（venire 分支），不放入 Venire/vendor/ 或 vendor/ptilo/vendor/；(2) TDLib 1.8.73 存放于 ~/.freya/shared/runtime/tdlib/1.8.73/libtdjson.dylib，不打入安装包，由宿主显式注入 QUILL_TDJSON_PATH。
 ---
 
 ## Description
