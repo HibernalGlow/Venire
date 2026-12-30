@@ -121,8 +121,8 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
       </View>
 
       {/* Row 2: Mode Segmented (`搜索`/`本地`) + Filter Button */}
-      <View class="flex-row items-center justify-between gap-[8px]">
-        <View class="flex-row items-center gap-[6px]">
+      <View class="flex-row items-center justify-between flex-wrap gap-[8px]">
+        <View class="flex-row items-center gap-[8px]">
           <Chip
             variant="filter"
             label="在线搜索"
@@ -137,7 +137,7 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
           />
         </View>
 
-        <View class="flex-row items-center gap-[6px]">
+        <View class="flex-row items-center gap-[8px]">
           <Chip
             variant="assist"
             label={
@@ -153,7 +153,7 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
 
       {/* Row 3: Single-row Source + Media Lens Strip */}
       <Scroll horizontal={true}>
-        <View class="flex-row items-center gap-[7px]">
+        <View class="flex-row items-center gap-[8px]">
           <Chip
             variant="assist"
             label="图源"
@@ -300,7 +300,7 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
           const suggestions = resolvePtiloSmartSuggestions(props.queryDraft);
           if (suggestions.length === 0) return null;
           return (
-            <View class="flex-row items-center flex-wrap gap-[6px]">
+            <View class="flex-row items-center flex-wrap gap-[8px]">
               {suggestions.map((sug) => (
                 <Chip
                   variant="suggestion"
@@ -312,7 +312,7 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
           );
         })()}
         <View class="flex-row items-center justify-between flex-wrap gap-[8px]">
-          <View class="flex-row items-center gap-[6px] flex-wrap">
+          <View class="flex-row items-center gap-[8px] flex-wrap">
             {INPUT_MODES.map((m, idx) => (
               <Chip
                 variant="filter"
@@ -387,7 +387,7 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
               <Text class="text-[11.5px] font-bold" style={{ color: c().textSecondary }}>
                 {group.category}
               </Text>
-              <View class="flex-row flex-wrap gap-[6px]">
+              <View class="flex-row flex-wrap gap-[8px]">
                 {group.items.map((item) => (
                   <Chip
                     variant="suggestion"
@@ -463,9 +463,9 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
               <Text class="text-[11.5px] font-bold" style={{ color: c().textSecondary }}>
                 {group.category}
               </Text>
-              <View class="flex-row flex-wrap gap-[6px]">
+              <View class="flex-row flex-wrap gap-[8px]">
                 {group.items.map((item) => (
-                  <View class="flex-row items-center gap-[2px]">
+                  <View class="flex-row items-center gap-[4px]">
                     <Chip
                       variant="input"
                       label={item.pinned ? `★ ${item.label}` : item.label}

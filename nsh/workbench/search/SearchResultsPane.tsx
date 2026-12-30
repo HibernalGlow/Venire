@@ -113,24 +113,32 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
 
   const renderEmptyState = (title: string, subtitle: string, canReset = false) => (
     <Card
+      testID={canReset ? "search-empty-reset-card" : "search-empty-state-card"}
       variant="outlined"
       style={{
         backgroundColor: c().pillBg,
         borderColor: c().pillBorder,
         borderRadius: 16,
-        padding: 20,
+        paddingVertical: 28,
+        paddingHorizontal: 20,
         alignItems: "center",
-        rowGap: 10,
+        rowGap: 12,
       }}
     >
       <Shape shape="cookie12Sided" size={44} containerColor="secondaryContainer" />
-      <Text class="text-[13.5px] font-bold" style={{ color: c().textPrimary }}>
+      <Text
+        class="text-[13.5px] font-bold"
+        style={{ color: c().textPrimary, textAlign: "center" }}
+      >
         {title}
       </Text>
-      <Text class="text-[12px]" style={{ color: c().textSecondary }}>
+      <Text
+        class="text-[12px]"
+        style={{ color: c().textSecondary, textAlign: "center", maxWidth: 420 }}
+      >
         {subtitle}
       </Text>
-      <View class="flex-row gap-[8px] pt-[4px]">
+      <View class="flex-row flex-wrap items-center justify-center gap-[8px] pt-[6px]">
         {canReset && props.onResetFilters ? (
           <Button
             variant="filled"
