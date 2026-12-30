@@ -7,7 +7,7 @@
  * `Card` / `Badge` without modifying `App.tsx` or any shared theme/index files.
  */
 
-import { accentColor, Canvas, mount, Scroll, signal, Text, View } from "nsh";
+import { accentColor, mount, Scroll, signal, Text, View } from "nsh";
 import { Badge, ButtonGroup, ButtonGroupItem, Card } from "nsh-m3";
 import {
   VENIRE_PALETTE_PRESETS,
@@ -40,56 +40,7 @@ function hexWithAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/** Curved Bezier leader lines shown only in `callout` (引线) mode. */
-function StageCalloutLines(props: {
-  readonly visible: () => boolean;
-  readonly primary: () => string;
-  readonly tertiary: () => string;
-  readonly secondary: () => string;
-}) {
-  return (
-    <Canvas
-      class="absolute inset-0"
-      style={{ pointerEvents: "none" }}
-      draw={(cx, sz) => {
-        if (!props.visible() || sz.width < 460 || sz.height < 180) return;
-        const w = sz.width;
-        const h = sz.height;
-        const x0 = w * 0.49;
-        const x1 = w * 0.525;
-        const routes: readonly { y0: number; y1: number; color: string }[] = [
-          { y0: h * 0.22, y1: h * 0.16, color: props.primary() },
-          { y0: h * 0.46, y1: h * 0.44, color: props.tertiary() },
-          { y0: h * 0.72, y1: h * 0.72, color: props.secondary() },
-        ];
-        for (const r of routes) {
-          cx.save();
-          cx.strokeStyle = hexWithAlpha(r.color, 0.76);
-          cx.lineWidth = 1.6;
-          cx.beginPath();
-          cx.moveTo(x0, r.y0);
-          cx.bezierCurveTo(
-            x0 + (x1 - x0) * 0.55,
-            r.y0,
-            x1 - (x1 - x0) * 0.45,
-            r.y1,
-            x1,
-            r.y1,
-          );
-          cx.stroke();
-          cx.fillStyle = r.color;
-          cx.beginPath();
-          cx.arc(x0, r.y0, 3.2, 0, Math.PI * 2);
-          cx.fill();
-          cx.beginPath();
-          cx.arc(x1, r.y1, 3.2, 0, Math.PI * 2);
-          cx.fill();
-          cx.restore();
-        }
-      }}
-    />
-  );
-}
+import { SettingsDynamicStageFrame } from "../packages/venire-ui/src/components/settings/SettingsLiveScene";
 
 interface StageShowcaseInnerProps {
   readonly preset: () => VenirePalettePreset;
@@ -414,31 +365,10 @@ function StageShowcaseInner(props: StageShowcaseInnerProps) {
           </Card>
 
           {/* 3-mode dynamic stage body */}
-          {mode() === "list" ? (
-            <View testID="stage-layout-list" style={{ rowGap: 14 }}>
-              {renderLiveStageCard()}
-              {renderToggleStageCard()}
-            </View>
-          ) : (
-            <View
-              testID={mode() === "callout" ? "stage-layout-callout" : "stage-layout-canvas"}
-              style={{
-                position: "relative",
-                flexDirection: "row",
-                alignItems: "flex-start",
-                columnGap: 32,
-              }}
-            >
-              <View style={{ flex: 1 }}>{renderLiveStageCard()}</View>
-              <View style={{ flex: 1 }}>{renderToggleStageCard()}</View>
-              <StageCalloutLines
-                visible={() => mode() === "callout"}
-                primary={() => c().primary}
-                tertiary={() => c().tertiary}
-                secondary={() => c().secondary}
-              />
-            </View>
-          )}
+          <View testID={"stage-layout-" + mode()}>
+            <SettingsDynamicStageFrame mode={mode} compact={false}
+              left={renderLiveStageCard()} right={renderToggleStageCard()} />
+          </View>
         </View>
       </Scroll>
     </View>

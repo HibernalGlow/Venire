@@ -1,0 +1,24 @@
+import { Scroll, Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import type { StageNode } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
+import { createWidgetPlacement } from "../../packages/venire-ui/src/components/widget_board";
+import { FreyaWidgetBoard } from "./FreyaWidgetBoard";
+
+const STAGE = "__venire_preview_stage__";
+
+/** The board owns positions only. The same editors are mounted in every mode. */
+export function SettingsPreviewBoard(props: { section: string; nodes: StageNode[] }) {
+  const lookup = new Map(props.nodes.map(n => [n.id === "stage" ? STAGE : n.id, n]));
+  const defaults = Array.from(lookup.keys(), id => createWidgetPlacement({
+    id, span: { cols: 2, rows: id === STAGE ? 6 : 2 },
+    chromeMode: "ambient", surfaceStyle: "transparent",
+  }));
+  return <FreyaWidgetBoard boardKey={"settings.preview." + props.section}
+    title={tr("board.detail")} cellHeight={96} defaults={defaults}
+    titleFor={id => lookup.get(id)?.title ?? tr(id === STAGE ? "board.stage" : "board.controls")}
+    render={scope => <Scroll class="flex-1">
+      <View testID={"stage-node-" + lookup.get(scope.id)?.id}>
+        {lookup.get(scope.id)?.content ?? <Text>{tr("board.unavailable")} · {scope.id}</Text>}
+      </View>
+    </Scroll>} />;
+}
