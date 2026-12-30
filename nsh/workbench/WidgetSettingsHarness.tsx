@@ -1,4 +1,6 @@
-import { mount, View } from "nsh";
+import { PageTopBoard } from "./src/FreyaWidgetBoard";
+import { Button } from "nsh-m3";
+import { mount, signal, View } from "nsh";
 import { PtiloSettingsPage } from "./pages/PtiloSettingsPage";
 import { createFreyaSharedStore, type FreyaBackendAdapter } from "./src/freyaSharedStore";
 import { BoardProfile, type BoardTransport } from "./src/widgetBoardBridge";
@@ -21,13 +23,15 @@ function SettingsHarness() {
     async saveWorkspaceSession() {},
   };
   const store = createFreyaSharedStore(adapter);
+  const top = signal(false);
   store.kvCache.set({ "settings.bentoCollapsed": "false" });
   return <BoardProfile.Provider value={transport}>
     <BoardSettings.Provider value={store}>
       <View class="flex-1">
-        <PtiloSettingsPage initialSection="cards" store={store}
+        <Button size="extraSmall" testID="test-switch-page" label="Switch" onPress={() => top.update(value => !value)} />
+        {top() ? <PageTopBoard page="discover" /> : <PtiloSettingsPage initialSection="cards" store={store}
           previewArtwork={{id: "test", title: "Blueberries", artistName: "Illustrator",
-            cover: "", bookmarkCount: 415, tags: [{ name: "blue", kind: "favorite" }]}} />
+            cover: "", bookmarkCount: 415, tags: [{ name: "blue", kind: "favorite" }]}} />}
       </View>
     </BoardSettings.Provider>
   </BoardProfile.Provider>;

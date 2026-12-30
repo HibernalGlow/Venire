@@ -1,4 +1,4 @@
-import { Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { DEFAULT_ME_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
@@ -6,7 +6,7 @@ import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/component
 import { useWidgetBoard } from "./widgetBoardBridge";
 import { WidgetPicker } from "./SettingWidgets";
 
-function Destination(props: { id: string }) {
+function Destination(props: { id: string; only?: string }) {
   const theme = useVenireExpressiveTheme();
   const port = useWidgetBoard(props.id, props.id === "me" ? DEFAULT_ME_WIDGET_PLACEMENTS : []);
   return <View class="gap-[6px]">
@@ -14,17 +14,20 @@ function Destination(props: { id: string }) {
       <Text style={{ flex: 1, color: theme().colors.error }}>{port.error()}</Text>
       <Button size="small" label={tr("board.retry")} onPress={port.retry} />
     </View> : null}
-    {port.view() ? <WidgetPicker port={port} inline /> : null}
+    {port.view() ? <WidgetPicker port={port} inline only={props.only} /> : null}
   </View>;
 }
 
-export function PinSettingMenu() {
+export function PinSettingMenu(props: { only?: string; heading?: JSX.Element } = {}) {
   const target = signal("me");
   const visible = signal(false);
   return <View style={{ rowGap: 6 }}>
-    <Button label={tr("board.pin")} size="extraSmall" variant={visible() ? "filled" : "tonal"}
-      testID="settings-pin-widget" onPress={() => visible.update(v => !v)} />
-    {visible() ? <Scroll style={{ maxHeight: 210 }}>
+    <View class="flex-row items-center gap-[6px]">
+      {props.heading}
+      <Button label={tr("board.pin")} size="extraSmall" variant={visible() ? "filled" : "tonal"}
+      testID={props.only ? "settings-pin-" + props.only : "settings-pin-widget"} onPress={() => visible.update(v => !v)} />
+    </View>
+    {visible() ? <Scroll style={{ height: props.only ? 162 : 210 }}>
       <View class="gap-[6px]">
         <View class="flex-row flex-wrap gap-[6px]">
           {["me", "discover", "following", "library", "search"].map(page =>
@@ -33,7 +36,7 @@ export function PinSettingMenu() {
         </View>
         {(() => {
           const page = target();
-          return <Destination id={page === "me" ? page : "pageTop." + page} />;
+          return <Destination only={props.only} id={page === "me" ? page : "pageTop." + page} />;
         })()}
       </View>
     </Scroll> : null}

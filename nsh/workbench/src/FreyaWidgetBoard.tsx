@@ -17,6 +17,7 @@ export function FreyaWidgetBoard(props: {
   toggleEditing?: () => void;
   titleFor?: (id: string) => string;
   cellHeight?: number;
+  fixedCells?: boolean;
   fittedHeight?: (item: VenireWidgetPlacement) => number | undefined;
   transport?: BoardTransport;
   render: (scope: VenireWidgetScope) => JSX.Element;
@@ -49,8 +50,8 @@ export function FreyaWidgetBoard(props: {
         port={port} placements={port.view()?.items ?? props.defaults}
         isEditing={Boolean(port.view()) && editing()} onToggleEditing={toggle}
         minCellHeight={props.cellHeight} baseCellHeight={props.cellHeight}
-        maxCellHeight={props.fittedHeight ? props.cellHeight : undefined}
-        spacing={props.fittedHeight ? 8 : undefined} fittedHeight={props.fittedHeight}
+        maxCellHeight={props.fixedCells || props.fittedHeight ? props.cellHeight : undefined}
+        spacing={props.fixedCells || props.fittedHeight ? 8 : undefined} fittedHeight={props.fittedHeight}
         canRemoveCard={id => id !== "__venire_preview_stage__"}
         titleResolver={title}
         renderItem={(scope, controls) => (
