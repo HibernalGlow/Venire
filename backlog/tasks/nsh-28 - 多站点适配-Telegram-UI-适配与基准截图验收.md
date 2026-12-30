@@ -29,6 +29,8 @@ workflow_history:
 
 ## Description
 
+> **方向已调整（2026-12-30）**：本卡的自写 Telegram UI 路线已被 [`NSH-88`](nsh-88%20-%20Telegram-%E6%96%B9%E5%90%91%E8%B0%83%E6%95%B4-%E5%BC%83%E7%94%A8%E8%87%AA%E5%86%99-UI-%E6%94%B9%E4%B8%BA%E6%A1%8C%E9%9D%A2%E7%AB%AF%E6%89%BF%E8%BD%BD%E5%AE%8C%E6%95%B4-Quill-%E4%B8%8E%E5%A4%96%E7%BD%AE-TDLib-1.8.73.md) 取代——不再维护自写 Telegram UI，改为桌面端承载完整 Quill（GPUI + Rust）+ 外置 TDLib `1.8.73`（`QUILL_TDJSON_PATH`），移动端完全不编译。本卡现有代码与 R26 历史证据暂作冻结保留，待 `NSH-88` 调研定型后按退役清单处理。
+
 <!-- SECTION:DESCRIPTION:BEGIN -->
 父任务：`NSH-14`（多站点适配总追踪）。
 
