@@ -1,0 +1,21 @@
+# V29-R185-HEL-PORT-PRISMA-UI1 回执
+
+- 时间：2026-12-30
+- 源文件：
+  - `flutter/modules/module_prisma/lib/src/creator_ui/creator_profile_filter.dart`
+  - `flutter/modules/module_prisma/lib/src/creator_ui/creator_profile_filter_sheet.dart`
+  - `flutter/modules/module_prisma/lib/src/creator_ui/creator_list_page.dart`
+- 目标文件：`nsh/workbench/src/flutter_parity/module_prisma/creator_list_and_filter.tsx`（530 行 <= 580 行）
+- 导出同名符号：
+  - 筛选模型与纯函数：`CreatorMediaFilter`、`CreatorRatioFilter`、`CreatorTimeRangeFilter`、`CreatorCollectionSort`、`CreatorLayoutMode`、`CreatorCollectionFilter`、`isCreatorWorkVideo`、`creatorWorkAttachmentCount`、`isCreatorWorkTextPost`、`buildCreatorTagFacets`、`applyCreatorCollectionFilter`
+  - 筛选面板组件：`CreatorActiveFilterChips`、`showCreatorCollectionFilterSheet`（另含 `CreatorCollectionFilterSheet` 与 `registerCreatorCollectionFilterSheetPresenter`）
+  - 列表页契约与组件：`CreatorListFavorites`、`CreatorListWorkFavorites`、`CreatorListPage`（含静态 `clock`）
+- 规范核对：
+  - 复用 `nsh-m3`（`Button`/`Card`/`Chip`/`Divider`/`IconButton`/`TextField`）与 `useVenireExpressiveTheme().colors` 语义色板
+  - `numberOfLines` / `accessibilityRole` / `errorContainer` / `\boutline\b` / 箭头函数 `style`/`accessibilityLabel`/`accessibilityState`：0 命中
+  - 全部 3 处 `role="button"` 均附带准确中文 `accessibilityLabel`
+  - 未触碰 `vendor/`、`App.tsx`、`theme.json`、`venire-ui/src/index.ts`、`ledger/`、`done_queue.jsonl`
+- 实际运行命令与退出码：
+  - `/Users/glow/.local/zeron-cli/zeron status` → exit `0`（Engine running pid 695, synced）
+  - `wc -l` + 禁词正则检查 → exit `0`（`530` 行，`CLEAN`）
+  - `CARGO_TARGET_DIR=/Volumes/BOX/nsh-target CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 COPYFILE_DISABLE=1 npx tsc --noEmit -p nsh/workbench/tsconfig.json` → exit `0`（目标文件 0 报错）
