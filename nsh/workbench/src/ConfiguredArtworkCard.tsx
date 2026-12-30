@@ -23,6 +23,7 @@ export function ConfiguredArtworkCard(props: Pick<PtiloOverlayArtworkCardProps,
     onToggleBookmark={props.onToggleBookmark} onOpenArtist={props.onOpenArtist}
     onOpenDetail={props.onOpenDetail} onOpenReader={props.onOpenReader} onTagPress={props.onTagPress}
     showTitle={enabled("cardShowTitle")} showAuthor={enabled("cardShowAuthor")}
+    followCheck={enabled("followCheck")} followTint={enabled("followTint")}
     showAuthorAvatar={enabled("cardShowAuthorAvatar")} showBadges={enabled("cardShowBadges")}
     showPageBadge={enabled("cardShowPageBadge")} showBookmarkCount={enabled("cardShowBookmarks")}
     compactBookmarkCount={enabled("cardCompactBookmarkCount")}

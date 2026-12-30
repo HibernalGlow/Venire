@@ -12,6 +12,7 @@ import { Canvas, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloArtworkBadgeRowProps {
+  readonly followMark?: boolean;
   readonly rankBadge?: number;
   readonly isAnimatedGif?: boolean;
   readonly pageCount?: number;
@@ -118,6 +119,8 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
         rowGap: 3,
       }}
     >
+      {props.followMark ? <CornerBadge label="✓" background={() => colors().primaryContainer}
+        foreground={() => colors().onPrimaryContainer} /> : null}
       {props.rankBadge !== undefined ? (
         <CornerBadge
           label={`#${props.rankBadge}`}

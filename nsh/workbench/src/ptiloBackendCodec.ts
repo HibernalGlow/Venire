@@ -362,7 +362,7 @@ export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailDa
     views: art.totalViews,
     resolution:
       art.width > 0 && art.height > 0 ? `${art.width}×${art.height}` : "加载中",
-    publishDate: art.createDate ? art.createDate.slice(0, 10) : "Pixiv",
+    publishDate: art.createDate ? art.createDate.slice(0, 10) : "—",
     sourceLabel: art.sourceLabel,
     description: "",
     pageColors: ["#3E513B", "#2C4E5A", "#4A5B2A"],

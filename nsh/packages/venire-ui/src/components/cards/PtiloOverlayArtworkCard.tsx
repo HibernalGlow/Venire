@@ -82,6 +82,8 @@ export interface PtiloOverlayArtworkCardProps {
   readonly showTitle?: boolean;
   readonly showAuthor?: boolean;
   readonly showAuthorAvatar?: boolean;
+  readonly followCheck?: boolean;
+  readonly followTint?: boolean;
   readonly showBookmarkCount?: boolean;
   readonly showBadges?: boolean;
   readonly showPageBadge?: boolean;
@@ -210,14 +212,14 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const overlayTopStop = isTight ? 0.48 : 0.34;
 
   const art = props.artwork;
-  const hasTopBadges =
+  const hasTopBadges = props.showBadges !== false && (
     art.rankBadge !== undefined ||
     Boolean(art.isAnimatedGif) ||
     (art.pageCount ?? 1) > 1 ||
     Boolean(art.hasSeries) ||
     Boolean(art.isAi) ||
     Boolean(art.isR18) ||
-    Boolean(art.metaBadge);
+    Boolean(art.metaBadge));
   const topReservedHeight = hasTopBadges ? 30 : 0;
   const minSafeClearance = Math.max(44, height * 0.35);
   const maxOverlayHeight = Math.max(
@@ -290,7 +292,9 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const visibleTags = tags.slice(0, maxVisibleTags);
   const extraTags = Math.max(0, tags.length - maxVisibleTags);
   const relation = art.artistRelation ?? "neutral";
-  const isFollowed = relation === "followed";
+  const tinted = relation === "followed" && props.followTint !== false;
+  const checked = relation === "followed" && props.followCheck === true;
+  const showIdentity = props.showAuthor !== false || props.showAuthorAvatar === true;
   const artistInitial = art.artistName.length > 0 ? art.artistName.slice(0, 1) : "?";
 
   const surfaceColor = () => colors().surfaceContainerLow;
@@ -460,6 +464,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         }}
       >
         <PtiloArtworkBadgeRow
+          followMark={checked && (!showIdentity || normalizedInfoStyle === "pure")}
           rankBadge={art.rankBadge}
           isAnimatedGif={art.isAnimatedGif}
           pageCount={pageCount}
@@ -599,7 +604,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             }}
           >
             {/* Artist Pill */}
-            {props.showAuthor !== false ? <View ref={props.authorAnchor?.ref} onLayout={props.authorAnchor?.measure}
+            {showIdentity ? <View ref={props.authorAnchor?.ref} onLayout={props.authorAnchor?.measure}
               role="button"
               accessibilityLabel={art.artistName}
               onPress={() => props.onOpenArtist?.()}
@@ -609,13 +614,13 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 flexShrink: 1,
                 minWidth: 0,
                 overflow: "hidden",
-                borderRadius: isFollowed ? 14 : 12,
-                backgroundColor: isFollowed
+                borderRadius: tinted ? 14 : 12,
+                backgroundColor: tinted
                   ? primaryContainerSolid()
                   : "transparent",
-                paddingLeft: isFollowed ? 2 : 0,
-                paddingRight: isFollowed ? 6 : 2,
-                paddingVertical: isFollowed ? 1.5 : 1,
+                paddingLeft: tinted ? 2 : 0,
+                paddingRight: tinted ? 6 : 2,
+                paddingVertical: tinted ? 1.5 : 1,
                 columnGap: 4,
               }}
             >
@@ -626,7 +631,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                   borderRadius: 999,
                   backgroundColor: colors().secondaryContainer,
                   borderWidth: 1.2,
-                  borderColor: isFollowed
+                  borderColor: tinted
                     ? colors().primary
                     : "rgba(255, 255, 255, 0.35)",
                   alignItems: "center",
@@ -643,13 +648,13 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                   {artistInitial}
                 </Text>
               </View> : null}
-              <Text
+              {props.showAuthor !== false ? <Text
                 style={{
                   flexShrink: 1,
                   minWidth: 0,
                   fontSize: 10.5,
-                  fontWeight: isFollowed ? "600" : "400",
-                  color: isFollowed
+                  fontWeight: tinted ? "600" : "400",
+                  color: tinted
                     ? onPrimaryContainer()
                     : normalizedInfoStyle === "classic"
                       ? colors().onSurfaceVariant
@@ -658,7 +663,9 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 }}
               >
                 {art.artistName}
-              </Text>
+              </Text> : null}
+              {checked ? <Text style={{ fontSize: 11, fontWeight: "700", flexShrink: 0,
+                color: tinted ? onPrimaryContainer() : normalizedInfoStyle === "classic" ? colors().primary : "#FFFFFF" }}>✓</Text> : null}
             </View> : null}
 
             {/* Bookmark Count (hidden when identity row width < 96px, matching Flutter) */}
