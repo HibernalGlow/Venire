@@ -1,4 +1,4 @@
-import { Canvas, computed, signal, Text, View, type JSX, type ViewRef } from "nsh";
+import { Canvas, computed, context, effect, signal, Text, View, type JSX, type ViewRef } from "nsh";
 import { Button } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -10,6 +10,7 @@ export type StageNode = {
   content: JSX.Element;
   target?: string;
   title?: string;
+  layer?: () => string;
   /** Measured child, relative to its node. */
   pin?: StagePin;
 };
@@ -73,6 +74,25 @@ function unpack(input: JSX.Element | StageNodes, id: string, target?: string): S
   return [{ id, content: input, target }];
 }
 
+function viewportState() {
+  return {
+    offsets: signal<Record<string, Point>>({}),
+    camera: signal({ x: 0, y: 0, scale: 1 }),
+    layers: signal(false),
+    autoFit: true,
+  };
+}
+
+/** Scoped to a settings page. Store refreshes can replace editor JSX without losing the camera. */
+export function stageWorkspace(board: (props: { section: string; nodes: StageNode[] }) => JSX.Element) {
+  const scenes = new Map<string, ReturnType<typeof viewportState>>();
+  return { board, state(section: string) {
+    if (!scenes.has(section)) scenes.set(section, viewportState());
+    return scenes.get(section)!;
+  } };
+}
+export const StageWorkspace = context<ReturnType<typeof stageWorkspace> | null>(null);
+
 export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps) {
   const colors = useVenireExpressiveTheme();
   const c = () => colors().colors;
@@ -82,15 +102,20 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
   const nodes = [...left, ...right];
   const width = signal(props.compact ? 340 : 760);
   const heights = signal<Record<string, number>>({});
-  const offsets = signal<Record<string, Point>>({});
-  const camera = signal({ x: 0, y: 0, scale: 1 });
-  const layers = signal(false);
+  const workspace = StageWorkspace();
+  const state = workspace?.state(variant) ?? viewportState();
+  const { offsets, camera, layers } = state;
   const active = signal("");
+  const hovered = signal("");
+  const highlight = (id: string) => (active() || hovered()) === id;
   const canvas = () => props.mode() === "canvas";
   const single = () => !canvas() && (props.mode() === "list" || props.compact || width() < 560);
   const numbered = () => single() && props.mode() === "callout";
   const viewport = () => props.compact ? 480 : 620;
   const accent = (index: number) => [c().primary, c().tertiary, c().secondary][index % 3];
+  const links = nodes.filter(n => n.target);
+  const split = () => canvas() && layers() && links.length > 0;
+  const layerId = (id: string) => "layer-" + id;
   const layout = computed(() => {
     const boxes: Record<string, Box> = {};
     const gap = canvas() ? 84 : 42;
@@ -101,16 +126,27 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       for (const node of col) {
         const delta = canvas() ? offsets()[node.id] : undefined;
         const h = heights()[node.id] ?? 160;
-        const x = single() || col === left ? 0 : w + gap;
+        const x = single() || col === left ? 0 : w + gap + (split() ? 188 + gap : 0);
         boxes[node.id] = { x: x + (delta?.x ?? 0), y: y + (delta?.y ?? 0), width: w, height: h };
         y += h + 12;
       }
       height = Math.max(height, y);
     }
-    return { boxes, height: Math.max(0, height - 12), width: single() ? w : w * 2 + gap };
+    if (split()) {
+      let bottom = 0;
+      for (const link of links) {
+        const id = layerId(link.id), editor = boxes[link.id];
+        const delta = offsets()[id];
+        const h = heights()[id] ?? 96;
+        const y = Math.max(bottom, editor.y + (editor.height - h) / 2);
+        boxes[id] = { x: w + gap + (delta?.x ?? 0), y: y + (delta?.y ?? 0), width: 188, height: h };
+        bottom = y + h + 12;
+      }
+      height = Math.max(height, bottom);
+    }
+    return { boxes, height: Math.max(0, height - 12), width: single() ? w : w * 2 + gap + (split() ? 188 + gap : 0) };
   });
-  const box = (id: string) => layout().boxes[id];
-  const links = nodes.filter(n => n.target);
+  const box = (id: string) => layout().boxes[id] ?? { x: 0, y: 0, width: 0, height: 0 };
   const edges = computed(() => {
     const lines: Edge[] = [];
     if (single()) return lines;
@@ -119,34 +155,60 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       if (!heights()[target] || !heights()[node.id]) return;
       const parent = box(target);
       const pin = node.pin?.box();
-      if (node.pin && !pin) return;
+      if (!parent || (node.pin && !pin)) return;
       const source = pin ? { ...pin, x: parent.x + pin.x, y: parent.y + pin.y } : parent;
-      const line = connect(node.id, source, box(node.id), accent(i));
-      if (line) lines.push(line);
+      const path = split() ? [source, box(layerId(node.id)), box(node.id)] : [source, box(node.id)];
+      for (let j = 1; j < path.length; ++j) {
+        const line = connect(node.id, path[j - 1], path[j], accent(i));
+        if (line) lines.push(line);
+      }
     });
     return lines;
   });
+  const screen = (p: Point): Point => canvas()
+    ? { x: camera().x + p.x * camera().scale, y: camera().y + p.y * camera().scale }
+    : p;
+  const screenEdges = computed(() => edges().map(e => ({ ...e, from: screen(e.from), to: screen(e.to) })));
   const fit = () => camera.set(fitScene(Object.values(layout().boxes), width(), viewport()));
+  effect(() => {
+    if (!canvas() || !state.autoFit) return;
+    const all = Object.keys(layout().boxes);
+    if (all.every(id => heights()[id])) {
+      state.autoFit = false;
+      fit();
+    }
+  });
   const zoom = (factor: number) => {
     const prev = camera();
     const scale = Math.min(2.5, Math.max(0.1, prev.scale * factor));
     const adjust = (pos: number, center: number) => center + (pos - center) * scale / prev.scale;
     camera.set({ scale, x: adjust(prev.x, width() / 2), y: adjust(prev.y, viewport() / 2) });
   };
-  let start: Point = { x: 0, y: 0 };
+  let start: Point = { x: 0, y: 0 }, origin = start;
   const drag = (id: string) => ({
+    focusable: true,
+    captureKeys: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"],
+    onKeyDown: (e: { key: string }) => {
+      if (!canvas() || !e.key.startsWith("Arrow")) return;
+      const step = id ? 12 / camera().scale : 12;
+      const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+      const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+      if (id) offsets.update(all => ({ ...all, [id]: { x: (all[id]?.x ?? 0) + dx, y: (all[id]?.y ?? 0) + dy } }));
+      else camera.update(c => ({ ...c, x: c.x + dx, y: c.y + dy }));
+    },
     onStartShouldSetResponder: () => canvas(),
     onResponderTerminationRequest: () => false,
-    onResponderGrant: () => {
+    onResponderGrant: (e: { pageX: number; pageY: number }) => {
+      origin = { x: e.pageX, y: e.pageY };
       active.set(id);
       start = id ? offsets()[id] ?? { x: 0, y: 0 } : camera();
       return true;
     },
-    onResponderMove: (_e: unknown, g: { dx: number; dy: number }) => {
+    onResponderMove: (e: { pageX: number; pageY: number }) => {
       const scale = id ? camera().scale : 1;
-      const next = { x: start.x + g.dx / scale, y: start.y + g.dy / scale };
+      const next = { x: start.x + (e.pageX - origin.x) / scale, y: start.y + (e.pageY - origin.y) / scale };
       if (id) offsets.update(all => ({ ...all, [id]: next }));
-      else camera.set({ ...next, scale });
+      else camera.set({ ...next, scale: camera().scale });
     },
     onResponderRelease: () => active.set(""),
     onResponderTerminate: () => active.set(""),
@@ -158,7 +220,7 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
       <Button size="extraSmall" variant="tonal" label="+" accessibilityLabel={tr("board.zoomIn")} onPress={() => zoom(1.25)} />
       <Button testID="stage-fit" size="extraSmall" variant="tonal" label={tr("board.fit")} onPress={fit} />
       <Button testID="stage-layers" size="extraSmall" variant={layers() ? "filled" : "tonal"}
-        label={tr("board.layers")} onPress={() => layers.update(v => !v)} />
+        label={tr("board.layers")} onPress={() => { state.autoFit = true; layers.update(v => !v); fit(); }} />
       <Button testID="stage-reset" size="extraSmall" variant="outlined" label={tr("board.reset")}
         onPress={() => { offsets.set({}); layers.set(false); fit(); }} />
     </View>
@@ -170,6 +232,10 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
     const pins = links.filter(n => n.target === node.id && n.pin);
     return (
       <View testID={"stage-node-" + node.id}
+        onMouseEnter={() => hovered.set(node.id)}
+        onMouseLeave={() => { if (hovered() === node.id) hovered.set(""); }}
+        onFocusIn={() => hovered.set(node.id)}
+        onFocusOut={() => hovered.set("")}
         ref={ref => {
           if (ref) handles.set(node.id, ref);
           else handles.delete(node.id);
@@ -192,18 +258,40 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
         ) : null}
         {numbered() && related.length ? (
           <View class="flex-row flex-wrap gap-[4px]">
-            {related.map(n => <Button variant="tonal" size="extraSmall" label={String(links.indexOf(n) + 1)}
+            {related.map(n => <Button testID={"stage-link-" + node.id + "-" + n.id} variant="tonal" size="extraSmall" label={String(links.indexOf(n) + 1)}
               onPress={() => handles.get(n.id === node.id ? n.target! : n.id)?.reveal({ vertical: "nearest" })} />)}
           </View>
         ) : null}
         {node.content}
+        {!single() ? related.map(n => {
+          const rect = n.target === node.id ? n.pin?.box() : null;
+          if (n.target === node.id && !rect && related.length > 1) return null;
+          return <View style={{ position: "absolute", pointerEvents: "none",
+            ...(rect ? { left: rect.x, top: rect.y, width: rect.width, height: rect.height }
+              : { top: 0, bottom: 0, left: 0, right: 0 }),
+            borderWidth: highlight(n.id) ? 2 : 1, borderRadius: rect ? 6 : 16,
+            borderColor: accent(links.indexOf(n)), opacity: highlight(n.id) ? 1 : 0.55 }} />;
+        }) : null}
       </View>
     );
   };
-  let autoFit = true;
+
+  const layerView = (link: StageNode, i: number) => nodeView({
+    id: layerId(link.id),
+    title: link.title ?? tr("board.controls") + " " + (i + 1),
+    content: <View role="button" testID={"stage-layer-focus-" + link.id}
+      onPress={() => camera.set(fitScene([box(link.target!), box(layerId(link.id)), box(link.id)], width(), viewport()))}
+      style={{ padding: 12, borderRadius: 12, borderWidth: 1, borderColor: accent(i), backgroundColor: c().surfaceContainer }}>
+      <Text style={{ color: accent(i), fontSize: 12, fontWeight: "700" }}>{link.layer?.() ?? link.title ?? tr("board.stage")}</Text>
+      <Text style={{ color: c().onSurfaceVariant, fontSize: 11 }}>
+        {Math.round((link.pin?.box() ?? box(link.target!)).width)} × {Math.round((link.pin?.box() ?? box(link.target!)).height)}
+      </Text>
+    </View>,
+  });
   return (
     <View testID={"settings-stage-" + props.mode() + "-" + variant} style={{ width: "100%", rowGap: 8 }}
       onLayout={e => { if (e.bounds.size.width > 0) width.set(e.bounds.size.width); }}>
+      {workspace && props.mode() === "list" ? workspace.board({ section: variant, nodes }) : <>
       {canvas() ? toolbar() : null}
       <View style={{ height: canvas() ? viewport() : layout().height, overflow: "hidden", position: "relative",
         backgroundColor: canvas() ? c().surfaceContainerLow : undefined, borderRadius: canvas() ? 18 : 0 }}>
@@ -211,12 +299,11 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
         <View style={{ position: "absolute", left: canvas() ? camera().x : 0, top: canvas() ? camera().y : 0,
           width: layout().width, height: layout().height, transformOrigin: "0% 0%",
           transform: [{ scale: canvas() ? camera().scale : 1 }], pointerEvents: "box-none" }}
-          onLayout={() => {
-            if (autoFit && canvas() && nodes.every(n => heights()[n.id])) { autoFit = false; fit(); }
-          }}>
+          >
+          {split() ? links.map(layerView) : null}
           {nodes.map(nodeView)}
-          {!single() ? <SettingsStageLeaderLines edges={edges} /> : null}
         </View>
+        {!single() ? <SettingsStageLeaderLines edges={screenEdges} /> : null}
       </View>
       {canvas() && layers() ? (
         <View class="flex-row flex-wrap gap-[6px]">
@@ -225,6 +312,7 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
             onPress={() => camera.set(fitScene([box(n.id)], width(), viewport()))} />)}
         </View>
       ) : null}
+      </>}
     </View>
   );
 }

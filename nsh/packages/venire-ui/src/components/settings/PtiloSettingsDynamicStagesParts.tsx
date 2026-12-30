@@ -1,4 +1,4 @@
-import { stageNodes } from "./SettingsLiveScene";
+import { stageNodes, stagePin } from "./SettingsLiveScene";
 /**
  * Shared Dynamic Stage frame, leader-line canvas, and standalone stage subcomponents
  * split out from `PtiloSettingsDynamicStages.tsx` to keep module size cohesive.
@@ -70,6 +70,7 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View style={{ padding: 14, rowGap: 10 }}>
@@ -81,7 +82,7 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
             <Badge inline label={`${targetHz()} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
-        <View style={{ padding: 12, borderRadius: 14, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
+        <View ref={anchor.ref} onLayout={anchor.measure} style={{ padding: 12, borderRadius: 14, backgroundColor: c().surfaceContainerHigh, rowGap: 6 }}>
           <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
             {`主题种子：${themeState().seed} · 风格：${themeState().isEnergy ? "EnergyUI" : "M3E"}`}
           </Text>
@@ -94,7 +95,7 @@ export function PtiloSettingsDiagnosticsLiveStage(props: {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "日志采集级别", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>

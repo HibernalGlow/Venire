@@ -1,4 +1,4 @@
-import { stageNodes } from "./SettingsLiveScene";
+import { stageNodes, stagePin } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules (Part 3 — Final 5 sections) for Ptilo Settings.
  *
@@ -64,12 +64,13 @@ export function PtiloSettingsBrowseLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="browse-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>浏览过滤与足迹预览</Text>
-          <View style={{ flexShrink: 0 }}>
+          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
             <Badge inline label={`${historyDays()} 天`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
@@ -87,7 +88,7 @@ export function PtiloSettingsBrowseLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "安全过滤等级与保留时长", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>安全过滤等级与保留时长</Text>
@@ -163,12 +164,13 @@ export function PtiloSettingsMuteLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="mute-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>已生效屏蔽规则</Text>
-          <View style={{ flexShrink: 0 }}>
+          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
             <Badge inline label={`${sampleRules().length} 条`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
@@ -191,7 +193,7 @@ export function PtiloSettingsMuteLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "新增规则与匹配模式", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>新增规则与匹配模式</Text>
@@ -261,12 +263,13 @@ export function PtiloSettingsBooruSourcesLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="booru-sources-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>图源健康度与权重</Text>
-          <View style={{ flexShrink: 0 }}>
+          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
             <Badge inline label={`${danbooruWeight()}% 主源权重`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
@@ -293,7 +296,7 @@ export function PtiloSettingsBooruSourcesLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "多源调度策略与权重", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>多源调度策略与权重</Text>
@@ -348,12 +351,13 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="backup-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>配置快照与同步舞台</Text>
-          <View style={{ flexShrink: 0 }}>
+          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
             <Badge inline label={providerLabel(provider())} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
@@ -368,7 +372,7 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "同步目标与快照操作", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>同步目标与快照操作</Text>
@@ -411,6 +415,7 @@ export function PtiloSettingsAboutLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="about-live-stage" style={{ padding: 14, rowGap: 10 }}>
@@ -420,7 +425,7 @@ export function PtiloSettingsAboutLiveStage(props: StageProps) {
             <Badge inline label="v0.11.1" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
-        <View style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.24), rowGap: 5 }}>
+        <View ref={anchor.ref} onLayout={anchor.measure} style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.24), rowGap: 5 }}>
           <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`更新通道：${channelLabel(channel())} · 界面底座：nsh-m3@0.3.3`}</Text>
           <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>开源许可：GPL-3.0 · 配置真源：~/.freya/</Text>
           <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`当前主题种子：${themeState().seed} · 动态舞台覆盖：20 / 20`}</Text>
@@ -430,7 +435,7 @@ export function PtiloSettingsAboutLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "更新通道", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>更新通道</Text>

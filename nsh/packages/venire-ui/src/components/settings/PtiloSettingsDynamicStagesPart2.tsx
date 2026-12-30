@@ -1,4 +1,4 @@
-import { stageNodes } from "./SettingsLiveScene";
+import { stageNodes, stagePin } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules (Part 2) for Ptilo Settings.
  *
@@ -66,6 +66,7 @@ export function PtiloSettingsReaderLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="reader-live-stage" style={{ padding: 14, rowGap: 10 }}>
@@ -75,7 +76,7 @@ export function PtiloSettingsReaderLiveStage(props: StageProps) {
             <Badge inline label={`${fontSizeSp()}sp · ${direction() === "rtl" ? "从右到左" : "从左到右"}`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
-        <View style={{ height: 128, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.3), padding: 10, flexDirection: "row", columnGap: 8 }}>
+        <View ref={anchor.ref} onLayout={anchor.measure} style={{ height: 128, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.3), padding: 10, flexDirection: "row", columnGap: 8 }}>
           <View style={{ flex: 1, minWidth: 0, borderRadius: 10, backgroundColor: c().surface, padding: 8, justifyContent: "space-between" }}>
             <Text style={{ fontSize: 9.5, fontWeight: "700", color: c().primary }}>{direction() === "rtl" ? "右页" : "左页"}</Text>
             <Text style={{ fontSize: clampInt(fontSizeSp() - 6, 9, 14), color: c().onSurface }}>夜风拂过海面</Text>
@@ -94,7 +95,7 @@ export function PtiloSettingsReaderLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "翻页模式与阅读方向", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>翻页模式与阅读方向</Text>
@@ -153,6 +154,7 @@ export function PtiloSettingsQuickReviewLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="quick-review-live-stage" style={{ padding: 14, rowGap: 10 }}>
@@ -162,7 +164,7 @@ export function PtiloSettingsQuickReviewLiveStage(props: StageProps) {
             <Badge inline label={autoNext() ? "自动续批" : "手动续批"} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
-        <View style={{ height: 122, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, padding: 12, justifyContent: "space-between", borderWidth: 1, borderColor: withAlpha(c().primary, 0.28) }}>
+        <View ref={anchor.ref} onLayout={anchor.measure} style={{ height: 122, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, padding: 12, justifyContent: "space-between", borderWidth: 1, borderColor: withAlpha(c().primary, 0.28) }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
             {swipeHint() ? <Badge inline label="← 跳过" containerColor="secondaryContainer" contentColor="onSecondaryContainer" /> : <View />}
             {swipeHint() ? <Badge inline label="收藏 →" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" /> : null}
@@ -178,7 +180,7 @@ export function PtiloSettingsQuickReviewLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "底部操作按钮分布", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>底部操作按钮分布</Text>
@@ -216,6 +218,7 @@ export function PtiloSettingsStackReviewLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="stack-review-live-stage" style={{ padding: 14, rowGap: 10 }}>
@@ -225,7 +228,7 @@ export function PtiloSettingsStackReviewLiveStage(props: StageProps) {
             <Badge inline label={`${tiltDeg()}° · ${threshold()}dp`} containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
           </View>
         </View>
-        <View style={{ height: 128, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden" }}>
+        <View ref={anchor.ref} onLayout={anchor.measure} style={{ height: 128, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden" }}>
           <Canvas
             class="w-[220px] h-[112px]"
             draw={(cx, sz) => {
@@ -255,7 +258,7 @@ export function PtiloSettingsStackReviewLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "最大倾斜角度", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <View style={{ rowGap: 4 }}>
@@ -315,6 +318,7 @@ export function PtiloSettingsPulseHubLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="pulse-hub-live-stage" style={{ padding: 14, rowGap: 10 }}>
@@ -324,7 +328,7 @@ export function PtiloSettingsPulseHubLiveStage(props: StageProps) {
             <Badge inline label={enabled() ? `${intervalSec()}s 轮播` : "已关闭"} containerColor={enabled() ? "primaryContainer" : "surfaceContainerHigh"} contentColor={enabled() ? "onPrimaryContainer" : "onSurfaceVariant"} />
           </View>
         </View>
-        <View style={{ height: 112, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", rowGap: 8, paddingHorizontal: 10, opacity: enabled() ? 1 : 0.6 }}>
+        <View ref={anchor.ref} onLayout={anchor.measure} style={{ height: 112, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", rowGap: 8, paddingHorizontal: 10, opacity: enabled() ? 1 : 0.6 }}>
           <View style={{ maxWidth: "100%", paddingHorizontal: density() === "spacious" ? 18 : 12, paddingVertical: density() === "spacious" ? 10 : 6, borderRadius: 999, backgroundColor: c().primaryContainer, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
             <View style={{ flexShrink: 0 }}>
               <VenireGlyph name="sparkle" size={14} color={() => c().onPrimaryContainer} />
@@ -342,7 +346,7 @@ export function PtiloSettingsPulseHubLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "微胶囊密度与轮播间隔", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>微胶囊密度与轮播间隔</Text>
@@ -394,6 +398,7 @@ export function PtiloSettingsGestureCommandsLiveStage(props: StageProps) {
     },
   ];
 
+  const anchor = stagePin();
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="gesture-commands-live-stage" style={{ padding: 14, rowGap: 10 }}>
@@ -403,7 +408,7 @@ export function PtiloSettingsGestureCommandsLiveStage(props: StageProps) {
             <Badge inline label={`${radiusDp()}dp`} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
           </View>
         </View>
-        <View style={{ height: 132, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+        <View ref={anchor.ref} onLayout={anchor.measure} style={{ height: 132, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
           <Canvas
             class="w-[220px] h-[116px]"
             draw={(cx, sz) => {
@@ -441,7 +446,7 @@ export function PtiloSettingsGestureCommandsLiveStage(props: StageProps) {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "触发方式与扇形半径", content: (
       <Card variant="filled" radius={18} containerColor="surfaceContainer">
         <View style={{ padding: 12, rowGap: 8 }}>
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>触发方式与扇形半径</Text>

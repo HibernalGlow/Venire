@@ -1,4 +1,4 @@
-import { stageNodes } from "./SettingsLiveScene";
+import { stageNodes, stagePin } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules for Ptilo Settings (`PtiloSettingsDynamicStages`).
  *
@@ -119,6 +119,7 @@ export function PtiloSettingsThemeLiveStage(props: {
   const cardBorder = () => withAlpha(c().outlineVariant, themeState().isDark ? 0.55 : 0.35);
   const cardSurface = () => (themeState().amoledBlack ? c().surface : c().surfaceContainerLow);
 
+  const anchor = stagePin(), optionsAnchor = stagePin();
   const left = (
     <Card variant="filled" radius={22} containerColor="surfaceContainer">
       <View
@@ -139,7 +140,7 @@ export function PtiloSettingsThemeLiveStage(props: {
               实时色板预览舞台
             </Text>
           </View>
-          <View style={{ flexShrink: 0 }}>
+          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
             <Badge
               inline
               label={themeState().isDark ? "深色" : "浅色"}
@@ -149,7 +150,7 @@ export function PtiloSettingsThemeLiveStage(props: {
           </View>
         </View>
 
-        <View
+        <View ref={optionsAnchor.ref} onLayout={optionsAnchor.measure}
           style={{
             height: 132,
             borderRadius: 16,
@@ -196,7 +197,7 @@ export function PtiloSettingsThemeLiveStage(props: {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "明暗与设计语言", content: (
       <Card variant="filled" radius={20} containerColor="surfaceContainer">
         <View
           style={{
@@ -247,7 +248,7 @@ export function PtiloSettingsThemeLiveStage(props: {
         </View>
       </Card>
     ) },
-    { id: "options", target: "stage", content: (
+    { id: "options", target: "stage", pin: optionsAnchor, title: "色板预设（8 选 1）", content: (
       <Card variant="filled" radius={20} containerColor="surfaceContainer">
         <View
           style={{
@@ -376,6 +377,7 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
 
   const cardBorder = () => withAlpha(c().outlineVariant, themeState().isDark ? 0.55 : 0.35);
 
+  const anchor = stagePin(), optionsAnchor = stagePin();
   const left = (
     <Card variant="filled" radius={22} containerColor="surfaceContainer">
       <View
@@ -391,7 +393,7 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
           <Text style={{ fontSize: 13, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>
             双语翻译预览
           </Text>
-          <View style={{ flexShrink: 0 }}>
+          <View ref={anchor.ref} onLayout={anchor.measure} style={{ flexShrink: 0 }}>
             <Badge
               inline
               label={engine() === "local" ? "端侧离线" : engine() === "cloud" ? "云端模型" : "混合自动"}
@@ -400,7 +402,7 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
             />
           </View>
         </View>
-        <View
+        <View ref={optionsAnchor.ref} onLayout={optionsAnchor.measure}
           style={{
             padding: 13,
             borderRadius: 16,
@@ -441,7 +443,7 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
   );
 
   const right = stageNodes(
-    { id: "controls", target: "stage", content: (
+    { id: "controls", target: "stage", pin: anchor, title: "翻译引擎策略", content: (
       <Card variant="filled" radius={20} containerColor="surfaceContainer">
         <View
           style={{
@@ -484,7 +486,7 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
         </View>
       </Card>
     ) },
-    { id: "options", target: "stage", content: (
+    { id: "options", target: "stage", pin: optionsAnchor, title: "Index-Translate 模型档位", content: (
       <Card variant="filled" radius={20} containerColor="surfaceContainer">
         <View
           style={{
