@@ -79,6 +79,7 @@ export type LibraryLoadState = "idle" | "loading" | "ready" | "error";
 
 export type BookmarkRestrictMode = "public" | "private";
 export type LibrarySortKey = "recent" | "oldest" | "bookmarks" | "title";
+export type LibraryLayoutMode = "masonry" | "grid";
 export type HistoryTimeFilter = "all" | "today" | "yesterday" | "week" | "older";
 export type HistoryViewMode = "grid" | "list";
 export type SiteTagPanelMode = "favorite" | "muted" | "allowlist";
@@ -140,6 +141,7 @@ export interface PtiloLibraryPageProps {
   readonly amoledBlack?: boolean;
   readonly initialSection?: LibrarySectionId;
   readonly initialRestrict?: BookmarkRestrictMode;
+  readonly initialLayoutMode?: LibraryLayoutMode;
   readonly bookmarks?: readonly LibraryArtworkItem[];
   readonly privateBookmarks?: readonly LibraryArtworkItem[];
   readonly keepItems?: readonly LibraryArtworkItem[];
