@@ -4,6 +4,7 @@
  */
 
 import { Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { Button, Card, Chip, IconButton } from "nsh-m3";
 import {
   VENIRE_SHAPE_TOKENS,
@@ -40,13 +41,13 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
       <View
         class="flex-col"
         style={{ gap: 10 }}
-        accessibilityLabel="发现页顶部栏"
+        accessibilityLabel={tr("discover.header_label")}
       >
         <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
           <View
             class="flex-row items-center"
             style={{ gap: 10, flex: 1, minWidth: 0 }}
-            accessibilityLabel="Ptilo 发现主页"
+            accessibilityLabel={tr("discover.home_label")}
           >
             <View style={{ flexShrink: 0 }}>
               <DiscoverShapeBadge
@@ -59,17 +60,17 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
             </View>
             <View class="flex-col" style={{ minWidth: 0, flexShrink: 1 }}>
               <Text style={{ fontSize: 23, fontWeight: "900", color: p().onSurface }}>
-                发现
+                {tr("ptilo.tab_discover")}
               </Text>
               <Text style={{ fontSize: 11, fontWeight: "600", color: p().onSurfaceVariant }}>
-                热榜、新作与精选特辑
+                {tr("discover.subtitle_compact")}
               </Text>
             </View>
           </View>
           <View class="flex-row items-center" style={{ gap: 8, flexShrink: 0 }}>
             <View
               class="rounded-full items-center justify-center"
-              accessibilityLabel="当前 Ptilo 账户标识"
+              accessibilityLabel={tr("discover.account_badge_a11y")}
               style={{
                 width: 34,
                 height: 34,
@@ -84,7 +85,7 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
               </Text>
             </View>
             <IconButton
-              accessibilityLabel="打开发现设置"
+              accessibilityLabel={tr("discover.open_settings_a11y")}
               accessibilityState={{ disabled: !props.onOpenSettings }}
               variant="tonal"
               size="extraSmall"
@@ -119,12 +120,12 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
     <View
       class="flex-row items-center justify-between"
       style={{ gap: 12 }}
-      accessibilityLabel="发现页顶部栏"
+      accessibilityLabel={tr("discover.header_label")}
     >
       <View
         class="flex-row items-center"
         style={{ gap: 10, minWidth: 0, flexShrink: 1 }}
-        accessibilityLabel="Ptilo 发现主页"
+        accessibilityLabel={tr("discover.home_label")}
       >
         <View style={{ flexShrink: 0 }}>
           <DiscoverShapeBadge
@@ -137,10 +138,10 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
         </View>
         <View class="flex-col" style={{ minWidth: 0, flexShrink: 1 }}>
           <Text style={{ fontSize: 24, fontWeight: "900", color: p().onSurface }}>
-            发现
+            {tr("ptilo.tab_discover")}
           </Text>
           <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
-            推荐作品、实时热榜与精选专题
+            {tr("discover.subtitle_wide")}
           </Text>
         </View>
       </View>
@@ -170,7 +171,7 @@ export function DiscoverEditBanner(props: { readonly onDone: () => void }) {
   return (
     <View
       testID="discover-edit-banner"
-      accessibilityLabel="编辑模式已开启，可自定义小组件顺序、跨度与异形容器"
+      accessibilityLabel={tr("discover.edit_banner_a11y")}
       accessibilityState={{ selected: true }}
     >
       <VenireSuperellipseSurface
@@ -185,14 +186,14 @@ export function DiscoverEditBanner(props: { readonly onDone: () => void }) {
           class="flex-1"
           style={{ fontSize: 12, fontWeight: "700", color: p().onSecondaryContainer, minWidth: 0 }}
         >
-          编辑模式已开启：可自定义小组件顺序、跨度与异形容器
+          {tr("discover.edit_banner_text")}
         </Text>
         <View style={{ flexShrink: 0 }}>
           <Chip
             variant="assist"
-            accessibilityLabel="完成小组件布局编辑"
+            accessibilityLabel={tr("discover.edit_done_a11y")}
             accessibilityState={{ selected: true }}
-            label="完成"
+            label={tr("common.done")}
             onPress={props.onDone}
           />
         </View>
@@ -211,7 +212,7 @@ export function DiscoverErrorBanner(props: {
   return (
     <View
       testID="discover-error-banner"
-      accessibilityLabel={`发现内容加载失败：${props.message}`}
+      accessibilityLabel={tr("discover.error_banner_a11y", { message: props.message })}
       accessibilityState={{ busy: props.isLoading }}
     >
       <Card
@@ -232,7 +233,7 @@ export function DiscoverErrorBanner(props: {
         >
           <View class="flex-1 flex-col" style={{ gap: 2, minWidth: 0 }}>
             <Text style={{ fontSize: 12.5, fontWeight: "800", color: p().error }}>
-              发现内容加载失败
+              {tr("discover.error_title")}
             </Text>
             <Text style={{ fontSize: 12, fontWeight: "600", color: p().onSurface }}>
               {`${props.message}`}
@@ -244,13 +245,13 @@ export function DiscoverErrorBanner(props: {
               size="extraSmall"
               disabled={props.isLoading}
               accessibilityLabel={
-                props.isLoading ? "正在重试加载发现内容" : "重试加载发现内容"
+                props.isLoading ? tr("discover.retrying_a11y") : tr("discover.retry_a11y")
               }
               accessibilityState={{
                 busy: props.isLoading,
                 disabled: props.isLoading,
               }}
-              label={props.isLoading ? "重试中…" : "重试"}
+              testID="discover-retry" label={props.isLoading ? tr("discover.retrying") : tr("common.retry")}
               onPress={props.onRefresh}
             />
           ) : null}
@@ -267,7 +268,7 @@ export function DiscoverBentoSkeleton(props: { readonly compact: boolean }) {
       testID="discover-bento-skeleton"
       class="flex-col"
       style={{ gap: 12 }}
-      accessibilityLabel="正在加载发现内容，请稍候"
+      accessibilityLabel={tr("discover.loading_a11y")}
       accessibilityState={{ busy: true }}
     >
       <Text
@@ -277,7 +278,7 @@ export function DiscoverBentoSkeleton(props: { readonly compact: boolean }) {
           color: p().onSurfaceVariant,
         }}
       >
-        正在加载推荐、热榜与精选特辑…
+        {tr("discover.loading_hint")}
       </Text>
       <View class="flex-row" style={{ gap: 12 }}>
         <VenireSuperellipseSurface
@@ -316,7 +317,7 @@ export function DiscoverEmptyState(props: {
   return (
     <View
       testID="discover-empty-state"
-      accessibilityLabel="暂无发现内容，可刷新重新获取或前往搜索探索"
+      accessibilityLabel={tr("discover.empty_a11y")}
     >
       <Card
         variant="filled"
@@ -342,12 +343,12 @@ export function DiscoverEmptyState(props: {
             glyph="compass"
           />
           <Text style={{ fontSize: 15, fontWeight: "800", color: p().onSurface }}>
-            暂无发现内容
+            {tr("discover.empty_title")}
           </Text>
           <Text style={{ fontSize: 12, color: p().onSurfaceVariant }}>
             {props.canRefresh
-              ? "点击刷新重新获取推荐、热榜与特辑，或前往搜索探索"
-              : "当前暂无可展示的推荐、热榜与特辑，请稍后再试"}
+              ? tr("discover.empty_body_refresh")
+              : tr("discover.empty_body_static")}
           </Text>
           <View class="flex-row items-center" style={{ gap: 8 }}>
             {props.canRefresh ? (
@@ -355,12 +356,12 @@ export function DiscoverEmptyState(props: {
                 variant="tonal"
                 size="small"
                 disabled={props.isLoading}
-                accessibilityLabel="刷新发现内容"
+                accessibilityLabel={tr("discover.refresh_content_a11y")}
                 accessibilityState={{
                   busy: props.isLoading,
                   disabled: props.isLoading,
                 }}
-                label="刷新发现"
+                testID="discover-empty-refresh" label={tr("discover.refresh_discover")}
                 onPress={props.onRefresh}
               />
             ) : null}
@@ -368,9 +369,9 @@ export function DiscoverEmptyState(props: {
               <Button
                 variant="outlined"
                 size="small"
-                accessibilityLabel="前往搜索探索内容"
+                accessibilityLabel={tr("discover.go_search_a11y")}
                 accessibilityState={{ disabled: !props.onOpenSearch }}
-                label="前往搜索"
+                testID="discover-empty-search" label={tr("recommend.go_search")}
                 onPress={() => props.onOpenSearch?.()}
               />
             ) : null}

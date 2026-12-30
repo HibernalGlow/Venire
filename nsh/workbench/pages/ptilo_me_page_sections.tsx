@@ -8,6 +8,7 @@
  */
 
 import { Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   Badge,
   Icon,
@@ -46,15 +47,15 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
   const failedCount = () => (p.failedDownloads ? p.failedDownloads() : 0);
   const summaryText = () => {
     const parts: string[] = [];
-    if (p.activeDownloads() > 0) parts.push(`进行 ${p.activeDownloads()}`);
-    if (failedCount() > 0) parts.push(`失败 ${failedCount()}`);
-    if (completedCount() > 0) parts.push(`完成 ${completedCount()}`);
+    if (p.activeDownloads() > 0) parts.push(tr("me.summary_active", { count: p.activeDownloads() }));
+    if (failedCount() > 0) parts.push(tr("me.summary_failed", { count: failedCount() }));
+    if (completedCount() > 0) parts.push(tr("me.summary_completed", { count: completedCount() }));
     return parts.join(" · ");
   };
 
   return (
     <View
-      accessibilityLabel="我的页面标题栏"
+      accessibilityLabel={tr("me.title_bar_a11y")}
       class="flex-row items-center justify-between"
       style={{ height: p.isPhone() ? 32 : 30 }}
     >
@@ -62,7 +63,7 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
         {p.showBackButton && p.onBack ? (
           <IconButton
             testID="ptilo_me_back_button"
-            accessibilityLabel="返回"
+            accessibilityLabel={tr("common.back")}
             variant="tonal"
             size="extraSmall"
             onPress={p.onBack}
@@ -94,13 +95,13 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
             color: p.s().onSurface,
           }}
         >
-          我的
+          {tr("ptilo.tab_me")}
         </Text>
         {summaryText() ? (
           <View
             testID="me_download_summary_pill"
             role="button"
-            accessibilityLabel={`共享下载汇总：${summaryText()}`}
+            accessibilityLabel={tr("me.summary_pill_a11y", { summary: summaryText() })}
             onPress={p.openDownloads}
             class="rounded-full px-[8px] py-[2px]"
             style={{
@@ -126,11 +127,11 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
         {p.isLoading() ? (
           <Text
             testID="me_loading_indicator_label"
-            accessibilityLabel="正在同步账户与本地数据"
+            accessibilityLabel={tr("me.syncing_data_a11y")}
             class="font-semibold"
             style={{ fontSize: 10.5, lineHeight: 13, color: p.s().onSurfaceVariant }}
           >
-            同步中…
+            {tr("me.syncing_short")}
           </Text>
         ) : null}
       </View>
@@ -152,10 +153,10 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
               testID="me_mobile_downloads_icon"
               accessibilityLabel={
                 p.activeDownloads() > 0
-                  ? `下载管理，${p.activeDownloads()} 个任务进行中`
+                  ? tr("me.downloads_active_a11y", { count: p.activeDownloads() })
                   : p.downloadCount() > 0
-                    ? `下载管理，共 ${p.downloadCount()} 个任务`
-                    : "下载管理"
+                    ? tr("me.downloads_total_a11y", { count: p.downloadCount() })
+                    : tr("me.downloads_manage")
               }
               variant="tonal"
               size="extraSmall"
@@ -171,7 +172,7 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
           </Badge>
           <IconButton
             testID="me_mobile_settings_icon"
-            accessibilityLabel={p.openSettings ? "打开设置" : "设置（暂不可用）"}
+            accessibilityLabel={tr(p.openSettings ? "me.open_settings_a11y" : "me.settings_unavailable_a11y")}
             variant="tonal"
             size="extraSmall"
             disabled={!p.openSettings}
@@ -205,7 +206,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
   if (isPhone()) {
     return (
       <View
-        accessibilityLabel="账户与快捷操作"
+        accessibilityLabel={tr("me.account_actions_a11y")}
         class="flex-col gap-[8px]"
       >
         <PtiloMeAccountHeader
@@ -220,7 +221,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
         <View class="flex-row gap-[8px]" style={{ height: 44 }}>
           <MeQuickActionTile
             testID="me_recommend_history_bento_tile"
-            label="推荐历史"
+            label={tr("me.recommend_history")}
             kind="history"
             isPhone={() => true}
             isDark={isDark}
@@ -230,7 +231,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
           />
           <MeQuickActionTile
             testID="me_settings_entry_bento_tile"
-            label="设置"
+            label={tr("common.settings")}
             kind="settings"
             usePrimaryContainer
             isPhone={() => true}
@@ -243,7 +244,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
         <View class="flex-row" style={{ height: 44 }}>
           <MeQuickActionTile
             testID="me_bookmark_similarity"
-            label="收藏查重"
+            label={tr("me.bookmark_similarity")}
             kind="similarity"
             isPhone={() => true}
             isDark={isDark}
@@ -257,7 +258,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
   }
   return (
     <View
-      accessibilityLabel="账户与快捷操作"
+      accessibilityLabel={tr("me.account_actions_a11y")}
       class="flex-row items-stretch gap-[12px]"
       style={{ height: 116 }}
     >
@@ -275,7 +276,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
       <View class="flex-col gap-[8px]" style={{ flex: 1 }}>
         <MeQuickActionTile
           testID="me_recommend_history_bento_tile"
-          label="推荐历史"
+          label={tr("me.recommend_history")}
           kind="history"
           isPhone={() => false}
           isDark={isDark}
@@ -285,7 +286,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
         />
         <MeQuickActionTile
           testID="me_bookmark_similarity"
-          label="收藏查重"
+          label={tr("me.bookmark_similarity")}
           kind="similarity"
           isPhone={() => false}
           isDark={isDark}
@@ -340,13 +341,13 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
   if (isPhone()) {
     return (
       <View
-        accessibilityLabel="常用内容直达入口"
+        accessibilityLabel={tr("me.direct_entries_a11y")}
         class="flex-col gap-[8px]"
       >
         <View class="flex-row gap-[8px]" style={{ height: 44 }}>
           <MeDirectEntryTile
             testID="me_direct_entry_bookmarks"
-            label="收藏"
+            label={tr("ptilo.tab_library")}
             displayCount={formatEntryCount(hasBookmarkSource(), bookmarkCount())}
             tone="primary"
             isPhone={() => true}
@@ -356,7 +357,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
           />
           <MeDirectEntryTile
             testID="me_direct_entry_keep"
-            label="本地留存"
+            label={tr("me.local_keep")}
             displayCount={formatEntryCount(hasKeepSource(), keepCount())}
             tone="secondary"
             isPhone={() => true}
@@ -368,7 +369,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
         <View class="flex-row gap-[8px]" style={{ height: 44 }}>
           <MeDirectEntryTile
             testID="me_direct_entry_watch_later"
-            label="收件"
+            label={tr("me.inbox")}
             displayCount={formatEntryCount(hasWatchLaterSource(), watchLaterCount())}
             tone="tertiary"
             isPhone={() => true}
@@ -378,7 +379,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
           />
           <MeDirectEntryTile
             testID="me_direct_entry_history"
-            label="历史"
+            label={tr("me.history")}
             displayCount={formatEntryCount(hasHistorySource(), historyCount())}
             tone="muted"
             isPhone={() => true}
@@ -392,13 +393,13 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
   }
   return (
     <View
-      accessibilityLabel="常用内容直达入口"
+      accessibilityLabel={tr("me.direct_entries_a11y")}
       class="flex-row gap-[10px]"
       style={{ height: 52 }}
     >
       <MeDirectEntryTile
         testID="me_direct_entry_bookmarks"
-        label="收藏"
+        label={tr("ptilo.tab_library")}
         displayCount={formatEntryCount(hasBookmarkSource(), bookmarkCount())}
         tone="primary"
         isPhone={() => false}
@@ -408,7 +409,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
       />
       <MeDirectEntryTile
         testID="me_direct_entry_keep"
-        label="本地留存"
+        label={tr("me.local_keep")}
         displayCount={formatEntryCount(hasKeepSource(), keepCount())}
         tone="secondary"
         isPhone={() => false}
@@ -418,7 +419,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
       />
       <MeDirectEntryTile
         testID="me_direct_entry_watch_later"
-        label="收件"
+        label={tr("me.inbox")}
         displayCount={formatEntryCount(hasWatchLaterSource(), watchLaterCount())}
         tone="tertiary"
         isPhone={() => false}
@@ -428,7 +429,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
       />
       <MeDirectEntryTile
         testID="me_direct_entry_history"
-        label="历史"
+        label={tr("me.history")}
         displayCount={formatEntryCount(hasHistorySource(), historyCount())}
         tone="muted"
         isPhone={() => false}

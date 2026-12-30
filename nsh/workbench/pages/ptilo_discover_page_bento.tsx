@@ -4,6 +4,7 @@
  */
 
 import { Image, Scroll, Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   useVenireExpressiveTheme,
   VENIRE_SHAPE_TOKENS,
@@ -49,7 +50,7 @@ export function DiscoverHottestHeroBento(props: {
 
   return (
     <View class="relative flex-col" style={{ gap: 8 }}>
-      {props.isEditing ? <WidgetEditHeader title="当前最热" spanLabel="2×2" /> : null}
+      {props.isEditing ? <WidgetEditHeader title={tr("discover.hottest_now")} spanLabel="2×2" /> : null}
       <View class="flex-row" style={{ gap: props.compact ? 8 : 12 }}>
         {/* Left #1 Hero using real `VenireCoverTintedBentoCard` (rankHero + Cookie12 + Connected ButtonGroup) */}
         <View style={{ flex: 6, minWidth: 0 }}>
@@ -58,10 +59,10 @@ export function DiscoverHottestHeroBento(props: {
             variant="rankHero"
             coverSeedColor={theme().isEnergy ? theme().seed : theme().colors.primary}
             rankBadgeText="#1"
-            durationBadgeText={(hero.pageCount ?? 1) > 1 ? `${hero.pageCount}P` : "当前最热"}
+            durationBadgeText={(hero.pageCount ?? 1) > 1 ? `${hero.pageCount}P` : tr("discover.hottest_now")}
             title={hero.title}
             subtitle={hero.artistName}
-            metrics={[`收藏 ${hero.bookmarkCount}`, hero.isAi ? "AI 作品" : "原画精选"]}
+            metrics={[tr("discover.bookmark_count", { count: hero.bookmarkCount }), hero.isAi ? tr("discover.ai_work") : tr("discover.original_pick")]}
             coverHeight={heroCoverH}
             cover={
               <Image
@@ -72,13 +73,13 @@ export function DiscoverHottestHeroBento(props: {
             }
             actions={[
               {
-                label: "详情",
+                label: tr("common.details"),
                 iconSource: DISCOVER_ICON_SVGS.sparkle,
                 onPress: () => props.onOpenDetail?.(hero),
                 testID: "discover-hot-hero-open",
               },
               {
-                label: heroSaved() ? "已收藏" : "收藏",
+                label: heroSaved() ? tr("following.action_bookmarked") : tr("following.action_bookmark"),
                 iconSource: DISCOVER_ICON_SVGS.heart,
                 selected: heroSaved(),
                 onPress: () => props.onToggleBookmark?.(hero.id),
@@ -132,7 +133,7 @@ export function DiscoverHottestHeroBento(props: {
           <View
             role="button"
             testID="discover-open-hot-ranking"
-            accessibilityLabel={`查看热榜，共 ${Math.max(30, props.items.length)}+ 部作品`}
+            accessibilityLabel={tr("discover.open_hot_ranking_a11y", { count: Math.max(30, props.items.length) })}
             accessibilityState={{ disabled: false }}
             onPress={props.onOpenRanking}
             class="flex-row items-center justify-center rounded-full"
@@ -145,7 +146,7 @@ export function DiscoverHottestHeroBento(props: {
             }}
           >
             <Text style={{ fontSize: 13, fontWeight: "800", color: p().onPrimaryContainer }}>
-              {`热榜 ${Math.max(30, props.items.length)}+`}
+              {tr("discover.hot_ranking_cta", { count: Math.max(30, props.items.length) })}
             </Text>
             <DiscoverIcon name="chevronRight" size={14} color="onPrimaryContainer" />
           </View>
@@ -177,7 +178,7 @@ export function DiscoverLatestPulseStrip(props: {
 
   return (
     <View class="flex-col" style={{ gap: 8 }}>
-      {props.isEditing ? <WidgetEditHeader title="最新作品" spanLabel="2×1" /> : null}
+      {props.isEditing ? <WidgetEditHeader title={tr("discover.channel_latest")} spanLabel="2×1" /> : null}
       <VenireSuperellipseSurface
         radius={VENIRE_SHAPE_TOKENS.extraLargeIncreased}
         fillColor={p().tealCardBg}
@@ -193,7 +194,7 @@ export function DiscoverLatestPulseStrip(props: {
         <View
           role="button"
           testID="discover-open-latest"
-          accessibilityLabel={`查看全部最新投稿，共 ${Math.max(30, props.items.length)} 部作品`}
+          accessibilityLabel={tr("discover.open_latest_a11y", { count: Math.max(30, props.items.length) })}
           accessibilityState={{ disabled: false }}
           onPress={props.onOpenLatest}
           class="flex-col justify-between shrink-0"
@@ -224,7 +225,7 @@ export function DiscoverLatestPulseStrip(props: {
                 color: p().tealCardFg,
               }}
             >
-              最新投稿 →
+              {tr("discover.latest_posts_cta")}
             </Text>
           </View>
         </View>
@@ -236,20 +237,20 @@ export function DiscoverLatestPulseStrip(props: {
               <View
                 class="items-center justify-center"
                 style={{ minWidth: 180, paddingHorizontal: 14 }}
-                accessibilityLabel="暂无最新投稿，可点击刷新重新获取"
+                accessibilityLabel={tr("discover.latest_empty_a11y")}
               >
                 <Text style={{ fontSize: 12, fontWeight: "600", color: p().tealCardFg }}>
-                  暂无最新投稿，可稍后刷新
+                  {tr("discover.latest_empty_hint")}
                 </Text>
               </View>
             ) : null}
             {props.items.map((art) => {
               const saved = props.bookmarkedIds().includes(art.id);
-              const initial = Array.from(art.artistName)[0] ?? "画";
+              const initial = Array.from(art.artistName)[0] ?? tr("discover.artist_initial_fallback");
               return (
                 <View
                   role="button"
-                  accessibilityLabel={`${art.title}，画师 ${art.artistName}${(art.pageCount ?? 1) > 1 ? `，共 ${art.pageCount} 页` : ""}${art.isAi ? "，AI 作品" : ""}${saved ? "，已收藏" : ""}`}
+                  accessibilityLabel={`${tr("discover.artwork_a11y", { title: art.title, artist: art.artistName })}${(art.pageCount ?? 1) > 1 ? tr("discover.artwork_pages_suffix", { count: art.pageCount }) : ""}${art.isAi ? tr("discover.artwork_ai_suffix") : ""}${saved ? tr("discover.artwork_saved_suffix") : ""}`}
                   accessibilityState={{ selected: saved }}
                   onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
                   onLongPress={() => props.onOpenDetail?.(art)}
@@ -345,7 +346,7 @@ export function DiscoverLatestPulseStrip(props: {
                         </View>
                         <View
                           role="button"
-                          accessibilityLabel={saved ? `取消收藏 ${art.title}` : `收藏 ${art.title}`}
+                          accessibilityLabel={saved ? tr("discover.unbookmark_item_a11y", { title: art.title }) : tr("discover.bookmark_item_a11y", { title: art.title })}
                           accessibilityState={{ selected: saved, disabled: !props.onToggleBookmark }}
                           onPress={() => props.onToggleBookmark?.(art.id)}
                           class="items-center justify-center shrink-0"
@@ -392,7 +393,7 @@ export function DiscoverMonthlyCuratedBento(props: {
 
   return (
     <View class="flex-col" style={{ gap: 8 }}>
-      {props.isEditing ? <WidgetEditHeader title="本月收藏" spanLabel="2×2" /> : null}
+      {props.isEditing ? <WidgetEditHeader title={tr("discover.monthly_bookmarks")} spanLabel="2×2" /> : null}
       <VenireSuperellipseSurface
         radius={VENIRE_SHAPE_TOKENS.extraLargeIncreased}
         fillColor={p().monthlyCardBg}
@@ -415,12 +416,12 @@ export function DiscoverMonthlyCuratedBento(props: {
               />
             </View>
             <Text style={{ fontSize: 19, fontWeight: "900", color: p().monthlyCardFg, minWidth: 0, flexShrink: 1 }}>
-              本月收藏
+              {tr("discover.monthly_bookmarks")}
             </Text>
           </View>
           <View
             role="button"
-            accessibilityLabel={`查看本月收藏榜单，共 ${Math.max(30, props.items.length)} 件佳作`}
+            accessibilityLabel={tr("discover.open_monthly_a11y", { count: Math.max(30, props.items.length) })}
             accessibilityState={{ disabled: false }}
             onPress={props.onOpenMonthly}
             class="flex-row items-center rounded-full"
@@ -433,7 +434,7 @@ export function DiscoverMonthlyCuratedBento(props: {
             }}
           >
             <Text style={{ fontSize: 11.5, fontWeight: "800", color: p().onSurface }}>
-              {`${Math.max(30, props.items.length)} 佳作`}
+              {tr("discover.monthly_count_pill", { count: Math.max(30, props.items.length) })}
             </Text>
             <DiscoverIcon name="chevronRight" size={12} color={p().onSurface} />
           </View>

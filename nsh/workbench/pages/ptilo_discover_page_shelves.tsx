@@ -4,6 +4,7 @@
  */
 
 import { Image, Scroll, Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { Badge, Chip } from "nsh-m3";
 import {
   deriveCoverTintedSurface,
@@ -39,7 +40,7 @@ export function DiscoverHotTagsShelf(props: {
 
   return (
     <View class="flex-col" style={{ gap: 10 }}>
-      {props.isEditing ? <WidgetEditHeader title="热度标签" spanLabel="2×1" /> : null}
+      {props.isEditing ? <WidgetEditHeader title={tr("discover.trending_tags")} spanLabel="2×1" /> : null}
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, minWidth: 0, flexShrink: 1 }}>
           <View style={{ flexShrink: 0 }}>
@@ -52,20 +53,20 @@ export function DiscoverHotTagsShelf(props: {
             />
           </View>
           <Text style={{ fontSize: 16, fontWeight: "900", color: p().onSurface, minWidth: 0, flexShrink: 1 }}>
-            热度标签
+            {tr("discover.trending_tags")}
           </Text>
         </View>
         <View
           role="button"
           testID="discover-hot-tags-open-all"
-          accessibilityLabel={`查看更多热度标签，共 ${Math.max(40, props.tags.length)} 项`}
+          accessibilityLabel={tr("discover.hot_tags_more_a11y", { count: Math.max(40, props.tags.length) })}
           accessibilityState={{ disabled: !props.onOpenAll }}
           onPress={props.onOpenAll}
           class="flex-row items-center"
           style={{ gap: 4, flexShrink: 0 }}
         >
           <Text style={{ fontSize: 12.5, fontWeight: "800", color: p().tealBadgeBg }}>
-            {`探索 ${Math.max(40, props.tags.length)} →`}
+            {tr("discover.hot_tags_explore_cta", { count: Math.max(40, props.tags.length) })}
           </Text>
         </View>
       </View>
@@ -76,10 +77,10 @@ export function DiscoverHotTagsShelf(props: {
             <View
               class="items-center justify-center"
               style={{ paddingVertical: 14, paddingHorizontal: 12 }}
-              accessibilityLabel="暂无热度标签，可稍后刷新"
+              accessibilityLabel={tr("discover.hot_tags_empty")}
             >
               <Text style={{ fontSize: 12, color: p().onSurfaceVariant }}>
-                暂无热度标签，可稍后刷新
+                {tr("discover.hot_tags_empty")}
               </Text>
             </View>
           ) : null}
@@ -91,7 +92,7 @@ export function DiscoverHotTagsShelf(props: {
             return (
               <View
                 role="button"
-                accessibilityLabel={`热度标签：${tag.zh}（${tag.jp}）`}
+                accessibilityLabel={tr("discover.hot_tag_a11y", { zh: tag.zh, jp: tag.jp })}
                 accessibilityState={{ disabled: !props.onOpenTag }}
                 onPress={() => props.onOpenTag?.(tag.jp.replace(/^#/, ""))}
                 class="flex-col"
@@ -167,7 +168,7 @@ export function DiscoverPixivisionShelf(props: {
 
   return (
     <View class="flex-col" style={{ gap: 6 }}>
-      {props.isEditing ? <WidgetEditHeader title="精选特辑" spanLabel="2×2" /> : null}
+      {props.isEditing ? <WidgetEditHeader title={tr("discover.spotlight_title")} spanLabel="2×2" /> : null}
       <Scroll horizontal={true}>
         <View class="flex-row" style={{ height: props.height, gap: 12, paddingRight: 10 }}>
           {props.articles.map((article, idx) => {
@@ -185,7 +186,7 @@ export function DiscoverPixivisionShelf(props: {
             return (
               <View
                 role="button"
-                accessibilityLabel={`${isHero ? "精选主推" : "精选特辑"}：${article.title}（${article.categoryLabel}，${article.publishDate.split("T")[0]}）`}
+                accessibilityLabel={tr("discover.spotlight_item_a11y", { kind: isHero ? tr("discover.spotlight_hero_label") : tr("discover.spotlight_title"), title: article.title, category: article.categoryLabel, date: article.publishDate.split("T")[0] })}
                 accessibilityState={{ disabled: !props.onOpenArticle }}
                 onPress={() => props.onOpenArticle?.(article)}
                 style={{ width: cardW, height: "100%" }}
@@ -266,7 +267,7 @@ export function DiscoverShaftRanksBento(props: {
 
   return (
     <View class="flex-col" style={{ gap: 8 }}>
-      {props.isEditing ? <WidgetEditHeader title="精选榜单" spanLabel="4×1" /> : null}
+      {props.isEditing ? <WidgetEditHeader title={tr("discover.shaft_short_title")} spanLabel="4×1" /> : null}
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, minWidth: 0, flexShrink: 1 }}>
           <View style={{ flexShrink: 0 }}>
@@ -279,16 +280,16 @@ export function DiscoverShaftRanksBento(props: {
             />
           </View>
           <Text style={{ fontSize: 14.5, fontWeight: "900", color: p().onSurface, minWidth: 0, flexShrink: 1 }}>
-            精选榜单 · 画师 / 系列 / 专题
+            {tr("discover.shaft_section_title")}
           </Text>
         </View>
         <View style={{ flexShrink: 0 }}>
           <Chip
             variant="assist"
             testID="discover-shaft-open-all"
-            accessibilityLabel={`查看全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 个精选榜单`}
+            accessibilityLabel={tr("discover.shaft_open_all_a11y", { count: PTILO_SHAFT_RANK_CHANNELS.length })}
             accessibilityState={{ disabled: false }}
-            label={`全部 ${PTILO_SHAFT_RANK_CHANNELS.length} 榜 →`}
+            label={tr("discover.shaft_all_cta", { count: PTILO_SHAFT_RANK_CHANNELS.length })}
             onPress={() => props.onOpenChannel("artistTotal")}
           />
         </View>
@@ -309,7 +310,7 @@ export function DiscoverShaftRanksBento(props: {
             return (
               <View
                 role="button"
-                accessibilityLabel={`${ch.shortLabel}，${ch.subtitle}${highlight ? "（画师榜单）" : ""}`}
+                accessibilityLabel={`${tr("discover.shaft_channel_a11y", { label: ch.shortLabel, subtitle: ch.subtitle })}${highlight ? tr("discover.shaft_artist_badge_suffix") : ""}`}
                 accessibilityState={{ disabled: false }}
                 onPress={() => props.onOpenChannel(ch.id)}
                 style={{ width: 132, height: 86 }}
@@ -327,7 +328,7 @@ export function DiscoverShaftRanksBento(props: {
                     {highlight ? (
                       <Badge
                         inline={true}
-                        label="画师"
+                        label={tr("search.input_artist")}
                         containerColor="primary"
                         contentColor="onPrimary"
                       />

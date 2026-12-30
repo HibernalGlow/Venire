@@ -334,7 +334,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
             <Card
               variant="filled"
               radius={12}
-              containerColor="secondaryContainer"
+              containerColor={theme().colors.secondaryContainer}
               accessibilityLabel={tr("library.status_banner_a11y", { message: statusBanner() })}
               style={{
                 marginHorizontal: padH(),

@@ -4,6 +4,7 @@
  */
 
 import { signal as readerSignal, Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   Badge,
   Button,
@@ -67,16 +68,16 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
   const isExpired = () => profile().authState === "expired";
   const emptyHintText = () =>
     isLoading()
-      ? "正在读取下载队列，请稍候…"
+      ? tr("me.dl_reading_wait")
       : !hasDownloadSource()
         ? isBackendUnavailable()
-          ? "后端尚未就绪，暂无法读取下载队列"
+          ? tr("me.dl_backend_not_ready")
           : isAuthed()
-            ? "暂未接入下载队列，刷新即可同步下载任务"
+            ? tr("me.dl_not_connected_authed")
             : isExpired()
-              ? "登录态已过期，重新登录后可同步下载任务"
-              : "暂未接入下载队列，登录后或刷新即可同步下载任务"
-        : "暂无下载任务，在作品详情页点击下载后将在此显示";
+              ? tr("me.dl_expired_relogin")
+              : tr("me.dl_not_connected_guest")
+        : tr("me.dl_empty_detail_hint");
   const showEmptyAuthBtn = () =>
     !hasDownloadSource() && !isAuthed() && !isBackendUnavailable() && Boolean(onOpenAuth);
   return (
@@ -86,7 +87,7 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
         <View class="flex-col gap-[4px]">
           {activeDownloads() > 0 ? (
             <View
-              accessibilityLabel={`当前有 ${activeDownloads()} 个下载任务进行中，总进度 ${clampedPct()}%`}
+              accessibilityLabel={tr("me.dl_active_progress_a11y", { count: activeDownloads(), pct: clampedPct() })}
               class="flex-row items-center gap-[8px] px-[4px]"
             >
               <Badge
@@ -100,7 +101,7 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
                   value={Math.max(0, Math.min(1, progressPct() / 100))}
                   wavy
                   thickness={3}
-                  accessibilityLabel={`下载总进度 ${clampedPct()}%`}
+                  accessibilityLabel={tr("me.dl_total_progress_a11y", { pct: clampedPct() })}
                 />
               </View>
             </View>
@@ -124,7 +125,7 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
           variant="outlined"
           radius={12}
           containerColor="surfaceContainerLow"
-          accessibilityLabel={`下载队列读取失败：${downloadQueueError}`}
+          accessibilityLabel={tr("me.downloads_read_failed", { error: downloadQueueError })}
         >
           <View
             class="flex-row items-center justify-between"
@@ -143,7 +144,7 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
                 color: s().error,
               }}
             >
-              {`下载队列读取失败：${downloadQueueError}，可点击重试恢复`}
+              {tr("me.dl_read_failed_retry", { error: downloadQueueError })}
             </Text>
             {onRetryAllFailedDownloads || onRefreshDownloads ? (
               <View style={{ flexShrink: 0 }}>
@@ -151,8 +152,8 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
                   testID="me_downloads_error_retry_btn"
                   variant="tonal"
                   size="extraSmall"
-                  label="重试"
-                  accessibilityLabel="重试读取下载队列"
+                  label={tr("common.retry")}
+                  accessibilityLabel={tr("me.dl_retry_a11y")}
                   onPress={onRetryAllFailedDownloads ?? onRefreshDownloads}
                 />
               </View>
@@ -192,8 +193,8 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
                   testID="me_downloads_empty_auth_btn"
                   variant="tonal"
                   size="extraSmall"
-                  label={isExpired() ? "重新登录" : "登录"}
-                  accessibilityLabel={isExpired() ? "重新登录以同步下载队列" : "登录以同步下载队列"}
+                  label={tr(isExpired() ? "me.sign_in_again" : "me.dl_sign_in")}
+                  accessibilityLabel={tr(isExpired() ? "me.dl_relogin_sync_a11y" : "me.dl_login_sync_a11y")}
                   onPress={onOpenAuth}
                 />
               </View>
@@ -203,8 +204,8 @@ export function MeDownloadStatusAndAuthBanners(b: MeDownloadStatusAndAuthBanners
                   testID="me_downloads_empty_refresh_btn"
                   variant="tonal"
                   size="extraSmall"
-                  label="刷新"
-                  accessibilityLabel="刷新下载队列"
+                  label={tr("common.refresh")}
+                  accessibilityLabel={tr("me.dl_refresh_a11y")}
                   onPress={onRefreshDownloads}
                 />
               </View>
@@ -231,7 +232,7 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
   return (
     <>
       <View
-        accessibilityLabel="我的工作台"
+        accessibilityLabel={tr("me.workbench_title")}
         class="flex-row items-center justify-between"
         style={{ height: 24, marginTop: 4 }}
       >
@@ -248,7 +249,7 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
               color: w.s().onSurface,
             }}
           >
-            我的工作台
+            {tr("me.workbench_title")}
           </Text>
         </View>
         <View class="flex-row items-center gap-[6px]">
@@ -257,9 +258,9 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
             variant={w.showAllWidgets() ? "tonal" : "outlined"}
             size="extraSmall"
             radius={999}
-            label={w.showAllWidgets() ? "返回看板" : "随机换形"}
+            label={tr(w.showAllWidgets() ? "me.board_return" : "me.board_shuffle")}
             accessibilityLabel={
-              w.showAllWidgets() ? "返回看板视图" : "随机换形切换模块外观"
+              tr(w.showAllWidgets() ? "me.board_return_a11y" : "me.board_shuffle_a11y")
             }
             leadingIcon={
               <Icon
@@ -275,9 +276,9 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
             variant={w.isEditing() ? "filled" : "tonal"}
             size="extraSmall"
             radius={999}
-            label={w.isEditing() ? "完成布局" : "定制布局"}
+            label={tr(w.isEditing() ? "me.board_done" : "me.board_customize")}
             accessibilityLabel={
-              w.isEditing() ? "完成工作台布局定制" : "进入工作台布局定制"
+              tr(w.isEditing() ? "me.board_done_a11y" : "me.board_customize_a11y")
             }
             leadingIcon={
               <Icon
@@ -299,8 +300,8 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
           containerColor="secondaryContainer"
           accessibilityLabel={
             w.hasStore
-              ? "工作台编辑模式提示，可切换模块显隐与快捷策略"
-              : "工作台只读预览提示，未绑定本地配置"
+              ? tr("me.board_edit_banner_saved_a11y")
+              : tr("me.board_edit_banner_readonly_a11y")
           }
         >
           <View class="flex-row items-center justify-between gap-[8px] px-[10px] py-[6px]">
@@ -309,16 +310,16 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
               style={{ color: w.s().onSecondaryContainer }}
             >
               {w.hasStore
-                ? "编辑模式：点击模块切换显隐与外观，或使用下方快捷开关调整语言、图床与网络策略。"
-                : "只读预览：当前未绑定本地配置，快捷开关暂不支持保存修改。"}
+                ? tr("me.board_edit_prefix_saved")
+                : tr("me.board_edit_prefix_readonly")}
             </Text>
             <Button
               testID="me_board_reset_btn"
               variant="tonal"
               size="extraSmall"
               radius={999}
-              label="恢复默认"
-              accessibilityLabel="恢复工作台默认布局"
+              label={tr("me.board_reset_default")}
+              accessibilityLabel={tr("me.board_reset_default_a11y")}
               onPress={w.onResetBoard}
             />
           </View>

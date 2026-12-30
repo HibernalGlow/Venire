@@ -1,3 +1,4 @@
+import { stageActions } from "../src/settingsStageActions";
 import { PinSettingMenu } from "../src/PinSettingMenu";
 import { StageWorkspace, stageWorkspace } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
 import { SettingsPreviewBoard } from "../src/SettingsPreviewBoard";
@@ -102,8 +103,9 @@ function paneState(props: PtiloSettingsPageProps) {
   const searchQuery = signal("");
   const showDiagnosticsCenter = signal(false);
   const mediaUrlInput = signal("");
+  const playingSource = signal("");
   const lastWriteError = signal<string | null>(null);
-  return { selectedSection, showDetailOnCompact, searchQuery, showDiagnosticsCenter, mediaUrlInput, lastWriteError };
+  return { selectedSection, showDetailOnCompact, searchQuery, showDiagnosticsCenter, mediaUrlInput, playingSource, lastWriteError };
 }
 
 function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnType<typeof paneState> }) {
@@ -113,7 +115,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
   const viewportWidth = signal(props.compact ? 390 : 1280);
   const isCompact = () => props.compact ?? viewportWidth() < 640;
   const isTablet = () => !isCompact() && viewportWidth() < 1080;
-  const { selectedSection, showDetailOnCompact, searchQuery, showDiagnosticsCenter, mediaUrlInput, lastWriteError } = props.pane;
+  const { selectedSection, showDetailOnCompact, searchQuery, showDiagnosticsCenter, mediaUrlInput, playingSource, lastWriteError } = props.pane;
   const scheme = (): SettingsScheme => {
     const base = getSettingsScheme(store.isDark(), store.uiThemeStyle());
     const c = tc();
@@ -135,6 +137,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
   };
   const toggleBool = (key: string, fallback = false) => writeSetting(key, !store.boolValue(key, fallback));
   const stageBridge: SettingsDynamicStageStoreBridge = {
+    ...stageActions(),
     stringValue: (key, fallback) => store.stringValue(key, fallback),
     boolValue: (key, fallback) => store.boolValue(key, fallback),
     numberValue: (key, fallback) => store.numberValue(key, fallback),
@@ -144,6 +147,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
   const stepNumber = (key: string, fallback: number, delta: number, min: number, max: number) =>
     writeSetting(key, clampInt(store.numberValue(key, fallback) + delta, min, max));
   const selectSection = (id: PtiloSettingSectionId) => {
+    if (id !== "fushiMedia") playingSource.set("");
     selectedSection.set(id);
     if (isCompact()) showDetailOnCompact.set(true);
   };
@@ -204,19 +208,22 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     );
   };
 
-  const Card = (opt: { glyph: VenireGlyphName; title: string; subtitle?: string; accent?: string; badge?: string; raised?: boolean; children: any }) => {
+  const Card = (opt: { pin?: string; glyph: VenireGlyphName; title: string; subtitle?: string; accent?: string; badge?: string; raised?: boolean; children: any }) => {
     const sc = scheme();
     const tint = opt.accent ?? sc.primary;
+    const heading = (
+      <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+        <View style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 8, backgroundColor: withAlpha(tint, sc.isDark ? 0.2 : 0.14), alignItems: "center", justifyContent: "center" }}>
+          <VenireGlyph name={opt.glyph} size={13.5} color={() => tint} />
+        </View>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "800", color: sc.onSurface }}>{opt.title}</Text>
+        {opt.badge ? <View style={{ flexShrink: 0 }}><Badge inline label={opt.badge} containerColor="primaryContainer" contentColor="onPrimaryContainer" /></View> : null}
+      </View>
+    );
     return (
       <M3Card variant="filled" radius={18} containerColor={opt.raised ? "surfaceContainerHigh" : "surfaceContainer"}>
         <View style={{ padding: 12, rowGap: 7, borderWidth: 1, borderRadius: 18, borderColor: withAlpha(tint, sc.isDark ? 0.24 : 0.2) }}>
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-            <View style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 8, backgroundColor: withAlpha(tint, sc.isDark ? 0.2 : 0.14), alignItems: "center", justifyContent: "center" }}>
-              <VenireGlyph name={opt.glyph} size={13.5} color={() => tint} />
-            </View>
-            <Text style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "800", color: sc.onSurface }}>{opt.title}</Text>
-            {opt.badge ? <View style={{ flexShrink: 0 }}><Badge inline label={opt.badge} containerColor="primaryContainer" contentColor="onPrimaryContainer" /></View> : null}
-          </View>
+          {opt.pin ? <PinSettingMenu only={opt.pin} heading={heading} /> : heading}
           {opt.children}
           {opt.subtitle ? <Text style={{ fontSize: 10.5, lineHeight: 14, color: sc.onSurfaceVariant }}>{opt.subtitle}</Text> : null}
         </View>
@@ -238,7 +245,8 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     stepNumber,
     selectSection,
     setLastWriteError: (err) => lastWriteError.set(err),
-    mediaUrlInput,
+    mediaUrlInput, playingSource,
+    setPlayingSource: v => playingSource.set(v),
     setMediaUrlInput: (v) => mediaUrlInput.set(v),
     onOpenTopBarCustomizer: props.onOpenTopBarCustomizer,
     Pill,
@@ -359,7 +367,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
               const active = !mobile && selectedSection() === sec.id;
               const secAccent = resolveAccent(sec.accent, tc());
               return (
-                <View role="button" testID={`settings-nav-${sec.id}`} accessibilityLabel={`${sec.title}，${sec.subtitle}${active ? "，当前选中" : ""}`} accessibilityState={{ selected: active }} onPress={() => selectSection(sec.id)} style={{ width: w, minWidth: 0, padding: 10, borderRadius: 20, backgroundColor: sc.isDark ? resolveSectionBg(sec.cardBg, tc()) : cardBg(sc), borderWidth: active ? 1.5 : 1, borderColor: active ? withAlpha(secAccent, sc.isDark ? 0.78 : 0.65) : withAlpha(sc.outlineVariant, sc.isDark ? 0.32 : 0.42), rowGap: hero ? 8 : 6, justifyContent: "space-between" }}>
+                <View role="button" testID={`settings-nav-${sec.id}`} accessibilityLabel={`${sec.title}，${sec.subtitle}${active ? "，当前选中" : ""}`} accessibilityState={{ selected: active }} onPress={() => selectSection(sec.id)} style={{ width: w, height: w === "100%" ? "100%" : undefined, minWidth: 0, padding: 10, borderRadius: 20, backgroundColor: sc.isDark ? resolveSectionBg(sec.cardBg, tc()) : cardBg(sc), borderWidth: active ? 1.5 : 1, borderColor: active ? withAlpha(secAccent, sc.isDark ? 0.78 : 0.65) : withAlpha(sc.outlineVariant, sc.isDark ? 0.32 : 0.42), rowGap: hero ? 8 : 6, justifyContent: "space-between" }}>
                   <BentoCardVisual section={sec} isDark={sc.isDark} colors={tc()} heroTall={hero} />
                   <View style={{ rowGap: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: hero ? 14.5 : 13.5, fontWeight: "800", color: sc.onSurface }}>{sec.title}</Text>
@@ -371,7 +379,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
             if (!searchQuery().trim()) {
               return (
                 <View style={{ paddingHorizontal: 10, paddingBottom: 20 }}>
-                  <FreyaWidgetBoard boardKey="settings.home" title={tr("common.settings")} cellHeight={72}
+                  <FreyaWidgetBoard boardKey="settings.home" title={tr("common.settings")} cellHeight={50} fixedCells
                     defaults={buildPtiloSettingsBoardDefaults(PTILO_SETTINGS_SECTIONS)}
                     titleFor={id => SECTION_BY_ID[id as PtiloSettingSectionId]?.title ?? id}
                     render={scope => {
@@ -466,7 +474,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
                   accessibilityLabel={modeLabel}
                   accessibilityState={{ selected: modeSelected }}
                   selected={modeSelected}
-                  onPress={() => writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m)}
+                  onPress={() => { if (!modeSelected) writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m); }}
                 />
               );
             })}
@@ -487,7 +495,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
             </View>
           ) : null}
         </View>
-        <Scroll class="flex-1">
+        <Scroll class="flex-1" testID="settings-detail-scroll">
           <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingBottom: 24, rowGap: 10 }}>
             {showDiagnosticsCenter() ? (
               <View

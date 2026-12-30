@@ -2,22 +2,23 @@
  * Sub-blocks and persistence-error helpers extracted from `PtiloQuickReviewShellPage.tsx`.
  */
 import { Text, View, type JSX } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { QuickReviewPresentationMode } from "../../packages/venire-ui/src/components/quick_review/ptilo_quick_review_models";
 
 export const PRESENTATION_LABELS: Readonly<Record<QuickReviewPresentationMode, string>> = {
-  stack: "卡片栈",
-  social: "信息流",
-  grid: "网格",
-  masonry: "瀑布流",
+  stack: tr("quick_review.mode_stack"),
+  social: tr("quick_review.mode_social"),
+  grid: tr("quick_review.mode_grid"),
+  masonry: tr("quick_review.mode_masonry"),
 };
 
 export const PERSIST_OPERATION_LABELS: Readonly<Record<string, string>> = {
-  controlConfig: "控制配置",
-  presentation: "视图模式",
-  autoAdvance: "自动续批",
-  autoEnterReview: "自动进入回顾",
+  controlConfig: tr("quick_review.op_control_config"),
+  presentation: tr("quick_review.op_presentation"),
+  autoAdvance: tr("quick_review.op_auto_advance"),
+  autoEnterReview: tr("quick_review.op_auto_enter"),
 };
 
 export interface QuickReviewPersistError {
@@ -37,7 +38,7 @@ export function formatQuickReviewPersistError(
       ? err.message
       : typeof err === "string" && err.trim().length > 0
         ? err
-        : "未知写入错误";
+        : tr("quick_review.unknown_write_error");
   return {
     key,
     operation,
@@ -75,7 +76,7 @@ export function QuickReviewShellStatusBar(
   return (
     <View
       testID="qr-shell-status-bar"
-      accessibilityLabel={`快速回顾状态：${props.modeLabel}，第 ${props.batchNumber} 批，已回顾 ${props.reviewedCount} 项，${props.isEmpty ? "暂无待回顾作品" : `共 ${props.artworkCount} 项`}`}
+      accessibilityLabel={tr("quick_review.status_bar_a11y", { mode: props.modeLabel, batch: props.batchNumber, reviewed: props.reviewedCount, countPart: props.isEmpty ? tr("quick_review.status_empty_part") : tr("quick_review.status_total_part", { count: props.artworkCount }) })}
       accessibilityState={{ busy: false, selected: props.activeBatch }}
       style={{
         flexDirection: "row",
@@ -116,7 +117,7 @@ export function QuickReviewShellStatusBar(
         >
           <Badge
             inline
-            accessibilityLabel={`当前视图模式：${props.modeLabel}`}
+            accessibilityLabel={tr("quick_review.current_mode_a11y", { mode: props.modeLabel })}
             label={props.modeLabel}
             containerColor={scheme().surfaceContainerHighest}
             contentColor={scheme().onSurface}
@@ -124,16 +125,16 @@ export function QuickReviewShellStatusBar(
         </View>
         <Badge
           inline
-          accessibilityLabel={`第 ${props.batchNumber} 批，已回顾 ${props.reviewedCount} 项`}
-          label={`第 ${props.batchNumber} 批 · 已审 ${props.reviewedCount}`}
+          accessibilityLabel={tr("quick_review.batch_progress_a11y", { batch: props.batchNumber, reviewed: props.reviewedCount })}
+          label={tr("quick_review.batch_progress_label", { batch: props.batchNumber, reviewed: props.reviewedCount })}
           containerColor={scheme().primaryContainer}
           contentColor={scheme().onPrimaryContainer}
         />
         {props.autoAdvance ? (
           <Badge
             inline
-            accessibilityLabel="已完成自动进入下一批已开启"
-            label="自动续批"
+            accessibilityLabel={tr("quick_review.auto_advance_a11y")}
+            label={tr("quick_review.auto_advance_label")}
             containerColor={scheme().tertiaryContainer}
             contentColor={scheme().onTertiaryContainer}
           />
@@ -145,7 +146,7 @@ export function QuickReviewShellStatusBar(
             color: scheme().onSurfaceVariant,
           }}
         >
-          {props.isEmpty ? "等待作品载入" : `${props.artworkCount} 项`}
+          {props.isEmpty ? tr("quick_review.waiting_items") : tr("quick_review.items_count", { count: props.artworkCount })}
         </Text>
       </View>
 
@@ -161,31 +162,31 @@ export function QuickReviewShellStatusBar(
       >
         <View
           style={{ flexShrink: 0 }}
-          accessibilityLabel={props.canPrevBatch ? "返回上一批回顾" : "暂无上一批可返回"}
+          accessibilityLabel={tr(props.canPrevBatch ? "quick_review.prev_batch_a11y" : "quick_review.prev_batch_disabled_a11y")}
           accessibilityState={{ disabled: !props.canPrevBatch }}
         >
           <Button
             testID="qr-shell-prev-batch-btn"
             variant="text"
             size="extraSmall"
-            label="上一批"
+            label={tr("quick_review.prev_batch")}
             disabled={!props.canPrevBatch}
-            accessibilityLabel={props.canPrevBatch ? "返回上一批回顾" : "暂无上一批可返回"}
+            accessibilityLabel={tr(props.canPrevBatch ? "quick_review.prev_batch_a11y" : "quick_review.prev_batch_disabled_a11y")}
             onPress={props.onPreviousBatch}
           />
         </View>
         <View
           style={{ flexShrink: 0 }}
-          accessibilityLabel={props.canUndo ? "撤销上一步回顾" : "暂无可撤销操作"}
+          accessibilityLabel={tr(props.canUndo ? "quick_review.undo_a11y" : "quick_review.undo_disabled_a11y")}
           accessibilityState={{ disabled: !props.canUndo }}
         >
           <Button
             testID="qr-shell-undo-btn"
             variant="text"
             size="extraSmall"
-            label="撤销"
+            label={tr("quick_review.undo")}
             disabled={!props.canUndo}
-            accessibilityLabel={props.canUndo ? "撤销上一步回顾" : "暂无可撤销操作"}
+            accessibilityLabel={tr(props.canUndo ? "quick_review.undo_a11y" : "quick_review.undo_disabled_a11y")}
             onPress={props.onUndo}
           />
         </View>
@@ -193,10 +194,10 @@ export function QuickReviewShellStatusBar(
           style={{ flexShrink: 0 }}
           accessibilityLabel={
             props.isEmpty
-              ? "暂无作品，无法开始批次"
+              ? tr("quick_review.batch_empty_a11y")
               : props.activeBatch
-                ? "暂停当前回顾批次"
-                : "开始当前回顾批次"
+                ? tr("quick_review.batch_pause_a11y")
+                : tr("quick_review.batch_start_a11y")
           }
           accessibilityState={{ selected: props.activeBatch, disabled: props.isEmpty }}
         >
@@ -204,14 +205,14 @@ export function QuickReviewShellStatusBar(
             testID="qr-shell-toggle-batch-btn"
             variant={props.activeBatch ? "tonal" : "filled"}
             size="extraSmall"
-            label={props.activeBatch ? "暂停批次" : "开始批次"}
+            label={tr(props.activeBatch ? "quick_review.batch_pause" : "quick_review.batch_start")}
             disabled={props.isEmpty}
             accessibilityLabel={
               props.isEmpty
-                ? "暂无作品，无法开始批次"
+                ? tr("quick_review.batch_empty_a11y")
                 : props.activeBatch
-                  ? "暂停当前回顾批次"
-                  : "开始当前回顾批次"
+                  ? tr("quick_review.batch_pause_a11y")
+                  : tr("quick_review.batch_start_a11y")
             }
             onPress={props.onToggleBatch}
           />
@@ -219,15 +220,15 @@ export function QuickReviewShellStatusBar(
         {props.onToggleOptions ? (
           <View
             style={{ flexShrink: 0 }}
-            accessibilityLabel={props.optionsOpen ? "收起快速回顾选项面板" : "打开快速回顾选项面板"}
+            accessibilityLabel={tr(props.optionsOpen ? "quick_review.options_collapse_a11y" : "quick_review.options_expand_a11y")}
             accessibilityState={{ selected: Boolean(props.optionsOpen), disabled: false }}
           >
             <Button
               testID="qr-shell-options-btn"
               variant={props.optionsOpen ? "filled" : "tonal"}
               size="extraSmall"
-              label={props.optionsOpen ? "收起选项" : "选项面板"}
-              accessibilityLabel={props.optionsOpen ? "收起快速回顾选项面板" : "打开快速回顾选项面板"}
+              label={tr(props.optionsOpen ? "quick_review.options_collapse" : "quick_review.options_expand")}
+              accessibilityLabel={tr(props.optionsOpen ? "quick_review.options_collapse_a11y" : "quick_review.options_expand_a11y")}
               onPress={props.onToggleOptions}
             />
           </View>
@@ -235,15 +236,15 @@ export function QuickReviewShellStatusBar(
         {props.onOpenBubbles ? (
           <View
             style={{ flexShrink: 0 }}
-            accessibilityLabel={`打开气泡列表，当前 ${props.bubbleCount} 个气泡`}
+            accessibilityLabel={tr("quick_review.bubbles_open_a11y", { count: props.bubbleCount })}
             accessibilityState={{ disabled: false }}
           >
             <Button
               testID="qr-shell-bubbles-btn"
               variant="outlined"
               size="extraSmall"
-              label={props.bubbleCount > 0 ? `气泡 (${props.bubbleCount})` : "气泡"}
-              accessibilityLabel={`打开气泡列表，当前 ${props.bubbleCount} 个气泡`}
+              label={props.bubbleCount > 0 ? tr("quick_review.bubbles_count", { count: props.bubbleCount }) : tr("quick_review.bubbles")}
+              accessibilityLabel={tr("quick_review.bubbles_open_a11y", { count: props.bubbleCount })}
               onPress={props.onOpenBubbles}
             />
           </View>
@@ -267,7 +268,7 @@ export function QuickReviewPersistErrorBanner(
 
   return (
     <View
-      accessibilityLabel={`设置保存异常：${props.errorText}`}
+      accessibilityLabel={tr("quick_review.persist_error_a11y", { error: props.errorText })}
       accessibilityState={{ expanded: true }}
       style={{
         marginHorizontal: props.isCompact ? 12 : 20,
@@ -278,7 +279,7 @@ export function QuickReviewPersistErrorBanner(
         variant="outlined"
         shape="medium"
         containerColor="surfaceContainerHigh"
-        accessibilityLabel={`设置保存异常：${props.errorText}`}
+        accessibilityLabel={tr("quick_review.persist_error_a11y", { error: props.errorText })}
         style={{
           flexDirection: "row",
           alignItems: "center",
@@ -302,15 +303,15 @@ export function QuickReviewPersistErrorBanner(
         </Text>
         <View
           style={{ flexShrink: 0 }}
-          accessibilityLabel="关闭保存错误提示"
+          accessibilityLabel={tr("quick_review.dismiss_error_a11y")}
           accessibilityState={{ disabled: false }}
         >
           <Button
             testID="qr-shell-dismiss-error-btn"
             variant="text"
             size="extraSmall"
-            label="知道了"
-            accessibilityLabel="关闭保存错误提示"
+            label={tr("quick_review.got_it")}
+            accessibilityLabel={tr("quick_review.dismiss_error_a11y")}
             onPress={props.onDismiss}
           />
         </View>
@@ -335,7 +336,7 @@ export function QuickReviewShellEmptyState(
   return (
     <View
       testID="qr-shell-empty-state"
-      accessibilityLabel="快速回顾暂无待回顾作品"
+      accessibilityLabel={tr("quick_review.empty_state_a11y")}
       accessibilityState={{ busy: false }}
       style={{
         flex: 1,
@@ -350,7 +351,7 @@ export function QuickReviewShellEmptyState(
         variant="filled"
         shape="extraLarge"
         containerColor="surfaceContainerLow"
-        accessibilityLabel="快速回顾空态提示卡片"
+        accessibilityLabel={tr("quick_review.empty_card_a11y")}
         style={{
           width: "100%",
           maxWidth: 460,
@@ -362,7 +363,7 @@ export function QuickReviewShellEmptyState(
       >
         <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
           <View
-            accessibilityLabel="快速回顾空态徽标"
+            accessibilityLabel={tr("quick_review.empty_badge_a11y")}
             style={{
               width: 40,
               height: 40,
@@ -381,7 +382,7 @@ export function QuickReviewShellEmptyState(
                 color: scheme().onPrimaryContainer,
               }}
             >
-              快评
+              {tr("quick_review.empty_badge")}
             </Text>
           </View>
           <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
@@ -392,7 +393,7 @@ export function QuickReviewShellEmptyState(
                 color: scheme().onSurface,
               }}
             >
-              暂无待回顾作品
+              {tr("quick_review.empty_title")}
             </Text>
             <Text
               style={{
@@ -400,7 +401,7 @@ export function QuickReviewShellEmptyState(
                 color: scheme().onSurfaceVariant,
               }}
             >
-              请先载入浏览队列，或重置控制配置后重试。
+              {tr("quick_review.empty_desc")}
             </Text>
           </View>
         </View>
@@ -414,29 +415,29 @@ export function QuickReviewShellEmptyState(
           }}
         >
           <View
-            accessibilityLabel="恢复快速回顾默认控制配置"
+            accessibilityLabel={tr("quick_review.reset_config_a11y")}
             accessibilityState={{ disabled: false }}
           >
             <Button
               testID="qr-shell-empty-reset-btn"
               variant="tonal"
               size="small"
-              label="恢复默认配置"
-              accessibilityLabel="恢复快速回顾默认控制配置"
+              label={tr("quick_review.reset_config")}
+              accessibilityLabel={tr("quick_review.reset_config_a11y")}
               onPress={props.onResetConfig}
             />
           </View>
           {props.onOpenBubbles ? (
             <View
-              accessibilityLabel={`打开气泡列表，当前 ${props.bubbleCount} 个气泡`}
+              accessibilityLabel={tr("quick_review.bubbles_open_a11y", { count: props.bubbleCount })}
               accessibilityState={{ disabled: false }}
             >
               <Button
                 testID="qr-shell-empty-bubbles-btn"
                 variant="outlined"
                 size="small"
-                label={props.bubbleCount > 0 ? `查看气泡 (${props.bubbleCount})` : "查看气泡"}
-                accessibilityLabel={`打开气泡列表，当前 ${props.bubbleCount} 个气泡`}
+                label={props.bubbleCount > 0 ? tr("quick_review.view_bubbles_count", { count: props.bubbleCount }) : tr("quick_review.view_bubbles")}
+                accessibilityLabel={tr("quick_review.bubbles_open_a11y", { count: props.bubbleCount })}
                 onPress={props.onOpenBubbles}
               />
             </View>

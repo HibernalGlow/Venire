@@ -87,7 +87,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
       <Card
         variant="outlined"
         radius={16}
-        containerColor="surfaceContainerLow"
+        containerColor={theme().colors.surfaceContainerLow}
         style={{ marginHorizontal: padH(), marginBottom: compact ? 6 : 6 }}
       >
         <View style={{ paddingHorizontal: compact ? 8 : 12, paddingVertical: compact ? 8 : 8, gap: compact ? 5 : 6 }}>
@@ -229,7 +229,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
         testID={isLoading ? "lib-state-loading" : "lib-state-error"}
         variant="outlined"
         radius={20}
-        containerColor="surfaceContainerLow"
+        containerColor={theme().colors.surfaceContainerLow}
         accessibilityLabel={isLoading ? tr("library.loading_a11y") : tr("library.load_error_title")}
         style={{ marginHorizontal: padH(), marginBottom: contentPadBottom() }}
       >
@@ -358,7 +358,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
             testID="lib-curation-empty-card"
             variant="outlined"
             radius={18}
-            containerColor="surfaceContainerLow"
+            containerColor={theme().colors.surfaceContainerLow}
             accessibilityLabel={hasCurationFilter ? tr("library.curation_empty_filtered_title") : tr("library.curation_empty_title")}
           >
             <View
@@ -416,7 +416,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                 <Card
                   variant="outlined"
                   radius={16}
-                  containerColor="surfaceContainerLow"
+                  containerColor={theme().colors.surfaceContainerLow}
                   accessibilityLabel={folder.isPinned ? tr("library.curation_folder_card_pinned_a11y", { name: folder.name, count: folder.itemCount }) : tr("library.curation_folder_card_a11y", { name: folder.name, count: folder.itemCount })}
                   style={{ width: isCompact() ? "48.5%" : "24%", overflow: "hidden" }}
                 >
@@ -448,7 +448,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
         <Card
           variant="outlined"
           radius={16}
-          containerColor="surfaceContainerLow"
+          containerColor={theme().colors.surfaceContainerLow}
           style={{ marginHorizontal: padH() }}
         >
           <View style={{ padding: 12, gap: 8 }}>

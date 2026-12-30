@@ -1,9 +1,13 @@
-import { stageNodes, stagePin } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import { stageNodes, stagePin, stageTarget } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
 /**
  * Extracted visual settings section renderers and shared a11y toggle helpers
  * for `ptilo_settings_page_visuals.tsx` (r178).
  */
-import { Text, View } from "nsh";
+import { Notifications, platform, resource, Text, Video, View } from "nsh";
+import { PtiloBackend } from "venire-ptilo-native";
+import { BoardProfile } from "../src/widgetBoardBridge";
+import { probeBoardRead } from "../src/settingsStageActions";
 import { Badge, Button, Card as M3Card, Divider, List, ListItem, Switch, TextField } from "nsh-m3";
 import { VenireGlyph, type VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { withAlpha } from "../../packages/venire-ui/src/components/settings/settings_tokens";
@@ -58,7 +62,6 @@ export function renderA11yChip(
 export function renderNetworkSection(ctx: SettingsSectionRenderCtx) {
   const { store, scheme, tc, writeSetting, toggleBool, stepNumber, Pill, Chip, Stepper, Card, TwoColStage } = ctx;
   const sc = scheme();
-  const directPin = stagePin(), dnsPin = stagePin(), proxyPin = stagePin();
   const proxyType = store.stringValue("network.desktopProxyType", "DIRECT").toUpperCase();
   const proxyTypeLabel = PROXY_TYPE_LABELS[proxyType] ?? "直连";
   const direct = store.boolValue("network.directConnect", true);
@@ -66,6 +69,44 @@ export function renderNetworkSection(ctx: SettingsSectionRenderCtx) {
   const timeout = store.numberValue("network.imageReadTimeoutSeconds", 20);
   const hostMode = store.stringValue("network.imageHostMode", "auto");
   const hostModeLabel = HOST_MODE_LABELS[hostMode] ?? "自动择优";
+  const indicator = (label: string, on: boolean, glyph: VenireGlyphName, col: string) => stageTarget(binding => (
+    <View
+      style={{ flex: 1, minWidth: 0 }}
+      {...binding}
+      accessibilityLabel={`网络状态：${label}，${on ? "已启用" : "未启用"}`}
+      accessibilityState={{ selected: on }}
+    >
+      <M3Card variant="filled" radius={18} containerColor={on ? "surfaceContainer" : "surfaceContainerLow"}>
+        <View
+          style={{
+            paddingVertical: 14,
+            alignItems: "center",
+            rowGap: 6,
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: on ? withAlpha(col, 0.55) : withAlpha(sc.outlineVariant, 0.35),
+          }}
+        >
+          <View
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 999,
+              backgroundColor: on ? withAlpha(col, 0.2) : withAlpha(sc.onSurface, 0.08),
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <VenireGlyph name={glyph} size={15} color={() => (on ? col : sc.onSurfaceVariant)} />
+          </View>
+          <Text style={{ fontSize: 11.5, fontWeight: "700", color: on ? sc.onSurface : sc.onSurfaceVariant }}>{label}</Text>
+        </View>
+      </M3Card>
+    </View>
+  ));
+  const directPin = indicator("直连", direct, "wifi", tc().primary);
+  const dnsPin = indicator("DoH", doh, "lock", tc().tertiary);
+  const proxyPin = indicator(proxyTypeLabel, !direct, "globe", tc().secondary);
   return (
     <View style={{ rowGap: 12 }}>
       {TwoColStage(
@@ -73,41 +114,7 @@ export function renderNetworkSection(ctx: SettingsSectionRenderCtx) {
     stageNodes(
       { id: "stage", content: (
           <View style={{ flexDirection: "row", columnGap: 8 }}>
-            {([["直连", direct, "wifi", tc().primary, directPin], ["DoH", doh, "lock", tc().tertiary, dnsPin], [proxyTypeLabel, !direct, "globe", tc().secondary, proxyPin]] as const).map(([label, on, glyph, col, pin]) => (
-              <View
-                style={{ flex: 1, minWidth: 0 }}
-                ref={pin.ref} onLayout={pin.measure}
-                accessibilityLabel={`网络状态：${label}，${on ? "已启用" : "未启用"}`}
-                accessibilityState={{ selected: on }}
-              >
-                <M3Card variant="filled" radius={18} containerColor={on ? "surfaceContainer" : "surfaceContainerLow"}>
-                  <View
-                    style={{
-                      paddingVertical: 14,
-                      alignItems: "center",
-                      rowGap: 6,
-                      borderRadius: 18,
-                      borderWidth: 1,
-                      borderColor: on ? withAlpha(col, 0.55) : withAlpha(sc.outlineVariant, 0.35),
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 999,
-                        backgroundColor: on ? withAlpha(col, 0.2) : withAlpha(sc.onSurface, 0.08),
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <VenireGlyph name={glyph} size={15} color={() => (on ? col : sc.onSurfaceVariant)} />
-                    </View>
-                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: on ? sc.onSurface : sc.onSurfaceVariant }}>{label}</Text>
-                  </View>
-                </M3Card>
-              </View>
-            ))}
+            {directPin.live()}{dnsPin.live()}{proxyPin.live()}
           </View>
       ) },
       { id: "host", title: "图床镜像", content: (
@@ -122,7 +129,7 @@ export function renderNetworkSection(ctx: SettingsSectionRenderCtx) {
     ),
     stageNodes(
       { id: "direct", title: "连接方式与直连", target: "stage", pin: directPin, content: (
-          <Card glyph="bolt" title="连接方式与直连" badge={direct ? "直连" : "代理"} accent={tc().primary}>
+          <Card pin="network.direct_connect" glyph="bolt" title="连接方式与直连" badge={direct ? "直连" : "代理"} accent={tc().primary}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {renderA11yChip(Chip, { group: "连接策略", testID: "net-direct", label: "免代理直连", active: direct, onPress: () => toggleBool("network.directConnect", true) })}
               {renderA11yChip(Chip, { group: "连接策略", label: "弱网停滞重试", active: store.boolValue("network.imageLoadRetryOnStall", true), onPress: () => toggleBool("network.imageLoadRetryOnStall", true) })}
@@ -130,7 +137,7 @@ export function renderNetworkSection(ctx: SettingsSectionRenderCtx) {
           </Card>
       ) },
       { id: "dns", title: "直连、DoH 与超时", target: "stage", pin: dnsPin, content: (
-          <Card glyph="lock" title="直连、DoH 与超时" badge={`${doh ? "已开启" : "关闭"} · ${timeout}s`} accent={tc().tertiary}>
+          <Card pin="network.secure_dns" glyph="lock" title="直连、DoH 与超时" badge={`${doh ? "已开启" : "关闭"} · ${timeout}s`} accent={tc().tertiary}>
             <Switch
               testID="net-doh"
               label="安全 DNS (DoH)"
@@ -187,15 +194,26 @@ export function renderDownloadSection(ctx: SettingsSectionRenderCtx) {
   const conflict = store.stringValue("download.conflictStrategy", "overwrite");
   const ugoira = store.stringValue("download.ugoiraFormat", "GIF").toUpperCase();
   const classifyMode = store.stringValue("download.classifyMode", "artist");
-  const pathPreview = classifyMode === "none" ? "123456_夏夜星轨/123456_p1.png" : classifyMode === "tag" ? "123456_夏夜星轨/pixiv/星空/123456_p1.png" : "123456_夏夜星轨/pixiv/白面鸮画师/123456_p1.png";
+  const first = store.boolValue("download.pageIndexFrom1", true) ? "1" : "0";
+  const page = store.boolValue("download.padPageNumber", false) ? "0" + first : first;
+  const folder = classifyMode === "none" ? "" : classifyMode === "tag" ? "pixiv/星空/" : "pixiv/白面鸮画师/";
+  const pathPin = stageTarget(binding => (
+    <Text {...binding} style={{fontSize: 11, color: sc.primary, backgroundColor: paneBg(sc), padding: 10, borderRadius: 12}}>
+      {`123456_夏夜星轨/${folder}123456_p${page}.png · ${conflict}`}
+    </Text>
+  ));
+  const jobsPin = stageTarget(binding => (
+    <View {...binding} class="flex-row flex-wrap gap-[4px]">
+      {Array.from({length: Math.max(1, Math.min(8, concurrent))}, (_, i) =>
+        <Badge inline label={String(i + 1)} containerColor="primaryContainer" contentColor="onPrimaryContainer" />)}
+    </View>
+  ));
   return TwoColStage(
     "download",
     stageNodes(
       { id: "directory", title: "路径模板与目录预览", content: (
       <Card glyph="folder" title="路径模板与目录预览" badge="可见目录" accent={tc().tertiary}>
-        <Text style={{ fontSize: 11, color: sc.primary, backgroundColor: paneBg(sc), padding: 10, borderRadius: 12 }}>
-          {pathPreview}
-        </Text>
+        {pathPin.live()}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "目录分类", testID: "dl-classify-none", label: "不分类", active: classifyMode === "none", onPress: () => writeSetting("download.classifyMode", "none") })}
           {renderA11yChip(Chip, { group: "目录分类", testID: "dl-classify-artist", label: "按画师", active: classifyMode === "artist", onPress: () => writeSetting("download.classifyMode", "artist") })}
@@ -216,6 +234,7 @@ export function renderDownloadSection(ctx: SettingsSectionRenderCtx) {
       ) },
       { id: "schedule", title: "后台调度与自动联动", content: (
       <Card glyph="bolt" title="后台调度与自动联动" subtitle="开启后在下载完成时自动更新索引、快照与点赞状态。" accent={tc().primary}>
+        {jobsPin.live()}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "自动联动", label: "收藏时自动快照", active: store.boolValue("download.autoSnapshotOnBookmark", false), onPress: () => toggleBool("download.autoSnapshotOnBookmark", false) })}
           {renderA11yChip(Chip, { group: "自动联动", label: "下载时自动点赞", active: store.boolValue("download.autoPostLikeWhenDownload", false), onPress: () => toggleBool("download.autoPostLikeWhenDownload", false) })}
@@ -224,7 +243,7 @@ export function renderDownloadSection(ctx: SettingsSectionRenderCtx) {
       ) },
     ),
     stageNodes(
-      { id: "concurrency", title: "并发与下载行为", target: "schedule", content: (
+      { id: "concurrency", title: "并发与下载行为", target: "schedule", pin: jobsPin, content: (
       <Card glyph="download" title="并发与下载行为" badge={`×${concurrent}`} accent={tc().primary}>
         <Stepper testID="dl-concurrent" label="并发线程" valueText={`×${concurrent}`} value={concurrent} min={1} max={8} step={1} onValue={(n) => writeSetting("download.concurrent", n)} onDec={() => stepNumber("download.concurrent", 3, -1, 1, 8)} onInc={() => stepNumber("download.concurrent", 3, 1, 1, 8)} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -235,7 +254,7 @@ export function renderDownloadSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
-      { id: "name", title: "同名策略与页码", target: "directory", content: (
+      { id: "name", title: "同名策略与页码", target: "directory", pin: pathPin, content: (
       <Card glyph="folder" title="同名策略与页码" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "同名策略", label: "跳过", active: conflict === "skip", onPress: () => writeSetting("download.conflictStrategy", "skip") })}
@@ -266,11 +285,17 @@ export function renderFushiMediaSection(ctx: SettingsSectionRenderCtx) {
   const backend = store.stringValue("media.playerBackend", "rossi");
   const fit = store.stringValue("media.videoFit", "contain");
   const hasMediaUrl = mediaUrlInput().trim().length > 0;
+  const source = () => ctx.playingSource();
+  const play = () => {
+    ctx.setLastWriteError(null);
+    const url = mediaUrlInput().trim();
+    ctx.setPlayingSource(source() ? "" : url.startsWith("/") ? "file://" + encodeURI(url) : url);
+  };
+  const playbackPin = stagePin();
   const backendLabel = backend === "fushi" ? "Fushi 原生内核" : "Rossi 内核";
   const fitLabel = fit === "cover" ? "裁切填满" : "等比包含";
   return ctx.TwoColStage("fushiMedia",
-      <View
-        accessibilityLabel={`Fushi 实时画面视口：当前${backendLabel}，画面${fitLabel}，${hasMediaUrl ? "已就绪待加载" : "暂无视频来源"}`}
+      <View accessibilityLabel={tr("board.mediaHint") + " · " + fitLabel}
         accessibilityState={{ selected: hasMediaUrl }}
         style={{
           height: 320,
@@ -283,7 +308,7 @@ export function renderFushiMediaSection(ctx: SettingsSectionRenderCtx) {
         }}
       >
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: 12, fontWeight: "700", color: tc().onSurface }}>Fushi 实时画面视口</Text>
+          <Text style={{ fontSize: 12, fontWeight: "700", color: tc().onSurface }}>{tr("board.mediaHint")}</Text>
           <Badge
             inline
             label={backendLabel}
@@ -291,52 +316,32 @@ export function renderFushiMediaSection(ctx: SettingsSectionRenderCtx) {
             contentColor={backend === "fushi" ? "onPrimaryContainer" : "onSurfaceVariant"}
           />
         </View>
-        <View style={{ alignItems: "center", justifyContent: "center", rowGap: 8 }}>
-          <View
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 999,
-              backgroundColor: withAlpha(hasMediaUrl ? tc().primary : tc().onSurface, hasMediaUrl ? 0.18 : 0.12),
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <VenireGlyph name="play" size={24} color={() => (hasMediaUrl ? tc().primary : tc().onSurface)} />
-          </View>
-          <Text style={{ fontSize: 11.5, color: hasMediaUrl ? tc().primary : tc().onSurfaceVariant }}>
-            {hasMediaUrl ? "来源已就绪，点击上方“加载并播放”开始预览" : "输入或选择视频来源后在此预览"}
-          </Text>
+        <View ref={playbackPin.ref} onLayout={playbackPin.measure}
+          style={{ flex: 1, minHeight: 0, overflow: "hidden", alignItems: "center", justifyContent: "center", borderRadius: 12 }}>
+          {source() ? <Video src={source()} testID="settings-video-preview" controls paused={false}
+            style={{width: "100%", height: "100%", objectFit: fit === "cover" ? "cover" : "contain"}}
+            onError={e => { ctx.setPlayingSource(""); ctx.setLastWriteError(e.message); }}
+            onEnd={() => ctx.setPlayingSource("")} /> : <VenireGlyph name="play" size={30} color={() => tc().primary} />}
         </View>
-        <View style={{ height: 4 }} />
-      </View>
-    ,
-      <Card glyph="play" title="播放器与流媒体调试台" subtitle="支持 HLS (.m3u8)、DASH (.mpd)、MP4、RTSP/RTMP 网络流与本地视频文件" badge={backend === "fushi" ? "Fushi" : "Rossi"} accent={tc().primary} raised>
+      </View>,
+      stageNodes({ id: "controls", title: tr("board.mediaHint"), target: "stage", pin: playbackPin, layer: () => fitLabel, content: (
+      <Card glyph="play" title="播放器与流媒体调试台" badge={backend === "fushi" ? "Fushi" : "Rossi"} accent={tc().primary} raised>
         <View style={{ rowGap: 4 }}>
-          <TextField
+          <TextField testID="settings-video-source"
             variant="outlined"
             size="compact"
             accessibilityLabel={hasMediaUrl ? "流媒体 URL 或本地视频路径，已输入来源" : "流媒体 URL 或本地视频路径，未输入来源"}
             value={mediaUrlInput()}
-            placeholder="输入流媒体 URL（如 .m3u8 / .mp4 / rtsp://）或本地视频路径…"
+            placeholder="https://… / file://…"
             onChange={(e) => setMediaUrlInput(e.value)}
           />
           <Text style={{ fontSize: 10.5, color: hasMediaUrl ? tc().primary : sc.onSurfaceVariant }}>
-            {hasMediaUrl ? "已填写来源，点击“加载并播放”切换至 Fushi 内核预览" : "支持网络流或本地路径，切换下方选项即时生效"}
+            {tr("board.mediaHint")}
           </Text>
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          <View accessibilityState={{ selected: backend === "fushi" }}>
-            <Button
-              label="加载并播放"
-              accessibilityLabel={hasMediaUrl ? "加载并播放当前输入的视频来源，切换至 Fushi 内核" : "切换至 Fushi 内核并准备播放视频来源"}
-              variant="filled"
-              size="small"
-              shape="round"
-              leadingIcon={<VenireGlyph name="play" size={12} color={() => tc().onPrimary} />}
-              onPress={() => writeSetting("media.playerBackend", "fushi")}
-            />
-          </View>
+          <Button testID="settings-video-play" label={tr(source() ? "board.stopPreview" : "board.playPreview")}
+            variant="filled" size="small" disabled={!hasMediaUrl && !source()} onPress={play} />
           {renderA11yPill(Pill, { group: "播放内核", label: "Rossi 内核", active: backend === "rossi", onPress: () => writeSetting("media.playerBackend", "rossi") })}
           {renderA11yPill(Pill, { group: "播放内核", label: "Fushi (mpv)", active: backend === "fushi", onPress: () => writeSetting("media.playerBackend", "fushi") })}
           {renderA11yPill(Pill, { group: "画面适配", label: "等比包含", active: fit === "contain", onPress: () => writeSetting("media.videoFit", "contain") })}
@@ -357,6 +362,7 @@ export function renderFushiMediaSection(ctx: SettingsSectionRenderCtx) {
           </View>
         </View>
       </Card>
+      ) }),
   );
 }
 
@@ -365,25 +371,30 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
   const sc = scheme();
   const activeWorkspace = store.stringValue("navigation.activeWorkspace", "ptilo");
   const dockStyle = store.stringValue("navigation.dockStyle", "pill");
-  const workspacePin = stagePin(), dockPin = stagePin();
+  const dockPin = stageTarget(binding => (
+    <View {...binding} style={{ alignSelf: "center", padding: 8,
+      flexDirection: dockStyle === "rail" ? "column" : "row", gap: 8, borderRadius: 22,
+      backgroundColor: dockStyle === "minimal" ? "transparent" : tc().primaryContainer }}>
+      {(["compass", "layers", "tune"] as const).map(glyph =>
+        <VenireGlyph name={glyph} size={16} color={() => sc.primary} />)}
+    </View>
+  ));
+  const workspacePin = stageTarget(binding => (
+    <View {...binding} class="flex-row gap-[8px]">
+      {["Rossi", "Ptilo"].map(name => <Badge inline label={name}
+        containerColor={activeWorkspace === name.toLowerCase() ? "primaryContainer" : "surfaceContainerHigh"}
+        contentColor={activeWorkspace === name.toLowerCase() ? "onPrimaryContainer" : "onSurfaceVariant"} />)}
+    </View>
+  ));
   return TwoColStage(
     "navigation",
     stageNodes(
       { id: "stage", content: (
       <View style={{ padding: 12, borderRadius: 18, backgroundColor: tc().surfaceContainerLow, borderWidth: 1, borderColor: withAlpha(sc.primary, 0.28), rowGap: 10 }}>
-        <View ref={workspacePin.ref} onLayout={workspacePin.measure} class="flex-row gap-[8px]">
-          {["Rossi", "Ptilo"].map(name => <Badge inline label={name}
-            containerColor={activeWorkspace === name.toLowerCase() ? "primaryContainer" : "surfaceContainerHigh"}
-            contentColor={activeWorkspace === name.toLowerCase() ? "onPrimaryContainer" : "onSurfaceVariant"} />)}
-        </View>
+        {workspacePin.live()}
         <View style={{ flexDirection: dockStyle === "rail" ? "row" : "column", gap: 8 }}>
           <View style={{ height: 92, borderRadius: 14, backgroundColor: tc().surfaceContainerHigh, flexGrow: 1 }} />
-          <View ref={dockPin.ref} onLayout={dockPin.measure} style={{ alignSelf: "center", padding: 8,
-            flexDirection: dockStyle === "rail" ? "column" : "row", gap: 8, borderRadius: 22,
-            backgroundColor: dockStyle === "minimal" ? "transparent" : tc().primaryContainer }}>
-            {(["compass", "layers", "tune"] as const).map(glyph =>
-              <VenireGlyph name={glyph} size={16} color={() => sc.primary} />)}
-          </View>
+          {dockPin.live()}
         </View>
       </View>
       ) },
@@ -451,41 +462,51 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
 }
 
 export function renderPermissionsSection(ctx: SettingsSectionRenderCtx) {
-  const { scheme, tc, Card, TwoColStage } = ctx;
-  const sc = scheme();
-  const rows: readonly [string, string, string][] = [
-    ["所有文件访问权限 (All Files Access)", "读写 ~/.freya/ 共享配置与下载归档目录，支持跨 Rossi / Venire 互通。", "无需申请"],
-    ["媒体与存储权限", "保存插画、动图与本地缓存视频文件。", "无需申请"],
-    ["通知权限", "用于下载队列完成与同步状态提醒。", "无需申请"],
-    ["忽略电池优化", "减少后台下载与同步任务被系统挂起概率。", "无需申请"],
-    ["安装未知应用", "允许应用内更新后直接唤起系统安装器。", "无需申请"],
-  ];
-  return (
-    <View style={{ rowGap: 10 }}>
-      {TwoColStage(
-        "permissions",
-        <Card glyph="shield" title="当前平台无需额外申请 Android 运行时权限" subtitle="桌面端直接通过 macOS 文件系统权限访问 ~/.freya/ 与下载目录。" accent={tc().primary} raised>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Badge inline label="本地配置 ~/.freya/" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-            <Badge inline label="下载目录可读写" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-          </View>
-        </Card>,
-        <View style={{ rowGap: 10 }}>
-          <Card glyph="folder" title="存储与文件访问" badge="已就绪" accent={tc().primary}>
-            <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>所有文件与共享配置目录均可正常读写。</Text>
-          </Card>
-          <Card glyph="bell" title="系统与后台运行" badge="按需申请" accent={tc().tertiary}>
-            <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>通知与后台任务提醒均按需弹窗请求。</Text>
-          </Card>
-        </View>,
-      )}
-      <List variant="segmented">
-        {rows.map(([title, desc, badge]) => (
-          <View accessibilityLabel={`${title}，状态：${badge}。${desc}`} accessibilityState={{ selected: false }}>
-            <ListItem headline={title} supportingText={desc} interactive={false} trailing={<Badge inline label={badge} containerColor="primaryContainer" contentColor="onPrimaryContainer" />} />
-          </View>
-        ))}
-      </List>
+  const { tc, Card, TwoColStage } = ctx;
+  const transport = BoardProfile();
+  const boards = resource(true, async () => probeBoardRead(transport));
+  const notifications = resource(true, async () => Notifications.permission());
+  const android = platform.os === "android";
+  const storage = resource(android, async () => {
+    const plan = JSON.parse(PtiloBackend.androidPathStatus());
+    return plan.initialized && plan.applied ? plan.storageMode : "uninitialized";
+  });
+  const access = () => boards.loading() ? tr("board.loading") : boards.error()
+    ? tr("board.readFailed") : tr("board.readable") + " · " + boards();
+  const permission = () => notifications.loading() ? tr("board.loading") : notifications.error()
+    ? tr("board.unavailable") : tr("board.permission." + (notifications() ?? "unavailable"));
+  const storageMode = () => storage.loading() ? tr("board.loading") : storage.error()
+    ? tr("board.unavailable") : tr("board.permission." + (storage() ?? "uninitialized"));
+  const status = (label: () => string) => stageTarget(binding => (
+    <View {...binding} class="flex-row flex-wrap">
+      <Badge inline label={label()} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
     </View>
+  ));
+  const readPin = status(access), notificationPin = status(permission);
+  return TwoColStage("permissions",
+    stageNodes({id: "stage", content: (
+      <Card glyph="shield" title={tr("board.access")} badge={platform.os} accent={tc().primary}>
+        <Text style={{color: tc().onSurface}}>{tr("board.profile")}</Text>
+        {readPin.live()}
+        {android ? <Text style={{color: tc().onSurfaceVariant}}>{storageMode()}</Text> : null}
+        <Text style={{color: tc().onSurface}}>{tr("board.notifications")}</Text>
+        {notificationPin.live()}
+      </Card>
+    )}),
+    stageNodes(
+      {id: "storage", title: tr("board.profile"), target: "stage", pin: readPin, content: (
+        <Card glyph="folder" title={tr("board.profile")} subtitle={tr("board.profileHint")} accent={tc().primary}>
+          {boards.error() ? <Text style={{color: tc().error}}>{String(boards.error())}</Text> : null}
+          <Button testID="check-profile" size="small" variant="tonal" label={tr("board.checkAccess")}
+            disabled={boards.loading()} onPress={() => { boards.refetch(); if (android) storage.refetch(); }} />
+        </Card>
+      )},
+      {id: "notifications", title: tr("board.notifications"), target: "stage", pin: notificationPin, content: (
+        <Card glyph="bell" title={tr("board.notifications")} subtitle={tr("board.notificationsHint")} accent={tc().tertiary}>
+          <Button testID="check-notifications" size="small" variant="tonal" label={tr("board.checkAccess")}
+            disabled={notifications.loading()} onPress={() => notifications.refetch()} />
+        </Card>
+      )},
+    ),
   );
 }

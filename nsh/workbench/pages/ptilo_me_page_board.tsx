@@ -6,6 +6,7 @@ import { DEFAULT_ME_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/compo
  */
 
 import { Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   ButtonGroup,
   ButtonGroupItem,
@@ -106,12 +107,12 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
   return (
             <View
               testID="me_desktop_compact_board"
-              accessibilityLabel={`我的页面桌面小组件看板 ${isDark() ? "深色" : "浅色"}`}
+              accessibilityLabel={tr("me.desktop_board_a11y", { mode: tr(isDark() ? "ptilo.dark" : "ptilo.light") })}
               class="flex-row items-start gap-[10px]"
             >
               {/* Left 2-col packed lane: me_library (204dp) + me_downloads (117dp) */}
               <View
-                accessibilityLabel="内容库与下载任务"
+                accessibilityLabel={tr("me.lane_lib_downloads_a11y")}
                 class="flex-col gap-[10px]"
                 style={{ flex: 2, minWidth: 0 }}
               >
@@ -147,7 +148,7 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
 
               {/* Right 2-col packed lane: stats+artists (118dp) + appearance (96dp) + frequent+dock (112dp) = 338dp (matches left 204+10+124) */}
               <View class="flex-col gap-[6px]" style={{ flex: 2, minWidth: 0 }}>
-                <View accessibilityLabel="统计与关注画师" class="flex-row gap-[10px]">
+                <View accessibilityLabel={tr("me.lane_stats_artists_a11y")} class="flex-row gap-[10px]">
                   <MeStatisticsWidget
                     placement={{ ...pStats(), customHeightDp: 118 }}
                     isDark={isDark}
@@ -174,7 +175,7 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
                   onChangeThemeMode={handleThemeModeChange}
                   onOpenThemeSettings={openSettings}
                 />
-                <View accessibilityLabel="常用设置与导航栏" class="flex-row gap-[10px]" style={{ minWidth: 0 }}>
+                <View accessibilityLabel={tr("me.lane_settings_dock_a11y")} class="flex-row gap-[10px]" style={{ minWidth: 0 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <MeFrequentSettingsWidget
                       placement={{ ...pFrequent(), customHeightDp: 112 }}
@@ -214,7 +215,7 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
             /* Expanded settings/control panel exposing all 9 workbench widgets + Batch 2 featured Bento card */
             <View
               testID="me_expanded_widgets_board"
-              accessibilityLabel={`我的页面展开小组件看板 ${isDark() ? "深色" : "浅色"}`}
+              accessibilityLabel={tr("me.expanded_board_a11y", { mode: tr(isDark() ? "ptilo.dark" : "ptilo.light") })}
               class="flex-col gap-[10px]"
             >
               {featuredBookmark() ? (
@@ -224,12 +225,12 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                   coverHeight={76}
                   padding={10}
                   title={featuredBookmark()!.title}
-                  subtitle={`最近收藏 · ID ${featuredBookmark()!.id}`}
+                  subtitle={tr("me.featured_subtitle", { id: featuredBookmark()!.id })}
                   coverSeedColor={featuredBookmark()!.seedColor ?? s().primary}
                   rankBadgeText="1"
                   cover={
                     <View
-                      accessibilityLabel={`最近收藏封面：${featuredBookmark()!.title}`}
+                      accessibilityLabel={tr("me.featured_cover_a11y", { title: featuredBookmark()!.title })}
                       class="w-full h-full items-center justify-center"
                       style={{
                         backgroundColor: s().surfaceContainerHighest,
@@ -266,26 +267,26 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                   borderWidth={1}
                 >
                   <View
-                    accessibilityLabel="最近收藏为空，暂无可预览作品"
+                    accessibilityLabel={tr("me.featured_empty_a11y")}
                     class="flex-col gap-[2px] px-[12px] py-[10px]"
                   >
                     <Text
                       class="text-[12px] font-semibold"
                       style={{ color: s().onSurface }}
                     >
-                      暂无最近收藏可预览
+                      {tr("me.featured_empty_title")}
                     </Text>
                     <Text
                       class="text-[11px]"
                       style={{ color: s().onSurfaceVariant }}
                     >
-                      添加收藏后将在此展示封面预览卡片
+                      {tr("me.featured_empty_hint")}
                     </Text>
                   </View>
                 </VenireSuperellipseSurface>
               )}
               <View
-                accessibilityLabel="卡片样式、网络与快速筛选"
+                accessibilityLabel={tr("me.lane_style_net_review_a11y")}
                 class="flex-row items-stretch gap-[10px]"
                 style={{ minWidth: 0 }}
               >
@@ -326,7 +327,7 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                 </View>
               </View>
               <View
-                accessibilityLabel="下载队列、常用设置与导航栏"
+                accessibilityLabel={tr("me.lane_queue_settings_dock_a11y")}
                 class="flex-row items-stretch gap-[10px]"
                 style={{ minWidth: 0 }}
               >
@@ -398,12 +399,12 @@ export function MeControlGroupStrip(c: MeControlGroupStripProps) {
               borderWidth={1}
             >
               <View
-                accessibilityLabel="我的页面快捷控制条"
+                accessibilityLabel={tr("me.control_strip_a11y")}
                 class="flex-col gap-[6px] px-[10px] py-[8px]"
               >
                 <View class="flex-row items-center justify-between flex-wrap gap-[10px]" style={{ minWidth: 0 }}>
                   <View
-                    accessibilityLabel="语言与网络快捷切换"
+                    accessibilityLabel={tr("me.control_lang_net_a11y")}
                     accessibilityState={{ disabled: !props.store }}
                     class="flex-row items-center flex-wrap gap-[8px]"
                     style={{ minWidth: 0 }}
@@ -412,7 +413,7 @@ export function MeControlGroupStrip(c: MeControlGroupStripProps) {
                       testID="me_quick_locale_btn"
                       variant="assist"
                       disabled={!props.store}
-                      label={`语言 · ${languageLabel()}`}
+                      label={tr("me.control_lang_label", { label: languageLabel() })}
                       leadingIcon={
                         <Icon
                           source={ME_ICON_SVG.language}
@@ -427,7 +428,7 @@ export function MeControlGroupStrip(c: MeControlGroupStripProps) {
                       checked={directConnect()}
                       disabled={!props.store}
                       icons
-                      label="网络直连"
+                      label={tr("me.control_direct_connect")}
                       onChange={() => handleToggleDirectConnect()}
                     />
                   </View>
@@ -438,19 +439,19 @@ export function MeControlGroupStrip(c: MeControlGroupStripProps) {
                     size="extraSmall"
                   >
                     <ButtonGroupItem
-                      label="跟随系统"
+                      label={tr("common.follow_system")}
                       selected={themeMode() === "system"}
                       disabled={!props.store}
                       onPress={() => handleThemeModeChange("system")}
                     />
                     <ButtonGroupItem
-                      label="浅色"
+                      label={tr("ptilo.light")}
                       selected={themeMode() === "light"}
                       disabled={!props.store}
                       onPress={() => handleThemeModeChange("light")}
                     />
                     <ButtonGroupItem
-                      label="深色"
+                      label={tr("ptilo.dark")}
                       selected={themeMode() === "dark"}
                       disabled={!props.store}
                       onPress={() => handleThemeModeChange("dark")}
@@ -460,11 +461,11 @@ export function MeControlGroupStrip(c: MeControlGroupStripProps) {
                 {!props.store ? (
                   <Text
                     testID="me_control_group_unbound_hint"
-                    accessibilityLabel="未绑定本地配置，快捷切换已暂停"
+                    accessibilityLabel={tr("me.control_unbound_hint")}
                     class="text-[11px]"
                     style={{ color: s().onSurfaceVariant }}
                   >
-                    未绑定本地配置，快捷切换已暂停
+                    {tr("me.control_unbound_hint")}
                   </Text>
                 ) : null}
               </View>
@@ -484,7 +485,7 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
   return (
             <View
               testID="me_phone_board"
-              accessibilityLabel={`我的页面移动小组件看板 ${isDark() ? "深色" : "浅色"}`}
+              accessibilityLabel={tr("me.phone_board_a11y", { mode: tr(isDark() ? "ptilo.dark" : "ptilo.light") })}
               class="flex-col gap-[8px]"
             >
               <MeLibraryWidget
@@ -502,7 +503,7 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
                 onOpenLibrarySection={props.onOpenLibrarySection}
                 onOpenDetail={props.onOpenDetail}
               />
-              <View accessibilityLabel="统计与关注画师" class="flex-row gap-[8px]">
+              <View accessibilityLabel={tr("me.lane_stats_artists_a11y")} class="flex-row gap-[8px]">
                 <MeStatisticsWidget
                   placement={{ ...pStats(), customHeightDp: 124 }}
                   isDark={isDark}
@@ -543,7 +544,7 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
                 onRefresh={props.onRefreshDownloads}
                 onRetryAllFailed={props.onRetryAllFailedDownloads}
               />
-              <View accessibilityLabel="常用设置与导航栏" class="flex-row gap-[8px]">
+              <View accessibilityLabel={tr("me.lane_settings_dock_a11y")} class="flex-row gap-[8px]">
                 <View style={{ flex: 1 }}>
                   <MeFrequentSettingsWidget
                     placement={{ ...pFrequent(), customHeightDp: 124 }}

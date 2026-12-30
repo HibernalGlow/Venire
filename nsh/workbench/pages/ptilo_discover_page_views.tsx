@@ -1,3 +1,4 @@
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { ShaftRankContent } from "../src/ShaftRankContent";
 /**
  * Secondary drill-down views for `PtiloDiscoverPage`:
@@ -44,6 +45,9 @@ export function DiscoverSubChannelView(props: {
   rankingPeriod: () => PtiloDiscoverRankingPeriod;
   mediaLens: () => PtiloDiscoverMediaLens;
   items: readonly LivePtiloArtwork[];
+  loading?: boolean;
+  error?: unknown;
+  retry?: () => void;
   isDark: () => boolean;
   compact: boolean;
   onBack: () => void;
@@ -74,7 +78,7 @@ export function DiscoverSubChannelView(props: {
             <View style={{ flexShrink: 0 }}>
               <IconButton
                 testID="discover-subchannel-back"
-                accessibilityLabel="返回发现"
+                accessibilityLabel={tr("discover.back_a11y")}
                 accessibilityState={{ disabled: false }}
                 variant="tonal"
                 size="small"
@@ -85,7 +89,7 @@ export function DiscoverSubChannelView(props: {
             </View>
 
             <Scroll horizontal={true} class="flex-1">
-              <Tabs variant="secondary" accessibilityLabel="发现频道">
+              <Tabs variant="secondary" accessibilityLabel={tr("discover.channels_a11y")}>
                 {PTILO_DISCOVER_CHANNELS.map((ch) => (
                   <Tab
                     label={ch.label}
@@ -105,14 +109,14 @@ export function DiscoverSubChannelView(props: {
               <ButtonGroup variant="connected" size="extraSmall">
                 {(
                   [
-                    { id: "all", label: "全部" },
-                    { id: "illust", label: "插画·漫画" },
-                    { id: "novel", label: "小说" },
+                    { id: "all", label: tr("common.all") },
+                    { id: "illust", label: tr("recommend.lens_illust_manga") },
+                    { id: "novel", label: tr("recommend.lens_novel") },
                   ] as const
                 ).map((lens) => (
                   <ButtonGroupItem
                     label={lens.label}
-                    accessibilityLabel={`筛选：${lens.label}`}
+                    accessibilityLabel={tr("discover.filter_a11y", { label: lens.label })}
                     accessibilityState={{ selected: props.mediaLens() === lens.id }}
                     selected={props.mediaLens() === lens.id}
                     onPress={() => props.onSelectLens(lens.id)}
@@ -130,7 +134,7 @@ export function DiscoverSubChannelView(props: {
                 {PTILO_DISCOVER_RANKING_PERIODS.map((period) => (
                   <Chip
                     variant="filter"
-                    accessibilityLabel={`榜单周期：${period.label}`}
+                    accessibilityLabel={tr("discover.period_a11y", { label: period.label })}
                     accessibilityState={{ selected: props.rankingPeriod() === period.id }}
                     label={period.label}
                     selected={props.rankingPeriod() === period.id}
@@ -141,17 +145,21 @@ export function DiscoverSubChannelView(props: {
             </Scroll>
           ) : (
             <Text style={{ fontSize: 12, fontWeight: "600", color: p().onSurfaceVariant, minWidth: 0, flexShrink: 1 }}>
-              {activeChannelMeta()?.label ?? "发现频道"}
+              {activeChannelMeta()?.label ?? tr("discover.channel_fallback")}
             </Text>
           )}
           <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant, flexShrink: 0 }}>
-            {`${props.items.length} 项作品`}
+            {tr("discover.items_count", { count: props.items.length })}
           </Text>
         </View>
       </View>
 
       <Scroll class="flex-1">
-        {props.items.length === 0 ? (
+        {props.loading && !props.items.length ? <Text style={{padding: 20, color:p().onSurfaceVariant}}>{tr("board.loading")}</Text>
+          : props.error ? <View class="p-[16px] gap-[8px]">
+            <Text style={{color: p().onSurface}}>{String(props.error)}</Text>
+            {props.retry ? <Chip variant="assist" label={tr("board.retry")} onPress={props.retry} /> : null}
+          </View> : props.items.length === 0 ? (
           <View
             style={{
               paddingHorizontal: props.compact ? 14 : 20,
@@ -169,19 +177,19 @@ export function DiscoverSubChannelView(props: {
             >
               <DiscoverIcon name="compass" size={28} color="onSurfaceVariant" />
               <Text style={{ fontSize: 14.5, fontWeight: "800", color: p().onSurface }}>
-                暂无符合条件的作品
+                {tr("discover.sub_empty_title")}
               </Text>
               <Text style={{ fontSize: 12, lineHeight: 18, color: p().onSurfaceVariant }}>
                 {props.channel === "ranking"
-                  ? "当前榜单周期或筛选条件下暂无数据，可尝试切换周期或频道。"
-                  : "当前频道暂无可展示作品，可切换其他频道或稍后刷新重试。"}
+                  ? tr("discover.sub_empty_ranking")
+                  : tr("discover.sub_empty_channel")}
               </Text>
               <View style={{ marginTop: 4 }}>
                 <Chip
                   variant="assist"
-                  accessibilityLabel="返回发现主页"
+                  accessibilityLabel={tr("discover.back_home")}
                   accessibilityState={{ disabled: false }}
-                  label="返回发现主页"
+                  label={tr("discover.back_home")}
                   onPress={props.onBack}
                 />
               </View>
@@ -201,8 +209,8 @@ export function DiscoverSubChannelView(props: {
                 role="button"
                 accessibilityLabel={
                   props.channel === "ranking"
-                    ? `第 ${idx + 1} 名：${art.title}，画师 ${art.artistName}`
-                    : `${art.title}，画师 ${art.artistName}`
+                    ? tr("discover.rank_artwork_a11y", { rank: idx + 1, title: art.title, artist: art.artistName })
+                    : tr("discover.artwork_a11y", { title: art.title, artist: art.artistName })
                 }
                 accessibilityState={{ disabled: !(props.onOpenReader ?? props.onOpenDetail) }}
                 onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
@@ -308,7 +316,7 @@ export function DiscoverShaftRankBoardView(props: {
             <View style={{ flexShrink: 0 }}>
               <IconButton
                 testID="discover-shaft-back"
-                accessibilityLabel="返回发现"
+                accessibilityLabel={tr("discover.back_a11y")}
                 accessibilityState={{ disabled: false }}
                 variant="tonal"
                 size="small"
@@ -319,7 +327,7 @@ export function DiscoverShaftRankBoardView(props: {
             </View>
             <View class="flex-col" style={{ gap: 1, minWidth: 0, flexShrink: 1 }}>
               <Text style={{ fontSize: 19, fontWeight: "900", color: p().onSurface }}>
-                Shaft 精选榜单
+                {tr("discover.menu_shaft_ranks")}
               </Text>
               <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
                 {activeChannelMeta()?.subtitle}
@@ -332,7 +340,7 @@ export function DiscoverShaftRankBoardView(props: {
             {PTILO_SHAFT_RANK_CHANNELS.map((ch) => (
               <Chip
                 variant="filter"
-                accessibilityLabel={`榜单频道：${ch.shortLabel}，${ch.subtitle}`}
+                accessibilityLabel={tr("discover.shaft_board_channel_a11y", { label: ch.shortLabel, subtitle: ch.subtitle })}
                 accessibilityState={{ selected: props.activeChannel === ch.id }}
                 label={ch.shortLabel}
                 selected={props.activeChannel === ch.id}
@@ -359,17 +367,17 @@ export function DiscoverShaftRankBoardView(props: {
             >
               <DiscoverIcon name="leaderboard" size={28} color="onSurfaceVariant" />
               <Text style={{ fontSize: 14.5, fontWeight: "800", color: p().onSurface }}>
-                当前榜单暂无画师数据
+                {tr("discover.shaft_empty_title")}
               </Text>
               <Text style={{ fontSize: 12, lineHeight: 18, color: p().onSurfaceVariant }}>
-                请尝试切换其他 Shaft 榜单频道，或返回发现页刷新内容。
+                {tr("discover.shaft_empty_body")}
               </Text>
               <View style={{ marginTop: 4 }}>
                 <Chip
                   variant="assist"
-                  accessibilityLabel="返回发现主页"
+                  accessibilityLabel={tr("discover.back_home")}
                   accessibilityState={{ disabled: false }}
-                  label="返回发现主页"
+                  label={tr("discover.back_home")}
                   onPress={props.onBack}
                 />
               </View>
@@ -391,7 +399,7 @@ export function DiscoverShaftRankBoardView(props: {
               return (
                 <View
                   role="button"
-                  accessibilityLabel={`第 ${rank} 名：${artist.name}，${artist.metricLabel}，共 ${artist.workCount} 作`}
+                  accessibilityLabel={tr("discover.rank_artist_a11y", { rank, name: artist.name, metric: artist.metricLabel, count: artist.workCount })}
                   accessibilityState={{ disabled: !props.onOpenArtist }}
                   onPress={() => props.onOpenArtist?.(String(artist.userId), artist.name)}
                 >
@@ -431,7 +439,7 @@ export function DiscoverShaftRankBoardView(props: {
                         />
                         <Badge
                           inline={true}
-                          label={`${artist.workCount} 作`}
+                          label={tr("discover.work_count_badge", { count: artist.workCount })}
                           containerColor="surfaceContainerHigh"
                           contentColor="onSurfaceVariant"
                         />

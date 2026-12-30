@@ -1,10 +1,11 @@
 import { openUrl } from "nsh";
-import { bindDiscoverWidgets } from "../src/discoverWidgetSources";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import { bindDiscoverWidgets, projectDiscoverFeed } from "../src/discoverWidgetSources";
 import { PageTopBoard, FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
 import { DEFAULT_DISCOVER_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 /** Standalone Ptilo 「发现 (Discover)」 page (NSH 0.11 + `nsh-m3@0.3.3` + Batch 2 Expressive). */
 
-import { Scroll, signal, Text, View } from "nsh";
+import { computed, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import {
   VENIRE_SHAPE_TOKENS,
@@ -78,68 +79,10 @@ const DISCOVER_MEDIA_LENSES: readonly {
   readonly id: PtiloDiscoverMediaLens;
   readonly label: string;
 }[] = [
-  { id: "all", label: "全部" },
-  { id: "illust", label: "插画·漫画" },
-  { id: "novel", label: "小说" },
+  { id: "all", get label() { return tr("common.all"); } },
+  { id: "illust", get label() { return tr("recommend.lens_illust_manga"); } },
+  { id: "novel", get label() { return tr("recommend.lens_novel"); } },
 ];
-
-function isNovelArtwork(art: LivePtiloArtwork): boolean {
-  const src = art.sourceLabel.toLowerCase();
-  if (src.includes("novel") || src.includes("小说")) return true;
-  return (art.tags ?? []).some((tag) => {
-    const name = tag.name.toLowerCase();
-    return name === "novel" || name === "小说" || name === "小説";
-  });
-}
-
-function isOriginalArtwork(art: LivePtiloArtwork): boolean {
-  return (art.tags ?? []).some((tag) => {
-    const name = tag.name.toLowerCase();
-    return name === "original" || name === "原创" || name === "オリジナル";
-  });
-}
-
-function matchesMediaLens(art: LivePtiloArtwork, lens: PtiloDiscoverMediaLens): boolean {
-  if (lens === "all") return true;
-  const novel = isNovelArtwork(art);
-  return lens === "novel" ? novel : !novel;
-}
-
-function dedupeArtworks(lists: readonly (readonly LivePtiloArtwork[])[]): LivePtiloArtwork[] {
-  const seen = new Set<string>();
-  const out: LivePtiloArtwork[] = [];
-  for (const list of lists) {
-    for (const item of list) {
-      if (seen.has(item.id)) continue;
-      seen.add(item.id);
-      out.push(item);
-    }
-  }
-  return out;
-}
-
-function resolveRankingItems(
-  period: PtiloDiscoverRankingPeriod,
-  hot: readonly LivePtiloArtwork[],
-  monthly: readonly LivePtiloArtwork[],
-  latest: readonly LivePtiloArtwork[],
-): readonly LivePtiloArtwork[] {
-  if (period === "month") return monthly;
-  if (period === "week") {
-    return dedupeArtworks([hot, monthly]).sort((a, b) => b.bookmarkCount - a.bookmarkCount);
-  }
-  if (period === "original") {
-    return dedupeArtworks([hot, monthly, latest]).filter(isOriginalArtwork);
-  }
-  if (period === "rookie") {
-    return dedupeArtworks([latest, hot]).filter((art) => !art.isAi);
-  }
-  return hot;
-}
-
-// ---------------------------------------------------------------------------
-// Main Export: PtiloDiscoverPage
-// ---------------------------------------------------------------------------
 
 function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
   const measuredWidth = signal(1200);
@@ -149,7 +92,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
   const isEditing = signal<boolean>(props.initialEditing ?? false);
   const moreMenuOpen = signal<boolean>(false);
   const shaftChannel = signal<PtiloShaftRankChannelId | null>(props.initialShaftChannel ?? null);
-  const live = props.liveAccount ? bindDiscoverWidgets(props.liveAccount, rankingPeriod, shaftChannel) : null;
+  const live = props.liveAccount ? bindDiscoverWidgets(props.liveAccount, rankingPeriod, shaftChannel, subChannel) : null;
   const refreshing = signal<boolean>(false);
   const localError = signal<string | null>(null);
   const lastRefreshAtMs = signal<number>(0);
@@ -182,7 +125,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
       await props.onRefresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      localError.set(msg || "发现页刷新失败，请检查网络后重试");
+      localError.set(msg || tr("discover.refresh_failed"));
     } finally {
       refreshing.set(false);
     }
@@ -212,9 +155,9 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
     }
     props.onOpenTagSearch?.(a.title);
   };
-  const hotWorks = () => rawHotWorks().filter((art) => matchesMediaLens(art, mediaLens()));
-  const monthlyWorks = () => rawMonthlyWorks().filter((art) => matchesMediaLens(art, mediaLens()));
-  const latestWorks = () => rawLatestWorks().filter((art) => matchesMediaLens(art, mediaLens()));
+  const hotWorks = computed(() => projectDiscoverFeed(rawHotWorks(), mediaLens()));
+  const monthlyWorks = computed(() => projectDiscoverFeed(rawMonthlyWorks(), mediaLens()));
+  const latestWorks = computed(() => projectDiscoverFeed(rawLatestWorks(), mediaLens()));
 
   const allFeedsEmpty = () =>
     rawHotWorks().length === 0 &&
@@ -233,31 +176,24 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
 
   const p = useDiscoverSemanticPalette();
 
-  const activeSubItems = (): readonly LivePtiloArtwork[] => {
+  const activeSubItems = computed(() => {
     const ch = subChannel();
-    const lens = mediaLens();
-    let list: readonly LivePtiloArtwork[];
-    if (ch === "ranking") {
-      list = live?.ranking() ?? resolveRankingItems(rankingPeriod(), rawHotWorks(), rawMonthlyWorks(), rawLatestWorks());
-    } else if (ch === "latest") {
-      list = rawLatestWorks();
-    } else if (ch === "following") {
-      list = dedupeArtworks([rawHotWorks(), rawLatestWorks(), rawMonthlyWorks()]).filter(
-        (art) => art.authorFollowed || art.artistRelation === "followed",
-      );
-    } else {
-      list = dedupeArtworks([rawHotWorks(), rawLatestWorks()]);
-    }
-    return list.filter((art) => matchesMediaLens(art, lens));
-  };
+    if (!ch) return [];
+    if (ch === "latest") return latestWorks();
+    if (live) return projectDiscoverFeed(live.selected(), mediaLens());
+    // A host without the live service may supply day and month lists. Never
+    // fabricate a weekly, original or rookie ranking from unrelated sources.
+    if (ch === "ranking") return rankingPeriod() === "month" ? monthlyWorks() : rankingPeriod() === "day" ? hotWorks() : [];
+    return projectDiscoverFeed([...rawHotWorks(), ...rawLatestWorks(), ...rawMonthlyWorks()], mediaLens(), ch === "following");
+  });
 
   const activeLensLabel = () =>
-    DISCOVER_MEDIA_LENSES.find((lens) => lens.id === mediaLens())?.label ?? "全部";
+    DISCOVER_MEDIA_LENSES.find((lens) => lens.id === mediaLens())?.label ?? tr("common.all");
 
   return (
     <View
       testID="ptilo-discover-page"
-      accessibilityLabel="Ptilo 发现页"
+      accessibilityLabel={tr("discover.page_label")}
       class="flex-1 flex-col"
       style={{ backgroundColor: p().canvas }}
       onLayout={(e) => {
@@ -284,6 +220,9 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
           rankingPeriod={rankingPeriod}
           mediaLens={mediaLens}
           items={activeSubItems()}
+          loading={subChannel() === "latest" ? resolvedLoading() : live?.selectedLoading()}
+          error={subChannel() === "latest" ? props.errorMessage && (typeof props.errorMessage === "function" ? props.errorMessage() : props.errorMessage) : live?.selectedError()}
+          retry={subChannel() === "latest" ? handleRefresh : live?.retrySelected}
           isDark={isDark}
           compact={isCompact()}
           onBack={() => subChannel.set(null)}
@@ -294,7 +233,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
           onOpenReader={props.onOpenReader}
         />
       ) : (
-        <Scroll class="flex-1" accessibilityLabel="发现页主内容列表">
+        <Scroll class="flex-1" accessibilityLabel={tr("discover.main_list_label")}>
           <PageTopBoard page="discover" />
           <View
             class="flex-col"
@@ -333,7 +272,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
             </View>
 
             {/* Category Filter & Channel Quick-Switch Strip */}
-            <Scroll horizontal={true} accessibilityLabel="发现分类与频道筛选">
+            <Scroll horizontal={true} accessibilityLabel={tr("discover.filter_strip_label")}>
               <View class="flex-row items-center" style={{ gap: 8 }}>
                 {DISCOVER_MEDIA_LENSES.map((lens) => (
                   <Chip
@@ -341,7 +280,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     testID={`discover-lens-chip-${lens.id}`}
                     label={lens.label}
                     selected={mediaLens() === lens.id}
-                    accessibilityLabel={`内容筛选：${lens.label}`}
+                    accessibilityLabel={tr("discover.lens_filter_a11y", { label: lens.label })}
                     accessibilityState={{ selected: mediaLens() === lens.id }}
                     onPress={() => mediaLens.set(lens.id)}
                   />
@@ -359,7 +298,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     variant="assist"
                     testID={`discover-channel-chip-${ch.id}`}
                     label={ch.label}
-                    accessibilityLabel={`进入${ch.label}频道`}
+                    accessibilityLabel={tr("discover.channel_enter_a11y", { label: ch.label })}
                     onPress={() => {
                       if (ch.id === "ranking") rankingPeriod.set("day");
                       subChannel.set(ch.id);
@@ -396,7 +335,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
             {!resolvedLoading() && isLensEmpty() ? (
               <View
                 testID="discover-filtered-empty-state"
-                accessibilityLabel={`当前「${activeLensLabel()}」分类下暂无作品，可重置为全部`}
+                accessibilityLabel={tr("discover.lens_empty_a11y", { label: activeLensLabel() })}
               >
                 <VenireSuperellipseSurface
                   radius={VENIRE_SHAPE_TOKENS.extraLarge}
@@ -408,25 +347,25 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                 >
                   <DiscoverIcon name="compass" size={26} color="onSurfaceVariant" />
                   <Text style={{ fontSize: 14.5, fontWeight: "800", color: p().onSurface }}>
-                    {`「${activeLensLabel()}」分类下暂无作品`}
+                    {tr("discover.lens_empty_title", { label: activeLensLabel() })}
                   </Text>
                   <Text style={{ fontSize: 12, color: p().onSurfaceVariant }}>
-                    可重置筛选查看全部内容，或切换至其他频道浏览。
+                    {tr("discover.lens_empty_body")}
                   </Text>
                   <View class="flex-row items-center" style={{ gap: 8, marginTop: 4 }}>
                     <Button
                       variant="tonal"
                       size="small"
-                      label="重置筛选"
-                      accessibilityLabel="重置发现页分类筛选为全部"
+                      label={tr("following.reset_filters")}
+                      accessibilityLabel={tr("discover.lens_reset_a11y")}
                       onPress={() => mediaLens.set("all")}
                     />
                     {props.onOpenSearch ? (
                       <Button
                         variant="outlined"
                         size="small"
-                        label="前往搜索"
-                        accessibilityLabel="前往搜索探索内容"
+                        label={tr("recommend.go_search")}
+                        accessibilityLabel={tr("discover.go_search_a11y")}
                         onPress={() => props.onOpenSearch?.()}
                       />
                     ) : null}

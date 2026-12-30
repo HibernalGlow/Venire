@@ -5,6 +5,7 @@
  */
 
 import { Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   Button,
   ButtonGroup,
@@ -120,28 +121,28 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
     const hasHistoryFilter = activeTimeFilter !== "all" || trimmedHistorySearch.length > 0;
     const isHistoryEmpty = items.length === 0 && !hasHistoryFilter;
     const clearHistoryLabel = isHistoryEmpty
-      ? "清空浏览历史（当前暂无记录）"
+      ? tr("library.history_clear_empty_a11y")
       : hasHistoryFilter
-        ? `清空浏览历史（当前筛选 ${items.length} 条）`
-        : `清空全部浏览历史（共 ${items.length} 条）`;
+        ? tr("library.history_clear_filtered_a11y", { count: items.length })
+        : tr("library.history_clear_all_a11y", { count: items.length });
     const emptyHistoryTitle =
       trimmedHistorySearch.length > 0
-        ? "没有匹配的浏览历史"
+        ? tr("library.history_empty_search_title")
         : activeTimeFilter !== "all"
-          ? "当前时间范围内没有浏览历史"
-          : "暂无浏览历史";
+          ? tr("library.history_empty_time_title")
+          : tr("library.history_empty_title");
     const emptyHistoryDesc =
       trimmedHistorySearch.length > 0
-        ? "可尝试清除搜索关键词或切换时间筛选"
+        ? tr("library.history_empty_search_desc")
         : activeTimeFilter !== "all"
-          ? "可切换至「全部时间」查看更多浏览记录"
-          : "浏览作品后将自动记录在此处";
+          ? tr("library.history_empty_time_desc")
+          : tr("library.history_empty_desc");
     const resetHistoryLabel =
       trimmedHistorySearch.length > 0 && activeTimeFilter !== "all"
-        ? "清除筛选"
+        ? tr("library.curation_clear_filters")
         : trimmedHistorySearch.length > 0
-          ? "清除搜索"
-          : "查看全部时间";
+          ? tr("library.history_clear_search")
+          : tr("library.history_view_all_time");
     return (
       <View style={{ paddingHorizontal: padH(), paddingBottom: contentPadBottom(), gap: 10 }}>
         <View class="flex-row flex-wrap items-center" style={{ gap: 8 }}>
@@ -150,28 +151,28 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
               testID="lib-history-search-input"
               accessibilityLabel={
                 trimmedHistorySearch.length > 0
-                  ? `搜索浏览历史，当前关键词 ${trimmedHistorySearch}`
-                  : "搜索浏览历史"
+                  ? tr("library.history_search_active_a11y", { query: trimmedHistorySearch })
+                  : tr("library.history_search_a11y")
               }
               size="compact"
               value={historySearch()}
-              placeholder={isCompact() ? "搜索历史…" : "搜索历史标题或画师…"}
+              placeholder={tr(isCompact() ? "library.history_search_placeholder_compact" : "library.history_search_placeholder")}
               onChange={(e) => historySearch.set(e.value)}
               onClear={() => historySearch.set("")}
             />
           </View>
           <ButtonGroup variant="connected" size="extraSmall">
             <ButtonGroupItem
-              label="画廊"
-              accessibilityLabel="画廊视图"
+              label={tr("library.view_gallery")}
+              accessibilityLabel={tr("library.view_gallery_a11y")}
               accessibilityState={{ selected: historyViewMode() === "grid" }}
               selected={historyViewMode() === "grid"}
               leadingIcon={<Icon source={GRID_VIEW} size={14} />}
               onPress={() => historyViewMode.set("grid")}
             />
             <ButtonGroupItem
-              label="列表"
-              accessibilityLabel="列表视图"
+              label={tr("library.view_list")}
+              accessibilityLabel={tr("library.view_list_a11y")}
               accessibilityState={{ selected: historyViewMode() === "list" }}
               selected={historyViewMode() === "list"}
               leadingIcon={<Icon source={MENU} size={14} />}
@@ -182,7 +183,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
             testID="lib-history-clear-btn"
             variant="tonal"
             size="extraSmall"
-            label="清空历史"
+            label={tr("library.history_clear_btn")}
             accessibilityLabel={clearHistoryLabel}
             accessibilityState={{ disabled: isHistoryEmpty }}
             onPress={() => {
@@ -198,7 +199,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
               testID={`lib-history-time-${tf.id}`}
               variant="filter"
               label={tf.label}
-              accessibilityLabel={`筛选时间范围：${tf.label}`}
+              accessibilityLabel={tr("library.history_time_filter_a11y", { label: tf.label })}
               accessibilityState={{ selected: activeTimeFilter === tf.id }}
               selected={activeTimeFilter === tf.id}
               onPress={() => historyTimeFilter.set(tf.id)}
@@ -211,7 +212,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
             testID="lib-history-empty-card"
             variant="outlined"
             radius={18}
-            containerColor="surfaceContainerLow"
+            containerColor={theme().colors.surfaceContainerLow}
             accessibilityLabel={emptyHistoryTitle}
           >
             <View
@@ -236,7 +237,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
                     variant="tonal"
                     size="extraSmall"
                     label={resetHistoryLabel}
-                    accessibilityLabel="重置历史时间与搜索筛选"
+                    accessibilityLabel={tr("library.history_reset_filters_a11y")}
                     onPress={() => {
                       historyTimeFilter.set("all");
                       historySearch.set("");
@@ -247,14 +248,14 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
             </View>
           </Card>
         ) : historyViewMode() === "list" ? (
-          <Card variant="outlined" radius={16} containerColor="surfaceContainerLow">
+          <Card variant="outlined" radius={16} containerColor={theme().colors.surfaceContainerLow}>
             <View>
               {items.map((h, idx) => {
                 const tones = resolveMeFallbackGradients(theme().colors);
                 const tone = tones[idx % tones.length];
                 return (
                   <View
-                    accessibilityLabel={`${h.title}，画师 ${h.authorName}，${h.pageCount} 页，${formatVisitedLabel(h.visitedAtMs)}`}
+                    accessibilityLabel={tr("library.history_item_pages_a11y", { title: h.title, artist: h.authorName, pages: h.pageCount, time: formatVisitedLabel(h.visitedAtMs) })}
                   >
                     {idx > 0 ? <Divider inset="inset" /> : null}
                     <View class="flex-row items-center justify-between" style={{ padding: 10, gap: 10 }}>
@@ -283,7 +284,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
                 <Card
                   variant="outlined"
                   radius={16}
-                  accessibilityLabel={`${h.title}，画师 ${h.authorName}，${formatVisitedLabel(h.visitedAtMs)}`}
+                  accessibilityLabel={tr("library.history_item_a11y", { title: h.title, artist: h.authorName, time: formatVisitedLabel(h.visitedAtMs) })}
                   style={{ width: isCompact() ? "48.5%" : "24%", overflow: "hidden" }}
                 >
                   <View style={{ height: 136, backgroundColor: tone[0], padding: 8, justifyContent: "flex-end" }}>
@@ -312,15 +313,15 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
       <View style={{ paddingHorizontal: padH(), paddingBottom: contentPadBottom(), gap: 12 }}>
         <View class="flex-row flex-wrap" style={{ gap: 10 }}>
           {[
-            { label: "本地镜像索引", value: `${st.totalCount} 件`, sub: `状态：${mirrorStatusLabel}` },
-            { label: "跨源本地书签", value: `${st.crossSourceCount} 件`, sub: "Danbooru / Gelbooru" },
-            { label: "上次同步时间", value: st.lastSyncedText, sub: "SQLite 持久化" },
+            { label: tr("library.cache_stat_local_mirror"), value: tr("library.cache_count_unit", { count: st.totalCount }), sub: tr("library.cache_status_sub", { status: mirrorStatusLabel }) },
+            { label: tr("library.cache_stat_cross_source"), value: tr("library.cache_count_unit", { count: st.crossSourceCount }), sub: "Danbooru / Gelbooru" },
+            { label: tr("library.cache_stat_last_sync"), value: st.lastSyncedText, sub: tr("library.cache_sqlite_sub") },
           ].map((card) => (
             <Card
               variant="outlined"
               radius={16}
-              containerColor="surfaceContainerLow"
-              accessibilityLabel={`${card.label}：${card.value}，${card.sub}`}
+              containerColor={theme().colors.surfaceContainerLow}
+              accessibilityLabel={tr("library.cache_card_a11y", { label: card.label, value: card.value, sub: card.sub })}
               style={{ flex: 1, minWidth: isCompact() ? 140 : 180 }}
             >
               <View style={{ padding: 14, gap: 4 }}>
@@ -338,27 +339,27 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
           ))}
         </View>
 
-        <Card variant="outlined" radius={18} containerColor="surfaceContainerLow">
+        <Card variant="outlined" radius={18} containerColor={theme().colors.surfaceContainerLow}>
           <View style={{ padding: 14, gap: 10 }}>
             <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
               <ButtonGroup variant="connected" size="extraSmall">
                 <ButtonGroupItem
-                  label="收藏标签"
-                  accessibilityLabel="收藏标签"
+                  label={tr("library.tag_mode_favorite")}
+                  accessibilityLabel={tr("library.tag_mode_favorite")}
                   accessibilityState={{ selected: tagPanelMode() === "favorite" }}
                   selected={tagPanelMode() === "favorite"}
                   onPress={() => tagPanelMode.set("favorite")}
                 />
                 <ButtonGroupItem
-                  label="屏蔽黑名单"
-                  accessibilityLabel="屏蔽黑名单"
+                  label={tr("library.tag_mode_muted")}
+                  accessibilityLabel={tr("library.tag_mode_muted")}
                   accessibilityState={{ selected: tagPanelMode() === "muted" }}
                   selected={tagPanelMode() === "muted"}
                   onPress={() => tagPanelMode.set("muted")}
                 />
                 <ButtonGroupItem
-                  label="白名单放行"
-                  accessibilityLabel="白名单放行"
+                  label={tr("library.tag_mode_allowlist")}
+                  accessibilityLabel={tr("library.tag_mode_allowlist")}
                   accessibilityState={{ selected: tagPanelMode() === "allowlist" }}
                   selected={tagPanelMode() === "allowlist"}
                   onPress={() => tagPanelMode.set("allowlist")}
@@ -367,14 +368,14 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
               <ButtonGroup variant="connected" size="extraSmall">
                 <ButtonGroupItem
                   label="Pixiv"
-                  accessibilityLabel="Pixiv 站点标签"
+                  accessibilityLabel={tr("library.tag_site_pixiv_a11y")}
                   accessibilityState={{ selected: tagPanelSite() === "pixiv" }}
                   selected={tagPanelSite() === "pixiv"}
                   onPress={() => tagPanelSite.set("pixiv")}
                 />
                 <ButtonGroupItem
                   label="Danbooru"
-                  accessibilityLabel="Danbooru 站点标签"
+                  accessibilityLabel={tr("library.tag_site_danbooru_a11y")}
                   accessibilityState={{ selected: tagPanelSite() === "danbooru" }}
                   selected={tagPanelSite() === "danbooru"}
                   onPress={() => tagPanelSite.set("danbooru")}
@@ -390,18 +391,18 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
                   accessibilityLabel={
                     tagPanelMode() === "allowlist"
                       ? allowRegexMode()
-                        ? "输入正则白名单规则"
-                        : "输入白名单标签"
-                      : "搜索或添加标签"
+                        ? tr("library.tag_input_regex_a11y")
+                        : tr("library.tag_input_allow_a11y")
+                      : tr("library.tag_input_default_a11y")
                   }
                   size="compact"
                   value={tagInput()}
                   placeholder={
                     tagPanelMode() === "allowlist"
                       ? allowRegexMode()
-                        ? "输入正则白名单规则..."
-                        : "输入白名单标签..."
-                      : "搜索或添加标签..."
+                        ? tr("library.tag_input_regex_ph")
+                        : tr("library.tag_input_allow_ph")
+                      : tr("library.tag_input_default_ph")
                   }
                   onChange={(e) => tagInput.set(e.value)}
                   onClear={() => tagInput.set("")}
@@ -411,7 +412,7 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
                 <Chip
                   variant="filter"
                   label=".*"
-                  accessibilityLabel="切换正则表达式模式"
+                  accessibilityLabel={tr("library.tag_regex_toggle_a11y")}
                   accessibilityState={{ selected: allowRegexMode() }}
                   selected={allowRegexMode()}
                   onPress={() => allowRegexMode.set(!allowRegexMode())}
@@ -420,8 +421,8 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
               <Button
                 variant="filled"
                 size="small"
-                label="添加"
-                accessibilityLabel="添加当前输入的标签规则"
+                label={tr("library.tag_add")}
+                accessibilityLabel={tr("library.tag_add_a11y")}
                 onPress={handleAddTag}
               />
             </View>
@@ -429,14 +430,14 @@ export function createLibrarySecondarySectionParts(ctx: LibrarySectionCtx) {
             <View class="flex-row flex-wrap" style={{ gap: 6 }}>
               {tags.length === 0 ? (
                 <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                  当前分类暂无标签记录
+                  {tr("library.tag_empty_category")}
                 </Text>
               ) : (
                 tags.map((entry) => (
                   <Chip
                     variant="input"
                     label={entry.isRegex ? `/${entry.tag}/` : entry.tag}
-                    accessibilityLabel={entry.isRegex ? `正则标签规则 ${entry.tag}，可移除` : `标签 ${entry.tag}，可移除`}
+                    accessibilityLabel={tr(entry.isRegex ? "library.tag_regex_chip_a11y" : "library.tag_chip_a11y", { tag: entry.tag })}
                     closeable
                     onClose={() => handleRemoveTag(entry)}
                   />

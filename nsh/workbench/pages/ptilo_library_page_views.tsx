@@ -5,6 +5,7 @@
  */
 
 import { Scroll, Text, View } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   Button,
   ButtonGroup,
@@ -152,7 +153,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
   const renderLeftRail = () => (
     <View style={{ width: 64, backgroundColor: theme().colors.surfaceContainerLow, borderRightWidth: 1, borderRightColor: theme().colors.outlineVariant, paddingTop: 12, paddingBottom: 12, alignItems: "center", justifyContent: "space-between" }}>
       <View style={{ alignItems: "center", gap: 8 }}>
-        <Shape shape="square" size={38} containerColor="primaryContainer" contentColor="onPrimaryContainer">
+        <Shape shape="square" size={38} containerColor={theme().colors.primaryContainer} contentColor={theme().colors.onPrimaryContainer}>
           <Text class="text-[20px] font-bold">p</Text>
         </Shape>
         {LIBRARY_RAIL_ITEMS.map((it) => {
@@ -170,13 +171,13 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         })}
       </View>
       <View style={{ alignItems: "center", gap: 8 }}>
-        <Shape shape="circle" size={34} containerColor="secondaryContainer" contentColor="onSecondaryContainer">
+        <Shape shape="circle" size={34} containerColor={theme().colors.secondaryContainer} contentColor={theme().colors.onSecondaryContainer}>
           <Text class="text-[12px] font-bold">P</Text>
         </Shape>
-        <IconButton testID="lib-rail-quick-settings" accessibilityLabel="快捷设置" accessibilityState={{ disabled: !canOpenQuickSettings }} variant="text" size="extraSmall" disabled={!canOpenQuickSettings} onPress={handleQuickSettings}>
+        <IconButton testID="lib-rail-quick-settings" accessibilityLabel={tr("library.quick_settings_a11y")} accessibilityState={{ disabled: !canOpenQuickSettings }} variant="text" size="extraSmall" disabled={!canOpenQuickSettings} onPress={handleQuickSettings}>
           <Icon source={TUNE} size={18} />
         </IconButton>
-        <IconButton testID="lib-rail-expand-sidebar" accessibilityLabel="展开侧栏" accessibilityState={{ disabled: !props.onToggleSidebarExpanded }} variant="text" size="extraSmall" disabled={!props.onToggleSidebarExpanded} onPress={props.onToggleSidebarExpanded}>
+        <IconButton testID="lib-rail-expand-sidebar" accessibilityLabel={tr("library.expand_sidebar_a11y")} accessibilityState={{ disabled: !props.onToggleSidebarExpanded }} variant="text" size="extraSmall" disabled={!props.onToggleSidebarExpanded} onPress={props.onToggleSidebarExpanded}>
           <Icon source={LEFT_PANEL_OPEN} size={18} />
         </IconButton>
       </View>
@@ -186,7 +187,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
   // Connected 5-section switcher using `nsh-m3` ButtonGroup + ButtonGroupItem
   const renderSectionSwitcher = (compact: boolean) => (
     <View
-      accessibilityLabel="书库分区切换栏"
+      accessibilityLabel={tr("library.section_switcher_a11y")}
       style={{
         backgroundColor: theme().colors.surfaceContainerHigh,
         borderRadius: 999,
@@ -202,7 +203,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
             <ButtonGroupItem
               testID={`lib-sec-${sec.id}`}
               label={sec.shortLabel}
-              accessibilityLabel={`${sec.shortLabel}分区${isSel ? "（当前选中）" : ""}`}
+              accessibilityLabel={tr(isSel ? "library.section_tab_selected_a11y" : "library.section_tab_a11y", { label: sec.shortLabel })}
               accessibilityState={{ selected: isSel }}
               selected={isSel}
               leadingIcon={
@@ -228,19 +229,19 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         <View style={{ paddingHorizontal: padH(), paddingTop: contentPadTop(), paddingBottom: 4, gap: 4 }}>
           <View class="flex-row items-center justify-between">
             <View class="flex-row items-center" style={{ gap: 6 }}>
-              <IconButton accessibilityLabel="返回" variant="tonal" size="extraSmall" onPress={props.onBack}>
+              <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="extraSmall" onPress={props.onBack}>
                 <Icon source={CHEVRON_LEFT} size={15} />
               </IconButton>
-              <Text class="text-[17px] font-bold" style={{ color: theme().colors.onSurface }}>收藏</Text>
+              <Text class="text-[17px] font-bold" style={{ color: theme().colors.onSurface }}>{tr("library.header_bookmarks")}</Text>
             </View>
             <View class="flex-row items-center" style={{ gap: 4, flexShrink: 0 }}>
-              <Shape shape="circle" size={28} containerColor="secondaryContainer" contentColor="onSecondaryContainer">
+              <Shape shape="circle" size={28} containerColor={theme().colors.secondaryContainer} contentColor={theme().colors.onSecondaryContainer}>
                 <Text class="text-[11px] font-bold">P</Text>
               </Shape>
-              <IconButton testID="lib-header-settings-btn" accessibilityLabel="设置" accessibilityState={{ disabled: !canOpenSettings }} variant="tonal" size="extraSmall" disabled={!canOpenSettings} onPress={canOpenSettings ? handleOpenSettings : undefined}>
+              <IconButton testID="lib-header-settings-btn" accessibilityLabel={tr("common.settings")} accessibilityState={{ disabled: !canOpenSettings }} variant="tonal" size="extraSmall" disabled={!canOpenSettings} onPress={canOpenSettings ? handleOpenSettings : undefined}>
                 <Icon source={SETTINGS} size={15} />
               </IconButton>
-              <IconButton testID="lib-header-multiwindow-btn" accessibilityLabel="多窗口" accessibilityState={{ disabled: !props.onOpenMultiWindow }} variant="tonal" size="extraSmall" disabled={!props.onOpenMultiWindow} onPress={props.onOpenMultiWindow}>
+              <IconButton testID="lib-header-multiwindow-btn" accessibilityLabel={tr("library.multi_window_a11y")} accessibilityState={{ disabled: !props.onOpenMultiWindow }} variant="tonal" size="extraSmall" disabled={!props.onOpenMultiWindow} onPress={props.onOpenMultiWindow}>
                 <Icon source={APPS} size={15} />
               </IconButton>
             </View>
@@ -248,7 +249,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           <View class="flex-row items-center justify-between" style={{ gap: 6 }}>
             <View class="flex-row items-center" style={{ gap: 5, flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
               <View style={{ flexShrink: 0 }}>
-                <Shape shape={meta.badgeShape} size={26} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
+                <Shape shape={meta.badgeShape} size={26} containerColor={theme().colors.tertiaryContainer} contentColor={theme().colors.onTertiaryContainer}>
                   <Icon source={meta.iconFilled} size={13} />
                 </Shape>
               </View>
@@ -262,11 +263,11 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     return (
       <View class="flex-row items-center justify-between" style={{ paddingHorizontal: padH(), paddingTop: 14, paddingBottom: 14, gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, flexShrink: 1, minWidth: 0 }}>
-          <IconButton accessibilityLabel="返回" variant="tonal" size="extraSmall" onPress={props.onBack}>
+          <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="extraSmall" onPress={props.onBack}>
             <Icon source={CHEVRON_LEFT} size={15} />
           </IconButton>
           <View style={{ flexShrink: 0 }}>
-            <Shape shape={meta.badgeShape} size={28} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
+            <Shape shape={meta.badgeShape} size={28} containerColor={theme().colors.tertiaryContainer} contentColor={theme().colors.onTertiaryContainer}>
               <Icon source={meta.iconFilled} size={14} />
             </Shape>
           </View>
@@ -289,8 +290,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         <Chip
           testID="lib-site-lock-pill"
           variant="filter"
-          label={compact ? siteName() : `仅看 ${siteName()}`}
-          accessibilityLabel={lockToActiveSite() ? `已锁定仅看 ${siteName()} 站点` : `切换为仅看 ${siteName()} 站点`}
+          label={compact ? siteName() : tr("library.only_site", { site: siteName() })}
+          accessibilityLabel={tr(lockToActiveSite() ? "library.only_site_locked_a11y" : "library.only_site_toggle_a11y", { site: siteName() })}
           accessibilityState={{ selected: lockToActiveSite() }}
           selected={lockToActiveSite()}
           leadingIcon={<Icon source={FILTER_LIST} size={14} />}
@@ -299,8 +300,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         <Chip
           testID="lib-tags-chip"
           variant="filter"
-          label="筛选"
-          accessibilityLabel={showTagFilterBar() ? "收起标签筛选栏" : "展开标签筛选栏"}
+          label={tr("library.filter")}
+          accessibilityLabel={tr(showTagFilterBar() ? "library.tag_filter_collapse_a11y" : "library.tag_filter_expand_a11y")}
           accessibilityState={{ selected: showTagFilterBar(), expanded: showTagFilterBar() }}
           selected={showTagFilterBar()}
           leadingIcon={<Icon source={TUNE} size={14} />}
@@ -309,8 +310,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         <Chip
           testID="lib-sort-chip"
           variant="assist"
-          label="排序"
-          accessibilityLabel={`切换作品排序方式，当前为${SORT_LABELS[sortKey()]}`}
+          label={tr("library.sort")}
+          accessibilityLabel={tr("library.sort_toggle_a11y", { sort: SORT_LABELS[sortKey()] })}
           leadingIcon={<Icon source={SORT} size={14} />}
           trailingIcon={<Icon source={KEYBOARD_ARROW_DOWN} size={14} />}
           onPress={cycleSort}
@@ -318,8 +319,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         <Chip
           testID="lib-select-mode-btn"
           variant="filter"
-          label={selecting() ? `已选 ${selCount}` : "多选作品"}
-          accessibilityLabel={selecting() ? `退出多选模式，当前已选 ${selCount} 件作品` : "进入多选作品模式"}
+          label={selecting() ? tr("library.selected_short", { count: selCount }) : tr("library.multi_select")}
+          accessibilityLabel={selecting() ? tr("library.multi_select_exit_a11y", { count: selCount }) : tr("library.multi_select_enter_a11y")}
           accessibilityState={{ selected: selecting() }}
           selected={selecting()}
           leadingIcon={<Icon source={CHECK} size={14} />}
@@ -329,8 +330,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           testID="lib-organize-btn"
           variant="tonal"
           size="extraSmall"
-          label="整理收藏与标签"
-          accessibilityLabel={showOrganizeDrawer() ? "收起整理收藏与标签工具" : "打开整理收藏与标签工具"}
+          label={tr("library.organize_bookmarks_tags")}
+          accessibilityLabel={tr(showOrganizeDrawer() ? "library.organize_collapse_a11y" : "library.organize_expand_a11y")}
           accessibilityState={{ selected: showOrganizeDrawer(), expanded: showOrganizeDrawer() }}
           leadingIcon={<Icon source={AUTO_AWESOME_FILLED} size={14} />}
           onPress={() => { showOrganizeDrawer.set(!showOrganizeDrawer()); props.onBatchOrganize?.(selectedIds()); }}
@@ -348,22 +349,22 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         testID="lib-tag-filter-bar"
         variant="outlined"
         radius={16}
-        containerColor="surfaceContainerLow"
-        accessibilityLabel={`按标签筛选，共 ${tags.length} 个高频标签`}
+        containerColor={theme().colors.surfaceContainerLow}
+        accessibilityLabel={tr("library.filter_by_tag_a11y", { count: tags.length })}
         style={{ marginHorizontal: padH(), marginBottom: 8, borderColor: theme().colors.outlineVariant }}
       >
         <View style={{ padding: 12, gap: 8 }}>
           <View class="flex-row items-center justify-between">
-            <Text class="text-[12px] font-bold" style={{ color: theme().colors.primary }}>按标签筛选（共 {tags.length} 个高频标签）</Text>
+            <Text class="text-[12px] font-bold" style={{ color: theme().colors.primary }}>{tr("library.filter_by_tag_heading", { count: tags.length })}</Text>
             {selectedTag() ? (
-              <Button variant="text" size="extraSmall" label="清除筛选" accessibilityLabel="清除当前标签筛选" onPress={() => selectedTag.set(null)} />
+              <Button variant="text" size="extraSmall" label={tr("library.curation_clear_filters")} accessibilityLabel={tr("library.clear_tag_filter_a11y")} onPress={() => selectedTag.set(null)} />
             ) : null}
           </View>
           <View class="flex-row flex-wrap" style={{ gap: 6 }}>
             <Chip
               variant="filter"
-              label={`全部 (${sourceBookmarks().length})`}
-              accessibilityLabel={`显示全部作品，共 ${sourceBookmarks().length} 件`}
+              label={tr("library.all_count", { count: sourceBookmarks().length })}
+              accessibilityLabel={tr("library.show_all_works_a11y", { count: sourceBookmarks().length })}
               accessibilityState={{ selected: selectedTag() === null }}
               selected={selectedTag() === null}
               onPress={() => selectedTag.set(null)}
@@ -374,7 +375,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
                 <Chip
                   variant="filter"
                   label={`#${tag} (${count})`}
-                  accessibilityLabel={`筛选标签 #${tag}，共 ${count} 件${active ? "（当前选中）" : ""}`}
+                  accessibilityLabel={tr(active ? "library.filter_tag_selected_a11y" : "library.filter_tag_count_a11y", { tag, count })}
                   accessibilityState={{ selected: active }}
                   selected={active}
                   onPress={() => selectedTag.set(active ? null : tag)}
@@ -398,8 +399,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         testID="lib-batch-toolbar"
         variant="filled"
         radius={16}
-        containerColor="secondaryContainer"
-        accessibilityLabel={selecting() ? `批量操作栏，已选择 ${count} 件作品` : "整理收藏与标签快捷工具栏"}
+        containerColor={theme().colors.secondaryContainer}
+        accessibilityLabel={selecting() ? tr("library.batch_bar_a11y", { count }) : tr("library.organize_toolbar_a11y")}
         style={{
           marginHorizontal: padH(),
           marginBottom: 8,
@@ -409,12 +410,12 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
       >
         <View class="flex-row flex-wrap items-center justify-between" style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
           <View class="flex-row items-center" style={{ gap: 8 }}>
-            <Text class="text-[13px] font-bold" style={{ color: theme().colors.onSecondaryContainer }}>{selecting() ? `已选择 ${count} 件作品` : "整理收藏与标签快捷工具"}</Text>
+            <Text class="text-[13px] font-bold" style={{ color: theme().colors.onSecondaryContainer }}>{selecting() ? tr("library.batch_selected_count", { count }) : tr("library.organize_toolbar_title")}</Text>
             <Button
               variant="outlined"
               size="extraSmall"
-              label="全选 / 反选"
-              accessibilityLabel={allSelected ? `取消全选当前列表的 ${totalCount} 件作品` : `全选当前列表的 ${totalCount} 件作品`}
+              label={tr("library.select_all_toggle")}
+              accessibilityLabel={tr(allSelected ? "library.deselect_all_a11y" : "library.select_all_a11y", { count: totalCount })}
               accessibilityState={{ selected: allSelected }}
               onPress={toggleSelectAll}
             />
@@ -423,32 +424,32 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
             <Button
               variant="tonal"
               size="extraSmall"
-              label="移入策展夹"
-              accessibilityLabel={count > 0 ? `将选中的 ${count} 件作品移入策展夹` : "将选中作品移入策展夹"}
+              label={tr("library.move_to_folder")}
+              accessibilityLabel={count > 0 ? tr("library.move_selected_count_a11y", { count }) : tr("library.move_selected_a11y")}
               accessibilityState={{ disabled: count === 0 }}
               onPress={() => handleBatchMove(customFolders()[0]?.id ?? "cf-1")}
             />
             <Button
               variant="tonal"
               size="extraSmall"
-              label="加入 Keep"
-              accessibilityLabel={count > 0 ? `将选中的 ${count} 件作品加入本地 Keep` : "将选中作品加入本地 Keep"}
+              label={tr("library.add_to_keep")}
+              accessibilityLabel={count > 0 ? tr("library.keep_selected_count_a11y", { count }) : tr("library.keep_selected_a11y")}
               accessibilityState={{ disabled: count === 0 }}
               onPress={handleBatchKeep}
             />
             <Button
               variant="filled"
               size="extraSmall"
-              label="取消收藏"
-              accessibilityLabel={count > 0 ? `取消收藏选中的 ${count} 件作品` : "取消收藏选中作品"}
+              label={tr("library.remove_bookmark")}
+              accessibilityLabel={count > 0 ? tr("library.remove_selected_count_a11y", { count }) : tr("library.remove_selected_a11y")}
               accessibilityState={{ disabled: count === 0 }}
               onPress={handleBatchRemoveBookmarks}
             />
             <Button
               variant="text"
               size="extraSmall"
-              label="完成"
-              accessibilityLabel="完成并关闭批量操作栏"
+              label={tr("common.done")}
+              accessibilityLabel={tr("library.batch_done_a11y")}
               onPress={() => { showOrganizeDrawer.set(false); clearSelection(); }}
             />
           </View>
@@ -470,8 +471,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           testID="lib-bookmarks-empty-card"
           variant="outlined"
           radius={20}
-          containerColor="surfaceContainerLow"
-          accessibilityLabel={hasFilter ? `${emptyTitle}，当前存在筛选条件` : `${emptyTitle}，暂无数据`}
+          containerColor={theme().colors.surfaceContainerLow}
+          accessibilityLabel={tr(hasFilter ? "library.empty_filtered_a11y" : "library.empty_no_data_a11y", { title: emptyTitle })}
           style={{
             marginHorizontal: padH(),
             marginBottom: contentPadBottom(),
@@ -479,18 +480,18 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           }}
         >
           <View class="items-center justify-center" style={{ paddingHorizontal: isCompact() ? 16 : 24, paddingVertical: isCompact() ? 48 : 64, gap: isCompact() ? 10 : 8 }}>
-            <Shape shape="circle" size={56} containerColor="surfaceContainerHigh" contentColor="onSurfaceVariant">
+            <Shape shape="circle" size={56} containerColor={theme().colors.surfaceContainerHigh} contentColor={theme().colors.onSurfaceVariant}>
               <Icon source={BOOKMARK} size={28} color={theme().colors.onSurfaceVariant} />
             </Shape>
             <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface, textAlign: "center" }}>{emptyTitle}</Text>
-            <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant, textAlign: "center" }}>{hasFilter ? "可尝试清除搜索或切换标签筛选" : "当前分区暂无数据，点击刷新或稍后再试"}</Text>
+            <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant, textAlign: "center" }}>{tr(hasFilter ? "library.empty_filtered_hint" : "library.empty_no_data_hint")}</Text>
             {hasFilter ? (
               <View style={{ marginTop: 4, flexShrink: 0 }}>
-                <Button testID="lib-empty-reset-btn" variant="tonal" size="extraSmall" label="清除筛选" accessibilityLabel="清除搜索与标签筛选" onPress={() => { searchQuery.set(""); selectedTag.set(null); }} />
+                <Button testID="lib-empty-reset-btn" variant="tonal" size="extraSmall" label={tr("library.curation_clear_filters")} accessibilityLabel={tr("library.clear_search_tag_a11y")} onPress={() => { searchQuery.set(""); selectedTag.set(null); }} />
               </View>
             ) : props.onRefresh ? (
               <View style={{ marginTop: 4, flexShrink: 0 }}>
-                <Button testID="lib-empty-refresh-btn" variant="outlined" size="extraSmall" label="刷新" accessibilityLabel="刷新当前书库分区" onPress={() => props.onRefresh?.(activeSection())} />
+                <Button testID="lib-empty-refresh-btn" variant="outlined" size="extraSmall" label={tr("common.refresh")} accessibilityLabel={tr("library.refresh_section_a11y")} onPress={() => props.onRefresh?.(activeSection())} />
               </View>
             ) : null}
           </View>

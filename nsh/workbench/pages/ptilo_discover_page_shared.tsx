@@ -4,6 +4,7 @@
  */
 
 import { Image, Text, View, type CommonProps, type ImageAsset } from "nsh";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   ButtonGroup,
   Chip,
@@ -172,34 +173,34 @@ export const PTILO_DISCOVER_CHANNELS: readonly {
   readonly label: string;
   readonly glyph: PtiloDiscoverGlyphName;
 }[] = [
-  { id: "recommend", label: "为你推荐", glyph: "sparkle" },
-  { id: "ranking", label: "排行榜", glyph: "leaderboard" },
-  { id: "following", label: "关注动态", glyph: "apps" },
-  { id: "latest", label: "最新作品", glyph: "clock" },
+  { id: "recommend", get label() { return tr("discover.channel_recommend"); }, glyph: "sparkle" },
+  { id: "ranking", get label() { return tr("discover.channel_ranking"); }, glyph: "leaderboard" },
+  { id: "following", get label() { return tr("following.title"); }, glyph: "apps" },
+  { id: "latest", get label() { return tr("discover.channel_latest"); }, glyph: "clock" },
 ];
 
 export const PTILO_DISCOVER_RANKING_PERIODS: readonly {
   readonly id: PtiloDiscoverRankingPeriod;
   readonly label: string;
 }[] = [
-  { id: "day", label: "今日榜" },
-  { id: "week", label: "本周榜" },
-  { id: "month", label: "本月榜" },
-  { id: "original", label: "原创榜" },
-  { id: "rookie", label: "新人榜" },
+  { id: "day", get label() { return tr("discover.period_day"); } },
+  { id: "week", get label() { return tr("discover.period_week"); } },
+  { id: "month", get label() { return tr("discover.period_month"); } },
+  { id: "original", get label() { return tr("discover.period_original"); } },
+  { id: "rookie", get label() { return tr("discover.period_rookie"); } },
 ];
 
 export const PTILO_SHAFT_RANK_CHANNELS: readonly PtiloShaftRankEntry[] = [
-  { id: "artistTotal", shortLabel: "画师总榜", subtitle: "全站总收藏", glyph: "person", isArtistRank: true },
-  { id: "artistAvg", shortLabel: "画师均赞", subtitle: "均收藏精选", glyph: "heart", isArtistRank: true },
-  { id: "trendingArtist", shortLabel: "人气画师", subtitle: "近期涨粉", glyph: "sparkle", isArtistRank: true },
-  { id: "mostBookmarked", shortLabel: "全站收藏", subtitle: "殿堂级佳作", glyph: "bookmark" },
-  { id: "series", shortLabel: "系列榜", subtitle: "连载与合集", glyph: "layers" },
-  { id: "era", shortLabel: "年代榜", subtitle: "经典回顾", glyph: "clock" },
-  { id: "tag", shortLabel: "标签榜", subtitle: "热门题材", glyph: "apps" },
-  { id: "wallpaper", shortLabel: "壁纸榜", subtitle: "高分宽幅", glyph: "compass" },
-  { id: "ai", shortLabel: "AI 榜", subtitle: "生成艺术", glyph: "sparkle" },
-  { id: "ugoira", shortLabel: "动图榜", subtitle: "精选动图", glyph: "play" },
+  { id: "artistTotal", get shortLabel() { return tr("discover.shaft_artist_total"); }, get subtitle() { return tr("discover.shaft_artist_total_sub"); }, glyph: "person", isArtistRank: true },
+  { id: "artistAvg", get shortLabel() { return tr("discover.shaft_artist_avg"); }, get subtitle() { return tr("discover.shaft_artist_avg_sub"); }, glyph: "heart", isArtistRank: true },
+  { id: "trendingArtist", get shortLabel() { return tr("discover.shaft_trending_artist"); }, get subtitle() { return tr("discover.shaft_trending_artist_sub"); }, glyph: "sparkle", isArtistRank: true },
+  { id: "mostBookmarked", get shortLabel() { return tr("discover.shaft_most_bookmarked"); }, get subtitle() { return tr("discover.shaft_most_bookmarked_sub"); }, glyph: "bookmark" },
+  { id: "series", get shortLabel() { return tr("discover.shaft_series"); }, get subtitle() { return tr("discover.shaft_series_sub"); }, glyph: "layers" },
+  { id: "era", get shortLabel() { return tr("discover.shaft_era"); }, get subtitle() { return tr("discover.shaft_era_sub"); }, glyph: "clock" },
+  { id: "tag", get shortLabel() { return tr("discover.shaft_tag"); }, get subtitle() { return tr("discover.shaft_tag_sub"); }, glyph: "apps" },
+  { id: "wallpaper", get shortLabel() { return tr("discover.shaft_wallpaper"); }, get subtitle() { return tr("discover.shaft_wallpaper_sub"); }, glyph: "compass" },
+  { id: "ai", get shortLabel() { return tr("discover.shaft_ai"); }, get subtitle() { return tr("discover.shaft_ai_sub"); }, glyph: "sparkle" },
+  { id: "ugoira", get shortLabel() { return tr("discover.shaft_ugoira"); }, get subtitle() { return tr("discover.shaft_ugoira_sub"); }, glyph: "play" },
 ];
 
 /** Typed `nsh-m3/icons/rounded` URI constants feeding `nsh-m3` `<Icon source={...} />`. */
@@ -353,7 +354,7 @@ export function DiscoverActionCluster(props: {
   return (
     <ButtonGroup variant="connected" size="small">
       <IconButton
-        accessibilityLabel={props.isEditing() ? "完成小组件布局编辑" : "定制小组件布局"}
+        accessibilityLabel={props.isEditing() ? tr("discover.edit_done_a11y") : tr("discover.edit_layout_a11y")}
         accessibilityState={{ selected: props.isEditing() }}
         variant={props.isEditing() ? "filled" : "tonal"}
         selected={props.isEditing()}
@@ -362,7 +363,7 @@ export function DiscoverActionCluster(props: {
         <DiscoverIcon name={props.isEditing() ? "check" : "sliders"} size={iconSize} />
       </IconButton>
       <IconButton
-        accessibilityLabel="搜索发现内容"
+        accessibilityLabel={tr("discover.search_content_a11y")}
         accessibilityState={{ disabled: !props.onSearch }}
         variant="tonal"
         onPress={props.onSearch}
@@ -370,7 +371,7 @@ export function DiscoverActionCluster(props: {
         <DiscoverIcon name="search" size={iconSize} />
       </IconButton>
       <IconButton
-        accessibilityLabel={isRefreshing() ? "正在刷新发现内容" : "刷新发现内容"}
+        accessibilityLabel={isRefreshing() ? tr("discover.refreshing_a11y") : tr("discover.refresh_content_a11y")}
         accessibilityState={{ busy: isRefreshing(), disabled: isRefreshing() || !props.onRefresh }}
         variant="tonal"
         onPress={props.onRefresh}
@@ -379,7 +380,7 @@ export function DiscoverActionCluster(props: {
       </IconButton>
       {!props.compact ? (
         <IconButton
-          accessibilityLabel="打开发现设置"
+          accessibilityLabel={tr("discover.open_settings_a11y")}
           accessibilityState={{ disabled: !props.onSettings }}
           variant="tonal"
           onPress={props.onSettings}
@@ -398,18 +399,18 @@ export function DiscoverActionCluster(props: {
         trigger={
           <IconButton
             testID="discover-more-btn"
-            accessibilityLabel={isMoreOpen() ? "收起更多发现操作" : "展开更多发现操作"}
+            accessibilityLabel={isMoreOpen() ? tr("discover.more_collapse_a11y") : tr("discover.more_expand_a11y")}
             accessibilityState={{ expanded: isMoreOpen() }}
             variant={isMoreOpen() ? "filled" : "tonal"}
             selected={isMoreOpen()}
-            onPress={() => setMoreOpen(!isMoreOpen())}
           >
             <DiscoverIcon name="more" size={iconSize} />
           </IconButton>
         }
       >
         <MenuItem
-          label={props.isEditing() ? "完成布局编辑" : "定制小组件布局"}
+          testID="discover-menu-edit"
+          label={props.isEditing() ? tr("discover.edit_layout_done") : tr("discover.edit_layout_a11y")}
           leadingIcon={<DiscoverIcon name={props.isEditing() ? "check" : "sliders"} size={16} />}
           onSelect={() => {
             props.onMoreOpenChange?.(false);
@@ -418,7 +419,8 @@ export function DiscoverActionCluster(props: {
         />
         {props.onOpenRanking ? (
           <MenuItem
-            label="查看排行榜"
+            testID="discover-menu-ranking"
+            label={tr("discover.menu_view_ranking")}
             leadingIcon={<DiscoverIcon name="leaderboard" size={16} />}
             onSelect={() => {
               props.onMoreOpenChange?.(false);
@@ -428,7 +430,8 @@ export function DiscoverActionCluster(props: {
         ) : null}
         {props.onOpenLatest ? (
           <MenuItem
-            label="浏览最新作品"
+            testID="discover-menu-latest"
+            label={tr("discover.menu_browse_latest")}
             leadingIcon={<DiscoverIcon name="clock" size={16} />}
             onSelect={() => {
               props.onMoreOpenChange?.(false);
@@ -438,7 +441,8 @@ export function DiscoverActionCluster(props: {
         ) : null}
         {props.onOpenShaft ? (
           <MenuItem
-            label="Shaft 精选榜单"
+            testID="discover-menu-shaft"
+            label={tr("discover.menu_shaft_ranks")}
             leadingIcon={<DiscoverIcon name="apps" size={16} />}
             onSelect={() => {
               props.onMoreOpenChange?.(false);
@@ -449,7 +453,7 @@ export function DiscoverActionCluster(props: {
         <MenuDivider />
         {props.onRefresh ? (
           <MenuItem
-            label="刷新发现"
+            label={tr("discover.refresh_discover")}
             leadingIcon={<DiscoverIcon name="refresh" size={16} />}
             onSelect={() => {
               props.onMoreOpenChange?.(false);
@@ -459,7 +463,7 @@ export function DiscoverActionCluster(props: {
         ) : null}
         {props.onSearch ? (
           <MenuItem
-            label="前往搜索"
+            label={tr("recommend.go_search")}
             leadingIcon={<DiscoverIcon name="search" size={16} />}
             onSelect={() => {
               props.onMoreOpenChange?.(false);
@@ -469,7 +473,7 @@ export function DiscoverActionCluster(props: {
         ) : null}
         {props.onSettings ? (
           <MenuItem
-            label="发现设置"
+            label={tr("discover.menu_settings")}
             leadingIcon={<DiscoverIcon name="settings" size={16} />}
             onSelect={() => {
               props.onMoreOpenChange?.(false);
@@ -499,7 +503,7 @@ export function DiscoverArtworkHeroTile(props: {
   return (
     <View
       role="button"
-      accessibilityLabel={`${props.artwork.title}，画师 ${props.artwork.artistName}`}
+      accessibilityLabel={tr("discover.artwork_a11y", { title: props.artwork.title, artist: props.artwork.artistName })}
       accessibilityState={{ disabled: !props.onPress }}
       onPress={props.onPress}
       class="flex-1"
@@ -585,7 +589,7 @@ export function WidgetEditHeader(props: {
         </Text>
       </View>
       <View style={{ flexShrink: 0 }}>
-        <Chip variant="assist" accessibilityLabel={`小组件跨度：${props.spanLabel}`} label={props.spanLabel} />
+        <Chip variant="assist" accessibilityLabel={tr("discover.widget_span_a11y", { span: props.spanLabel })} label={props.spanLabel} />
       </View>
     </VenireSuperellipseSurface>
   );

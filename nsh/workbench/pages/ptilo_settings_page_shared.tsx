@@ -49,7 +49,7 @@ export const PTILO_SETTINGS_SECTIONS: readonly PtiloSettingSectionSpec[] = [
   { id: "network", title: "网络与代理", headerTitle: "网络与直连", subtitle: "网络与代理 · 传输策略、代理与诊断", badge: "直连", glyph: "networkCheck", accent: "primary", cardBg: "surfaceContainerLow", keywords: ["network", "proxy", "doh", "socks", "http", "网络", "代理", "直连", "镜像"] },
   { id: "download", title: "下载与存储", headerTitle: "下载配置", subtitle: "下载与存储 · 目录、命名模板与并发", badge: "×3 · GIF", glyph: "download", accent: "primary", cardBg: "surfaceContainerLow", keywords: ["download", "storage", "exif", "gif", "下载", "存储", "并发", "目录"] },
   { id: "booruSources", title: "多图源与 Booru", subtitle: "Danbooru / Gelbooru 等", badge: "多图源", glyph: "apps", accent: "tertiary", cardBg: "secondaryContainer", keywords: ["booru", "danbooru", "gelbooru", "图源"] },
-  { id: "permissions", title: "权限中心", subtitle: "存储、通知与系统权限状态", badge: "已授权", glyph: "shield", accent: "primary", cardBg: "primaryContainer", keywords: ["permission", "storage", "权限", "文件", "通知"] },
+  { id: "permissions", title: "权限中心", subtitle: "存储、通知与系统权限状态", badge: "OS", glyph: "shield", accent: "primary", cardBg: "primaryContainer", keywords: ["permission", "storage", "权限", "文件", "通知"] },
   { id: "diagnostics", title: "调试与性能中心", subtitle: "统一日志与实时帧率监控", badge: "60/120 Hz", glyph: "bug", accent: "secondary", cardBg: "secondaryContainer", keywords: ["debug", "diagnostics", "log", "fps", "诊断", "调试", "日志", "性能"] },
   { id: "fushiMedia", title: "媒体与播放", headerTitle: "Fushi 播放器", subtitle: "媒体与播放 · 流媒体调试、解码与续播", badge: "Fushi", glyph: "play", accent: "tertiary", cardBg: "secondaryContainer", keywords: ["media", "fushi", "video", "player", "decode", "媒体", "播放", "视频", "解码"] },
   { id: "backup", title: "同步与备份", subtitle: "WebDAV / GitHub 同步", badge: "WebDAV", glyph: "cloudSync", accent: "primary", cardBg: "surfaceContainerLow", keywords: ["sync", "backup", "webdav", "同步", "备份"] },
@@ -158,11 +158,13 @@ export interface SettingsSectionRenderCtx {
   readonly selectSection: (id: PtiloSettingSectionId) => void;
   readonly setLastWriteError: (err: string | null) => void;
   readonly mediaUrlInput: () => string;
+  readonly playingSource: () => string;
+  readonly setPlayingSource: (v: string) => void;
   readonly setMediaUrlInput: (v: string) => void;
   readonly onOpenTopBarCustomizer?: () => void;
   readonly Pill: (opt: { label: string; active: boolean; onPress: () => void; testID?: string }) => any;
   readonly Chip: (opt: { label: string; active: boolean; onPress: () => void; testID?: string; glyph?: VenireGlyphName }) => any;
   readonly Stepper: (opt: { label: string; valueText: string; value: number; min: number; max: number; step: number; onValue: (n: number) => void; onDec: () => void; onInc: () => void; testID?: string }) => any;
-  readonly Card: (opt: { glyph: VenireGlyphName; title: string; subtitle?: string; accent?: string; badge?: string; raised?: boolean; children: any }) => any;
+  readonly Card: (opt: { pin?: string; glyph: VenireGlyphName; title: string; subtitle?: string; accent?: string; badge?: string; raised?: boolean; children: any }) => any;
   readonly TwoColStage: (variant: "appearance" | "cards" | "network" | "download" | "navigation" | "permissions" | "fushiMedia", left: any, right: any) => any;
 }

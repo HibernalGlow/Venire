@@ -263,16 +263,16 @@ export function LibraryArtworkCard(props: {
         >
           <View class="flex-row flex-wrap items-center" style={{ gap: 4, flex: 1, minWidth: 0 }}>
             {(art.pageCount ?? 1) > 1 ? (
-              <Badge inline label={`${art.pageCount}P`} containerColor="inverseSurface" contentColor="inverseOnSurface" />
+              <Badge inline label={`${art.pageCount}P`} containerColor={theme().colors.inverseSurface} contentColor={theme().colors.inverseOnSurface} />
             ) : null}
             {art.hasSeries ? (
-              <Badge inline label="系列" containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
+              <Badge inline label="系列" containerColor={theme().colors.secondaryContainer} contentColor={theme().colors.onSecondaryContainer} />
             ) : null}
             {art.isR18 ? (
-              <Badge inline label="R-18" containerColor="error" contentColor="onError" />
+              <Badge inline label="R-18" containerColor={theme().colors.error} contentColor={theme().colors.onError} />
             ) : null}
             {art.isAi ? (
-              <Badge inline label="AI" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" />
+              <Badge inline label="AI" containerColor={theme().colors.tertiaryContainer} contentColor={theme().colors.onTertiaryContainer} />
             ) : null}
           </View>
 
@@ -333,7 +333,7 @@ export function LibraryArtworkCard(props: {
           {(art.tags?.length ?? 0) > 0 ? (
             <View class="flex-row flex-wrap" style={{ gap: 3, marginBottom: 3 }}>
               {(art.tags ?? []).slice(0, props.isCompact ? 1 : 2).map((t) => (
-                <Badge inline label={`#${truncateMeLabel(t.name, props.isCompact ? 10 : 14)}`} containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
+                <Badge inline label={`#${truncateMeLabel(t.name, props.isCompact ? 10 : 14)}`} containerColor={theme().colors.secondaryContainer} contentColor={theme().colors.onSecondaryContainer} />
               ))}
             </View>
           ) : null}

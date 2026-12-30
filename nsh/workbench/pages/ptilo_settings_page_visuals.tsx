@@ -1,7 +1,8 @@
+import localPreview from "../FeedCardsShowcase_cover_main.png";
 import { SpotlightControls, ReactionControls } from "../src/WidgetMediaControls";
 import { WidgetTagControl } from "../src/WidgetTagControl";
 import { ConfiguredArtworkCard } from "../src/ConfiguredArtworkCard";
-import { stageNodes, stagePin } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
+import { stageNodes, stagePin, stageTarget } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
 /**
  * Bento card visual previews and inline detail section renderers for `PtiloSettingsPage`.
  * Mechanically extracted from `PtiloSettingsPage.tsx` (r71), split with
@@ -173,7 +174,16 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
         : effectiveLocale === null
           ? tr("ptilo.follow_system")
           : tr("ptilo.simplified_chinese");
-  const langPin = stagePin(), hzPin = stagePin();
+  const hzPin = stageTarget(binding => (
+    <View {...binding}><Badge inline label={`${targetHz} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" /></View>
+  ));
+  const langPin = stageTarget(binding => (
+    <Text
+      {...binding} testID={binding.ref ? "appearance-lang-preview" : undefined}
+      accessibilityLabel={`外观预览：${langDisplay}，动效等级${motionTierLabel}`}
+      style={{ fontSize: 11, fontWeight: "700", color: sc.primary }}
+    >{`${langDisplay} · ${motionTierLabel}`}</Text>
+  ));
   return TwoColStage(
     "appearance",
     stageNodes(
@@ -187,13 +197,9 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
                 <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: withAlpha(tc().tertiary, 0.9) }} />
                 <View style={{ width: 9, height: 9, borderRadius: 999, backgroundColor: withAlpha(tc().primary, 0.9) }} />
               </View>
-              <Text
-                ref={langPin.ref} onLayout={langPin.measure} testID="appearance-lang-preview"
-                accessibilityLabel={`外观预览：${langDisplay}，动效等级${motionTierLabel}`}
-                style={{ fontSize: 11, fontWeight: "700", color: sc.primary }}
-              >{`${langDisplay} · ${motionTierLabel}`}</Text>
+              {langPin.live()}
             </View>
-            <View ref={hzPin.ref} onLayout={hzPin.measure}><Badge inline label={`${targetHz} Hz`} containerColor="primaryContainer" contentColor="onPrimaryContainer" /></View>
+            {hzPin.live()}
           </View>
           <View style={{ height: 126, borderRadius: 14, backgroundColor: tc().surfaceContainerHigh, padding: 12, justifyContent: "space-between", borderWidth: 1, borderColor: withAlpha(tc().primary, 0.36) }}>
             <View style={{ paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: withAlpha(sc.surfaceContainerLow, 0.88), alignSelf: "flex-start" }}>
@@ -283,8 +289,14 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
 export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
   const { store, scheme, tc, writeSetting, toggleBool, stepNumber, Pill, Chip, Stepper, Card, TwoColStage } = ctx;
   const sc = scheme();
-  const framePin = stagePin(), densityPin = stagePin(), metaPin = stagePin(), authorPin = stagePin();
-  const artwork = ctx.previewArtwork?.();
+  const framePin = stagePin(), metaPin = stagePin(), authorPin = stagePin();
+  // The direct settings route can run before any feed exists. The local
+  // example mounts the production card without fetching or favoriting a work.
+  const artwork = ctx.previewArtwork?.() ?? {
+    id: "settings-example", cover: localPreview, title: tr("board.sampleTitle"),
+    artistName: tr("board.sampleArtist"), bookmarkCount: 415, pageCount: 3,
+    rankBadge: 1, tags: [{name: tr("board.sampleTag"), kind: "favorite" as const}],
+  };
   const previewBookmark = signal(false);
   const infoStyle = store.stringValue("cards.cardInfoStyle", "overlay");
   const layoutMode = store.stringValue("cards.feedLayoutMode", "masonry");
@@ -295,17 +307,16 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
   const minWidth = store.numberValue("cards.cardMinWidthDp", 210);
   const spacing = store.numberValue("cards.cardGridSpacingDp", 12);
   const artistCount = store.numberValue("cards.recommendedArtistPreviewCount", 6);
-  const renderArtwork = (interactive: boolean) => artwork ? (
+  const renderArtwork = (interactive: boolean) => (
     <ConfiguredArtworkCard testID={interactive ? "settings-artwork-preview" : undefined} store={store} artwork={artwork}
       width={Math.min(260, minWidth)} height={aspect === "SQUARE" ? Math.min(260, minWidth) : 244}
       cornerRadius={radius} bookmarked={previewBookmark}
       onToggleBookmark={() => { if (interactive) previewBookmark.update(v => !v); }}
       metadataAnchor={interactive ? metaPin : undefined} authorAnchor={interactive ? authorPin : undefined} />
-  ) : (
-    <View style={{ width: 158, height: 146, alignItems: "center", justifyContent: "center", backgroundColor: tc().surfaceContainerHigh }}>
-      <Text style={{ color: tc().onSurfaceVariant }}>{tr("board.emptyPreview")}</Text>
-    </View>
   );
+  const densityPin = stageTarget(binding => (
+    <Text {...binding} style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`${infoStyle === "overlay" ? "叠层" : infoStyle === "classic" || infoStyle === "below" ? "经典" : "纯图"} · 圆角 ${radius}dp · 间距 ${spacing}dp · 列宽 ${minWidth}dp`}</Text>
+  ));
   const fragment = { frame: framePin, render: () => renderArtwork(false) };
   return TwoColStage(
     "cards",
@@ -322,7 +333,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
             onChange={e => writeSetting("cards.cardShowAuthor", e.checked)} />
         </View>
         <WidgetTagControl store={store} onError={ctx.setLastWriteError} />
-        <Text ref={densityPin.ref} onLayout={densityPin.measure} style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`${infoStyle === "overlay" ? "叠层" : infoStyle === "classic" || infoStyle === "below" ? "经典" : "纯图"} · 圆角 ${radius}dp · 间距 ${spacing}dp · 列宽 ${minWidth}dp`}</Text>
+        {densityPin.live()}
       </View>
       ) },
       { id: "badges", title: "角标显示", content: (
@@ -370,7 +381,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
-      { id: "metadata", title: tr("board.setting:cards.title"), target: "stage", pin: metaPin, fragment, layer: () => store.boolValue("cards.cardShowTitle", true) ? artwork?.title ?? "—" : "—", content: (
+      { id: "metadata", title: tr("board.setting:cards.title"), target: "stage", pin: metaPin, fragment, layer: () => store.boolValue("cards.cardShowTitle", true) ? artwork.title : "—", content: (
       <Card pin="cards.title" glyph="edit" title={tr("board.setting:cards.title")} accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "卡片字段", label: "作品标题", active: store.boolValue("cards.cardShowTitle", true), onPress: () => toggleBool("cards.cardShowTitle", true) })}
@@ -378,8 +389,8 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
-      { id: "artist", title: tr("board.setting:cards.author"), target: "stage", pin: authorPin, fragment,
-        layer: () => store.boolValue("cards.cardShowAuthor", true) ? artwork?.artistName ?? "—" : "—", content: (
+      { id: "artist", title: tr("board.setting:cards.author"), target: "stage", pin: authorPin, fragment, lowerPort: true,
+        layer: () => store.boolValue("cards.cardShowAuthor", true) ? artwork.artistName : "—", content: (
       <Card pin="cards.author" glyph="edit" title={tr("board.setting:cards.author")} accent={tc().tertiary}>
         <View class="flex-row flex-wrap gap-[6px]">
           {renderA11yChip(Chip, { group: "卡片字段", label: "画师名", active: store.boolValue("cards.cardShowAuthor", true), onPress: () => toggleBool("cards.cardShowAuthor", true) })}
