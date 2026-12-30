@@ -407,7 +407,7 @@ export function VenireWidgetCardShell(props: VenireWidgetCardShellProps) {
         padding: bodyPadding(),
       }}
     >
-      {() =>
+      {
         isAmbient() ? (
           renderContent()
         ) : (
@@ -476,7 +476,7 @@ export function VenireWidgetCardShell(props: VenireWidgetCardShellProps) {
         borderRadius: 24,
       }}
     >
-      {() => (
+      { (
         <View
           style={{
             position: "relative",
@@ -562,10 +562,10 @@ export function VenireWidgetCardShell(props: VenireWidgetCardShellProps) {
         height: expandBody() ? "100%" : undefined,
       }}
     >
-      {() =>
+      {
         surfaceStyle() === "expressiveShape" ? renderExpressiveSurface() : renderNonShapeSurface()
       }
-      {() =>
+      {
         !isEditing() && props.onCardTap && isAmbient() ? (
           <BaseButton
             accessibilityLabel={props.title}
@@ -581,7 +581,7 @@ export function VenireWidgetCardShell(props: VenireWidgetCardShellProps) {
           />
         ) : null
       }
-      {() => renderAmbientOverlay()}
+      { renderAmbientOverlay()}
     </View>
   );
 }

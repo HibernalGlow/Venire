@@ -204,7 +204,7 @@ function InspectorBody(props: {
           </Shape>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text class="line-clamp-1" style={{ fontSize: 12, fontWeight: "600", color: c().onSurfaceVariant }}>
-              {() =>
+              {
                 hasCustomHeight()
                   ? `${current().id} · ${current().span.cols}列 × ${Math.round(current().customHeightDp!)}dp`
                   : `${current().id} · ${formatWidgetSpan(current().span)}`
@@ -244,7 +244,7 @@ function InspectorBody(props: {
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <SectionLabel text="全局 Expressive 形状" color={c().onSurfaceVariant} />
             <Text style={{ fontSize: 11, fontWeight: "700", color: c().primary }}>
-              {() => labelForShapeToken(current().shapeToken)}
+              { labelForShapeToken(current().shapeToken)}
             </Text>
           </View>
           <Scroll style={{ maxHeight: 152 }}>
@@ -318,7 +318,7 @@ function InspectorBody(props: {
         </View>
 
         {/* Presentation mode for pinned settings widgets */}
-        {() =>
+        {
           current().id.startsWith("setting:") ? (
             <View style={{ gap: 8 }}>
               <SectionLabel text="展示形态" color={c().onSurfaceVariant} />
@@ -346,7 +346,7 @@ function InspectorBody(props: {
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <SectionLabel text="自由宽高" color={c().onSurfaceVariant} />
-            {() =>
+            {
               hasCustomHeight() ? (
                 <Button
                   testID="inspector-reset-height"
@@ -414,7 +414,7 @@ function InspectorBody(props: {
                   color: hasCustomHeight() ? c().primary : c().onSurfaceVariant,
                 }}
               >
-                {() =>
+                {
                   hasCustomHeight()
                     ? `${Math.round(sliderHeight())} dp`
                     : `自动 (${Math.round(sliderHeight())} dp)`
@@ -433,7 +433,7 @@ function InspectorBody(props: {
             />
           </View>
 
-          {() =>
+          {
             props.availableSpans.length > 0 ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                 {props.availableSpans.map((span) => (
@@ -450,7 +450,7 @@ function InspectorBody(props: {
         </View>
 
         {/* Stacking section */}
-        {() =>
+        {
           props.onStackWith && (isStacked() || stackTargets().length > 0) ? (
             <View style={{ gap: 8 }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -526,7 +526,7 @@ function InspectorBody(props: {
             paddingTop: 6,
           }}
         >
-          {() =>
+          {
             props.onRemove ? (
               <Button
                 testID="inspector-remove"
@@ -586,7 +586,7 @@ export function VenireWidgetInspector(props: VenireWidgetInspectorProps) {
 
   return (
     <View>
-      {() =>
+      {
         !isOpen() ? null : isWide() ? (
           <Dialog
             testID="venire-widget-inspector-dialog"

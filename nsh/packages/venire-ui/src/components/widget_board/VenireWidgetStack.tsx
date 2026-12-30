@@ -199,7 +199,7 @@ export function VenireWidgetStack(props: VenireWidgetStackProps) {
         flexDirection: "column",
       }}
     >
-      {() => {
+      {(() => {
         if (props.entries.length === 0) return null;
         if (props.entries.length === 1) return renderEntry(props.entries[0]);
         const activeEntry = props.entries[safeIndex()];
@@ -222,7 +222,7 @@ export function VenireWidgetStack(props: VenireWidgetStackProps) {
             {renderNavBar()}
           </View>
         );
-      }}
+      })()}
     </View>
   );
 }

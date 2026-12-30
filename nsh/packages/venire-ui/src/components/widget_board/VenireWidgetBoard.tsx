@@ -6,6 +6,8 @@
  * - `flutter/packages/venire_widget_grid/lib/src/venire_widget_board.dart`
  */
 
+import type { BoardPort } from "./board_port";
+import { tr } from "../../i18n/nsh_i18n";
 import { computed, signal, Text, View, type JSX } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { Button, Chip, Icon, IconButton } from "nsh-m3";
@@ -220,7 +222,7 @@ export function VenireWidgetBoardHeader(props: VenireWidgetBoardHeaderProps) {
             onPress={props.onShuffleShapes}
           />
         ) : null}
-        {() =>
+        {
           props.isEditing ? (
             <Button
               testID="widget-board-reset"
@@ -259,6 +261,7 @@ interface PositionedBoardSlot {
 }
 
 export interface VenireWidgetBoardProps {
+  readonly port?: BoardPort;
   readonly slotKeyPrefix: string;
   readonly placements: readonly VenireWidgetPlacement[];
   readonly isEditing: boolean;
@@ -326,6 +329,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
   );
 
   const canUndo = computed(() => {
+    if (props.port) return props.isEditing && (props.port.view()?.undo ?? 0) > 0;
     void historyRev();
     if (!props.isEditing || props.slotKeyPrefix !== lastPrefix) return false;
     return history.canUndo;
@@ -357,6 +361,11 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
 
   const handleRemove = (id: string) => {
     if (!canRemove(id)) return;
+    if (props.port) {
+      inspectingId.set(null);
+      props.port.dispatch({ op: "remove", id });
+      return;
+    }
     if (props.onRemoveCard) {
       props.onRemoveCard(id);
       return;
@@ -366,6 +375,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
   };
 
   const handleRestore = (id: string) => {
+    if (props.port) return props.port.dispatch({ op: "restore", id });
     if (props.onRestoreCard) {
       props.onRestoreCard(id);
       return;
@@ -386,8 +396,13 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
 
   const layout = computed(() => {
     const m = metrics();
-    const curSlots = slots();
-    const pack = packWidgetSlots(
+    const projected = props.port?.view();
+    const packed = projected && (m.columns === 2 ? projected.narrow : projected.wide);
+    const curSlots = packed && projected ? packed.map(({ members }) => {
+      const group = members.map((index) => projected.items[index]);
+      return { slotId: group[0].id, leader: group[0], groupId: group[0].groupId, members: group, isStacked: group.length > 1 };
+    }) : slots();
+    const pack = packed ? { rects: packed.map((rect, i) => ({ ...rect, id: curSlots[i].slotId })) } : packWidgetSlots(
       curSlots.map((s) => ({ id: s.slotId, span: s.leader.span })),
       m.columns,
       maxHeightSpan(),
@@ -452,7 +467,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
   );
 
   const inspectingPlacement = computed<VenireWidgetPlacement | null>(() => {
-    if (!props.isEditing) return null;
+
     const id = inspectingId();
     if (!id) return null;
     return props.placements.find((p) => p.id === id) ?? null;
@@ -466,6 +481,37 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
     );
     return hit?.contentHeight;
   });
+
+  const drag = signal<{ id: string; x: number; y: number; dx: number; dy: number; resize: boolean } | null>(null);
+  const finishDrag = (pos: PositionedBoardSlot) => {
+    const d = drag();
+    drag.set(null);
+    if (!d || Math.hypot(d.dx, d.dy) < 5) return;
+    const item = pos.slot.leader;
+    if (d.resize) {
+      const m = metrics();
+      const cols = Math.max(1, Math.min(m.columns, pos.colSpan + Math.round(d.dx / (m.cellWidth + m.spacing))));
+      props.port?.dispatch({ op: "update", item: { ...item, span: { ...item.span, cols }, customHeightDp: pos.contentHeight + d.dy } });
+    } else {
+      const x = pos.left + pos.width / 2 + d.dx, y = pos.top + pos.height / 2 + d.dy;
+      const hit = layout().positioned.find(r => x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height);
+      if (hit) props.port?.dispatch({ op: "drop", id: item.id, target: hit.slot.leader.id });
+    }
+  };
+  const handle = (pos: PositionedBoardSlot, resize: boolean) => (
+    <View testID={`widget-${resize ? "resize" : "drag"}-${pos.slot.slotId}`}
+      accessibilityLabel={tr(resize ? "board.resize" : "board.drag")}
+      style={{ position: "absolute", bottom: 2, left: resize ? undefined : 2, right: resize ? 2 : undefined,
+        width: 36, height: 32, alignItems: "center", justifyContent: "center", borderRadius: 16,
+        backgroundColor: theme().colors.primaryContainer }}
+      onStartShouldSetResponder={() => true} onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => { drag.set({ id: pos.slot.slotId, resize, x: e.pageX, y: e.pageY, dx: 0, dy: 0 }); }}
+      onResponderMove={(e) => { const d = drag(); if (d) drag.set({ ...d, dx: e.pageX - d.x, dy: e.pageY - d.y }); }}
+      onResponderRelease={() => finishDrag(pos)} onResponderTerminate={() => drag.set(null)}>
+      <Text style={{ color: theme().colors.onPrimaryContainer }}>{resize ? "↘" : "✥"}</Text>
+    </View>
+  );
+  const offset = (id: string) => drag()?.id === id ? drag() : null;
 
   const renderMember = (
     pos: PositionedBoardSlot,
@@ -492,6 +538,10 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
     });
 
     const removable = canRemove(placement.id);
+    function move(delta: number) {
+      if (props.port) props.port.dispatch({ op: "move", id: placement.id, delta });
+      else commitLayout(moveWidgetPlacement(props.placements, placement.id, delta));
+    }
     const editControls = (
       <VenireWidgetEditControls
         widgetId={placement.id}
@@ -500,11 +550,13 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
         customHeightDp={placement.customHeightDp}
         removeTooltip={deletesOnRemove(placement.id) ? "删除小组件" : "隐藏小组件"}
         onInspect={() => inspectingId.set(placement.id)}
-        onMoveUp={() => commitLayout(moveWidgetPlacement(props.placements, placement.id, -1))}
-        onMoveDown={() => commitLayout(moveWidgetPlacement(props.placements, placement.id, 1))}
-        onCycleSpan={() =>
-          commitLayout(cycleWidgetSpan(props.placements, placement.id, cycleSpans()))
-        }
+        onMoveUp={() => move(-1)}
+        onMoveDown={() => move(1)}
+        onCycleSpan={() => {
+          const next = cycleWidgetSpan([placement], placement.id, availableSpansForColumns(cycleSpans(), metrics().columns))[0];
+          if (props.port) props.port.dispatch({ op: "update", item: next });
+          else commitLayout(updateSinglePlacement(props.placements, next));
+        }}
         onRemove={removable ? () => handleRemove(placement.id) : undefined}
       />
     );
@@ -529,8 +581,8 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
         }}
       >
         {/* Edit undo bar */}
-        {() =>
-          canUndo() ? (
+        {
+          canUndo() || (props.isEditing && (props.port?.view()?.redo ?? 0) > 0) ? (
             <View
               style={{
                 flexDirection: "row",
@@ -543,7 +595,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
               }}
             >
               <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
-                {`已记录 ${history.size} 步布局修改`}
+                {tr("board.history", { count: props.port?.view()?.undo ?? history.size })}
               </Text>
               <Button
                 testID="widget-board-undo"
@@ -551,8 +603,12 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
                 size="extraSmall"
                 label="撤销"
                 leadingIcon={<Icon source={UNDO} size={14} />}
-                onPress={handleUndo}
+                disabled={!canUndo()}
+                onPress={() => props.port ? props.port.dispatch({ op: "undo" }) : handleUndo()}
               />
+              {props.port ? <Button testID="widget-board-redo" size="extraSmall" variant="tonal"
+                label={tr("board.redo")} disabled={!props.port.view()?.redo}
+                onPress={() => props.port?.dispatch({ op: "redo" })} /> : null}
             </View>
           ) : null
         }
@@ -565,7 +621,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
             height: Math.max(0, layout().totalHeight),
           }}
         >
-          {() => {
+          {(() => {
             const _editing = props.isEditing;
             const _prefix = props.slotKeyPrefix;
             const _indices = stackActiveIndices();
@@ -577,10 +633,11 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
                   testID={`${_prefix}${pos.slot.slotId}`}
                   style={{
                     position: "absolute",
-                    left: pos.left,
-                    top: pos.top,
-                    width: pos.width,
-                    height: pos.height,
+                    left: pos.left + (!offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dx ?? 0 : 0),
+                    top: pos.top + (!offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dy ?? 0 : 0),
+                    width: Math.max(80, pos.width + (offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dx ?? 0 : 0)),
+                    height: Math.max(96, pos.height + (offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dy ?? 0 : 0)),
+                    zIndex: offset(pos.slot.slotId) ? 2 : 0,
                   }}
                 >
                   {pos.slot.isStacked ? (
@@ -601,14 +658,16 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
                   ) : (
                     renderMember(pos, pos.slot.leader, 0, 1)
                   )}
+                  {_editing && props.port ? handle(pos, false) : null}
+                  {_editing && props.port ? handle(pos, true) : null}
                 </View>
               );
             });
-          }}
+          })()}
         </View>
 
         {/* Hidden widgets restore bar */}
-        {() =>
+        {
           hiddenEntries().length > 0 && (props.isEditing || props.hiddenCards !== undefined) ? (
             <View
               testID="widget-board-hidden-restore-bar"
@@ -654,15 +713,17 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
             inspectingId() && deletesOnRemove(inspectingId()!) ? "删除小组件" : "隐藏小组件"
           }
           onChanged={(updated) =>
-            commitLayout(updateSinglePlacement(props.placements, updated))
+            props.port ? props.port.dispatch({ op: "update", item: updated }) : commitLayout(updateSinglePlacement(props.placements, updated))
           }
           onStackWith={(targetId) => {
             const cur = inspectingPlacement();
-            if (cur) commitLayout(stackWidgets(props.placements, cur.id, targetId));
+            if (cur && props.port) props.port.dispatch({ op: "stack", id: cur.id, target: targetId });
+            else if (cur) commitLayout(stackWidgets(props.placements, cur.id, targetId));
           }}
           onUnstack={() => {
             const cur = inspectingPlacement();
-            if (cur) commitLayout(unstackWidget(props.placements, cur.id));
+            if (cur && props.port) props.port.dispatch({ op: "unstack", id: cur.id });
+            else if (cur) commitLayout(unstackWidget(props.placements, cur.id));
           }}
           onRemove={
             inspectingId() && canRemove(inspectingId()!)
