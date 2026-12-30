@@ -329,11 +329,20 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenBubbles={props.onToggleBubbles}
         />
       ) : props.skwirEnabled() && props.selectedNav() === "wulfperl" ? (
-        <WulfperlSkwirTabView
-          compact={compact}
-          isDark={props.isDark}
-          onToggleTheme={props.onToggleDarkMode}
-        />
+        (() => {
+          const seedCfg = props.sharedStore.resolveThemeSeedConfig();
+          return (
+            <WulfperlSkwirTabView
+              compact={compact}
+              isDark={props.isDark}
+              locale={props.sharedStore.resolvedLocale() ?? undefined}
+              themeSeedColor={seedCfg.seed}
+              amoledBlack={seedCfg.amoledBlack}
+              isEnergy={seedCfg.isEnergy}
+              onToggleTheme={props.onToggleDarkMode}
+            />
+          );
+        })()
       ) : (
         <PtiloRecommendPage
           onOpenReader={openImage}

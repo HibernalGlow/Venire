@@ -314,39 +314,94 @@ export function isNavigableSkwirPath(location: string): boolean {
   return location.length > 0 && !location.startsWith("query:");
 }
 
+export interface SkwirThemePaletteOverrides {
+  readonly accent?: string;
+  readonly accentInk?: string;
+  readonly bg?: string;
+  readonly surface?: string;
+  readonly sidebar?: string;
+  readonly outlineVariant?: string;
+  readonly selection?: string;
+  readonly selectionText?: string;
+}
+
+function normalizeHex6(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) return `#${cleaned.toUpperCase()}`;
+  return undefined;
+}
+
+function blendHex(baseHex: string, tintHex: string, weight: number): string {
+  const b = parseInt(baseHex.slice(1), 16);
+  const t = parseInt(tintHex.slice(1), 16);
+  const mix = (shift: number) => {
+    const bv = (b >> shift) & 0xff;
+    const tv = (t >> shift) & 0xff;
+    return Math.round(bv * (1 - weight) + tv * weight)
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+  };
+  return `#${mix(16)}${mix(8)}${mix(0)}`;
+}
+
+function pickContrastInk(hex: string): string {
+  const v = parseInt(hex.slice(1), 16);
+  const r = (v >> 16) & 0xff;
+  const g = (v >> 8) & 0xff;
+  const b = v & 0xff;
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luma > 160 ? "#111315" : "#FFFFFF";
+}
+
 /**
  * `venire_skwir_set_theme` parses `#RRGGBB` hex palettes, not `rgba()`.
  */
-export function buildSkwirThemePalette(dark: boolean): Record<string, unknown> {
+export function buildSkwirThemePalette(
+  dark: boolean,
+  overrides?: SkwirThemePaletteOverrides,
+): Record<string, unknown> {
+  const baseBg = normalizeHex6(overrides?.bg) ?? (dark ? "#0B0C0E" : "#F5F7FA");
+  const baseSurface = normalizeHex6(overrides?.surface) ?? (dark ? "#15171B" : "#FFFFFF");
+  const baseSidebar = normalizeHex6(overrides?.sidebar) ?? (dark ? "#101215" : "#EEF1F6");
+  const accent = normalizeHex6(overrides?.accent) ?? (dark ? "#3AD17A" : "#0B8A42");
+  const accentInk = normalizeHex6(overrides?.accentInk) ?? pickContrastInk(accent);
+  const outlineVariant = normalizeHex6(overrides?.outlineVariant) ?? accent;
+  const selection =
+    normalizeHex6(overrides?.selection) ?? blendHex(baseSurface, accent, dark ? 0.3 : 0.2);
+  const selectionText =
+    normalizeHex6(overrides?.selectionText) ?? (dark ? "#F2F4F8" : "#16181D");
+
   return dark
     ? {
         dark: true,
-        bg: "#0B0C0E",
-        surface: "#15171B",
-        sidebar: "#101215",
+        bg: baseBg,
+        surface: baseSurface,
+        sidebar: baseSidebar,
         text: "#F2F4F8",
         textMuted: "#9097A3",
         border: "#2A2E36",
-        outlineVariant: "#3AD17A",
-        accent: "#3AD17A",
-        accentInk: "#0B0C0E",
-        selection: "#1F4A34",
-        selectionText: "#F2F4F8",
+        outlineVariant,
+        accent,
+        accentInk,
+        selection,
+        selectionText,
         error: "#FF5E7E",
       }
     : {
         dark: false,
-        bg: "#F5F7FA",
-        surface: "#FFFFFF",
-        sidebar: "#EEF1F6",
+        bg: baseBg,
+        surface: baseSurface,
+        sidebar: baseSidebar,
         text: "#16181D",
         textMuted: "#5D6472",
         border: "#D5DAE3",
-        outlineVariant: "#0B8A42",
-        accent: "#0B8A42",
-        accentInk: "#FFFFFF",
-        selection: "#D5F0E0",
-        selectionText: "#16181D",
+        outlineVariant,
+        accent,
+        accentInk,
+        selection,
+        selectionText,
         error: "#D9304E",
       };
 }

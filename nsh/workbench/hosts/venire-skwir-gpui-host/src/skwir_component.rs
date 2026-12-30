@@ -66,6 +66,9 @@ pub fn register_component(components: &Components) {
 fn ensure_skwir_app() -> Result<Arc<SkwirApp>, String> {
     SKWIR_APP
         .get_or_init(|| {
+            // Ship built-in l10n catalogs (including zh-Hans) and load system
+            // languages before SkwirApp or any Words are created.
+            skwir::speak();
             let app = SkwirApp::new(AppConfig::default()).map_err(|e| format!("{e:#}"))?;
             app.plugins.take_stock(&app, env!("CARGO_PKG_VERSION"));
             for plugin in skwir::at_start(&app) {
@@ -76,6 +79,92 @@ fn ensure_skwir_app() -> Result<Arc<SkwirApp>, String> {
             Ok(app)
         })
         .clone()
+}
+
+fn parse_rgb_hsla(v: Option<&JsonValue>) -> Option<gpui::Hsla> {
+    let val = v?;
+    let rgb24: u32 = if let Some(n) = val.as_u64() {
+        (n & 0x00FF_FFFF) as u32
+    } else if let Some(s) = val.as_str() {
+        let hex = s.trim().trim_start_matches('#');
+        if hex.len() != 6 {
+            return None;
+        }
+        u32::from_str_radix(hex, 16).ok()? & 0x00FF_FFFF
+    } else {
+        return None;
+    };
+    Some(gpui::rgb(rgb24).into())
+}
+
+fn parse_host_palette(value: &JsonValue) -> Option<skwir_ui::theme::HostPalette> {
+    match value {
+        JsonValue::String(name) if name.eq_ignore_ascii_case("dark") => {
+            Some(skwir_ui::theme::HostPalette {
+                dark: true,
+                bg: None,
+                surface: None,
+                sidebar: None,
+                text: None,
+                text_muted: None,
+                border: None,
+                outline: None,
+                accent: None,
+                accent_ink: None,
+                selection: None,
+                error: None,
+            })
+        }
+        JsonValue::String(name) if name.eq_ignore_ascii_case("light") => {
+            Some(skwir_ui::theme::HostPalette {
+                dark: false,
+                bg: None,
+                surface: None,
+                sidebar: None,
+                text: None,
+                text_muted: None,
+                border: None,
+                outline: None,
+                accent: None,
+                accent_ink: None,
+                selection: None,
+                error: None,
+            })
+        }
+        JsonValue::Object(obj) => {
+            let dark = obj.get("dark").and_then(JsonValue::as_bool).unwrap_or(false);
+            let selection = parse_rgb_hsla(obj.get("selection"))
+                .zip(parse_rgb_hsla(obj.get("selectionText")));
+            Some(skwir_ui::theme::HostPalette {
+                dark,
+                bg: parse_rgb_hsla(obj.get("bg")),
+                surface: parse_rgb_hsla(obj.get("surface")),
+                sidebar: parse_rgb_hsla(obj.get("sidebar")),
+                text: parse_rgb_hsla(obj.get("text")),
+                text_muted: parse_rgb_hsla(obj.get("textMuted")),
+                border: parse_rgb_hsla(obj.get("border")),
+                outline: parse_rgb_hsla(obj.get("outline").or_else(|| obj.get("outlineVariant"))),
+                accent: parse_rgb_hsla(obj.get("accent")),
+                accent_ink: parse_rgb_hsla(obj.get("accentInk")),
+                selection,
+                error: parse_rgb_hsla(obj.get("error")),
+            })
+        }
+        _ => None,
+    }
+}
+
+fn normalize_skwir_locale(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().replace('_', "-");
+    let lower = trimmed.to_ascii_lowercase();
+    match lower.as_str() {
+        "" | "system" | "auto" | "default" => None,
+        "zh" | "zh-cn" | "zh-sg" | "zh-hans" | "zh-hans-cn" | "zh-hans-sg" => {
+            Some("zh-Hans".to_owned())
+        }
+        "en" | "en-us" | "en-gb" => Some("en".to_owned()),
+        _ => Some(trimmed),
+    }
 }
 
 fn has_ext(path: &Path, exts: &[&str]) -> bool {
@@ -158,6 +247,8 @@ struct EmbeddedSkwirComponent {
     handle: Option<EmbeddedHandle>,
     init_failed: bool,
     pending_path: Option<String>,
+    pending_locale: Option<String>,
+    pending_theme: Option<JsonValue>,
     last_location: String,
     penetration_enabled: Rc<Cell<bool>>,
     open_folder_in_new_tab: Rc<Cell<bool>>,
@@ -170,6 +261,8 @@ impl EmbeddedSkwirComponent {
             handle: None,
             init_failed: false,
             pending_path: None,
+            pending_locale: None,
+            pending_theme: None,
             last_location: String::new(),
             penetration_enabled: Rc::new(Cell::new(true)),
             open_folder_in_new_tab: Rc::new(Cell::new(false)),
@@ -192,6 +285,12 @@ impl EmbeddedSkwirComponent {
                 return None;
             }
         };
+        if let Some(locale) = &self.pending_locale {
+            skwir_core::locale::set_chosen(normalize_skwir_locale(locale));
+        }
+        if let Some(theme) = &self.pending_theme {
+            skwir_ui::desktop_style::set_host_palette(parse_host_palette(theme));
+        }
 
         let initial = self
             .pending_path
@@ -275,6 +374,37 @@ impl EmbeddedSkwirComponent {
         }
     }
 
+    fn apply_theme(&mut self, value: &JsonValue, window: &mut Window, cx: &mut App) {
+        if self.pending_theme.as_ref() == Some(value) {
+            return;
+        }
+        let palette = parse_host_palette(value);
+        if palette.is_none() {
+            return;
+        }
+        self.pending_theme = Some(value.clone());
+        // Applies strictly to embedded shells (`shell.rs:967`); standalone Skwir is unaffected.
+        skwir_ui::desktop_style::set_host_palette(palette);
+        if let Some(handle) = self.handle.clone() {
+            handle.refresh_theme(window, cx);
+        }
+    }
+
+    fn apply_locale(&mut self, raw: &str, cx: &mut App) {
+        let trimmed = raw.trim();
+        let next = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+        if self.pending_locale == next {
+            return;
+        }
+        self.pending_locale = next;
+        let chosen = normalize_skwir_locale(trimmed);
+        skwir_core::locale::set_chosen(chosen);
+        if let Some(handle) = &self.handle {
+            cx.notify(handle.shell.entity_id());
+            handle.app.wake();
+        }
+    }
+
     fn navigate_raw(&mut self, raw: &str, window: &mut Window, cx: &mut App) {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
@@ -316,9 +446,13 @@ impl NativeComponent for EmbeddedSkwirComponent {
                 }
             }
             "theme" => {
-                if let Some(handle) = self.handle.clone() {
-                    handle.refresh_theme(window, cx);
+                if let Some(val) = value {
+                    self.apply_theme(val, window, cx);
                 }
+            }
+            "locale" => {
+                let raw = value.and_then(JsonValue::as_str).unwrap_or("");
+                self.apply_locale(raw, cx);
             }
             _ => {}
         }
@@ -357,10 +491,11 @@ impl NativeComponent for EmbeddedSkwirComponent {
                 if let Some(new_tab) = args.get("openFolderInNewTab").and_then(JsonValue::as_bool) {
                     self.open_folder_in_new_tab.set(new_tab);
                 }
-                if args.get("theme").is_some()
-                    && let Some(handle) = self.handle.clone()
-                {
-                    handle.refresh_theme(window, cx);
+                if let Some(locale) = args.get("locale").and_then(JsonValue::as_str) {
+                    self.apply_locale(locale, cx);
+                }
+                if let Some(theme) = args.get("theme") {
+                    self.apply_theme(theme, window, cx);
                 }
             }
             "invoke" => {
@@ -402,5 +537,39 @@ mod tests {
         assert!(has_ext(Path::new("/tmp/book.CBZ"), ARCHIVE_EXTS));
         assert!(has_ext(Path::new("/tmp/page.WEBP"), IMAGE_EXTS));
         assert!(!has_ext(Path::new("/tmp/notes.txt"), IMAGE_EXTS));
+    }
+
+    #[test]
+    fn normalizes_venire_locales_for_skwir() {
+        assert_eq!(normalize_skwir_locale("zh").as_deref(), Some("zh-Hans"));
+        assert_eq!(normalize_skwir_locale("zh-CN").as_deref(), Some("zh-Hans"));
+        assert_eq!(normalize_skwir_locale("zh_CN").as_deref(), Some("zh-Hans"));
+        assert_eq!(normalize_skwir_locale("zh-Hans").as_deref(), Some("zh-Hans"));
+        assert_eq!(normalize_skwir_locale("en-US").as_deref(), Some("en"));
+        assert_eq!(normalize_skwir_locale("system"), None);
+        assert_eq!(normalize_skwir_locale(""), None);
+    }
+
+    #[test]
+    fn parses_host_palette_for_embedded_ptilo_theme() {
+        let p = parse_host_palette(&json!({
+            "dark": true,
+            "bg": "#000000",
+            "accent": "#5D7A44",
+            "outlineVariant": "#ACD28B",
+            "selection": "#314E19",
+            "selectionText": "#FFFFFF"
+        }))
+        .expect("palette");
+        assert!(p.dark);
+        assert!(p.bg.is_some());
+        assert!(p.accent.is_some());
+        assert!(p.outline.is_some());
+        assert!(p.selection.is_some());
+
+        assert!(parse_host_palette(&json!("dark")).is_some_and(|p| p.dark));
+        assert!(parse_host_palette(&json!("light")).is_some_and(|p| !p.dark));
+        assert!(parse_rgb_hsla(Some(&json!("#XYZ"))).is_none());
+        assert!(parse_rgb_hsla(Some(&json!("#123"))).is_none());
     }
 }

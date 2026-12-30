@@ -68,10 +68,10 @@ import {
 
 /** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
 const SkwirNativeView = nativeComponent<
-  { path?: string; theme?: Record<string, unknown> | string },
+  { path?: string; theme?: Record<string, unknown> | string; locale?: string },
   { event: Record<string, unknown> }
 >("dev.venire/skwir", {
-  props: ["path", "theme"],
+  props: ["path", "theme", "locale"],
   events: ["event"],
 });
 
@@ -80,6 +80,9 @@ export interface WulfperlSkwirTabViewProps {
   readonly isDark: () => boolean;
   readonly onToggleTheme: () => void;
   readonly locale?: string;
+  readonly themeSeedColor?: string;
+  readonly amoledBlack?: boolean;
+  readonly isEnergy?: boolean;
   readonly penetrationEnabled?: boolean;
   readonly openFolderInNewTab?: boolean;
   readonly onLocationChanged?: (location: string) => void;
@@ -141,7 +144,16 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const accent = () => (dark() ? "#3AD17A" : "#0B8A42");
   const accentSoft = () => (dark() ? "rgba(58,209,122,0.16)" : "rgba(11,138,66,0.12)");
 
-  const skwirTheme = (): Record<string, unknown> => buildSkwirThemePalette(dark());
+  const skwirTheme = (): Record<string, unknown> => {
+    const p = palette();
+    return buildSkwirThemePalette(dark(), {
+      accent: props.themeSeedColor ?? p.primary,
+      bg: dark() && props.amoledBlack ? "#000000" : p.canvas,
+      surface: p.surfaceLow,
+      sidebar: p.sidebarBg,
+      outlineVariant: props.themeSeedColor ?? p.primary,
+    });
+  };
 
   const sectionColors = () => ({
     cardBg: cardBg(),
@@ -387,6 +399,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         testID="wulfperl-skwir-native"
         path={currentDir() || undefined}
         theme={skwirTheme()}
+        locale={props.locale}
         onEvent={(e) => {
           dispatchSkwirEvent(e, {
             onReady: () => {
