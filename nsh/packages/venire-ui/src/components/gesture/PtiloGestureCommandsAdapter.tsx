@@ -10,8 +10,8 @@
  */
 
 import { Text, View, type JSX } from "nsh";
-import { DownloadGlyph } from "../downloads/DownloadGlyph";
-import { getDownloadScheme } from "../downloads/ptilo_download_models";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { VenireGlyph } from "../icons/VenireGlyph";
 
 export type PtiloGestureActionId =
   | "ptilo.bookmark_current"
@@ -84,19 +84,32 @@ export interface PtiloGestureEngineConfig {
   readonly bindings: readonly PtiloGestureBinding[];
 }
 
-/** 1:1 port of `defaultPtiloGestureEngineConfig()` (`ptilo_gesture_commands.dart` L80-136). */
+/**
+ * Normalizes legacy unprefixed built-in gesture IDs to the canonical Rust
+ * `ptilo-gesture` namespace (`gesture.*`), while preserving `custom.*` IDs.
+ */
+export function normalizeCanonicalGestureId(id: string): string {
+  const trimmed = id.trim();
+  if (trimmed.length === 0) return "";
+  if (trimmed.startsWith("gesture.") || trimmed.startsWith("custom.")) {
+    return trimmed;
+  }
+  return `gesture.${trimmed}`;
+}
+
+/** 1:1 port of `defaultPtiloGestureEngineConfig()` aligned with Rust `ptilo-gesture` IDs. */
 export function defaultPtiloGestureEngineConfig(): PtiloGestureEngineConfig {
   return {
     minScoreThreshold: 0.78,
     bindings: [
-      { id: "default_circle_bookmark", gestureId: "circle_cw", actionId: "ptilo.bookmark_current", label: "收藏当前作品" },
-      { id: "default_chevron_right_top", gestureId: "chevron_right", actionId: "ptilo.scroll_to_top", label: "回到顶部" },
-      { id: "default_v_watch_later", gestureId: "v_down", actionId: "ptilo.watch_later_current", label: "稍后再看" },
-      { id: "default_swipe_left_back", gestureId: "swipe_left", actionId: "ptilo.navigate_back", label: "返回上一级" },
-      { id: "default_circle_ccw_keep", gestureId: "circle_ccw", actionId: "ptilo.keep_current", label: "留存当前作品" },
-      { id: "default_check_refresh", gestureId: "check", actionId: "ptilo.refresh_current", label: "刷新当前页面" },
-      { id: "default_l_search", gestureId: "l_down_right", actionId: "ptilo.open_search", label: "打开搜索" },
-      { id: "default_z_settings", gestureId: "z_shape", actionId: "ptilo.open_settings", label: "打开设置" },
+      { id: "default_circle_bookmark", gestureId: "gesture.circle_cw", actionId: "ptilo.bookmark_current", label: "收藏当前作品" },
+      { id: "default_chevron_right_top", gestureId: "gesture.chevron_right", actionId: "ptilo.scroll_to_top", label: "回到顶部" },
+      { id: "default_v_watch_later", gestureId: "gesture.v_down", actionId: "ptilo.watch_later_current", label: "稍后再看" },
+      { id: "default_swipe_left_back", gestureId: "gesture.swipe_left", actionId: "ptilo.navigate_back", label: "返回上一级" },
+      { id: "default_circle_ccw_keep", gestureId: "gesture.circle_ccw", actionId: "ptilo.keep_current", label: "留存当前作品" },
+      { id: "default_check_refresh", gestureId: "gesture.check", actionId: "ptilo.refresh_current", label: "刷新当前页面" },
+      { id: "default_l_search", gestureId: "gesture.l_down_right", actionId: "ptilo.open_search", label: "打开搜索" },
+      { id: "default_z_settings", gestureId: "gesture.z_shape", actionId: "ptilo.open_settings", label: "打开设置" },
     ],
   };
 }
@@ -208,7 +221,8 @@ export interface PtiloGestureCommandLayerProps {
 
 /** Thin NSH host mirroring `PtiloGestureCommandLayer` (`ptilo_gesture_commands.dart` L359-388). */
 export function PtiloGestureCommandLayerAdapter(props: PtiloGestureCommandLayerProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const themeState = useVenireExpressiveTheme();
+  const scheme = () => themeState().colors;
   const scopes = () =>
     computePtiloGestureActiveScopes({
       isReaderOpen: Boolean(props.isReaderOpen?.()),
@@ -237,7 +251,7 @@ export function PtiloGestureCommandLayerAdapter(props: PtiloGestureCommandLayerP
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-            <DownloadGlyph name="gesture" size={16} color={() => scheme().primary} />
+            <VenireGlyph name="gesture" size={16} color={() => scheme().primary} />
             <Text style={{ fontSize: 11, fontWeight: "700", color: scheme().onSurface }}>
               {`手势命令 · ${scopes().join(" / ")}`}
             </Text>

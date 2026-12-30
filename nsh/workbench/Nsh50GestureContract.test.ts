@@ -4,6 +4,7 @@ import {
   computePtiloGestureActiveScopes,
   defaultPtiloGestureEngineConfig,
   dispatchPtiloGestureAction,
+  normalizeCanonicalGestureId,
   type PtiloGestureActionId,
   type PtiloGestureArtworkRef,
   type PtiloGestureDispatchHandlers,
@@ -119,7 +120,7 @@ test("NSH-50: K_PTILO_GESTURE_ACTION_DEFS exposes 8 unique ptilo.* actions", () 
   }
 });
 
-test("NSH-50: defaultPtiloGestureEngineConfig matches action defs and documents Rust gesture.* prefix gap", () => {
+test("NSH-50: defaultPtiloGestureEngineConfig uses canonical Rust gesture.* IDs", () => {
   const cfg = defaultPtiloGestureEngineConfig();
   expect(cfg.minScoreThreshold).toBe(0.78);
   expect(cfg.minScoreThreshold > 0 && cfg.minScoreThreshold <= 1).toBe(true);
@@ -135,31 +136,23 @@ test("NSH-50: defaultPtiloGestureEngineConfig matches action defs and documents 
   const defById = new Map(K_PTILO_GESTURE_ACTION_DEFS.map((d) => [d.actionId, d]));
   const rustIdSet = new Set<string>(RUST_BUILTIN_GESTURE_IDS);
 
-  // R81/R83 P0 baseline audit: current adapter omits the `gesture.` prefix.
-  // Once prefixed with `gesture.`, every default binding maps 1:1 to a Rust built-in template.
   for (const binding of cfg.bindings) {
     const def = defById.get(binding.actionId);
     expect(def).toBeDefined();
     expect(binding.label).toBe(def!.label);
-
-    const canonicalId = binding.gestureId.startsWith("gesture.")
-      ? binding.gestureId
-      : `gesture.${binding.gestureId}`;
-    expect(rustIdSet.has(canonicalId)).toBe(true);
+    expect(binding.gestureId.startsWith("gesture.")).toBe(true);
+    expect(rustIdSet.has(binding.gestureId)).toBe(true);
   }
 
-  // Record the exact current gap (all 8 unprefixed IDs awaiting slice S1 alignment).
   const unprefixed = gestureIds.filter((id) => !id.startsWith("gesture."));
-  expect(unprefixed).toEqual([
-    "circle_cw",
-    "chevron_right",
-    "v_down",
-    "swipe_left",
-    "circle_ccw",
-    "check",
-    "l_down_right",
-    "z_shape",
-  ]);
+  expect(unprefixed).toEqual([]);
+});
+
+test("NSH-50: normalizeCanonicalGestureId normalizes legacy IDs without mutating custom.*", () => {
+  expect(normalizeCanonicalGestureId("circle_cw")).toBe("gesture.circle_cw");
+  expect(normalizeCanonicalGestureId(" gesture.circle_cw ")).toBe("gesture.circle_cw");
+  expect(normalizeCanonicalGestureId("custom.1700000000000")).toBe("custom.1700000000000");
+  expect(normalizeCanonicalGestureId("   ")).toBe("");
 });
 
 test("NSH-50: computePtiloGestureActiveScopes preserves reader > detail > global priority", () => {
