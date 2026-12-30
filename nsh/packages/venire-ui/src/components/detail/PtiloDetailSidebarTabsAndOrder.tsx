@@ -132,10 +132,11 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
       variant="filled"
       shape="large"
       containerColor="surfaceContainerLow"
+      style={{ backgroundColor: themeState().colors.surfaceContainerLow }}
     >
       <View
         class="flex-row items-center"
-        style={{ height: 48, paddingHorizontal: 8, gap: 6 }}
+        style={{ minHeight: 48, paddingHorizontal: 8, gap: 6 }}
       >
         <Scroll horizontal={true} style={{ flex: 1, minWidth: 0 }}>
           <View class="flex-row items-center" style={{ gap: 6, paddingVertical: 4 }}>
@@ -143,6 +144,10 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
               const active = tab.id === props.activeTabId;
               const initials =
                 tab.iconLabel ?? (tab.title.trim().slice(0, 1).toUpperCase() || "T");
+              const resolvedWidth =
+                style() === "standard" && props.maxTabWidth === undefined
+                  ? 204
+                  : tabWidth();
               return (
                 <View
                   testID={`detail-sidebar-tab-${tab.id}`}
@@ -152,9 +157,10 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                   onPress={() => props.onSelectTab?.(tab.id)}
                   class="flex-row items-center"
                   style={{
-                    width: tabWidth(),
-                    height: 36,
+                    width: resolvedWidth,
+                    minHeight: 38,
                     paddingHorizontal: style() === "coverOnly" ? 6 : 8,
+                    paddingVertical: 4,
                     gap: 6,
                     borderRadius: 12,
                     borderCurve: "continuous",
@@ -164,6 +170,7 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                     borderWidth: active ? 1 : 0,
                     borderColor: themeState().colors.primary,
                     flexShrink: 0,
+                    overflow: "hidden",
                     cursor: "pointer",
                   }}
                 >
@@ -200,14 +207,25 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                   ) : null}
 
                   {style() !== "coverOnly" ? (
-                    <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
+                    <View
+                      class="flex-col"
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        overflow: "hidden",
+                        justifyContent: "center",
+                      }}
+                    >
                       <Text
                         style={{
                           fontSize: 11.5,
+                          lineHeight: 15,
                           fontWeight: active ? "800" : "600",
                           color: active
                             ? themeState().colors.onSecondaryContainer
                             : themeState().colors.onSurface,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
                           textOverflow: "ellipsis",
                           flexShrink: 1,
                           minWidth: 0,
@@ -219,9 +237,12 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                         <Text
                           style={{
                             fontSize: 9.5,
+                            lineHeight: 12,
                             color: active
                               ? themeState().colors.onSecondaryContainer
                               : themeState().colors.onSurfaceVariant,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
                             textOverflow: "ellipsis",
                             flexShrink: 1,
                             minWidth: 0,

@@ -87,7 +87,7 @@ export function PtiloExpressiveFollowButton(
       style={() => ({
         ...buildVenireTransitionStyle(
           motion(),
-          "transform, border-radius, background-color, opacity",
+          "opacity",
         ),
         minHeight: height(),
         paddingHorizontal: 11,

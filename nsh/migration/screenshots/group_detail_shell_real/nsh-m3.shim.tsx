@@ -62,6 +62,11 @@ const LIGHT_COLORS: Record<string, string> = {
 
 const currentIsDark = signal(true);
 
+/** Syncs shim appearance when an outer provider omits `appearance` (e.g. `VenireExpressiveThemeProvider`). */
+export function setShimAppearance(isDark: boolean) {
+  currentIsDark.set(isDark);
+}
+
 function resolveRole(role: string | null | undefined, fallback: string): string {
   const map = currentIsDark() ? DARK_COLORS : LIGHT_COLORS;
   if (!role) return fallback;
@@ -364,13 +369,64 @@ export function Icon(props: {
   color?: string | null;
 }) {
   const s = props.size ?? 16;
-  const col = () => props.color ?? resolveRole("onSurface", DARK_COLORS.onSurface);
-  const glyphMap: Record<string, string> = {
+  const col = () => resolveRole(props.color, resolveRole("onSurface", DARK_COLORS.onSurface));
+  const glyphMap: Record<string, any> = {
     sparkle: AppGlyphs.sparkle,
     tag: AppGlyphs.bookmark,
     refresh: AppGlyphs.refresh,
     search: AppGlyphs.search,
     heart: AppGlyphs.heart,
+    check: AppGlyphs.check,
+    close: AppGlyphs.close,
+    apps: AppGlyphs.apps,
+    tune: AppGlyphs.sliders,
+    layers: AppGlyphs.layers,
+    leaderboard: AppGlyphs.leaderboard,
+    more: AppGlyphs.more,
+    play: AppGlyphs.play,
+    settings: AppGlyphs.settings,
+    add: AppGlyphs.add,
+    delete: AppGlyphs.delete,
+    edit: AppGlyphs.edit,
+    history: AppGlyphs.history,
+    filter: AppGlyphs.filter,
+    star: AppGlyphs.star,
+    share: AppGlyphs.export,
+    download: AppGlyphs.download,
+    info: AppGlyphs.info,
+    warning: AppGlyphs.warning,
+    back: AppGlyphs.arrowBack,
+    left: AppGlyphs.chevronBack,
+    right: AppGlyphs.chevronForward,
+    down: AppGlyphs.chevronDown,
+    eye: AppGlyphs.eye,
+    explore: AppGlyphs.compass,
+    person: AppGlyphs.account,
+    schedule: AppGlyphs.clock,
+    open: AppGlyphs.openExternal,
+    folder: AppGlyphs.folder,
+    sort: AppGlyphs.sort,
+    agenda: AppGlyphs.viewAgenda,
+    dashboard: AppGlyphs.dashboard,
+    swap: AppGlyphs.shuffle,
+    send: AppGlyphs.send,
+    list: AppGlyphs.layoutList,
+    columnsTwo: AppGlyphs.columnsTwo,
+    gridView: AppGlyphs.gridView,
+    photos: AppGlyphs.photos,
+    palette: AppGlyphs.palette,
+    translate: AppGlyphs.translate,
+    openInFull: AppGlyphs.openInFull,
+    fullscreenExit: AppGlyphs.fullscreenExit,
+    zoomIn: AppGlyphs.zoomIn,
+    remove: AppGlyphs.remove,
+    rotateRight: AppGlyphs.rotateRight,
+    rotateLeft: AppGlyphs.rotateLeft,
+    comment: AppGlyphs.comment,
+    copy: AppGlyphs.copy,
+    block: AppGlyphs.block,
+    pin: AppGlyphs.pin,
+    subtitles: AppGlyphs.subtitles,
   };
   const g = glyphMap[props.source] ?? AppGlyphs.sparkle;
   return <VenireGlyph name={g} size={s} color={col} />;

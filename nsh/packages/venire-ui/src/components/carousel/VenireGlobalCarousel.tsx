@@ -239,7 +239,7 @@ export function resolveCarouselDotTransitionStyle(
     parallaxExitFactor: 0.35,
     isInstant: spec.isInstant,
   };
-  return buildVenireTransitionStyle(fullSpec, "width, background-color, opacity", "opacity");
+  return buildVenireTransitionStyle(fullSpec, "opacity", "opacity");
 }
 
 export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {

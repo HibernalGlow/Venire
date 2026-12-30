@@ -1,9 +1,10 @@
-import { mount, signal, Text, View } from "nsh";
+import { effect, mount, signal, Text, View } from "nsh";
 import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail";
 import type { PtiloDetailSidebarMode } from "../../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import { VenireExpressiveThemeProvider } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { DesktopDetailSidebarHost } from "../../../workbench/src/DesktopDetailSidebarHost";
 import type { LivePtiloArtwork } from "../../../workbench/src/ptiloBackendCodec";
+import { setShimAppearance } from "./nsh-m3.shim";
 
 const MOCK_ARTWORK: LivePtiloArtwork = {
   id: "illust:12894021",
@@ -88,6 +89,9 @@ const MOCK_DETAIL_DATA: PtiloArtworkDetailData = {
 
 export function DetailShellRealParity() {
   const isDark = signal(true);
+  effect(() => {
+    setShimAppearance(isDark());
+  });
   const mode = signal<PtiloDetailSidebarMode>("dockedLeft");
   const expanded = signal(true);
   const activePage = signal(0);
