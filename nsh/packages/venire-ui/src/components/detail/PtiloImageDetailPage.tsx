@@ -3,54 +3,23 @@
  *
  * - Extracts interactive customization panel into `PtiloDetailInspectorPanel.tsx`.
  * - Extracts Bento module cards (`identity`/`tags`/`comments`/`stats`) & comments list
- *   into `PtiloDetailMediaModules.tsx` (R43 split, keeping both files <= 650 lines).
+ *   into `PtiloDetailMediaModules.tsx` (R43 split).
+ * - Extracts toolbar, error banner, mobile inspector card, sidebar drawer content,
+ *   action specs & props contract into `PtiloImageDetailPageParts.tsx` (V29-R176 split).
  * - Desktop (`wideLayout === true`): mounts `VenireNonModalSideDrawer` Inspector.
  * - Mobile (`wideLayout !== true`): mounts `VenireControlDial` + inline expandable card.
  */
 
-import { Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
-import {
-  Button,
-  ButtonGroup,
-  ButtonGroupItem,
-  Card,
-  Chip,
-  Divider,
-  Icon,
-  IconButton,
-} from "nsh-m3";
-import {
-  BOOKMARK,
-  ARROW_BACK as CHEVRON_LEFT,
-  CLOSE,
-  APPS as DASHBOARD,
-  FAVORITE,
-  LAYERS as FOLDER,
-  LAYERS,
-  LAYERS as LIST,
-  PERSON,
-  SCHEDULE,
-  SETTINGS,
-  STAR,
-  BOOKMARK as TAG,
-  TUNE,
-  LAYERS as VIEW_AGENDA,
-} from "nsh-m3/icons/rounded";
-import {
-  FREYA_PTILO_DEFAULTS,
-  type DetailModuleId,
-} from "../../tokens/freya_defaults";
-import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { Divider } from "nsh-m3";
+import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   useVenireExpressiveTheme,
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
 } from "../expressive/expressive_theme";
-import {
-  VenireControlDial,
-  type VenireControlDialActionSpec,
-} from "../expressive/VenireControlDial";
+import { VenireControlDial } from "../expressive/VenireControlDial";
 import {
   computeVenireSideDrawerWidth,
   VenireNonModalSideDrawer,
@@ -66,9 +35,8 @@ import {
   PTILO_DETAIL_ZOOM_BOUNDS,
   resolvePtiloDetailDoubleTapZoom,
   resolvePtiloDetailToolbarOverflow,
-  shouldAutoCollapsePtiloDetailDrawer,
   resolvePtiloDetailZone,
-  type PtiloDetailContextId,
+  shouldAutoCollapsePtiloDetailDrawer,
   type PtiloDetailCustomizerConfig,
   type PtiloDetailDesktopLayoutMode,
   type PtiloDetailDialActionId,
@@ -76,155 +44,50 @@ import {
   type PtiloDetailModuleId,
   type PtiloDetailToolbarActionId,
 } from "./detail_customizer_contract";
-import {
-  detailToolbarLabel,
-  PtiloDetailInspectorPanel,
-} from "./PtiloDetailInspectorPanel";
+import { PtiloDetailInspectorPanel } from "./PtiloDetailInspectorPanel";
 import {
   PtiloDetailCommentsList,
   PtiloDetailMediaStage,
   PtiloDetailModuleCard,
 } from "./PtiloDetailMediaModules";
 import { VenireDetailCollapsePill } from "./VenireDetailBentoSurface";
-import {
-  detailSchemeFromExpressiveColors,
-  type DetailRelatedArtworkItem,
-  type PtiloArtworkDetailData,
-} from "./detail_tokens";
-import {
-  PtiloDetailSwipeContainer,
-  type PtiloCommentFloorItem,
-} from "./PtiloDetailCommentsAndSwipe";
+import { detailSchemeFromExpressiveColors } from "./detail_tokens";
+import { PtiloDetailSwipeContainer } from "./PtiloDetailCommentsAndSwipe";
 import {
   PtiloDetailSidebarModes,
   type PtiloDetailSidebarMode,
 } from "./PtiloDetailSidebarModes";
-import type { PtiloDetailModuleEntry } from "./PtiloDetailSidebarTabsAndOrder";
+import {
+  PTILO_DETAIL_DIAL_ACTION_SPECS,
+  PtiloDetailMobileInspectorCard,
+  PtiloDetailSessionErrorBanner,
+  PtiloDetailSidebarDrawerContent,
+  PtiloDetailToolbar,
+  sideDrawerVariantLabel,
+  type PtiloImageDetailPageProps,
+} from "./PtiloImageDetailPageParts";
 
-export interface PtiloImageDetailPageProps {
-  readonly artwork: PtiloArtworkDetailData;
-  readonly activePage: () => number;
-  readonly isBookmarked: () => boolean;
-  readonly isFollowed: () => boolean;
-  readonly isKept?: () => boolean;
-  readonly isWatchLater?: () => boolean;
-  readonly isTranslated?: () => boolean;
-  readonly selectedTags?: () => readonly string[];
-  readonly heartBounceProgress?: () => number;
-  readonly isDark: () => boolean;
-  readonly amoledBlack?: boolean;
-  readonly themeMode?: () => VenireThemeMode;
-  readonly preset?: VenirePalettePreset;
-  readonly customSeedColor?: string | null;
-  readonly moduleOrder?: readonly DetailModuleId[];
-  readonly customizerConfig?: () => PtiloDetailCustomizerConfig;
-  readonly onCustomizerChange?: (next: PtiloDetailCustomizerConfig) => void;
-  readonly contextId?: PtiloDetailContextId;
-  readonly wideLayout?: boolean;
-  readonly showMobileControlDial?: boolean;
-  readonly onSelectPage: (index: number) => void;
-  readonly onToggleBookmark: () => void;
-  readonly onToggleFollow: () => void;
-  readonly onToggleKeep?: () => void;
-  readonly onToggleWatchLater?: () => void;
-  readonly onOpenSeries?: () => void;
-  readonly onOpenPixivArtist?: () => void;
-  readonly onOpenInBrowser?: () => void;
-  readonly onToggleTranslate?: () => void;
-  readonly onToggleTag?: (tagLabel: string) => void;
-  readonly onDownload?: () => void;
-  readonly onOpenReader?: (index?: number) => void;
-  readonly onClose: () => void;
-  readonly sessionError?: () => string | null;
-  readonly onRetrySession?: () => void;
-  readonly isCommentsLoading?: () => boolean;
-  readonly commentsError?: () => string | null;
-  readonly onRetryComments?: () => void;
-  readonly coverLoadError?: () => boolean;
-  readonly onRetryCover?: () => void;
-  readonly dialAccessibilityLabel?: string;
-  readonly zoom?: () => number;
-  readonly onZoomChange?: (zoom: number) => void;
-  readonly viewportWidth?: number;
-  readonly rotationDeg?: () => number;
-  readonly onDismiss?: () => void;
-  readonly onCancel?: () => void;
-  readonly onBackPress?: () => boolean;
-  // NSH-67 real wiring extensions (all optional for backwards compatibility)
-  readonly favoriteTags?: readonly string[];
-  readonly mutedTags?: readonly string[];
-  readonly onCopyTag?: (tagText: string) => void;
-  readonly onBatchSearchTags?: (query: string) => void;
-  readonly onBatchFavoriteTags?: (tags: string[]) => void;
-  readonly onBatchMuteTags?: (tags: string[]) => void;
-  readonly commentsFloors?: () => readonly PtiloCommentFloorItem[];
-  readonly localComments?: () => readonly PtiloCommentFloorItem[];
-  readonly hasMoreComments?: () => boolean;
-  readonly isLoadingMoreComments?: () => boolean;
-  readonly isSendingComment?: () => boolean;
-  readonly onSendComment?: (text: string) => void;
-  readonly onToggleCommentLike?: (commentId: string, nextLiked: boolean) => void;
-  readonly onLoadCommentReplies?: (commentId: string) => void;
-  readonly onLoadMoreComments?: () => void;
-  readonly onOpenCommentUser?: (userId: number, userName: string) => void;
-  readonly artistWorksError?: () => string | null;
-  readonly relatedWorksError?: () => string | null;
-  readonly onRetryArtistWorks?: () => void;
-  readonly onRetryRelatedWorks?: () => void;
-  readonly onOpenArtwork?: (item: DetailRelatedArtworkItem) => void;
-  readonly onPreloadPageIndices?: (indices: readonly number[]) => void;
-  readonly onRotationChange?: (deg: number) => void;
-  readonly artworkIndex?: () => number;
-  readonly artworkCount?: number;
-  readonly onStepArtwork?: (nextIndex: number) => void;
-  readonly enableSidebarModes?: boolean;
-  readonly sidebarMode?: () => PtiloDetailSidebarMode;
-  readonly sidebarExpanded?: () => boolean;
-  readonly onSidebarModeChange?: (mode: PtiloDetailSidebarMode) => void;
-  readonly onSidebarExpandedChange?: (expanded: boolean) => void;
-  readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
-}
-
-function sideDrawerVariantLabel(variant: string): string {
-  switch (variant) {
-    case "standard":
-      return "标准";
-    case "modal":
-      return "模态";
-    case "dismissible":
-      return "可收起";
-    case "floating":
-      return "悬浮";
-    case "docked":
-      return "停靠";
-    case "overlay":
-      return "浮层";
-    default:
-      return "侧边抽屉";
-  }
-}
-
-const DIAL_ACTION_SPECS: readonly VenireControlDialActionSpec<PtiloDetailDialActionId>[] = [
-  { id: "bookmark", label: "收藏", iconSvg: FAVORITE },
-  { id: "follow", label: "关注", iconSvg: PERSON },
-  { id: "download", label: "下载", iconSvg: FOLDER },
-  { id: "keep", label: "暂存", iconSvg: BOOKMARK },
-  { id: "watchLater", label: "稍后看", iconSvg: SCHEDULE },
-  { id: "translate", label: "翻译", iconSvg: TAG },
-  { id: "reader", label: "阅读", iconSvg: VIEW_AGENDA },
-  { id: "comments", label: "评论", iconSvg: LIST },
-  { id: "customize", label: "自定义", iconSvg: TUNE },
-  { id: "toggleLayout", label: "布局", iconSvg: LAYERS },
-  { id: "openExternal", label: "外链", iconSvg: DASHBOARD },
-  { id: "share", label: "精选", iconSvg: STAR },
-];
+export {
+  PTILO_DETAIL_DIAL_ACTION_SPECS,
+  PtiloDetailMobileInspectorCard,
+  PtiloDetailSessionErrorBanner,
+  PtiloDetailSidebarDrawerContent,
+  PtiloDetailToolbar,
+  sideDrawerVariantLabel,
+  type PtiloDetailMobileInspectorCardProps,
+  type PtiloDetailSessionErrorBannerProps,
+  type PtiloDetailSidebarDrawerContentProps,
+  type PtiloDetailToolbarProps,
+  type PtiloImageDetailPageProps,
+} from "./PtiloImageDetailPageParts";
 
 function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const { artwork } = props;
   const theme = useVenireExpressiveTheme();
   const mode = () =>
     props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e";
-  const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark(), props.amoledBlack ?? theme().amoledBlack);
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(theme().colors, props.isDark(), props.amoledBlack ?? theme().amoledBlack);
 
   const internalConfig = signal<PtiloDetailCustomizerConfig>(
     normalizePtiloDetailCustomizerConfig(
@@ -253,6 +116,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const effectiveSidebarMode = () => (props.sidebarMode ? props.sidebarMode() : localSidebarMode());
   const effectiveSidebarExpanded = () =>
     props.sidebarExpanded ? props.sidebarExpanded() : localSidebarExpanded();
+
   const handleZoomChange = (next: number) => {
     const clamped = clampPtiloDetailZoom(next);
     localZoom.set(clamped);
@@ -309,6 +173,15 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const setMobileMode = (mobileMode: PtiloDetailMobileLayoutMode) => {
     const cur = currentConfig();
     updateConfig({ ...cur, layout: { ...cur.layout, mobileMode } });
+  };
+  const cycleLayoutMode = () => {
+    if (props.wideLayout) {
+      const modes = PTILO_DETAIL_DESKTOP_LAYOUT_MODES;
+      setDesktopMode(modes[(modes.indexOf(currentConfig().layout.desktopMode) + 1) % modes.length]);
+    } else {
+      const modes = PTILO_DETAIL_MOBILE_LAYOUT_MODES;
+      setMobileMode(modes[(modes.indexOf(currentConfig().layout.mobileMode) + 1) % modes.length]);
+    }
   };
   const toggleToolbarAction = (id: PtiloDetailToolbarActionId) => {
     const cur = currentConfig();
@@ -507,117 +380,42 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     </View>
   );
 
+  const sessionError = props.sessionError?.() ?? null;
+  const activeMobilePanel = mobilePanel();
+  const customizeActive = props.wideLayout
+    ? drawerOpen() && drawerPanel() === "customize"
+    : activeMobilePanel === "customize";
+
   const mainStage = (
     <View
       testID="detail-page-root"
       class="flex-1 flex-col relative"
       style={{ backgroundColor: scheme().surface }}
     >
-      <View
-        testID="detail-toolbar"
-        class="h-[52px] px-[12px] flex-row items-center justify-between gap-[8px]"
-        style={{ backgroundColor: scheme().surfaceContainerLow }}
-      >
-        <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 1, minWidth: 0 }}>
-          <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="small" onPress={handleBackClose}>
-            <Icon source={CHEVRON_LEFT} size={18} color="onSurface" />
-          </IconButton>
-          <Text
-            class="text-[16px] leading-[22px] font-extrabold"
-            style={{ color: scheme().onSurface, textOverflow: "ellipsis", flexShrink: 1, minWidth: 0 }}
-          >
-            {tr("detail.artwork_detail")}
-          </Text>
-        </View>
-        <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
-          <Chip
-            variant="assist"
-            label={props.wideLayout ? `${artwork.pageCount}P · ${artwork.resolution}` : `${artwork.pageCount}P`}
-          />
-          {toolbarReflow().primary.map((rule) => {
-            if (rule.id === "customize") {
-              const active = props.wideLayout
-                ? drawerOpen() && drawerPanel() === "customize"
-                : mobilePanel() === "customize";
-              return (
-                <IconButton
-                  testID="detail-customize-toggle"
-                  accessibilityLabel={tr("detail.customize_detail")}
-                  accessibilityState={{ selected: active }}
-                  variant={active ? "filled" : "tonal"}
-                  size="small"
-                  onPress={() => openInspector("customize")}
-                >
-                  <Icon source={active ? CLOSE : SETTINGS} size={16} color={active ? "onPrimary" : "onSecondaryContainer"} />
-                </IconButton>
-              );
-            }
-            if (rule.id === "layout") {
-              return (
-                <IconButton
-                  accessibilityLabel={tr("detail.toggle_layout")}
-                  variant="text"
-                  size="small"
-                  onPress={() => {
-                    if (props.wideLayout) {
-                      const modes = PTILO_DETAIL_DESKTOP_LAYOUT_MODES;
-                      setDesktopMode(modes[(modes.indexOf(currentConfig().layout.desktopMode) + 1) % modes.length]);
-                    } else {
-                      const modes = PTILO_DETAIL_MOBILE_LAYOUT_MODES;
-                      setMobileMode(modes[(modes.indexOf(currentConfig().layout.mobileMode) + 1) % modes.length]);
-                    }
-                  }}
-                >
-                  <Icon source={LAYERS} size={16} color="onSurfaceVariant" />
-                </IconButton>
-              );
-            }
-            if (rule.id === "close") {
-              return (
-                <IconButton accessibilityLabel={tr("detail.close_detail")} variant="text" size="small" onPress={handleBackClose}>
-                  <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
-                </IconButton>
-              );
-            }
-            const iconMap: Record<string, string> = { pin: STAR, bubble: DASHBOARD, danmaku: LIST };
-            return (
-              <IconButton
-                accessibilityLabel={detailToolbarLabel(rule.id)}
-                variant="text"
-                size="small"
-                onPress={() => openInspector("comments")}
-              >
-                <Icon source={iconMap[rule.id] ?? TAG} size={16} color="onSurfaceVariant" />
-              </IconButton>
-            );
-          })}
-        </View>
-      </View>
+      <PtiloDetailToolbar
+        scheme={scheme}
+        wideLayout={props.wideLayout === true}
+        pageCount={artwork.pageCount}
+        resolution={artwork.resolution}
+        primaryActions={toolbarReflow().primary}
+        customizeActive={customizeActive}
+        onBackClose={handleBackClose}
+        onOpenInspector={openInspector}
+        onCycleLayout={cycleLayoutMode}
+      />
       <Divider orientation="horizontal" color="outlineVariant" />
       <Scroll class="flex-1">
         <View class="p-[14px] gap-[12px]">
-          {props.sessionError?.() ? (
-            <Card variant="outlined" style={{ padding: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <Text accessibilityLabel={tr("detail.session_load_failed", { error: props.sessionError?.() ?? "" })} class="text-[12px] leading-[17px]" style={{ color: scheme().error, flex: 1, minWidth: 0, flexShrink: 1 }}>
-                {tr("detail.session_load_failed", { error: props.sessionError?.() ?? "" })}
-              </Text>
-              {props.onRetrySession ? (
-                <Button variant="tonal" size="small" label={tr("common.retry")} accessibilityLabel={tr("detail.retry_session_a11y")} onPress={props.onRetrySession} />
-              ) : null}
-            </Card>
+          {sessionError ? (
+            <PtiloDetailSessionErrorBanner error={sessionError} scheme={scheme} onRetry={props.onRetrySession} />
           ) : null}
-          {!props.wideLayout && mobilePanel() !== "none" ? (
-            <Card variant="outlined" style={{ padding: 12, gap: 10 }}>
-              <View class="flex-row items-center justify-between gap-[8px]">
-                <Text class="text-[14px] font-bold" style={{ color: scheme().onSurface, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}>
-                  {mobilePanel() === "customize" ? tr("detail.customize_detail") : tr("detail.full_comments")}
-                </Text>
-                <IconButton accessibilityLabel={tr("detail.close_panel")} variant="text" size="small" onPress={() => mobilePanel.set("none")}>
-                  <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
-                </IconButton>
-              </View>
-              {mobilePanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
-            </Card>
+          {!props.wideLayout && activeMobilePanel !== "none" ? (
+            <PtiloDetailMobileInspectorCard
+              panel={activeMobilePanel}
+              scheme={scheme}
+              onClose={() => mobilePanel.set("none")}
+              content={activeMobilePanel === "customize" ? renderInspectorPanel() : renderCommentsList()}
+            />
           ) : null}
           {props.wideLayout ? (
             <View class="flex-row items-start gap-[12px]">
@@ -641,7 +439,13 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
             </View>
           )}
           <View class="items-center pt-[4px] pb-[72px]">
-            <VenireDetailCollapsePill label={tr("detail.collapse_detail")} elevated={true} isDark={props.isDark} themeMode={mode} onPress={handleBackClose} />
+            <VenireDetailCollapsePill
+              label={tr("detail.collapse_detail")}
+              elevated={true}
+              isDark={props.isDark}
+              themeMode={mode}
+              onPress={handleBackClose}
+            />
           </View>
         </View>
       </Scroll>
@@ -652,7 +456,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         >
           <VenireControlDial
             testID="detail-mobile-control-dial"
-            actions={DIAL_ACTION_SPECS}
+            actions={PTILO_DETAIL_DIAL_ACTION_SPECS}
             bindings={currentConfig().controlDial}
             isPhone={true}
             expanded={dialExpanded()}
@@ -679,28 +483,17 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       mainStage
     );
 
+  const commentsCount = props.commentsFloors
+    ? props.commentsFloors().length
+    : (artwork.comments?.length ?? 0);
+
   const sidebarDrawerContent = (
-    <Scroll class="flex-1">
-      <View class="flex-col gap-[10px] pb-[16px]">
-        <ButtonGroup variant="connected" size="small">
-          <ButtonGroupItem
-            label={tr("detail.customize")}
-            selected={drawerPanel() === "customize"}
-            accessibilityLabel={tr("detail.customize")}
-            accessibilityState={{ selected: drawerPanel() === "customize" }}
-            onPress={() => drawerPanel.set("customize")}
-          />
-          <ButtonGroupItem
-            label={tr("detail.comments_count", { count: props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0) })}
-            selected={drawerPanel() === "comments"}
-            accessibilityLabel={tr("detail.comments_count", { count: props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0) })}
-            accessibilityState={{ selected: drawerPanel() === "comments" }}
-            onPress={() => drawerPanel.set("comments")}
-          />
-        </ButtonGroup>
-        {drawerPanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
-      </View>
-    </Scroll>
+    <PtiloDetailSidebarDrawerContent
+      activePanel={drawerPanel()}
+      commentsCount={commentsCount}
+      onSelectPanel={(panel) => drawerPanel.set(panel)}
+      content={drawerPanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
+    />
   );
 
   if (props.wideLayout && props.enableSidebarModes) {
