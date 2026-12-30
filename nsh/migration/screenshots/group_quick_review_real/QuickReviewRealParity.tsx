@@ -1,5 +1,11 @@
 import { mount, signal, Text, View } from "nsh";
-import { VenireExpressiveThemeProvider } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
+import type { ColorOverrides } from "nsh-m3";
+import {
+  buildVenireM3ThemeOptions,
+  resolveVenireM3ThemeSafe,
+  resolveVenireThemeColors,
+  VenireExpressiveThemeProvider,
+} from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   Tree__PtiloQuickReviewPageState_build,
   type QuickReviewArtworkItem,
@@ -11,6 +17,38 @@ import coverB from "./assets/FeedCardsShowcase_tag_b.png";
 import coverC from "./assets/FeedCardsShowcase_tag_c.png";
 
 type ReviewMode = "masonry" | "stack" | "social";
+
+function buildAppearanceExtraColors(mode: "dark" | "light"): ColorOverrides | null {
+  if (mode === "dark") return null;
+  const theme = resolveVenireM3ThemeSafe(buildVenireM3ThemeOptions({ preset: "ptiloSage" }));
+  const c = resolveVenireThemeColors(theme, "light");
+  return {
+    primary: c.primary,
+    onPrimary: c.onPrimary,
+    primaryContainer: c.primaryContainer,
+    onPrimaryContainer: c.onPrimaryContainer,
+    secondary: c.secondary,
+    onSecondary: c.onSecondary,
+    secondaryContainer: c.secondaryContainer,
+    onSecondaryContainer: c.onSecondaryContainer,
+    tertiary: c.tertiary,
+    onTertiary: c.onTertiary,
+    tertiaryContainer: c.tertiaryContainer,
+    onTertiaryContainer: c.onTertiaryContainer,
+    surface: c.surface,
+    surfaceContainerLowest: c.surfaceContainerLowest,
+    surfaceContainerLow: c.surfaceContainerLow,
+    surfaceContainer: c.surfaceContainer,
+    surfaceContainerHigh: c.surfaceContainerHigh,
+    surfaceContainerHighest: c.surfaceContainerHighest,
+    onSurface: c.onSurface,
+    onSurfaceVariant: c.onSurfaceVariant,
+    outline: c.outline,
+    outlineVariant: c.outlineVariant,
+    error: c.error,
+    onError: c.onError,
+  };
+}
 
 const ARTWORKS: readonly QuickReviewArtworkItem[] = [
   {
@@ -72,16 +110,16 @@ function QuickReviewRealParity() {
     <VenireExpressiveThemeProvider
       preset="ptiloSage"
       appearanceOverride={appearance()}
+      extraColors={buildAppearanceExtraColors(appearance())}
     >
       <View
         testID="quick-review-parity-root"
         style={{
           width: 960,
-          height: 720,
+          height: 604.5,
           position: "relative",
         }}
       >
-        {/* Minimal off-visual test driver controls */}
         <View
           style={{
             position: "absolute",

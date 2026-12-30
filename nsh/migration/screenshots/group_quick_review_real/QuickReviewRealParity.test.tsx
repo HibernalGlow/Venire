@@ -4,7 +4,7 @@ test("QuickReview real parity (masonry / stack / social, Dark & Light)", async (
   const app = await open("./QuickReviewRealParity.tsx", {
     platform: "macos",
     width: 960,
-    height: 720,
+    height: 604.5,
   });
 
   // 1. masonry mode (default) - Dark & Light
