@@ -4563,6 +4563,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "venire-breeze-native"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "nsh-core",
+]
+
+[[package]]
 name = "venire-ptilo-native"
 version = "0.1.0"
 dependencies = [
@@ -4583,6 +4591,7 @@ dependencies = [
  "serde",
  "serde_json",
  "url",
+ "venire-breeze-native",
  "venire-ptilo-native",
  "venire_state_core",
  "wulfperl",
