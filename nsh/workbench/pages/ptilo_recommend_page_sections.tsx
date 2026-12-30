@@ -72,32 +72,34 @@ export function RecommendHeaderBar(props: {
   readonly onToggleHistoryDrawer: () => void;
 }) {
   const { palette, isCompact } = props;
+  const showStatusBadge = () =>
+    props.effectiveStatus() === "error" || props.effectiveStatus() === "loading";
 
   const tabOptions = () => (
     <ButtonGroup testID="recommend-tab-group" variant="connected" size={36} spacing={2}>
       <ButtonGroupItem
-        label={isCompact() ? "" : "推荐"}
+        label=""
         accessibilityLabel={props.activePageTab() === 0 ? "推荐内容（已选中）" : "切换到推荐内容"}
         accessibilityState={{ selected: props.activePageTab() === 0 }}
         selected={props.activePageTab() === 0}
         leadingIcon={
           <Icon
             source={M3_ICONS.sparkle}
-            size={16}
+            size={18}
             color={props.activePageTab() === 0 ? palette().onPrimaryContainer : palette().textMuted}
           />
         }
         onPress={() => props.onSelectTab(0)}
       />
       <ButtonGroupItem
-        label={isCompact() ? "" : "标签"}
+        label=""
         accessibilityLabel={props.activePageTab() === 1 ? "热门标签（已选中）" : "切换到热门标签"}
         accessibilityState={{ selected: props.activePageTab() === 1 }}
         selected={props.activePageTab() === 1}
         leadingIcon={
           <Icon
             source={M3_ICONS.tag}
-            size={16}
+            size={18}
             color={props.activePageTab() === 1 ? palette().onPrimaryContainer : palette().textMuted}
           />
         }
@@ -125,12 +127,14 @@ export function RecommendHeaderBar(props: {
       >
         <VenireGlyph
           name={props.layoutMode() === "stream" ? AppGlyphs.gridView : AppGlyphs.layoutList}
-          size={16}
+          size={17}
           color={() => (props.showDensityPopover() ? palette().onPrimary : palette().text)}
         />
       </IconButton>
       <IconButton
-        accessibilityLabel={props.r18Enabled() ? "R-18 频道（已开启）" : "R-18 频道（已关闭）"}
+        accessibilityLabel={
+          props.r18Enabled() ? "R-18 频道（已开启）" : "R-18 频道（已关闭）"
+        }
         accessibilityState={{ selected: props.r18Enabled() }}
         variant={props.r18Enabled() ? "filled" : "tonal"}
         size={36}
@@ -157,34 +161,38 @@ export function RecommendHeaderBar(props: {
       >
         <Icon
           source={M3_ICONS.refresh}
-          size={16}
+          size={17}
           color={props.isLoading() ? palette().textMuted : palette().text}
         />
       </IconButton>
-      <IconButton
-        accessibilityLabel={props.showFilterChips() ? "收起推荐流筛选" : "筛选推荐流"}
-        accessibilityState={{
-          expanded: props.showFilterChips(),
-          selected: props.showFilterChips(),
-        }}
-        variant={props.showFilterChips() ? "filled" : "tonal"}
-        size={36}
-        selected={props.showFilterChips()}
-        onPress={props.onToggleFilterChips}
-      >
-        <VenireGlyph
-          name={AppGlyphs.filter}
-          size={16}
-          color={() => (props.showFilterChips() ? palette().onPrimary : palette().text)}
-        />
-      </IconButton>
+      {!isCompact() ? (
+        <IconButton
+          accessibilityLabel={
+            props.showFilterChips() ? "收起推荐流筛选" : "筛选推荐流"
+          }
+          accessibilityState={{
+            expanded: props.showFilterChips(),
+            selected: props.showFilterChips(),
+          }}
+          variant={props.showFilterChips() ? "filled" : "tonal"}
+          size={36}
+          selected={props.showFilterChips()}
+          onPress={props.onToggleFilterChips}
+        >
+          <VenireGlyph
+            name={AppGlyphs.filter}
+            size={17}
+            color={() => (props.showFilterChips() ? palette().onPrimary : palette().text)}
+          />
+        </IconButton>
+      ) : null}
       <IconButton
         accessibilityLabel="搜索作品或标签"
         variant="tonal"
         size={36}
         onPress={() => props.onOpenSearch?.()}
       >
-        <Icon source={M3_ICONS.search} size={16} color={palette().text} />
+        <Icon source={M3_ICONS.search} size={17} color={palette().text} />
       </IconButton>
       <IconButton
         accessibilityLabel={props.showMoreMenu() ? "收起更多操作" : "更多操作"}
@@ -199,7 +207,7 @@ export function RecommendHeaderBar(props: {
       >
         <VenireGlyph
           name={AppGlyphs.more}
-          size={16}
+          size={17}
           color={() => (props.showMoreMenu() ? palette().onPrimary : palette().text)}
         />
       </IconButton>
@@ -207,15 +215,16 @@ export function RecommendHeaderBar(props: {
   );
 
   return isCompact() ? (
-    <View accessibilityLabel="推荐主页顶部控制条" style={{ gap: 12 }}>
+    <View accessibilityLabel="推荐主页顶部控制条" style={{ gap: 10 }}>
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
-          <VenireEnergyOverlapBadge icon="sparkle" family="green" size={28} isDark={props.dark} />
+          <VenireEnergyOverlapBadge icon="sparkle" family="green" size={30} isDark={props.dark} />
           <Text
             accessibilityLabel="Pixiv 推荐页"
             style={{
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: "800",
+              letterSpacing: -0.3,
               color: palette().text,
               flexShrink: 1,
               textOverflow: "ellipsis",
@@ -223,31 +232,29 @@ export function RecommendHeaderBar(props: {
           >
             {"Pixiv"}
           </Text>
-          <View style={{ flexShrink: 0 }}>
-            <Badge
-              inline={true}
-              accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
-              label={props.dataSourceLabel()}
-              containerColor={
-                props.effectiveStatus() === "error"
-                  ? "errorContainer"
-                  : props.effectiveStatus() === "loading"
-                    ? "primaryContainer"
-                    : "surfaceContainerHigh"
-              }
-              contentColor={
-                props.effectiveStatus() === "error"
-                  ? "onErrorContainer"
-                  : props.effectiveStatus() === "loading"
-                    ? "onPrimaryContainer"
-                    : "onSurfaceVariant"
-              }
-            />
-          </View>
+          {showStatusBadge() ? (
+            <View style={{ flexShrink: 0 }}>
+              <Badge
+                inline={true}
+                accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
+                label={props.dataSourceLabel()}
+                containerColor={
+                  props.effectiveStatus() === "error"
+                    ? "surfaceContainerHighest"
+                    : "primaryContainer"
+                }
+                contentColor={
+                  props.effectiveStatus() === "error" ? "error" : "onPrimaryContainer"
+                }
+              />
+            </View>
+          ) : null}
         </View>
         <View style={{ flexShrink: 0 }}>
           <IconButton
-            accessibilityLabel={props.showHistoryDrawer() ? "收起推荐历史" : "展开推荐历史"}
+            accessibilityLabel={
+              props.showHistoryDrawer() ? "收起推荐历史" : "展开推荐历史"
+            }
             accessibilityState={{
               expanded: props.showHistoryDrawer(),
               selected: props.showHistoryDrawer(),
@@ -259,13 +266,13 @@ export function RecommendHeaderBar(props: {
           >
             <VenireGlyph
               name={AppGlyphs.history}
-              size={16}
+              size={17}
               color={() => (props.showHistoryDrawer() ? palette().onPrimary : palette().text)}
             />
           </IconButton>
         </View>
       </View>
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
         {tabOptions()}
         {actionGroup()}
       </View>
@@ -274,37 +281,39 @@ export function RecommendHeaderBar(props: {
     <View
       accessibilityLabel="推荐主页顶部控制条"
       class="flex-row flex-wrap items-center justify-between"
-      style={{ gap: 8 }}
+      style={{ gap: 8, paddingVertical: 2 }}
     >
       <View class="flex-row items-center" style={{ gap: 10, flexShrink: 1, minWidth: 0 }}>
-        <VenireEnergyOverlapBadge icon="sparkle" family="green" size={32} isDark={props.dark} />
+        <VenireEnergyOverlapBadge icon="sparkle" family="green" size={30} isDark={props.dark} />
         <Text
           accessibilityLabel="推荐页"
-          style={{ fontSize: 18, fontWeight: "800", color: palette().text, flexShrink: 0 }}
+          style={{
+            fontSize: 18,
+            fontWeight: "800",
+            letterSpacing: -0.2,
+            color: palette().text,
+            flexShrink: 0,
+          }}
         >
           {"推荐"}
         </Text>
-        <View style={{ flexShrink: 0 }}>
-          <Badge
-            inline={true}
-            accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
-            label={props.dataSourceLabel()}
-            containerColor={
-              props.effectiveStatus() === "error"
-                ? "errorContainer"
-                : props.effectiveStatus() === "loading"
-                  ? "primaryContainer"
-                  : "surfaceContainerHigh"
-            }
-            contentColor={
-              props.effectiveStatus() === "error"
-                ? "onErrorContainer"
-                : props.effectiveStatus() === "loading"
-                  ? "onPrimaryContainer"
-                  : "onSurfaceVariant"
-            }
-          />
-        </View>
+        {showStatusBadge() ? (
+          <View style={{ flexShrink: 0 }}>
+            <Badge
+              inline={true}
+              accessibilityLabel={`数据源状态：${props.dataSourceLabel()}`}
+              label={props.dataSourceLabel()}
+              containerColor={
+                props.effectiveStatus() === "error"
+                  ? "surfaceContainerHighest"
+                  : "primaryContainer"
+              }
+              contentColor={
+                props.effectiveStatus() === "error" ? "error" : "onPrimaryContainer"
+              }
+            />
+          </View>
+        ) : null}
         <View style={{ width: 2 }} />
         {tabOptions()}
       </View>
@@ -347,7 +356,7 @@ export function RecommendInlinePanels(props: {
 }) {
   const { palette } = props;
   return (
-    <View style={{ gap: props.isCompact() ? 14 : 16 }}>
+    <View style={{ gap: props.isCompact() ? 10 : 12 }}>
       {props.activeError() ? (
         <Card
           testID="recommend-error-banner"
@@ -357,7 +366,7 @@ export function RecommendInlinePanels(props: {
         >
           <View
             class="flex-row items-center justify-between"
-            style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 10 }}
+            style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}
           >
             <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
               <VenireGlyph name={AppGlyphs.warning} size={18} color={props.errorColor} />
@@ -385,7 +394,7 @@ export function RecommendInlinePanels(props: {
           shape="extraLarge"
           containerColor="surfaceContainer"
         >
-          <View style={{ padding: 12, gap: 10 }}>
+          <View style={{ padding: 10, gap: 8 }}>
             <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
               <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
                 <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>

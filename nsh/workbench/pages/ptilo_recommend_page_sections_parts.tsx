@@ -93,19 +93,21 @@ export function RecommendRankingStrip(props: {
                 cursor: "pointer",
               }}
             >
-              <Image
-                src={art.cover}
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                }}
-              />
+              {art.cover ? (
+                <Image
+                  src={art.cover}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                  }}
+                />
+              ) : null}
               <Canvas
                 style={{
                   position: "absolute",

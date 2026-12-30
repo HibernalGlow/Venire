@@ -82,9 +82,9 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   const isCompact = () => viewportWidth() < 760;
 
   const gridSpacing = () =>
-    resolvePtiloGridSpacing(props.store ? props.store.cardGridSpacingDp() : 12);
-  const cornerRadius = () => (props.store ? props.store.cardCornerRadiusDp() : 8);
-  const cardMinWidth = () => (props.store ? props.store.cardMinWidthDp() : 210);
+    resolvePtiloGridSpacing(props.store ? props.store.cardGridSpacingDp() : 10);
+  const cornerRadius = () => (props.store ? props.store.cardCornerRadiusDp() : 16);
+  const cardMinWidth = () => (props.store ? props.store.cardMinWidthDp() : 180);
   const showTags = () => (props.store ? props.store.cardShowTags() : true);
   const showAiBadge = () => (props.store ? props.store.cardShowAiBadge() : true);
   const enableMultiCarousel = () =>
@@ -323,9 +323,9 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
         <View
           style={{
             paddingHorizontal: horizontalPadding(),
-            paddingTop: isCompact() ? 52 : 14,
-            paddingBottom: isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 28,
-            gap: isCompact() ? 14 : 16,
+            paddingTop: isCompact() ? 40 : 10,
+            paddingBottom: isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 24,
+            gap: isCompact() ? 12 : 12,
           }}
         >
           {/* 1. Top Header Bar */}
@@ -412,15 +412,23 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
               onOpenTagSearch={props.onOpenTagSearch}
             />
           ) : (
-            <View style={{ gap: isCompact() ? 14 : 16 }}>
+            <View style={{ gap: isCompact() ? 12 : 12 }}>
               {rankingList().length > 0 ? (
-                <RecommendRankingStrip
-                  items={rankingList()}
-                  palette={palette()}
-                  compact={isCompact()}
-                  onOpenFullRanking={props.onOpenRanking}
-                  onSelectArtwork={(art) => props.onOpenDetail?.(art)}
-                />
+                <View
+                  style={{
+                    borderRadius: 24,
+                    borderCurve: "continuous",
+                    overflow: "hidden",
+                  }}
+                >
+                  <RecommendRankingStrip
+                    items={rankingList()}
+                    palette={palette()}
+                    compact={isCompact()}
+                    onOpenFullRanking={props.onOpenRanking}
+                    onSelectArtwork={(art) => props.onOpenDetail?.(art)}
+                  />
+                </View>
               ) : null}
 
               {filteredWorks().length === 0 ? (
@@ -458,7 +466,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                         width={geometry.width}
                         imageHeight={imgH}
                         cornerRadius={cornerRadius()}
-                        infoStyle={props.store ? props.store.cardInfoStyle() : infoStyle()}
+                        infoStyle={infoStyle()}
                         showTags={showTags()}
                         showAiBadge={showAiBadge()}
                         enableMultiCarousel={enableMultiCarousel()}
