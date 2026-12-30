@@ -135,6 +135,8 @@ export function resolveWorkspaceSwitcherTransform(
 import {
   getBubbleScheme,
   hexWithAlpha,
+  lerpHex,
+  resolveVenireInteractiveSurfaceState,
   resolveWorkspaceTonalColors,
   type BubbleThemeMode,
   type VenireEnergyBubbleScheme,
@@ -331,6 +333,14 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
               isCurrent(),
               isFocused(),
             );
+          const surfaceState = () =>
+            resolveVenireInteractiveSurfaceState({
+              selected: isCurrent(),
+              focused: !isCurrent() && isFocused(),
+              radius: count <= 1 ? 16 : 4,
+              pressedRadius: 12,
+              scheme: scheme(),
+            });
           const radii = groupedItemRadii(index, count);
           const displayTitle = ws.pinned ? `${ws.name} ★` : ws.name;
           const badge = isCurrent() ? currentBadgeLabel : ws.badgeText;
@@ -339,14 +349,29 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
             <View
               role="button"
               accessibilityLabel={`切换到工作空间 ${ws.name}`}
-              onPress={() => props.onSelectWorkspace(ws.id)}
+              onPress={() => {
+                if (surfaceState().interactive) {
+                  props.onSelectWorkspace(ws.id);
+                }
+              }}
               class="flex-row items-center px-[10px]"
               style={{
                 height: isCurrent() ? 53 : 50,
+                opacity: surfaceState().contentOpacity,
                 ...radii,
-                backgroundColor: tonal().container,
-                borderWidth: isCurrent() ? 1.2 : 0,
-                borderColor: tonal().outline ?? "transparent",
+                backgroundColor: (() => {
+                  const st = surfaceState();
+                  const base = tonal().container;
+                  return st.stateLayerAlpha > 0
+                    ? lerpHex(base, scheme().primary, st.stateLayerAlpha)
+                    : base;
+                })(),
+                borderWidth:
+                  surfaceState().borderAlpha > 0 ? surfaceState().borderWidth : 0,
+                borderColor:
+                  surfaceState().borderAlpha > 0
+                    ? tonal().outline ?? surfaceState().borderColor
+                    : "transparent",
               }}
             >
               <VenireWorkspaceEmblem
