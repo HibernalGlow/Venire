@@ -39,33 +39,63 @@ export function PtiloDetailTranslateAction(
 
   const fg = () => {
     const s = scheme();
-    if (isActive() && !isFailed()) return s.onPrimaryContainer;
-    if (isFailed()) return s.error;
+    if (isFailed()) return s.onErrorContainer;
+    if (isActive()) return s.onPrimaryContainer;
     return s.onSurfaceVariant;
   };
-  const bg = () => {
+  const compactBg = () => {
     const s = scheme();
-    if (isActive() && !isFailed()) return s.primaryContainer;
+    if (isFailed()) return s.errorContainer;
+    if (isActive()) return s.primaryContainer;
     return "transparent";
   };
+  const standardBg = () => {
+    const s = scheme();
+    if (isFailed()) return s.errorContainer;
+    if (isActive()) return s.primaryContainer;
+    return s.surfaceContainerHigh;
+  };
+  const displayLabel = () =>
+    isBusy()
+      ? "翻译中…"
+      : isFailed()
+        ? "重试"
+        : isActive()
+          ? "原文"
+          : (props.label ?? "翻译");
+  const accessibleLabel = () =>
+    isBusy()
+      ? "正在翻译，请稍候"
+      : isFailed()
+        ? "翻译失败，点击重试"
+        : isActive()
+          ? "已翻译，点击切换回原文"
+          : (props.label ?? "翻译内容");
 
   if (props.compactIconOnly) {
     return (
       <View
         role="button"
         testID={props.testID ?? "ptilo_detail_translate"}
+        accessibilityLabel={accessibleLabel()}
+        accessibilityState={{
+          selected: isActive() && !isFailed(),
+          busy: isBusy(),
+          disabled: isBusy(),
+        }}
         onPress={() => {
           if (!isBusy()) props.onToggle?.();
         }}
         style={{
           width: 32,
           height: 32,
+          flexShrink: 0,
           borderRadius: 10,
           borderCurve: "continuous",
-          backgroundColor: bg(),
+          backgroundColor: compactBg(),
           alignItems: "center",
           justifyContent: "center",
-          cursor: "pointer",
+          cursor: isBusy() ? "default" : "pointer",
         }}
       >
         <DetailGlyph
@@ -81,20 +111,26 @@ export function PtiloDetailTranslateAction(
     <View
       role="button"
       testID={props.testID ?? "ptilo_detail_translate"}
+      accessibilityLabel={accessibleLabel()}
+      accessibilityState={{
+        selected: isActive() && !isFailed(),
+        busy: isBusy(),
+        disabled: isBusy(),
+      }}
       onPress={() => {
         if (!isBusy()) props.onToggle?.();
       }}
       style={{
         height: 36,
+        minWidth: 0,
+        flexShrink: 1,
         paddingHorizontal: 12,
         borderRadius: 999,
-        backgroundColor: isActive()
-          ? scheme().primaryContainer
-          : scheme().surfaceContainerHigh,
+        backgroundColor: standardBg(),
         flexDirection: "row",
         alignItems: "center",
         columnGap: 6,
-        cursor: "pointer",
+        cursor: isBusy() ? "default" : "pointer",
       }}
     >
       <DetailGlyph
@@ -108,15 +144,10 @@ export function PtiloDetailTranslateAction(
           fontWeight: "700",
           lineHeight: 16,
           color: fg(),
+          flexShrink: 1,
         }}
       >
-        {isBusy()
-          ? "翻译中…"
-          : isFailed()
-            ? "重试"
-            : isActive()
-              ? "原文"
-              : (props.label ?? "翻译")}
+        {displayLabel()}
       </Text>
     </View>
   );

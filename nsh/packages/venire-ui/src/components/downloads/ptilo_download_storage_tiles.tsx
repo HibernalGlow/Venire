@@ -57,6 +57,8 @@ export function SelectableOptionTile(
   return (
     <View
       role="button"
+      accessibilityLabel={subtitleText().length > 0 ? `${titleText()}，${subtitleText()}` : titleText()}
+      accessibilityState={{ selected: isSelected(), disabled: isDisabled() }}
       onPress={() => {
         if (!isDisabled()) props.onPress?.();
       }}
@@ -73,7 +75,7 @@ export function SelectableOptionTile(
         opacity: isDisabled() ? 0.56 : 1,
       }}
     >
-      <View style={{ paddingTop: 1 }}>
+      <View style={{ paddingTop: 1, flexShrink: 0 }}>
         <DownloadGlyph
           name={props.icon ?? "storage"}
           size={18}
@@ -84,11 +86,12 @@ export function SelectableOptionTile(
           }
         />
       </View>
-      <View style={{ flex: 1, flexDirection: "column", gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 2 }}>
         <Text
           style={{
             fontSize: 14,
             fontWeight: "800",
+            flexShrink: 1,
             color: isSelected()
               ? theme().colors.onPrimaryContainer
               : theme().colors.onSurface,
@@ -101,6 +104,7 @@ export function SelectableOptionTile(
             style={{
               fontSize: 12,
               lineHeight: 16,
+              flexShrink: 1,
               color: isSelected()
                 ? theme().colors.onPrimaryContainer
                 : theme().colors.onSurfaceVariant,
@@ -110,7 +114,7 @@ export function SelectableOptionTile(
           </Text>
         ) : null}
       </View>
-      <View style={{ paddingTop: 2 }}>
+      <View style={{ paddingTop: 2, flexShrink: 0 }}>
         <DownloadGlyph
           name={() => (isSelected() ? "check" : "storage")}
           size={18}
@@ -130,24 +134,24 @@ export function formatDownloadRootKindBadge(kind: FreyaDownloadRootKind): string
     case "fsPath":
       return "本地目录";
     case "androidMediaStore":
-      return "MediaStore";
+      return "系统媒体库";
     case "androidSafTree":
-      return "SAF";
+      return "系统授权目录";
   }
 }
 
 export function formatNomediaRoleLabel(role: string): string {
   switch (role) {
     case "app_data":
-      return "应用内部数据 (app_data)";
+      return "应用内部数据";
     case "downloads":
-      return "可见下载目录 (downloads)";
+      return "可见下载目录";
     case "models":
-      return "端侧模型目录 (models)";
+      return "端侧模型目录";
     case "cache":
-      return "临时缓存目录 (cache)";
+      return "临时缓存目录";
     default:
-      return role;
+      return "其他目录";
   }
 }
 
@@ -171,6 +175,8 @@ export function DownloadRootItemTile(
     typeof props.mutating === "function"
       ? props.mutating()
       : Boolean(props.mutating);
+  const locationText = () =>
+    props.root.location.trim().length > 0 ? props.root.location : "未指定目录路径";
 
   const badgeLabels = () => {
     const list: { id: string; text: string; emphasized: boolean }[] = [
@@ -203,6 +209,7 @@ export function DownloadRootItemTile(
           style={{
             fontSize: 14,
             fontWeight: "800",
+            flexShrink: 1,
             color: theme().colors.onSurface,
           }}
         >
@@ -213,12 +220,8 @@ export function DownloadRootItemTile(
         <Badge
           inline
           label={b.text}
-          containerColor={
-            b.emphasized ? "primaryContainer" : "surfaceContainerHighest"
-          }
-          contentColor={
-            b.emphasized ? "onPrimaryContainer" : "onSurfaceVariant"
-          }
+          containerColor={b.emphasized ? "primaryContainer" : "surfaceContainerHighest"}
+          contentColor={b.emphasized ? "onPrimaryContainer" : "onSurfaceVariant"}
         />
       ))}
     </View>
@@ -236,12 +239,16 @@ export function DownloadRootItemTile(
       {props.root.kind === "androidSafTree" ? (
         <View
           role="button"
+          accessibilityLabel={`检查 ${props.root.label} 的目录授权`}
+          accessibilityState={{ disabled: isMutating() }}
           onPress={() => {
             if (!isMutating()) props.onVerifySaf?.(props.root);
           }}
           style={{
             flexDirection: "row",
             alignItems: "center",
+            flexShrink: 1,
+            maxWidth: "100%",
             gap: 5,
             paddingHorizontal: 10,
             paddingVertical: 6,
@@ -261,20 +268,25 @@ export function DownloadRootItemTile(
             style={{
               fontSize: 12,
               fontWeight: "700",
+              flexShrink: 1,
               color: theme().colors.onSurface,
             }}
           >
-            检查 SAF 授权
+            检查目录授权
           </Text>
         </View>
       ) : null}
       {!props.root.isActive ? (
         <View
           role="button"
+          accessibilityLabel={`将 ${props.root.label} 设为当前下载目录`}
+          accessibilityState={{ disabled: isMutating() }}
           onPress={() => {
             if (!isMutating()) props.onActivate?.(props.root);
           }}
           style={{
+            flexShrink: 1,
+            maxWidth: "100%",
             paddingHorizontal: 12,
             paddingVertical: 6,
             borderRadius: 999,
@@ -286,6 +298,7 @@ export function DownloadRootItemTile(
             style={{
               fontSize: 12,
               fontWeight: "700",
+              flexShrink: 1,
               color: theme().colors.onSecondaryContainer,
             }}
           >
@@ -313,6 +326,7 @@ export function DownloadRootItemTile(
             style={{
               fontSize: 14,
               fontWeight: "800",
+              flexShrink: 1,
               color: theme().colors.onSurface,
             }}
           >
@@ -323,10 +337,11 @@ export function DownloadRootItemTile(
             style={{
               fontSize: 12,
               lineHeight: 16,
+              flexShrink: 1,
               color: theme().colors.onSurfaceVariant,
             }}
           >
-            {props.root.location}
+            {locationText()}
           </Text>
           {props.root.kind === "androidSafTree" || !props.root.isActive ? (
             <View style={{ marginTop: 3 }}>{renderActions()}</View>
@@ -340,15 +355,16 @@ export function DownloadRootItemTile(
             gap: 8,
           }}
         >
-          <View style={{ flex: 1, flexDirection: "column", gap: 4 }}>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 4 }}>
             {renderBadges()}
             <Text
               style={{
                 fontSize: 12,
+                flexShrink: 1,
                 color: theme().colors.onSurfaceVariant,
               }}
             >
-              {props.root.location}
+              {locationText()}
             </Text>
           </View>
           {renderActions()}
@@ -375,6 +391,8 @@ export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
     typeof props.mutating === "function"
       ? props.mutating()
       : Boolean(props.mutating);
+  const pathText = () =>
+    props.entry.path.trim().length > 0 ? props.entry.path : "未指定路径";
 
   const renderTrailing = () =>
     props.entry.locked ? (
@@ -387,12 +405,19 @@ export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
     ) : (
       <View
         role="button"
+        accessibilityLabel={`${formatNomediaRoleLabel(props.entry.role)}，当前${props.entry.hasNomedia ? "已从相册隐藏" : "相册可见"}，点击切换`}
+        accessibilityState={{
+          checked: props.entry.hasNomedia,
+          disabled: isMutating(),
+        }}
         onPress={() => {
           if (!isMutating()) {
             props.onToggle?.(props.entry, !props.entry.hasNomedia);
           }
         }}
         style={{
+          flexShrink: 0,
+          maxWidth: "100%",
           paddingHorizontal: isNarrow() ? 10 : 12,
           paddingVertical: isNarrow() ? 5 : 6,
           borderRadius: 999,
@@ -406,6 +431,7 @@ export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
           style={{
             fontSize: 12,
             fontWeight: "700",
+            flexShrink: 1,
             color: props.entry.hasNomedia
               ? theme().colors.onPrimaryContainer
               : theme().colors.onSurface,
@@ -431,6 +457,7 @@ export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
           <View
             style={{
               flexDirection: "row",
+              flexWrap: "wrap",
               alignItems: "center",
               gap: 8,
             }}
@@ -453,6 +480,8 @@ export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
             <Text
               style={{
                 flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
                 fontSize: 13,
                 fontWeight: "700",
                 color: theme().colors.onSurface,
@@ -466,10 +495,11 @@ export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
             style={{
               fontSize: 12,
               lineHeight: 16,
+              flexShrink: 1,
               color: theme().colors.onSurfaceVariant,
             }}
           >
-            {props.entry.path}
+            {pathText()}
           </Text>
         </View>
       ) : (
@@ -495,11 +525,12 @@ export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
                 : theme().colors.primary
             }
           />
-          <View style={{ flex: 1, flexDirection: "column", gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 2 }}>
             <Text
               style={{
                 fontSize: 13,
                 fontWeight: "700",
+                flexShrink: 1,
                 color: theme().colors.onSurface,
               }}
             >
@@ -508,10 +539,11 @@ export function NomediaItemTile(props: NomediaItemTileProps): JSX.Element {
             <Text
               style={{
                 fontSize: 12,
+                flexShrink: 1,
                 color: theme().colors.onSurfaceVariant,
               }}
             >
-              {props.entry.path}
+              {pathText()}
             </Text>
           </View>
           {renderTrailing()}

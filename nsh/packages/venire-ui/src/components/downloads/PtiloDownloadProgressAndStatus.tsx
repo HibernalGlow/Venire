@@ -84,10 +84,14 @@ export function PtiloDownloadStatusChip(props: PtiloDownloadStatusChipProps) {
     <View
       testID={props.testID}
       role="button"
+      accessibilityLabel={`任务状态：${label()}`}
+      accessibilityState={{ disabled: false }}
       onPress={() => props.onPress?.(currentTask())}
       style={{
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
+        maxWidth: "100%",
         columnGap: 5,
         paddingHorizontal: 10,
         paddingVertical: 4,
@@ -101,6 +105,7 @@ export function PtiloDownloadStatusChip(props: PtiloDownloadStatusChipProps) {
           fontSize: 11,
           lineHeight: 15,
           fontWeight: "700",
+          flexShrink: 1,
           color: palette().fg,
         }}
       >
@@ -143,7 +148,6 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
       ? props.selectedFilterIndex()
       : props.selectedFilterIndex;
   const grouping = () => (typeof props.grouping === "function" ? props.grouping() : props.grouping);
-  const isCompact = () => (typeof props.compact === "function" ? props.compact() : Boolean(props.compact));
 
   const groupingLabel = () => {
     const l = labels();
@@ -163,15 +167,20 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
     text: () => string;
     bg: () => string;
     fg: () => string;
+    selected?: () => boolean;
     onPress?: () => void;
   }) => (
     <View
       testID={opts.testID}
       role={opts.onPress ? "button" : undefined}
+      accessibilityLabel={opts.text()}
+      accessibilityState={opts.onPress ? { selected: Boolean(opts.selected?.()) } : undefined}
       onPress={opts.onPress}
       style={{
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
+        maxWidth: "100%",
         columnGap: 4,
         paddingHorizontal: 9,
         paddingVertical: 5,
@@ -185,6 +194,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
           fontSize: 11,
           lineHeight: 15,
           fontWeight: "700",
+          flexShrink: 1,
           color: opts.fg(),
         }}
       >
@@ -198,7 +208,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
       testID={props.testID}
       style={{
         flexDirection: "row",
-        flexWrap: isCompact() ? "wrap" : "nowrap",
+        flexWrap: "wrap",
         alignItems: "center",
         columnGap: 6,
         rowGap: 6,
@@ -208,6 +218,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
         testID: "stats-pill-running",
         icon: "downloading",
         text: () => `进行中 ${running()}`,
+        selected: () => selectedIdx() === 1,
         bg: () =>
           selectedIdx() === 1 || running() > 0
             ? scheme().primaryContainer
@@ -223,6 +234,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
         testID: "stats-pill-completed",
         icon: "done",
         text: () => `已完成 ${completed()}`,
+        selected: () => selectedIdx() === 2,
         bg: () =>
           selectedIdx() === 2
             ? scheme().secondaryContainer
@@ -239,6 +251,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
             testID: "stats-pill-failed",
             icon: "error",
             text: () => `${labels().failed} ${failed()}`,
+            selected: () => selectedIdx() === 3,
             bg: () => scheme().errorContainer,
             fg: () => scheme().onErrorContainer,
             onPress: () => props.onSelectFilterIndex(selectedIdx() === 3 ? 0 : 3),
@@ -250,6 +263,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
             testID: "ptilo_download_history_pill",
             icon: "history",
             text: () => `记录 ${history()}`,
+            selected: () => selectedIdx() === 4,
             bg: () =>
               selectedIdx() === 4
                 ? scheme().secondaryContainer
@@ -288,6 +302,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
         testID: "stats-pill-grouping",
         icon: "group",
         text: groupingLabel,
+        selected: () => grouping() !== "none",
         bg: () =>
           grouping() !== "none"
             ? scheme().secondaryContainer
@@ -337,7 +352,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
     if (t.title.trim().length > 0) return t.title.trim();
     if (t.nativeId.trim().length > 0) return `#${t.nativeId.trim()}`;
     if (t.workId > 0) return `#${t.workId}`;
-    return t.taskId;
+    return t.taskId.trim().length > 0 ? t.taskId : "未命名下载任务";
   };
 
   const progressPct = () => Math.round(clampDownloadProgress(currentTask().progress) * 100);
@@ -357,7 +372,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
     const l = labels();
     if (t.status === "failed") {
       const err = t.errorMessage?.trim() ?? "";
-      return err.length > 0 ? err : "下载失败";
+      return err.length > 0 ? err : "下载失败，可点击重试";
     }
     if (t.status === "cancelled") {
       return "任务已取消，可点击重试";
@@ -393,12 +408,16 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
       <View
         testID={opts.testID}
         role="button"
+        accessibilityLabel={opts.label()}
+        accessibilityState={{ disabled: isDisabled() }}
         onPress={() => {
           if (!isDisabled()) opts.onPress();
         }}
         style={{
           flexDirection: "row",
           alignItems: "center",
+          flexShrink: 1,
+          maxWidth: "100%",
           columnGap: 4,
           paddingHorizontal: 10,
           paddingVertical: 5,
@@ -408,7 +427,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
         }}
       >
         <DownloadGlyph name={opts.icon} size={13} color={opts.fg} />
-        <Text style={{ fontSize: 11, fontWeight: "700", color: opts.fg() }}>
+        <Text style={{ fontSize: 11, fontWeight: "700", flexShrink: 1, color: opts.fg() }}>
           {opts.label()}
         </Text>
       </View>
@@ -431,7 +450,9 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
       <View style={{ flexDirection: "row", alignItems: "flex-start", columnGap: 12 }}>
         <View
           role={props.onOpenDetail ? "button" : undefined}
+          accessibilityLabel={props.onOpenDetail ? `查看 ${displayTitle()} 详情` : undefined}
           onPress={() => props.onOpenDetail?.(currentTask())}
+          style={{ flexShrink: 0 }}
         >
           <PtiloDownloadThumbnailAdapter
             testID={props.testID ? `${props.testID}-thumb` : undefined}
@@ -480,6 +501,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
             style={{
               fontSize: 11,
               lineHeight: 16,
+              flexShrink: 1,
               color:
                 currentTask().status === "failed"
                   ? scheme().error
@@ -492,7 +514,9 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
           {!isFailedOrCancelled() && !isCompleted() ? (
             <View
               testID={props.testID ? `${props.testID}-progress` : undefined}
+              accessibilityLabel={`下载进度 ${progressPct()}%`}
               style={{
+                width: "100%",
                 height: 4,
                 borderRadius: 999,
                 overflow: "hidden",
@@ -615,65 +639,72 @@ export interface PtiloDownloadConfirmDialogProps {
  */
 export function PtiloDownloadConfirmDialog(props: PtiloDownloadConfirmDialogProps) {
   const scheme = () => getDownloadScheme(props.isDark());
-  return (
-    <If when={props.open()}>
-      <View
-        testID={props.testID}
-        style={{
-          padding: 16,
-          borderRadius: 18,
-          backgroundColor: scheme().surfaceContainer,
-          borderWidth: 1,
-          borderColor: scheme().outlineVariant,
-          rowGap: 10,
-          maxWidth: 420,
-        }}
-      >
-        <Text style={{ fontSize: 15, fontWeight: "800", color: scheme().onSurface }}>
-          {props.title}
-        </Text>
-        <Text style={{ fontSize: 12, lineHeight: 18, color: scheme().onSurfaceVariant }}>
-          {props.body}
-        </Text>
-        <View style={{ flexDirection: "row", justifyContent: "flex-end", columnGap: 8 }}>
-          <View
-            testID={props.testID ? `${props.testID}-cancel` : "download-confirm-cancel"}
-            role="button"
-            onPress={props.onCancel}
+  return props.open() ? (
+    <View
+      testID={props.testID}
+      style={{
+        padding: 16,
+        borderRadius: 18,
+        backgroundColor: scheme().surfaceContainer,
+        borderWidth: 1,
+        borderColor: scheme().outlineVariant,
+        rowGap: 10,
+        maxWidth: 420,
+      }}
+    >
+      <Text style={{ fontSize: 15, fontWeight: "800", flexShrink: 1, color: scheme().onSurface }}>
+        {props.title}
+      </Text>
+      <Text style={{ fontSize: 12, lineHeight: 18, flexShrink: 1, color: scheme().onSurfaceVariant }}>
+        {props.body}
+      </Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", columnGap: 8, rowGap: 8 }}>
+        <View
+          testID={props.testID ? `${props.testID}-cancel` : "download-confirm-cancel"}
+          role="button"
+          accessibilityLabel={props.cancelLabel ?? "取消"}
+          accessibilityState={{ disabled: false }}
+          onPress={props.onCancel}
+          style={{
+            flexShrink: 1,
+            maxWidth: "100%",
+            paddingHorizontal: 14,
+            paddingVertical: 7,
+            borderRadius: 999,
+            backgroundColor: scheme().surfaceContainerHigh,
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: "700", flexShrink: 1, color: scheme().onSurface }}>
+            {props.cancelLabel ?? "取消"}
+          </Text>
+        </View>
+        <View
+          testID={props.testID ? `${props.testID}-confirm` : "download-confirm-ok"}
+          role="button"
+          accessibilityLabel={props.confirmLabel}
+          accessibilityState={{ disabled: false }}
+          onPress={props.onConfirm}
+          style={{
+            flexShrink: 1,
+            maxWidth: "100%",
+            paddingHorizontal: 14,
+            paddingVertical: 7,
+            borderRadius: 999,
+            backgroundColor: props.danger ? scheme().errorContainer : scheme().primaryContainer,
+          }}
+        >
+          <Text
             style={{
-              paddingHorizontal: 14,
-              paddingVertical: 7,
-              borderRadius: 999,
-              backgroundColor: scheme().surfaceContainerHigh,
+              fontSize: 12,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: props.danger ? scheme().onErrorContainer : scheme().onPrimaryContainer,
             }}
           >
-            <Text style={{ fontSize: 12, fontWeight: "700", color: scheme().onSurface }}>
-              {props.cancelLabel ?? "取消"}
-            </Text>
-          </View>
-          <View
-            testID={props.testID ? `${props.testID}-confirm` : "download-confirm-ok"}
-            role="button"
-            onPress={props.onConfirm}
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 7,
-              borderRadius: 999,
-              backgroundColor: props.danger ? scheme().errorContainer : scheme().primaryContainer,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: "700",
-                color: props.danger ? scheme().onErrorContainer : scheme().onPrimaryContainer,
-              }}
-            >
-              {props.confirmLabel}
-            </Text>
-          </View>
+            {props.confirmLabel}
+          </Text>
         </View>
       </View>
-    </If>
-  );
+    </View>
+  ) : null;
 }
