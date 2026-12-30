@@ -15,7 +15,7 @@
  *   Motion tokens with `reducedMotion` degradation.
  */
 
-import { Canvas, Image, signal, Text, View, type ImageAsset } from "nsh";
+import { Canvas, Image, signal, Text, View, type ImageAsset, type ViewRef } from "nsh";
 import {
   configureVenireLayoutSpring,
   useVenireMotion,
@@ -77,6 +77,13 @@ export interface PtiloOverlayArtworkCardProps {
   readonly infoStyle?: PtiloCardInfoStyle;
   /** Whether to show tag chips (`cards.cardShowTags`). */
   readonly showTags?: boolean;
+  readonly showTitle?: boolean;
+  readonly showAuthor?: boolean;
+  readonly showAuthorAvatar?: boolean;
+  readonly showBookmarkCount?: boolean;
+  readonly showBadges?: boolean;
+  readonly showPageBadge?: boolean;
+  readonly metadataAnchor?: { ref: (view: ViewRef | null) => void; measure: () => void };
   /** Tag display policy (`cards.cardTagDisplayMode`, e.g. `FAVORITES_ONLY` / `ALL`). */
   readonly tagDisplayMode?: string;
   /** Whether to show AI badge (`cards.cardShowAiBadge`). */
@@ -218,7 +225,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const overlayLeft = isTight ? 7 : 10;
   const overlayRight = isTight ? 6 : 8;
   const identityRowWidth = width - overlayLeft - overlayRight - 4 - 32;
-  const showBookmarkCount = identityRowWidth >= 96;
+  const showBookmarkCount = props.showBookmarkCount !== false && identityRowWidth >= 96;
   const rawStyle = props.infoStyle ?? "overlay";
   const normalizedInfoStyle =
     rawStyle === "classic" || rawStyle === "below"
@@ -436,7 +443,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       />
 
       {/* Layer 3: Top-Left Badges */}
-      <View
+      {props.showBadges !== false ? <View
         style={{
           position: "absolute",
           top: badgeInset,
@@ -451,7 +458,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           pageCount={pageCount}
           activePage={activePage()}
           useCarousel={useCarousel}
-          showMultiImageBadge={props.enableMultiCarousel !== false}
+          showMultiImageBadge={props.showPageBadge ?? (props.enableMultiCarousel !== false)}
           hasSeries={art.hasSeries}
           isAi={art.isAi}
           showAiBadge={props.showAiBadge !== false}
@@ -460,7 +467,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           compact={isTight}
           isDark={props.isDark}
         />
-      </View>
+      </View> : null}
 
       {/* Layer 4: Bottom Overlay Metadata + Bookmark Action */}
       {normalizedInfoStyle === "pure" ? null : (
@@ -491,9 +498,9 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         }
       >
         {/* Left Metadata Column */}
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View ref={props.metadataAnchor?.ref} onLayout={props.metadataAnchor?.measure} style={{ flex: 1, minWidth: 0 }}>
           {/* Title */}
-          <Text
+          {props.showTitle !== false ? <Text
             style={{
               color: normalizedInfoStyle === "classic" ? colors().onSurface : "rgba(255, 255, 255, 1)",
               fontSize: 12.5,
@@ -503,7 +510,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             }}
           >
             {art.title}
-          </Text>
+          </Text> : null}
 
           {/* Tag Chip Row */}
           {visibleTags.length > 0 ? (
@@ -583,7 +590,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             }}
           >
             {/* Artist Pill */}
-            <View
+            {props.showAuthor !== false ? <View
               role="button"
               accessibilityLabel={art.artistName}
               onPress={() => props.onOpenArtist?.()}
@@ -603,7 +610,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 columnGap: 4,
               }}
             >
-              <View
+              {props.showAuthorAvatar !== false ? <View
                 style={{
                   width: 18,
                   height: 18,
@@ -626,7 +633,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                 >
                   {artistInitial}
                 </Text>
-              </View>
+              </View> : null}
               <Text
                 style={{
                   flexShrink: 1,
@@ -643,7 +650,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
               >
                 {art.artistName}
               </Text>
-            </View>
+            </View> : null}
 
             {/* Bookmark Count (hidden when identity row width < 96px, matching Flutter) */}
             {showBookmarkCount ? (

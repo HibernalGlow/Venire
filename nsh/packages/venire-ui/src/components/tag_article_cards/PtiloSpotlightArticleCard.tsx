@@ -35,8 +35,8 @@ export function PtiloSpotlightArticleCard(
   props: PtiloSpotlightArticleCardProps,
 ) {
   const theme = useVenireExpressiveTheme();
-  const cardBg = () => theme().colors.surfaceContainerLow;
-  const coverBg = () => theme().colors.surfaceContainerHigh;
+  const cardBg = () => theme().colors.surfaceContainerHigh;
+  const coverBg = () => theme().colors.surfaceContainerHighest;
   const onSurface = () => theme().colors.onSurface;
   const onSurfaceVariant = () => theme().colors.onSurfaceVariant;
 
