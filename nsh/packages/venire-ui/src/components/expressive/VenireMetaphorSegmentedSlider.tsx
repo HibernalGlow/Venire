@@ -307,13 +307,14 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
         class="flex-col"
         style={{ padding: props.padding ?? 16, gap: 12 }}
       >
-        <View class="flex-col" style={{ gap: 6 }}>
+        <View class="flex-col" style={{ gap: 6, minWidth: 0 }}>
           {props.title ? (
             <Text
               style={{
                 fontSize: 13,
                 fontWeight: "600",
                 color: c().onSurfaceVariant,
+                flexShrink: 1,
               }}
             >
               {props.title}
@@ -353,7 +354,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
         {metaphorNode ? <View>{metaphorNode}</View> : null}
 
         {/* Chunky detent track reused directly from `nsh-m3@0.3.3` `<Slider />` */}
-        <View class="flex-col" style={{ gap: 8 }}>
+        <View class="flex-col" style={{ gap: 8, minWidth: 0 }}>
           <Slider
             value={selectedIndex()}
             min={0}
@@ -366,7 +367,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
             accessibilityLabel={
               props.accessibilityLabel ??
               props.title ??
-              (currentStop() ? resolveMetaphorSemanticLabel(currentStop()!) : undefined)
+              (currentStop() ? resolveMetaphorSemanticLabel(currentStop()!) : "分段滑块")
             }
             onChange={(ev) => {
               const v = Array.isArray(ev.value) ? ev.value[0] : ev.value;
@@ -411,7 +412,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
       </VenireSuperellipseSurface>
 
       {attached().length > 0 ? (
-        <View class="flex-col" style={{ gap: 8 }}>
+        <View class="flex-col" style={{ gap: 8, minWidth: 0 }}>
           {props.attachedGroupTitle ? (
             <Text
               style={{
@@ -419,6 +420,7 @@ export function VenireMetaphorSegmentedSlider<T, G = string>(
                 fontSize: 13,
                 fontWeight: "600",
                 color: c().onSurfaceVariant,
+                flexShrink: 1,
               }}
             >
               {props.attachedGroupTitle}

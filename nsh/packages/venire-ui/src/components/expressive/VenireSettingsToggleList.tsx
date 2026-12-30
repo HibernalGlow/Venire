@@ -111,7 +111,8 @@ export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
   return (
     <View
       testID={props.testID ?? "venire-settings-toggle-list"}
-      style={{ flexDirection: "column", width: "100%", rowGap: props.gap ?? 2 }}
+      accessibilityLabel="设置开关列表"
+      style={{ flexDirection: "column", width: "100%", minWidth: 0, rowGap: props.gap ?? 2 }}
     >
       {props.items.map((item, index) => {
         const enabled = item.enabled !== false;

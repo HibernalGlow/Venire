@@ -96,7 +96,7 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
       }}
     >
       <View style={{ gap: isCompact() ? 8 : 10 }}>
-        {props.authorHeader ? <View>{props.authorHeader}</View> : null}
+        {props.authorHeader ? <View style={{ minWidth: 0, flexShrink: 1 }}>{props.authorHeader}</View> : null}
 
         <VenireSuperellipseSurface
           radius={coverRadius()}
@@ -194,13 +194,14 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
         </View>
 
         {props.metrics && props.metrics.length > 0 ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, minWidth: 0 }}>
             {props.metrics.map((m) => (
               <Text
                 style={{
                   color: palette().bandLabelColor,
                   fontSize: 11,
                   fontWeight: "600",
+                  flexShrink: 1,
                 }}
               >
                 {m}

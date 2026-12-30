@@ -188,6 +188,7 @@ export function VenireTactileDockCluster(props: VenireTactileDockClusterProps) {
     return (
       <View
         class="flex-row items-center gap-[8px]"
+        style={{ maxWidth: "100%", flexShrink: 1 }}
         accessibilityLabel="触感浮动停靠栏"
       >
         {props.leadingAction ? (
@@ -271,9 +272,9 @@ export function VenireTactileDockCluster(props: VenireTactileDockClusterProps) {
     <VenireSuperellipseSurface
       radius={VENIRE_SHAPE_TOKENS.large}
       fillColor={colors().surfaceContainerHigh}
-      style={{ padding: 8 }}
+      style={{ padding: 8, maxWidth: "100%" }}
     >
-      <View class="flex-row items-center gap-[8px]" accessibilityLabel="侧栏停靠栏">
+      <View class="flex-row items-center gap-[8px]" style={{ minWidth: 0 }} accessibilityLabel="侧栏停靠栏">
         <TactileThumbnailBlock
           thumbnail={props.thumbnail}
           width={44}

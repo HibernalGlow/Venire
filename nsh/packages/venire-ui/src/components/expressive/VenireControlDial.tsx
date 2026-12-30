@@ -490,10 +490,12 @@ export function VenireControlDial<T extends string = string>(props: VenireContro
             paddingRight: 8,
             paddingTop: 6,
             paddingBottom: 6,
+            maxWidth: "100%",
+            flexShrink: 1,
           }}
         >
           {mode === "iconOnly" ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 4 }}>
               {petals.map((action) => {
                 const selected = action.selected === true || props.activeActionId === action.id;
                 return (
