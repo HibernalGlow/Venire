@@ -1,9 +1,13 @@
 //! Native Reader commands. Session handles fence old views during navigation.
 use nsh_core::{JsonValue, prelude::*};
 use nsh_gpu::GpuRegistry;
+use reader_core::{
+    ReaderCore, ReaderDirection, ReaderDispatchResult, ReaderEvent, ReaderExecuteResult,
+    ReaderFacadeCommand, ReaderFit, ReaderMode, ReaderSort,
+};
 use serde::Deserialize;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 #[native_module("venire-reader")]
 fn native(registry: &mut Registry) {
@@ -21,6 +25,15 @@ enum Source {
     Ptilo {
         #[serde(rename = "artworkId")]
         artwork_id: String,
+        pages: Vec<Page>,
+    },
+    BreezeComic {
+        #[serde(rename = "pluginId")]
+        plugin_id: String,
+        #[serde(rename = "comicId")]
+        comic_id: String,
+        #[serde(rename = "chapterId")]
+        chapter_id: String,
         pages: Vec<Page>,
     },
 }
@@ -50,6 +63,7 @@ impl Open {
                 || src.starts_with("https://")
                 || src.starts_with("http://")
                 || src.starts_with("file:///")
+                || venire_state_core::reader_source::is_valid_breeze_picture_url(src)
         };
         match &input.source {
             Source::Local { path } if path.starts_with('/') || path.starts_with("file:///") => {}
@@ -60,6 +74,18 @@ impl Open {
                         .iter()
                         .all(|p| valid(&p.src) && p.thumbnail_url.as_deref().is_none_or(valid)) => {
             }
+            Source::BreezeComic {
+                plugin_id,
+                comic_id,
+                chapter_id,
+                pages,
+            } if !plugin_id.trim().is_empty()
+                && !comic_id.trim().is_empty()
+                && !chapter_id.trim().is_empty()
+                && !pages.is_empty()
+                && pages
+                    .iter()
+                    .all(|p| valid(&p.src) && p.thumbnail_url.as_deref().is_none_or(valid)) => {}
             _ => return None,
         }
         Some(input)
@@ -92,14 +118,51 @@ enum Command {
 }
 
 static SESSION: Mutex<Option<Arc<session::Session>>> = Mutex::new(None);
+static CORE: OnceLock<Mutex<ReaderCore>> = OnceLock::new();
+
+pub(crate) fn core_lock() -> &'static Mutex<ReaderCore> {
+    CORE.get_or_init(|| Mutex::new(ReaderCore::new()))
+}
 
 fn send(command: Command) {
-    if let Some(session) = SESSION.lock().unwrap().as_ref() {
+    if let Some(session) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         session.send(command);
     }
 }
 
+fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
+    static NEXT: AtomicU32 = AtomicU32::new(1);
+    let Some(source) = Open::parse(source_descriptor) else {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.on_open_failed("invalid_source_descriptor");
+        return Err("invalid_source_descriptor");
+    };
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let session = session::Session::new(id, source);
+    let old = SESSION
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .replace(session);
+    if let Some(old) = old {
+        old.send(Command::Close);
+    }
+    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+    core.on_session_opened(id);
+    Ok(id)
+}
+
+fn close_internal() -> bool {
+    let old = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(session) = old {
+        session.send(Command::Close);
+    }
+    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+    core.on_closed()
+}
+
 /// Active Reader. Open returns the GPU session handle or zero for invalid descriptors.
+/// Also exposes the stable framework-agnostic nshm Facade (`dispatch`, `subscribe`,
+/// `execute`, `get_view_model`) so TSX consumes a single Rust source of truth.
 #[module]
 pub struct Reader;
 
@@ -107,16 +170,7 @@ pub struct Reader;
 impl Reader {
     /// Open a local path or Ptilo page list. Returns a session ID or zero on invalid input.
     pub fn open(source_descriptor: JsonValue) -> u32 {
-        static NEXT: AtomicU32 = AtomicU32::new(1);
-        let Some(source) = Open::parse(source_descriptor) else {
-            return 0;
-        };
-        let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let session = session::Session::new(id, source);
-        if let Some(old) = SESSION.lock().unwrap().replace(session) {
-            old.send(Command::Close)
-        }
-        id
+        open_internal(source_descriptor).unwrap_or(0)
     }
     /// Request a zero-based page in the active book.
     pub fn go_to(page: u32) {
@@ -133,65 +187,484 @@ impl Reader {
     /// Keep the current source image while selecting original, name, name_desc or reverse order.
     pub fn set_sort(order: String) {
         if let Some(order) = Sort::parse(&order) {
-            send(Command::Sort(order))
+            send(Command::Sort(order));
+            let core_sort = match order {
+                Sort::Original => ReaderSort::Original,
+                Sort::Name => ReaderSort::Name,
+                Sort::Descending => ReaderSort::NameDesc,
+                Sort::Reverse => ReaderSort::Reverse,
+            };
+            let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+            core.set_sort(core_sort);
         }
     }
     /// Start native slideshow playback at the specified dwell time in milliseconds. Zero stops it.
     pub fn set_slideshow(interval_ms: u32) {
-        send(Command::Slideshow(interval_ms))
+        send(Command::Slideshow(interval_ms));
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_slideshow(interval_ms);
     }
     /// Pause or resume the current slideshow without changing its interval.
     pub fn pause_slideshow(paused: bool) {
-        send(Command::Pause(paused))
+        send(Command::Pause(paused));
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.pause_slideshow(paused);
     }
     /// Select paged, double or vertical layout.
     pub fn set_mode(mode: String) {
-        send(Command::Mode(match mode.as_str() {
-            "paged" => Mode::Paged,
-            "double" => Mode::Double,
-            "vertical" => Mode::Vertical,
-            _ => return,
-        }))
+        let Some(parsed) = ReaderMode::parse(&mode) else {
+            return;
+        };
+        send(Command::Mode(match parsed {
+            ReaderMode::Paged => Mode::Paged,
+            ReaderMode::Double => Mode::Double,
+            ReaderMode::Vertical => Mode::Vertical,
+        }));
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_mode(parsed);
     }
     /// Set reading direction to ltr or rtl.
     pub fn set_direction(direction: String) {
-        match direction.as_str() {
-            "ltr" => send(Command::Rtl(false)),
-            "rtl" => send(Command::Rtl(true)),
-            _ => {}
-        }
+        let Some(parsed) = ReaderDirection::parse(&direction) else {
+            return;
+        };
+        send(Command::Rtl(parsed == ReaderDirection::Rtl));
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_direction(parsed);
     }
     /// Select original, contain, fit_width or fit_height. Original at zoom 1 maps source pixels to physical pixels.
     pub fn set_fit(fit: String) {
-        send(Command::Fit(match fit.as_str() {
-            "contain" => Fit::Contain,
-            "fit_width" => Fit::Width,
-            "fit_height" => Fit::Height,
-            "original" => Fit::Original,
-            _ => return,
-        }))
+        let Some(parsed) = ReaderFit::parse(&fit) else {
+            return;
+        };
+        send(Command::Fit(match parsed {
+            ReaderFit::Contain => Fit::Contain,
+            ReaderFit::FitWidth => Fit::Width,
+            ReaderFit::FitHeight => Fit::Height,
+            ReaderFit::Original => Fit::Original,
+        }));
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_fit(parsed);
     }
     /// Set magnification relative to the fit mode, clamped to 0.5 through 8.
     pub fn zoom_to(zoom: f64) {
         if zoom.is_finite() {
-            send(Command::Zoom(zoom.clamp(0.5, 8.) as f32))
+            let clamped = zoom.clamp(0.5, 8.) as f32;
+            send(Command::Zoom(clamped));
+            let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+            core.set_zoom(clamped);
         }
     }
     /// Rotate by a signed multiple of 90 degrees.
     pub fn rotate(degrees: i32) {
         if degrees % 90 == 0 {
-            send(Command::Rotate(degrees / 90))
+            let quarters = degrees / 90;
+            send(Command::Rotate(quarters));
+            let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+            core.rotate_quarters(quarters);
         }
     }
     /// Ask the reader to release optional caches.
     pub fn memory_pressure() {
-        send(Command::Pressure)
+        send(Command::Pressure);
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.on_memory_pressure();
     }
     /// Close the active session and detach its command target.
     pub fn close() {
-        if let Some(session) = SESSION.lock().unwrap().take() {
-            session.send(Command::Close)
-        }
+        close_internal();
+    }
+
+    /// Validates and dispatches a structured `ReaderEvent` JSON payload into the
+    /// framework-agnostic `ReaderCore` and forwards the corresponding command to
+    /// the active GPU `Session`.
+    pub fn dispatch(event_json: String) -> String {
+        let parsed: Result<ReaderEvent, _> = serde_json::from_str(&event_json);
+        let result = match parsed {
+            Err(err) => {
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                ReaderDispatchResult {
+                    ok: false,
+                    changed: false,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: Some(format!("invalid_event_json: {err}")),
+                }
+            }
+            Ok(ReaderEvent::Open { source }) => match open_internal(source) {
+                Ok(session) => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: true,
+                        changed: true,
+                        revision: core.revision(),
+                        session,
+                        error: None,
+                    }
+                }
+                Err(code) => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: false,
+                        changed: true,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: Some(code.to_string()),
+                    }
+                }
+            },
+            Ok(ReaderEvent::GoTo { page }) => {
+                send(Command::Go(page as usize));
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                ReaderDispatchResult {
+                    ok: true,
+                    changed: false,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
+            }
+            Ok(ReaderEvent::Next) => {
+                send(Command::Next);
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                ReaderDispatchResult {
+                    ok: true,
+                    changed: false,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
+            }
+            Ok(ReaderEvent::Prev) => {
+                send(Command::Prev);
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                ReaderDispatchResult {
+                    ok: true,
+                    changed: false,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
+            }
+            Ok(ReaderEvent::SetMode { mode }) => match ReaderMode::parse(&mode) {
+                Some(parsed) => {
+                    send(Command::Mode(match parsed {
+                        ReaderMode::Paged => Mode::Paged,
+                        ReaderMode::Double => Mode::Double,
+                        ReaderMode::Vertical => Mode::Vertical,
+                    }));
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    let changed = core.set_mode(parsed);
+                    ReaderDispatchResult {
+                        ok: true,
+                        changed,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: None,
+                    }
+                }
+                None => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: false,
+                        changed: false,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: Some(format!("invalid_mode: {mode}")),
+                    }
+                }
+            },
+            Ok(ReaderEvent::SetDirection { direction }) => match ReaderDirection::parse(&direction) {
+                Some(parsed) => {
+                    send(Command::Rtl(parsed == ReaderDirection::Rtl));
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    let changed = core.set_direction(parsed);
+                    ReaderDispatchResult {
+                        ok: true,
+                        changed,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: None,
+                    }
+                }
+                None => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: false,
+                        changed: false,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: Some(format!("invalid_direction: {direction}")),
+                    }
+                }
+            },
+            Ok(ReaderEvent::SetFit { fit }) => match ReaderFit::parse(&fit) {
+                Some(parsed) => {
+                    send(Command::Fit(match parsed {
+                        ReaderFit::Contain => Fit::Contain,
+                        ReaderFit::FitWidth => Fit::Width,
+                        ReaderFit::FitHeight => Fit::Height,
+                        ReaderFit::Original => Fit::Original,
+                    }));
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    let changed = core.set_fit(parsed);
+                    ReaderDispatchResult {
+                        ok: true,
+                        changed,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: None,
+                    }
+                }
+                None => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: false,
+                        changed: false,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: Some(format!("invalid_fit: {fit}")),
+                    }
+                }
+            },
+            Ok(ReaderEvent::ZoomTo { zoom }) => {
+                if zoom.is_finite() {
+                    let clamped = zoom.clamp(0.5, 8.) as f32;
+                    send(Command::Zoom(clamped));
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    let changed = core.set_zoom(clamped);
+                    ReaderDispatchResult {
+                        ok: true,
+                        changed,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: None,
+                    }
+                } else {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: false,
+                        changed: false,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: Some("invalid_zoom: non_finite".to_string()),
+                    }
+                }
+            }
+            Ok(ReaderEvent::Rotate { degrees }) => {
+                if degrees % 90 == 0 {
+                    let quarters = degrees / 90;
+                    send(Command::Rotate(quarters));
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    let changed = core.rotate_quarters(quarters);
+                    ReaderDispatchResult {
+                        ok: true,
+                        changed,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: None,
+                    }
+                } else {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: false,
+                        changed: false,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: Some(format!("invalid_rotation: {degrees}")),
+                    }
+                }
+            }
+            Ok(ReaderEvent::SetSort { order }) => match (Sort::parse(&order), ReaderSort::parse(&order)) {
+                (Some(cmd_sort), Some(core_sort)) => {
+                    send(Command::Sort(cmd_sort));
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    let changed = core.set_sort(core_sort);
+                    ReaderDispatchResult {
+                        ok: true,
+                        changed,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: None,
+                    }
+                }
+                _ => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: false,
+                        changed: false,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: Some(format!("invalid_sort: {order}")),
+                    }
+                }
+            },
+            Ok(ReaderEvent::SetSlideshow { interval_ms }) => {
+                send(Command::Slideshow(interval_ms));
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.set_slideshow(interval_ms);
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
+            }
+            Ok(ReaderEvent::PauseSlideshow { paused }) => {
+                send(Command::Pause(paused));
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.pause_slideshow(paused);
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
+            }
+            Ok(ReaderEvent::MemoryPressure) => {
+                send(Command::Pressure);
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.on_memory_pressure();
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
+            }
+            Ok(ReaderEvent::Close) => {
+                let changed = close_internal();
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
+            }
+        };
+        serde_json::to_string(&result).unwrap_or_else(|_| {
+            "{\"ok\":false,\"changed\":false,\"revision\":0,\"session\":0,\"error\":\"serialize_failed\"}"
+                .to_string()
+        })
+    }
+
+    /// Incremental revision subscription check (`since_revision: u32` widened losslessly to `u64`).
+    /// Returns `{ revision, changed, view_model? }` with the lightweight projection only on change.
+    pub fn subscribe(since_revision: u32) -> String {
+        let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        serde_json::to_string(&core.subscribe(since_revision))
+            .unwrap_or_else(|_| "{\"revision\":0,\"changed\":false}".to_string())
+    }
+
+    /// Returns the lightweight `RevisionedReaderViewModel` JSON snapshot (never pixel/archive bytes).
+    pub fn get_view_model() -> String {
+        let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        serde_json::to_string(&core.view())
+            .unwrap_or_else(|_| "{\"error\":\"serialize_failed\"}".to_string())
+    }
+
+    /// Executes a structured reader lifecycle/diagnostic command and returns an explicit receipt.
+    pub fn execute(command_json: String) -> String {
+        let parsed: Result<ReaderFacadeCommand, _> = serde_json::from_str(&command_json);
+        let result = match parsed {
+            Err(err) => {
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                ReaderExecuteResult {
+                    ok: false,
+                    command: "invalid".to_string(),
+                    revision: core.revision(),
+                    session: core.session(),
+                    detail: None,
+                    error: Some(format!("invalid_command_json: {err}")),
+                }
+            }
+            Ok(ReaderFacadeCommand::Ping) => {
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                ReaderExecuteResult {
+                    ok: true,
+                    command: "ping".to_string(),
+                    revision: core.revision(),
+                    session: core.session(),
+                    detail: Some("pong".to_string()),
+                    error: None,
+                }
+            }
+            Ok(ReaderFacadeCommand::Open { source }) => match open_internal(source) {
+                Ok(session) => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderExecuteResult {
+                        ok: true,
+                        command: "open".to_string(),
+                        revision: core.revision(),
+                        session,
+                        detail: Some(format!("session:{session}")),
+                        error: None,
+                    }
+                }
+                Err(code) => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderExecuteResult {
+                        ok: false,
+                        command: "open".to_string(),
+                        revision: core.revision(),
+                        session: core.session(),
+                        detail: None,
+                        error: Some(code.to_string()),
+                    }
+                }
+            },
+            Ok(ReaderFacadeCommand::MemoryPressure) => {
+                send(Command::Pressure);
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                core.on_memory_pressure();
+                let count = core.view().data.memory_pressure_count;
+                ReaderExecuteResult {
+                    ok: true,
+                    command: "memory_pressure".to_string(),
+                    revision: core.revision(),
+                    session: core.session(),
+                    detail: Some(format!("pressure_count:{count}")),
+                    error: None,
+                }
+            }
+            Ok(ReaderFacadeCommand::Close) => {
+                let changed = close_internal();
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                ReaderExecuteResult {
+                    ok: true,
+                    command: "close".to_string(),
+                    revision: core.revision(),
+                    session: core.session(),
+                    detail: Some(if changed { "closed" } else { "already_idle" }.to_string()),
+                    error: None,
+                }
+            }
+            Ok(ReaderFacadeCommand::ResetForTest) => {
+                let old = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
+                if let Some(session) = old {
+                    session.send(Command::Close);
+                }
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                core.reset_for_test();
+                ReaderExecuteResult {
+                    ok: true,
+                    command: "reset_for_test".to_string(),
+                    revision: core.revision(),
+                    session: core.session(),
+                    detail: Some("reset".to_string()),
+                    error: None,
+                }
+            }
+        };
+        serde_json::to_string(&result).unwrap_or_else(|_| {
+            "{\"ok\":false,\"command\":\"serialize\",\"revision\":0,\"session\":0,\"error\":\"serialize_failed\"}"
+                .to_string()
+        })
     }
 }
 
@@ -199,6 +672,7 @@ mod bindings;
 mod controls;
 mod gpu;
 pub mod math_core;
+pub mod reader_core;
 mod session;
 #[cfg(test)]
 mod tests;

@@ -253,9 +253,16 @@ impl Book {
         }
     }
     fn open(input: Open) -> Result<Self> {
+        let mut default_source_id = "pixiv".to_string();
         let (local, pages) = match input.source {
             Source::Local { path: src } => (Some(BookHandle::open(path(&src)?)?), vec![]),
             Source::Ptilo { pages, .. } => (None, pages),
+            Source::BreezeComic {
+                plugin_id, pages, ..
+            } => {
+                default_source_id = plugin_id;
+                (None, pages)
+            }
         };
         let count = local.as_ref().map_or(pages.len(), BookHandle::page_count);
         ensure!(count > 0, "no readable pages");
@@ -273,7 +280,7 @@ impl Book {
             local,
             remote: None,
             pages,
-            source_id: input.source_id.unwrap_or_else(|| "pixiv".into()),
+            source_id: input.source_id.unwrap_or(default_source_id),
         })
     }
     fn render(
@@ -299,10 +306,14 @@ impl Book {
             let file = if src.starts_with('/') || src.starts_with("file:///") {
                 path(src)?
             } else {
-                reader_source::resolve_image(
+                reader_source::resolve_image_with_scheme(
                     src,
                     &self.source_id,
                     venire_ptilo_native::PtiloBackend::dispatch_json_sync,
+                    |url, _| {
+                        reader_source::is_breeze_scheme(url)
+                            .then(|| venire_breeze_native::resolve_picture_sync(url))
+                    },
                 )
                 .map_err(anyhow::Error::msg)?
             };

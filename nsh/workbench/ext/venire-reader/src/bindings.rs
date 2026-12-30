@@ -92,7 +92,7 @@ impl OperationBinding {
             .iter()
             .filter_map(|name| InputContext::parse(name))
             .collect();
-        let direction = ReadingDirection::parse(&reading_direction).unwrap_or(ReadingDirection::LeftToRight);
+        let direction = parse_reading_direction(&reading_direction);
 
         let Some(matched) = resolve::resolve(&bindings, &input, &contexts) else {
             return ok(json!({ "matched": false, "action": Value::Null, "pageTurn": Value::Null }));
@@ -154,7 +154,7 @@ impl OperationBinding {
             Ok(c) => c,
             Err(e) => return err(e),
         };
-        let Some(menu) = cfg.menus.first() else {
+        let Some(menu) = cfg.active_menu() else {
             return ok(json!({ "slots": [] }));
         };
         let slots = radial::slot_layout(&cfg, menu);
@@ -167,11 +167,19 @@ impl OperationBinding {
             Ok(c) => c,
             Err(e) => return err(e),
         };
-        let Some(menu) = cfg.menus.first() else {
+        let Some(menu) = cfg.active_menu() else {
             return ok(json!({ "hit": Value::Null }));
         };
         let hit = radial::slot_at(&cfg, menu, dx as f32, dy as f32);
         ok(json!({ "hit": hit }))
+    }
+}
+
+fn parse_reading_direction(raw: &str) -> ReadingDirection {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "rtl" | "right-to-left" | "right_to_left" => ReadingDirection::RightToLeft,
+        "ltr" | "left-to-right" | "left_to_right" => ReadingDirection::LeftToRight,
+        other => ReadingDirection::parse(other).unwrap_or(ReadingDirection::LeftToRight),
     }
 }
 
@@ -210,6 +218,11 @@ mod tests {
             let d = data_of(OperationBinding::resolve_nine_grid_cell(x, y));
             assert_eq!(d["area"], expected, "coord ({x}, {y})");
         }
+        // Out-of-bounds and non-finite coordinates must return null.
+        for (x, y) in [(-0.05, 0.5), (1.05, 0.5), (0.5, -0.1), (0.5, 1.2), (f64::NAN, 0.5)] {
+            let d = data_of(OperationBinding::resolve_nine_grid_cell(x, y));
+            assert!(d["area"].is_null(), "expected null for ({x}, {y}), got {d}");
+        }
     }
 
     #[test]
@@ -222,27 +235,31 @@ mod tests {
             "action": "click"
         })
         .to_string();
-        let ltr = data_of(OperationBinding::resolve_input(
-            bindings.clone(),
-            right_tap.clone(),
-            json!(["reader"]).to_string(),
-            "ltr".into(),
-        ));
-        assert_eq!(ltr["matched"], true);
-        assert_eq!(ltr["pageTurn"], "next");
+        for dir in ["ltr", "left-to-right"] {
+            let ltr = data_of(OperationBinding::resolve_input(
+                bindings.clone(),
+                right_tap.clone(),
+                json!(["reader"]).to_string(),
+                dir.into(),
+            ));
+            assert_eq!(ltr["matched"], true);
+            assert_eq!(ltr["pageTurn"], "next", "dir={dir}");
+        }
 
-        let rtl = data_of(OperationBinding::resolve_input(
-            bindings,
-            right_tap,
-            json!(["reader"]).to_string(),
-            "rtl".into(),
-        ));
-        assert_eq!(rtl["matched"], true);
-        assert_eq!(rtl["pageTurn"], "previous");
+        for dir in ["rtl", "right-to-left"] {
+            let rtl = data_of(OperationBinding::resolve_input(
+                bindings.clone(),
+                right_tap.clone(),
+                json!(["reader"]).to_string(),
+                dir.into(),
+            ));
+            assert_eq!(rtl["matched"], true);
+            assert_eq!(rtl["pageTurn"], "previous", "dir={dir}");
+        }
     }
 
     #[test]
-    fn check_conflicts_detects_same_context_duplicate_input() {
+    fn check_conflicts_detects_same_context_and_allows_cross_context() {
         let dup = json!([
             {
                 "id": "a",
@@ -263,10 +280,31 @@ mod tests {
         let res = data_of(OperationBinding::check_conflicts(dup));
         assert_eq!(res["valid"], false);
         assert!(!res["conflicts"].as_array().unwrap().is_empty());
+
+        let cross_ctx = json!([
+            {
+                "id": "a",
+                "action": "reader.next-page",
+                "context": "reader",
+                "enabled": true,
+                "input": { "device": "keyboard", "code": "KeyJ" }
+            },
+            {
+                "id": "b",
+                "action": "reader.toggle-controls",
+                "context": "modal",
+                "enabled": true,
+                "input": { "device": "keyboard", "code": "KeyJ" }
+            }
+        ])
+        .to_string();
+        let cross_res = data_of(OperationBinding::check_conflicts(cross_ctx));
+        assert_eq!(cross_res["valid"], true);
+        assert!(cross_res["conflicts"].as_array().unwrap().is_empty());
     }
 
     #[test]
-    fn bundle_migration_roundtrips_default_config() {
+    fn bundle_migration_roundtrips_default_config_and_rejects_invalid_json() {
         let defaults = data_of(OperationBinding::default_config());
         let bundle = json!({
             "format": defaults["format"],
@@ -277,6 +315,12 @@ mod tests {
         let migrated = data_of(OperationBinding::validate_and_migrate_bundle(bundle));
         assert!(migrated["document"]["bindings"].as_array().unwrap().len() >= 10);
         assert_eq!(migrated["conflicts"].as_array().unwrap().len(), 0);
+
+        let bad: Value = serde_json::from_str(&OperationBinding::validate_and_migrate_bundle(
+            "{not-json".into(),
+        ))
+        .unwrap();
+        assert_eq!(bad["ok"], false);
     }
 
     #[test]
@@ -287,7 +331,23 @@ mod tests {
         // Center hole must miss.
         let miss = data_of(OperationBinding::radial_hit_test(String::new(), 0.0, 0.0));
         assert!(miss["hit"].is_null());
-        // Top of first ring (startAngle=-90, inner=40, radius=120) should be inside ring 1.
-        let _ = data_of(OperationBinding::radial_hit_test(String::new(), 0.0, -80.0));
+        // Outside outer radius must miss.
+        let far = data_of(OperationBinding::radial_hit_test(String::new(), 0.0, -500.0));
+        assert!(far["hit"].is_null());
+        // Top-right of ring 1 (startAngle=-90, inner=40, radius=120, slot 0 spans [-90, -45)):
+        // mid angle = -67.5 deg, r = 80 -> dx ≈ 30.6, dy ≈ -73.9.
+        let hit = data_of(OperationBinding::radial_hit_test(String::new(), 30.6, -73.9));
+        assert!(!hit["hit"].is_null(), "expected ring-1 hit, got {hit}");
+        assert_eq!(hit["hit"]["level"], 1);
+        assert_eq!(hit["hit"]["index"], 0);
+    }
+
+    #[test]
+    fn action_catalog_exposes_canonical_reader_and_radial_actions() {
+        let catalog = data_of(OperationBinding::action_catalog());
+        let arr = catalog.as_array().unwrap();
+        assert!(arr.iter().any(|e| e["id"] == "reader.page-left"));
+        assert!(arr.iter().any(|e| e["id"] == "reader.toggle-controls"));
+        assert!(arr.iter().any(|e| e["id"] == "radial.open-default"));
     }
 }

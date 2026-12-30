@@ -18,6 +18,7 @@ rossi-reader-engine = { path = "../../../../vendor/rossi/rust/reader_engine" }
 wulfperl = { path = "../../../../vendor/rossi/rust/wulfperl", default-features = false }
 venire_state_core = { path = "../../../../core/venire_state_core" }
 venire-ptilo-native = { path = "../venire-ptilo-native" }
+venire-breeze-native = { path = "../venire-breeze-native" }
 url = "2"
 
 [profile.dev]

@@ -1,7 +1,8 @@
 use crate::{
-    Command, Fit, Mode, SESSION,
+    Command, Fit, Mode, SESSION, core_lock,
     controls::{Settings, Slideshow, Sort},
     gpu::{self, Draw, Gpu, Image, Pending},
+    reader_core::{ReaderDirection, ReaderFit, ReaderLoadState, ReaderMode, ReaderSort},
     session::{Reply, Session},
     trace::Trace,
 };
@@ -279,7 +280,17 @@ impl Viewport {
         if self.state != Some(state) {
             self.state = Some(state);
             let page = self.page.unwrap_or(self.anchor);
-            f.emit("loadState",json!({"session":id,"state":state,"page":page,"sourcePage":self.source(page),"pageCount":self.sizes.len()}));
+            let source_page = self.source(page);
+            let count = self.sizes.len();
+            f.emit("loadState",json!({"session":id,"state":state,"page":page,"sourcePage":source_page,"pageCount":count}));
+            let core_state = match state {
+                "loading" => ReaderLoadState::Loading,
+                "ready" => ReaderLoadState::Ready,
+                "error" => ReaderLoadState::Error,
+                _ => ReaderLoadState::Idle,
+            };
+            let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+            core.on_viewport_load_state(id, core_state, page, source_page, count);
         }
     }
     fn replies(&mut self, s: &Session, f: &mut GpuFrame) {
@@ -305,6 +316,10 @@ impl Viewport {
                         "orderChanged",
                         json!({"session":s.id,"order":order.indices()}),
                     );
+                    {
+                        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                        core.on_viewport_order(s.id, order.indices().to_vec());
+                    }
                     self.order = Some(order);
                 }
                 Reply::Opened { page, count } => {
@@ -315,6 +330,10 @@ impl Viewport {
                 Reply::Error { epoch, message } if s.current(epoch) => {
                     self.failed = true;
                     f.emit("error", json!({"session":s.id,"message":message}));
+                    {
+                        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                        core.on_viewport_error(s.id, message);
+                    }
                     self.status(f, s.id, "error");
                 }
                 Reply::Frame {
@@ -374,7 +393,41 @@ impl Viewport {
         };
         if self.settings != Some(settings) {
             self.settings = Some(settings);
-            f.emit("settingsChanged", settings.event(s.id))
+            f.emit("settingsChanged", settings.event(s.id));
+            let core_sort = match settings.sort {
+                Sort::Original => ReaderSort::Original,
+                Sort::Name => ReaderSort::Name,
+                Sort::Descending => ReaderSort::NameDesc,
+                Sort::Reverse => ReaderSort::Reverse,
+            };
+            let core_mode = match settings.mode {
+                Mode::Paged => ReaderMode::Paged,
+                Mode::Double => ReaderMode::Double,
+                Mode::Vertical => ReaderMode::Vertical,
+            };
+            let core_fit = match settings.fit {
+                Fit::Original => ReaderFit::Original,
+                Fit::Width => ReaderFit::FitWidth,
+                Fit::Height => ReaderFit::FitHeight,
+                _ => ReaderFit::Contain,
+            };
+            let core_dir = if settings.rtl {
+                ReaderDirection::Rtl
+            } else {
+                ReaderDirection::Ltr
+            };
+            let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+            core.on_viewport_settings(
+                s.id,
+                core_sort,
+                settings.interval,
+                settings.paused,
+                core_mode,
+                core_dir,
+                core_fit,
+                settings.zoom,
+                u16::from(settings.turn) * 90,
+            );
         }
     }
     fn tick(&mut self, s: &Session, screen: Rect) {
@@ -470,10 +523,14 @@ impl Viewport {
         if self.page != Some(page) {
             self.slideshow.restart();
             self.page = Some(page);
+            let source_page = self.source(page);
+            let count = self.sizes.len();
             f.emit(
                 "pageChanged",
-                json!({"session":s.id,"page":page,"sourcePage":self.source(page),"pageCount":self.sizes.len()}),
+                json!({"session":s.id,"page":page,"sourcePage":source_page,"pageCount":count}),
             );
+            let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+            core.on_viewport_page(s.id, page, source_page, count);
         }
         // Reproject existing textures immediately during a gesture. Defer
         // expensive detail requests unless a new page enters the viewport.

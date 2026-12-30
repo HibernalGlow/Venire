@@ -30,6 +30,10 @@ fn generated_facade_contract() {
         "setSort",
         "setSlideshow",
         "pauseSlideshow",
+        "dispatch",
+        "subscribe",
+        "execute",
+        "getViewModel",
     ] {
         assert!(
             declarations.contains(name),
@@ -53,6 +57,77 @@ fn descriptor_rejects_binary_payloads() {
         .is_some()
     );
     assert!(Open::parse(json!({"kind":"local","path":"../relative"})).is_none());
+}
+
+#[test]
+fn breeze_comic_descriptor_validation_and_session_open() {
+    use session::Reply;
+    let valid_pic = "venire-breeze://pic?d=eyJwIjoiam0iLCJ1IjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8xLmpwZyJ9";
+    assert!(
+        Open::parse(json!({
+            "kind":"breezeComic",
+            "pluginId":"jm",
+            "comicId":"12345",
+            "chapterId":"ch-1",
+            "pages":[{"src":valid_pic},{"src":"https://example.org/2.jpg"}]
+        }))
+        .is_some()
+    );
+    // Reject empty identifiers, empty pages, or malformed breeze URLs
+    assert!(
+        Open::parse(json!({
+            "kind":"breezeComic",
+            "pluginId":" ",
+            "comicId":"12345",
+            "chapterId":"ch-1",
+            "pages":[{"src":valid_pic}]
+        }))
+        .is_none()
+    );
+    assert!(
+        Open::parse(json!({
+            "kind":"breezeComic",
+            "pluginId":"jm",
+            "comicId":"12345",
+            "chapterId":"ch-1",
+            "pages":[{"src":"venire-breeze://pic"}]
+        }))
+        .is_none()
+    );
+    assert!(
+        Open::parse(json!({
+            "kind":"breezeComic",
+            "pluginId":"jm",
+            "comicId":"12345",
+            "chapterId":"ch-1",
+            "pages":[{"src":"data:image/png;base64,123"}]
+        }))
+        .is_none()
+    );
+
+    let session = session::Session::new(
+        93,
+        Open::parse(json!({
+            "kind":"breezeComic",
+            "pluginId":"jm",
+            "comicId":"12345",
+            "chapterId":"ch-1",
+            "page":1,
+            "pages":[
+                {"src":valid_pic},
+                {"src":"venire-breeze://pic?d=eyJwIjoiam0iLCJ1IjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8yLmpwZyJ9"}
+            ]
+        }))
+        .unwrap(),
+    );
+    let reply = session
+        .replies
+        .lock()
+        .unwrap()
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap();
+    assert!(matches!(reply, Reply::Opened { count: 2, page: 1 }));
+    session.send(Command::Close);
 }
 
 #[test]
@@ -560,4 +635,84 @@ fn facade_sort_pause_resume_and_wait_for_original() {
     wait(&mut renderer, "settingsChanged", "intervalMs", json!(0));
     Reader::close();
     draw(&mut renderer);
+}
+
+#[test]
+fn reader_facade_dispatch_subscribe_execute_and_get_view_model() {
+    let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    let parse = |raw: String| -> JsonValue { serde_json::from_str(&raw).unwrap() };
+
+    let reset = parse(Reader::execute(json!({"kind":"reset_for_test"}).to_string()));
+    assert_eq!(reset["ok"], true);
+    assert_eq!(reset["revision"], 0);
+
+    let ping = parse(Reader::execute(json!({"kind":"ping"}).to_string()));
+    assert_eq!(ping["ok"], true);
+    assert_eq!(ping["detail"], "pong");
+
+    let bad_open = parse(Reader::dispatch(
+        json!({"type":"open","source":{"kind":"local","path":"relative.cbz"}}).to_string(),
+    ));
+    assert_eq!(bad_open["ok"], false);
+    assert_eq!(bad_open["error"], "invalid_source_descriptor");
+    let vm_err = parse(Reader::get_view_model());
+    assert_eq!(vm_err["data"]["lastError"], "invalid_source_descriptor");
+
+    let opened = parse(Reader::dispatch(
+        json!({"type":"open","source":{"kind":"local","path":BOOK}}).to_string(),
+    ));
+    assert_eq!(opened["ok"], true);
+    assert_eq!(opened["changed"], true);
+    let session_id = opened["session"].as_u64().unwrap() as u32;
+    assert!(session_id > 0);
+    let rev1 = opened["revision"].as_u64().unwrap() as u32;
+
+    let sub_changed = parse(Reader::subscribe(0));
+    assert_eq!(sub_changed["changed"], true);
+    assert_eq!(sub_changed["view_model"]["data"]["session"], session_id);
+    let sub_same = parse(Reader::subscribe(rev1));
+    assert_eq!(sub_same["changed"], false);
+    assert!(sub_same.get("view_model").is_none());
+
+    let c = Canvas::sized(64, 96);
+    let mut renderer = viewport::Viewport::default();
+    renderer.set_prop("session", Some(&json!(session_id)));
+    let start = Instant::now();
+    loop {
+        let events = c.frame(|f| renderer.render(f));
+        assert!(!events.iter().any(|e| e.name.as_ref() == "error"));
+        if events
+            .iter()
+            .any(|e| e.name.as_ref() == "loadState" && e.data["state"] == "ready")
+        {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(4));
+    }
+    let vm_ready = parse(Reader::get_view_model());
+    assert_eq!(vm_ready["data"]["loadState"], "ready");
+    assert_eq!(vm_ready["data"]["page"], 0);
+    assert_eq!(vm_ready["data"]["sourcePage"], 0);
+    assert_eq!(vm_ready["data"]["pageCount"], 2);
+
+    let bad_mode = parse(Reader::dispatch(json!({"type":"set_mode","mode":"grid"}).to_string()));
+    assert_eq!(bad_mode["ok"], false);
+    let set_dir = parse(Reader::dispatch(json!({"type":"set_direction","direction":"rtl"}).to_string()));
+    assert_eq!(set_dir["ok"], true);
+    assert_eq!(set_dir["changed"], true);
+    let set_dir_dup = parse(Reader::dispatch(json!({"type":"set_direction","direction":"rtl"}).to_string()));
+    assert_eq!(set_dir_dup["ok"], true);
+    assert_eq!(set_dir_dup["changed"], false);
+
+    let mp = parse(Reader::execute(json!({"kind":"memory_pressure"}).to_string()));
+    assert_eq!(mp["ok"], true);
+    assert_eq!(mp["detail"], "pressure_count:1");
+    let closed = parse(Reader::execute(json!({"kind":"close"}).to_string()));
+    assert_eq!(closed["ok"], true);
+    assert_eq!(closed["detail"], "closed");
+    assert_eq!(closed["session"], 0);
+    let closed_again = parse(Reader::execute(json!({"kind":"close"}).to_string()));
+    assert_eq!(closed_again["ok"], true);
+    assert_eq!(closed_again["detail"], "already_idle");
 }
