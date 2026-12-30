@@ -13,6 +13,9 @@
     "venire-wulfperl-native": {
       "path": "ext/venire-wulfperl-native"
     },
+    "venire-breeze-native": {
+      "path": "ext/venire-breeze-native"
+    },
     "venire-skwir-native": {
       "path": "ext/venire-skwir-native"
     },
