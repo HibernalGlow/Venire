@@ -32,6 +32,7 @@ export interface WulfperlSkwirReaderPaneProps {
 export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
   const { request, colors } = props;
   const nav = request.bookNavigation;
+  const hasTagDraft = props.newTagDraft.trim().length > 0;
   const footer = (
     <View
       testID="wulfperl-skwir-reader"
@@ -49,6 +50,7 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
           style={{
             borderRightWidth: 1,
             borderColor: colors.borderColor,
+            flexShrink: 0,
           }}
         >
           {nav.currentIndex > 0 ? (
@@ -66,6 +68,7 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
               backgroundColor: colors.surfaceHigh,
               borderWidth: 1,
               borderColor: colors.borderColor,
+              flexShrink: 0,
             }}
           >
             <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
@@ -83,8 +86,14 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
         </View>
       ) : null}
 
-      <View class="flex-row items-center gap-[6px] flex-wrap">
-        <Text class="text-[11px] leading-[15px] font-bold mr-[2px]" style={{ color: colors.textMuted }}>
+      <View
+        class="flex-row items-center gap-[6px] flex-wrap"
+        style={{ minWidth: 0, flexShrink: 1 }}
+      >
+        <Text
+          class="text-[11px] leading-[15px] font-bold mr-[2px]"
+          style={{ color: colors.textMuted, flexShrink: 0 }}
+        >
           Skwir 标签
         </Text>
         {(() => {
@@ -93,16 +102,21 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
           if (!source) {
             return (
               <View
-                accessibilityLabel="当前未读取到书籍标签信息"
+                accessibilityLabel="当前未读取到书籍标签信息，请稍后重试"
                 class="px-[9px] py-[4px] rounded-full"
                 style={{
                   backgroundColor: colors.surfaceHigh,
                   borderWidth: 1,
                   borderColor: colors.borderColor,
+                  minWidth: 0,
+                  flexShrink: 1,
                 }}
               >
-                <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
-                  未读取到标签信息
+                <Text
+                  class="text-[11px] leading-[15px]"
+                  style={{ color: colors.textMuted, minWidth: 0 }}
+                >
+                  未读取到标签信息，请稍后重试
                 </Text>
               </View>
             );
@@ -116,9 +130,14 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
                   backgroundColor: colors.surfaceHigh,
                   borderWidth: 1,
                   borderColor: colors.borderColor,
+                  minWidth: 0,
+                  flexShrink: 1,
                 }}
               >
-                <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
+                <Text
+                  class="text-[11px] leading-[15px]"
+                  style={{ color: colors.textMuted, minWidth: 0 }}
+                >
                   暂无标签，输入后可添加
                 </Text>
               </View>
@@ -136,12 +155,20 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
                   backgroundColor: colors.surfaceHigh,
                   borderWidth: 1,
                   borderColor: colors.borderColor,
+                  minWidth: 0,
+                  maxWidth: "100%",
                 }}
               >
-                <Text class="text-[11px] leading-[15px]" style={{ color: colors.textPrimary }}>
+                <Text
+                  class="text-[11px] leading-[15px]"
+                  style={{ color: colors.textPrimary, minWidth: 0, flexShrink: 1 }}
+                >
                   {`#${label}`}
                 </Text>
-                <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
+                <Text
+                  class="text-[11px] leading-[15px]"
+                  style={{ color: colors.textMuted, flexShrink: 0 }}
+                >
                   ×
                 </Text>
               </View>
@@ -150,7 +177,10 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
         })()}
       </View>
 
-      <View class="flex-row items-center gap-[6px] flex-wrap">
+      <View
+        class="flex-row items-center gap-[6px] flex-wrap"
+        style={{ minWidth: 0, flexShrink: 1 }}
+      >
         <Input
           value={props.newTagDraft}
           accessibilityLabel="新增本地标签输入框"
@@ -163,17 +193,23 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
             borderWidth: 1,
             borderColor: colors.borderColor,
             color: colors.textPrimary,
+            minWidth: 0,
+            maxWidth: "100%",
+            flexShrink: 1,
           }}
         />
         <View
           role="button"
           accessibilityLabel="添加本地标签"
+          accessibilityState={{ disabled: !hasTagDraft }}
           onPress={props.onAddTag}
           class="h-[28px] px-[12px] rounded-[8px] items-center justify-center"
           style={{
             backgroundColor: colors.accentSoft,
             borderWidth: 1,
             borderColor: colors.accent,
+            flexShrink: 0,
+            opacity: hasTagDraft ? 1 : 0.6,
           }}
         >
           <Text class="text-[11px] leading-[15px] font-bold" style={{ color: colors.accent }}>
@@ -188,9 +224,14 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
               backgroundColor: colors.surfaceHigh,
               borderWidth: 1,
               borderColor: colors.borderColor,
+              minWidth: 0,
+              flexShrink: 1,
             }}
           >
-            <Text class="text-[11px] leading-[15px]" style={{ color: colors.textMuted }}>
+            <Text
+              class="text-[11px] leading-[15px]"
+              style={{ color: colors.textMuted, minWidth: 0 }}
+            >
               {props.tagEditFeedback}
             </Text>
           </View>

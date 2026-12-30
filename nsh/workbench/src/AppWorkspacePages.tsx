@@ -95,9 +95,17 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   let downloadQueueRequested = false;
   const refreshDownloadQueue = () => {
     if (!props.backendReady()) return;
-    void fetchLiveDownloadQueue().then((next) => {
-      downloadSnapshot.set(next);
-    });
+    void fetchLiveDownloadQueue()
+      .then((next) => {
+        downloadSnapshot.set(next);
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        downloadSnapshot.set({
+          ...EMPTY_DOWNLOAD_QUEUE_SNAPSHOT,
+          error: msg ? `下载队列同步失败：${msg}，请稍后重试` : "下载队列同步失败，请稍后重试",
+        });
+      });
   };
   const retryFailedDownloads = () => {
     if (!props.backendReady()) return;
@@ -108,7 +116,15 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
       refreshDownloadQueue();
       return;
     }
-    void retryFailedDownloadTasks(failedIds).then(() => refreshDownloadQueue());
+    void retryFailedDownloadTasks(failedIds)
+      .then(() => refreshDownloadQueue())
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        downloadSnapshot.set({
+          ...downloadSnapshot(),
+          error: msg ? `重试失败任务异常：${msg}，请稍后重试` : "重试失败任务异常，请稍后重试",
+        });
+      });
   };
   if (props.selectedNav() === "me" && props.backendReady() && !downloadQueueRequested) {
     downloadQueueRequested = true;
