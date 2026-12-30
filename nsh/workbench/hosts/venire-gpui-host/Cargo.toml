@@ -53,5 +53,6 @@ app_quill_macos_view = { package = "quill-macos-view", path = "../../../../../qu
 [patch.crates-io]
 # Quill's GPUI Kit uses these source-compatible 1.2.0 patches with GPUI Fast.
 # The host owns the single `gpui-fast` registry package shared by both views.
+gpui-fast = { path = "../../../../../quill/third_party/gpui-fast" }
 gpui-base = { path = "../../../../../quill/third_party/gpui-base" }
 gpui-component = { path = "../../../../../quill/third_party/gpui-component" }
