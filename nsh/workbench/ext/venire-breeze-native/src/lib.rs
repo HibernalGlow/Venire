@@ -219,7 +219,9 @@ pub fn dispatch_json_sync(method: &str, params_json: &str) -> String {
     if raw.is_null() {
         return "{\"ok\":false,\"error\":\"venire-breeze-ffi returned null\"}".to_owned();
     }
-    let output = unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned();
+    let output = unsafe { CStr::from_ptr(raw) }
+        .to_string_lossy()
+        .into_owned();
     unsafe { (lib.free_string)(raw) };
     output
 }
@@ -266,9 +268,12 @@ fn extract_json_string_field(json: &str, field: &str) -> Option<String> {
 }
 
 async fn run_blocking(f: impl FnOnce() -> String + Send + 'static) -> String {
-    match nsh_core::blocking::spawn(f).await {
+    match blocking(f).await {
         Ok(res) => res,
-        Err(err) => format!("{{\"ok\":false,\"error\":{}}}", json_escape(&err.to_string())),
+        Err(err) => format!(
+            "{{\"ok\":false,\"error\":{}}}",
+            json_escape(&err.to_string())
+        ),
     }
 }
 
@@ -351,8 +356,7 @@ fn load_ffi_inner() -> Result<LoadedBreezeFfi, String> {
 fn resolve_symbols(handle: *mut c_void) -> Option<LoadedBreezeFfi> {
     let dispatch_sym =
         unsafe { libc::dlsym(handle, b"venire_breeze_dispatch_json\0".as_ptr().cast()) };
-    let free_sym =
-        unsafe { libc::dlsym(handle, b"venire_breeze_free_string\0".as_ptr().cast()) };
+    let free_sym = unsafe { libc::dlsym(handle, b"venire_breeze_free_string\0".as_ptr().cast()) };
     if dispatch_sym.is_null() || free_sym.is_null() {
         return None;
     }
@@ -371,7 +375,9 @@ fn last_dlerror() -> String {
     if ptr.is_null() {
         "unknown dlopen error".to_owned()
     } else {
-        unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
+        unsafe { CStr::from_ptr(ptr) }
+            .to_string_lossy()
+            .into_owned()
     }
 }
 
@@ -419,5 +425,11 @@ mod tests {
             raw.contains("\"ok\":true") || raw.contains("\"ok\":false"),
             "unexpected status envelope: {raw}"
         );
+        if std::env::var_os("VENIRE_BREEZE_FFI_LIB").is_some() {
+            assert!(
+                raw.contains("\"available\":true"),
+                "explicit Breeze FFI library did not load: {raw}"
+            );
+        }
     }
 }
