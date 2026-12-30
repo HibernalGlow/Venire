@@ -156,7 +156,16 @@ export function allowsTabName(
     case "social":
       return upper === meta.defaultHomeTabName;
     case "pixiv":
-      return true;
+      return (
+        upper === "RECOMMEND" ||
+        upper === "DISCOVER" ||
+        upper === "RANKING" ||
+        upper === "FOLLOWING" ||
+        upper === "SEARCH" ||
+        upper === "KEEP" ||
+        upper === "WATCHLATER" ||
+        upper === "WULFPERL"
+      );
     case "creatorArchive":
       return upper === "FOLLOWING" || upper === "SEARCH" || (allowDiscover && upper === "DISCOVER");
     case "booru":
