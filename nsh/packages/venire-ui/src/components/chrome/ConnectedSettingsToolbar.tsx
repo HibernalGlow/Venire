@@ -98,6 +98,7 @@ export function ConnectedSettingsToolbar(props: ConnectedSettingsToolbarProps) {
         options={CARD_STYLE_OPTIONS}
         selectedValue={cardStyle()}
         expand={!props.compact}
+        displayMode={props.compact ? "iconOnly" : "expanded"}
         size={props.compact ? "xs" : "s"}
         isDark={isDark}
         onSelected={(next) => cardStyle.set(next)}

@@ -10,6 +10,8 @@
 
 import { Canvas, createAnimatedValue, effect, Text, View } from "nsh";
 import {
+  VENIRE_CRITICAL_SPRINGS,
+  VENIRE_MOTION_DURATIONS,
   configureVenireLayoutSpring,
   evaluateVenireSpringCurve as evaluateUnifiedSpringCurve,
   resolveM3MotionToken,
@@ -474,9 +476,9 @@ export function VenireFullscreenWorkspaceSegments(
  */
 export function sampleSegmentedMotionProgress(
   tMs: number,
-  durationMs = 240,
-  stiffness = 380.0,
-  damping = 39.0,
+  durationMs: number = VENIRE_MOTION_DURATIONS.defaultEffects,
+  stiffness: number = VENIRE_CRITICAL_SPRINGS.defaultSpatial.stiffness,
+  damping: number = VENIRE_CRITICAL_SPRINGS.defaultSpatial.damping,
   spec?: VenireMotionSpec,
 ): number {
   if (spec?.isInstant) return tMs > 0 ? 1 : 0;

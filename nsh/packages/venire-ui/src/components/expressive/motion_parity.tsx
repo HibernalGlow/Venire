@@ -6,6 +6,8 @@
 import { View, computed, context, signal, type Accessor, type CanvasRenderingContext2D, type JSX } from "nsh";
 import {
   VENIRE_CRITICAL_SPRINGS,
+  VENIRE_MOTION_CURVES,
+  VENIRE_MOTION_DURATIONS,
   buildVenireTransitionStyle,
   resolveVenireMotionDuration,
   resolveVenireMotionSpec,
@@ -81,13 +83,13 @@ export class VenireMotionTheme {
 
   constructor(init: VenireMotionThemeInit) {
     this.tier = init.tier;
-    this.spatialDurationMs = init.spatialDurationMs ?? 280;
-    this.effectsDurationMs = init.effectsDurationMs ?? 180;
+    this.spatialDurationMs = init.spatialDurationMs ?? VENIRE_MOTION_DURATIONS.themeSpatial;
+    this.effectsDurationMs = init.effectsDurationMs ?? VENIRE_MOTION_DURATIONS.themeEffects;
     this.spatialCurve = init.spatialCurve;
-    this.effectsCurve = init.effectsCurve ?? "ease-out";
+    this.effectsCurve = init.effectsCurve ?? VENIRE_MOTION_CURVES.effectsEaseOut;
     this.pressScale = init.pressScale ?? 0.96;
   }
-  get resolvedSpatialCurve(): string { return this.spatialCurve ?? "cubic-bezier(0.2, 0, 0, 1)"; }
+  get resolvedSpatialCurve(): string { return this.spatialCurve ?? VENIRE_MOTION_CURVES.standardDecelerate; }
   get enableSpatial(): boolean { return this.tier === "standard" || this.tier === "rich"; }
   get enableElasticPress(): boolean { return this.tier === "rich"; }
   effectiveSpatial(disableAnimations = false): number {

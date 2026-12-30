@@ -10,6 +10,7 @@
 
 import { Canvas, cleanup, signal, View } from "nsh";
 import {
+  VENIRE_MOTION_DURATIONS,
   configureVenireLayoutSpring,
   useVenireMotion,
   type VenireMotionTier,
@@ -73,7 +74,7 @@ export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
     }
     configureVenireLayoutSpring("surfaceCard", spec.tier, spec.isInstant);
     const start = Date.now();
-    const duration = spec.durationMs > 0 ? spec.durationMs : 240;
+    const duration = spec.durationMs > 0 ? spec.durationMs : VENIRE_MOTION_DURATIONS.defaultEffects;
     pulseScale.set(evalBookmarkHeartScale(0, spec));
     animTimer = setInterval(() => {
       const elapsed = Date.now() - start;

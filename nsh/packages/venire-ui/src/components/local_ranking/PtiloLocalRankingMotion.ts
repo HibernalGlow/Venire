@@ -5,6 +5,7 @@
 
 import {
   VENIRE_CRITICAL_SPRINGS,
+  VENIRE_MOTION_CURVES,
   VENIRE_MOTION_DURATIONS,
   evaluateVenireSpringCurve,
   resolveM3MotionToken,
@@ -44,7 +45,7 @@ export const PTILO_LOCAL_RANKING_MOTION = {
     mass: VENIRE_CRITICAL_SPRINGS.defaultSpatial.mass,
     stiffness: VENIRE_CRITICAL_SPRINGS.defaultSpatial.stiffness,
     damping: VENIRE_CRITICAL_SPRINGS.defaultSpatial.damping,
-    curve: "cubic-bezier(0.20, 0.00, 0.00, 1.00)",
+    curve: VENIRE_MOTION_CURVES.standardDecelerate,
     interruptible: true,
   },
   /** Button / dropdown state change (critically damped, `nsh-m3` `fastSpatial`). */
@@ -55,7 +56,7 @@ export const PTILO_LOCAL_RANKING_MOTION = {
     mass: VENIRE_CRITICAL_SPRINGS.fastSpatial.mass,
     stiffness: VENIRE_CRITICAL_SPRINGS.fastSpatial.stiffness,
     damping: VENIRE_CRITICAL_SPRINGS.fastSpatial.damping,
-    curve: "cubic-bezier(0.20, 0.00, 0.00, 1.00)",
+    curve: VENIRE_MOTION_CURVES.standardDecelerate,
     interruptible: true,
   },
 } as const;

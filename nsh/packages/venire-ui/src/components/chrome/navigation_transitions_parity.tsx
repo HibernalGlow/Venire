@@ -8,7 +8,7 @@
  * `expressive_theme` (`useVenireExpressiveTheme` over `nsh-m3@0.3.3`).
  */
 
-import { onCleanup, signal, View, type JSX } from "nsh";
+import { cleanup, signal, View, type JSX } from "nsh";
 import { hexToRgba } from "../energy/energy_math";
 import {
   evaluateVenireSpringCurve,
@@ -359,7 +359,7 @@ export class VenirePredictiveBackPageTransitionsBuilder extends PageTransitionsB
     _typeHint?: T,
   ): JSX.Element {
     const machine = new PredictiveBackRouteGestureStateMachine(() => route);
-    onCleanup(() => machine.dispose());
+    cleanup(() => machine.dispose());
     const f = evaluateFadeForwardsFrame(animation, secondaryAnimation, context);
     return (
       <View
@@ -420,8 +420,10 @@ export function VenirePredictiveBackContainer(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
-  const [gestureProgress, setGestureProgress] = signal(0);
-  const [isEdgeLeft, setIsEdgeLeft] = signal(true);
+  const gestureProgress = signal(0);
+  const isEdgeLeft = signal(true);
+  const setGestureProgress = (v: number) => gestureProgress.set(v);
+  const setIsEdgeLeft = (v: boolean) => isEdgeLeft.set(v);
 
   let holdsGesture = false;
   let isCancelling = false;
@@ -482,7 +484,8 @@ export function VenirePredictiveBackContainer(
     stopCancelAnimation();
     cancelTimer = setInterval(() => {
       const t = clamp01((Date.now() - startedAt) / durationMs);
-      setGestureProgress(start * (1 - easeOutCubic(t)));
+      const progress = evaluateVenireSpringCurve(VENIRE_CRITICAL_SPRINGS.fastSpatial, t);
+      setGestureProgress(start * (1 - progress));
       if (t >= 1) resetGesture();
     }, 16);
   };
@@ -512,7 +515,7 @@ export function VenirePredictiveBackContainer(
     isActive: () => active,
     isHolding: () => holdsGesture,
   });
-  onCleanup(stopCancelAnimation);
+  cleanup(stopCancelAnimation);
 
   return (
     <View testID="venire-predictive-back-container" style={{ flex: 1 }}>

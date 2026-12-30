@@ -12,7 +12,9 @@
 import type { MotionToken } from "nsh-m3";
 import {
   VENIRE_CRITICAL_SPRINGS,
+  VENIRE_MOTION_DURATIONS,
   evaluateVenireSpringCurve,
+  formatVenireNshSpring,
   resolveM3MotionToken,
   resolveVenireMotionSpec,
   type VenireMotionRole,
@@ -68,15 +70,11 @@ export const PTILO_CARD_SPRINGS = {
   },
 } as const satisfies Record<string, VenireSpringSpec>;
 
-function formatNshSpring(spec: ExpressiveSpringSpec): `spring(${string})` {
-  return `spring(${spec.stiffness}, ${spec.damping}, ${spec.mass})`;
-}
-
 /** NSH native `transitionTimingFunction` spring strings derived from canonical specs. */
 export const PTILO_CARD_NSH_SPRINGS = {
-  defaultSpatial: formatNshSpring(VENIRE_CRITICAL_SPRINGS.defaultSpatial),
-  fastSpatial: formatNshSpring(VENIRE_CRITICAL_SPRINGS.fastSpatial),
-  snappyPress: formatNshSpring(VENIRE_CRITICAL_SPRINGS.snappyPress),
+  defaultSpatial: formatVenireNshSpring(VENIRE_CRITICAL_SPRINGS.defaultSpatial),
+  fastSpatial: formatVenireNshSpring(VENIRE_CRITICAL_SPRINGS.fastSpatial),
+  snappyPress: formatVenireNshSpring(VENIRE_CRITICAL_SPRINGS.snappyPress),
 } as const;
 
 /**
@@ -88,7 +86,7 @@ export const PTILO_FEED_CARDS_MOTION_INVENTORY: readonly MotionInventoryEntry[] 
     component: "PtiloOverlayArtworkCard / PtiloTrendingTagCard",
     trigger: "waterfall feed mount / batch insert",
     property: "opacity (0 -> 1), translateY (12px -> 0), scale (0.98 -> 1.0), stagger 28ms",
-    durationMs: 240,
+    durationMs: VENIRE_MOTION_DURATIONS.defaultEffects,
     curveOrSpring: "surfaceCard -> nsh-m3 defaultSpatial (critical: stiffness=380, damping=39.0, mass=1.0)",
     interruptible: true,
   },
@@ -97,7 +95,7 @@ export const PTILO_FEED_CARDS_MOTION_INVENTORY: readonly MotionInventoryEntry[] 
     component: "PtiloOverlayArtworkCard",
     trigger: "pointer enter / leave",
     property: "translateY (0 -> -3px), scale (1.0 -> 1.012), boxShadow elevation",
-    durationMs: 160,
+    durationMs: VENIRE_MOTION_DURATIONS.fastEffects,
     curveOrSpring: "overlayPopover -> nsh-m3 fastSpatial (critical: stiffness=620, damping=49.85, mass=1.0)",
     interruptible: true,
   },
@@ -106,7 +104,7 @@ export const PTILO_FEED_CARDS_MOTION_INVENTORY: readonly MotionInventoryEntry[] 
     component: "PtiloTrendingTagCard",
     trigger: "pointer enter / leave",
     property: "translateY (0 -> -2px), tile border highlight",
-    durationMs: 160,
+    durationMs: VENIRE_MOTION_DURATIONS.fastEffects,
     curveOrSpring: "overlayPopover -> nsh-m3 fastSpatial (critical: stiffness=620, damping=49.85, mass=1.0)",
     interruptible: true,
   },
@@ -115,7 +113,7 @@ export const PTILO_FEED_CARDS_MOTION_INVENTORY: readonly MotionInventoryEntry[] 
     component: "PtiloBookmarkHeartButton",
     trigger: "unbookmarked -> bookmarked press",
     property: "scale TweenSequence (1.0 -> 0.80 [20%] -> 1.24 [40%] -> 1.0 [40%]) + glyph fill swap",
-    durationMs: 240,
+    durationMs: VENIRE_MOTION_DURATIONS.defaultEffects,
     curveOrSpring: "surfaceCard -> nsh-m3 defaultSpatial (critical: stiffness=380, damping=39.0, mass=1.0, seconds=0.55)",
     interruptible: true,
   },
@@ -124,7 +122,7 @@ export const PTILO_FEED_CARDS_MOTION_INVENTORY: readonly MotionInventoryEntry[] 
     component: "PtiloOverlayArtworkCard / PtiloTrendingTagCard",
     trigger: "pointer down / up",
     property: "scale (1.0 -> 0.985)",
-    durationMs: 140,
+    durationMs: VENIRE_MOTION_DURATIONS.snappyPress,
     curveOrSpring: "microEffect -> nsh-m3 fastEffects / snappyPress (critical: stiffness=780, damping=55.9, mass=1.0)",
     interruptible: true,
   },
@@ -260,7 +258,7 @@ export function evalBookmarkHeartScale(
   spec?: Pick<VenireMotionSpec, "isInstant" | "enableSpatialTransform">,
 ): number {
   if (spec && (spec.isInstant || !spec.enableSpatialTransform)) return 1.0;
-  const durationMs = 240;
+  const durationMs = VENIRE_MOTION_DURATIONS.defaultEffects;
   if (elapsedMs <= 0 || elapsedMs >= durationMs) return 1.0;
   const u = evalVenireSpring(elapsedMs / durationMs, PTILO_CARD_SPRINGS.defaultSpatial);
   if (u <= 0.2) {
@@ -278,7 +276,7 @@ export function evalBookmarkHeartScale(
  */
 export function evalHoverLiftProgress(
   elapsedMs: number,
-  durationMs = 180,
+  durationMs: number = VENIRE_MOTION_DURATIONS.themeEffects,
   spec?: Pick<VenireMotionSpec, "isInstant">,
 ): number {
   if (elapsedMs <= 0) return 0;
@@ -293,7 +291,7 @@ export function evalHoverLiftProgress(
 export function evalCardPressProgress(
   pressed: boolean,
   elapsedMs: number,
-  durationMs = 140,
+  durationMs: number = VENIRE_MOTION_DURATIONS.snappyPress,
   spec?: Pick<VenireMotionSpec, "isInstant">,
 ): number {
   if (spec?.isInstant) return pressed ? 1 : 0;

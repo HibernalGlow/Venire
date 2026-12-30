@@ -8,8 +8,11 @@
  * instead of duplicating HCT/palette generation.
  */
 
-import { M3 } from "nsh-m3";
-import { resolveVenireThemeColors, type VenireResolvedColors } from "./expressive_theme";
+import {
+  resolveVenireM3ThemeSafe,
+  resolveVenireThemeColors,
+  type VenireResolvedColors,
+} from "./expressive_theme";
 
 /** Canonical surface-tint & contrast guardrail tokens (`tokens.surface_tint`). */
 export const VENIRE_SURFACE_TINT_TOKENS = {
@@ -284,7 +287,7 @@ export function deriveCoverTintedSurface(
   const seedHsl = parsedSeed ? rgbToHsl(parsedSeed) : null;
   const effectiveSeed =
     !seedHsl || seedHsl.s < 0.12 || seedHsl.l < 0.25 ? baseScheme.primary : coverSeed;
-  const coverTheme = M3.theme({ seed: effectiveSeed, scheme: "tonalSpot" });
+  const coverTheme = resolveVenireM3ThemeSafe({ seed: effectiveSeed, scheme: "tonalSpot" });
   const coverScheme = resolveVenireThemeColors(coverTheme, appearance);
   const themeInks = resolveThemeInkPair(baseScheme);
 

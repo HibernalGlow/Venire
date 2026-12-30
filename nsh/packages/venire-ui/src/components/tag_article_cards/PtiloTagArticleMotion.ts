@@ -8,6 +8,7 @@ import {
   resolveM3MotionToken,
   resolveVenireMotionSpec,
   VENIRE_CRITICAL_SPRINGS,
+  VENIRE_MOTION_CURVES,
   VENIRE_MOTION_DURATIONS,
   type VenireMotionSpec,
   type VenireMotionTier,
@@ -19,7 +20,7 @@ export const PTILO_TAG_ARTICLE_MOTION = {
     m3Token: resolveM3MotionToken("surfaceCard"),
     durationMs: VENIRE_MOTION_DURATIONS.themeEffects,
     spring: VENIRE_CRITICAL_SPRINGS.fastSpatial,
-    curve: "cubic-bezier(0.20, 0.00, 0.00, 1.00)",
+    curve: VENIRE_MOTION_CURVES.standardDecelerate,
     maxLiftPx: -4,
   },
 } as const;

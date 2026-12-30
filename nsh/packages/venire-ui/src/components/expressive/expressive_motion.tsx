@@ -136,6 +136,7 @@ export const VENIRE_CRITICAL_SPRINGS = {
 } as const satisfies Record<string, VenireSpringSpec>;
 
 export const VENIRE_MOTION_DURATIONS = {
+  snappyPress: 140,
   fastEffects: 160,
   defaultEffects: 240,
   sidebarTransition: 300,
@@ -143,6 +144,16 @@ export const VENIRE_MOTION_DURATIONS = {
   themeSpatial: 280,
   themeEffects: 180,
 } as const;
+
+export const VENIRE_MOTION_CURVES = {
+  standardDecelerate: "cubic-bezier(0.2, 0, 0, 1)" as const,
+  effectsEaseOut: "ease-out" as const,
+} as const;
+
+/** Formats a canonical `VenireSpringSpec` into NSH's `spring(stiffness, damping, mass)` string. */
+export function formatVenireNshSpring(spec: VenireSpringSpec): `spring(${string})` {
+  return `spring(${spec.stiffness}, ${spec.damping}, ${spec.mass})`;
+}
 
 export function isCriticallyDamped(spec: VenireSpringSpec): boolean {
   const critical = 2.0 * Math.sqrt(spec.stiffness * spec.mass);
@@ -461,7 +472,7 @@ export function buildVenireTransitionStyle(
   return {
     transitionProperty: spec.enableSpatialTransform ? spatialProperties : reducedProperty,
     transitionDuration: `${spec.durationMs}ms`,
-    transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
+    transitionTimingFunction: VENIRE_MOTION_CURVES.standardDecelerate,
   };
 }
 
