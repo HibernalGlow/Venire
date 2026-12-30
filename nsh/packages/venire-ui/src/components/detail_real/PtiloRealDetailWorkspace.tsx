@@ -13,6 +13,7 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
 import {
+  detailHexAlpha,
   detailSchemeFromExpressiveColors,
   type VenireDetailPalette,
 } from "../detail/detail_tokens";
@@ -118,6 +119,108 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
     );
   const isMobile = () => props.layout() === "mobile";
   const isExpanded = () => props.layout() === "desktop_expanded";
+  const hasArtworkIdentity = () =>
+    Boolean(props.data.id.trim() || props.data.title.trim());
+  const hasPreviewPages = () => props.data.pageCount > 0;
+  const workspaceLabel = () => {
+    const title = props.data.title.trim();
+    return title ? `作品详情工作台：${title}` : "作品详情工作台";
+  };
+  const openOriginalHandler = () =>
+    props.onOpenExternal ?? props.onOpenInBrowser ?? props.onOpenOriginalUrl;
+  const pillBorderColor = () =>
+    detailHexAlpha(
+      scheme().outlineVariant,
+      props.isDark() ? 0.48 : 0.34,
+    );
+  const emptyCardBorderColor = () =>
+    detailHexAlpha(
+      scheme().outlineVariant,
+      props.isDark() ? 0.42 : 0.3,
+    );
+  const recoveryButtonBorderColor = () =>
+    detailHexAlpha(
+      scheme().onPrimaryContainer,
+      props.isDark() ? 0.24 : 0.16,
+    );
+
+  if (!hasArtworkIdentity()) {
+    const openOriginal = openOriginalHandler();
+    const canToggleExpand = Boolean(props.onToggleExpand);
+    return (
+      <View
+        class="flex-1 items-center justify-center p-[20px] min-w-0"
+        style={{ backgroundColor: scheme().surface }}
+        accessibilityLabel="作品详情空态提示"
+      >
+        <View
+          class="w-full max-w-[420px] rounded-[20px] p-[18px] flex-col gap-[10px] min-w-0 overflow-hidden"
+          style={{
+            backgroundColor: scheme().surfaceContainer,
+            borderWidth: 1,
+            borderColor: emptyCardBorderColor(),
+          }}
+        >
+          <Text
+            class="text-[15px] leading-[21px] font-bold"
+            style={{ color: scheme().onSurface }}
+          >
+            暂无可展示的作品详情
+          </Text>
+          <Text
+            class="text-[13px] leading-[19px]"
+            style={{ color: scheme().onSurfaceVariant }}
+          >
+            当前作品数据尚未加载完成或已失效，可尝试重新打开原站或返回上一级列表重试。
+          </Text>
+          <View class="flex-row flex-wrap items-center gap-[8px] pt-[4px] min-w-0">
+            {openOriginal ? (
+              <View
+                role="button"
+                accessibilityLabel="打开作品原站"
+                accessibilityState={{ disabled: false }}
+                onPress={() => openOriginal()}
+                class="h-[36px] px-[14px] rounded-full flex-row items-center justify-center"
+                style={{
+                  backgroundColor: scheme().primaryContainer,
+                  borderWidth: 1,
+                  borderColor: recoveryButtonBorderColor(),
+                }}
+              >
+                <Text
+                  class="text-[13px] leading-[17px] font-bold"
+                  style={{ color: scheme().onPrimaryContainer }}
+                >
+                  打开原站
+                </Text>
+              </View>
+            ) : null}
+            {canToggleExpand ? (
+              <View
+                role="button"
+                accessibilityLabel={isExpanded() ? "收起详情视图" : "返回默认详情视图"}
+                accessibilityState={{ expanded: isExpanded(), disabled: false }}
+                onPress={() => props.onToggleExpand?.()}
+                class="h-[36px] px-[14px] rounded-full flex-row items-center justify-center"
+                style={{
+                  backgroundColor: scheme().surfaceContainerHigh,
+                  borderWidth: 1,
+                  borderColor: emptyCardBorderColor(),
+                }}
+              >
+                <Text
+                  class="text-[13px] leading-[17px] font-bold"
+                  style={{ color: scheme().onSurface }}
+                >
+                  {isExpanded() ? "收起" : "返回"}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   const identityCard = (
     <PtiloRealDetailIdentityCard
@@ -191,24 +294,79 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
 
   return (
     <View
-      class="flex-1 relative"
+      class="flex-1 relative min-w-0 overflow-hidden"
       style={{ backgroundColor: scheme().surface }}
+      accessibilityLabel={workspaceLabel()}
     >
-      <Scroll class="flex-1">
-        <View class="flex-col p-[14px] gap-[12px]">
+      <Scroll class="flex-1 min-w-0" accessibilityLabel="作品详情内容滚动区">
+        <View
+          class={
+            isExpanded()
+              ? "flex-col w-full min-w-0 p-[14px] pb-[72px] gap-[12px]"
+              : "flex-col w-full min-w-0 p-[14px] gap-[12px]"
+          }
+        >
           {!isExpanded() ? (
-            <PtiloRealDetailHeroCarousel
-              pageCount={props.data.pageCount}
-              activePage={props.activePage}
-              pageImages={props.data.pageImages}
-              pageColors={props.data.pageColors}
-              variant={isMobile() ? "mobile" : "desktop"}
-              isDark={props.isDark}
-              themeMode={mode}
-              palette={palette}
-              onSelectPage={props.onSelectPage}
-              onOpenExternal={props.onOpenExternal ?? props.onOpenInBrowser}
-            />
+            hasPreviewPages() ? (
+              <PtiloRealDetailHeroCarousel
+                pageCount={props.data.pageCount}
+                activePage={props.activePage}
+                pageImages={props.data.pageImages}
+                pageColors={props.data.pageColors}
+                variant={isMobile() ? "mobile" : "desktop"}
+                isDark={props.isDark}
+                themeMode={mode}
+                palette={palette}
+                onSelectPage={props.onSelectPage}
+                onOpenExternal={props.onOpenExternal ?? props.onOpenInBrowser}
+              />
+            ) : (
+              <View
+                class="w-full min-w-0 rounded-[18px] p-[16px] flex-row flex-wrap items-center justify-between gap-[10px]"
+                style={{
+                  backgroundColor: scheme().surfaceContainerLow,
+                  borderWidth: 1,
+                  borderColor: emptyCardBorderColor(),
+                }}
+                accessibilityLabel="作品预览空态提示"
+              >
+                <View class="flex-1 min-w-0 flex-col gap-[2px]">
+                  <Text
+                    class="text-[13px] leading-[18px] font-bold"
+                    style={{ color: scheme().onSurface }}
+                  >
+                    暂无可预览画页
+                  </Text>
+                  <Text
+                    class="text-[12px] leading-[17px]"
+                    style={{ color: scheme().onSurfaceVariant }}
+                  >
+                    当前条目未包含预览页，请稍后重试或前往原站查看。
+                  </Text>
+                </View>
+                {openOriginalHandler() ? (
+                  <View
+                    role="button"
+                    accessibilityLabel="前往原站查看预览"
+                    accessibilityState={{ disabled: false }}
+                    onPress={() => openOriginalHandler()?.()}
+                    class="h-[34px] px-[12px] rounded-full flex-row items-center justify-center"
+                    style={{
+                      backgroundColor: scheme().primaryContainer,
+                      borderWidth: 1,
+                      borderColor: recoveryButtonBorderColor(),
+                    }}
+                  >
+                    <Text
+                      class="text-[12px] leading-[16px] font-bold"
+                      style={{ color: scheme().onPrimaryContainer }}
+                    >
+                      前往原站
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            )
           ) : null}
 
           <PtiloRealDetailTopToolbar
@@ -225,16 +383,22 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
           />
 
           {isMobile() ? (
-            <View class="flex-col gap-[10px]">
+            <View
+              class="flex-col w-full min-w-0 gap-[10px]"
+              accessibilityLabel="移动端作品详情信息栏"
+            >
               {identityCard}
               {tagsCard}
               {commentsCard}
               {statsCard}
             </View>
           ) : (
-            <View class="flex-row items-start gap-[12px]">
+            <View class="flex-row items-start w-full min-w-0 gap-[12px]">
               {/* Left Bento column */}
-              <View class="flex-1 flex-col gap-[12px] min-w-0">
+              <View
+                class="flex-1 flex-col gap-[12px] min-w-0"
+                accessibilityLabel="作品基础信息与统计栏"
+              >
                 {identityCard}
                 <PtiloRealDetailArtistWorksCard
                   artistTitle={props.data.artistWorksTitle}
@@ -250,7 +414,10 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
               </View>
 
               {/* Right Bento column */}
-              <View class="flex-1 flex-col gap-[12px] min-w-0">
+              <View
+                class="flex-1 flex-col gap-[12px] min-w-0"
+                accessibilityLabel="作品标签与评论栏"
+              >
                 {tagsCard}
                 {commentsCard}
                 {isExpanded() ? (
@@ -269,14 +436,23 @@ export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
         </View>
       </Scroll>
 
-      {/* Bottom floating green `∨ 收起` pill in expanded desktop mode */}
+      {/* Bottom floating `∨ 收起` pill in expanded desktop mode */}
       {isExpanded() ? (
-        <View class="absolute left-0 right-0 bottom-[16px] items-center">
+        <View class="absolute left-0 right-0 bottom-[16px] px-[14px] items-center">
           <View
             role="button"
+            accessibilityLabel="收起展开的详情视图"
+            accessibilityState={{
+              expanded: true,
+              disabled: !props.onToggleExpand,
+            }}
             onPress={() => props.onToggleExpand?.()}
-            class="h-[38px] px-[18px] rounded-full flex-row items-center gap-[5px]"
-            style={{ backgroundColor: scheme().primaryContainer }}
+            class="h-[38px] max-w-full px-[18px] rounded-full flex-row items-center gap-[5px]"
+            style={{
+              backgroundColor: scheme().primaryContainer,
+              borderWidth: 1,
+              borderColor: pillBorderColor(),
+            }}
           >
             <DetailGlyph
               name="chevronDown"
