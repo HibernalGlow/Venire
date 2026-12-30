@@ -328,9 +328,10 @@ test("multi-workspace switching, session round-trip & sidebar/popover metadata",
   expect(savedSessions[0]).toEqual({ workspaceId: "ptilo", snapshot: { activeTab: "library" } });
 
   // Switch wallhaven -> minimal where both session ("ranking") & homeTabName ("RANKING") are disallowed
+  // Under NSH-76 booru archetype gating, fallback resolves to booru default home ("search").
   const toMinimal = await store.switchActiveWorkspace("minimal", { activeTab: "discover" });
   expect(toMinimal.workspace.id).toBe("minimal");
-  expect(toMinimal.targetTab).toBe("discover");
+  expect(toMinimal.targetTab).toBe("search");
 
   // Switch back to ptilo -> restores previously saved "library" session
   const backToPtilo = await store.switchActiveWorkspace("ptilo");
@@ -369,7 +370,8 @@ test("hydrate & switchActiveWorkspace resilience on backend failures and ptiloAc
   const res = await s2.switchActiveWorkspace("wallhaven", { activeTab: "discover" });
   expect(s2.activeWorkspaceId()).toBe("wallhaven");
   expect(res.workspace.id).toBe("wallhaven");
-  expect(res.targetTab).toBe("recommend");
+  // Under NSH-76 booru archetype gating, wallhaven falls back to "search" instead of "recommend".
+  expect(res.targetTab).toBe("search");
 
   // 3. ptiloAccount is strictly stripped from snapshot & kvCache
   const { adapter: accountAdapter } = createMockAdapter({
