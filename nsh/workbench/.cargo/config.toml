@@ -1,3 +1,3 @@
-# 强制 nsh/workbench 的 Rust 构建产物落在 BOX 外置盘，避免内置盘生成 target/
+# nsh/workbench 的 Rust 构建产物使用内置硬盘 target/（覆盖根 .cargo/config.toml 的 /Volumes/BOX/rossi-target）
 [build]
-target-dir = "/Volumes/BOX/nsh-target"
+target-dir = "target"
