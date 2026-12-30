@@ -18,6 +18,7 @@ import {
   type PtiloQuickReviewArtworkItem,
 } from "./PtiloQuickReviewStageAdapter";
 import {
+  type PtiloQuickReviewControlConfig,
   type QuickReviewDialActionId,
   type QuickReviewPresentationMode,
 } from "./ptilo_quick_review_models";
@@ -62,6 +63,7 @@ export interface PtiloQuickReviewPageAdapterProps {
   readonly ready?: () => boolean;
   readonly error?: () => string | null;
   readonly sourceLabel?: string | null;
+  readonly config?: () => PtiloQuickReviewControlConfig | undefined;
   readonly presentation?: () => QuickReviewPresentationMode;
   readonly bubbleCount?: () => number;
   readonly isBubble?: boolean;
@@ -303,6 +305,7 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
 
       {/* Bottom Control Dial */}
       <PtiloQuickReviewControlDialAdapter
+        config={props.config}
         isDark={props.isDark}
         isPhone={() => Boolean(props.isPhone?.())}
         enabled={isEnabled}
@@ -318,6 +321,7 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
 export interface PtiloScopedQuickReviewProps {
   readonly title: string;
   readonly works: () => readonly PtiloQuickReviewArtworkItem[];
+  readonly config?: () => PtiloQuickReviewControlConfig | undefined;
   readonly isDark: () => boolean;
   readonly batchSize?: number;
   readonly onNextBatch?: () => void;
@@ -431,6 +435,7 @@ export function PtiloScopedQuickReviewAdapter(props: PtiloScopedQuickReviewProps
           batchHistoryCount={() => Math.max(maxBatchIndex() + 1, batchState().totalBatches)}
           canGoPreviousBatch={() => batchState().canGoPreviousBatch}
           sourceLabel={props.title}
+          config={props.config}
           isDark={props.isDark}
           onStartBatch={() => hasBatch.set(true)}
           onCompleteBatch={() => hasBatch.set(false)}
