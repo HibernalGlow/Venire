@@ -1,0 +1,13 @@
+{
+  "name": "VenireNsh7SpotlightParity",
+  "id": "io.github.hibernalglow.venire.nsh7spotlight",
+  "version": "1.0.0",
+  "build": 1,
+  "resolve": {
+    "alias": {
+      "venire-ptilo-native": "./venire-ptilo-native.mock.ts",
+      "nsh-m3": "./nsh-m3.shim.tsx",
+      "nsh-m3/icons/rounded": "./nsh-m3-icons.shim.ts"
+    }
+  }
+}
