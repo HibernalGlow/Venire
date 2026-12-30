@@ -11,6 +11,7 @@ on:
       - "nsh/workbench/nsh.lock"
       - "nsh/rust-toolchain.toml"
       - "nsh/.cargo/**"
+      - "nsh/workbench/scripts/nsh_gpui_host_hash.sh"
       - ".github/workflows/nsh-gpui-host.yml"
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - "nsh/workbench/nsh.lock"
       - "nsh/rust-toolchain.toml"
       - "nsh/.cargo/**"
+      - "nsh/workbench/scripts/nsh_gpui_host_hash.sh"
       - ".github/workflows/nsh-gpui-host.yml"
   workflow_dispatch:
     inputs:
@@ -56,20 +58,15 @@ jobs:
           lfs: false
           submodules: false
 
-      - name: Compute custom host dependency hash
+      - name: Compute custom host dependency Lock Hash
         id: host_hash
         shell: bash
         run: |
           set -euo pipefail
-          HASH=$(
-            {
-              echo "nsh=${NSH_VERSION_TARGET}"
-              sha256sum nsh/workbench/nsh.json nsh/workbench/nsh.lock nsh/rust-toolchain.toml
-              find nsh/workbench/ext -type f \( -name 'Cargo.toml' -o -name 'Cargo.lock' -o -name '*.rs' \) | sort | xargs sha256sum
-            } | sha256sum | awk '{print $1}' | cut -c1-16
-          )
+          HASH="$(bash nsh/workbench/scripts/nsh_gpui_host_hash.sh --nsh-version "${NSH_VERSION_TARGET}" --arch arm64)"
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
           echo "host_hash=$HASH"
+          bash nsh/workbench/scripts/nsh_gpui_host_hash.sh --nsh-version "${NSH_VERSION_TARGET}" --arch arm64 --manifest | tail -n 10
 
       - name: Install Rust nightly (matching nsh/rust-toolchain.toml)
         uses: dtolnay/rust-toolchain@master
@@ -78,13 +75,21 @@ jobs:
           components: rustfmt
           targets: aarch64-apple-darwin
 
+      - name: Install native build dependencies (dav1d, pkg-config)
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install dav1d pkg-config
+
       - name: Restore / save Rust cargo cache
         uses: Swatinem/rust-cache@v2
         with:
           prefix-key: nsh-gpui-host-macos-arm64
           workspaces: |
+            nsh/workbench/ext/venire-breeze-native
             nsh/workbench/ext/venire-novel-nshm
             nsh/workbench/ext/venire-ptilo-native
+            nsh/workbench/ext/venire-quill-native
             nsh/workbench/ext/venire-reader
             nsh/workbench/ext/venire-skwir-native
             nsh/workbench/ext/venire-state-nshm
@@ -103,19 +108,50 @@ jobs:
           export PATH="$HOME/.local/bin:$HOME/.nsh/bin:$PATH"
           nsh --version
 
-      - name: Build custom NSH GPUI host / bundle
+      - name: Build & smoke-test custom NSH GPUI host (9 nshm deps)
         working-directory: nsh/workbench
         shell: bash
         run: |
           set -euo pipefail
           export PATH="$HOME/.local/bin:$HOME/.nsh/bin:$PATH"
           # 说明：
-          # - 本工作流仅构建包含 7 个 nshm 依赖（nsh-m3 + 6 个 ext/*）的 GPUI Host，
+          # - 本工作流构建包含全部 9 个 nshm 依赖（nsh-m3 0.3.3 + 8 个 ext/*）的自定义 GPUI Host，
           #   不需要嵌入 libvenire_skwir_view.dylib（GPUI 端经 canMountSkwirNativeView 自动回退）。
-          # - 首次接入真机 CI 时，请核对当前 nsh 版本的 --target gpui 输出目录并视情况切换为
-          #   `nsh package --target gpui` 或自定义宿主 `cargo build --release`。
+          # - nsh 0.11.1 的 `nsh package` 不支持 `--target gpui`；改由 `nsh test --target gpui --headless --release`
+          #   在 `.nsh/rust/gpui` 生成并编译自定义 release GPUI Host 二进制，同时做无头启动与 Skwir 回退冒烟校验。
           nsh check App.tsx
-          nsh package --target gpui --out "${RUNNER_TEMP}/nsh-gpui-out" App.tsx
+          nsh test --target gpui --headless --release SkwirOpenContract.test.tsx
+
+          HOST_BIN="$(find "${CARGO_TARGET_DIR}/release" "${CARGO_TARGET_DIR}/debug" -maxdepth 1 -type f -name 'nsh-app-*-gpui-host' -perm -111 2>/dev/null | head -n 1 || true)"
+          if [[ -z "$HOST_BIN" ]]; then
+            echo "error: custom GPUI host binary (nsh-app-*-gpui-host) not found under ${CARGO_TARGET_DIR}" >&2
+            exit 1
+          fi
+
+          echo "==> Verifying host binary architecture and Skwir dylib isolation"
+          file "$HOST_BIN"
+          otool -L "$HOST_BIN"
+          if otool -L "$HOST_BIN" | grep -F "libvenire_skwir_view.dylib" >/dev/null; then
+            echo "error: GPUI host unexpectedly linked libvenire_skwir_view.dylib" >&2
+            exit 1
+          fi
+
+          STAGE_DIR="${RUNNER_TEMP}/nsh-gpui-out"
+          mkdir -p "$STAGE_DIR"
+          BIN_NAME="$(basename "$HOST_BIN")"
+          cp -p "$HOST_BIN" "${STAGE_DIR}/${BIN_NAME}"
+          chmod 755 "${STAGE_DIR}/${BIN_NAME}"
+          cat > "${STAGE_DIR}/host-manifest.json" <<EOF
+          {
+            "hash": "${{ steps.host_hash.outputs.hash }}",
+            "nsh_version": "${NSH_VERSION_TARGET}",
+            "arch": "arm64",
+            "binary_name": "${BIN_NAME}",
+            "dependencies_count": 9,
+            "git_sha": "${GITHUB_SHA}"
+          }
+          EOF
+          ls -lh "$STAGE_DIR"
 
       - name: Package host artifact with SHA-256 manifest
         id: package
