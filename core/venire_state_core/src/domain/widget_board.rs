@@ -545,3 +545,34 @@ fn bundled_boards_fit_both_screen_sizes() {
         }
     }
 }
+
+/// Validate the entire snapshot before a file is offered for import. This never
+/// dispatches Open, so a preview cannot replace a live board or its undo stack.
+pub fn inspect_snapshot(document: &Value) -> Result<usize, StateError> {
+    let boards = document
+        .get("widgetBoards")
+        .and_then(Value::as_object)
+        .ok_or_else(|| invalid("expected a widgetBoards snapshot"))?;
+    for key in boards.keys() {
+        if key.trim().is_empty() {
+            return Err(invalid("empty board key"));
+        }
+        let mut ids = HashSet::new();
+        for item in read_items(document, key)?.ok_or_else(|| invalid("missing board"))? {
+            if item.id.trim().is_empty() || !ids.insert(item.id.trim().to_owned()) {
+                return Err(invalid("blank or duplicate widget id"));
+            }
+        }
+    }
+    Ok(boards.len())
+}
+
+#[test]
+fn snapshot_checks_every_board_without_opening_it() {
+    let mut data =
+        json!({"widgetBoards":{"me":{"items":[{"id":"a"}]},"pageTop.search":{"items":[]}}});
+    assert_eq!(inspect_snapshot(&data).unwrap(), 2);
+    data["widgetBoards"]["pageTop.search"]["items"] = json!([{"id":"b"},{"id":" b "}]);
+    assert!(inspect_snapshot(&data).is_err());
+    assert!(inspect_snapshot(&json!({"settings":{}})).is_err());
+}

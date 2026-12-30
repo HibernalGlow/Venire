@@ -9,8 +9,27 @@ pub(super) fn request(raw: &str) -> Result<Value, String> {
 
 fn query(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
     let mut msg: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+    if msg["op"] == "inspect_snapshot" {
+        let boards = venire_state_core::domain::widget_board::inspect_snapshot(&msg["document"])
+            .map_err(|e| e.to_string())?;
+        return Ok(json!({"boards": boards}));
+    }
     if msg["op"] == "settings_catalog" {
         return Ok(venire_state_core::domain::widget_settings::catalog());
+    }
+    if msg["op"] == "wheel" {
+        let patch = if let Some(name) = msg.get("option") {
+            Some((
+                name.as_str().ok_or("missing wheel option")?,
+                msg["enabled"].as_bool().ok_or("missing enabled")?,
+            ))
+        } else {
+            None
+        };
+        return venire_state_core::domain::widget_settings::wheel(
+            msg["raw"].as_str().ok_or("missing config")?,
+            patch,
+        );
     }
     if msg["op"] == "tag_control" {
         return Ok(venire_state_core::domain::widget_settings::tag_control(
