@@ -29,7 +29,10 @@ import {
   TUNE as FILTER_LIST,
 } from "nsh-m3/icons/rounded";
 import type { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
-import { chunkMeIntoColumns } from "../../packages/venire-ui/src/components/me";
+import {
+  packGridSlots,
+  type ResponsiveWidgetBoardMetrics,
+} from "../src/flutter_parity/venire_widget_grid/grid_and_metrics";
 import {
   LibraryArtworkCard,
   SECTION_META,
@@ -64,6 +67,7 @@ export interface LibraryPageViewsCtx {
   cardRadius: () => number;
   gridGap: () => number;
   cols: () => number;
+  boardMetrics?: () => ResponsiveWidgetBoardMetrics;
   siteName: () => string;
   activeMeta: () => ReturnType<typeof resolveLibraryActiveMeta>;
   activeSection: () => LibrarySectionId;
@@ -109,6 +113,7 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     cardRadius,
     gridGap,
     cols,
+    boardMetrics,
     siteName,
     activeMeta,
     activeSection,
@@ -493,8 +498,49 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
       );
     }
 
-    const columns = chunkMeIntoColumns(items, cols());
     const gap = gridGap();
+    const metrics = boardMetrics?.();
+    const colCount = Math.max(1, metrics?.columns ?? cols());
+    const baseWidth = metrics && metrics.cellWidth > 0 ? metrics.cellWidth : isCompact() ? 150 : 186;
+    const itemHeights = items.map((art) => {
+      const ratio =
+        art.width > 0 && art.height > 0
+          ? Math.max(0.62, Math.min(0.88, art.width / art.height))
+          : 0.72;
+      const computed = Math.round(baseWidth / ratio);
+      const minH = isCompact() ? 148 : 172;
+      const maxH = isCompact() ? 320 : 380;
+      return Math.max(minH, Math.min(maxH, computed));
+    });
+    const crossAxisExtent =
+      metrics && metrics.cellWidth > 0
+        ? metrics.cellWidth * colCount + gap * (colCount - 1)
+        : baseWidth * colCount + gap * (colCount - 1);
+    const packed = packGridSlots({
+      crossAxisCellCounts: items.map(() => 1),
+      mainAxisExtents: itemHeights,
+      crossAxisCount: colCount,
+      crossAxisExtent,
+      crossAxisSpacing: gap,
+      mainAxisSpacing: gap,
+    });
+    const columns: {
+      readonly art: LibraryArtworkItem;
+      readonly index: number;
+      readonly height: number;
+      readonly offset: number;
+    }[][] = Array.from({ length: colCount }, () => []);
+    for (let i = 0; i < items.length; i++) {
+      const slot = packed.slots[i];
+      const colIdx = Math.max(0, Math.min(colCount - 1, slot?.crossAxisIndex ?? i % colCount));
+      columns[colIdx].push({
+        art: items[i],
+        index: i,
+        height: itemHeights[i],
+        offset: slot?.mainAxisOffset ?? 0,
+      });
+    }
+    for (const col of columns) col.sort((a, b) => a.offset - b.offset);
     const selSet = new Set(selectedIds());
     const keptSet = new Set(localKeptIds());
 
@@ -502,11 +548,12 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
       <View class="flex-row items-start" style={{ paddingHorizontal: padH(), paddingBottom: contentPadBottom(), gap }}>
         {columns.map((colItems) => (
           <View style={{ flex: 1, minWidth: 0, overflow: "hidden", gap }}>
-            {colItems.map((art, localIdx) => (
+            {colItems.map(({ art, index, height }) => (
               <LibraryArtworkCard
                 artwork={art}
-                index={items.indexOf(art) >= 0 ? items.indexOf(art) : localIdx}
+                index={index}
                 radius={cardRadius()}
+                heightOverride={height}
                 isSelected={selSet.has(art.id)}
                 isHighlighted={highlightedId() === art.id && !selecting()}
                 selecting={selecting()}

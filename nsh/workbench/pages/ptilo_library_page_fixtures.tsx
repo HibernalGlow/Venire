@@ -193,6 +193,7 @@ export function LibraryArtworkCard(props: {
   readonly isKept: boolean;
   readonly isBookmarked: boolean;
   readonly isCompact?: boolean;
+  readonly heightOverride?: number | null;
   readonly onPress: () => void;
   readonly onToggleBookmark: () => void;
   readonly onRemoveKeep?: () => void;
@@ -205,7 +206,13 @@ export function LibraryArtworkCard(props: {
     art.width > 0 && art.height > 0
       ? Math.max(0.62, Math.min(0.88, art.width / art.height))
       : 0.72;
-  const cardHeight = Math.round((props.isCompact ? 150 : 186) / ratio);
+  const hasHeightOverride =
+    props.heightOverride != null &&
+    Number.isFinite(props.heightOverride) &&
+    props.heightOverride > 0;
+  const cardHeight = hasHeightOverride
+    ? Math.round(props.heightOverride as number)
+    : Math.round((props.isCompact ? 150 : 186) / ratio);
   const borderColor = props.isSelected
     ? theme().colors.primary
     : props.isHighlighted

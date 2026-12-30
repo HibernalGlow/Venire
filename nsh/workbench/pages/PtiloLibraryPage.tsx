@@ -30,6 +30,11 @@ import {
   resolveMeGridColumns,
   resolveMeSafeAreaTop,
 } from "../../packages/venire-ui/src/components/me";
+import {
+  resolveResponsiveBoardMetrics,
+  WorkspaceCardMetrics,
+  WorkspaceGridBand,
+} from "../src/flutter_parity/venire_widget_grid/grid_and_metrics";
 // Fixture-only defaults: gated strictly by props.useFixtures === true; production falls back to empty state.
 import {
   DEFAULT_BOOKMARKS,
@@ -246,8 +251,20 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
 
   const activeMeta = () => resolveLibraryActiveMeta(activeSection());
   const padH = () => (isCompact() ? 10 : 12);
+  const contentWidth = () =>
+    Math.max(240, width() - (props.showStandaloneShell && !isCompact() ? 64 : 0) - padH() * 2);
   const cols = () =>
     resolveMeGridColumns(width() - (props.showStandaloneShell && !isCompact() ? 64 : 0), isCompact());
+  const gridBand = () => WorkspaceGridBand.of(contentWidth());
+  const boardMetrics = () =>
+    resolveResponsiveBoardMetrics({
+      availableWidth: contentWidth(),
+      preferredColumns: cols(),
+      spacing: gridGap(),
+      minCellHeight: isCompact() ? 148 : 172,
+      maxCellHeight: isCompact() ? 228 : 264,
+      targetAspectRatio: 0.78,
+    });
   const mirrorStatusText = () => formatLibraryMirrorStatusText(mirrorStats(), useLocalMirror());
 
   const handleOpenSettings = () => props.onOpenSettings?.() ?? props.onNavigateTab?.("settings");
@@ -265,7 +282,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     renderMasonryGrid,
   } = createLibraryPageViews({
     props, theme, isCompact, padH, contentPadTop, contentPadBottom, cardRadius,
-    gridGap, cols, siteName, activeMeta, activeSection, lockToActiveSite,
+    gridGap, cols, boardMetrics, siteName, activeMeta, activeSection, lockToActiveSite,
     showTagFilterBar, showOrganizeDrawer, selecting, selectedIds, highlightedId,
     searchQuery, selectedTag, sortKey, allTags, sourceBookmarks,
     filteredBookmarks, customFolders, localKeptIds, localRemovedBookmarkIds,
@@ -295,49 +312,56 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
 
   const backendState = () => props.loadState;
   return (
-    <View testID="ptilo-library-page" accessibilityLabel={`书库页面，${activeMeta().headerTitle}`} class="w-full h-full flex-row" style={{ backgroundColor: theme().colors.surface }}>
-      {props.showStandaloneShell && !isCompact() ? renderLeftRail() : null}
-      <View style={{ flex: 1, minWidth: 0, height: "100%" }}>
-        {renderHeader()}
-        {statusBanner().length > 0 ? (
-          <Card
-            variant="filled"
-            radius={12}
-            containerColor="secondaryContainer"
-            accessibilityLabel={`操作提示：${statusBanner()}`}
-            style={{
-              marginHorizontal: padH(),
-              marginBottom: 8,
-              borderWidth: 1,
-              borderColor: theme().colors.outlineVariant,
-            }}
-          >
-            <View style={{ paddingHorizontal: 12, paddingVertical: 7 }}>
-              <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSecondaryContainer }}>{statusBanner()}</Text>
-            </View>
-          </Card>
-        ) : null}
-        <Scroll style={{ flex: 1 }}>
-          {backendState() === "loading" ? renderBackendStateCard("loading") : backendState() === "error" ? renderBackendStateCard("error") : (
-            <>
-              {activeSection() === "bookmarks" ? (
-                <View>
-                  {renderMirrorControlCard()}
-                  {renderFilterChipStrip()}
-                  {renderTagFilterBar()}
-                  {renderBatchToolbar()}
-                  {renderMasonryGrid(filteredBookmarks(), "暂无收藏作品")}
-                </View>
-              ) : null}
-              {activeSection() === "curation" ? renderCurationSection() : null}
-              {activeSection() === "keep" ? renderKeepSection() : null}
-              {activeSection() === "history" ? renderHistorySection() : null}
-              {activeSection() === "cache" ? renderCacheSection() : null}
-            </>
-          )}
-        </Scroll>
+    <WorkspaceCardMetrics
+      unitHeight={boardMetrics().cellHeight}
+      collapsedHeight={44}
+      crossAxisCount={boardMetrics().columns}
+      band={gridBand()}
+    >
+      <View testID="ptilo-library-page" accessibilityLabel={`书库页面，${activeMeta().headerTitle}`} class="w-full h-full flex-row" style={{ backgroundColor: theme().colors.surface }}>
+        {props.showStandaloneShell && !isCompact() ? renderLeftRail() : null}
+        <View style={{ flex: 1, minWidth: 0, height: "100%" }}>
+          {renderHeader()}
+          {statusBanner().length > 0 ? (
+            <Card
+              variant="filled"
+              radius={12}
+              containerColor="secondaryContainer"
+              accessibilityLabel={`操作提示：${statusBanner()}`}
+              style={{
+                marginHorizontal: padH(),
+                marginBottom: 8,
+                borderWidth: 1,
+                borderColor: theme().colors.outlineVariant,
+              }}
+            >
+              <View style={{ paddingHorizontal: 12, paddingVertical: 7 }}>
+                <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSecondaryContainer }}>{statusBanner()}</Text>
+              </View>
+            </Card>
+          ) : null}
+          <Scroll style={{ flex: 1 }}>
+            {backendState() === "loading" ? renderBackendStateCard("loading") : backendState() === "error" ? renderBackendStateCard("error") : (
+              <>
+                {activeSection() === "bookmarks" ? (
+                  <View>
+                    {renderMirrorControlCard()}
+                    {renderFilterChipStrip()}
+                    {renderTagFilterBar()}
+                    {renderBatchToolbar()}
+                    {renderMasonryGrid(filteredBookmarks(), "暂无收藏作品")}
+                  </View>
+                ) : null}
+                {activeSection() === "curation" ? renderCurationSection() : null}
+                {activeSection() === "keep" ? renderKeepSection() : null}
+                {activeSection() === "history" ? renderHistorySection() : null}
+                {activeSection() === "cache" ? renderCacheSection() : null}
+              </>
+            )}
+          </Scroll>
+        </View>
       </View>
-    </View>
+    </WorkspaceCardMetrics>
   );
 }
 
