@@ -175,15 +175,50 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
     }
   });
 
+  const isFailureFallback = () => localFailed() || networkFailed();
+
+  const a11yLabel = (): string => {
+    const title = currentTask()?.title?.trim();
+    const suffix = title ? `：${title}` : "";
+    const tier = activeTier();
+    if (tier === "loading") return `正在加载缩略图${suffix}`;
+    if (tier === "local") return `本地缩略图${suffix}`;
+    if (tier === "network") return `网络预览缩略图${suffix}`;
+    if (isFailureFallback()) return `缩略图加载失败${suffix}`;
+    return `${props.placeholderLabel?.trim() || "无缩略图"}${suffix}`;
+  };
+
+  const containerBg = () => {
+    const s = scheme();
+    const tier = activeTier();
+    if (tier === "loading") return s.surfaceContainerHigh;
+    if (tier === "network") return s.secondaryContainer;
+    if (tier === "placeholder" && isFailureFallback()) return s.errorContainer;
+    return s.surfaceContainerHighest;
+  };
+
+  const containerBorderColor = () => {
+    const s = scheme();
+    const tier = activeTier();
+    if (tier === "placeholder" && isFailureFallback()) return s.error;
+    return s.outlineVariant;
+  };
+
+  const iconSize = Math.min(22, Math.round(w * 0.36));
+
   return (
     <View
       testID={props.testID}
+      accessibilityRole="image"
+      accessibilityLabel={a11yLabel()}
       style={{
         width: w,
         height: h,
         borderRadius: radius,
         overflow: "hidden",
-        backgroundColor: scheme().surfaceContainerHighest,
+        backgroundColor: containerBg(),
+        borderWidth: 1,
+        borderColor: containerBorderColor(),
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -202,9 +237,12 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
             <Canvas
               style={{ width: w, height: h }}
               draw={(cx, box) => {
+                const s = scheme();
                 cx.fillStyle = localResolved()!.previewSwatchColor!;
                 cx.fillRect(0, 0, box.width, box.height);
-                cx.fillStyle = "rgba(255,255,255,0.16)";
+                cx.save();
+                cx.globalAlpha = 0.22;
+                cx.fillStyle = s.onPrimaryContainer;
                 cx.beginPath();
                 cx.arc(box.width * 0.72, box.height * 0.28, Math.min(box.width, box.height) * 0.18, 0, Math.PI * 2);
                 cx.fill();
@@ -218,6 +256,7 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
                 cx.lineTo(0, box.height);
                 cx.closePath();
                 cx.fill();
+                cx.restore();
               }}
             />
           </View>
@@ -227,6 +266,28 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
             style={{ width: w, height: h }}
           />
         )
+      ) : activeTier() === "loading" ? (
+        <View
+          style={{
+            width: w,
+            height: h,
+            backgroundColor: scheme().surfaceContainerHigh,
+            alignItems: "center",
+            justifyContent: "center",
+            rowGap: 2,
+          }}
+        >
+          <DownloadGlyph
+            name="downloading"
+            size={iconSize}
+            color={() => scheme().onPrimaryContainer}
+          />
+          {w >= 72 ? (
+            <Text style={{ fontSize: 10, color: scheme().onSurface, fontWeight: "600" }}>
+              加载中
+            </Text>
+          ) : null}
+        </View>
       ) : activeTier() === "network" ? (
         <View
           style={{
@@ -238,10 +299,32 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
             rowGap: 2,
           }}
         >
-          <DownloadGlyph name="image" size={Math.min(22, Math.round(w * 0.36))} color={() => scheme().onSecondaryContainer} />
+          <DownloadGlyph name="image" size={iconSize} color={() => scheme().onSecondaryContainer} />
           {w >= 72 ? (
             <Text style={{ fontSize: 10, color: scheme().onSecondaryContainer, fontWeight: "600" }}>
               网络预览
+            </Text>
+          ) : null}
+        </View>
+      ) : isFailureFallback() ? (
+        <View
+          style={{
+            width: w,
+            height: h,
+            backgroundColor: scheme().errorContainer,
+            alignItems: "center",
+            justifyContent: "center",
+            rowGap: 2,
+          }}
+        >
+          <DownloadGlyph
+            name="error"
+            size={iconSize}
+            color={() => scheme().onErrorContainer}
+          />
+          {props.placeholderLabel || w >= 72 ? (
+            <Text style={{ fontSize: 10, color: scheme().onErrorContainer, fontWeight: "600" }}>
+              {props.placeholderLabel ?? "预览失败"}
             </Text>
           ) : null}
         </View>
@@ -249,11 +332,11 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
         <View style={{ alignItems: "center", justifyContent: "center", rowGap: 2 }}>
           <DownloadGlyph
             name="image"
-            size={Math.min(22, Math.round(w * 0.36))}
-            color={() => scheme().onSurfaceVariant}
+            size={iconSize}
+            color={() => scheme().onSurface}
           />
           {props.placeholderLabel ? (
-            <Text style={{ fontSize: 10, color: scheme().onSurfaceVariant }}>
+            <Text style={{ fontSize: 10, color: scheme().onSurface, fontWeight: "500" }}>
               {props.placeholderLabel}
             </Text>
           ) : null}

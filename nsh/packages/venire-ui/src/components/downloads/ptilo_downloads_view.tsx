@@ -47,6 +47,7 @@ function taskStatusLabel(
   task: PtiloDownloadTaskSummary,
   labels: PtiloDownloadCenterLabels,
 ): string {
+  if (task.status === "cancelled") return labels.cancelled;
   const group = getDownloadStatusGroup(task.status);
   if (group === "waiting") return labels.waiting;
   if (group === "paused") return labels.paused;
@@ -165,6 +166,7 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Show when={() => Boolean(props.showBackButton && props.onBack)}>
             <Pressable
+              accessibilityLabel="关闭下载中心"
               onPress={() => props.onBack?.()}
               style={() => ({
                 width: 32,
@@ -217,6 +219,8 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
           }}
         >
           <Pressable
+            accessibilityLabel="打开下载目录"
+            accessibilityState={() => ({ disabled: !props.onOpenFolder })}
             onPress={() => props.onOpenFolder?.()}
             style={() => ({
               flexDirection: "row",
@@ -244,6 +248,8 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             </Text>
           </Pressable>
           <Pressable
+            accessibilityLabel={() => `切换任务分组方式，当前为${groupingLabel()}`}
+            accessibilityState={() => ({ selected: grouping() !== "none" })}
             onPress={cycleGrouping}
             style={() => ({
               flexDirection: "row",
@@ -282,6 +288,8 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
           </Pressable>
           <Show when={() => failedCount() > 0 && filterIndex() !== 4}>
             <Pressable
+              accessibilityLabel={() => `重试全部失败任务，共 ${failedCount()} 项`}
+              accessibilityState={() => ({ disabled: !props.onRetryAllFailed })}
               onPress={() => props.onRetryAllFailed?.()}
               style={() => ({
                 flexDirection: "row",
@@ -310,6 +318,11 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             </Pressable>
           </Show>
           <Pressable
+            accessibilityLabel="切换路径模板预览"
+            accessibilityState={() => ({
+              expanded: showTemplateEditor(),
+              selected: showTemplateEditor(),
+            })}
             onPress={() => showTemplateEditor.set(!showTemplateEditor())}
             style={() => ({
               flexDirection: "row",
@@ -345,6 +358,8 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             </Text>
           </Pressable>
           <Pressable
+            accessibilityLabel="刷新下载列表"
+            accessibilityState={() => ({ disabled: !props.onRefresh })}
             onPress={() => props.onRefresh?.()}
             style={() => ({
               width: 32,
@@ -374,6 +389,8 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
         <Each of={statusTabs} key={(tab) => tab.value}>
           {(tab) => (
             <Pressable
+              accessibilityLabel={() => tab.label}
+              accessibilityState={() => ({ selected: filterIndex() === tab.value })}
               onPress={() => {
                 filterIndex.set(tab.value);
                 if (tab.value !== 1) statusGroup.set("all");
@@ -411,6 +428,12 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Show when={() => !props.isMultiSource}>
             <Pressable
+              accessibilityLabel={() =>
+                `仅看 ${props.siteDisplayName ?? "当前站点"} 下载任务`
+              }
+              accessibilityState={() => ({
+                selected: siteFilter() === "currentSite",
+              })}
               onPress={() => siteFilter.set("currentSite")}
               style={() => ({
                 paddingHorizontal: 10,
@@ -439,6 +462,10 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             </Pressable>
           </Show>
           <Pressable
+            accessibilityLabel="查看全部站点下载任务"
+            accessibilityState={() => ({
+              selected: siteFilter() === "allSites",
+            })}
             onPress={() => siteFilter.set("allSites")}
             style={() => ({
               paddingHorizontal: 10,
@@ -465,6 +492,10 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
           </Pressable>
           <Show when={() => Boolean(props.hasRossiSite)}>
             <Pressable
+              accessibilityLabel="仅看 Rossi 漫画下载任务"
+              accessibilityState={() => ({
+                selected: siteFilter() === "rossiOnly",
+              })}
               onPress={() => siteFilter.set("rossiOnly")}
               style={() => ({
                 paddingHorizontal: 10,
@@ -506,6 +537,10 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
           >
             {(opt) => (
               <Pressable
+                accessibilityLabel={() => `筛选${opt.label}任务`}
+                accessibilityState={() => ({
+                  selected: statusGroup() === opt.value,
+                })}
                 onPress={() => statusGroup.set(opt.value)}
                 style={() => ({
                   paddingHorizontal: 10,
@@ -593,6 +628,9 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
                   </Text>
                   <Show when={() => historyItems().length > 0}>
                     <Pressable
+                      accessibilityLabel={() =>
+                        `查看历史记录，共 ${historyItems().length} 项`
+                      }
                       onPress={() => filterIndex.set(4)}
                       style={() => ({
                         flexDirection: "row",
@@ -633,6 +671,9 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
                     containerColor={theme().scheme.surfaceContainerLow}
                   >
                     <Pressable
+                      accessibilityLabel={() =>
+                        `${task.title}，状态：${taskStatusLabel(task, labels())}，大小 ${ptiloFormatBytes(task.totalBytes)}`
+                      }
                       onPress={() => props.onOpenDetail?.(task)}
                       style={{
                         padding: 12,
@@ -660,7 +701,7 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
                             color: theme().scheme.onSurfaceVariant,
                           })}
                         >
-                          {`${task.sourceDisplayName || task.sourceId} · ${ptiloFormatBytes(task.totalBytes)}`}
+                          {`${task.sourceDisplayName || task.sourceId || "未知来源"} · ${ptiloFormatBytes(task.totalBytes)}`}
                         </Text>
                       </View>
                       <Tree__PtiloDownloadsViewState__buildFeed_statusAction
@@ -676,62 +717,94 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
           </Show>
         }
       >
-        <View style={{ flexDirection: "column", gap: 8 }}>
-          <Each of={filteredHistory} key={(item) => item.taskId}>
-            {(item) => (
-              <Card
-                variant="filled"
-                radius={16}
-                containerColor={theme().scheme.surfaceContainerLow}
+        <Show
+          when={() => filteredHistory().length > 0}
+          fallback={
+            <Card
+              variant="filled"
+              radius={18}
+              containerColor={theme().scheme.surfaceContainerLow}
+            >
+              <View
+                style={{
+                  padding: 24,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
               >
-                <Pressable
-                  onPress={() => props.onOpenHistoryDetail?.(item)}
-                  style={{
-                    padding: 12,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 10,
-                  }}
+                <Text
+                  style={() => ({
+                    fontSize: 13,
+                    color: theme().scheme.onSurfaceVariant,
+                    textAlign: "center",
+                  })}
                 >
-                  <View style={{ flex: 1, flexDirection: "column", gap: 2 }}>
-                    <Text
-                      style={() => ({
-                        fontSize: 14,
-                        fontWeight: "700",
-                        color: theme().scheme.onSurface,
-                      })}
-                    >
-                      {item.title}
-                    </Text>
-                    <Text
-                      style={() => ({
-                        fontSize: 11,
-                        color: theme().scheme.onSurfaceVariant,
-                      })}
-                    >
-                      {item.destFilePath}
-                    </Text>
-                  </View>
-                  <Badge
-                    inline
-                    label={item.fileExists ? "本地存在" : "文件缺失"}
-                    containerColor={
-                      item.fileExists
-                        ? theme().scheme.primaryContainer
-                        : theme().scheme.errorContainer
+                  暂无历史下载记录。
+                </Text>
+              </View>
+            </Card>
+          }
+        >
+          <View style={{ flexDirection: "column", gap: 8 }}>
+            <Each of={filteredHistory} key={(item) => item.taskId}>
+              {(item) => (
+                <Card
+                  variant="filled"
+                  radius={16}
+                  containerColor={theme().scheme.surfaceContainerLow}
+                >
+                  <Pressable
+                    accessibilityLabel={() =>
+                      `${item.title}，${item.fileExists ? "本地存在" : "文件缺失"}`
                     }
-                    contentColor={
-                      item.fileExists
-                        ? theme().scheme.onPrimaryContainer
-                        : theme().scheme.onErrorContainer
-                    }
-                  />
-                </Pressable>
-              </Card>
-            )}
-          </Each>
-        </View>
+                    onPress={() => props.onOpenHistoryDetail?.(item)}
+                    style={{
+                      padding: 12,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                    }}
+                  >
+                    <View style={{ flex: 1, flexDirection: "column", gap: 2 }}>
+                      <Text
+                        style={() => ({
+                          fontSize: 14,
+                          fontWeight: "700",
+                          color: theme().scheme.onSurface,
+                        })}
+                      >
+                        {item.title}
+                      </Text>
+                      <Text
+                        style={() => ({
+                          fontSize: 11,
+                          color: theme().scheme.onSurfaceVariant,
+                        })}
+                      >
+                        {item.destFilePath}
+                      </Text>
+                    </View>
+                    <Badge
+                      inline
+                      label={item.fileExists ? "本地存在" : "文件缺失"}
+                      containerColor={
+                        item.fileExists
+                          ? theme().scheme.primaryContainer
+                          : theme().scheme.errorContainer
+                      }
+                      contentColor={
+                        item.fileExists
+                          ? theme().scheme.onPrimaryContainer
+                          : theme().scheme.onErrorContainer
+                      }
+                    />
+                  </Pressable>
+                </Card>
+              )}
+            </Each>
+          </View>
+        </Show>
       </Show>
     </View>
   );
@@ -749,9 +822,31 @@ export function Tree__PtiloDownloadsViewState__buildFeed_statusAction(props: {
     props.task
       ? taskStatusLabel(props.task, resolvedLabels())
       : resolvedLabels().waiting;
+  const statusColors = () => {
+    const s = theme().scheme;
+    const status = props.task?.status;
+    if (status === "cancelled") {
+      return { bg: s.errorContainer, fg: s.onErrorContainer };
+    }
+    const group = getDownloadStatusGroup(status);
+    if (group === "failed") {
+      return { bg: s.errorContainer, fg: s.onErrorContainer };
+    }
+    if (group === "completed") {
+      return { bg: s.primaryContainer, fg: s.onPrimaryContainer };
+    }
+    if (group === "paused") {
+      return { bg: s.surfaceContainerHigh, fg: s.onSurfaceVariant };
+    }
+    if (group === "waiting") {
+      return { bg: s.tertiaryContainer, fg: s.onTertiaryContainer };
+    }
+    return { bg: s.secondaryContainer, fg: s.onSecondaryContainer };
+  };
 
   return (
     <Pressable
+      accessibilityLabel={() => `打开任务操作菜单，当前状态：${label()}`}
       onPress={() => props.onPress?.()}
       style={() => ({
         flexDirection: "row",
@@ -760,19 +855,19 @@ export function Tree__PtiloDownloadsViewState__buildFeed_statusAction(props: {
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: 999,
-        backgroundColor: theme().scheme.secondaryContainer,
+        backgroundColor: statusColors().bg,
       })}
     >
       <DownloadGlyph
         name="more"
         size={14}
-        color={() => theme().scheme.onSecondaryContainer}
+        color={() => statusColors().fg}
       />
       <Text
         style={() => ({
           fontSize: 12,
           fontWeight: "700",
-          color: theme().scheme.onSecondaryContainer,
+          color: statusColors().fg,
         })}
       >
         {label}
@@ -803,6 +898,7 @@ export function Tree__PtiloDownloadsViewState__buildFeed(
             containerColor={theme().scheme.surfaceContainerLow}
           >
             <Pressable
+              accessibilityLabel={() => `查看下载任务详情：${task.title}`}
               onPress={() => props.onOpenDetail?.(task)}
               style={{
                 padding: 12,
