@@ -9,6 +9,7 @@ import {
   PtiloOverlayArtworkCard,
   type PtiloOverlayArtworkData,
 } from "../../packages/venire-ui/src/components/cards";
+import { resolvePtiloSmartSuggestions } from "../../packages/venire-ui/src/components/search_workspace/PtiloSearchSmartRouter";
 import {
   resolveBackendUnavailableMessage,
   type GroupMode,
@@ -59,6 +60,7 @@ export interface SearchBoardHeaderProps {
   source: SearchSource;
   mediaPill: SearchMediaPill;
   sortLabel: string;
+  activeFilterCount?: number;
   filterOpen: boolean;
   rootBg: string;
   activePillBg: string;
@@ -90,6 +92,7 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
           {props.compact ? (
             <View
               role="button"
+              accessibilityLabel="返回"
               onPress={props.onPressBack}
               class="w-[32px] h-[32px] rounded-full items-center justify-center"
               style={{ backgroundColor: props.activePillBg }}
@@ -137,7 +140,11 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
         <View class="flex-row items-center gap-[6px]">
           <Chip
             variant="assist"
-            label={`筛选 · ${props.sortLabel}`}
+            label={
+              props.activeFilterCount && props.activeFilterCount > 0
+                ? `筛选 · ${props.sortLabel} · ${props.activeFilterCount}`
+                : `筛选 · ${props.sortLabel}`
+            }
             selected={props.filterOpen}
             onPress={props.onToggleFilter}
           />
@@ -289,6 +296,21 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
           onSubmit={(e) => props.onRunSearch(e.value)}
           onClear={() => props.onQueryDraftChange("")}
         />
+        {(() => {
+          const suggestions = resolvePtiloSmartSuggestions(props.queryDraft);
+          if (suggestions.length === 0) return null;
+          return (
+            <View class="flex-row items-center flex-wrap gap-[6px]">
+              {suggestions.map((sug) => (
+                <Chip
+                  variant="suggestion"
+                  label={sug.label}
+                  onPress={() => props.onRunSearch(sug.value)}
+                />
+              ))}
+            </View>
+          );
+        })()}
         <View class="flex-row items-center justify-between flex-wrap gap-[8px]">
           <View class="flex-row items-center gap-[6px] flex-wrap">
             {INPUT_MODES.map((m, idx) => (

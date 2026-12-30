@@ -8,6 +8,10 @@ import { Scroll, signal, View } from "nsh";
 import { type PtiloOverlayArtworkData } from "../packages/venire-ui/src/components/cards";
 import { useVenireExpressiveTheme } from "../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
+  countActiveSearchFilters,
+  DEFAULT_SEARCH_FILTER_CRITERIA,
+} from "../packages/venire-ui/src/components/search_workspace/search_filter_helpers";
+import {
   clearHistoryTerms,
   executeArtistsSearch,
   executeLocalRankingSearch,
@@ -82,6 +86,27 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     aiMode: "all",
     r18Mode: "all",
   });
+  const activeFilterCount = () => {
+    const f = filters();
+    return countActiveSearchFilters({
+      sortLabel:
+        f.sortLabel === "最新" ? DEFAULT_SEARCH_FILTER_CRITERIA.sortLabel : f.sortLabel,
+      usersTier: f.usersTier,
+      minBookmarks: f.minBookmarks === "不限" ? "" : f.minBookmarks,
+      aiMode: f.aiMode,
+      r18Mode: f.r18Mode,
+    });
+  };
+  const resetFilters = () => {
+    filters.set({
+      sortLabel: "最新",
+      usersTier: "不限",
+      minBookmarks: "不限",
+      aiMode: "all",
+      r18Mode: "all",
+    });
+    runSearch(queryDraft(), false);
+  };
 
   // Real presets & history state (zero hardcoded mock items)
   const presetGroups = signal<readonly PresetGroup[]>([]);
@@ -415,6 +440,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           source={currentSource()}
           mediaPill={mediaPill()}
           sortLabel={filters().sortLabel}
+          activeFilterCount={activeFilterCount()}
           filterOpen={filterOpen()}
           rootBg={rootBg()}
           activePillBg={activePillBg()}
@@ -485,6 +511,8 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                   activeQuery.set("");
                 }}
                 onLoadMore={() => runSearch(activeQuery(), true)}
+                activeFilterCount={activeFilterCount()}
+                onResetFilters={resetFilters}
                 onOpenDetail={props.onOpenDetail}
                 onPreview={(id) => previewArtworkId.set(id)}
                 onToggleBookmark={props.onToggleBookmark}

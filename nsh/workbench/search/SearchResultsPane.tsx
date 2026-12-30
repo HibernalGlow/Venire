@@ -14,6 +14,7 @@ import {
   formatPaginationEndLabel,
   resolvePaginationFooterMode,
 } from "../../packages/venire-ui/src/components/local_ranking";
+import { buildEmptySearchGuidance } from "../../packages/venire-ui/src/components/search_workspace/search_filter_helpers";
 import {
   classifySearchError,
   type SearchArtistResult,
@@ -63,6 +64,9 @@ export interface SearchResultsPaneProps {
   onLoadMore: () => void;
   /** Optional cooldown (ms) to throttle rapid load-more presses. */
   loadMoreThrottleMs?: number;
+  /** Number of currently active non-default search filters (for empty-state guidance). */
+  activeFilterCount?: number;
+  onResetFilters?: () => void;
   onOpenDetail: (id: string) => void;
   onPreview: (id: string) => void;
   onToggleBookmark: (id: string) => void;
@@ -107,7 +111,7 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
     props.onLoadMore();
   };
 
-  const renderEmptyState = (title: string, subtitle: string) => (
+  const renderEmptyState = (title: string, subtitle: string, canReset = false) => (
     <Card
       variant="outlined"
       style={{
@@ -127,6 +131,15 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
         {subtitle}
       </Text>
       <View class="flex-row gap-[8px] pt-[4px]">
+        {canReset && props.onResetFilters ? (
+          <Button
+            variant="filled"
+            size="extraSmall"
+            label="重置筛选"
+            accessibilityLabel="一键重置全部筛选条件"
+            onPress={props.onResetFilters}
+          />
+        ) : null}
         <Button
           variant="tonal"
           size="extraSmall"
@@ -258,7 +271,7 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
                 <Shape
                   shape={errInfo.isOffline ? "cookie7Sided" : "burst"}
                   size={40}
-                  containerColor={errInfo.isOffline ? "secondaryContainer" : "errorContainer"}
+                  containerColor={errInfo.isOffline ? "secondaryContainer" : "tertiaryContainer"}
                 />
                 <View class="flex-col gap-[2px]" style={{ flex: 1, minWidth: 0 }}>
                   <Text class="text-[13.5px] font-bold" style={{ color: c().textPrimary }}>
@@ -376,12 +389,28 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
           </View>
         )
       ) : props.workResults.length === 0 ? (
-        renderEmptyState(
-          props.headerMode === "local" ? "当前本地预设暂无作品" : "暂无匹配作品结果",
-          props.headerMode === "local"
-            ? "请先执行本地采集或切换其他预设。"
-            : "已移除占位作品回退，请调整关键词或稍后重试。",
-        )
+        (() => {
+          const filterCount = props.activeFilterCount ?? 0;
+          if (filterCount > 0) {
+            const guidance = buildEmptySearchGuidance({
+              isLocalMode: props.headerMode === "local",
+              query: props.activeQuery,
+              activeFilterCount: filterCount,
+            });
+            return renderEmptyState(
+              guidance.title,
+              guidance.subtitle,
+              guidance.canResetFilters,
+            );
+          }
+          return renderEmptyState(
+            props.headerMode === "local" ? "当前本地预设暂无作品" : "暂无匹配作品结果",
+            props.headerMode === "local"
+              ? "请先执行本地采集或切换其他预设。"
+              : "已移除占位作品回退，请调整关键词或稍后重试。",
+            false,
+          );
+        })()
       ) : (
         <View class="flex-row flex-wrap gap-[12px]">
           {props.workResults.map((art) => (

@@ -4,6 +4,10 @@
 
 import { Text, View } from "nsh";
 import { Button, Chip, Dialog } from "nsh-m3";
+import {
+  countActiveSearchFilters,
+  DEFAULT_SEARCH_FILTER_CRITERIA,
+} from "../../packages/venire-ui/src/components/search_workspace/search_filter_helpers";
 import type { SearchFilterState } from "./searchBackend";
 
 const SORT_OPTIONS = ["最新", "最早", "按热度"] as const;
@@ -22,6 +26,15 @@ export interface SearchFilterDialogProps {
 
 export function SearchFilterDialog(props: SearchFilterDialogProps) {
   const f = () => props.filters;
+  const activeCount = () =>
+    countActiveSearchFilters({
+      sortLabel:
+        f().sortLabel === "最新" ? DEFAULT_SEARCH_FILTER_CRITERIA.sortLabel : f().sortLabel,
+      usersTier: f().usersTier,
+      minBookmarks: f().minBookmarks === "不限" ? "" : f().minBookmarks,
+      aiMode: f().aiMode,
+      r18Mode: f().r18Mode,
+    });
 
   return (
     <Dialog
@@ -30,6 +43,11 @@ export function SearchFilterDialog(props: SearchFilterDialogProps) {
       onDismiss={props.onClose}
     >
       <View class="flex-col gap-[12px] py-[4px]">
+        {activeCount() > 0 ? (
+          <Text class="text-[11.5px]" style={{ color: props.textSecondary }}>
+            当前已启用 {activeCount()} 项筛选条件
+          </Text>
+        ) : null}
         <View class="flex-col gap-[6px]">
           <Text class="text-[12px] font-bold" style={{ color: props.textSecondary }}>
             排序方式
