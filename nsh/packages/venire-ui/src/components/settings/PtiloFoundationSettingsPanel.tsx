@@ -111,9 +111,11 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
   const initial = readFoundationSettingsDraft(props.binding);
   const draft = signal<PtiloFoundationSettingsDraft>(initial);
   const saving = signal(false);
+  const saveError = signal<string | null>(null);
   const savedTick = signal(0);
 
   const patch = (next: Partial<PtiloFoundationSettingsDraft>) => {
+    saveError.set(null);
     draft.update((prev) => ({ ...prev, ...next }));
   };
 
@@ -129,13 +131,17 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
   };
 
   const save = async () => {
+    if (saving()) return;
     saving.set(true);
+    saveError.set(null);
     try {
       const next = draft();
       await props.binding.setValues(foundationSettingsEntries(next));
       draft.set(readFoundationSettingsDraft(props.binding));
       savedTick.update((v) => v + 1);
       props.onSaved?.(next);
+    } catch {
+      saveError.set("保存设置失败，请重试");
     } finally {
       saving.set(false);
     }
@@ -150,11 +156,14 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
   const accent = () => c().primary;
   const onAccent = () => c().onPrimary;
   const border = () => c().outlineVariant;
+  const errorColor = () => c().error;
 
   const chip = (label: string, selected: boolean, onPress: () => void, id: string) => (
     <View
       role="button"
       testID={id}
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={{
         paddingHorizontal: 12,
@@ -163,6 +172,7 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
         backgroundColor: selected ? accent() : card(),
         borderWidth: 1,
         borderColor: selected ? accent() : border(),
+        flexShrink: 1,
       }}
     >
       <Text
@@ -170,6 +180,7 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
           fontSize: 12,
           fontWeight: selected ? "700" : "500",
           color: selected ? onAccent() : text(),
+          flexShrink: 1,
         }}
       >
         {label}
@@ -185,56 +196,75 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
     step: number,
     id: string,
     onChange: (v: number) => void,
-  ) => (
-    <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
-      <Text style={{ flex: 1, fontSize: 12.5, fontWeight: "600", color: text() }}>
-        {label}
-      </Text>
-      <View
-        role="button"
-        testID={`${id}-dec`}
-        onPress={() => onChange(clampInt(value - step, min, max))}
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 8,
-          backgroundColor: card(),
-          borderWidth: 1,
-          borderColor: border(),
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Text style={{ fontSize: 16, color: text() }}>−</Text>
+  ) => {
+    const atMin = value <= min;
+    const atMax = value >= max;
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
+        <Text style={{ flex: 1, flexShrink: 1, fontSize: 12.5, fontWeight: "600", color: text() }}>
+          {label}
+        </Text>
+        <View
+          role="button"
+          testID={`${id}-dec`}
+          accessibilityLabel={`减少${label}`}
+          accessibilityState={{ disabled: atMin }}
+          onPress={() => {
+            if (atMin) return;
+            onChange(clampInt(value - step, min, max));
+          }}
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 8,
+            backgroundColor: card(),
+            borderWidth: 1,
+            borderColor: border(),
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+            opacity: atMin ? 0.45 : 1,
+          }}
+        >
+          <Text style={{ fontSize: 16, color: text() }}>−</Text>
+        </View>
+        <Text testID={`${id}-value`} style={{ fontSize: 12.5, fontWeight: "700", color: text(), minWidth: 52, textAlign: "center", flexShrink: 0 }}>
+          {`${value} dp`}
+        </Text>
+        <View
+          role="button"
+          testID={`${id}-inc`}
+          accessibilityLabel={`增加${label}`}
+          accessibilityState={{ disabled: atMax }}
+          onPress={() => {
+            if (atMax) return;
+            onChange(clampInt(value + step, min, max));
+          }}
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 8,
+            backgroundColor: card(),
+            borderWidth: 1,
+            borderColor: border(),
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+            opacity: atMax ? 0.45 : 1,
+          }}
+        >
+          <Text style={{ fontSize: 16, color: text() }}>+</Text>
+        </View>
       </View>
-      <Text testID={`${id}-value`} style={{ fontSize: 12.5, fontWeight: "700", color: text(), minWidth: 52, textAlign: "center" }}>
-        {`${value} dp`}
-      </Text>
-      <View
-        role="button"
-        testID={`${id}-inc`}
-        onPress={() => onChange(clampInt(value + step, min, max))}
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 8,
-          backgroundColor: card(),
-          borderWidth: 1,
-          borderColor: border(),
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Text style={{ fontSize: 16, color: text() }}>+</Text>
-      </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <View
       testID={props.testID ?? "foundation-settings-panel"}
       style={{
-        width: 320,
+        width: "100%",
+        maxWidth: 320,
         padding: 16,
         borderRadius: 16,
         backgroundColor: bg(),
@@ -243,13 +273,13 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
         rowGap: 12,
       }}
     >
-      <Text style={{ fontSize: 15, fontWeight: "700", color: text() }}>
+      <Text style={{ fontSize: 15, fontWeight: "700", color: text(), flexShrink: 1 }}>
         瀑布流样式与密度
       </Text>
 
       <View style={{ rowGap: 6 }}>
         <Text style={{ fontSize: 11.5, color: muted() }}>布局模式</Text>
-        <View style={{ flexDirection: "row", columnGap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 6 }}>
           {chip("瀑布流", draft().feedLayoutMode === "masonry", () => patch({ feedLayoutMode: "masonry" }), "settings-layout-masonry")}
           {chip("信息流", draft().feedLayoutMode === "stream", () => patch({ feedLayoutMode: "stream" }), "settings-layout-stream")}
         </View>
@@ -273,7 +303,7 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
 
       <View style={{ rowGap: 6 }}>
         <Text style={{ fontSize: 11.5, color: muted() }}>外观主题</Text>
-        <View style={{ flexDirection: "row", columnGap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 6 }}>
           {chip("深色", draft().themeMode === "dark", () => patch({ themeMode: "dark" }), "settings-theme-dark")}
           {chip("浅色", draft().themeMode === "light", () => patch({ themeMode: "light" }), "settings-theme-light")}
         </View>
@@ -282,7 +312,12 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
       <View
         role="button"
         testID="settings-save"
-        onPress={() => { void save(); }}
+        accessibilityLabel={saving() ? "正在保存设置" : dirty() ? "保存设置" : "设置已保存"}
+        accessibilityState={{ disabled: saving() || !dirty(), busy: saving() }}
+        onPress={() => {
+          if (saving()) return;
+          void save();
+        }}
         style={{
           paddingVertical: 10,
           borderRadius: 10,
@@ -290,12 +325,18 @@ export function PtiloFoundationSettingsPanel(props: PtiloFoundationSettingsPanel
           borderWidth: 1,
           borderColor: accent(),
           alignItems: "center",
+          opacity: saving() ? 0.65 : 1,
         }}
       >
         <Text style={{ fontSize: 13, fontWeight: "700", color: dirty() ? onAccent() : muted() }}>
           {saving() ? "保存中…" : dirty() ? "保存设置" : "已保存"}
         </Text>
       </View>
+      {saveError() != null && (
+        <Text testID="settings-save-error" style={{ fontSize: 11.5, color: errorColor(), flexShrink: 1 }}>
+          {saveError()}
+        </Text>
+      )}
       <Text testID="settings-saved-tick" style={{ fontSize: 10, color: muted() }}>
         {`持久化写入次数 ${savedTick()}`}
       </Text>

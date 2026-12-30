@@ -8,6 +8,14 @@ import { Text, TextInput, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
+function isValidProxyPort(rawPort: string): boolean {
+  const trimmed = rawPort.trim();
+  if (!trimmed) return true;
+  if (!/^\d+$/.test(trimmed)) return false;
+  const parsed = Number(trimmed);
+  return parsed >= 1 && parsed <= 65535;
+}
+
 /** Proxy and Booru routing section inside network settings. */
 export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
   props: {
@@ -20,6 +28,7 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
   } = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const portInvalid = () => !isValidProxyPort(props.proxyPort ?? "");
 
   return (
     <View
@@ -37,7 +46,7 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
         代理与图源通道
       </Text>
 
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={{ flexDirection: "row", columnGap: 8 }}>
         <TextInput
           value={props.proxyHost ?? ""}
           placeholder="代理主机（如 127.0.0.1）"
@@ -45,6 +54,8 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
           onChange={(val) => props.onChangeProxyHost?.(val)}
           style={{
             flexGrow: 2,
+            flexShrink: 1,
+            minWidth: 0,
             height: 38,
             paddingHorizontal: 10,
             borderRadius: 10,
@@ -62,17 +73,27 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
           onChange={(val) => props.onChangeProxyPort?.(val)}
           style={{
             flexGrow: 1,
+            flexShrink: 1,
+            minWidth: 72,
             height: 38,
             paddingHorizontal: 10,
             borderRadius: 10,
             borderWidth: 1,
-            borderColor: theme().colors.outlineVariant,
+            borderColor: portInvalid()
+              ? theme().colors.error
+              : theme().colors.outlineVariant,
             backgroundColor: theme().colors.surfaceContainerLowest,
             color: theme().colors.onSurface,
             fontSize: 13,
           }}
         />
       </View>
+
+      {portInvalid() ? (
+        <Text style={{ fontSize: 12, color: theme().colors.error }}>
+          端口格式有误，请输入 1 到 65535 之间的数字
+        </Text>
+      ) : null}
 
       {props.onSave ? (
         <View style={{ alignItems: "flex-end" }}>
@@ -81,6 +102,7 @@ export function Tree__PtiloNetworkSettingsProxyPart__buildProxyAndBooruSection(
             size="extraSmall"
             shape="round"
             accessibilityLabel="保存代理设置"
+            accessibilityState={{ disabled: false }}
             onPress={() => props.onSave?.()}
           >
             保存代理

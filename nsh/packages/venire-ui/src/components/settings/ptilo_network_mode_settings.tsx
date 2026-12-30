@@ -21,6 +21,22 @@ const DEFAULT_TRANSPORT_OPTIONS: readonly PtiloNetworkTransportOption[] = [
   { id: "socks5", label: "SOCKS5 代理", description: "使用自定义 SOCKS5 代理地址" },
 ];
 
+const MODE_LABEL_FALLBACKS: Readonly<Record<string, string>> = {
+  direct: "直连",
+  system: "系统代理",
+  http: "HTTP 代理",
+  socks5: "SOCKS5 代理",
+};
+
+function resolveModeLabel(
+  modeId: string,
+  options: readonly PtiloNetworkTransportOption[],
+): string {
+  const matched = options.find((o) => o.id === modeId)?.label;
+  if (matched) return matched;
+  return MODE_LABEL_FALLBACKS[modeId] ?? "自定义模式";
+}
+
 /** Transport mode picker panel matching `PtiloNetworkModeSection._showTransportPicker`. */
 export function Tree_PtiloNetworkModeSection__showTransportPicker(
   props: {
@@ -48,64 +64,94 @@ export function Tree_PtiloNetworkModeSection__showTransportPicker(
         rowGap: 8,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 14, fontWeight: "700", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 10,
+        }}
+      >
+        <Text
+          style={{
+            flexShrink: 1,
+            minWidth: 0,
+            fontSize: 14,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+          }}
+        >
           选择传输模式
         </Text>
-        <Button variant="text" size="extraSmall" accessibilityLabel="关闭" onPress={() => props.onClose?.()}>
+        <Button
+          variant="text"
+          size="extraSmall"
+          accessibilityLabel="关闭传输模式选择器"
+          onPress={() => props.onClose?.()}
+        >
           关闭
         </Button>
       </View>
       <Divider />
-      <Each items={options()} key={(opt, idx) => `transport_${opt.id}_${idx}`}>
-        {(opt) => {
-          const selected = () => props.selectedMode === opt.id;
-          return (
-            <View
-              role="button"
-              accessibilityLabel={opt.label}
-              accessibilityState={{ selected: selected() }}
-              onPress={() => {
-                props.onSelect?.(opt.id);
-                props.onClose?.();
-              }}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderRadius: 12,
-                backgroundColor: selected()
-                  ? theme().colors.primaryContainer
-                  : theme().colors.surfaceContainerLow,
-                rowGap: 2,
-              }}
-            >
-              <Text
+      {options().length === 0 ? (
+        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          暂无可选传输模式
+        </Text>
+      ) : (
+        <Each items={options()} key={(opt, idx) => `transport_${opt.id}_${idx}`}>
+          {(opt) => {
+            const selected = () => props.selectedMode === opt.id;
+            return (
+              <View
+                role="button"
+                accessibilityLabel={
+                  opt.description ? `${opt.label}，${opt.description}` : opt.label
+                }
+                accessibilityState={{ selected: selected() }}
+                onPress={() => {
+                  props.onSelect?.(opt.id);
+                  props.onClose?.();
+                }}
                 style={{
-                  fontSize: 13,
-                  fontWeight: "600",
-                  color: selected()
-                    ? theme().colors.onPrimaryContainer
-                    : theme().colors.onSurface,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  backgroundColor: selected()
+                    ? theme().colors.primaryContainer
+                    : theme().colors.surfaceContainerLow,
+                  rowGap: 2,
                 }}
               >
-                {opt.label}
-              </Text>
-              {opt.description ? (
                 <Text
                   style={{
-                    fontSize: 11,
+                    flexShrink: 1,
+                    fontSize: 13,
+                    fontWeight: "600",
                     color: selected()
                       ? theme().colors.onPrimaryContainer
-                      : theme().colors.onSurfaceVariant,
+                      : theme().colors.onSurface,
                   }}
                 >
-                  {opt.description}
+                  {opt.label}
                 </Text>
-              ) : null}
-            </View>
-          );
-        }}
-      </Each>
+                {opt.description ? (
+                  <Text
+                    style={{
+                      flexShrink: 1,
+                      fontSize: 11,
+                      color: selected()
+                        ? theme().colors.onPrimaryContainer
+                        : theme().colors.onSurfaceVariant,
+                    }}
+                  >
+                    {opt.description}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          }}
+        </Each>
+      )}
     </View>
   );
 }
@@ -123,8 +169,7 @@ export function Tree_PtiloNetworkModeSection_build(
   const [pickerOpen, setPickerOpen] = signal(false);
   const mode = () => props.selectedMode ?? "direct";
   const options = () => props.options ?? DEFAULT_TRANSPORT_OPTIONS;
-  const currentLabel = () =>
-    options().find((o) => o.id === mode())?.label ?? mode();
+  const currentLabel = () => resolveModeLabel(mode(), options());
 
   return (
     <View testID={props.testID ?? "ptilo_network_mode_section"} style={{ rowGap: 8 }}>
@@ -133,6 +178,7 @@ export function Tree_PtiloNetworkModeSection_build(
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
+          columnGap: 10,
           paddingHorizontal: 12,
           paddingVertical: 10,
           borderRadius: 14,
@@ -141,7 +187,7 @@ export function Tree_PtiloNetworkModeSection_build(
           borderColor: theme().colors.outlineVariant,
         }}
       >
-        <View style={{ rowGap: 2 }}>
+        <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
           <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
             网络传输模式
           </Text>
@@ -154,9 +200,10 @@ export function Tree_PtiloNetworkModeSection_build(
           size="extraSmall"
           shape="round"
           accessibilityLabel="切换网络传输模式"
+          accessibilityState={{ expanded: pickerOpen() }}
           onPress={() => setPickerOpen(!pickerOpen())}
         >
-          切换
+          {pickerOpen() ? "收起" : "切换"}
         </Button>
       </View>
 

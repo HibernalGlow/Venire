@@ -25,41 +25,70 @@ export function Tree__PtiloPawchiveAccountCardState__loginFields(
   props: PtiloPawchiveAccountCardProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const isBusy = () => Boolean(props.busy);
 
   return (
-    <View style={{ rowGap: 8 }}>
-      <TextInput
-        value={props.endpoint ?? ""}
-        placeholder="服务地址（URL）"
-        accessibilityLabel="Pawchive 服务地址"
-        onChange={(val) => props.onChangeEndpoint?.(val)}
-        style={{
-          height: 38,
-          paddingHorizontal: 10,
-          borderRadius: 10,
-          borderWidth: 1,
-          borderColor: theme().colors.outlineVariant,
-          backgroundColor: theme().colors.surfaceContainerLowest,
-          color: theme().colors.onSurface,
-          fontSize: 13,
-        }}
-      />
-      <TextInput
-        value={props.username ?? ""}
-        placeholder="用户名 / 令牌"
-        accessibilityLabel="Pawchive 用户名或令牌"
-        onChange={(val) => props.onChangeUsername?.(val)}
-        style={{
-          height: 38,
-          paddingHorizontal: 10,
-          borderRadius: 10,
-          borderWidth: 1,
-          borderColor: theme().colors.outlineVariant,
-          backgroundColor: theme().colors.surfaceContainerLowest,
-          color: theme().colors.onSurface,
-          fontSize: 13,
-        }}
-      />
+    <View style={{ rowGap: 10 }}>
+      <View style={{ rowGap: 4 }}>
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "600",
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          服务地址
+        </Text>
+        <TextInput
+          value={props.endpoint ?? ""}
+          placeholder="服务地址（URL）"
+          accessibilityLabel="Pawchive 服务地址"
+          accessibilityState={{ disabled: isBusy(), busy: isBusy() }}
+          onChange={(val) => props.onChangeEndpoint?.(val)}
+          style={{
+            height: 38,
+            paddingHorizontal: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: theme().colors.outlineVariant,
+            backgroundColor: theme().colors.surfaceContainerLowest,
+            color: theme().colors.onSurface,
+            fontSize: 13,
+            flexShrink: 1,
+          }}
+        />
+      </View>
+      <View style={{ rowGap: 4 }}>
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "600",
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          用户名 / 访问令牌
+        </Text>
+        <TextInput
+          value={props.username ?? ""}
+          placeholder="用户名 / 令牌"
+          accessibilityLabel="Pawchive 用户名或令牌"
+          accessibilityState={{ disabled: isBusy(), busy: isBusy() }}
+          onChange={(val) => props.onChangeUsername?.(val)}
+          style={{
+            height: 38,
+            paddingHorizontal: 10,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: theme().colors.outlineVariant,
+            backgroundColor: theme().colors.surfaceContainerLowest,
+            color: theme().colors.onSurface,
+            fontSize: 13,
+            flexShrink: 1,
+          }}
+        />
+      </View>
     </View>
   );
 }
@@ -68,15 +97,25 @@ export function Tree__PtiloPawchiveAccountCardState__loginFields(
 export function Tree__PtiloPawchiveAccountCardState__actions(
   props: PtiloPawchiveAccountCardProps = {},
 ): JSX.Element {
+  const isBusy = () => Boolean(props.busy);
+
   return (
-    <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "flex-end",
+        gap: 8,
+      }}
+    >
       {props.signedIn && props.onSignOut ? (
         <Button
           variant="outlined"
           size="extraSmall"
           shape="round"
-          disabled={Boolean(props.busy)}
-          accessibilityLabel="退出 Pawchive 登录"
+          disabled={isBusy()}
+          accessibilityLabel={isBusy() ? "正在处理，暂无法退出 Pawchive 登录" : "退出 Pawchive 登录"}
+          accessibilityState={{ disabled: isBusy(), busy: isBusy() }}
           onPress={() => props.onSignOut?.()}
         >
           退出登录
@@ -87,11 +126,18 @@ export function Tree__PtiloPawchiveAccountCardState__actions(
           variant="filled"
           size="extraSmall"
           shape="round"
-          disabled={Boolean(props.busy)}
-          accessibilityLabel="登录 Pawchive"
+          disabled={isBusy()}
+          accessibilityLabel={
+            isBusy()
+              ? "正在处理 Pawchive 登录"
+              : props.signedIn
+                ? "重新连接 Pawchive"
+                : "登录 Pawchive"
+          }
+          accessibilityState={{ disabled: isBusy(), busy: isBusy() }}
           onPress={() => props.onSignIn?.()}
         >
-          {props.busy ? "处理中…" : props.signedIn ? "重新连接" : "登录"}
+          {isBusy() ? "处理中…" : props.signedIn ? "重新连接" : "登录"}
         </Button>
       ) : null}
     </View>
@@ -103,10 +149,12 @@ export function Tree__PtiloPawchiveAccountCardState_build(
   props: PtiloPawchiveAccountCardProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const statusLabel = () => (props.busy ? "处理中" : props.signedIn ? "已连接" : "未登录");
 
   return (
     <View
       testID={props.testID ?? "ptilo_pawchive_account_card"}
+      accessibilityLabel={`Pawchive 账号卡片，当前状态：${statusLabel()}`}
       style={{
         padding: 14,
         borderRadius: 18,
@@ -116,22 +164,63 @@ export function Tree__PtiloPawchiveAccountCardState_build(
         rowGap: 10,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 14, fontWeight: "700", color: theme().colors.onSurface }}>
-          Pawchive 账号
-        </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
         <Text
           style={{
-            fontSize: 12,
-            fontWeight: "600",
-            color: props.signedIn ? theme().colors.primary : theme().colors.onSurfaceVariant,
+            fontSize: 14,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
           }}
         >
-          {props.signedIn ? "已连接" : "未登录"}
+          Pawchive 账号
         </Text>
+        <View
+          accessibilityLabel={`账号状态：${statusLabel()}`}
+          style={{
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            borderRadius: 999,
+            backgroundColor: props.signedIn
+              ? theme().colors.primaryContainer
+              : theme().colors.surfaceContainerHighest,
+            flexShrink: 0,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: "700",
+              color: props.signedIn
+                ? theme().colors.onPrimaryContainer
+                : theme().colors.onSurfaceVariant,
+            }}
+          >
+            {statusLabel()}
+          </Text>
+        </View>
       </View>
       <Divider />
       <Tree__PtiloPawchiveAccountCardState__loginFields {...props} />
+      {props.busy ? (
+        <Text
+          accessibilityLabel="正在连接 Pawchive 服务"
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          正在连接 Pawchive 服务，请稍候…
+        </Text>
+      ) : null}
       <Tree__PtiloPawchiveAccountCardState__actions {...props} />
     </View>
   );

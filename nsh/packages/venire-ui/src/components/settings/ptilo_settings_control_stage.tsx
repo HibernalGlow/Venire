@@ -40,18 +40,19 @@ export function Tree__PtiloSettingsControlStageState__buildBentoBody(
   const control = props.control ?? props.panel?.control;
 
   return (
-    <View style={{ paddingTop: 6, flexDirection: "column", alignItems: "stretch", rowGap: 6 }}>
+    <View style={{ paddingTop: 6, flexDirection: "column", alignItems: "stretch", rowGap: 6, minWidth: 0 }}>
       {value.length > 0 ? (
-        <View style={{ alignSelf: "flex-start" }}>
+        <View style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
           <View
             style={{
               paddingHorizontal: 8,
               paddingVertical: 2,
               borderRadius: 999,
               backgroundColor: theme().colors.secondaryContainer,
+              maxWidth: "100%",
             }}
           >
-            <Text style={{ fontSize: 11, fontWeight: "600", color: theme().colors.onSecondaryContainer }}>
+            <Text style={{ fontSize: 11, fontWeight: "600", color: theme().colors.onSecondaryContainer, flexShrink: 1 }}>
               {value}
             </Text>
           </View>
@@ -71,6 +72,7 @@ export function Tree__PtiloSettingsControlStageState_build(
   return (
     <View
       testID={props.testID ?? `ptilo_settings_control_stage_${props.name ?? "default"}`}
+      accessibilityLabel={props.name ? `设置预览控制舞台：${props.name}` : "设置预览控制舞台"}
       style={{ flexDirection: "column", alignItems: "stretch", rowGap: 12 }}
     >
       <View
@@ -85,10 +87,23 @@ export function Tree__PtiloSettingsControlStageState_build(
       >
         {props.preview ? (
           <View style={{ marginBottom: 4 }}>{props.preview}</View>
+        ) : panels.length === 0 ? (
+          <View
+            style={{
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: theme().colors.surfaceContainerHigh,
+            }}
+          >
+            <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
+              暂无可预览的设置项
+            </Text>
+          </View>
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {panels.map((p) => (
               <View
+                accessibilityLabel={`${p.title}：${p.value && p.value.length > 0 ? p.value : "未设置"}`}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
@@ -97,12 +112,14 @@ export function Tree__PtiloSettingsControlStageState_build(
                   paddingVertical: 6,
                   borderRadius: 12,
                   backgroundColor: theme().colors.surfaceContainerHigh,
+                  maxWidth: "100%",
+                  flexShrink: 1,
                 }}
               >
                 {p.icon ? (
                   <SettingsGlyph name={p.icon} size={14} color={theme().colors.primary} />
                 ) : null}
-                <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface }}>
+                <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurface, flexShrink: 1 }}>
                   {p.value && p.value.length > 0 ? p.value : p.title}
                 </Text>
               </View>
@@ -110,31 +127,36 @@ export function Tree__PtiloSettingsControlStageState_build(
           </View>
         )}
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {panels.map((panel) => (
-            <View
-              style={{
-                flexGrow: 1,
-                minWidth: 180,
-                padding: 10,
-                borderRadius: 14,
-                backgroundColor: theme().colors.surfaceContainer,
-                borderWidth: 1,
-                borderColor: theme().colors.outlineVariant,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                {panel.icon ? (
-                  <SettingsGlyph name={panel.icon} size={15} color={theme().colors.primary} />
-                ) : null}
-                <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface }}>
-                  {panel.title}
-                </Text>
+        {panels.length > 0 ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {panels.map((panel) => (
+              <View
+                accessibilityLabel={`设置面板：${panel.title}`}
+                style={{
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  minWidth: 0,
+                  maxWidth: "100%",
+                  padding: 10,
+                  borderRadius: 14,
+                  backgroundColor: theme().colors.surfaceContainer,
+                  borderWidth: 1,
+                  borderColor: theme().colors.outlineVariant,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  {panel.icon ? (
+                    <SettingsGlyph name={panel.icon} size={15} color={theme().colors.primary} />
+                  ) : null}
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1, minWidth: 0 }}>
+                    {panel.title}
+                  </Text>
+                </View>
+                <Tree__PtiloSettingsControlStageState__buildBentoBody panel={panel} />
               </View>
-              <Tree__PtiloSettingsControlStageState__buildBentoBody panel={panel} />
-            </View>
-          ))}
-        </View>
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );

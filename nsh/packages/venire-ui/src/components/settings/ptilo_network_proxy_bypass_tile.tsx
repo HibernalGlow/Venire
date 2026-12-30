@@ -22,6 +22,9 @@ export function Tree_PtiloNetworkProxyBypassTile_build(
   props: PtiloNetworkProxyBypassTileProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const checked = () => Boolean(props.checked);
+  const disabled = () => Boolean(props.disabled);
+  const label = () => props.title ?? "直连绕过代理";
 
   return (
     <View
@@ -39,18 +42,27 @@ export function Tree_PtiloNetworkProxyBypassTile_build(
         columnGap: 12,
       }}
     >
-      <View style={{ flexShrink: 1, rowGap: 2 }}>
-        <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
-          {props.title ?? "直连绕过代理"}
+      <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
+        <Text
+          style={{
+            fontSize: 14,
+            fontWeight: "600",
+            color: disabled()
+              ? theme().colors.onSurfaceVariant
+              : theme().colors.onSurface,
+          }}
+        >
+          {label()}
         </Text>
         <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
           {props.subtitle ?? "本地与直连域名不走代理通道"}
         </Text>
       </View>
       <Switch
-        checked={Boolean(props.checked)}
-        disabled={Boolean(props.disabled)}
-        accessibilityLabel={props.title ?? "直连绕过代理"}
+        checked={checked()}
+        disabled={disabled()}
+        accessibilityLabel={label()}
+        accessibilityState={{ checked: checked(), disabled: disabled() }}
         onChange={(event) => props.onChange?.(event.checked)}
       />
     </View>

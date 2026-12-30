@@ -53,11 +53,14 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
           padding: 8,
           borderRadius: 16,
           backgroundColor: theme().colors.surfaceContainerHigh,
+          minWidth: 0,
         }}
       >
         <View
           style={{
             width: horizontal() ? 180 : 220,
+            maxWidth: "100%",
+            flexShrink: 1,
             height: 132,
             borderRadius: 14,
             padding: 10,
@@ -65,10 +68,10 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
             justifyContent: "flex-end",
           }}
         >
-          <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onPrimaryContainer }}>
+          <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onPrimaryContainer, flexShrink: 1 }}>
             主作品预览卡
           </Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onPrimaryContainer, opacity: 0.8 }}>
+          <Text style={{ fontSize: 10, color: theme().colors.onPrimaryContainer, opacity: 0.8, flexShrink: 1 }}>
             {horizontal() ? "横向滑动带模式" : "标准瀑布流单卡"}
           </Text>
         </View>
@@ -76,6 +79,8 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
           <View
             style={{
               width: 100,
+              maxWidth: "100%",
+              flexShrink: 1,
               height: 132,
               borderRadius: 14,
               padding: 8,
@@ -84,16 +89,17 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
               opacity: 0.8,
             }}
           >
-            <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+            <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
               下一张
             </Text>
           </View>
         ) : null}
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View style={{ flex: 1, alignItems: dockAlign }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0, alignItems: dockAlign }}>
           <View
+            accessibilityLabel="聚光灯浮动工具条预览"
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -129,6 +135,7 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
             paddingVertical: 3,
             borderRadius: 10,
             backgroundColor: theme().colors.surfaceContainerHighest,
+            flexShrink: 0,
           }}
         >
           <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
@@ -137,11 +144,13 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
         </View>
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
         <Button
           variant={activeReactions().includes("heart") ? "filled" : "tonal"}
           size="extraSmall"
           shape="round"
+          accessibilityLabel="切换喜爱反应预览"
+          accessibilityState={{ selected: activeReactions().includes("heart") }}
           onPress={() => toggleReaction("heart")}
         >
           {props.showReactionLabels === false ? "♥" : "♥ 喜爱"}
@@ -150,12 +159,14 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
           variant={activeReactions().includes("style") ? "filled" : "tonal"}
           size="extraSmall"
           shape="round"
+          accessibilityLabel="切换风格反应预览"
+          accessibilityState={{ selected: activeReactions().includes("style") }}
           onPress={() => toggleReaction("style")}
         >
           {props.showReactionLabels === false ? "★" : "★ 风格"}
         </Button>
-        <View style={{ flex: 1 }} />
-        <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+        <View style={{ flex: 1, minWidth: 8 }} />
+        <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
           {props.showReactionLabels === false ? "纯图标" : "含含义"}
         </Text>
       </View>
@@ -170,11 +181,11 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
           rowGap: 6,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
+          <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
             推荐画师预览
           </Text>
-          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             {`展示 ${Math.max(1, Math.min(12, artistCount))} 件代表作`}
           </Text>
         </View>
@@ -192,11 +203,13 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
         </View>
       </View>
 
-      <View style={{ flexDirection: "row", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Button
           variant={horizontal() ? "filled" : "outlined"}
           size="extraSmall"
           shape="round"
+          accessibilityLabel="切换横向滑动带模式"
+          accessibilityState={{ checked: horizontal() }}
           onPress={() => {
             const next = !horizontal();
             horizontal.set(next);
@@ -209,6 +222,8 @@ export function Tree__PtiloCardsLiveStageState__buildMainFeedStage(
           variant={spotlight() ? "filled" : "outlined"}
           size="extraSmall"
           shape="round"
+          accessibilityLabel="切换聚光灯工具条"
+          accessibilityState={{ checked: spotlight() }}
           onPress={() => {
             const next = !spotlight();
             spotlight.set(next);
@@ -238,13 +253,13 @@ export function Tree__PtiloCardsLiveStageState_build(
         rowGap: 10,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 }}>
         <SettingsGlyph name="grid_view" size={16} color={theme().colors.primary} />
-        <View>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
             插画卡片实时预览台
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
             实时预览卡片方向、聚光灯工具条、评价轮盘与推荐画师条
           </Text>
         </View>

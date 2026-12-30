@@ -47,13 +47,17 @@ export function Tree__MiniPill_build(props: MiniPillProps = {}): JSX.Element {
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 999,
+        maxWidth: "100%",
+        flexShrink: 1,
         backgroundColor: props.backgroundColor ?? theme().colors.primaryContainer,
       }}
     >
       <Text
+        numberOfLines={1}
         style={{
           fontSize: 10,
           fontWeight: "700",
+          flexShrink: 1,
           color: props.color ?? theme().colors.onPrimaryContainer,
         }}
       >
@@ -80,6 +84,7 @@ export function Tree__BadgeIcon_build(props: BadgeIconProps = {}): JSX.Element {
       style={{
         width: size,
         height: size,
+        flexShrink: 0,
         borderRadius: props.selected ? Math.round(size * 0.34) : Math.round(size * 0.44),
         backgroundColor: props.backgroundColor ?? theme().colors.primaryContainer,
         alignItems: "center",
@@ -111,13 +116,19 @@ export function Tree__CompactTrioTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const selected = props.selected ?? false;
+  const title = props.title ?? "";
+  const caption = props.caption ?? "";
+  const a11yLabel = caption ? `${title}，${caption}` : title;
 
   return (
     <View
       role="button"
+      accessibilityLabel={a11yLabel}
+      accessibilityState={{ selected }}
       onPress={props.onPress}
       style={{
         flex: 1,
+        minWidth: 0,
         paddingHorizontal: 8,
         paddingVertical: 10,
         borderRadius: 24,
@@ -136,11 +147,28 @@ export function Tree__CompactTrioTile_build(
         color={props.color}
         selected={selected}
       />
-      <Text style={{ fontSize: 12, fontWeight: "800", color: theme().colors.onSurface }}>
-        {props.title ?? ""}
+      <Text
+        numberOfLines={1}
+        style={{
+          fontSize: 12,
+          fontWeight: "800",
+          flexShrink: 1,
+          textAlign: "center",
+          color: theme().colors.onSurface,
+        }}
+      >
+        {title}
       </Text>
-      <Text style={{ fontSize: 10, color: theme().colors.onSurfaceVariant }}>
-        {props.caption ?? ""}
+      <Text
+        numberOfLines={1}
+        style={{
+          fontSize: 10,
+          flexShrink: 1,
+          textAlign: "center",
+          color: theme().colors.onSurfaceVariant,
+        }}
+      >
+        {caption}
       </Text>
     </View>
   );
@@ -300,9 +328,12 @@ export function Tree_PtiloSettingsBentoHome_build(
       <View style={{ height: 110, flexDirection: "row", columnGap: 12 }}>
         <View
           role="button"
+          accessibilityLabel={`网络与直连，${directConnect ? "直连开" : "直连关"}${secureDns ? "，安全 DNS 已启用" : ""}`}
+          accessibilityState={{ selected: isSelected("network") }}
           onPress={select("network")}
           style={{
             flex: 1,
+            minWidth: 0,
             padding: 14,
             borderRadius: 24,
             backgroundColor: theme().colors.surfaceContainerHigh,
@@ -311,7 +342,14 @@ export function Tree_PtiloSettingsBentoHome_build(
             justifyContent: "space-between",
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              columnGap: 6,
+            }}
+          >
             <Tree__BadgeIcon_build
               icon="public"
               size={36}
@@ -320,18 +358,33 @@ export function Tree_PtiloSettingsBentoHome_build(
               selected={isSelected("network")}
             />
             <Tree__MiniPill_build
-              text={`${directConnect ? "直连开" : "直连关"}${secureDns ? " · DoH" : ""}`}
+              text={`${directConnect ? "直连开" : "直连关"}${secureDns ? " · 安全 DNS" : ""}`}
               backgroundColor={
                 directConnect ? theme().colors.primary : theme().colors.surfaceContainerHighest
               }
               color={directConnect ? theme().colors.onPrimary : theme().colors.onSurfaceVariant}
             />
           </View>
-          <View style={{ rowGap: 2 }}>
-            <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onSurface }}>
+          <View style={{ minWidth: 0, rowGap: 2 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 15,
+                fontWeight: "800",
+                flexShrink: 1,
+                color: theme().colors.onSurface,
+              }}
+            >
               网络与直连
             </Text>
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11,
+                flexShrink: 1,
+                color: theme().colors.onSurfaceVariant,
+              }}
+            >
               直连与安全 DNS 策略
             </Text>
           </View>
@@ -339,9 +392,12 @@ export function Tree_PtiloSettingsBentoHome_build(
 
         <View
           role="button"
+          accessibilityLabel={`下载配置，${concurrent} 线程，${ugoiraFmt}`}
+          accessibilityState={{ selected: isSelected("download") }}
           onPress={select("download")}
           style={{
             flex: 1,
+            minWidth: 0,
             padding: 14,
             borderRadius: 24,
             backgroundColor: theme().colors.surfaceContainerHigh,
@@ -350,7 +406,14 @@ export function Tree_PtiloSettingsBentoHome_build(
             justifyContent: "space-between",
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              columnGap: 6,
+            }}
+          >
             <Tree__BadgeIcon_build
               icon="folder"
               size={36}
@@ -364,11 +427,26 @@ export function Tree_PtiloSettingsBentoHome_build(
               color={theme().colors.onSecondaryContainer}
             />
           </View>
-          <View style={{ rowGap: 2 }}>
-            <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onSurface }}>
+          <View style={{ minWidth: 0, rowGap: 2 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 15,
+                fontWeight: "800",
+                flexShrink: 1,
+                color: theme().colors.onSurface,
+              }}
+            >
               下载配置
             </Text>
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11,
+                flexShrink: 1,
+                color: theme().colors.onSurfaceVariant,
+              }}
+            >
               目录、命名模板与动图
             </Text>
           </View>
@@ -409,9 +487,12 @@ export function Tree_PtiloSettingsBentoHome_build(
       {/* Row 8.5: Fushi Media Player */}
       <View
         role="button"
+        accessibilityLabel={`Fushi 播放器，${playerLabel}，流媒体直链与本地视频`}
+        accessibilityState={{ selected: isSelected("fushiMedia") }}
         onPress={select("fushiMedia")}
         style={{
           height: 86,
+          minWidth: 0,
           paddingHorizontal: 14,
           paddingVertical: 10,
           borderRadius: 24,
@@ -430,11 +511,26 @@ export function Tree_PtiloSettingsBentoHome_build(
           color={theme().colors.onPrimaryContainer}
           selected={isSelected("fushiMedia")}
         />
-        <View style={{ flex: 1, rowGap: 2 }}>
-          <Text style={{ fontSize: 14, fontWeight: "800", color: theme().colors.onSurface }}>
+        <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 14,
+              fontWeight: "800",
+              flexShrink: 1,
+              color: theme().colors.onSurface,
+            }}
+          >
             Fushi 播放器
           </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 11,
+              flexShrink: 1,
+              color: theme().colors.onSurfaceVariant,
+            }}
+          >
             流媒体直链 · 本地视频 · 独立内核测试
           </Text>
         </View>
@@ -449,9 +545,12 @@ export function Tree_PtiloSettingsBentoHome_build(
       <View style={{ height: 78, flexDirection: "row", columnGap: 12 }}>
         <View
           role="button"
+          accessibilityLabel="同步与备份，WebDAV 与 GitHub"
+          accessibilityState={{ selected: isSelected("backup") }}
           onPress={select("backup")}
           style={{
             flex: 1,
+            minWidth: 0,
             paddingHorizontal: 12,
             paddingVertical: 10,
             borderRadius: 24,
@@ -470,11 +569,26 @@ export function Tree_PtiloSettingsBentoHome_build(
             color={theme().colors.onTertiaryContainer}
             selected={isSelected("backup")}
           />
-          <View style={{ flex: 1, rowGap: 2 }}>
-            <Text style={{ fontSize: 14, fontWeight: "800", color: theme().colors.onSurface }}>
+          <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 14,
+                fontWeight: "800",
+                flexShrink: 1,
+                color: theme().colors.onSurface,
+              }}
+            >
               同步与备份
             </Text>
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11,
+                flexShrink: 1,
+                color: theme().colors.onSurfaceVariant,
+              }}
+            >
               WebDAV · GitHub
             </Text>
           </View>
@@ -482,9 +596,12 @@ export function Tree_PtiloSettingsBentoHome_build(
 
         <View
           role="button"
+          accessibilityLabel="关于 Ptilo，致谢与开源许可"
+          accessibilityState={{ selected: isSelected("about") }}
           onPress={select("about")}
           style={{
             flex: 1,
+            minWidth: 0,
             paddingHorizontal: 12,
             paddingVertical: 10,
             borderRadius: 24,
@@ -503,11 +620,26 @@ export function Tree_PtiloSettingsBentoHome_build(
             color={theme().colors.onPrimaryContainer}
             selected={isSelected("about")}
           />
-          <View style={{ flex: 1, rowGap: 2 }}>
-            <Text style={{ fontSize: 14, fontWeight: "800", color: theme().colors.onSurface }}>
+          <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 14,
+                fontWeight: "800",
+                flexShrink: 1,
+                color: theme().colors.onSurface,
+              }}
+            >
               关于 Ptilo
             </Text>
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11,
+                flexShrink: 1,
+                color: theme().colors.onSurfaceVariant,
+              }}
+            >
               致谢与开源许可
             </Text>
           </View>

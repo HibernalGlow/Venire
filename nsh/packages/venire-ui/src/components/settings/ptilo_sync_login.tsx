@@ -28,6 +28,16 @@ export function Tree__SyncLogin__loginFields(
   const endpoint = signal(props.endpoint ?? "");
   const username = signal(props.username ?? "");
   const password = signal("");
+  const isBusy = Boolean(props.busy);
+  const statusText = props.statusMessage?.trim()
+    ? props.statusMessage
+    : isBusy
+      ? "正在验证同步服务凭证…"
+      : "";
+  const isError =
+    statusText.includes("失败") ||
+    statusText.includes("错误") ||
+    statusText.includes("无效");
 
   return (
     <View
@@ -41,7 +51,14 @@ export function Tree__SyncLogin__loginFields(
         rowGap: 10,
       }}
     >
-      <Text style={{ fontSize: 14, fontWeight: "700", color: theme().colors.onSurface }}>
+      <Text
+        style={{
+          fontSize: 14,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
         同步服务凭证
       </Text>
       <TextInput
@@ -63,25 +80,41 @@ export function Tree__SyncLogin__loginFields(
         secureTextEntry={true}
         onChangeText={(text) => password.set(text)}
       />
-      {props.statusMessage ? (
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          {props.statusMessage}
+      {statusText ? (
+        <Text
+          style={{
+            fontSize: 12,
+            color: isError ? theme().colors.error : theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          {statusText}
         </Text>
       ) : null}
-      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 6,
+        }}
+      >
         <Button
           variant="filled"
           size="extraSmall"
           shape="round"
-          onPress={() =>
+          accessibilityLabel={isBusy ? "正在验证同步服务凭证" : "验证并保存同步服务凭证"}
+          accessibilityState={{ busy: isBusy, disabled: isBusy }}
+          onPress={() => {
+            if (isBusy) return;
             props.onVerifyAndSave?.({
-              endpoint: endpoint(),
-              username: username(),
+              endpoint: endpoint().trim(),
+              username: username().trim(),
               password: password(),
-            })
-          }
+            });
+          }}
         >
-          {props.busy ? "验证中…" : "验证并保存"}
+          {isBusy ? "验证中…" : "验证并保存"}
         </Button>
       </View>
     </View>

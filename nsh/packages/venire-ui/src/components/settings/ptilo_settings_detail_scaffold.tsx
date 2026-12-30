@@ -39,12 +39,20 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState__wrapChild(props: {
     return <View>{props.children ?? null}</View>;
   }
   return (
-    <View style={{ rowGap: 6 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+    <View style={{ minWidth: 0, rowGap: 6 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
         {props.icon ? (
           <SettingsGlyph name={props.icon} size={15} color={theme().colors.primary} />
         ) : null}
-        <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 13,
+            fontWeight: "700",
+            flexShrink: 1,
+            color: theme().colors.onSurface,
+          }}
+        >
           {props.title}
         </Text>
       </View>
@@ -63,6 +71,7 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState__layoutChild(props:
     <View
       style={{
         width: "100%",
+        minWidth: 0,
         maxWidth: props.wide ? undefined : (props.maxWidth ?? 960),
         alignSelf: "center",
       }}
@@ -83,14 +92,17 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState__buildBucketColumn(
   const bucket = props.bucket;
   const gap = props.itemSpacing ?? 8;
   return (
-    <View style={{ flexDirection: "column", alignItems: "stretch", rowGap: gap }}>
+    <View
+      accessibilityLabel={bucket?.title}
+      style={{ flexDirection: "column", alignItems: "stretch", minWidth: 0, rowGap: gap }}
+    >
       {bucket ? (
         <Tree__PtiloSettingsDetailScrollScaffoldState__layoutChild maxWidth={props.maxWidth}>
           <Tree__PtiloSettingsDetailScrollScaffoldState__wrapChild
             title={bucket.title}
             icon={bucket.icon}
           >
-            <View style={{ rowGap: gap }}>{bucket.items}</View>
+            <View style={{ minWidth: 0, rowGap: gap }}>{bucket.items}</View>
           </Tree__PtiloSettingsDetailScrollScaffoldState__wrapChild>
         </Tree__PtiloSettingsDetailScrollScaffoldState__layoutChild>
       ) : null}
@@ -105,10 +117,12 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState_build(
   const padH = props.horizontalPadding ?? 20;
   const gap = props.itemSpacing ?? 10;
   const buckets = props.buckets ?? [];
+  const hasContent = Boolean(props.header || props.stage || buckets.length > 0);
 
   return (
     <ScrollView
       testID={props.testID ?? "ptilo_settings_detail_scaffold"}
+      accessibilityLabel="设置详情"
       style={{
         flex: 1,
         backgroundColor: theme().colors.surfaceContainerLow,
@@ -119,6 +133,7 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState_build(
           paddingHorizontal: padH,
           paddingTop: 16,
           paddingBottom: 64,
+          minWidth: 0,
           rowGap: gap,
         }}
       >
@@ -140,11 +155,39 @@ export function Tree__PtiloSettingsDetailScrollScaffoldState_build(
         ) : null}
         {buckets.map((bucket) => (
           <Tree__PtiloSettingsDetailScrollScaffoldState__buildBucketColumn
+            key={bucket.id}
             bucket={bucket}
             itemSpacing={gap}
             maxWidth={props.maxReadingWidth}
           />
         ))}
+        {!hasContent ? (
+          <View
+            accessibilityLabel="暂无可显示的设置项"
+            style={{
+              paddingVertical: 32,
+              paddingHorizontal: 20,
+              borderRadius: 20,
+              backgroundColor: theme().colors.surfaceContainerHigh,
+              borderWidth: 1,
+              borderColor: theme().colors.outlineVariant,
+              alignItems: "center",
+              justifyContent: "center",
+              rowGap: 6,
+            }}
+          >
+            <SettingsGlyph name="info" size={20} color={theme().colors.onSurfaceVariant} />
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: "600",
+                color: theme().colors.onSurfaceVariant,
+              }}
+            >
+              暂无可显示的设置项
+            </Text>
+          </View>
+        ) : null}
       </View>
     </ScrollView>
   );

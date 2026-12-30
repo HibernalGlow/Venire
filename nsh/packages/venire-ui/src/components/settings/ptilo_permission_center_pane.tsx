@@ -17,24 +17,26 @@ export interface PtiloPermissionItem {
   readonly status: PtiloPermissionStatus;
 }
 
+function resolvePermissionStatusLabel(status: PtiloPermissionStatus): string {
+  switch (status) {
+    case "granted":
+      return "已授权";
+    case "denied":
+      return "未授权";
+    case "restricted":
+      return "受限";
+    default:
+      return "未知";
+  }
+}
+
 /** Semantic status pill for a system permission. */
 export function Tree__PtiloPermissionCenterPaneState__statusPill(
   props: { readonly status?: PtiloPermissionStatus } = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const status = () => props.status ?? "unknown";
-  const label = () => {
-    switch (status()) {
-      case "granted":
-        return "已授权";
-      case "denied":
-        return "未授权";
-      case "restricted":
-        return "受限";
-      default:
-        return "未知";
-    }
-  };
+  const label = () => resolvePermissionStatusLabel(status());
   const bg = () =>
     status() === "granted"
       ? theme().colors.primaryContainer
@@ -46,15 +48,19 @@ export function Tree__PtiloPermissionCenterPaneState__statusPill(
       ? theme().colors.onPrimaryContainer
       : status() === "denied"
         ? theme().colors.onError
-        : theme().colors.onSurfaceVariant;
+        : status() === "restricted"
+          ? theme().colors.onSurface
+          : theme().colors.onSurfaceVariant;
 
   return (
     <View
+      accessibilityLabel={`权限状态：${label()}`}
       style={{
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 999,
         backgroundColor: bg(),
+        flexShrink: 0,
       }}
     >
       <Text style={{ fontSize: 11, fontWeight: "700", color: fg() }}>{label()}</Text>
@@ -72,22 +78,27 @@ export function Tree__PtiloPermissionCenterPaneState_build_statusAction(
   } = {},
 ): JSX.Element | null {
   if (props.status === "granted") return null;
+  const title = () => props.title ?? "权限";
+  const isDenied = () => props.status === "denied";
 
   return (
     <Button
       variant="tonal"
       size="extraSmall"
       shape="round"
-      accessibilityLabel={`管理 ${props.title ?? "权限"}`}
+      accessibilityLabel={
+        isDenied() ? `前往系统设置管理${title()}` : `申请${title()}授权`
+      }
+      accessibilityState={{ disabled: false }}
       onPress={() => {
-        if (props.status === "denied" && props.onOpenSettings) {
+        if (isDenied() && props.onOpenSettings) {
           props.onOpenSettings();
         } else {
           props.onRequest?.();
         }
       }}
     >
-      {props.status === "denied" ? "前往设置" : "申请授权"}
+      {isDenied() ? "前往设置" : "申请授权"}
     </Button>
   );
 }
@@ -112,6 +123,7 @@ export function Tree__PtiloPermissionCenterPaneState__buildPermissionTile(
   return (
     <View
       testID={`ptilo_permission_tile_${item().id}`}
+      accessibilityLabel={`${item().title}，${resolvePermissionStatusLabel(item().status)}`}
       style={{
         padding: 12,
         borderRadius: 16,
@@ -119,19 +131,46 @@ export function Tree__PtiloPermissionCenterPaneState__buildPermissionTile(
         rowGap: 8,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
         <View style={{ flexShrink: 1, rowGap: 2 }}>
-          <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
+          <Text
+            style={{
+              fontSize: 14,
+              fontWeight: "600",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
             {item().title}
           </Text>
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
             {item().description}
           </Text>
         </View>
         <Tree__PtiloPermissionCenterPaneState__statusPill status={item().status} />
       </View>
 
-      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
         <Tree__PtiloPermissionCenterPaneState_build_statusAction
           status={item().status}
           title={item().title}
@@ -155,10 +194,13 @@ export function Tree__PtiloPermissionCenterPaneState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const permissions = () => props.permissions ?? [];
+  const grantedCount = () =>
+    permissions().filter((item) => item.status === "granted").length;
 
   return (
     <View
       testID={props.testID ?? "ptilo_permission_center_pane"}
+      accessibilityLabel="权限中心面板"
       style={{
         padding: 16,
         borderRadius: 20,
@@ -168,21 +210,81 @@ export function Tree__PtiloPermissionCenterPaneState_build(
         rowGap: 12,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
-          权限中心
-        </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <View style={{ flexShrink: 1, rowGap: 2 }}>
+          <Text
+            style={{
+              fontSize: 16,
+              fontWeight: "700",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
+            权限中心
+          </Text>
+          {permissions().length > 0 ? (
+            <Text
+              style={{
+                fontSize: 12,
+                color: theme().colors.onSurfaceVariant,
+                flexShrink: 1,
+              }}
+            >
+              {`已授权 ${grantedCount()} / ${permissions().length} 项`}
+            </Text>
+          ) : null}
+        </View>
         {props.onRefresh ? (
-          <Button variant="text" size="extraSmall" accessibilityLabel="刷新权限状态" onPress={() => props.onRefresh?.()}>
+          <Button
+            variant="text"
+            size="extraSmall"
+            accessibilityLabel="刷新权限状态"
+            accessibilityState={{ disabled: false }}
+            onPress={() => props.onRefresh?.()}
+          >
             刷新
           </Button>
         ) : null}
       </View>
       <Divider />
       {permissions().length === 0 ? (
-        <Text style={{ fontSize: 13, color: theme().colors.onSurfaceVariant }}>
-          暂无需要额外配置的权限
-        </Text>
+        <View
+          accessibilityLabel="暂无需要额外配置的权限"
+          style={{
+            padding: 14,
+            borderRadius: 14,
+            backgroundColor: theme().colors.surfaceContainerHigh,
+            alignItems: "center",
+            rowGap: 4,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 13,
+              fontWeight: "600",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
+            暂无需要额外配置的权限
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
+            系统权限将在相关功能使用时按需申请
+          </Text>
+        </View>
       ) : (
         <View style={{ rowGap: 8 }}>
           <Each items={permissions()} key={(item, idx) => `perm_${item.id}_${idx}`}>

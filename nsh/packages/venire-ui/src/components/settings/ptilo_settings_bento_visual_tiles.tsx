@@ -65,11 +65,20 @@ export function Tree__MiniArtworkCard_build(
               paddingHorizontal: 5,
               paddingVertical: 1,
               borderRadius: 999,
+              flexShrink: 1,
               backgroundColor: theme().colors.surface,
               opacity: 0.9,
             }}
           >
-            <Text style={{ fontSize: 8, fontWeight: "800", color: theme().colors.onSurface }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 8,
+                fontWeight: "800",
+                flexShrink: 1,
+                color: theme().colors.onSurface,
+              }}
+            >
               {props.badgeText}
             </Text>
           </View>
@@ -110,14 +119,17 @@ export function Tree_PtiloCardsHeroBentoTile_build(
   return (
     <View
       role="button"
+      accessibilityLabel={`画框卡片，圆角 ${cornerDp}dp，${aspectLabel}`}
+      accessibilityState={{ selected }}
       onPress={props.onPress}
       style={{
         flex: 1,
+        minWidth: 0,
         padding: 14,
         borderRadius: 32,
         backgroundColor: theme().colors.primaryContainer,
         borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : "transparent",
+        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         rowGap: 10,
       }}
     >
@@ -157,11 +169,27 @@ export function Tree_PtiloCardsHeroBentoTile_build(
           </View>
         </View>
       </View>
-      <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onPrimaryContainer }}>
+      <View style={{ minWidth: 0, rowGap: 2 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 15,
+            fontWeight: "800",
+            flexShrink: 1,
+            color: theme().colors.onPrimaryContainer,
+          }}
+        >
           画框卡片
         </Text>
-        <Text style={{ fontSize: 11, color: theme().colors.onPrimaryContainer, opacity: 0.78 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 11,
+            flexShrink: 1,
+            color: theme().colors.onPrimaryContainer,
+            opacity: 0.78,
+          }}
+        >
           {`圆角 ${cornerDp}dp · ${aspectLabel}`}
         </Text>
       </View>
@@ -183,25 +211,35 @@ export function Tree_PtiloThemeBentoTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const presetName = props.presetName ?? "Ptilopsis";
-  const modeLabel = props.blackTheme ? "OLED" : props.isDark ? "深色" : "浅色";
+  const modeLabel = props.blackTheme ? "纯黑" : props.isDark ? "深色模式" : "浅色模式";
   const selected = props.selected ?? false;
 
   return (
     <View
       role="button"
+      accessibilityLabel={`主题色彩，${modeLabel}，${presetName}`}
+      accessibilityState={{ selected }}
       onPress={props.onPress}
       style={{
         flex: 1,
+        minWidth: 0,
         padding: 14,
         borderRadius: 30,
         backgroundColor: theme().colors.tertiaryContainer,
         borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.tertiary : "transparent",
+        borderColor: selected ? theme().colors.tertiary : theme().colors.outlineVariant,
         justifyContent: "space-between",
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 6,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
           <View style={{ width: 28, height: 28, borderRadius: 10, backgroundColor: theme().colors.primary }} />
           <View
             style={{
@@ -227,20 +265,45 @@ export function Tree_PtiloThemeBentoTile_build(
             paddingHorizontal: 8,
             paddingVertical: 3,
             borderRadius: 999,
+            flexShrink: 1,
             backgroundColor: theme().colors.surface,
-            opacity: 0.72,
+            opacity: 0.88,
           }}
         >
-          <Text style={{ fontSize: 10, fontWeight: "700", color: theme().colors.onTertiaryContainer }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 10,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: theme().colors.onSurface,
+            }}
+          >
             {modeLabel}
           </Text>
         </View>
       </View>
-      <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onTertiaryContainer }}>
+      <View style={{ minWidth: 0, rowGap: 2 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 15,
+            fontWeight: "800",
+            flexShrink: 1,
+            color: theme().colors.onTertiaryContainer,
+          }}
+        >
           主题色彩
         </Text>
-        <Text style={{ fontSize: 11, color: theme().colors.onTertiaryContainer, opacity: 0.78 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 11,
+            flexShrink: 1,
+            color: theme().colors.onTertiaryContainer,
+            opacity: 0.78,
+          }}
+        >
           {presetName}
         </Text>
       </View>
@@ -263,15 +326,18 @@ export function Tree_PtiloReaderBentoTile_build(
   const theme = useVenireExpressiveTheme();
   const fontSize = props.fontSizeSp ?? 17;
   const modeLabel = props.modeLabel ?? "翻页";
-  const dir = props.rtl ? "RTL" : "LTR";
+  const dir = props.rtl ? "从右到左" : "从左到右";
   const selected = props.selected ?? false;
 
   return (
     <View
       role="button"
+      accessibilityLabel={`阅读器与操作，${modeLabel}，${dir}，字号 ${fontSize}sp`}
+      accessibilityState={{ selected }}
       onPress={props.onPress}
       style={{
         flex: 1,
+        minWidth: 0,
         padding: 14,
         borderRadius: 30,
         backgroundColor: theme().colors.surfaceContainerHigh,
@@ -280,8 +346,15 @@ export function Tree_PtiloReaderBentoTile_build(
         justifyContent: "space-between",
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ rowGap: 2 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 6,
+        }}
+      >
+        <View style={{ minWidth: 0, flexShrink: 1, rowGap: 2 }}>
           <Text
             style={{
               fontSize: Math.min(22, Math.max(14, fontSize)) * 1.3,
@@ -296,15 +369,24 @@ export function Tree_PtiloReaderBentoTile_build(
               paddingHorizontal: 6,
               paddingVertical: 2,
               borderRadius: 999,
+              flexShrink: 1,
               backgroundColor: theme().colors.primaryContainer,
             }}
           >
-            <Text style={{ fontSize: 9, fontWeight: "700", color: theme().colors.onPrimaryContainer }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 9,
+                fontWeight: "700",
+                flexShrink: 1,
+                color: theme().colors.onPrimaryContainer,
+              }}
+            >
               {`${modeLabel} · ${dir}`}
             </Text>
           </View>
         </View>
-        <View style={{ rowGap: 3 }}>
+        <View style={{ flexShrink: 0, rowGap: 3 }}>
           {[0, 1, 2].map((row) => (
             <View key={row} style={{ flexDirection: "row", columnGap: 3 }}>
               {[0, 1, 2].map((col) => {
@@ -331,11 +413,26 @@ export function Tree_PtiloReaderBentoTile_build(
           ))}
         </View>
       </View>
-      <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onSurface }}>
+      <View style={{ minWidth: 0, rowGap: 2 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 15,
+            fontWeight: "800",
+            flexShrink: 1,
+            color: theme().colors.onSurface,
+          }}
+        >
           阅读器与操作
         </Text>
-        <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 11,
+            flexShrink: 1,
+            color: theme().colors.onSurfaceVariant,
+          }}
+        >
           {`字号 ${fontSize}sp · 九宫格与滚轮`}
         </Text>
       </View>
@@ -360,14 +457,17 @@ export function Tree_PtiloNavigationBentoTile_build(
   return (
     <View
       role="button"
+      accessibilityLabel={`导航与气泡，Venire 侧栏${bubblesOn ? "，气泡已开启" : "，气泡已关闭"}`}
+      accessibilityState={{ selected }}
       onPress={props.onPress}
       style={{
         flex: 1,
+        minWidth: 0,
         padding: 14,
         borderRadius: 28,
         backgroundColor: theme().colors.secondaryContainer,
         borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : "transparent",
+        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         justifyContent: "space-between",
       }}
     >
@@ -429,12 +529,28 @@ export function Tree_PtiloNavigationBentoTile_build(
           ) : null}
         </View>
       </View>
-      <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onSecondaryContainer }}>
+      <View style={{ minWidth: 0, rowGap: 2 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 15,
+            fontWeight: "800",
+            flexShrink: 1,
+            color: theme().colors.onSecondaryContainer,
+          }}
+        >
           导航与气泡
         </Text>
-        <Text style={{ fontSize: 11, color: theme().colors.onSecondaryContainer, opacity: 0.78 }}>
-          {`Venire 侧栏${bubblesOn ? " · 气泡开" : ""}`}
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 11,
+            flexShrink: 1,
+            color: theme().colors.onSecondaryContainer,
+            opacity: 0.78,
+          }}
+        >
+          {`Venire 侧栏${bubblesOn ? " · 气泡开" : " · 气泡关"}`}
         </Text>
       </View>
     </View>
@@ -468,9 +584,12 @@ export function Tree_PtiloAppearanceBentoTile_build(
   return (
     <View
       role="button"
+      accessibilityLabel={`外观与详情，${detailLabel}，异形与动效，语言 ${langTag}`}
+      accessibilityState={{ selected }}
       onPress={props.onPress}
       style={{
         flex: 1,
+        minWidth: 0,
         padding: 14,
         borderRadius: 28,
         backgroundColor: theme().colors.surfaceContainerHigh,
@@ -483,6 +602,7 @@ export function Tree_PtiloAppearanceBentoTile_build(
         <View
           style={{
             flex: 1,
+            minWidth: 0,
             borderRadius: 16,
             backgroundColor: theme().colors.surfaceContainerLow,
             padding: 6,
@@ -525,7 +645,7 @@ export function Tree_PtiloAppearanceBentoTile_build(
             />
           )}
         </View>
-        <View style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <View style={{ flexShrink: 0, justifyContent: "space-between", alignItems: "center" }}>
           <View
             style={{
               width: 19,
@@ -542,16 +662,34 @@ export function Tree_PtiloAppearanceBentoTile_build(
               backgroundColor: theme().colors.tertiaryContainer,
             }}
           />
-          <Text style={{ fontSize: 9, fontWeight: "800", color: theme().colors.primary }}>
+          <Text
+            numberOfLines={1}
+            style={{ fontSize: 9, fontWeight: "800", color: theme().colors.primary }}
+          >
             {langTag}
           </Text>
         </View>
       </View>
-      <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onSurface }}>
+      <View style={{ minWidth: 0, rowGap: 2 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 15,
+            fontWeight: "800",
+            flexShrink: 1,
+            color: theme().colors.onSurface,
+          }}
+        >
           外观与详情
         </Text>
-        <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 11,
+            flexShrink: 1,
+            color: theme().colors.onSurfaceVariant,
+          }}
+        >
           {`${detailLabel} · 异形与动效`}
         </Text>
       </View>
@@ -576,28 +714,47 @@ export function Tree_PtiloQuickReviewBannerBentoTile_build(
   return (
     <View
       role="button"
+      accessibilityLabel={`快速回顾，${autoAdvance ? "完成后自动切入下一批" : "手动切换批次"}，关注动态未读积压清理`}
+      accessibilityState={{ selected }}
       onPress={props.onPress}
       style={{
+        minWidth: 0,
         paddingHorizontal: 20,
         paddingVertical: 12,
         borderRadius: 36,
         backgroundColor: theme().colors.secondaryContainer,
         borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : "transparent",
+        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         flexDirection: "row",
         alignItems: "center",
         columnGap: 12,
       }}
     >
-      <View style={{ flex: 1, rowGap: 3 }}>
-        <Text style={{ fontSize: 15, fontWeight: "800", color: theme().colors.onSecondaryContainer }}>
+      <View style={{ flex: 1, minWidth: 0, rowGap: 3 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 15,
+            fontWeight: "800",
+            flexShrink: 1,
+            color: theme().colors.onSecondaryContainer,
+          }}
+        >
           快速回顾
         </Text>
-        <Text style={{ fontSize: 11, color: theme().colors.onSecondaryContainer, opacity: 0.78 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: 11,
+            flexShrink: 1,
+            color: theme().colors.onSecondaryContainer,
+            opacity: 0.78,
+          }}
+        >
           {`${autoAdvance ? "完成后自动切入下一批" : "手动切换批次"} · 关注动态未读积压清理`}
         </Text>
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
         <View
           style={{
             width: 34,

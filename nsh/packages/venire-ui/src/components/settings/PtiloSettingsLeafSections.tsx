@@ -47,6 +47,11 @@ export interface PtiloSegmentedTileProps {
   readonly paddingHorizontal?: number;
   readonly paddingVertical?: number;
   readonly semanticLabel?: () => string | null | undefined;
+  readonly accessibilityState?: () => {
+    readonly checked?: boolean;
+    readonly selected?: boolean;
+    readonly disabled?: boolean;
+  };
   readonly scheme: () => SettingsScheme;
   readonly children?: JSX.Element;
 }
@@ -93,6 +98,10 @@ export function PtiloSegmentedTile(props: PtiloSegmentedTileProps) {
           testID={props.testID}
           disabled={isDisabled()}
           accessibilityLabel={props.semanticLabel?.() ?? null}
+          accessibilityState={{
+            ...(props.accessibilityState?.() ?? {}),
+            disabled: isDisabled(),
+          }}
           onPress={() => {
             if (isDisabled()) return;
             props.onTap?.();
@@ -139,7 +148,7 @@ export function PtiloSettingsSectionHeading(props: PtiloSettingsSectionHeadingPr
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
           <Text
             style={{
               fontFamily: SETTINGS_FONT_SANS,
@@ -147,6 +156,7 @@ export function PtiloSettingsSectionHeading(props: PtiloSettingsSectionHeadingPr
               lineHeight: 19,
               fontWeight: "800",
               color: props.scheme().primary,
+              flexShrink: 1,
             }}
           >
             {props.title()}
@@ -154,7 +164,7 @@ export function PtiloSettingsSectionHeading(props: PtiloSettingsSectionHeadingPr
         </View>
         <If when={props.trailing != null}>
           {() => (
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
               <View style={{ width: 8 }} />
               {props.trailing?.() ?? <View />}
             </View>
@@ -169,6 +179,7 @@ export function PtiloSettingsSectionHeading(props: PtiloSettingsSectionHeadingPr
             fontSize: 12,
             lineHeight: 16,
             color: props.scheme().onSurfaceVariant,
+            flexShrink: 1,
           }}
         >
           {subtitleText()}
@@ -208,6 +219,7 @@ export function PtiloSettingsPaneHeader(props: PtiloSettingsPaneHeaderProps) {
           testID="ptilo_settings_detail_back"
           disabled={isBackDisabled()}
           accessibilityLabel={props.backTooltip?.() ?? "返回分类"}
+          accessibilityState={{ disabled: isBackDisabled() }}
           onPress={() => {
             if (isBackDisabled()) return;
             props.onBack?.();
@@ -232,7 +244,7 @@ export function PtiloSettingsPaneHeader(props: PtiloSettingsPaneHeaderProps) {
         <View style={{ height: 10 }} />
       </If>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
           <Text
             style={{
               fontFamily: SETTINGS_FONT_SANS,
@@ -240,6 +252,7 @@ export function PtiloSettingsPaneHeader(props: PtiloSettingsPaneHeaderProps) {
               lineHeight: 28,
               fontWeight: "700",
               color: props.scheme().onSurface,
+              flexShrink: 1,
             }}
           >
             {props.title()}
@@ -252,6 +265,7 @@ export function PtiloSettingsPaneHeader(props: PtiloSettingsPaneHeaderProps) {
               fontSize: 12,
               lineHeight: 16,
               color: props.scheme().onSurfaceVariant,
+              flexShrink: 1,
             }}
           >
             {props.subtitle()}
@@ -259,7 +273,7 @@ export function PtiloSettingsPaneHeader(props: PtiloSettingsPaneHeaderProps) {
         </View>
         <If when={props.trailing != null}>
           {() => (
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
               <View style={{ width: 8 }} />
               {props.trailing?.() ?? <View />}
             </View>
@@ -310,6 +324,7 @@ export function PtiloSettingsGroupCard(props: PtiloSettingsGroupCardProps) {
           lineHeight: 19,
           fontWeight: "800",
           color: props.scheme().primary,
+          flexShrink: 1,
         }}
       >
         {props.title()}
@@ -322,6 +337,7 @@ export function PtiloSettingsGroupCard(props: PtiloSettingsGroupCardProps) {
             fontSize: 12,
             lineHeight: 16,
             color: props.scheme().onSurfaceVariant,
+            flexShrink: 1,
           }}
         >
           {subtitleText()}
@@ -355,8 +371,8 @@ export function PtiloSyncSectionHeading(props: {
         size={18}
         color={() => props.scheme().primary}
       />
-      <View style={{ width: 8 }} />
-      <View style={{ flex: 1 }}>
+      <View style={{ width: 8, flexShrink: 0 }} />
+      <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
         <Text
           style={{
             fontFamily: SETTINGS_FONT_SANS,
@@ -364,6 +380,7 @@ export function PtiloSyncSectionHeading(props: {
             lineHeight: 20,
             fontWeight: "800",
             color: props.scheme().primary,
+            flexShrink: 1,
           }}
         >
           {props.title()}
@@ -443,13 +460,13 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <If when={props.leading != null}>
             {() => (
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
                 {props.leading?.() ?? <View />}
                 <View style={{ width: 12 }} />
               </View>
             )}
           </If>
-          <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
+          <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
             <View
               style={{
                 flexDirection: "row",
@@ -466,6 +483,7 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
                   lineHeight: 24,
                   fontWeight: "800",
                   color: props.scheme().onSurface,
+                  flexShrink: 1,
                 }}
               >
                 {props.title()}
@@ -486,6 +504,7 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
                       lineHeight: 14,
                       fontWeight: "700",
                       color: props.scheme().onSurfaceVariant,
+                      flexShrink: 1,
                     }}
                   >
                     {badge()}
@@ -501,6 +520,7 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
                   fontSize: 12,
                   lineHeight: 16,
                   color: props.scheme().onSurfaceVariant,
+                  flexShrink: 1,
                 }}
               >
                 {subtitle()}
@@ -508,11 +528,12 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
             </If>
           </View>
           <If when={showClose}>
-            <View style={{ width: 8 }} />
+            <View style={{ width: 8, flexShrink: 0 }} />
             <Button
               testID={props.testID ? `${props.testID}_close` : undefined}
               disabled={isCloseDisabled()}
               accessibilityLabel="关闭"
+              accessibilityState={{ disabled: isCloseDisabled() }}
               onPress={() => {
                 if (isCloseDisabled()) return;
                 props.onClose?.();
@@ -525,6 +546,7 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
                 justifyContent: "center",
                 backgroundColor: props.scheme().secondaryContainer,
                 opacity: isCloseDisabled() ? 0.45 : 1,
+                flexShrink: 0,
               }}
             >
               <SettingsGlyph

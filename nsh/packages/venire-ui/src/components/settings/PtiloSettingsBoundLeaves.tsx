@@ -64,7 +64,7 @@ export function PtiloNetworkProxyBypassTile(props: PtiloNetworkProxyBypassTilePr
       index={props.index}
       count={props.count}
       icon={() => "split"}
-      title={() => props.title?.() ?? "直连绕过系统代理 (bypassSystemProxy)"}
+      title={() => props.title?.() ?? "直连绕过系统代理"}
       subtitle={() =>
         props.subtitle?.() ?? "直连请求自动忽略系统代理环境变量，避免回环冲突"
       }
@@ -235,11 +235,20 @@ export function PtiloNetworkModeOptionList(props: PtiloNetworkModeOptionListProp
               if (!enabled()) return;
               props.onSelectMode(mode);
             }}
-            semanticLabel={() => networkModeDisplayName(mode)}
+            semanticLabel={() => {
+              const reason = unavailable();
+              const base = networkModeDisplayName(mode);
+              return reason ? `${base}，${reason}` : base;
+            }}
+            accessibilityState={() => ({
+              checked: isSelected(),
+              selected: isSelected(),
+              disabled: !enabled(),
+            })}
             scheme={props.scheme}
           >
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
+              <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
                 <Text
                   style={{
                     fontFamily: SETTINGS_FONT_SANS,
@@ -247,6 +256,7 @@ export function PtiloNetworkModeOptionList(props: PtiloNetworkModeOptionListProp
                     lineHeight: 19,
                     fontWeight: "600",
                     color: props.scheme().onSurface,
+                    flexShrink: 1,
                   }}
                 >
                   {networkModeDisplayName(mode)}
@@ -257,15 +267,16 @@ export function PtiloNetworkModeOptionList(props: PtiloNetworkModeOptionListProp
                     fontFamily: SETTINGS_FONT_SANS,
                     fontSize: 11.5,
                     lineHeight: 16,
-                    color: enabled()
-                      ? props.scheme().onSurfaceVariant
-                      : props.scheme().onSurface,
+                    color: unavailable() !== null
+                      ? props.scheme().error
+                      : props.scheme().onSurfaceVariant,
+                    flexShrink: 1,
                   }}
                 >
                   {summaryText()}
                 </Text>
               </View>
-              <View style={{ width: 12 }} />
+              <View style={{ width: 12, flexShrink: 0 }} />
               <View
                 style={{
                   width: 20,
@@ -277,6 +288,7 @@ export function PtiloNetworkModeOptionList(props: PtiloNetworkModeOptionListProp
                     : props.scheme().outline,
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
                 <If when={isSelected()}>
@@ -335,8 +347,8 @@ export function PtiloNetworkModeSection(props: PtiloNetworkModeSectionProps) {
             color={() => props.scheme().onPrimary}
           />
         </View>
-        <View style={{ width: 12 }} />
-        <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
+        <View style={{ width: 12, flexShrink: 0 }} />
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
           <Text
             style={{
               fontFamily: SETTINGS_FONT_SANS,
@@ -344,6 +356,7 @@ export function PtiloNetworkModeSection(props: PtiloNetworkModeSectionProps) {
               lineHeight: 22,
               fontWeight: "600",
               color: props.scheme().onPrimaryContainer,
+              flexShrink: 1,
             }}
           >
             连接方式
@@ -355,6 +368,7 @@ export function PtiloNetworkModeSection(props: PtiloNetworkModeSectionProps) {
               fontSize: 12.5,
               lineHeight: 17,
               color: props.scheme().onPrimaryContainer,
+              flexShrink: 1,
             }}
           >
             点选请求类型，切换 PiPixiv 的 ECH 或 Shaft 的 QUIC。
@@ -368,7 +382,9 @@ export function PtiloNetworkModeSection(props: PtiloNetworkModeSectionProps) {
           index={i}
           count={PTILO_NETWORK_TARGETS.length}
           onTap={() => props.onSelectTarget?.(target.code)}
-          semanticLabel={() => target.displayName}
+          semanticLabel={() =>
+            `${target.displayName}，当前：${networkModeDisplayName(resolveTargetNetworkMode(props.store, target.code))}`
+          }
           scheme={props.scheme}
         >
           <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -377,8 +393,8 @@ export function PtiloNetworkModeSection(props: PtiloNetworkModeSectionProps) {
               size={22}
               color={() => props.scheme().onSurfaceVariant}
             />
-            <View style={{ width: 16 }} />
-            <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
+            <View style={{ width: 16, flexShrink: 0 }} />
+            <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
               <Text
                 style={{
                   fontFamily: SETTINGS_FONT_SANS,
@@ -386,6 +402,7 @@ export function PtiloNetworkModeSection(props: PtiloNetworkModeSectionProps) {
                   lineHeight: 19,
                   fontWeight: "600",
                   color: props.scheme().onSurface,
+                  flexShrink: 1,
                 }}
               >
                 {target.displayName}
@@ -397,6 +414,7 @@ export function PtiloNetworkModeSection(props: PtiloNetworkModeSectionProps) {
                   fontSize: 12,
                   lineHeight: 16,
                   color: props.scheme().primary,
+                  flexShrink: 1,
                 }}
               >
                 {networkModeDisplayName(resolveTargetNetworkMode(props.store, target.code))}
@@ -477,6 +495,10 @@ export function PtiloWindowChromeSettingCard(props: PtiloWindowChromeSettingCard
                 disabled={props.disabled}
                 onTap={() => props.onChanged(item.style)}
                 semanticLabel={() => item.title}
+                accessibilityState={() => ({
+                  selected: isSelected(),
+                  disabled: props.disabled?.() ?? false,
+                })}
                 scheme={props.scheme}
               >
                 <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -489,8 +511,8 @@ export function PtiloWindowChromeSettingCard(props: PtiloWindowChromeSettingCard
                         : props.scheme().onSurfaceVariant
                     }
                   />
-                  <View style={{ width: 14 }} />
-                  <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
+                  <View style={{ width: 14, flexShrink: 0 }} />
+                  <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
                     <Text
                       style={{
                         fontFamily: SETTINGS_FONT_SANS,
@@ -498,6 +520,7 @@ export function PtiloWindowChromeSettingCard(props: PtiloWindowChromeSettingCard
                         lineHeight: 19,
                         fontWeight: "700",
                         color: props.scheme().onSurface,
+                        flexShrink: 1,
                       }}
                     >
                       {item.title}
@@ -508,6 +531,7 @@ export function PtiloWindowChromeSettingCard(props: PtiloWindowChromeSettingCard
                         fontSize: 12,
                         lineHeight: 16,
                         color: props.scheme().onSurfaceVariant,
+                        flexShrink: 1,
                       }}
                     >
                       {item.subtitle}
@@ -594,7 +618,7 @@ export function PtiloPerformanceProfileSelector(
       scheme={props.scheme}
     >
       <View style={{ flexDirection: "column", alignItems: "stretch", rowGap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4 }}>
           <SettingsGlyph
             name={() => (selected() === "smooth" ? "motionPhotos" : "eco")}
             size={20}
@@ -607,6 +631,7 @@ export function PtiloPerformanceProfileSelector(
               lineHeight: 24,
               fontWeight: "700",
               color: props.scheme().onSurface,
+              flexShrink: 0,
             }}
           >
             {`${performanceProfileTargetHz(selected())} Hz`}
@@ -617,9 +642,22 @@ export function PtiloPerformanceProfileSelector(
                 fontFamily: SETTINGS_FONT_SANS,
                 fontSize: 11.5,
                 color: props.scheme().onSurfaceVariant,
+                flexShrink: 1,
               }}
             >
               省电模式已自动降频
+            </Text>
+          </If>
+          <If when={saving()}>
+            <Text
+              style={{
+                fontFamily: SETTINGS_FONT_SANS,
+                fontSize: 11.5,
+                color: props.scheme().onSurfaceVariant,
+                flexShrink: 1,
+              }}
+            >
+              正在保存配置…
             </Text>
           </If>
         </View>
@@ -643,6 +681,7 @@ export function PtiloPerformanceProfileSelector(
               fontFamily: SETTINGS_FONT_SANS,
               fontSize: 12,
               color: props.scheme().error,
+              flexShrink: 1,
             }}
           >
             保存性能配置失败，请重试

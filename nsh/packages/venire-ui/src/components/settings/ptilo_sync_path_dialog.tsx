@@ -21,6 +21,7 @@ export function Tree__PtiloSyncPathDialogState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const path = signal(props.initialPath ?? "");
+  const errorText = signal("");
 
   return (
     <View
@@ -34,24 +35,75 @@ export function Tree__PtiloSyncPathDialogState_build(
         rowGap: 12,
       }}
     >
-      <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
-        {props.title ?? "同步目录路径"}
+      <Text
+        style={{
+          fontSize: 16,
+          fontWeight: "700",
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+        }}
+      >
+        {props.title?.trim() ? props.title : "同步目录路径"}
+      </Text>
+      <Text
+        style={{
+          fontSize: 12,
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
+        请输入远端或本地同步目录路径，例如 /venire/ptilo-sync
       </Text>
       <TextInput
         value={path()}
         placeholder="/venire/ptilo-sync"
         accessibilityLabel="同步目录路径"
-        onChangeText={(text) => path.set(text)}
+        onChangeText={(text) => {
+          path.set(text);
+          if (errorText()) errorText.set("");
+        }}
       />
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onCancel?.()}>
+      {errorText() ? (
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.error,
+            flexShrink: 1,
+          }}
+        >
+          {errorText()}
+        </Text>
+      ) : null}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="取消编辑同步目录路径"
+          onPress={() => props.onCancel?.()}
+        >
           取消
         </Button>
         <Button
           variant="filled"
           size="extraSmall"
           shape="round"
-          onPress={() => props.onConfirm?.(path())}
+          accessibilityLabel="保存同步目录路径"
+          onPress={() => {
+            const trimmed = path().trim();
+            if (!trimmed) {
+              errorText.set("请输入有效的同步目录路径");
+              return;
+            }
+            props.onConfirm?.(trimmed);
+          }}
         >
           保存
         </Button>

@@ -28,6 +28,7 @@ export function Tree__PtiloNetworkSettingsPaneState_build(
   props: PtiloNetworkSettingsPaneProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const secureDnsEnabled = () => props.useSecureDns !== false;
 
   return (
     <View
@@ -41,12 +42,12 @@ export function Tree__PtiloNetworkSettingsPaneState_build(
         rowGap: 12,
       }}
     >
-      <View style={{ rowGap: 2 }}>
+      <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
           网络与代理
         </Text>
         <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          {`传输策略、安全 DNS 与超时设置（图片读取超时 ${props.imageTimeoutSeconds ?? 20}s）`}
+          {`传输策略、安全 DNS 与超时设置（图片读取超时 ${props.imageTimeoutSeconds ?? 20} 秒）`}
         </Text>
       </View>
 
@@ -74,7 +75,7 @@ export function Tree__PtiloNetworkSettingsPaneState_build(
           columnGap: 12,
         }}
       >
-        <View style={{ flexShrink: 1, rowGap: 2 }}>
+        <View style={{ flexShrink: 1, minWidth: 0, rowGap: 2 }}>
           <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
             安全 DNS (DoH)
           </Text>
@@ -83,8 +84,9 @@ export function Tree__PtiloNetworkSettingsPaneState_build(
           </Text>
         </View>
         <Switch
-          checked={props.useSecureDns !== false}
+          checked={secureDnsEnabled()}
           accessibilityLabel="安全 DNS (DoH)"
+          accessibilityState={{ checked: secureDnsEnabled() }}
           onChange={(event) => props.onChangeSecureDns?.(event.checked)}
         />
       </View>

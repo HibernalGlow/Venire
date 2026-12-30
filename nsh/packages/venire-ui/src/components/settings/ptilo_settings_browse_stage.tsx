@@ -30,6 +30,7 @@ export function Tree__SandboxCard_build(
   const theme = useVenireExpressiveTheme();
   const seed = props.seed ?? 0;
   const bookmarked = props.bookmarked ?? false;
+  const cardLabel = props.relatedInserted ? "已插入相关作品" : `示例作品 ${seed + 1}`;
   const swatch =
     seed % 3 === 0
       ? theme().colors.primaryContainer
@@ -38,9 +39,11 @@ export function Tree__SandboxCard_build(
         : theme().colors.tertiaryContainer;
 
   return (
-    <View style={{ width: 108, flexDirection: "column", rowGap: 4 }}>
+    <View style={{ width: 108, maxWidth: "100%", flexShrink: 1, flexDirection: "column", rowGap: 4 }}>
       <View
         role="button"
+        accessibilityLabel={`查看${cardLabel}`}
+        accessibilityState={{ selected: Boolean(props.viewed) }}
         onPress={props.onView}
         style={{
           height: 68,
@@ -86,11 +89,25 @@ export function Tree__SandboxCard_build(
         ) : null}
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
-        <Text style={{ flex: 1, fontSize: 10, color: theme().colors.onSurfaceVariant }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, minWidth: 0 }}>
+        <Text
+          style={{
+            flex: 1,
+            flexShrink: 1,
+            minWidth: 0,
+            fontSize: 10,
+            color: theme().colors.onSurfaceVariant,
+          }}
+        >
           {props.relatedInserted ? "已插入相关" : `示例 #${seed + 1}`}
         </Text>
-        <View role="button" onPress={props.onToggleBookmark} style={{ padding: 2 }}>
+        <View
+          role="button"
+          accessibilityLabel={bookmarked ? `取消收藏${cardLabel}` : `收藏${cardLabel}`}
+          accessibilityState={{ selected: bookmarked }}
+          onPress={props.onToggleBookmark}
+          style={{ padding: 2, flexShrink: 0 }}
+        >
           <SettingsGlyph
             name={bookmarked ? "favorite" : "favorite_border"}
             size={15}
@@ -120,19 +137,25 @@ export function Tree__PtiloBrowseSandboxStageState__buildStageCard(props: {
         rowGap: 10,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <SettingsGlyph name="travel_explore" size={16} color={theme().colors.primary} />
-          <View>
-            <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface }}>
+          <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: theme().colors.onSurface, flexShrink: 1 }}>
               浏览行为交互沙盒
             </Text>
-            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+            <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
               点击卡片记录足迹，点击爱心验证收藏联动
             </Text>
           </View>
         </View>
-        <Button variant="text" size="extraSmall" shape="round" onPress={() => props.onReset?.()}>
+        <Button
+          variant="text"
+          size="extraSmall"
+          shape="round"
+          accessibilityLabel="重置浏览行为沙盒"
+          onPress={() => props.onReset?.()}
+        >
           重置
         </Button>
       </View>
@@ -188,25 +211,41 @@ export function Tree__PtiloBrowseSandboxStageState_build(props: {
         onReset={reset}
         stage={
           <View style={{ rowGap: 8 }}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {visibleCards().map((seed) => (
-                <Tree__SandboxCard_build
-                  seed={seed}
-                  bookmarked={bookmarked().includes(seed)}
-                  isPrivate={privateByDefault() && bookmarked().includes(seed)}
-                  followed={followOnBookmark() && bookmarked().includes(seed)}
-                  viewed={viewed().includes(seed)}
-                  onView={() => {
-                    if (recordHistory() && !viewed().includes(seed)) {
-                      viewed.set([...viewed(), seed]);
-                    }
-                  }}
-                  onToggleBookmark={() => toggleBookmark(seed)}
-                />
-              ))}
-            </View>
+            {visibleCards().length === 0 ? (
+              <View
+                style={{
+                  padding: 12,
+                  borderRadius: 12,
+                  backgroundColor: theme().colors.surfaceContainer,
+                  borderWidth: 1,
+                  borderColor: theme().colors.outlineVariant,
+                }}
+              >
+                <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
+                  当前筛选下暂无作品，可关闭「隐藏已收藏」或点击重置。
+                </Text>
+              </View>
+            ) : (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {visibleCards().map((seed) => (
+                  <Tree__SandboxCard_build
+                    seed={seed}
+                    bookmarked={bookmarked().includes(seed)}
+                    isPrivate={privateByDefault() && bookmarked().includes(seed)}
+                    followed={followOnBookmark() && bookmarked().includes(seed)}
+                    viewed={viewed().includes(seed)}
+                    onView={() => {
+                      if (recordHistory() && !viewed().includes(seed)) {
+                        viewed.set([...viewed(), seed]);
+                      }
+                    }}
+                    onToggleBookmark={() => toggleBookmark(seed)}
+                  />
+                ))}
+              </View>
+            )}
             {blockedNotice() ? (
-              <Text style={{ fontSize: 11, color: theme().colors.error }}>
+              <Text style={{ fontSize: 11, color: theme().colors.error, flexShrink: 1 }}>
                 已禁止取消收藏，可在下方重新开启「允许取消收藏」。
               </Text>
             ) : null}
@@ -224,6 +263,8 @@ export function Tree__PtiloBrowseSandboxStageState_build(props: {
                   variant={scene() === key ? "filled" : "outlined"}
                   size="extraSmall"
                   shape="round"
+                  accessibilityLabel={`切换场景为${label}`}
+                  accessibilityState={{ selected: scene() === key }}
                   onPress={() => scene.set(key)}
                 >
                   {label}
@@ -235,6 +276,8 @@ export function Tree__PtiloBrowseSandboxStageState_build(props: {
                 variant={recordHistory() ? "tonal" : "outlined"}
                 size="extraSmall"
                 shape="round"
+                accessibilityLabel="切换记录足迹"
+                accessibilityState={{ checked: recordHistory() }}
                 onPress={() => recordHistory.set(!recordHistory())}
               >
                 记录足迹
@@ -243,6 +286,8 @@ export function Tree__PtiloBrowseSandboxStageState_build(props: {
                 variant={privateByDefault() ? "tonal" : "outlined"}
                 size="extraSmall"
                 shape="round"
+                accessibilityLabel="切换默认私密"
+                accessibilityState={{ checked: privateByDefault() }}
                 onPress={() => privateByDefault.set(!privateByDefault())}
               >
                 默认私密
@@ -251,6 +296,8 @@ export function Tree__PtiloBrowseSandboxStageState_build(props: {
                 variant={allowUnbookmark() ? "tonal" : "outlined"}
                 size="extraSmall"
                 shape="round"
+                accessibilityLabel="切换允许取消收藏"
+                accessibilityState={{ checked: allowUnbookmark() }}
                 onPress={() => allowUnbookmark.set(!allowUnbookmark())}
               >
                 允许取消收藏
@@ -259,6 +306,8 @@ export function Tree__PtiloBrowseSandboxStageState_build(props: {
                 variant={followOnBookmark() ? "tonal" : "outlined"}
                 size="extraSmall"
                 shape="round"
+                accessibilityLabel="切换自动关注画师"
+                accessibilityState={{ checked: followOnBookmark() }}
                 onPress={() => followOnBookmark.set(!followOnBookmark())}
               >
                 自动关注画师
@@ -267,6 +316,8 @@ export function Tree__PtiloBrowseSandboxStageState_build(props: {
                 variant={filterBookmarked() ? "tonal" : "outlined"}
                 size="extraSmall"
                 shape="round"
+                accessibilityLabel="切换隐藏已收藏"
+                accessibilityState={{ checked: filterBookmarked() }}
                 onPress={() => filterBookmarked.set(!filterBookmarked())}
               >
                 隐藏已收藏

@@ -24,6 +24,7 @@ export function Tree__PtiloSyncSettingsPaneState__showPathDialog(
   props: { readonly path?: string; readonly onSave?: (path: string) => void } = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
+  const displayPath = props.path?.trim() ? props.path : "未配置远端同步目录";
 
   return (
     <View
@@ -33,18 +34,27 @@ export function Tree__PtiloSyncSettingsPaneState__showPathDialog(
         borderRadius: 16,
         backgroundColor: theme().colors.surfaceContainerHigh,
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         gap: 8,
       }}
     >
-      <Text style={{ fontSize: 13, color: theme().colors.onSurface, flexShrink: 1 }}>
-        {props.path ?? "未配置远端同步目录"}
+      <Text
+        style={{
+          fontSize: 13,
+          color: theme().colors.onSurface,
+          flexShrink: 1,
+          minWidth: 0,
+        }}
+      >
+        {displayPath}
       </Text>
       <Button
         variant="outlined"
         size="extraSmall"
         shape="round"
+        accessibilityLabel="编辑远端同步目录路径"
         onPress={() => props.onSave?.(props.path ?? "")}
       >
         编辑路径
@@ -53,11 +63,27 @@ export function Tree__PtiloSyncSettingsPaneState__showPathDialog(
   );
 }
 
+const SYNC_PROVIDER_LABELS: Record<"local" | "webdav" | "s3", string> = {
+  local: "本地",
+  webdav: "WebDAV",
+  s3: "S3",
+};
+
 export function Tree__PtiloSyncSettingsPaneState_build(
   props: PtiloSyncSettingsPaneProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const provider = signal<"local" | "webdav" | "s3">(props.provider ?? "webdav");
+  const statusText = props.statusText?.trim()
+    ? props.statusText
+    : "管理跨设备配置同步、导入与导出";
+  const isError =
+    statusText.includes("失败") ||
+    statusText.includes("错误") ||
+    statusText.includes("异常");
+  const displayRemotePath = props.remotePath?.trim()
+    ? props.remotePath
+    : "未配置远端同步目录";
 
   return (
     <View
@@ -71,54 +97,104 @@ export function Tree__PtiloSyncSettingsPaneState_build(
         rowGap: 12,
       }}
     >
-      <View style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 16, fontWeight: "700", color: theme().colors.onSurface }}>
+      <View style={{ rowGap: 2, minWidth: 0 }}>
+        <Text
+          style={{
+            fontSize: 16,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+          }}
+        >
           同步与备份
         </Text>
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          {props.statusText ?? "管理跨设备配置同步、导入与导出"}
+        <Text
+          style={{
+            fontSize: 12,
+            color: isError ? theme().colors.error : theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          {statusText}
         </Text>
       </View>
 
-      <View style={{ flexDirection: "row", gap: 6 }}>
-        {(["local", "webdav", "s3"] as const).map((item) => (
-          <Button
-            variant={provider() === item ? "filled" : "outlined"}
-            size="extraSmall"
-            shape="round"
-            accessibilityLabel={item.toUpperCase()}
-            onPress={() => {
-              provider.set(item);
-              props.onChangeProvider?.(item);
-            }}
-          >
-            {item === "local" ? "本地" : item === "webdav" ? "WebDAV" : "S3"}
-          </Button>
-        ))}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {(["local", "webdav", "s3"] as const).map((item) => {
+          const isSelected = provider() === item;
+          const label = SYNC_PROVIDER_LABELS[item];
+          return (
+            <Button
+              variant={isSelected ? "filled" : "outlined"}
+              size="extraSmall"
+              shape="round"
+              accessibilityLabel={`同步服务提供商：${label}`}
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => {
+                provider.set(item);
+                props.onChangeProvider?.(item);
+              }}
+            >
+              {label}
+            </Button>
+          );
+        })}
       </View>
 
       <Divider />
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 14,
+            fontWeight: "600",
+            color: theme().colors.onSurface,
+            flexShrink: 1,
+            minWidth: 0,
+          }}
+        >
           自动同步
         </Text>
         <Switch
           checked={Boolean(props.autoSync)}
           accessibilityLabel="自动同步"
+          accessibilityState={{ checked: Boolean(props.autoSync) }}
           onChange={(event) => props.onChangeAutoSync?.(event.checked)}
         />
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant, flexShrink: 1 }}>
-          {props.remotePath ?? "/venire/ptilo-sync"}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+            minWidth: 0,
+          }}
+        >
+          {displayRemotePath}
         </Text>
-        <View style={{ flexDirection: "row", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Button
             variant="outlined"
             size="extraSmall"
             shape="round"
+            accessibilityLabel="编辑同步目录路径"
             onPress={() => props.onOpenPathDialog?.()}
           >
             路径
@@ -127,6 +203,7 @@ export function Tree__PtiloSyncSettingsPaneState_build(
             variant="filled"
             size="extraSmall"
             shape="round"
+            accessibilityLabel="立即同步配置"
             onPress={() => props.onSyncNow?.()}
           >
             立即同步

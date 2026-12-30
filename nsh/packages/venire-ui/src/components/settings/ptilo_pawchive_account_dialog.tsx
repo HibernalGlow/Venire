@@ -22,10 +22,16 @@ export function Tree_showPtiloPawchiveAccountDialog(
 ): JSX.Element | null {
   if (!props.open) return null;
 
+  const subtitle = props.busy
+    ? "正在同步账号状态，请稍候…"
+    : props.signedIn
+      ? "已连接，可更新访问凭证或重新连接"
+      : "配置服务地址与访问凭证";
+
   return (
     <Tree_PtiloExpressiveDialogShell_build
       title="Pawchive 账号设置"
-      subtitle="配置服务地址与访问凭证"
+      subtitle={subtitle}
       onClose={props.onClose}
       testID={props.testID ?? "ptilo_pawchive_account_dialog"}
     >

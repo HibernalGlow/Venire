@@ -134,10 +134,12 @@ export function PtiloSegmentedSwitchTile(props: PtiloSegmentedSwitchTileProps) {
           testID={props.testID ? `${props.testID}_row` : undefined}
           disabled={isDisabled()}
           accessibilityLabel={props.title()}
-          accessibilityState={{ checked: props.value() }}
+          accessibilityState={{ checked: props.value(), disabled: isDisabled() }}
           onPress={() => trigger(!props.value())}
           style={{
             flex: 1,
+            flexShrink: 1,
+            minWidth: 0,
             flexDirection: "row",
             alignItems: "center",
           }}
@@ -148,9 +150,9 @@ export function PtiloSegmentedSwitchTile(props: PtiloSegmentedSwitchTileProps) {
               size={20}
               color={() => props.scheme().onSurfaceVariant}
             />
-            <View style={{ width: 14 }} />
+            <View style={{ width: 14, flexShrink: 0 }} />
           </If>
-          <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
+          <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
             <Text
               style={{
                 fontFamily: SETTINGS_FONT_SANS,
@@ -158,6 +160,7 @@ export function PtiloSegmentedSwitchTile(props: PtiloSegmentedSwitchTileProps) {
                 lineHeight: 19,
                 fontWeight: "700",
                 color: props.scheme().onSurface,
+                flexShrink: 1,
               }}
             >
               {props.title()}
@@ -170,6 +173,7 @@ export function PtiloSegmentedSwitchTile(props: PtiloSegmentedSwitchTileProps) {
                   fontSize: 12,
                   lineHeight: 16,
                   color: props.scheme().onSurfaceVariant,
+                  flexShrink: 1,
                 }}
               >
                 {subtitleText()}
@@ -260,13 +264,15 @@ export function PtiloConnectedPillGroup<T extends string>(
               disabled={isOptDisabled()}
               selected={isSelected()}
               accessibilityLabel={opt().label}
-              accessibilityState={{ checked: isSelected() }}
+              accessibilityState={{ checked: isSelected(), disabled: isOptDisabled() }}
               onPress={() => {
                 if (isOptDisabled()) return;
                 props.onSelected(opt().value);
               }}
               style={{
                 flex: expand ? 1 : undefined,
+                flexShrink: 1,
+                minWidth: 0,
                 paddingHorizontal: 12,
                 paddingVertical: 9,
                 backgroundColor: bg(),
@@ -291,7 +297,7 @@ export function PtiloConnectedPillGroup<T extends string>(
                   size={15}
                   color={fg}
                 />
-                <View style={{ width: 5 }} />
+                <View style={{ width: 5, flexShrink: 0 }} />
               </If>
               <Text
                 class="line-clamp-1"
@@ -301,6 +307,7 @@ export function PtiloConnectedPillGroup<T extends string>(
                   lineHeight: 16,
                   fontWeight: isSelected() ? "800" : "600",
                   color: fg(),
+                  flexShrink: 1,
                 }}
               >
                 {opt().label}
@@ -368,6 +375,7 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
             disabled={isDisabled()}
             hasPopup={true}
             accessibilityLabel={current() ? `${clampedIdx() + 1}/${count()} ${current()!.title}` : "跳转分区"}
+            accessibilityState={{ disabled: isDisabled() }}
             style={{
               paddingHorizontal: 10,
               paddingVertical: 7,
@@ -386,14 +394,14 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
               containerColor="primaryContainer"
               contentColor="onPrimaryContainer"
             />
-            <View style={{ width: 8 }} />
+            <View style={{ width: 8, flexShrink: 0 }} />
             <SettingsGlyph
               name={() => current()?.icon ?? "tune"}
               size={16}
               color={() => props.scheme().onSurfaceVariant}
             />
-            <View style={{ width: 6 }} />
-            <View style={{ flex: 1 }}>
+            <View style={{ width: 6, flexShrink: 0 }} />
+            <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
               <Text
                 class="line-clamp-1"
                 style={{
@@ -402,6 +410,7 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
                   lineHeight: 18,
                   fontWeight: "700",
                   color: props.scheme().onSurface,
+                  flexShrink: 1,
                 }}
               >
                 {`· ${current()?.title ?? ""}`}
@@ -422,6 +431,11 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
               role="menuitemradio"
               checked={i() === clampedIdx()}
               disabled={isDisabled() || Boolean(item().disabled)}
+              accessibilityLabel={item().title}
+              accessibilityState={{
+                checked: i() === clampedIdx(),
+                disabled: isDisabled() || Boolean(item().disabled),
+              }}
               onSelect={() => {
                 if (isDisabled() || item().disabled) return;
                 props.onSelect(i());
@@ -447,8 +461,8 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
                     : props.scheme().onSurfaceVariant
                 }
               />
-              <View style={{ width: 8 }} />
-              <View style={{ flex: 1 }}>
+              <View style={{ width: 8, flexShrink: 0 }} />
+              <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
                 <Text
                   style={{
                     fontFamily: SETTINGS_FONT_SANS,
@@ -456,6 +470,7 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
                     lineHeight: 18,
                     fontWeight: i() === clampedIdx() ? "700" : "500",
                     color: props.scheme().onSurface,
+                    flexShrink: 1,
                   }}
                 >
                   {item().title}
@@ -466,6 +481,8 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
                   fontFamily: SETTINGS_FONT_SANS,
                   fontSize: 11,
                   color: props.scheme().onSurfaceVariant,
+                  flexShrink: 0,
+                  marginLeft: 6,
                 }}
               >
                 {String(i() + 1)}
@@ -526,7 +543,7 @@ export function PtiloLabeledSliderRow(props: PtiloLabeledSliderRowProps) {
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
           <Text
             style={{
               fontFamily: SETTINGS_FONT_SANS,
@@ -534,6 +551,7 @@ export function PtiloLabeledSliderRow(props: PtiloLabeledSliderRowProps) {
               lineHeight: 18,
               fontWeight: "700",
               color: props.scheme().onSurface,
+              flexShrink: 1,
             }}
           >
             {props.label()}
@@ -546,12 +564,14 @@ export function PtiloLabeledSliderRow(props: PtiloLabeledSliderRowProps) {
             lineHeight: 18,
             fontWeight: "800",
             color: props.scheme().primary,
+            flexShrink: 0,
+            marginLeft: 8,
           }}
         >
           {props.valueText()}
         </Text>
         <If when={props.trailingIcon?.() != null}>
-          <View style={{ width: 8 }} />
+          <View style={{ width: 8, flexShrink: 0 }} />
           <SettingsGlyph
             name={() => props.trailingIcon?.() ?? "tune"}
             size={18}

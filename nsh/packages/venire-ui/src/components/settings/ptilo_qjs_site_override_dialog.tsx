@@ -26,6 +26,7 @@ export function Tree__promptNetworkUrl(
       value={props.value ?? url()}
       placeholder={props.placeholder ?? "输入脚本地址"}
       accessibilityLabel="脚本地址"
+      accessibilityState={{ disabled: false }}
       onChange={(next) => {
         setUrl(next);
         props.onChange?.(next);
@@ -40,6 +41,7 @@ export function Tree__promptNetworkUrl(
         backgroundColor: theme().colors.surfaceContainerLowest,
         color: theme().colors.onSurface,
         fontSize: 13,
+        flexShrink: 1,
       }}
     />
   );
@@ -56,19 +58,53 @@ export function Tree__PtiloQjsSiteOverrideDialogState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const [baseUrl, setBaseUrl] = signal(props.baseUrl ?? "");
+  const siteLabel = () => props.siteId ?? "自定义站点";
 
   return (
-    <View style={{ rowGap: 10 }}>
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-        {`站点 ID：${props.siteId ?? "自定义站点"}`}
+    <View
+      accessibilityLabel={`站点 ${siteLabel()} 覆盖配置`}
+      style={{ rowGap: 10 }}
+    >
+      <Text
+        style={{
+          fontSize: 12,
+          color: theme().colors.onSurfaceVariant,
+          flexShrink: 1,
+        }}
+      >
+        {`目标站点：${siteLabel()}`}
       </Text>
       <Tree__promptNetworkUrl
         value={baseUrl()}
         placeholder="覆盖的基础地址（可选）"
         onChange={setBaseUrl}
       />
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="small" accessibilityLabel="取消" onPress={() => props.onClose?.()}>
+      {baseUrl().trim().length === 0 ? (
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          留空保存将恢复默认镜像地址
+        </Text>
+      ) : null}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          size="small"
+          accessibilityLabel="取消编辑站点覆盖"
+          accessibilityState={{ disabled: false }}
+          onPress={() => props.onClose?.()}
+        >
           取消
         </Button>
         <Button
@@ -76,6 +112,7 @@ export function Tree__PtiloQjsSiteOverrideDialogState_build(
           size="small"
           shape="round"
           accessibilityLabel="保存站点覆盖"
+          accessibilityState={{ disabled: false }}
           onPress={() => {
             props.onSave?.(baseUrl().trim());
             props.onClose?.();
@@ -95,23 +132,64 @@ export function Tree__PtiloQjsSiteImportDialogState_build(
     readonly onClose?: () => void;
   } = {},
 ): JSX.Element {
+  const theme = useVenireExpressiveTheme();
   const [url, setUrl] = signal("");
+  const trimmedUrl = () => url().trim();
+  const isEmpty = () => trimmedUrl().length === 0;
+  const hasInvalidScheme = () =>
+    !isEmpty() && !trimmedUrl().startsWith("http://") && !trimmedUrl().startsWith("https://");
 
   return (
-    <View style={{ rowGap: 10 }}>
+    <View accessibilityLabel="导入站点脚本表单" style={{ rowGap: 10 }}>
       <Tree__promptNetworkUrl value={url()} onChange={setUrl} />
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-        <Button variant="text" size="small" accessibilityLabel="取消" onPress={() => props.onClose?.()}>
+      {hasInvalidScheme() ? (
+        <Text
+          accessibilityLabel="地址格式提示"
+          style={{
+            fontSize: 12,
+            color: theme().colors.error,
+            flexShrink: 1,
+          }}
+        >
+          提示：建议填写 http:// 或 https:// 开头的完整地址
+        </Text>
+      ) : isEmpty() ? (
+        <Text
+          style={{
+            fontSize: 12,
+            color: theme().colors.onSurfaceVariant,
+            flexShrink: 1,
+          }}
+        >
+          请输入可信任的脚本地址后导入
+        </Text>
+      ) : null}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <Button
+          variant="text"
+          size="small"
+          accessibilityLabel="取消导入站点脚本"
+          accessibilityState={{ disabled: false }}
+          onPress={() => props.onClose?.()}
+        >
           取消
         </Button>
         <Button
           variant="filled"
           size="small"
           shape="round"
-          disabled={url().trim().length === 0}
-          accessibilityLabel="导入站点脚本"
+          disabled={isEmpty()}
+          accessibilityLabel={isEmpty() ? "请先输入脚本地址再导入" : "导入站点脚本"}
+          accessibilityState={{ disabled: isEmpty() }}
           onPress={() => {
-            props.onImport?.(url().trim());
+            props.onImport?.(trimmedUrl());
             props.onClose?.();
           }}
         >

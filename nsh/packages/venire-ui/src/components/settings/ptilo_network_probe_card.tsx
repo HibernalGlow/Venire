@@ -15,6 +15,71 @@ export interface PtiloNetworkProbeItem {
   readonly latencyMs?: number | null;
 }
 
+const PROBE_STATUS_LABELS: Readonly<Record<string, string>> = {
+  ok: "正常",
+  pass: "正常",
+  passed: "正常",
+  success: "正常",
+  reachable: "可达",
+  healthy: "正常",
+  online: "在线",
+  slow: "较慢",
+  warn: "警告",
+  warning: "警告",
+  degraded: "不稳定",
+  timeout: "超时",
+  fail: "异常",
+  failed: "异常",
+  error: "错误",
+  unreachable: "不可达",
+  offline: "离线",
+  pending: "待检测",
+  running: "检测中…",
+  probing: "检测中…",
+  loading: "加载中…",
+  idle: "未检测",
+  unknown: "未知状态",
+  none: "未检测",
+};
+
+function formatProbeStatus(rawStatus: string): string {
+  const key = rawStatus.trim().toLowerCase();
+  if (!key) return "未知状态";
+  return PROBE_STATUS_LABELS[key] ?? rawStatus;
+}
+
+function resolveProbeStatusTone(
+  item: PtiloNetworkProbeItem,
+): "error" | "warn" | "ok" | "neutral" {
+  const key = item.status.trim().toLowerCase();
+  if (
+    key === "fail" ||
+    key === "failed" ||
+    key === "error" ||
+    key === "unreachable" ||
+    key === "timeout" ||
+    key === "offline"
+  ) {
+    return "error";
+  }
+  if (key === "slow" || key === "warn" || key === "warning" || key === "degraded") {
+    return "warn";
+  }
+  if (
+    item.latencyMs != null ||
+    key === "ok" ||
+    key === "pass" ||
+    key === "passed" ||
+    key === "success" ||
+    key === "reachable" ||
+    key === "healthy" ||
+    key === "online"
+  ) {
+    return "ok";
+  }
+  return "neutral";
+}
+
 /** Network probe status card. */
 export function Tree__PtiloNetworkProbeCardState_build(
   props: {
@@ -27,6 +92,7 @@ export function Tree__PtiloNetworkProbeCardState_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const items = () => props.items ?? [];
+  const running = () => Boolean(props.running);
 
   return (
     <View
@@ -40,8 +106,23 @@ export function Tree__PtiloNetworkProbeCardState_build(
         rowGap: 10,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={{ fontSize: 14, fontWeight: "700", color: theme().colors.onSurface }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 8,
+        }}
+      >
+        <Text
+          style={{
+            flexShrink: 1,
+            minWidth: 0,
+            fontSize: 14,
+            fontWeight: "700",
+            color: theme().colors.onSurface,
+          }}
+        >
           {props.title ?? "网络连通性探针"}
         </Text>
         {props.onRunProbe ? (
@@ -49,32 +130,70 @@ export function Tree__PtiloNetworkProbeCardState_build(
             variant="tonal"
             size="extraSmall"
             shape="round"
-            disabled={Boolean(props.running)}
-            accessibilityLabel="运行网络探针"
+            disabled={running()}
+            accessibilityLabel={running() ? "正在检测网络连通性" : "运行网络探针"}
+            accessibilityState={{ disabled: running(), busy: running() }}
             onPress={() => props.onRunProbe?.()}
           >
-            {props.running ? "检测中…" : "检测"}
+            {running() ? "检测中…" : "检测"}
           </Button>
         ) : null}
       </View>
 
       {items().length === 0 ? (
         <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          点击“检测”以测量各端点连通性
+          {running()
+            ? "正在检测各端点连通性，请稍候…"
+            : "暂无检测结果，点击“检测”开始测量各端点连通性"}
         </Text>
       ) : (
         <View style={{ rowGap: 6 }}>
           <Each items={items()} key={(item, idx) => `net_probe_${item.id}_${idx}`}>
-            {(item) => (
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={{ fontSize: 13, color: theme().colors.onSurface }}>
-                  {item.label}
-                </Text>
-                <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.primary }}>
-                  {item.latencyMs != null ? `${item.latencyMs} ms` : item.status}
-                </Text>
-              </View>
-            )}
+            {(item) => {
+              const tone = () => resolveProbeStatusTone(item);
+              const valueColor = () => {
+                const c = theme().colors;
+                if (tone() === "error") return c.error;
+                if (tone() === "warn") return c.tertiary;
+                if (tone() === "ok") return c.primary;
+                return c.onSurfaceVariant;
+              };
+              const valueText = () =>
+                item.latencyMs != null
+                  ? `${item.latencyMs} 毫秒`
+                  : formatProbeStatus(item.status);
+              return (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    columnGap: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      flexShrink: 1,
+                      minWidth: 0,
+                      fontSize: 13,
+                      color: theme().colors.onSurface,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                  <Text
+                    style={{
+                      flexShrink: 0,
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: valueColor(),
+                    }}
+                  >
+                    {valueText()}
+                  </Text>
+                </View>
+              );
+            }}
           </Each>
         </View>
       )}
