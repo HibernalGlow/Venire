@@ -94,7 +94,7 @@ export function XNotificationRow(props: XNotificationRowProps) {
         >
           {title()}
         </Text>
-        <If when={subtitle().length > 0}>
+        {subtitle().length > 0 ? (
           <Text
             class="line-clamp-2"
             style={{
@@ -106,7 +106,7 @@ export function XNotificationRow(props: XNotificationRowProps) {
           >
             {subtitle()}
           </Text>
-        </If>
+        ) : null}
       </View>
     </View>
   );
@@ -125,7 +125,7 @@ export interface XNotificationStatePaneProps {
 export function XNotificationStatePane(props: XNotificationStatePaneProps) {
   return (
     <View style={{ flexDirection: "column", rowGap: 8, width: "100%" }}>
-      <If when={!!props.loading}>
+      {props.loading ? (
         <View
           accessibilityLabel="通知加载中"
           style={{
@@ -135,20 +135,21 @@ export function XNotificationStatePane(props: XNotificationStatePaneProps) {
             backgroundColor: props.scheme().primary,
           }}
         />
-      </If>
-      <If when={props.errorCode != null}>
+      ) : null}
+      {props.errorCode != null ? (
         <Card
           testID="x_notif_error_banner"
           accessibilityLabel={`通知加载失败：${props.errorCode}`}
           variant="outlined"
           shape="medium"
-          containerColor="errorContainer"
+          containerColor="surfaceContainerHigh"
           style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             padding: 12,
             columnGap: 8,
+            borderColor: props.scheme().error,
           }}
         >
           <Text
@@ -163,7 +164,7 @@ export function XNotificationStatePane(props: XNotificationStatePaneProps) {
           >
             {`通知加载失败：${props.errorCode}`}
           </Text>
-          <If when={props.onRetry != null}>
+          {props.onRetry != null ? (
             <Button
               testID="x_notif_retry_btn"
               accessibilityLabel="重试加载通知"
@@ -172,10 +173,10 @@ export function XNotificationStatePane(props: XNotificationStatePaneProps) {
               label="重试"
               onPress={() => props.onRetry?.()}
             />
-          </If>
+          ) : null}
         </Card>
-      </If>
-      <If when={props.items().length === 0 && !props.loading}>
+      ) : null}
+      {props.items().length === 0 && !props.loading ? (
         <Card
           testID="x_notif_empty_state"
           accessibilityLabel="暂无通知空状态"
@@ -199,20 +200,18 @@ export function XNotificationStatePane(props: XNotificationStatePaneProps) {
             {"暂无通知"}
           </Text>
         </Card>
-      </If>
-      <If when={props.items().length > 0}>
-        <Each of={props.items()} key={(item) => item.id}>
-          {(item, idx) => (
+      ) : null}
+      {props.items().length > 0
+        ? props.items().map((item, idx) => (
             <XNotificationRow
-              item={item()}
-              index={idx()}
+              item={item}
+              index={idx}
               scheme={props.scheme}
               onOpenPost={props.onOpenPost}
               onOpenUser={props.onOpenUser}
             />
-          )}
-        </Each>
-      </If>
+          ))
+        : null}
     </View>
   );
 }

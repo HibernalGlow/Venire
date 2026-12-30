@@ -105,7 +105,7 @@ function MediaTile(props: {
         justifyContent: "center",
       }}
     >
-      <If when={!hasUrl}>
+      {!hasUrl ? (
         <Canvas
           accessibilityLabel="媒体不可用占位图标"
           style={{ width: 28, height: 28 }}
@@ -117,8 +117,8 @@ function MediaTile(props: {
             )
           }
         />
-      </If>
-      <If when={hasUrl && !isVideo}>
+      ) : null}
+      {hasUrl && !isVideo ? (
         <Text
           style={{
             fontSize: 11,
@@ -128,8 +128,8 @@ function MediaTile(props: {
         >
           {`图片 ${props.index + 1}`}
         </Text>
-      </If>
-      <If when={isVideo}>
+      ) : null}
+      {isVideo ? (
         <Canvas
           accessibilityLabel="播放视频图标"
           style={{ width: 44, height: 44 }}
@@ -142,8 +142,8 @@ function MediaTile(props: {
             )
           }
         />
-      </If>
-      <If when={badge != null}>
+      ) : null}
+      {badge != null ? (
         <View
           style={{
             position: "absolute",
@@ -159,8 +159,8 @@ function MediaTile(props: {
             {badge ?? ""}
           </Text>
         </View>
-      </If>
-      <If when={(props.extraCount ?? 0) > 0}>
+      ) : null}
+      {(props.extraCount ?? 0) > 0 ? (
         <View
           style={{
             position: "absolute",
@@ -177,7 +177,7 @@ function MediaTile(props: {
             {`+${props.extraCount}`}
           </Text>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -186,31 +186,81 @@ export function XPostMediaGalleryPlaceholder(props: XPostMediaGalleryPlaceholder
   const entries = () => extractXMediaEntries(props.post);
   const postId = () => String(props.post.id ?? "post");
 
-  return (
-    <If when={entries().length > 0}>
-      <View
-        accessibilityLabel={`媒体画廊，共 ${entries().length} 项`}
-        style={{ width: "100%", flexDirection: "column", rowGap: 6 }}
-      >
-        <If when={entries().length === 1}>
-          <View style={{ flexDirection: "row", width: "100%" }}>
+  return entries().length > 0 ? (
+    <View
+      accessibilityLabel={`媒体画廊，共 ${entries().length} 项`}
+      style={{ width: "100%", flexDirection: "column", rowGap: 6 }}
+    >
+      {entries().length === 1 ? (
+        <View style={{ flexDirection: "row", width: "100%" }}>
+          <MediaTile
+            postId={postId()}
+            media={entries()[0]!}
+            index={0}
+            height={132}
+            scheme={props.scheme}
+            onTapMedia={props.onTapMedia}
+          />
+        </View>
+      ) : null}
+      {entries().length === 2 ? (
+        <View style={{ flexDirection: "row", columnGap: 6, width: "100%" }}>
+          <MediaTile
+            postId={postId()}
+            media={entries()[0]!}
+            index={0}
+            height={110}
+            scheme={props.scheme}
+            onTapMedia={props.onTapMedia}
+          />
+          <MediaTile
+            postId={postId()}
+            media={entries()[1]!}
+            index={1}
+            height={110}
+            scheme={props.scheme}
+            onTapMedia={props.onTapMedia}
+          />
+        </View>
+      ) : null}
+      {entries().length === 3 ? (
+        <View style={{ flexDirection: "row", columnGap: 6, height: 146, width: "100%" }}>
+          <MediaTile
+            postId={postId()}
+            media={entries()[0]!}
+            index={0}
+            height={146}
+            scheme={props.scheme}
+            onTapMedia={props.onTapMedia}
+          />
+          <View style={{ flex: 1, flexDirection: "column", rowGap: 6 }}>
             <MediaTile
               postId={postId()}
-              media={entries()[0]!}
-              index={0}
-              height={132}
+              media={entries()[1]!}
+              index={1}
+              height={70}
+              scheme={props.scheme}
+              onTapMedia={props.onTapMedia}
+            />
+            <MediaTile
+              postId={postId()}
+              media={entries()[2]!}
+              index={2}
+              height={70}
               scheme={props.scheme}
               onTapMedia={props.onTapMedia}
             />
           </View>
-        </If>
-        <If when={entries().length === 2}>
+        </View>
+      ) : null}
+      {entries().length >= 4 ? (
+        <View style={{ flexDirection: "column", rowGap: 6, width: "100%" }}>
           <View style={{ flexDirection: "row", columnGap: 6, width: "100%" }}>
             <MediaTile
               postId={postId()}
               media={entries()[0]!}
               index={0}
-              height={110}
+              height={72}
               scheme={props.scheme}
               onTapMedia={props.onTapMedia}
             />
@@ -218,84 +268,32 @@ export function XPostMediaGalleryPlaceholder(props: XPostMediaGalleryPlaceholder
               postId={postId()}
               media={entries()[1]!}
               index={1}
-              height={110}
+              height={72}
               scheme={props.scheme}
               onTapMedia={props.onTapMedia}
             />
           </View>
-        </If>
-        <If when={entries().length === 3}>
-          <View style={{ flexDirection: "row", columnGap: 6, height: 146, width: "100%" }}>
+          <View style={{ flexDirection: "row", columnGap: 6, width: "100%" }}>
             <MediaTile
               postId={postId()}
-              media={entries()[0]!}
-              index={0}
-              height={146}
+              media={entries()[2]!}
+              index={2}
+              height={72}
               scheme={props.scheme}
               onTapMedia={props.onTapMedia}
             />
-            <View style={{ flex: 1, flexDirection: "column", rowGap: 6 }}>
-              <MediaTile
-                postId={postId()}
-                media={entries()[1]!}
-                index={1}
-                height={70}
-                scheme={props.scheme}
-                onTapMedia={props.onTapMedia}
-              />
-              <MediaTile
-                postId={postId()}
-                media={entries()[2]!}
-                index={2}
-                height={70}
-                scheme={props.scheme}
-                onTapMedia={props.onTapMedia}
-              />
-            </View>
+            <MediaTile
+              postId={postId()}
+              media={entries()[3]!}
+              index={3}
+              extraCount={entries().length - 4}
+              height={72}
+              scheme={props.scheme}
+              onTapMedia={props.onTapMedia}
+            />
           </View>
-        </If>
-        <If when={entries().length >= 4}>
-          <View style={{ flexDirection: "column", rowGap: 6, width: "100%" }}>
-            <View style={{ flexDirection: "row", columnGap: 6, width: "100%" }}>
-              <MediaTile
-                postId={postId()}
-                media={entries()[0]!}
-                index={0}
-                height={72}
-                scheme={props.scheme}
-                onTapMedia={props.onTapMedia}
-              />
-              <MediaTile
-                postId={postId()}
-                media={entries()[1]!}
-                index={1}
-                height={72}
-                scheme={props.scheme}
-                onTapMedia={props.onTapMedia}
-              />
-            </View>
-            <View style={{ flexDirection: "row", columnGap: 6, width: "100%" }}>
-              <MediaTile
-                postId={postId()}
-                media={entries()[2]!}
-                index={2}
-                height={72}
-                scheme={props.scheme}
-                onTapMedia={props.onTapMedia}
-              />
-              <MediaTile
-                postId={postId()}
-                media={entries()[3]!}
-                index={3}
-                extraCount={entries().length - 4}
-                height={72}
-                scheme={props.scheme}
-                onTapMedia={props.onTapMedia}
-              />
-            </View>
-          </View>
-        </If>
-      </View>
-    </If>
-  );
+        </View>
+      ) : null}
+    </View>
+  ) : null;
 }

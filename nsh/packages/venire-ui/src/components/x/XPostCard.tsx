@@ -73,7 +73,7 @@ export function XPostCard(props: XPostCardProps) {
         minWidth: 0,
       }}
     >
-      <If when={(props.post.retweetedBy ?? "").trim().length > 0}>
+      {(props.post.retweetedBy ?? "").trim().length > 0 ? (
         <Text
           class="line-clamp-1"
           style={{
@@ -86,7 +86,7 @@ export function XPostCard(props: XPostCardProps) {
         >
           {`${props.post.retweetedBy} 已转推`}
         </Text>
-      </If>
+      ) : null}
 
       {/* Author Header */}
       <View
@@ -142,7 +142,7 @@ export function XPostCard(props: XPostCardProps) {
               >
                 {props.post.authorName}
               </Text>
-              <If when={!!props.post.verified}>
+              {props.post.verified ? (
                 <Badge
                   inline
                   accessibilityLabel="已认证账号"
@@ -150,7 +150,7 @@ export function XPostCard(props: XPostCardProps) {
                   containerColor="primaryContainer"
                   contentColor="onPrimaryContainer"
                 />
-              </If>
+              ) : null}
             </View>
             <Text
               class="line-clamp-1"
@@ -169,7 +169,7 @@ export function XPostCard(props: XPostCardProps) {
         </View>
       </View>
 
-      <If when={(props.post.inReplyToHandle ?? "").trim().length > 0}>
+      {(props.post.inReplyToHandle ?? "").trim().length > 0 ? (
         <Text
           class="line-clamp-1"
           style={{
@@ -181,7 +181,7 @@ export function XPostCard(props: XPostCardProps) {
         >
           {`回复 ${props.post.inReplyToHandle}`}
         </Text>
-      </If>
+      ) : null}
 
       {/* Post Body with long-text clamping */}
       <View
@@ -206,24 +206,24 @@ export function XPostCard(props: XPostCardProps) {
       </View>
 
       {/* Optional Article / Audio Space Chips */}
-      <If when={!!props.post.isArticle || (props.post.audioSpaceId ?? "").length > 0}>
+      {props.post.isArticle || (props.post.audioSpaceId ?? "").length > 0 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <If when={!!props.post.isArticle}>
+          {props.post.isArticle ? (
             <Chip
               variant="assist"
               accessibilityLabel={`长文章：${props.post.articleTitle ?? "X 长文章"}`}
               label={props.post.articleTitle ?? "X 长文章"}
             />
-          </If>
-          <If when={(props.post.audioSpaceId ?? "").length > 0}>
+          ) : null}
+          {(props.post.audioSpaceId ?? "").length > 0 ? (
             <Chip
               variant="suggestion"
               accessibilityLabel="语音空间进行中"
               label="语音空间"
             />
-          </If>
+          ) : null}
         </View>
-      </If>
+      ) : null}
 
       {/* Media Gallery */}
       <XPostMediaGalleryPlaceholder
@@ -235,7 +235,7 @@ export function XPostCard(props: XPostCardProps) {
       />
 
       {/* Poll Summary */}
-      <If when={props.post.poll != null}>
+      {props.post.poll != null ? (
         <Card
           variant="filled"
           shape="medium"
@@ -254,10 +254,10 @@ export function XPostCard(props: XPostCardProps) {
             )}
           </Text>
         </Card>
-      </If>
+      ) : null}
 
       {/* Quoted Post */}
-      <If when={props.post.quotedPost != null}>
+      {props.post.quotedPost != null ? (
         <Card
           testID={`x_quoted_post_${props.post.quotedPost?.id ?? "quote"}`}
           accessibilityLabel={`引用推文：${props.post.quotedPost?.authorName ?? ""}`}
@@ -289,10 +289,10 @@ export function XPostCard(props: XPostCardProps) {
             {props.post.quotedPost?.text ?? ""}
           </Text>
         </Card>
-      </If>
+      ) : null}
 
       {/* Birdwatch / Community Note */}
-      <If when={(props.post.birdwatchNote ?? "").trim().length > 0}>
+      {(props.post.birdwatchNote ?? "").trim().length > 0 ? (
         <Card
           variant="filled"
           shape="medium"
@@ -320,7 +320,7 @@ export function XPostCard(props: XPostCardProps) {
             {props.post.birdwatchNote ?? ""}
           </Text>
         </Card>
-      </If>
+      ) : null}
 
       {/* 4-Action Footer */}
       <View
