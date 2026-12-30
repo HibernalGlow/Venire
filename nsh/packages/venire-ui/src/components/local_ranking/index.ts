@@ -5,5 +5,6 @@ export * from "./PtiloLocalRankingSettingsModel";
 export * from "./PtiloLocalRankingAdvancedSettingsModel";
 export * from "./PtiloLocalRankingAdvancedSettingsPanel";
 export * from "./PtiloLocalRankingPresetCrud";
+export * from "./PtiloLocalRankingRpcAdapter";
 export * from "./PtiloLocalRankingRunControls";
 export * from "./PtiloLocalRankingToolbar";
