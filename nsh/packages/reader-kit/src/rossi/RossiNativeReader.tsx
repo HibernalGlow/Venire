@@ -44,7 +44,7 @@ const Viewport = gpuView<{
 export function RossiNativeReader(props: RossiNativeReaderProps) {
   registerReaderLabels();
   const source = props.sourceDescriptor;
-  const title = source.kind === "local" ? source.path.split("/").pop() : source.artworkId;
+  const title = (source.kind === "local" ? source.path.split("/").pop() : source.artworkId)?.trim() || undefined;
   const width = signal(props.viewportWidth ?? 1280);
   const height = signal(props.viewportHeight ?? 800);
   const page = signal(0);
@@ -81,7 +81,9 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     x.set(0);
     y.set(0);
   };
+  let closing = false;
   const open = () => {
+    closing = false;
     session()?.dispose();
     session.set(null);
     popup.set(null);
@@ -109,6 +111,8 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   cleanup(() => session()?.dispose());
 
   const close = () => {
+    if (closing) return;
+    closing = true;
     session()?.dispose();
     props.onClose();
   };
@@ -123,6 +127,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     panel.set(null);
     visible.update(v => !v);
   };
+  const toggleThumbnails = () => thumbnails.update(v => !v);
   const goTo = (index: number) => session()?.run(r => { reset(); r.goTo(index); });
   const next = () => session()?.run(r => { reset(); r.next(); });
   const prev = () => session()?.run(r => { reset(); r.prev(); });
@@ -138,7 +143,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     reset();
     // The Rust column layout always fits its width. Explicit scale commands
     // must leave that layout before requesting a physical 1:1 presentation.
-    if (layoutLabel() === "vertical") selectLayout("paged");
+    if (layoutLabel() === "vertical") r.setMode("paged");
     applyReaderScale(r, fit, scale);
   });
   const zoomTo = (scale: number) => selectScale("original", scale);
@@ -224,7 +229,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
               style={{ paddingTop: props.safeAreaTop ?? 0, opacity: showTop() ? 1 : 0,
                 transitionDuration: reduceMotion() ? 110 : 190,
                 pointerEvents: showTop() ? "auto" : "none" }}>
-              <RossiReaderTopBar title={props.title ?? title ?? readerLabel("reading")}
+              <RossiReaderTopBar title={props.title?.trim() || title || readerLabel("reading")}
                 subtitle={scaleText()} zoom={zoom() * pinchLabel()}
                 fitMode={layoutLabel() === "vertical" ? "fit_width" : fitLabel()}
                 currentPage={page()} totalPages={count()} availableWidth={width()}
@@ -259,8 +264,8 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                           selected={topPinned()} onPress={() => topPinned.update(v => !v)} />
                         <Chip testID="rossi-pin-bottom" label={readerLabel("pinBottom")} variant="filter"
                           selected={bottomPinned()} onPress={() => bottomPinned.update(v => !v)} />
-                        <Chip label={readerLabel("thumbs")} variant="filter" selected={thumbnails()}
-                          onPress={() => thumbnails.update(v => !v)} />
+                        <Chip testID="rossi-toggle-thumbs" label={readerLabel("thumbs")} variant="filter" selected={thumbnails()}
+                          onPress={toggleThumbnails} />
                         <Chip label={readerLabel("loupe")} variant="filter" selected={loupe()}
                           onPress={() => { loupe.update(value => !value); popup.set(null); loupeX.set(0); loupeY.set(0); }} />
                       </View>
@@ -280,7 +285,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 rtl={directionLabel() === "rtl"} safeAreaBottom={props.safeAreaBottom} showThumbnailStrip={thumbnails()}
                 onPageChange={goTo} onNext={next} onPrevious={prev}
                 onOpenOverview={showJump}
-                onToggleThumbnailStrip={() => thumbnails.update(value => !value)}
+                onToggleThumbnailStrip={toggleThumbnails}
                 onToggleRtl={toggleDirection}
                 bookmarked={props.bookmarked?.(sourcePage())}
                 onToggleBookmark={props.onToggleBookmark ? () => props.onToggleBookmark?.(sourcePage()) : undefined}
