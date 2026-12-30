@@ -3,6 +3,7 @@ import { WidgetStatsPage } from "./WidgetStatsPage";
 import { cleanup, Scroll, signal, View } from "nsh";
 import { K_PTILO_DEFAULT_PATH_TEMPLATE } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadPathPlannerAdapter";
 import type { PtiloDownloadTaskSummary as DownloadCenterTaskSummary } from "../../packages/venire-ui/src/components/downloads/ptilo_download_models";
+import { PtiloDownloadStoragePanel } from "../../packages/venire-ui/src/components/downloads/ptilo_download_storage_panel";
 import { PtiloDownloadsViewAdapter } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadsViewAdapter";
 import { SharedDownloadSiteRegistry } from "../../packages/venire-ui/src/components/downloads/shared_download_parity";
 import {
@@ -42,6 +43,19 @@ import {
   retryFailedDownloadTasks,
   type LiveDownloadQueueSnapshot,
 } from "./ptiloDownloadQueue";
+import {
+  createInitialStoragePanelState,
+  mapStorageStateToPanelProps,
+  reduceStoragePanelState,
+  resolveStorageAction,
+  type StoragePanelAction,
+  type StoragePanelState,
+} from "./downloadStorageAdapter";
+import {
+  executeStorageRpcBatchAndRefresh,
+  fetchLiveDownloadStorage,
+  isDownloadStorageFacadeReady,
+} from "./ptiloDownloadStorage";
 
 export type RemoteSearchOptions = Parameters<typeof searchWorks>[0];
 
@@ -193,12 +207,77 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   };
   const liveDownloadStorageBytes = () =>
     liveDownloadsTasks().reduce((sum, t) => sum + (t.totalBytes > 0 ? t.totalBytes : t.downloadedBytes), 0);
+  const downloadStorageState = signal<StoragePanelState>(
+    createInitialStoragePanelState({ isAndroid: false, isNarrow: compact }),
+  );
+  let downloadStorageRequested = false;
+  const refreshDownloadStorage = () => {
+    if (!props.backendReady() || !isDownloadStorageFacadeReady()) return;
+    const nextStart = reduceStoragePanelState(downloadStorageState(), { type: "refresh_start" });
+    if (nextStart === downloadStorageState()) return;
+    downloadStorageState.set(nextStart);
+    void fetchLiveDownloadStorage()
+      .then((bundle) => {
+        downloadStorageState.set(
+          reduceStoragePanelState(downloadStorageState(), {
+            type: "refresh_success",
+            snapshot: bundle.snapshot,
+            nomediaEntries: bundle.nomediaEntries,
+          }),
+        );
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        downloadStorageState.set(
+          reduceStoragePanelState(downloadStorageState(), {
+            type: "refresh_error",
+            error: msg || "读取下载存储配置失败",
+          }),
+        );
+      });
+  };
+  const dispatchDownloadStorageAction = (action: StoragePanelAction) => {
+    if (!props.backendReady() || !isDownloadStorageFacadeReady()) return;
+    const resolved = resolveStorageAction(downloadStorageState(), action);
+    if (resolved.kind !== "rpc") return;
+    if (action.type === "refresh") {
+      refreshDownloadStorage();
+      return;
+    }
+    const nextStart = reduceStoragePanelState(downloadStorageState(), { type: "mutation_start" });
+    if (nextStart === downloadStorageState()) return;
+    downloadStorageState.set(nextStart);
+    void executeStorageRpcBatchAndRefresh(resolved.requests)
+      .then((bundle) => {
+        downloadStorageState.set(
+          reduceStoragePanelState(downloadStorageState(), {
+            type: "mutation_success",
+            notice: resolved.notice ?? null,
+            snapshot: bundle.snapshot,
+            nomediaEntries: bundle.nomediaEntries,
+          }),
+        );
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        downloadStorageState.set(
+          reduceStoragePanelState(downloadStorageState(), {
+            type: "mutation_error",
+            error: msg || "更新下载存储配置失败",
+          }),
+        );
+      });
+  };
   const downloadThemeCfg = () => props.sharedStore.resolveThemeSeedConfig?.() ?? null;
   const downloadThemePreset = (): VenirePalettePreset =>
     (downloadThemeCfg()?.preset as VenirePalettePreset | undefined) ?? "system";
   if ((props.selectedNav() === "me" || props.selectedNav() === "stats" || props.selectedNav() === "downloads") && props.backendReady() && !downloadQueueRequested) {
     downloadQueueRequested = true;
     refreshDownloadQueue();
+  }
+  if (props.selectedNav() === "downloads" && props.backendReady() && isDownloadStorageFacadeReady() && !downloadStorageRequested) {
+    downloadStorageRequested = true;
+    refreshDownloadStorage();
   }
 
   return (
@@ -358,7 +437,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           appearanceOverride={props.isDark() ? "dark" : "light"}
         >
           <Scroll style={{ flex: 1, width: "100%", height: "100%" }}>
-            <View style={{ flex: 1, width: "100%", paddingHorizontal: compact ? 12 : 24, paddingVertical: compact ? 10 : 16 }}>
+            <View style={{ flex: 1, width: "100%", paddingHorizontal: compact ? 12 : 24, paddingVertical: compact ? 10 : 16, rowGap: 16 }}>
               <PtiloDownloadsViewAdapter
                 tasks={liveDownloadsTasks}
                 history={() => []}
@@ -372,6 +451,15 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
                 onRetryAllFailed={retryFailedDownloads}
                 onRetry={() => retryFailedDownloads()}
               />
+              {props.backendReady() && isDownloadStorageFacadeReady() ? (
+                <PtiloDownloadStoragePanel
+                  {...mapStorageStateToPanelProps(
+                    downloadStorageState(),
+                    dispatchDownloadStorageAction,
+                    { isNarrow: compact },
+                  )}
+                />
+              ) : null}
             </View>
           </Scroll>
         </VenireExpressiveThemeProvider>

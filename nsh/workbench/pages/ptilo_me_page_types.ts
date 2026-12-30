@@ -14,6 +14,7 @@ import type {
 import type { VenireDownloadQueueView } from "../../packages/venire-ui/src/components/me/download_queue_adapter";
 import type { MeLibraryPreviewItem } from "../../packages/venire-ui/src/components/me/PtiloMeContentWidgets";
 import type { MeFrequentSettingRow } from "../../packages/venire-ui/src/components/me/PtiloMeControlWidgets";
+import type { PtiloDownloadStoragePanelProps } from "../../packages/venire-ui/src/components/downloads/ptilo_download_storage_panel";
 
 /** Compatible structural subset of `PtiloNavTabId` from `src/freyaSharedStore.ts`. */
 export type PtiloMeNavTabId =
@@ -114,6 +115,8 @@ export interface PtiloMePageProps {
   readonly activeDownloadCount?: number;
   readonly failedDownloadCount?: number;
   readonly downloadProgressPct?: number;
+  /** Optional Freya download storage panel props projected via `PtiloDownloadFacade` (`NSH-48`). */
+  readonly downloadStoragePanelProps?: PtiloDownloadStoragePanelProps;
   /** Custom placements (defaults to real `~/.freya/` `FREYA_ME_PLACEMENTS`). */
   readonly placements?: readonly MeWidgetPlacement[];
   /** Frequent settings rows (defaults to built-in order). */

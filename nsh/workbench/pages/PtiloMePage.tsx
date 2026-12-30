@@ -63,6 +63,7 @@ import {
   type VenirePalettePreset,
 } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
+import { PtiloDownloadStoragePanel } from "../../packages/venire-ui/src/components/downloads/ptilo_download_storage_panel";
 import { projectVenireDownloadQueue } from "../../packages/venire-ui/src/components/me/download_queue_adapter";
 import type { MeQuickReviewLayout } from "../../packages/venire-ui/src/components/me/PtiloMeContentWidgets";
 import type {
@@ -446,6 +447,15 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           onRetryAllFailedDownloads={props.onRetryAllFailedDownloads}
           onOpenAuth={props.onOpenAuth}
         />
+
+        {props.downloadStoragePanelProps ? (
+          <View testID="me_download_storage_panel_slot">
+            <PtiloDownloadStoragePanel
+              {...props.downloadStoragePanelProps}
+              isNarrow={props.downloadStoragePanelProps.isNarrow ?? isPhone()}
+            />
+          </View>
+        ) : null}
 
         <View
           testID="me_runtime_status_badges"
