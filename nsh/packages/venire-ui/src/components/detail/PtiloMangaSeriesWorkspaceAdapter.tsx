@@ -1,109 +1,26 @@
-import { Image, Scroll, signal, Text, View } from "nsh";
+import { Image, signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
-import {
-  type VenireDetailScheme,
-  detailHexAlpha,
-} from "./detail_tokens";
+import { type VenireDetailScheme } from "./detail_tokens";
 import {
   LaneBGlyph,
   LaneBMiniPill,
   LaneBShapedBox,
 } from "./DetailLaneBPrimitives";
 import type { PtiloArtistMangaWorkItem } from "./PtiloArtistMangaSeriesSectionAdapter";
+import {
+  collectMangaSeriesWorks,
+  parseRemoteSeriesId,
+  PtiloMangaSeriesConnectedActions,
+  PtiloMangaSeriesEpisodeRow,
+  resolveMangaSegmentRadii,
+} from "./PtiloMangaSeriesWorkspaceParts";
 
-export interface PtiloMangaSegmentRadii {
-  readonly borderTopLeftRadius: number;
-  readonly borderTopRightRadius: number;
-  readonly borderBottomLeftRadius: number;
-  readonly borderBottomRightRadius: number;
-}
-
-/** Exact port of `_remoteSeriesId` (`ptilo_manga_series_workspace_host.dart:102-105`). */
-export function parseRemoteSeriesId(seriesId?: string | null): number | null {
-  if (seriesId == null) return null;
-  const trimmed = seriesId.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-/** Exact port of `_collectWorks` (`ptilo_manga_series_workspace_host.dart:239-294`). */
-export function collectMangaSeriesWorks(args: {
-  readonly remoteWorks: readonly PtiloArtistMangaWorkItem[];
-  readonly initialWorks: readonly PtiloArtistMangaWorkItem[];
-  readonly artistMangaCache?: readonly PtiloArtistMangaWorkItem[];
-  readonly artistIllustsCache?: readonly PtiloArtistMangaWorkItem[];
-  readonly knownPool?: readonly PtiloArtistMangaWorkItem[];
-  readonly seriesId?: string | null;
-  readonly seriesTitle: string;
-}): readonly PtiloArtistMangaWorkItem[] {
-  const byId = new Map<string, PtiloArtistMangaWorkItem>();
-  const normalizedTitle = args.seriesTitle.trim();
-  const sid = (args.seriesId ?? "").trim();
-
-  const put = (item: PtiloArtistMangaWorkItem) => {
-    if (item.mediaType === "novel") return;
-    if (!byId.has(item.id)) byId.set(item.id, item);
-  };
-
-  for (const item of args.remoteWorks) put(item);
-  for (const item of args.initialWorks) put(item);
-
-  const matches = (item: PtiloArtistMangaWorkItem) => {
-    if (item.mediaType === "novel") return false;
-    if (sid.length > 0 && item.seriesId != null && String(item.seriesId) === sid) {
-      return true;
-    }
-    const itemSeries = (item.seriesTitle ?? "").trim();
-    return normalizedTitle.length > 0 && itemSeries === normalizedTitle;
-  };
-
-  for (const item of args.artistMangaCache ?? []) {
-    if (matches(item)) put(item);
-  }
-  for (const item of args.artistIllustsCache ?? []) {
-    if (matches(item)) put(item);
-  }
-  for (const item of args.knownPool ?? []) {
-    if (matches(item)) put(item);
-  }
-
-  return [...byId.values()];
-}
-
-/** Exact port of `_segmentShape` (`ptilo_manga_series_workspace_host.dart:315-320`). */
-export function resolveMangaSegmentRadii(index: number, count: number): PtiloMangaSegmentRadii {
-  if (count <= 1) {
-    return {
-      borderTopLeftRadius: 16,
-      borderTopRightRadius: 16,
-      borderBottomLeftRadius: 16,
-      borderBottomRightRadius: 16,
-    };
-  }
-  if (index === 0) {
-    return {
-      borderTopLeftRadius: 16,
-      borderTopRightRadius: 16,
-      borderBottomLeftRadius: 4,
-      borderBottomRightRadius: 4,
-    };
-  }
-  if (index === count - 1) {
-    return {
-      borderTopLeftRadius: 4,
-      borderTopRightRadius: 4,
-      borderBottomLeftRadius: 16,
-      borderBottomRightRadius: 16,
-    };
-  }
-  return {
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
-  };
-}
+export {
+  type PtiloMangaSegmentRadii,
+  collectMangaSeriesWorks,
+  parseRemoteSeriesId,
+  resolveMangaSegmentRadii,
+} from "./PtiloMangaSeriesWorkspaceParts";
 
 /**
  * Independent NSH adapter for `PtiloMangaSeriesWorkspaceHost`
@@ -443,130 +360,18 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
         </If>
       </View>
 
-      {/* Connected Actions */}
-      <If when={works().length > 0 || remoteSeriesId() != null}>
-        <Scroll
-          horizontal={true}
-          scrollbar={false}
-          contentStyle={{ flexDirection: "row", columnGap: 4, alignItems: "center" }}
-        >
-          <If when={props.onHandoffWorks != null && works().length > 0}>
-            <Button
-              testID="manga_series_handoff_rossi_btn"
-              accessibilityLabel="整套移交 Rossi 连读"
-              onPress={() => {
-                props.onHandoffWorks?.({
-                  title: effectiveTitle(),
-                  items: orderedWorks(),
-                });
-              }}
-              style={{
-                height: 36,
-                borderRadius: 999,
-                backgroundColor: props.scheme().secondaryContainer,
-                paddingHorizontal: 14,
-                flexDirection: "row",
-                alignItems: "center",
-                columnGap: 6,
-                flexShrink: 0,
-              }}
-            >
-              <LaneBGlyph
-                name={() => "book"}
-                size={16}
-                filled={() => true}
-                color={() => props.scheme().onSecondaryContainer}
-              />
-              <Text
-                style={{
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontWeight: "600",
-                  color: props.scheme().onSecondaryContainer,
-                }}
-              >
-                {"整套移交 Rossi 连读"}
-              </Text>
-            </Button>
-          </If>
-          <If when={works().length > 0}>
-            <Button
-              testID="manga_series_batch_download_btn"
-              disabled={batchDownloading()}
-              busy={batchDownloading()}
-              accessibilityLabel={batchDownloading() ? "正在加入下载队列" : "批量下载系列"}
-              accessibilityState={{ disabled: batchDownloading(), busy: batchDownloading() }}
-              onPress={() => void runBatchDownload()}
-              style={{
-                height: 36,
-                borderRadius: 999,
-                backgroundColor: props.scheme().surfaceContainerHigh,
-                paddingHorizontal: 14,
-                flexDirection: "row",
-                alignItems: "center",
-                columnGap: 6,
-                opacity: batchDownloading() ? 0.56 : 1,
-                flexShrink: 0,
-              }}
-            >
-              <LaneBGlyph
-                name={() => "download"}
-                size={16}
-                color={() => props.scheme().onSurface}
-              />
-              <Text
-                style={{
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontWeight: "600",
-                  color: props.scheme().onSurface,
-                }}
-              >
-                {batchDownloading() ? "正在加入队列…" : "批量下载系列"}
-              </Text>
-            </Button>
-          </If>
-          <If when={remoteSeriesId() != null}>
-            <Button
-              testID="manga_series_refresh_btn"
-              disabled={Boolean(props.isLoadingRemote?.())}
-              accessibilityLabel="刷新系列目录"
-              accessibilityState={{ disabled: Boolean(props.isLoadingRemote?.()) }}
-              onPress={() => {
-                if (props.isLoadingRemote?.()) return;
-                void props.onRefreshRemote?.();
-              }}
-              style={{
-                height: 36,
-                borderRadius: 999,
-                backgroundColor: props.scheme().surfaceContainerHigh,
-                paddingHorizontal: 14,
-                flexDirection: "row",
-                alignItems: "center",
-                columnGap: 6,
-                opacity: props.isLoadingRemote?.() ? 0.56 : 1,
-                flexShrink: 0,
-              }}
-            >
-              <LaneBGlyph
-                name={() => "refresh"}
-                size={16}
-                color={() => props.scheme().onSurface}
-              />
-              <Text
-                style={{
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontWeight: "600",
-                  color: props.scheme().onSurface,
-                }}
-              >
-                {"刷新目录"}
-              </Text>
-            </Button>
-          </If>
-        </Scroll>
-      </If>
+      <PtiloMangaSeriesConnectedActions
+        scheme={props.scheme}
+        effectiveTitle={effectiveTitle}
+        works={works}
+        orderedWorks={orderedWorks}
+        remoteSeriesId={remoteSeriesId}
+        batchDownloading={batchDownloading}
+        isLoadingRemote={props.isLoadingRemote}
+        onHandoffWorks={props.onHandoffWorks}
+        onRunBatchDownload={() => void runBatchDownload()}
+        onRefreshRemote={props.onRefreshRemote}
+      />
 
       {/* Progress / Error */}
       <If when={isLoading()}>
@@ -692,148 +497,16 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
       >
         <View style={{ flexDirection: "column", rowGap: 2 }}>
           <Each of={orderedWorks()} key={(item) => item.id}>
-            {(work, index) => {
-              const isCurrent = () => work().id === props.currentArtworkId?.();
-              const order = () =>
-                reversedOrder() ? orderedWorks().length - index() : index() + 1;
-              const radii = () => resolveMangaSegmentRadii(index(), orderedWorks().length);
-              return (
-                <View
-                  style={{
-                    backgroundColor: isCurrent()
-                      ? detailHexAlpha(props.scheme().primaryContainer, 0.62)
-                      : props.scheme().surfaceContainerHigh,
-                    ...radii(),
-                    paddingHorizontal: 12,
-                    paddingVertical: 9,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    columnGap: 10,
-                    overflow: "hidden",
-                  }}
-                >
-                  <Button
-                    testID={`manga_series_item_${work().id}`}
-                    accessibilityLabel={`第 ${order()} 话：${work().title}，${work().pageCount} 页，收藏 ${work().bookmarkCount}`}
-                    accessibilityState={{ selected: isCurrent() }}
-                    onPress={() => props.onOpenWork(work(), { preferReader: false })}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      columnGap: 10,
-                    }}
-                  >
-                    <LaneBShapedBox
-                      width={32}
-                      height={32}
-                      color={() =>
-                        isCurrent()
-                          ? props.scheme().primary
-                          : props.scheme().secondaryContainer
-                      }
-                      fallbackRadius={10}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          lineHeight: 16,
-                          fontWeight: "800",
-                          color: isCurrent()
-                            ? props.scheme().onPrimary
-                            : props.scheme().onSecondaryContainer,
-                        }}
-                      >
-                        {String(order()).padStart(2, "0")}
-                      </Text>
-                    </LaneBShapedBox>
-                    <View
-                      style={{
-                        width: 38,
-                        height: 50,
-                        borderRadius: 10,
-                        backgroundColor: props.scheme().surfaceContainerHighest,
-                        overflow: "hidden",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <If
-                        when={work().previewUrl.length > 0}
-                        else={
-                          <LaneBGlyph
-                            name={() => "openBook"}
-                            size={16}
-                            color={() => props.scheme().onSurfaceVariant}
-                          />
-                        }
-                      >
-                        <Image
-                          src={work().previewUrl}
-                          style={{ width: 38, height: 50, objectFit: "cover" }}
-                        />
-                      </If>
-                    </View>
-                    <View style={{ flex: 1, minWidth: 0, flexDirection: "column", rowGap: 2 }}>
-                      <Text
-                        style={{
-                          textOverflow: "ellipsis",
-                          fontSize: 14,
-                          lineHeight: 20,
-                          fontWeight: isCurrent() ? "800" : "600",
-                          color: props.scheme().onSurface,
-                          flexShrink: 1,
-                          minWidth: 0,
-                        }}
-                      >
-                        {work().title}
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          lineHeight: 16,
-                          color: props.scheme().onSurfaceVariant,
-                          flexShrink: 1,
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {`${work().pageCount} 页 · 收藏 ${work().bookmarkCount}`}
-                      </Text>
-                    </View>
-                  </Button>
-                  <Button
-                    testID={`manga_series_read_${work().id}`}
-                    accessibilityLabel={isCurrent() ? `当前话：${work().title}` : `阅读第 ${order()} 话：${work().title}`}
-                    accessibilityState={{ selected: isCurrent() }}
-                    onPress={() => props.onOpenWork(work(), { preferReader: true })}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: 999,
-                      backgroundColor: isCurrent()
-                        ? props.scheme().primary
-                        : props.scheme().secondaryContainer,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        lineHeight: 16,
-                        fontWeight: "700",
-                        color: isCurrent()
-                          ? props.scheme().onPrimary
-                          : props.scheme().onSecondaryContainer,
-                      }}
-                    >
-                      {isCurrent() ? "当前" : "阅读"}
-                    </Text>
-                  </Button>
-                </View>
-              );
-            }}
+            {(work, index) => (
+              <PtiloMangaSeriesEpisodeRow
+                scheme={props.scheme}
+                work={work}
+                order={() => (reversedOrder() ? orderedWorks().length - index() : index() + 1)}
+                isCurrent={() => work().id === props.currentArtworkId?.()}
+                radii={() => resolveMangaSegmentRadii(index(), orderedWorks().length)}
+                onOpenWork={props.onOpenWork}
+              />
+            )}
           </Each>
         </View>
       </If>
