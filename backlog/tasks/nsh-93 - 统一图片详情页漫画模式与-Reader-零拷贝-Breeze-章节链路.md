@@ -1,8 +1,9 @@
 ---
 id: NSH-93
 title: '[详情与 Reader] 统一图片详情页漫画模式与 Reader 零拷贝 Breeze 章节链路'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@r226-neon'
 created_date: '2026-12-30T22:00:00Z'
 labels:
   - nsh
@@ -24,6 +25,9 @@ workflow_history:
   - at: '2026-12-30T22:00:00Z'
     status: To Do
     note: 创建任务卡，依赖 NSH-92。
+  - at: '2026-12-31T04:05:00Z'
+    status: In Progress
+    note: '[V29-R226-NEON-NSH93] 完成 AC #1/#2/#3（Rust 核心 + venire-reader 零拷贝回调 + ReaderLaunch/PtiloReaderHost/DesktopDetailSidebarHost + PtiloImageDetailPage 漫画章节模块接线）与离线单元测试/无头 UI 测试；AC #4 真机/真实在线插件与 Metal GPU 截图待非沙盒真机环境补验。'
 ---
 
 ## Description
@@ -38,8 +42,8 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `venire_state_core` 与 `venire-reader` 测试通过，支持 `venire-breeze://` 协议回调与零拷贝解图。
-- [ ] #2 `ReaderLaunch` 新增 `breezeComic` 类型并通过类型与契约测试。
-- [ ] #3 `PtiloComicChaptersModule` 挂载至 `PtiloImageDetailPage`，零破坏既有 Pixiv/Booru 详情视图。
-- [ ] #4 真机/真实在线插件章节切页与续读回写验证通过。
+- [x] #1 `venire_state_core` 与 `venire-reader` 测试通过，支持 `venire-breeze://` 协议回调与零拷贝解图。
+- [x] #2 `ReaderLaunch` 新增 `breezeComic` 类型并通过类型与契约测试。
+- [x] #3 `PtiloComicChaptersModule` 挂载至 `PtiloImageDetailPage`，零破坏既有 Pixiv/Booru 详情视图。
+- [ ] #4 真机/真实在线插件章节切页与续读回写验证通过（待非沙盒联网真机环境补验；本轮已完成 offline 协议/契约/无头 UI 全链路验证，未宣称 VERIFIED）。
 <!-- AC:END -->
