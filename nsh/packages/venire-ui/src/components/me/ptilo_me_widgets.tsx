@@ -27,7 +27,10 @@ export function Tree_PtiloMeWidgetCardShell_build(props: {
     >
       {props.title ? (
         <View class="flex-row items-center justify-between gap-[8px] mb-[10px]">
-          <Text class="text-[15px] font-bold truncate" style={{ color: colors().onSurface }}>
+          <Text
+            class="flex-1 min-w-0 text-[15px] font-bold truncate"
+            style={{ color: colors().onSurface, flexShrink: 1, minWidth: 0 }}
+          >
             {props.title()}
           </Text>
           {props.trailing ?? null}
@@ -44,14 +47,19 @@ export function Tree_MeCountPill_build(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
+  const text = () => (props.label ? `${props.label()} ${props.count()}` : `${props.count()}`);
 
   return (
     <View
-      class="px-[8px] py-[2px] rounded-full shrink-0"
+      accessibilityLabel={text()}
+      class="px-[8px] py-[2px] rounded-full shrink-0 max-w-full"
       style={{ backgroundColor: colors().secondaryContainer }}
     >
-      <Text class="text-[11px] font-semibold" style={{ color: colors().onSecondaryContainer }}>
-        {props.label ? `${props.label()} ${props.count()}` : `${props.count()}`}
+      <Text
+        class="text-[11px] font-semibold truncate"
+        style={{ color: colors().onSecondaryContainer }}
+      >
+        {text()}
       </Text>
     </View>
   );
@@ -77,8 +85,9 @@ export function Tree_MeMiniToggle_build(props: {
     <View
       role="button"
       accessibilityLabel={`${props.label()}，${props.value() ? "已开启" : "已关闭"}`}
+      accessibilityState={{ checked: props.value(), disabled: !props.onToggle }}
       onPress={() => props.onToggle?.(!props.value())}
-      class="px-[10px] py-[5px] rounded-full flex-row items-center gap-[6px]"
+      class="px-[10px] py-[5px] rounded-full flex-row items-center gap-[6px] max-w-full"
       style={{
         backgroundColor: props.value()
           ? colors().primaryContainer
@@ -91,6 +100,7 @@ export function Tree_MeMiniToggle_build(props: {
         class="text-[12px] font-medium truncate"
         style={{
           color: props.value() ? colors().onPrimaryContainer : colors().onSurfaceVariant,
+          flexShrink: 1,
         }}
       >
         {props.label()}
@@ -125,6 +135,7 @@ export function Tree_PtiloExpressiveEmptyCard_build(props: {
 
   return (
     <View
+      accessibilityLabel={props.title()}
       class="w-full rounded-[20px] p-[20px] items-center"
       style={{
         backgroundColor: colors().surfaceContainer,
@@ -132,11 +143,17 @@ export function Tree_PtiloExpressiveEmptyCard_build(props: {
         borderColor: colors().outlineVariant,
       }}
     >
-      <Text class="text-[15px] font-bold" style={{ color: colors().onSurface }}>
+      <Text
+        class="text-[15px] font-bold text-center"
+        style={{ color: colors().onSurface, flexShrink: 1 }}
+      >
         {props.title()}
       </Text>
       {props.description ? (
-        <Text class="text-[12px] mt-[4px]" style={{ color: colors().onSurfaceVariant }}>
+        <Text
+          class="text-[12px] mt-[4px] text-center"
+          style={{ color: colors().onSurfaceVariant, flexShrink: 1 }}
+        >
           {props.description()}
         </Text>
       ) : null}
@@ -159,10 +176,13 @@ export function Tree_PtiloMirrorControlBar_build(props: {
 
   return (
     <View
-      class="w-full rounded-[14px] px-[12px] py-[8px] flex-row items-center justify-between gap-[8px]"
+      class="w-full rounded-[14px] px-[12px] py-[8px] flex-row flex-wrap items-center justify-between gap-[8px]"
       style={{ backgroundColor: colors().surfaceContainerHigh }}
     >
-      <Text class="flex-1 min-w-0 text-[12px] truncate" style={{ color: colors().onSurfaceVariant }}>
+      <Text
+        class="flex-1 min-w-0 text-[12px] truncate"
+        style={{ color: colors().onSurfaceVariant, flexShrink: 1, minWidth: 0 }}
+      >
         {props.statusText()}
       </Text>
       {props.actionLabel && props.onAction ? (
@@ -182,11 +202,14 @@ export function Tree_PtiloStatsMetricTile_build(props: {
 
   return (
     <View
-      class="flex-1 rounded-[16px] p-[12px]"
+      accessibilityLabel={`${props.label()} ${props.value()}`}
+      class="flex-1 min-w-0 rounded-[16px] p-[12px]"
       style={{
         backgroundColor: colors().surfaceContainerHigh,
         borderWidth: 1,
         borderColor: colors().outlineVariant,
+        flexShrink: 1,
+        minWidth: 0,
       }}
     >
       <Text class="text-[11px] truncate" style={{ color: colors().onSurfaceVariant }}>
@@ -216,12 +239,15 @@ export function Tree_PtiloDownloadMetricCard_build(props: {
     <View
       role="button"
       accessibilityLabel={`${props.label()} ${props.value()}`}
+      accessibilityState={{ disabled: !props.onPress }}
       onPress={props.onPress}
-      class="flex-1 rounded-[16px] p-[12px]"
+      class="flex-1 min-w-0 rounded-[16px] p-[12px]"
       style={{
         backgroundColor: colors().surfaceContainer,
         borderWidth: 1,
         borderColor: colors().outlineVariant,
+        flexShrink: 1,
+        minWidth: 0,
       }}
     >
       <Text class="text-[11px] truncate" style={{ color: colors().onSurfaceVariant }}>

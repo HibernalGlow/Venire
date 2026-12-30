@@ -20,14 +20,17 @@ export function Tree__ProfileStatPill_build(props: ProfileStatPillProps) {
     <View
       role="button"
       accessibilityLabel={`${props.label()} ${props.value()}`}
+      accessibilityState={{ selected: isActive(), disabled: !props.onPress }}
       onPress={props.onPress}
-      class="flex-1 rounded-[16px] px-[12px] py-[10px] items-center"
+      class="flex-1 min-w-0 rounded-[16px] px-[12px] py-[10px] items-center"
       style={{
         backgroundColor: isActive()
           ? colors().primaryContainer
           : colors().surfaceContainer,
         borderWidth: 1,
         borderColor: isActive() ? colors().primary : colors().outlineVariant,
+        flexShrink: 1,
+        minWidth: 0,
       }}
     >
       <Text
@@ -79,6 +82,12 @@ export function Tree__PtiloPersonalProfileDialogState_build(
     localTab.set(tab);
     props.onTabChange?.(tab);
   };
+  const activeTabHint = () =>
+    currentTab() === "bookmarks"
+      ? "当前筛选：收藏作品"
+      : currentTab() === "history"
+        ? "当前筛选：浏览历史"
+        : "当前筛选：关注画师";
 
   return (
     <View
@@ -92,14 +101,17 @@ export function Tree__PtiloPersonalProfileDialogState_build(
       }}
     >
       <View class="flex-row items-center justify-between gap-[10px]">
-        <View class="flex-row items-center gap-[12px] flex-1 min-w-0">
+        <View
+          class="flex-row items-center gap-[12px] flex-1 min-w-0"
+          style={{ flexShrink: 1, minWidth: 0 }}
+        >
           <View
             class="w-[44px] h-[44px] rounded-full items-center justify-center shrink-0"
             style={{ backgroundColor: colors().primaryContainer }}
           >
             <Icon source={PERSON} size={22} color={colors().onPrimaryContainer} />
           </View>
-          <View class="flex-1 min-w-0">
+          <View class="flex-1 min-w-0" style={{ flexShrink: 1, minWidth: 0 }}>
             <Text
               class="text-[17px] font-bold truncate"
               style={{ color: colors().onSurface }}
@@ -116,7 +128,7 @@ export function Tree__PtiloPersonalProfileDialogState_build(
             </Text>
           </View>
         </View>
-        <IconButton accessibilityLabel="关闭" variant="standard" size={36} onPress={props.onClose}>
+        <IconButton accessibilityLabel="关闭个人主页弹窗" variant="standard" size={36} onPress={props.onClose}>
           <Icon source={CLOSE} size={18} color={colors().onSurfaceVariant} />
         </IconButton>
       </View>
@@ -146,7 +158,7 @@ export function Tree__PtiloPersonalProfileDialogState_build(
         <Divider orientation="horizontal" thickness={1} />
       </View>
 
-      <View class="flex-row items-center gap-[8px]">
+      <View class="flex-row flex-wrap items-center gap-[8px]">
         <Chip
           label="收藏"
           selected={currentTab() === "bookmarks"}
@@ -163,6 +175,13 @@ export function Tree__PtiloPersonalProfileDialogState_build(
           onPress={() => setTab("following")}
         />
       </View>
+
+      <Text
+        class="text-[12px] mt-[10px]"
+        style={{ color: colors().onSurfaceVariant, flexShrink: 1 }}
+      >
+        {activeTabHint()}
+      </Text>
 
       <View class="flex-row justify-end mt-[16px]">
         <Button variant="tonal" size="sm" label="关闭" onPress={props.onClose} />

@@ -109,8 +109,8 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
   const innerContent = (
     <>
       {props.chromeMode === "header" ? (
-        <View class="flex-row items-center gap-[8px] mb-[8px]">
-          <View class="w-[28px] h-[28px] items-center justify-center relative">
+        <View class="flex-row items-center gap-[8px] mb-[8px] min-w-0">
+          <View class="w-[28px] h-[28px] items-center justify-center relative shrink-0" style={{ flexShrink: 0 }}>
             <Canvas
               class="absolute left-0 top-0 w-[28px] h-[28px]"
               draw={(cx, sz) => {
@@ -122,7 +122,7 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
             />
             <View class="w-[7px] h-[7px] rounded-full" style={{ backgroundColor: s().tertiary }} />
           </View>
-          <View class="flex-1 flex-col">
+          <View class="flex-1 flex-col min-w-0" style={{ flexShrink: 1 }}>
             <Text class="text-[13px] leading-[17px] font-bold truncate" style={{ color: s().onSurface }}>
               {props.title}
             </Text>
@@ -137,8 +137,10 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
               testID={`me_widget_header_open_${props.id}`}
               role="button"
               accessibilityLabel={`打开${props.title}`}
+              accessibilityState={{ disabled: !(props.onOpenFullView ?? props.onCardTap) }}
               onPress={props.onOpenFullView ?? props.onCardTap}
-              class="w-[24px] h-[24px] items-center justify-center rounded-full"
+              class="w-[24px] h-[24px] items-center justify-center rounded-full shrink-0"
+              style={{ flexShrink: 0 }}
             >
               <Text class="text-[16px] leading-[16px]" style={{ color: s().onSurfaceVariant }}>
                 ›
@@ -146,12 +148,14 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
             </View>
           ) : null}
           {props.badgeText ? (
-            <MeTinyBadge text={props.badgeText} bg={s().surfaceContainerHighest} fg={s().onSurfaceVariant} />
+            <View class="shrink-0" style={{ flexShrink: 0 }}>
+              <MeTinyBadge text={props.badgeText} bg={s().surfaceContainerHighest} fg={s().onSurfaceVariant} />
+            </View>
           ) : null}
         </View>
       ) : null}
 
-      <View class="flex-1 flex-col justify-between relative">{props.children as any}</View>
+      <View class="flex-1 flex-col justify-between relative min-w-0">{props.children as any}</View>
     </>
   );
 
@@ -162,8 +166,9 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
         testID={props.testID ?? `me_widget_${props.id}`}
         role={props.onCardTap ? "button" : undefined}
         accessibilityLabel={props.title}
+        accessibilityState={props.onCardTap ? { disabled: false } : undefined}
         onPress={props.onCardTap}
-        class="flex-1 flex-col relative overflow-hidden"
+        class="flex-1 flex-col relative overflow-hidden min-w-0"
         style={{
           height: props.height,
           backgroundColor: "transparent",
@@ -204,8 +209,9 @@ export function PtiloMeWidgetCardShell(props: PtiloMeWidgetCardShellProps) {
       testID={props.testID ?? `me_widget_${props.id}`}
       role={props.onCardTap ? "button" : undefined}
       accessibilityLabel={props.title}
+      accessibilityState={props.onCardTap ? { disabled: false } : undefined}
       onPress={props.onCardTap}
-      class="flex-1 flex-col"
+      class="flex-1 flex-col min-w-0"
       style={{ height: props.height }}
     >
       <VenireSuperellipseSurface

@@ -100,7 +100,9 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
         : "下载失败";
     }
     if (t.status === "completed") return "已完成";
-    return `${t.status === "paused" ? "已暂停" : "下载中"} · ${bytesLabel()}`;
+    const statusLabel =
+      t.status === "paused" ? "已暂停" : t.status === "queued" ? "排队中" : "下载中";
+    return `${statusLabel} · ${bytesLabel()}`;
   };
 
   const clampedProgress = () => {
@@ -115,17 +117,18 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
           testID={`${prefix()}_row`}
           role="button"
           accessibilityLabel={`下载任务 ${task()!.title || task()!.taskId}，${subtitle()}`}
+          accessibilityState={{ disabled: !(done() && props.onOpen) }}
           onPress={() => {
             const t = task();
             if (t && done() && props.onOpen) props.onOpen(t);
           }}
-          class="flex-row items-center gap-[16px] py-[8px] px-0"
+          class="flex-row items-center gap-[16px] py-[8px] px-0 min-w-0"
           style={{
             minHeight: 52,
           }}
         >
           {/* Leading glyph icon (bare, no circle container — matches ListTile.leading) */}
-          <View class="w-[24px] h-[24px] items-center justify-center">
+          <View class="w-[24px] h-[24px] items-center justify-center shrink-0" style={{ flexShrink: 0 }}>
             <Canvas
               class="w-[24px] h-[24px]"
               draw={(cx, sz) => {
@@ -172,16 +175,16 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
           </View>
 
           {/* Title (labelLarge), Subtitle (labelSmall), nsh-m3 LinearProgressIndicator */}
-          <View class="flex-1 flex-col gap-[2px]">
+          <View class="flex-1 flex-col gap-[2px] min-w-0" style={{ flexShrink: 1 }}>
             <Text
-              class="text-[14px] leading-[20px] font-medium truncate"
-              style={{ color: scheme().onSurface }}
+              class="text-[14px] leading-[20px] font-medium truncate min-w-0"
+              style={{ color: scheme().onSurface, flexShrink: 1 }}
             >
               {task()!.title || task()!.taskId}
             </Text>
             <Text
-              class="text-[11px] leading-[16px] truncate"
-              style={{ color: failed() ? scheme().error : scheme().onSurfaceVariant }}
+              class="text-[11px] leading-[16px] truncate min-w-0"
+              style={{ color: failed() ? scheme().error : scheme().onSurfaceVariant, flexShrink: 1 }}
             >
               {subtitle()}
             </Text>
@@ -201,13 +204,14 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
             <View
               testID={`${prefix()}_retry`}
               role="button"
-              accessibilityLabel="重试"
+              accessibilityLabel={`重试下载 ${task()!.title || task()!.taskId}`}
+              accessibilityState={{ disabled: false }}
               onPress={() => {
                 const t = task();
                 if (t) props.onRetry?.(t);
               }}
-              class="w-[40px] h-[40px] rounded-full items-center justify-center"
-              style={{ backgroundColor: scheme().secondaryContainer }}
+              class="w-[40px] h-[40px] rounded-full items-center justify-center shrink-0"
+              style={{ backgroundColor: scheme().secondaryContainer, flexShrink: 0 }}
             >
               <Canvas
                 class="w-[20px] h-[20px]"
@@ -232,13 +236,14 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
             <View
               testID={`${prefix()}_open`}
               role="button"
-              accessibilityLabel="打开"
+              accessibilityLabel={`打开 ${task()!.title || task()!.taskId}`}
+              accessibilityState={{ disabled: false }}
               onPress={() => {
                 const t = task();
                 if (t) props.onOpen?.(t);
               }}
-              class="w-[40px] h-[40px] rounded-full items-center justify-center"
-              style={{ backgroundColor: scheme().secondaryContainer }}
+              class="w-[40px] h-[40px] rounded-full items-center justify-center shrink-0"
+              style={{ backgroundColor: scheme().secondaryContainer, flexShrink: 0 }}
             >
               <Canvas
                 class="w-[20px] h-[20px]"
@@ -271,12 +276,12 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
         <View
           testID={`${prefix()}_empty`}
           accessibilityLabel={props.emptyLabel ?? "当前无活跃下载任务"}
-          class="flex-row items-center py-[8px]"
+          class="flex-row items-center py-[8px] min-w-0"
           style={{ minHeight: 40 }}
         >
           <Text
-            class="text-[12px] leading-[16px]"
-            style={{ color: scheme().onSurfaceVariant }}
+            class="text-[12px] leading-[16px] min-w-0"
+            style={{ color: scheme().onSurfaceVariant, flexShrink: 1 }}
           >
             {props.emptyLabel ?? "当前无活跃下载任务"}
           </Text>

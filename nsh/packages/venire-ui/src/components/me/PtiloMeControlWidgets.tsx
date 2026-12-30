@@ -69,11 +69,12 @@ export function MeCardStyleWidget(
       <View
         testID="me_card_style_open_btn"
         role={props.onOpenCardSettings ? "button" : undefined}
-        accessibilityLabel="打开插画卡片设置"
+        accessibilityLabel={`打开插画卡片设置，当前${CARD_ASPECT_LABELS[activeAspect()]}`}
+        accessibilityState={props.onOpenCardSettings ? { disabled: false } : undefined}
         onPress={props.onOpenCardSettings}
-        class="flex-row items-center gap-[8px]"
+        class="flex-row items-center gap-[8px] min-w-0"
       >
-        <View class="w-[24px] h-[24px] items-center justify-center relative">
+        <View class="w-[24px] h-[24px] items-center justify-center relative shrink-0" style={{ flexShrink: 0 }}>
           <Canvas
             class="absolute left-0 top-0 w-[24px] h-[24px]"
             draw={(cx, sz) => {
@@ -85,7 +86,10 @@ export function MeCardStyleWidget(
           />
           <View class="w-[6px] h-[6px] rounded-[1.5px]" style={{ backgroundColor: accent().fg }} />
         </View>
-        <Text class="text-[12px] leading-[16px] font-extrabold truncate" style={{ color: accent().onContainer }}>
+        <Text
+          class="text-[12px] leading-[16px] font-extrabold truncate min-w-0"
+          style={{ color: accent().onContainer, flexShrink: 1 }}
+        >
           {`插画卡片 · ${CARD_ASPECT_LABELS[activeAspect()]}`}
         </Text>
       </View>
@@ -94,6 +98,7 @@ export function MeCardStyleWidget(
         testIDPrefix="me_card_style_opt"
         selected={activeAspect()}
         isDark={props.isDark}
+        palette={props.palette}
         onChange={(v) => {
           const next = v as MeCardAspectMode;
           localAspect.set(next);
@@ -141,11 +146,12 @@ export function MeAppearanceWidget(
       <View
         testID="me_appearance_open_btn"
         role={props.onOpenThemeSettings ? "button" : undefined}
-        accessibilityLabel="打开外观与主题设置"
+        accessibilityLabel={`打开外观与主题设置，当前${THEME_MODE_LABELS[activeMode()]}`}
+        accessibilityState={props.onOpenThemeSettings ? { disabled: false } : undefined}
         onPress={props.onOpenThemeSettings}
-        class="flex-row items-center gap-[8px]"
+        class="flex-row items-center gap-[8px] min-w-0"
       >
-        <View class="w-[26px] h-[26px] items-center justify-center relative">
+        <View class="w-[26px] h-[26px] items-center justify-center relative shrink-0" style={{ flexShrink: 0 }}>
           <Canvas
             class="absolute left-0 top-0 w-[26px] h-[26px]"
             draw={(cx, sz) => {
@@ -157,7 +163,10 @@ export function MeAppearanceWidget(
           />
           <View class="w-[7px] h-[7px] rounded-full" style={{ backgroundColor: accent().fg }} />
         </View>
-        <Text class="text-[13px] leading-[17px] font-black truncate" style={{ color: accent().onContainer }}>
+        <Text
+          class="text-[13px] leading-[17px] font-black truncate min-w-0"
+          style={{ color: accent().onContainer, flexShrink: 1 }}
+        >
           {THEME_MODE_LABELS[activeMode()]}
         </Text>
       </View>
@@ -166,20 +175,24 @@ export function MeAppearanceWidget(
         testIDPrefix="me_appearance_opt"
         selected={activeMode()}
         isDark={props.isDark}
+        palette={props.palette}
         onChange={(v) => {
           const next = v as MeThemeMode;
           localMode.set(next);
           props.onChangeThemeMode?.(next);
         }}
         options={[
-          { value: "system", label: "自动选择" },
+          { value: "system", label: "跟随系统" },
           { value: "light", label: "浅色" },
           { value: "dark", label: "深色" },
         ]}
       />
 
-      <View class="flex-row justify-end">
-        <Text class="text-[10px] leading-[12px]" style={{ color: s().onSurfaceVariant }}>
+      <View class="flex-row justify-end min-w-0">
+        <Text
+          class="text-[10px] leading-[12px] truncate"
+          style={{ color: s().onSurfaceVariant, flexShrink: 1 }}
+        >
           在主题设置中可跟随系统配色
         </Text>
       </View>
@@ -221,11 +234,12 @@ export function MeDockNavWidget(
       <View
         testID="me_dock_nav_open_btn"
         role={props.onOpenNavSettings ? "button" : undefined}
-        accessibilityLabel="打开 Dock 与导航设置"
+        accessibilityLabel={`打开 Dock 与导航设置，当前侧栏${expanded() ? "展开" : "收起"}`}
+        accessibilityState={props.onOpenNavSettings ? { disabled: false } : undefined}
         onPress={props.onOpenNavSettings}
-        class="flex-row items-center gap-[8px]"
+        class="flex-row items-center gap-[8px] min-w-0"
       >
-        <View class="w-[28px] h-[28px] items-center justify-center relative">
+        <View class="w-[28px] h-[28px] items-center justify-center relative shrink-0" style={{ flexShrink: 0 }}>
           <Canvas
             class="absolute left-0 top-0 w-[28px] h-[28px]"
             draw={(cx, sz) => {
@@ -237,7 +251,10 @@ export function MeDockNavWidget(
           />
           <View class="w-[8px] h-[8px] rounded-[2px]" style={{ backgroundColor: accent().fg }} />
         </View>
-        <Text class="text-[13px] leading-[17px] font-extrabold truncate" style={{ color: accent().onContainer }}>
+        <Text
+          class="text-[13px] leading-[17px] font-extrabold truncate min-w-0"
+          style={{ color: accent().onContainer, flexShrink: 1 }}
+        >
           {`Dock 与导航 · ${expanded() ? "展开" : "收起"}`}
         </Text>
       </View>
@@ -246,6 +263,7 @@ export function MeDockNavWidget(
         testIDPrefix="me_dock_nav_opt"
         selected={activeLabelMode()}
         isDark={props.isDark}
+        palette={props.palette}
         onChange={(v) => {
           const next = v as MeDockLabelMode;
           localLabelMode.set(next);
@@ -264,6 +282,7 @@ export function MeDockNavWidget(
           label="展开桌面侧栏文字标签"
           checked={expanded()}
           isDark={props.isDark}
+          palette={props.palette}
           onToggle={() => {
             localExpanded.set(!expanded());
             props.onToggleSidebarExpanded?.();
@@ -305,11 +324,12 @@ export function MeSystemQuickWidget(
       <View
         testID="me_system_quick_open_btn"
         role={props.onOpenNetworkSettings ? "button" : undefined}
-        accessibilityLabel="打开图床与网络设置"
+        accessibilityLabel={`打开图床与网络设置，当前${props.directConnect ? "直连已开启" : "直连已关闭"}`}
+        accessibilityState={props.onOpenNetworkSettings ? { disabled: false } : undefined}
         onPress={props.onOpenNetworkSettings}
-        class="flex-row items-center gap-[6px]"
+        class="flex-row items-center gap-[6px] min-w-0"
       >
-        <View class="w-[24px] h-[24px] items-center justify-center relative">
+        <View class="w-[24px] h-[24px] items-center justify-center relative shrink-0" style={{ flexShrink: 0 }}>
           <Canvas
             class="absolute left-0 top-0 w-[24px] h-[24px]"
             draw={(cx, sz) => {
@@ -321,7 +341,10 @@ export function MeSystemQuickWidget(
           />
           <View class="w-[6px] h-[6px] rounded-full" style={{ backgroundColor: s().surface }} />
         </View>
-        <Text class="text-[12px] leading-[16px] font-extrabold truncate" style={{ color: s().onSurface }}>
+        <Text
+          class="text-[12px] leading-[16px] font-extrabold truncate min-w-0"
+          style={{ color: s().onSurface, flexShrink: 1 }}
+        >
           {`图床 · ${props.directConnect ? "直连开" : "直连关"}`}
         </Text>
       </View>
@@ -330,6 +353,7 @@ export function MeSystemQuickWidget(
         testIDPrefix="me_system_quick_opt"
         selected={activeHost()}
         isDark={props.isDark}
+        palette={props.palette}
         onChange={(v) => {
           const next = v as MeImageHostMode;
           localHost.set(next);
@@ -380,26 +404,36 @@ export function MeFrequentSettingsWidget(
       onOpenFullView={props.onOpenSettings}
     >
       {rows().length > 0 ? (
-        <View class="flex-col gap-[6px]">
+        <View class="flex-col gap-[6px] min-w-0">
           {rows().map((row, idx) => (
             <View
               testID={`me_frequent_row_${row.id ?? idx}`}
               role={props.onSelectRow ? "button" : undefined}
               accessibilityLabel={`打开设置项 ${row.label}`}
+              accessibilityState={props.onSelectRow ? { disabled: false } : undefined}
               onPress={() => props.onSelectRow?.(row.id ?? String(idx), row.label)}
-              class="flex-row items-center justify-between gap-[6px]"
+              class="flex-row items-center justify-between gap-[6px] min-w-0"
             >
-              <Text class="flex-1 text-[11px] leading-[14px] font-medium truncate" style={{ color: s().onSurface }}>
+              <Text
+                class="flex-1 text-[11px] leading-[14px] font-medium truncate min-w-0"
+                style={{ color: s().onSurface, flexShrink: 1 }}
+              >
                 {row.label}
               </Text>
-              <Text class="text-[10px] leading-[14px] font-semibold" style={{ color: s().onSurfaceVariant }}>
+              <Text
+                class="text-[10px] leading-[14px] font-semibold shrink-0"
+                style={{ color: s().onSurfaceVariant, flexShrink: 0 }}
+              >
                 {row.count}
               </Text>
             </View>
           ))}
         </View>
       ) : (
-        <View class="flex-1 items-center justify-center">
+        <View
+          accessibilityLabel="暂无常用设置"
+          class="flex-1 items-center justify-center px-[8px]"
+        >
           <Text class="text-[11px] leading-[14px]" style={{ color: s().onSurfaceVariant }}>
             暂无常用设置
           </Text>

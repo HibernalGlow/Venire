@@ -34,14 +34,16 @@ export function Tree__MeCompactAccountHeader_build(props: MeCompactAccountHeader
         borderColor: colors().outlineVariant,
       }}
     >
-      <View class="flex-row items-center gap-[12px]">
+      <View class="flex-row items-center gap-[12px] min-w-0">
         <View
           role="button"
           accessibilityLabel={`${name()}，打开个人主页`}
+          accessibilityState={{ disabled: !props.onOpenProfile }}
           onPress={props.onOpenProfile}
           class="w-[46px] h-[46px] rounded-full items-center justify-center shrink-0"
           style={{
             backgroundColor: authed() ? colors().primaryContainer : colors().surfaceContainerHighest,
+            flexShrink: 0,
           }}
         >
           <Icon
@@ -50,11 +52,11 @@ export function Tree__MeCompactAccountHeader_build(props: MeCompactAccountHeader
             color={authed() ? colors().onPrimaryContainer : colors().onSurfaceVariant}
           />
         </View>
-        <View class="flex-1 min-w-0">
-          <View class="flex-row items-center gap-[6px]">
+        <View class="flex-1 min-w-0" style={{ flexShrink: 1 }}>
+          <View class="flex-row items-center gap-[6px] min-w-0">
             <Text
               class="flex-1 min-w-0 text-[16px] font-bold truncate"
-              style={{ color: colors().onSurface }}
+              style={{ color: colors().onSurface, flexShrink: 1 }}
             >
               {name()}
             </Text>
@@ -62,6 +64,7 @@ export function Tree__MeCompactAccountHeader_build(props: MeCompactAccountHeader
               class="px-[8px] py-[2px] rounded-full shrink-0"
               style={{
                 backgroundColor: authed() ? colors().primaryContainer : colors().surfaceContainerHighest,
+                flexShrink: 0,
               }}
             >
               <Text
@@ -85,17 +88,23 @@ export function Tree__MeCompactAccountHeader_build(props: MeCompactAccountHeader
         </View>
       </View>
 
-      <View accessibilityLabel="账户操作" class="flex-row items-center gap-[8px] mt-[12px]">
+      <View
+        accessibilityLabel="账户操作"
+        class="flex-row items-center flex-wrap gap-[8px] mt-[12px]"
+        style={{ flexWrap: "wrap" }}
+      >
         <Button
           variant="tonal"
           size="sm"
           label="个人主页"
+          accessibilityLabel="打开个人主页"
           onPress={props.onOpenProfile}
         />
         <Button
           variant="outlined"
           size="sm"
           label={authed() ? "站点凭据" : "配置凭据"}
+          accessibilityLabel={authed() ? "管理站点凭据" : "配置站点凭据"}
           leadingIcon={<Icon source={SETTINGS} size={14} color={colors().primary} />}
           onPress={props.onManageAuth}
         />
@@ -104,6 +113,7 @@ export function Tree__MeCompactAccountHeader_build(props: MeCompactAccountHeader
             variant="text"
             size="sm"
             label="原站主页"
+            accessibilityLabel="打开原站主页"
             leadingIcon={<Icon source={OPEN_IN_NEW} size={14} color={colors().onSurfaceVariant} />}
             onPress={props.onOpenOriginSite}
           />

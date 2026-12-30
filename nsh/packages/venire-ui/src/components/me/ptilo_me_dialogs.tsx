@@ -43,17 +43,20 @@ export function Tree__PtiloAuthManageDialogState_build(props: PtiloAuthManageDia
       }}
     >
       <View class="flex-row items-center justify-between gap-[8px]">
-        <View class="flex-row items-center gap-[8px] flex-1 min-w-0">
+        <View
+          class="flex-row items-center gap-[8px] flex-1 min-w-0"
+          style={{ flexShrink: 1, minWidth: 0 }}
+        >
           <Icon source={SETTINGS} size={20} color={colors().primary} />
           <Text
             class="text-[18px] font-bold truncate"
-            style={{ color: colors().onSurface }}
+            style={{ color: colors().onSurface, flexShrink: 1 }}
           >
             站点凭据管理
           </Text>
         </View>
         <IconButton
-          accessibilityLabel="关闭"
+          accessibilityLabel="关闭站点凭据管理弹窗"
           variant="standard"
           size={36}
           onPress={props.onClose}
@@ -62,7 +65,10 @@ export function Tree__PtiloAuthManageDialogState_build(props: PtiloAuthManageDia
         </IconButton>
       </View>
 
-      <Text class="text-[12px] mt-[4px]" style={{ color: colors().onSurfaceVariant }}>
+      <Text
+        class="text-[12px] mt-[4px]"
+        style={{ color: colors().onSurfaceVariant, flexShrink: 1 }}
+      >
         凭据仅保存在本地安全存储中，不会上传到第三方服务。
       </Text>
 
@@ -75,65 +81,86 @@ export function Tree__PtiloAuthManageDialogState_build(props: PtiloAuthManageDia
           class="rounded-[16px] p-[16px] items-center"
           style={{ backgroundColor: colors().surfaceContainer }}
         >
-          <Text class="text-[13px]" style={{ color: colors().onSurfaceVariant }}>
+          <Text
+            class="text-[14px] font-semibold text-center"
+            style={{ color: colors().onSurface, flexShrink: 1 }}
+          >
             暂无可配置的站点凭据
+          </Text>
+          <Text
+            class="text-[12px] mt-[4px] text-center"
+            style={{ color: colors().onSurfaceVariant, flexShrink: 1 }}
+          >
+            可前往设置或站点登录页添加凭据后在此统一管理。
           </Text>
         </View>
       ) : (
         <View class="flex-col gap-[8px]">
           <Each of={items} key={(item) => item.siteId}>
-            {(item) => (
-              <View
-                role="button"
-                accessibilityLabel={`${item().siteName}，${item().configured ? "已配置" : "未配置"}`}
-                onPress={() => selectedSiteId.set(item().siteId)}
-                class="rounded-[16px] px-[14px] py-[10px] flex-row items-center justify-between gap-[8px]"
-                style={{
-                  backgroundColor:
-                    selectedSiteId() === item().siteId
+            {(item) => {
+              const isSelected = () => selectedSiteId() === item().siteId;
+              return (
+                <View
+                  role="button"
+                  accessibilityLabel={`${item().siteName}，${item().configured ? (item().accountLabel ?? "已配置凭据") : "未配置"}`}
+                  accessibilityState={{ selected: isSelected() }}
+                  onPress={() => selectedSiteId.set(item().siteId)}
+                  class="rounded-[16px] px-[14px] py-[10px] flex-row flex-wrap items-center justify-between gap-[8px]"
+                  style={{
+                    backgroundColor: isSelected()
                       ? colors().secondaryContainer
                       : colors().surfaceContainer,
-                  borderWidth: 1,
-                  borderColor:
-                    selectedSiteId() === item().siteId
+                    borderWidth: 1,
+                    borderColor: isSelected()
                       ? colors().primary
                       : colors().outlineVariant,
-                }}
-              >
-                <View class="flex-1 min-w-0">
-                  <Text
-                    class="text-[14px] font-semibold truncate"
-                    style={{ color: colors().onSurface }}
-                  >
-                    {item().siteName}
-                  </Text>
-                  <Text
-                    class="text-[12px] truncate"
-                    style={{ color: colors().onSurfaceVariant }}
-                  >
-                    {item().configured
-                      ? item().accountLabel ?? "已配置凭据"
-                      : "未配置"}
-                  </Text>
-                </View>
-                <View class="flex-row items-center gap-[6px] shrink-0">
-                  <Button
-                    variant="tonal"
-                    size="sm"
-                    label={item().configured ? "更新" : "配置"}
-                    onPress={() => props.onConfigure?.(item().siteId)}
-                  />
-                  {item().configured ? (
+                  }}
+                >
+                  <View class="flex-1 min-w-0" style={{ flexShrink: 1, minWidth: 0 }}>
+                    <Text
+                      class="text-[14px] font-semibold truncate"
+                      style={{
+                        color: isSelected()
+                          ? colors().onSecondaryContainer
+                          : colors().onSurface,
+                      }}
+                    >
+                      {item().siteName}
+                    </Text>
+                    <Text
+                      class="text-[12px] truncate"
+                      style={{
+                        color: isSelected()
+                          ? colors().onSecondaryContainer
+                          : item().configured
+                            ? colors().primary
+                            : colors().onSurfaceVariant,
+                      }}
+                    >
+                      {item().configured
+                        ? item().accountLabel ?? "已配置凭据"
+                        : "未配置"}
+                    </Text>
+                  </View>
+                  <View class="flex-row items-center gap-[6px] shrink-0">
                     <Button
-                      variant="text"
+                      variant="tonal"
                       size="sm"
-                      label="清除"
-                      onPress={() => props.onClear?.(item().siteId)}
+                      label={item().configured ? "更新" : "配置"}
+                      onPress={() => props.onConfigure?.(item().siteId)}
                     />
-                  ) : null}
+                    {item().configured ? (
+                      <Button
+                        variant="text"
+                        size="sm"
+                        label="清除"
+                        onPress={() => props.onClear?.(item().siteId)}
+                      />
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            )}
+              );
+            }}
           </Each>
         </View>
       )}

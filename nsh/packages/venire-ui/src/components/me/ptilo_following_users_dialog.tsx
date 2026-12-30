@@ -34,20 +34,23 @@ export function Tree__PtiloFollowingUsersDialogState__buildHeader(
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
   const syncing = () => (props.syncing ? props.syncing() : false);
+  const mode = () => (props.mode ? props.mode() : "mirror");
 
   return (
     <View class="flex-row items-center justify-between gap-[8px]">
-      <View class="flex-1 min-w-0">
+      <View class="flex-1 min-w-0" style={{ flexShrink: 1, minWidth: 0 }}>
         <Text class="text-[18px] font-bold truncate" style={{ color: colors().onSurface }}>
           关注的创作者
         </Text>
         <Text class="text-[12px] mt-[2px] truncate" style={{ color: colors().onSurfaceVariant }}>
           {syncing()
             ? `正在后台补齐 · 已同步 ${props.syncedCount()} 位`
-            : "本地镜像 · 支持按昵称、账号和作品标签全量筛选"}
+            : mode() === "online"
+              ? "在线列表 · 实时筛选关注画师与作品标签"
+              : "本地镜像 · 支持按昵称、账号和作品标签全量筛选"}
         </Text>
       </View>
-      <IconButton accessibilityLabel="关闭" variant="standard" size={36} onPress={props.onClose}>
+      <IconButton accessibilityLabel="关闭关注列表弹窗" variant="standard" size={36} onPress={props.onClose}>
         <Icon source={CLOSE} size={18} color={colors().onSurfaceVariant} />
       </IconButton>
     </View>
@@ -67,7 +70,7 @@ export function Tree__PtiloFollowingUsersDialogState__buildFilterBar(props: {
 
   return (
     <View class="flex-col gap-[8px]">
-      <View class="flex-row items-center gap-[8px]">
+      <View class="flex-row flex-wrap items-center gap-[8px]">
         <Chip
           label="本地镜像"
           selected={props.mode() === "mirror"}
@@ -78,7 +81,7 @@ export function Tree__PtiloFollowingUsersDialogState__buildFilterBar(props: {
           selected={props.mode() === "online"}
           onPress={() => props.onModeChange("online")}
         />
-        <View class="flex-1" />
+        <View class="flex-1" style={{ minWidth: 8 }} />
         <Chip
           label={props.sortOrder() === "recent" ? "最近关注" : "最早关注"}
           selected={false}
@@ -88,16 +91,19 @@ export function Tree__PtiloFollowingUsersDialogState__buildFilterBar(props: {
         />
       </View>
       <View
-        class="flex-row items-center gap-[8px] rounded-full px-[12px] py-[6px]"
+        class="flex-row items-center gap-[8px] rounded-full px-[12px] py-[6px] min-w-0"
         style={{
           backgroundColor: colors().surfaceContainer,
           borderWidth: 1,
           borderColor: colors().outlineVariant,
+          flexShrink: 1,
+          minWidth: 0,
         }}
       >
         <Icon source={SEARCH} size={16} color={colors().onSurfaceVariant} />
         <Input
-          class="flex-1 text-[13px]"
+          class="flex-1 min-w-0 text-[13px]"
+          style={{ color: colors().onSurface, flexShrink: 1, minWidth: 0 }}
           placeholder={
             props.mode() === "mirror"
               ? "搜索画师昵称、@账号、UID 或近期作品标签..."
@@ -123,6 +129,7 @@ export function Tree__PtiloFollowingUsersDialogState__buildArtistCard(props: {
     <View
       role="button"
       accessibilityLabel={`点击进入画师主页浏览作品 ${artist.name}`}
+      accessibilityState={{ disabled: !props.onPress }}
       onPress={props.onPress}
       class="rounded-[16px] px-[12px] py-[10px] flex-row items-center gap-[10px]"
       style={{
@@ -137,7 +144,7 @@ export function Tree__PtiloFollowingUsersDialogState__buildArtistCard(props: {
       >
         <Icon source={PERSON} size={20} color={colors().onPrimaryContainer} />
       </View>
-      <View class="flex-1 min-w-0">
+      <View class="flex-1 min-w-0" style={{ flexShrink: 1, minWidth: 0 }}>
         <Text class="text-[14px] font-semibold truncate" style={{ color: colors().onSurface }}>
           {artist.name}
         </Text>
@@ -159,6 +166,7 @@ export function Tree__PtiloFollowingUsersDialogState_build(
   const sortOrder = signal<"recent" | "oldest">("recent");
   const currentMode = () => (props.mode ? props.mode() : localMode());
   const allArtists = () => (props.artists ? props.artists() : []);
+  const syncing = () => (props.syncing ? props.syncing() : false);
 
   const filteredArtists = () => {
     const q = query().trim().toLowerCase();
@@ -174,6 +182,20 @@ export function Tree__PtiloFollowingUsersDialogState_build(
     return sortOrder() === "oldest" ? list.reverse() : list;
   };
 
+  const emptyTitle = () => {
+    if (query().trim().length > 0) return "未找到匹配的画师";
+    if (syncing()) return "正在同步关注的画师";
+    return currentMode() === "online" ? "在线列表暂无关注画师" : "本地镜像尚无关注画师";
+  };
+
+  const emptyDescription = () => {
+    if (query().trim().length > 0) return "请尝试其他昵称、账号、UID 或标签关键词。";
+    if (syncing()) return "正在后台静默同步你的关注列表，稍候自动显示。";
+    return currentMode() === "online"
+      ? "当前暂无可显示的在线关注画师，可稍后重试。"
+      : "关注列表暂未同步到本地镜像，稍候自动显示。";
+  };
+
   return (
     <View
       testID={props.testID ?? "ptilo-following-users-dialog"}
@@ -187,6 +209,7 @@ export function Tree__PtiloFollowingUsersDialogState_build(
     >
       <Tree__PtiloFollowingUsersDialogState__buildHeader
         {...props}
+        mode={currentMode}
         syncedCount={() => allArtists().length}
       />
 
@@ -212,11 +235,17 @@ export function Tree__PtiloFollowingUsersDialogState_build(
             class="rounded-[16px] p-[18px] items-center"
             style={{ backgroundColor: colors().surfaceContainer }}
           >
-            <Text class="text-[14px] font-semibold" style={{ color: colors().onSurface }}>
-              本地镜像尚无关注画师
+            <Text
+              class="text-[14px] font-semibold text-center"
+              style={{ color: colors().onSurface, flexShrink: 1 }}
+            >
+              {emptyTitle()}
             </Text>
-            <Text class="text-[12px] mt-[4px]" style={{ color: colors().onSurfaceVariant }}>
-              正在后台静默同步你的关注列表，稍候自动显示。
+            <Text
+              class="text-[12px] mt-[4px] text-center"
+              style={{ color: colors().onSurfaceVariant, flexShrink: 1 }}
+            >
+              {emptyDescription()}
             </Text>
           </View>
         ) : (

@@ -36,17 +36,21 @@ export function Tree__MeDownloadsWidgetState_build(props: MeDownloadsWidgetProps
       }}
     >
       <View class="flex-row items-center justify-between gap-[8px]">
-        <View class="flex-row items-center gap-[8px] flex-1 min-w-0">
+        <View
+          class="flex-row items-center gap-[8px] flex-1 min-w-0"
+          style={{ flexShrink: 1, minWidth: 0 }}
+        >
           <Icon source={DOWNLOAD} size={18} color={colors().primary} />
           <Text
             class="text-[15px] font-bold truncate"
-            style={{ color: colors().onSurface }}
+            style={{ color: colors().onSurface, flexShrink: 1 }}
           >
             {titleText()}
           </Text>
         </View>
         {active() > 0 ? (
           <View
+            accessibilityLabel={`进行中 ${active()} 项`}
             class="px-[8px] py-[2px] rounded-full shrink-0"
             style={{ backgroundColor: colors().primaryContainer }}
           >
@@ -62,10 +66,11 @@ export function Tree__MeDownloadsWidgetState_build(props: MeDownloadsWidgetProps
 
       <View class="flex-row items-center gap-[10px] mt-[12px]">
         <View
-          class="flex-1 rounded-[14px] p-[10px]"
-          style={{ backgroundColor: colors().surfaceContainerHigh }}
+          accessibilityLabel={`已完成 ${completed()}`}
+          class="flex-1 min-w-0 rounded-[14px] p-[10px]"
+          style={{ backgroundColor: colors().surfaceContainerHigh, flexShrink: 1, minWidth: 0 }}
         >
-          <Text class="text-[11px]" style={{ color: colors().onSurfaceVariant }}>
+          <Text class="text-[11px] truncate" style={{ color: colors().onSurfaceVariant }}>
             已完成
           </Text>
           <Text class="text-[18px] font-bold mt-[2px]" style={{ color: colors().onSurface }}>
@@ -73,10 +78,11 @@ export function Tree__MeDownloadsWidgetState_build(props: MeDownloadsWidgetProps
           </Text>
         </View>
         <View
-          class="flex-1 rounded-[14px] p-[10px]"
-          style={{ backgroundColor: colors().surfaceContainerHigh }}
+          accessibilityLabel={`收藏 ${favorites()}`}
+          class="flex-1 min-w-0 rounded-[14px] p-[10px]"
+          style={{ backgroundColor: colors().surfaceContainerHigh, flexShrink: 1, minWidth: 0 }}
         >
-          <Text class="text-[11px]" style={{ color: colors().onSurfaceVariant }}>
+          <Text class="text-[11px] truncate" style={{ color: colors().onSurfaceVariant }}>
             收藏
           </Text>
           <Text class="text-[18px] font-bold mt-[2px]" style={{ color: colors().onSurface }}>
@@ -85,11 +91,20 @@ export function Tree__MeDownloadsWidgetState_build(props: MeDownloadsWidgetProps
         </View>
       </View>
 
+      {active() === 0 && completed() === 0 && favorites() === 0 ? (
+        <Text
+          class="text-[12px] mt-[8px]"
+          style={{ color: colors().onSurfaceVariant, flexShrink: 1 }}
+        >
+          暂无下载任务或本地收藏
+        </Text>
+      ) : null}
+
       <View class="my-[12px]">
         <Divider orientation="horizontal" thickness={1} />
       </View>
 
-      <View class="flex-row items-center gap-[8px]">
+      <View class="flex-row flex-wrap items-center gap-[8px]">
         <Button variant="tonal" size="sm" label="下载队列" onPress={props.onOpenDownloads} />
         <Button variant="outlined" size="sm" label="收藏" onPress={props.onOpenFavorites} />
         <Button
