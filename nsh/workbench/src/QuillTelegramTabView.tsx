@@ -15,7 +15,6 @@
 import {
   effect,
   nativeComponent,
-  platform,
   Scroll,
   signal,
   Text,
@@ -33,7 +32,6 @@ import {
   buildQuillSearchCommand,
   buildQuillTabCommand,
   buildQuillThemeCommand,
-  canMountQuillNativeView,
   normalizeQuillOutboundEvent,
   type QuillMenuAction,
   type QuillNativeCommand,
@@ -84,8 +82,9 @@ function readStatus(): QuillRuntimeStatus {
 }
 
 export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
-  const nativeAvailable =
-    canMountQuillNativeView(platform, true) && QuillNative.nativeViewAvailable();
+  // The host module is the source of truth. AppKit hosts report the registered
+  // dylib, while the GPUI Fast host reports its same-process NativeComponent.
+  const nativeAvailable = QuillNative.nativeViewAvailable();
   const activeTab = signal<QuillSidebarTab>("chats");
   const searchQuery = signal("");
   const nativeFailed = signal<string | null>(null);

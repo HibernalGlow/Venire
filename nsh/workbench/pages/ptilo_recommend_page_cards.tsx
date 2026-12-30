@@ -267,9 +267,9 @@ export function RecommendArtworkCard(props: {
 
   const coverFrame = (
     <View
-      accessibilityLabel={props.onOpenReader ? `快速阅读 ${art.title}` : undefined}
-      onPress={props.onOpenReader ? () => props.onOpenReader?.() : undefined}
-      onLongPress={props.onOpenDetail}
+      accessibilityLabel={art.title}
+      onPress={props.onOpenDetail}
+      onLongPress={props.onOpenReader ? () => props.onOpenReader?.() : undefined}
       style={{
         width,
         height: imageHeight,

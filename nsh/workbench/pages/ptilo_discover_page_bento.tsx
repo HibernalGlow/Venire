@@ -86,7 +86,7 @@ export function DiscoverHottestHeroBento(props: {
                 testID: "discover-hot-hero-bookmark",
               },
             ]}
-            onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(hero)}
+            onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(hero)}
           />
         </View>
 
@@ -108,7 +108,7 @@ export function DiscoverHottestHeroBento(props: {
                   style={{ objectFit: "cover" }}
                 />
               }
-              onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(second)}
+              onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(second)}
             />
           ) : null}
           {third ? (
@@ -127,7 +127,7 @@ export function DiscoverHottestHeroBento(props: {
                   style={{ objectFit: "cover" }}
                 />
               }
-              onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(third)}
+              onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(third)}
             />
           ) : null}
           <View
@@ -252,8 +252,8 @@ export function DiscoverLatestPulseStrip(props: {
                   role="button"
                   accessibilityLabel={`${tr("discover.artwork_a11y", { title: art.title, artist: art.artistName })}${(art.pageCount ?? 1) > 1 ? tr("discover.artwork_pages_suffix", { count: art.pageCount }) : ""}${art.isAi ? tr("discover.artwork_ai_suffix") : ""}${saved ? tr("discover.artwork_saved_suffix") : ""}`}
                   accessibilityState={{ selected: saved }}
-                  onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
-                  onLongPress={() => props.onOpenDetail?.(art)}
+                  onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(art)}
+                  onLongPress={() => props.onOpenReader?.(art)}
                   style={{ width: cardW, height: "100%" }}
                 >
                   <VenireSuperellipseSurface
@@ -446,7 +446,7 @@ export function DiscoverMonthlyCuratedBento(props: {
               artwork={first}
               radius={VENIRE_SHAPE_TOKENS.extraLarge}
               showArtist={true}
-              onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(first)}
+              onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(first)}
               overlayTopLeft={
                 <View
                   class="flex-row items-center rounded-full"
@@ -470,7 +470,7 @@ export function DiscoverMonthlyCuratedBento(props: {
               <DiscoverArtworkHeroTile
                 artwork={second}
                 radius={VENIRE_SHAPE_TOKENS.large}
-                onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(second)}
+                onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(second)}
                 overlayTopLeft={
                   <View
                     class="flex-row items-center rounded-full"
@@ -493,7 +493,7 @@ export function DiscoverMonthlyCuratedBento(props: {
               <DiscoverArtworkHeroTile
                 artwork={third}
                 radius={VENIRE_SHAPE_TOKENS.large}
-                onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(third)}
+                onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(third)}
                 overlayTopLeft={
                   <View
                     class="flex-row items-center rounded-full"

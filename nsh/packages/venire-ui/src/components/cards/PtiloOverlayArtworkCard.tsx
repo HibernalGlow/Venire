@@ -314,8 +314,8 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       role="button"
       testID={props.testID}
       accessibilityLabel={art.title}
-      onPress={() => props.onOpenReader ? props.onOpenReader(activePage()) : props.onOpenDetail?.()}
-      onLongPress={props.onOpenReader ? props.onOpenDetail : undefined}
+      onPress={props.onOpenDetail ?? (() => props.onOpenReader?.(activePage()))}
+      onLongPress={props.onOpenDetail && props.onOpenReader ? () => props.onOpenReader?.(activePage()) : undefined}
       onMouseEnter={() => {
         internalHovered.set(true);
         const s = pressSpec();
