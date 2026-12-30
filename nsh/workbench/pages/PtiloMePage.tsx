@@ -1,3 +1,4 @@
+import { Button } from "nsh-m3";
 /**
  * Standalone `PtiloMePage` component for NSH 0.11 (`nsh-m3@0.3.3`).
  *
@@ -38,6 +39,7 @@ import {
   MeDesktopCompactBoard,
   MeExpandedWidgetsBoard,
   MePhoneBoard,
+  MeLiveBoard,
   type MeDesktopBoardProps,
 } from "./ptilo_me_page_board";
 import {
@@ -502,7 +504,11 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           </View>
         </View>
 
-        <MeWorkbenchBoardHeader
+        {props.store ? (
+          <Button testID="me-customize" variant="tonal" size="small"
+            label={tr(isEditing() ? "board.done" : "board.edit")}
+            onPress={() => isEditing.update(v => !v)} />
+        ) : <MeWorkbenchBoardHeader
           isPhone={isPhone}
           s={s}
           showAllWidgets={showAllWidgets}
@@ -517,7 +523,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
             isEditing.set(false);
             showAllWidgets.set(false);
           }}
-        />
+        />}
 
         {(() => {
           const boardProps: MeDesktopBoardProps = {
@@ -531,6 +537,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
             handleThemeModeChange, handleDockLabelModeChange, handleCardAspectChange,
             handleImageHostChange, props, navTo,
           };
+          if (props.store) return <MeLiveBoard {...boardProps} editing={isEditing} toggle={() => isEditing.update(v => !v)} />;
           if (isPhone()) return <MePhoneBoard {...boardProps} />;
           if (!showAllWidgets()) return <MeDesktopCompactBoard {...boardProps} />;
           return <MeExpandedWidgetsBoard {...boardProps} />;

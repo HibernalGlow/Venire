@@ -1,3 +1,5 @@
+import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
+import { DEFAULT_ME_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 /**
  * Extracted desktop/expanded boards & quick-control strip for `PtiloMePage`.
  * Keeps `PtiloMePage.tsx` strictly <= 1,000 lines ([V28-IMPL-NSH9-ME-DECOMPOSE-R43]).
@@ -566,4 +568,126 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
               </View>
             </View>
   );
+}
+
+export function MeLiveBoard(b: MeDesktopBoardProps & { editing: () => boolean; toggle: () => void }) {
+  const {
+    isDark, pal, bookmarkCount, watchLaterCount, historyCount, downloadCount, followingArtistCount,
+    bookmarkPreviews, watchLaterPreviews, historyPreviews, tasks, completedDownloads,
+    activeDownloads, failedDownloads, progressPct, themeMode, sidebarExpanded, dockLabelMode,
+    openLibrary, openDownloads, openStats, openSettings, handleThemeModeChange,
+    handleDockLabelModeChange, props, navTo, cardAspectMode, handleCardAspectChange,
+    imageHostMode, directConnect, handleImageHostChange, quickReviewLayout, openQuickReview,
+  } = b;
+  return <FreyaWidgetBoard boardKey="me" defaults={DEFAULT_ME_WIDGET_PLACEMENTS}
+    editing={b.editing} toggleEditing={b.toggle} cellHeight={128}
+    render={scope => {
+      const placement: MeWidgetPlacement = {
+        id: scope.id, ...scope.effectiveSpan, visible: true, customHeightDp: scope.heightDp,
+        shapeToken: scope.shapeToken ?? "random", surfaceStyle: scope.surfaceStyle,
+        chromeMode: scope.chromeMode === "minimal" ? "ambient" : scope.chromeMode,
+      };
+      switch (scope.id) {
+        case "me_library": return <MeLibraryWidget
+            placement={placement}
+            isDark={isDark}
+          palette={pal}
+            bookmarkCount={bookmarkCount()}
+            watchLaterCount={watchLaterCount()}
+            historyCount={historyCount()}
+            bookmarks={bookmarkPreviews()}
+            watchLater={watchLaterPreviews()}
+            history={historyPreviews()}
+            onOpenLibrary={openLibrary}
+            onOpenLibrarySection={props.onOpenLibrarySection}
+            onOpenDetail={props.onOpenDetail}
+          />;
+        case "me_downloads": return <MeDownloadsWidget
+            placement={placement}
+            isDark={isDark}
+          palette={pal}
+            tasks={tasks()}
+            completedCount={completedDownloads()}
+            activeCount={activeDownloads()}
+            failedCount={failedDownloads()}
+            progressPct={progressPct()}
+            onOpenDownloads={openDownloads}
+            onOpenDirectory={props.onOpenDownloadDirectory}
+            onRefresh={props.onRefreshDownloads}
+            onRetryAllFailed={props.onRetryAllFailedDownloads}
+          />;
+        case "me_statistics": return <MeStatisticsWidget
+              placement={placement}
+              isDark={isDark}
+          palette={pal}
+              bookmarkCount={bookmarkCount()}
+              downloadCount={downloadCount()}
+              onOpenStats={openStats}
+            />;
+        case "me_following_artists": return <MeFollowingArtistsWidget
+              placement={placement}
+              isDark={isDark}
+          palette={pal}
+              artistCount={followingArtistCount()}
+              onOpenFollowingUsers={
+                props.onOpenFollowingUsers ?? navTo("following")
+              }
+            />;
+        case "me_appearance": return <MeAppearanceWidget
+            placement={placement}
+            isDark={isDark}
+          palette={pal}
+            themeMode={themeMode()}
+            onChangeThemeMode={handleThemeModeChange}
+            onOpenThemeSettings={openSettings}
+          />;
+        case "settings:frequent": return <MeFrequentSettingsWidget
+                placement={placement}
+                isDark={isDark}
+          palette={pal}
+                rows={props.frequentSettings}
+                onOpenSettings={openSettings}
+              />;
+        case "me_dock_nav": return <MeDockNavWidget
+                placement={placement}
+                isDark={isDark}
+          palette={pal}
+                sidebarExpanded={sidebarExpanded()}
+                labelDisplayMode={dockLabelMode()}
+                onChangeLabelDisplayMode={handleDockLabelModeChange}
+                onToggleSidebarExpanded={props.onToggleSidebarExpanded}
+                onOpenNavSettings={openSettings}
+              />;
+        case "me_card_style": return <MeCardStyleWidget
+              placement={placement}
+              isDark={isDark}
+          palette={pal}
+              aspectMode={cardAspectMode()}
+              onChangeAspectMode={handleCardAspectChange}
+              onOpenCardSettings={openSettings}
+            />;
+        case "me_system_quick": return <MeSystemQuickWidget
+              placement={placement}
+              isDark={isDark}
+          palette={pal}
+              imageHostMode={imageHostMode()}
+              directConnect={directConnect()}
+              onChangeImageHostMode={handleImageHostChange}
+              onOpenNetworkSettings={openSettings}
+            />;
+        case "me_quick_review": return <MeQuickReviewWidget
+              placement={placement}
+              isDark={isDark}
+          palette={pal}
+              layoutMode={quickReviewLayout()}
+              onChangeLayout={(mode) => {
+                if (props.store) {
+                  void props.store.setSettingValue("quickReview.layoutMode", mode);
+                }
+              }}
+              onOpenQuickReview={openQuickReview}
+            />;
+        default: return null;
+      }
+    }} />;
 }
