@@ -195,6 +195,8 @@ tasks:
     desc: 交互式 TUI 选择启动 Venire NSH 模式与 Rust 编译输出（native/gpui-slim/gpui-minimal/gpui/web/tui；传 NSH_TARGET=... 可跳过菜单直启）
     interactive: true
     silent: true
+    deps:
+      - task: build:breeze:nsh
     cmds:
       - |
         target="{{.NSH_TARGET}}"
@@ -282,6 +284,8 @@ tasks:
     desc: 从 nsh/workbench 启动 Venire NSH 桌面版（热重载；NSH_ENTRY 默认 App.tsx，NSH_TARGET 可选 gpui/web/tui，NSH_VERBOSE=1 开 Rust 编译详情）
     dir: nsh/workbench
     silent: true
+    deps:
+      - task: build:breeze:nsh
     env:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
       RUSTUP_TOOLCHAIN: 'nightly'
@@ -312,6 +316,15 @@ tasks:
             "{{.NSH}}" dev "{{.NSH_ENTRY}}"
           fi
         fi
+
+  build:breeze:nsh:
+    desc: 预编译裁剪版 Breeze QJS/SQLite/WebDAV/S3 FFI 动态库，供 venire-breeze-native 以 RTLD_LOCAL 加载
+    env:
+      CARGO_TARGET_DIR: '{{.CARGO_TARGET_DIR}}'
+      RUSTUP_TOOLCHAIN: 'nightly'
+      COPYFILE_DISABLE: '1'
+    cmds:
+      - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "{{.ROOT_DIR}}/nsh/workbench/ext/venire-breeze-ffi/Cargo.toml" --lib'
 
   dev:nsh:gpui-slim:
     desc: 启动裁剪版 GPUI 宿主（关掉 editor/math/plot/shader/term/highlight/rich-editor/webview/updater；按 profile 缓存二进制零重编切换；NSH_REBUILD=1 强制重编）
