@@ -1,104 +1,12 @@
 import type { LivePtiloArtwork, LiveTrendingTag } from "./ptiloBackend";
-import coverMain from "../assets/art_0.jpg";
-import tagA from "../assets/art_1.jpg";
-import tagB from "../assets/art_2.jpg";
-import tagC from "../assets/art_3.jpg";
 
-export const FALLBACK_COVERS = [coverMain, tagA, tagB, tagC] as const;
+/**
+ * Intentionally empty: startup state is hydrated from the last persisted cache
+ * (`appStartupCache.ts`) and live Rust backend feeds rather than hardcoded
+ * placeholder text or bundled images.
+ */
+export const FALLBACK_COVERS: readonly string[] = [];
 
-export const FALLBACK_TRENDING_TAGS: readonly LiveTrendingTag[] = [
-  { id: "orig", zh: "原创", jp: "#オリジナル", previewUrl: "", previews: [tagA, tagB, tagC], family: "blue" },
-  { id: "scenery", zh: "风景", jp: "#風景", previewUrl: "", previews: [tagB, tagC, tagA], family: "green" },
-  { id: "girl", zh: "女孩子", jp: "#女の子", previewUrl: "", previews: [tagC, tagA, tagB], family: "red" },
-  { id: "arknights", zh: "明日方舟", jp: "#アークナイツ", previewUrl: "", previews: [tagA, tagC, tagB], family: "yellow" },
-];
+export const FALLBACK_TRENDING_TAGS: readonly LiveTrendingTag[] = [];
 
-export const FALLBACK_ARTWORKS: readonly LivePtiloArtwork[] = [
-  {
-    id: "illust:124883210",
-    illustId: 124883210,
-    authorId: 0,
-    title: "晨雾中的白面鸮与玻璃花房",
-    artistName: "白面鸮工房",
-    artistRelation: "followed",
-    bookmarkCount: 4180,
-    cover: coverMain,
-    previewUrl: "",
-    pageUrls: [],
-    pagePreviewUrls: [],
-    pageCount: 3,
-    width: 2400,
-    height: 3200,
-    totalViews: 37620,
-    createDate: "2026-12-18",
-    sourceLabel: "Pixiv",
-    isBookmarked: false,
-    authorFollowed: true,
-    tags: [{ name: "白面鸮", kind: "favorite" }, { name: "厚涂", kind: "favorite" }, { name: "明日方舟" }],
-  },
-  {
-    id: "illust:124883211",
-    illustId: 124883211,
-    authorId: 0,
-    title: "雨夜霓虹站台与最后一班电车",
-    artistName: "夜轨",
-    bookmarkCount: 3300,
-    cover: tagB,
-    previewUrl: "",
-    pageUrls: [],
-    pagePreviewUrls: [],
-    pageCount: 4,
-    hasSeries: true,
-    width: 2400,
-    height: 3200,
-    totalViews: 29700,
-    createDate: "2026-12-18",
-    sourceLabel: "Pixiv",
-    isBookmarked: true,
-    authorFollowed: false,
-    tags: [{ name: "风景" }, { name: "赛博" }, { name: "雨夜" }],
-  },
-  {
-    id: "illust:124883212",
-    illustId: 124883212,
-    authorId: 0,
-    title: "海岸物语 第4话 漫画特辑",
-    artistName: "墨叶",
-    artistRelation: "followed",
-    bookmarkCount: 5120,
-    cover: tagC,
-    previewUrl: "",
-    pageUrls: [],
-    pagePreviewUrls: [],
-    pageCount: 12,
-    width: 2400,
-    height: 3200,
-    totalViews: 46080,
-    createDate: "2026-12-18",
-    sourceLabel: "Pixiv",
-    isBookmarked: true,
-    authorFollowed: true,
-    tags: [{ name: "漫画" }, { name: "日常" }, { name: "海岸" }],
-  },
-  {
-    id: "illust:124883213",
-    illustId: 124883213,
-    authorId: 0,
-    title: "玻璃花房里的微风与白昼",
-    artistName: "汐月",
-    bookmarkCount: 1850,
-    cover: tagA,
-    previewUrl: "",
-    pageUrls: [],
-    pagePreviewUrls: [],
-    pageCount: 2,
-    width: 2400,
-    height: 3200,
-    totalViews: 16650,
-    createDate: "2026-12-18",
-    sourceLabel: "Pixiv",
-    isBookmarked: false,
-    authorFollowed: false,
-    tags: [{ name: "厚涂", kind: "favorite" }, { name: "原创" }],
-  },
-];
+export const FALLBACK_ARTWORKS: readonly LivePtiloArtwork[] = [];

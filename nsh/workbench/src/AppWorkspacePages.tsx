@@ -1,4 +1,12 @@
-import { cleanup, signal } from "nsh";
+import { cleanup, Scroll, signal, View } from "nsh";
+import { K_PTILO_DEFAULT_PATH_TEMPLATE } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadPathPlannerAdapter";
+import type { PtiloDownloadTaskSummary as DownloadCenterTaskSummary } from "../../packages/venire-ui/src/components/downloads/ptilo_download_models";
+import { PtiloDownloadsViewAdapter } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadsViewAdapter";
+import { SharedDownloadSiteRegistry } from "../../packages/venire-ui/src/components/downloads/shared_download_parity";
+import {
+  VenireExpressiveThemeProvider,
+  type VenirePalettePreset,
+} from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { PtiloReaderHost } from "./PtiloReaderHost";
 import { artworkReaderLaunch, type ReaderLaunch } from "./ptilo/readerLaunch";
 import { fetchArtworkDetail } from "./ptiloBackend";
@@ -126,7 +134,52 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         });
       });
   };
-  if (props.selectedNav() === "me" && props.backendReady() && !downloadQueueRequested) {
+  const previousPathTemplate = signal<string | null>(null);
+  const downloadRegistryTick = signal(0);
+  cleanup(
+    SharedDownloadSiteRegistry.instance.onChanged(() => {
+      downloadRegistryTick.update((n) => n + 1);
+    }),
+  );
+  const currentDownloadPathTemplate = () =>
+    props.sharedStore.stringValue("download.pathTemplate", K_PTILO_DEFAULT_PATH_TEMPLATE);
+  const applyDownloadPathTemplate = (next: string) => {
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    previousPathTemplate.set(currentDownloadPathTemplate());
+    void props.sharedStore.setSettingValue("download.pathTemplate", trimmed);
+  };
+  const rollbackDownloadPathTemplate = () => {
+    const prev = previousPathTemplate();
+    if (!prev) return;
+    previousPathTemplate.set(null);
+    void props.sharedStore.setSettingValue("download.pathTemplate", prev);
+  };
+  const liveDownloadsTasks = (): readonly DownloadCenterTaskSummary[] => {
+    downloadRegistryTick();
+    return downloadSnapshot().tasks.map((t) => ({
+      taskId: t.taskId,
+      title: t.title,
+      workId: Number(t.taskId.replace(/\D+/g, "")) || 0,
+      status: t.status,
+      outputPath: t.targetPath ?? "",
+      progress: t.progress,
+      totalBytes: t.totalBytes,
+      downloadedBytes: t.downloadedBytes,
+      sourceId: "pixiv",
+      sourceDisplayName: "Pixiv",
+      nativeId: t.taskId,
+      mediaUrl: "",
+      errorMessage: t.errorMessage ?? null,
+      updatedAt: t.updatedAt,
+    }));
+  };
+  const liveDownloadStorageBytes = () =>
+    liveDownloadsTasks().reduce((sum, t) => sum + (t.totalBytes > 0 ? t.totalBytes : t.downloadedBytes), 0);
+  const downloadThemeCfg = () => props.sharedStore.resolveThemeSeedConfig?.() ?? null;
+  const downloadThemePreset = (): VenirePalettePreset =>
+    (downloadThemeCfg()?.preset as VenirePalettePreset | undefined) ?? "system";
+  if ((props.selectedNav() === "me" || props.selectedNav() === "downloads") && props.backendReady() && !downloadQueueRequested) {
     downloadQueueRequested = true;
     refreshDownloadQueue();
   }
@@ -229,6 +282,33 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenDetail={(item) => props.onOpenDetail(item.id)}
           onOpenLibrarySection={() => props.onSelectNav("library")}
         />
+      ) : props.selectedNav() === "downloads" ? (
+        <VenireExpressiveThemeProvider
+          preset={downloadThemePreset()}
+          customSeedColor={downloadThemeCfg()?.customSeedColor ?? null}
+          amoledBlack={downloadThemeCfg()?.amoledBlack ?? false}
+          scheme="tonalSpot"
+          containerColor="surface"
+          appearanceOverride={props.isDark() ? "dark" : "light"}
+        >
+          <Scroll style={{ flex: 1, width: "100%", height: "100%" }}>
+            <View style={{ flex: 1, width: "100%", paddingHorizontal: compact ? 12 : 24, paddingVertical: compact ? 10 : 16 }}>
+              <PtiloDownloadsViewAdapter
+                tasks={liveDownloadsTasks}
+                history={() => []}
+                pathTemplate={currentDownloadPathTemplate}
+                previousPathTemplate={previousPathTemplate}
+                storageBytes={liveDownloadStorageBytes}
+                isDark={props.isDark}
+                compact={() => compact}
+                onApplyPathTemplate={applyDownloadPathTemplate}
+                onRollbackPathTemplate={rollbackDownloadPathTemplate}
+                onRetryAllFailed={retryFailedDownloads}
+                onRetry={() => retryFailedDownloads()}
+              />
+            </View>
+          </Scroll>
+        </VenireExpressiveThemeProvider>
       ) : props.selectedNav() === "settings" ? (
         <PtiloSettingsPage
           store={props.sharedStore}

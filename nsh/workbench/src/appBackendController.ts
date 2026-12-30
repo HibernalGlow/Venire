@@ -1,10 +1,7 @@
 import { signal } from "nsh";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
-import {
-  FALLBACK_ARTWORKS,
-  FALLBACK_COVERS,
-  FALLBACK_TRENDING_TAGS,
-} from "./appFallbackData";
+import { FALLBACK_COVERS } from "./appFallbackData";
+import { fetchStartupCache, saveStartupCache } from "./appStartupCache";
 import { normalizeNavId, toFeedTabKey } from "./appNavHelpers";
 import type { FreyaSharedStore, PtiloNavTabId } from "./freyaSharedStore";
 import {
@@ -38,9 +35,9 @@ export interface AppBackendControllerDeps {
 }
 
 export function createAppBackendController(deps: AppBackendControllerDeps) {
-  const artworks = signal<readonly LivePtiloArtwork[]>(FALLBACK_ARTWORKS);
+  const artworks = signal<readonly LivePtiloArtwork[]>([]);
   const searchArtworksCache = signal<readonly LivePtiloArtwork[]>([]);
-  const trendingTags = signal<readonly LiveTrendingTag[]>(FALLBACK_TRENDING_TAGS);
+  const trendingTags = signal<readonly LiveTrendingTag[]>([]);
   const backendReady = signal(false);
   const activeAccountId = signal(0);
   const activeAccount = signal<AuthAccountSummary | null>(null);
@@ -56,8 +53,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const recommendBatchId = signal<string | null>(null);
   const recommendHasLoaded = signal(false);
 
-  const bookmarkedIds = signal<readonly string[]>(["illust:124883211", "illust:124883212"]);
-  const followedArtists = signal<readonly string[]>(["白面鸮工房", "墨叶"]);
+  const bookmarkedIds = signal<readonly string[]>([]);
+  const followedArtists = signal<readonly string[]>([]);
   const keptIds = signal<readonly string[]>([]);
   const activeDetailId = signal<string | null>(null);
   const detailDataOverride = signal<PtiloArtworkDetailData | null>(null);
@@ -67,6 +64,24 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   let feedSeq = 0;
   let detailSeq = 0;
   let booted = false;
+
+  const persistStartupCache = () => {
+    if (!backendReady()) return;
+    const currentArtworks = artworks();
+    const currentTags = trendingTags();
+    if (currentArtworks.length === 0 && currentTags.length === 0) return;
+    void saveStartupCache({
+      artworks: currentArtworks,
+      trendingTags: currentTags,
+      bookmarkedIds: bookmarkedIds(),
+      followedArtists: followedArtists(),
+      feedSourceBadge: feedSourceBadge(),
+      recommendBatchId: recommendBatchId(),
+    }).catch((err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn("[appBackendController] saveStartupCache failed:", msg);
+    });
+  };
 
   const formatErrorMessage = (err: unknown, fallback: string): string => {
     if (err instanceof Error && err.message.trim().length > 0) {
@@ -110,6 +125,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     items: readonly LivePtiloArtwork[],
     targetSignal: { update(fn: (v: readonly LivePtiloArtwork[]) => readonly LivePtiloArtwork[]): void },
     seqGuard?: () => boolean,
+    onUpdated?: () => void,
   ) => {
     if (!Array.isArray(items) || items.length === 0) return;
     const urls = items
@@ -127,6 +143,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
             entry.id === item.id ? { ...entry, cover: localUri } : entry,
           ),
         );
+        onUpdated?.();
       });
     }
   };
@@ -198,7 +215,10 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
           if (fl.length > 0) {
             followedArtists.update((prev) => Array.from(new Set([...prev, ...fl])));
           }
-          hydrateArtworkCovers(items, artworks, () => seq === feedSeq);
+          persistStartupCache();
+          hydrateArtworkCovers(items, artworks, () => seq === feedSeq, () => {
+            if (seq === feedSeq) persistStartupCache();
+          });
         }
       })
       .catch((err) => {
@@ -245,6 +265,27 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
 
     backendReady.set(true);
     authLabel.set("Rust 原版后端 · 已连接");
+
+    // Hydrate the last persisted cache immediately so startup never flashes placeholder data.
+    void fetchStartupCache().then((cached) => {
+      if (!cached) return;
+      if (artworks().length === 0 && cached.artworks.length > 0) {
+        artworks.set(cached.artworks);
+        if (cached.feedSourceBadge) feedSourceBadge.set(cached.feedSourceBadge);
+        if (cached.recommendBatchId) recommendBatchId.set(cached.recommendBatchId);
+        hydrateArtworkCovers(cached.artworks, artworks, () => true);
+      }
+      if (trendingTags().length === 0 && cached.trendingTags.length > 0) {
+        trendingTags.set(cached.trendingTags);
+        hydrateTrendingCovers(cached.trendingTags);
+      }
+      if (bookmarkedIds().length === 0 && cached.bookmarkedIds.length > 0) {
+        bookmarkedIds.set(cached.bookmarkedIds);
+      }
+      if (followedArtists().length === 0 && cached.followedArtists.length > 0) {
+        followedArtists.set(cached.followedArtists);
+      }
+    });
 
     void Promise.all([
       fetchAuthStatus().catch(() => ({
@@ -300,12 +341,13 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       .then((tags) => {
         if (Array.isArray(tags) && tags.length > 0) {
           trendingTags.set(tags);
+          persistStartupCache();
           hydrateTrendingCovers(tags);
         }
       })
       .catch((err) => {
-        const msg = formatErrorMessage(err, "加载热门标签失败，已保留默认标签");
-        console.warn("[appBackendController] fetchTrendingTags failed; keeping fallback tags:", msg);
+        const msg = formatErrorMessage(err, "加载热门标签失败，已保留缓存标签");
+        console.warn("[appBackendController] fetchTrendingTags failed; keeping cached tags:", msg);
         trendingTagsError.set(msg);
       });
   };

@@ -161,7 +161,8 @@ export async function fetchRecommendationHistoryFeed(
   fallbackCovers: readonly (string | ImageAsset)[],
   rpc: RpcDispatcher = dispatchRpc,
 ): Promise<RecommendationHistoryFeedResult> {
-  const pickFallback = (idx: number) => fallbackCovers[idx % fallbackCovers.length];
+  const pickFallback = (idx: number) =>
+    fallbackCovers.length > 0 ? fallbackCovers[idx % fallbackCovers.length] : "";
   const recType = opts.recommendationType ?? "illust";
   const params: Record<string, unknown> = {
     accountId: opts.accountId,
@@ -223,7 +224,8 @@ export async function fetchFeed(
   batchId?: string | null;
   nextOffset?: number | null;
 }> {
-  const pickFallback = (idx: number) => fallbackCovers[idx % fallbackCovers.length];
+  const pickFallback = (idx: number) =>
+    fallbackCovers.length > 0 ? fallbackCovers[idx % fallbackCovers.length] : "";
 
   const runMethod = async (method: string, params: Record<string, unknown>) => {
     const data = await rpc<{ items?: RawIllustSummary[]; nextCursor?: string | null }>(
@@ -321,15 +323,21 @@ export async function fetchTrendingTags(
     const zh = (item.translatedName || rawTag || `标签 ${idx + 1}`).trim();
     const previewUrl = (item.previewUrl ?? "").trim();
     const cached = previewUrl ? imageUrlCache.get(previewUrl) : undefined;
-    const f0 = fallbackCovers[idx % fallbackCovers.length];
-    const f1 = fallbackCovers[(idx + 1) % fallbackCovers.length];
-    const f2 = fallbackCovers[(idx + 2) % fallbackCovers.length];
+    const previews = cached
+      ? [cached]
+      : fallbackCovers.length > 0
+        ? [
+            fallbackCovers[idx % fallbackCovers.length],
+            fallbackCovers[(idx + 1) % fallbackCovers.length],
+            fallbackCovers[(idx + 2) % fallbackCovers.length],
+          ]
+        : [];
     return {
       id: `trend:${rawTag || idx}`,
       zh,
       jp: rawTag ? `#${rawTag}` : `#${zh}`,
       previewUrl,
-      previews: [cached ?? f0, f1, f2],
+      previews,
       family: families[idx % families.length],
     };
   });
@@ -345,7 +353,8 @@ export async function searchWorks(
   fallbackCovers: readonly (string | ImageAsset)[],
 ): Promise<LivePtiloArtwork[]> {
   const query = opts.query.trim();
-  const pickFallback = (idx: number) => fallbackCovers[idx % fallbackCovers.length];
+  const pickFallback = (idx: number) =>
+    fallbackCovers.length > 0 ? fallbackCovers[idx % fallbackCovers.length] : "";
 
   if (query.length > 0) {
     void dispatchRpc("search.history.record", {

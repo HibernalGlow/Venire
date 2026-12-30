@@ -50,12 +50,19 @@ import {
   PtiloDetailViewHost,
 } from "./src/DesktopDetailSidebarHost";
 import { AppWorkspacePages } from "./src/AppWorkspacePages";
+import {
+  AppFloatingNotificationsOverlay,
+  AppShellChromeScope,
+  createAppNotificationCenter,
+  publishAppShellErrorNotification,
+} from "./src/appShellChromeHost";
 
 export function App() {
   const isMobileOs = platform() === "ios" || platform() === "android";
   const viewportWidth = signal(isMobileOs ? 390 : 1180);
   const isCompact = () => viewportWidth() < 760;
   const mobileShell = createAppMobileSafeArea();
+  const notificationCenter = createAppNotificationCenter();
 
   // Single-source-of-truth shared ~/.freya/ config store (live Rust RPCs)
   const sharedStore = createFreyaSharedStore();
@@ -121,6 +128,7 @@ export function App() {
     const msg = err instanceof Error ? err.message : String(err);
     console.warn(`[App] ${action} failed:`, msg);
     shellError.set(`${action}: ${msg}`);
+    publishAppShellErrorNotification(notificationCenter, action, msg);
   };
 
   const handleToggleDarkMode = () => {
@@ -256,6 +264,10 @@ export function App() {
       appearanceOverride={isDark() ? "dark" : "light"}
       containerColor="surface"
     >
+      <AppShellChromeScope
+        isCompact={isCompact()}
+        notificationCenter={notificationCenter}
+      >
       <View
         class="flex-1 relative"
         style={{ backgroundColor: bg() }}
@@ -440,7 +452,13 @@ export function App() {
             </View>
           </View>
         ) : null}
+        <AppFloatingNotificationsOverlay
+          notificationCenter={notificationCenter}
+          isCompact={isCompact()}
+          sidebarExpanded={sidebarExpanded()}
+        />
       </View>
+      </AppShellChromeScope>
     </VenireExpressiveThemeProvider>
   );
 }
