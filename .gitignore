@@ -64,3 +64,6 @@ flutter_*.log
 
 # Local macOS code-signing identity override (generated per machine)
 **/Signing.local.xcconfig
+
+# NSH per-directory build/type-check caches (tsconfig.json, tsc.tsbuildinfo, out/, types/, rust/).
+**/.nsh/
