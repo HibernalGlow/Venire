@@ -539,3 +539,14 @@ export function NavigationRail(props: { children?: JSX.Element; style?: any }) {
 export function NavigationRailItem(props: { label?: string; icon?: JSX.Element; selected?: boolean; onPress?: () => void }) { return <ButtonGroupItem label={props.label ?? ""} leadingIcon={props.icon} selected={props.selected} onPress={props.onPress} />; }
 export function List(props: { children?: JSX.Element; style?: any }) { return <View style={{ gap: 4, ...(props.style ?? {}) }}>{props.children}</View>; }
 export function ListItem(props: { headline?: string; supportingText?: string; leading?: JSX.Element; trailing?: JSX.Element; onPress?: () => void }) { return <ListTile title={props.headline} subtitle={props.supportingText} leading={props.leading} trailing={props.trailing} onPress={props.onPress} />; }
+export function BottomSheet(props: { open?: boolean; title?: string; children?: JSX.Element; onDismiss?: () => void }) {
+  if (!props.open) return null;
+  return (
+    <View style={{ position: "absolute", inset: 0, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" }}>
+      <View style={{ padding: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh), gap: 12 }}>
+        {props.title ? <Text style={{ fontSize: 16, fontWeight: "700", color: resolveRole("onSurface", DARK_COLORS.onSurface) }}>{props.title}</Text> : null}
+        {props.children}
+      </View>
+    </View>
+  );
+}
