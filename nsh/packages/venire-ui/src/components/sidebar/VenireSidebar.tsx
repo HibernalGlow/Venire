@@ -6,7 +6,7 @@
  * (critically-damped zero-overshoot springs) with strict `reducedMotion` degradation.
  */
 
-import { Scroll, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
@@ -187,9 +187,11 @@ export function VenireSidebar(props: {
           ? tr("sidebar.rail_expanded_a11y")
           : tr("sidebar.rail_collapsed_a11y")
       }
+      accessibilityState={{ expanded: effectiveProgress() >= 0.5 }}
       class="h-full border-r overflow-hidden"
       style={{
         width: paneWidth(),
+        flexShrink: 0,
         backgroundColor: palette().paneBg,
         borderColor: palette().paneBorder,
         ...resolveSidebarTransitionStyle(railSpec()),
@@ -213,37 +215,50 @@ export function VenireSidebar(props: {
       {/* Scrollable Destination List */}
       <Scroll class="flex-1">
         <View>
-          {groups.map((grp) => (
-            <View>
-              <VenireSidebarGroupHeader
-                title={grp.title}
-                progress={effectiveProgress}
-                isDark={props.isDark}
-                themeMode={mode}
-              />
-              {grp.items.map((item) => (
-                <VenireSidebarNavItem
-                  glyph={item.glyph}
-                  label={item.label}
-                  family={item.family}
-                  selected={() => props.selectedId() === item.id}
+          {groups.length === 0 ? (
+            effectiveProgress() >= 0.5 ? (
+              <View class="px-[16px] py-[20px] items-center justify-center">
+                <Text
+                  class="text-[12px] text-center"
+                  style={{ color: palette().onSurfaceVariant }}
+                >
+                  暂无导航项
+                </Text>
+              </View>
+            ) : null
+          ) : (
+            groups.map((grp) => (
+              <View>
+                <VenireSidebarGroupHeader
+                  title={grp.title}
                   progress={effectiveProgress}
                   isDark={props.isDark}
                   themeMode={mode}
-                  layers={() => {
-                    if (!props.backgroundShapes?.() || !item.layers) return undefined;
-                    return {
-                      back: item.layers.back,
-                      front: item.layers.front,
-                      overlap: props.overlapShapes?.() ?? item.layers.overlap ?? false,
-                    };
-                  }}
-                  layeredIcon={() => props.layeredIcon?.() ?? false}
-                  onPress={() => handleSelectNav(item.id)}
                 />
-              ))}
-            </View>
-          ))}
+                {grp.items.map((item) => (
+                  <VenireSidebarNavItem
+                    glyph={item.glyph}
+                    label={item.label}
+                    family={item.family}
+                    selected={() => props.selectedId() === item.id}
+                    progress={effectiveProgress}
+                    isDark={props.isDark}
+                    themeMode={mode}
+                    layers={() => {
+                      if (!props.backgroundShapes?.() || !item.layers) return undefined;
+                      return {
+                        back: item.layers.back,
+                        front: item.layers.front,
+                        overlap: props.overlapShapes?.() ?? item.layers.overlap ?? false,
+                      };
+                    }}
+                    layeredIcon={() => props.layeredIcon?.() ?? false}
+                    onPress={() => handleSelectNav(item.id)}
+                  />
+                ))}
+              </View>
+            ))
+          )}
         </View>
       </Scroll>
 
@@ -280,6 +295,7 @@ export function VenireSidebar(props: {
             ? tr("sidebar.collapse_rail")
             : tr("sidebar.expand_rail")
         }
+        accessibilityState={{ expanded: effectiveProgress() >= 0.5 }}
       >
         <VenireSidebarFooterRow
           glyph="sidebar"
@@ -288,6 +304,7 @@ export function VenireSidebar(props: {
           isDark={props.isDark}
           themeMode={mode}
           verticalPadding={false}
+          accessibilityState={() => ({ expanded: effectiveProgress() >= 0.5 })}
           onPress={handleToggleExpand}
         />
       </View>

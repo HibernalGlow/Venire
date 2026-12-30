@@ -17,6 +17,12 @@ export function VenireSidebarFooterRow(props: {
   themeMode?: () => VenireThemeMode;
   verticalPadding?: boolean;
   focused?: () => boolean;
+  accessibilityState?: () => {
+    expanded?: boolean;
+    selected?: boolean;
+    disabled?: boolean;
+    busy?: boolean;
+  };
   onKeyDown?: (e: { key: string }) => void;
   onPress: () => void;
 }) {
@@ -32,6 +38,10 @@ export function VenireSidebarFooterRow(props: {
       <View
         role="button"
         accessibilityLabel={props.label}
+        accessibilityState={
+          props.accessibilityState?.() ??
+          (props.focused?.() ? { selected: true } : undefined)
+        }
         onPress={props.onPress}
         onKeyDown={(e) => {
           props.onKeyDown?.(e);
@@ -39,22 +49,27 @@ export function VenireSidebarFooterRow(props: {
             props.onPress();
           }
         }}
-        class="h-[40px] rounded-[14px] flex-row items-center pl-[8px] pr-[12px]"
+        class="h-[40px] rounded-[14px] flex-row items-center pl-[8px] pr-[12px] overflow-hidden min-w-0"
         style={{
           borderWidth: props.focused?.() ? 2 : 0,
           borderColor: props.focused?.() ? palette().primary : "transparent",
         }}
       >
-        <VenireGlyph
-          name={props.glyph}
-          size={24}
-          color={() => palette().onSurfaceVariant}
-        />
+        <View style={{ flexShrink: 0 }}>
+          <VenireGlyph
+            name={props.glyph}
+            size={24}
+            color={() => palette().onSurfaceVariant}
+          />
+        </View>
         {showLabel() ? (
-          <View class="flex-1 min-w-0" style={{ opacity: labelOpacity() }}>
+          <View
+            class="flex-1 min-w-0"
+            style={{ opacity: labelOpacity(), flexShrink: 1 }}
+          >
             <Text
               class="pl-[12px] text-[14px] font-medium truncate"
-              style={{ color: palette().onSurface }}
+              style={{ color: palette().onSurface, flexShrink: 1 }}
             >
               {props.label}
             </Text>

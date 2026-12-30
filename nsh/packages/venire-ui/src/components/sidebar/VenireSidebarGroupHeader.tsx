@@ -23,21 +23,25 @@ export function VenireSidebarGroupHeader(props: {
     Math.max(0, Math.min(1, (props.progress() - 0.35) / 0.65));
 
   return (
-    <View class="h-[28px] justify-center">
+    <View class="h-[28px] justify-center overflow-hidden">
       {showText() ? (
-        <View
-          class="pl-[18px] pr-[12px] pt-[8px] pb-[4px] min-w-0"
-          style={{ opacity: textOpacity() }}
-        >
-          <Text
-            class="text-[11px] font-bold tracking-[0.4px] truncate"
-            style={{
-              color: rgbaColor(palette().onSurfaceVariant, isCalm() ? 0.85 : 0.8),
-            }}
+        props.title.trim().length > 0 ? (
+          <View
+            accessibilityLabel={props.title}
+            class="pl-[18px] pr-[12px] pt-[8px] pb-[4px] min-w-0"
+            style={{ opacity: textOpacity(), flexShrink: 1 }}
           >
-            {props.title}
-          </Text>
-        </View>
+            <Text
+              class="text-[11px] font-bold tracking-[0.4px] truncate"
+              style={{
+                color: rgbaColor(palette().onSurfaceVariant, isCalm() ? 0.85 : 0.8),
+                flexShrink: 1,
+              }}
+            >
+              {props.title}
+            </Text>
+          </View>
+        ) : null
       ) : (
         <View class="px-[22px] items-center justify-center">
           <Divider orientation="horizontal" thickness={1} />

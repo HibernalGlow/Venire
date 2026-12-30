@@ -14,6 +14,7 @@ import {
   resolveSidebarPalette,
   rgbaColor,
 } from "./sidebar_theme";
+import { VENIRE_ENERGY_HUE_PAIRS } from "../../tokens/venire_theme";
 import {
   VenireNavigationMark,
   type EnergyFamilyColors,
@@ -23,9 +24,9 @@ import {
 export const ENERGY_FAMILIES = {
   blue: {
     basePlane: "#B5DCFF",
-    midColor: "#3396FF",
+    midColor: VENIRE_ENERGY_HUE_PAIRS.blue.core,
     topColor: "#006AFF",
-    highlightColor: "#8EA8FF",
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.blue.soft,
   },
   violet: {
     basePlane: "#C5CEFF",
@@ -35,37 +36,37 @@ export const ENERGY_FAMILIES = {
   },
   green: {
     basePlane: "#00D676",
-    midColor: "#00C968",
+    midColor: VENIRE_ENERGY_HUE_PAIRS.green.core,
     topColor: "#00AD44",
-    highlightColor: "#42E6D6",
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.green.shifted,
   },
   teal: {
     basePlane: "#00D676",
-    midColor: "#00C968",
+    midColor: VENIRE_ENERGY_HUE_PAIRS.green.core,
     topColor: "#00AD44",
-    highlightColor: "#42E6D6",
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.green.shifted,
   },
   amber: {
     basePlane: "#FF9800",
-    midColor: "#FFC926",
+    midColor: VENIRE_ENERGY_HUE_PAIRS.yellow.core,
     topColor: "#FFA800",
-    highlightColor: "#FFB8E6",
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.yellow.shifted,
   },
   yellow: {
     basePlane: "#FF9800",
-    midColor: "#FFC926",
+    midColor: VENIRE_ENERGY_HUE_PAIRS.yellow.core,
     topColor: "#FFA800",
-    highlightColor: "#FFB8E6",
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.yellow.shifted,
   },
   red: {
     basePlane: "#FFB8D8",
-    midColor: "#FF3E6C",
+    midColor: VENIRE_ENERGY_HUE_PAIRS.red.core,
     topColor: "#FF1F3A",
-    highlightColor: "#FF68A8",
+    highlightColor: VENIRE_ENERGY_HUE_PAIRS.red.shifted,
   },
   cyan: {
     basePlane: "#B3F4FF",
-    midColor: "#2CC8FF",
+    midColor: VENIRE_ENERGY_HUE_PAIRS.blue.shifted,
     topColor: "#009CEB",
     highlightColor: "#7AF2FF",
   },
@@ -116,8 +117,14 @@ export function VenireSidebarNavItem(props: {
       <View
         role="button"
         accessibilityLabel={props.label}
+        accessibilityState={{ selected: props.selected() }}
         onPress={props.onPress}
-        class={`relative h-[40px] flex-row items-center ${isCalm() ? "rounded-full" : "rounded-[14px]"}`}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            props.onPress();
+          }
+        }}
+        class={`relative h-[40px] flex-row items-center overflow-hidden min-w-0 ${isCalm() ? "rounded-full" : "rounded-[14px]"}`}
       >
         {props.selected() ? (
           <Canvas
@@ -216,27 +223,32 @@ export function VenireSidebarNavItem(props: {
           />
         ) : null}
 
-        <View class="flex-row items-center pl-[8px] pr-[12px]">
-          {props.layeredIcon?.() && props.layers?.() ? (
-            <VenireNavigationMark
-              layers={props.layers()!}
-              family={fam}
-              glyph={props.glyph}
-              selected={props.selected}
-              isDark={props.isDark}
-              size={24}
-            />
-          ) : (
-            <VenireGlyph name={props.glyph} size={24} color={iconColor} />
-          )}
+        <View class="flex-1 min-w-0 flex-row items-center pl-[8px] pr-[12px]">
+          <View style={{ flexShrink: 0 }}>
+            {props.layeredIcon?.() && props.layers?.() ? (
+              <VenireNavigationMark
+                layers={props.layers()!}
+                family={fam}
+                glyph={props.glyph}
+                selected={props.selected}
+                isDark={props.isDark}
+                size={24}
+              />
+            ) : (
+              <VenireGlyph name={props.glyph} size={24} color={iconColor} />
+            )}
+          </View>
 
           {showLabel() ? (
-            <View class="flex-1 min-w-0" style={{ opacity: labelOpacity() }}>
+            <View
+              class="flex-1 min-w-0"
+              style={{ opacity: labelOpacity(), flexShrink: 1 }}
+            >
               <Text
                 class={`pl-[12px] text-[14px] truncate ${
                   props.selected() ? "font-bold" : "font-medium"
                 }`}
-                style={{ color: labelColor() }}
+                style={{ color: labelColor(), flexShrink: 1 }}
               >
                 {props.label}
               </Text>
