@@ -270,6 +270,9 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
         <DiscoverShaftRankBoardView
           activeChannel={shaftChannel()!}
           artists={shaftArtists()}
+          account={props.liveAccount}
+          onOpenDetail={props.onOpenDetail}
+          onOpenReader={props.onOpenReader}
           isDark={isDark}
           onBack={() => shaftChannel.set(null)}
           onSelectChannel={(ch) => shaftChannel.set(ch)}

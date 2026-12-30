@@ -1,3 +1,4 @@
+import { shaftRankSources } from "./shaftRankSources";
 import { resource } from "nsh";
 import type { PtiloDiscoverRankingPeriod, PtiloShaftRankChannelId } from "../pages/ptilo_discover_page_shared";
 import { dispatchRpc, resolveCachedImageUrl, type RpcDispatcher } from "./ptiloBackend";
@@ -19,6 +20,7 @@ type ImageResolver = (url: string) => Promise<string | null>;
 export function discoverWidgetSources(rpc: RpcDispatcher = dispatchRpc, resolve: ImageResolver = resolveCachedImageUrl) {
   const cover = async (url: string) => url ? await resolve(url) ?? url : "";
   return {
+    ...shaftRankSources(rpc, cover),
     async ranking(period: PtiloDiscoverRankingPeriod) {
       const page = await rpc<{items: RawIllustSummary[]}>("ranking.feed", {
         mode: rankingModes[period], limit: 24, offset: 0, filterMuted: true,

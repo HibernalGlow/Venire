@@ -1,3 +1,4 @@
+import { ShaftRankContent } from "../src/ShaftRankContent";
 /**
  * Secondary drill-down views for `PtiloDiscoverPage`:
  * Sub-channel feed view and Shaft rankings board view.
@@ -279,6 +280,9 @@ export function DiscoverSubChannelView(props: {
 
 export function DiscoverShaftRankBoardView(props: {
   activeChannel: PtiloShaftRankChannelId;
+  account?: () => number | null;
+  onOpenDetail?: (art: LivePtiloArtwork) => void;
+  onOpenReader?: (art: LivePtiloArtwork) => void;
   artists: readonly PtiloShaftArtistRankPreview[];
   isDark: () => boolean;
   onBack: () => void;
@@ -318,7 +322,7 @@ export function DiscoverShaftRankBoardView(props: {
                 Shaft 精选榜单
               </Text>
               <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
-                {`${activeChannelMeta()?.subtitle ?? "精选榜单"} · ${props.artists.length} 位画师`}
+                {activeChannelMeta()?.subtitle}
               </Text>
             </View>
           </View>
@@ -340,7 +344,10 @@ export function DiscoverShaftRankBoardView(props: {
       </View>
 
       <Scroll class="flex-1">
-        {props.artists.length === 0 ? (
+        {!activeChannelMeta()?.isArtistRank ? (
+          <ShaftRankContent channel={props.activeChannel} account={props.account} onOpenArtist={props.onOpenArtist}
+            onOpenDetail={props.onOpenDetail} onOpenReader={props.onOpenReader} />
+        ) : props.artists.length === 0 ? (
           <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}>
             <VenireSuperellipseSurface
               radius={VENIRE_SHAPE_TOKENS.extraLarge}
