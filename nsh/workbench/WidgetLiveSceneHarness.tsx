@@ -10,17 +10,19 @@ function Harness() {
   const pin = stagePin();
   const show = signal(false);
   const writes = signal(0);
+  let broken = false;
   let doc: unknown = { widgetBoards: { me: { items: [{ id: "keep" }] } } };
   return <VenireExpressiveThemeProvider preset="ptiloSage" appearanceOverride="dark">
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
-      <View class="flex-row">
+      <View class="flex-row flex-wrap">
         {(["callout", "list", "canvas"] as const).map(m => <Button label={m} testID={m} onPress={() => mode.set(m)} />)}
         <Button label="board" testID="board" onPress={() => show.update(v => !v)} />
+        <Button testID="fail" label="fail" onPress={() => { broken = true; }} />
         <Text testID="writes">{writes()}</Text>
       </View>
       {show() ? <FreyaWidgetBoard boardKey="discover" defaults={DEFAULT_DISCOVER_WIDGET_PLACEMENTS}
         transport={{
-          read: async () => doc,
+          read: async () => { if (broken) { broken = false; return { widgetBoards: [] }; } return doc; },
           write: async next => { doc = next; writes.update(v => v + 1); },
         }}
         render={scope => <Text>{scope.id}</Text>} /> :

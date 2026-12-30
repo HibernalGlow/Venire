@@ -1,6 +1,10 @@
 import type { VenireWidgetPlacement } from "./widget_contract";
 
 export type BoardCommand =
+  | { op: "gesture"; gesture: {
+      id: string; resize: boolean; dx: number; dy: number; columns: number; pitch: number;
+      frames: { id: string; left: number; top: number; width: number; height: number; contentHeight: number }[];
+    } }
   | { op: "undo" | "redo" | "reset" }
   | { op: "move"; id: string; delta: number }
   | { op: "drop" | "stack"; id: string; target: string }

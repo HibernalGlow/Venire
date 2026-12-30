@@ -217,7 +217,7 @@ export function VenireWidgetBoardHeader(props: VenireWidgetBoardHeaderProps) {
             testID="widget-board-shuffle"
             variant="tonal"
             size="extraSmall"
-            label={props.shuffleShapesLabel ?? "随机换形"}
+            label={props.shuffleShapesLabel ?? tr("board.shuffle")}
             leadingIcon={<Icon source={SHUFFLE} size={15} />}
             onPress={props.onShuffleShapes}
           />
@@ -228,7 +228,7 @@ export function VenireWidgetBoardHeader(props: VenireWidgetBoardHeaderProps) {
               testID="widget-board-reset"
               variant="outlined"
               size="extraSmall"
-              label={props.resetLabel ?? "恢复默认"}
+              label={props.resetLabel ?? tr("board.reset")}
               leadingIcon={<Icon source={RESTART_ALT} size={15} />}
               onPress={props.onResetBoard}
             />
@@ -238,7 +238,7 @@ export function VenireWidgetBoardHeader(props: VenireWidgetBoardHeaderProps) {
           testID="widget-board-toggle-edit"
           variant={props.isEditing ? "filled" : "tonal"}
           size="extraSmall"
-          label={props.isEditing ? (props.doneLabel ?? "完成布局") : (props.editLabel ?? "定制布局")}
+          label={props.isEditing ? (props.doneLabel ?? tr("board.done")) : (props.editLabel ?? tr("board.edit"))}
           leadingIcon={<Icon source={props.isEditing ? CHECK : EDIT} size={15} />}
           onPress={props.onToggleEditing}
         />
@@ -278,7 +278,7 @@ export interface VenireWidgetBoardProps {
   readonly shapeShuffleSeed?: number;
   readonly canRemoveCard?: (id: string) => boolean;
   readonly titleResolver?: (id: string) => string;
-  readonly onUpdatePlacements: (next: readonly VenireWidgetPlacement[]) => void;
+  readonly onUpdatePlacements?: (next: readonly VenireWidgetPlacement[]) => void;
   readonly onToggleEditing?: () => void;
   readonly onRestoreCard?: (id: string) => void;
   readonly onRemoveCard?: (id: string) => void;
@@ -343,7 +343,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
       history.push([...props.placements]);
       historyRev.update((n) => n + 1);
     }
-    props.onUpdatePlacements(next);
+    props.onUpdatePlacements?.(next);
   };
 
   const handleUndo = () => {
@@ -352,7 +352,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
     if (!prev) return;
     configureVenireLayoutSpring("surfaceCard", motion().tier, motion().systemReducedMotion);
     historyRev.update((n) => n + 1);
-    props.onUpdatePlacements(prev);
+    props.onUpdatePlacements?.(prev);
   };
 
   const canRemove = (id: string) => props.canRemoveCard?.(id) ?? true;
@@ -459,7 +459,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
   });
 
   const stackCandidates = computed<VenireStackCandidate[]>(() =>
-    visiblePlacements().map((p) => ({
+    visiblePlacements().filter(p => p.id !== "__venire_preview_stage__").map((p) => ({
       id: p.id,
       title: resolveTitle(p.id),
       groupId: p.groupId,
@@ -486,17 +486,13 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
   const finishDrag = (pos: PositionedBoardSlot) => {
     const d = drag();
     drag.set(null);
-    if (!d || Math.hypot(d.dx, d.dy) < 5) return;
-    const item = pos.slot.leader;
-    if (d.resize) {
-      const m = metrics();
-      const cols = Math.max(1, Math.min(m.columns, pos.colSpan + Math.round(d.dx / (m.cellWidth + m.spacing))));
-      props.port?.dispatch({ op: "update", item: { ...item, span: { ...item.span, cols }, customHeightDp: pos.contentHeight + d.dy } });
-    } else {
-      const x = pos.left + pos.width / 2 + d.dx, y = pos.top + pos.height / 2 + d.dy;
-      const hit = layout().positioned.find(r => x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height);
-      if (hit) props.port?.dispatch({ op: "drop", id: item.id, target: hit.slot.leader.id });
-    }
+    if (!d || d.id !== pos.slot.slotId) return;
+    const m = metrics();
+    props.port?.dispatch({ op: "gesture", gesture: {
+      id: d.id, dx: d.dx, dy: d.dy, resize: d.resize, columns: m.columns, pitch: m.cellWidth + m.spacing,
+      frames: layout().positioned.map(({ slot, left, top, width, height, contentHeight }) =>
+        ({ id: slot.slotId, left, top, width, height, contentHeight })),
+    } });
   };
   const handle = (pos: PositionedBoardSlot, resize: boolean) => (
     <View testID={`widget-${resize ? "resize" : "drag"}-${pos.slot.slotId}`}
@@ -505,7 +501,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
         width: 36, height: 32, alignItems: "center", justifyContent: "center", borderRadius: 16,
         backgroundColor: theme().colors.primaryContainer }}
       onStartShouldSetResponder={() => true} onResponderTerminationRequest={() => false}
-      onResponderGrant={(e) => { drag.set({ id: pos.slot.slotId, resize, x: e.pageX, y: e.pageY, dx: 0, dy: 0 }); }}
+      onResponderGrant={(e) => { drag.set({ id: pos.slot.slotId, resize, x: e.pageX, y: e.pageY, dx: 0, dy: 0 }); return true; }}
       onResponderMove={(e) => { const d = drag(); if (d) drag.set({ ...d, dx: e.pageX - d.x, dy: e.pageY - d.y }); }}
       onResponderRelease={() => finishDrag(pos)} onResponderTerminate={() => drag.set(null)}>
       <Text style={{ color: theme().colors.onPrimaryContainer }}>{resize ? "↘" : "✥"}</Text>
@@ -601,7 +597,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
                 testID="widget-board-undo"
                 variant="tonal"
                 size="extraSmall"
-                label="撤销"
+                label={tr("board.undo")}
                 leadingIcon={<Icon source={UNDO} size={14} />}
                 disabled={!canUndo()}
                 onPress={() => props.port ? props.port.dispatch({ op: "undo" }) : handleUndo()}
@@ -684,13 +680,13 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
               }}
             >
               <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
-                已隐藏小组件：
+                {tr("board.hidden")}
               </Text>
               {hiddenEntries().map((entry) => (
                 <Chip
                   testID={`widget-restore-${entry.id}`}
                   variant="assist"
-                  label={`恢复 ${entry.title}`}
+                  label={tr("board.restore", { name: entry.title })}
                   onPress={() => handleRestore(entry.id)}
                 />
               ))}
@@ -708,7 +704,7 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
           maxRows={maxHeightSpan()}
           currentResolvedHeightDp={inspectingResolvedHeight()}
           availableSpans={availableSpansForColumns(cycleSpans(), metrics().columns)}
-          stackCandidates={stackCandidates()}
+          stackCandidates={inspectingId() === "__venire_preview_stage__" ? [] : stackCandidates()}
           removeLabel={
             inspectingId() && deletesOnRemove(inspectingId()!) ? "删除小组件" : "隐藏小组件"
           }

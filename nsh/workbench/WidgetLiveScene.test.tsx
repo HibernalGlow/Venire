@@ -30,9 +30,16 @@ test("live nodes switch mode, move and reset on canvas", async () => {
   await app.waitFor("id:stage-node-stage");
   await app.press("id:canvas");
   await app.press("id:stage-fit");
-  await app.press("id:stage-layers");
+  const initial = app.layout("id:stage-node-title")!;
   await app.drag("id:stage-drag-title", { x: 24, y: 36 });
+  const moved = app.layout("id:stage-node-title")!;
+  expect(moved.x).toBeGreaterThan(initial.x + 15);
+  expect(moved.y).toBeGreaterThan(initial.y + 25);
+  await app.press("id:stage-layers");
+  await app.waitFor("id:stage-node-layer-title");
   await app.press("id:stage-reset");
+  expect(app.count("id:stage-node-layer-title")).toBe(0);
+  expect(Math.abs(app.layout("id:stage-node-title")!.x - initial.x)).toBeLessThan(2);
   await app.press("id:list");
   await app.waitFor("id:settings-stage-list-cards");
   await app.press("id:callout");
@@ -54,4 +61,40 @@ test("real board edit, hide, undo, redo, restore and remount", async () => {
   await app.waitFor("id:widget-board-toggle-edit");
   await app.press("id:widget-board-toggle-edit");
   await app.waitFor("id:widget-restore-hot_tags");
+});
+
+test("compact callouts switch to paired numbers and retain the same editor", async () => {
+  const app = await open("./WidgetLiveSceneHarness.tsx", { width: 390, height: 844 });
+  await app.waitFor("id:stage-link-stage-title");
+  expect(app.count("id:settings-live-edges")).toBe(0);
+  await app.press("id:stage-link-stage-title");
+  expect(app.count("id:stage-link-title-title")).toBe(1);
+  await app.press("id:canvas");
+  await app.waitFor("id:settings-live-edges");
+});
+
+test("vertical release resizes a board item, then undo restores the measured height", async () => {
+  const app = await open("./WidgetLiveSceneHarness.tsx", { width: 1040, height: 1200 });
+  await app.press("id:board");
+  await app.waitFor("id:widget-board-toggle-edit");
+  await app.press("id:widget-board-toggle-edit");
+  const height = () => app.layout("id:discover_slot_hot_tags")!.height;
+  const before = height();
+  await app.drag("id:widget-resize-hot_tags", { x: 0, y: 48 });
+  await app.waitFor("id:widget-board-undo");
+  expect(height()).toBeGreaterThan(before + 35);
+  await app.press("id:widget-board-undo");
+  expect(Math.abs(height() - before)).toBeLessThan(2);
+});
+
+test("broken board input never replaces the profile and can be retried", async () => {
+  const app = await open("./WidgetLiveSceneHarness.tsx", { width: 960, height: 900 });
+  await app.press("id:fail");
+  await app.press("id:board");
+  await app.waitFor("id:layout-retry");
+  expect(app.count("id:widget-board-toggle-edit")).toBe(0);
+  expect(app.texts("id:writes")).toEqual(["0"]);
+  await app.press("id:layout-retry");
+  await app.waitFor("id:widget-board-toggle-edit");
+  expect(app.texts("id:writes")).toEqual(["0"]);
 });

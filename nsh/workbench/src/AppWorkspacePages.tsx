@@ -1,3 +1,4 @@
+import { BoardSettings } from "./SettingWidgets";
 import { WidgetStatsPage } from "./WidgetStatsPage";
 import { cleanup, Scroll, signal, View } from "nsh";
 import { K_PTILO_DEFAULT_PATH_TEMPLATE } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadPathPlannerAdapter";
@@ -196,7 +197,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   }
 
   return (
-    <>
+    <BoardSettings.Provider value={props.sharedStore}>
       {reader() ? <PtiloReaderHost launch={reader()!} onClose={() => reader.set(null)} /> : null}
       {!compact && props.isTelegramWorkspace?.() ? (
         <QuillTelegramTabView
@@ -273,6 +274,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         />
       ) : props.selectedNav() === "following" ? (
         <PtiloFollowingPage
+          accountId={props.activeAccountId}
           sharedStore={props.sharedStore}
           isDark={props.isDark}
           viewportWidth={pageViewportWidth}
@@ -426,6 +428,6 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onLoadMore={() => props.onLoadFeed("recommend", { refresh: false })}
         />
       )}
-    </>
+    </BoardSettings.Provider>
   );
 }

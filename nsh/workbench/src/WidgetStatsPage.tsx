@@ -20,7 +20,7 @@ import { dispatchRpc } from "./ptiloBackend";
 interface Overview {
   overview: { totalViews: number; uniqueAuthorsViewed: number; totalBookmarks: number; activeStreakDays: number; conversionRatePercent: number };
   trendSeries: { views: number }[];
-  heatmapCells: { count: number }[];
+  heatmapCells: { dayIndex: number; weekIndex: number; intensity: number; count: number }[];
   topTagsByViews: { name: string; views: number }[];
   sourceBreakdown: { sourceId: string; sharePercent: number }[];
 }
@@ -72,7 +72,7 @@ export function WidgetStatsPage(props: {
             case "stats_bookmarks": return <Metric label={tr("board.stats_bookmarks")} value={String(props.bookmarkedIds().length)} />;
             case "stats_downloads": return <Metric label={tr("board.stats_downloads")} value={String(props.downloads() ?? "—")} />;
             case "stats_trend": return <Trend values={data.trendSeries.map(t => t.views)} />;
-            case "stats_heatmap": return <Heatmap activeCells={data.heatmapCells.filter(t => t.count > 0).length} />;
+            case "stats_heatmap": return <Heatmap cells={data.heatmapCells} activeCells={data.heatmapCells.filter(t => t.count > 0).length} />;
             case "stats_streak": return <Streak streakDays={stats.activeStreakDays} />;
             case "stats_persona": return <Persona personaLabel={data.topTagsByViews[0]?.name} />;
             case "stats_tags": return <Tags topTags={data.topTagsByViews.map(t => ({ tag: t.name, count: t.views }))} />;
