@@ -141,15 +141,10 @@ export function FollowingHeaderBar(props: {
           contentColor={DATA_STATUS_META[props.dataStatus()].content}
         />
       </View>
-      <View
-        class="shrink-0"
-        accessibilityState={{ disabled: !canQuickReview() }}
-      >
+      {canQuickReview() ? (
         <IconButton
           testID="following-quick-review-btn"
-          accessibilityLabel={
-            canQuickReview() ? "快速回顾关注动态" : "快速回顾暂不可用"
-          }
+          accessibilityLabel="快速回顾关注动态"
           variant="tonal"
           size={controlHeight()}
           onPress={props.onOpenQuickReview}
@@ -157,12 +152,10 @@ export function FollowingHeaderBar(props: {
           <VenireGlyph
             name="play"
             size={actionIconSize()}
-            color={() =>
-              canQuickReview() ? pal().onSurface : pal().onSurfaceVariant
-            }
+            color={() => pal().onSurface}
           />
         </IconButton>
-      </View>
+      ) : null}
       <View
         class="shrink-0"
         style={{ flexShrink: 0 }}

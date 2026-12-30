@@ -124,7 +124,7 @@ export const DANBOORU_SITE_PRESET: SitePresetConfig = {
   archetypeBadge: "Booru",
   topBarPageId: "booruHome",
   defaultHomeTabName: "SEARCH",
-  accentColor: "#2B6CB0",
+  accentRole: "primary",
   homeFeeds: ["latest", "day", "week", "month"],
   sorts: ["date_desc", "date_asc", "score_desc", "updated_desc", "fav_desc", "random"],
   contentTypes: ["illustration", "video"],

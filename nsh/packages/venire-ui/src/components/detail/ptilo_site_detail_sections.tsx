@@ -185,9 +185,9 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                         paddingVertical: 6,
                         paddingHorizontal: 8,
                         borderRadius: 12,
-                        backgroundColor: isFailed()
-                          ? theme().scheme.errorContainer
-                          : theme().scheme.surfaceContainerHigh,
+                        borderWidth: isFailed() ? 1 : 0,
+                        borderColor: theme().scheme.error,
+                        backgroundColor: theme().scheme.surfaceContainerHigh,
                       })}
                     >
                       <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 2 }}>
@@ -196,7 +196,7 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                             fontSize: 12,
                             fontWeight: "600",
                             color: isFailed()
-                              ? theme().scheme.onErrorContainer
+                              ? theme().scheme.error
                               : theme().scheme.onSurface,
                             flexShrink: 1,
                           })}
@@ -207,7 +207,7 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                           style={() => ({
                             fontSize: 11,
                             color: isFailed()
-                              ? theme().scheme.onErrorContainer
+                              ? theme().scheme.error
                               : theme().scheme.onSurfaceVariant,
                             flexShrink: 1,
                           })}
@@ -240,9 +240,7 @@ export function SiteAttachmentList(props: SiteAttachmentListProps) {
                               borderRadius: 999,
                               alignItems: "center",
                               justifyContent: "center",
-                              backgroundColor: isFailed()
-                                ? theme().scheme.errorContainer
-                                : "transparent",
+                              backgroundColor: "transparent",
                             })}
                           >
                             <DetailGlyph

@@ -131,13 +131,15 @@ export function FollowingRecommendedStrip(props: {
               />
             </IconButton>
           </View>
-          <Button
-            variant="tonal"
-            size="extraSmall"
-            accessibilityLabel={`查看全部 ${props.recommended().length} 位推荐画师`}
-            label={`${props.recommended().length} 位 →`}
-            onPress={props.onOpenRecommendedArtists}
-          />
+          {props.onOpenRecommendedArtists ? (
+            <Button
+              variant="tonal"
+              size="extraSmall"
+              accessibilityLabel={`查看全部 ${props.recommended().length} 位推荐画师`}
+              label={`${props.recommended().length} 位 →`}
+              onPress={props.onOpenRecommendedArtists}
+            />
+          ) : null}
         </View>
       </View>
 

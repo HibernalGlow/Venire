@@ -174,6 +174,8 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
 
   const hasActiveFilters = () =>
     restrict() !== "all" ||
+    mediaLens() !== "all" ||
+    sortOrder() !== "newest" ||
     selectedArtistId() !== null ||
     groupByArtist() ||
     hideBookmarked() ||
@@ -181,16 +183,45 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
 
   const resetAllFilters = () => {
     restrict.set("all");
+    mediaLens.set("all");
+    sortOrder.set("newest");
     selectedArtistId.set(null);
     groupByArtist.set(false);
     hideBookmarked.set(false);
     hideAi.set(false);
   };
 
+  const handleSelectMediaLens = (nextLens: PtiloFollowingMediaLens) => {
+    if (mediaLens() === nextLens) return;
+    mediaLens.set(nextLens);
+    const currentArtist = selectedArtistId();
+    if (currentArtist) {
+      const nextItems =
+        nextLens === "novel"
+          ? novelItems()
+          : nextLens === "illust"
+            ? illustItems()
+            : allItems();
+      const stillPresent = extractFollowingActiveArtists(nextItems, props.artistAvatars).some(
+        (artist) => artist.id === currentArtist,
+      );
+      if (!stillPresent) {
+        selectedArtistId.set(null);
+      }
+    }
+  };
+
   const handleSelectRestrict = (next: PtiloFollowingRestrict) => {
     if (restrict() === next) return;
     restrict.set(next);
     triggerBackendFetch(next);
+  };
+
+  const resolveQuickReviewHandler = (): (() => void) | undefined => {
+    if (props.onOpenQuickReview) return props.onOpenQuickReview;
+    const first = filteredItems()[0];
+    if (first && props.onOpenDetail) return () => props.onOpenDetail?.(first);
+    return undefined;
   };
 
   const handleSelectQuickBarMode = (mode: PtiloFollowingQuickBarMode) => {
@@ -242,8 +273,8 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             headerAccountInitial={headerAccountInitial}
             headerBadgeText={headerBadgeText}
             onBack={props.onBack}
-            onSelectMediaLens={(lens) => mediaLens.set(lens)}
-            onOpenQuickReview={props.onOpenQuickReview}
+            onSelectMediaLens={handleSelectMediaLens}
+            onOpenQuickReview={resolveQuickReviewHandler()}
             onRefresh={() => triggerBackendFetch(restrict())}
             onOpenFilterSheet={() => filterSheetOpen.set(true)}
           />
@@ -319,7 +350,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             onToggleBookmark={props.onToggleBookmark}
             onOpenArtist={props.onOpenArtist}
           />
-          {filteredItems().length > 0 && !errorMessage() ? (
+          {filteredItems().length > 0 && !errorMessage() && props.onLoadMore ? (
             <FollowingLoadMoreButton
               isLoading={isLoading}
               mediaLens={mediaLens}

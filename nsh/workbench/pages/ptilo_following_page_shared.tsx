@@ -210,13 +210,13 @@ export const DATA_STATUS_META: Readonly<
         | "secondaryContainer"
         | "tertiaryContainer"
         | "surfaceContainerHigh"
-        | "errorContainer";
+        | "error";
       readonly content:
         | "onPrimaryContainer"
         | "onSecondaryContainer"
         | "onTertiaryContainer"
         | "onSurfaceVariant"
-        | "onErrorContainer";
+        | "onError";
     }
   >
 > = {
@@ -225,7 +225,7 @@ export const DATA_STATUS_META: Readonly<
   walkthrough: { label: "游客推荐", container: "tertiaryContainer", content: "onTertiaryContainer" },
   loading: { label: "同步中", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
   empty: { label: "暂无内容", container: "surfaceContainerHigh", content: "onSurfaceVariant" },
-  error: { label: "异常", container: "errorContainer", content: "onErrorContainer" },
+  error: { label: "异常", container: "error", content: "onError" },
 };
 
 export function artistKeyOf(art: LivePtiloArtwork): string {
