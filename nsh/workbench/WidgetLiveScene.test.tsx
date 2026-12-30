@@ -128,3 +128,40 @@ test("dragging the tag handle moves it into the first packed slot", async () => 
   await app.press("id:widget-board-undo");
   await app.waitUntil(() => Math.abs(tags().x - start.x) < 2);
 });
+
+test("desktop wheel pans the canvas and Ctrl-wheel zooms without moving nodes", async () => {
+  const app = await open("./WidgetLiveSceneHarness.tsx", { width: 960, height: 900, platform: "macos" });
+  await app.press("id:canvas");
+  await app.waitFor("id:stage-pan");
+  const scale = () => Number.parseInt(app.texts("id:stage-scale")[0], 10);
+  const initial = app.layout("id:stage-node-title")!;
+  const before = scale();
+  await app.wheel("id:stage-pan", {y: 40});
+  await app.waitUntil(() => app.layout("id:stage-node-title")!.y < initial.y - 30);
+  expect(scale()).toBe(before);
+  await app.keyboard.down("ctrl");
+  await app.wheel("id:stage-pan", {y: -60});
+  await app.keyboard.up("ctrl");
+  await app.waitUntil(() => scale() > before);
+  await app.press("id:stage-fit");
+  await app.waitUntil(() => Math.abs(app.layout("id:stage-node-title")!.y - initial.y) < 2);
+});
+
+test("compact ambient tools stay on one line and can still resize the slot", async () => {
+  const app = await open("./WidgetLiveSceneHarness.tsx", {width: 520, height: 1280, reducedMotion: true});
+  await app.press("id:board");
+  await app.waitFor("id:widget-board-toggle-edit");
+  await app.press("id:widget-board-toggle-edit");
+  await app.press("id:widget-cycle-span-hottest");
+  await app.waitFor("id:widget-compact-tools-hottest");
+  const tools = app.layout("id:widget-compact-tools-hottest")!;
+  for (const action of ["inspect", "move-up", "move-down", "cycle-span", "remove"]) {
+    const bounds = app.layout("id:widget-" + action + "-hottest")!;
+    expect(bounds.y).toBeGreaterThan(tools.y - 1);
+    expect(bounds.y + bounds.height).toBeLessThan(tools.y + tools.height + 1);
+  }
+  const width = () => app.layout("id:discover_slot_hottest")!.width;
+  const before = width();
+  await app.press("id:widget-cycle-span-hottest");
+  await app.waitUntil(() => width() > before + 100);
+}, 30000);

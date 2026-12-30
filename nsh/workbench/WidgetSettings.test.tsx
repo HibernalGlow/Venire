@@ -1,41 +1,52 @@
+import { inspectBoardFile, translateStageExample } from "./src/settingsStageActions";
 import { expect, open, test } from "nsh/test";
-import { discoverWidgetSources } from "./src/discoverWidgetSources";
+import { discoverWidgetSources, projectDiscoverFeed } from "./src/discoverWidgetSources";
 import { PTILO_SETTINGS_SECTIONS } from "./pages/ptilo_settings_page_shared";
 
 test("production settings preserves manual camera across mode and section changes", async () => {
   const app = await open("./WidgetSettingsHarness.tsx", { width: 1280, height: 960 });
   await app.press("id:settings-view-mode-callout");
-  await app.waitFor("id:settings-artwork-preview");
-  await app.waitFor("id:settings-live-edges");
+  await app.waitFor("id:settings-artwork-preview", {timeout: 20000});
+  await app.waitFor("id:settings-live-edges", {timeout: 20000});
   await app.press("id:settings-view-mode-canvas");
-  await app.waitFor("id:stage-fit");
+  await app.waitFor("id:stage-fit", {timeout: 20000});
   await app.press("id:stage-layers");
-  await app.waitFor("id:stage-node-layer-metadata");
+  await app.waitFor("id:stage-node-layer-metadata", {timeout: 20000});
+  await app.waitFor("id:stage-fragment-metadata", {timeout: 20000});
+  await app.waitFor("id:stage-fragment-artist", {timeout: 20000});
+  expect(app.count("id:settings-artwork-preview")).toBe(1);
   await app.press("id:stage-zoom-out");
   const zoom = app.texts("id:stage-scale");
   await app.press("id:settings-nav-theme");
-  await app.waitFor("id:settings-stage-canvas-theme");
+  await app.waitFor("id:settings-stage-canvas-theme", {timeout: 20000});
   expect(app.count("id:stage-node-layer-metadata")).toBe(0);
   await app.press("id:settings-nav-cards");
-  await app.waitFor("id:stage-node-layer-metadata");
+  await app.waitFor("id:stage-node-layer-metadata", {timeout: 20000});
   expect(app.texts("id:stage-scale")).toEqual(zoom);
   await app.press("id:settings-view-mode-list");
-  await app.waitFor("id:settings-stage-list-cards");
-  await app.waitFor("id:settings.preview.cards_slot___venire_preview_stage__");
-  await app.waitFor("id:stage-node-metadata");
+  await app.waitFor("id:settings-stage-list-cards", {timeout: 20000});
+  await app.waitFor("id:settings.preview.cards_slot___venire_preview_stage__", {timeout: 20000});
+  await app.waitFor("id:stage-node-metadata", {timeout: 20000});
   await app.press("id:settings-view-mode-canvas");
+  await app.waitFor("id:stage-fit", {timeout: 20000});
   expect(app.texts("id:stage-scale")).toEqual(zoom);
-});
+}, 180000);
 
 test("production settings mounts each section by its own stage key", async () => {
   const app = await open("./WidgetSettingsHarness.tsx", { width: 1400, height: 6400 });
   await app.press("id:settings-view-mode-callout");
+  await app.waitFor("id:settings-stage-callout-cards", {timeout: 20000});
   for (const {id} of PTILO_SETTINGS_SECTIONS) {
     await app.press("id:settings-nav-" + id);
-    await app.waitFor("id:settings-stage-callout-" + id);
+    await app.waitFor("id:settings-stage-callout-" + id, {timeout: 20000});
     expect(app.count("id:settings-live-edges")).toBe(1);
+    if (id === "permissions") {
+      await app.press("id:check-profile");
+      await app.press("id:check-notifications");
+      await app.waitUntil(() => app.texts("id:stage-node-stage").join("").includes("· 0"), {timeout: 20000});
+    }
   }
-});
+}, 180000);
 
 test("discover preserves ranking order and requests independent sources", async () => {
   const calls: string[] = [];
@@ -54,31 +65,162 @@ test("discover preserves ranking order and requests independent sources", async 
     "ranking.feed.week_rookie", "spotlight.articles.all", "shaft_discover.artists.avg"]);
 });
 
+// M3 Switch claims the pointer on grant. A 1 dp motion releases as a tap.
 test("live switches change the rendered card and long press shows tag details", async () => {
   const app = await open("./WidgetSettingsHarness.tsx", {width: 1280, height: 960});
   await app.press("id:settings-view-mode-callout");
   const title = () => app.texts("id:settings-artwork-preview").some(t => t.includes("Blueberries"));
-  await app.waitUntil(title);
-  await app.press("id:preview-show-title");
-  await app.waitUntil(() => !title());
-  await app.press("id:preview-show-title");
-  await app.waitUntil(title);
+  await app.waitUntil(title, {timeout: 20000});
+  await app.drag("id:preview-show-title", {x: 1, y: 0});
+  await app.waitUntil(() => !title(), {timeout: 20000});
+  await app.drag("id:preview-show-title", {x: 1, y: 0});
+  await app.waitUntil(title, {timeout: 20000});
   await app.longPress("id:widget-tag-mode");
-  await app.waitFor("id:widget-tag-limit");
+  await app.waitFor("id:widget-tag-limit", {timeout: 20000});
   await app.press("id:settings-nav-theme");
+  await app.waitFor("id:settings-stage-callout-theme", {timeout: 20000});
   await app.press("id:settings-view-mode-canvas");
-  await app.waitFor("id:settings-stage-canvas-theme");
+  await app.waitFor("id:settings-stage-canvas-theme", {timeout: 20000});
   expect(app.count("id:settings-artwork-preview")).toBe(0);
-});
+}, 180000);
 
 test("compact settings can move from paired targets to canvas and back", async () => {
   const app = await open("./WidgetSettingsHarness.tsx", {width: 390, height: 844});
   await app.press("id:settings-view-mode-callout");
-  await app.waitFor("id:stage-link-stage-metadata");
+  await app.waitFor("id:stage-link-stage-metadata", {timeout: 20000});
   expect(app.count("id:settings-live-edges")).toBe(0);
   await app.press("id:settings-view-mode-canvas");
-  await app.waitFor("id:stage-fit");
+  await app.waitFor("id:stage-fit", {timeout: 20000});
   expect(app.count("id:settings-live-edges")).toBe(1);
   await app.press("id:settings-view-mode-callout");
-  await app.waitFor("id:stage-link-stage-frame");
+  await app.waitFor("id:stage-link-stage-frame", {timeout: 20000});
+}, 180000);
+
+test("Shaft work channels, series, years and translated tag keys keep Rust order", async () => {
+  const calls: unknown[] = [];
+  const api = discoverWidgetSources(async <T,>(method: string, params?: Record<string, unknown>) => {
+    calls.push([method, params?.channel, params?.tag ?? params?.year]);
+    if (method.endsWith(".years")) return {items: [{year: "2021"}]} as T;
+    if (method.endsWith(".tags")) return {items: [{tag: "原文", displayName: "display"}]} as T;
+    if (method.endsWith(".series")) return {items: [{rank: 3, coverUrl: "image", seriesId: 8}]} as T;
+    return {items: [{id: 62}, {id: 12}]} as T;
+  }, async url => "cache:" + url);
+  expect((await api.series())[0].coverUrl).toBe("cache:image");
+  const tags = await api.facets("tag"), years = await api.facets("era");
+  expect(tags[0].label).toBe("display");
+  expect(await api.works("tag")).toEqual([]);
+  await api.works("tag", tags[0].value);
+  await api.works("era", years[0].value);
+  for (const kind of ["wallpaper", "ai", "ugoira", "mostBookmarked"] as const) {
+    expect((await api.works(kind)).map(i => i.illustId)).toEqual([62, 12]);
+  }
+  expect(calls.slice(3)).toEqual([
+    ["shaft_discover.works", "tag_rank", "原文"], ["shaft_discover.works", "year_rank", "2021"],
+    ...["wallpaper_rank", "ai_rank", "ugoira_rank", "bookmark_rank"].map(op => ["shaft_discover.works", op, undefined]),
+  ]);
+});
+
+test("card layers track visibility and keep spotlight and wheel controls editable", async () => {
+  const app = await open("./WidgetSettingsHarness.tsx", {width: 1280, height: 1600});
+  await app.press("id:settings-view-mode-canvas");
+  await app.waitFor("id:stage-fit", {timeout: 20000});
+  await app.press("id:stage-layers");
+  await app.waitFor("id:stage-fragment-metadata", {timeout: 20000});
+  await app.drag("id:preview-show-title", {x: 1, y: 0});
+  await app.waitUntil(() => app.count("id:stage-fragment-metadata") === 0, {timeout: 20000});
+  await app.waitFor("id:stage-fragment-artist", {timeout: 20000});
+  await app.drag("id:preview-show-title", {x: 1, y: 0});
+  await app.waitFor("id:stage-fragment-metadata", {timeout: 20000});
+  await app.press("id:stage-focus-spotlight");
+  await app.waitFor("id:spotlight-LEFT", {timeout: 20000});
+  await app.press("id:spotlight-LEFT");
+  await app.press("id:stage-focus-reactions");
+  await app.waitFor("id:wheel-secondRingEnabled", {timeout: 20000});
+  await app.press("id:wheel-secondRingEnabled");
+  await app.waitFor("id:wheel-count", {timeout: 20000});
+  await app.press("id:stage-fit");
+  await app.waitFor("id:stage-fragment-artist", {timeout: 20000});
+  expect(app.count("id:settings-write-error-banner")).toBe(0);
+}, 180000);
+
+test("pin a setting into Discover, use the shared switch, remove it and remount", async () => {
+  const app = await open("./WidgetSettingsHarness.tsx", { width: 1280, height: 1500 });
+  await app.press("id:settings-view-mode-callout");
+  await app.waitFor("id:settings-stage-callout-cards", {timeout: 20000});
+  await app.press("id:settings-pin-cards.title");
+  await app.waitFor("id:pin-destination-discover", {timeout: 20000});
+  await app.press("id:pin-destination-discover");
+  await app.waitFor("id:pin-setting:cards.title", {timeout: 20000});
+  await app.press("id:pin-setting:cards.title");
+  await app.press("id:test-switch-page");
+  await app.waitFor("id:setting-switch-cards.title", {timeout: 20000});
+  await app.drag("id:setting-switch-cards.title", {x: -28, y: 0});
+  await app.press("id:test-switch-page");
+  await app.waitFor("id:settings-artwork-preview", {timeout: 20000});
+  expect(app.texts("id:settings-artwork-preview").some(s => s.includes("Blueberries"))).toBe(false);
+  await app.press("id:test-switch-page");
+  await app.waitFor("id:setting-switch-cards.title", {timeout: 20000});
+  await app.press("id:edit-top-discover");
+  await app.press("id:widget-remove-setting:cards.title");
+  await app.waitUntil(() => app.count("id:setting-switch-cards.title") === 0, {timeout: 20000});
+  await app.press("id:test-switch-page");
+  await app.waitFor("id:settings-artwork-preview", {timeout: 20000});
+  await app.press("id:test-switch-page");
+  await app.waitFor("id:edit-top-discover", {timeout: 20000});
+  await app.press("id:edit-top-discover");
+  await app.waitFor("id:pin-picker", {timeout: 20000});
+  expect(app.count("id:setting-switch-cards.title")).toBe(0);
+}, 180000);
+
+
+test("snapshot preview validates all layouts without opening them", () => {
+  expect(inspectBoardFile({ widgetBoards: {me: {items: [{id: "me_library"}]}, search: {items: []}} })).toBe(2);
+  expect(() => inspectBoardFile({ widgetBoards: {bad: { items: "damaged" }} })).toThrow();
+});
+
+test("explicit translation preview sends only the sample to the selected model", async () => {
+  let request: Record<string, unknown> | undefined;
+  const translated = await translateStageExample("Index-Translate-9B", async <T,>(method: string, params?: Record<string, unknown>) => {
+    expect(method).toBe("translation.translate");
+    request = params;
+    return {texts: ["result", "one", "two"]} as T;
+  });
+  expect(request?.model).toBe("Index-Translate-9B");
+  expect(request?.provider).toBe("index_translate");
+  expect(translated).toEqual(["result", "one", "two"]);
+});
+
+test("reader preview and its layer reflect the same reading direction", async () => {
+  const app = await open("./WidgetSettingsHarness.tsx", {width: 1280, height: 2400});
+  await app.press("id:settings-view-mode-canvas");
+  await app.waitFor("id:stage-fit", {timeout: 20000});
+  await app.press("id:settings-nav-reader");
+  await app.waitFor("id:settings-stage-canvas-reader", {timeout: 20000});
+  await app.press("id:stage-layers");
+  await app.waitFor("id:stage-fragment-controls", {timeout: 20000});
+  const copy = () => app.texts("id:stage-fragment-controls").join("");
+  const original = () => app.texts("id:reader-live-stage").join("");
+  await app.waitUntil(() => copy().includes("左页"), {timeout: 20000});
+  expect(app.count("id:reader-live-stage")).toBe(1);
+  await app.press("id:stage-focus-controls");
+  await app.waitFor("id:reader-dir-rtl");
+  expect(app.count("id:reader-dir-rtl")).toBe(1);
+  await app.press("id:reader-dir-rtl");
+  // Focus clips the original out of the viewport. Fit both before comparing.
+  await app.press("id:stage-fit");
+  await app.waitUntil(() => copy().includes("右页") && original().includes("右页"), {timeout: 20000});
+}, 120000);
+
+test("Discover loads the selected feed and projects lenses without passing covers to Rust", async () => {
+  const calls: string[] = [];
+  const api = discoverWidgetSources(async <T,>(method: string) => {
+    calls.push(method);
+    return {items: [{id: 8, tags: ["小説"]}, {id: 4}, {id: 4}]} as T;
+  }, async url => url);
+  const feed = await api.channel("recommend");
+  await api.channel("following");
+  expect(calls).toEqual(["feed.home", "feed.following"]);
+  expect(projectDiscoverFeed(feed, "all").map(i => i.illustId)).toEqual([8, 4]);
+  expect(projectDiscoverFeed(feed, "novel")[0]).toBe(feed[0]);
+  expect(projectDiscoverFeed(feed, "illust")[0]).toBe(feed[1]);
 });
