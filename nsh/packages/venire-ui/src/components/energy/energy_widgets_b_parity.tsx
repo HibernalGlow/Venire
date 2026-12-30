@@ -7,7 +7,7 @@
  * - `energy_playground_view.dart` (`VenireEnergyPlaygroundView`)
  */
 
-import { Canvas, Pressable, ScrollView, signal, Text, View, type JSX } from "nsh";
+import { Canvas, Scroll, signal, Text, View, type JSX } from "nsh";
 import { Badge, Button, Slider, Switch } from "nsh-m3";
 import {
   VENIRE_ENERGY_ACCENT_FAMILIES,
@@ -90,7 +90,7 @@ function VenireThemeStyleSwitcherCardImpl<T>(props: VenireThemeStyleSwitcherCard
         {props.options.map((opt) => {
           const isSelected = opt.value === props.selected;
           return (
-            <Pressable
+            <View
               role="button"
               accessibilityLabel={`切换设计风格：${opt.label}`}
               accessibilityState={{ selected: isSelected }}
@@ -107,7 +107,7 @@ function VenireThemeStyleSwitcherCardImpl<T>(props: VenireThemeStyleSwitcherCard
               <Text style={{ fontSize: 12.5, fontWeight: isSelected ? "700" : "500", color: isSelected ? "#FFFFFF" : colors.onSurface }}>
                 {opt.icon ? `${opt.icon} ${opt.label}` : opt.label}
               </Text>
-            </Pressable>
+            </View>
           );
         })}
       </View>
@@ -312,7 +312,7 @@ export function VenireEnergyPlaygroundView(props: VenireEnergyPlaygroundViewProp
 
       <VenireEnergyHeaderHorizon height={2.5} isDark={() => isDark} accessibilityLabel="光学实验台地平线光带" />
 
-      <ScrollView style={{ flex: 1 }}>
+      <Scroll style={{ flex: 1 }}>
         <View style={{ padding: 20, gap: 18, maxWidth: 1180, width: "100%", alignSelf: "center" }}>
           <View style={{ position: "relative", height: 220, borderRadius: 24, overflow: "hidden", borderWidth: 1, borderColor: colors.border }}>
             <Canvas class="w-full h-full" draw={drawStage} />
@@ -330,7 +330,7 @@ export function VenireEnergyPlaygroundView(props: VenireEnergyPlaygroundViewProp
             {PLAYGROUND_SCENES.map(([key, label, desc]) => {
               const selected = scene() === key;
               return (
-                <Pressable
+                <View
                   role="button"
                   accessibilityLabel={`选择场景：${label} ${desc}`}
                   accessibilityState={{ selected }}
@@ -347,7 +347,7 @@ export function VenireEnergyPlaygroundView(props: VenireEnergyPlaygroundViewProp
                   <Text style={{ fontSize: 12, fontWeight: selected ? "700" : "500", color: selected ? "#FFFFFF" : colors.onSurface }}>
                     {`${label} · ${desc}`}
                   </Text>
-                </Pressable>
+                </View>
               );
             })}
           </View>
@@ -470,7 +470,7 @@ export function VenireEnergyPlaygroundView(props: VenireEnergyPlaygroundViewProp
             onPress={() => aiMode.update((v) => !v)}
           />
         </View>
-      </ScrollView>
+      </Scroll>
     </View>
   );
 }

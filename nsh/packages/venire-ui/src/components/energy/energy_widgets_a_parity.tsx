@@ -13,7 +13,7 @@
  */
 
 import {
-  Canvas, computed, context, onCleanup, onMount, Pressable, signal, Text, View,
+  Canvas, cleanup, computed, context, effect, signal, Text, View,
   type Accessor, type JSX,
 } from "nsh";
 import { Button, Icon, TextField } from "nsh-m3";
@@ -275,18 +275,14 @@ export function VenireEnergyBiolumIcon(props: VenireEnergyBiolumIconProps) {
 
   if (typeof props.onPress !== "function") return body;
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? `打开 ${props.label}`}
       accessibilityState={{ selected: ignited() }}
       onPress={props.onPress}
-      onPressIn={() => ignited.set(true)}
-      onPressOut={() => ignited.set(false)}
-      onHoverIn={() => ignited.set(true)}
-      onHoverOut={() => ignited.set(false)}
     >
       {body}
-    </Pressable>
+    </View>
   );
 }
 
@@ -372,8 +368,10 @@ export function VenireEnergyCanvasStage(props: VenireEnergyCanvasStageProps) {
     }, 16);
   };
 
-  onMount(syncLoop);
-  onCleanup(stopLoop);
+  effect(() => {
+    syncLoop();
+    cleanup(stopLoop);
+  });
 
   const drawStage = (ctx: any, sz: { width: number; height: number }) => {
     const { width: w, height: h } = sz;

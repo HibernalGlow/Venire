@@ -110,23 +110,23 @@ export function QuickReviewShellStatusBar(
           inline
           accessibilityLabel={`当前视图模式：${props.modeLabel}`}
           label={props.modeLabel}
-          containerColor="secondaryContainer"
-          contentColor="onSecondaryContainer"
+          containerColor={scheme().secondaryContainer}
+          contentColor={scheme().onSecondaryContainer}
         />
         <Badge
           inline
           accessibilityLabel={`第 ${props.batchNumber} 批，已回顾 ${props.reviewedCount} 项`}
           label={`第 ${props.batchNumber} 批 · 已审 ${props.reviewedCount}`}
-          containerColor="primaryContainer"
-          contentColor="onPrimaryContainer"
+          containerColor={scheme().primaryContainer}
+          contentColor={scheme().onPrimaryContainer}
         />
         {props.autoAdvance ? (
           <Badge
             inline
             accessibilityLabel="已完成自动进入下一批已开启"
             label="自动续批"
-            containerColor="tertiaryContainer"
-            contentColor="onTertiaryContainer"
+            containerColor={scheme().tertiaryContainer}
+            contentColor={scheme().onTertiaryContainer}
           />
         ) : null}
         <Text
