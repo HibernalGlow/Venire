@@ -1,0 +1,14 @@
+{
+  "name": "VenireSettingsShellParity",
+  "id": "io.github.hibernalglow.venire.settingsshell",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": "0.3.3"
+  },
+  "resolve": {
+    "alias": {
+      "venire-ptilo-native": "./venire-ptilo-native.mock.ts"
+    }
+  }
+}
