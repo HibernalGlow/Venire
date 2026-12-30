@@ -54,6 +54,10 @@ export function DiscoverSubChannelView(props: {
 }) {
   const p = useDiscoverSemanticPalette();
   const cols = props.compact ? 2 : 4;
+  const activeChannelMeta = () =>
+    PTILO_DISCOVER_CHANNELS.find((ch) => ch.id === props.channel);
+  const scrimBg = () =>
+    props.isDark() ? "rgba(0,0,0,0.68)" : "rgba(0,0,0,0.58)";
 
   return (
     <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
@@ -111,79 +115,154 @@ export function DiscoverSubChannelView(props: {
           ) : null}
         </View>
 
-        {props.channel === "ranking" ? (
-          <Scroll horizontal={true}>
-            <View class="flex-row items-center" style={{ gap: 6 }}>
-              {PTILO_DISCOVER_RANKING_PERIODS.map((period) => (
-                <Chip
-                  variant="filter"
-                  accessibilityLabel={`榜单周期：${period.label}`}
-                  label={period.label}
-                  selected={props.rankingPeriod() === period.id}
-                  onPress={() => props.onSelectPeriod(period.id)}
-                />
-              ))}
-            </View>
-          </Scroll>
-        ) : null}
+        <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+          {props.channel === "ranking" ? (
+            <Scroll horizontal={true} class="flex-1">
+              <View class="flex-row items-center" style={{ gap: 6 }}>
+                {PTILO_DISCOVER_RANKING_PERIODS.map((period) => (
+                  <Chip
+                    variant="filter"
+                    accessibilityLabel={`榜单周期：${period.label}`}
+                    label={period.label}
+                    selected={props.rankingPeriod() === period.id}
+                    onPress={() => props.onSelectPeriod(period.id)}
+                  />
+                ))}
+              </View>
+            </Scroll>
+          ) : (
+            <Text style={{ fontSize: 12, fontWeight: "600", color: p().onSurfaceVariant }}>
+              {activeChannelMeta()?.label ?? "发现频道"}
+            </Text>
+          )}
+          <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
+            {`${props.items.length} 项作品`}
+          </Text>
+        </View>
       </View>
 
       <Scroll class="flex-1">
-        <View
-          class="flex-row flex-wrap"
-          style={{
-            paddingHorizontal: props.compact ? 14 : 20,
-            paddingBottom: 32,
-            gap: 10,
-          }}
-        >
-          {props.items.map((art, idx) => (
-            <View
-              role="button"
-              onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
-              onLongPress={() => props.onOpenDetail?.(art)}
-              style={{
-                width: props.compact ? "48%" : `${Math.floor(100 / cols) - 1}%`,
-                height: props.compact ? 210 : 250,
-              }}
+        {props.items.length === 0 ? (
+          <View
+            style={{
+              paddingHorizontal: props.compact ? 14 : 20,
+              paddingTop: 12,
+              paddingBottom: 32,
+            }}
+          >
+            <VenireSuperellipseSurface
+              radius={VENIRE_SHAPE_TOKENS.extraLarge}
+              fillColor={p().surfaceLow}
+              borderColor={p().outlineHairline}
+              borderWidth={1}
+              class="flex-col items-center justify-center"
+              style={{ paddingHorizontal: 20, paddingVertical: 32, gap: 10 }}
             >
-              <VenireSuperellipseSurface
-                radius={VENIRE_SHAPE_TOKENS.large}
-                fillColor={p().surfaceContainer}
-                class="relative overflow-hidden w-full h-full"
-                style={{ borderRadius: VENIRE_SHAPE_TOKENS.large, overflow: "hidden" }}
+              <DiscoverIcon name="compass" size={28} color="onSurfaceVariant" />
+              <Text style={{ fontSize: 14.5, fontWeight: "800", color: p().onSurface }}>
+                暂无符合条件的作品
+              </Text>
+              <Text style={{ fontSize: 12, lineHeight: 18, color: p().onSurfaceVariant }}>
+                {props.channel === "ranking"
+                  ? "当前榜单周期或筛选条件下暂无数据，可尝试切换周期或频道。"
+                  : "当前频道暂无可展示作品，可切换其他频道或稍后刷新重试。"}
+              </Text>
+              <View
+                role="button"
+                accessibilityLabel="返回发现主页"
+                accessibilityState={{ disabled: false }}
+                onPress={props.onBack}
+                style={{ marginTop: 4 }}
               >
-                <Image src={art.cover} class="w-full h-full" style={{ objectFit: "cover" }} />
-                {props.channel === "ranking" ? (
-                  <View class="absolute" style={{ top: 8, left: 8 }}>
-                    <Badge
-                      inline={true}
-                      label={`#${idx + 1}`}
-                      containerColor={idx === 0 ? "primary" : "inverseSurface"}
-                      contentColor={idx === 0 ? "onPrimary" : "inverseOnSurface"}
-                    />
-                  </View>
-                ) : null}
-                <View
-                  class="absolute left-0 right-0 bottom-0"
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingTop: 18,
-                    paddingBottom: 8,
-                    backgroundColor: "rgba(0,0,0,0.52)",
-                  }}
+                <Chip
+                  variant="assist"
+                  accessibilityLabel="返回发现主页"
+                  label="返回发现主页"
+                  onPress={props.onBack}
+                />
+              </View>
+            </VenireSuperellipseSurface>
+          </View>
+        ) : (
+          <View
+            class="flex-row flex-wrap"
+            style={{
+              paddingHorizontal: props.compact ? 14 : 20,
+              paddingBottom: 32,
+              gap: 10,
+            }}
+          >
+            {props.items.map((art, idx) => (
+              <View
+                role="button"
+                accessibilityLabel={
+                  props.channel === "ranking"
+                    ? `第 ${idx + 1} 名：${art.title}，画师 ${art.artistName}`
+                    : `${art.title}，画师 ${art.artistName}`
+                }
+                accessibilityState={{ disabled: !(props.onOpenReader ?? props.onOpenDetail) }}
+                onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
+                onLongPress={() => props.onOpenDetail?.(art)}
+                style={{
+                  width: props.compact ? "48%" : `${Math.floor(100 / cols) - 1}%`,
+                  height: props.compact ? 210 : 250,
+                }}
+              >
+                <VenireSuperellipseSurface
+                  radius={VENIRE_SHAPE_TOKENS.large}
+                  fillColor={p().surfaceContainer}
+                  borderColor={p().outlineHairline}
+                  borderWidth={1}
+                  class="relative overflow-hidden w-full h-full"
+                  style={{ borderRadius: VENIRE_SHAPE_TOKENS.large, overflow: "hidden" }}
                 >
-                  <Text class="text-white font-extrabold" style={{ fontSize: 12 }}>
-                    {art.title}
-                  </Text>
-                  <Text style={{ fontSize: 10.5, color: "rgba(255,255,255,0.8)" }}>
-                    {art.artistName}
-                  </Text>
-                </View>
-              </VenireSuperellipseSurface>
-            </View>
-          ))}
-        </View>
+                  <Image src={art.cover} class="w-full h-full" style={{ objectFit: "cover" }} />
+                  {props.channel === "ranking" ? (
+                    <View class="absolute" style={{ top: 8, left: 8 }}>
+                      <Badge
+                        inline={true}
+                        label={`#${idx + 1}`}
+                        containerColor={idx === 0 ? "primary" : "inverseSurface"}
+                        contentColor={idx === 0 ? "onPrimary" : "inverseOnSurface"}
+                      />
+                    </View>
+                  ) : null}
+                  <View
+                    class="absolute left-0 right-0 bottom-0"
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingTop: 18,
+                      paddingBottom: 9,
+                      backgroundColor: scrimBg(),
+                      gap: 2,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 16,
+                        fontWeight: "800",
+                        color: "#FFFFFF",
+                      }}
+                    >
+                      {art.title}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        lineHeight: 14,
+                        fontWeight: "600",
+                        color: "rgba(255,255,255,0.88)",
+                      }}
+                    >
+                      {art.artistName}
+                    </Text>
+                  </View>
+                </VenireSuperellipseSurface>
+              </View>
+            ))}
+          </View>
+        )}
       </Scroll>
     </View>
   );
@@ -204,6 +283,8 @@ export function DiscoverShaftRankBoardView(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const p = useDiscoverSemanticPalette();
+  const activeChannelMeta = () =>
+    PTILO_SHAFT_RANK_CHANNELS.find((ch) => ch.id === props.activeChannel);
   const rankBadgeRoles = (rank: number): { container: ColorRole; content: ColorRole } => {
     if (rank === 1) return { container: "primary", content: "onPrimary" };
     if (rank === 2) return { container: "secondary", content: "onSecondary" };
@@ -214,26 +295,33 @@ export function DiscoverShaftRankBoardView(props: {
   return (
     <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
       <View class="flex-col" style={{ padding: 16, gap: 10 }}>
-        <View class="flex-row items-center" style={{ gap: 10 }}>
-          <IconButton
-            testID="discover-shaft-back"
-            accessibilityLabel="返回发现"
-            variant="tonal"
-            size="small"
-            onPress={props.onBack}
-          >
-            <DiscoverIcon name="back" size={18} />
-          </IconButton>
-          <Text style={{ fontSize: 19, fontWeight: "900", color: p().onSurface }}>
-            Shaft 精选榜单
-          </Text>
+        <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
+          <View class="flex-row items-center" style={{ gap: 10 }}>
+            <IconButton
+              testID="discover-shaft-back"
+              accessibilityLabel="返回发现"
+              variant="tonal"
+              size="small"
+              onPress={props.onBack}
+            >
+              <DiscoverIcon name="back" size={18} />
+            </IconButton>
+            <View class="flex-col" style={{ gap: 1 }}>
+              <Text style={{ fontSize: 19, fontWeight: "900", color: p().onSurface }}>
+                Shaft 精选榜单
+              </Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
+                {`${activeChannelMeta()?.subtitle ?? "精选榜单"} · ${props.artists.length} 位画师`}
+              </Text>
+            </View>
+          </View>
         </View>
         <Scroll horizontal={true}>
           <View class="flex-row" style={{ gap: 6 }}>
             {PTILO_SHAFT_RANK_CHANNELS.map((ch) => (
               <Chip
                 variant="filter"
-                accessibilityLabel={`榜单频道：${ch.shortLabel}`}
+                accessibilityLabel={`榜单频道：${ch.shortLabel}，${ch.subtitle}`}
                 label={ch.shortLabel}
                 selected={props.activeChannel === ch.id}
                 onPress={() => props.onSelectChannel(ch.id)}
@@ -244,88 +332,120 @@ export function DiscoverShaftRankBoardView(props: {
       </View>
 
       <Scroll class="flex-1">
-        <View class="flex-col" style={{ paddingHorizontal: 16, paddingBottom: 32, gap: 12 }}>
-          {props.artists.map((artist, idx) => {
-            const rank = idx + 1;
-            const roles = rankBadgeRoles(rank);
-            const tint = deriveCoverTintedSurface({
-              baseScheme: theme().colors,
-              coverSeed: theme().isEnergy
-                ? theme().colors.surfaceContainerHigh
-                : (rank === 1 ? theme().colors.primary : theme().colors.secondary),
-              isDark: props.isDark(),
-              washFraction: theme().isEnergy ? 0 : 0.30,
-            });
-            return (
-              <View
-                role="button"
-                onPress={() => props.onOpenArtist?.(String(artist.userId), artist.name)}
-              >
-                <VenireSuperellipseSurface
-                  radius={VENIRE_SHAPE_TOKENS.extraLarge}
-                  fillColor={tint.surface}
-                  borderColor={tint.borderColor}
-                  borderWidth={1}
-                  class="flex-col"
-                  style={{ padding: 14, gap: 10 }}
+        {props.artists.length === 0 ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}>
+            <VenireSuperellipseSurface
+              radius={VENIRE_SHAPE_TOKENS.extraLarge}
+              fillColor={p().surfaceLow}
+              borderColor={p().outlineHairline}
+              borderWidth={1}
+              class="flex-col items-center justify-center"
+              style={{ paddingHorizontal: 20, paddingVertical: 32, gap: 10 }}
+            >
+              <DiscoverIcon name="leaderboard" size={28} color="onSurfaceVariant" />
+              <Text style={{ fontSize: 14.5, fontWeight: "800", color: p().onSurface }}>
+                当前榜单暂无画师数据
+              </Text>
+              <Text style={{ fontSize: 12, lineHeight: 18, color: p().onSurfaceVariant }}>
+                请尝试切换其他 Shaft 榜单频道，或返回发现页刷新内容。
+              </Text>
+            </VenireSuperellipseSurface>
+          </View>
+        ) : (
+          <View class="flex-col" style={{ paddingHorizontal: 16, paddingBottom: 32, gap: 12 }}>
+            {props.artists.map((artist, idx) => {
+              const rank = idx + 1;
+              const roles = rankBadgeRoles(rank);
+              const tint = deriveCoverTintedSurface({
+                baseScheme: theme().colors,
+                coverSeed: theme().isEnergy
+                  ? theme().colors.surfaceContainerHigh
+                  : (rank === 1 ? theme().colors.primary : theme().colors.secondary),
+                isDark: props.isDark(),
+                washFraction: theme().isEnergy ? 0 : 0.30,
+              });
+              return (
+                <View
+                  role="button"
+                  accessibilityLabel={`第 ${rank} 名：${artist.name}，${artist.metricLabel}，共 ${artist.workCount} 作`}
+                  accessibilityState={{ disabled: !props.onOpenArtist }}
+                  onPress={() => props.onOpenArtist?.(String(artist.userId), artist.name)}
                 >
-                  <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
-                    <View class="flex-row items-center" style={{ gap: 10 }}>
-                      <Badge
-                        inline={true}
-                        label={`#${rank}`}
-                        containerColor={roles.container}
-                        contentColor={roles.content}
-                      />
-                      <View class="flex-col">
-                        <Text style={{ fontSize: 15, fontWeight: "800", color: tint.onSurface }}>
-                          {artist.name}
-                        </Text>
-                        <Text style={{ fontSize: 11.5, color: tint.onSurfaceVariant }}>
-                          {`@${artist.account}`}
-                        </Text>
+                  <VenireSuperellipseSurface
+                    radius={VENIRE_SHAPE_TOKENS.extraLarge}
+                    fillColor={tint.surface}
+                    borderColor={tint.borderColor}
+                    borderWidth={1}
+                    class="flex-col"
+                    style={{ padding: 14, gap: 10 }}
+                  >
+                    <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
+                      <View class="flex-row items-center" style={{ gap: 10 }}>
+                        <Badge
+                          inline={true}
+                          label={`#${rank}`}
+                          containerColor={roles.container}
+                          contentColor={roles.content}
+                        />
+                        <View class="flex-col">
+                          <Text style={{ fontSize: 15, fontWeight: "800", color: tint.onSurface }}>
+                            {artist.name}
+                          </Text>
+                          <Text style={{ fontSize: 11.5, color: tint.onSurfaceVariant }}>
+                            {`@${artist.account}`}
+                          </Text>
+                        </View>
+                      </View>
+                      <View class="flex-row items-center" style={{ gap: 6 }}>
+                        <Badge
+                          inline={true}
+                          label={artist.metricLabel}
+                          containerColor="primaryContainer"
+                          contentColor="onPrimaryContainer"
+                        />
+                        <Badge
+                          inline={true}
+                          label={`${artist.workCount} 作`}
+                          containerColor="surfaceContainerHigh"
+                          contentColor="onSurfaceVariant"
+                        />
                       </View>
                     </View>
-                    <View class="flex-row items-center" style={{ gap: 6 }}>
-                      <Badge
-                        inline={true}
-                        label={artist.metricLabel}
-                        containerColor="primaryContainer"
-                        contentColor="onPrimaryContainer"
-                      />
-                      <Badge
-                        inline={true}
-                        label={`${artist.workCount} 作`}
-                        containerColor="surfaceContainerHigh"
-                        contentColor="onSurfaceVariant"
-                      />
-                    </View>
-                  </View>
 
-                  {artist.covers.length > 0 ? (
-                    <Scroll horizontal={true}>
-                      <View class="flex-row" style={{ gap: 8 }}>
-                        {artist.covers.map((c) => (
-                          <Image
-                            src={c}
-                            style={{
-                              width: 108,
-                              height: 124,
-                              borderRadius: VENIRE_SHAPE_TOKENS.medium,
-                              objectFit: "cover",
-                            }}
-                          />
-                        ))}
-                      </View>
-                    </Scroll>
-                  ) : null}
-                </VenireSuperellipseSurface>
-              </View>
-            );
-          })}
-        </View>
+                    {artist.covers.length > 0 ? (
+                      <Scroll horizontal={true}>
+                        <View class="flex-row" style={{ gap: 8 }}>
+                          {artist.covers.map((c) => (
+                            <View
+                              style={{
+                                width: 108,
+                                height: 124,
+                                borderRadius: VENIRE_SHAPE_TOKENS.medium,
+                                backgroundColor: p().surfaceContainer,
+                                overflow: "hidden",
+                              }}
+                            >
+                              <Image
+                                src={c}
+                                style={{
+                                  width: 108,
+                                  height: 124,
+                                  borderRadius: VENIRE_SHAPE_TOKENS.medium,
+                                  objectFit: "cover",
+                                }}
+                              />
+                            </View>
+                          ))}
+                        </View>
+                      </Scroll>
+                    ) : null}
+                  </VenireSuperellipseSurface>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </Scroll>
     </View>
   );
 }
-

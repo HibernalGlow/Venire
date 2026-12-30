@@ -323,6 +323,7 @@ export function DiscoverShapeBadge(props: {
 export function DiscoverActionCluster(props: {
   compact: boolean;
   isEditing: () => boolean;
+  isRefreshing?: () => boolean;
   moreOpen?: () => boolean;
   onMoreOpenChange?: (open: boolean) => void;
   onOpenMore?: () => void;
@@ -336,6 +337,7 @@ export function DiscoverActionCluster(props: {
 }) {
   const iconSize = props.compact ? 17 : 18;
   const isMoreOpen = () => (props.moreOpen ? props.moreOpen() : false);
+  const isRefreshing = () => (props.isRefreshing ? props.isRefreshing() : false);
   const setMoreOpen = (open: boolean) => {
     props.onMoreOpenChange?.(open);
     if (open) props.onOpenMore?.();
@@ -343,21 +345,27 @@ export function DiscoverActionCluster(props: {
   return (
     <ButtonGroup variant="connected" size="small">
       <IconButton
-        accessibilityLabel="定制小组件布局"
+        accessibilityLabel={props.isEditing() ? "完成小组件布局编辑" : "定制小组件布局"}
+        accessibilityState={{ selected: props.isEditing() }}
         variant={props.isEditing() ? "filled" : "tonal"}
         selected={props.isEditing()}
         onPress={props.onToggleEdit}
       >
         <DiscoverIcon name={props.isEditing() ? "check" : "sliders"} size={iconSize} />
       </IconButton>
-      <IconButton accessibilityLabel="搜索" variant="tonal" onPress={props.onSearch}>
+      <IconButton accessibilityLabel="搜索发现内容" variant="tonal" onPress={props.onSearch}>
         <DiscoverIcon name="search" size={iconSize} />
       </IconButton>
-      <IconButton accessibilityLabel="刷新" variant="tonal" onPress={props.onRefresh}>
+      <IconButton
+        accessibilityLabel={isRefreshing() ? "正在刷新发现内容" : "刷新发现内容"}
+        accessibilityState={{ busy: isRefreshing(), disabled: isRefreshing() }}
+        variant="tonal"
+        onPress={props.onRefresh}
+      >
         <DiscoverIcon name="refresh" size={iconSize} />
       </IconButton>
       {!props.compact ? (
-        <IconButton accessibilityLabel="设置" variant="tonal" onPress={props.onSettings}>
+        <IconButton accessibilityLabel="打开发现设置" variant="tonal" onPress={props.onSettings}>
           <DiscoverIcon name="settings" size={iconSize} />
         </IconButton>
       ) : null}
@@ -372,7 +380,8 @@ export function DiscoverActionCluster(props: {
         trigger={
           <IconButton
             testID="discover-more-btn"
-            accessibilityLabel="更多"
+            accessibilityLabel={isMoreOpen() ? "收起更多发现操作" : "展开更多发现操作"}
+            accessibilityState={{ expanded: isMoreOpen() }}
             variant={isMoreOpen() ? "filled" : "tonal"}
             selected={isMoreOpen()}
             onPress={() => setMoreOpen(!isMoreOpen())}

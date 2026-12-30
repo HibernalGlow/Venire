@@ -132,6 +132,7 @@ export function DiscoverHottestHeroBento(props: {
           <View
             role="button"
             testID="discover-open-hot-ranking"
+            accessibilityLabel={`查看热榜，共 ${Math.max(30, props.items.length)}+ 部作品`}
             onPress={props.onOpenRanking}
             class="flex-row items-center justify-center rounded-full"
             style={{
@@ -189,6 +190,7 @@ export function DiscoverLatestPulseStrip(props: {
         <View
           role="button"
           testID="discover-open-latest"
+          accessibilityLabel={`查看全部最新投稿，共 ${Math.max(30, props.items.length)} 部作品`}
           onPress={props.onOpenLatest}
           class="flex-col justify-between shrink-0"
           style={{ width: props.compact ? 82 : 90, paddingVertical: 4 }}
@@ -232,6 +234,8 @@ export function DiscoverLatestPulseStrip(props: {
               return (
                 <View
                   role="button"
+                  accessibilityLabel={`${art.title}，画师 ${art.artistName}${(art.pageCount ?? 1) > 1 ? `，共 ${art.pageCount} 页` : ""}${art.isAi ? "，AI 作品" : ""}${saved ? "，已收藏" : ""}`}
+                  accessibilityState={{ selected: saved }}
                   onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
                   onLongPress={() => props.onOpenDetail?.(art)}
                   style={{ width: cardW, height: "100%" }}
@@ -257,10 +261,10 @@ export function DiscoverLatestPulseStrip(props: {
                           style={{
                             paddingHorizontal: 7,
                             paddingVertical: 2.5,
-                            backgroundColor: "rgba(0,0,0,0.62)",
+                            backgroundColor: p().surfaceHighest,
                           }}
                         >
-                          <Text class="text-white font-extrabold" style={{ fontSize: 10 }}>
+                          <Text style={{ fontSize: 10, fontWeight: "800", color: p().onSurface }}>
                             {`${art.pageCount}P`}
                           </Text>
                         </View>
@@ -286,15 +290,14 @@ export function DiscoverLatestPulseStrip(props: {
                       style={{
                         paddingLeft: 9,
                         paddingRight: 9,
-                        paddingTop: 18,
+                        paddingTop: 12,
                         paddingBottom: 8,
-                        backgroundColor: "rgba(0,0,0,0.52)",
+                        backgroundColor: p().surfaceHighest,
                         gap: 4,
                       }}
                     >
                       <Text
-                        class="text-white font-extrabold"
-                        style={{ fontSize: 12, lineHeight: 15 }}
+                        style={{ fontSize: 12, fontWeight: "800", lineHeight: 15, color: p().onSurface }}
                       >
                         {art.title}
                       </Text>
@@ -315,7 +318,7 @@ export function DiscoverLatestPulseStrip(props: {
                           <Text
                             style={{
                               fontSize: 10.5,
-                              color: "rgba(255,255,255,0.85)",
+                              color: p().onSurfaceVariant,
                               fontWeight: "600",
                             }}
                           >
@@ -324,14 +327,16 @@ export function DiscoverLatestPulseStrip(props: {
                         </View>
                         <View
                           role="button"
+                          accessibilityLabel={saved ? `取消收藏 ${art.title}` : `收藏 ${art.title}`}
+                          accessibilityState={{ selected: saved }}
                           onPress={() => props.onToggleBookmark?.(art.id)}
                           class="items-center justify-center shrink-0"
-                          style={{ width: 20, height: 20 }}
+                          style={{ width: 24, height: 24 }}
                         >
                           <DiscoverIcon
                             name="heart"
                             size={14}
-                            color={saved ? p().error : "rgba(255,255,255,0.82)"}
+                            color={saved ? p().error : p().onSurfaceVariant}
                           />
                         </View>
                       </View>
@@ -395,6 +400,7 @@ export function DiscoverMonthlyCuratedBento(props: {
           </View>
           <View
             role="button"
+            accessibilityLabel={`查看本月收藏榜单，共 ${Math.max(30, props.items.length)} 件佳作`}
             onPress={props.onOpenMonthly}
             class="flex-row items-center rounded-full"
             style={{
@@ -448,12 +454,12 @@ export function DiscoverMonthlyCuratedBento(props: {
                     style={{
                       paddingHorizontal: 8,
                       paddingVertical: 3,
-                      backgroundColor: "rgba(0,0,0,0.62)",
+                      backgroundColor: p().monthlyBadgeBg,
                       gap: 4,
                     }}
                   >
-                    <DiscoverIcon name="heart" size={10} color="rgba(255,255,255,0.95)" />
-                    <Text class="text-white font-extrabold" style={{ fontSize: 10.5 }}>
+                    <DiscoverIcon name="heart" size={10} color={p().monthlyBadgeFg} />
+                    <Text style={{ fontSize: 10.5, fontWeight: "800", color: p().monthlyBadgeFg }}>
                       {`${second.bookmarkCount}`}
                     </Text>
                   </View>
@@ -471,12 +477,12 @@ export function DiscoverMonthlyCuratedBento(props: {
                     style={{
                       paddingHorizontal: 8,
                       paddingVertical: 3,
-                      backgroundColor: "rgba(0,0,0,0.62)",
+                      backgroundColor: p().monthlyBadgeBg,
                       gap: 4,
                     }}
                   >
-                    <DiscoverIcon name="heart" size={10} color="rgba(255,255,255,0.95)" />
-                    <Text class="text-white font-extrabold" style={{ fontSize: 10.5 }}>
+                    <DiscoverIcon name="heart" size={10} color={p().monthlyBadgeFg} />
+                    <Text style={{ fontSize: 10.5, fontWeight: "800", color: p().monthlyBadgeFg }}>
                       {`${third.bookmarkCount}`}
                     </Text>
                   </View>

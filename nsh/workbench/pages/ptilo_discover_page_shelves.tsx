@@ -55,6 +55,9 @@ export function DiscoverHotTagsShelf(props: {
         </View>
         <View
           role="button"
+          testID="discover-hot-tags-open-all"
+          accessibilityLabel={`查看更多热度标签，共 ${Math.max(40, props.tags.length)} 项`}
+          accessibilityState={{ disabled: !props.onOpenAll }}
           onPress={props.onOpenAll}
           class="flex-row items-center"
           style={{ gap: 4 }}
@@ -75,6 +78,8 @@ export function DiscoverHotTagsShelf(props: {
             return (
               <View
                 role="button"
+                accessibilityLabel={`热度标签：${tag.zh}（${tag.jp}）`}
+                accessibilityState={{ disabled: !props.onOpenTag }}
                 onPress={() => props.onOpenTag?.(tag.jp.replace(/^#/, ""))}
                 class="flex-col"
                 style={{ width: cardSize, gap: 5 }}
@@ -149,7 +154,7 @@ export function DiscoverPixivisionShelf(props: {
 
   return (
     <View class="flex-col" style={{ gap: 6 }}>
-      {props.isEditing ? <WidgetEditHeader title="特辑 Pixivision" spanLabel="2×2" /> : null}
+      {props.isEditing ? <WidgetEditHeader title="精选特辑" spanLabel="2×2" /> : null}
       <Scroll horizontal={true}>
         <View class="flex-row" style={{ height: props.height, gap: 12, paddingRight: 10 }}>
           {props.articles.map((article, idx) => {
@@ -167,6 +172,8 @@ export function DiscoverPixivisionShelf(props: {
             return (
               <View
                 role="button"
+                accessibilityLabel={`${isHero ? "精选主推" : "精选特辑"}：${article.title}（${article.categoryLabel}，${article.publishDate.split("T")[0]}）`}
+                accessibilityState={{ disabled: !props.onOpenArticle }}
                 onPress={() => props.onOpenArticle?.(article)}
                 style={{ width: cardW, height: "100%" }}
               >
@@ -233,7 +240,7 @@ export function DiscoverPixivisionShelf(props: {
 
 
 // ---------------------------------------------------------------------------
-// Bento Section 6: Shaft 精选榜单入口 (`VenireSuperellipseSurface` + `deriveCoverTintedSurface`)
+// Bento Section 6: 精选榜单入口 (`VenireSuperellipseSurface` + `deriveCoverTintedSurface`)
 // ---------------------------------------------------------------------------
 
 export function DiscoverShaftRanksBento(props: {
@@ -246,7 +253,7 @@ export function DiscoverShaftRanksBento(props: {
 
   return (
     <View class="flex-col" style={{ gap: 8 }}>
-      {props.isEditing ? <WidgetEditHeader title="Shaft 精选榜单" spanLabel="4×1" /> : null}
+      {props.isEditing ? <WidgetEditHeader title="精选榜单" spanLabel="4×1" /> : null}
       <View class="flex-row items-center justify-between">
         <View class="flex-row items-center" style={{ gap: 8 }}>
           <DiscoverShapeBadge
@@ -257,7 +264,7 @@ export function DiscoverShaftRanksBento(props: {
             glyph="leaderboard"
           />
           <Text style={{ fontSize: 14.5, fontWeight: "900", color: p().onSurface }}>
-            Shaft 精选榜单 · 画师 / 系列 / 专题
+            精选榜单 · 画师 / 系列 / 专题
           </Text>
         </View>
         <Chip
@@ -284,6 +291,8 @@ export function DiscoverShaftRanksBento(props: {
             return (
               <View
                 role="button"
+                accessibilityLabel={`${ch.shortLabel}，${ch.subtitle}${highlight ? "（画师榜单）" : ""}`}
+                accessibilityState={{ disabled: false }}
                 onPress={() => props.onOpenChannel(ch.id)}
                 style={{ width: 132, height: 86 }}
               >
@@ -323,4 +332,3 @@ export function DiscoverShaftRanksBento(props: {
     </View>
   );
 }
-

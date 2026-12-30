@@ -118,7 +118,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
       await props.onRefresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      localError.set(msg || "发现页刷新失败");
+      localError.set(msg || "发现页刷新失败，请检查网络后重试");
     } finally {
       refreshing.set(false);
     }
@@ -196,9 +196,17 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
             >
               {/* Header Bar */}
               {isCompact() ? (
-                <View class="flex-col" style={{ gap: 10 }}>
+                <View
+                  class="flex-col"
+                  style={{ gap: 10 }}
+                  accessibilityLabel="发现页顶部栏"
+                >
                   <View class="flex-row items-center justify-between">
-                    <View class="flex-row items-center" style={{ gap: 10 }}>
+                    <View
+                      class="flex-row items-center"
+                      style={{ gap: 10 }}
+                      accessibilityLabel="Ptilo 发现主页"
+                    >
                       <DiscoverShapeBadge
                         size={32}
                         shape="cookie4Sided"
@@ -206,21 +214,33 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                         contentColor="onTertiary"
                         glyph="apps"
                       />
-                      <Text style={{ fontSize: 23, fontWeight: "900", color: p().onSurface }}>
-                        发现
-                      </Text>
+                      <View class="flex-col">
+                        <Text style={{ fontSize: 23, fontWeight: "900", color: p().onSurface }}>
+                          发现
+                        </Text>
+                        <Text style={{ fontSize: 11, fontWeight: "600", color: p().onSurfaceVariant }}>
+                          热榜、新作与精选特辑
+                        </Text>
+                      </View>
                     </View>
                     <View class="flex-row items-center" style={{ gap: 8 }}>
                       <View
                         class="rounded-full items-center justify-center"
-                        style={{ width: 34, height: 34, backgroundColor: p().primaryContainer }}
+                        accessibilityLabel="当前 Ptilo 账户标识"
+                        style={{
+                          width: 34,
+                          height: 34,
+                          backgroundColor: p().primaryContainer,
+                          borderColor: p().outlineHairline,
+                          borderWidth: 1,
+                        }}
                       >
                         <Text style={{ fontSize: 12, fontWeight: "900", color: p().onPrimaryContainer }}>
                           P
                         </Text>
                       </View>
                       <IconButton
-                        accessibilityLabel="设置"
+                        accessibilityLabel="打开发现设置"
                         variant="tonal"
                         size="extraSmall"
                         onPress={props.onOpenSettings}
@@ -233,6 +253,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     <DiscoverActionCluster
                       compact={true}
                       isEditing={isEditing}
+                      isRefreshing={resolvedLoading}
                       moreOpen={moreMenuOpen}
                       onMoreOpenChange={(open) => moreMenuOpen.set(open)}
                       onOpenMore={props.onOpenMore}
@@ -250,8 +271,15 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                   </View>
                 </View>
               ) : (
-                <View class="flex-row items-center justify-between">
-                  <View class="flex-row items-center" style={{ gap: 10 }}>
+                <View
+                  class="flex-row items-center justify-between"
+                  accessibilityLabel="发现页顶部栏"
+                >
+                  <View
+                    class="flex-row items-center"
+                    style={{ gap: 10 }}
+                    accessibilityLabel="Ptilo 发现主页"
+                  >
                     <DiscoverShapeBadge
                       size={32}
                       shape="cookie4Sided"
@@ -259,13 +287,19 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                       contentColor="onTertiary"
                       glyph="apps"
                     />
-                    <Text style={{ fontSize: 24, fontWeight: "900", color: p().onSurface }}>
-                      发现
-                    </Text>
+                    <View class="flex-col">
+                      <Text style={{ fontSize: 24, fontWeight: "900", color: p().onSurface }}>
+                        发现
+                      </Text>
+                      <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
+                        推荐作品、实时热榜与精选专题
+                      </Text>
+                    </View>
                   </View>
                   <DiscoverActionCluster
                     compact={false}
                     isEditing={isEditing}
+                    isRefreshing={resolvedLoading}
                     moreOpen={moreMenuOpen}
                     onMoreOpenChange={(open) => moreMenuOpen.set(open)}
                     onOpenMore={props.onOpenMore}
@@ -285,51 +319,90 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
 
               {/* Edit Mode Banner */}
               {isEditing() ? (
-                <VenireSuperellipseSurface
-                  radius={VENIRE_SHAPE_TOKENS.large}
-                  fillColor={p().secondaryContainer}
-                  class="flex-row items-center justify-between"
-                  style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 10 }}
+                <View
+                  testID="discover-edit-banner"
+                  accessibilityLabel="编辑模式已开启，可自定义小组件顺序、跨度与异形容器"
+                  accessibilityState={{ selected: true }}
                 >
-                  <Text
-                    class="flex-1"
-                    style={{ fontSize: 12, fontWeight: "700", color: p().onSecondaryContainer }}
-                  >
-                    编辑模式：可自定义小组件顺序、跨度与异形容器
-                  </Text>
-                  <Chip variant="assist" accessibilityLabel="完成小组件布局编辑" label="完成" onPress={() => isEditing.set(false)} />
-                </VenireSuperellipseSurface>
-              ) : null}
-
-              {/* Explicit Error Retry Banner (`nsh-m3` Card + Button) */}
-              {resolvedError() ? (
-                <Card
-                  testID="discover-error-banner"
-                  variant="outlined"
-                  shape="large"
-                  containerColor="surfaceContainer"
-                >
-                  <View
+                  <VenireSuperellipseSurface
+                    radius={VENIRE_SHAPE_TOKENS.large}
+                    fillColor={p().secondaryContainer}
+                    borderColor={p().outlineHairline}
+                    borderWidth={1}
                     class="flex-row items-center justify-between"
                     style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 10 }}
                   >
                     <Text
                       class="flex-1"
-                      style={{ fontSize: 12.5, fontWeight: "700", color: p().onSurface }}
+                      style={{ fontSize: 12, fontWeight: "700", color: p().onSecondaryContainer }}
                     >
-                      {`加载异常：${resolvedError()}`}
+                      编辑模式已开启：可自定义小组件顺序、跨度与异形容器
                     </Text>
-                    {props.onRefresh ? (
-                      <Button
-                        variant="tonal"
-                        size="extraSmall"
-                        accessibilityLabel="重试加载发现内容"
-                        label="重试"
-                        onPress={handleRefresh}
-                      />
-                    ) : null}
-                  </View>
-                </Card>
+                    <Chip
+                      variant="assist"
+                      accessibilityLabel="完成小组件布局编辑"
+                      accessibilityState={{ selected: true }}
+                      label="完成"
+                      onPress={() => isEditing.set(false)}
+                    />
+                  </VenireSuperellipseSurface>
+                </View>
+              ) : null}
+
+              {/* Explicit Error Retry Banner (`nsh-m3` Card + Button) */}
+              {resolvedError() ? (
+                <View
+                  testID="discover-error-banner"
+                  accessibilityLabel={`发现内容加载失败：${resolvedError()}`}
+                  accessibilityState={{ busy: resolvedLoading() }}
+                >
+                  <Card
+                    variant="outlined"
+                    shape="large"
+                    containerColor="surfaceContainer"
+                  >
+                    <View
+                      class="flex-row items-center justify-between"
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 10,
+                        gap: 10,
+                        borderColor: p().error,
+                        borderWidth: 1,
+                        borderRadius: VENIRE_SHAPE_TOKENS.large,
+                      }}
+                    >
+                      <View class="flex-1 flex-col" style={{ gap: 2 }}>
+                        <Text
+                          style={{ fontSize: 12.5, fontWeight: "800", color: p().error }}
+                        >
+                          发现内容加载失败
+                        </Text>
+                        <Text
+                          style={{ fontSize: 12, fontWeight: "600", color: p().onSurface }}
+                        >
+                          {`${resolvedError()}`}
+                        </Text>
+                      </View>
+                      {props.onRefresh ? (
+                        <Button
+                          variant="tonal"
+                          size="extraSmall"
+                          disabled={resolvedLoading()}
+                          accessibilityLabel={
+                            resolvedLoading() ? "正在重试加载发现内容" : "重试加载发现内容"
+                          }
+                          accessibilityState={{
+                            busy: resolvedLoading(),
+                            disabled: resolvedLoading(),
+                          }}
+                          label={resolvedLoading() ? "重试中…" : "重试"}
+                          onPress={handleRefresh}
+                        />
+                      ) : null}
+                    </View>
+                  </Card>
+                </View>
               ) : null}
 
               {/* Bento Skeleton when loading with empty feeds */}
@@ -343,22 +416,39 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                   testID="discover-bento-skeleton"
                   class="flex-col"
                   style={{ gap: 12 }}
+                  accessibilityLabel="正在加载发现内容，请稍候"
+                  accessibilityState={{ busy: true }}
                 >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: p().onSurfaceVariant,
+                    }}
+                  >
+                    正在加载推荐、热榜与精选特辑…
+                  </Text>
                   <View class="flex-row" style={{ gap: 12 }}>
                     <VenireSuperellipseSurface
                       radius={VENIRE_SHAPE_TOKENS.extraLarge}
                       fillColor={p().surfaceHigh}
+                      borderColor={p().outlineHairline}
+                      borderWidth={1}
                       style={{ flex: 6, height: isCompact() ? 180 : 280 }}
                     />
                     <VenireSuperellipseSurface
                       radius={VENIRE_SHAPE_TOKENS.extraLarge}
                       fillColor={p().surfaceContainer}
+                      borderColor={p().outlineHairline}
+                      borderWidth={1}
                       style={{ flex: 4, height: isCompact() ? 180 : 280 }}
                     />
                   </View>
                   <VenireSuperellipseSurface
                     radius={VENIRE_SHAPE_TOKENS.large}
                     fillColor={p().surfaceContainer}
+                    borderColor={p().outlineHairline}
+                    borderWidth={1}
                     style={{ height: isCompact() ? 110 : 140 }}
                   />
                 </View>
@@ -371,51 +461,69 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
               latestWorks().length === 0 &&
               tags().length === 0 &&
               articles().length === 0 ? (
-                <Card
+                <View
                   testID="discover-empty-state"
-                  variant="filled"
-                  shape="extraLarge"
-                  containerColor="surfaceContainer"
+                  accessibilityLabel="暂无发现内容，可刷新重新获取或前往搜索探索"
                 >
-                  <View
-                    class="flex-col items-center justify-center"
-                    style={{ paddingVertical: 40, paddingHorizontal: 24, gap: 12 }}
+                  <Card
+                    variant="filled"
+                    shape="extraLarge"
+                    containerColor="surfaceContainer"
                   >
-                    <DiscoverShapeBadge
-                      size={40}
-                      shape="cookie6Sided"
-                      containerColor="secondaryContainer"
-                      contentColor="onSecondaryContainer"
-                      glyph="compass"
-                    />
-                    <Text style={{ fontSize: 15, fontWeight: "800", color: p().onSurface }}>
-                      暂无发现内容
-                    </Text>
-                    <Text style={{ fontSize: 12, color: p().onSurfaceVariant }}>
-                      点击刷新以重新获取推荐、热榜与特辑
-                    </Text>
-                    <View class="flex-row items-center" style={{ gap: 8 }}>
-                      {props.onRefresh ? (
-                        <Button
-                          variant="tonal"
-                          size="small"
-                          accessibilityLabel="刷新发现内容"
-                          label="刷新发现"
-                          onPress={handleRefresh}
-                        />
-                      ) : null}
-                      {props.onOpenSearch ? (
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          accessibilityLabel="前往搜索探索内容"
-                          label="前往搜索"
-                          onPress={() => props.onOpenSearch?.()}
-                        />
-                      ) : null}
+                    <View
+                      class="flex-col items-center justify-center"
+                      style={{
+                        paddingVertical: 40,
+                        paddingHorizontal: 24,
+                        gap: 12,
+                        borderColor: p().outlineHairline,
+                        borderWidth: 1,
+                        borderRadius: VENIRE_SHAPE_TOKENS.extraLarge,
+                      }}
+                    >
+                      <DiscoverShapeBadge
+                        size={40}
+                        shape="cookie6Sided"
+                        containerColor="secondaryContainer"
+                        contentColor="onSecondaryContainer"
+                        glyph="compass"
+                      />
+                      <Text style={{ fontSize: 15, fontWeight: "800", color: p().onSurface }}>
+                        暂无发现内容
+                      </Text>
+                      <Text style={{ fontSize: 12, color: p().onSurfaceVariant }}>
+                        {props.onRefresh
+                          ? "点击刷新重新获取推荐、热榜与特辑，或前往搜索探索"
+                          : "当前暂无可展示的推荐、热榜与特辑，请稍后再试"}
+                      </Text>
+                      <View class="flex-row items-center" style={{ gap: 8 }}>
+                        {props.onRefresh ? (
+                          <Button
+                            variant="tonal"
+                            size="small"
+                            disabled={resolvedLoading()}
+                            accessibilityLabel="刷新发现内容"
+                            accessibilityState={{
+                              busy: resolvedLoading(),
+                              disabled: resolvedLoading(),
+                            }}
+                            label="刷新发现"
+                            onPress={handleRefresh}
+                          />
+                        ) : null}
+                        {props.onOpenSearch ? (
+                          <Button
+                            variant="outlined"
+                            size="small"
+                            accessibilityLabel="前往搜索探索内容"
+                            label="前往搜索"
+                            onPress={() => props.onOpenSearch?.()}
+                          />
+                        ) : null}
+                      </View>
                     </View>
-                  </View>
-                </Card>
+                  </Card>
+                </View>
               ) : null}
 
               {/* Main Bento Body: Desktop 2-Column vs Mobile Vertical Stack */}
