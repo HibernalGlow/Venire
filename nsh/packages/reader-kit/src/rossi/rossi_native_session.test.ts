@@ -221,3 +221,106 @@ test("slideshow dwell, pause, resume and stop go to the live Rust session", () =
   expect(calls).toEqual([local, ...original, ["sort", "reverse"], ["slides", 3000],
     ["pause", true], ["pause", false], ["slides", 0], "close"]);
 });
+
+test("rossi-42 session close is idempotent and dismiss follows popup -> panel -> loupe -> close", () => {
+  const { facade, calls } = bridge();
+  const handle = openReaderSession(facade, local)!;
+  handle.dispose();
+  handle.dispose();
+  handle.run(r => r.next());
+  expect(handle.owns(handle.session)).toBe(false);
+  expect(calls).toEqual([local, ...original, "close"]);
+
+  const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
+  expect(tsx).toMatch(/let closing = false;/);
+  expect(tsx).toMatch(/const close = \(\) => \{\s*if \(closing\) return;\s*closing = true;\s*session\(\)\?\.dispose\(\);\s*props\.onClose\(\);\s*\};/);
+  expect(tsx).toMatch(
+    /const dismiss = \(\) => \{\s*if \(popup\(\)\) popup\.set\(null\);\s*else if \(panel\(\)\) panel\.set\(null\);\s*else if \(loupe\(\)\) loupe\.set\(false\);\s*else close\(\);\s*\};/,
+  );
+  expect(tsx).toContain('keymap.bind("escape", dismiss);');
+  expect(tsx).toContain("onBack={close}");
+});
+
+test("rossi-50 reading direction syncs top/bottom bars and ignores stale session settings", () => {
+  const { facade, calls } = bridge();
+  const handle = openReaderSession(facade, local)!;
+  handle.run(r => r.setDirection("rtl"));
+  handle.run(r => r.setDirection("ltr"));
+  handle.dispose();
+  expect(calls).toEqual([local, ...original, ["direction", "rtl"], ["direction", "ltr"], "close"]);
+
+  const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
+  expect(tsx).toContain('const directionLabel = () => native()?.direction ?? "ltr";');
+  expect(tsx).toMatch(/const toggleDirection = \(\) => session\(\)\?\.run\(r => \{\s*const direction = directionLabel\(\) === "ltr" \? "rtl" : "ltr";\s*r\.setDirection\(direction\);\s*\}\);/);
+  expect(tsx).toMatch(/onSettingsChanged=\{e => \{\s*if \(!session\(\)\?\.owns\(e\.session\)\) return;\s*native\.set\(e\);\s*zoom\.set\(e\.zoom\);\s*\}\}/);
+  expect(tsx.split('rtl={directionLabel() === "rtl"}').length - 1).toBe(2);
+  expect(tsx.split("onToggleRtl={toggleDirection}").length - 1).toBe(2);
+});
+
+test("rossi-49 layout mode and double-page toggle reset transforms and forward mode intents", () => {
+  const { facade, calls } = bridge();
+  const handle = openReaderSession(facade, local)!;
+  handle.run(r => r.setMode("vertical"));
+  handle.run(r => r.setMode("double"));
+  handle.run(r => r.setMode("paged"));
+  handle.dispose();
+  expect(calls).toEqual([local, ...original, ["mode", "vertical"], ["mode", "double"], ["mode", "paged"], "close"]);
+
+  const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
+  expect(tsx).toContain('const layoutLabel = () => native()?.mode ?? "paged";');
+  expect(tsx).toMatch(/const selectLayout = \(mode: RossiReaderLayoutMode \| "double"\) => session\(\)\?\.run\(r => \{\s*reset\(\);\s*r\.setMode\(mode\);\s*\}\);/);
+  expect(tsx).toContain('layoutMode={layoutLabel() === "vertical" ? "vertical" : "paged"}');
+  expect(tsx).toContain('doublePage={layoutLabel() === "double"}');
+  expect(tsx).toContain("onLayoutModeChange={selectLayout}");
+  expect(tsx).toContain('onToggleDoublePage={() => selectLayout(layoutLabel() === "double" ? "paged" : "double")}');
+});
+
+test("rossi-48 rotation step advances by 90 degrees and reset cancels accumulated angle", () => {
+  const { facade, calls } = bridge();
+  const handle = openReaderSession(facade, local)!;
+  handle.run(r => r.rotate(90));
+  handle.run(r => r.rotate(90));
+  handle.run(r => r.rotate(-180));
+  handle.dispose();
+  expect(calls).toEqual([local, ...original, ["rotate", 90], ["rotate", 90], ["rotate", -180], "close"]);
+
+  const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
+  expect(tsx).toContain("rotationDeg={native()?.rotation ?? 0}");
+  expect(tsx).toContain("onRotateStep={() => session()?.run(r => r.rotate(90))}");
+  expect(tsx).toContain("onResetRotation={() => session()?.run(r => r.rotate(-(native()?.rotation ?? 0)))}");
+});
+
+test("rossi-47 scale, fit modes, mod+0 reset and scaleText contract stay aligned", () => {
+  const { facade, calls } = bridge();
+  const handle = openReaderSession(facade, local)!;
+  handle.run(r => applyReaderScale(r, "fit_width", 2.5));
+  handle.run(r => applyReaderScale(r, "fit_height", 2.5));
+  handle.run(r => applyReaderScale(r, "original", 1));
+  handle.run(r => applyReaderScale(r, "original", 2));
+  handle.dispose();
+  expect(calls).toEqual([
+    local, ...original,
+    ["fit", "fit_width"], ["zoom", 2.5],
+    ["fit", "fit_height"], ["zoom", 2.5],
+    ["fit", "original"], ["zoom", 1],
+    ["fit", "original"], ["zoom", 2],
+    "close",
+  ]);
+
+  const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
+  expect(tsx).toContain('const fitLabel = () => native()?.fit ?? "original";');
+  expect(tsx).toContain('if (layoutLabel() === "vertical") r.setMode("paged");');
+  expect(tsx).toContain("applyReaderScale(r, fit, scale);");
+  expect(tsx).toContain('const zoomTo = (scale: number) => selectScale("original", scale);');
+  expect(tsx).toContain('keymap.bind("mod+0", () => zoomTo(1));');
+  expect(tsx).toContain("zoom={zoom() * pinchLabel()}");
+  expect(tsx).toContain('fitMode={layoutLabel() === "vertical" ? "fit_width" : fitLabel()}');
+  expect(tsx).toContain("subtitle={scaleText()}");
+  expect(tsx).toContain('if (loading()) return readerLabel("loading");');
+  expect(tsx).toContain('if (layoutLabel() === "vertical") return readerLabel("width");');
+  expect(tsx).toContain("if (pinchLabel() !== 1) return `${Math.round(zoom() * pinchLabel() * 100)}%`;");
+  expect(tsx).toContain('case "contain": return readerLabel("contain");');
+  expect(tsx).toContain('case "fit_width": return readerLabel("width");');
+  expect(tsx).toContain('case "fit_height": return readerLabel("height");');
+  expect(tsx).toContain('case "original": return zoom() === 1 ? readerLabel("original") : `${Math.round(zoom() * 100)}%`;');
+});
