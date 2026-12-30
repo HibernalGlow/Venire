@@ -25,6 +25,7 @@ import { Input } from "nsh/base";
 import { SkwirNative } from "venire-skwir-native";
 import type { RossiImageDetailPayload } from "../packages/reader-kit/src/rossi";
 import { VenireGlyph } from "../packages/venire-ui/src/components/icons/VenireGlyph";
+import { VENIRE_EXPRESSIVE_SURFACES } from "../packages/venire-ui/src/tokens/venire_theme";
 import {
   editLocalTag,
   fetchAvailableRoots,
@@ -120,13 +121,14 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   let booted = false;
 
   const dark = () => props.isDark();
-  const bg = () => (dark() ? "#0B0C0E" : "#F5F7FA");
-  const cardBg = () => (dark() ? "#15171B" : "#FFFFFF");
-  const panelBg = () => (dark() ? "#101215" : "#EEF1F6");
-  const borderColor = () => (dark() ? "rgba(255,255,255,0.09)" : "rgba(24,26,31,0.10)");
-  const surfaceHigh = () => (dark() ? "#1F2229" : "#E4E8F0");
-  const textPrimary = () => (dark() ? "#F2F4F8" : "#16181D");
-  const textMuted = () => (dark() ? "#9097A3" : "#5D6472");
+  const palette = () => (dark() ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light);
+  const bg = () => palette().canvas;
+  const cardBg = () => palette().surfaceLow;
+  const panelBg = () => palette().sidebarBg;
+  const borderColor = () => palette().outlineHairline;
+  const surfaceHigh = () => palette().surfaceHigh;
+  const textPrimary = () => palette().onSurface;
+  const textMuted = () => palette().onSurfaceVariant;
   const accent = () => (dark() ? "#3AD17A" : "#0B8A42");
   const accentSoft = () => (dark() ? "rgba(58,209,122,0.16)" : "rgba(11,138,66,0.12)");
 
