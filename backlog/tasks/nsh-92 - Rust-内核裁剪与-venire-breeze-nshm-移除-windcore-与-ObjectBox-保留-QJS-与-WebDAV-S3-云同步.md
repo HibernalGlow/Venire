@@ -41,7 +41,7 @@ workflow_history:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 `rquickjs_playground` 单测通过且 `axum` 位于 `[dev-dependencies]`。
-- [ ] #2 `breeze-core` 裁剪 feature（`qjs-runtime,decode,db-core,breeze-sync`）与默认全开均可编译通过，新增动图头嗅探单测通过。
+- [x] #2 `breeze-core` 裁剪 feature（`qjs-runtime,decode,db-core,breeze-sync`）与默认全开均可编译通过，新增动图头嗅探单测通过。
 - [x] #3 `cargo tree` 验证 `venire-breeze-ffi` 零 `breeze-lmdb`、`sevenz-rust`、`rars`、`breeze-server`、`wulfperl`、`axum`、`flutter_rust_bridge`、`ort`。
 - [x] #4 `venire-breeze-ffi` 单测覆盖 SQLite v5 初始化、插件配置、聚合搜索屏蔽词过滤、`venire-breeze://` 解码与缓存路径、WebDAV/S3 配置校验，并成功构建 `libvenire_breeze_ffi.dylib`；`venire-breeze-native` 单测通过。
 <!-- AC:END -->
@@ -53,3 +53,11 @@ workflow_history:
 - `VENIRE_BREEZE_FFI_LIB=/Volumes/BOX/rossi-target/debug/libvenire_breeze_ffi.dylib cargo test --manifest-path nsh/workbench/ext/venire-breeze-native/Cargo.toml --lib` — 2 passed, including explicit dynamic-library load.
 - `cargo tree --offline --manifest-path nsh/workbench/ext/venire-breeze-ffi/Cargo.toml -e normal --prefix none` — no `breeze-lmdb`, `sevenz-rust`, `rars`, `breeze-server`, `wulfperl`, `flutter_rust_bridge`, `ort`, or `axum` package entries.
 - Both Breeze crates pass `cargo fmt --check`. The unrelated upstream `rquickjs_playground` build emitted two existing `filetime::set_file_times` deprecation warnings.
+
+## Follow-up Validation (2026-12-30)
+
+- `cargo check --manifest-path vendor/rossi/rust/breeze-core/Cargo.toml --no-default-features --features qjs-runtime,decode,db-core,breeze-sync` — passed.
+- `cargo check --manifest-path vendor/rossi/rust/breeze-core/Cargo.toml` — passed with default features, including `legacy-objectbox` and `archive-pack`.
+- `cargo test --manifest-path vendor/rossi/rust/breeze-core/Cargo.toml --no-default-features --features qjs-runtime,decode,db-core,breeze-sync --lib decode::segmentation::tests -- --test-threads=1` — 2 passed, covering APNG and animated WebP header sniffing.
+- `cargo test --manifest-path vendor/rossi/rust/rquickjs_playground/Cargo.toml --lib -- --test-threads=1` — 166 passed, 35 failed, 5 ignored. The suite is not green. Failures include localhost requests rejected by the runtime's private-network guard and response metadata assertions. After installing the existing `pnpm_demo/pnpm-lock.yaml` dependencies, the focused compatibility group passed 4/6 tests. Axios and Fetch cases still fail because localhost is rejected.
+- Targeted `rustfmt --check --edition 2024 --config skip_children=true` passed for changed Breeze/native Rust sources. Crate-wide `cargo fmt --check` still reports pre-existing formatting differences in `breeze-core/src/db/repos/reader.rs` and `breeze-core/src/db/schema.rs`.
