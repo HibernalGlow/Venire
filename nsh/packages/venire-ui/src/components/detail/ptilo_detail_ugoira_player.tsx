@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_ugoira_player.dart
 
-import { cleanup, effect, Image, Show, signal, Text, View } from "nsh";
+import { cleanup, effect, Image, signal, Text, View } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -248,33 +248,7 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
           borderColor: theme().scheme.outlineVariant,
         })}
       >
-        <Show
-          when={() => Boolean(resolvedGifPath())}
-          fallback={
-            <Show
-              when={() => Boolean(props.fallback)}
-              fallback={
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <DetailGlyph
-                    name="layers"
-                    size={18}
-                    color={() => theme().scheme.primary}
-                  />
-                  <Text
-                    style={() => ({
-                      fontSize: 12,
-                      color: theme().scheme.onSurfaceVariant,
-                    })}
-                  >
-                    {stageLabel}
-                  </Text>
-                </View>
-              }
-            >
-              {props.fallback}
-            </Show>
-          }
-        >
+        {resolvedGifPath() ? (
           <Image
             testID="ugoira_gif_image"
             src={resolvedGifPath() ?? ""}
@@ -286,9 +260,27 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
               objectFit: "contain",
             }}
           />
-        </Show>
+        ) : props.fallback ? (
+          props.fallback
+        ) : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <DetailGlyph
+              name="layers"
+              size={18}
+              color={() => theme().scheme.primary}
+            />
+            <Text
+              style={() => ({
+                fontSize: 12,
+                color: theme().scheme.onSurfaceVariant,
+              })}
+            >
+              {stageLabel}
+            </Text>
+          </View>
+        )}
 
-        <Show when={() => overlay && !isFailed() && !isLoading()}>
+        {overlay && !isFailed() && !isLoading() ? (
           <View
             style={{
               position: "absolute",
@@ -299,33 +291,10 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
           >
             {controls}
           </View>
-        </Show>
+        ) : null}
       </View>
 
-      <Show
-        when={() => isFailed()}
-        fallback={
-          <Show
-            when={() => isLoading()}
-            fallback={<Show when={() => !overlay}>{controls}</Show>}
-          >
-            <View
-              testID="ugoira_loading_indicator"
-              accessibilityLabel="正在解码动图帧"
-              style={{ alignItems: "center", paddingVertical: 8 }}
-            >
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  color: theme().scheme.onSurfaceVariant,
-                })}
-              >
-                正在解码动图帧…
-              </Text>
-            </View>
-          </Show>
-        }
-      >
+      {isFailed() ? (
         <View
           testID="ugoira_error_container"
           accessibilityLabel="动图加载失败"
@@ -357,7 +326,24 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
             重试加载动图
           </Button>
         </View>
-      </Show>
+      ) : isLoading() ? (
+        <View
+          testID="ugoira_loading_indicator"
+          accessibilityLabel="正在解码动图帧"
+          style={{ alignItems: "center", paddingVertical: 8 }}
+        >
+          <Text
+            style={() => ({
+              fontSize: 12,
+              color: theme().scheme.onSurfaceVariant,
+            })}
+          >
+            正在解码动图帧…
+          </Text>
+        </View>
+      ) : !overlay ? (
+        controls
+      ) : null}
     </View>
   );
 }

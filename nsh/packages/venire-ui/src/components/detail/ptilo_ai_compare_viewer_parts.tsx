@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_ai_compare_viewer.dart
 // AI 对比查看器的独立 UI 面板与控制组件（由 ptilo_ai_compare_viewer.tsx 拆分并再导出）。
 
-import { Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 import { CompareBadge } from "./ptilo_ai_compare_viewer_extra";
@@ -62,14 +62,14 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
         {`AI 增强分屏对比${props.title ? ` · ${props.title}` : ""}`}
       </Text>
 
-      <Show when={() => props.trimmedTaskLabel().length > 0}>
+      {props.trimmedTaskLabel().length > 0 ? (
         <CompareBadge
           testID="ai_compare_task_badge"
           tone="tertiary"
           label={props.trimmedTaskLabel()}
           accessibilityLabel={`当前 AI 增强任务：${props.trimmedTaskLabel()}`}
         />
-      </Show>
+      ) : null}
 
       <View
         testID="ai_compare_reset_button"
@@ -107,7 +107,7 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
         />
       </View>
 
-      <Show when={props.hasClose}>
+      {props.hasClose() ? (
         <View
           testID="ai_compare_close_button"
           accessibilityLabel="关闭 AI 增强分屏对比"
@@ -130,7 +130,7 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
             color={() => theme().scheme.onSurface}
           />
         </View>
-      </Show>
+      ) : null}
     </View>
   );
 }

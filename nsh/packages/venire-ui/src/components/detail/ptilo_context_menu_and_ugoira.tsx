@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_context_menu_and_ugoira.dart
 
-import { Show, Text, View, signal } from "nsh";
+import { Text, View, signal } from "nsh";
 import { Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -134,11 +134,11 @@ export function PtiloSceneContextMenuRegion(
       >
         {props.children as any}
       </View>
-      <Show when={() => Boolean(props.menuOpen)}>
+      {props.menuOpen ? (
         <View style={{ position: "absolute", right: 8, top: 8 }}>
           <PtiloSceneContextMenuSheet {...props} />
         </View>
-      </Show>
+      ) : null}
     </View>
   );
 }
