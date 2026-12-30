@@ -3,7 +3,7 @@
  * Grounded in `vendor/ptilo/flutter/lib/features/downloads/ptilo_download_automation_section.dart`.
  */
 
-import { Each, If, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -151,7 +151,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
         testID={props.testID ?? "download_automation_settings_section"}
         style={{ padding: 14, rowGap: 10 }}
       >
-        <If when={props.showHeader !== false}>
+        {props.showHeader !== false ? (
           <Text
             style={{
               fontSize: 14,
@@ -163,7 +163,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
           >
             {isEn() ? "Background Queue & Auto-Actions" : "后台下载调度与自动联动"}
           </Text>
-        </If>
+        ) : null}
 
         <Text
           style={{
@@ -199,44 +199,42 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
             {isEn() ? "Auto-Retry" : "失败自动重试"}
           </Text>
           <View style={{ flexDirection: "row", columnGap: 4, rowGap: 6, flexWrap: "wrap" }}>
-            <Each of={retryOptions} key={(opt, idx) => `retry-${opt.value}-${idx}`}>
-              {(opt) => {
-                const active = () => Math.max(0, Math.min(3, cfg().backgroundMaxRetries)) === opt.value;
-                return (
-                  <View
-                    role="button"
-                    testID={`dl_bg_retries_${opt.value}`}
-                    accessibilityLabel={
-                      isEn() ? `Auto-retry ${opt.label}` : `失败自动重试：${opt.label}`
-                    }
-                    accessibilityState={{ selected: active() }}
-                    onPress={() => props.onChangeRetries(opt.value)}
+            {retryOptions.map((opt) => {
+              const active = () => Math.max(0, Math.min(3, cfg().backgroundMaxRetries)) === opt.value;
+              return (
+                <View
+                  role="button"
+                  testID={`dl_bg_retries_${opt.value}`}
+                  accessibilityLabel={
+                    isEn() ? `Auto-retry ${opt.label}` : `失败自动重试：${opt.label}`
+                  }
+                  accessibilityState={{ selected: active() }}
+                  onPress={() => props.onChangeRetries(opt.value)}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: active()
+                      ? theme().colors.primary
+                      : theme().colors.surfaceContainerHigh,
+                  }}
+                >
+                  <Text
                     style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 999,
-                      backgroundColor: active()
-                        ? theme().colors.primary
-                        : theme().colors.surfaceContainerHigh,
+                      fontSize: 12,
+                      lineHeight: 16,
+                      flexShrink: 1,
+                      fontWeight: active() ? "700" : "500",
+                      color: active()
+                        ? theme().colors.onPrimary
+                        : theme().colors.onSurface,
                     }}
                   >
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        lineHeight: 16,
-                        flexShrink: 1,
-                        fontWeight: active() ? "700" : "500",
-                        color: active()
-                          ? theme().colors.onPrimary
-                          : theme().colors.onSurface,
-                      }}
-                    >
-                      {opt.label}
-                    </Text>
-                  </View>
-                );
-              }}
-            </Each>
+                    {opt.label}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
 
@@ -285,7 +283,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
         </View>
 
         {/* Trigger selector */}
-        <If when={hasAnyPostAction()}>
+        {hasAnyPostAction() ? (
           <View
             style={{
               flexDirection: props.compact ? "column" : "row",
@@ -306,50 +304,48 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
               {isEn() ? "Trigger" : "触发时机"}
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 4, rowGap: 6 }}>
-              <Each of={triggerOptions} key={(opt, idx) => `trigger-${opt.value}-${idx}`}>
-                {(opt) => {
-                  const active = () => cfg().trigger === opt.value;
-                  return (
-                    <View
-                      role="button"
-                      testID={`dl_post_trigger_${opt.value}`}
-                      accessibilityLabel={
-                        isEn() ? `Trigger timing: ${opt.label}` : `触发时机：${opt.label}`
-                      }
-                      accessibilityState={{ selected: active() }}
-                      onPress={() => props.onChangeTrigger(opt.value)}
+              {triggerOptions.map((opt) => {
+                const active = () => cfg().trigger === opt.value;
+                return (
+                  <View
+                    role="button"
+                    testID={`dl_post_trigger_${opt.value}`}
+                    accessibilityLabel={
+                      isEn() ? `Trigger timing: ${opt.label}` : `触发时机：${opt.label}`
+                    }
+                    accessibilityState={{ selected: active() }}
+                    onPress={() => props.onChangeTrigger(opt.value)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: active()
+                        ? theme().colors.secondaryContainer
+                        : theme().colors.surfaceContainerHigh,
+                    }}
+                  >
+                    <Text
                       style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 999,
-                        backgroundColor: active()
-                          ? theme().colors.secondaryContainer
-                          : theme().colors.surfaceContainerHigh,
+                        fontSize: 12,
+                        lineHeight: 16,
+                        flexShrink: 1,
+                        fontWeight: active() ? "700" : "500",
+                        color: active()
+                          ? theme().colors.onSecondaryContainer
+                          : theme().colors.onSurface,
                       }}
                     >
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          lineHeight: 16,
-                          flexShrink: 1,
-                          fontWeight: active() ? "700" : "500",
-                          color: active()
-                            ? theme().colors.onSecondaryContainer
-                            : theme().colors.onSurface,
-                        }}
-                      >
-                        {opt.label}
-                      </Text>
-                    </View>
-                  );
-                }}
-              </Each>
+                      {opt.label}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           </View>
-        </If>
+        ) : null}
 
         {/* Auto-react emoji picker */}
-        <If when={cfg().autoReact}>
+        {cfg().autoReact ? (
           <View
             testID="dl_auto_react_emoji_picker"
             style={{
@@ -400,7 +396,7 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
               />
             </View>
 
-            <If when={props.emojiCatalog.length === 0}>
+            {props.emojiCatalog.length === 0 ? (
               <Text
                 style={{
                   fontSize: 12,
@@ -413,61 +409,59 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                   ? "No emojis available yet. Add emojis to your catalog first."
                   : "暂无可选 Emoji，请先在表情库中添加。"}
               </Text>
-            </If>
+            ) : null}
 
-            <If when={props.emojiCatalog.length > 0}>
+            {props.emojiCatalog.length > 0 ? (
               <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-                <Each of={props.emojiCatalog} key={(emoji, idx) => `${emoji.emojiId}-${idx}`}>
-                  {(emoji) => {
-                    const selected = () => selectedEmojiSet().has(emoji.emojiId);
-                    return (
-                      <View
-                        role="button"
-                        testID={`dl_auto_emoji_${emoji.emojiId}`}
-                        accessibilityLabel={
-                          isEn() ? `Emoji ${emoji.label}` : `选择 Emoji：${emoji.label}`
-                        }
-                        accessibilityState={{ selected: selected() }}
-                        onPress={() => props.onToggleEmoji(emoji.emojiId)}
+                {props.emojiCatalog.map((emoji) => {
+                  const selected = () => selectedEmojiSet().has(emoji.emojiId);
+                  return (
+                    <View
+                      role="button"
+                      testID={`dl_auto_emoji_${emoji.emojiId}`}
+                      accessibilityLabel={
+                        isEn() ? `Emoji ${emoji.label}` : `选择 Emoji：${emoji.label}`
+                      }
+                      accessibilityState={{ selected: selected() }}
+                      onPress={() => props.onToggleEmoji(emoji.emojiId)}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        columnGap: 4,
+                        maxWidth: "100%",
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: selected()
+                          ? theme().colors.tertiary
+                          : theme().colors.outlineVariant,
+                        backgroundColor: selected()
+                          ? theme().colors.tertiaryContainer
+                          : theme().colors.surfaceContainerLow,
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, lineHeight: 16 }}>{emoji.glyph}</Text>
+                      <Text
                         style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          columnGap: 4,
-                          maxWidth: "100%",
-                          paddingHorizontal: 10,
-                          paddingVertical: 6,
-                          borderRadius: 999,
-                          borderWidth: 1,
-                          borderColor: selected()
-                            ? theme().colors.tertiary
-                            : theme().colors.outlineVariant,
-                          backgroundColor: selected()
-                            ? theme().colors.tertiaryContainer
-                            : theme().colors.surfaceContainerLow,
+                          fontSize: 12,
+                          lineHeight: 16,
+                          flexShrink: 1,
+                          fontWeight: selected() ? "700" : "500",
+                          color: selected()
+                            ? theme().colors.onTertiaryContainer
+                            : theme().colors.onSurface,
                         }}
                       >
-                        <Text style={{ fontSize: 13, lineHeight: 16 }}>{emoji.glyph}</Text>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            lineHeight: 16,
-                            flexShrink: 1,
-                            fontWeight: selected() ? "700" : "500",
-                            color: selected()
-                              ? theme().colors.onTertiaryContainer
-                              : theme().colors.onSurface,
-                          }}
-                        >
-                          {emoji.label}
-                        </Text>
-                      </View>
-                    );
-                  }}
-                </Each>
+                        {emoji.label}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
-            </If>
+            ) : null}
 
-            <If when={selectedEmojiSet().size === 0}>
+            {selectedEmojiSet().size === 0 ? (
               <Text
                 style={{
                   fontSize: 12,
@@ -480,9 +474,9 @@ export function Tree_PtiloDownloadAutomationSettingsSection_build(
                   ? "Pick at least one emoji; reacting also keeps the work automatically."
                   : "请至少选择一个 Emoji；打上 Emoji 也会自动加入留存库。"}
               </Text>
-            </If>
+            ) : null}
           </View>
-        </If>
+        ) : null}
       </View>
     </Card>
   );

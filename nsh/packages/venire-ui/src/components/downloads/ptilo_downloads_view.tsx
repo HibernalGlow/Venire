@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_downloads_view.dart
 
-import { Each, Pressable, Show, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Badge } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -168,26 +168,29 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Show when={() => Boolean(props.showBackButton && props.onBack)}>
-            <Pressable
-              accessibilityLabel="关闭下载中心"
-              onPress={() => props.onBack?.()}
-              style={() => ({
-                width: 32,
-                height: 32,
-                borderRadius: 999,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: theme().scheme.surfaceContainerHigh,
-              })}
-            >
-              <DownloadGlyph
-                name="close"
-                size={16}
-                color={() => theme().scheme.onSurface}
-              />
-            </Pressable>
-          </Show>
+          {() =>
+            Boolean(props.showBackButton && props.onBack) ? (
+              <View
+                role="button"
+                accessibilityLabel="关闭下载中心"
+                onPress={() => props.onBack?.()}
+                style={() => ({
+                  width: 32,
+                  height: 32,
+                  borderRadius: 999,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: theme().scheme.surfaceContainerHigh,
+                })}
+              >
+                <DownloadGlyph
+                  name="close"
+                  size={16}
+                  color={() => theme().scheme.onSurface}
+                />
+              </View>
+            ) : null
+          }
           <DownloadGlyph
             name="downloading"
             size={20}
@@ -222,7 +225,8 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             gap: 6,
           }}
         >
-          <Pressable
+          <View
+            role="button"
             accessibilityLabel="打开下载目录"
             accessibilityState={() => ({ disabled: !props.onOpenFolder })}
             onPress={() => props.onOpenFolder?.()}
@@ -250,9 +254,10 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             >
               目录
             </Text>
-          </Pressable>
-          <Pressable
-            accessibilityLabel={() => `切换任务分组方式，当前为${groupingLabel()}`}
+          </View>
+          <View
+            role="button"
+            accessibilityLabel={`切换任务分组方式，当前为${groupingLabel()}`}
             accessibilityState={() => ({ selected: grouping() !== "none" })}
             onPress={cycleGrouping}
             style={() => ({
@@ -289,39 +294,43 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             >
               {`分组：${groupingLabel()}`}
             </Text>
-          </Pressable>
-          <Show when={() => failedCount() > 0 && filterIndex() !== 4}>
-            <Pressable
-              accessibilityLabel={() => `重试全部失败任务，共 ${failedCount()} 项`}
-              accessibilityState={() => ({ disabled: !props.onRetryAllFailed })}
-              onPress={() => props.onRetryAllFailed?.()}
-              style={() => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 5,
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor: theme().scheme.errorContainer,
-              })}
-            >
-              <DownloadGlyph
-                name="retry"
-                size={14}
-                color={() => theme().scheme.onErrorContainer}
-              />
-              <Text
+          </View>
+          {() =>
+            failedCount() > 0 && filterIndex() !== 4 ? (
+              <View
+                role="button"
+                accessibilityLabel={`重试全部失败任务，共 ${failedCount()} 项`}
+                accessibilityState={() => ({ disabled: !props.onRetryAllFailed })}
+                onPress={() => props.onRetryAllFailed?.()}
                 style={() => ({
-                  fontSize: 12,
-                  fontWeight: "700",
-                  color: theme().scheme.onErrorContainer,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: theme().scheme.error,
                 })}
               >
-                全部重试
-              </Text>
-            </Pressable>
-          </Show>
-          <Pressable
+                <DownloadGlyph
+                  name="retry"
+                  size={14}
+                  color={() => theme().scheme.onError}
+                />
+                <Text
+                  style={() => ({
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: theme().scheme.onError,
+                  })}
+                >
+                  全部重试
+                </Text>
+              </View>
+            ) : null
+          }
+          <View
+            role="button"
             accessibilityLabel="切换路径模板预览"
             accessibilityState={() => ({
               expanded: showTemplateEditor(),
@@ -360,8 +369,9 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             >
               路径模板
             </Text>
-          </Pressable>
-          <Pressable
+          </View>
+          <View
+            role="button"
             accessibilityLabel="刷新下载列表"
             accessibilityState={() => ({ disabled: !props.onRefresh })}
             onPress={() => props.onRefresh?.()}
@@ -379,7 +389,7 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
               size={14}
               color={() => theme().scheme.onSurface}
             />
-          </Pressable>
+          </View>
         </View>
       </View>
 
@@ -390,10 +400,11 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
           gap: 6,
         }}
       >
-        <Each of={statusTabs} key={(tab) => tab.value}>
-          {(tab) => (
-            <Pressable
-              accessibilityLabel={() => tab.label}
+        {() =>
+          statusTabs().map((tab) => (
+            <View
+              role="button"
+              accessibilityLabel={tab.label}
               accessibilityState={() => ({ selected: filterIndex() === tab.value })}
               onPress={() => {
                 filterIndex.set(tab.value);
@@ -421,9 +432,9 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
               >
                 {tab.label}
               </Text>
-            </Pressable>
-          )}
-        </Each>
+            </View>
+          ))
+        }
       </View>
 
       <DownloadsSiteFilterBar
@@ -435,21 +446,29 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
         isPhone={isPhone}
       />
 
-      <Show when={() => filterIndex() === 1}>
-        <DownloadsStatusSubFilterBar
-          statusGroup={statusGroup}
-          labels={labels}
-          onSelect={(next) => statusGroup.set(next)}
-        />
-      </Show>
+      {() =>
+        filterIndex() === 1 ? (
+          <DownloadsStatusSubFilterBar
+            statusGroup={statusGroup}
+            labels={labels}
+            onSelect={(next) => statusGroup.set(next)}
+          />
+        ) : null
+      }
 
-      <Show when={showTemplateEditor}>
-        <DownloadsTemplatePreviewCard template={props.template} />
-      </Show>
+      {() =>
+        showTemplateEditor() ? (
+          <DownloadsTemplatePreviewCard template={props.template} />
+        ) : null
+      }
 
-      <Show
-        when={() => filterIndex() === 4}
-        fallback={
+      {() =>
+        filterIndex() === 4 ? (
+          <DownloadsHistoryList
+            items={filteredHistory}
+            onOpenHistoryDetail={props.onOpenHistoryDetail}
+          />
+        ) : (
           <DownloadsTaskList
             tasks={filteredTasks}
             historyCount={() => historyItems().length}
@@ -458,13 +477,8 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
             onOpenDetail={props.onOpenDetail}
             onOpenTaskMenu={props.onOpenTaskMenu}
           />
-        }
-      >
-        <DownloadsHistoryList
-          items={filteredHistory}
-          onOpenHistoryDetail={props.onOpenHistoryDetail}
-        />
-      </Show>
+        )
+      }
     </View>
   );
 }

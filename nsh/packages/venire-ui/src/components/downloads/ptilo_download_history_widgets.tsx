@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_history_widgets.dart
 
-import { Each, Input, Pressable, Show, Text, View } from "nsh";
-import { Card } from "nsh-m3";
+import { Text, View } from "nsh";
+import { Card, SearchBar } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -77,7 +77,7 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
             gap: 8,
           }}
         >
-          <Pressable
+          <View
             role="button"
             accessibilityLabel={tr("common.cancel")}
             onPress={() => props.onCancel?.()}
@@ -92,8 +92,8 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
             >
               {tr("common.cancel")}
             </Text>
-          </Pressable>
-          <Pressable
+          </View>
+          <View
             role="button"
             accessibilityLabel={tr("ingest.dl_confirm_clear")}
             onPress={() => props.onConfirm?.()}
@@ -113,7 +113,7 @@ export function ConfirmClearCompletedDownloadsDialog(props: ConfirmDialogProps) 
             >
               {tr("ingest.dl_confirm_clear")}
             </Text>
-          </Pressable>
+          </View>
         </View>
       </View>
     </Card>
@@ -166,7 +166,7 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
             gap: 8,
           }}
         >
-          <Pressable
+          <View
             role="button"
             accessibilityLabel={tr("common.cancel")}
             onPress={() => props.onCancel?.()}
@@ -181,8 +181,8 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
             >
               {tr("common.cancel")}
             </Text>
-          </Pressable>
-          <Pressable
+          </View>
+          <View
             role="button"
             accessibilityLabel={tr("ingest.dl_confirm_empty")}
             onPress={() => props.onConfirm?.()}
@@ -202,7 +202,7 @@ export function ConfirmClearDownloadHistoryDialog(props: ConfirmDialogProps) {
             >
               {tr("ingest.dl_confirm_empty")}
             </Text>
-          </Pressable>
+          </View>
         </View>
       </View>
     </Card>
@@ -239,43 +239,14 @@ export function PtiloDownloadHistoryControls(
 
   return (
     <View style={{ flexDirection: "column", gap: 8 }}>
-      <View
-        style={() => ({
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-          borderRadius: 14,
-          backgroundColor: theme().scheme.surfaceContainerHigh,
-        })}
-      >
-        <DownloadGlyph
-          name="search"
-          size={16}
-          color={() => theme().scheme.onSurfaceVariant}
-        />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Input
-            value={query}
-            placeholder={tr("ingest.dl_search_placeholder")}
-            onChange={(next) => props.onSearchChanged?.(next)}
-          />
-        </View>
-        <Show when={() => query().length > 0}>
-          <Pressable
-            role="button"
-            accessibilityLabel="清空搜索关键词"
-            onPress={() => props.onSearchChanged?.("")}
-          >
-            <DownloadGlyph
-              name="close"
-              size={15}
-              color={() => theme().scheme.onSurfaceVariant}
-            />
-          </Pressable>
-        </Show>
-      </View>
+      <SearchBar
+        size="compact"
+        value={query()}
+        placeholder={tr("ingest.dl_search_placeholder")}
+        clearable
+        onChange={(e) => props.onSearchChanged?.(e.value)}
+        onClear={() => props.onSearchChanged?.("")}
+      />
 
       <View
         style={{
@@ -287,47 +258,44 @@ export function PtiloDownloadHistoryControls(
         }}
       >
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each of={filterOptions} key={(opt) => opt.value}>
-            {(opt) => (
-              <Pressable
-                role="button"
-                accessibilityLabel={opt.label}
-                accessibilityState={{ selected: filter() === opt.value }}
-                onPress={() => props.onFileFilterChanged?.(opt.value)}
+          {filterOptions().map((opt) => (
+            <View
+              role="button"
+              accessibilityLabel={opt.label}
+              accessibilityState={{ selected: filter() === opt.value }}
+              onPress={() => props.onFileFilterChanged?.(opt.value)}
+              style={() => ({
+                maxWidth: "100%",
+                paddingHorizontal: 11,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor:
+                  filter() === opt.value
+                    ? theme().scheme.primaryContainer
+                    : theme().scheme.surfaceContainerHigh,
+              })}
+            >
+              <Text
                 style={() => ({
-                  maxWidth: "100%",
-                  paddingHorizontal: 11,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor:
+                  fontSize: 12,
+                  flexShrink: 1,
+                  fontWeight: filter() === opt.value ? "800" : "600",
+                  color:
                     filter() === opt.value
-                      ? theme().scheme.primaryContainer
-                      : theme().scheme.surfaceContainerHigh,
+                      ? theme().scheme.onPrimaryContainer
+                      : theme().scheme.onSurfaceVariant,
                 })}
               >
-                <Text
-                  style={() => ({
-                    fontSize: 12,
-                    flexShrink: 1,
-                    fontWeight: filter() === opt.value ? "800" : "600",
-                    color:
-                      filter() === opt.value
-                        ? theme().scheme.onPrimaryContainer
-                        : theme().scheme.onSurfaceVariant,
-                  })}
-                >
-                  {opt.label}
-                </Text>
-              </Pressable>
-            )}
-          </Each>
+                {opt.label}
+              </Text>
+            </View>
+          ))}
         </View>
 
-        <Pressable
+        <View
           role="button"
           accessibilityLabel={tr("ingest.dl_clear_history")}
           accessibilityState={{ disabled: total() === 0 }}
-          disabled={() => total() === 0}
           onPress={() => {
             if (total() > 0) props.onClearHistory?.();
           }}
@@ -368,7 +336,7 @@ export function PtiloDownloadHistoryControls(
           >
             {tr("ingest.dl_clear_history")}
           </Text>
-        </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -388,44 +356,37 @@ export function PtiloDownloadHistorySliver(
   const theme = useVenireExpressiveTheme();
   const items = () => props.items ?? [];
 
-  return (
-    <Show
-      when={() => items().length > 0}
-      fallback={
-        <Card
-          variant="filled"
-          radius={18}
-          containerColor={theme().scheme.surfaceContainerLow}
-        >
-          <View style={{ padding: 24, alignItems: "center" }}>
-            <Text
-              style={() => ({
-                fontSize: 13,
-                flexShrink: 1,
-                textAlign: "center",
-                color: theme().scheme.onSurfaceVariant,
-              })}
-            >
-              {tr("ingest.dl_empty_history")}
-            </Text>
-          </View>
-        </Card>
-      }
+  return items().length > 0 ? (
+    <View style={{ flexDirection: "column", gap: 8 }}>
+      {items().map((item) => (
+        <PtiloDownloadHistoryTile
+          item={item}
+          onOpenDetail={() => props.onOpenDetail?.(item)}
+          onOpenFile={() => props.onOpenFile?.(item)}
+          onRedownload={() => props.onRedownload?.(item)}
+          onOpenMenu={() => props.onOpenMenu?.(item)}
+        />
+      ))}
+    </View>
+  ) : (
+    <Card
+      variant="filled"
+      radius={18}
+      containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ flexDirection: "column", gap: 8 }}>
-        <Each of={items} key={(item) => item.taskId}>
-          {(item) => (
-            <PtiloDownloadHistoryTile
-              item={item}
-              onOpenDetail={() => props.onOpenDetail?.(item)}
-              onOpenFile={() => props.onOpenFile?.(item)}
-              onRedownload={() => props.onRedownload?.(item)}
-              onOpenMenu={() => props.onOpenMenu?.(item)}
-            />
-          )}
-        </Each>
+      <View style={{ padding: 24, alignItems: "center" }}>
+        <Text
+          style={() => ({
+            fontSize: 13,
+            flexShrink: 1,
+            textAlign: "center",
+            color: theme().scheme.onSurfaceVariant,
+          })}
+        >
+          {tr("ingest.dl_empty_history")}
+        </Text>
       </View>
-    </Show>
+    </Card>
   );
 }
 
