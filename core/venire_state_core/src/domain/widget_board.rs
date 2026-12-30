@@ -497,3 +497,51 @@ pub fn read_items(document: &Value, key: &str) -> Result<Option<Items>, StateErr
         .map(Some)
         .map_err(|_| invalid("invalid items"))
 }
+
+/// Shared Ptilo layouts. Other applications and section-specific boards provide
+/// their own defaults in Open. The file uses the Flutter persistence schema.
+pub fn defaults_for(key: &str) -> Option<&'static [Placement]> {
+    static BOARDS: std::sync::OnceLock<BTreeMap<String, Items>> = std::sync::OnceLock::new();
+    BOARDS
+        .get_or_init(|| {
+            serde_json::from_str(include_str!("widget_defaults.json"))
+                .expect("invalid bundled widget catalog")
+        })
+        .get(key)
+        .map(Vec::as_slice)
+}
+
+#[test]
+fn bundled_boards_fit_both_screen_sizes() {
+    for (key, count) in [
+        ("discover", 6),
+        ("me", 9),
+        ("following", 1),
+        ("search", 5),
+        ("stats", 12),
+    ] {
+        let items = defaults_for(key).unwrap().to_vec();
+        assert_eq!(items.len(), count);
+        let mut normalized = items.clone();
+        clean(&mut normalized);
+        assert_eq!(items, normalized);
+        let view = BoardView {
+            items,
+            undo: 0,
+            redo: 0,
+        };
+        for cols in [2, 4] {
+            let mut occupied = HashSet::new();
+            let slots = view.slots(cols);
+            assert_eq!(slots.len(), count);
+            for slot in slots {
+                assert!(slot.col + slot.col_span <= cols);
+                for x in slot.col..slot.col + slot.col_span {
+                    for y in slot.row..slot.row + slot.row_span {
+                        assert!(occupied.insert((x, y)));
+                    }
+                }
+            }
+        }
+    }
+}

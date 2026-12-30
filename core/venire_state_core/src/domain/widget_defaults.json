@@ -1,0 +1,45 @@
+{
+  "stats": [
+    {"id": "stats_views", "cols": 1, "rows": 1, "visible": true, "surfaceStyle": "expressiveShape", "chromeMode": "ambient", "shapeToken": "cookie7Sided"},
+    {"id": "stats_bookmarks", "cols": 1, "rows": 1, "visible": true, "surfaceStyle": "expressiveShape", "chromeMode": "ambient", "shapeToken": "cookie12Sided"},
+    {"id": "stats_authors", "cols": 1, "rows": 1, "visible": true, "surfaceStyle": "expressiveShape", "chromeMode": "ambient", "shapeToken": "clover8Leaf"},
+    {"id": "stats_downloads", "cols": 1, "rows": 1, "visible": true, "surfaceStyle": "expressiveShape", "chromeMode": "ambient", "shapeToken": "verySunny"},
+    {"id": "stats_trend", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "tinted", "chromeMode": "minimal", "shapeToken": "burst"},
+    {"id": "stats_heatmap", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "borderless", "chromeMode": "minimal", "shapeToken": "cookie6Sided"},
+    {"id": "stats_streak", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "boom"},
+    {"id": "stats_persona", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "softBoom"},
+    {"id": "stats_tags", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "borderless", "chromeMode": "minimal", "shapeToken": "puffyDiamond"},
+    {"id": "stats_conversion", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "tinted", "chromeMode": "minimal", "shapeToken": "oval"},
+    {"id": "stats_lucky_pick", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "bun"},
+    {"id": "stats_source_mix", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "borderless", "chromeMode": "minimal", "shapeToken": "cookie4Sided"}
+  ],
+  "discover": [
+    {"id": "hottest", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "borderless", "chromeMode": "ambient", "shapeToken": "sunny"},
+    {"id": "hot_tags", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "gem"},
+    {"id": "latest", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "softBurst"},
+    {"id": "monthly", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "flower"},
+    {"id": "pixivision", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "borderless", "chromeMode": "ambient", "shapeToken": "arch"},
+    {"id": "shaft_ranks", "cols": 4, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "clover8Leaf"}
+  ],
+  "following": [
+    {"id": "following_recommended_artists", "cols": 4, "rows": 1, "visible": true, "surfaceStyle": "borderless", "chromeMode": "minimal", "shapeToken": "clover4Leaf"}
+  ],
+  "me": [
+    {"id": "me_library", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "borderless", "chromeMode": "ambient", "shapeToken": "heart"},
+    {"id": "me_downloads", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "pill"},
+    {"id": "me_statistics", "cols": 1, "rows": 1, "visible": true, "surfaceStyle": "expressiveShape", "chromeMode": "ambient", "shapeToken": "cookie9Sided"},
+    {"id": "me_following_artists", "cols": 1, "rows": 1, "visible": true, "surfaceStyle": "expressiveShape", "chromeMode": "ambient", "shapeToken": "clover4Leaf"},
+    {"id": "me_appearance", "cols": 2, "rows": 2, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "puffy"},
+    {"id": "me_card_style", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "slanted"},
+    {"id": "me_dock_nav", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "card", "chromeMode": "ambient", "shapeToken": "clamShell"},
+    {"id": "me_system_quick", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "borderless", "chromeMode": "ambient", "shapeToken": "pentagon"},
+    {"id": "me_quick_review", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient", "shapeToken": "fan"}
+  ],
+  "search": [
+    {"id": "search_bar", "cols": 4, "rows": 2, "visible": true, "surfaceStyle": "tinted", "chromeMode": "ambient"},
+    {"id": "search_preset_bar", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "transparent", "chromeMode": "ambient"},
+    {"id": "search_history_pinned", "cols": 2, "rows": 1, "visible": true, "surfaceStyle": "tinted", "chromeMode": "minimal"},
+    {"id": "search_favorite_tags", "cols": 4, "rows": 1, "visible": true, "surfaceStyle": "borderless", "chromeMode": "minimal"},
+    {"id": "search_trending_tags", "cols": 4, "rows": 2, "visible": true, "surfaceStyle": "borderless", "chromeMode": "minimal"}
+  ]
+}

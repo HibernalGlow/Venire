@@ -30,3 +30,34 @@ fn entries_have_a_unique_id_and_an_editable_key() {
     }
     assert_eq!(ids.len(), 14);
 }
+
+/// A missing string key is a legacy two-state profile. Both representations
+/// must agree after the next tap so older clients can still show tags.
+pub fn tag_control(mode: Option<&str>, legacy: bool) -> Value {
+    let mode = match mode
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_uppercase()
+        .as_str()
+    {
+        "ALL" => "ALL",
+        "FAVORITES_ONLY" => "FAVORITES_ONLY",
+        "OFF" => "OFF",
+        _ if legacy => "ALL",
+        _ => "OFF",
+    };
+    let next = match mode {
+        "OFF" => "FAVORITES_ONLY",
+        "FAVORITES_ONLY" => "ALL",
+        _ => "OFF",
+    };
+    json!({"mode": mode, "next": next, "enabled": next != "OFF"})
+}
+
+#[test]
+fn tag_control_preserves_legacy_modes_and_cycles() {
+    assert_eq!(tag_control(None, true)["next"], "OFF");
+    assert_eq!(tag_control(None, false)["next"], "FAVORITES_ONLY");
+    assert_eq!(tag_control(Some(" favorites_only "), false)["next"], "ALL");
+    assert_eq!(tag_control(Some("ALL"), true)["enabled"], false);
+}
