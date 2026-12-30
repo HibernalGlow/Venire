@@ -164,7 +164,10 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
       ? hexToRgba(VENIRE_ENERGY_SURFACES.dark.neutralInk, 0.12)
       : hexToRgba(VENIRE_ENERGY_SURFACES.light.neutralInk, 0.1);
   const inactiveFg = () => resolveChromePalette(props.isDark(), "energy").onSurfaceVariant;
-  const defaultOrbAccent = VENIRE_ENERGY_FAMILIES.blue.topColor;
+  const defaultOrbAccent = () =>
+    props.isDark() ? FAMILY_ACCENT.blue.dark : FAMILY_ACCENT.blue.light;
+  const orbShort = () => (props.workspaceShort ? props.workspaceShort() : "PT");
+  const orbAccent = () => (props.workspaceAccent ? props.workspaceAccent() : defaultOrbAccent());
   const bottomPad = () =>
     resolveMobileDockBottomOffset(
       props.safeAreaBottom,
@@ -203,6 +206,7 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
             <View
               role="button"
               accessibilityLabel={dest.label}
+              accessibilityState={{ selected: active(), disabled: false }}
               onPress={() => {
                 if (!tabMotionSpec().isInstant) {
                   configureVenireLayoutSpring("navTab", effectiveTier(), isReduced());
@@ -238,7 +242,8 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
       {props.onPressWorkspace ? (
         <View
           role="button"
-          accessibilityLabel="切换工作区"
+          accessibilityLabel={`切换工作区（当前 ${orbShort()}）`}
+          accessibilityState={{ selected: false, disabled: false }}
           onPress={() => {
             if (!resolveMobileDockMotionSpec("workspaceOrb", effectiveTier(), isReduced()).isInstant) {
               configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
@@ -255,7 +260,7 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
           <Canvas
             class="absolute inset-0"
             draw={(cx, sz) => {
-              const accent = props.workspaceAccent ? props.workspaceAccent() : defaultOrbAccent;
+              const accent = orbAccent();
               const r = Math.min(sz.width, sz.height) / 2;
               cx.beginPath();
               cx.arc(r, r, r - 6, 0, Math.PI * 2);
@@ -269,10 +274,10 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
           <Text
             class="text-[13px] leading-[16px] font-extrabold"
             style={{
-              color: props.workspaceAccent ? props.workspaceAccent() : defaultOrbAccent,
+              color: orbAccent(),
             }}
           >
-            {props.workspaceShort ? props.workspaceShort() : "PT"}
+            {orbShort()}
           </Text>
         </View>
       ) : null}
