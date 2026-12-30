@@ -14,6 +14,10 @@ import {
   resolveSidebarPalette,
   rgbaColor,
 } from "./sidebar_theme";
+import {
+  VENIRE_ENERGY_ACCENT_PALETTES,
+  type VenireEnergyAccentPalette,
+} from "../expressive/VenireEnergyDecorators";
 import { VENIRE_ENERGY_HUE_PAIRS } from "../../tokens/venire_theme";
 import {
   VenireNavigationMark,
@@ -21,55 +25,37 @@ import {
   type VenireNavigationLayersSpec,
 } from "./VenireNavigationMark";
 
+function fromAccentPalette(
+  palette: VenireEnergyAccentPalette,
+  midOverride?: string,
+): EnergyFamilyColors {
+  return {
+    basePlane: palette.basePlane,
+    midColor: midOverride ?? palette.midColor,
+    topColor: palette.topColor,
+    highlightColor: palette.highlightColor,
+  };
+}
+
+const SIDEBAR_ENERGY_BLUE = fromAccentPalette(VENIRE_ENERGY_ACCENT_PALETTES.blue);
+const SIDEBAR_ENERGY_VIOLET = fromAccentPalette(VENIRE_ENERGY_ACCENT_PALETTES.violet);
+const SIDEBAR_ENERGY_GREEN = fromAccentPalette(VENIRE_ENERGY_ACCENT_PALETTES.green);
+const SIDEBAR_ENERGY_AMBER = fromAccentPalette(VENIRE_ENERGY_ACCENT_PALETTES.yellow);
+const SIDEBAR_ENERGY_RED = fromAccentPalette(VENIRE_ENERGY_ACCENT_PALETTES.red);
+const SIDEBAR_ENERGY_CYAN = fromAccentPalette(
+  VENIRE_ENERGY_ACCENT_PALETTES.cyan,
+  VENIRE_ENERGY_HUE_PAIRS.blue.shifted,
+);
+
 export const ENERGY_FAMILIES = {
-  blue: {
-    basePlane: "#B5DCFF",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.blue.core,
-    topColor: "#006AFF",
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.blue.soft,
-  },
-  violet: {
-    basePlane: "#C5CEFF",
-    midColor: "#7B82FF",
-    topColor: "#5A5BFF",
-    highlightColor: "#AAB8FF",
-  },
-  green: {
-    basePlane: "#00D676",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.green.core,
-    topColor: "#00AD44",
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.green.shifted,
-  },
-  teal: {
-    basePlane: "#00D676",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.green.core,
-    topColor: "#00AD44",
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.green.shifted,
-  },
-  amber: {
-    basePlane: "#FF9800",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.yellow.core,
-    topColor: "#FFA800",
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.yellow.shifted,
-  },
-  yellow: {
-    basePlane: "#FF9800",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.yellow.core,
-    topColor: "#FFA800",
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.yellow.shifted,
-  },
-  red: {
-    basePlane: "#FFB8D8",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.red.core,
-    topColor: "#FF1F3A",
-    highlightColor: VENIRE_ENERGY_HUE_PAIRS.red.shifted,
-  },
-  cyan: {
-    basePlane: "#B3F4FF",
-    midColor: VENIRE_ENERGY_HUE_PAIRS.blue.shifted,
-    topColor: "#009CEB",
-    highlightColor: "#7AF2FF",
-  },
+  blue: SIDEBAR_ENERGY_BLUE,
+  violet: SIDEBAR_ENERGY_VIOLET,
+  green: SIDEBAR_ENERGY_GREEN,
+  teal: SIDEBAR_ENERGY_GREEN,
+  amber: SIDEBAR_ENERGY_AMBER,
+  yellow: SIDEBAR_ENERGY_AMBER,
+  red: SIDEBAR_ENERGY_RED,
+  cyan: SIDEBAR_ENERGY_CYAN,
 } as const satisfies Record<string, EnergyFamilyColors>;
 
 export type EnergyFamilyName = keyof typeof ENERGY_FAMILIES;
@@ -124,7 +110,7 @@ export function VenireSidebarNavItem(props: {
             props.onPress();
           }
         }}
-        class={`relative h-[40px] flex-row items-center overflow-hidden min-w-0 ${isCalm() ? "rounded-full" : "rounded-[14px]"}`}
+        class={`relative h-[40px] flex-row items-center overflow-hidden min-w-0 ${isCalm() ? "rounded-[10px]" : "rounded-[14px]"}`}
       >
         {props.selected() ? (
           <Canvas
@@ -138,7 +124,7 @@ export function VenireSidebarNavItem(props: {
 
               ctx.save();
               ctx.beginPath();
-              ctx.roundRect(0, 0, w, h, calm ? h / 2 : 14);
+              ctx.roundRect(0, 0, w, h, calm ? 10 : 14);
               ctx.clip();
 
               if (calm) {
@@ -210,12 +196,27 @@ export function VenireSidebarNavItem(props: {
                 }
               }
 
-              if (!calm) {
-                // Left 3x16 Energy selection indicator pill (Energy mode only)
-                ctx.fillStyle = fam.topColor;
+              // Left selection indicator pill (_VenireSelectionIndicator)
+              const indTop = (h - 16) / 2;
+              if (calm) {
+                // Non-Energy: 3x16 full-rounded solid primary pill
+                ctx.fillStyle = p.primary;
                 ctx.beginPath();
-                ctx.roundRect(0, (h - 16) / 2, 3, 16, 1.5);
+                ctx.roundRect(0, indTop, 3, 16, 1.5);
                 ctx.fill();
+              } else {
+                // Energy: 3.5x16 full-rounded vertical gradient [highlight, top] + ambient glow
+                ctx.save();
+                const pillGrad = ctx.createLinearGradient(0, indTop, 0, indTop + 16);
+                pillGrad.addColorStop(0, fam.highlightColor);
+                pillGrad.addColorStop(1, fam.topColor);
+                ctx.shadowColor = rgbaColor(fam.midColor, dark ? 0.76 : 0.52);
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = pillGrad;
+                ctx.beginPath();
+                ctx.roundRect(0, indTop, 3.5, 16, 1.75);
+                ctx.fill();
+                ctx.restore();
               }
 
               ctx.restore();
@@ -223,7 +224,11 @@ export function VenireSidebarNavItem(props: {
           />
         ) : null}
 
-        <View class="flex-1 min-w-0 flex-row items-center pl-[8px] pr-[12px]">
+        <View
+          class={`flex-1 min-w-0 flex-row items-center ${
+            showLabel() ? "pl-[8px] pr-[12px]" : "px-[8px] justify-center"
+          }`}
+        >
           <View style={{ flexShrink: 0 }}>
             {props.layeredIcon?.() && props.layers?.() ? (
               <VenireNavigationMark
@@ -235,7 +240,12 @@ export function VenireSidebarNavItem(props: {
                 size={24}
               />
             ) : (
-              <VenireGlyph name={props.glyph} size={24} color={iconColor} />
+              <VenireGlyph
+                name={props.glyph}
+                size={24}
+                color={iconColor}
+                filled={props.selected}
+              />
             )}
           </View>
 
