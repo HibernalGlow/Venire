@@ -50,6 +50,7 @@ import {
   PtiloDetailViewHost,
 } from "./src/DesktopDetailSidebarHost";
 import { AppWorkspacePages } from "./src/AppWorkspacePages";
+import { coordinateSiteSwitch } from "./src/siteSwitchCoordinator";
 import {
   buildQuillSidebarDestinations,
   isQuillNavId,
@@ -216,6 +217,7 @@ export function App() {
 
   const handleSwitchWorkspace = (targetWorkspaceId: string) => {
     switcherOpen.set(false);
+    backend.closeDetail();
     void sharedStore
       .switchActiveWorkspace(targetWorkspaceId, { activeTab: selectedNav() })
       .then((res) => {
@@ -228,11 +230,21 @@ export function App() {
           selectedNav.set(ROSSI_DEFAULT_TAB);
           return;
         }
-        const normalizedTab = normalizeNavId(res.targetTab, skwirEnabled());
+        const siteCtx = sharedStore.activeSiteContext(res.workspace);
+        const transition = coordinateSiteSwitch(
+          { siteKey: siteCtx.canonicalKey, archetype: siteCtx.archetype },
+          res.targetTab || selectedNav(),
+          { allowDiscoverForLegacy: true },
+        );
+        const normalizedTab = normalizeNavId(transition.activeRoute, skwirEnabled());
         selectedNav.set(normalizedTab);
         if (topTabs().some((t) => t.value === normalizedTab)) {
           selectedTab.set(normalizedTab);
         }
+        backend.triggerTabFeed(normalizedTab, {
+          restore: normalizedTab === "recommend",
+          onEnter: true,
+        });
       })
       .catch((err) => reportShellError("switchActiveWorkspace", err));
   };

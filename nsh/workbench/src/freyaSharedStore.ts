@@ -26,6 +26,11 @@ import type {
   WorkspaceDefRecord,
   WorkspaceSessionSnapshot,
 } from "./ptiloBackend";
+import { resolveActiveSiteContext } from "./siteArchetype";
+import {
+  resolveDefaultRouteForSite,
+  resolveSidebarRouteLabel,
+} from "./siteSwitchCoordinator";
 import {
   createVenireShapeConfigFromKeyValues,
   type VenireShapeConfig,
@@ -115,6 +120,9 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     const id = activeWorkspaceId();
     return list.find((w) => w.id === id) ?? list[0] ?? OFFLINE_FALLBACK_WORKSPACES[0];
   };
+
+  const activeSiteContext = (ws: WorkspaceDefRecord = activeWorkspace()) =>
+    resolveActiveSiteContext(ws);
 
   const usesSiteScopedDockLayout = (ws: WorkspaceDefRecord): boolean =>
     ws.id.trim().length > 0 && ws.id.trim().toLowerCase() !== "ptilo";
@@ -327,15 +335,17 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       pushIfAllowed("wulfperl");
     }
 
+    const siteCtx = activeSiteContext(ws);
     if (orderedIds.length === 0) {
-      orderedIds.push("recommend");
+      const fallback = resolveDefaultRouteForSite(siteCtx);
+      orderedIds.push(fallback in TAB_BY_ID ? fallback : "recommend");
     }
 
     return orderedIds.map((id) => {
       const entry = TAB_BY_ID[id];
       return {
         id: entry.id,
-        label: entry.label,
+        label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
         glyph: entry.glyph,
         group: entry.group,
         family: entry.family,
@@ -397,11 +407,12 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       pushIfAllowed("wulfperl");
     }
 
+    const siteCtx = activeSiteContext(ws);
     return orderedIds.slice(0, 5).map((id) => {
       const entry = TAB_BY_ID[id];
       return {
         id: entry.id,
-        label: entry.label,
+        label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
         glyph: entry.glyph,
         family: entry.family === "cyan" ? "blue" : entry.family,
       };
@@ -487,11 +498,17 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     const fromHome = normalizeTab(ws.homeTabName);
     if (fromHome) return fromHome;
 
+    const siteCtx = activeSiteContext(ws);
+    const archetypeHome = resolveDefaultRouteForSite(siteCtx);
+    if (archetypeHome in TAB_BY_ID && workspaceAllowsTab(ws, archetypeHome)) {
+      return archetypeHome as PtiloNavTabId;
+    }
+
     const visible = resolveDesktopDestinations(ws, false);
     if (visible.length > 0 && visible[0].id in TAB_BY_ID) {
       return visible[0].id as PtiloNavTabId;
     }
-    return "recommend";
+    return (archetypeHome in TAB_BY_ID ? archetypeHome : "recommend") as PtiloNavTabId;
   };
 
   const persistence = createFreyaStorePersistence(adapter, {
@@ -519,6 +536,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     orderedWorkspaces,
     activeWorkspaceId,
     activeWorkspace,
+    activeSiteContext,
     sessions,
     stringValue,
     boolValue,

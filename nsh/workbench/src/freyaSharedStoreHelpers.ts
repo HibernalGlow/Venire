@@ -27,6 +27,7 @@ import {
   normalizeWorkspaceRecord,
   type WorkspaceDefRecord,
 } from "./ptiloBackend";
+import { allowsTabName, resolveActiveSiteContext } from "./siteArchetype";
 
 export type PtiloNavTabId =
   | "recommend"
@@ -320,14 +321,18 @@ export function flattenKv(
 export function workspaceAllowsTab(ws: WorkspaceDefRecord | null, tabId: string): boolean {
   if (tabId === "wulfperl") return true;
   if (!ws) return true;
-  const upper = tabId.toUpperCase();
+  const siteCtx = resolveActiveSiteContext(ws);
+  if (!allowsTabName(siteCtx.archetype, tabId, { allowDiscoverForLegacy: true })) {
+    return false;
+  }
+  const upper = tabId.trim().toUpperCase();
   if (ws.visibleTabNames.length > 0) {
     return ws.visibleTabNames.some((t) => t.toUpperCase() === upper);
   }
   if (ws.features.length > 0) {
     const hasFeature = (f: string) => ws.features.some((x) => x.toUpperCase() === f);
     if (upper === "RANKING") return hasFeature("PIXIV_RANKING");
-    if (upper === "FOLLOWING") return hasFeature("PIXIV_FOLLOWING");
+    if (upper === "FOLLOWING") return siteCtx.isCreatorArchive || hasFeature("PIXIV_FOLLOWING");
     if (upper === "SEARCH") return hasFeature("SEARCH");
     if (upper === "LIBRARY") return hasFeature("COLLECTION");
     if (upper === "DOWNLOADS") return hasFeature("DOWNLOAD");
