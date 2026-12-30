@@ -143,11 +143,22 @@ export interface PtiloDetailInspectorPanelProps {
 export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps) {
   const cfg = () => props.config();
   const s = () => props.scheme();
+  const toolbarActions = () => cfg().globalZone.toolbarActions;
+  const moduleOrder = () => cfg().globalZone.moduleOrder;
 
   return (
     <View class="flex-col gap-[10px]">
       {/* Layout mode + Desktop Side Drawer variant/width slider */}
-      <Card variant="outlined" style={{ padding: 10, gap: 8 }}>
+      <Card
+        variant="outlined"
+        containerColor="surfaceContainerLow"
+        style={{
+          padding: 10,
+          gap: 8,
+          backgroundColor: s().surfaceContainerLow,
+          borderColor: s().outlineVariant,
+        }}
+      >
         <Text
           class="text-[12px] leading-[16px] font-bold"
           style={{ color: s().onSurface }}
@@ -156,22 +167,34 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         </Text>
         <View class="flex-row flex-wrap gap-[6px]">
           {props.wideLayout
-            ? PTILO_DETAIL_DESKTOP_LAYOUT_MODES.map((m) => (
-                <Chip
-                  variant="filter"
-                  label={detailDesktopModeLabel(m)}
-                  selected={cfg().layout.desktopMode === m}
-                  onPress={() => props.onSetDesktopMode(m)}
-                />
-              ))
-            : PTILO_DETAIL_MOBILE_LAYOUT_MODES.map((m) => (
-                <Chip
-                  variant="filter"
-                  label={detailMobileModeLabel(m)}
-                  selected={cfg().layout.mobileMode === m}
-                  onPress={() => props.onSetMobileMode(m)}
-                />
-              ))}
+            ? PTILO_DETAIL_DESKTOP_LAYOUT_MODES.map((m) => {
+                const selected = cfg().layout.desktopMode === m;
+                const label = detailDesktopModeLabel(m);
+                return (
+                  <Chip
+                    variant="filter"
+                    label={label}
+                    selected={selected}
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected }}
+                    onPress={() => props.onSetDesktopMode(m)}
+                  />
+                );
+              })
+            : PTILO_DETAIL_MOBILE_LAYOUT_MODES.map((m) => {
+                const selected = cfg().layout.mobileMode === m;
+                const label = detailMobileModeLabel(m);
+                return (
+                  <Chip
+                    variant="filter"
+                    label={label}
+                    selected={selected}
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected }}
+                    onPress={() => props.onSetMobileMode(m)}
+                  />
+                );
+              })}
         </View>
 
         {props.wideLayout ? (
@@ -180,6 +203,8 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
               <ButtonGroupItem
                 label={tr("detail.desktop_inspector_preset")}
                 selected={cfg().sideDrawer.variant === "desktopInspector"}
+                accessibilityLabel={tr("detail.desktop_inspector_preset")}
+                accessibilityState={{ selected: cfg().sideDrawer.variant === "desktopInspector" }}
                 onPress={() =>
                   props.onUpdateConfig({
                     ...cfg(),
@@ -194,6 +219,8 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
               <ButtonGroupItem
                 label={tr("detail.landscape_split_preset")}
                 selected={cfg().sideDrawer.variant === "landscapeSplit"}
+                accessibilityLabel={tr("detail.landscape_split_preset")}
+                accessibilityState={{ selected: cfg().sideDrawer.variant === "landscapeSplit" }}
                 onPress={() =>
                   props.onUpdateConfig({
                     ...cfg(),
@@ -218,7 +245,13 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 </Text>
                 <Text
                   class="text-[12px] font-bold"
-                  style={{ color: s().onSurface }}
+                  style={{
+                    color: s().onPrimaryContainer,
+                    backgroundColor: s().primaryContainer,
+                    paddingHorizontal: 6,
+                    paddingVertical: 1,
+                    borderRadius: 6,
+                  }}
                 >
                   {`${props.drawerWidth()}px`}
                 </Text>
@@ -249,15 +282,17 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
               />
             </View>
 
-            <View class="flex-row items-center justify-between">
+            <View class="flex-row items-center justify-between gap-[8px]">
               <Text
-                class="text-[12px]"
+                class="flex-1 text-[12px]"
                 style={{ color: s().onSurfaceVariant }}
               >
                 {tr("detail.tap_main_collapse_sidebar")}
               </Text>
               <Switch
                 checked={cfg().sideDrawer.dismissOnContentTap}
+                accessibilityLabel={tr("detail.tap_main_collapse_sidebar")}
+                accessibilityState={{ checked: cfg().sideDrawer.dismissOnContentTap }}
                 onChange={(event) =>
                   props.onUpdateConfig({
                     ...cfg(),
@@ -274,116 +309,212 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       </Card>
 
       {/* Toolbar Actions Reordering (up/down) & Visibility */}
-      <Card variant="outlined" style={{ padding: 10, gap: 6 }}>
+      <Card
+        variant="outlined"
+        containerColor="surfaceContainerLow"
+        style={{
+          padding: 10,
+          gap: 6,
+          backgroundColor: s().surfaceContainerLow,
+          borderColor: s().outlineVariant,
+        }}
+      >
         <Text
           class="text-[12px] leading-[16px] font-bold"
           style={{ color: s().onSurface }}
         >
           {tr("detail.toolbar_order_visibility")}
         </Text>
-        {cfg().globalZone.toolbarActions.map((rule, idx) => (
-          <View class="flex-row items-center justify-between gap-[4px]">
-            <Text
-              class="flex-1 text-[12px]"
-              style={{
-                color: rule.visible ? s().onSurface : s().onSurfaceVariant,
-              }}
-            >
-              {`${idx + 1}. ${detailToolbarLabel(rule.id)}${rule.visible ? "" : tr("detail.panel_hidden_suffix")}`}
+        {toolbarActions().length === 0 ? (
+          <View
+            class="flex-col gap-[2px]"
+            style={{
+              padding: 10,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: s().outlineVariant,
+              backgroundColor: s().surfaceContainer,
+            }}
+          >
+            <Text class="text-[12px] font-bold" style={{ color: s().onSurface }}>
+              暂无可配置的工具栏操作
             </Text>
-            <IconButton
-              accessibilityLabel={tr("detail.move_tool_up", { label: detailToolbarLabel(rule.id) })}
-              variant="text"
-              size="small"
-              disabled={idx === 0}
-              onPress={() => props.onMoveToolbarAction(rule.id, -1)}
-            >
-              <Icon source={ARROW_UPWARD} size={14} color="onSurfaceVariant" />
-            </IconButton>
-            <IconButton
-              accessibilityLabel={tr("detail.move_tool_down", { label: detailToolbarLabel(rule.id) })}
-              variant="text"
-              size="small"
-              disabled={idx === cfg().globalZone.toolbarActions.length - 1}
-              onPress={() => props.onMoveToolbarAction(rule.id, 1)}
-            >
-              <Icon source={ARROW_DOWNWARD} size={14} color="onSurfaceVariant" />
-            </IconButton>
-            <IconButton
-              accessibilityLabel={tr("detail.toggle_tool", { label: detailToolbarLabel(rule.id) })}
-              variant={rule.visible ? "text" : "tonal"}
-              size="small"
-              onPress={() => props.onToggleToolbarAction(rule.id)}
-            >
-              <Icon
-                source={VISIBILITY_OFF}
-                size={14}
-                color={rule.visible ? "onSurfaceVariant" : "error"}
-              />
-            </IconButton>
+            <Text class="text-[11px]" style={{ color: s().onSurfaceVariant }}>
+              可点击下方“恢复默认”重新载入工具栏按钮
+            </Text>
           </View>
-        ))}
+        ) : (
+          toolbarActions().map((rule, idx) => {
+            const label = detailToolbarLabel(rule.id);
+            const atTop = idx === 0;
+            const atBottom = idx === toolbarActions().length - 1;
+            return (
+              <View
+                class="flex-row items-center justify-between gap-[4px]"
+                style={{
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  borderRadius: 8,
+                  borderWidth: rule.visible ? 0 : 1,
+                  borderColor: s().outlineVariant,
+                  backgroundColor: rule.visible
+                    ? s().surfaceContainer
+                    : s().surfaceContainerLowest,
+                }}
+              >
+                <Text
+                  class="flex-1 text-[12px]"
+                  style={{
+                    color: rule.visible ? s().onSurface : s().onSurfaceVariant,
+                  }}
+                >
+                  {`${idx + 1}. ${label}${rule.visible ? "" : tr("detail.panel_hidden_suffix")}`}
+                </Text>
+                <IconButton
+                  accessibilityLabel={tr("detail.move_tool_up", { label })}
+                  accessibilityState={{ disabled: atTop }}
+                  variant="text"
+                  size="small"
+                  disabled={atTop}
+                  onPress={() => props.onMoveToolbarAction(rule.id, -1)}
+                >
+                  <Icon source={ARROW_UPWARD} size={14} color="onSurfaceVariant" />
+                </IconButton>
+                <IconButton
+                  accessibilityLabel={tr("detail.move_tool_down", { label })}
+                  accessibilityState={{ disabled: atBottom }}
+                  variant="text"
+                  size="small"
+                  disabled={atBottom}
+                  onPress={() => props.onMoveToolbarAction(rule.id, 1)}
+                >
+                  <Icon source={ARROW_DOWNWARD} size={14} color="onSurfaceVariant" />
+                </IconButton>
+                <IconButton
+                  accessibilityLabel={tr("detail.toggle_tool", { label })}
+                  accessibilityState={{ checked: rule.visible, selected: !rule.visible }}
+                  variant={rule.visible ? "text" : "tonal"}
+                  size="small"
+                  onPress={() => props.onToggleToolbarAction(rule.id)}
+                >
+                  <Icon
+                    source={VISIBILITY_OFF}
+                    size={14}
+                    color={rule.visible ? "onSurfaceVariant" : "error"}
+                  />
+                </IconButton>
+              </View>
+            );
+          })
+        )}
       </Card>
 
       {/* Module Reordering & Visibility */}
-      <Card variant="outlined" style={{ padding: 10, gap: 6 }}>
+      <Card
+        variant="outlined"
+        containerColor="surfaceContainerLow"
+        style={{
+          padding: 10,
+          gap: 6,
+          backgroundColor: s().surfaceContainerLow,
+          borderColor: s().outlineVariant,
+        }}
+      >
         <Text
           class="text-[12px] leading-[16px] font-bold"
           style={{ color: s().onSurface }}
         >
           {tr("detail.module_order_visibility")}
         </Text>
-        {cfg().globalZone.moduleOrder.map((id, idx) => {
-          const hidden = cfg().globalZone.hiddenModules.includes(id);
-          return (
-            <View class="flex-row items-center justify-between gap-[4px]">
-              <Text
-                class="flex-1 text-[12px]"
+        {moduleOrder().length === 0 ? (
+          <View
+            class="flex-col gap-[2px]"
+            style={{
+              padding: 10,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: s().outlineVariant,
+              backgroundColor: s().surfaceContainer,
+            }}
+          >
+            <Text class="text-[12px] font-bold" style={{ color: s().onSurface }}>
+              暂无可排序的侧栏模块
+            </Text>
+            <Text class="text-[11px]" style={{ color: s().onSurfaceVariant }}>
+              可点击下方“恢复默认”重新载入默认模块顺序
+            </Text>
+          </View>
+        ) : (
+          moduleOrder().map((id, idx) => {
+            const hidden = cfg().globalZone.hiddenModules.includes(id);
+            const label = detailModuleLabel(id);
+            const atTop = idx === 0;
+            const atBottom = idx === moduleOrder().length - 1;
+            return (
+              <View
+                class="flex-row items-center justify-between gap-[4px]"
                 style={{
-                  color: hidden ? s().onSurfaceVariant : s().onSurface,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  borderRadius: 8,
+                  borderWidth: hidden ? 1 : 0,
+                  borderColor: s().outlineVariant,
+                  backgroundColor: hidden
+                    ? s().surfaceContainerLowest
+                    : s().surfaceContainer,
                 }}
               >
-                {`${idx + 1}. ${detailModuleLabel(id)}${hidden ? tr("detail.panel_hidden_suffix") : ""}`}
-              </Text>
-              <IconButton
-                accessibilityLabel={tr("detail.move_module_up", { label: detailModuleLabel(id) })}
-                variant="text"
-                size="small"
-                disabled={idx === 0}
-                onPress={() => props.onMoveModule(id, -1)}
-              >
-                <Icon source={ARROW_UPWARD} size={14} color="onSurfaceVariant" />
-              </IconButton>
-              <IconButton
-                accessibilityLabel={tr("detail.move_module_down", { label: detailModuleLabel(id) })}
-                variant="text"
-                size="small"
-                disabled={idx === cfg().globalZone.moduleOrder.length - 1}
-                onPress={() => props.onMoveModule(id, 1)}
-              >
-                <Icon source={ARROW_DOWNWARD} size={14} color="onSurfaceVariant" />
-              </IconButton>
-              <IconButton
-                accessibilityLabel={tr("detail.toggle_module", { label: detailModuleLabel(id) })}
-                variant={hidden ? "tonal" : "text"}
-                size="small"
-                onPress={() => props.onToggleModuleHidden(id)}
-              >
-                <Icon
-                  source={VISIBILITY_OFF}
-                  size={14}
-                  color={hidden ? "error" : "onSurfaceVariant"}
-                />
-              </IconButton>
-            </View>
-          );
-        })}
+                <Text
+                  class="flex-1 text-[12px]"
+                  style={{
+                    color: hidden ? s().onSurfaceVariant : s().onSurface,
+                  }}
+                >
+                  {`${idx + 1}. ${label}${hidden ? tr("detail.panel_hidden_suffix") : ""}`}
+                </Text>
+                <IconButton
+                  accessibilityLabel={tr("detail.move_module_up", { label })}
+                  accessibilityState={{ disabled: atTop }}
+                  variant="text"
+                  size="small"
+                  disabled={atTop}
+                  onPress={() => props.onMoveModule(id, -1)}
+                >
+                  <Icon source={ARROW_UPWARD} size={14} color="onSurfaceVariant" />
+                </IconButton>
+                <IconButton
+                  accessibilityLabel={tr("detail.move_module_down", { label })}
+                  accessibilityState={{ disabled: atBottom }}
+                  variant="text"
+                  size="small"
+                  disabled={atBottom}
+                  onPress={() => props.onMoveModule(id, 1)}
+                >
+                  <Icon source={ARROW_DOWNWARD} size={14} color="onSurfaceVariant" />
+                </IconButton>
+                <IconButton
+                  accessibilityLabel={tr("detail.toggle_module", { label })}
+                  accessibilityState={{ checked: !hidden, selected: hidden }}
+                  variant={hidden ? "tonal" : "text"}
+                  size="small"
+                  onPress={() => props.onToggleModuleHidden(id)}
+                >
+                  <Icon
+                    source={VISIBILITY_OFF}
+                    size={14}
+                    color={hidden ? "error" : "onSurfaceVariant"}
+                  />
+                </IconButton>
+              </View>
+            );
+          })
+        )}
       </Card>
 
       {/* Sidebar module order customizer (persists to ~/.freya/) */}
       {props.onPersistModuleOrder ? (
         <PtiloDetailModuleOrderCustomizer
-          modules={cfg().globalZone.moduleOrder.map((id) => ({
+          modules={moduleOrder().map((id) => ({
             id,
             label: detailModuleLabel(id),
             visible: !cfg().globalZone.hiddenModules.includes(id),
@@ -410,9 +541,9 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       ) : null}
 
       {/* Footer: persistence key + Reset */}
-      <View class="flex-row items-center justify-between">
+      <View class="flex-row items-center justify-between gap-[8px]">
         <Text
-          class="text-[10px]"
+          class="flex-1 text-[10px]"
           style={{ color: s().onSurfaceVariant }}
         >
           {PTILO_DETAIL_FREYA_KEYS.toolbarCustomization}
@@ -421,6 +552,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           variant="outlined"
           size="small"
           label={tr("detail.reset_default")}
+          accessibilityLabel={tr("detail.reset_default")}
           leadingIcon={<Icon source={RESTART_ALT} size={14} color="onSurfaceVariant" />}
           onPress={() => props.onUpdateConfig(PTILO_DETAIL_CUSTOMIZER_DEFAULTS)}
         />
