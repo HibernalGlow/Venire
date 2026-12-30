@@ -1,5 +1,6 @@
 import { SpotlightControls, ReactionControls } from "./WidgetMediaControls";
 import { WidgetTagControl } from "./WidgetTagControl";
+import { CardFieldControls, hasCardFields } from "./CardFieldControls";
 import { cleanup, context, effect, Scroll, signal, Text, View } from "nsh";
 import { Button, Switch } from "nsh-m3";
 import { StateFacade } from "venire-state-nshm";
@@ -91,6 +92,12 @@ export function SettingWidget(props: { id: string; store: FreyaSharedStore; nati
   }
   if (props.native && !mode) {
     const entry = entries.find(item => item.id === props.id.slice(8));
+    if (entry && hasCardFields(entry.id)) return <Scroll class="flex-1">
+      <View style={{ padding: 6, rowGap: 4 }}>
+        <CardFieldControls group={entry.id} store={props.store} onError={e => message.set(e ?? "")} />
+        {message() ? <Text style={{ color: theme().colors.error }}>{message()}</Text> : null}
+      </View>
+    </Scroll>;
     if (entry) return <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: 6 }}>
       <SettingControl entry={entry} store={props.store} />
     </View>;

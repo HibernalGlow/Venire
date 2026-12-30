@@ -1,3 +1,4 @@
+import { CardFieldControls } from "../src/CardFieldControls";
 import localPreview from "../FeedCardsShowcase_cover_main.png";
 import { SpotlightControls, ReactionControls } from "../src/WidgetMediaControls";
 import { WidgetTagControl } from "../src/WidgetTagControl";
@@ -336,15 +337,9 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         {densityPin.live()}
       </View>
       ) },
-      { id: "badges", title: "角标显示", content: (
-      <Card pin="cards.badges" glyph="sparkle" title="角标显示" accent={tc().secondary}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {renderA11yChip(Chip, { group: "角标显示", label: "3P", active: store.boolValue("cards.cardShowPageBadge", true), onPress: () => toggleBool("cards.cardShowPageBadge", true) })}
-          {renderA11yChip(Chip, { group: "角标显示", label: "AI", active: store.boolValue("cards.cardShowAiBadge", true), onPress: () => toggleBool("cards.cardShowAiBadge", true) })}
-          {renderA11yChip(Chip, { group: "角标显示", label: "多图预览", active: store.boolValue("cards.masonryMultiImageCarousel", true), onPress: () => toggleBool("cards.masonryMultiImageCarousel", true) })}
-          {renderA11yChip(Chip, { group: "角标显示", label: "#1", active: store.boolValue("cards.cardShowRankBadge", true), onPress: () => toggleBool("cards.cardShowRankBadge", true) })}
-          {renderA11yChip(Chip, { group: "角标显示", label: "R-18", active: store.boolValue("cards.cardShowR18Badge", true), onPress: () => toggleBool("cards.cardShowR18Badge", true) })}
-        </View>
+      { id: "badges", title: tr("board.setting:cards.badges"), content: (
+      <Card pin="cards.badges" glyph="sparkle" title={tr("board.setting:cards.badges")} accent={tc().secondary}>
+        <CardFieldControls group="cards.badges" store={store} onError={ctx.setLastWriteError} />
       </Card>
       ) },
       { id: "interaction", title: "流式布局与交互 · 组件设置", content: (
@@ -383,19 +378,13 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
       ) },
       { id: "metadata", title: tr("board.setting:cards.title"), target: "stage", pin: metaPin, fragment, layer: () => store.boolValue("cards.cardShowTitle", true) ? artwork.title : "—", content: (
       <Card pin="cards.title" glyph="edit" title={tr("board.setting:cards.title")} accent={tc().secondary}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {renderA11yChip(Chip, { group: "卡片字段", label: "作品标题", active: store.boolValue("cards.cardShowTitle", true), onPress: () => toggleBool("cards.cardShowTitle", true) })}
-          {renderA11yChip(Chip, { group: "卡片字段", label: "收藏数", active: store.boolValue("cards.cardShowBookmarks", true), onPress: () => toggleBool("cards.cardShowBookmarks", true) })}
-        </View>
+        <CardFieldControls group="cards.title" store={store} onError={ctx.setLastWriteError} />
       </Card>
       ) },
       { id: "artist", title: tr("board.setting:cards.author"), target: "stage", pin: authorPin, fragment, lowerPort: true,
         layer: () => store.boolValue("cards.cardShowAuthor", true) ? artwork.artistName : "—", content: (
       <Card pin="cards.author" glyph="edit" title={tr("board.setting:cards.author")} accent={tc().tertiary}>
-        <View class="flex-row flex-wrap gap-[6px]">
-          {renderA11yChip(Chip, { group: "卡片字段", label: "画师名", active: store.boolValue("cards.cardShowAuthor", true), onPress: () => toggleBool("cards.cardShowAuthor", true) })}
-          {renderA11yChip(Chip, { group: "卡片字段", label: "头像", active: store.boolValue("cards.cardShowAuthorAvatar", true), onPress: () => toggleBool("cards.cardShowAuthorAvatar", true) })}
-        </View>
+        <CardFieldControls group="cards.author" store={store} onError={ctx.setLastWriteError} />
       </Card>
       ) },
       { id: "density", title: "网格密度与画幅比例", target: "stage", pin: densityPin, layer: () => minWidth + " × " + spacing + " dp", content: (

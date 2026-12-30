@@ -7,8 +7,10 @@ import { createFreyaSharedStore, type FreyaBackendAdapter } from "./freyaSharedS
 import { BoardProfile, type BoardTransport } from "./widgetBoardBridge";
 import { BoardSettings } from "./SettingWidgets";
 
-function testProfile() {
-  let doc: unknown = { widgetBoards: {} };
+function testProfile(withNativeTitle = false) {
+  let doc: unknown = { widgetBoards: withNativeTitle ? {
+    "pageTop.discover": { items: [{ id: "setting:cards.title", presentation: "native", cols: 4, rows: 2 }] },
+  } : {} };
   const transport: BoardTransport = {
     read: async () => doc,
     write: async next => { doc = next; },
@@ -28,16 +30,17 @@ function testProfile() {
   return {transport, store};
 }
 
-export function SettingsHarness(props: {capture?: boolean}) {
-  const {transport, store} = testProfile();
+export function SettingsHarness(props: {capture?: boolean; fromHome?: boolean}) {
+  const {transport, store} = testProfile(props.fromHome);
   const top = signal(false);
   return <BoardProfile.Provider value={transport}>
     <BoardSettings.Provider value={store}>
       <View class="flex-1">
         {props.capture ? null : <Button size="extraSmall" testID="test-switch-page" label="Switch" onPress={() => top.update(value => !value)} />}
-        {top() ? <PageTopBoard page="discover" /> : <PtiloSettingsPage initialSection="cards" store={store}
+        {top() ? <PageTopBoard page="discover" /> : <PtiloSettingsPage initialSection={props.fromHome ? undefined : "cards"} store={store}
           previewArtwork={props.capture ? undefined : {id: "test", title: "Blueberries", artistName: "Illustrator",
-            cover, bookmarkCount: 415, tags: [{ name: "blue", kind: "favorite" }]}} />}
+            cover, bookmarkCount: 4100, artistRelation: "followed", rankBadge: 1,
+            tags: [{ name: "blue", kind: "favorite" }]}} />}
       </View>
     </BoardSettings.Provider>
   </BoardProfile.Provider>;

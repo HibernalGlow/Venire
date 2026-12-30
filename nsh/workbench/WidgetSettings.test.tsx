@@ -3,6 +3,55 @@ import { expect, open, test } from "nsh/test";
 import { discoverWidgetSources, projectDiscoverFeed } from "./src/discoverWidgetSources";
 import { PTILO_SETTINGS_SECTIONS } from "./pages/ptilo_settings_page_shared";
 
+test("the shell can remount settings without resetting the selected pane, layers or scale", async () => {
+  const app = await open("./WidgetSettingsHomeHarness.tsx", { width: 1280, height: 1100 });
+  const wait = (id: string) => app.waitFor("id:" + id, { timeout: 20000 });
+  await wait("settings-nav-cards");
+  await app.press("id:settings-nav-cards");
+  await app.press("id:settings-view-mode-canvas");
+  await wait("settings-stage-canvas-cards");
+  await app.press("id:stage-layers");
+  await wait("stage-fragment-metadata");
+  await app.press("id:stage-zoom-out");
+  const scale = app.texts("id:stage-scale");
+  await app.press("id:test-switch-page");
+  await wait("edit-top-discover");
+  expect(app.count("id:ptilo-settings-page")).toBe(0);
+  await app.press("id:test-switch-page");
+  await wait("settings-stage-canvas-cards");
+  await wait("stage-fragment-metadata");
+  expect(app.texts("id:stage-scale")).toEqual(scale);
+  expect(app.count("id:settings-stage-canvas-appearance")).toBe(0);
+}, 120000);
+
+test("native pinned fields and live card share count format, independent author fields and badges", async () => {
+  const app = await open("./WidgetSettingsHomeHarness.tsx", {width: 1280, height: 1400});
+  const preview = () => app.texts("id:settings-artwork-preview").join(" ");
+  const toggle = async (field: string) => {
+    const key = "id:card-field-" + field;
+    await app.waitFor(key, {timeout: 20000});
+    await app.press(key);
+  };
+  await app.press("id:settings-nav-cards");
+  await app.press("id:settings-view-mode-callout");
+  await app.waitUntil(() => preview().includes("4.1k"), {timeout: 20000});
+  expect(preview()).toContain("#1");
+  expect(preview()).toContain("✓");
+  await toggle("cardShowBadges");
+  await app.waitUntil(() => !preview().includes("#1"), {timeout: 20000});
+  await toggle("followTint");
+  expect(preview()).toContain("✓");
+  await toggle("followCheck");
+  await app.waitUntil(() => !preview().includes("✓"), {timeout: 20000});
+  await toggle("cardShowAuthor");
+  await app.waitUntil(() => !preview().includes("Illustrator"), {timeout: 20000});
+  await app.press("id:test-switch-page");
+  await toggle("cardCompactBookmarkCount");
+  await app.press("id:test-switch-page");
+  await app.waitUntil(() => preview().includes("4100"), {timeout: 20000});
+  expect(preview().includes("4.1k")).toBe(false);
+}, 120000);
+
 test("production settings preserves manual camera across mode and section changes", async () => {
   const app = await open("./WidgetSettingsHarness.tsx", { width: 1280, height: 960 });
   await app.press("id:settings-view-mode-callout");

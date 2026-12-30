@@ -96,10 +96,33 @@ const SETTINGS_SEARCH_CATEGORIES: readonly VenireSettingSearchCategory<PtiloSett
     keywords: s.keywords,
   }));
 
-// Theme/provider refreshes may recreate the inner subtree during any setting write.
-function paneState(props: PtiloSettingsPageProps) {
-  const selectedSection = signal<PtiloSettingSectionId>(props.initialSection ?? "appearance");
-  const showDetailOnCompact = signal(Boolean(props.initialSection));
+function createViewport(initial?: PtiloSettingSectionId) {
+  return {
+    selectedSection: signal<PtiloSettingSectionId>(initial ?? "appearance"),
+    showDetailOnCompact: signal(Boolean(initial)),
+    workspace: stageWorkspace(input => <SettingsPreviewBoard section={input.section} nodes={input.nodes} />),
+  };
+}
+
+// The shell's theme provider can remount the whole page on a settings write.
+// Retain only navigation and camera state for the current workspace. Explicit
+// deep links own a separate viewport and must still open their requested pane.
+const viewports = new WeakMap<PtiloSettingsPageProps["store"], {
+  workspaceId: string;
+  viewport: ReturnType<typeof createViewport>;
+}>();
+
+function pageViewport(props: PtiloSettingsPageProps) {
+  if (props.initialSection) return createViewport(props.initialSection);
+  const workspaceId = props.store.activeWorkspaceId();
+  const last = viewports.get(props.store);
+  if (last && last.workspaceId === workspaceId) return last.viewport;
+  const viewport = createViewport();
+  viewports.set(props.store, { workspaceId, viewport });
+  return viewport;
+}
+
+function paneState({ selectedSection, showDetailOnCompact }: ReturnType<typeof createViewport>) {
   const searchQuery = signal("");
   const showDiagnosticsCenter = signal(false);
   const mediaUrlInput = signal("");
@@ -542,8 +565,8 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
 }
 
 export function PtiloSettingsPage(props: PtiloSettingsPageProps) {
-  const pane = paneState(props);
-  const workspace = stageWorkspace(input => <SettingsPreviewBoard section={input.section} nodes={input.nodes} />);
+  const viewport = pageViewport(props);
+  const pane = paneState(viewport);
   const cfg = () => props.store.resolveThemeSeedConfig(accentColor());
   return (
     <VenireExpressiveThemeProvider
@@ -553,7 +576,7 @@ export function PtiloSettingsPage(props: PtiloSettingsPageProps) {
       appearanceOverride={cfg().isDark ? "dark" : "light"}
       containerColor="surface"
     >
-      <StageWorkspace.Provider value={workspace}>
+      <StageWorkspace.Provider value={viewport.workspace}>
         <PtiloSettingsPageInner {...props} pane={pane} />
       </StageWorkspace.Provider>
     </VenireExpressiveThemeProvider>
