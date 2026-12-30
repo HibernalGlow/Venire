@@ -9,7 +9,9 @@ pub mod search;
 pub mod storage;
 pub mod sync_ops;
 
+use std::ffi::{CStr, CString, c_char};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use breeze_core::db::{plugin_config, repos::plugins};
 use breeze_core::qjs;
@@ -167,7 +169,13 @@ impl BreezeFacade {
             payload.get("originScript").and_then(Value::as_str),
         ) && !uuid.trim().is_empty()
             && !script.trim().is_empty()
-            && let Err(e) = qjs::qjs_replace_bundle(uuid.to_string(), script.to_string(), None).await
+            && let Err(e) = qjs::qjs_replace_bundle(
+                uuid.to_string(),
+                uuid.to_string(),
+                script.to_string(),
+                None,
+            )
+            .await
         {
             return ok_json(json!({ "id": id, "loaded": false, "loadError": e.to_string() }));
         }
@@ -246,7 +254,17 @@ impl BreezeFacade {
         if let Err(e) = ensure_runtime_loaded(&plugin_id).await {
             return err_json(e);
         }
-        match qjs::qjs_task_call(plugin_id, fn_path, args_json, task_group_key).await {
+        match qjs::qjs_task_call(
+            plugin_id,
+            task_group_key,
+            false,
+            None,
+            None,
+            fn_path,
+            args_json,
+        )
+        .await
+        {
             Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
                 Ok(val) => ok_json(val),
                 Err(_) => ok_json(Value::String(String::from_utf8_lossy(&bytes).into_owned())),
@@ -258,7 +276,11 @@ impl BreezeFacade {
     /// Cancels all in-flight plugin tasks belonging to a task group.
     pub async fn cancel_task_group(plugin_id: String, task_group_key: String) -> String {
         match qjs::qjs_cancel_tasks_by_group(plugin_id, task_group_key).await {
-            Ok(res) => ok_json(json!({ "cancelledCount": res.cancelled_count })),
+            Ok(res) => ok_json(json!({
+                "cancelled": res.cancelled,
+                "notFound": res.not_found,
+                "failedRuntimeGroups": res.failed_runtime_groups,
+            })),
             Err(e) => err_json(e),
         }
     }
@@ -372,9 +394,135 @@ async fn ensure_runtime_loaded(plugin_id: &str) -> anyhow::Result<()> {
     if script.trim().is_empty() {
         anyhow::bail!("plugin script missing for {plugin_id}");
     }
-    qjs::qjs_replace_bundle(plugin_id.to_string(), script, None).await?;
+    qjs::qjs_replace_bundle(plugin_id.to_string(), plugin_id.to_string(), script, None).await?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests;
+
+static RUNTIME: OnceLock<std::result::Result<tokio::runtime::Runtime, String>> = OnceLock::new();
+
+/// Dispatches a JSON request to the Breeze facade and returns a heap-allocated C string.
+/// The caller must release it with `venire_breeze_free_string`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn venire_breeze_dispatch_json(
+    method: *const c_char,
+    params_json: *const c_char,
+) -> *mut c_char {
+    let method = if method.is_null() {
+        ""
+    } else {
+        // SAFETY: callers provide a NUL-terminated string for the duration of this call.
+        unsafe { CStr::from_ptr(method) }.to_str().unwrap_or("")
+    };
+    let params = if params_json.is_null() {
+        "{}"
+    } else {
+        // SAFETY: callers provide a NUL-terminated string for the duration of this call.
+        unsafe { CStr::from_ptr(params_json) }
+            .to_str()
+            .unwrap_or("{}")
+    };
+    let response = dispatch_internal(method, params);
+    CString::new(response)
+        .unwrap_or_else(|_| CString::new("{\"ok\":false,\"error\":\"NUL in response\"}").unwrap())
+        .into_raw()
+}
+
+/// Frees a string returned by `venire_breeze_dispatch_json`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn venire_breeze_free_string(ptr: *mut c_char) {
+    if !ptr.is_null() {
+        // SAFETY: pointer was allocated by `CString::into_raw` in this library.
+        unsafe { drop(CString::from_raw(ptr)) };
+    }
+}
+
+fn dispatch_internal(method: &str, params_json: &str) -> String {
+    let params: Value = match serde_json::from_str(params_json) {
+        Ok(value) => value,
+        Err(error) => return err_json(format!("invalid params JSON: {error}")),
+    };
+    let string = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or_default();
+    let boolean = |key: &str| params.get(key).and_then(Value::as_bool).unwrap_or(false);
+    let runtime = match RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .map_err(|error| error.to_string())
+    }) {
+        Ok(runtime) => runtime,
+        Err(error) => return err_json(format!("unable to initialize Breeze runtime: {error}")),
+    };
+    match method {
+        "status" => ok_json(json!({ "available": true })),
+        "init_storage" => BreezeFacade::init_storage(params_json.to_owned()),
+        "configure_network" => BreezeFacade::configure_network(params_json.to_owned()),
+        "list_plugins" => BreezeFacade::list_plugins(),
+        "install_plugin" => runtime.block_on(BreezeFacade::install_plugin(params_json.to_owned())),
+        "set_plugin_enabled" => {
+            BreezeFacade::set_plugin_enabled(string("uuid").to_owned(), boolean("enabled"))
+        }
+        "reorder_plugins" => BreezeFacade::reorder_plugins(params_json.to_owned()),
+        "delete_plugin" => runtime.block_on(BreezeFacade::delete_plugin(string("uuid").to_owned())),
+        "call_plugin" => runtime.block_on(BreezeFacade::call_plugin(
+            string("pluginId").to_owned(),
+            string("fnPath").to_owned(),
+            string("argsJson").to_owned(),
+            string("taskGroupKey").to_owned(),
+        )),
+        "cancel_task_group" => runtime.block_on(BreezeFacade::cancel_task_group(
+            string("pluginId").to_owned(),
+            string("taskGroupKey").to_owned(),
+        )),
+        "get_plugin_config" => BreezeFacade::get_plugin_config(
+            string("pluginId").to_owned(),
+            string("key").to_owned(),
+            string("fallbackJson").to_owned(),
+        ),
+        "set_plugin_config" => BreezeFacade::set_plugin_config(
+            string("pluginId").to_owned(),
+            string("key").to_owned(),
+            string("valueJson").to_owned(),
+        ),
+        "aggregate_search" => {
+            runtime.block_on(BreezeFacade::aggregate_search(params_json.to_owned()))
+        }
+        "bookshelf_query" => BreezeFacade::bookshelf_query(
+            string("op").to_owned(),
+            params
+                .get("params")
+                .cloned()
+                .unwrap_or_else(|| json!({}))
+                .to_string(),
+        ),
+        "bookshelf_mutate" => BreezeFacade::bookshelf_mutate(
+            string("op").to_owned(),
+            params
+                .get("payload")
+                .cloned()
+                .unwrap_or_else(|| json!({}))
+                .to_string(),
+        ),
+        "resolve_picture_file" => {
+            runtime.block_on(BreezeFacade::resolve_picture_file(string("url").to_owned()))
+        }
+        "validate_cloud_sync" => BreezeFacade::validate_cloud_sync(params_json.to_owned()),
+        "test_cloud_sync" => {
+            runtime.block_on(BreezeFacade::test_cloud_sync(params_json.to_owned()))
+        }
+        "run_cloud_sync" => {
+            let setting_json = params
+                .get("setting")
+                .filter(|setting| !setting.is_null())
+                .map(Value::to_string)
+                .unwrap_or_default();
+            runtime.block_on(BreezeFacade::run_cloud_sync(
+                string("mode").to_owned(),
+                setting_json,
+            ))
+        }
+        other => err_json(format!("unsupported Breeze command: {other}")),
+    }
+}

@@ -106,6 +106,35 @@ fn cloud_sync_validator_accepts_webdav_and_s3_without_server_mode() {
     assert_eq!(webdav["configured"], true);
     assert_eq!(webdav["service"], "webdav");
 
+    let s3 = sync_ops::validate_sync_config(&json!({
+        "syncSetting": {
+            "syncServiceType": "s3",
+            "s3Setting": {
+                "endpoint": "minio.local",
+                "accessKey": "ak",
+                "secretKey": "sk",
+                "bucket": "breeze",
+                "region": "cn-east-1",
+                "useSSL": false,
+                "port": 9000,
+                "pathStyle": true
+            }
+        }
+    }));
+    assert_eq!(s3["configured"], true);
+    assert_eq!(s3["service"], "s3");
+
     let empty = sync_ops::validate_sync_config(&json!({}));
     assert_eq!(empty["configured"], false);
+}
+
+#[test]
+fn ffi_dispatch_exports_status_and_rejects_unknown_commands() {
+    let status: Value = serde_json::from_str(&dispatch_internal("status", "{}")).unwrap();
+    assert_eq!(status["ok"], true);
+    assert_eq!(status["data"]["available"], true);
+
+    let unknown: Value = serde_json::from_str(&dispatch_internal("missing", "{}")).unwrap();
+    assert_eq!(unknown["ok"], false);
+    assert!(unknown["error"].as_str().unwrap().contains("unsupported"));
 }

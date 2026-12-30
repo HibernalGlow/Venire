@@ -156,9 +156,12 @@ pub async fn resolve_breeze_picture_async(raw_url: &str) -> Result<PathBuf> {
     });
     let raw_cbor = qjs::qjs_fetch_image(
         pic.plugin_id.clone(),
+        format!("pic:{}:{}", pic.plugin_id, pic.cartoon_id),
+        false,
+        None,
+        None,
         "getPicture".to_string(),
         args.to_string(),
-        format!("pic:{}:{}", pic.plugin_id, pic.cartoon_id),
     )
     .await?;
     let fetched = qjs::decode_fetch_image_result(&raw_cbor)?;

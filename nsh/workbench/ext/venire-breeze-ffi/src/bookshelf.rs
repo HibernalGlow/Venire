@@ -38,8 +38,8 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
         "folders.all" => Ok(json!(folders::get_all(handle)?)),
         "links.by_folder" => Ok(json!(links::list_active_by_folder(
             handle,
-            str_arg("typeData"),
             opt_i64("folderId").map(|_| str_arg("folderSyncId")),
+            str_arg("typeData"),
             bool_arg("ascending", false),
         )?)),
         "links.by_comic" => Ok(json!(links::list_active_by_comic(

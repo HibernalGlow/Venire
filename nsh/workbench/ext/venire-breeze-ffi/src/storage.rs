@@ -92,7 +92,10 @@ pub fn default_root_dir() -> Result<PathBuf> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .ok_or_else(|| anyhow!("cannot resolve user home directory"))?;
-    Ok(PathBuf::from(home).join(".freya").join("projects").join("rossi"))
+    Ok(PathBuf::from(home)
+        .join(".freya")
+        .join("projects")
+        .join("rossi"))
 }
 
 pub fn default_paths(base_dir: &Path) -> (PathBuf, PathBuf, PathBuf) {

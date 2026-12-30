@@ -128,7 +128,12 @@ fn extract_items(decoded: &Value) -> Vec<Value> {
     if let Some(arr) = decoded.as_array() {
         return arr.clone();
     }
-    for path in [&["data", "items"][..], &["data", "comics"][..], &["data", "docs"][..], &["data", "list"][..]] {
+    for path in [
+        &["data", "items"][..],
+        &["data", "comics"][..],
+        &["data", "docs"][..],
+        &["data", "list"][..],
+    ] {
         let mut cursor = decoded;
         for seg in path {
             if let Some(next) = cursor.get(*seg) {
@@ -193,9 +198,12 @@ pub async fn run_aggregate_search(req: AggregateSearchRequest) -> Result<Aggrega
             }
             let call = qjs::qjs_task_call(
                 plugin_id.clone(),
+                format!("agg-search:{plugin_id}:{kw}:{page}"),
+                false,
+                None,
+                None,
                 fn_path,
                 payload.to_string(),
-                format!("agg-search:{plugin_id}:{kw}:{page}"),
             );
             let outcome = match tokio::time::timeout(timeout, call).await {
                 Err(_) => SourceSearchOutcome {

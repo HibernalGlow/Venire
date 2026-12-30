@@ -8,9 +8,7 @@ use std::sync::OnceLock;
 use anyhow::{Context, Result};
 use breeze_core::db::repos::user_settings;
 use breeze_core::db::sql;
-use breeze_core::sync::{
-    self, BlockMeta, SyncConfig, SyncEnv, SyncGate, SyncMode, SyncOverrides,
-};
+use breeze_core::sync::{self, BlockMeta, SyncConfig, SyncEnv, SyncGate, SyncMode, SyncOverrides};
 use serde_json::{Value, json};
 
 const BLOCK_META_KEY: &str = "nsh.sync_settings_block_meta_v3";
@@ -64,11 +62,20 @@ impl SyncEnv for NshSyncEnv {
         if raw.is_empty() {
             return Ok(BTreeMap::new());
         }
-        serde_json::from_str(&raw).context("parse sync block metadata")
+        let raw: BTreeMap<String, Value> =
+            serde_json::from_str(&raw).context("parse sync block metadata")?;
+        Ok(raw
+            .into_iter()
+            .map(|(key, value)| (key, BlockMeta::from_json(&value)))
+            .collect())
     }
 
     fn save_block_meta(&self, meta: &BTreeMap<String, BlockMeta>) -> Result<()> {
-        write_meta(self.handle, BLOCK_META_KEY, &serde_json::to_string(meta)?)
+        let raw: BTreeMap<String, Value> = meta
+            .iter()
+            .map(|(key, value)| (key.clone(), value.to_json()))
+            .collect();
+        write_meta(self.handle, BLOCK_META_KEY, &serde_json::to_string(&raw)?)
     }
 
     fn device_id(&self) -> &str {
