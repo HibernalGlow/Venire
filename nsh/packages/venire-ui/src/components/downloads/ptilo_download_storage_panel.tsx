@@ -72,8 +72,8 @@ export function PtiloDownloadStoragePanel(
       value: v,
     }));
   const nomedia = () => props.nomediaEntries ?? [];
-  const errorContainer = () => (theme().isDark ? "#93000A" : "#FFDAD6");
-  const onErrorContainer = () => (theme().isDark ? "#FFDAD6" : "#410002");
+  const errorContainer = () => theme().colors.error;
+  const onErrorContainer = () => theme().colors.onError;
 
   return (
     <Card
@@ -188,6 +188,7 @@ export function PtiloDownloadStoragePanel(
             <Text
               style={{
                 fontSize: 12,
+                fontWeight: "600",
                 color: onErrorContainer(),
               }}
             >
@@ -352,7 +353,7 @@ export function PtiloDownloadStoragePanel(
                         paddingHorizontal: 10,
                         paddingVertical: 8,
                         borderRadius: 12,
-                        backgroundColor: theme().colors.surfaceContainerLow,
+                        backgroundColor: theme().colors.surfaceContainerHigh,
                         flexDirection: "column",
                         gap: 4,
                       }}
@@ -635,7 +636,7 @@ export function Tree__PtiloDownloadStoragePanelState__openMigrationWizard(
               style={{
                 fontSize: 12,
                 fontWeight: "700",
-                color: theme().colors.primary,
+                color: theme().colors.primaryContainer,
               }}
             >
               知道了

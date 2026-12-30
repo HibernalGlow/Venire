@@ -118,7 +118,6 @@ export interface PtiloDownloadRootEntryTileProps {
 export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryTileProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
-  const dark = () => (props.isDark ? props.isDark() : theme().isDark);
   const isMutating = () => (props.mutating ? props.mutating() : false);
   const isNarrow = () => (props.narrow ? props.narrow() : false);
 
@@ -126,12 +125,12 @@ export function PtiloDownloadRootEntryTileAdapter(props: PtiloDownloadRootEntryT
   const textPrimary = () => c().onSurface;
   const textMuted = () => c().onSurfaceVariant;
   const chipBg = (emphasized: boolean, danger = false) => {
-    if (danger) return dark() ? "#5A1A1A" : "#FADBD8";
+    if (danger) return c().error;
     if (emphasized) return c().primaryContainer;
     return c().surfaceContainerHigh;
   };
   const chipFg = (emphasized: boolean, danger = false) => {
-    if (danger) return dark() ? "#FFB4AB" : "#93000A";
+    if (danger) return c().onError;
     if (emphasized) return c().onPrimaryContainer;
     return textMuted();
   };
