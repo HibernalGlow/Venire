@@ -1,6 +1,6 @@
 import { Image, signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
-import { type VenireDetailScheme } from "./detail_tokens";
+import { detailAlphaBlend, type VenireDetailScheme } from "./detail_tokens";
 import {
   LaneBGlyph,
   LaneBMiniPill,
@@ -398,7 +398,11 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
       {(props.remoteError?.() ?? "").length > 0 && !props.isLoadingRemote?.() ? (
         <View
           style={{
-            backgroundColor: props.scheme().errorContainer,
+            backgroundColor: detailAlphaBlend(
+              props.scheme().error,
+              props.scheme().isDark ? 0.24 : 0.14,
+              props.scheme().surfaceContainerHigh,
+            ),
             borderRadius: 12,
             paddingHorizontal: 12,
             paddingVertical: 8,
@@ -413,7 +417,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               textOverflow: "ellipsis",
               fontSize: 11,
               lineHeight: 16,
-              color: props.scheme().onErrorContainer,
+              color: props.scheme().isDark ? props.scheme().error : props.scheme().onSurface,
               minWidth: 0,
             }}
           >
@@ -430,7 +434,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 fontSize: 12,
                 lineHeight: 16,
                 fontWeight: "700",
-                color: props.scheme().onErrorContainer,
+                color: props.scheme().isDark ? props.scheme().error : props.scheme().onSurface,
               }}
             >
               {"重试"}

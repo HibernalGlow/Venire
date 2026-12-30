@@ -372,7 +372,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                   borderRadius: 999,
                   backgroundColor: props.muted?.()
                     ? props.scheme().onPrimary
-                    : props.scheme().outline,
+                    : props.scheme().outlineVariant,
                   translate: props.muted?.() ? "20px 0px" : "0px 0px",
                 }}
               />

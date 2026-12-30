@@ -2,7 +2,7 @@
 // Source: ptilo_detail_illust_modes.dart:574 + venire_detail_media_view.dart + venire_detail_thumbnail_strip.dart:239
 import { effect, Image, Scroll, signal, Text, View, type ImageAsset, type ScrollRef } from "nsh";
 import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
-import { detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
+import { detailAlphaBlend, detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
 
 export const detailPageLimit = 200;
 const BASE_THUMB_SIZE = 40;
@@ -94,7 +94,11 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
                     backgroundColor: isActive()
                       ? p.scheme().primaryContainer
                       : isFailed()
-                        ? p.scheme().errorContainer
+                        ? detailAlphaBlend(
+                            p.scheme().error,
+                            p.scheme().isDark ? 0.24 : 0.14,
+                            p.scheme().surfaceContainerHigh,
+                          )
                         : p.scheme().surfaceContainerHigh,
                     borderColor: isActive()
                       ? p.scheme().primary
@@ -117,7 +121,9 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
                           color: isActive()
                             ? p.scheme().onPrimaryContainer
                             : isFailed()
-                              ? p.scheme().onErrorContainer
+                              ? p.scheme().isDark
+                                ? p.scheme().error
+                                : p.scheme().onSurface
                               : p.scheme().onSurfaceVariant,
                         }}
                       >
@@ -239,12 +245,21 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             testID={`detail_retry_${i}`}
             onPress={() => p.retry?.(i)}
             style={{
-              backgroundColor: p.scheme().errorContainer,
+              backgroundColor: detailAlphaBlend(
+                p.scheme().error,
+                p.scheme().isDark ? 0.24 : 0.14,
+                p.scheme().surfaceContainerHigh,
+              ),
               borderWidth: 1,
               borderColor: detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.42 : 0.3),
             }}
           >
-            <Text style={{ fontSize: 12, color: p.scheme().onErrorContainer }}>
+            <Text
+              style={{
+                fontSize: 12,
+                color: p.scheme().isDark ? p.scheme().error : p.scheme().onSurface,
+              }}
+            >
               {`${pageLabel(i)}加载失败，点击重试`}
             </Text>
           </View>
@@ -253,7 +268,11 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             class="px-3 py-2 rounded-full items-center justify-center"
             style={{
               backgroundColor: isFailed()
-                ? p.scheme().errorContainer
+                ? detailAlphaBlend(
+                    p.scheme().error,
+                    p.scheme().isDark ? 0.24 : 0.14,
+                    p.scheme().surfaceContainerHigh,
+                  )
                 : detailHexAlpha(
                     p.scheme().surfaceContainerHigh,
                     p.scheme().isDark ? 0.88 : 0.92,
@@ -271,7 +290,9 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
               style={{
                 fontSize: 12,
                 color: isFailed()
-                  ? p.scheme().onErrorContainer
+                  ? p.scheme().isDark
+                    ? p.scheme().error
+                    : p.scheme().onSurface
                   : p.scheme().onSurfaceVariant,
               }}
             >

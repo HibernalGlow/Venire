@@ -76,8 +76,8 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
       fg = s.onSecondaryContainer;
       accent = s.secondary;
     } else if (tone === "blocked") {
-      baseBg = s.errorContainer;
-      fg = s.onErrorContainer;
+      baseBg = detailAlphaBlend(s.error, s.isDark ? 0.24 : 0.14, s.surfaceContainerHigh);
+      fg = s.isDark ? s.error : s.onSurface;
       accent = s.error;
     } else if (checked) {
       baseBg = s.primaryContainer;

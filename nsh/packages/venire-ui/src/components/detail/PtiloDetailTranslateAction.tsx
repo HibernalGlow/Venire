@@ -12,7 +12,7 @@
 import { Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
-import { detailSchemeFromExpressiveColors } from "./detail_tokens";
+import { detailAlphaBlend, detailSchemeFromExpressiveColors } from "./detail_tokens";
 
 export type PtiloTranslateEngine = "automatic" | "index_translate" | "local" | "cloud";
 
@@ -39,19 +39,19 @@ export function PtiloDetailTranslateAction(
 
   const fg = () => {
     const s = scheme();
-    if (isFailed()) return s.onErrorContainer;
+    if (isFailed()) return s.isDark ? s.error : s.onSurface;
     if (isActive()) return s.onPrimaryContainer;
     return s.onSurfaceVariant;
   };
   const compactBg = () => {
     const s = scheme();
-    if (isFailed()) return s.errorContainer;
+    if (isFailed()) return detailAlphaBlend(s.error, s.isDark ? 0.24 : 0.14, s.surfaceContainerHigh);
     if (isActive()) return s.primaryContainer;
     return "transparent";
   };
   const standardBg = () => {
     const s = scheme();
-    if (isFailed()) return s.errorContainer;
+    if (isFailed()) return detailAlphaBlend(s.error, s.isDark ? 0.24 : 0.14, s.surfaceContainerHigh);
     if (isActive()) return s.primaryContainer;
     return s.surfaceContainerHigh;
   };

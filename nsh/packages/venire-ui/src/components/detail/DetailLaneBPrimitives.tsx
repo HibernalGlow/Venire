@@ -2,6 +2,7 @@ import { Canvas, Text, View } from "nsh";
 import type { JSX } from "nsh/jsx-runtime";
 import {
   type VenireDetailScheme,
+  detailAlphaBlend,
   resolveDetailBentoStyle,
 } from "./detail_tokens";
 
@@ -452,7 +453,11 @@ export function LaneBStatusNotice(props: {
     isError() ? props.scheme().error : props.scheme().onSurfaceVariant;
   const bg = () =>
     isError()
-      ? props.scheme().errorContainer
+      ? detailAlphaBlend(
+          props.scheme().error,
+          props.scheme().isDark ? 0.24 : 0.14,
+          props.scheme().surfaceContainerHigh,
+        )
       : props.scheme().surfaceContainerLow;
   const borderColor = () =>
     isError() ? props.scheme().error : props.scheme().outlineVariant;
@@ -494,7 +499,11 @@ export function LaneBStatusNotice(props: {
             textOverflow: "ellipsis",
             flexShrink: 1,
             minWidth: 0,
-            color: isError() ? props.scheme().onErrorContainer : props.scheme().onSurface,
+            color: isError()
+              ? props.scheme().isDark
+                ? props.scheme().error
+                : props.scheme().onSurface
+              : props.scheme().onSurface,
           }}
         >
           {props.title()}
@@ -521,7 +530,11 @@ export function LaneBStatusNotice(props: {
               name={() => "close"}
               size={14}
               color={() =>
-                isError() ? props.scheme().onErrorContainer : props.scheme().onSurfaceVariant
+                isError()
+                  ? props.scheme().isDark
+                    ? props.scheme().error
+                    : props.scheme().onSurface
+                  : props.scheme().onSurfaceVariant
               }
             />
           </View>
@@ -535,7 +548,9 @@ export function LaneBStatusNotice(props: {
             fontSize: 11,
             lineHeight: 16,
             color: isError()
-              ? props.scheme().onErrorContainer
+              ? props.scheme().isDark
+                ? props.scheme().error
+                : props.scheme().onSurface
               : props.scheme().onSurfaceVariant,
           }}
         >
