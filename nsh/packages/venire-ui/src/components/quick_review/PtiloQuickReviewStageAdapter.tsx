@@ -8,7 +8,38 @@
 
 import { signal, Text, View } from "nsh";
 import { DownloadGlyph } from "../downloads/DownloadGlyph";
-import { clampDownloadProgress, getDownloadScheme } from "../downloads/ptilo_download_models";
+import {
+  clampDownloadProgress,
+  getDownloadScheme,
+  PTILO_DOWNLOAD_SCHEME_DARK,
+  PTILO_DOWNLOAD_SCHEME_LIGHT,
+} from "../downloads/ptilo_download_models";
+
+function isLightHexColor(color: string): boolean {
+  const hex = color.trim().replace(/^#/, "");
+  let r: number;
+  let g: number;
+  let b: number;
+  if (hex.length === 3 && /^[0-9a-fA-F]{3}$/.test(hex)) {
+    r = parseInt(hex[0] + hex[0], 16);
+    g = parseInt(hex[1] + hex[1], 16);
+    b = parseInt(hex[2] + hex[2], 16);
+  } else if ((hex.length === 6 || hex.length === 8) && /^[0-9a-fA-F]+$/.test(hex)) {
+    r = parseInt(hex.slice(0, 2), 16);
+    g = parseInt(hex.slice(2, 4), 16);
+    b = parseInt(hex.slice(4, 6), 16);
+  } else {
+    return false;
+  }
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+}
+
+function cardTextColor(topColor: string | undefined, fallbackColor: string): string {
+  if (!topColor) return fallbackColor;
+  return isLightHexColor(topColor)
+    ? PTILO_DOWNLOAD_SCHEME_LIGHT.onSurface
+    : PTILO_DOWNLOAD_SCHEME_DARK.onSurface;
+}
 
 export type QuickReviewStagePhase =
   | "collapsed"
@@ -246,7 +277,13 @@ export function PtiloSpringStackReviewStageAdapter(props: PtiloSpringStackReview
                       borderColor: relIdx() === 0 ? scheme().primary : scheme().outlineVariant,
                     }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: "700",
+                        color: cardTextColor(art().topColor, scheme().onSurface),
+                      }}
+                    >
                       {`${art().title} · ${art().artistName}`}
                     </Text>
                   </View>
@@ -267,15 +304,27 @@ export function PtiloSpringStackReviewStageAdapter(props: PtiloSpringStackReview
                 padding: 18,
                 minHeight: 168,
                 borderRadius: 22,
-                backgroundColor: currentArt()?.topColor ?? "#2D4F40",
+                backgroundColor: currentArt()?.topColor ?? scheme().primaryContainer,
                 justifyContent: "flex-end",
                 rowGap: 4,
               }}
             >
-              <Text style={{ fontSize: 16, fontWeight: "800", color: "#FFFFFF" }}>
+              <Text
+                style={{
+                  fontSize: 16,
+                  fontWeight: "800",
+                  color: cardTextColor(currentArt()?.topColor, scheme().onPrimaryContainer),
+                }}
+              >
                 {currentArt()?.title ?? ""}
               </Text>
-              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.82)" }}>
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: cardTextColor(currentArt()?.topColor, scheme().onPrimaryContainer),
+                  opacity: 0.82,
+                }}
+              >
                 {`${currentArt()?.artistName ?? ""} · 下滑切换 / 深拉展开`}
               </Text>
             </View>

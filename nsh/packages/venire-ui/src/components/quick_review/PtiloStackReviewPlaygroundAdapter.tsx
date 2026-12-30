@@ -4,6 +4,7 @@
  */
 
 import { signal, Text, View } from "nsh";
+import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 import { DownloadGlyph } from "../downloads/DownloadGlyph";
 import { getDownloadScheme } from "../downloads/ptilo_download_models";
 
@@ -37,6 +38,10 @@ export interface PtiloStackReviewPlaygroundPaneProps {
 
 export function PtiloStackReviewPlaygroundPaneAdapter(props: PtiloStackReviewPlaygroundPaneProps) {
   const scheme = () => getDownloadScheme(props.isDark());
+  const onCardInk = () =>
+    props.isDark()
+      ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurface
+      : VENIRE_EXPRESSIVE_SURFACES.light.onPrimary;
   const index = signal(0);
   const history = signal<number[]>([]);
   const expanded = signal(false);
@@ -111,7 +116,7 @@ export function PtiloStackReviewPlaygroundPaneAdapter(props: PtiloStackReviewPla
       >
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.42)" }}>
-            <Text style={{ fontSize: 11, fontWeight: "800", color: "#FFFFFF" }}>{`${sample().pages}P`}</Text>
+            <Text style={{ fontSize: 11, fontWeight: "800", color: onCardInk() }}>{`${sample().pages}P`}</Text>
           </View>
           <View
             testID="playground_like_btn"
@@ -119,14 +124,14 @@ export function PtiloStackReviewPlaygroundPaneAdapter(props: PtiloStackReviewPla
             onPress={() => bookmarked.update((v) => !v)}
             style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.38)" }}
           >
-            <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF" }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", color: onCardInk() }}>
               {bookmarked() ? "已收藏" : "收藏"}
             </Text>
           </View>
         </View>
 
         <View style={{ rowGap: 4 }}>
-          <Text style={{ fontSize: 17, fontWeight: "800", color: "#FFFFFF" }}>{sample().title}</Text>
+          <Text style={{ fontSize: 17, fontWeight: "800", color: onCardInk() }}>{sample().title}</Text>
           <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.86)" }}>
             {`画师 · ${sample().artist} · 收藏 ${sample().bookmarks}`}
           </Text>
@@ -134,7 +139,7 @@ export function PtiloStackReviewPlaygroundPaneAdapter(props: PtiloStackReviewPla
             <Each of={sample().tags} key={(t) => t}>
               {(tag) => (
                 <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.16)" }}>
-                  <Text style={{ fontSize: 10, fontWeight: "600", color: "#FFFFFF" }}>{tag()}</Text>
+                  <Text style={{ fontSize: 10, fontWeight: "600", color: onCardInk() }}>{tag()}</Text>
                 </View>
               )}
             </Each>
