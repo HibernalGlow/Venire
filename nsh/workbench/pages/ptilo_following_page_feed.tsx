@@ -64,7 +64,12 @@ export function FollowingFeedStream(props: {
   return (
     <>
       {props.isLoading() && props.filteredItems().length === 0 ? (
-        <View class="items-center justify-center py-[40px] gap-[10px]">
+        <View
+          testID="following-loading-state"
+          accessibilityLabel="正在同步关注动态"
+          accessibilityState={{ busy: true }}
+          class="items-center justify-center py-[40px] gap-[10px]"
+        >
           <LoadingIndicator size={40} accessibilityLabel="正在加载关注动态" />
           <Text class="text-[12px]" style={{ color: pal().onSurfaceVariant }}>
             正在同步关注动态…
@@ -101,7 +106,14 @@ export function FollowingFeedStream(props: {
           shape="extraLarge"
           containerColor="surfaceContainer"
         >
-          <View class="p-[28px] items-center gap-[10px]">
+          <View
+            accessibilityLabel={
+              props.authenticated === false
+                ? "登录后查看关注动态"
+                : "暂无符合条件的关注动态"
+            }
+            class="p-[28px] items-center gap-[10px]"
+          >
             <View
               class="w-[48px] h-[48px] rounded-[16px] items-center justify-center"
               style={{ backgroundColor: pal().primaryContainer }}
@@ -151,6 +163,7 @@ export function FollowingFeedStream(props: {
             >
               <View
                 role="button"
+                accessibilityLabel={`打开画师主页：${group.name}，共 ${group.works.length} 件最新投稿`}
                 onPress={() => props.onOpenArtist?.(group.id, group.name)}
                 class="flex-row items-center justify-between gap-[10px]"
               >

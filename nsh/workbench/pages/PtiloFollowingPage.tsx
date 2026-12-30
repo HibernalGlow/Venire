@@ -336,6 +336,8 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
         return (
           <View
             role="button"
+            accessibilityLabel={`快捷栏模式：${mode.label}，${mode.description}`}
+            accessibilityState={{ selected: sel }}
             onPress={() => {
               handleSelectQuickBarMode(mode.id);
               quickBarSheetOpen.set(false);
@@ -481,13 +483,33 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
 
           {/* 6. Load More Pill Button */}
           {filteredItems().length > 0 && !errorMessage() ? (
-            <View class="items-center pt-[8px]">
+            <View
+              class="items-center pt-[8px]"
+              accessibilityState={{ busy: isLoading(), disabled: isLoading() || !props.onLoadMore }}
+            >
               <Button
                 testID="following-load-more-btn"
                 variant="tonal"
                 size="small"
                 loading={isLoading()}
-                label={isLoading() ? "加载中…" : "加载更多插画"}
+                accessibilityLabel={
+                  isLoading()
+                    ? "正在加载更多关注动态"
+                    : mediaLens() === "novel"
+                      ? "加载更多小说"
+                      : mediaLens() === "illust"
+                        ? "加载更多插画"
+                        : "加载更多动态"
+                }
+                label={
+                  isLoading()
+                    ? "加载中…"
+                    : mediaLens() === "novel"
+                      ? "加载更多小说"
+                      : mediaLens() === "illust"
+                        ? "加载更多插画"
+                        : "加载更多动态"
+                }
                 onPress={props.onLoadMore}
               />
             </View>

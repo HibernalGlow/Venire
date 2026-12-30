@@ -47,11 +47,18 @@ export function FollowingArtworkCard(props: {
   const theme = useVenireExpressiveTheme();
   const art = props.artwork;
   const tags = (art.tags ?? []).slice(0, 2);
+  const safeTitle = art.title?.trim() || "未命名作品";
+  const safeArtist = art.artistName?.trim() || "未知作者";
+  const safeSourceLabel = art.sourceLabel?.trim() || "暂无封面";
+  const hasCover = hasUsableImage(art.cover);
+  const scrimHeartColor = () =>
+    props.isDark ? theme().colors.error : theme().colors.errorContainer;
 
   return (
     <View
       role="button"
       testID={`following-card-${art.id}`}
+      accessibilityLabel={`打开作品详情：${safeTitle}，作者：${safeArtist}`}
       onPress={props.onOpenDetail}
       style={{
         width: props.cardWidth,
@@ -67,13 +74,33 @@ export function FollowingArtworkCard(props: {
         style={{ width: props.cardWidth, height: props.cardHeight }}
       >
         <View class="w-full h-full relative overflow-hidden">
-          {hasUsableImage(art.cover) ? (
+          {hasCover ? (
             <Image
               src={art.cover}
               class="w-full h-full"
               style={{ objectFit: "cover" }}
             />
-          ) : null}
+          ) : (
+            <View
+              class="w-full h-full items-center justify-center px-[10px] pb-[68px] gap-[4px]"
+              style={{ backgroundColor: theme().colors.surfaceContainerHighest }}
+            >
+              <Text
+                class="text-[11px] font-bold text-center"
+                style={{ color: theme().colors.onSurfaceVariant }}
+              >
+                {safeSourceLabel}
+              </Text>
+              {art.sourceLabel?.trim() ? (
+                <Text
+                  class="text-[10px] text-center"
+                  style={{ color: theme().colors.onSurfaceVariant }}
+                >
+                  {"暂无预览图"}
+                </Text>
+              ) : null}
+            </View>
+          )}
 
           {/* Top-left badges (1/NP, R-18, 系列) */}
           <View class="absolute top-[8px] left-[8px] flex-row items-center gap-[5px]">
@@ -117,7 +144,7 @@ export function FollowingArtworkCard(props: {
                         .join("")
                     : hex.slice(0, 6);
                 const n = Number.parseInt(full, 16);
-                const alpha = props.isDark ? 0.78 : 0.72;
+                const alpha = props.isDark ? 0.8 : 0.74;
                 if (Number.isNaN(n)) return `rgba(18, 18, 18, ${alpha})`;
                 return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
               })(),
@@ -127,7 +154,7 @@ export function FollowingArtworkCard(props: {
               class="text-[11px] leading-[14px] font-extrabold truncate"
               style={{ color: "rgba(255, 255, 255, 0.96)" }}
             >
-              {art.title}
+              {safeTitle}
             </Text>
 
             {tags.length > 0 ? (
@@ -151,25 +178,28 @@ export function FollowingArtworkCard(props: {
             <View class="flex-row items-center justify-between gap-[6px]">
               <View
                 role="button"
+                accessibilityLabel={`查看作者：${safeArtist}`}
                 onPress={props.onOpenArtist}
                 class="flex-row items-center gap-[4px] px-[6px] h-[20px] rounded-full shrink overflow-hidden"
                 style={{ backgroundColor: theme().colors.primaryContainer }}
               >
-                <ArtistAvatarCircle name={art.artistName} size={14} tone="primary" />
+                <ArtistAvatarCircle name={safeArtist} size={14} tone="primary" />
                 <Text
                   class="text-[10px] font-bold truncate"
                   style={{ color: theme().colors.onPrimaryContainer }}
                 >
-                  {art.artistName}
+                  {safeArtist}
                 </Text>
               </View>
 
               <View class="flex-row items-center gap-[4px] shrink-0">
-                <Text class="text-[10px] font-bold" style={{ color: theme().colors.error }}>
-                  {`♥ ${art.bookmarkCount}`}
+                <Text class="text-[10px] font-bold" style={{ color: scrimHeartColor() }}>
+                  {`♥ ${art.bookmarkCount ?? 0}`}
                 </Text>
                 <IconButton
-                  accessibilityLabel={props.bookmarked ? "取消收藏" : "收藏"}
+                  accessibilityLabel={
+                    props.bookmarked ? `取消收藏：${safeTitle}` : `收藏：${safeTitle}`
+                  }
                   variant={props.bookmarked ? "tonal" : "text"}
                   size={24}
                   selected={props.bookmarked}
@@ -179,7 +209,7 @@ export function FollowingArtworkCard(props: {
                     name="heart"
                     size={12}
                     color={() =>
-                      props.bookmarked ? theme().colors.error : "rgba(255, 255, 255, 0.88)"
+                      props.bookmarked ? theme().colors.error : "rgba(255, 255, 255, 0.92)"
                     }
                   />
                 </IconButton>
@@ -204,11 +234,15 @@ export function FollowingStreamBentoCard(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const art = props.artwork;
+  const safeTitle = art.title?.trim() || "未命名作品";
+  const safeArtist = art.artistName?.trim() || "未知作者";
+  const safeDateLabel = art.createDate?.trim() || props.bucketLabel?.trim() || "最近更新";
+  const safeSourceLabel = art.sourceLabel?.trim() || "暂无封面";
   return (
     <VenireCoverTintedBentoCard
       testID={`following-stream-bento-${art.id}`}
       variant="feedBentoCard"
-      title={art.title}
+      title={safeTitle}
       subtitle={
         (art.tags ?? [])
           .slice(0, 3)
@@ -223,21 +257,22 @@ export function FollowingStreamBentoCard(props: {
       authorHeader={
         <View
           role="button"
+          accessibilityLabel={`查看作者：${safeArtist}`}
           onPress={props.onOpenArtist}
           class="flex-row items-center gap-[8px]"
         >
           <ArtistAvatarCircle
             source={props.artistAvatar}
-            name={art.artistName}
+            name={safeArtist}
             size={30}
             tone="primary"
           />
           <View>
             <Text class="text-[13px] font-extrabold" style={{ color: theme().colors.onSurface }}>
-              {art.artistName}
+              {safeArtist}
             </Text>
             <Text class="text-[10px]" style={{ color: theme().colors.onSurfaceVariant }}>
-              {art.createDate || props.bucketLabel}
+              {safeDateLabel}
             </Text>
           </View>
         </View>
@@ -247,24 +282,37 @@ export function FollowingStreamBentoCard(props: {
           <Image src={art.cover} class="w-full h-full" style={{ objectFit: "cover" }} />
         ) : (
           <View
-            class="w-full h-full items-center justify-center"
-            style={{ backgroundColor: theme().colors.surfaceContainerHigh }}
+            class="w-full h-full items-center justify-center gap-[4px] px-[12px]"
+            style={{ backgroundColor: theme().colors.surfaceContainerHighest }}
           >
             <Text
-              class="text-[12px] font-bold"
+              class="text-[12px] font-bold text-center"
               style={{ color: theme().colors.onSurfaceVariant }}
             >
-              {art.sourceLabel}
+              {safeSourceLabel}
             </Text>
+            {art.sourceLabel?.trim() ? (
+              <Text
+                class="text-[11px] text-center"
+                style={{ color: theme().colors.onSurfaceVariant }}
+              >
+                {"暂无预览图"}
+              </Text>
+            ) : null}
           </View>
         )
       }
-      metrics={[`♥ ${art.bookmarkCount}`, `浏览 ${art.totalViews}`]}
+      metrics={[`♥ ${art.bookmarkCount ?? 0}`, `浏览 ${art.totalViews ?? 0}`]}
       actions={[
-        { label: "详情", onPress: props.onOpenDetail },
+        {
+          label: "详情",
+          testID: `following-stream-detail-${art.id}`,
+          onPress: props.onOpenDetail,
+        },
         {
           label: props.bookmarked ? "已收藏" : "收藏",
           selected: props.bookmarked,
+          testID: `following-stream-bookmark-${art.id}`,
           onPress: props.onToggleBookmark,
         },
       ]}

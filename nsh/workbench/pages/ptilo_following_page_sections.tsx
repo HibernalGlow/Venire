@@ -71,6 +71,7 @@ function FollowingTonalPill(props: {
       testID={props.testID}
       role="button"
       accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{ selected: props.selected }}
       onPress={props.onPress}
       class="flex-row items-center rounded-full shrink-0"
       style={{
@@ -273,6 +274,9 @@ export function FollowingToolbarRow(props: {
             testID="following-sort-toggle"
             variant="tonal"
             size={controlHeight()}
+            accessibilityLabel={
+              props.sortOrder() === "newest" ? "切换为按热度排序" : "切换为按最新排序"
+            }
             label={props.sortOrder() === "newest" ? "排序" : "热度"}
             leadingIcon={
               <VenireGlyph name="leaderboard" size={14} color={() => pal().onSurface} />
@@ -295,7 +299,11 @@ export function FollowingToolbarRow(props: {
             <VenireGlyph
               name={props.layoutMode() === "masonry" ? "layers" : "apps"}
               size={15}
-              color={() => pal().onSecondaryContainer}
+              color={() =>
+                props.layoutMode() === "stream"
+                  ? pal().onSecondaryContainer
+                  : pal().onSurface
+              }
             />
           </IconButton>
         ) : (
@@ -303,12 +311,19 @@ export function FollowingToolbarRow(props: {
             testID="following-layout-mode-toggle"
             variant="tonal"
             size={controlHeight()}
+            accessibilityLabel={
+              props.layoutMode() === "masonry" ? "切换到社交信息流" : "切换到瀑布流"
+            }
             label={props.layoutMode() === "masonry" ? "信息流" : "瀑布流"}
             leadingIcon={
               <VenireGlyph
                 name={props.layoutMode() === "masonry" ? "layers" : "apps"}
                 size={15}
-                color={() => pal().onSecondaryContainer}
+                color={() =>
+                  props.layoutMode() === "stream"
+                    ? pal().onSecondaryContainer
+                    : pal().onSurface
+                }
               />
             }
             onPress={props.onToggleLayoutMode}
