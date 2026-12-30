@@ -57,22 +57,29 @@ export interface PtiloTagPillProps {
 
 export function Tree_PtiloFollowMark_build(props: PtiloFollowMarkProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   const sz = Math.max(12, Math.min(24, props.size ?? 16));
   const bg = () => (props.isPrivateFollow ? s().tertiaryContainer : s().primaryContainer);
   const fg = () => (props.isPrivateFollow ? s().onTertiaryContainer : s().onPrimaryContainer);
+  const label = () => props.tooltip?.trim() || (props.isPrivateFollow ? "悄悄关注" : "已关注");
 
   return (
     <View
       testID="ptilo_follow_mark"
-      accessibilityLabel={props.tooltip ?? (props.isPrivateFollow ? "悄悄关注" : "已关注")}
+      accessibilityLabel={label()}
       class="items-center justify-center rounded-full"
       style={{
         width: sz,
         height: sz,
         backgroundColor: bg(),
         borderWidth: 1,
-        borderColor: detailHexAlpha(fg(), 0.25),
+        borderColor: detailHexAlpha(fg(), s().isDark ? 0.36 : 0.28),
       }}
     >
       <DetailGlyph
@@ -86,7 +93,13 @@ export function Tree_PtiloFollowMark_build(props: PtiloFollowMarkProps) {
 
 export function Tree__ArtistStateMicroBadge_build(props: ArtistStateMicroBadgeProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   const bg = () =>
     props.tone === "error"
       ? s().errorContainer
@@ -99,18 +112,24 @@ export function Tree__ArtistStateMicroBadge_build(props: ArtistStateMicroBadgePr
       : props.tone === "secondary"
         ? s().onSecondaryContainer
         : s().onPrimaryContainer;
+  const fallbackLabel = () =>
+    props.tone === "error"
+      ? "画师状态异常"
+      : props.tone === "secondary"
+        ? "画师次要状态"
+        : "画师状态";
 
   return (
     <View
       testID="artist_state_micro_badge"
-      accessibilityLabel={props.accessibilityLabel ?? "画师状态"}
+      accessibilityLabel={props.accessibilityLabel?.trim() || fallbackLabel()}
       class="items-center justify-center rounded-full"
       style={{
         width: 14,
         height: 14,
         backgroundColor: bg(),
         borderWidth: 1,
-        borderColor: detailHexAlpha(fg(), 0.22),
+        borderColor: detailHexAlpha(fg(), s().isDark ? 0.34 : 0.26),
       }}
     >
       <DetailGlyph name={props.icon ?? "sparkle"} size={9} color={fg()} />
@@ -120,10 +139,18 @@ export function Tree__ArtistStateMicroBadge_build(props: ArtistStateMicroBadgePr
 
 export function Tree_PtiloArtistIdentityRow_build(props: PtiloArtistIdentityRowProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   const displayName = () => props.artistName?.trim() || "未知画师";
   const initial = () =>
     (props.artistInitial?.trim()[0] ?? displayName()[0] ?? "?").toUpperCase();
+  const followStatus = () =>
+    props.isFollowing ? (props.isPrivateFollow ? "，悄悄关注" : "，已关注") : "";
   const avatarSize = props.compact ? 22 : 28;
 
   const content = (
@@ -135,6 +162,8 @@ export function Tree_PtiloArtistIdentityRow_build(props: PtiloArtistIdentityRowP
             width: avatarSize,
             height: avatarSize,
             backgroundColor: s().primaryContainer,
+            borderWidth: 1,
+            borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.45 : 0.35),
           }}
         >
           <If
@@ -194,7 +223,7 @@ export function Tree_PtiloArtistIdentityRow_build(props: PtiloArtistIdentityRowP
         testID="ptilo_artist_identity_row"
         variant="text"
         size="small"
-        accessibilityLabel={`查看画师 ${displayName()}`}
+        accessibilityLabel={`查看画师 ${displayName()}${followStatus()}`}
         onPress={props.onPress}
       >
         {content}
@@ -203,7 +232,11 @@ export function Tree_PtiloArtistIdentityRow_build(props: PtiloArtistIdentityRowP
   }
 
   return (
-    <View testID="ptilo_artist_identity_row" class="flex-row items-center">
+    <View
+      testID="ptilo_artist_identity_row"
+      accessibilityLabel={`${displayName()}${followStatus()}`}
+      class="flex-row items-center"
+    >
       {content}
     </View>
   );
@@ -211,32 +244,56 @@ export function Tree_PtiloArtistIdentityRow_build(props: PtiloArtistIdentityRowP
 
 export function Tree_PtiloFollowDecoration_build(props: PtiloFollowDecorationProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
+  const textLabel = () => props.label?.trim();
+
   if (!props.isFollowing) {
     return (
-      <View testID="ptilo_follow_decoration" class="flex-row items-center">
-        <If when={props.label}>
-          <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>{props.label}</Text>
+      <View
+        testID="ptilo_follow_decoration"
+        accessibilityLabel={textLabel() || undefined}
+        class="flex-row items-center"
+      >
+        <If when={textLabel()}>
+          <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>{textLabel()}</Text>
         </If>
       </View>
     );
   }
 
+  const stateText = () => (props.isPrivateFollow ? "悄悄关注" : "已关注");
+  const decorationLabel = () =>
+    textLabel() ? `${textLabel()}，${stateText()}` : stateText();
+  const textColor = () => (props.overlay ? s().onSurface : s().onSecondaryContainer);
+  const borderColor = () =>
+    props.overlay
+      ? detailHexAlpha(s().outlineVariant, s().isDark ? 0.5 : 0.36)
+      : detailHexAlpha(s().onSecondaryContainer, s().isDark ? 0.24 : 0.16);
+
   return (
     <View
       testID="ptilo_follow_decoration"
+      accessibilityLabel={decorationLabel()}
       class="flex-row items-center rounded-full"
       style={{
         paddingVertical: 2,
         paddingHorizontal: 6,
         columnGap: 4,
         backgroundColor: props.overlay
-          ? detailHexAlpha(s().surfaceContainerLowest, 0.72)
+          ? detailHexAlpha(s().surfaceContainerLowest, s().isDark ? 0.84 : 0.88)
           : s().secondaryContainer,
+        borderWidth: 1,
+        borderColor: borderColor(),
       }}
     >
-      <If when={props.label}>
-        <Text style={{ fontSize: 12, color: s().onSecondaryContainer }}>{props.label}</Text>
+      <If when={textLabel()}>
+        <Text style={{ fontSize: 12, color: textColor() }}>{textLabel()}</Text>
       </If>
       <Tree_PtiloFollowMark_build
         size={14}
@@ -249,13 +306,55 @@ export function Tree_PtiloFollowDecoration_build(props: PtiloFollowDecorationPro
 
 export function Tree_PtiloTagPill_build(props: PtiloTagPillProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   const raw = props.label?.trim() || "标签";
-  const displayText = props.translatedLabel?.trim()
-    ? `${props.prefixText ?? "#"}${raw} · ${props.translatedLabel.trim()}`
+  const translated = props.translatedLabel?.trim();
+  const displayText = translated
+    ? `${props.prefixText ?? "#"}${raw} · ${translated}`
     : `${props.prefixText ?? "#"}${raw}`;
   const isBlocked = props.tone === "blocked";
   const isFavorite = props.tone === "favorite";
+  const isAccent = props.tone === "accent";
+  const stateSuffix = isBlocked
+    ? "，已屏蔽标签"
+    : isFavorite
+      ? "，已收藏标签"
+      : isAccent
+        ? "，强调标签"
+        : props.selected
+          ? "，已选中标签"
+          : "";
+  const dragSuffix = props.draggable ? "，可拖拽" : "";
+  const chipStyle = () => {
+    if (isBlocked) {
+      return {
+        backgroundColor: s().errorContainer,
+        borderWidth: 1,
+        borderColor: detailHexAlpha(s().error, s().isDark ? 0.52 : 0.42),
+      };
+    }
+    if (isAccent) {
+      return {
+        backgroundColor: s().tertiaryContainer,
+        borderWidth: 1,
+        borderColor: detailHexAlpha(s().onTertiaryContainer, s().isDark ? 0.34 : 0.24),
+      };
+    }
+    if (isFavorite) {
+      return {
+        backgroundColor: s().primaryContainer,
+        borderWidth: 1,
+        borderColor: detailHexAlpha(s().onPrimaryContainer, s().isDark ? 0.34 : 0.24),
+      };
+    }
+    return undefined;
+  };
 
   return (
     <Chip
@@ -263,25 +362,24 @@ export function Tree_PtiloTagPill_build(props: PtiloTagPillProps) {
       variant="filter"
       selected={Boolean(props.selected || isFavorite)}
       label={displayText}
-      accessibilityLabel={displayText}
-      style={
-        isBlocked
-          ? {
-              backgroundColor: s().errorContainer,
-              borderColor: detailHexAlpha(s().error, 0.4),
-            }
-          : undefined
-      }
+      accessibilityLabel={`${displayText}${stateSuffix}${dragSuffix}`}
+      style={chipStyle()}
       onPress={props.onPress}
     />
   );
 }
 
 export function Tree_PtiloTagPill_build_draggable(props: PtiloTagPillProps) {
+  const raw = props.label?.trim();
+  const translated = props.translatedLabel?.trim();
+  const a11yLabel = raw
+    ? `${translated ? `${raw} · ${translated}` : raw}，可拖拽标签`
+    : "可拖拽标签";
+
   return (
     <View
       testID="ptilo_tag_pill_draggable"
-      accessibilityLabel={props.label ?? "可拖拽标签"}
+      accessibilityLabel={a11yLabel}
       class="flex-row items-center"
     >
       <Tree_PtiloTagPill_build {...props} draggable={true} />

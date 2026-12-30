@@ -24,13 +24,52 @@ export function PtiloArtistMangaSeriesSection(
   const groups = () => props.groups ?? [];
 
   return (
-    <Show when={() => groups().length > 0}>
-      <View style={{ flexDirection: "column", gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
+    <Show
+      when={() => groups().length > 0}
+      fallback={
+        <View
+          accessibilityLabel="暂无漫画系列"
+          style={() => ({
+            marginHorizontal: 12,
+            marginVertical: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 14,
+            borderRadius: 16,
+            backgroundColor: theme().scheme.surfaceContainerLow,
+            alignItems: "center",
+            justifyContent: "center",
+          })}
+        >
+          <Text
+            style={() => ({
+              fontSize: 13,
+              color: theme().scheme.onSurfaceVariant,
+              flexShrink: 1,
+            })}
+          >
+            暂无漫画系列
+          </Text>
+        </View>
+      }
+    >
+      <View
+        style={{
+          flexDirection: "column",
+          gap: 8,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          minWidth: 0,
+          flexShrink: 1,
+        }}
+      >
         <View
           style={{
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
+            gap: 8,
+            minWidth: 0,
           }}
         >
           <Text
@@ -38,6 +77,7 @@ export function PtiloArtistMangaSeriesSection(
               fontSize: 15,
               fontWeight: "800",
               color: theme().scheme.onSurface,
+              flexShrink: 1,
             })}
           >
             漫画系列
@@ -50,7 +90,7 @@ export function PtiloArtistMangaSeriesSection(
           />
         </View>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, minWidth: 0 }}>
           <Each of={groups} key={(group, idx) => `${idx}:${group.title}`}>
             {(group, idx) => (
               <Card
@@ -59,13 +99,17 @@ export function PtiloArtistMangaSeriesSection(
                 containerColor={theme().scheme.surfaceContainer}
               >
                 <Pressable
+                  accessibilityLabel={`打开漫画系列：${group.title}，共 ${group.workCount} 话${group.totalPages > 0 ? `，${group.totalPages} 页` : ""}`}
                   onPress={() => props.onOpenSeries?.(group, idx())}
                   style={{
                     width: 262,
+                    maxWidth: "100%",
+                    flexShrink: 1,
                     padding: 10,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 10,
+                    minWidth: 0,
                   }}
                 >
                   <View
@@ -73,6 +117,7 @@ export function PtiloArtistMangaSeriesSection(
                       width: 44,
                       height: 44,
                       borderRadius: 12,
+                      flexShrink: 0,
                       alignItems: "center",
                       justifyContent: "center",
                       backgroundColor: theme().scheme.secondaryContainer,
@@ -84,17 +129,26 @@ export function PtiloArtistMangaSeriesSection(
                       color={() => theme().scheme.onSecondaryContainer}
                     />
                   </View>
-                  <View style={{ flex: 1, flexDirection: "column", gap: 5 }}>
+                  <View
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      flexShrink: 1,
+                      flexDirection: "column",
+                      gap: 5,
+                    }}
+                  >
                     <Text
                       style={() => ({
                         fontSize: 13,
                         fontWeight: "800",
                         color: theme().scheme.onSurface,
+                        flexShrink: 1,
                       })}
                     >
                       {group.title}
                     </Text>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, minWidth: 0 }}>
                       <Badge
                         inline
                         label={`共 ${group.workCount} 话`}
@@ -111,11 +165,13 @@ export function PtiloArtistMangaSeriesSection(
                       </Show>
                     </View>
                   </View>
-                  <DetailGlyph
-                    name="chevronRight"
-                    size={16}
-                    color={() => theme().scheme.onSurfaceVariant}
-                  />
+                  <View style={{ flexShrink: 0 }}>
+                    <DetailGlyph
+                      name="chevronRight"
+                      size={16}
+                      color={() => theme().scheme.onSurfaceVariant}
+                    />
+                  </View>
                 </Pressable>
               </Card>
             )}

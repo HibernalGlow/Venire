@@ -13,12 +13,16 @@ export interface PtiloArtistMixToolbarProps {
   readonly onToggleFavoritesOnly?: () => void;
 }
 
-const SORT_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
-  { value: "date_desc", label: "最新" },
-  { value: "date_asc", label: "最早" },
-  { value: "popular", label: "热门" },
-  { value: "score", label: "评分" },
-  { value: "title", label: "标题" },
+const SORT_OPTIONS: readonly {
+  readonly value: string;
+  readonly label: string;
+  readonly accessibilityLabel: string;
+}[] = [
+  { value: "date_desc", label: "最新", accessibilityLabel: "按最新发布排序" },
+  { value: "date_asc", label: "最早", accessibilityLabel: "按最早发布排序" },
+  { value: "popular", label: "热门", accessibilityLabel: "按热度排序" },
+  { value: "score", label: "评分", accessibilityLabel: "按评分排序" },
+  { value: "title", label: "标题", accessibilityLabel: "按标题排序" },
 ];
 
 export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
@@ -26,36 +30,44 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
   const activeSort = () => props.sort ?? "date_desc";
 
   return (
-    <View style={{ flexDirection: "column", gap: 6 }}>
+    <View style={{ flexDirection: "column", gap: 8 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Each of={SORT_OPTIONS} key={(opt) => opt.value}>
-          {(opt) => (
-            <Pressable
-              onPress={() => props.onChangeSort?.(opt.value)}
-              style={() => ({
-                paddingHorizontal: 11,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor:
-                  activeSort() === opt.value
+          {(opt) => {
+            const isSelected = () => activeSort() === opt.value;
+            return (
+              <Pressable
+                accessibilityLabel={opt.accessibilityLabel}
+                accessibilityState={{ selected: activeSort() === opt.value }}
+                onPress={() => props.onChangeSort?.(opt.value)}
+                style={() => ({
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: isSelected()
+                    ? theme().scheme.primary
+                    : theme().scheme.outlineVariant,
+                  backgroundColor: isSelected()
                     ? theme().scheme.primaryContainer
                     : theme().scheme.surfaceContainerHigh,
-              })}
-            >
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  fontWeight: activeSort() === opt.value ? "800" : "600",
-                  color:
-                    activeSort() === opt.value
-                      ? theme().scheme.onPrimaryContainer
-                      : theme().scheme.onSurfaceVariant,
                 })}
               >
-                {opt.label}
-              </Text>
-            </Pressable>
-          )}
+                <Text
+                  style={() => ({
+                    fontSize: 13,
+                    lineHeight: 18,
+                    fontWeight: isSelected() ? "700" : "500",
+                    color: isSelected()
+                      ? theme().scheme.onPrimaryContainer
+                      : theme().scheme.onSurface,
+                  })}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          }}
         </Each>
       </View>
 
@@ -63,9 +75,11 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
         <View
           style={() => ({
             flex: 1,
-            paddingHorizontal: 12,
-            paddingVertical: 7,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
             borderRadius: 999,
+            borderWidth: 1,
+            borderColor: theme().scheme.outlineVariant,
             backgroundColor: theme().scheme.surfaceContainerHigh,
           })}
         >
@@ -76,14 +90,22 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
           />
         </View>
         <Pressable
+          accessibilityLabel={
+            props.favoritesOnly ? "取消仅看收藏" : "仅看收藏"
+          }
+          accessibilityState={{ selected: Boolean(props.favoritesOnly) }}
           onPress={() => props.onToggleFavoritesOnly?.()}
           style={() => ({
             flexDirection: "row",
             alignItems: "center",
-            gap: 4,
-            paddingHorizontal: 12,
-            paddingVertical: 7,
+            gap: 5,
+            paddingHorizontal: 13,
+            paddingVertical: 8,
             borderRadius: 999,
+            borderWidth: 1,
+            borderColor: props.favoritesOnly
+              ? theme().scheme.primary
+              : theme().scheme.outlineVariant,
             backgroundColor: props.favoritesOnly
               ? theme().scheme.primaryContainer
               : theme().scheme.surfaceContainerHigh,
@@ -91,7 +113,7 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
         >
           <DetailGlyph
             name={props.favoritesOnly ? "heartFilled" : "heart"}
-            size={14}
+            size={15}
             color={() =>
               props.favoritesOnly
                 ? theme().scheme.onPrimaryContainer
@@ -100,11 +122,12 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
           />
           <Text
             style={() => ({
-              fontSize: 12,
-              fontWeight: "700",
+              fontSize: 13,
+              lineHeight: 18,
+              fontWeight: props.favoritesOnly ? "700" : "600",
               color: props.favoritesOnly
                 ? theme().scheme.onPrimaryContainer
-                : theme().scheme.onSurfaceVariant,
+                : theme().scheme.onSurface,
             })}
           >
             仅收藏
@@ -130,6 +153,8 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
   const theme = useVenireExpressiveTheme();
   const page = () => props.page ?? 1;
   const total = () => props.totalPages ?? 1;
+  const canGoPrev = () => page() > 1;
+  const canGoNext = () => page() < total() || Boolean(props.hasMore);
 
   return (
     <Show
@@ -138,6 +163,13 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
         <Show when={() => Boolean(props.hasMore)}>
           <View style={{ alignItems: "center", paddingVertical: 8 }}>
             <Pressable
+              accessibilityLabel={
+                props.loading ? "正在加载更多作品" : "加载更多作品"
+              }
+              accessibilityState={{
+                disabled: Boolean(props.loading),
+                busy: Boolean(props.loading),
+              }}
               disabled={() => Boolean(props.loading)}
               onPress={() => props.onLoadMore?.()}
               style={() => ({
@@ -145,25 +177,36 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
                 alignItems: "center",
                 gap: 6,
                 paddingHorizontal: 16,
-                paddingVertical: 8,
+                paddingVertical: 9,
                 borderRadius: 999,
-                backgroundColor: theme().scheme.secondaryContainer,
-                opacity: props.loading ? 0.6 : 1,
+                borderWidth: 1,
+                borderColor: theme().scheme.outlineVariant,
+                backgroundColor: props.loading
+                  ? theme().scheme.surfaceContainerHigh
+                  : theme().scheme.secondaryContainer,
+                opacity: props.loading ? 0.72 : 1,
               })}
             >
               <DetailGlyph
                 name="chevronDown"
                 size={15}
-                color={() => theme().scheme.onSecondaryContainer}
+                color={() =>
+                  props.loading
+                    ? theme().scheme.onSurfaceVariant
+                    : theme().scheme.onSecondaryContainer
+                }
               />
               <Text
                 style={() => ({
                   fontSize: 13,
-                  fontWeight: "700",
-                  color: theme().scheme.onSecondaryContainer,
+                  lineHeight: 18,
+                  fontWeight: "600",
+                  color: props.loading
+                    ? theme().scheme.onSurfaceVariant
+                    : theme().scheme.onSecondaryContainer,
                 })}
               >
-                {props.loading ? "加载中…" : "加载更多"}
+                {props.loading ? "正在加载…" : "加载更多"}
               </Text>
             </Pressable>
           </View>
@@ -180,50 +223,76 @@ export function PtiloArtistMixFooter(props: PtiloArtistMixFooterProps) {
         }}
       >
         <Pressable
-          disabled={() => page() <= 1}
+          accessibilityLabel="上一页"
+          accessibilityState={{ disabled: !canGoPrev() }}
+          disabled={() => !canGoPrev()}
           onPress={() => props.onPrevPage?.()}
           style={() => ({
-            width: 34,
-            height: 34,
+            width: 36,
+            height: 36,
             borderRadius: 999,
+            borderWidth: 1,
+            borderColor: canGoPrev()
+              ? theme().scheme.secondaryContainer
+              : theme().scheme.outlineVariant,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme().scheme.secondaryContainer,
-            opacity: page() <= 1 ? 0.45 : 1,
+            backgroundColor: canGoPrev()
+              ? theme().scheme.secondaryContainer
+              : theme().scheme.surfaceContainerHigh,
+            opacity: canGoPrev() ? 1 : 0.55,
           })}
         >
           <DetailGlyph
             name="back"
             size={15}
-            color={() => theme().scheme.onSecondaryContainer}
+            color={() =>
+              canGoPrev()
+                ? theme().scheme.onSecondaryContainer
+                : theme().scheme.onSurfaceVariant
+            }
           />
         </Pressable>
         <Text
+          accessibilityLabel={`当前第 ${page()} 页，共 ${total()} 页`}
           style={() => ({
             fontSize: 13,
-            fontWeight: "700",
+            lineHeight: 18,
+            fontWeight: "600",
             color: theme().scheme.onSurface,
           })}
         >
           {`第 ${page()} / ${total()} 页`}
         </Text>
         <Pressable
-          disabled={() => page() >= total() && !props.hasMore}
+          accessibilityLabel="下一页"
+          accessibilityState={{ disabled: !canGoNext() }}
+          disabled={() => !canGoNext()}
           onPress={() => props.onNextPage?.()}
           style={() => ({
-            width: 34,
-            height: 34,
+            width: 36,
+            height: 36,
             borderRadius: 999,
+            borderWidth: 1,
+            borderColor: canGoNext()
+              ? theme().scheme.secondaryContainer
+              : theme().scheme.outlineVariant,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme().scheme.secondaryContainer,
-            opacity: page() >= total() && !props.hasMore ? 0.45 : 1,
+            backgroundColor: canGoNext()
+              ? theme().scheme.secondaryContainer
+              : theme().scheme.surfaceContainerHigh,
+            opacity: canGoNext() ? 1 : 0.55,
           })}
         >
           <DetailGlyph
             name="chevronRight"
             size={15}
-            color={() => theme().scheme.onSecondaryContainer}
+            color={() =>
+              canGoNext()
+                ? theme().scheme.onSecondaryContainer
+                : theme().scheme.onSurfaceVariant
+            }
           />
         </Pressable>
       </View>

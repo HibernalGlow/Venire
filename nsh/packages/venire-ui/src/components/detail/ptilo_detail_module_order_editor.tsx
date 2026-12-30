@@ -51,73 +51,183 @@ export function PtiloDetailModuleOrderEditor(
   };
 
   return (
-    <View style={{ flexDirection: "column", gap: 6 }}>
-      <Each of={order} key={(id, idx) => `${id}_${idx}`}>
-        {(id, idx) => {
-          const meta = MODULE_META[id] ?? { label: id, subtitle: "详情模块" };
-          const canUp = idx > 0;
-          const canDown = idx < order.length - 1;
-          return (
-            <Card
-              variant="filled"
-              radius={14}
-              containerColor={theme().scheme.surfaceContainerHigh}
+    <View style={{ flexDirection: "column", gap: 6, minWidth: 0 }}>
+      <Text
+        style={() => ({
+          fontSize: 11,
+          color: theme().scheme.onSurfaceVariant,
+          flexShrink: 1,
+        })}
+      >
+        使用上下箭头调整详情模块展示顺序，变更即时生效。
+      </Text>
+
+      <Show
+        when={() => order.length > 0}
+        fallback={
+          <Card
+            variant="filled"
+            radius={14}
+            containerColor={theme().scheme.surfaceContainerLow}
+          >
+            <View
+              style={{
+                padding: 14,
+                alignItems: "center",
+                gap: 8,
+                minWidth: 0,
+              }}
             >
-              <View
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 8,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 8,
-                }}
+              <Text
+                style={() => ({
+                  fontSize: 12,
+                  color: theme().scheme.onSurfaceVariant,
+                })}
+              >
+                暂无可排序的详情模块
+              </Text>
+              <Button variant="text" onPress={() => props.onChanged?.([...defaults])}>
+                恢复默认顺序
+              </Button>
+            </View>
+          </Card>
+        }
+      >
+        <Each of={order} key={(id, idx) => `${id}_${idx}`}>
+          {(id, idx) => {
+            const meta = MODULE_META[id] ?? {
+              label: "扩展模块",
+              subtitle: "详情附加信息模块",
+            };
+            const canUp = idx > 0;
+            const canDown = idx < order.length - 1;
+            return (
+              <Card
+                variant="filled"
+                radius={14}
+                containerColor={theme().scheme.surfaceContainerHigh}
               >
                 <View
-                  style={() => ({
-                    width: 22,
-                    height: 22,
-                    borderRadius: 999,
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    flexDirection: "row",
                     alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: theme().scheme.primaryContainer,
-                  })}
+                    gap: 8,
+                    minWidth: 0,
+                  }}
                 >
-                  <Text style={() => ({ fontSize: 11, fontWeight: "800", color: theme().scheme.onPrimaryContainer })}>
-                    {String(idx + 1)}
-                  </Text>
+                  <View
+                    style={() => ({
+                      width: 22,
+                      height: 22,
+                      flexShrink: 0,
+                      borderRadius: 999,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: theme().scheme.primaryContainer,
+                    })}
+                  >
+                    <Text
+                      style={() => ({
+                        fontSize: 11,
+                        fontWeight: "800",
+                        color: theme().scheme.onPrimaryContainer,
+                      })}
+                    >
+                      {String(idx + 1)}
+                    </Text>
+                  </View>
+
+                  <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 1 }}>
+                    <Text
+                      style={() => ({
+                        fontSize: 13,
+                        fontWeight: "700",
+                        flexShrink: 1,
+                        color: theme().scheme.onSurface,
+                      })}
+                    >
+                      {meta.label}
+                    </Text>
+                    <Text
+                      style={() => ({
+                        fontSize: 11,
+                        flexShrink: 1,
+                        color: theme().scheme.onSurfaceVariant,
+                      })}
+                    >
+                      {meta.subtitle}
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    role="button"
+                    disabled={!canUp}
+                    accessibilityLabel={`上移“${meta.label}”模块，当前第 ${idx + 1} 位`}
+                    accessibilityState={{ disabled: !canUp }}
+                    onPress={() => move(idx, idx - 1)}
+                    style={() => ({
+                      width: 30,
+                      height: 30,
+                      flexShrink: 0,
+                      borderRadius: 999,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: canUp
+                        ? theme().scheme.surfaceContainer
+                        : "transparent",
+                      opacity: canUp ? 1 : 0.4,
+                    })}
+                  >
+                    <DetailGlyph
+                      name="chevronUp"
+                      size={16}
+                      color={() =>
+                        canUp
+                          ? theme().scheme.onSurface
+                          : theme().scheme.outline
+                      }
+                    />
+                  </Pressable>
+                  <Pressable
+                    role="button"
+                    disabled={!canDown}
+                    accessibilityLabel={`下移“${meta.label}”模块，当前第 ${idx + 1} 位`}
+                    accessibilityState={{ disabled: !canDown }}
+                    onPress={() => move(idx, idx + 1)}
+                    style={() => ({
+                      width: 30,
+                      height: 30,
+                      flexShrink: 0,
+                      borderRadius: 999,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: canDown
+                        ? theme().scheme.surfaceContainer
+                        : "transparent",
+                      opacity: canDown ? 1 : 0.4,
+                    })}
+                  >
+                    <DetailGlyph
+                      name="chevronDown"
+                      size={16}
+                      color={() =>
+                        canDown
+                          ? theme().scheme.onSurface
+                          : theme().scheme.outline
+                      }
+                    />
+                  </Pressable>
                 </View>
+              </Card>
+            );
+          }}
+        </Each>
+      </Show>
 
-                <View style={{ flex: 1, gap: 1 }}>
-                  <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-                    {meta.label}
-                  </Text>
-                  <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-                    {meta.subtitle}
-                  </Text>
-                </View>
-
-                <Pressable
-                  disabled={!canUp}
-                  onPress={() => move(idx, idx - 1)}
-                  style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", opacity: canUp ? 1 : 0.35 }}
-                >
-                  <DetailGlyph name="chevronUp" size={16} color={() => theme().scheme.onSurfaceVariant} />
-                </Pressable>
-                <Pressable
-                  disabled={!canDown}
-                  onPress={() => move(idx, idx + 1)}
-                  style={{ width: 30, height: 30, alignItems: "center", justifyContent: "center", opacity: canDown ? 1 : 0.35 }}
-                >
-                  <DetailGlyph name="chevronDown" size={16} color={() => theme().scheme.onSurfaceVariant} />
-                </Pressable>
-              </View>
-            </Card>
-          );
-        }}
-      </Each>
-
-      <Show when={() => !isDefault}>
-        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+      <Show when={() => order.length > 0 && !isDefault}>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap" }}>
           <Button variant="text" onPress={() => props.onChanged?.([...defaults])}>
             恢复默认顺序
           </Button>

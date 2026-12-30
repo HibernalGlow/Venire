@@ -44,6 +44,14 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
 
   return (
     <Pressable
+      accessibilityLabel={
+        props.selecting
+          ? `${props.selected ? "取消选择" : "选择"}作品 ${props.artwork.title}`
+          : `打开作品 ${props.artwork.title}`
+      }
+      accessibilityState={() => ({
+        selected: props.selecting ? Boolean(props.selected) : false,
+      })}
       onPress={handlePress}
       style={() => ({
         borderRadius: 14,
@@ -80,12 +88,13 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
         />
       </Show>
 
-      <View style={{ padding: 8, gap: 4 }}>
+      <View style={{ padding: 8, gap: 4, minWidth: 0 }}>
         <Text
           numberOfLines={1}
           style={() => ({
             fontSize: 12,
             fontWeight: "700",
+            flexShrink: 1,
             color: theme().scheme.onSurface,
           })}
         >
@@ -96,12 +105,16 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
+            minWidth: 0,
+            gap: 6,
           }}
         >
           <Show when={() => Boolean(props.artwork.pageCount && props.artwork.pageCount > 1)}>
             <Text
+              numberOfLines={1}
               style={() => ({
                 fontSize: 11,
+                flexShrink: 0,
                 color: theme().scheme.onSurfaceVariant,
               })}
             >
@@ -109,8 +122,19 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
             </Text>
           </Show>
           <Show when={() => !props.selecting}>
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              <Pressable onPress={() => props.onToggleBookmark?.(props.artwork)}>
+            <View style={{ flexDirection: "row", gap: 4, flexShrink: 0 }}>
+              <Pressable
+                accessibilityLabel={
+                  props.artwork.bookmarked
+                    ? `取消收藏 ${props.artwork.title}`
+                    : `收藏 ${props.artwork.title}`
+                }
+                accessibilityState={() => ({
+                  selected: Boolean(props.artwork.bookmarked),
+                })}
+                onPress={() => props.onToggleBookmark?.(props.artwork)}
+                style={{ padding: 2, borderRadius: 999 }}
+              >
                 <DetailGlyph
                   name={props.artwork.bookmarked ? "heartFilled" : "heart"}
                   size={14}
@@ -121,7 +145,11 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
                   }
                 />
               </Pressable>
-              <Pressable onPress={() => props.onQuickDownload?.(props.artwork)}>
+              <Pressable
+                accessibilityLabel={`快速下载 ${props.artwork.title}`}
+                onPress={() => props.onQuickDownload?.(props.artwork)}
+                style={{ padding: 2, borderRadius: 999 }}
+              >
                 <DetailGlyph
                   name="download"
                   size={14}
@@ -154,7 +182,7 @@ export function ArtistWorkGrid(props: ArtistWorkGridProps) {
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
       <Each of={list} key={(art, idx) => `${art.id}:${idx}`}>
         {(artwork) => (
-          <View style={{ width: "48%", minWidth: 150, flexGrow: 1 }}>
+          <View style={{ width: "48%", minWidth: 136, flexGrow: 1, flexShrink: 1 }}>
             <ArtistWorkCard
               artwork={artwork}
               selecting={props.selecting}
@@ -182,14 +210,16 @@ export function ArtistSectionTile(props: ArtistSectionTileProps) {
   return (
     <Card variant="outlined">
       <Pressable
+        accessibilityLabel={props.item.title}
         onPress={() => props.onPress?.(props.item)}
-        style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 2 }}
+        style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 2, minWidth: 0 }}
       >
         <Text
           numberOfLines={3}
           style={() => ({
             fontSize: 13,
             fontWeight: "600",
+            flexShrink: 1,
             color: theme().scheme.onSurface,
           })}
         >
@@ -204,6 +234,7 @@ export function ArtistSectionTile(props: ArtistSectionTileProps) {
             numberOfLines={1}
             style={() => ({
               fontSize: 11,
+              flexShrink: 1,
               color: theme().scheme.onSurfaceVariant,
             })}
           >
@@ -231,6 +262,8 @@ export function ArtistSelectableTile(props: ArtistSelectableTileProps) {
       fallback={<View>{props.children as any}</View>}
     >
       <Pressable
+        accessibilityLabel={props.selected ? "已选中项目，点击取消" : "未选中项目，点击选择"}
+        accessibilityState={() => ({ selected: Boolean(props.selected) })}
         onPress={() => props.onToggle?.()}
         style={() => ({
           padding: 3,

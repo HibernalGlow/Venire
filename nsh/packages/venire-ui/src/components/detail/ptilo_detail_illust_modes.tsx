@@ -38,14 +38,19 @@ function IllustPageTile(props: PtiloIllustModePageTileProps) {
   return (
     <Pressable
       role="button"
+      accessibilityLabel={() =>
+        props.alt ? `查看图片：${props.alt}` : "查看插画大图"
+      }
+      accessibilityState={() => ({ disabled: !props.onPress })}
       onPress={() => props.onPress?.()}
-      style={{ paddingHorizontal: 5, position: "relative" }}
+      style={{ paddingHorizontal: 5, position: "relative", minWidth: 0 }}
     >
       <View
         style={() => ({
           borderRadius: 16,
           overflow: "hidden",
           minHeight: 220,
+          minWidth: 0,
           backgroundColor: theme().scheme.surfaceContainer,
           alignItems: "center",
           justifyContent: "center",
@@ -54,8 +59,17 @@ function IllustPageTile(props: PtiloIllustModePageTileProps) {
         <Show
           when={() => Boolean(props.imageUrl)}
           fallback={
-            <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-              {props.alt ?? "图片预览"}
+            <Text
+              numberOfLines={2}
+              style={() => ({
+                fontSize: 12,
+                flexShrink: 1,
+                textAlign: "center",
+                paddingHorizontal: 12,
+                color: theme().scheme.onSurfaceVariant,
+              })}
+            >
+              {props.alt ?? "暂无图片预览"}
             </Text>
           }
         >
@@ -79,6 +93,8 @@ function IllustPageTile(props: PtiloIllustModePageTileProps) {
           >
             <Pressable
               role="button"
+              accessibilityLabel="重新加载图片"
+              accessibilityState={() => ({ disabled: !props.onRetry })}
               onPress={() => props.onRetry?.()}
               style={() => ({
                 width: 40,
@@ -114,7 +130,7 @@ function IllustCanvas(props: PtiloIllustInspectorPaneProps) {
   const current = () => pages()[activeIdx()];
 
   return (
-    <View style={{ flex: 1, flexDirection: "column", gap: 8 }}>
+    <View style={{ flex: 1, flexDirection: "column", gap: 8, minWidth: 0 }}>
       <Show when={() => Boolean(current())}>
         <IllustPageTile {...current()} />
       </Show>
@@ -130,11 +146,14 @@ function IllustTopThumbnailDock(props: PtiloIllustInspectorPaneProps) {
   return (
     <Show when={() => (props.showTopThumbnails ?? true) && pages().length > 1}>
       <View
+        accessibilityLabel="插画多页缩略图栏"
         style={{
           flexDirection: "row",
+          flexWrap: "wrap",
           gap: 6,
           paddingHorizontal: 8,
           paddingVertical: 6,
+          minWidth: 0,
         }}
       >
         <Each
@@ -146,12 +165,18 @@ function IllustTopThumbnailDock(props: PtiloIllustInspectorPaneProps) {
             return (
               <Pressable
                 role="button"
+                accessibilityLabel={() => `切换到第 ${idx + 1} 张图片`}
+                accessibilityState={() => ({
+                  selected: active(),
+                  disabled: !props.onSelectPage,
+                })}
                 onPress={() => props.onSelectPage?.(idx)}
                 style={() => ({
                   width: 44,
                   height: 44,
                   borderRadius: 10,
                   overflow: "hidden",
+                  flexShrink: 0,
                   borderWidth: active() ? 2 : 1,
                   borderColor: active()
                     ? theme().scheme.primary
@@ -182,11 +207,13 @@ function SectionCard(props: { title: string; children?: unknown }) {
       radius={18}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 14, flexDirection: "column", gap: 8 }}>
+      <View style={{ padding: 14, flexDirection: "column", gap: 8, minWidth: 0 }}>
         <Text
+          numberOfLines={2}
           style={() => ({
             fontSize: 13,
             fontWeight: "700",
+            flexShrink: 1,
             color: theme().scheme.onSurface,
           })}
         >
@@ -200,11 +227,20 @@ function SectionCard(props: { title: string; children?: unknown }) {
 
 export function PtiloIllustInspectorPane(props: PtiloIllustInspectorPaneProps) {
   return (
-    <View style={{ flex: 1, flexDirection: "column", gap: 10 }}>
+    <View style={{ flex: 1, flexDirection: "column", gap: 10, minWidth: 0 }}>
       <IllustTopThumbnailDock {...props} />
       <IllustCanvas {...props} />
       <Show when={() => Boolean(props.quickStripSlot)}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View
+          accessibilityLabel="快捷操作栏"
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 8,
+            minWidth: 0,
+          }}
+        >
           {props.quickStripSlot as any}
         </View>
       </Show>

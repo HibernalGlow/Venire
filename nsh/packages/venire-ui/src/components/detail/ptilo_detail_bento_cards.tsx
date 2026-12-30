@@ -83,9 +83,9 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
         paddingVertical: 8,
         columnGap: 8,
         borderRadius: 999,
-        backgroundColor: detailHexAlpha(s().surfaceContainerHigh, 0.88),
+        backgroundColor: detailHexAlpha(s().surfaceContainerHigh, s().isDark ? 0.92 : 0.94),
         borderWidth: 1,
-        borderColor: detailHexAlpha(s().outlineVariant, 0.22),
+        borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.38 : 0.32),
       }}
     >
       <View class="flex-row items-center flex-1" style={{ columnGap: 8, minWidth: 0 }}>
@@ -121,7 +121,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
             <DetailGlyph
               name={props.pinned ? "bookmarkFilled" : "bookmark"}
               size={15}
-              color={props.pinned ? s().primary : s().onSurfaceVariant}
+              color={props.pinned ? s().onPrimaryContainer : s().onSurfaceVariant}
             />
           </IconButton>
         </If>
@@ -142,7 +142,7 @@ export function Tree_PtiloDetailPaneHeaderBar_build(props: PtiloDetailPaneHeader
             size="small"
             onPress={props.onClose}
           >
-            <DetailGlyph name="close" size={15} color={s().onSurfaceVariant} />
+            <DetailGlyph name="close" size={15} color={s().onSurface} />
           </IconButton>
         </If>
       </View>
@@ -168,9 +168,9 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
         paddingHorizontal: 10,
         paddingVertical: 7,
         columnGap: 8,
-        backgroundColor: detailHexAlpha(s().surfaceContainer, 0.92),
+        backgroundColor: detailHexAlpha(s().surfaceContainer, s().isDark ? 0.92 : 0.95),
         borderWidth: 1,
-        borderColor: detailHexAlpha(s().outlineVariant, 0.24),
+        borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.40 : 0.32),
       }}
     >
       <Each
@@ -187,15 +187,26 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
             style={{
               width: 36,
               height: 36,
-              backgroundColor: s().surfaceContainerHigh,
+              backgroundColor: active() === idx ? s().primaryContainer : s().surfaceContainerHigh,
               borderWidth: active() === idx ? 2 : 1,
-              borderColor: active() === idx ? s().primary : detailHexAlpha(s().outlineVariant, 0.3),
+              borderColor:
+                active() === idx
+                  ? s().primary
+                  : detailHexAlpha(s().outlineVariant, s().isDark ? 0.46 : 0.38),
             }}
           >
             <If
               when={thumb()}
               else={
-                <Text style={{ fontSize: 11, color: s().onSurfaceVariant }}>{idx + 1}</Text>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: active() === idx ? "bold" : "normal",
+                    color: active() === idx ? s().onPrimaryContainer : s().onSurfaceVariant,
+                  }}
+                >
+                  {idx + 1}
+                </Text>
               }
             >
               {(src) => <Image src={src()} class="w-full h-full object-cover" />}
@@ -213,6 +224,8 @@ export function Tree_PtiloDetailThumbnailDockPill_build(
           width: 36,
           height: 36,
           backgroundColor: s().primaryContainer,
+          borderWidth: 1,
+          borderColor: detailHexAlpha(s().primary, s().isDark ? 0.45 : 0.28),
         }}
       >
         <Text
@@ -269,7 +282,13 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
             leadingIcon={
               <View
                 class="items-center justify-center rounded-full overflow-hidden"
-                style={{ width: 20, height: 20, backgroundColor: s().primaryContainer }}
+                style={{
+                  width: 20,
+                  height: 20,
+                  backgroundColor: s().primaryContainer,
+                  borderWidth: 1,
+                  borderColor: detailHexAlpha(s().primary, s().isDark ? 0.38 : 0.22),
+                }}
               >
                 <If
                   when={props.artistAvatar}
@@ -330,19 +349,29 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
         <ButtonGroup variant="connected" size="small">
           <ButtonGroupItem
             label={props.isDownloading ? tr("detail.downloading") : tr("detail.download")}
-            accessibilityLabel={tr("detail.download_work")}
+            accessibilityLabel={
+              props.isDownloading ? tr("detail.downloading_original") : tr("detail.download_work")
+            }
             leadingIcon={<DetailGlyph name="download" size={14} color={s().onSurface} />}
             onPress={props.onDownload}
           />
           <ButtonGroupItem
             label={props.isBookmarked ? tr("detail.bookmarked") : tr("detail.bookmark")}
             selected={props.isBookmarked}
-            accessibilityLabel={tr("detail.bookmark_work")}
+            accessibilityLabel={
+              props.isBookmarked ? tr("detail.bookmarked") : tr("detail.bookmark_work")
+            }
             leadingIcon={
               <DetailGlyph
                 name={props.isBookmarked ? "heartFilled" : "heart"}
                 size={14}
-                color={props.isBookmarked ? s().primary : s().onSurface}
+                color={
+                  props.isBookmarked
+                    ? s().isDark
+                      ? s().primary
+                      : s().onPrimaryContainer
+                    : s().onSurface
+                }
               />
             }
             onPress={props.onToggleBookmark}
@@ -366,11 +395,14 @@ export function Tree__PtiloDetailIdentityActionCardState_build(
       {/* Download progress banner */}
       <If when={props.isDownloading}>
         <View
+          accessibilityLabel={tr("detail.downloading_original")}
           class="flex-row items-center justify-between rounded-[12px]"
           style={{
             paddingHorizontal: 10,
             paddingVertical: 6,
             backgroundColor: s().primaryContainer,
+            borderWidth: 1,
+            borderColor: detailHexAlpha(s().primary, s().isDark ? 0.42 : 0.25),
           }}
         >
           <Text style={{ fontSize: 12, color: s().onPrimaryContainer }}>{tr("detail.downloading_original")}</Text>
@@ -400,7 +432,9 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
           style={{
             paddingHorizontal: 12,
             paddingVertical: 6,
-            backgroundColor: detailHexAlpha(s().surfaceContainerHigh, 0.88),
+            backgroundColor: detailHexAlpha(s().surfaceContainerHigh, s().isDark ? 0.92 : 0.94),
+            borderWidth: 1,
+            borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.38 : 0.30),
           }}
         >
           <Text style={{ fontSize: 12, fontWeight: "bold", color: s().onSurface }}>
@@ -420,7 +454,7 @@ export function Tree_PtiloDetailFloatingTopMiniHeader_build(
         <ButtonGroupItem
           label={props.isBookmarked ? tr("detail.bookmarked") : tr("detail.bookmark")}
           selected={props.isBookmarked}
-          accessibilityLabel={tr("detail.bookmark")}
+          accessibilityLabel={props.isBookmarked ? tr("detail.bookmarked") : tr("detail.bookmark")}
           onPress={props.onToggleBookmark}
         />
         <ButtonGroupItem
@@ -450,7 +484,7 @@ export function Tree__PtiloDetailDragAction_build(props: PtiloDetailDragActionPr
         size="small"
         accessibilityLabel={props.label ?? tr("detail.drag_export")}
         label={props.label ?? tr("detail.drag")}
-        leadingIcon={<DetailGlyph name="maximize" size={14} color={s().onSurfaceVariant} />}
+        leadingIcon={<DetailGlyph name="maximize" size={14} color={s().onSurface} />}
         onPress={props.onPress}
       />
       <If when={props.toastMessage}>

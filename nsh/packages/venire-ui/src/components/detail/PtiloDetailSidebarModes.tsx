@@ -1,4 +1,4 @@
-// Hand-maintained NSH TSX component (NSH-53 R47 / NSH-68 R58)
+// Hand-maintained NSH TSX component (NSH-53 R47 / NSH-68 R58 / NSH-80 R167)
 // Reference (read-only): vendor/ptilo/flutter/lib/features/detail/ptilo_detail_presentation.dart
 //                        vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_layout.dart
 // Complete landscape persistent detail sidebar mode system:
@@ -32,6 +32,7 @@ import {
   clampFloatingWidth,
   clampSidebarWidth,
   computeSidebarLayoutMetrics,
+  getSidebarModeMeta,
   resolveSidebarModePolicy,
   type FloatingPoint,
   type PtiloDartSidebarSide,
@@ -170,14 +171,17 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const c = () => theme().colors;
+  const isDark = () => theme().isDark;
   const effectiveTier = (): VenireMotionTier => props.motionTier ?? motion().tier;
   const isReduced = (): boolean =>
     motion().systemReducedMotion || Boolean(props.reducedMotion);
   const iconOnly = () => Boolean(props.iconOnly);
+  const isExpanded = () => props.expanded !== false;
 
   return (
     <View
       testID={props.testID ?? "ptilo_sidebar_mode_switcher"}
+      accessibilityLabel="详情侧栏形态切换栏"
       class="flex-row items-center flex-wrap"
       style={{ columnGap: 4, rowGap: 4 }}
     >
@@ -187,7 +191,12 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
           <View
             role="button"
             testID={`ptilo_sidebar_mode_${item.mode}`}
-            accessibilityLabel={`切换侧边栏形态：${item.label}`}
+            accessibilityLabel={
+              active
+                ? `当前侧边栏形态：${item.label}，${item.subtitle}`
+                : `切换侧边栏形态：${item.label}，${item.subtitle}`
+            }
+            accessibilityState={{ selected: active }}
             onPress={() => {
               configureVenireLayoutSpring(
                 resolveDetailSidebarMotionRole(item.mode),
@@ -198,6 +207,7 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
             }}
             class="flex-row items-center justify-center"
             style={{
+              flexShrink: 0,
               paddingHorizontal: iconOnly() ? 7 : props.compact ? 8 : 10,
               paddingVertical: iconOnly() ? 4 : props.compact ? 5 : 6,
               minWidth: iconOnly() ? 28 : undefined,
@@ -205,17 +215,17 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
               borderRadius: 999,
               backgroundColor: active
                 ? c().secondaryContainer
-                : detailHexAlpha(c().surfaceContainerHigh, 0.85),
+                : c().surfaceContainerHigh,
               borderWidth: 1,
               borderColor: active
-                ? detailHexAlpha(c().primary, 0.35)
-                : detailHexAlpha(c().outlineVariant, 0.28),
+                ? detailHexAlpha(c().primary, isDark() ? 0.68 : 0.58)
+                : detailHexAlpha(c().outlineVariant, isDark() ? 0.56 : 0.72),
             }}
           >
             <Text
               style={{
                 fontSize: 12,
-                color: active ? c().onSecondaryContainer : c().onSurfaceVariant,
+                color: active ? c().onSecondaryContainer : c().onSurface,
               }}
             >
               {item.glyph}
@@ -236,24 +246,29 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
       })}
 
       {props.onToggleExpanded !== undefined ? (
-        <Button
-          testID="ptilo_sidebar_toggle_expanded"
-          variant="tonal"
-          size={props.compact || iconOnly() ? "extraSmall" : "small"}
-          label={
-            iconOnly()
-              ? props.expanded === false
-                ? "展开"
-                : "收起"
-              : props.expanded === false
-                ? "展开侧栏"
-                : "收起侧栏"
-          }
-          onPress={() => {
-            configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
-            props.onToggleExpanded?.();
-          }}
-        />
+        <View
+          accessibilityLabel={isExpanded() ? "收起详情侧栏" : "展开详情侧栏"}
+          accessibilityState={{ expanded: isExpanded() }}
+        >
+          <Button
+            testID="ptilo_sidebar_toggle_expanded"
+            variant="tonal"
+            size={props.compact || iconOnly() ? "extraSmall" : "small"}
+            label={
+              iconOnly()
+                ? isExpanded()
+                  ? "收起"
+                  : "展开"
+                : isExpanded()
+                  ? "收起侧栏"
+                  : "展开侧栏"
+            }
+            onPress={() => {
+              configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
+              props.onToggleExpanded?.();
+            }}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -387,6 +402,7 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const c = () => theme().colors;
+  const isDark = () => theme().isDark;
   const dragging = signal(false);
   const controller = createSidebarResizeDragController({
     getMode: () => props.mode,
@@ -409,7 +425,12 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
     <View
       role="button"
       testID="ptilo_sidebar_resize_handle"
-      accessibilityLabel="拖拽调整侧栏宽度，轻点收起"
+      accessibilityLabel={
+        props.mode === "dockedRight"
+          ? "右侧停靠栏调整握把，拖拽调整宽度，轻点收起"
+          : "左侧停靠栏调整握把，拖拽调整宽度，轻点收起"
+      }
+      accessibilityState={{ expanded: true, busy: dragging() }}
       onPress={handlePress}
       onPressDown={(e) => {
         if (!controller.isTracking()) {
@@ -458,6 +479,14 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
         alignItems: "center",
         justifyContent: "center",
         cursor: "col-resize",
+        ...(dragging()
+          ? {
+              backgroundColor: detailHexAlpha(
+                c().primaryContainer,
+                isDark() ? 0.36 : 0.44,
+              ),
+            }
+          : {}),
       }}
     >
       <View
@@ -467,7 +496,7 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
           borderRadius: 999,
           backgroundColor: dragging()
             ? c().primary
-            : detailHexAlpha(c().onSurfaceVariant, 0.35),
+            : detailHexAlpha(c().onSurfaceVariant, isDark() ? 0.66 : 0.74),
         }}
       />
     </View>
@@ -491,6 +520,7 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const c = () => theme().colors;
+  const isDark = () => theme().isDark;
   const dragging = signal(false);
   let lastPageX = 0;
   let lastPageY = 0;
@@ -525,23 +555,44 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
     props.onDragEnd?.();
   };
 
+  const snapLeft = () => props.snapHint === "dockedLeft";
+  const snapRight = () => props.snapHint === "dockedRight";
+  const hasSnap = () => props.snapHint !== null;
+  const headerActionBg = (highlighted: boolean) =>
+    highlighted
+      ? c().primary
+      : hasSnap()
+        ? detailHexAlpha(c().onPrimaryContainer, isDark() ? 0.14 : 0.12)
+        : detailHexAlpha(c().surfaceContainerHighest, isDark() ? 0.72 : 0.84);
+  const headerActionFg = (highlighted: boolean) =>
+    highlighted ? c().onPrimary : hasSnap() ? c().onPrimaryContainer : c().onSurface;
+
   return (
     <View
       testID="ptilo_floating_drag_header"
+      accessibilityLabel="全悬浮详情侧栏标题与停靠控制栏"
       class="flex-row items-center justify-between w-full"
       style={{
         paddingHorizontal: 10,
         paddingVertical: 6,
         columnGap: 6,
-        backgroundColor: props.snapHint
-          ? detailHexAlpha(c().primaryContainer, 0.85)
-          : detailHexAlpha(c().surfaceContainerHigh, 0.92),
+        backgroundColor: hasSnap() ? c().primaryContainer : c().surfaceContainerHigh,
         borderBottomWidth: 1,
-        borderColor: detailHexAlpha(c().outlineVariant, 0.25),
+        borderColor: hasSnap()
+          ? detailHexAlpha(c().primary, isDark() ? 0.56 : 0.44)
+          : detailHexAlpha(c().outlineVariant, isDark() ? 0.48 : 0.62),
       }}
     >
       <View
         testID="ptilo_floating_drag_handle"
+        accessibilityLabel={
+          snapLeft()
+            ? "悬浮窗拖拽栏，松开停靠左侧"
+            : snapRight()
+              ? "悬浮窗拖拽栏，松开停靠右侧"
+              : "拖拽移动全悬浮详情侧栏"
+        }
+        accessibilityState={{ busy: dragging() }}
         class="flex-row items-center"
         style={{
           columnGap: 6,
@@ -571,19 +622,23 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
             width: 28,
             height: 4,
             borderRadius: 999,
-            backgroundColor: detailHexAlpha(c().onSurfaceVariant, 0.45),
+            backgroundColor: hasSnap()
+              ? c().onPrimaryContainer
+              : dragging()
+                ? c().primary
+                : detailHexAlpha(c().onSurfaceVariant, isDark() ? 0.66 : 0.74),
           }}
         />
         <Text
           style={{
             fontSize: 11,
             fontWeight: "600",
-            color: props.snapHint ? c().onPrimaryContainer : c().onSurfaceVariant,
+            color: hasSnap() ? c().onPrimaryContainer : c().onSurfaceVariant,
           }}
         >
-          {props.snapHint === "dockedLeft"
+          {snapLeft()
             ? "松开停靠左侧"
-            : props.snapHint === "dockedRight"
+            : snapRight()
               ? "松开停靠右侧"
               : "拖拽移动悬浮窗"}
         </Text>
@@ -594,49 +649,57 @@ export function PtiloFloatingDragHeader(props: PtiloFloatingDragHeaderProps) {
           role="button"
           testID="ptilo_floating_dock_left_btn"
           accessibilityLabel="停靠左侧"
+          accessibilityState={{ selected: snapLeft() }}
           onPress={() => {
             triggerModeMotion("dockedLeft");
             props.onDockLeft();
           }}
           class="px-[6px] py-[4px] rounded-[8px]"
+          style={{ backgroundColor: headerActionBg(snapLeft()) }}
         >
-          <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>◧</Text>
+          <Text style={{ fontSize: 13, color: headerActionFg(snapLeft()) }}>◧</Text>
         </View>
         <View
           role="button"
           testID="ptilo_floating_center_btn"
           accessibilityLabel="悬浮居中"
+          accessibilityState={{ selected: false }}
           onPress={() => {
             triggerModeMotion("floatingCenter");
             props.onCenter();
           }}
           class="px-[6px] py-[4px] rounded-[8px]"
+          style={{ backgroundColor: headerActionBg(false) }}
         >
-          <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>▣</Text>
+          <Text style={{ fontSize: 13, color: headerActionFg(false) }}>▣</Text>
         </View>
         <View
           role="button"
           testID="ptilo_floating_dock_right_btn"
           accessibilityLabel="停靠右侧"
+          accessibilityState={{ selected: snapRight() }}
           onPress={() => {
             triggerModeMotion("dockedRight");
             props.onDockRight();
           }}
           class="px-[6px] py-[4px] rounded-[8px]"
+          style={{ backgroundColor: headerActionBg(snapRight()) }}
         >
-          <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>◨</Text>
+          <Text style={{ fontSize: 13, color: headerActionFg(snapRight()) }}>◨</Text>
         </View>
         <View
           role="button"
           testID="ptilo_floating_close_btn"
-          accessibilityLabel="收起侧栏"
+          accessibilityLabel="收起详情侧栏"
+          accessibilityState={{ expanded: true }}
           onPress={() => {
             triggerModeMotion("fullFloating");
             props.onClose();
           }}
           class="px-[6px] py-[4px] rounded-[8px]"
+          style={{ backgroundColor: headerActionBg(false) }}
         >
-          <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>✕</Text>
+          <Text style={{ fontSize: 13, color: headerActionFg(false) }}>✕</Text>
         </View>
       </View>
     </View>
@@ -653,10 +716,14 @@ export interface PtiloSidebarPlaceholderProps {
 export function PtiloSidebarPlaceholder(props: PtiloSidebarPlaceholderProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const isDark = () => theme().isDark;
 
   return (
     <View
       testID={props.testID ?? "ptilo_detail_sidebar_placeholder"}
+      accessibilityLabel={
+        props.side === "left" ? "左侧详情侧栏占位区" : "右侧详情侧栏占位区"
+      }
       class="flex-1"
       style={{
         paddingLeft: props.side === "left" ? 16 : 0,
@@ -671,7 +738,7 @@ export function PtiloSidebarPlaceholder(props: PtiloSidebarPlaceholderProps) {
           flex: 1,
           borderRadius: 28,
           backgroundColor: c().surfaceContainerLow,
-          borderColor: detailHexAlpha(c().outlineVariant, 0.28),
+          borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.44 : 0.58),
           alignItems: "center",
           justifyContent: "center",
           paddingHorizontal: 28,
@@ -683,7 +750,10 @@ export function PtiloSidebarPlaceholder(props: PtiloSidebarPlaceholderProps) {
             width: 64,
             height: 64,
             borderRadius: 999,
-            backgroundColor: detailHexAlpha(c().secondaryContainer, 0.55),
+            backgroundColor: detailHexAlpha(
+              c().secondaryContainer,
+              isDark() ? 0.76 : 0.9,
+            ),
             alignItems: "center",
             justifyContent: "center",
           }}
@@ -715,6 +785,8 @@ export function PtiloSidebarPlaceholder(props: PtiloSidebarPlaceholderProps) {
           style={{
             borderRadius: 999,
             backgroundColor: c().surfaceContainerHigh,
+            borderWidth: 1,
+            borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.36 : 0.48),
             paddingHorizontal: 12,
             paddingVertical: 6,
           }}
@@ -730,12 +802,17 @@ export function PtiloSidebarPlaceholder(props: PtiloSidebarPlaceholderProps) {
           </Text>
         </View>
         {props.onExpand !== undefined ? (
-          <Button
-            testID="ptilo_sidebar_placeholder_expand"
-            variant="tonal"
-            label="展开详情"
-            onPress={() => props.onExpand?.()}
-          />
+          <View
+            accessibilityLabel="展开详情侧栏"
+            accessibilityState={{ expanded: false }}
+          >
+            <Button
+              testID="ptilo_sidebar_placeholder_expand"
+              variant="tonal"
+              label="展开详情"
+              onPress={() => props.onExpand?.()}
+            />
+          </View>
         ) : null}
       </Card>
     </View>
@@ -779,6 +856,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const c = () => theme().colors;
+  const isDark = () => theme().isDark;
 
   const effectiveTier = (): VenireMotionTier => props.motionTier ?? motion().tier;
   const isReducedMotion = (): boolean =>
@@ -889,6 +967,8 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
     return (
       <View
         testID={side === "left" ? "ptilo_sidebar_docked_left" : "ptilo_sidebar_docked_right"}
+        accessibilityLabel={side === "left" ? "左侧停靠详情侧栏" : "右侧停靠详情侧栏"}
+        accessibilityState={{ expanded: policy().expanded }}
         style={{
           width: metrics().width,
           height: "100%",
@@ -897,7 +977,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
           backgroundColor: c().surfaceContainerLow,
           borderLeftWidth: side === "right" ? 1 : 0,
           borderRightWidth: side === "left" ? 1 : 0,
-          borderColor: detailHexAlpha(c().outlineVariant, 0.28),
+          borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.44 : 0.58),
           ...resolveDetailSidebarTransitionStyle(activeMotionSpec()),
         }}
       >
@@ -908,7 +988,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
                 paddingHorizontal: 10,
                 paddingVertical: 8,
                 borderBottomWidth: 1,
-                borderColor: detailHexAlpha(c().outlineVariant, 0.2),
+                borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.34 : 0.46),
               }}
             >
               <PtiloSidebarModeSwitcher
@@ -978,6 +1058,12 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
       {policy().isDocked && !policy().expanded && !props.keepPlaceholderWhenCollapsed ? (
         <View
           testID="ptilo_sidebar_collapsed_edge_pill"
+          accessibilityLabel={
+            policy().effectiveMode === "dockedLeft"
+              ? "展开左侧停靠详情侧栏"
+              : "展开右侧停靠详情侧栏"
+          }
+          accessibilityState={{ expanded: false }}
           style={{
             position: "absolute",
             top: "50%",
@@ -1008,13 +1094,14 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: detailHexAlpha(c().surfaceContainerLowest, metrics().scrimOpacity),
+            backgroundColor: detailHexAlpha(c().scrim, metrics().scrimOpacity),
           }}
         >
           <View
             role="button"
             testID="ptilo_sidebar_overlay_scrim"
             accessibilityLabel="点击遮罩收起详情侧栏"
+            accessibilityState={{ expanded: true }}
             onPress={() => triggerExpandedChange(false)}
             style={{
               position: "absolute",
@@ -1031,6 +1118,8 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
                 ? "ptilo_sidebar_floating_center_panel"
                 : "ptilo_sidebar_full_floating_panel"
             }
+            accessibilityLabel={`${getSidebarModeMeta(policy().effectiveMode).label}详情侧栏`}
+            accessibilityState={{ expanded: true }}
             style={{
               position: "absolute",
               left: metrics().left,
@@ -1040,7 +1129,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
               borderRadius: policy().effectiveMode === "floatingCenter" ? (props.isPhone ? 0 : 28) : 24,
               backgroundColor: c().surfaceContainerLow,
               borderWidth: props.isPhone && policy().effectiveMode === "floatingCenter" ? 0 : 1,
-              borderColor: detailHexAlpha(c().outlineVariant, 0.28),
+              borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.48 : 0.62),
               overflow: "hidden",
               flexDirection: "column",
               ...resolveDetailSidebarTransitionStyle(activeMotionSpec()),
@@ -1077,7 +1166,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
                   paddingHorizontal: 14,
                   paddingVertical: 10,
                   borderBottomWidth: 1,
-                  borderColor: detailHexAlpha(c().outlineVariant, 0.2),
+                  borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.34 : 0.46),
                 }}
               >
                 <PtiloSidebarModeSwitcher

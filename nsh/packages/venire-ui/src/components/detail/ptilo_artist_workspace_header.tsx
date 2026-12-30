@@ -66,6 +66,7 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
             style={{
               width: 34,
               height: 34,
+              flexShrink: 0,
               backgroundColor: s().primaryContainer,
               borderWidth: 1,
               borderColor: detailHexAlpha(s().primary, 0.28),
@@ -88,13 +89,15 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
               {(src) => <Image src={src()} class="w-full h-full object-cover" />}
             </If>
           </View>
-          <View class="flex-1" style={{ minWidth: 0 }}>
+          <View class="flex-1" style={{ minWidth: 0, flexShrink: 1 }}>
             <Text
+              numberOfLines={1}
               class="overflow-hidden"
               style={{
                 fontSize: 15,
                 fontWeight: "bold",
                 lineHeight: 20,
+                flexShrink: 1,
                 color: s().onSurface,
               }}
             >
@@ -102,8 +105,14 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
             </Text>
             <If when={props.artistSubtitle}>
               <Text
+                numberOfLines={1}
                 class="overflow-hidden"
-                style={{ fontSize: 11, lineHeight: 15, color: s().onSurfaceVariant }}
+                style={{
+                  fontSize: 11,
+                  lineHeight: 15,
+                  flexShrink: 1,
+                  color: s().onSurfaceVariant,
+                }}
               >
                 {props.artistSubtitle}
               </Text>
@@ -111,7 +120,7 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
           </View>
         </View>
 
-        <View class="flex-row items-center" style={{ columnGap: 6 }}>
+        <View class="flex-row items-center" style={{ columnGap: 6, flexShrink: 0 }}>
           <If when={props.onRefresh}>
             <IconButton
               accessibilityLabel="刷新画师空间"
@@ -137,6 +146,7 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
               variant={props.isFollowing ? "tonal" : "filled"}
               size="small"
               accessibilityLabel={props.isFollowing ? "已关注" : "关注"}
+              accessibilityState={{ selected: Boolean(props.isFollowing) }}
               label={props.isFollowing ? "已关注" : "关注"}
               onPress={props.onToggleFollow}
             />
@@ -161,6 +171,7 @@ export function Tree__PtiloArtistWorkspaceHeaderExt__header(
                     label={labelText()}
                     selected={props.activeTabId === tab().id}
                     accessibilityLabel={labelText()}
+                    accessibilityState={{ selected: props.activeTabId === tab().id }}
                     onPress={() => props.onSelectTab?.(tab().id)}
                   />
                 );

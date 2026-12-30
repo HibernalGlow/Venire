@@ -56,20 +56,57 @@ export interface PtiloMobileRankMiniCardProps {
   readonly onPress?: () => void;
 }
 
+const ACTION_ICON_LABELS: Record<DetailGlyphName, string> = {
+  back: "返回",
+  check: "确认",
+  chevronUp: "向上收起",
+  chevronDown: "向下展开",
+  chevronRight: "前往",
+  download: "下载",
+  maximize: "放大",
+  heart: "喜欢",
+  heartFilled: "已喜欢",
+  layers: "图层",
+  sparkle: "精选",
+  translate: "翻译",
+  openExternal: "打开外链",
+  book: "作品集",
+  openBook: "阅读",
+  clock: "历史",
+  bookmark: "收藏",
+  bookmarkFilled: "已收藏",
+  refresh: "刷新",
+  close: "关闭",
+};
+
+function formatActionA11yLabel(base: string, selected?: boolean, disabled?: boolean): string {
+  const states: string[] = [];
+  if (selected) states.push("已选中");
+  if (disabled) states.push("已禁用");
+  return states.length > 0 ? `${base}（${states.join("，")}）` : base;
+}
+
 export function Tree_ptiloConnectedTabScope(props: PtiloActionControlsProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   return (
     <View
       testID="ptilo_connected_tab_scope"
+      accessibilityLabel="操作分段组"
       class="flex-row items-center rounded-full"
       style={{
         paddingHorizontal: 4,
         paddingVertical: 4,
         columnGap: 4,
-        backgroundColor: detailHexAlpha(s().surfaceContainerHigh, 0.72),
+        backgroundColor: detailHexAlpha(s().surfaceContainerHigh, s().isDark ? 0.78 : 0.86),
         borderWidth: 1,
-        borderColor: detailHexAlpha(s().outlineVariant, 0.24),
+        borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.30 : 0.22),
       }}
     >
       {props.children}
@@ -79,65 +116,113 @@ export function Tree_ptiloConnectedTabScope(props: PtiloActionControlsProps) {
 
 export function Tree_PtiloStandaloneActionPill_build(props: PtiloStandaloneActionPillProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
+  const baseLabel = () => props.accessibilityLabel ?? props.label ?? "操作";
+  const iconColor = () => {
+    if (props.disabled) return detailHexAlpha(s().onSurface, s().isDark ? 0.38 : 0.42);
+    return props.selected ? s().onPrimary : s().onSecondaryContainer;
+  };
   return (
-    <Button
-      testID={props.testID ?? "ptilo_standalone_action_pill"}
-      variant={props.selected ? "filled" : "tonal"}
-      size="small"
-      disabled={props.disabled}
-      accessibilityLabel={props.accessibilityLabel ?? props.label ?? "操作"}
-      label={props.label ?? "操作"}
-      leadingIcon={
-        props.icon ? (
-          <DetailGlyph
-            name={props.icon}
-            size={16}
-            color={props.selected ? s().onPrimary : s().onSurface}
-          />
-        ) : undefined
-      }
-      onPress={props.onPress}
-    />
+    <View
+      accessibilityState={{
+        selected: Boolean(props.selected),
+        disabled: Boolean(props.disabled),
+      }}
+    >
+      <Button
+        testID={props.testID ?? "ptilo_standalone_action_pill"}
+        variant={props.selected ? "filled" : "tonal"}
+        size="small"
+        disabled={props.disabled}
+        accessibilityLabel={formatActionA11yLabel(baseLabel(), props.selected, props.disabled)}
+        label={props.label ?? "操作"}
+        leadingIcon={
+          props.icon ? (
+            <DetailGlyph
+              name={props.icon}
+              size={16}
+              color={iconColor}
+            />
+          ) : undefined
+        }
+        onPress={props.onPress}
+      />
+    </View>
   );
 }
 
 export function Tree_PtiloStandaloneIconSquare_build(props: PtiloStandaloneIconSquareProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   const iconName = props.icon ?? "sparkle";
   const boxSize = Math.max(32, Math.min(56, props.size ?? 40));
+  const baseLabel = () => props.accessibilityLabel ?? ACTION_ICON_LABELS[iconName] ?? "操作";
+  const iconColor = () => {
+    if (props.disabled) return detailHexAlpha(s().onSurface, s().isDark ? 0.38 : 0.42);
+    if (props.selected) return s().onPrimary;
+    return props.tonal ? s().onSecondaryContainer : s().onSurface;
+  };
 
   return (
-    <IconButton
-      testID={props.testID ?? "ptilo_standalone_icon_square"}
-      variant={props.selected ? "filled" : props.tonal ? "tonal" : "standard"}
-      size="medium"
-      disabled={props.disabled}
-      accessibilityLabel={props.accessibilityLabel ?? iconName}
-      onPress={props.onPress}
-      style={{ width: boxSize, height: boxSize, borderRadius: 14 }}
+    <View
+      accessibilityState={{
+        selected: Boolean(props.selected),
+        disabled: Boolean(props.disabled),
+      }}
     >
-      <DetailGlyph
-        name={iconName}
-        size={18}
-        color={props.selected ? s().onPrimary : s().onSurface}
-      />
-    </IconButton>
+      <IconButton
+        testID={props.testID ?? "ptilo_standalone_icon_square"}
+        variant={props.selected ? "filled" : props.tonal ? "tonal" : "standard"}
+        size="medium"
+        disabled={props.disabled}
+        accessibilityLabel={formatActionA11yLabel(baseLabel(), props.selected, props.disabled)}
+        onPress={props.onPress}
+        style={{ width: boxSize, height: boxSize, borderRadius: 14 }}
+      >
+        <DetailGlyph
+          name={iconName}
+          size={18}
+          color={iconColor}
+        />
+      </IconButton>
+    </View>
   );
 }
 
 export function Tree_PtiloDiscoverSegments_build(props: PtiloDiscoverSegmentsProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   const items = props.items ?? [];
 
   if (items.length === 0) {
     return (
       <View
         testID="ptilo_discover_segments_empty"
+        accessibilityLabel="暂无分段"
         class="rounded-full px-[12px] py-[6px]"
-        style={{ backgroundColor: s().surfaceContainer }}
+        style={{
+          backgroundColor: s().surfaceContainer,
+          borderWidth: 1,
+          borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.28 : 0.22),
+        }}
       >
         <Text style={{ fontSize: 12, color: s().onSurfaceVariant }}>暂无分段</Text>
       </View>
@@ -148,17 +233,18 @@ export function Tree_PtiloDiscoverSegments_build(props: PtiloDiscoverSegmentsPro
     <ButtonGroup testID="ptilo_discover_segments" variant="connected" size="small">
       {items.map((item) => {
         const selected = props.selectedId === item.id;
+        const label = item.label || "分段";
         return (
           <ButtonGroupItem
-            label={item.label}
+            label={label}
             selected={selected}
-            accessibilityLabel={item.label}
+            accessibilityLabel={formatActionA11yLabel(label, selected, false)}
             leadingIcon={
               item.icon ? (
                 <DetailGlyph
                   name={item.icon}
                   size={14}
-                  color={selected ? s().onPrimaryContainer : s().onSurfaceVariant}
+                  color={() => (selected ? s().onPrimaryContainer : s().onSurfaceVariant)}
                 />
               ) : undefined
             }
@@ -172,10 +258,19 @@ export function Tree_PtiloDiscoverSegments_build(props: PtiloDiscoverSegmentsPro
 
 export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCardProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   const rankText = props.rank !== undefined ? `#${props.rank}` : "#1";
   const titleText = props.title?.trim() || "未命名作品";
   const artistText = props.artist?.trim() || "";
+  const a11yLabel = artistText
+    ? `排名 ${rankText}，${titleText}，作者 ${artistText}`
+    : `排名 ${rankText}，${titleText}`;
 
   return (
     <Card
@@ -188,12 +283,16 @@ export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCar
         borderRadius: 18,
         backgroundColor: s().surfaceContainer,
         borderWidth: 1,
-        borderColor: detailHexAlpha(s().outlineVariant, 0.22),
+        borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.28 : 0.22),
       }}
     >
       <View
         role="button"
-        accessibilityLabel={`${rankText} ${titleText}`}
+        accessibilityLabel={a11yLabel}
+        accessibilityState={{
+          selected: false,
+          disabled: !props.onPress,
+        }}
         class="flex-1 w-full h-full relative"
         onPress={props.onPress}
       >
@@ -204,7 +303,7 @@ export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCar
               class="w-full h-full items-center justify-center"
               style={{ backgroundColor: s().surfaceContainerHigh }}
             >
-              <DetailGlyph name="layers" size={24} color={s().onSurfaceVariant} />
+              <DetailGlyph name="layers" size={24} color={() => s().onSurfaceVariant} />
             </View>
           }
         >
@@ -219,9 +318,9 @@ export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCar
             paddingHorizontal: 7,
             paddingVertical: 2.5,
             borderRadius: 999,
-            backgroundColor: detailHexAlpha(s().surfaceContainerLowest, 0.82),
+            backgroundColor: detailHexAlpha(s().surfaceContainerLowest, s().isDark ? 0.84 : 0.90),
             borderWidth: 1,
-            borderColor: detailHexAlpha(s().outlineVariant, 0.3),
+            borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.34 : 0.26),
           }}
         >
           <Text style={{ fontSize: 11, fontWeight: "bold", color: s().onSurface }}>
@@ -234,7 +333,7 @@ export function Tree_PtiloMobileRankMiniCard_build(props: PtiloMobileRankMiniCar
           style={{
             paddingHorizontal: 8,
             paddingVertical: 8,
-            backgroundColor: detailHexAlpha(s().surfaceContainerLowest, 0.78),
+            backgroundColor: detailHexAlpha(s().surfaceContainerLowest, s().isDark ? 0.80 : 0.88),
             rowGap: 2,
           }}
         >

@@ -53,9 +53,10 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
     props.onToggleBookmark?.();
   };
   const tags = props.tags ?? [];
-  const caption = props.caption?.trim() || "傍晚六点的防波堤，风声穿过旧灯塔。";
-  const textLength = props.textLength ?? 12400;
-  const artistName = props.artistName?.trim() || "作者";
+  const rawCaption = props.caption?.trim() ?? "";
+  const textLength = props.textLength ?? 0;
+  const artistName = props.artistName?.trim() || "未知作者";
+  const seriesTitle = props.seriesTitle?.trim() ?? "";
 
   const heroCard = (
     <Card
@@ -63,12 +64,14 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
       radius={22}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 14, flexDirection: "column", gap: 10 }}>
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+      <View style={{ padding: 14, flexDirection: "column", gap: 10, minWidth: 0 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, minWidth: 0 }}>
           <View
+            accessibilityLabel="小说封面"
             style={() => ({
               width: 72,
               height: 96,
+              flexShrink: 0,
               borderRadius: 18,
               alignItems: "center",
               justifyContent: "flex-end",
@@ -89,11 +92,18 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
               </Text>
             </View>
           </View>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Text style={() => ({ fontSize: 18, fontWeight: "800", color: theme().scheme.onSurface })}>
+          <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 6 }}>
+            <Text
+              style={() => ({
+                fontSize: 18,
+                fontWeight: "800",
+                flexShrink: 1,
+                color: theme().scheme.onSurface,
+              })}
+            >
               {props.title?.trim() || "未命名小说"}
             </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
               <Chip
                 variant="assist"
                 label={artistName}
@@ -109,11 +119,16 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
           </View>
         </View>
 
-        <Show when={() => Boolean(props.seriesTitle?.trim())}>
+        <Show when={() => Boolean(seriesTitle)}>
           <Pressable
+            role="button"
+            accessibilityLabel={`查看系列：${seriesTitle}`}
+            accessibilityState={{ disabled: false }}
             onPress={() => props.onOpenSeries?.()}
             style={() => ({
               alignSelf: "flex-start",
+              maxWidth: "100%",
+              flexShrink: 1,
               paddingHorizontal: 11,
               paddingVertical: 6,
               borderRadius: 999,
@@ -128,8 +143,16 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
               size={14}
               color={() => theme().scheme.onTertiaryContainer}
             />
-            <Text style={() => ({ fontSize: 12, fontWeight: "700", color: theme().scheme.onTertiaryContainer })}>
-              {`系列 · 《${props.seriesTitle ?? ""}》`}
+            <Text
+              style={() => ({
+                flexShrink: 1,
+                minWidth: 0,
+                fontSize: 12,
+                fontWeight: "700",
+                color: theme().scheme.onTertiaryContainer,
+              })}
+            >
+              {`系列 · 《${seriesTitle}》`}
             </Text>
             <DetailGlyph
               name="chevronRight"
@@ -139,16 +162,16 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
           </Pressable>
         </Show>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Chip variant="assist" label={`${textLength} 字`} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
+          <Chip variant="assist" label={textLength > 0 ? `${textLength} 字` : "字数未知"} />
           <Chip variant="assist" label={`收藏 ${bookmarkCount()}`} />
           <Show when={() => Boolean(props.id)}>
-            <Chip variant="assist" label={`#${props.id}`} />
+            <Chip variant="assist" label={`作品 #${props.id}`} />
           </Show>
         </View>
 
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <View style={{ flex: 1, minWidth: 120 }}>
             <Button variant="filled" onPress={() => props.onStartReading?.()}>
               开始阅读
             </Button>
@@ -172,17 +195,33 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
       radius={20}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 12, gap: 8 }}>
-        <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
-          标签
-        </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Each of={tags} key={(tag, idx) => `novel_tag_${tag}_${idx}`}>
-            {(tag) => (
-              <Chip variant="assist" label={tag} onPress={() => props.onTapTag?.(tag)} />
-            )}
-          </Each>
+      <View style={{ padding: 12, gap: 8, minWidth: 0 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+            标签
+          </Text>
+          <Show when={() => tags.length > 0}>
+            <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
+              {`${tags.length} 个`}
+            </Text>
+          </Show>
         </View>
+        <Show
+          when={() => tags.length > 0}
+          fallback={
+            <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
+              暂无标签
+            </Text>
+          }
+        >
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
+            <Each of={tags} key={(tag, idx) => `novel_tag_${tag}_${idx}`}>
+              {(tag) => (
+                <Chip variant="assist" label={tag} onPress={() => props.onTapTag?.(tag)} />
+              )}
+            </Each>
+          </View>
+        </Show>
       </View>
     </Card>
   );
@@ -193,24 +232,43 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
       radius={20}
       containerColor={theme().scheme.surfaceContainerLow}
     >
-      <View style={{ padding: 12, gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ padding: 12, gap: 8, minWidth: 0 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
             简介
           </Text>
-          <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
-            {`${caption.length} 字`}
-          </Text>
+          <Show when={() => Boolean(rawCaption)}>
+            <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
+              {`${rawCaption.length} 字`}
+            </Text>
+          </Show>
         </View>
-        <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
-          {caption}
-        </Text>
+        <Show
+          when={() => Boolean(rawCaption)}
+          fallback={
+            <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
+              暂无简介
+            </Text>
+          }
+        >
+          <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
+            {rawCaption}
+          </Text>
+        </Show>
       </View>
     </Card>
   );
 
   return (
-    <View style={{ padding: 14, flexDirection: "column", gap: 10 }}>
+    <View
+      style={() => ({
+        padding: 14,
+        flexDirection: "column",
+        gap: 10,
+        minWidth: 0,
+        backgroundColor: theme().scheme.surface,
+      })}
+    >
       <Show when={() => Boolean(props.onClose)}>
         <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
           <Button variant="text" onPress={() => props.onClose?.()}>

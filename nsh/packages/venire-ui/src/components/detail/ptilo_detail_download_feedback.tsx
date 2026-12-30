@@ -118,6 +118,9 @@ export function PtiloDetailDownloadProgressCard(
         ? theme().scheme.onSecondaryContainer
         : theme().scheme.onPrimaryContainer;
   const statusLabel = () => {
+    if (props.task.status === "queued") {
+      return "排队等待下载原图…";
+    }
     if (active()) {
       return progress() > 0.12 && progress() < 1
         ? `正在下载原图 · ${pct()}%`
@@ -127,25 +130,46 @@ export function PtiloDetailDownloadProgressCard(
       return "原图已下载完成";
     }
     const err = (props.task.errorMessage ?? "").trim();
+    if (props.task.status === "cancelled") {
+      return err.length > 0 ? `下载已取消 · ${err}` : "下载已取消";
+    }
+    if (props.task.status === "idle") {
+      return "等待开始下载原图";
+    }
     return err.length > 0 ? `下载失败 · ${err}` : "下载失败";
   };
 
   return (
     <View
+      accessibilityLabel={() => statusLabel()}
+      accessibilityState={() => ({
+        busy: active(),
+        disabled: props.task.status === "idle",
+      })}
       style={() => ({
         paddingHorizontal: 12,
         paddingVertical: 9,
         borderRadius: 14,
         backgroundColor: bgColor(),
         gap: 6,
+        minWidth: 0,
       })}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          minWidth: 0,
+        }}
+      >
         <PtiloDetailDownloadButtonIcon task={props.task} size={16} />
         <Text
           numberOfLines={1}
           style={() => ({
             flex: 1,
+            minWidth: 0,
+            flexShrink: 1,
             fontSize: 12,
             fontWeight: "700",
             color: fgColor(),
@@ -160,10 +184,18 @@ export function PtiloDetailDownloadProgressCard(
           }
         >
           <Pressable
+            role="button"
+            accessibilityLabel="定位已下载的原图文件"
+            accessibilityState={{ disabled: false }}
             onPress={() => props.onOpenFile?.(props.task.outputPath ?? "")}
-            style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+            style={{
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              flexShrink: 0,
+            }}
           >
             <Text
+              numberOfLines={1}
               style={() => ({
                 fontSize: 12,
                 fontWeight: "700",
@@ -177,10 +209,18 @@ export function PtiloDetailDownloadProgressCard(
 
         <Show when={() => Boolean(failed() && props.onRetry)}>
           <Pressable
+            role="button"
+            accessibilityLabel="重试下载原图"
+            accessibilityState={{ disabled: false }}
             onPress={() => props.onRetry?.(props.task.taskId)}
-            style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+            style={{
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              flexShrink: 0,
+            }}
           >
             <Text
+              numberOfLines={1}
               style={() => ({
                 fontSize: 12,
                 fontWeight: "700",
@@ -195,6 +235,7 @@ export function PtiloDetailDownloadProgressCard(
 
       <Show when={active}>
         <View
+          accessibilityLabel={() => `原图下载进度 ${pct()}%`}
           style={() => ({
             height: 4,
             borderRadius: 999,

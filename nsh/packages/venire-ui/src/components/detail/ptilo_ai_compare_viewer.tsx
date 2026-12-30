@@ -168,9 +168,44 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
   };
 
   const percentage = () => Math.round(split() * 100);
+  const enhancedPercentage = () => 100 - percentage();
   const geometry = () => computeAiCompareGeometry(split(), stageWidth());
   const activePreset = () => matchActiveAiComparePreset(split());
   const trimmedTaskLabel = () => props.taskLabel?.trim() ?? "";
+  const originalSrc = () => props.originalUrl?.trim() ?? "";
+  const enhancedSrc = () => props.enhancedUrl?.trim() ?? "";
+  const hasOriginal = () => originalSrc().length > 0;
+  const hasEnhanced = () => enhancedSrc().length > 0;
+  const hasAnyImage = () => hasOriginal() || hasEnhanced();
+  const hasBothImages = () => hasOriginal() && hasEnhanced();
+  const isDefaultSplit = () =>
+    Math.abs(split() - AI_COMPARE_SPLIT_DEFAULT) < AI_COMPARE_PRESET_TOLERANCE;
+  const canNudgeLeft = () => split() > AI_COMPARE_SPLIT_MIN + 0.001;
+  const canNudgeRight = () => split() < AI_COMPARE_SPLIT_MAX - 0.001;
+  const stageAccessibilityLabel = () => {
+    if (!hasAnyImage()) {
+      return "AI 双图对比画布，暂无原图与 AI 增强图";
+    }
+    if (!hasOriginal()) {
+      return `AI 双图对比画布，原图未加载，AI 增强占比 ${enhancedPercentage()}%`;
+    }
+    if (!hasEnhanced()) {
+      return `AI 双图对比画布，AI 增强图未加载，原图占比 ${percentage()}%`;
+    }
+    return `AI 双图对比画布，原图占比 ${percentage()}%，AI 增强占比 ${enhancedPercentage()}%`;
+  };
+  const statusHint = () => {
+    if (!hasAnyImage()) {
+      return "等待原图与 AI 增强图加载完成后自动呈现";
+    }
+    if (!hasOriginal()) {
+      return "原图待加载 · 当前仅展示 AI 增强图";
+    }
+    if (!hasEnhanced()) {
+      return "AI 增强图待加载 · 当前仅展示原图";
+    }
+    return "拖动分割线或点击比例快捷对比细节";
+  };
 
   return (
     <Card
@@ -215,7 +250,12 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
           <Pressable
             testID="ai_compare_reset_button"
             role="button"
-            accessibilityLabel="重置分屏比例为 50%"
+            accessibilityLabel={
+              isDefaultSplit()
+                ? "当前已是默认 50% 分屏比例"
+                : `重置分屏比例为 50%（当前原图 ${percentage()}%）`
+            }
+            accessibilityState={{ selected: isDefaultSplit() }}
             onPress={handleReset}
             style={() => ({
               width: 32,
@@ -223,13 +263,23 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: theme().scheme.surfaceContainerHigh,
+              backgroundColor: isDefaultSplit()
+                ? theme().scheme.primaryContainer
+                : theme().scheme.surfaceContainerHigh,
+              borderWidth: 1,
+              borderColor: isDefaultSplit()
+                ? theme().scheme.primary
+                : theme().scheme.outlineVariant,
             })}
           >
             <DetailGlyph
               name="refresh"
               size={15}
-              color={() => theme().scheme.onSurfaceVariant}
+              color={() =>
+                isDefaultSplit()
+                  ? theme().scheme.onPrimaryContainer
+                  : theme().scheme.onSurfaceVariant
+              }
             />
           </Pressable>
 
@@ -246,6 +296,8 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: theme().scheme.surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: theme().scheme.outlineVariant,
               })}
             >
               <DetailGlyph
@@ -260,12 +312,13 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
         <View
           testID="ai_compare_stage"
           role="adjustable"
-          accessibilityLabel={`分屏对比画布，原图占比 ${percentage()}%`}
+          accessibilityLabel={stageAccessibilityLabel()}
+          accessibilityState={{ disabled: !hasAnyImage() }}
           accessibilityValue={{
             min: Math.round(AI_COMPARE_SPLIT_MIN * 100),
             max: Math.round(AI_COMPARE_SPLIT_MAX * 100),
             now: percentage(),
-            text: `原图 ${percentage()}% / AI 增强 ${100 - percentage()}%`,
+            text: `原图 ${percentage()}% / AI 增强 ${enhancedPercentage()}%`,
           }}
           onLayout={(e) => {
             if (e.bounds.size.width > 0) {
@@ -321,30 +374,39 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
             })}
           >
             <Show
-              when={() => Boolean(props.enhancedUrl)}
+              when={hasEnhanced}
               fallback={
                 <View
                   style={{
                     flex: 1,
                     alignItems: "flex-end",
                     justifyContent: "flex-end",
+                    gap: 4,
                     padding: 12,
                   }}
                 >
+                  <Show when={hasOriginal}>
+                    <DetailGlyph
+                      name="sparkle"
+                      size={16}
+                      color={() => theme().scheme.onPrimaryContainer}
+                    />
+                  </Show>
                   <Text
                     style={() => ({
                       fontSize: 11,
+                      fontWeight: "600",
                       color: theme().scheme.onPrimaryContainer,
                     })}
                   >
-                    AI 增强画布
+                    {hasOriginal() ? "AI 增强图待加载…" : "AI 增强画布"}
                   </Text>
                 </View>
               }
             >
               <Image
                 testID="ai_compare_enhanced_image"
-                src={props.enhancedUrl ?? ""}
+                src={enhancedSrc()}
                 accessible
                 accessibilityLabel="AI 增强后的图像"
                 style={{
@@ -370,30 +432,39 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
             })}
           >
             <Show
-              when={() => Boolean(props.originalUrl)}
+              when={hasOriginal}
               fallback={
                 <View
                   style={{
                     flex: 1,
                     alignItems: "flex-start",
                     justifyContent: "flex-end",
+                    gap: 4,
                     padding: 12,
                   }}
                 >
+                  <Show when={hasEnhanced}>
+                    <DetailGlyph
+                      name="layers"
+                      size={16}
+                      color={() => theme().scheme.onSurfaceVariant}
+                    />
+                  </Show>
                   <Text
                     style={() => ({
                       fontSize: 11,
+                      fontWeight: "600",
                       color: theme().scheme.onSurfaceVariant,
                     })}
                   >
-                    原图画布
+                    {hasEnhanced() ? "原图待加载…" : "原图画布"}
                   </Text>
                 </View>
               }
             >
               <Image
                 testID="ai_compare_original_image"
-                src={props.originalUrl ?? ""}
+                src={originalSrc()}
                 accessible
                 accessibilityLabel="增强前的原始图像"
                 style={{
@@ -404,6 +475,61 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
               />
             </Show>
           </View>
+
+          {/* 双图均为空时的居中中文空态提示 */}
+          <Show when={() => !hasAnyImage()}>
+            <View
+              testID="ai_compare_empty_state"
+              accessible
+              accessibilityLabel="暂无可对比图片，等待原图与 AI 增强图加载"
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                alignItems: "center",
+                justifyContent: "center",
+                pointerEvents: "none",
+              }}
+            >
+              <View
+                style={() => ({
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  borderRadius: 16,
+                  alignItems: "center",
+                  gap: 4,
+                  backgroundColor: theme().scheme.surfaceContainerLow,
+                  borderWidth: 1,
+                  borderColor: theme().scheme.outlineVariant,
+                })}
+              >
+                <DetailGlyph
+                  name="sparkle"
+                  size={18}
+                  color={() => theme().scheme.primary}
+                />
+                <Text
+                  style={() => ({
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: theme().scheme.onSurface,
+                  })}
+                >
+                  暂无可对比图片
+                </Text>
+                <Text
+                  style={() => ({
+                    fontSize: 11,
+                    color: theme().scheme.onSurfaceVariant,
+                  })}
+                >
+                  等待原图与 AI 增强图加载
+                </Text>
+              </View>
+            </View>
+          </Show>
 
           {/* 左右角落语义徽章 */}
           <View
@@ -416,7 +542,11 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
           >
             <CompareBadge
               testID="ai_compare_original_badge"
-              label={`原图 (${percentage()}%)`}
+              label={
+                hasOriginal()
+                  ? `原图 (${percentage()}%)`
+                  : `原图待加载 (${percentage()}%)`
+              }
             />
           </View>
           <View
@@ -429,7 +559,13 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
           >
             <CompareBadge
               testID="ai_compare_enhanced_badge"
-              label={trimmedTaskLabel() ? `AI · ${trimmedTaskLabel()}` : "AI 增强"}
+              label={
+                hasEnhanced()
+                  ? trimmedTaskLabel()
+                    ? `AI · ${trimmedTaskLabel()}`
+                    : "AI 增强"
+                  : "AI 增强待加载"
+              }
             />
           </View>
 
@@ -446,6 +582,9 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
                   : `${Math.round(split() * 1000) / 10}%`,
               width: AI_COMPARE_DIVIDER_WIDTH,
               backgroundColor: theme().scheme.primary,
+              borderLeftWidth: 1,
+              borderRightWidth: 1,
+              borderColor: theme().scheme.surface,
               pointerEvents: "none",
             })}
           />
@@ -494,7 +633,13 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
             <Pressable
               testID="ai_compare_nudge_left"
               role="button"
-              accessibilityLabel="向左微调分屏比例 5%"
+              disabled={!canNudgeLeft()}
+              accessibilityLabel={
+                canNudgeLeft()
+                  ? `向左微调分屏比例 5%（当前原图 ${percentage()}%）`
+                  : "已达原图最小分屏比例 5%"
+              }
+              accessibilityState={{ disabled: !canNudgeLeft() }}
               onPress={() => handleNudge(-0.05)}
               style={() => ({
                 width: 30,
@@ -502,7 +647,12 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
                 borderRadius: 999,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: theme().scheme.surfaceContainerHigh,
+                backgroundColor: canNudgeLeft()
+                  ? theme().scheme.surfaceContainerHigh
+                  : theme().scheme.surfaceContainerLow,
+                borderWidth: 1,
+                borderColor: theme().scheme.outlineVariant,
+                opacity: canNudgeLeft() ? 1 : 0.45,
               })}
             >
               <DetailGlyph
@@ -515,12 +665,17 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
             <Each of={AI_COMPARE_SPLIT_PRESETS} key={(preset) => String(preset)}>
               {(preset) => {
                 const isSelected = () => activePreset() === preset;
-                const label = `${Math.round(preset * 100)}%`;
+                const percent = Math.round(preset * 100);
+                const label = `${percent}%`;
                 return (
                   <Pressable
-                    testID={`ai_compare_preset_${Math.round(preset * 100)}`}
+                    testID={`ai_compare_preset_${percent}`}
                     role="button"
-                    accessibilityLabel={`切换分屏比例为 ${label}`}
+                    accessibilityLabel={
+                      isSelected()
+                        ? `当前分屏比例 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
+                        : `切换分屏比例为 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
+                    }
                     accessibilityState={{ selected: isSelected() }}
                     onPress={() => commitSplit(preset, true)}
                     style={() => ({
@@ -530,6 +685,10 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
                       backgroundColor: isSelected()
                         ? theme().scheme.primaryContainer
                         : theme().scheme.surfaceContainerHigh,
+                      borderWidth: 1,
+                      borderColor: isSelected()
+                        ? theme().scheme.primary
+                        : theme().scheme.outlineVariant,
                     })}
                   >
                     <Text
@@ -551,7 +710,13 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
             <Pressable
               testID="ai_compare_nudge_right"
               role="button"
-              accessibilityLabel="向右微调分屏比例 5%"
+              disabled={!canNudgeRight()}
+              accessibilityLabel={
+                canNudgeRight()
+                  ? `向右微调分屏比例 5%（当前原图 ${percentage()}%）`
+                  : "已达原图最大分屏比例 95%"
+              }
+              accessibilityState={{ disabled: !canNudgeRight() }}
               onPress={() => handleNudge(0.05)}
               style={() => ({
                 width: 30,
@@ -559,7 +724,12 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
                 borderRadius: 999,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: theme().scheme.surfaceContainerHigh,
+                backgroundColor: canNudgeRight()
+                  ? theme().scheme.surfaceContainerHigh
+                  : theme().scheme.surfaceContainerLow,
+                borderWidth: 1,
+                borderColor: theme().scheme.outlineVariant,
+                opacity: canNudgeRight() ? 1 : 0.45,
               })}
             >
               <DetailGlyph
@@ -571,12 +741,17 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
           </View>
 
           <Text
+            testID="ai_compare_status_hint"
+            accessible
+            accessibilityLabel={statusHint()}
             style={() => ({
               fontSize: 11,
-              color: theme().scheme.onSurfaceVariant,
+              color: hasBothImages()
+                ? theme().scheme.onSurfaceVariant
+                : theme().scheme.onSurface,
             })}
           >
-            拖动分割线或点击比例快捷对比细节
+            {statusHint()}
           </Text>
         </View>
       </View>

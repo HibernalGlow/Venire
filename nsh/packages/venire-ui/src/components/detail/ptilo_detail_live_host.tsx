@@ -37,7 +37,17 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
   const showComments = () => Boolean(props.showFullComments);
 
   return (
-    <View style={{ flex: 1, flexDirection: "column", position: "relative" }}>
+    <View
+      style={() => ({
+        flex: 1,
+        flexDirection: "column",
+        position: "relative",
+        minWidth: 0,
+        backgroundColor: props.overlayBackground
+          ? "transparent"
+          : theme().scheme.surface,
+      })}
+    >
       <Show when={() => Boolean(props.overlayBackground)}>
         <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}>
           {props.overlayBackground as any}
@@ -48,8 +58,10 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
         <View
           style={() => ({
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
             gap: 6,
+            minWidth: 0,
             paddingHorizontal: 10,
             paddingVertical: 6,
             backgroundColor: theme().scheme.surfaceContainerLow,
@@ -60,9 +72,13 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
           <Each of={tabs()} key={(tab, idx) => `${tab.id}_${idx}`}>
             {(tab) => {
               const selected = () => tab.id === activeTabId();
+              const titleText = tab.title?.trim() || "未命名标签";
+              const kindLabel = tab.kind === "novel" ? "小说" : "插画";
               return (
                 <Pressable
                   role="button"
+                  accessibilityLabel={`切换至${kindLabel}标签：${titleText}`}
+                  accessibilityState={{ selected: selected() }}
                   onPress={() => {
                     setLocalActiveTab(tab.id);
                     props.onSelectTab?.(tab.id);
@@ -71,9 +87,16 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
+                    flexShrink: 1,
+                    minWidth: 0,
+                    maxWidth: "100%",
                     paddingHorizontal: 10,
                     paddingVertical: 5,
                     borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: selected()
+                      ? theme().scheme.outlineVariant
+                      : "transparent",
                     backgroundColor: selected()
                       ? theme().scheme.secondaryContainer
                       : theme().scheme.surfaceContainer,
@@ -90,6 +113,8 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                   />
                   <Text
                     style={() => ({
+                      flexShrink: 1,
+                      minWidth: 0,
                       fontSize: 12,
                       fontWeight: selected() ? "700" : "500",
                       color: selected()
@@ -97,13 +122,19 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                         : theme().scheme.onSurface,
                     })}
                   >
-                    {tab.title}
+                    {titleText}
                   </Text>
                   <Show when={() => Boolean(props.onCloseTab)}>
                     <Pressable
                       role="button"
+                      accessibilityLabel={`关闭标签：${titleText}`}
+                      accessibilityState={{ disabled: false }}
                       onPress={() => props.onCloseTab?.(tab.id)}
-                      style={{ padding: 2 }}
+                      style={{
+                        padding: 2,
+                        borderRadius: 999,
+                        flexShrink: 0,
+                      }}
                     >
                       <DetailGlyph
                         name="close"
@@ -123,9 +154,48 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
         </View>
       </Show>
 
-      <View style={{ flex: 1, position: "relative", flexDirection: "row" }}>
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          position: "relative",
+          flexDirection: "row",
+        }}
+      >
         <View style={{ flex: 1, minWidth: 0 }}>
-          {(props.inspectorContent ?? props.children) as any}
+          <Show
+            when={() => Boolean(props.inspectorContent ?? props.children)}
+            fallback={
+              <View
+                style={() => ({
+                  flex: 1,
+                  minWidth: 0,
+                  padding: 24,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                  backgroundColor: theme().scheme.surface,
+                })}
+              >
+                <DetailGlyph
+                  name="layers"
+                  size={20}
+                  color={() => theme().scheme.onSurfaceVariant}
+                />
+                <Text
+                  style={() => ({
+                    fontSize: 13,
+                    fontWeight: "600",
+                    color: theme().scheme.onSurfaceVariant,
+                  })}
+                >
+                  暂无详情内容
+                </Text>
+              </View>
+            }
+          >
+            {(props.inspectorContent ?? props.children) as any}
+          </Show>
         </View>
 
         <Show when={() => showComments()}>
@@ -133,6 +203,8 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
             style={{
               width: 360,
               maxWidth: "100%",
+              flexShrink: 1,
+              minWidth: 0,
               padding: 14,
             }}
           >
@@ -141,10 +213,21 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
               radius={20}
               containerColor={theme().scheme.surfaceContainerHigh}
             >
-              <View style={{ padding: 14, flexDirection: "column", gap: 10 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <View style={{ padding: 14, flexDirection: "column", gap: 10, minWidth: 0 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    minWidth: 0,
+                  }}
+                >
                   <Text
                     style={() => ({
+                      flex: 1,
+                      minWidth: 0,
+                      flexShrink: 1,
                       fontSize: 14,
                       fontWeight: "700",
                       color: theme().scheme.onSurface,
@@ -155,8 +238,18 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                   <Show when={() => Boolean(props.onCloseComments)}>
                     <Pressable
                       role="button"
+                      accessibilityLabel="关闭全部评论面板"
+                      accessibilityState={{ disabled: false }}
                       onPress={() => props.onCloseComments?.()}
-                      style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}
+                      style={() => ({
+                        width: 28,
+                        height: 28,
+                        flexShrink: 0,
+                        borderRadius: 999,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: theme().scheme.surfaceContainer,
+                      })}
                     >
                       <DetailGlyph
                         name="close"
@@ -166,7 +259,23 @@ export function PtiloLiveDetailHost(props: PtiloLiveDetailHostProps) {
                     </Pressable>
                   </Show>
                 </View>
-                {props.commentsContent as any}
+                <Show
+                  when={() => Boolean(props.commentsContent)}
+                  fallback={
+                    <View style={{ paddingVertical: 16, alignItems: "center" }}>
+                      <Text
+                        style={() => ({
+                          fontSize: 12,
+                          color: theme().scheme.onSurfaceVariant,
+                        })}
+                      >
+                        暂无评论
+                      </Text>
+                    </View>
+                  }
+                >
+                  {props.commentsContent as any}
+                </Show>
               </View>
             </Card>
           </View>

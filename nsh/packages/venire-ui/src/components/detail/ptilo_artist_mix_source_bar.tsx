@@ -23,19 +23,54 @@ export function PtiloArtistMixSourceBar(props: PtiloArtistMixSourceBarProps) {
   const items = () => props.items ?? [];
 
   return (
-    <Show when={() => items().length >= 2}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+    <Show
+      when={() => items().length >= 2}
+      fallback={
+        <Show when={() => items().length === 0}>
+          <Text
+            style={() => ({
+              fontSize: 12,
+              color: theme().scheme.onSurfaceVariant,
+              flexShrink: 1,
+            })}
+          >
+            暂无可切换来源
+          </Text>
+        </Show>
+      }
+    >
+      <View
+        accessibilityLabel="画师来源切换栏"
+        style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0, flexShrink: 1 }}
+      >
         <Each of={items} key={(item) => item.handle}>
           {(item) => (
             <Pressable
+              accessibilityLabel={
+                item.failed
+                  ? `${item.label}，加载失败，点击重试`
+                  : item.selected
+                    ? `${item.label}，已选中，点击切换`
+                    : `${item.label}，未选中，点击切换`
+              }
+              accessibilityState={{ selected: Boolean(item.selected) }}
               onPress={() => props.onToggleSource?.(item.handle)}
               style={() => ({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 5,
+                maxWidth: "100%",
+                minWidth: 0,
+                flexShrink: 1,
                 paddingHorizontal: 11,
                 paddingVertical: 6,
                 borderRadius: 999,
+                borderWidth: 1,
+                borderColor: item.failed
+                  ? theme().scheme.error
+                  : item.selected
+                    ? theme().scheme.primary
+                    : theme().scheme.outlineVariant,
                 backgroundColor: item.failed
                   ? theme().scheme.errorContainer
                   : item.selected
@@ -44,20 +79,23 @@ export function PtiloArtistMixSourceBar(props: PtiloArtistMixSourceBarProps) {
               })}
             >
               <Show when={() => Boolean(item.focused || item.failed)}>
-                <DetailGlyph
-                  name={item.failed ? "close" : "check"}
-                  size={13}
-                  color={() =>
-                    item.failed
-                      ? theme().scheme.onErrorContainer
-                      : theme().scheme.onPrimaryContainer
-                  }
-                />
+                <View style={{ flexShrink: 0 }}>
+                  <DetailGlyph
+                    name={item.failed ? "close" : "check"}
+                    size={13}
+                    color={() =>
+                      item.failed
+                        ? theme().scheme.onErrorContainer
+                        : theme().scheme.onPrimaryContainer
+                    }
+                  />
+                </View>
               </Show>
               <Text
                 style={() => ({
                   fontSize: 12,
                   fontWeight: item.selected ? "800" : "600",
+                  flexShrink: 1,
                   color: item.failed
                     ? theme().scheme.onErrorContainer
                     : item.selected

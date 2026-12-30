@@ -58,6 +58,7 @@ export function PtiloArtistWorkspaceStatus(
             </Text>
             <Show when={() => Boolean(props.failed && props.onRetry)}>
               <Pressable
+                accessibilityLabel="重试加载画师内容"
                 onPress={() => props.onRetry?.()}
                 style={() => ({
                   paddingHorizontal: 14,
@@ -86,7 +87,7 @@ export function PtiloArtistWorkspaceStatus(
             color: theme().scheme.onSurfaceVariant,
           })}
         >
-          正在加载…
+          正在加载画师内容…
         </Text>
       </Show>
     </View>
@@ -121,11 +122,13 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
       })}
     >
       <Pressable
+        accessibilityLabel="返回"
         onPress={() => props.onBack?.()}
         style={() => ({
           width: 34,
           height: 34,
           borderRadius: 999,
+          flexShrink: 0,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: theme().scheme.secondaryContainer,
@@ -140,12 +143,15 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
 
       <Show when={() => !props.hosted}>
         <Pressable
+          accessibilityLabel="刷新画师工作台"
+          accessibilityState={() => ({ disabled: Boolean(props.loading) })}
           disabled={() => Boolean(props.loading)}
           onPress={() => props.onRefresh?.()}
           style={() => ({
             width: 34,
             height: 34,
             borderRadius: 999,
+            flexShrink: 0,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: theme().scheme.surfaceContainerHighest,
@@ -166,11 +172,13 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
         }
       >
         <Pressable
+          accessibilityLabel="切换浮动窗口"
           onPress={() => props.onToggleFloating?.()}
           style={() => ({
             width: 34,
             height: 34,
             borderRadius: 999,
+            flexShrink: 0,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: theme().scheme.surfaceContainerHighest,
@@ -185,11 +193,13 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
       </Show>
 
       <Pressable
+        accessibilityLabel="关闭画师工作台"
         onPress={() => props.onClose?.()}
         style={() => ({
           width: 34,
           height: 34,
           borderRadius: 999,
+          flexShrink: 0,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: theme().scheme.errorContainer,
@@ -242,15 +252,17 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
     <Show
       when={() => Boolean(props.hosted && props.hostedContent)}
       fallback={
-        <View style={{ flex: 1, position: "relative" }}>
+        <View style={{ flex: 1, minWidth: 0, position: "relative" }}>
           <ScrollView direction="vertical">
             <View style={{ padding: 12, gap: 10, paddingBottom: 88 }}>
               <Show when={() => Boolean(props.artistName)}>
-                <View style={{ gap: 2 }}>
+                <View style={{ gap: 2, minWidth: 0 }}>
                   <Text
+                    numberOfLines={1}
                     style={() => ({
                       fontSize: 18,
                       fontWeight: "800",
+                      flexShrink: 1,
                       color: theme().scheme.onSurface,
                     })}
                   >
@@ -258,8 +270,10 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
                   </Text>
                   <Show when={() => Boolean(props.artistId)}>
                     <Text
+                      numberOfLines={1}
                       style={() => ({
                         fontSize: 12,
+                        flexShrink: 1,
                         color: theme().scheme.onSurfaceVariant,
                       })}
                     >
@@ -274,19 +288,24 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
                   <Each of={availableTabs} key={(t) => t}>
                     {(tab) => {
                       const active = () => currentTab() === tab;
+                      const tabLabel = () => TAB_LABELS[tab] ?? "分页";
                       return (
                         <Pressable
+                          accessibilityLabel={() => tabLabel()}
+                          accessibilityState={() => ({ selected: active() })}
                           onPress={() => props.onSelectTab?.(tab)}
                           style={() => ({
                             paddingHorizontal: 12,
                             paddingVertical: 6,
                             borderRadius: 999,
+                            flexShrink: 0,
                             backgroundColor: active()
                               ? theme().scheme.primaryContainer
                               : theme().scheme.surfaceContainerHigh,
                           })}
                         >
                           <Text
+                            numberOfLines={1}
                             style={() => ({
                               fontSize: 12,
                               fontWeight: active() ? "800" : "600",
@@ -295,7 +314,7 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
                                 : theme().scheme.onSurfaceVariant,
                             })}
                           >
-                            {TAB_LABELS[tab]}
+                            {tabLabel()}
                           </Text>
                         </Pressable>
                       );
@@ -353,7 +372,7 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
         </View>
       }
     >
-      <View style={{ flex: 1, position: "relative" }}>
+      <View style={{ flex: 1, minWidth: 0, position: "relative" }}>
         <View style={{ flex: 1 }}>{props.hostedContent as any}</View>
         <View
           style={{

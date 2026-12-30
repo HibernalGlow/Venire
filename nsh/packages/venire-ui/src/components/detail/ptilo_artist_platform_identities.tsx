@@ -5,6 +5,49 @@ import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
+const PLATFORM_DISPLAY_LABELS: Record<string, string> = {
+  pixiv: "Pixiv",
+  fanbox: "FANBOX",
+  twitter: "X",
+  x: "X",
+  patreon: "Patreon",
+  fantia: "Fantia",
+  gumroad: "Gumroad",
+  subscribestar: "SubscribeStar",
+  kemono: "Kemono",
+  coomer: "Coomer",
+  danbooru: "Danbooru",
+  gelbooru: "Gelbooru",
+  yandere: "yande.re",
+  konachan: "Konachan",
+  booru: "Booru",
+  bluesky: "Bluesky",
+  misskey: "Misskey",
+  mastodon: "Mastodon",
+  skeb: "Skeb",
+  booth: "BOOTH",
+  dlsite: "DLsite",
+  youtube: "YouTube",
+  twitch: "Twitch",
+  instagram: "Instagram",
+  weibo: "微博",
+  bilibili: "哔哩哔哩",
+  lofter: "LOFTER",
+  plurk: "Plurk",
+  discord: "Discord",
+  github: "GitHub",
+  carrd: "Carrd",
+  litlink: "lit.link",
+  linktree: "Linktree",
+  other: "其他平台",
+};
+
+function formatPlatformName(raw?: string): string {
+  const value = (raw ?? "").trim();
+  if (!value) return "未知平台";
+  return PLATFORM_DISPLAY_LABELS[value.toLowerCase()] ?? value;
+}
+
 export interface PtiloArtistPlatformIdItem {
   readonly platform: string;
   readonly service?: string;
@@ -39,6 +82,8 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
       when={() => Boolean(props.compact)}
       fallback={
         <Pressable
+          accessibilityLabel={label()}
+          accessibilityState={{ disabled: !props.onPress }}
           onPress={() => props.onPress?.()}
           style={() => ({
             flexDirection: "row",
@@ -47,6 +92,8 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
             paddingHorizontal: 12,
             paddingVertical: 6,
             borderRadius: 999,
+            maxWidth: "100%",
+            flexShrink: 1,
             backgroundColor: hasUid()
               ? theme().scheme.primaryContainer
               : theme().scheme.surfaceContainerHigh,
@@ -66,6 +113,7 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
             style={() => ({
               fontSize: 12,
               fontWeight: "700",
+              flexShrink: 1,
               color: hasUid()
                 ? theme().scheme.onPrimaryContainer
                 : theme().scheme.onSurfaceVariant,
@@ -77,11 +125,14 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
       }
     >
       <Pressable
+        accessibilityLabel={label()}
+        accessibilityState={{ disabled: !props.onPress }}
         onPress={() => props.onPress?.()}
         style={() => ({
           width: 34,
           height: 34,
           borderRadius: 999,
+          flexShrink: 0,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: hasUid()
@@ -113,10 +164,13 @@ export interface PlatformIdentityChipProps {
 export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
   const theme = useVenireExpressiveTheme();
   const isActive = () => props.item.isActive !== false;
-  const platformLabel = () =>
-    props.item.service && props.item.service !== props.item.platform
-      ? `${props.item.platform}/${props.item.service}`
-      : props.item.platform;
+  const platformLabel = () => {
+    const base = formatPlatformName(props.item.platform);
+    if (props.item.service && props.item.service !== props.item.platform) {
+      return `${base}/${formatPlatformName(props.item.service)}`;
+    }
+    return base;
+  };
   const displayText = () => {
     const primary =
       props.item.displayLabel && props.item.displayLabel.length > 0
@@ -125,7 +179,7 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
     if (props.dense) {
       return `${platformLabel()} · ${primary}`;
     }
-    const suffix = isActive() ? "" : " (已停用)";
+    const suffix = isActive() ? "" : "（已停用）";
     return `${platformLabel()} · ${props.item.nativeId}${suffix}`;
   };
 
@@ -135,6 +189,8 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
         flexDirection: "row",
         alignItems: "center",
         borderRadius: 999,
+        maxWidth: "100%",
+        flexShrink: 1,
         paddingHorizontal: props.dense ? 9 : 11,
         paddingVertical: props.dense ? 4 : 6,
         gap: 6,
@@ -144,8 +200,16 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
       })}
     >
       <Pressable
+        accessibilityLabel={`打开 ${displayText()}`}
+        accessibilityState={{ disabled: !props.onPress }}
         onPress={() => props.onPress?.(props.item)}
-        style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 5,
+          minWidth: 0,
+          flexShrink: 1,
+        }}
       >
         <DetailGlyph
           name="openExternal"
@@ -161,6 +225,7 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
           style={() => ({
             fontSize: props.dense ? 11 : 12,
             fontWeight: "600",
+            flexShrink: 1,
             color: isActive()
               ? theme().scheme.onSecondaryContainer
               : theme().scheme.onSurfaceVariant,
@@ -171,8 +236,9 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
       </Pressable>
       <Show when={() => !props.dense && Boolean(props.onCopyId)}>
         <Pressable
+          accessibilityLabel={`复制 ${platformLabel()} ID ${props.item.nativeId}`}
           onPress={() => props.onCopyId?.(props.item)}
-          style={{ padding: 2, borderRadius: 999 }}
+          style={{ padding: 2, borderRadius: 999, flexShrink: 0 }}
         >
           <DetailGlyph
             name="layers"
@@ -245,8 +311,11 @@ export function PtiloArtistPlatformIdentitiesCard(
         <View style={{ padding: 12, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text
+              numberOfLines={1}
               style={() => ({
                 flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
                 fontSize: 14,
                 fontWeight: "800",
                 color: theme().scheme.onSurface,
@@ -275,7 +344,7 @@ export function PtiloArtistPlatformIdentitiesCard(
                   color: theme().scheme.onSurfaceVariant,
                 })}
               >
-                暂无已收集的跨平台身份 ID
+                {props.loading ? "正在加载跨平台身份…" : "暂无已收集的跨平台身份 ID"}
               </Text>
             }
           >
@@ -370,13 +439,16 @@ export function PtiloExternalArtistBioDetail(
                       paddingHorizontal: 10,
                       paddingVertical: 4,
                       borderRadius: 999,
+                      maxWidth: "100%",
                       backgroundColor: theme().scheme.secondaryContainer,
                     })}
                   >
                     <Text
+                      numberOfLines={1}
                       style={() => ({
                         fontSize: 12,
                         fontWeight: "600",
+                        flexShrink: 1,
                         color: theme().scheme.onSecondaryContainer,
                       })}
                     >
@@ -423,12 +495,29 @@ export function Tree_PtiloArtistPlatformIdentitiesCard_build(
 export function Tree_PtiloArtistPlatformIdentitiesCard__copyPlatformId(
   props: PlatformIdentityChipProps,
 ) {
+  const theme = useVenireExpressiveTheme();
   return (
     <Pressable
+      accessibilityLabel={`复制 ${formatPlatformName(props.item.platform)} ID ${props.item.nativeId}`}
       onPress={() => props.onCopyId?.(props.item)}
-      style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}
+      style={() => ({
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 999,
+        maxWidth: "100%",
+        flexShrink: 1,
+        backgroundColor: theme().scheme.secondaryContainer,
+      })}
     >
-      <Text style={{ fontSize: 12, fontWeight: "600" }}>
+      <Text
+        numberOfLines={1}
+        style={() => ({
+          fontSize: 12,
+          fontWeight: "600",
+          flexShrink: 1,
+          color: theme().scheme.onSecondaryContainer,
+        })}
+      >
         {`复制 ${props.item.nativeId}`}
       </Text>
     </Pressable>

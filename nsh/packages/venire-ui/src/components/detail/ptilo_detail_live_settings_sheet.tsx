@@ -26,9 +26,9 @@ const CONTEXT_SCOPES = [
 ] as const;
 
 const PLAYER_BACKENDS = [
-  { id: "rossi", label: "Rossi MPV" },
-  { id: "fushi", label: "Fushi" },
-  { id: "webview", label: "WebView" },
+  { id: "rossi", label: "Rossi（MPV）" },
+  { id: "fushi", label: "Fushi 引擎" },
+  { id: "webview", label: "WebView 网页" },
 ] as const;
 
 export interface PtiloDetailLiveSettingsSheetProps {
@@ -62,12 +62,21 @@ export function PtiloDetailLiveSettingsBody(
   ]);
 
   return (
-    <View style={{ padding: 16, flexDirection: "column", gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    <View
+      style={() => ({
+        padding: 16,
+        flexDirection: "column",
+        gap: 12,
+        minWidth: 0,
+        backgroundColor: theme().scheme.surface,
+      })}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 }}>
         <View
           style={() => ({
             width: 34,
             height: 34,
+            flexShrink: 0,
             borderRadius: 12,
             alignItems: "center",
             justifyContent: "center",
@@ -76,20 +85,37 @@ export function PtiloDetailLiveSettingsBody(
         >
           <DetailGlyph name="layers" size={17} color={() => theme().scheme.onPrimaryContainer} />
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={() => ({ fontSize: 16, fontWeight: "800", color: theme().scheme.onSurface })}>
+        <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 2 }}>
+          <Text
+            style={() => ({
+              fontSize: 16,
+              fontWeight: "800",
+              flexShrink: 1,
+              color: theme().scheme.onSurface,
+            })}
+          >
             {tr("detail.live_settings_title")}
           </Text>
-          <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
+          <Text
+            style={() => ({
+              fontSize: 11,
+              flexShrink: 1,
+              color: theme().scheme.onSurfaceVariant,
+            })}
+          >
             {tr("detail.live_settings_subtitle")}
           </Text>
         </View>
         <Show when={() => Boolean(props.onClose)}>
           <Pressable
+            role="button"
+            accessibilityLabel="关闭实时详情设置"
+            accessibilityState={{ disabled: false }}
             onPress={() => props.onClose?.()}
             style={() => ({
               width: 34,
               height: 34,
+              flexShrink: 0,
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
@@ -101,7 +127,7 @@ export function PtiloDetailLiveSettingsBody(
         </Show>
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
         <Each of={CONTEXT_SCOPES} key={(sc) => sc.id}>
           {(sc) => (
             <Chip
@@ -119,11 +145,18 @@ export function PtiloDetailLiveSettingsBody(
         radius={20}
         containerColor={theme().scheme.surfaceContainerLow}
       >
-        <View style={{ padding: 14, gap: 10 }}>
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+        <View style={{ padding: 14, gap: 10, minWidth: 0 }}>
+          <Text
+            style={() => ({
+              fontSize: 13,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: theme().scheme.onSurface,
+            })}
+          >
             {tr("detail.expand_and_pin")}
           </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
             <Each of={LAYOUT_CHOICES} key={(opt) => opt.id}>
               {(opt) => (
                 <Chip
@@ -135,8 +168,24 @@ export function PtiloDetailLiveSettingsBody(
               )}
             </Each>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              minWidth: 0,
+            }}
+          >
+            <Text
+              style={() => ({
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 13,
+                color: theme().scheme.onSurface,
+              })}
+            >
               {tr("detail.auto_switch_narrow_layout")}
             </Text>
             <Switch
@@ -145,8 +194,24 @@ export function PtiloDetailLiveSettingsBody(
             />
           </View>
           <Show when={() => layoutChoice() === "sideLeft" || layoutChoice() === "sideRight"}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                minWidth: 0,
+              }}
+            >
+              <Text
+                style={() => ({
+                  flex: 1,
+                  minWidth: 0,
+                  flexShrink: 1,
+                  fontSize: 13,
+                  color: theme().scheme.onSurface,
+                })}
+              >
                 {tr("detail.pin_sidebar_label")}
               </Text>
               <Switch
@@ -165,12 +230,35 @@ export function PtiloDetailLiveSettingsBody(
         radius={20}
         containerColor={theme().scheme.surfaceContainerLow}
       >
-        <View style={{ padding: 14, gap: 10 }}>
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+        <View style={{ padding: 14, gap: 10, minWidth: 0 }}>
+          <Text
+            style={() => ({
+              fontSize: 13,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: theme().scheme.onSurface,
+            })}
+          >
             {tr("detail.image_interaction_and_tags")}
           </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              minWidth: 0,
+            }}
+          >
+            <Text
+              style={() => ({
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 13,
+                color: theme().scheme.onSurface,
+              })}
+            >
               {tr("detail.horizontal_wheel_on_image")}
             </Text>
             <Switch
@@ -178,8 +266,24 @@ export function PtiloDetailLiveSettingsBody(
               onChange={(event) => horizontalWheel.set(event.checked)}
             />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              minWidth: 0,
+            }}
+          >
+            <Text
+              style={() => ({
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 13,
+                color: theme().scheme.onSurface,
+              })}
+            >
               {tr("detail.swipe_switch_work")}
             </Text>
             <Switch
@@ -187,8 +291,24 @@ export function PtiloDetailLiveSettingsBody(
               onChange={(event) => swipeSwitch.set(event.checked)}
             />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              minWidth: 0,
+            }}
+          >
+            <Text
+              style={() => ({
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 13,
+                color: theme().scheme.onSurface,
+              })}
+            >
               {tr("detail.group_tags_by_default")}
             </Text>
             <Switch
@@ -206,11 +326,18 @@ export function PtiloDetailLiveSettingsBody(
         radius={20}
         containerColor={theme().scheme.surfaceContainerLow}
       >
-        <View style={{ padding: 14, gap: 10 }}>
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+        <View style={{ padding: 14, gap: 10, minWidth: 0 }}>
+          <Text
+            style={() => ({
+              fontSize: 13,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: theme().scheme.onSurface,
+            })}
+          >
             {tr("detail.video_player_backend")}
           </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
             <Each of={PLAYER_BACKENDS} key={(b) => b.id}>
               {(b) => (
                 <Chip
@@ -230,12 +357,35 @@ export function PtiloDetailLiveSettingsBody(
         radius={20}
         containerColor={theme().scheme.surfaceContainerLow}
       >
-        <View style={{ padding: 14, gap: 10 }}>
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+        <View style={{ padding: 14, gap: 10, minWidth: 0 }}>
+          <Text
+            style={() => ({
+              fontSize: 13,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: theme().scheme.onSurface,
+            })}
+          >
             {tr("detail.toolbar_and_danmaku")}
           </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              minWidth: 0,
+            }}
+          >
+            <Text
+              style={() => ({
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 13,
+                color: theme().scheme.onSurface,
+              })}
+            >
               {tr("detail.compact_toolbar_icons")}
             </Text>
             <Switch
@@ -243,8 +393,24 @@ export function PtiloDetailLiveSettingsBody(
               onChange={(event) => compactToolbar.set(event.checked)}
             />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              minWidth: 0,
+            }}
+          >
+            <Text
+              style={() => ({
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 13,
+                color: theme().scheme.onSurface,
+              })}
+            >
               {tr("detail.show_toolbar_drag_handle")}
             </Text>
             <Switch
@@ -252,8 +418,24 @@ export function PtiloDetailLiveSettingsBody(
               onChange={(event) => showDragHandle.set(event.checked)}
             />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={() => ({ fontSize: 13, color: theme().scheme.onSurface })}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              minWidth: 0,
+            }}
+          >
+            <Text
+              style={() => ({
+                flex: 1,
+                minWidth: 0,
+                flexShrink: 1,
+                fontSize: 13,
+                color: theme().scheme.onSurface,
+              })}
+            >
               {tr("detail.canvas_danmaku")}
             </Text>
             <Switch
@@ -269,8 +451,15 @@ export function PtiloDetailLiveSettingsBody(
         radius={20}
         containerColor={theme().scheme.surfaceContainerLow}
       >
-        <View style={{ padding: 14, gap: 10 }}>
-          <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
+        <View style={{ padding: 14, gap: 10, minWidth: 0 }}>
+          <Text
+            style={() => ({
+              fontSize: 13,
+              fontWeight: "700",
+              flexShrink: 1,
+              color: theme().scheme.onSurface,
+            })}
+          >
             {tr("detail.module_order_section")}
           </Text>
           <PtiloDetailModuleOrderEditor

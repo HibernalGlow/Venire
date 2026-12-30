@@ -34,6 +34,19 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
   const expressiveTheme = useVenireExpressiveTheme();
   const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   const name = () => props.artistName?.trim() || "未知画师";
+  const hasBg = () => Boolean(props.backgroundImage);
+  const cardBg = () => (s().isDark ? s().surfaceContainerHigh : s().surfaceContainerLow);
+  const cardBorder = () => detailHexAlpha(s().outlineVariant, s().isDark ? 0.34 : 0.26);
+  const coverOverlay = () =>
+    hasBg()
+      ? detailHexAlpha(s().isDark ? s().surfaceContainerLowest : s().surface, s().isDark ? 0.68 : 0.74)
+      : detailHexAlpha(s().primaryContainer, s().isDark ? 0.2 : 0.28);
+  const fallbackBadgeBg = () => detailHexAlpha(s().surfaceContainerHighest, s().isDark ? 0.76 : 0.9);
+  const fallbackBadgeBorder = () => detailHexAlpha(s().outlineVariant, s().isDark ? 0.38 : 0.28);
+  const avatarBorder = () => (hasBg() ? detailHexAlpha(s().surface, s().isDark ? 0.88 : 0.96) : s().surface);
+  const followText = () => props.followLabel ?? (props.isFollowing ? "已关注" : "关注");
+  const followA11yLabel = () =>
+    props.followLabel ?? (props.isFollowing ? `已关注 ${name()}，点击取消关注` : `关注 ${name()}`);
 
   return (
     <Card
@@ -43,24 +56,57 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
       style={{
         minHeight: 164,
         borderRadius: 24,
-        backgroundColor: s().surfaceContainerHigh,
+        backgroundColor: cardBg(),
         borderWidth: 1,
-        borderColor: detailHexAlpha(s().outlineVariant, 0.24),
+        borderColor: cardBorder(),
       }}
     >
       {/* Background image or tonal surface */}
       <View
         role="button"
-        accessibilityLabel={`${name()} 背景封面`}
+        accessibilityLabel={hasBg() ? `${name()} 背景封面` : `${name()} 默认背景封面，暂无封面图片`}
+        accessibilityState={{ disabled: !props.onPressBackground }}
         onPress={props.onPressBackground}
         class="absolute top-0 left-0 right-0 bottom-0"
       >
-        <If when={props.backgroundImage}>
+        <If
+          when={props.backgroundImage}
+          else={
+            <View
+              class="w-full h-full items-end justify-start"
+              style={{
+                padding: 12,
+                backgroundColor: s().surfaceContainer,
+              }}
+            >
+              <View
+                class="flex-row items-center rounded-full"
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  backgroundColor: fallbackBadgeBg(),
+                  borderWidth: 1,
+                  borderColor: fallbackBadgeBorder(),
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: "bold",
+                    color: s().onSurfaceVariant,
+                  }}
+                >
+                  暂无封面
+                </Text>
+              </View>
+            </View>
+          }
+        >
           {(src) => <Image src={src()} class="w-full h-full object-cover" />}
         </If>
         <View
           class="absolute top-0 left-0 right-0 bottom-0"
-          style={{ backgroundColor: detailHexAlpha(s().surfaceContainerLowest, 0.56) }}
+          style={{ backgroundColor: coverOverlay() }}
         />
       </View>
 
@@ -73,7 +119,8 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
           <View class="flex-row items-center flex-1" style={{ columnGap: 12, minWidth: 0 }}>
             <View
               role="button"
-              accessibilityLabel={`查看 ${name()} 头像`}
+              accessibilityLabel={props.avatar ? `查看 ${name()} 头像` : `查看 ${name()} 默认头像`}
+              accessibilityState={{ disabled: !props.onPressAvatar }}
               onPress={props.onPressAvatar}
               class="relative rounded-full overflow-hidden items-center justify-center"
               style={{
@@ -81,7 +128,7 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
                 height: 60,
                 backgroundColor: s().primaryContainer,
                 borderWidth: 2,
-                borderColor: s().surface,
+                borderColor: avatarBorder(),
               }}
             >
               <If
@@ -118,6 +165,8 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
                       paddingVertical: 2,
                       columnGap: 3,
                       backgroundColor: s().tertiaryContainer,
+                      borderWidth: 1,
+                      borderColor: detailHexAlpha(s().onTertiaryContainer, s().isDark ? 0.22 : 0.16),
                     }}
                   >
                     <DetailGlyph name="sparkle" size={10} color={s().onTertiaryContainer} />
@@ -150,25 +199,26 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
           <View class="flex-row items-center" style={{ columnGap: 8 }}>
             <If when={props.onOpenExternal}>
               <IconButton
-                accessibilityLabel="打开外部画师主页"
+                accessibilityLabel={`打开 ${name()} 的外部画师主页`}
                 variant="tonal"
                 size="small"
                 onPress={props.onOpenExternal}
               >
-                <DetailGlyph name="openExternal" size={16} color={s().onSurface} />
+                <DetailGlyph name="openExternal" size={16} color={s().onSecondaryContainer} />
               </IconButton>
             </If>
             <If when={props.onToggleFollow}>
               <Button
                 variant={props.isFollowing ? "tonal" : "filled"}
                 size="small"
-                accessibilityLabel={props.followLabel ?? (props.isFollowing ? "已关注" : "关注")}
-                label={props.followLabel ?? (props.isFollowing ? "已关注" : "关注")}
+                accessibilityLabel={followA11yLabel()}
+                accessibilityState={{ selected: Boolean(props.isFollowing) }}
+                label={followText()}
                 leadingIcon={
                   <DetailGlyph
                     name={props.isFollowing ? "check" : "heart"}
                     size={14}
-                    color={props.isFollowing ? s().onSurface : s().onPrimary}
+                    color={props.isFollowing ? s().onSecondaryContainer : s().onPrimary}
                   />
                 }
                 onPress={props.onToggleFollow}
@@ -188,15 +238,21 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
   const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
   if (props.visible === false) return null;
 
+  const viewerTitle = () => props.title?.trim() || "图片预览";
+  const backdropBg = () => detailHexAlpha(s().surfaceContainerLowest, s().isDark ? 0.94 : 0.96);
+  const titlePillBg = () => detailHexAlpha(s().surfaceContainerHigh, s().isDark ? 0.88 : 0.94);
+  const panelBorder = () => detailHexAlpha(s().outlineVariant, s().isDark ? 0.34 : 0.26);
+
   return (
     <View
       testID="ptilo_artist_image_viewer_dialog"
       class="absolute top-0 left-0 right-0 bottom-0"
-      style={{ backgroundColor: detailHexAlpha(s().surfaceContainerLowest, 0.94) }}
+      style={{ backgroundColor: backdropBg() }}
     >
       <View
         role="button"
         accessibilityLabel="点击关闭大图预览"
+        accessibilityState={{ disabled: !props.onClose }}
         onPress={props.onClose}
         class="flex-1 w-full h-full items-center justify-center"
         style={{ padding: 20 }}
@@ -204,7 +260,18 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
         <If
           when={props.image}
           else={
-            <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>暂无可预览图片</Text>
+            <View
+              class="items-center justify-center rounded-2xl"
+              style={{
+                paddingHorizontal: 20,
+                paddingVertical: 14,
+                backgroundColor: s().surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: panelBorder(),
+              }}
+            >
+              <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>暂无可预览图片</Text>
+            </View>
           }
         >
           {(src) => <Image src={src()} class="w-full h-full object-contain" />}
@@ -220,19 +287,21 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
           style={{
             paddingHorizontal: 14,
             paddingVertical: 8,
-            backgroundColor: detailHexAlpha(s().surfaceContainerHigh, 0.88),
+            backgroundColor: titlePillBg(),
+            borderWidth: 1,
+            borderColor: panelBorder(),
           }}
         >
           <Text
             class="overflow-hidden"
             style={{ fontSize: 13, fontWeight: "bold", color: s().onSurface }}
           >
-            {props.title?.trim() || "图片预览"}
+            {viewerTitle()}
           </Text>
         </View>
         <If when={props.onSave}>
           <IconButton
-            accessibilityLabel="保存图片"
+            accessibilityLabel={`保存${props.title?.trim() ? `「${props.title.trim()}」` : "图片"}`}
             variant="filled"
             size="small"
             onPress={props.onSave}

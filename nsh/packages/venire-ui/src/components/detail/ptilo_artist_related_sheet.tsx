@@ -27,11 +27,16 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
       <ScrollView direction="horizontal">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Pressable
+            accessibilityLabel="全部标签"
+            accessibilityState={() => ({
+              selected: activeLower().length === 0,
+            })}
             onPress={() => props.onSelectTag?.(null)}
             style={() => ({
               paddingHorizontal: 12,
               paddingVertical: 6,
               borderRadius: 999,
+              flexShrink: 0,
               backgroundColor:
                 activeLower().length === 0
                   ? theme().scheme.primaryContainer
@@ -39,6 +44,7 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
             })}
           >
             <Text
+              numberOfLines={1}
               style={() => ({
                 fontSize: 12,
                 fontWeight: activeLower().length === 0 ? "800" : "600",
@@ -62,6 +68,8 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
                   : `#${facet.name} (${facet.count})`;
               return (
                 <Pressable
+                  accessibilityLabel={() => label()}
+                  accessibilityState={() => ({ selected: isSelected() })}
                   onPress={() =>
                     props.onSelectTag?.(isSelected() ? null : facet.name)
                   }
@@ -69,12 +77,14 @@ export function PtiloArtistTagFilterBar(props: PtiloArtistTagFilterBarProps) {
                     paddingHorizontal: 12,
                     paddingVertical: 6,
                     borderRadius: 999,
+                    flexShrink: 0,
                     backgroundColor: isSelected()
                       ? theme().scheme.primaryContainer
                       : theme().scheme.surfaceContainerHigh,
                   })}
                 >
                   <Text
+                    numberOfLines={1}
                     style={() => ({
                       fontSize: 12,
                       fontWeight: isSelected() ? "800" : "600",
@@ -132,11 +142,14 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
       <View style={{ padding: 12, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Pressable
+            accessibilityLabel={`打开画师 ${props.user.name}`}
             onPress={() =>
               props.onOpenArtist?.(props.user.artistId, props.user.name)
             }
             style={{
               flex: 1,
+              minWidth: 0,
+              flexShrink: 1,
               flexDirection: "row",
               alignItems: "center",
               gap: 10,
@@ -150,6 +163,7 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
                     width: 34,
                     height: 34,
                     borderRadius: 999,
+                    flexShrink: 0,
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor: theme().scheme.secondaryContainer,
@@ -169,15 +183,16 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
             >
               <Image
                 source={{ uri: props.user.avatarUrl ?? "" }}
-                style={{ width: 34, height: 34, borderRadius: 999 }}
+                style={{ width: 34, height: 34, borderRadius: 999, flexShrink: 0 }}
               />
             </Show>
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 2 }}>
               <Text
                 numberOfLines={1}
                 style={() => ({
                   fontSize: 14,
                   fontWeight: "700",
+                  flexShrink: 1,
                   color: theme().scheme.onSurface,
                 })}
               >
@@ -188,6 +203,7 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
                   numberOfLines={1}
                   style={() => ({
                     fontSize: 11,
+                    flexShrink: 1,
                     color: theme().scheme.onSurfaceVariant,
                   })}
                 >
@@ -198,6 +214,14 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
           </Pressable>
 
           <Pressable
+            accessibilityLabel={
+              props.user.isFollowed
+                ? `已关注 ${props.user.name}`
+                : `关注 ${props.user.name}`
+            }
+            accessibilityState={() => ({
+              selected: Boolean(props.user.isFollowed),
+            })}
             onPress={() =>
               props.onToggleFollow?.(props.user.artistId, props.user.name)
             }
@@ -205,6 +229,7 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
               flexDirection: "row",
               alignItems: "center",
               gap: 4,
+              flexShrink: 0,
               paddingHorizontal: 10,
               paddingVertical: 5,
               borderRadius: 999,
@@ -223,6 +248,7 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
               }
             />
             <Text
+              numberOfLines={1}
               style={() => ({
                 fontSize: 12,
                 fontWeight: "700",
@@ -240,6 +266,7 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
           when={() => previews().length > 0}
           fallback={
             <Pressable
+              accessibilityLabel={`浏览画师 ${props.user.name} 的作品`}
               onPress={() =>
                 props.onOpenArtist?.(props.user.artistId, props.user.name)
               }
@@ -266,10 +293,11 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
             <Each of={previews} key={(url, idx) => `${url}:${idx}`}>
               {(url) => (
                 <Pressable
+                  accessibilityLabel={`预览 ${props.user.name} 的作品并进入主页`}
                   onPress={() =>
                     props.onOpenArtist?.(props.user.artistId, props.user.name)
                   }
-                  style={{ flex: 1, borderRadius: 10, overflow: "hidden" }}
+                  style={{ flex: 1, minWidth: 0, borderRadius: 10, overflow: "hidden" }}
                 >
                   <Image
                     source={{ uri: url }}
@@ -306,6 +334,7 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
             width: 34,
             height: 34,
             borderRadius: 12,
+            flexShrink: 0,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: theme().scheme.secondaryContainer,
@@ -317,13 +346,14 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
             color={() => theme().scheme.onSecondaryContainer}
           />
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 2 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 }}>
             <Text
               numberOfLines={1}
               style={() => ({
                 fontSize: 16,
                 fontWeight: "800",
+                flexShrink: 1,
                 color: theme().scheme.onSurface,
               })}
             >
@@ -338,6 +368,7 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
               numberOfLines={1}
               style={() => ({
                 fontSize: 12,
+                flexShrink: 1,
                 color: theme().scheme.onSurfaceVariant,
               })}
             >
@@ -346,12 +377,15 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
           </Show>
         </View>
         <Pressable
+          accessibilityLabel="刷新相关画师"
+          accessibilityState={() => ({ disabled: Boolean(props.loading) })}
           disabled={() => Boolean(props.loading)}
           onPress={() => props.onRefresh?.()}
           style={() => ({
             width: 36,
             height: 36,
             borderRadius: 999,
+            flexShrink: 0,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: theme().scheme.surfaceContainerHigh,

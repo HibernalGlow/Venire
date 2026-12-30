@@ -33,6 +33,19 @@ export interface PtiloDanmakuOverlayProps {
   readonly onTapItem?: (item: PtiloDanmakuItem) => void;
 }
 
+function sourceLabel(source: DanmakuSourceKind): string {
+  switch (source) {
+    case "comments":
+      return "评论";
+    case "tags":
+      return "标签";
+    case "artistWorks":
+      return "画师作品";
+    case "recommendations":
+      return "推荐";
+  }
+}
+
 export function PtiloDanmakuChip(props: {
   readonly item: PtiloDanmakuItem;
   readonly stylePreset?: DanmakuStylePreset;
@@ -42,19 +55,48 @@ export function PtiloDanmakuChip(props: {
   readonly onTapItem?: (item: PtiloDanmakuItem) => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const fontSize = () => 12 * (props.fontScale ?? 1.0);
-  const accentColor = () => {
-    if (props.colorMode === "THEME") return theme().scheme.primary;
-    if (props.colorMode === "CUSTOM") return theme().scheme.tertiary;
+  const fontSize = () => 12 * Math.max(0.75, Math.min(2.0, props.fontScale ?? 1.0));
+  const palette = () => {
+    const c = theme().colors;
+    if (props.colorMode === "THEME") {
+      return {
+        accent: c.primary,
+        container: c.primaryContainer,
+        onContainer: c.onPrimaryContainer,
+      };
+    }
+    if (props.colorMode === "CUSTOM") {
+      return {
+        accent: c.tertiary,
+        container: c.tertiaryContainer,
+        onContainer: c.onTertiaryContainer,
+      };
+    }
     switch (props.item.source) {
       case "comments":
-        return theme().scheme.primary;
+        return {
+          accent: c.primary,
+          container: c.primaryContainer,
+          onContainer: c.onPrimaryContainer,
+        };
       case "tags":
-        return theme().scheme.secondary;
+        return {
+          accent: c.secondary,
+          container: c.secondaryContainer,
+          onContainer: c.onSecondaryContainer,
+        };
       case "artistWorks":
-        return theme().scheme.tertiary;
+        return {
+          accent: c.tertiary,
+          container: c.tertiaryContainer,
+          onContainer: c.onTertiaryContainer,
+        };
       case "recommendations":
-        return theme().scheme.error;
+        return {
+          accent: c.error,
+          container: c.surfaceContainerHighest,
+          onContainer: c.error,
+        };
     }
   };
 
@@ -62,12 +104,21 @@ export function PtiloDanmakuChip(props: {
     const preset = props.stylePreset ?? "TRANSLUCENT_PILL";
     if (preset === "OUTLINED_TEXT") {
       return (
-        <View style={{ paddingHorizontal: 4, paddingVertical: 2 }}>
+        <View
+          style={() => ({
+            paddingHorizontal: 6,
+            paddingVertical: 2,
+            borderRadius: 6,
+            borderWidth: 1,
+            borderColor: palette().accent,
+            backgroundColor: theme().colors.surfaceContainerLowest,
+          })}
+        >
           <Text
             style={() => ({
               fontSize: fontSize(),
               fontWeight: "800",
-              color: theme().scheme.onSurface,
+              color: theme().colors.onSurface,
             })}
           >
             {props.item.text}
@@ -86,8 +137,8 @@ export function PtiloDanmakuChip(props: {
             paddingVertical: 4,
             borderRadius: 10,
             borderWidth: 1,
-            borderColor: accentColor(),
-            backgroundColor: theme().scheme.surfaceContainerHighest,
+            borderColor: palette().accent,
+            backgroundColor: theme().colors.surfaceContainerHighest,
           })}
         >
           <View
@@ -95,14 +146,14 @@ export function PtiloDanmakuChip(props: {
               width: 6,
               height: 6,
               borderRadius: 999,
-              backgroundColor: accentColor(),
+              backgroundColor: palette().accent,
             })}
           />
           <Text
             style={() => ({
               fontSize: fontSize(),
               fontWeight: "700",
-              color: theme().scheme.onSurface,
+              color: theme().colors.onSurface,
             })}
           >
             {props.item.text}
@@ -117,15 +168,15 @@ export function PtiloDanmakuChip(props: {
           paddingVertical: 3,
           borderRadius: 999,
           borderWidth: 1,
-          borderColor: accentColor(),
-          backgroundColor: theme().scheme.surfaceContainerHigh,
+          borderColor: palette().accent,
+          backgroundColor: palette().container,
         })}
       >
         <Text
           style={() => ({
             fontSize: fontSize(),
             fontWeight: "600",
-            color: theme().scheme.onSurface,
+            color: palette().onContainer,
           })}
         >
           {props.item.text}
@@ -139,7 +190,11 @@ export function PtiloDanmakuChip(props: {
       when={() => Boolean(props.interactive && props.onTapItem)}
       fallback={chipBody()}
     >
-      <Pressable onPress={() => props.onTapItem?.(props.item)}>
+      <Pressable
+        accessibilityLabel={`${sourceLabel(props.item.source)}弹幕：${props.item.text}`}
+        accessibilityState={{ disabled: false }}
+        onPress={() => props.onTapItem?.(props.item)}
+      >
         {chipBody()}
       </Pressable>
     </Show>
@@ -179,6 +234,11 @@ export function PtiloDanmakuOverlay(props: PtiloDanmakuOverlayProps) {
   return (
     <Show when={() => props.enabled !== false && filtered().length > 0}>
       <View
+        accessibilityLabel={`弹幕浮层，当前显示 ${filtered().length} 条`}
+        accessibilityState={{
+          disabled: props.enabled === false,
+          expanded: props.enabled !== false && filtered().length > 0,
+        }}
         style={() => ({
           opacity: alpha(),
           paddingHorizontal: 10,
