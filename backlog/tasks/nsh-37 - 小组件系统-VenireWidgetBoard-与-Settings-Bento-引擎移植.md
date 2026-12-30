@@ -93,3 +93,14 @@ references:
 - 独立 Python 进程通过已安装的 `libptilo_uniffi.dylib` 和 `ptilo_vendor_pixiv_dispatch_json` 验证读写。使用临时 HOME、禁用 Freya 并指定临时 `PTILO_RUST_DB_PATH`，先确认空库，随后写入五套默认看板、设置舞台及固定项，第二个进程重开，用导出结果和 SQLite 的 `__widget_boards__` 逐条核对。6 份布局共 35 项通过，覆盖六行扩展、分组、自定义高度和未知字段。该测试独立于联网账号和云端同步。
 - 对比 `flutter_latest/ptilo/{desktop,mobile}/settings-cards.png`，四图对照见 `live/compare/{desktop,mobile}-4panel.png`。桌面 MAE 37.19、Match(<=12) 31.5%，窄屏 MAE 34.47、Match(<=12) 35.1%。Flutter 有外层壳，NSH 用隔离配置与离线示例，比较器对尺寸进行了重采样。两者都低于 95%，仅作差异诊断。
 - 工作区切换器改用 `nsh/base` 的 `Input` 及 `focusable`，实测输入、筛选、选择和清空。GPUI 内嵌 Skwir 读取 M3 的 CSS RGBA 后剥离末尾透明度，避免把 `#1a1111ff` 转为 `#1111FF`。macOS 融合标题栏接入既有安全区，实测工作区卡片相对侧栏顶部为 40 点。
+
+### 2026-12-31 完整宿主复测与最新截图
+
+- 纯 Rust `venire_state_core` 测试 47/47，`venire-state-nshm` 测试 12/12。两进程用隔离 SQLite 验证 6 份看板共 35 项的导入、重开与导出。编辑与尺寸轮换、手势判定、来源筛选去重和文档验证均在 core。
+- NSH 无界面回归覆盖 12 个文件，98/98 通过。AppKit 离屏宿主 390 和 1280 点各通过一次，截图在 `nsh/migration/screenshots/group_widget_board/live/{390,1280}-{callout,canvas,layers,list}.png`。工作区切换器使用 `nsh/base` 的 Input，GPUI 配色和顶部安全区实拍在同目录的 `gpui-palette.png` 与 `gpui-wulfperl.png`。
+- 完整 GPUI 宿主在无热重载时复现了写视图模式后回到外观分区。页面重建仅保留同一 store 和当前工作区的分区、窄屏详情开合与画布视点、图层和位移。显式指定分区的独立页面不复用。用空白临时 HOME 和独立数据库实测画框与卡片 → 拆层并缩至 42% → 列表 → 引线 → 切换收藏数缩写并调大圆角 → 画布。每次只挂载一份 cards，appearance 为零，恢复拆层和 42%。未登录的热门标签请求返回 401，未据此验收在线内容。
+- 装配复用 `CardFieldControls`。标题、收藏数、缩写、头像、关注对勾、关注底色和角标使用同一组设置键。实测在发现页原样小组件关闭缩写后，卡片预览从 4.1k 变为 4100。收藏页测试入口显式挂载并验证设置按钮只导航一次。
+- 最新四图对照覆盖旧诊断结果。桌面 MAE 37.04，Match(<=12) 31.3%，窄屏 MAE 34.97，35.4%。见 `live/compare/{desktop,mobile}-4panel.png`。Flutter 完整外壳与 NSH 离线独立页面的导航、主题、内容及缩放不同。此数据只用于诊断，未通过 95% 门槛。
+- `nsh build --offline App.tsx` 打包成功。全项目 TypeScript 仍报 111 项，包含 Rossi、详情、阅读器及 Telegram 等文件。旧 CMP → Flutter 账本两套严格检查均为 0 错误、1 个 Kotlin 源文件缺失警告，0/483 VERIFIED。本轮 NSH 看板 0/5、设置分区 0/20 VERIFIED，保持 PARTIAL。
+
+交接见 [20261231-0208_widget-board-to-coordinator_live-scenes](../../nsh/migration/handoffs/20261231-0208_widget-board-to-coordinator_live-scenes.md)。

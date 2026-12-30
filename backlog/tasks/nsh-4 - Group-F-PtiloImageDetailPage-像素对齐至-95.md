@@ -30,7 +30,7 @@ workflow_history:
 <!-- AC:BEGIN -->
 - [ ] #1 Wide Dark、Energy Dark、Energy Light 4-Panel Match(<=12px) 均 >= 95%
 - [ ] #2 保持 ~/.freya 真实工具栏与模块顺序默认配置
-- [ ] #3 DetailShowcase 与 DetailParityShowcase 无头测试全绿
+- [x] #3 DetailShowcase 与 DetailParityShowcase 无头测试全绿
 <!-- AC:END -->
 
 ## nsh-m3 设计系统基线（2026-12-28）
@@ -132,3 +132,9 @@ workflow_history:
 - **单测新增**：`nsh/workbench/DetailImageSession.test.tsx` 覆盖详情失败重试、评论失败重试与空评论 `[]`、封面加载失败重试、无效索引守卫及 `close()` 后过期异步响应丢弃。
 - **实测校验**：`tsc --noEmit -p nsh/workbench/tsconfig.json` 过滤 `imageDetail|DetailImageSession`（见 R30 handoff）；`nsh test --offline --target macos DetailImageSession.test.tsx` 受宿主 `error File exists (os error 17)` 阻塞。
 - **详单**：[`20261228-0052_group-detail-to-coordinator_nsh4-detail-err-r30.md`](../../nsh/migration/handoffs/20261228-0052_group-detail-to-coordinator_nsh4-detail-err-r30.md)。
+
+## 2026-12-31 工作台图片详情接入（PARTIAL）
+
+- 按 Flutter 自适应布局接入真实工作台，复用详情媒体组件和卡片。Crux 管理页码、相邻页预载窗口与标签，宿主处理缓存、重试和关联作品。
+- 无头 `DetailShowcase`、`DetailParityShowcase` 共 9/9 通过，`DetailImageSession` 6/6 通过。macOS 原生 `ImageInspectorShowcase` 5/5 通过。Rust 状态与桥接测试共 21 项通过。
+- [原生截图](../../nsh/migration/screenshots/group_f_inspector/) 使用本地样图。尚未核验完整工具栏偏好与三主题同图 95% 门槛，保留 In Progress。详见[交接记录](../../nsh/migration/handoffs/20261231-0207_group-f-to-coordinator_nsh4-image-inspector.md)。
