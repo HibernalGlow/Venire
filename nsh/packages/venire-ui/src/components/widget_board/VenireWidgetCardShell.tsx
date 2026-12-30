@@ -10,7 +10,7 @@
  * shifts or reflows live card content.
  */
 
-import { computed, context, Text, View, type Accessor, type JSX } from "nsh";
+import { computed, context, Scroll, Text, View, type Accessor, type JSX } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { Icon, IconButton, Shape, type ColorRole, type MaterialShape } from "nsh-m3";
 import {
@@ -420,8 +420,19 @@ export function VenireWidgetCardShell(props: VenireWidgetCardShellProps) {
     </View>
   );
 
-  const renderAmbientOverlay = () =>
-    isEditing() && isAmbient() ? (
+  const renderAmbientOverlay = () => {
+    if (!isEditing() || !isAmbient()) return null;
+    // Keep all actions on a single line even on a phone's half-width slot.
+    if (props.editControls && (props.widthDp ?? 0) < 330) {
+      return <View testID={"widget-compact-tools-" + props.seedKey} accessibilityLabel={props.title}
+        style={{ position: "absolute", top: 5, left: 5, right: 5, height: 36, borderRadius: 18,
+          overflow: "hidden", backgroundColor: appendHexAlpha(theme().colors.surfaceContainerHighest, 0.94) }}>
+        <Scroll horizontal style={{ flex: 1 }}>
+          <View style={{ paddingHorizontal: 4, alignItems: "center", flexDirection: "row" }}>{props.editControls}</View>
+        </Scroll>
+      </View>;
+    }
+    return (
       <View
         style={{
           position: "absolute",
@@ -462,7 +473,8 @@ export function VenireWidgetCardShell(props: VenireWidgetCardShellProps) {
           {props.editControls}
         </View>
       </View>
-    ) : null;
+    );
+  };
 
   const renderNonShapeSurface = () => (
     <VenireSuperellipseSurface
