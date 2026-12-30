@@ -16,11 +16,14 @@ import {
   type PtiloOverlayArtworkData,
 } from "../../packages/venire-ui/src/components/cards";
 import { resolvePtiloSmartSuggestions } from "../../packages/venire-ui/src/components/search_workspace/PtiloSearchSmartRouter";
+import { ptiloFormatSearchTimelineTime } from "../../packages/venire-ui/src/components/search_workspace/SearchGroupingAdapters";
 import {
   resolveBackendUnavailableMessage,
   type GroupMode,
   type HistoryGroup,
+  type HistoryItem,
   type PresetGroup,
+  type PresetItem,
   type SearchCategoryTab,
   type SearchHeaderMode,
   type SearchInputMode,
@@ -210,6 +213,8 @@ export interface SearchBoardMainContentProps {
   onSelectInputMode: (idx: number) => void;
   onTogglePresetGroupMode: () => void;
   onRefreshPresets: () => void;
+  onSaveCurrentPreset: () => void;
+  onDeletePreset: (id: string) => void;
   onSelectPreset: (id: string, query: string) => void;
   onToggleHistoryGroupMode: () => void;
   onToggleHistoryHidden: () => void;
@@ -355,6 +360,12 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
             <Button
               variant="text"
               size="extraSmall"
+              label="保存"
+              onPress={props.onSaveCurrentPreset}
+            />
+            <Button
+              variant="text"
+              size="extraSmall"
               label={props.presetGroupMode === "grouped" ? "分组" : "时间线"}
               onPress={props.onTogglePresetGroupMode}
             />
@@ -388,20 +399,57 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
           <Text class="text-[12px]" style={{ color: c().textMuted }}>
             暂无本地保存的搜索预设（已移除硬编码占位预设）。
           </Text>
+        ) : props.presetGroupMode === "timeline" ? (
+          <View class="flex-col gap-[6px]">
+            {props.presetGroups
+              .reduce<PresetItem[]>((acc, g) => acc.concat(g.items), [])
+              .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+              .map((item) => {
+                const timeLabel = item.updatedAt
+                  ? ptiloFormatSearchTimelineTime(item.updatedAt)
+                  : "";
+                const unread = item.unreadCount && item.unreadCount > 0
+                  ? ` · +${item.unreadCount}`
+                  : "";
+                const suffix = timeLabel ? ` · ${timeLabel}` : "";
+                return (
+                  <View class="flex-row items-center justify-between gap-[6px]">
+                    <Chip
+                      variant="suggestion"
+                      label={`${item.label} · ${item.count}${unread}${suffix}`}
+                      onPress={() => props.onSelectPreset(item.id, item.query)}
+                    />
+                    <Button
+                      variant="text"
+                      size="extraSmall"
+                      label="删除"
+                      onPress={() => props.onDeletePreset(item.id)}
+                    />
+                  </View>
+                );
+              })}
+          </View>
         ) : (
           props.presetGroups.map((group) => (
             <View class="flex-col gap-[6px]">
               <Text class="text-[11.5px] font-bold" style={{ color: c().textSecondary }}>
-                {group.category}
+                {group.category} ({group.items.length})
               </Text>
               <View class="flex-row flex-wrap gap-[8px]">
-                {group.items.map((item) => (
-                  <Chip
-                    variant="suggestion"
-                    label={`${item.label} · ${item.count}`}
-                    onPress={() => props.onSelectPreset(item.id, item.query)}
-                  />
-                ))}
+                {group.items.map((item) => {
+                  const unread = item.unreadCount && item.unreadCount > 0
+                    ? ` · +${item.unreadCount}`
+                    : "";
+                  return (
+                    <Chip
+                      variant="input"
+                      label={`${item.label} · ${item.count}${unread}`}
+                      closeable={true}
+                      onPress={() => props.onSelectPreset(item.id, item.query)}
+                      onClose={() => props.onDeletePreset(item.id)}
+                    />
+                  );
+                })}
               </View>
             </View>
           ))
@@ -419,7 +467,7 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
             <Button
               variant="text"
               size="extraSmall"
-              label={props.historyGroupMode === "grouped" ? "分组" : "列表"}
+              label={props.historyGroupMode === "grouped" ? "分组" : "时间线"}
               onPress={props.onToggleHistoryGroupMode}
             />
             <Button
@@ -462,11 +510,42 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
           <Text class="text-[12px]" style={{ color: c().textMuted }}>
             {props.currentSource} 暂无搜索历史（已移除硬编码占位历史）。
           </Text>
+        ) : props.historyGroupMode === "timeline" ? (
+          <View class="flex-col gap-[6px]">
+            {props.historyGroups
+              .reduce<HistoryItem[]>((acc, g) => acc.concat(g.items), [])
+              .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+              .map((item) => {
+                const timeLabel = item.updatedAt
+                  ? ptiloFormatSearchTimelineTime(item.updatedAt)
+                  : "";
+                const prefix = item.pinned ? "★ " : "";
+                const suffix = timeLabel ? ` · ${timeLabel}` : "";
+                return (
+                  <View class="flex-row items-center justify-between gap-[6px]">
+                    <Chip
+                      variant="input"
+                      label={`${prefix}${item.label}${suffix}`}
+                      selected={Boolean(item.pinned)}
+                      closeable={!item.pinned}
+                      onPress={() => props.onRunSearch(item.label)}
+                      onClose={() => props.onRemoveHistoryTerm(item.label)}
+                    />
+                    <Button
+                      variant="text"
+                      size="extraSmall"
+                      label={item.pinned ? "取消" : "置顶"}
+                      onPress={() => props.onTogglePinHistoryTerm(item.label)}
+                    />
+                  </View>
+                );
+              })}
+          </View>
         ) : (
           props.historyGroups.map((group) => (
             <View class="flex-col gap-[6px]">
               <Text class="text-[11.5px] font-bold" style={{ color: c().textSecondary }}>
-                {group.category}
+                {group.category} ({group.items.length})
               </Text>
               <View class="flex-row flex-wrap gap-[8px]">
                 {group.items.map((item) => (

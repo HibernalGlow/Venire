@@ -14,6 +14,7 @@ import {
 } from "../packages/venire-ui/src/components/search_workspace/search_filter_helpers";
 import {
   clearHistoryTerms,
+  deleteSearchPreset,
   executeArtistsSearch,
   executeLocalRankingSearch,
   executeNovelsSearch,
@@ -22,9 +23,12 @@ import {
   isBackendAvailable,
   loadSearchHistory,
   loadSearchPresets,
+  markSearchPresetRead,
   removeHistoryTerm,
   resolveBackendUnavailableMessage,
+  saveSearchPreset,
   SOURCE_OPTIONS,
+  sourceToProviderId,
   togglePinHistoryTerm,
   type GroupMode,
   type HistoryGroup,
@@ -566,8 +570,45 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                   presetGroupMode.update((m) => (m === "grouped" ? "timeline" : "grouped"))
                 }
                 onRefreshPresets={refreshPresets}
+                onSaveCurrentPreset={() => {
+                  const q = queryDraft().trim() || activeQuery().trim();
+                  if (!q) {
+                    presetsError.set("请先输入搜索关键词再保存预设。");
+                    return;
+                  }
+                  presetsError.set(null);
+                  void saveSearchPreset({
+                    name: q,
+                    query: q,
+                    providerId: sourceToProviderId(currentSource()),
+                  })
+                    .then((res) => {
+                      if (!res.ok) {
+                        presetsError.set(res.error ?? "保存预设失败。");
+                        return;
+                      }
+                      refreshPresets();
+                    })
+                    .catch((err) => presetsError.set(formatSearchErrorMessage(err)));
+                }}
+                onDeletePreset={(id) => {
+                  presetsError.set(null);
+                  void deleteSearchPreset(id)
+                    .then((res) => {
+                      if (!res.ok) {
+                        presetsError.set(res.error ?? "删除预设失败。");
+                        return;
+                      }
+                      if (activeLocalPresetId() === id) activeLocalPresetId.set(null);
+                      refreshPresets();
+                    })
+                    .catch((err) => presetsError.set(formatSearchErrorMessage(err)));
+                }}
                 onSelectPreset={(id, query) => {
                   activeLocalPresetId.set(id);
+                  void markSearchPresetRead(id).then((res) => {
+                    if (res.ok) refreshPresets();
+                  });
                   runSearch(query, false);
                 }}
                 onToggleHistoryGroupMode={() =>

@@ -29,6 +29,8 @@ export interface PresetItem {
   readonly query: string;
   readonly count: string;
   readonly providerId?: string;
+  readonly updatedAt?: number;
+  readonly unreadCount?: number;
 }
 
 export interface PresetGroup {
@@ -40,6 +42,7 @@ export interface PresetGroup {
 export interface HistoryItem {
   readonly label: string;
   readonly pinned?: boolean;
+  readonly updatedAt?: number;
 }
 
 export interface HistoryGroup {
@@ -170,17 +173,22 @@ export interface RawIllustSummary {
 
 export interface RawBooruPost {
   id?: string | number;
+  nativeId?: string | number;
   title?: string;
   author?: string;
+  authorName?: string;
   artist?: string;
+  originalUrl?: string;
   previewUrl?: string;
   sampleUrl?: string;
   fileUrl?: string;
   width?: number;
   height?: number;
   score?: number;
+  totalBookmarks?: number;
   tags?: string[];
   rating?: string;
+  isR18?: boolean;
 }
 
 export interface AutocompleteTagItem {

@@ -201,6 +201,14 @@ export function normalizeTagList(data: unknown): AutocompleteTagItem[] {
   return out;
 }
 
+const PRESET_PROVIDER_LABELS: Record<string, string> = {
+  pixiv: "Pixiv 预设",
+  danbooru: "Danbooru 预设",
+  gelbooru: "Gelbooru 预设",
+  yandere: "Yande.re 预设",
+  konachan: "Konachan 预设",
+};
+
 export async function loadSearchPresets(): Promise<PresetsLoadResult> {
   const avail = isBackendAvailable();
   if (!avail.ok) {
@@ -213,7 +221,9 @@ export async function loadSearchPresets(): Promise<PresetsLoadResult> {
         name?: string;
         query?: string;
         collectedCount?: number;
+        unreadNewCount?: number;
         providerId?: string;
+        updatedAt?: number;
       }>;
       lastLocalRankingPresetId?: string | null;
     }>("search.presets.list", {});
@@ -225,13 +235,37 @@ export async function loadSearchPresets(): Promise<PresetsLoadResult> {
         label: (r.name || r.query || "").trim(),
         query: (r.query || r.name || "").trim(),
         count: `${r.collectedCount ?? 0}篇`,
-        providerId: r.providerId,
+        providerId:
+          typeof r.providerId === "string" && r.providerId.trim()
+            ? r.providerId.trim()
+            : undefined,
+        updatedAt:
+          typeof r.updatedAt === "number" && r.updatedAt > 0
+            ? r.updatedAt
+            : undefined,
+        unreadCount:
+          typeof r.unreadNewCount === "number" && r.unreadNewCount > 0
+            ? r.unreadNewCount
+            : undefined,
       }));
+    const grouped = new Map<string, PresetItem[]>();
+    for (const item of items) {
+      const pid = (item.providerId ?? "").toLowerCase();
+      const category = PRESET_PROVIDER_LABELS[pid] ?? "已保存预设";
+      const bucket = grouped.get(category);
+      if (bucket) {
+        bucket.push(item);
+      } else {
+        grouped.set(category, [item]);
+      }
+    }
+    const groups = Array.from(grouped.entries()).map(([category, bucketItems]) => ({
+      category,
+      icon: "hash" as const,
+      items: bucketItems,
+    }));
     return {
-      groups:
-        items.length > 0
-          ? [{ category: "已保存预设", icon: "hash", items }]
-          : [],
+      groups,
       lastLocalRankingPresetId:
         typeof data?.lastLocalRankingPresetId === "string"
           ? data.lastLocalRankingPresetId

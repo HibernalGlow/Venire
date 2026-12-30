@@ -1,4 +1,5 @@
 import { createImageDetail } from "./ptilo/imageDetail";
+import { createVenireStateBridge } from "./venireStateBridge";
 import { signal } from "nsh";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
 import { FALLBACK_COVERS } from "./appFallbackData";
@@ -53,9 +54,22 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const recommendBatchId = signal<string | null>(null);
   const recommendHasLoaded = signal(false);
 
-  const bookmarkedIds = signal<readonly string[]>([]);
+  const stateBridge = createVenireStateBridge();
+  const ensureStateAccount = (accountId: string, displayName: string, provider = "pixiv") => {
+    const trimmed = accountId.trim() || "guest";
+    if (stateBridge.activeAccountId() === trimmed) return;
+    const switched = stateBridge.switchAccount(trimmed);
+    if (!switched.ok) {
+      stateBridge.registerAccount(
+        { account_id: trimmed, display_name: displayName || trimmed, provider },
+        true,
+      );
+    }
+  };
+  // Single-source-of-truth projections from core/venire_state_core (NSH-44, ADR-0028).
+  const bookmarkedIds = () => stateBridge.bookmarkedIds();
+  const keptIds = () => stateBridge.keptIds();
   const followedArtists = signal<readonly string[]>([]);
-  const keptIds = signal<readonly string[]>([]);
   const activeDetailId = () => inspector.art()?.id ?? null;
 
   let feedSeq = 0;
@@ -198,7 +212,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
           feedSourceBadge.set(`${res.sourceMethod || "feed"} · ${items.length} 项`);
           const bm = items.filter((i) => i.isBookmarked).map((i) => i.id);
           if (bm.length > 0) {
-            bookmarkedIds.update((prev) => Array.from(new Set([...prev, ...bm])));
+            ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
+            for (const id of bm) stateBridge.setBookmarked(id, true);
           }
           const fl = items.filter((i) => i.authorFollowed && i.artistName).map((i) => i.artistName);
           if (fl.length > 0) {
@@ -269,7 +284,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         hydrateTrendingCovers(cached.trendingTags);
       }
       if (bookmarkedIds().length === 0 && cached.bookmarkedIds.length > 0) {
-        bookmarkedIds.set(cached.bookmarkedIds);
+        ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
+        for (const id of cached.bookmarkedIds) stateBridge.setBookmarked(id, true);
       }
       if (followedArtists().length === 0 && cached.followedArtists.length > 0) {
         followedArtists.set(cached.followedArtists);
@@ -294,6 +310,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         authAuthenticated.set(true);
         authSessionExpired.set(false);
         authLabel.set(`Rust 原版后端 · ${auth.activeAccount.userName || "已登录"}`);
+        ensureStateAccount(
+          String(auth.activeAccount.userId),
+          auth.activeAccount.userName || auth.activeAccount.userAccount || "Pixiv",
+          "pixiv",
+        );
       } else {
         const expired = Boolean(auth?.activeAccount) || (auth?.totalAccounts ?? 0) > 0;
         activeAccount.set(auth?.activeAccount ?? null);
@@ -301,6 +322,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         authAuthenticated.set(false);
         authSessionExpired.set(expired);
         authLabel.set(expired ? "Rust 原版后端 · 登录态已失效" : "Rust 原版后端 · 游客模式");
+        ensureStateAccount("guest", "Guest", "local");
       }
       deps.onAccountReady?.(activeAccountId());
 
@@ -350,11 +372,12 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
 
   const handleToggleBookmark = (id: string, item?: LivePtiloArtwork) => {
     if (typeof id !== "string" || id.trim().length === 0) return;
+    ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
     const next = !bookmarkedIds().includes(id);
-    toggleIn(bookmarkedIds, id);
+    stateBridge.setBookmarked(id, next);
     const art = item?.id === id ? item : findArtworkById(id);
     if (backendReady() && art && art.illustId > 0) {
-      void setBookmark(art.illustId, next).catch(() => toggleIn(bookmarkedIds, id));
+      void setBookmark(art.illustId, next).catch(() => stateBridge.setBookmarked(id, !next));
     }
   };
 
@@ -362,16 +385,25 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     if (!art || typeof art.artistName !== "string" || art.artistName.trim().length === 0) return;
     const next = !followedArtists().includes(art.artistName);
     toggleIn(followedArtists, art.artistName);
+    const sourceId = (art.sourceLabel || "pixiv").toLowerCase();
+    if (art.authorId > 0) {
+      stateBridge.setArtistFollow(sourceId, String(art.authorId), next);
+    }
     if (backendReady() && art.authorId > 0) {
-      void setFollow(art.authorId, next).catch(() => toggleIn(followedArtists, art.artistName));
+      void setFollow(art.authorId, next).catch(() => {
+        toggleIn(followedArtists, art.artistName);
+        stateBridge.setArtistFollow(sourceId, String(art.authorId), !next);
+      });
     }
   };
 
   const handleToggleKeep = (art: LivePtiloArtwork) => {
     if (!art || typeof art.id !== "string" || art.id.trim().length === 0) return;
-    toggleIn(keptIds, art.id);
+    ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
+    const next = !keptIds().includes(art.id);
+    stateBridge.setKept(art.id, next);
     if (backendReady() && art.illustId > 0) {
-      void toggleKeep(art.illustId).catch(() => toggleIn(keptIds, art.id));
+      void toggleKeep(art.illustId).catch(() => stateBridge.setKept(art.id, !next));
     }
   };
 
@@ -405,6 +437,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     detailError: inspector.sessionError,
     feedSourceBadge,
     recommendHasLoaded,
+    stateBridge,
+    stateRevision: stateBridge.revision,
     bookmarkedIds,
     followedArtists,
     keptIds,

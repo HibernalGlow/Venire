@@ -137,25 +137,94 @@ const SOURCE_CONFIG: Record<
   Konachan: { providerId: "konachan", engine: "moebooru" },
 };
 
+export function normalizeBooruSourceKey(raw: string): string {
+  const lowered = raw.trim().toLowerCase();
+  if (lowered === "yande.re") return "yandere";
+  if (lowered === "konachan.net") return "konachan";
+  if (lowered === "konachan.com") return "konachan_com";
+  return lowered.replace(/^booru\./, "");
+}
+
+export function canonicalBooruArtworkId(sourceIdOrLabel: string, nativeId: string | number): string {
+  return `booru:${normalizeBooruSourceKey(sourceIdOrLabel)}:${String(nativeId).trim()}`;
+}
+
+export function isExternalRatingR18(raw: { rating?: string; isR18?: boolean }): boolean {
+  if (typeof raw.isR18 === "boolean") return raw.isR18;
+  const normalized = (raw.rating ?? "").trim().toLowerCase();
+  return (
+    normalized === "e" ||
+    normalized === "explicit" ||
+    normalized === "nsfw" ||
+    normalized === "r18"
+  );
+}
+
 export function sourceToProviderId(source: SearchSource): string {
   return SOURCE_CONFIG[source]?.providerId ?? "pixiv";
 }
 
-function mapBooruPost(raw: RawBooruPost, source: SearchSource): PtiloOverlayArtworkData {
-  const rawId = String(raw.id ?? "");
+export function mapBooruPost(raw: RawBooruPost, source: SearchSource): PtiloOverlayArtworkData {
+  const nativeId = String(raw.nativeId ?? raw.id ?? "").trim();
+  const canonicalSource = normalizeBooruSourceKey(sourceToProviderId(source));
   const previewUrl = (raw.previewUrl ?? raw.sampleUrl ?? raw.fileUrl ?? "").trim();
   const tags = (raw.tags ?? []).slice(0, 6).map((name) => ({ name }));
+  const authorName = (raw.authorName || raw.artist || raw.author || source).trim();
+  const bookmarkCount = Number(raw.totalBookmarks ?? raw.score ?? 0);
   return {
-    id: `booru:${source.toLowerCase()}:${rawId}`,
-    title: (raw.title || tags[0]?.name || `${source} #${rawId}`).trim(),
-    artistName: (raw.artist || raw.author || source).trim(),
+    id: canonicalBooruArtworkId(canonicalSource, nativeId),
+    title: (raw.title || tags[0]?.name || `${source} #${nativeId}`).trim(),
+    artistName: authorName,
     artistRelation: "neutral",
-    bookmarkCount: Number(raw.score ?? 0),
+    bookmarkCount,
     cover: previewUrl,
     pageCount: 1,
-    isR18: raw.rating === "e" || raw.rating === "explicit",
+    isR18: isExternalRatingR18(raw),
     tags,
   };
+}
+
+export function buildBooruSearchParams(opts: {
+  query: string;
+  source: SearchSource;
+  filters: SearchFilterState;
+  page: number;
+  limit: number;
+}): { method: "booru.search" | "booru.popular"; params: Record<string, unknown> } {
+  const cfg = SOURCE_CONFIG[opts.source];
+  const rawQuery = opts.query.trim();
+  const tags = rawQuery.split(/\s+/).map((t) => t.trim()).filter(Boolean);
+  const ratings = opts.filters.r18Mode === "hide" ? ["safe"] : [];
+  const sortMap: Record<string, string> = {
+    按热度: "popular_desc",
+    最新: "date_desc",
+    最早: "date_asc",
+  };
+  const sort = sortMap[opts.filters.sortLabel] ?? "date_desc";
+
+  if (tags.length > 0) {
+    const params: Record<string, unknown> = {
+      sourceId: cfg.providerId,
+      engine: cfg.engine,
+      tags,
+      query: rawQuery,
+      sort,
+      page: opts.page,
+      limit: opts.limit,
+    };
+    if (ratings.length > 0) params.ratings = ratings;
+    return { method: "booru.search", params };
+  }
+
+  const params: Record<string, unknown> = {
+    sourceId: cfg.providerId,
+    engine: cfg.engine,
+    range: "day",
+    page: opts.page,
+    limit: opts.limit,
+  };
+  if (ratings.length > 0) params.ratings = ratings;
+  return { method: "booru.popular", params };
 }
 
 export async function loadSearchHistory(source: SearchSource): Promise<HistoryLoadResult> {
@@ -166,26 +235,50 @@ export async function loadSearchHistory(source: SearchSource): Promise<HistoryLo
     const data = await dispatchRpc<{
       history?: string[];
       pinned?: string[];
+      historyEntries?: Array<{ term?: string; updatedAt?: number }>;
+      pinnedEntries?: Array<{ term?: string; updatedAt?: number }>;
     }>("search.history.list", { providerId });
-    const pinnedList = Array.isArray(data?.pinned)
-      ? data.pinned.map((t) => t.trim()).filter(Boolean)
-      : [];
-    const historyList = Array.isArray(data?.history)
-      ? data.history.map((t) => t.trim()).filter(Boolean)
-      : [];
+    const pinnedItems: HistoryItem[] = Array.isArray(data?.pinnedEntries)
+      ? data.pinnedEntries
+          .map((e) => ({
+            label: (e.term ?? "").trim(),
+            pinned: true,
+            updatedAt: typeof e.updatedAt === "number" && e.updatedAt > 0 ? e.updatedAt : undefined,
+          }))
+          .filter((e) => e.label.length > 0)
+      : Array.isArray(data?.pinned)
+        ? data.pinned
+            .map((t) => t.trim())
+            .filter(Boolean)
+            .map((label) => ({ label, pinned: true }))
+        : [];
+    const historyItems: HistoryItem[] = Array.isArray(data?.historyEntries)
+      ? data.historyEntries
+          .map((e) => ({
+            label: (e.term ?? "").trim(),
+            pinned: false,
+            updatedAt: typeof e.updatedAt === "number" && e.updatedAt > 0 ? e.updatedAt : undefined,
+          }))
+          .filter((e) => e.label.length > 0)
+      : Array.isArray(data?.history)
+        ? data.history
+            .map((t) => t.trim())
+            .filter(Boolean)
+            .map((label) => ({ label, pinned: false }))
+        : [];
     const groups: HistoryGroup[] = [];
-    if (pinnedList.length > 0) {
+    if (pinnedItems.length > 0) {
       groups.push({
         category: "置顶",
         icon: "role",
-        items: pinnedList.map((label) => ({ label, pinned: true })),
+        items: pinnedItems,
       });
     }
-    if (historyList.length > 0) {
+    if (historyItems.length > 0) {
       groups.push({
         category: "最近搜索",
         icon: "tag",
-        items: historyList.map((label) => ({ label, pinned: false })),
+        items: historyItems,
       });
     }
     return { groups };
@@ -338,25 +431,14 @@ export async function executeWorksSearch(opts: {
     };
   }
 
-  // Booru sources
-  const cfg = SOURCE_CONFIG[opts.source];
-  const method = rawQuery.length > 0 ? "booru.search" : "booru.popular";
-  const params: Record<string, unknown> =
-    method === "booru.search"
-      ? {
-          sourceId: cfg.providerId,
-          engine: cfg.engine,
-          tags: rawQuery,
-          page,
-          limit,
-        }
-      : {
-          sourceId: cfg.providerId,
-          engine: cfg.engine,
-          range: "day",
-          page,
-          limit,
-        };
+  // Booru sources (aligned with Rust `media_and_tools.rs` `booru.search` / `booru.popular`)
+  const { method, params } = buildBooruSearchParams({
+    query: rawQuery,
+    source: opts.source,
+    filters: opts.filters,
+    page,
+    limit,
+  });
   const data = await dispatchRpc<unknown>(method, params);
   const rawPosts = extractRawList<RawBooruPost>(data);
   const minBm = parseMinBookmarks(opts.filters.minBookmarks);

@@ -1,21 +1,16 @@
 /**
- * V29-R83 / V29-R89 / NSH-56 Slice 1 — Standalone Pure Unit Tests (read-only against source).
+ * V29-R83 / V29-R89 / V29-R234 / NSH-56 — Standalone Pure Contract Tests.
  *
- * Follows up on `nsh/migration/handoffs/20261229-r81_hel-nsh56-search-audit.md` and
- * fixes the host `nsh test` failure (`nsh has no module 'node:fs'`):
- * - Zero `node:*` imports, zero `bun:test` imports — uses `nsh/test` (`expect` / `test`)
- *   and pure TypeScript module imports only.
- * - Directly exercises pure functions across:
- *   - `PtiloSearchSmartRouter.ts` (smart routing, suggestions, tag chips, input mode guards)
- *   - `search_filter_helpers.ts` (default/reset/count/empty-guidance pure functions)
- *   - `searchErrorHelpers.ts` (error formatting, backend unavailable copy, error classification)
- *   - `SearchGroupingAdapters.tsx` (semantic tag category map & timeline timestamp formatter)
- *   - `searchBackend.ts` / `searchBackendHelpers.ts` (source/provider mapping, Pixiv users入り
- *     dialect, min-bookmark & cursor normalization, tag/list extraction, request guard)
- * - Locks down documented R81 baseline enum/shape contracts without `node:fs` source reads.
- *
- * Note: R81 baseline drifts are asserted to match CURRENT behavior so this suite stays
- * green until follow-up source-fix slices land.
+ * Zero `node:*` imports, zero `bun:test` imports — uses `nsh/test` (`expect` / `test`)
+ * and pure TypeScript module imports only.
+ * Directly exercises:
+ * - `PtiloSearchSmartRouter.ts` (smart routing, suggestions, tag chips, input mode guards)
+ * - `search_filter_helpers.ts` (default/reset/count/empty-guidance pure functions)
+ * - `searchErrorHelpers.ts` (error formatting, backend unavailable copy, error classification)
+ * - `SearchGroupingAdapters.tsx` (semantic tag category map & timeline timestamp formatter)
+ * - `searchBackend.ts` / `searchBackendHelpers.ts` (canonical Booru mapper/params, source/provider
+ *   mapping, Pixiv users入り dialect, min-bookmark & cursor normalization, request guard,
+ *   HistoryItem/PresetItem timestamp & unread contracts, and Konachan source alignment)
  */
 
 import { expect, test } from "nsh/test";
@@ -44,6 +39,11 @@ import {
   resolveBackendUnavailableMessage,
 } from "./search/searchErrorHelpers";
 import {
+  buildBooruSearchParams,
+  canonicalBooruArtworkId,
+  isExternalRatingR18,
+  mapBooruPost,
+  normalizeBooruSourceKey,
   SOURCE_OPTIONS,
   sourceToProviderId,
   type HistoryItem,
@@ -60,7 +60,6 @@ import {
 
 const HTTPS_SCHEME = ["https", "://"].join("");
 
-/** Canonical RPC contracts documented in R81 baseline audit (inline snapshot; zero `node:fs`). */
 const HISTORY_RPC_METHODS = [
   "search.history.list",
   "search.history.record",
@@ -80,7 +79,7 @@ const PRESET_AND_LOCAL_RPC_METHODS = [
   "search.filter_v3_local",
 ] as const;
 
-test("NSH-56 Slice1: parsePtiloSmartRoute resolves URLs, prefixes, tags, digits, and blanks", () => {
+test("NSH-56: parsePtiloSmartRoute resolves URLs, prefixes, tags, digits, and blanks", () => {
   expect(parsePtiloSmartRoute("")).toBeNull();
   expect(parsePtiloSmartRoute("   \t\n  ")).toBeNull();
 
@@ -127,11 +126,11 @@ test("NSH-56 Slice1: parsePtiloSmartRoute resolves URLs, prefixes, tags, digits,
   expect(parsePtiloSmartRoute("vision:5005")).toEqual({ kind: "pixivision", id: "5005" });
   expect(parsePtiloSmartRoute("#blue_archive")).toEqual({ kind: "tag", id: "blue_archive" });
   expect(parsePtiloSmartRoute("123456")).toEqual({ kind: "artwork", id: "123456" });
-  expect(parsePtiloSmartRoute("123")).toBeNull(); // below 4-digit threshold
+  expect(parsePtiloSmartRoute("123")).toBeNull();
   expect(parsePtiloSmartRoute("plain keyword")).toBeNull();
 });
 
-test("NSH-56 Slice1: resolvePtiloSmartSuggestions expands pure digits and maps typed routes", () => {
+test("NSH-56: resolvePtiloSmartSuggestions expands pure digits and maps typed routes", () => {
   expect(resolvePtiloSmartSuggestions("   ")).toEqual([]);
   expect(resolvePtiloSmartSuggestions("miku")).toEqual([]);
 
@@ -159,7 +158,7 @@ test("NSH-56 Slice1: resolvePtiloSmartSuggestions expands pure digits and maps t
   });
 });
 
-test("NSH-56 Slice1: chipsFromSearchQuery, commitDraftIntoChips, and mode guards behave deterministically", () => {
+test("NSH-56: chipsFromSearchQuery, commitDraftIntoChips, and mode guards behave deterministically", () => {
   expect(chipsFromSearchQuery("  miku   blue_archive  miku  ")).toEqual([
     "miku",
     "blue_archive",
@@ -183,7 +182,7 @@ test("NSH-56 Slice1: chipsFromSearchQuery, commitDraftIntoChips, and mode guards
   expect(searchTypePlaceholderForMode("urlJump", 0)).toContain("Pixiv");
 });
 
-test("NSH-56 Slice1: resetSearchFilterDefaults returns fresh copy and countActiveSearchFilters tracks deltas", () => {
+test("NSH-56: resetSearchFilterDefaults returns fresh copy and countActiveSearchFilters tracks deltas", () => {
   const reset = resetSearchFilterDefaults();
   expect(reset).toEqual(DEFAULT_SEARCH_FILTER_CRITERIA);
   expect(reset).not.toBe(DEFAULT_SEARCH_FILTER_CRITERIA);
@@ -200,7 +199,7 @@ test("NSH-56 Slice1: resetSearchFilterDefaults returns fresh copy and countActiv
   ).toBe(5);
 });
 
-test("NSH-56 Slice1: buildEmptySearchGuidance adapts copy across local/search/filter states", () => {
+test("NSH-56: buildEmptySearchGuidance adapts copy across local/search/filter states", () => {
   expect(
     buildEmptySearchGuidance({ isLocalMode: true, query: "", activeFilterCount: 0 }),
   ).toMatchObject({ title: "当前本地预设暂无作品", canResetFilters: false });
@@ -218,7 +217,7 @@ test("NSH-56 Slice1: buildEmptySearchGuidance adapts copy across local/search/fi
   ).toMatchObject({ title: "暂无匹配作品结果", canResetFilters: false });
 });
 
-test("NSH-56 Slice1: formatSearchErrorMessage, resolveBackendUnavailableMessage, and classifySearchError map all kinds", () => {
+test("NSH-56: formatSearchErrorMessage, resolveBackendUnavailableMessage, and classifySearchError map all kinds", () => {
   expect(formatSearchErrorMessage("")).toBe("检索失败，请稍后重试。");
   expect(formatSearchErrorMessage(new Error("Request timed out"))).toContain("请求超时");
   expect(formatSearchErrorMessage("fetch failed")).toContain("网络连接失败");
@@ -241,7 +240,7 @@ test("NSH-56 Slice1: formatSearchErrorMessage, resolveBackendUnavailableMessage,
   expect(classifySearchError("")).toMatchObject({ kind: "generic", isOffline: false });
 });
 
-test("NSH-56 Slice1: Grouping contract covers semantic categories & timeline formatter", () => {
+test("NSH-56: Grouping contract covers semantic categories & timeline formatter", () => {
   const requiredCategories = [
     "character",
     "copyright",
@@ -280,13 +279,11 @@ test("NSH-56 Slice1: Grouping contract covers semantic categories & timeline for
   expect(ptiloFormatSearchTimelineTime(prevYearTs, now)).toBe("2025/12/31");
 });
 
-test("NSH-56 Slice1: History & Presets baseline contracts (R81 snapshot)", () => {
-  const historySample: HistoryItem = { label: "miku", pinned: true };
+test("NSH-56 Slice2: History & Presets carry real Rust timestamps and unread counts", () => {
+  const historySample: HistoryItem = { label: "miku", pinned: true, updatedAt: 1735459200000 };
   expect(historySample.label).toBe("miku");
   expect(historySample.pinned).toBe(true);
-  // R81 baseline: HistoryItem lacks numeric timestamp fields for timeline bucketing
-  expect("timestamp" in historySample).toBe(false);
-  expect("updatedAt" in historySample).toBe(false);
+  expect(historySample.updatedAt).toBe(1735459200000);
 
   const presetSample: PresetItem = {
     id: "p1",
@@ -294,17 +291,18 @@ test("NSH-56 Slice1: History & Presets baseline contracts (R81 snapshot)", () =>
     query: "miku",
     count: "12篇",
     providerId: "pixiv",
+    updatedAt: 1735459200000,
+    unreadCount: 3,
   };
   expect(presetSample.id).toBe("p1");
-  // R81 baseline: PresetItem lacks updatedAt & unreadCount fields
-  expect("updatedAt" in presetSample).toBe(false);
-  expect("unreadCount" in presetSample).toBe(false);
+  expect(presetSample.updatedAt).toBe(1735459200000);
+  expect(presetSample.unreadCount).toBe(3);
 
   expect(HISTORY_RPC_METHODS.length).toBe(5);
   expect(PRESET_AND_LOCAL_RPC_METHODS.length).toBe(8);
 });
 
-test("NSH-56 Slice1: Multi-site dialect helpers, source/provider mapping & R81 enum drift", () => {
+test("NSH-56 Slice2: Multi-site dialect normalization, Booru params, mapper & zero enum drift", () => {
   expect(SOURCE_OPTIONS).toEqual(["Pixiv", "Danbooru", "Gelbooru", "Yande.re", "Konachan"]);
   expect(sourceToProviderId("Pixiv")).toBe("pixiv");
   expect(sourceToProviderId("Danbooru")).toBe("danbooru");
@@ -312,14 +310,87 @@ test("NSH-56 Slice1: Multi-site dialect helpers, source/provider mapping & R81 e
   expect(sourceToProviderId("Yande.re")).toBe("yandere");
   expect(sourceToProviderId("Konachan")).toBe("konachan");
 
-  // Pixiv-only users入り dialect helper
   expect(applyUsersTier("miku", "1000+", "Pixiv")).toBe("miku 1000users入り");
   expect(applyUsersTier("", "5000+", "Pixiv")).toBe("5000users入り");
   expect(applyUsersTier("miku 10000users入り", "1000+", "Pixiv")).toBe("miku 10000users入り");
   expect(applyUsersTier("miku", "不限", "Pixiv")).toBe("miku");
   expect(applyUsersTier("miku", "1000+", "Danbooru")).toBe("miku");
 
-  // Pure normalization helpers
+  expect(normalizeBooruSourceKey("Yande.re")).toBe("yandere");
+  expect(normalizeBooruSourceKey("booru.danbooru")).toBe("danbooru");
+  expect(normalizeBooruSourceKey("Konachan.net")).toBe("konachan");
+  expect(canonicalBooruArtworkId("Yande.re", 987654)).toBe("booru:yandere:987654");
+  expect(isExternalRatingR18({ rating: "safe", isR18: true })).toBe(true);
+  expect(isExternalRatingR18({ rating: "nsfw" })).toBe(true);
+  expect(isExternalRatingR18({ rating: "r18" })).toBe(true);
+  expect(isExternalRatingR18({ rating: "g" })).toBe(false);
+
+  const mapped = mapBooruPost(
+    {
+      nativeId: "987654",
+      title: "Yandere Sample",
+      authorName: "artist_y",
+      score: 12,
+      totalBookmarks: 88,
+      rating: "s",
+      isR18: true,
+      tags: ["miku", "long_hair"],
+      previewUrl: `${HTTPS_SCHEME}example.com/preview.jpg`,
+    },
+    "Yande.re",
+  );
+  expect(mapped.id).toBe("booru:yandere:987654");
+  expect(mapped.artistName).toBe("artist_y");
+  expect(mapped.bookmarkCount).toBe(88);
+  expect(mapped.isR18).toBe(true);
+
+  const searchReq = buildBooruSearchParams({
+    query: "hatsune_miku  blue_hair",
+    source: "Yande.re",
+    filters: {
+      sortLabel: "按热度",
+      usersTier: "不限",
+      minBookmarks: "不限",
+      aiMode: "all",
+      r18Mode: "hide",
+    },
+    page: 2,
+    limit: 24,
+  });
+  expect(searchReq.method).toBe("booru.search");
+  expect(searchReq.params).toEqual({
+    sourceId: "yandere",
+    engine: "moebooru",
+    tags: ["hatsune_miku", "blue_hair"],
+    query: "hatsune_miku  blue_hair",
+    sort: "popular_desc",
+    ratings: ["safe"],
+    page: 2,
+    limit: 24,
+  });
+
+  const popularReq = buildBooruSearchParams({
+    query: "   ",
+    source: "Danbooru",
+    filters: {
+      sortLabel: "最新",
+      usersTier: "不限",
+      minBookmarks: "不限",
+      aiMode: "all",
+      r18Mode: "all",
+    },
+    page: 1,
+    limit: 24,
+  });
+  expect(popularReq.method).toBe("booru.popular");
+  expect(popularReq.params).toEqual({
+    sourceId: "danbooru",
+    engine: "danbooru",
+    range: "day",
+    page: 1,
+    limit: 24,
+  });
+
   expect(parseMinBookmarks("1,200+")).toBe(1200);
   expect(parseMinBookmarks("abc")).toBe(0);
   expect(normalizeCursor("  abc  ")).toBe("abc");
@@ -339,7 +410,6 @@ test("NSH-56 Slice1: Multi-site dialect helpers, source/provider mapping & R81 e
     { name: "vocaloid", translatedName: null },
   ]);
 
-  // Request sequence guard
   const guard = createSearchRequestGuard();
   const s1 = guard.next();
   const s2 = guard.next();
@@ -348,9 +418,8 @@ test("NSH-56 Slice1: Multi-site dialect helpers, source/provider mapping & R81 e
   guard.invalidate();
   expect(guard.isLatest(s2)).toBe(false);
 
-  // R81 baseline: source enum drift between search_tokens.ts and searchBackend.ts
   const tokenIds = PTILO_SEARCH_SOURCES.map((s) => s.id);
   expect(tokenIds.includes("all_prisma")).toBe(true);
-  expect(tokenIds.includes("konachan" as never)).toBe(false);
+  expect(tokenIds.includes("konachan")).toBe(true);
   expect(SOURCE_OPTIONS.includes("Konachan")).toBe(true);
 });

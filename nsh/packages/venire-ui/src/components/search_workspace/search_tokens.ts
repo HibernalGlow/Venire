@@ -47,7 +47,8 @@ export type PtiloSearchSourceId =
   | "all_prisma"
   | "danbooru"
   | "gelbooru"
-  | "yandere";
+  | "yandere"
+  | "konachan";
 
 export type SearchGlyphName =
   | "search"
@@ -150,6 +151,7 @@ export const PTILO_SEARCH_SOURCES: readonly PtiloSearchSourceSpec[] = [
   { id: "danbooru", label: "Danbooru", glyph: "globe", isBooru: true },
   { id: "gelbooru", label: "Gelbooru", glyph: "globe", isBooru: true },
   { id: "yandere", label: "Yande.re", glyph: "globe", isBooru: true },
+  { id: "konachan", label: "Konachan", glyph: "globe", isBooru: true },
 ] as const;
 
 export interface VenireSearchPalette {
