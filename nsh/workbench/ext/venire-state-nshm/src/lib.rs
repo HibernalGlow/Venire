@@ -11,6 +11,8 @@
 //! - Projects only lightweight `Revisioned<VenireViewModel>` (never full artwork
 //!   waterfalls or UI transients like hover/popover/scroll/draft_input).
 
+mod widget_board;
+
 use std::sync::{Mutex, OnceLock};
 
 use nsh_core::prelude::*;
@@ -113,6 +115,13 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
+    /// Dispatch a board event and return only the affected projection.
+    pub fn widget_board(request_json: String) -> String {
+        widget_board::request(&request_json)
+            .unwrap_or_else(|error| serde_json::json!({ "error": error }))
+            .to_string()
+    }
+
     /// Validates and dispatches a `VenireEvent` JSON payload into Crux `VenireStateRuntime`.
     /// Increments `revision` only when domain state actually changes and resolves
     /// buffered `HostOperation` effects in-process.
@@ -802,6 +811,8 @@ mod tests {
                 "library_guard",
                 "downloads",
                 "novel_progress",
+                "reader_progress",
+                "widget_boards",
                 "artist_workspace",
                 "last_host_error",
                 "active_opaque_surface_handle",
