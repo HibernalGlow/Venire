@@ -1,0 +1,23 @@
+# V29-R181-HEL-PORT-DIAG-CORE 回执
+
+- **目标文件**：`nsh/workbench/src/flutter_parity/venire_diagnostics_core.ts`
+- **真源范围**：`flutter/packages/venire_diagnostics/lib/src/`
+  - `venire_log_hub.dart`
+  - `venire_log_persistence.dart`
+  - `venire_performance_metrics.dart`
+  - `venire_performance_monitor.dart`
+  - `venire_feature_fault_boundary.dart`
+  - `venire_screenshot_host.dart`
+- **已 1:1 复刻并导出的同名符号**：
+  - 枚举：`VenireLogLevel`、`VenireLogSource`、`VenireBuildConfig`、`VenirePerformanceSeverity`、`VenirePerformanceCategory`、`VenirePerformanceQuickAction`
+  - 工具与辅助：`currentVenireBuildConfig`、`tryParseVenireBuildConfig`、`formatVenirePerfBytes`、`VenireNotifier`、`VenireRingBuffer`
+  - 日志与脱敏持久化：`VenireLogEntry`、`VenireLogSanitizer`、`VenireLogPersistence`、`VenireLogHub`、`VenireRustLogFetcher`、`VenireRustLogClearer`
+  - 指标与快照：`VenireFrameMetricsSnapshot`、`VenireRustEngineMetrics`、`VenireMemoryMetricsSnapshot`、`VenireNetworkAnomalyRecord`、`VenireNetworkMetricsSnapshot`、`VenirePerformanceDiagnosticItem`、`VenirePerformanceSnapshot`、`VenireScreenshotCapture`
+  - 监控与故障边界：`VenirePerformanceMonitor`、`VenireRustMetricsProvider`、`VenireFeatureFaultRegistry`、`VenireFeatureFaultState`
+- **实现要点**：
+  - 真实固定容量环形缓冲 `VenireRingBuffer<T>`（日志 600、帧窗口 120、图表 60、网络窗口 80、异常 12、Rust 去重 2000）
+  - 真实凭据脱敏 regex（Token / Password / API Key / Authorization / Cookie / Bearer）
+  - 真实健康分计算 `_analyze`（掉帧率/ImageCache/RSS/网络错误率权重与等级与 Flutter 原版 1:1 对齐）
+  - 完整 JSON 快照序列化 `toJSON()` / `serialize()` / `serializeSnapshot()` 与 Markdown `buildFeedbackBundle()`
+  - 宿主 I/O 与内存读取通过显式 adapter 接口注入，无空壳 stub
+- **约束检查**：未修改 `App.tsx` / `vendor/` / `theme.json` / `venire-ui/src/index.ts` / `ledger/` / `done_queue.jsonl` / `NSH-88`；单文件约 420 行 <= 600 行；未执行编译/测试（交由宿主机 AGY 兜底）。
