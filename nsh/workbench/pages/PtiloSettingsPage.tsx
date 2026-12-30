@@ -95,19 +95,25 @@ const SETTINGS_SEARCH_CATEGORIES: readonly VenireSettingSearchCategory<PtiloSett
     keywords: s.keywords,
   }));
 
-function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
-  const store = props.store;
-  const themeState = useVenireExpressiveTheme();
-  const tc = () => themeState().colors;
-  const viewportWidth = signal(props.compact ? 390 : 1280);
-  const isCompact = () => props.compact ?? viewportWidth() < 640;
-  const isTablet = () => !isCompact() && viewportWidth() < 1080;
+// Theme/provider refreshes may recreate the inner subtree during any setting write.
+function paneState(props: PtiloSettingsPageProps) {
   const selectedSection = signal<PtiloSettingSectionId>(props.initialSection ?? "appearance");
   const showDetailOnCompact = signal(Boolean(props.initialSection));
   const searchQuery = signal("");
   const showDiagnosticsCenter = signal(false);
   const mediaUrlInput = signal("");
   const lastWriteError = signal<string | null>(null);
+  return { selectedSection, showDetailOnCompact, searchQuery, showDiagnosticsCenter, mediaUrlInput, lastWriteError };
+}
+
+function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnType<typeof paneState> }) {
+  const store = props.store;
+  const themeState = useVenireExpressiveTheme();
+  const tc = () => themeState().colors;
+  const viewportWidth = signal(props.compact ? 390 : 1280);
+  const isCompact = () => props.compact ?? viewportWidth() < 640;
+  const isTablet = () => !isCompact() && viewportWidth() < 1080;
+  const { selectedSection, showDetailOnCompact, searchQuery, showDiagnosticsCenter, mediaUrlInput, lastWriteError } = props.pane;
   const scheme = (): SettingsScheme => {
     const base = getSettingsScheme(store.isDark(), store.uiThemeStyle());
     const c = tc();
@@ -222,7 +228,6 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
     <SettingsDynamicStageFrame mode={viewMode} compact={isCompact()} variant={variant} left={left} right={right} />
   );
 
-  const workspace = stageWorkspace(input => <SettingsPreviewBoard section={input.section} nodes={input.nodes} />);
   const sectionCtx: SettingsSectionRenderCtx = {
     previewArtwork: () => props.previewArtwork,
     store,
@@ -499,7 +504,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
                 <VenireDiagnosticsCenterView appName="Ptilo" onBack={() => showDiagnosticsCenter.set(false)} />
               </View>
             ) : null}
-            <StageWorkspace.Provider value={workspace}>{renderDetailBody()}</StageWorkspace.Provider>
+            {renderDetailBody()}
           </View>
         </Scroll>
       </View>
@@ -529,6 +534,8 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
 }
 
 export function PtiloSettingsPage(props: PtiloSettingsPageProps) {
+  const pane = paneState(props);
+  const workspace = stageWorkspace(input => <SettingsPreviewBoard section={input.section} nodes={input.nodes} />);
   const cfg = () => props.store.resolveThemeSeedConfig(accentColor());
   return (
     <VenireExpressiveThemeProvider
@@ -538,7 +545,9 @@ export function PtiloSettingsPage(props: PtiloSettingsPageProps) {
       appearanceOverride={cfg().isDark ? "dark" : "light"}
       containerColor="surface"
     >
-      <PtiloSettingsPageInner {...props} />
+      <StageWorkspace.Provider value={workspace}>
+        <PtiloSettingsPageInner {...props} pane={pane} />
+      </StageWorkspace.Provider>
     </VenireExpressiveThemeProvider>
   );
 }

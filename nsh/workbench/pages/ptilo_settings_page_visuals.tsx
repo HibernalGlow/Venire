@@ -1,4 +1,5 @@
-import { PtiloOverlayArtworkCard } from "../../packages/venire-ui/src/components/cards";
+import { WidgetTagControl } from "../src/WidgetTagControl";
+import { ConfiguredArtworkCard } from "../src/ConfiguredArtworkCard";
 import { stageNodes, stagePin } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
 /**
  * Bento card visual previews and inline detail section renderers for `PtiloSettingsPage`.
@@ -293,7 +294,6 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
   const minWidth = store.numberValue("cards.cardMinWidthDp", 210);
   const spacing = store.numberValue("cards.cardGridSpacingDp", 12);
   const spotlightDefault = store.stringValue("cards.detailMediaSpotlightDefault", "bottom");
-  const tagDisplayFavOnly = store.stringValue("cards.cardTagDisplayMode", "FAVORITES_ONLY") === "FAVORITES_ONLY";
   return TwoColStage(
     "cards",
     stageNodes(
@@ -303,27 +303,11 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           style={{ borderRadius: clampInt(radius, 0, 28), borderWidth: borderW,
             borderColor: withAlpha(sc.primary, 0.6), overflow: "hidden", maxWidth: "100%" }}>
           {artwork ? (
-            <PtiloOverlayArtworkCard testID="settings-artwork-preview"
-              artwork={{ ...artwork,
-                maxVisibleTags: store.numberValue("cards.cardMaxVisibleTags", 3),
-                rankBadge: store.boolValue("cards.cardShowRankBadge", true) ? artwork.rankBadge : undefined,
-                isR18: store.boolValue("cards.cardShowR18Badge", true) && artwork.isR18 }}
+            <ConfiguredArtworkCard testID="settings-artwork-preview" store={store} artwork={artwork}
               width={Math.min(260, minWidth)} height={aspect === "SQUARE" ? Math.min(260, minWidth) : 244}
-              cornerRadius={radius} isDark={store.isDark} bookmarked={previewBookmark}
+              cornerRadius={radius} bookmarked={previewBookmark}
               onToggleBookmark={() => previewBookmark.update(v => !v)}
-              metadataAnchor={metaPin}
-              showTitle={store.boolValue("cards.cardShowTitle", true)}
-              showAuthor={store.boolValue("cards.cardShowAuthor", true)}
-              showAuthorAvatar={store.boolValue("cards.cardShowAuthorAvatar", true)}
-              showBadges={store.boolValue("cards.cardShowBadges", true)}
-              showPageBadge={store.boolValue("cards.cardShowPageBadge", true)}
-              showBookmarkCount={store.boolValue("cards.cardShowBookmarks", true)}
-              compactBookmarkCount={store.boolValue("cards.cardCompactBookmarkCount", true)}
-              infoStyle={infoStyle === "pure" || infoStyle === "classic" || infoStyle === "below" || infoStyle === "minimal" ? infoStyle : "overlay"}
-              showTags={store.boolValue("cards.cardShowTags", true)}
-              showAiBadge={store.boolValue("cards.cardShowAiBadge", true)}
-              tagDisplayMode={tagDisplayFavOnly ? "FAVORITES_ONLY" : "ALL"}
-              enableMultiCarousel={store.boolValue("cards.masonryMultiImageCarousel", true)} />
+              metadataAnchor={metaPin} />
           ) : (
             <View style={{ width: 158, height: 146, alignItems: "center", justifyContent: "center", backgroundColor: tc().surfaceContainerHigh }}>
               <Text style={{ color: tc().onSurfaceVariant }}>{tr("board.emptyPreview")}</Text>
@@ -331,11 +315,12 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           )}
         </View>
         <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-          <Switch label={tr("board.title")} checked={store.boolValue("cards.cardShowTitle", true)}
+          <Switch testID="preview-show-title" label={tr("board.title")} checked={store.boolValue("cards.cardShowTitle", true)}
             onChange={e => writeSetting("cards.cardShowTitle", e.checked)} />
-          <Switch label={tr("board.author")} checked={store.boolValue("cards.cardShowAuthor", true)}
+          <Switch testID="preview-show-author" label={tr("board.author")} checked={store.boolValue("cards.cardShowAuthor", true)}
             onChange={e => writeSetting("cards.cardShowAuthor", e.checked)} />
         </View>
+        <WidgetTagControl store={store} onError={ctx.setLastWriteError} />
         <Text ref={densityPin.ref} onLayout={densityPin.measure} style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`${infoStyle === "overlay" ? "叠层" : infoStyle === "classic" || infoStyle === "below" ? "经典" : "纯图"} · 圆角 ${radius}dp · 间距 ${spacing}dp · 列宽 ${minWidth}dp`}</Text>
       </View>
       ) },
@@ -409,8 +394,6 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yChip(Chip, { group: "卡片字段", label: "收藏数", active: store.boolValue("cards.cardShowBookmarks", true), onPress: () => toggleBool("cards.cardShowBookmarks", true) })}
           {renderA11yChip(Chip, { group: "卡片字段", label: "画师名", active: store.boolValue("cards.cardShowAuthor", true), onPress: () => toggleBool("cards.cardShowAuthor", true) })}
           {renderA11yChip(Chip, { group: "卡片字段", label: "头像", active: store.boolValue("cards.cardShowAuthorAvatar", true), onPress: () => toggleBool("cards.cardShowAuthorAvatar", true) })}
-          {renderA11yChip(Chip, { group: "卡片字段", label: "标签", active: store.boolValue("cards.cardShowTags", true), onPress: () => toggleBool("cards.cardShowTags", true) })}
-          {renderA11yChip(Chip, { group: "卡片字段", label: "仅收藏标签", active: tagDisplayFavOnly, onPress: () => writeSetting("cards.cardTagDisplayMode", tagDisplayFavOnly ? "ALL" : "FAVORITES_ONLY") })}
         </View>
       </Card>
       ) },

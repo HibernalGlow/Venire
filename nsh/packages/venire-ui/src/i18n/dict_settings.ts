@@ -4,6 +4,9 @@
  */
 
 export const DICT_SETTINGS_EN: Readonly<Record<string, string>> = {
+  "board.OFF": "Off",
+  "board.FAVORITES_ONLY": "Favorites",
+  "board.ALL": "All",
   "board.library": "Library",
   "board.callout": "Callouts",
   "board.list": "List",
@@ -155,6 +158,9 @@ export const DICT_SETTINGS_EN: Readonly<Record<string, string>> = {
 };
 
 export const DICT_SETTINGS_ZH_CN: Readonly<Record<string, string>> = {
+  "board.OFF": "关闭",
+  "board.FAVORITES_ONLY": "仅收藏",
+  "board.ALL": "全部",
   "board.library": "收藏库",
   "board.callout": "引线",
   "board.list": "列表",
