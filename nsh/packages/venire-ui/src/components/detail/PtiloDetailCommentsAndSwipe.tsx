@@ -367,6 +367,11 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               class="flex-row items-center gap-[6px]"
               style={{ flex: 1, minWidth: 0 }}
               role={canOpenUser ? "button" : undefined}
+              accessibilityLabel={
+                canOpenUser
+                  ? `${displayName}${cm.createdAtLabel ? ` · ${cm.createdAtLabel}` : ""}`
+                  : undefined
+              }
               onPress={canOpenUser ? () => props.onOpenUser?.(cm.userId, displayName) : undefined}
             >
               <Text
@@ -398,16 +403,32 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                 testID={`ptilo-comment-like-${cm.id}`}
                 size="small"
                 accessibilityLabel={liked() ? tr("detail.comment_unlike") : tr("detail.comment_like")}
+                accessibilityState={{ selected: liked() }}
                 tooltip={liked() ? tr("detail.comment_unlike") : tr("detail.comment_like")}
                 onPress={() => handleToggleLike(cm.id, cm.liked)}
               >
                 <Icon
                   source={FAVORITE}
                   size={16}
-                  color={liked() ? "primary" : "onSurfaceVariant"}
+                  color={
+                    liked()
+                      ? "primary"
+                      : isLocal
+                        ? "onSecondaryContainer"
+                        : "onSurfaceVariant"
+                  }
                 />
               </IconButton>
-              <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
+              <Text
+                class="text-[11px]"
+                style={{
+                  color: liked()
+                    ? theme().colors.primary
+                    : isLocal
+                      ? theme().colors.onSecondaryContainer
+                      : theme().colors.onSurfaceVariant,
+                }}
+              >
                 {`${likes()}`}
               </Text>
             </View>
@@ -431,6 +452,8 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                 <Chip
                   variant="assist"
                   label={expanded() ? tr("detail.replies_collapse") : tr("detail.replies_expand", { count: replyCount })}
+                  accessibilityLabel={expanded() ? tr("detail.replies_collapse") : tr("detail.replies_expand", { count: replyCount })}
+                  accessibilityState={{ expanded: expanded() }}
                   onPress={() => handleToggleExpand(cm.id)}
                 />
               </View>
@@ -439,30 +462,66 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                   class="flex-col gap-[6px] pl-[12px]"
                   style={{
                     borderLeftWidth: 2,
-                    borderLeftColor: theme().colors.outlineVariant,
+                    borderLeftColor: isLocal
+                      ? theme().colors.onSecondaryContainer
+                      : theme().colors.outlineVariant,
                   }}
                 >
-                  {cm.replies.map((r) => (
-                    <View class="flex-col gap-[2px]">
-                      <View class="flex-row items-center justify-between gap-[6px]">
+                  {cm.replies.map((r) => {
+                    const replyLiked = () => isLiked(r.id, r.liked);
+                    const replyLikes = () => effectiveLikeCount(r.id, r.likeCount, r.liked);
+                    return (
+                      <View class="flex-col gap-[2px]">
+                        <View class="flex-row items-center justify-between gap-[6px]">
+                          <Text
+                            class="text-[12px] font-semibold truncate"
+                            style={{
+                              color: isLocal
+                                ? theme().colors.onSecondaryContainer
+                                : theme().colors.onSurface,
+                              flex: 1,
+                              minWidth: 0,
+                            }}
+                          >
+                            {`${r.userName}${r.createdAtLabel ? ` · ${r.createdAtLabel}` : ""}`}
+                          </Text>
+                          <Button
+                            variant="text"
+                            size="small"
+                            label={`${replyLikes()}`}
+                            accessibilityLabel={
+                              replyLiked() ? tr("detail.comment_unlike") : tr("detail.comment_like")
+                            }
+                            accessibilityState={{ selected: replyLiked() }}
+                            leadingIcon={
+                              <Icon
+                                source={FAVORITE}
+                                size={13}
+                                color={
+                                  replyLiked()
+                                    ? "primary"
+                                    : isLocal
+                                      ? "onSecondaryContainer"
+                                      : "onSurfaceVariant"
+                                }
+                              />
+                            }
+                            onPress={() => handleToggleLike(r.id, r.liked)}
+                          />
+                        </View>
                         <Text
-                          class="text-[12px] font-semibold truncate"
-                          style={{ color: theme().colors.onSurface, flex: 1, minWidth: 0 }}
+                          class="text-[12px]"
+                          style={{
+                            color: isLocal
+                              ? theme().colors.onSecondaryContainer
+                              : theme().colors.onSurfaceVariant,
+                          }}
                         >
-                          {`${r.userName}${r.createdAtLabel ? ` · ${r.createdAtLabel}` : ""}`}
+                          {r.content}
                         </Text>
-                        <Button
-                          variant="text"
-                          size="small"
-                          label={`${effectiveLikeCount(r.id, r.likeCount, r.liked)}`}
-                          onPress={() => handleToggleLike(r.id, r.liked)}
-                        />
                       </View>
-                      <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                        {r.content}
-                      </Text>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               ) : null}
             </View>
@@ -496,7 +555,11 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
         {/* Body */}
         <Scroll style={{ flex: 1 }}>
           {props.isLoading ? (
-            <View class="w-full items-center justify-center p-[28px] gap-[8px]">
+            <View
+              class="w-full items-center justify-center p-[28px] gap-[8px]"
+              accessibilityLabel={tr("detail.loading_comments")}
+              accessibilityState={{ busy: true }}
+            >
               <LoadingIndicator size={36} />
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
                 {tr("detail.loading_comments")}
@@ -505,7 +568,11 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
           ) : props.errorMessage && props.errorMessage.trim().length > 0 ? (
             <Card variant="filled" radius={16} containerColor="surfaceContainerHigh">
               <View class="p-[18px] items-center gap-[8px]">
-                <Text class="text-[13px] font-semibold" style={{ color: theme().colors.error }}>
+                <Text
+                  class="text-[13px] font-semibold"
+                  style={{ color: theme().colors.error }}
+                  accessibilityLabel={props.errorMessage}
+                >
                   {props.errorMessage}
                 </Text>
                 {props.onRetry ? (
@@ -514,17 +581,26 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                     variant="tonal"
                     size="small"
                     label={tr("detail.retry_load")}
+                    accessibilityLabel={tr("detail.retry_comments_a11y")}
                     onPress={props.onRetry}
                   />
                 ) : null}
               </View>
             </Card>
           ) : totalCount() === 0 ? (
-            <View class="w-full items-center justify-center p-[28px]">
-              <Text class="text-[13px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                {tr("detail.comments_empty_prompt")}
-              </Text>
-            </View>
+            <Card variant="filled" radius={16} containerColor="surfaceContainerLow">
+              <View
+                class="w-full items-center justify-center p-[28px] gap-[4px]"
+                accessibilityLabel={`${tr("detail.no_comments")}，${tr("detail.comments_empty_prompt")}`}
+              >
+                <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
+                  {tr("detail.no_comments")}
+                </Text>
+                <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
+                  {tr("detail.comments_empty_prompt")}
+                </Text>
+              </View>
+            </Card>
           ) : (
             <View class="flex-col gap-[8px] py-[4px]">
               {allLocal().map((item) => renderCommentCard(item, true))}
@@ -537,6 +613,13 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                     size="small"
                     disabled={Boolean(props.isLoadingMore)}
                     label={props.isLoadingMore ? tr("common.loading") : tr("detail.load_more_comments")}
+                    accessibilityLabel={
+                      props.isLoadingMore ? tr("common.loading") : tr("detail.load_more_comments")
+                    }
+                    accessibilityState={{
+                      busy: Boolean(props.isLoadingMore),
+                      disabled: Boolean(props.isLoadingMore),
+                    }}
                     onPress={props.onLoadMore}
                   />
                 </View>
@@ -556,6 +639,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               variant="tonal"
               size="small"
               label={tr("common.back")}
+              accessibilityLabel={tr("common.back")}
               leadingIcon={<Icon source={ARROW_BACK} size={16} color="onSecondaryContainer" />}
               onPress={props.onBack}
             />
@@ -573,6 +657,11 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
             size="small"
             disabled={Boolean(props.isSending) || draft().trim().length === 0}
             label={props.isSending ? tr("common.sending") : tr("common.send")}
+            accessibilityLabel={props.isSending ? tr("common.sending") : tr("common.send")}
+            accessibilityState={{
+              busy: Boolean(props.isSending),
+              disabled: Boolean(props.isSending) || draft().trim().length === 0,
+            }}
             leadingIcon={<Icon source={SEND} size={15} color="onPrimary" />}
             onPress={handleSend}
           />
@@ -609,6 +698,8 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
   const lastOffset = signal<number>(0);
 
   const unit = () => props.unitLabel ?? tr("detail.unit_item");
+  const atStart = () => props.itemCount <= 1 || props.currentIndex <= 0;
+  const atEnd = () => props.itemCount <= 1 || props.currentIndex >= props.itemCount - 1;
 
   const applyOutcome = (outcome: SwipeDeltaOutcome) => {
     lastOffset.set(outcome.dampedOffset);
@@ -655,32 +746,77 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
           <Chip
             variant="assist"
             label={boundaryHint()}
+            accessibilityLabel={boundaryHint()}
             onPress={() => boundaryHint.set("")}
           />
         </View>
       ) : null}
 
-      <View class="flex-row items-center justify-between gap-[8px] px-[12px] pb-[8px]">
+      <View
+        class="flex-row items-center justify-between gap-[8px] px-[12px] py-[6px]"
+        style={{
+          backgroundColor: theme().colors.surfaceContainerLow,
+          borderTopWidth: 1,
+          borderTopColor: theme().colors.outlineVariant,
+        }}
+      >
         <IconButton
           testID="swipe-nav-prev-btn"
           size="small"
-          accessibilityLabel={tr("detail.swipe_prev", { unit: unit() })}
-          tooltip={tr("detail.swipe_prev", { unit: unit() })}
+          accessibilityLabel={
+            atStart()
+              ? `${tr("detail.swipe_prev", { unit: unit() })}（${tr("detail.swipe_first_item")}）`
+              : tr("detail.swipe_prev", { unit: unit() })
+          }
+          accessibilityState={{ disabled: atStart() }}
+          tooltip={
+            atStart()
+              ? `${tr("detail.swipe_prev", { unit: unit() })}（${tr("detail.swipe_first_item")}）`
+              : tr("detail.swipe_prev", { unit: unit() })
+          }
           onPress={() => handleStep(-1)}
         >
-          <Icon source={CHEVRON_LEFT} size={20} color="onSurface" />
+          <Icon
+            source={CHEVRON_LEFT}
+            size={20}
+            color={atStart() ? "onSurfaceVariant" : "onSurface"}
+          />
         </IconButton>
-        <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSurfaceVariant }}>
+        <Text
+          class="text-[12px] font-semibold"
+          style={{ color: theme().colors.onSurfaceVariant }}
+          accessibilityLabel={
+            props.itemCount > 0
+              ? tr("detail.page_of_total_a11y", {
+                  page: props.currentIndex + 1,
+                  total: props.itemCount,
+                })
+              : "0 / 0"
+          }
+        >
           {props.itemCount > 0 ? `${props.currentIndex + 1} / ${props.itemCount}` : "0 / 0"}
         </Text>
         <IconButton
           testID="swipe-nav-next-btn"
           size="small"
-          accessibilityLabel={tr("detail.swipe_next", { unit: unit() })}
-          tooltip={tr("detail.swipe_next", { unit: unit() })}
+          accessibilityLabel={
+            atEnd()
+              ? `${tr("detail.swipe_next", { unit: unit() })}（${tr("detail.swipe_last_item")}）`
+              : tr("detail.swipe_next", { unit: unit() })
+          }
+          accessibilityState={{ disabled: atEnd() }}
+          tooltip={
+            atEnd()
+              ? `${tr("detail.swipe_next", { unit: unit() })}（${tr("detail.swipe_last_item")}）`
+              : tr("detail.swipe_next", { unit: unit() })
+          }
           onPress={() => handleStep(1)}
         >
-          <Icon source={CHEVRON_RIGHT} size={20} color="onSurface" />
+          <Icon
+            source={CHEVRON_RIGHT}
+            size={20}
+            color={atEnd() ? "onSurfaceVariant" : "onSurface"}
+          />
         </IconButton>
       </View>
     </View>
