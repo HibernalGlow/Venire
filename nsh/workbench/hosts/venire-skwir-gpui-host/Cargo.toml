@@ -1,0 +1,58 @@
+[package]
+name = "venire-skwir-gpui-host"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "venire-skwir-gpui-host"
+path = "src/main.rs"
+
+[features]
+default = ["with-m3", "with-ptilo", "with-wulfperl"]
+with-app-all = ["with-m3", "with-ptilo", "with-wulfperl", "with-reader", "with-state"]
+with-full = ["with-app-all", "with-novel"]
+
+with-m3 = ["dep:app_nsh_m3"]
+with-ptilo = ["dep:app_venire_ptilo_native"]
+with-wulfperl = ["dep:app_venire_wulfperl_native"]
+with-reader = ["dep:app_venire_reader"]
+with-state = ["dep:app_venire_state_nshm"]
+with-novel = ["dep:app_venire_novel_nshm"]
+with-shot = ["nsh-platform-gpui/shot"]
+runtime-shaders = ["nsh-platform-gpui/runtime-shaders"]
+
+[dependencies]
+anyhow = "1"
+log = "0.4"
+serde_json = "1"
+nsh-core = "=0.11.1"
+nsh-base = { version = "=0.11.1", default-features = false }
+nsh-dev = "=0.11.1"
+nsh-engine = { version = "=0.11.1", default-features = false, features = ["js"] }
+# Same-process NSH 0.11.1 + Skwir GPUI backend (single GPUI instance, zero dylib).
+nsh-platform-gpui = { path = "../../../../../Wulfperl/embed/vendor/nsh-platform-gpui", default-features = false, features = ["dev", "js", "net", "runtime-shaders", "svg", "websocket"] }
+gpui = { path = "../../../../../Wulfperl/vendor/skwir/vendor/zed/crates/gpui" }
+gpui_platform = { path = "../../../../../Wulfperl/vendor/skwir/vendor/zed/crates/gpui_platform", features = ["wayland", "x11", "font-kit"] }
+skwir = { path = "../../../../../Wulfperl/vendor/skwir/crates/skwir" }
+skwir-core = { path = "../../../../../Wulfperl/vendor/skwir/crates/core" }
+skwir-platform = { path = "../../../../../Wulfperl/vendor/skwir/crates/platform" }
+skwir-ui = { path = "../../../../../Wulfperl/vendor/skwir/crates/ui" }
+
+app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/nsh-m3/0.3.3", optional = true }
+app_venire_ptilo_native = { package = "venire-ptilo-native", path = "../../ext/venire-ptilo-native", optional = true }
+app_venire_wulfperl_native = { package = "venire-wulfperl-native", path = "../../ext/venire-wulfperl-native", optional = true }
+app_venire_reader = { package = "venire-reader", path = "../../ext/venire-reader", optional = true }
+app_venire_state_nshm = { package = "venire-state-nshm", path = "../../ext/venire-state-nshm", optional = true }
+app_venire_novel_nshm = { package = "venire-novel-nshm", path = "../../ext/venire-novel-nshm", optional = true }
+
+[patch.crates-io]
+xdg-mime = { path = "../../../../../Wulfperl/vendor/skwir/vendor/xdg-mime" }
+syntect = { path = "../../../../../Wulfperl/vendor/skwir/vendor/syntect" }
+two-face = { path = "../../../../../Wulfperl/vendor/skwir/vendor/two-face" }
+jpeg-decoder = { path = "../../../../../Wulfperl/vendor/skwir/vendor/jpeg-decoder" }
+async-process = { git = "https://github.com/zed-industries/async-process.git", rev = "0b6d6713570af61806e1e5cb40e0f757cb93fd9d" }
+async-task = { git = "https://github.com/zed-industries/async-task.git", rev = "015845a19fc31752c02367567d3b8900a406f9da" }
+oo7 = { git = "https://github.com/zed-industries/oo7", rev = "731c1215edb6905876c6137ab300428c7b8d7c13" }
