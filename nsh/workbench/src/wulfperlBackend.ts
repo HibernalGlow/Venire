@@ -91,28 +91,68 @@ export interface WulfperlRenderedPage {
   readonly pageCount: number;
 }
 
+function formatWulfperlError(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message.trim().length > 0) {
+    return err.message.trim();
+  }
+  if (typeof err === "string" && err.trim().length > 0) {
+    return err.trim();
+  }
+  return fallback;
+}
+
 function parseJson<T extends { ok?: boolean; message?: string }>(
-  op: string,
+  opLabel: string,
   raw: string,
 ): T {
-  const parsed = JSON.parse(raw) as T;
-  if (parsed && parsed.ok === false) {
-    throw new Error(parsed.message || `Wulfperl ${op} failed`);
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    throw new Error(`Wulfperl ${opLabel} 返回内容为空`);
+  }
+  let parsed: T;
+  try {
+    parsed = JSON.parse(raw) as T;
+  } catch {
+    throw new Error(`Wulfperl ${opLabel} 返回数据格式无效（JSON 解析失败）`);
+  }
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error(`Wulfperl ${opLabel} 返回数据结构无效`);
+  }
+  if (parsed.ok === false) {
+    const msg = typeof parsed.message === "string" ? parsed.message.trim() : "";
+    throw new Error(msg || `Wulfperl ${opLabel} 失败`);
   }
   return parsed;
 }
 
 export function getWulfperlStatus(): WulfperlStatusInfo {
+  if (typeof WulfperlBridge?.backendStatus !== "function") {
+    return {
+      ok: false,
+      available: false,
+      engine: "unavailable",
+      skwirEnabled: false,
+      error: "当前原生绑定不支持 Wulfperl 后端状态查询",
+    };
+  }
   try {
     const raw = WulfperlBridge.backendStatus();
+    if (typeof raw !== "string" || raw.trim().length === 0) {
+      return {
+        ok: false,
+        available: false,
+        engine: "unavailable",
+        skwirEnabled: false,
+        error: "Wulfperl 后端状态返回内容为空",
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<WulfperlStatusInfo>;
     return {
-      ok: Boolean(parsed.ok),
-      available: Boolean(parsed.available),
-      engine: parsed.engine ?? "wulfperl+skwir",
-      demoArchivePath: parsed.demoArchivePath ?? null,
-      cacheDir: parsed.cacheDir,
-      skwirEnabled: Boolean(parsed.skwirEnabled),
+      ok: Boolean(parsed?.ok),
+      available: Boolean(parsed?.available),
+      engine: parsed?.engine ?? "wulfperl+skwir",
+      demoArchivePath: parsed?.demoArchivePath ?? null,
+      cacheDir: parsed?.cacheDir,
+      skwirEnabled: Boolean(parsed?.skwirEnabled),
     };
   } catch (err) {
     return {
@@ -120,7 +160,7 @@ export function getWulfperlStatus(): WulfperlStatusInfo {
       available: false,
       engine: "unavailable",
       skwirEnabled: false,
-      error: String(err),
+      error: formatWulfperlError(err, "获取 Wulfperl 后端状态失败"),
     };
   }
 }
@@ -128,7 +168,7 @@ export function getWulfperlStatus(): WulfperlStatusInfo {
 export async function fetchAvailableRoots(): Promise<readonly WulfperlRootLocation[]> {
   const raw = await WulfperlBridge.availableRoots();
   const parsed = parseJson<{ ok: boolean; roots?: WulfperlRootLocation[] }>(
-    "availableRoots",
+    "获取可用目录",
     raw,
   );
   return Array.isArray(parsed.roots) ? parsed.roots : [];
@@ -138,13 +178,17 @@ export async function listLocalDirectory(
   path: string,
   showHidden = false,
 ): Promise<WulfperlDirectoryResult> {
-  const raw = await WulfperlBridge.listDirectory(path, showHidden);
+  const cleanPath = typeof path === "string" ? path.trim() : "";
+  if (!cleanPath) {
+    throw new Error("目录路径不能为空");
+  }
+  const raw = await WulfperlBridge.listDirectory(cleanPath, Boolean(showHidden));
   const parsed = parseJson<{ ok: boolean } & WulfperlDirectoryResult>(
-    "listDirectory",
+    "读取目录内容",
     raw,
   );
   return {
-    path: parsed.path,
+    path: parsed.path ?? cleanPath,
     parentPath: parsed.parentPath ?? null,
     entries: Array.isArray(parsed.entries) ? parsed.entries : [],
   };
@@ -155,10 +199,16 @@ export async function fetchSkwirTagIndex(
   query = "",
   limit = 24,
 ): Promise<SkwirTagIndexResult> {
-  const raw = await WulfperlBridge.tagIndex(root, query, limit);
-  const parsed = parseJson<{ ok: boolean } & SkwirTagIndexResult>("tagIndex", raw);
+  const cleanRoot = typeof root === "string" ? root.trim() : "";
+  if (!cleanRoot) {
+    throw new Error("标签索引根目录不能为空");
+  }
+  const safeQuery = typeof query === "string" ? query : "";
+  const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : 24;
+  const raw = await WulfperlBridge.tagIndex(cleanRoot, safeQuery, safeLimit);
+  const parsed = parseJson<{ ok: boolean } & SkwirTagIndexResult>("读取标签索引", raw);
   return {
-    root: parsed.root,
+    root: parsed.root ?? cleanRoot,
     indexedEntries: Number(parsed.indexedEntries ?? 0),
     totalFiles: Number(parsed.totalFiles ?? 0),
     uniqueTags: Number(parsed.uniqueTags ?? 0),
@@ -173,18 +223,30 @@ export async function editLocalTag(
   tag: string,
   add: boolean,
 ): Promise<readonly SkwirDisplayTag[]> {
-  const raw = await WulfperlBridge.editTag(path, tag, add);
-  const parsed = parseJson<{ ok: boolean; tags?: SkwirDisplayTag[] }>("editTag", raw);
+  const cleanPath = typeof path === "string" ? path.trim() : "";
+  const cleanTag = typeof tag === "string" ? tag.trim() : "";
+  if (!cleanPath) {
+    throw new Error("文件路径不能为空");
+  }
+  if (!cleanTag) {
+    throw new Error("标签内容不能为空");
+  }
+  const raw = await WulfperlBridge.editTag(cleanPath, cleanTag, Boolean(add));
+  const parsed = parseJson<{ ok: boolean; tags?: SkwirDisplayTag[] }>("编辑文件标签", raw);
   return Array.isArray(parsed.tags) ? parsed.tags : [];
 }
 
 export async function openWulfperlSource(path: string): Promise<WulfperlSourceInfo> {
-  const raw = await WulfperlBridge.openSource(path);
-  const parsed = parseJson<{ ok: boolean } & WulfperlSourceInfo>("openSource", raw);
+  const cleanPath = typeof path === "string" ? path.trim() : "";
+  if (!cleanPath) {
+    throw new Error("媒体源路径不能为空");
+  }
+  const raw = await WulfperlBridge.openSource(cleanPath);
+  const parsed = parseJson<{ ok: boolean } & WulfperlSourceInfo>("打开媒体源", raw);
   return {
-    path: parsed.path,
-    name: parsed.name,
-    kind: parsed.kind,
+    path: parsed.path ?? cleanPath,
+    name: parsed.name ?? "",
+    kind: parsed.kind ?? "",
     pageCount: Number(parsed.pageCount ?? 0),
     totalBytes: Number(parsed.totalBytes ?? 0),
     pages: Array.isArray(parsed.pages) ? parsed.pages : [],
@@ -197,8 +259,14 @@ export async function renderWulfperlPage(
   pageIndex: number,
   maxWidth = 1600,
 ): Promise<WulfperlRenderedPage> {
-  const raw = await WulfperlBridge.renderPage(path, pageIndex, maxWidth);
-  return parseJson<{ ok: boolean } & WulfperlRenderedPage>("renderPage", raw);
+  const cleanPath = typeof path === "string" ? path.trim() : "";
+  if (!cleanPath) {
+    throw new Error("媒体源路径不能为空");
+  }
+  const safePageIndex = Number.isFinite(pageIndex) ? Math.max(0, Math.floor(pageIndex)) : 0;
+  const safeMaxWidth = Number.isFinite(maxWidth) ? Math.max(64, Math.floor(maxWidth)) : 1600;
+  const raw = await WulfperlBridge.renderPage(cleanPath, safePageIndex, safeMaxWidth);
+  return parseJson<{ ok: boolean } & WulfperlRenderedPage>("渲染页面", raw);
 }
 
 export function formatBytes(bytes: number): string {

@@ -68,17 +68,28 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   let detailSeq = 0;
   let booted = false;
 
+  const formatErrorMessage = (err: unknown, fallback: string): string => {
+    if (err instanceof Error && err.message.trim().length > 0) {
+      return err.message.trim();
+    }
+    if (typeof err === "string" && err.trim().length > 0) {
+      return err.trim();
+    }
+    return fallback;
+  };
+
   const toggleIn = (
     sig: { update(fn: (v: readonly string[]) => readonly string[]): void },
     id: string,
   ) => {
+    if (typeof id !== "string" || id.trim().length === 0) return;
     sig.update((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
   };
 
   const findArtworkById = (id: string | null): LivePtiloArtwork | null => {
-    if (!id) return null;
+    if (typeof id !== "string" || id.trim().length === 0) return null;
     return (
       artworks().find((a) => a.id === id) ??
       searchArtworksCache().find((a) => a.id === id) ??
@@ -100,11 +111,15 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     targetSignal: { update(fn: (v: readonly LivePtiloArtwork[]) => readonly LivePtiloArtwork[]): void },
     seqGuard?: () => boolean,
   ) => {
-    const urls = items.map((i) => i.previewUrl).filter((u) => u.startsWith("http"));
-    prefetchRemoteImages(urls, 16);
+    if (!Array.isArray(items) || items.length === 0) return;
+    const urls = items
+      .map((i) => i.previewUrl)
+      .filter((u): u is string => typeof u === "string" && u.startsWith("http"));
+    if (urls.length > 0) prefetchRemoteImages(urls, 16);
     for (const item of items) {
-      if (!item.previewUrl || !item.previewUrl.startsWith("http")) continue;
-      const sourceId = item.sourceLabel === "Pixiv" ? undefined : item.sourceLabel.toLowerCase();
+      if (typeof item.previewUrl !== "string" || !item.previewUrl.startsWith("http")) continue;
+      const sourceLabel = typeof item.sourceLabel === "string" ? item.sourceLabel : "";
+      const sourceId = !sourceLabel || sourceLabel === "Pixiv" ? undefined : sourceLabel.toLowerCase();
       void resolveCachedImageUrl(item.previewUrl, sourceId).then((localUri) => {
         if (!localUri || (seqGuard && !seqGuard())) return;
         targetSignal.update((prev) =>
@@ -117,16 +132,26 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   };
 
   const hydrateTrendingCovers = (items: readonly LiveTrendingTag[]) => {
-    const urls = items.map((t) => t.previewUrl).filter((u) => u.startsWith("http"));
-    prefetchRemoteImages(urls, 8);
+    if (!Array.isArray(items) || items.length === 0) return;
+    const urls = items
+      .map((t) => t.previewUrl)
+      .filter((u): u is string => typeof u === "string" && u.startsWith("http"));
+    if (urls.length > 0) prefetchRemoteImages(urls, 8);
     for (const tag of items) {
-      if (!tag.previewUrl || !tag.previewUrl.startsWith("http")) continue;
+      if (typeof tag.previewUrl !== "string" || !tag.previewUrl.startsWith("http")) continue;
       void resolveCachedImageUrl(tag.previewUrl).then((localUri) => {
         if (!localUri) return;
         trendingTags.update((prev) =>
           prev.map((entry) =>
             entry.id === tag.id
-              ? { ...entry, previews: [localUri, entry.previews[1], entry.previews[2]] }
+              ? {
+                  ...entry,
+                  previews: [
+                    localUri,
+                    entry.previews?.[1] ?? localUri,
+                    entry.previews?.[2] ?? localUri,
+                  ],
+                }
               : entry,
           ),
         );
@@ -158,26 +183,27 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       .then((res) => {
         if (seq !== feedSeq) return;
         if (isRecommend) {
-          if (res.batchId) recommendBatchId.set(res.batchId);
+          if (res?.batchId) recommendBatchId.set(res.batchId);
           recommendHasLoaded.set(true);
         }
-        if (res.items.length > 0) {
-          artworks.set(res.items);
-          feedSourceBadge.set(`${res.sourceMethod} · ${res.items.length} 项`);
-          const bm = res.items.filter((i) => i.isBookmarked).map((i) => i.id);
+        const items = Array.isArray(res?.items) ? res.items : [];
+        if (items.length > 0) {
+          artworks.set(items);
+          feedSourceBadge.set(`${res.sourceMethod || "feed"} · ${items.length} 项`);
+          const bm = items.filter((i) => i.isBookmarked).map((i) => i.id);
           if (bm.length > 0) {
             bookmarkedIds.update((prev) => Array.from(new Set([...prev, ...bm])));
           }
-          const fl = res.items.filter((i) => i.authorFollowed).map((i) => i.artistName);
+          const fl = items.filter((i) => i.authorFollowed && i.artistName).map((i) => i.artistName);
           if (fl.length > 0) {
             followedArtists.update((prev) => Array.from(new Set([...prev, ...fl])));
           }
-          hydrateArtworkCovers(res.items, artworks, () => seq === feedSeq);
+          hydrateArtworkCovers(items, artworks, () => seq === feedSeq);
         }
       })
       .catch((err) => {
         if (seq !== feedSeq) return;
-        feedError.set(err instanceof Error ? err.message : String(err));
+        feedError.set(formatErrorMessage(err, "加载内容失败，请稍后重试"));
       })
       .finally(() => {
         if (seq === feedSeq) feedLoading.set(false);
@@ -188,6 +214,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     tabId: string,
     opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
   ) => {
+    if (typeof tabId !== "string" || tabId.trim().length === 0) return;
     const feedKey = toFeedTabKey(tabId);
     if (feedKey) loadFeed(feedKey, opts);
     if (tabId === "following" && backendReady() && activeAccountId() > 0) {
@@ -196,7 +223,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         accountId: activeAccountId(),
         onEnter: deps.sharedStore.recommendedArtistsRefreshOnEnter(),
       }).catch((err) => {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = formatErrorMessage(err, "获取推荐画师失败，请稍后重试");
         console.warn("[appBackendController] fetchAuxiliaryRecommendations(artist) failed:", msg);
         auxiliaryError.set(msg);
       });
@@ -231,15 +258,15 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         startupTab: deps.sharedStore.resolveStartupTab(),
       })),
     ]).then(([auth, hydratedState]) => {
-      if (auth.authenticated && auth.activeAccount) {
+      if (auth?.authenticated && auth.activeAccount) {
         activeAccount.set(auth.activeAccount);
         activeAccountId.set(auth.activeAccount.userId);
         authAuthenticated.set(true);
         authSessionExpired.set(false);
-        authLabel.set(`Rust 原版后端 · ${auth.activeAccount.userName}`);
+        authLabel.set(`Rust 原版后端 · ${auth.activeAccount.userName || "已登录"}`);
       } else {
-        const expired = Boolean(auth.activeAccount) || auth.totalAccounts > 0;
-        activeAccount.set(auth.activeAccount ?? null);
+        const expired = Boolean(auth?.activeAccount) || (auth?.totalAccounts ?? 0) > 0;
+        activeAccount.set(auth?.activeAccount ?? null);
         activeAccountId.set(0);
         authAuthenticated.set(false);
         authSessionExpired.set(expired);
@@ -247,8 +274,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       }
       deps.onAccountReady?.(activeAccountId());
 
+      const rawStartupTab = deps.hasUserSelectedTab()
+        ? deps.selectedNav()
+        : hydratedState?.startupTab ?? deps.sharedStore.resolveStartupTab();
       const startupTab = normalizeNavId(
-        deps.hasUserSelectedTab() ? deps.selectedNav() : hydratedState.startupTab,
+        rawStartupTab,
         deps.skwirEnabled(),
       ) as PtiloNavTabId;
 
@@ -268,19 +298,20 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     trendingTagsError.set(null);
     void fetchTrendingTags(FALLBACK_COVERS)
       .then((tags) => {
-        if (tags.length > 0) {
+        if (Array.isArray(tags) && tags.length > 0) {
           trendingTags.set(tags);
           hydrateTrendingCovers(tags);
         }
       })
       .catch((err) => {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = formatErrorMessage(err, "加载热门标签失败，已保留默认标签");
         console.warn("[appBackendController] fetchTrendingTags failed; keeping fallback tags:", msg);
         trendingTagsError.set(msg);
       });
   };
 
   const openDetail = (id: string) => {
+    if (typeof id !== "string" || id.trim().length === 0) return;
     activeDetailId.set(id);
     detailPage.set(0);
     detailDataOverride.set(null);
@@ -291,11 +322,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     void fetchArtworkDetail(art)
       .then((full) => {
         if (seq !== detailSeq || activeDetailId() !== id) return;
-        detailDataOverride.set(full.data);
+        if (full?.data) detailDataOverride.set(full.data);
       })
       .catch((err) => {
         if (seq !== detailSeq || activeDetailId() !== id) return;
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = formatErrorMessage(err, "加载作品详情失败，已保留基础信息");
         console.warn(`[appBackendController] fetchArtworkDetail(${id}) failed; keeping base detail:`, msg);
         detailError.set(msg);
       });
@@ -308,6 +339,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   };
 
   const handleToggleBookmark = (id: string) => {
+    if (typeof id !== "string" || id.trim().length === 0) return;
     const next = !bookmarkedIds().includes(id);
     toggleIn(bookmarkedIds, id);
     const art = findArtworkById(id);
@@ -317,6 +349,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   };
 
   const handleToggleFollow = (art: LivePtiloArtwork) => {
+    if (!art || typeof art.artistName !== "string" || art.artistName.trim().length === 0) return;
     const next = !followedArtists().includes(art.artistName);
     toggleIn(followedArtists, art.artistName);
     if (backendReady() && art.authorId > 0) {
@@ -325,6 +358,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   };
 
   const handleToggleKeep = (art: LivePtiloArtwork) => {
+    if (!art || typeof art.id !== "string" || art.id.trim().length === 0) return;
     toggleIn(keptIds, art.id);
     if (backendReady() && art.illustId > 0) {
       void toggleKeep(art.illustId).catch(() => toggleIn(keptIds, art.id));
@@ -332,7 +366,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   };
 
   const handleSearchRemote = async (opts: RemoteSearchOptions) => {
-    const items = await searchWorks(opts, FALLBACK_COVERS);
+    const rawItems = await searchWorks(opts, FALLBACK_COVERS);
+    const items = Array.isArray(rawItems) ? rawItems : [];
     searchArtworksCache.set(items);
     hydrateArtworkCovers(items, searchArtworksCache);
     return items;

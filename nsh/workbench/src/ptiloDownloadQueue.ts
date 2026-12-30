@@ -34,12 +34,33 @@ export const EMPTY_DOWNLOAD_QUEUE_SNAPSHOT: LiveDownloadQueueSnapshot = {
   progressPct: 0,
 };
 
+function formatQueueError(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message.trim().length > 0) {
+    return err.message.trim();
+  }
+  if (typeof err === "string" && err.trim().length > 0) {
+    return err.trim();
+  }
+  return fallback;
+}
+
 function unwrapEnvelope(raw: string): unknown {
-  const parsed = JSON.parse(raw) as unknown;
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    throw new Error("下载队列返回内容为空");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    throw new Error("下载队列数据解析失败（JSON 格式无效）");
+  }
   if (parsed && typeof parsed === "object") {
     const obj = parsed as Record<string, unknown>;
     if ("ok" in obj && obj.ok === false) {
-      const msg = typeof obj.error === "string" ? obj.error : "下载队列请求失败";
+      const msg =
+        typeof obj.error === "string" && obj.error.trim().length > 0
+          ? obj.error.trim()
+          : "下载队列请求失败";
       throw new Error(msg);
     }
     if ("data" in obj && obj.data !== undefined) {
@@ -82,6 +103,13 @@ export function parseDownloadQueuePayload(raw: string): LiveDownloadQueueSnapsho
 }
 
 export async function fetchLiveDownloadQueue(): Promise<LiveDownloadQueueSnapshot> {
+  if (typeof PtiloDownloadFacade?.booruDownloadList !== "function") {
+    return {
+      ...EMPTY_DOWNLOAD_QUEUE_SNAPSHOT,
+      connected: false,
+      error: "当前原生绑定不支持下载队列查询",
+    };
+  }
   try {
     const raw = await PtiloDownloadFacade.booruDownloadList();
     return parseDownloadQueuePayload(raw);
@@ -89,7 +117,7 @@ export async function fetchLiveDownloadQueue(): Promise<LiveDownloadQueueSnapsho
     return {
       ...EMPTY_DOWNLOAD_QUEUE_SNAPSHOT,
       connected: false,
-      error: err instanceof Error ? err.message : String(err),
+      error: formatQueueError(err, "获取下载队列失败，请稍后重试"),
     };
   }
 }
@@ -97,16 +125,23 @@ export async function fetchLiveDownloadQueue(): Promise<LiveDownloadQueueSnapsho
 export async function retryFailedDownloadTasks(
   failedTaskIds: readonly string[],
 ): Promise<{ retried: number; errors: string[] }> {
+  if (!Array.isArray(failedTaskIds) || failedTaskIds.length === 0) {
+    return { retried: 0, errors: [] };
+  }
+  if (typeof PtiloDownloadFacade?.booruDownloadResume !== "function") {
+    return { retried: 0, errors: ["当前原生绑定不支持重试下载任务"] };
+  }
   let retried = 0;
   const errors: string[] = [];
   for (const canonicalKey of failedTaskIds) {
+    if (typeof canonicalKey !== "string") continue;
     const key = canonicalKey.trim();
     if (!key) continue;
     try {
       await PtiloDownloadFacade.booruDownloadResume(key);
       retried += 1;
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err));
+      errors.push(formatQueueError(err, `重试下载任务 ${key} 失败`));
     }
   }
   return { retried, errors };

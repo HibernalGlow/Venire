@@ -37,6 +37,13 @@ export interface PredictiveBackStepResult {
 export function resolvePredictiveBackStep(
   state: PredictiveBackSnapshot,
 ): PredictiveBackStepResult {
+  if (!state || typeof state !== "object") {
+    return {
+      consumed: false,
+      action: "yield_to_system",
+      next: { switcherOpen: false, activeDetailId: null, selectedNav: "recommend" },
+    };
+  }
   if (state.searchOverlayOpen) {
     return {
       consumed: true,
@@ -72,7 +79,7 @@ export function resolvePredictiveBackStep(
       next: { ...state, detailSubModule: null },
     };
   }
-  if (state.activeDetailId !== null) {
+  if (state.activeDetailId != null) {
     return {
       consumed: true,
       action: "close_detail",
@@ -120,7 +127,8 @@ export function createPredictiveBackDispatcher(cooldownMs = 0) {
     state: PredictiveBackSnapshot,
     nowMs = Date.now(),
   ): PredictiveBackDispatchOutcome => {
-    if (safeCooldown > 0 && nowMs - lastBackAtMs < safeCooldown) {
+    const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+    if (safeCooldown > 0 && safeNow >= lastBackAtMs && safeNow - lastBackAtMs < safeCooldown) {
       return {
         consumed: true,
         debounced: true,
@@ -128,7 +136,7 @@ export function createPredictiveBackDispatcher(cooldownMs = 0) {
         next: state,
       };
     }
-    lastBackAtMs = nowMs;
+    lastBackAtMs = safeNow;
     const step = resolvePredictiveBackStep(state);
     return {
       consumed: step.consumed,

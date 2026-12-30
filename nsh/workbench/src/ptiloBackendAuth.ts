@@ -75,21 +75,35 @@ export interface AndroidPathInitResult {
 const SESSION_EXPIRED_PATTERN =
   /(expired|session_expired|token_expired|invalid_grant|invalid_token|unauthorized|\b401\b|已过期|已失效)/i;
 
+function formatAuthError(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message.trim().length > 0) {
+    return err.message.trim();
+  }
+  if (typeof err === "string" && err.trim().length > 0) {
+    return err.trim();
+  }
+  return fallback;
+}
+
 export function resolveBackendAuthState(
   input: ResolveBackendAuthStateInput,
 ): BackendAuthState {
-  const { backendStatus, authStatus, authError } = input;
+  const backendStatus = input?.backendStatus;
+  const authStatus = input?.authStatus;
+  const authError = input?.authError;
   const activeAccount = authStatus?.activeAccount ?? null;
   const totalAccounts =
-    typeof authStatus?.totalAccounts === "number" ? authStatus.totalAccounts : 0;
+    typeof authStatus?.totalAccounts === "number" && Number.isFinite(authStatus.totalAccounts)
+      ? Math.max(0, Math.floor(authStatus.totalAccounts))
+      : 0;
 
-  if (!backendStatus.ok || !backendStatus.available) {
+  if (!backendStatus || !backendStatus.ok || !backendStatus.available) {
     return {
       kind: "uninitialized",
-      reason: backendStatus.error?.trim() || "Rust backend is not initialized or unavailable",
+      reason: backendStatus?.error?.trim() || "Rust 后端尚未初始化或当前不可用",
       activeAccount: null,
       totalAccounts: 0,
-      libPath: backendStatus.libPath,
+      libPath: backendStatus?.libPath,
     };
   }
 
@@ -110,7 +124,7 @@ export function resolveBackendAuthState(
   if (explicitlyExpired || errorIndicatesExpiry || accountLostAuth) {
     return {
       kind: "expired",
-      reason: errorText || "Saved account session expired or requires re-authentication",
+      reason: errorText || "已保存的账号登录态已过期，请重新登录",
       activeAccount,
       totalAccounts,
       libPath: backendStatus.libPath,
@@ -121,8 +135,8 @@ export function resolveBackendAuthState(
     return {
       kind: "ready",
       reason: activeAccount?.userName
-        ? `Authenticated as ${activeAccount.userName}`
-        : "Authenticated",
+        ? `已登录账号：${activeAccount.userName}`
+        : "已登录",
       activeAccount,
       totalAccounts: Math.max(totalAccounts, activeAccount ? 1 : 0),
       libPath: backendStatus.libPath,
@@ -131,7 +145,7 @@ export function resolveBackendAuthState(
 
   return {
     kind: "not_logged_in",
-    reason: "No active account configured",
+    reason: "尚未配置当前账号",
     activeAccount: null,
     totalAccounts: 0,
     libPath: backendStatus.libPath,
@@ -156,13 +170,24 @@ export function initAndroidBackendPaths(
   sharedRoot = "",
   hasStoragePermission = false,
 ): AndroidPathInitResult {
+  const cleanFilesDir = typeof filesDir === "string" ? filesDir.trim() : "";
+  if (!cleanFilesDir) {
+    return {
+      ok: false,
+      initialized: false,
+      applied: false,
+      storageMode: "uninitialized",
+      error: "Android 应用数据目录（filesDir）不能为空",
+    };
+  }
+
   const maybeInit = (PtiloBackend as unknown as {
     initAndroidPaths?: (
       filesDir: string,
       sharedRoot: string,
       hasStoragePermission: boolean,
     ) => string;
-  }).initAndroidPaths;
+  })?.initAndroidPaths;
 
   if (typeof maybeInit !== "function") {
     return {
@@ -170,21 +195,34 @@ export function initAndroidBackendPaths(
       initialized: false,
       applied: false,
       storageMode: "uninitialized",
-      error: "initAndroidPaths is unavailable on current native binding",
+      error: "当前原生绑定不支持 initAndroidPaths",
     };
   }
 
   try {
-    return JSON.parse(
-      maybeInit(filesDir, sharedRoot, hasStoragePermission),
-    ) as AndroidPathInitResult;
+    const raw = maybeInit(
+      cleanFilesDir,
+      typeof sharedRoot === "string" ? sharedRoot.trim() : "",
+      Boolean(hasStoragePermission),
+    );
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object") {
+      return {
+        ok: false,
+        initialized: false,
+        applied: false,
+        storageMode: "uninitialized",
+        error: "初始化 Android 后端路径返回格式无效",
+      };
+    }
+    return parsed as AndroidPathInitResult;
   } catch (err) {
     return {
       ok: false,
       initialized: false,
       applied: false,
       storageMode: "uninitialized",
-      error: String(err),
+      error: formatAuthError(err, "初始化 Android 后端路径失败"),
     };
   }
 }
@@ -192,7 +230,7 @@ export function initAndroidBackendPaths(
 export function getAndroidBackendPathStatus(): AndroidPathInitResult {
   const maybeStatus = (PtiloBackend as unknown as {
     androidPathStatus?: () => string;
-  }).androidPathStatus;
+  })?.androidPathStatus;
 
   if (typeof maybeStatus !== "function") {
     return {
@@ -201,12 +239,23 @@ export function getAndroidBackendPathStatus(): AndroidPathInitResult {
       applied: false,
       storageMode: "uninitialized",
       hasStoragePermission: false,
-      error: "androidPathStatus is unavailable on current native binding",
+      error: "当前原生绑定不支持 androidPathStatus",
     };
   }
 
   try {
-    return JSON.parse(maybeStatus()) as AndroidPathInitResult;
+    const parsed = JSON.parse(maybeStatus()) as unknown;
+    if (!parsed || typeof parsed !== "object") {
+      return {
+        ok: false,
+        initialized: false,
+        applied: false,
+        storageMode: "uninitialized",
+        hasStoragePermission: false,
+        error: "获取 Android 后端路径状态返回格式无效",
+      };
+    }
+    return parsed as AndroidPathInitResult;
   } catch (err) {
     return {
       ok: false,
@@ -214,7 +263,7 @@ export function getAndroidBackendPathStatus(): AndroidPathInitResult {
       applied: false,
       storageMode: "uninitialized",
       hasStoragePermission: false,
-      error: String(err),
+      error: formatAuthError(err, "获取 Android 后端路径状态失败"),
     };
   }
 }
@@ -233,8 +282,8 @@ export interface BootstrapAndroidFreyaPathsOptions {
 export function bootstrapAndroidFreyaPaths(
   options: BootstrapAndroidFreyaPathsOptions,
 ): AndroidPathInitResult {
-  const cleanFilesDir = options.filesDir.trim();
-  const cleanSharedRoot = (options.sharedRoot ?? "").trim();
-  const granted = options.hasStoragePermission === true && cleanSharedRoot.length > 0;
+  const cleanFilesDir = typeof options?.filesDir === "string" ? options.filesDir.trim() : "";
+  const cleanSharedRoot = typeof options?.sharedRoot === "string" ? options.sharedRoot.trim() : "";
+  const granted = options?.hasStoragePermission === true && cleanSharedRoot.length > 0;
   return initAndroidBackendPaths(cleanFilesDir, granted ? cleanSharedRoot : "", granted);
 }

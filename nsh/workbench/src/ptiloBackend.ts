@@ -5,170 +5,61 @@
 
 import type { ImageAsset } from "nsh";
 import { PtiloArtworkFacade, PtiloBackend } from "venire-ptilo-native";
-import type { PtiloOverlayArtworkData } from "../../packages/venire-ui/src/components/cards";
-import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
 
 export * from "./ptiloBackendAuth";
 import type { AuthStatusResult, BackendStatusInfo } from "./ptiloBackendAuth";
 
-export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
-  readonly illustId: number;
-  readonly authorId: number;
-  readonly previewUrl: string;
-  readonly pageUrls: readonly string[];
-  /** File URLs from the provider, without the UI preview/sample fallback. */
-  readonly originalFileUrls?: readonly string[];
-  readonly pagePreviewUrls: readonly string[];
-  readonly width: number;
-  readonly height: number;
-  readonly totalViews: number;
-  readonly createDate: string;
-  readonly seriesTitle?: string;
-  readonly seriesId?: number;
-  readonly sourceLabel: string;
-  readonly isBookmarked: boolean;
-  readonly authorFollowed: boolean;
-}
+import {
+  decodeReply,
+  encodeSettingValue,
+  isCloudRecommendationPlaceholder,
+  mapArtworkDetail,
+  mapBooruPost,
+  mapIllustSummary,
+  normalizeWorkspaceRecord,
+  normalizeWorkspaceRegistryPayload,
+  toFileUrl,
+} from "./ptiloBackendCodec";
+import type {
+  ArtworkDetailReply,
+  FeedTabKey,
+  FetchFeedOptions,
+  LivePtiloArtwork,
+  LiveTrendingTag,
+  RawBooruPost,
+  RawComment,
+  RawIllustSummary,
+  RawTrendingTag,
+  RecommendationHistoryFeedOptions,
+  RecommendationHistoryFeedResult,
+  RpcDispatcher,
+  WorkspaceDefRecord,
+  WorkspaceRegistryPayload,
+  WorkspaceSessionSnapshot,
+} from "./ptiloBackendCodec";
 
-export interface LiveTrendingTag {
-  readonly id: string;
-  readonly zh: string;
-  readonly jp: string;
-  readonly previewUrl: string;
-  readonly previews: readonly (string | ImageAsset)[];
-  readonly family: "blue" | "green" | "red" | "yellow";
-}
-
-export type FeedTabKey = "recommend" | "discover" | "following" | "ranking" | "library";
-
-export interface WorkspaceProviderBinding {
-  readonly providerId?: string;
-  readonly instanceId?: string;
-  readonly enabled?: boolean;
-}
-
-export interface WorkspaceDefRecord {
-  readonly id: string;
-  readonly name: string;
-  readonly icon: string;
-  readonly subtitle: string;
-  readonly providers: readonly WorkspaceProviderBinding[];
-  readonly features: readonly string[];
-  readonly visibleTabNames: readonly string[];
-  readonly homeTabName: string;
-  readonly defaultGalleryScope: string;
-  readonly defaultSearchInstanceId?: string;
-  readonly accentColorArgb: number;
-  readonly accentColorHex: string;
-  readonly badgeText: string;
-  readonly builtIn: boolean;
-  readonly pinned: boolean;
-  readonly lastUsedAt: number;
-  readonly isSingleSite: boolean;
-  readonly isStandaloneSite: boolean;
-}
-
-export interface WorkspaceRegistryPayload {
-  readonly activeWorkspaceId: string;
-  readonly workspaces: readonly WorkspaceDefRecord[];
-  readonly orderedWorkspaces: readonly WorkspaceDefRecord[];
-  readonly categoryOrder: readonly string[];
-  readonly hiddenSiteKeys: readonly string[];
-}
-
-export interface WorkspaceSessionSnapshot extends Record<string, unknown> {
-  readonly activeTab?: string;
-  readonly searchQuery?: string;
-  readonly activeSearchSourceId?: string;
-  readonly activeExternalFeedMode?: number;
-}
-
-export interface RecommendationHistoryFeedOptions {
-  readonly accountId: number;
-  readonly recommendationType?: "illust" | "novel" | "artist";
-  readonly refresh?: boolean;
-  readonly onEnter?: boolean;
-  readonly restore?: boolean;
-  readonly batchId?: string;
-  readonly offset?: number;
-  readonly limit?: number;
-  readonly continueHistory?: boolean;
-}
-
-export interface RecommendationHistoryFeedResult {
-  readonly items: LivePtiloArtwork[];
-  readonly batchId: string | null;
-  readonly nextOffset: number | null;
-  readonly nextCursor: string | null;
-  readonly hasCloudPlaceholders: boolean;
-  readonly sourceMethod: string;
-}
-
-interface RawTagDetail {
-  name?: string;
-  translatedName?: string | null;
-}
-
-interface RawIllustSummary {
-  id?: number | string;
-  title?: string;
-  authorId?: number | string;
-  authorFollowed?: boolean | null;
-  authorName?: string;
-  authorAvatarUrl?: string;
-  width?: number;
-  height?: number;
-  pageCount?: number;
-  totalBookmarks?: number;
-  totalViews?: number;
-  isBookmarked?: boolean;
-  isAi?: boolean;
-  isR18?: boolean;
-  tags?: string[];
-  tagDetails?: RawTagDetail[];
-  previewUrl?: string;
-  pageUrls?: string[];
-  pagePreviewUrls?: string[];
-  seriesId?: number | null;
-  seriesTitle?: string | null;
-  type?: string;
-  createDate?: string;
-}
-
-interface RawBooruPost {
-  id?: string | number;
-  title?: string;
-  author?: string;
-  artist?: string;
-  previewUrl?: string;
-  sampleUrl?: string;
-  fileUrl?: string;
-  width?: number;
-  height?: number;
-  score?: number;
-  tags?: string[];
-  rating?: string;
-  sourceId?: string;
-}
-
-interface RawTrendingTag {
-  tag?: string;
-  translatedName?: string | null;
-  previewUrl?: string;
-  workId?: number | string;
-  workTitle?: string;
-}
-
-interface RawComment {
-  id?: number | string;
-  comment?: string;
-  text?: string;
-  date?: string;
-  timestamp?: string;
-  user?: { name?: string };
-  userName?: string;
-  author?: string;
-}
+export {
+  buildBaseDetailData,
+  decodeReply,
+  encodeSettingValue,
+  mapArtworkDetail,
+  normalizeWorkspaceRecord,
+  toFileUrl,
+} from "./ptiloBackendCodec";
+export type {
+  ArtworkDetailReply,
+  FeedTabKey,
+  FetchFeedOptions,
+  LivePtiloArtwork,
+  LiveTrendingTag,
+  RecommendationHistoryFeedOptions,
+  RecommendationHistoryFeedResult,
+  RpcDispatcher,
+  WorkspaceDefRecord,
+  WorkspaceProviderBinding,
+  WorkspaceRegistryPayload,
+  WorkspaceSessionSnapshot,
+} from "./ptiloBackendCodec";
 
 const imageUrlCache = new Map<string, string>();
 const imageInflight = new Map<string, Promise<string | null>>();
@@ -199,44 +90,6 @@ export async function dispatchRpc<T = unknown>(
   const payload = JSON.stringify(params ?? {});
   const raw = await PtiloBackend.dispatchJson(method, payload);
   return decodeReply<T>(method, raw);
-}
-
-export function decodeReply<T>(method: string, raw: string): T {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new Error(`Invalid JSON from ptilo-engine (${method}): ${raw.slice(0, 160)}`);
-  }
-
-  if (parsed && typeof parsed === "object") {
-    const rec = parsed as Record<string, unknown>;
-    if (rec.ok === false) {
-      const errObj = rec.error as Record<string, unknown> | undefined;
-      const msg =
-        (typeof errObj?.message === "string" && errObj.message) ||
-        (typeof rec.message === "string" && rec.message) ||
-        `ptilo-engine error on ${method}`;
-      throw new Error(msg);
-    }
-    if (rec.ok === true && "data" in rec) {
-      return rec.data as T;
-    }
-  }
-  return parsed as T;
-}
-
-export function toFileUrl(localPath: string): string {
-  if (!localPath) return "";
-  if (
-    localPath.startsWith("file://") ||
-    localPath.startsWith("http://") ||
-    localPath.startsWith("https://") ||
-    localPath.startsWith("asset:")
-  ) {
-    return localPath;
-  }
-  return `file://${localPath}`;
 }
 
 export async function resolveCachedImageUrl(
@@ -303,111 +156,6 @@ export async function fetchAuthStatus(): Promise<AuthStatusResult> {
   };
 }
 
-function mapIllustSummary(
-  raw: RawIllustSummary,
-  fallbackCover: string | ImageAsset,
-  rankIndex?: number,
-): LivePtiloArtwork {
-  const numId = Number(raw.id ?? 0);
-  const authorId = Number(raw.authorId ?? 0);
-  const previewUrl = (raw.previewUrl ?? raw.pagePreviewUrls?.[0] ?? raw.pageUrls?.[0] ?? "").trim();
-  const cachedCover = previewUrl ? imageUrlCache.get(previewUrl) : undefined;
-  const tagChips =
-    Array.isArray(raw.tagDetails) && raw.tagDetails.length > 0
-      ? raw.tagDetails
-          .map((t) => (t.translatedName || t.name || "").trim())
-          .filter(Boolean)
-          .slice(0, 6)
-          .map((name) => ({ name }))
-      : (raw.tags ?? [])
-          .map((t) => t.trim())
-          .filter(Boolean)
-          .slice(0, 6)
-          .map((name) => ({ name }));
-
-  return {
-    id: `illust:${numId}`,
-    illustId: numId,
-    authorId,
-    title: (raw.title || `作品 #${numId}`).trim(),
-    artistName: (raw.authorName || "未知画师").trim(),
-    artistRelation: raw.authorFollowed ? "followed" : "neutral",
-    bookmarkCount: Number(raw.totalBookmarks ?? 0),
-    cover: cachedCover ?? fallbackCover,
-    previewUrl,
-    pageUrls: Array.isArray(raw.pageUrls) ? raw.pageUrls : previewUrl ? [previewUrl] : [],
-    pagePreviewUrls: Array.isArray(raw.pagePreviewUrls)
-      ? raw.pagePreviewUrls
-      : previewUrl
-        ? [previewUrl]
-        : [],
-    pageCount: Math.max(1, Number(raw.pageCount ?? raw.pageUrls?.length ?? 1)),
-    isAnimatedGif: raw.type === "ugoira",
-    isR18: Boolean(raw.isR18),
-    isAi: Boolean(raw.isAi),
-    hasSeries: Boolean(raw.seriesId || raw.seriesTitle),
-    seriesId: raw.seriesId ?? undefined,
-    rankBadge: rankIndex !== undefined ? rankIndex + 1 : undefined,
-    tags: tagChips,
-    width: Number(raw.width ?? 0),
-    height: Number(raw.height ?? 0),
-    totalViews: Number(raw.totalViews ?? 0),
-    createDate: raw.createDate ?? "",
-    seriesTitle: raw.seriesTitle ?? undefined,
-    sourceLabel: "Pixiv",
-    isBookmarked: Boolean(raw.isBookmarked),
-    authorFollowed: Boolean(raw.authorFollowed),
-  };
-}
-
-function mapBooruPost(
-  raw: RawBooruPost,
-  sourceLabel: string,
-  fallbackCover: string | ImageAsset,
-): LivePtiloArtwork {
-  const rawId = String(raw.id ?? Math.random().toString(36).slice(2));
-  const previewUrl = (raw.previewUrl ?? raw.sampleUrl ?? raw.fileUrl ?? "").trim();
-  const fullUrl = (raw.fileUrl ?? raw.sampleUrl ?? previewUrl).trim();
-  const cachedCover = previewUrl ? imageUrlCache.get(previewUrl) : undefined;
-  const tags = (raw.tags ?? []).slice(0, 6).map((name) => ({ name }));
-
-  return {
-    id: `booru:${sourceLabel.toLowerCase()}:${rawId}`,
-    illustId: Number(raw.id ?? 0) || 0,
-    authorId: 0,
-    title: (raw.title || tags[0]?.name || `${sourceLabel} #${rawId}`).trim(),
-    artistName: (raw.artist || raw.author || sourceLabel).trim(),
-    artistRelation: "neutral",
-    bookmarkCount: Number(raw.score ?? 0),
-    cover: cachedCover ?? fallbackCover,
-    previewUrl,
-    pageUrls: fullUrl ? [fullUrl] : [],
-    originalFileUrls: raw.fileUrl?.trim() ? [raw.fileUrl.trim()] : [],
-    pagePreviewUrls: previewUrl ? [previewUrl] : [],
-    pageCount: 1,
-    isR18: raw.rating === "e" || raw.rating === "explicit",
-    tags,
-    width: Number(raw.width ?? 0),
-    height: Number(raw.height ?? 0),
-    totalViews: Number(raw.score ?? 0),
-    createDate: "",
-    sourceLabel,
-    isBookmarked: false,
-    authorFollowed: false,
-  };
-}
-
-function isCloudRecommendationPlaceholder(raw: unknown): boolean {
-  if (!raw || typeof raw !== "object") return false;
-  const rec = raw as Record<string, unknown>;
-  return rec.__cloudPlaceholder === true || rec.placeholder === true || rec.isPlaceholder === true;
-}
-
-export type RpcDispatcher = <T = unknown>(
-  method: string,
-  params?: Record<string, unknown>,
-) => Promise<T>;
-
 export async function fetchRecommendationHistoryFeed(
   opts: RecommendationHistoryFeedOptions,
   fallbackCovers: readonly (string | ImageAsset)[],
@@ -437,7 +185,7 @@ export async function fetchRecommendationHistoryFeed(
   const realItems = rawItems.filter((item) => !isCloudRecommendationPlaceholder(item));
   const items = realItems
     .slice(0, opts.limit ?? 30)
-    .map((item, idx) => mapIllustSummary(item, pickFallback(idx)));
+    .map((item, idx) => mapIllustSummary(item, pickFallback(idx), undefined, imageUrlCache));
   const nextOffset = typeof data?.nextOffset === "number" ? data.nextOffset : null;
   return {
     items,
@@ -461,16 +209,6 @@ export async function fetchAuxiliaryRecommendations(
     refresh: Boolean(opts.refresh),
     onEnter: Boolean(opts.onEnter),
   });
-}
-
-export interface FetchFeedOptions {
-  readonly accountId?: number;
-  readonly refresh?: boolean;
-  readonly onEnter?: boolean;
-  readonly restore?: boolean;
-  readonly batchId?: string;
-  readonly offset?: number;
-  readonly continueHistory?: boolean;
 }
 
 export async function fetchFeed(
@@ -498,6 +236,7 @@ export async function fetchFeed(
         item,
         pickFallback(idx),
         tab === "ranking" ? idx : undefined,
+        imageUrlCache,
       ),
     );
     return { items, nextCursor: data?.nextCursor ?? null, sourceMethod: method };
@@ -637,7 +376,9 @@ export async function searchWorks(
       ...(contentType ? { contentType } : {}),
     });
     const rawItems = Array.isArray(data?.items) ? data.items : [];
-    return rawItems.slice(0, 24).map((item, idx) => mapIllustSummary(item, pickFallback(idx)));
+    return rawItems.slice(0, 24).map((item, idx) =>
+      mapIllustSummary(item, pickFallback(idx), undefined, imageUrlCache),
+    );
   }
 
   // Booru sources
@@ -667,66 +408,14 @@ export async function searchWorks(
       : Array.isArray(data?.posts)
         ? data.posts
         : [];
-  return rawPosts.slice(0, 24).map((p, idx) => mapBooruPost(p, opts.source, pickFallback(idx)));
-}
-
-function stripHtmlCaption(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .trim();
-}
-
-export interface ArtworkDetailReply {
-  summary: RawIllustSummary;
-  pageSlots?: string[];
-  pageUrls?: string[];
-  caption?: string;
-}
-
-export function mapArtworkDetail(art: LivePtiloArtwork, result: ArtworkDetailReply) {
-  const summary = result?.summary;
-  if (!summary || Number(summary.id) !== art.illustId) throw new Error("作品 ID 不匹配");
-  // Rust compacts pageUrls (and previews), while pageSlots retains missing positions.
-  const slots = [result.pageSlots, result.pageUrls, summary.pageUrls, art.pageUrls]
-    .find((urls) => Array.isArray(urls) && urls.length > 0) ?? [];
-  if (slots.some((url) => typeof url !== "string")) throw new Error("图片地址格式错误");
-  const base = buildBaseDetailData(art);
-  const width = Number(summary.width ?? art.width);
-  const height = Number(summary.height ?? art.height);
-  const artist = summary.authorName?.trim() || art.artistName;
-  const tags = summary.tagDetails?.length
-    ? summary.tagDetails.map((t) => ({label: t.name?.trim() ?? "", translatedLabel: t.translatedName?.trim() || undefined}))
-    : summary.tags?.map((name) => ({label: name.trim()}));
-  const data: PtiloArtworkDetailData = {
-    ...base,
-    readerSlots: slots,
-    title: summary.title?.trim() || base.title,
-    artistName: artist,
-    artistInitial: Array.from(artist)[0] ?? "画",
-    artistHandle: summary.authorId ? "ID " + summary.authorId : base.artistHandle,
-    pixivUserId: summary.authorId ? String(summary.authorId) : base.pixivUserId,
-    tags: tags?.filter((t) => t.label) ?? base.tags,
-    pageCount: detailCount(summary.pageCount ?? base.pageCount, slots.length),
-    bookmarks: Number(summary.totalBookmarks ?? base.bookmarks),
-    views: Number(summary.totalViews ?? base.views),
-    resolution: width > 0 && height > 0 ? width + "×" + height : base.resolution,
-    publishDate: summary.createDate?.slice(0, 10) || base.publishDate,
-    seriesTitle: summary.seriesTitle ?? base.seriesTitle,
-    seriesId: summary.seriesId ?? art.seriesId,
-    description: stripHtmlCaption(result.caption ?? ""),
-  };
-  return {data, slots};
+  return rawPosts.slice(0, 24).map((p, idx) =>
+    mapBooruPost(p, opts.source, pickFallback(idx), imageUrlCache),
+  );
 }
 
 export async function fetchReaderSeries(seriesId: number) {
   const reply = await dispatchRpc<{items: RawIllustSummary[]}>("illust.series", {seriesId});
-  return reply.items.map(item => mapIllustSummary(item, ""));
+  return reply.items.map(item => mapIllustSummary(item, "", undefined, imageUrlCache));
 }
 
 export async function fetchArtworkDetail(art: LivePtiloArtwork) {
@@ -746,41 +435,6 @@ export async function fetchArtworkComments(art: LivePtiloArtwork) {
     timestamp: (c.date || c.timestamp || "").slice(0, 16),
     text: (c.comment || c.text || "").trim(),
   }));
-}
-
-function detailCount(count: number | undefined, length: number) {
-  return Math.min(200, Math.max(1, Math.trunc(count || 1), length));
-}
-
-export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailData {
-  // A bundled feed placeholder must never stand in for an unrelated live work.
-  const cover = typeof art.cover === "string" || !art.previewUrl ? art.cover : undefined;
-  return {
-    id: art.id,
-    title: art.title,
-    artistName: art.artistName,
-    artistHandle: art.authorId > 0 ? `ID ${art.authorId}` : `@${art.artistName}`,
-    artistInitial: Array.from(art.artistName)[0] ?? "画",
-    artistAccentHex: art.artistRelation === "followed" ? "#3186FF" : "#00B853",
-    pixivUserId: art.authorId > 0 ? String(art.authorId) : undefined,
-    seriesTitle: art.seriesTitle,
-    pageCount: detailCount(art.pageCount, art.pageUrls.length),
-    likes: undefined,
-    bookmarks: art.bookmarkCount,
-    views: art.totalViews,
-    resolution:
-      art.width > 0 && art.height > 0 ? `${art.width}×${art.height}` : "加载中",
-    publishDate: art.createDate ? art.createDate.slice(0, 10) : "Pixiv",
-    sourceLabel: art.sourceLabel,
-    description: "",
-    pageColors: ["#3E513B", "#2C4E5A", "#4A5B2A"],
-    pageImages: cover ? [cover] : undefined,
-    tags: (art.tags ?? []).map((t) => ({
-      label: t.name,
-      tone: t.kind === "favorite" ? "favorite" : "normal",
-    })),
-    comments: [],
-  };
 }
 
 export async function setBookmark(illustId: number, nextBookmarked: boolean): Promise<void> {
@@ -816,14 +470,6 @@ export async function setFollow(userId: number, nextFollowed: boolean): Promise<
 // Shared ~/.freya/ Settings & Workspace Registry RPCs (single source of truth)
 // ---------------------------------------------------------------------------
 
-export function encodeSettingValue(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (Array.isArray(value) || (value !== null && typeof value === "object")) {
-    return JSON.stringify(value);
-  }
-  return String(value);
-}
-
 export async function fetchSetting(key: string): Promise<string | null> {
   const data = await dispatchRpc<{ value?: unknown } | string | null>("settings.get", { key });
   if (typeof data === "string") return data;
@@ -857,87 +503,6 @@ export async function exportSettingsSnapshot(
   const clean = { ...(parsed as Record<string, unknown>) };
   delete clean.ptiloAccount;
   return clean;
-}
-
-function argbToHex(argb: number, fallback: string): string {
-  if (!Number.isFinite(argb) || argb === 0) return fallback;
-  const rgb = (argb >>> 0) & 0xffffff;
-  return `#${rgb.toString(16).padStart(6, "0").toUpperCase()}`;
-}
-
-export function normalizeWorkspaceRecord(raw: Record<string, unknown>): WorkspaceDefRecord {
-  const nav = raw.navigation && typeof raw.navigation === "object"
-    ? (raw.navigation as Record<string, unknown>)
-    : {};
-  const prefs = raw.preferences && typeof raw.preferences === "object"
-    ? (raw.preferences as Record<string, unknown>)
-    : {};
-  const id = String(raw.id ?? "ptilo");
-  let name = String(raw.name ?? "Pixiv");
-  let icon = String(raw.icon ?? "PX");
-  if (id === "ptilo" && name.trim().toLowerCase() === "ptilo") {
-    name = "Pixiv";
-    if (icon.trim().toUpperCase() === "PT") icon = "PX";
-  }
-  const providers = Array.isArray(raw.providers)
-    ? (raw.providers as WorkspaceProviderBinding[]).filter((p) => p && typeof p === "object")
-    : [];
-  const enabledInstances = providers
-    .filter((p) => p.enabled !== false)
-    .map((p) => String(p.instanceId ?? "").trim())
-    .filter(Boolean);
-  const isSingleSite = enabledInstances.length <= 1;
-  const isStandaloneSite = (id === "telegram" || id === "x") && providers.length === 0;
-  const accentColorArgb = Number(prefs.accentColorArgb ?? raw.accentColorArgb ?? 0) || 0;
-  const accentColorHex = argbToHex(
-    accentColorArgb,
-    id === "ptilo" ? "#3186FF" : id === "booruflow" ? "#00B853" : "#FFCA00",
-  );
-  const badgeText = isSingleSite
-    ? (isStandaloneSite ? (id === "telegram" ? "消息" : "社交") : id === "ptilo" ? "Pixiv" : "单站")
-    : `${enabledInstances.length}源`;
-
-  return {
-    id,
-    name,
-    icon,
-    subtitle: String(raw.subtitle ?? ""),
-    providers,
-    features: Array.isArray(raw.features) ? raw.features.map(String) : [],
-    visibleTabNames: Array.isArray(nav.visibleTabNames) ? nav.visibleTabNames.map(String) : [],
-    homeTabName: String(nav.homeTabName ?? "RECOMMEND"),
-    defaultGalleryScope: String(prefs.defaultGalleryScope ?? "ALL_ENABLED"),
-    defaultSearchInstanceId:
-      typeof prefs.defaultSearchInstanceId === "string" ? prefs.defaultSearchInstanceId : undefined,
-    accentColorArgb,
-    accentColorHex,
-    badgeText,
-    builtIn: raw.builtIn === true,
-    pinned: raw.pinned === true,
-    lastUsedAt: Number(raw.lastUsedAt ?? 0) || 0,
-    isSingleSite,
-    isStandaloneSite,
-  };
-}
-
-function normalizeWorkspaceRegistryPayload(data: Record<string, unknown>): WorkspaceRegistryPayload {
-  const rawAll = Array.isArray(data.workspaces) ? data.workspaces : [];
-  const workspaces = rawAll
-    .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
-    .map(normalizeWorkspaceRecord);
-  const rawOrdered = Array.isArray(data.orderedWorkspaces) ? data.orderedWorkspaces : [];
-  const orderedWorkspaces = rawOrdered.length > 0
-    ? rawOrdered
-        .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
-        .map(normalizeWorkspaceRecord)
-    : workspaces;
-  return {
-    activeWorkspaceId: String(data.activeWorkspaceId ?? workspaces[0]?.id ?? "ptilo"),
-    workspaces,
-    orderedWorkspaces,
-    categoryOrder: Array.isArray(data.categoryOrder) ? data.categoryOrder.map(String) : [],
-    hiddenSiteKeys: Array.isArray(data.hiddenSiteKeys) ? data.hiddenSiteKeys.map(String) : [],
-  };
 }
 
 export async function fetchWorkspaces(): Promise<WorkspaceRegistryPayload> {
