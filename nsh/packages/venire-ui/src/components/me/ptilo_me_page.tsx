@@ -43,7 +43,9 @@ export function Tree__MeQuickActionBentoTile_build(props: {
   return (
     <View
       role="button"
-      accessibilityLabel={props.label()}
+      accessibilityLabel={
+        props.caption ? `${props.label()}，${props.caption()}` : props.label()
+      }
       onPress={props.onPress}
       class="flex-1 rounded-[18px] p-[14px]"
       style={{
@@ -94,7 +96,7 @@ export function Tree__MeDirectEntriesStrip_build(props: {
   readonly entries: readonly MeDirectEntryItem[];
 }) {
   return (
-    <View class="flex-row gap-[8px]">
+    <View accessibilityLabel="快捷入口" class="flex-row gap-[8px]">
       <Each of={() => props.entries} key={(item) => item.id}>
         {(item) => <Tree__MeDirectEntriesStrip_build_buildEntry entry={item()} />}
       </Each>
@@ -173,7 +175,7 @@ export function Tree__PtiloMePageState_build(props: PtiloMePageProps) {
 
       <Tree__MeDirectEntriesStrip_build entries={directEntries} />
 
-      <View class="flex-row gap-[8px]">
+      <View accessibilityLabel="常用工作台入口" class="flex-row gap-[8px]">
         <Tree__MeQuickActionBentoTile_build
           label={() => "下载中心"}
           caption={() => "队列与目录"}
@@ -186,7 +188,7 @@ export function Tree__PtiloMePageState_build(props: PtiloMePageProps) {
         />
       </View>
 
-      <View class="flex-col gap-[10px]">
+      <View accessibilityLabel="工作台小组件" class="flex-col gap-[10px]">
         <Each of={slots} key={(slot) => slot}>
           {(slot) => Tree__PtiloMePageState__buildWidgetForSlot(slot(), props)}
         </Each>

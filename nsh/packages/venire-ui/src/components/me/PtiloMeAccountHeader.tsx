@@ -213,7 +213,11 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
       variant="outlined"
       radius={28}
       containerColor="surfaceContainerLow"
-      accessibilityLabel={`账号信息 ${p.displayName}，${statusLabel()}`}
+      accessibilityLabel={
+        shouldShowMeAuthStatusChip(p, statusLabel())
+          ? `账号信息 ${p.displayName}，${statusLabel()}`
+          : `账号信息 ${p.displayName}`
+      }
       class="w-full relative overflow-hidden"
     >
       {/* Decorative M3E flower shape (top-right bleed) */}

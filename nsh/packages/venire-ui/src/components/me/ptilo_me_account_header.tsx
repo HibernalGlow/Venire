@@ -20,7 +20,7 @@ export function Tree__MeCompactAccountHeader_build(props: MeCompactAccountHeader
   const colors = () => theme().colors;
   const authed = () => (props.authenticated ? props.authenticated() : false);
   const name = () => (props.displayName ? props.displayName() : authed() ? "已登录用户" : "匿名浏览");
-  const statusLabel = () => (authed() ? "已配置凭据" : "匿名浏览");
+  const statusLabel = () => (authed() ? "已配置凭据" : "未配置凭据");
   const siteText = () => (props.siteName ? props.siteName() : "");
 
   return (
@@ -37,7 +37,7 @@ export function Tree__MeCompactAccountHeader_build(props: MeCompactAccountHeader
       <View class="flex-row items-center gap-[12px]">
         <View
           role="button"
-          accessibilityLabel="个人主页"
+          accessibilityLabel={`${name()}，打开个人主页`}
           onPress={props.onOpenProfile}
           class="w-[46px] h-[46px] rounded-full items-center justify-center shrink-0"
           style={{
@@ -85,7 +85,7 @@ export function Tree__MeCompactAccountHeader_build(props: MeCompactAccountHeader
         </View>
       </View>
 
-      <View class="flex-row items-center gap-[8px] mt-[12px]">
+      <View accessibilityLabel="账户操作" class="flex-row items-center gap-[8px] mt-[12px]">
         <Button
           variant="tonal"
           size="sm"
