@@ -206,7 +206,7 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
 
   return (
     <View style={{ width: "100%", flexDirection: "column" }}>
-      <If when={Boolean(props.item.dividerBefore)}>
+      {props.item.dividerBefore ? (
         <View
           testID={`${props.item.id}_divider`}
           style={{
@@ -215,8 +215,8 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
             backgroundColor: detailHexAlpha(props.scheme().outlineVariant, 0.5),
           }}
         />
-      </If>
-      <If when={Boolean(props.item.sectionTitle)}>
+      ) : null}
+      {props.item.sectionTitle ? (
         <View style={{ paddingLeft: 12, paddingRight: 12, paddingTop: 8, paddingBottom: 2 }}>
           <Text
             class="line-clamp-1"
@@ -230,7 +230,7 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
             {props.item.sectionTitle ?? ""}
           </Text>
         </View>
-      </If>
+      ) : null}
       <View
         role="button"
         testID={props.item.id}
@@ -263,13 +263,13 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
         }
         activeStyle={isDisabled() ? {} : { opacity: 0.84 }}
       >
-        <If when={Boolean(props.item.icon)}>
+        {props.item.icon ? (
           <PtiloDialogGlyphIcon
             name={props.item.icon ?? "translate_rounded"}
             size={20}
             color={fg}
           />
-        </If>
+        ) : null}
         <View style={{ flex: 1, minWidth: 0, flexDirection: "column", rowGap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
             <Text
@@ -286,7 +286,7 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
             >
               {props.item.label}
             </Text>
-            <If when={Boolean(props.item.detail)}>
+            {props.item.detail ? (
               <Text
                 class="line-clamp-1"
                 style={{
@@ -298,9 +298,9 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
               >
                 {props.item.detail ?? ""}
               </Text>
-            </If>
+            ) : null}
           </View>
-          <If when={Boolean(props.item.subtitle)}>
+          {props.item.subtitle ? (
             <Text
               class="line-clamp-2"
               style={{
@@ -313,13 +313,13 @@ export function PtiloTagActionMenuRow(props: PtiloTagActionMenuRowProps) {
             >
               {props.item.subtitle ?? ""}
             </Text>
-          </If>
+          ) : null}
         </View>
-        <If when={showCheck}>
+        {showCheck ? (
           <View testID={`${props.item.id}_check`} style={{ marginLeft: 4 }}>
             <PtiloDialogGlyphIcon name="check_rounded" size={16} color={fg} />
           </View>
-        </If>
+        ) : null}
       </View>
     </View>
   );

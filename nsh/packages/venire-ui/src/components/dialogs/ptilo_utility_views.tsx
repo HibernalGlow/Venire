@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_utility_views.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
-import { Each, If, ScrollView, Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { Button, Card, Chip, Dialog, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -67,30 +67,26 @@ export function Tree__PtiloStatsViewState__buildContent(props: PtiloStatsViewPro
   ];
 
   return (
-    <ScrollView class="flex-1">
+    <Scroll class="flex-1">
       <View class="p-[16px] gap-[12px]">
         <View class="flex-row flex-wrap gap-[8px]">
-          <Each items={() => ranges} key={(item) => item.key}>
-            {(item) => (
-              <Chip
-                label={item().label}
-                selected={props.rangeKey === item().key}
-                onPress={() => props.onRangeChange?.(item().key)}
-              />
-            )}
-          </Each>
+          {ranges.map((item) => (
+            <Chip
+              label={item.label}
+              selected={props.rangeKey === item.key}
+              onPress={() => props.onRangeChange?.(item.key)}
+            />
+          ))}
         </View>
 
         <View class="flex-row flex-wrap gap-[8px]">
-          <Each items={() => tabs} key={(item) => item.key}>
-            {(item) => (
-              <Chip
-                label={item().label}
-                selected={props.activeTab === item().key}
-                onPress={() => props.onTabChange?.(item().key)}
-              />
-            )}
-          </Each>
+          {tabs.map((item) => (
+            <Chip
+              label={item.label}
+              selected={props.activeTab === item.key}
+              onPress={() => props.onTabChange?.(item.key)}
+            />
+          ))}
         </View>
 
         <Tree_buildPtiloStatsBoardWidget
@@ -110,27 +106,27 @@ export function Tree__PtiloStatsViewState__buildContent(props: PtiloStatsViewPro
 
         <View class="flex-row flex-wrap justify-between items-center gap-[8px]">
           <View class="flex-row gap-[8px]">
-            <If when={() => Boolean(props.onShuffleLayout)}>
+            {props.onShuffleLayout ? (
               <Button variant="tonal" label="随机布局" onPress={() => props.onShuffleLayout?.()} />
-            </If>
-            <If when={() => Boolean(props.onResetLayout)}>
+            ) : null}
+            {props.onResetLayout ? (
               <Button variant="text" label="重置布局" onPress={() => props.onResetLayout?.()} />
-            </If>
+            ) : null}
           </View>
           <View class="flex-row gap-[8px]">
-            <If when={() => Boolean(props.onExportCsv)}>
+            {props.onExportCsv ? (
               <Button variant="outlined" label="导出 CSV" onPress={() => props.onExportCsv?.()} />
-            </If>
-            <If when={() => Boolean(props.onCleanupPress)}>
+            ) : null}
+            {props.onCleanupPress ? (
               <Button variant="text" label="清理记录" onPress={() => props.onCleanupPress?.()} />
-            </If>
+            ) : null}
           </View>
         </View>
         <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
           统计数据仅在本地汇总计算
         </Text>
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
 
@@ -159,20 +155,20 @@ export function Tree_PtiloMeView_build(props: PtiloMeViewProps) {
           <Text class="text-[18px] font-semibold" style={{ color: theme().colors.onSurface }}>
             {props.title ?? "我的"}
           </Text>
-          <If when={() => Boolean(props.subtitle)}>
+          {props.subtitle ? (
             <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
               {props.subtitle}
             </Text>
-          </If>
+          ) : null}
         </View>
       </Card>
-      <If when={() => Boolean(props.actions && props.actions.length > 0)}>
+      {props.actions && props.actions.length > 0 ? (
         <View class="flex-row flex-wrap gap-[8px]">
-          <Each items={() => props.actions ?? []} key={(a) => a.id}>
-            {(a) => <Button variant="tonal" label={a().label} onPress={() => a().onPress()} />}
-          </Each>
+          {props.actions.map((a) => (
+            <Button variant="tonal" label={a.label} onPress={() => a.onPress()} />
+          ))}
         </View>
-      </If>
+      ) : null}
       {props.children}
     </View>
   );

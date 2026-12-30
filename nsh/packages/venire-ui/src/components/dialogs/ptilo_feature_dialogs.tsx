@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_feature_dialogs.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
-import { Each, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import { Button, Card, Chip, Icon, IconButton, TextField } from "nsh-m3";
 import { CLOSE } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -70,22 +70,20 @@ export function Tree_showPtiloSeriesDialog(props: SeriesDialogProps = {}) {
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>暂无系列章节</Text>
             ) : (
               <View class="flex-col gap-[6px]">
-                <Each items={chapters()} key={(item, idx) => `${item.id}_${idx}`}>
-                  {(item) => (
-                    <Card variant="outlined" radius={12} containerColor="surfaceContainerLow">
-                      <View class="px-[12px] py-[8px]" role="button" onPress={() => props.onSelectChapter?.(item().id)}>
-                        <Text class="text-[13px] font-semibold truncate" style={{ color: theme().colors.onSurface }}>
-                          {item().label}
+                {chapters().map((item) => (
+                  <Card variant="outlined" radius={12} containerColor="surfaceContainerLow">
+                    <View class="px-[12px] py-[8px]" role="button" onPress={() => props.onSelectChapter?.(item.id)}>
+                      <Text class="text-[13px] font-semibold truncate" style={{ color: theme().colors.onSurface }}>
+                        {item.label}
+                      </Text>
+                      {item.subtitle ? (
+                        <Text class="text-[11px] truncate" style={{ color: theme().colors.onSurfaceVariant }}>
+                          {item.subtitle}
                         </Text>
-                        {item().subtitle ? (
-                          <Text class="text-[11px] truncate" style={{ color: theme().colors.onSurfaceVariant }}>
-                            {item().subtitle}
-                          </Text>
-                        ) : null}
-                      </View>
-                    </Card>
-                  )}
-                </Each>
+                      ) : null}
+                    </View>
+                  </Card>
+                ))}
               </View>
             )}
           </Scroll>
@@ -130,11 +128,9 @@ export function Tree_showPtiloMuteDialog(props: MuteDialogProps = {}) {
             {tags().length === 0 ? (
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>当前无屏蔽标签</Text>
             ) : (
-              <Each items={tags()} key={(t, idx) => `mute_${idx}_${t}`}>
-                {(t) => (
-                  <Chip variant="input" label={t()} closeable onClose={() => props.onRemoveTag?.(t())} />
-                )}
-              </Each>
+              tags().map((t) => (
+                <Chip variant="input" label={t} closeable onClose={() => props.onRemoveTag?.(t)} />
+              ))
             )}
           </View>
         </View>
@@ -163,16 +159,14 @@ export function Tree_showPtiloReverseSearchDialog(props: ReverseSearchDialogProp
           </View>
           <TextField value={url()} placeholder="输入图片链接…" onChange={(e) => url.set(e.value)} />
           <View class="flex-row flex-wrap gap-[8px]">
-            <Each items={engines} key={(e) => e.id}>
-              {(e) => (
-                <Button
-                  variant="tonal"
-                  size="small"
-                  label={e().label}
-                  onPress={() => props.onSearch?.(e().id, url().trim())}
-                />
-              )}
-            </Each>
+            {engines.map((e) => (
+              <Button
+                variant="tonal"
+                size="small"
+                label={e.label}
+                onPress={() => props.onSearch?.(e.id, url().trim())}
+              />
+            ))}
           </View>
         </View>
       </Card>
@@ -209,16 +203,14 @@ export function Tree_showPtiloTagWorkspaceDialog(props: TagWorkspaceDialogProps 
             />
           </View>
           <View class="flex-row flex-wrap gap-[6px]">
-            <Each items={draft()} key={(t, idx) => `ws_${idx}_${t}`}>
-              {(t) => (
-                <Chip
-                  variant="input"
-                  label={t()}
-                  closeable
-                  onClose={() => draft.set(draft().filter((x) => x !== t()))}
-                />
-              )}
-            </Each>
+            {draft().map((t) => (
+              <Chip
+                variant="input"
+                label={t}
+                closeable
+                onClose={() => draft.set(draft().filter((x) => x !== t))}
+              />
+            ))}
           </View>
           <View class="flex-row justify-end gap-[8px]">
             {props.onClose ? <Button variant="text" size="small" label="取消" onPress={props.onClose} /> : null}
@@ -248,22 +240,20 @@ export function Tree_showPtiloSubscriptionCenterDialog(props: SubscriptionCenter
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>暂无活跃订阅</Text>
             ) : (
               <View class="flex-col gap-[6px]">
-                <Each items={subs()} key={(s, idx) => `${s.id}_${idx}`}>
-                  {(s) => (
-                    <Card variant="outlined" radius={12} containerColor="surfaceContainerLow">
-                      <View class="px-[12px] py-[8px]" role="button" onPress={() => props.onOpenSubscription?.(s().id)}>
-                        <Text class="text-[13px] font-semibold truncate" style={{ color: theme().colors.onSurface }}>
-                          {s().label}
+                {subs().map((s) => (
+                  <Card variant="outlined" radius={12} containerColor="surfaceContainerLow">
+                    <View class="px-[12px] py-[8px]" role="button" onPress={() => props.onOpenSubscription?.(s.id)}>
+                      <Text class="text-[13px] font-semibold truncate" style={{ color: theme().colors.onSurface }}>
+                        {s.label}
+                      </Text>
+                      {s.subtitle ? (
+                        <Text class="text-[11px] truncate" style={{ color: theme().colors.onSurfaceVariant }}>
+                          {s.subtitle}
                         </Text>
-                        {s().subtitle ? (
-                          <Text class="text-[11px] truncate" style={{ color: theme().colors.onSurfaceVariant }}>
-                            {s().subtitle}
-                          </Text>
-                        ) : null}
-                      </View>
-                    </Card>
-                  )}
-                </Each>
+                      ) : null}
+                    </View>
+                  </Card>
+                ))}
               </View>
             )}
           </Scroll>

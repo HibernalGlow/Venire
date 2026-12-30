@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_expressive_datetime_range_dialog.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
-import { Each, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -60,15 +60,13 @@ export function Tree__ExpressiveDateTimeRangeBodyState__buildYearGrid(props: {
   const years = props.years ?? [baseYear - 3, baseYear - 2, baseYear - 1, baseYear];
   return (
     <View class="flex-row flex-wrap gap-[6px]">
-      <Each items={years} key={(y) => `y_${y}`}>
-        {(y) => (
-          <Tree__GridCellPill_build
-            label={`${y()}年`}
-            selected={props.selectedYear === y()}
-            onPress={() => props.onSelect?.(y())}
-          />
-        )}
-      </Each>
+      {years.map((y) => (
+        <Tree__GridCellPill_build
+          label={`${y}年`}
+          selected={props.selectedYear === y}
+          onPress={() => props.onSelect?.(y)}
+        />
+      ))}
     </View>
   );
 }
@@ -80,15 +78,13 @@ export function Tree__ExpressiveDateTimeRangeBodyState__buildMonthGrid(props: {
   const months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   return (
     <View class="flex-row flex-wrap gap-[6px]">
-      <Each items={months} key={(m) => `m_${m}`}>
-        {(m) => (
-          <Tree__GridCellPill_build
-            label={`${m()}月`}
-            selected={props.selectedMonth === m()}
-            onPress={() => props.onSelect?.(m())}
-          />
-        )}
-      </Each>
+      {months.map((m) => (
+        <Tree__GridCellPill_build
+          label={`${m}月`}
+          selected={props.selectedMonth === m}
+          onPress={() => props.onSelect?.(m)}
+        />
+      ))}
     </View>
   );
 }
@@ -101,15 +97,13 @@ export function Tree__ExpressiveDateTimeRangeBodyState__buildDayCalendar(props: 
   const days = Array.from({ length: props.maxDays ?? 31 }, (_, i) => i + 1);
   return (
     <View class="flex-row flex-wrap gap-[6px]">
-      <Each items={days} key={(d) => `d_${d}`}>
-        {(d) => (
-          <Tree__GridCellPill_build
-            label={`${d()}`}
-            selected={props.selectedDay === d()}
-            onPress={() => props.onSelect?.(d())}
-          />
-        )}
-      </Each>
+      {days.map((d) => (
+        <Tree__GridCellPill_build
+          label={`${d}`}
+          selected={props.selectedDay === d}
+          onPress={() => props.onSelect?.(d)}
+        />
+      ))}
     </View>
   );
 }
@@ -121,15 +115,13 @@ export function Tree__ExpressiveDateTimeRangeBodyState__buildHourGrid(props: {
   const hours = [0, 6, 9, 12, 15, 18, 21, 23];
   return (
     <View class="flex-row flex-wrap gap-[6px]">
-      <Each items={hours} key={(h) => `h_${h}`}>
-        {(h) => (
-          <Tree__GridCellPill_build
-            label={`${String(h()).padStart(2, "0")}:00`}
-            selected={props.selectedHour === h()}
-            onPress={() => props.onSelect?.(h())}
-          />
-        )}
-      </Each>
+      {hours.map((h) => (
+        <Tree__GridCellPill_build
+          label={`${String(h).padStart(2, "0")}:00`}
+          selected={props.selectedHour === h}
+          onPress={() => props.onSelect?.(h)}
+        />
+      ))}
     </View>
   );
 }
@@ -141,15 +133,13 @@ export function Tree__ExpressiveDateTimeRangeBodyState__buildMinuteGrid(props: {
   const mins = [0, 15, 30, 45];
   return (
     <View class="flex-row flex-wrap gap-[6px]">
-      <Each items={mins} key={(min) => `min_${min}`}>
-        {(min) => (
-          <Tree__GridCellPill_build
-            label={`:${String(min()).padStart(2, "0")}`}
-            selected={props.selectedMinute === min()}
-            onPress={() => props.onSelect?.(min())}
-          />
-        )}
-      </Each>
+      {mins.map((min) => (
+        <Tree__GridCellPill_build
+          label={`:${String(min).padStart(2, "0")}`}
+          selected={props.selectedMinute === min}
+          onPress={() => props.onSelect?.(min)}
+        />
+      ))}
     </View>
   );
 }
