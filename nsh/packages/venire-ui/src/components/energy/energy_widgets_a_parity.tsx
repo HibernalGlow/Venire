@@ -24,6 +24,13 @@ import {
   type VenireEnergyAccentFamily, type VenireEnergyOverlapBadgeProps,
 } from "../expressive/VenireEnergyDecorators";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import {
+  buildVenireTransitionStyle,
+  evaluateVenireSpringCurve,
+  resolveVenireMotionSpec,
+  useVenireMotion,
+  VENIRE_MOTION_DURATIONS,
+} from "../expressive/expressive_motion";
 import { VENIRE_ENERGY_SURFACES } from "../../tokens/venire_theme";
 import { hexToRgba, VENIRE_ENERGY_SPECTRUM } from "./energy_math";
 import { VenireEnergyHaloDecorator, type VenireEnergyHaloDecoratorProps } from "./VenireEnergyHaloDecorator";
@@ -160,6 +167,9 @@ export interface VenireEnergyBiolumIconProps {
  */
 export function VenireEnergyBiolumIcon(props: VenireEnergyBiolumIconProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
+  const motionSpec = () =>
+    resolveVenireMotionSpec("overlayPopover", motion().tier, motion().systemReducedMotion);
   const ignited = signal(false);
   const mono = () => Boolean(props.monochromeSilhouette);
   const dark = () => props.isDark ?? theme().isDark;
@@ -212,10 +222,12 @@ export function VenireEnergyBiolumIcon(props: VenireEnergyBiolumIconProps) {
         borderColor,
         alignItems: "center",
         justifyContent: "center",
-        transform: [{ translateY: ignited() ? -3 : 0 }],
-        transitionProperty: "transform, border-color, background-color",
-        transitionDuration: "180ms",
-        transitionTimingFunction: "cubic-bezier(0.34, 1.4, 0.64, 1)",
+        transform: [{ translateY: ignited() && motionSpec().enableSpatialTransform ? -3 : 0 }],
+        ...buildVenireTransitionStyle(
+          motionSpec(),
+          "transform, border-color, background-color",
+          "border-color, background-color",
+        ),
         ...cardShadow,
       }}
     >
@@ -296,18 +308,15 @@ export interface VenireEnergyCanvasStageProps {
   readonly testID?: string;
 }
 
-const RECEDE_DURATION_MS = 480;
-
-function evalEmphasizedDecelerate(t: number): number {
-  return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3.2);
-}
-
 /**
  * 1:1 port of `VenireEnergyCanvasStage` (`energy_canvas_stage.dart`).
- * Renders animated Energy scenes via Canvas 2D with 480ms `recededRest`
- * convergence, automatic loop stop in idle/lowPowerMode, and FPS/idle pill.
+ * Renders animated Energy scenes via Canvas 2D with unified `expressive_motion`
+ * `recededRest` convergence, automatic loop stop in idle/lowPowerMode, and FPS/idle pill.
  */
 export function VenireEnergyCanvasStage(props: VenireEnergyCanvasStageProps) {
+  const motion = useVenireMotion();
+  const recedeSpec = () =>
+    resolveVenireMotionSpec("contentState", motion().tier, motion().systemReducedMotion);
   const elapsedSec = signal(0);
   const recede = signal(props.scene === "recededRest" ? 1 : 0);
   const fps = signal(60);
@@ -334,10 +343,18 @@ export function VenireEnergyCanvasStage(props: VenireEnergyCanvasStageProps) {
 
   const syncLoop = () => {
     const target = isReceded() ? 1 : 0;
+    const spec = recedeSpec();
     if (target !== recedeTo) {
-      recedeFrom = recede();
-      recedeTo = target;
-      recedeProgress = 0;
+      if (spec.isInstant || spec.durationMs <= 0) {
+        recedeFrom = target;
+        recedeTo = target;
+        recedeProgress = 1;
+        recede.set(target);
+      } else {
+        recedeFrom = recede();
+        recedeTo = target;
+        recedeProgress = 0;
+      }
     }
     if (!(recedeProgress < 1 || (!isReceded() && !props.lowPowerMode))) {
       stopLoop();
@@ -360,8 +377,20 @@ export function VenireEnergyCanvasStage(props: VenireEnergyCanvasStageProps) {
         lastFpsStamp = now;
       }
       if (recedeProgress < 1) {
-        recedeProgress = Math.min(1, recedeProgress + dtMs / RECEDE_DURATION_MS);
-        recede.set(recedeFrom + (recedeTo - recedeFrom) * evalEmphasizedDecelerate(recedeProgress));
+        const spec = recedeSpec();
+        if (spec.isInstant || spec.durationMs <= 0) {
+          recedeProgress = 1;
+          recede.set(recedeTo);
+        } else {
+          const durMs = Math.max(1, spec.durationMs || VENIRE_MOTION_DURATIONS.defaultEffects);
+          recedeProgress = Math.min(1, recedeProgress + dtMs / durMs);
+          const eased = evaluateVenireSpringCurve(
+            spec.spring,
+            recedeProgress,
+            Math.max(0.16, durMs / 1000),
+          );
+          recede.set(recedeFrom + (recedeTo - recedeFrom) * eased);
+        }
       }
       if (!props.lowPowerMode) elapsedSec.set(elapsedSec() + dtMs / 1000);
       if (recedeProgress >= 1 && (isReceded() || props.lowPowerMode)) stopLoop();
@@ -503,6 +532,9 @@ export interface VenireEnergyPillInputProps {
  */
 export function VenireEnergyPillInput(props: VenireEnergyPillInputProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
+  const pillMotionSpec = () =>
+    resolveVenireMotionSpec("contentState", motion().tier, motion().systemReducedMotion);
   const scopedFamily = useVenireEnergyScope("blue");
   const draft = signal(props.value ?? "");
 
@@ -546,9 +578,11 @@ export function VenireEnergyPillInput(props: VenireEnergyPillInputProps) {
           backgroundColor: pillFill,
           borderWidth: 1,
           borderColor: pillBorder,
-          transitionProperty: "border-color, background-color",
-          transitionDuration: "320ms",
-          transitionTimingFunction: "cubic-bezier(0.05, 0.7, 0.1, 1)",
+          ...buildVenireTransitionStyle(
+            pillMotionSpec(),
+            "border-color, background-color",
+            "border-color, background-color",
+          ),
         }}
       >
         <Icon source={SEARCH} size={20} color={searchIconColor} />

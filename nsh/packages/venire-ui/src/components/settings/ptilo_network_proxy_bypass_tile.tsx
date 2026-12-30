@@ -6,6 +6,7 @@
 
 import { Text, View, type JSX } from "nsh";
 import { Switch } from "nsh-m3";
+import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloNetworkProxyBypassTileProps {
@@ -24,7 +25,7 @@ export function Tree_PtiloNetworkProxyBypassTile_build(
   const theme = useVenireExpressiveTheme();
   const checked = () => Boolean(props.checked);
   const disabled = () => Boolean(props.disabled);
-  const label = () => props.title ?? "直连绕过代理";
+  const label = () => props.title ?? tr("settings.proxy_bypass_title");
 
   return (
     <View
@@ -56,7 +57,7 @@ export function Tree_PtiloNetworkProxyBypassTile_build(
           {label()}
         </Text>
         <Text style={{ flexShrink: 1, fontSize: 12, color: theme().colors.onSurfaceVariant }}>
-          {props.subtitle ?? "本地与直连域名不走代理通道"}
+          {props.subtitle ?? tr("settings.proxy_bypass_subtitle")}
         </Text>
       </View>
       <Switch

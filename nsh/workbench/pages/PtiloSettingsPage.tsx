@@ -1,5 +1,8 @@
+import { PinSettingMenu } from "../src/PinSettingMenu";
+import { StageWorkspace, stageWorkspace } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
+import { SettingsPreviewBoard } from "../src/SettingsPreviewBoard";
 import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
-import { createWidgetPlacement } from "../../packages/venire-ui/src/components/widget_board";
+import { buildPtiloSettingsBoardDefaults } from "./ptilo_settings_board";
 /**
  * Standalone Ptilo Settings Page (`PtiloSettingsPage`) — migrated to `nsh-m3@0.3.3`
  * Material 3 Expressive primitives while preserving the 20 Dart settings sections,
@@ -219,6 +222,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
     <SettingsDynamicStageFrame mode={viewMode} compact={isCompact()} variant={variant} left={left} right={right} />
   );
 
+  const workspace = stageWorkspace(input => <SettingsPreviewBoard section={input.section} nodes={input.nodes} />);
   const sectionCtx: SettingsSectionRenderCtx = {
     previewArtwork: () => props.previewArtwork,
     store,
@@ -362,11 +366,8 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
             if (!searchQuery().trim()) {
               return (
                 <View style={{ paddingHorizontal: 10, paddingBottom: 20 }}>
-                  <FreyaWidgetBoard boardKey="settings.home" title={tr("common.settings")} cellHeight={144}
-                    defaults={PTILO_SETTINGS_SECTIONS.map(sec => createWidgetPlacement({
-                      id: sec.id, span: { cols: 1, rows: sec.id === "cards" ? 2 : 1 },
-                      chromeMode: "ambient", surfaceStyle: "transparent",
-                    }))}
+                  <FreyaWidgetBoard boardKey="settings.home" title={tr("common.settings")} cellHeight={72}
+                    defaults={buildPtiloSettingsBoardDefaults(PTILO_SETTINGS_SECTIONS)}
                     titleFor={id => SECTION_BY_ID[id as PtiloSettingSectionId]?.title ?? id}
                     render={scope => {
                       const sec = SECTION_BY_ID[scope.id as PtiloSettingSectionId];
@@ -423,8 +424,8 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
     return (
       <View style={{ flex: 1, backgroundColor: paneBg(sc) }}>
         <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingTop: showBack ? 12 : 16, paddingBottom: 8, rowGap: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 10 }}>
-            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", columnGap: 10 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 152, flexDirection: "row", alignItems: "center", columnGap: 10 }}>
               {showBack ? (
                 <View style={{ flexShrink: 0 }}>
                   <IconButton testID="settings-detail-back" accessibilityLabel="返回设置列表" variant="tonal" size="extraSmall" shape="round" onPress={() => showDetailOnCompact.set(false)}>
@@ -444,24 +445,28 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
                 ) : null}
                 <Pill testID="settings-header-diagnostics-toggle" label={showDiagnosticsCenter() ? "收起诊断" : "诊断中心"} active={showDiagnosticsCenter()} onPress={toggleDiagnosticsCenter} />
                 <Pill testID="settings-header-shape-morph" label="换形" active={store.boolValue("appearance.shapeMorphEnabled", true)} onPress={() => toggleBool("appearance.shapeMorphEnabled", true)} />
-                <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel="设置布局视图模式">
-                  {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => {
-                    const modeSelected = vm === m;
-                    const modeLabel = SETTINGS_STAGE_VIEW_MODES[m].label;
-                    return (
-                      <ButtonGroupItem
-                        testID={`settings-view-mode-${m}`}
-                        label={modeLabel}
-                        accessibilityLabel={`视图模式：${modeLabel}${modeSelected ? "，当前选中" : ""}`}
-                        accessibilityState={{ selected: modeSelected }}
-                        selected={modeSelected}
-                        onPress={() => writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m)}
-                      />
-                    );
-                  })}
-                </ButtonGroup>
+
               </View>
             ) : null}
+          </View>
+          <View class="flex-row flex-wrap gap-[8px] items-start">
+          <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel={tr("board.detail")}>
+            {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => {
+              const modeSelected = vm === m;
+              const modeLabel = tr("board." + m);
+              return (
+                <ButtonGroupItem
+                  testID={`settings-view-mode-${m}`}
+                  label={modeLabel}
+                  accessibilityLabel={modeLabel}
+                  accessibilityState={{ selected: modeSelected }}
+                  selected={modeSelected}
+                  onPress={() => writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m)}
+                />
+              );
+            })}
+          </ButtonGroup>
+          <PinSettingMenu />
           </View>
           {lastWriteError() ? (
             <View
@@ -494,7 +499,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps) {
                 <VenireDiagnosticsCenterView appName="Ptilo" onBack={() => showDiagnosticsCenter.set(false)} />
               </View>
             ) : null}
-            {renderDetailBody()}
+            <StageWorkspace.Provider value={workspace}>{renderDetailBody()}</StageWorkspace.Provider>
           </View>
         </Scroll>
       </View>

@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_stats_widgets.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
-import { Each, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Button, Card, Chip, LinearProgressIndicator } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -57,18 +57,16 @@ export function Tree__StatsTrendWidget_build(props: { label?: string; values?: r
           <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>暂无趋势数据</Text>
         ) : (
           <View class="flex-row items-end gap-[4px]" style={{ height: 48 }}>
-            <Each items={vals} key={(_, idx) => `tr_${idx}`}>
-              {(v) => (
+            {vals.map(v => (
                 <View
                   style={{
                     flex: 1,
-                    height: Math.max(6, Math.round((v() / maxVal) * 44)),
+                    height: Math.max(6, Math.round((v / maxVal) * 44)),
                     borderRadius: 4,
                     backgroundColor: theme().colors.primaryContainer,
                   }}
                 />
-              )}
-            </Each>
+              ))}
           </View>
         )}
       </View>
@@ -76,7 +74,7 @@ export function Tree__StatsTrendWidget_build(props: { label?: string; values?: r
   );
 }
 
-export function Tree__StatsHeatmapWidget_build(props: { title?: string; activeCells?: number }) {
+export function Tree__StatsHeatmapWidget_build(props: { title?: string; activeCells?: number; cells?: { dayIndex: number; weekIndex: number; intensity: number; count: number }[] }) {
   const theme = useVenireExpressiveTheme();
   return (
     <Card variant="outlined" radius={16} containerColor="surfaceContainerLow">
@@ -87,6 +85,13 @@ export function Tree__StatsHeatmapWidget_build(props: { title?: string; activeCe
         <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
           {`活跃格子 ${props.activeCells ?? 0} 个`}
         </Text>
+        {props.cells?.length ? <View style={{ height: 72, gap: 2 }}>
+          {Array.from({ length: 7 }, (_, day) => <View class="flex-row" style={{ flex: 1, gap: 1 }}>
+            {props.cells?.filter(cell => cell.dayIndex === day).map(cell =>
+              <View accessibilityLabel={String(cell.count)} style={{ flex: 1, borderRadius: 2,
+                backgroundColor: theme().colors.primary, opacity: cell.count ? Math.min(1, 0.28 + cell.intensity * 0.18) : 0.08 }} />)}
+          </View>)}
+        </View> : null}
       </View>
     </Card>
   );
@@ -107,9 +112,7 @@ export function Tree__StatsTagPreferenceWidget_build(props: {
           {tags.length === 0 ? (
             <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>暂无标签偏好数据</Text>
           ) : (
-            <Each items={tags} key={(item, idx) => `${item.tag}_${idx}`}>
-              {(item) => <Chip variant="assist" label={`${item().tag} · ${item().count}`} />}
-            </Each>
+            tags.map(item => <Chip variant="assist" label={`${item.tag} · ${item.count}`} />)
           )}
         </View>
       </View>
@@ -203,17 +206,15 @@ export function Tree__StatsSourceMixWidget_build(props: {
           <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>暂无来源统计</Text>
         ) : (
           <View class="flex-col gap-[6px]">
-            <Each items={mix} key={(item, idx) => `${item.source}_${idx}`}>
-              {(item) => (
+            {mix.map(item => (
                 <View class="flex-col gap-[2px]">
                   <View class="flex-row justify-between">
-                    <Text class="text-[11px]" style={{ color: theme().colors.onSurface }}>{item().source}</Text>
-                    <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>{`${Math.round(item().pct * 100)}%`}</Text>
+                    <Text class="text-[11px]" style={{ color: theme().colors.onSurface }}>{item.source}</Text>
+                    <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>{`${Math.round(item.pct * 100)}%`}</Text>
                   </View>
-                  <LinearProgressIndicator value={Math.max(0, Math.min(1, item().pct))} />
+                  <LinearProgressIndicator value={Math.max(0, Math.min(1, item.pct))} />
                 </View>
-              )}
-            </Each>
+              ))}
           </View>
         )}
       </View>

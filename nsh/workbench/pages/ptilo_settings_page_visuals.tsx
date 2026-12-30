@@ -5,7 +5,7 @@ import { stageNodes, stagePin } from "../../packages/venire-ui/src/components/se
  * Mechanically extracted from `PtiloSettingsPage.tsx` (r71), split with
  * `ptilo_settings_page_visuals_parts.tsx` (r178).
  */
-import { Canvas, Text, View } from "nsh";
+import { Canvas, signal, Text, View } from "nsh";
 import { Badge, Card as M3Card, Switch } from "nsh-m3";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { withAlpha } from "../../packages/venire-ui/src/components/settings/settings_tokens";
@@ -230,7 +230,7 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
       ) },
     ),
     stageNodes(
-      { id: "language", title: tr("ptilo.interface_language"), target: "stage", pin: langPin, content: (
+      { id: "language", title: tr("ptilo.interface_language"), target: "stage", pin: langPin, layer: () => langDisplay, content: (
       <Card glyph="translate" title={tr("ptilo.interface_language")} accent={tc().primary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: tr("ptilo.interface_language"), testID: "lang-system", label: tr("ptilo.follow_system"), active: isSystemLang, onPress: () => applyLanguage("system") })}
@@ -266,7 +266,7 @@ export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
-      { id: "performance", title: "性能模式", target: "stage", pin: hzPin, content: (
+      { id: "performance", title: "性能模式", target: "stage", pin: hzPin, layer: () => targetHz + " Hz", content: (
       <Card glyph="speed" title="性能模式" subtitle="屏幕为 60 Hz 或更低，或开启系统省电时，将自动启用省电档。" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "性能模式", testID: "perf-120", label: "120 Hz 流畅", active: targetHz >= 100, onPress: () => writeSetting("performance.targetHz", 120) })}
@@ -283,6 +283,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
   const sc = scheme();
   const framePin = stagePin(), densityPin = stagePin(), metaPin = stagePin();
   const artwork = ctx.previewArtwork?.();
+  const previewBookmark = signal(false);
   const infoStyle = store.stringValue("cards.cardInfoStyle", "overlay");
   const layoutMode = store.stringValue("cards.feedLayoutMode", "masonry");
   const aspect = store.stringValue("cards.cardAspectMode", "MASONRY").toUpperCase();
@@ -304,41 +305,35 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           {artwork ? (
             <PtiloOverlayArtworkCard testID="settings-artwork-preview"
               artwork={{ ...artwork,
-                title: store.boolValue("cards.cardShowTitle", true) ? artwork.title : "",
-                artistName: store.boolValue("cards.cardShowAuthor", true) ? artwork.artistName : "",
-                pageCount: store.boolValue("cards.cardShowPageBadge", true) ? artwork.pageCount : 1,
+                maxVisibleTags: store.numberValue("cards.cardMaxVisibleTags", 3),
                 rankBadge: store.boolValue("cards.cardShowRankBadge", true) ? artwork.rankBadge : undefined,
                 isR18: store.boolValue("cards.cardShowR18Badge", true) && artwork.isR18 }}
               width={Math.min(260, minWidth)} height={aspect === "SQUARE" ? Math.min(260, minWidth) : 244}
-              cornerRadius={radius} isDark={store.isDark} bookmarked={() => false}
-              onToggleBookmark={() => toggleBool("cards.cardShowBookmarks", true)}
+              cornerRadius={radius} isDark={store.isDark} bookmarked={previewBookmark}
+              onToggleBookmark={() => previewBookmark.update(v => !v)}
+              metadataAnchor={metaPin}
+              showTitle={store.boolValue("cards.cardShowTitle", true)}
+              showAuthor={store.boolValue("cards.cardShowAuthor", true)}
+              showAuthorAvatar={store.boolValue("cards.cardShowAuthorAvatar", true)}
+              showBadges={store.boolValue("cards.cardShowBadges", true)}
+              showPageBadge={store.boolValue("cards.cardShowPageBadge", true)}
+              showBookmarkCount={store.boolValue("cards.cardShowBookmarks", true)}
+              compactBookmarkCount={store.boolValue("cards.cardCompactBookmarkCount", true)}
               infoStyle={infoStyle === "pure" || infoStyle === "classic" || infoStyle === "below" || infoStyle === "minimal" ? infoStyle : "overlay"}
               showTags={store.boolValue("cards.cardShowTags", true)}
               showAiBadge={store.boolValue("cards.cardShowAiBadge", true)}
               tagDisplayMode={tagDisplayFavOnly ? "FAVORITES_ONLY" : "ALL"}
               enableMultiCarousel={store.boolValue("cards.masonryMultiImageCarousel", true)} />
           ) : (
-        <View style={{ width: 158, height: 146, borderRadius: clampInt(radius, 0, 28), borderWidth: borderW, borderColor: withAlpha(sc.primary, 0.6), backgroundColor: tc().surfaceContainerHigh, padding: 9, justifyContent: "space-between" }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            {store.boolValue("cards.cardShowPageBadge", true) ? <Text style={{ fontSize: 9.5, fontWeight: "700", color: sc.onPrimary, backgroundColor: withAlpha(sc.onSurface, 0.55), paddingHorizontal: 5, paddingVertical: 1, borderRadius: 999 }}>3P</Text> : <View />}
-            {store.boolValue("cards.cardShowAiBadge", true) ? <Badge inline label="AI" containerColor="tertiaryContainer" contentColor="onTertiaryContainer" /> : null}
-          </View>
-          {infoStyle !== "pure" && infoStyle !== "minimal" ? (
-            <View style={{ rowGap: 2 }}>
-              {store.boolValue("cards.cardShowTitle", true) ? <Text style={{ fontSize: 11.5, fontWeight: "700", color: tc().onSurface }}>夏夜星轨…</Text> : null}
-              <View style={{ flexDirection: "row", justifyContent: "space-between", columnGap: 4 }}>
-                <Text style={{ flex: 1, minWidth: 0, fontSize: 9.5, color: tc().onSurfaceVariant }}>纸风车</Text>
-                <Text style={{ flexShrink: 0, fontSize: 9.5, fontWeight: "700", color: tc().primary }}>♥ 4.8k</Text>
-              </View>
+            <View style={{ width: 158, height: 146, alignItems: "center", justifyContent: "center", backgroundColor: tc().surfaceContainerHigh }}>
+              <Text style={{ color: tc().onSurfaceVariant }}>{tr("board.emptyPreview")}</Text>
             </View>
-          ) : null}
-        </View>
           )}
         </View>
-        <View ref={metaPin.ref} onLayout={metaPin.measure} style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-          <Switch label="作品标题" checked={store.boolValue("cards.cardShowTitle", true)}
+        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+          <Switch label={tr("board.title")} checked={store.boolValue("cards.cardShowTitle", true)}
             onChange={e => writeSetting("cards.cardShowTitle", e.checked)} />
-          <Switch label="画师名" checked={store.boolValue("cards.cardShowAuthor", true)}
+          <Switch label={tr("board.author")} checked={store.boolValue("cards.cardShowAuthor", true)}
             onChange={e => writeSetting("cards.cardShowAuthor", e.checked)} />
         </View>
         <Text ref={densityPin.ref} onLayout={densityPin.measure} style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>{`${infoStyle === "overlay" ? "叠层" : infoStyle === "classic" || infoStyle === "below" ? "经典" : "纯图"} · 圆角 ${radius}dp · 间距 ${spacing}dp · 列宽 ${minWidth}dp`}</Text>
@@ -379,7 +374,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
       ) },
     ),
     stageNodes(
-      { id: "frame", title: "画框信息栏与质感", target: "stage", pin: framePin, content: (
+      { id: "frame", title: "画框信息栏与质感", target: "stage", pin: framePin, layer: () => infoStyle + " · " + radius + " dp", content: (
       <Card glyph="dashboard" title="画框信息栏与质感" accent={tc().primary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "信息栏风格", label: "经典", active: infoStyle === "classic" || infoStyle === "below", onPress: () => writeSetting("cards.cardInfoStyle", "classic") })}
@@ -393,7 +388,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
-      { id: "density", title: "网格密度与画幅比例", target: "stage", pin: densityPin, content: (
+      { id: "density", title: "网格密度与画幅比例", target: "stage", pin: densityPin, layer: () => minWidth + " × " + spacing + " dp", content: (
       <Card glyph="gridView" title="网格密度与画幅比例" accent={tc().tertiary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "网格布局", label: "瀑布流", active: layoutMode === "masonry", onPress: () => writeSetting("cards.feedLayoutMode", "masonry") })}
@@ -407,7 +402,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
-      { id: "metadata", title: "显示作品标题与作者", target: "stage", pin: metaPin, content: (
+      { id: "metadata", title: "显示作品标题与作者", target: "stage", pin: metaPin, layer: () => [store.boolValue("cards.cardShowTitle", true) && artwork?.title, store.boolValue("cards.cardShowAuthor", true) && artwork?.artistName].filter(Boolean).join(" · ") || "—", content: (
       <Card glyph="edit" title="显示作品标题与作者" accent={tc().secondary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "卡片字段", label: "作品标题", active: store.boolValue("cards.cardShowTitle", true), onPress: () => toggleBool("cards.cardShowTitle", true) })}

@@ -365,23 +365,24 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
   const sc = scheme();
   const activeWorkspace = store.stringValue("navigation.activeWorkspace", "ptilo");
   const dockStyle = store.stringValue("navigation.dockStyle", "pill");
+  const workspacePin = stagePin(), dockPin = stagePin();
   return TwoColStage(
     "navigation",
     stageNodes(
       { id: "stage", content: (
       <View style={{ padding: 12, borderRadius: 18, backgroundColor: tc().surfaceContainerLow, borderWidth: 1, borderColor: withAlpha(sc.primary, 0.28), rowGap: 10 }}>
-        <View style={{ flexDirection: "row", columnGap: 8, alignItems: "center" }}>
-          <Badge inline label="Rossi" containerColor="surfaceContainerHigh" contentColor="onSurfaceVariant" />
-          <Badge inline label="Ptilo" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
+        <View ref={workspacePin.ref} onLayout={workspacePin.measure} class="flex-row gap-[8px]">
+          {["Rossi", "Ptilo"].map(name => <Badge inline label={name}
+            containerColor={activeWorkspace === name.toLowerCase() ? "primaryContainer" : "surfaceContainerHigh"}
+            contentColor={activeWorkspace === name.toLowerCase() ? "onPrimaryContainer" : "onSurfaceVariant"} />)}
         </View>
-        <View style={{ flexDirection: "row", columnGap: 8, height: 118 }}>
-          <View style={{ flex: 1, borderRadius: 14, backgroundColor: tc().primaryContainer, padding: 8, justifyContent: "space-between" }}>
-            <Text style={{ fontSize: 9, fontWeight: "800", color: tc().onPrimaryContainer }}>3P</Text>
-            <View style={{ height: 6, width: "60%", borderRadius: 99, backgroundColor: withAlpha(tc().onPrimaryContainer, 0.45) }} />
-          </View>
-          <View style={{ flex: 1, borderRadius: 14, backgroundColor: tc().secondaryContainer, padding: 8, justifyContent: "space-between" }}>
-            <Text style={{ fontSize: 9, fontWeight: "800", color: tc().onSecondaryContainer }}>2P</Text>
-            <View style={{ height: 6, width: "50%", borderRadius: 99, backgroundColor: withAlpha(tc().onSecondaryContainer, 0.4) }} />
+        <View style={{ flexDirection: dockStyle === "rail" ? "row" : "column", gap: 8 }}>
+          <View style={{ height: 92, borderRadius: 14, backgroundColor: tc().surfaceContainerHigh, flexGrow: 1 }} />
+          <View ref={dockPin.ref} onLayout={dockPin.measure} style={{ alignSelf: "center", padding: 8,
+            flexDirection: dockStyle === "rail" ? "column" : "row", gap: 8, borderRadius: 22,
+            backgroundColor: dockStyle === "minimal" ? "transparent" : tc().primaryContainer }}>
+            {(["compass", "layers", "tune"] as const).map(glyph =>
+              <VenireGlyph name={glyph} size={16} color={() => sc.primary} />)}
           </View>
         </View>
       </View>
@@ -420,7 +421,7 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
       ) },
     ),
     stageNodes(
-      { id: "workspace", title: "切换工作空间", target: "stage", content: (
+      { id: "workspace", title: "切换工作空间", target: "stage", pin: workspacePin, layer: () => activeWorkspace, content: (
       <Card glyph="layers" title="切换工作空间" accent={tc().primary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "工作空间", testID: "nav-ws-ptilo", label: "Ptilo", active: activeWorkspace === "ptilo", onPress: () => writeSetting("navigation.activeWorkspace", "ptilo") })}
@@ -428,7 +429,7 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
         </View>
       </Card>
       ) },
-      { id: "dock", title: "Dock 与导航形态", target: "stage", content: (
+      { id: "dock", title: "Dock 与导航形态", target: "stage", pin: dockPin, layer: () => dockStyle, content: (
       <Card glyph="compass" title="Dock 与导航形态" accent={tc().tertiary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yPill(Pill, { group: "导航形态", testID: "nav-dock-pill", label: "悬浮胶囊", active: dockStyle === "pill", onPress: () => writeSetting("navigation.dockStyle", "pill") })}
