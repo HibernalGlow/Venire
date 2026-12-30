@@ -17,6 +17,52 @@ use nsh_platform_gpui::{
     open_app_window,
 };
 
+mod quill_stub {
+    use nsh_core::prelude::*;
+
+    /// GPUI host stub for `venire-quill-native`: keeps zero-dep parity with
+    /// `nsh.json` without pulling `nsh-platform-macos` or a second GPUI runtime.
+    #[module]
+    pub struct QuillNative;
+
+    #[module]
+    impl QuillNative {
+        pub fn native_view_available() -> bool {
+            false
+        }
+        pub fn view_dylib_path() -> String {
+            String::new()
+        }
+        pub fn available() -> bool {
+            false
+        }
+        pub fn status_json() -> String {
+            r#"{"ok":true,"available":false,"nativeViewAvailable":false,"platformSupported":false,"tdlibVersion":"1.8.73","running":false,"quillPath":"","viewDylibPath":"","tdjsonPath":"","dataDir":"","credentialsConfigured":false}"#.to_owned()
+        }
+        pub fn tdjson_path() -> String {
+            String::new()
+        }
+        pub fn quill_path() -> String {
+            String::new()
+        }
+        pub fn data_dir() -> String {
+            String::new()
+        }
+        pub fn launch(_options_json: String) -> String {
+            r#"{"ok":false,"error":"venire-quill-native stubbed in GPUI host"}"#.to_owned()
+        }
+        pub fn stop() -> String {
+            r#"{"ok":false,"error":"venire-quill-native stubbed in GPUI host"}"#.to_owned()
+        }
+    }
+
+    pub fn registry() -> Registry {
+        let mut reg = Registry::ui_set("venire-quill-native");
+        reg.module::<QuillNative>();
+        reg
+    }
+}
+
 fn build_ui_sets() -> Vec<Registry> {
     let mut sets = vec![nsh_base::registry()];
 
@@ -63,6 +109,7 @@ fn build_ui_sets() -> Vec<Registry> {
     });
 
     sets.push(skwir_component::module_registry());
+    sets.push(quill_stub::registry());
     sets
 }
 
