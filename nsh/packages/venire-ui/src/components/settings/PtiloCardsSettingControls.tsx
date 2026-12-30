@@ -97,20 +97,16 @@ export function PtiloExpressiveToggleChip(props: PtiloExpressiveToggleChipProps)
         opacity: isDisabled() ? 0.45 : 1,
       }}
     >
-      <If when={props.leading != null}>
-        {() => props.leading?.() ?? <View />}
-      </If>
-      <If when={props.leading == null && props.icon?.() != null}>
+      {props.leading != null ? (props.leading?.() ?? <View />) : null}
+      {props.leading == null && props.icon?.() != null ? (
         <SettingsGlyph
           name={() => props.icon?.() ?? "sparkle"}
           size={13}
           color={() => (props.selected() ? accent() : props.scheme().onSurfaceVariant)}
         />
-      </If>
-      <If when={hasLeading() && hasLabel()}>
-        <View style={{ width: 4 }} />
-      </If>
-      <If when={hasLabel()}>
+      ) : null}
+      {hasLeading() && hasLabel() ? <View style={{ width: 4 }} /> : null}
+      {hasLabel() ? (
         <Text
           class="line-clamp-1"
           style={{
@@ -125,11 +121,13 @@ export function PtiloExpressiveToggleChip(props: PtiloExpressiveToggleChipProps)
         >
           {labelText()}
         </Text>
-      </If>
-      <If when={props.selected()}>
-        <View style={{ width: 4 }} />
-        <SettingsGlyph name={() => "check"} size={12} color={() => accent()} />
-      </If>
+      ) : null}
+      {props.selected() ? (
+        <>
+          <View style={{ width: 4 }} />
+          <SettingsGlyph name={() => "check"} size={12} color={() => accent()} />
+        </>
+      ) : null}
     </Button>
   );
 }
@@ -359,17 +357,19 @@ function PtiloFrameStyleTile(props: PtiloFrameStyleTileProps) {
       >
         {props.label()}
       </Text>
-      <If when={props.selected()}>
-        <View style={{ width: 4 }} />
-        <View
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: 999,
-            backgroundColor: props.scheme().primary,
-          }}
-        />
-      </If>
+      {props.selected() ? (
+        <>
+          <View style={{ width: 4 }} />
+          <View
+            style={{
+              width: 5,
+              height: 5,
+              borderRadius: 999,
+              backgroundColor: props.scheme().primary,
+            }}
+          />
+        </>
+      ) : null}
     </Button>
   );
 }
@@ -426,7 +426,7 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
         overflow: "hidden",
       }}
     >
-      <If when={props.styleMode === "below"}>
+      {props.styleMode === "below" ? (
         <View style={{ flex: 1, flexDirection: "column" }}>
           <View style={{ flex: 62, backgroundColor: artBg() }} />
           <View
@@ -458,8 +458,8 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
             />
           </View>
         </View>
-      </If>
-      <If when={props.styleMode === "overlay"}>
+      ) : null}
+      {props.styleMode === "overlay" ? (
         <View style={{ flex: 1, backgroundColor: artBg(), justifyContent: "flex-end" }}>
           <View
             style={{
@@ -490,8 +490,8 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
             />
           </View>
         </View>
-      </If>
-      <If when={props.styleMode === "minimal"}>
+      ) : null}
+      {props.styleMode === "minimal" ? (
         <View style={{ flex: 1, backgroundColor: artBg() }}>
           <View
             style={{
@@ -505,7 +505,7 @@ export function MiniArtworkFrameGlyph(props: MiniArtworkFrameGlyphProps) {
             }}
           />
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

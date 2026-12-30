@@ -86,14 +86,7 @@ export function PtiloSegmentedTile(props: PtiloSegmentedTileProps) {
 
   return (
     <View style={{ paddingBottom: props.index < props.count - 1 ? 2 : 0 }}>
-      <If
-        when={props.onTap != null}
-        else={
-          <View testID={props.testID} style={cardStyle()}>
-            {props.children}
-          </View>
-        }
-      >
+      {props.onTap != null ? (
         <Button
           testID={props.testID}
           disabled={isDisabled()}
@@ -110,7 +103,11 @@ export function PtiloSegmentedTile(props: PtiloSegmentedTileProps) {
         >
           {props.children}
         </Button>
-      </If>
+      ) : (
+        <View testID={props.testID} style={cardStyle()}>
+          {props.children}
+        </View>
+      )}
     </View>
   );
 }
@@ -162,29 +159,29 @@ export function PtiloSettingsSectionHeading(props: PtiloSettingsSectionHeadingPr
             {props.title()}
           </Text>
         </View>
-        <If when={props.trailing != null}>
-          {() => (
-            <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
-              <View style={{ width: 8 }} />
-              {props.trailing?.() ?? <View />}
-            </View>
-          )}
-        </If>
+        {props.trailing != null ? (
+          <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+            <View style={{ width: 8 }} />
+            {props.trailing?.() ?? <View />}
+          </View>
+        ) : null}
       </View>
-      <If when={hasSubtitle()}>
-        <View style={{ height: 2 }} />
-        <Text
-          style={{
-            fontFamily: SETTINGS_FONT_SANS,
-            fontSize: 12,
-            lineHeight: 16,
-            color: props.scheme().onSurfaceVariant,
-            flexShrink: 1,
-          }}
-        >
-          {subtitleText()}
-        </Text>
-      </If>
+      {hasSubtitle() ? (
+        <>
+          <View style={{ height: 2 }} />
+          <Text
+            style={{
+              fontFamily: SETTINGS_FONT_SANS,
+              fontSize: 12,
+              lineHeight: 16,
+              color: props.scheme().onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
+            {subtitleText()}
+          </Text>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -214,35 +211,37 @@ export function PtiloSettingsPaneHeader(props: PtiloSettingsPaneHeaderProps) {
       testID={props.testID}
       style={{ paddingBottom: 14, flexDirection: "column", alignItems: "stretch" }}
     >
-      <If when={props.onBack != null}>
-        <Button
-          testID="ptilo_settings_detail_back"
-          disabled={isBackDisabled()}
-          accessibilityLabel={props.backTooltip?.() ?? "返回分类"}
-          accessibilityState={{ disabled: isBackDisabled() }}
-          onPress={() => {
-            if (isBackDisabled()) return;
-            props.onBack?.();
-          }}
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 999,
-            alignItems: "center",
-            justifyContent: "center",
-            alignSelf: "flex-start",
-            backgroundColor: props.scheme().secondaryContainer,
-            opacity: isBackDisabled() ? 0.45 : 1,
-          }}
-        >
-          <SettingsGlyph
-            name={() => "arrowBack"}
-            size={18}
-            color={() => props.scheme().onSecondaryContainer}
-          />
-        </Button>
-        <View style={{ height: 10 }} />
-      </If>
+      {props.onBack != null ? (
+        <>
+          <Button
+            testID="ptilo_settings_detail_back"
+            disabled={isBackDisabled()}
+            accessibilityLabel={props.backTooltip?.() ?? "返回分类"}
+            accessibilityState={{ disabled: isBackDisabled() }}
+            onPress={() => {
+              if (isBackDisabled()) return;
+              props.onBack?.();
+            }}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 999,
+              alignItems: "center",
+              justifyContent: "center",
+              alignSelf: "flex-start",
+              backgroundColor: props.scheme().secondaryContainer,
+              opacity: isBackDisabled() ? 0.45 : 1,
+            }}
+          >
+            <SettingsGlyph
+              name={() => "arrowBack"}
+              size={18}
+              color={() => props.scheme().onSecondaryContainer}
+            />
+          </Button>
+          <View style={{ height: 10 }} />
+        </>
+      ) : null}
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
           <Text
@@ -271,14 +270,12 @@ export function PtiloSettingsPaneHeader(props: PtiloSettingsPaneHeaderProps) {
             {props.subtitle()}
           </Text>
         </View>
-        <If when={props.trailing != null}>
-          {() => (
-            <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
-              <View style={{ width: 8 }} />
-              {props.trailing?.() ?? <View />}
-            </View>
-          )}
-        </If>
+        {props.trailing != null ? (
+          <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+            <View style={{ width: 8 }} />
+            {props.trailing?.() ?? <View />}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -329,20 +326,22 @@ export function PtiloSettingsGroupCard(props: PtiloSettingsGroupCardProps) {
       >
         {props.title()}
       </Text>
-      <If when={hasSubtitle()}>
-        <View style={{ height: 2 }} />
-        <Text
-          style={{
-            fontFamily: SETTINGS_FONT_SANS,
-            fontSize: 12,
-            lineHeight: 16,
-            color: props.scheme().onSurfaceVariant,
-            flexShrink: 1,
-          }}
-        >
-          {subtitleText()}
-        </Text>
-      </If>
+      {hasSubtitle() ? (
+        <>
+          <View style={{ height: 2 }} />
+          <Text
+            style={{
+              fontFamily: SETTINGS_FONT_SANS,
+              fontSize: 12,
+              lineHeight: 16,
+              color: props.scheme().onSurfaceVariant,
+              flexShrink: 1,
+            }}
+          >
+            {subtitleText()}
+          </Text>
+        </>
+      ) : null}
       <View style={{ height: 12 }} />
       {props.children}
     </View>
@@ -444,9 +443,9 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
         borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "transparent",
       }}
     >
-      <If when={props.scheme().isEnergy}>
+      {props.scheme().isEnergy ? (
         <View style={{ height: 2.5, backgroundColor: props.scheme().tertiary }} />
-      </If>
+      ) : null}
       <View
         style={{
           paddingLeft: 22,
@@ -458,14 +457,12 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <If when={props.leading != null}>
-            {() => (
-              <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
-                {props.leading?.() ?? <View />}
-                <View style={{ width: 12 }} />
-              </View>
-            )}
-          </If>
+          {props.leading != null ? (
+            <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+              {props.leading?.() ?? <View />}
+              <View style={{ width: 12 }} />
+            </View>
+          ) : null}
           <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
             <View
               style={{
@@ -488,7 +485,7 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
               >
                 {props.title()}
               </Text>
-              <If when={badge().length > 0}>
+              {badge().length > 0 ? (
                 <View
                   style={{
                     paddingHorizontal: 9,
@@ -510,68 +507,74 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
                     {badge()}
                   </Text>
                 </View>
-              </If>
+              ) : null}
             </View>
-            <If when={subtitle().length > 0}>
-              <View style={{ height: 3 }} />
-              <Text
+            {subtitle().length > 0 ? (
+              <>
+                <View style={{ height: 3 }} />
+                <Text
+                  style={{
+                    fontFamily: SETTINGS_FONT_SANS,
+                    fontSize: 12,
+                    lineHeight: 16,
+                    color: props.scheme().onSurfaceVariant,
+                    flexShrink: 1,
+                  }}
+                >
+                  {subtitle()}
+                </Text>
+              </>
+            ) : null}
+          </View>
+          {showClose ? (
+            <>
+              <View style={{ width: 8, flexShrink: 0 }} />
+              <Button
+                testID={props.testID ? `${props.testID}_close` : undefined}
+                disabled={isCloseDisabled()}
+                accessibilityLabel="关闭"
+                accessibilityState={{ disabled: isCloseDisabled() }}
+                onPress={() => {
+                  if (isCloseDisabled()) return;
+                  props.onClose?.();
+                }}
                 style={{
-                  fontFamily: SETTINGS_FONT_SANS,
-                  fontSize: 12,
-                  lineHeight: 16,
-                  color: props.scheme().onSurfaceVariant,
-                  flexShrink: 1,
+                  width: 32,
+                  height: 32,
+                  borderRadius: 999,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: props.scheme().secondaryContainer,
+                  opacity: isCloseDisabled() ? 0.45 : 1,
+                  flexShrink: 0,
                 }}
               >
-                {subtitle()}
-              </Text>
-            </If>
-          </View>
-          <If when={showClose}>
-            <View style={{ width: 8, flexShrink: 0 }} />
-            <Button
-              testID={props.testID ? `${props.testID}_close` : undefined}
-              disabled={isCloseDisabled()}
-              accessibilityLabel="关闭"
-              accessibilityState={{ disabled: isCloseDisabled() }}
-              onPress={() => {
-                if (isCloseDisabled()) return;
-                props.onClose?.();
-              }}
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 999,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: props.scheme().secondaryContainer,
-                opacity: isCloseDisabled() ? 0.45 : 1,
-                flexShrink: 0,
-              }}
-            >
-              <SettingsGlyph
-                name={() => "close"}
-                size={18}
-                color={() => props.scheme().onSecondaryContainer}
-              />
-            </Button>
-          </If>
+                <SettingsGlyph
+                  name={() => "close"}
+                  size={18}
+                  color={() => props.scheme().onSecondaryContainer}
+                />
+              </Button>
+            </>
+          ) : null}
         </View>
-        <If when={showHeaderDiv}>
-          <View style={{ height: 12 }} />
-          <View
-            style={{
-              height: 1,
-              backgroundColor: withAlpha(props.scheme().outlineVariant, 0.45),
-            }}
-          />
-        </If>
+        {showHeaderDiv ? (
+          <>
+            <View style={{ height: 12 }} />
+            <View
+              style={{
+                height: 1,
+                backgroundColor: withAlpha(props.scheme().outlineVariant, 0.45),
+              }}
+            />
+          </>
+        ) : null}
         <View style={{ height: 14 }} />
         {props.children}
-        <If when={props.footer != null}>
-          {() => (
-            <View style={{ flexDirection: "column", alignItems: "stretch" }}>
-              <If when={showFooterDiv}>
+        {props.footer != null ? (
+          <View style={{ flexDirection: "column", alignItems: "stretch" }}>
+            {showFooterDiv ? (
+              <>
                 <View style={{ height: 12 }} />
                 <View
                   style={{
@@ -579,12 +582,12 @@ export function PtiloExpressiveDialogShell(props: PtiloExpressiveDialogShellProp
                     backgroundColor: withAlpha(props.scheme().outlineVariant, 0.45),
                   }}
                 />
-              </If>
-              <View style={{ height: 12 }} />
-              {props.footer?.() ?? <View />}
-            </View>
-          )}
-        </If>
+              </>
+            ) : null}
+            <View style={{ height: 12 }} />
+            {props.footer?.() ?? <View />}
+          </View>
+        ) : null}
       </View>
     </View>
   );

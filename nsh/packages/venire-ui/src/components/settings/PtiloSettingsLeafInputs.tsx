@@ -153,14 +153,16 @@ export function PtiloSegmentedSwitchTile(props: PtiloSegmentedSwitchTileProps) {
             alignItems: "center",
           }}
         >
-          <If when={props.icon?.() != null}>
-            <SettingsGlyph
-              name={() => props.icon?.() ?? "tune"}
-              size={20}
-              color={() => props.scheme().onSurfaceVariant}
-            />
-            <View style={{ width: 14, flexShrink: 0 }} />
-          </If>
+          {props.icon?.() != null ? (
+            <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+              <SettingsGlyph
+                name={() => props.icon?.() ?? "tune"}
+                size={20}
+                color={() => props.scheme().onSurfaceVariant}
+              />
+              <View style={{ width: 14, flexShrink: 0 }} />
+            </View>
+          ) : null}
           <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
             <Text
               style={{
@@ -174,20 +176,22 @@ export function PtiloSegmentedSwitchTile(props: PtiloSegmentedSwitchTileProps) {
             >
               {props.title()}
             </Text>
-            <If when={hasSubtitle()}>
-              <View style={{ height: 2 }} />
-              <Text
-                style={{
-                  fontFamily: SETTINGS_FONT_SANS,
-                  fontSize: 12,
-                  lineHeight: 16,
-                  color: props.scheme().onSurfaceVariant,
-                  flexShrink: 1,
-                }}
-              >
-                {subtitleText()}
-              </Text>
-            </If>
+            {hasSubtitle() ? (
+              <View style={{ flexDirection: "column" }}>
+                <View style={{ height: 2 }} />
+                <Text
+                  style={{
+                    fontFamily: SETTINGS_FONT_SANS,
+                    fontSize: 12,
+                    lineHeight: 16,
+                    color: props.scheme().onSurfaceVariant,
+                    flexShrink: 1,
+                  }}
+                >
+                  {subtitleText()}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </Button>
         <View style={{ width: 12 }} />
@@ -245,86 +249,86 @@ export function PtiloConnectedPillGroup<T extends string>(
           : { flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", columnGap: 6, rowGap: 6 }
       }
     >
-      <Each of={props.options()} key={(item) => item.value}>
-        {(opt, idx) => {
-          const isSelected = () => props.selectedValue() === opt().value;
-          const isOptDisabled = () => isGroupDisabled() || Boolean(opt().disabled);
-          const radii = () =>
-            ptiloConnectedPillRadius(idx(), props.options().length, isSelected());
-          const bg = () => {
-            const sc = props.scheme();
-            if (isSelected()) return sc.secondaryContainer;
-            return sc.isEnergy ? sc.surfaceContainer : sc.surfaceContainerHigh;
-          };
-          const fg = () => {
-            const sc = props.scheme();
-            return isSelected() ? sc.onSecondaryContainer : sc.onSurfaceVariant;
-          };
-          const itemTestID = props.keyPrefix
-            ? `${props.keyPrefix}_${opt().value}`
-            : props.testID
-              ? `${props.testID}_${opt().value}`
-              : undefined;
+      {props.options().map((opt, idx) => {
+        const isSelected = () => props.selectedValue() === opt.value;
+        const isOptDisabled = () => isGroupDisabled() || Boolean(opt.disabled);
+        const radii = () =>
+          ptiloConnectedPillRadius(idx, props.options().length, isSelected());
+        const bg = () => {
+          const sc = props.scheme();
+          if (isSelected()) return sc.secondaryContainer;
+          return sc.isEnergy ? sc.surfaceContainer : sc.surfaceContainerHigh;
+        };
+        const fg = () => {
+          const sc = props.scheme();
+          return isSelected() ? sc.onSecondaryContainer : sc.onSurfaceVariant;
+        };
+        const itemTestID = props.keyPrefix
+          ? `${props.keyPrefix}_${opt.value}`
+          : props.testID
+            ? `${props.testID}_${opt.value}`
+            : undefined;
 
-          return (
-            <Button
-              testID={itemTestID}
-              role="radio"
-              disabled={isOptDisabled()}
-              selected={isSelected()}
-              accessibilityLabel={opt().label}
-              accessibilityState={{ checked: isSelected(), disabled: isOptDisabled() }}
-              onPress={() => {
-                if (isOptDisabled()) return;
-                props.onSelected(opt().value);
-              }}
-              style={{
-                flex: expand ? 1 : undefined,
-                flexShrink: 1,
-                minWidth: 0,
-                paddingHorizontal: 12,
-                paddingVertical: 9,
-                backgroundColor: bg(),
-                borderTopLeftRadius: radii().topLeft,
-                borderTopRightRadius: radii().topRight,
-                borderBottomLeftRadius: radii().bottomLeft,
-                borderBottomRightRadius: radii().bottomRight,
-                borderWidth: props.scheme().isEnergy && !isSelected() ? 1 : 0,
-                borderColor:
-                  props.scheme().isEnergy && !isSelected()
-                    ? props.scheme().outlineVariant
-                    : "transparent",
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: isOptDisabled() ? 0.45 : 1,
-              }}
-            >
-              <If when={opt().icon != null}>
+        return (
+          <Button
+            testID={itemTestID}
+            role="radio"
+            disabled={isOptDisabled()}
+            selected={isSelected()}
+            accessibilityLabel={opt.label}
+            accessibilityState={{ checked: isSelected(), disabled: isOptDisabled() }}
+            onPress={() => {
+              if (isOptDisabled()) return;
+              props.onSelected(opt.value);
+            }}
+            style={{
+              flex: expand ? 1 : undefined,
+              flexShrink: 1,
+              minWidth: 0,
+              paddingHorizontal: 12,
+              paddingVertical: 9,
+              backgroundColor: bg(),
+              borderTopLeftRadius: radii().topLeft,
+              borderTopRightRadius: radii().topRight,
+              borderBottomLeftRadius: radii().bottomLeft,
+              borderBottomRightRadius: radii().bottomRight,
+              borderWidth: props.scheme().isEnergy && !isSelected() ? 1 : 0,
+              borderColor:
+                props.scheme().isEnergy && !isSelected()
+                  ? props.scheme().outlineVariant
+                  : "transparent",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: isOptDisabled() ? 0.45 : 1,
+            }}
+          >
+            {opt.icon != null ? (
+              <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
                 <SettingsGlyph
-                  name={() => opt().icon ?? "tune"}
+                  name={() => opt.icon ?? "tune"}
                   size={15}
                   color={fg}
                 />
                 <View style={{ width: 5, flexShrink: 0 }} />
-              </If>
-              <Text
-                class="line-clamp-1"
-                style={{
-                  fontFamily: SETTINGS_FONT_SANS,
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontWeight: isSelected() ? "800" : "600",
-                  color: fg(),
-                  flexShrink: 1,
-                }}
-              >
-                {opt().label}
-              </Text>
-            </Button>
-          );
-        }}
-      </Each>
+              </View>
+            ) : null}
+            <Text
+              class="line-clamp-1"
+              style={{
+                fontFamily: SETTINGS_FONT_SANS,
+                fontSize: 12,
+                lineHeight: 16,
+                fontWeight: isSelected() ? "800" : "600",
+                color: fg(),
+                flexShrink: 1,
+              }}
+            >
+              {opt.label}
+            </Text>
+          </Button>
+        );
+      })}
     </View>
   );
 }

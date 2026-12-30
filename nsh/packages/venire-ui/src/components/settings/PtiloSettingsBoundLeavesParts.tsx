@@ -61,82 +61,80 @@ export interface PtiloWindowChromeSettingCardProps {
  * Renders nothing when `supported()` is `false` (mobile/web parity).
  */
 export function PtiloWindowChromeSettingCard(props: PtiloWindowChromeSettingCardProps) {
-  return (
-    <If when={props.supported()}>
-      <PtiloSettingsGroupCard
-        testID={props.testID ?? "ptilo_settings_window_chrome_card"}
-        title={() => "桌面窗口标题栏"}
-        subtitle={() => "控制 macOS / Windows / Linux 窗口顶部那条栏的画法"}
-        scheme={props.scheme}
-      >
-        <View style={{ flexDirection: "column", alignItems: "stretch" }}>
-          {TITLE_BAR_OPTIONS.map((item, i) => {
-            const isSelected = () => props.current() === item.style;
-            return (
-              <PtiloSegmentedTile
-                testID={`ptilo_settings_title_bar_${item.style}`}
-                index={i}
-                count={TITLE_BAR_OPTIONS.length}
-                disabled={props.disabled}
-                onTap={() => props.onChanged(item.style)}
-                semanticLabel={() => item.title}
-                accessibilityState={() => ({
-                  selected: isSelected(),
-                  disabled: props.disabled?.() ?? false,
-                })}
-                scheme={props.scheme}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <SettingsGlyph
-                    name={() => item.icon}
-                    size={20}
-                    color={() =>
-                      isSelected()
-                        ? props.scheme().primary
-                        : props.scheme().onSurfaceVariant
-                    }
-                  />
-                  <View style={{ width: 14, flexShrink: 0 }} />
-                  <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
-                    <Text
-                      style={{
-                        fontFamily: SETTINGS_FONT_SANS,
-                        fontSize: 13.5,
-                        lineHeight: 19,
-                        fontWeight: "700",
-                        color: props.scheme().onSurface,
-                        flexShrink: 1,
-                      }}
-                    >
-                      {item.title}
-                    </Text>
-                    <Text
-                      style={{
-                        fontFamily: SETTINGS_FONT_SANS,
-                        fontSize: 12,
-                        lineHeight: 16,
-                        color: props.scheme().onSurfaceVariant,
-                        flexShrink: 1,
-                      }}
-                    >
-                      {item.subtitle}
-                    </Text>
-                  </View>
-                  <If when={isSelected()}>
-                    <SettingsGlyph
-                      name={() => "checkCircle"}
-                      size={20}
-                      color={() => props.scheme().primary}
-                    />
-                  </If>
+  return props.supported() ? (
+    <PtiloSettingsGroupCard
+      testID={props.testID ?? "ptilo_settings_window_chrome_card"}
+      title={() => "桌面窗口标题栏"}
+      subtitle={() => "控制 macOS / Windows / Linux 窗口顶部那条栏的画法"}
+      scheme={props.scheme}
+    >
+      <View style={{ flexDirection: "column", alignItems: "stretch" }}>
+        {TITLE_BAR_OPTIONS.map((item, i) => {
+          const isSelected = () => props.current() === item.style;
+          return (
+            <PtiloSegmentedTile
+              testID={`ptilo_settings_title_bar_${item.style}`}
+              index={i}
+              count={TITLE_BAR_OPTIONS.length}
+              disabled={props.disabled}
+              onTap={() => props.onChanged(item.style)}
+              semanticLabel={() => item.title}
+              accessibilityState={() => ({
+                selected: isSelected(),
+                disabled: props.disabled?.() ?? false,
+              })}
+              scheme={props.scheme}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <SettingsGlyph
+                  name={() => item.icon}
+                  size={20}
+                  color={() =>
+                    isSelected()
+                      ? props.scheme().primary
+                      : props.scheme().onSurfaceVariant
+                  }
+                />
+                <View style={{ width: 14, flexShrink: 0 }} />
+                <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
+                  <Text
+                    style={{
+                      fontFamily: SETTINGS_FONT_SANS,
+                      fontSize: 13.5,
+                      lineHeight: 19,
+                      fontWeight: "700",
+                      color: props.scheme().onSurface,
+                      flexShrink: 1,
+                    }}
+                  >
+                    {item.title}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: SETTINGS_FONT_SANS,
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: props.scheme().onSurfaceVariant,
+                      flexShrink: 1,
+                    }}
+                  >
+                    {item.subtitle}
+                  </Text>
                 </View>
-              </PtiloSegmentedTile>
-            );
-          })}
-        </View>
-      </PtiloSettingsGroupCard>
-    </If>
-  );
+                {isSelected() ? (
+                  <SettingsGlyph
+                    name={() => "checkCircle"}
+                    size={20}
+                    color={() => props.scheme().primary}
+                  />
+                ) : null}
+              </View>
+            </PtiloSegmentedTile>
+          );
+        })}
+      </View>
+    </PtiloSettingsGroupCard>
+  ) : null;
 }
 
 // ── 4. PtiloPerformanceProfileSelector (ptilo_performance_settings.dart) ───
@@ -221,7 +219,7 @@ export function PtiloPerformanceProfileSelector(
           >
             {`${performanceProfileTargetHz(selected())} Hz`}
           </Text>
-          <If when={selected() === "smooth" && Boolean(props.autoSaver?.())}>
+          {selected() === "smooth" && Boolean(props.autoSaver?.()) ? (
             <Text
               style={{
                 fontFamily: SETTINGS_FONT_SANS,
@@ -232,8 +230,8 @@ export function PtiloPerformanceProfileSelector(
             >
               省电模式已自动降频
             </Text>
-          </If>
-          <If when={saving()}>
+          ) : null}
+          {saving() ? (
             <Text
               style={{
                 fontFamily: SETTINGS_FONT_SANS,
@@ -244,7 +242,7 @@ export function PtiloPerformanceProfileSelector(
             >
               正在保存配置…
             </Text>
-          </If>
+          ) : null}
         </View>
         <PtiloConnectedPillGroup<PtiloPerformanceProfile>
           testID="ptilo_performance_profile"
@@ -259,7 +257,7 @@ export function PtiloPerformanceProfileSelector(
           onSelected={(profile) => void save(profile)}
           scheme={props.scheme}
         />
-        <If when={saveFailed()}>
+        {saveFailed() ? (
           <Text
             testID="ptilo_performance_save_failed"
             style={{
@@ -271,7 +269,7 @@ export function PtiloPerformanceProfileSelector(
           >
             保存性能配置失败，请重试
           </Text>
-        </If>
+        ) : null}
       </View>
     </PtiloSettingsGroupCard>
   );
@@ -372,7 +370,7 @@ export function PtiloSyncDomainChipsWrap(props: PtiloSyncDomainChipsWrapProps) {
         onTap={() => props.onTagDictionaryChanged(!props.includeTagDictionary())}
         scheme={props.scheme}
       />
-      <If when={props.onEmojiReactionsChanged != null}>
+      {props.onEmojiReactionsChanged != null ? (
         <PtiloExpressiveToggleChip
           testID="sync_include_emoji_reactions_switch"
           label={() => "表情评价"}
@@ -381,7 +379,7 @@ export function PtiloSyncDomainChipsWrap(props: PtiloSyncDomainChipsWrapProps) {
           onTap={() => props.onEmojiReactionsChanged?.(!emojiValue())}
           scheme={props.scheme}
         />
-      </If>
+      ) : null}
     </View>
   );
 }

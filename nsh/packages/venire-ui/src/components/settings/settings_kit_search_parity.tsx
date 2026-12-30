@@ -294,7 +294,7 @@ export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
           borderWidth: 0,
         }}
       />
-      <If when={props.query.length > 0}>
+      {props.query.length > 0 ? (
         <View
           role="button"
           accessibilityLabel={props.clearTooltip ?? "清空搜索词"}
@@ -307,7 +307,7 @@ export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
         >
           <Text style={{ fontSize: 13, color: s.onSurfaceVariant }}>{"✕"}</Text>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
@@ -328,46 +328,43 @@ export function VenireSettingSearchResultsList<T = string>(props: VenireSettingS
   return (
     <Scroll testID={props.testID} style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 96, gap: 6 }}>
-        <If when={props.hits.length === 0}>
+        {props.hits.length === 0 ? (
           <View style={{ paddingVertical: 20, paddingHorizontal: 24 }}>
             <Text style={{ fontSize: 14, color: s.onSurfaceVariant }}>{props.emptyText}</Text>
           </View>
-        </If>
-        <Each of={props.hits.map((hit, idx) => ({ hit, idx }))} key={(e) => `${e.idx}:${String(e.hit.categoryId)}:${e.hit.sectionId ?? ""}:${e.hit.entryId ?? e.hit.title}`}>
-          {(entry) => {
-            const hit = entry().hit;
-            const parts: string[] = [];
-            if (hit.sectionTitle && hit.sectionTitle !== hit.title) parts.push(hit.sectionTitle);
-            if (hit.description.length > 0) parts.push(hit.description);
-            return (
-              <View
-                role="button"
-                accessibilityLabel={`跳转到设置项 ${hit.title}`}
-                onPress={() => props.onSelectHit(hit)}
-                class="flex-row items-center rounded-[16px]"
-                style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 12, backgroundColor: s.surfaceContainer, cursor: "pointer" }}
-              >
-                <Text style={{ fontSize: 16, color: s.onSurfaceVariant }}>
-                  {hit.isFieldHit ? "⚙" : hit.categoryIcon}
-                </Text>
-                <View class="flex-1" style={{ minWidth: 0, gap: 2 }}>
-                  <Text style={{ fontSize: 14, fontWeight: "600", color: s.onSurface }}>{hit.title}</Text>
-                  <If when={parts.length > 0}>
-                    <Text style={{ fontSize: 12, color: s.onSurfaceVariant }}>{parts.join(" · ")}</Text>
-                  </If>
-                </View>
-                <View style={{ alignItems: "flex-end", gap: 3 }}>
-                  <Text style={{ fontSize: 11, fontWeight: "600", color: s.onSurfaceVariant }}>{hit.categoryTitle}</Text>
-                  <If when={Boolean(hit.matchedKeyword)}>
-                    <View style={{ paddingHorizontal: 7, paddingVertical: 1.5, borderRadius: 999, backgroundColor: s.tertiaryContainer }}>
-                      <Text style={{ fontSize: 10, fontWeight: "600", color: tertiaryFg }}>{hit.matchedKeyword ?? ""}</Text>
-                    </View>
-                  </If>
-                </View>
+        ) : null}
+        {props.hits.map((hit) => {
+          const parts: string[] = [];
+          if (hit.sectionTitle && hit.sectionTitle !== hit.title) parts.push(hit.sectionTitle);
+          if (hit.description.length > 0) parts.push(hit.description);
+          return (
+            <View
+              role="button"
+              accessibilityLabel={`跳转到设置项 ${hit.title}`}
+              onPress={() => props.onSelectHit(hit)}
+              class="flex-row items-center rounded-[16px]"
+              style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 12, backgroundColor: s.surfaceContainer, cursor: "pointer" }}
+            >
+              <Text style={{ fontSize: 16, color: s.onSurfaceVariant }}>
+                {hit.isFieldHit ? "⚙" : hit.categoryIcon}
+              </Text>
+              <View class="flex-1" style={{ minWidth: 0, gap: 2 }}>
+                <Text style={{ fontSize: 14, fontWeight: "600", color: s.onSurface }}>{hit.title}</Text>
+                {parts.length > 0 ? (
+                  <Text style={{ fontSize: 12, color: s.onSurfaceVariant }}>{parts.join(" · ")}</Text>
+                ) : null}
               </View>
-            );
-          }}
-        </Each>
+              <View style={{ alignItems: "flex-end", gap: 3 }}>
+                <Text style={{ fontSize: 11, fontWeight: "600", color: s.onSurfaceVariant }}>{hit.categoryTitle}</Text>
+                {hit.matchedKeyword ? (
+                  <View style={{ paddingHorizontal: 7, paddingVertical: 1.5, borderRadius: 999, backgroundColor: s.tertiaryContainer }}>
+                    <Text style={{ fontSize: 10, fontWeight: "600", color: tertiaryFg }}>{hit.matchedKeyword}</Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
       </View>
     </Scroll>
   );
@@ -665,108 +662,104 @@ export function VenireSettingStickyOutlineBar(props: VenireSettingStickyOutlineB
   const activeIdx = () => Math.max(0, sections().findIndex((sec) => sec.id === props.controller.activeSectionId()));
   const activeSpec = () => sections()[activeIdx()];
 
-  return (
-    <If when={sections().length >= 2 && Boolean(activeSpec())}>
-      <View style={{ alignItems: props.compact ? "flex-start" : "center", paddingHorizontal: 16, paddingVertical: 4 }}>
-        <View
-          ref={(el) => pillRef.set(el)}
-          role="button"
-          testID={props.testID ?? "setting-sticky-outline-pill"}
-          accessibilityLabel={`章节目录：${activeSpec().title}（第 ${activeIdx() + 1} 项，共 ${sections().length} 项）`}
-          accessibilityState={{ expanded: expanded() }}
-          onPress={() => expanded.set(!expanded())}
-          class="flex-row items-center"
-          style={{
-            maxWidth: props.compact ? 220 : props.maxWidth ?? 768,
-            paddingHorizontal: props.compact ? 10 : 14,
-            paddingVertical: props.compact ? 5 : 7,
-            borderRadius: expanded() ? 18 : 999,
-            backgroundColor: expanded() ? s.secondaryContainer : s.surfaceHigh,
-            borderWidth: 1,
-            borderColor: expanded() ? s.primary : s.outlineHairline,
-            gap: 8,
-            cursor: "pointer",
-          }}
-        >
-          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: expanded() ? s.primary : s.primaryContainer }}>
-            <Text style={{ fontSize: 11, fontWeight: "700", color: expanded() ? s.onPrimary : s.onPrimaryContainer }}>
-              {`${activeIdx() + 1}/${sections().length}`}
-            </Text>
-          </View>
-          <Text style={{ fontSize: 13, fontWeight: "700", color: expanded() ? secFg : s.onSurface, flexShrink: 1 }}>
-            {`· ${activeSpec().title}`}
-          </Text>
-          <Text style={{ fontSize: 12, color: expanded() ? secFg : s.onSurfaceVariant }}>
-            {expanded() ? "⌄" : "›"}
+  return sections().length >= 2 && Boolean(activeSpec()) ? (
+    <View style={{ alignItems: props.compact ? "flex-start" : "center", paddingHorizontal: 16, paddingVertical: 4 }}>
+      <View
+        ref={(el) => pillRef.set(el)}
+        role="button"
+        testID={props.testID ?? "setting-sticky-outline-pill"}
+        accessibilityLabel={`章节目录：${activeSpec().title}（第 ${activeIdx() + 1} 项，共 ${sections().length} 项）`}
+        accessibilityState={{ expanded: expanded() }}
+        onPress={() => expanded.set(!expanded())}
+        class="flex-row items-center"
+        style={{
+          maxWidth: props.compact ? 220 : props.maxWidth ?? 768,
+          paddingHorizontal: props.compact ? 10 : 14,
+          paddingVertical: props.compact ? 5 : 7,
+          borderRadius: expanded() ? 18 : 999,
+          backgroundColor: expanded() ? s.secondaryContainer : s.surfaceHigh,
+          borderWidth: 1,
+          borderColor: expanded() ? s.primary : s.outlineHairline,
+          gap: 8,
+          cursor: "pointer",
+        }}
+      >
+        <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: expanded() ? s.primary : s.primaryContainer }}>
+          <Text style={{ fontSize: 11, fontWeight: "700", color: expanded() ? s.onPrimary : s.onPrimaryContainer }}>
+            {`${activeIdx() + 1}/${sections().length}`}
           </Text>
         </View>
-        <If when={expanded()}>
-          <Overlay anchor={pillRef()} placement="bottom" align="start" offset={6} onPressOutside={() => expanded.set(false)}>
-            <View
-              testID="setting-sticky-outline-menu"
-              style={{
-                minWidth: 240,
-                maxWidth: 320,
-                padding: 8,
-                gap: 2,
-                borderRadius: 18,
-                backgroundColor: s.surfaceContainer,
-                borderWidth: 1,
-                borderColor: s.borderHex,
-              }}
-            >
-              <Each of={sections().map((spec, idx) => ({ spec, idx }))} key={(e) => e.spec.id}>
-                {(entry) => {
-                  const selected = entry().spec.id === activeSpec().id;
-                  return (
-                    <View
-                      role="button"
-                      testID={`outline-item:${entry().spec.id}`}
-                      accessibilityLabel={`跳转到分组 ${entry().spec.title}`}
-                      onPress={() => {
-                        expanded.set(false);
-                        props.controller.scrollToSection(entry().spec.id);
-                      }}
-                      class="flex-row items-center"
-                      style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 10,
-                        gap: 10,
-                        borderRadius: selected ? 999 : 14,
-                        backgroundColor: selected ? s.secondaryContainer : "transparent",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 22,
-                          height: 22,
-                          borderRadius: selected ? 11 : 7,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          backgroundColor: selected ? s.primary : s.surfaceHighest,
-                        }}
-                      >
-                        <Text style={{ fontSize: 11, fontWeight: "700", color: selected ? s.onPrimary : s.onSurfaceVariant }}>
-                          {String(entry().idx + 1)}
-                        </Text>
-                      </View>
-                      <Text style={{ flex: 1, fontSize: 13, fontWeight: selected ? "700" : "500", color: selected ? secFg : s.onSurface }}>
-                        {entry().spec.title}
-                      </Text>
-                      <If when={selected}>
-                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: s.primary }} />
-                      </If>
-                    </View>
-                  );
-                }}
-              </Each>
-            </View>
-          </Overlay>
-        </If>
+        <Text style={{ fontSize: 13, fontWeight: "700", color: expanded() ? secFg : s.onSurface, flexShrink: 1 }}>
+          {`· ${activeSpec().title}`}
+        </Text>
+        <Text style={{ fontSize: 12, color: expanded() ? secFg : s.onSurfaceVariant }}>
+          {expanded() ? "⌄" : "›"}
+        </Text>
       </View>
-    </If>
-  );
+      {expanded() ? (
+        <Overlay anchor={pillRef()} placement="bottom" align="start" offset={6} onPressOutside={() => expanded.set(false)}>
+          <View
+            testID="setting-sticky-outline-menu"
+            style={{
+              minWidth: 240,
+              maxWidth: 320,
+              padding: 8,
+              gap: 2,
+              borderRadius: 18,
+              backgroundColor: s.surfaceContainer,
+              borderWidth: 1,
+              borderColor: s.borderHex,
+            }}
+          >
+            {sections().map((spec, idx) => {
+              const selected = spec.id === activeSpec().id;
+              return (
+                <View
+                  role="button"
+                  testID={`outline-item:${spec.id}`}
+                  accessibilityLabel={`跳转到分组 ${spec.title}`}
+                  onPress={() => {
+                    expanded.set(false);
+                    props.controller.scrollToSection(spec.id);
+                  }}
+                  class="flex-row items-center"
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    gap: 10,
+                    borderRadius: selected ? 999 : 14,
+                    backgroundColor: selected ? s.secondaryContainer : "transparent",
+                    cursor: "pointer",
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: selected ? 11 : 7,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: selected ? s.primary : s.surfaceHighest,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: selected ? s.onPrimary : s.onSurfaceVariant }}>
+                      {String(idx + 1)}
+                    </Text>
+                  </View>
+                  <Text style={{ flex: 1, fontSize: 13, fontWeight: selected ? "700" : "500", color: selected ? secFg : s.onSurface }}>
+                    {spec.title}
+                  </Text>
+                  {selected ? (
+                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: s.primary }} />
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        </Overlay>
+      ) : null}
+    </View>
+  ) : null;
 }
 
 export interface VenireSecretFieldProps {
@@ -840,12 +833,12 @@ export function VenireSecretField(props: VenireSecretFieldProps) {
           </Text>
         </View>
       </View>
-      <If when={props.saved && props.value.length === 0 && !error()}>
+      {props.saved && props.value.length === 0 && !error() ? (
         <Text style={{ fontSize: 11, color: s.onSurfaceVariant }}>{props.savedLabel}</Text>
-      </If>
-      <If when={Boolean(error())}>
-        <Text style={{ fontSize: 11, color: s.error }}>{error() ?? ""}</Text>
-      </If>
+      ) : null}
+      {error() ? (
+        <Text style={{ fontSize: 11, color: s.error }}>{error()}</Text>
+      ) : null}
     </View>
   );
 }
@@ -906,12 +899,12 @@ export function VenireWebDavForm(props: VenireWebDavFormProps) {
             style={{ fontSize: 14, color: s.onSurface, placeholderColor: s.onSurfaceVariant, backgroundColor: "transparent", borderWidth: 0 }}
           />
         </View>
-        <If when={Boolean(urlErr())}>
-          <Text style={{ fontSize: 11, color: s.error }}>{urlErr() ?? ""}</Text>
-        </If>
-        <If when={isHttp()}>
+        {urlErr() ? (
+          <Text style={{ fontSize: 11, color: s.error }}>{urlErr()}</Text>
+        ) : null}
+        {isHttp() ? (
           <Text style={{ fontSize: 11, color: s.error }}>{props.httpWarning}</Text>
-        </If>
+        ) : null}
       </View>
 
       <View style={{ gap: 4 }}>
@@ -928,9 +921,9 @@ export function VenireWebDavForm(props: VenireWebDavFormProps) {
             style={{ fontSize: 14, color: s.onSurface, backgroundColor: "transparent", borderWidth: 0 }}
           />
         </View>
-        <If when={Boolean(userErr())}>
-          <Text style={{ fontSize: 11, color: s.error }}>{userErr() ?? ""}</Text>
-        </If>
+        {userErr() ? (
+          <Text style={{ fontSize: 11, color: s.error }}>{userErr()}</Text>
+        ) : null}
       </View>
 
       <VenireSecretField

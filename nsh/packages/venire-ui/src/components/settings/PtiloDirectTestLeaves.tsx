@@ -96,13 +96,13 @@ export function PtiloDirectTestCheckboxRow(props: PtiloDirectTestCheckboxRowProp
           justifyContent: "center",
         }}
         indicator={
-          <If when={props.checked()}>
+          props.checked() ? (
             <SettingsGlyph
               name={() => "check"}
               size={13}
               color={() => props.scheme().onPrimary}
             />
-          </If>
+          ) : null
         }
       />
       <View style={{ width: 8 }} />
@@ -233,10 +233,10 @@ export function PtiloDirectTargetResultCard(props: {
       >
         {props.report().subtitle}
       </Text>
-      <If when={expanded()}>
-        <View style={{ height: 8 }} />
-        <Each of={props.report().steps} key={(step, i) => `${i}_${step.label}`}>
-          {(step) => (
+      {expanded() ? (
+        <View style={{ flexDirection: "column" }}>
+          <View style={{ height: 8 }} />
+          {props.report().steps.map((step) => (
             <View style={{ paddingBottom: 6 }}>
               <Text
                 style={{
@@ -244,30 +244,32 @@ export function PtiloDirectTargetResultCard(props: {
                   fontSize: 13,
                   lineHeight: 18,
                   fontWeight: "600",
-                  color: step().isError
+                  color: step.isError
                     ? props.scheme().error
                     : props.scheme().onSurface,
                 }}
               >
-                {`${step().statusLabel} · ${step().label}`}
+                {`${step.statusLabel} · ${step.label}`}
               </Text>
-              <If when={step().detail != null && step().detail!.length > 0}>
-                <View style={{ height: 2 }} />
-                <Text
-                  style={{
-                    fontFamily: SETTINGS_FONT_SANS,
-                    fontSize: 12.5,
-                    lineHeight: 17,
-                    color: props.scheme().onSurface,
-                  }}
-                >
-                  {step().detail ?? ""}
-                </Text>
-              </If>
+              {step.detail != null && step.detail.length > 0 ? (
+                <View style={{ flexDirection: "column" }}>
+                  <View style={{ height: 2 }} />
+                  <Text
+                    style={{
+                      fontFamily: SETTINGS_FONT_SANS,
+                      fontSize: 12.5,
+                      lineHeight: 17,
+                      color: props.scheme().onSurface,
+                    }}
+                  >
+                    {step.detail}
+                  </Text>
+                </View>
+              ) : null}
             </View>
-          )}
-        </Each>
-      </If>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

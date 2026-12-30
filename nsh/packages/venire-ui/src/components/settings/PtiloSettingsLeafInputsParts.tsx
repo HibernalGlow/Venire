@@ -52,143 +52,139 @@ export function PtiloSettingSectionJumpPill(props: PtiloSettingSectionJumpPillPr
     return props.disabled?.() ?? false;
   }
 
-  return (
-    <If when={count() > 0}>
-      <Menu
-        placement="bottom"
-        align="start"
-        popupStyle={{
-          minWidth: 210,
-          borderRadius: 18,
-          padding: 6,
-          backgroundColor: props.scheme().surfaceContainerHigh,
-          borderWidth: 1,
-          borderColor: withAlpha(props.scheme().outlineVariant, 0.7),
-        }}
-        trigger={
-          <Button
-            testID={props.testID ?? "ptilo_settings_jump_pill"}
-            disabled={isDisabled()}
-            hasPopup={true}
-            accessibilityLabel={current() ? `${clampedIdx() + 1}/${count()} ${current()!.title}` : "跳转分区"}
-            accessibilityState={{ disabled: isDisabled() }}
-            style={{
-              paddingHorizontal: 10,
-              paddingVertical: 7,
-              borderRadius: 999,
-              backgroundColor: props.scheme().surfaceContainerHigh,
-              borderWidth: 1,
-              borderColor: withAlpha(props.scheme().outlineVariant, 0.65),
-              flexDirection: "row",
-              alignItems: "center",
-              opacity: isDisabled() ? 0.45 : 1,
-            }}
-          >
-            <Badge
-              inline
-              label={`${clampedIdx() + 1}/${count()}`}
-              containerColor="primaryContainer"
-              contentColor="onPrimaryContainer"
-            />
-            <View style={{ width: 8, flexShrink: 0 }} />
-            <SettingsGlyph
-              name={() => current()?.icon ?? "tune"}
-              size={16}
-              color={() => props.scheme().onSurfaceVariant}
-            />
-            <View style={{ width: 6, flexShrink: 0 }} />
-            <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
-              <Text
-                class="line-clamp-1"
-                style={{
-                  fontFamily: SETTINGS_FONT_SANS,
-                  fontSize: 13,
-                  lineHeight: 18,
-                  fontWeight: "700",
-                  color: props.scheme().onSurface,
-                  flexShrink: 1,
-                }}
-              >
-                {`· ${current()?.title ?? ""}`}
-              </Text>
-            </View>
-            <SettingsGlyph
-              name={() => "chevronDown"}
-              size={18}
-              color={() => props.scheme().onSurfaceVariant}
-            />
-          </Button>
-        }
-      >
-        <Each of={props.sections()} key={(item) => item.id}>
-          {(item, i) => (
-            <MenuItem
-              testID={`jump_item_${item().id}`}
-              role="menuitemradio"
-              checked={i() === clampedIdx()}
-              disabled={isDisabled() || Boolean(item().disabled)}
-              accessibilityLabel={item().title}
-              accessibilityState={{
-                checked: i() === clampedIdx(),
-                disabled: isDisabled() || Boolean(item().disabled),
-              }}
-              onSelect={() => {
-                if (isDisabled() || item().disabled) return;
-                props.onSelect(i());
-              }}
+  return count() > 0 ? (
+    <Menu
+      placement="bottom"
+      align="start"
+      popupStyle={{
+        minWidth: 210,
+        borderRadius: 18,
+        padding: 6,
+        backgroundColor: props.scheme().surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: withAlpha(props.scheme().outlineVariant, 0.7),
+      }}
+      trigger={
+        <Button
+          testID={props.testID ?? "ptilo_settings_jump_pill"}
+          disabled={isDisabled()}
+          hasPopup={true}
+          accessibilityLabel={current() ? `${clampedIdx() + 1}/${count()} ${current()!.title}` : "跳转分区"}
+          accessibilityState={{ disabled: isDisabled() }}
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 7,
+            borderRadius: 999,
+            backgroundColor: props.scheme().surfaceContainerHigh,
+            borderWidth: 1,
+            borderColor: withAlpha(props.scheme().outlineVariant, 0.65),
+            flexDirection: "row",
+            alignItems: "center",
+            opacity: isDisabled() ? 0.45 : 1,
+          }}
+        >
+          <Badge
+            inline
+            label={`${clampedIdx() + 1}/${count()}`}
+            containerColor="primaryContainer"
+            contentColor="onPrimaryContainer"
+          />
+          <View style={{ width: 8, flexShrink: 0 }} />
+          <SettingsGlyph
+            name={() => current()?.icon ?? "tune"}
+            size={16}
+            color={() => props.scheme().onSurfaceVariant}
+          />
+          <View style={{ width: 6, flexShrink: 0 }} />
+          <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
+            <Text
+              class="line-clamp-1"
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                paddingHorizontal: 10,
-                paddingVertical: 8,
-                borderRadius: 12,
-                backgroundColor:
-                  i() === clampedIdx()
-                    ? withAlpha(props.scheme().primaryContainer, 0.65)
-                    : "transparent",
+                fontFamily: SETTINGS_FONT_SANS,
+                fontSize: 13,
+                lineHeight: 18,
+                fontWeight: "700",
+                color: props.scheme().onSurface,
+                flexShrink: 1,
               }}
             >
-              <SettingsGlyph
-                name={() => item().icon}
-                size={15}
-                color={() =>
-                  i() === clampedIdx()
-                    ? props.scheme().onPrimaryContainer
-                    : props.scheme().onSurfaceVariant
-                }
-              />
-              <View style={{ width: 8, flexShrink: 0 }} />
-              <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
-                <Text
-                  style={{
-                    fontFamily: SETTINGS_FONT_SANS,
-                    fontSize: 13,
-                    lineHeight: 18,
-                    fontWeight: i() === clampedIdx() ? "700" : "500",
-                    color: props.scheme().onSurface,
-                    flexShrink: 1,
-                  }}
-                >
-                  {item().title}
-                </Text>
-              </View>
-              <Text
-                style={{
-                  fontFamily: SETTINGS_FONT_SANS,
-                  fontSize: 11,
-                  color: props.scheme().onSurfaceVariant,
-                  flexShrink: 0,
-                  marginLeft: 6,
-                }}
-              >
-                {String(i() + 1)}
-              </Text>
-            </MenuItem>
-          )}
-        </Each>
-      </Menu>
-    </If>
-  );
+              {`· ${current()?.title ?? ""}`}
+            </Text>
+          </View>
+          <SettingsGlyph
+            name={() => "chevronDown"}
+            size={18}
+            color={() => props.scheme().onSurfaceVariant}
+          />
+        </Button>
+      }
+    >
+      {props.sections().map((item, i) => (
+        <MenuItem
+          testID={`jump_item_${item.id}`}
+          role="menuitemradio"
+          checked={i === clampedIdx()}
+          disabled={isDisabled() || Boolean(item.disabled)}
+          accessibilityLabel={item.title}
+          accessibilityState={{
+            checked: i === clampedIdx(),
+            disabled: isDisabled() || Boolean(item.disabled),
+          }}
+          onSelect={() => {
+            if (isDisabled() || item.disabled) return;
+            props.onSelect(i);
+          }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            borderRadius: 12,
+            backgroundColor:
+              i === clampedIdx()
+                ? withAlpha(props.scheme().primaryContainer, 0.65)
+                : "transparent",
+          }}
+        >
+          <SettingsGlyph
+            name={() => item.icon}
+            size={15}
+            color={() =>
+              i === clampedIdx()
+                ? props.scheme().onPrimaryContainer
+                : props.scheme().onSurfaceVariant
+            }
+          />
+          <View style={{ width: 8, flexShrink: 0 }} />
+          <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
+            <Text
+              style={{
+                fontFamily: SETTINGS_FONT_SANS,
+                fontSize: 13,
+                lineHeight: 18,
+                fontWeight: i === clampedIdx() ? "700" : "500",
+                color: props.scheme().onSurface,
+                flexShrink: 1,
+              }}
+            >
+              {item.title}
+            </Text>
+          </View>
+          <Text
+            style={{
+              fontFamily: SETTINGS_FONT_SANS,
+              fontSize: 11,
+              color: props.scheme().onSurfaceVariant,
+              flexShrink: 0,
+              marginLeft: 6,
+            }}
+          >
+            {String(i + 1)}
+          </Text>
+        </MenuItem>
+      ))}
+    </Menu>
+  ) : null;
 }
 
 export interface PtiloLabeledSliderRowProps {
@@ -266,14 +262,16 @@ export function PtiloLabeledSliderRow(props: PtiloLabeledSliderRowProps) {
         >
           {props.valueText()}
         </Text>
-        <If when={props.trailingIcon?.() != null}>
-          <View style={{ width: 8, flexShrink: 0 }} />
-          <SettingsGlyph
-            name={() => props.trailingIcon?.() ?? "tune"}
-            size={18}
-            color={() => props.scheme().onSurfaceVariant}
-          />
-        </If>
+        {props.trailingIcon?.() != null ? (
+          <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+            <View style={{ width: 8, flexShrink: 0 }} />
+            <SettingsGlyph
+              name={() => props.trailingIcon?.() ?? "tune"}
+              size={18}
+              color={() => props.scheme().onSurfaceVariant}
+            />
+          </View>
+        ) : null}
       </View>
       <View style={{ height: 28, justifyContent: "center" }}>
         <Slider
@@ -311,7 +309,7 @@ export function PtiloLabeledSliderRow(props: PtiloLabeledSliderRowProps) {
           }}
         />
       </View>
-      <If when={hasFooterLabels()}>
+      {hasFooterLabels() ? (
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <Text
             style={{
@@ -341,7 +339,7 @@ export function PtiloLabeledSliderRow(props: PtiloLabeledSliderRowProps) {
             {props.maxLabel?.() ?? ""}
           </Text>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }
