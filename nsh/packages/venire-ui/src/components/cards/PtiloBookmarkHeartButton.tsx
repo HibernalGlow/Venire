@@ -8,7 +8,7 @@
  * - Honors `reducedMotion` / `VenireMotionScope` (skips pulse animation when reduced/off).
  */
 
-import { Canvas, signal, View } from "nsh";
+import { Canvas, cleanup, signal, View } from "nsh";
 import {
   configureVenireLayoutSpring,
   useVenireMotion,
@@ -43,6 +43,13 @@ export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
   const activeColor = () => props.color ?? theme().colors.tertiary;
   const pulseScale = signal(1.0);
   let animTimer: ReturnType<typeof setInterval> | undefined;
+
+  cleanup(() => {
+    if (animTimer !== undefined) {
+      clearInterval(animTimer);
+      animTimer = undefined;
+    }
+  });
 
   const activeSpec = () => {
     const scope = motion();
@@ -101,7 +108,7 @@ export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
     <View
       role="button"
       testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel ?? "收藏"}
+      accessibilityLabel={props.accessibilityLabel ?? (props.bookmarked() ? "取消收藏" : "收藏")}
       accessibilityState={{ pressed: props.bookmarked() }}
       onPress={handlePress}
       style={{
@@ -112,7 +119,7 @@ export function PtiloBookmarkHeartButton(props: PtiloBookmarkHeartButtonProps) {
         borderRadius: 999,
         cursor: "pointer",
         transform: [{ scale: currentScale() }],
-        transitionProperty: activeSpec().isInstant || !activeSpec().enableSpatialTransform ? "none" : "transform",
+        transitionProperty: "none",
         transitionTimingFunction: PTILO_CARD_NSH_SPRINGS.defaultSpatial,
       }}
     >
