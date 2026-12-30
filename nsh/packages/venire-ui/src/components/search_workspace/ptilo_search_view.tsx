@@ -6,7 +6,7 @@
  * load-more footer control.
  */
 
-import { Each, Scroll, Text, View, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { Tree_PtiloSearchTagMetaIcons_build } from "./ptilo_search_translation_scope";
@@ -96,11 +96,7 @@ export function Tree__PtiloSearchViewState__buildContent(
         {chips().length > 0 ? (
           <Scroll horizontal={true}>
             <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-              <Each
-                items={chips()}
-                key={(chip, idx) => `tray_chip_${chip.id}_${idx}`}
-              >
-                {(chip) => (
+              {chips().map((chip) => (
                   <View
                     role="button"
                     onPress={() => chip.onRemove?.()}
@@ -138,8 +134,7 @@ export function Tree__PtiloSearchViewState__buildContent(
                       </Text>
                     ) : null}
                   </View>
-                )}
-              </Each>
+                ))}
             </View>
           </Scroll>
         ) : null}

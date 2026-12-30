@@ -5,7 +5,7 @@
  * flexible band rows, sub-bands, edit mode controls, and reset-to-default action.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -104,18 +104,13 @@ export function Tree__PtiloSearchSuperBoardState__buildSlotWidget(props: {
 
   return (
     <View style={{ flexGrow: 1, flexShrink: 1, rowGap: 10 }}>
-      <Each
-        items={props.slot.members}
-        key={(member, idx) => `slot_${props.slot.id}_${member.id}_${idx}`}
-      >
-        {(member) => (
+      {props.slot.members.map((member) => (
           <Tree__PtiloSearchSuperBoardState__buildSingleMemberCard
             member={member}
             editing={props.editing}
             onRemove={props.onRemove}
           />
-        )}
-      </Each>
+        ))}
     </View>
   );
 }
@@ -135,18 +130,13 @@ export function Tree__PtiloSearchSuperBoardState__buildBandWidget(props: {
         columnGap: 10,
       }}
     >
-      <Each
-        items={props.band.slots}
-        key={(slot, idx) => `band_${props.band.id}_slot_${slot.id}_${idx}`}
-      >
-        {(slot) => (
+      {props.band.slots.map((slot) => (
           <Tree__PtiloSearchSuperBoardState__buildSlotWidget
             slot={slot}
             editing={props.editing}
             onRemove={props.onRemove}
           />
-        )}
-      </Each>
+        ))}
     </View>
   );
 }
@@ -159,18 +149,13 @@ export function Tree__PtiloSearchSuperBoardState__buildSubBands(props: {
 }): JSX.Element {
   return (
     <View style={{ rowGap: 10 }}>
-      <Each
-        items={props.bands}
-        key={(band, idx) => `subband_${band.id}_${idx}`}
-      >
-        {(band) => (
+      {props.bands.map((band) => (
           <Tree__PtiloSearchSuperBoardState__buildBandWidget
             band={band}
             editing={props.editing}
             onRemove={props.onRemove}
           />
-        )}
-      </Each>
+        ))}
     </View>
   );
 }

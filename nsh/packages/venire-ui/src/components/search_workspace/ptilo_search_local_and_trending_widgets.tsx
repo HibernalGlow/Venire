@@ -5,7 +5,7 @@
  * artist results sliver, and Booru feed mode switcher strip.
  */
 
-import { Each, Image, Scroll, Text, View, type JSX } from "nsh";
+import { Image, Scroll, Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -157,17 +157,12 @@ export function Tree_PtiloSearchTrendingTagsWidgetCard_build(
       ) : (
         <Scroll horizontal>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Each
-              items={props.tags}
-              key={(item, idx) => `trend_${item.tag}_${idx}`}
-            >
-              {(item) => (
+            {props.tags.map((item) => (
                 <Tree__TrendingTagCoverTile_build
                   item={item}
                   onPress={props.onSelectTag}
                 />
-              )}
-            </Each>
+              ))}
           </View>
         </Scroll>
       )}
@@ -218,11 +213,7 @@ export function Tree__PtiloSearchMatchedArtistsStripState_build(
       testID={props.testID ?? "ptilo_search_matched_artists_strip"}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Each
-          items={props.artists}
-          key={(artist, idx) => `matched_artist_${artist.id}_${idx}`}
-        >
-          {(artist) => (
+        {props.artists.map((artist) => (
             <Button
               variant="tonal"
               size="extraSmall"
@@ -234,8 +225,7 @@ export function Tree__PtiloSearchMatchedArtistsStripState_build(
                 ? `${artist.name} (${artist.workCount})`
                 : artist.name}
             </Button>
-          )}
-        </Each>
+          ))}
       </View>
     </Scroll>
   );
@@ -260,11 +250,7 @@ export function Tree_PtiloSearchArtistResultsSliver_build(
       testID={props.testID ?? "ptilo_search_artist_results_sliver"}
       style={{ rowGap: 6 }}
     >
-      <Each
-        items={props.artists}
-        key={(artist, idx) => `artist_res_${artist.id}_${idx}`}
-      >
-        {(artist) => (
+      {props.artists.map((artist) => (
           <View
             role="button"
             accessibilityLabel={artist.name}
@@ -293,8 +279,7 @@ export function Tree_PtiloSearchArtistResultsSliver_build(
             </View>
             <Text style={{ fontSize: 14, color: theme().colors.onSurfaceVariant }}>›</Text>
           </View>
-        )}
-      </Each>
+        ))}
     </View>
   );
 }
@@ -309,11 +294,7 @@ export function Tree_PtiloBooruFeedModeStrip_build(
       testID={props.testID ?? "ptilo_booru_feed_mode_strip"}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Each
-          items={props.modes}
-          key={(mode, idx) => `booru_mode_${mode.id}_${idx}`}
-        >
-          {(mode) => (
+        {props.modes.map((mode) => (
             <Button
               variant={props.selectedModeId === mode.id ? "filled" : "outlined"}
               size="extraSmall"
@@ -323,8 +304,7 @@ export function Tree_PtiloBooruFeedModeStrip_build(
             >
               {mode.label}
             </Button>
-          )}
-        </Each>
+          ))}
       </View>
     </Scroll>
   );

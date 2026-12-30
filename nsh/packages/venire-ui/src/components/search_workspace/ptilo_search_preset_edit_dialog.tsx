@@ -6,7 +6,7 @@
  * Hide AI / Hide R-18 toggles, and monitor switch.
  */
 
-import { Each, Text, TextInput, View, type JSX } from "nsh";
+import { Text, TextInput, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -121,11 +121,7 @@ export function Tree__PresetEditorState_build(
           </View>
           {props.updating && existing().length > 1 ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-              <Each
-                items={existing()}
-                key={(item, idx) => `preset_existing_${item.id}_${idx}`}
-              >
-                {(item) => (
+              {existing().map((item) => (
                   <Button
                     variant={item.id === props.selectedPresetId ? "filled" : "outlined"}
                     size="extraSmall"
@@ -134,8 +130,7 @@ export function Tree__PresetEditorState_build(
                   >
                     {item.name}
                   </Button>
-                )}
-              </Each>
+                ))}
             </View>
           ) : null}
         </View>

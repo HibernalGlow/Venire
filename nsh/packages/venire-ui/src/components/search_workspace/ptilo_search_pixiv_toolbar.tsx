@@ -5,7 +5,7 @@
  * mode tabs, active filter chips, result count, translate toggle, and layout switcher.
  */
 
-import { Each, Scroll, Text, View, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -172,11 +172,7 @@ export function Tree__PixivResultToolbar_build(
             flexShrink: 1,
           }}
         >
-          <Each
-            items={modes}
-            key={(item) => `pixiv_mode_${item.value}`}
-          >
-            {(item) => (
+          {modes.map((item) => (
               <Button
                 variant={mode() === item.value ? "filled" : "tonal"}
                 size="extraSmall"
@@ -185,8 +181,7 @@ export function Tree__PixivResultToolbar_build(
               >
                 {item.label}
               </Button>
-            )}
-          </Each>
+            ))}
         </View>
 
         <Tree__PixivResultToolbar__ribbonPill
@@ -223,11 +218,7 @@ export function Tree__PixivResultToolbar_build(
               </Button>
             ) : null}
 
-            <Each
-              items={chips()}
-              key={(chip, idx) => `pixiv_chip_${chip.id}_${idx}`}
-            >
-              {(chip) => (
+            {chips().map((chip) => (
                 <Button
                   variant="outlined"
                   size="extraSmall"
@@ -236,8 +227,7 @@ export function Tree__PixivResultToolbar_build(
                 >
                   {chip.onRemove ? `${chip.label} ×` : chip.label}
                 </Button>
-              )}
-            </Each>
+              ))}
           </View>
         </Scroll>
       ) : null}

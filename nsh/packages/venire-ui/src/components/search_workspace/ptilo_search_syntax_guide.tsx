@@ -4,7 +4,7 @@
  * External source search syntax guide sheet and compact inline syntax strip.
  */
 
-import { Each, Scroll, Text, View, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -88,11 +88,7 @@ export function Tree_showPtiloSearchSyntaxSheet(
             点击示例立即搜索
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}>
-            <Each
-              items={examples()}
-              key={(item, idx) => `syntax_ex_${idx}_${item.query}`}
-            >
-              {(item) => (
+            {examples().map((item) => (
                 <Button
                   variant="outlined"
                   size="extraSmall"
@@ -101,8 +97,7 @@ export function Tree_showPtiloSearchSyntaxSheet(
                 >
                   {item.label ?? item.query}
                 </Button>
-              )}
-            </Each>
+              ))}
           </View>
         </View>
       ) : null}
@@ -119,11 +114,7 @@ export function Tree_showPtiloSearchSyntaxSheet(
             常用语法速查
           </Text>
           <View style={{ rowGap: 4 }}>
-            <Each
-              items={rules()}
-              key={(rule, idx) => `syntax_rule_${idx}_${rule.token}`}
-            >
-              {(rule) => (
+            {rules().map((rule) => (
                 <View
                   style={{
                     paddingHorizontal: 12,
@@ -146,8 +137,7 @@ export function Tree_showPtiloSearchSyntaxSheet(
                     {rule.description}
                   </Text>
                 </View>
-              )}
-            </Each>
+              ))}
           </View>
         </View>
       ) : null}
@@ -252,11 +242,7 @@ export function Tree_PtiloExternalSearchSyntaxStrip_build(
       {tokens().length > 0 ? (
         <Scroll horizontal={true}>
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-            <Each
-              items={tokens()}
-              key={(tok, idx) => `syntax_tok_${idx}_${tok}`}
-            >
-              {(tok) => (
+            {tokens().map((tok) => (
                 <Button
                   variant="outlined"
                   size="extraSmall"
@@ -265,8 +251,7 @@ export function Tree_PtiloExternalSearchSyntaxStrip_build(
                 >
                   {tok}
                 </Button>
-              )}
-            </Each>
+              ))}
           </View>
         </Scroll>
       ) : null}

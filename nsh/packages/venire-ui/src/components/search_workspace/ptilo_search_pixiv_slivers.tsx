@@ -6,7 +6,7 @@
  * grid, and matched artists strip.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -101,7 +101,7 @@ export function Tree__pixivResultSlivers(
             paddingHorizontal: 14,
             paddingVertical: 12,
             borderRadius: 16,
-            backgroundColor: theme().colors.errorContainer,
+            backgroundColor: theme().colors.error,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
@@ -113,7 +113,7 @@ export function Tree__pixivResultSlivers(
               style={{
                 fontSize: 13,
                 fontWeight: "600",
-                color: theme().colors.onErrorContainer,
+                color: theme().colors.onError,
               }}
             >
               {props.lastSearchError}
@@ -209,11 +209,7 @@ export function Tree__pixivResultSlivers(
           </View>
         ) : (
           <View style={{ rowGap: 8 }}>
-            <Each
-              items={users()}
-              key={(user, idx) => `pixiv_user_${user.id}_${idx}`}
-            >
-              {(user) => (
+            {users().map((user) => (
                 <View
                   role="button"
                   onPress={() => props.onOpenArtist?.(user.id, user.name)}
@@ -262,8 +258,7 @@ export function Tree__pixivResultSlivers(
                     </Button>
                   ) : null}
                 </View>
-              )}
-            </Each>
+              ))}
           </View>
         )
       ) : mode() === 2 ? (
@@ -281,11 +276,7 @@ export function Tree__pixivResultSlivers(
           </View>
         ) : (
           <View style={{ rowGap: 8 }}>
-            <Each
-              items={novels()}
-              key={(novel, idx) => `pixiv_novel_${novel.id}_${idx}`}
-            >
-              {(novel) => (
+            {novels().map((novel) => (
                 <View
                   role="button"
                   onPress={() => props.onOpenNovel?.(novel)}
@@ -326,11 +317,7 @@ export function Tree__pixivResultSlivers(
                         paddingTop: 2,
                       }}
                     >
-                      <Each
-                        items={novel.tags.slice(0, 6)}
-                        key={(tag, tidx) => `novel_tag_${novel.id}_${tidx}`}
-                      >
-                        {(tag) => (
+                      {(novel.tags.slice(0, 6)).map((tag) => (
                           <View
                             role="button"
                             onPress={() => props.onSearchTag?.(tag)}
@@ -350,13 +337,11 @@ export function Tree__pixivResultSlivers(
                               {`#${tag}`}
                             </Text>
                           </View>
-                        )}
-                      </Each>
+                        ))}
                     </View>
                   ) : null}
                 </View>
-              )}
-            </Each>
+              ))}
           </View>
         )
       ) : props.loadingSearch && results().length === 0 ? (
@@ -438,11 +423,7 @@ export function Tree__pixivResultSlivers(
               rowGap: 10,
             }}
           >
-            <Each
-              items={results()}
-              key={(art, idx) => `pixiv_art_${art.id}_${idx}`}
-            >
-              {(art) =>
+            {results().map((art) =>
                 props.renderArtworkCard ? (
                   props.renderArtworkCard(art)
                 ) : (
@@ -489,9 +470,7 @@ export function Tree__pixivResultSlivers(
                       </Button>
                     ) : null}
                   </View>
-                )
-              }
-            </Each>
+                ))}
           </View>
 
           {artists().length > 0 ? (
@@ -504,11 +483,7 @@ export function Tree__pixivResultSlivers(
                 rowGap: 6,
               }}
             >
-              <Each
-                items={artists()}
-                key={(artist, idx) => `matched_artist_${artist.id}_${idx}`}
-              >
-                {(artist) => (
+              {artists().map((artist) => (
                   <Button
                     variant="tonal"
                     size="extraSmall"
@@ -517,8 +492,7 @@ export function Tree__pixivResultSlivers(
                   >
                     {artist.name}
                   </Button>
-                )}
-              </Each>
+                ))}
             </View>
           ) : null}
         </View>

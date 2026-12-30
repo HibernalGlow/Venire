@@ -5,7 +5,7 @@
  * selector pill, optional MD5 dedupe toggle, media type pills) and warnings banner.
  */
 
-import { Each, Scroll, Text, View, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PTILO_MEDIA_LENSES, type PtiloMediaLensId } from "./search_tokens";
@@ -91,11 +91,7 @@ export function Tree_PtiloSearchSourceScopeStrip_build(
 
           {props.showMediaFilter !== false ? (
             <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-              <Each
-                items={PTILO_MEDIA_LENSES}
-                key={(lens) => `scope_media_${lens.id}`}
-              >
-                {(lens) => (
+              {PTILO_MEDIA_LENSES.map((lens) => (
                   <Button
                     testID={`ptilo_search_media_${lens.id}`}
                     variant={(props.selectedMedia ?? "all") === lens.id ? "filled" : "tonal"}
@@ -105,8 +101,7 @@ export function Tree_PtiloSearchSourceScopeStrip_build(
                   >
                     {lens.label}
                   </Button>
-                )}
-              </Each>
+                ))}
             </View>
           ) : null}
         </View>
@@ -138,11 +133,7 @@ export function Tree_PtiloSearchWarningsBanner_build(
         rowGap: 2,
       }}
     >
-      <Each
-        items={props.warnings.slice(0, 3)}
-        key={(msg, idx) => `search_warn_${idx}_${msg}`}
-      >
-        {(msg) => (
+      {(props.warnings.slice(0, 3)).map((msg) => (
           <Text
             style={{
               fontSize: 12,
@@ -151,8 +142,7 @@ export function Tree_PtiloSearchWarningsBanner_build(
           >
             {msg}
           </Text>
-        )}
-      </Each>
+        ))}
     </View>
   );
 }

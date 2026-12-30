@@ -5,7 +5,7 @@
  * adaptive segmented tabs.
  */
 
-import { Each, Scroll, Text, View, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PTILO_SEARCH_TYPES, type PtiloSearchTypeId } from "./search_tokens";
@@ -137,11 +137,7 @@ export function Tree_PtiloSearchModeTabs_build(
           columnGap: props.compact ? 4 : 6,
         }}
       >
-        <Each
-          items={options}
-          key={(opt) => `search_mode_tab_${opt.value}`}
-        >
-          {(opt) => (
+        {options.map((opt) => (
             <Button
               variant={props.selectedMode === opt.value ? "filled" : "tonal"}
               size="extraSmall"
@@ -150,8 +146,7 @@ export function Tree_PtiloSearchModeTabs_build(
             >
               {opt.label}
             </Button>
-          )}
-        </Each>
+          ))}
       </View>
     </Scroll>
   );

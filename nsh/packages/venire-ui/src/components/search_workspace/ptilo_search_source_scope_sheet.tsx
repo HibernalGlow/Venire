@@ -5,7 +5,7 @@
  * search tool action list items (local pools, source visibility, tag workspace, subscriptions).
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PTILO_MEDIA_LENSES, type PtiloMediaLensId } from "./search_tokens";
@@ -112,11 +112,7 @@ export function Tree_PtiloSearchSourceScopeSheet_build(
           搜索图源
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}>
-          <Each
-            items={sourceOptions()}
-            key={(src) => `scope_src_${src.id}`}
-          >
-            {(src) => (
+          {sourceOptions().map((src) => (
               <Button
                 variant={props.activeSourceId === src.id ? "filled" : "tonal"}
                 size="extraSmall"
@@ -125,8 +121,7 @@ export function Tree_PtiloSearchSourceScopeSheet_build(
               >
                 {src.label}
               </Button>
-            )}
-          </Each>
+            ))}
         </View>
       </View>
 
@@ -142,11 +137,7 @@ export function Tree_PtiloSearchSourceScopeSheet_build(
             媒体类型
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8 }}>
-            <Each
-              items={PTILO_MEDIA_LENSES}
-              key={(lens) => `scope_sheet_media_${lens.id}`}
-            >
-              {(lens) => (
+            {PTILO_MEDIA_LENSES.map((lens) => (
                 <Button
                   variant={(props.selectedMedia ?? "all") === lens.id ? "filled" : "tonal"}
                   size="extraSmall"
@@ -155,8 +146,7 @@ export function Tree_PtiloSearchSourceScopeSheet_build(
                 >
                   {lens.label}
                 </Button>
-              )}
-            </Each>
+              ))}
           </View>
         </View>
       ) : null}
@@ -173,11 +163,7 @@ export function Tree_PtiloSearchSourceScopeSheet_build(
             搜索工具
           </Text>
           <View style={{ rowGap: 4 }}>
-            <Each
-              items={toolEntries()}
-              key={(entry) => `scope_tool_${entry.id}`}
-            >
-              {(entry) => (
+            {toolEntries().map((entry) => (
                 <View
                   role="button"
                   onPress={() => entry.onPress()}
@@ -215,8 +201,7 @@ export function Tree_PtiloSearchSourceScopeSheet_build(
                     ›
                   </Text>
                 </View>
-              )}
-            </Each>
+              ))}
           </View>
         </View>
       ) : null}

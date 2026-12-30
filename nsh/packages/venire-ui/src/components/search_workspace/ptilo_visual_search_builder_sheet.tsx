@@ -6,7 +6,7 @@
  * and clear / copy / apply actions.
  */
 
-import { Each, Text, TextInput, View, type JSX } from "nsh";
+import { Text, TextInput, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -79,11 +79,7 @@ export function Tree__VisualTagInputSection_build(
 
       {props.tags.length > 0 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each
-            items={props.tags}
-            key={(tag, idx) => `vtag_${props.title}_${idx}_${tag}`}
-          >
-            {(tag) => (
+          {props.tags.map((tag) => (
               <Button
                 variant="outlined"
                 size="extraSmall"
@@ -92,8 +88,7 @@ export function Tree__VisualTagInputSection_build(
               >
                 {`${tag} ×`}
               </Button>
-            )}
-          </Each>
+            ))}
         </View>
       ) : null}
     </View>
@@ -126,11 +121,7 @@ export function Tree__VisualSinglePillGroup_build(
         {props.title}
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        <Each
-          items={props.options}
-          key={(opt) => `vsingle_${props.title}_${opt.id}`}
-        >
-          {(opt) => (
+        {props.options.map((opt) => (
             <Button
               variant={props.selectedId === opt.id ? "filled" : "tonal"}
               size="extraSmall"
@@ -139,8 +130,7 @@ export function Tree__VisualSinglePillGroup_build(
             >
               {opt.label}
             </Button>
-          )}
-        </Each>
+          ))}
       </View>
     </View>
   );
@@ -172,11 +162,7 @@ export function Tree__VisualMultiPillGroup_build(
         {props.title}
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        <Each
-          items={props.options}
-          key={(opt) => `vmulti_${props.title}_${opt.id}`}
-        >
-          {(opt) => (
+        {props.options.map((opt) => (
             <Button
               variant={props.selectedIds.includes(opt.id) ? "filled" : "outlined"}
               size="extraSmall"
@@ -185,8 +171,7 @@ export function Tree__VisualMultiPillGroup_build(
             >
               {opt.label}
             </Button>
-          )}
-        </Each>
+          ))}
       </View>
     </View>
   );
@@ -333,11 +318,7 @@ export function Tree__PtiloVisualSearchBuilderPanelState_build(
             ) : null}
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-            <Each
-              items={advanced()}
-              key={(tok, idx) => `vadv_${idx}_${tok}`}
-            >
-              {(tok) => (
+            {advanced().map((tok) => (
                 <View
                   style={{
                     paddingHorizontal: 10,
@@ -355,8 +336,7 @@ export function Tree__PtiloVisualSearchBuilderPanelState_build(
                     {tok}
                   </Text>
                 </View>
-              )}
-            </Each>
+              ))}
           </View>
         </View>
       ) : null}

@@ -4,7 +4,7 @@
  * Sort, rating, uploaders, and overflow tool menus for external search controls.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -66,11 +66,7 @@ export function Tree__SearchMenus__sortMenu(
         rowGap: 4,
       }}
     >
-      <Each
-        items={props.options}
-        key={(opt, idx) => `sort_opt_${opt.id}_${idx}`}
-      >
-        {(opt) => {
+      {props.options.map((opt) => {
           const checked = () => opt.checked ?? props.selectedSort === opt.id;
           return (
             <Button
@@ -84,8 +80,7 @@ export function Tree__SearchMenus__sortMenu(
               {checked() ? `✓ ${opt.label}` : opt.label}
             </Button>
           );
-        }}
-      </Each>
+        })}
 
       {props.onPickPopularDate || props.onOpenAdvancedSort ? (
         <View style={{ rowGap: 4 }}>
@@ -134,11 +129,7 @@ export function Tree__SearchMenus__ratingMenu(
         rowGap: 4,
       }}
     >
-      <Each
-        items={props.options}
-        key={(opt, idx) => `rating_opt_${opt.id}_${idx}`}
-      >
-        {(opt) => {
+      {props.options.map((opt) => {
           const checked = () => opt.checked ?? props.selectedRating === opt.id;
           return (
             <Button
@@ -152,8 +143,7 @@ export function Tree__SearchMenus__ratingMenu(
               {checked() ? `✓ ${opt.label}` : opt.label}
             </Button>
           );
-        }}
-      </Each>
+        })}
     </View>
   );
 }

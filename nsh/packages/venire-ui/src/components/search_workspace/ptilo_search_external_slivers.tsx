@@ -5,7 +5,7 @@
  * pagination trigger, and result card list.
  */
 
-import { Each, Text, View, type JSX } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -56,16 +56,11 @@ export function Tree_buildPtiloSearchExternalSlivers(
             rowGap: 4,
           }}
         >
-          <Each
-            items={warnings()}
-            key={(w, idx) => `ext_warn_${idx}_${w.slice(0, 12)}`}
-          >
-            {(warning) => (
+          {warnings().map((warning) => (
               <Text style={{ fontSize: 12, color: theme().colors.onTertiaryContainer }}>
                 {warning}
               </Text>
-            )}
-          </Each>
+            ))}
         </View>
       ) : null}
 
@@ -121,11 +116,7 @@ export function Tree_buildPtiloSearchExternalSlivers(
         </View>
       ) : (
         <View style={{ rowGap: 8 }}>
-          <Each
-            items={props.items}
-            key={(item, idx) => `ext_res_${item.id}_${idx}`}
-          >
-            {(item) => (
+          {props.items.map((item) => (
               <View
                 role="button"
                 accessibilityLabel={item.title}
@@ -155,8 +146,7 @@ export function Tree_buildPtiloSearchExternalSlivers(
                 </View>
                 <Text style={{ fontSize: 15, color: theme().colors.onSurfaceVariant }}>›</Text>
               </View>
-            )}
-          </Each>
+            ))}
 
           {props.hasMore && props.onLoadMore ? (
             <View style={{ alignItems: "center", paddingTop: 4 }}>

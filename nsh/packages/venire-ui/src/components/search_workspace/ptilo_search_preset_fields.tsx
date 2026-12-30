@@ -5,7 +5,7 @@
  * PresetSitesField used by the search preset editor dialog.
  */
 
-import { Each, Scroll, Text, TextInput, View, type JSX } from "nsh";
+import { Scroll, Text, TextInput, View, type JSX } from "nsh";
 import { Button, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -224,11 +224,7 @@ export function Tree_PresetTagField_build(
             rowGap: 6,
           }}
         >
-          <Each
-            items={tags()}
-            key={(tag, idx) => `preset_tag_${idx}_${tag}`}
-          >
-            {(tag, idx) => (
+          {tags().map((tag, idx) => (
               <View
                 testID={`preset_tag_${idx()}`}
                 role="button"
@@ -259,8 +255,7 @@ export function Tree_PresetTagField_build(
                   ×
                 </Text>
               </View>
-            )}
-          </Each>
+            ))}
         </View>
       ) : null}
 
@@ -278,11 +273,7 @@ export function Tree_PresetTagField_build(
           </Text>
           <Scroll horizontal={true}>
             <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-              <Each
-                items={suggestions()}
-                key={(tag, idx) => `preset_quick_${idx}_${tag}`}
-              >
-                {(tag) => (
+              {suggestions().map((tag) => (
                   <Button
                     testID={`preset_quick_tag_${tag}`}
                     variant="outlined"
@@ -296,8 +287,7 @@ export function Tree_PresetTagField_build(
                   >
                     {`+ ${tag.replace(/^#+/, "")}`}
                   </Button>
-                )}
-              </Each>
+                ))}
             </View>
           </Scroll>
         </View>
@@ -359,11 +349,7 @@ export function Tree_PresetSitesField_build(
           主站点
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6 }}>
-          <Each
-            items={available()}
-            key={(site) => `preset_primary_${site}`}
-          >
-            {(site) => (
+          {available().map((site) => (
               <Button
                 variant={site === props.primary ? "filled" : "outlined"}
                 size="extraSmall"
@@ -372,8 +358,7 @@ export function Tree_PresetSitesField_build(
               >
                 {site}
               </Button>
-            )}
-          </Each>
+            ))}
         </View>
       </View>
 
@@ -397,11 +382,7 @@ export function Tree_PresetSitesField_build(
 
           {selectedOthers().length > 0 ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-              <Each
-                items={selectedOthers()}
-                key={(site) => `preset_extra_${site}`}
-              >
-                {(site) => (
+              {selectedOthers().map((site) => (
                   <Button
                     testID={`preset_extra_${site}`}
                     variant="filled"
@@ -411,19 +392,14 @@ export function Tree_PresetSitesField_build(
                   >
                     {`${site} ×`}
                   </Button>
-                )}
-              </Each>
+                ))}
             </View>
           ) : null}
 
           {unselectedOthers().length > 0 ? (
             <Scroll horizontal={true}>
               <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-                <Each
-                  items={unselectedOthers()}
-                  key={(site) => `preset_include_${site}`}
-                >
-                  {(site) => (
+                {unselectedOthers().map((site) => (
                     <Button
                       testID={`preset_include_${site}`}
                       variant="outlined"
@@ -433,8 +409,7 @@ export function Tree_PresetSitesField_build(
                     >
                       {`+ ${site}`}
                     </Button>
-                  )}
-                </Each>
+                  ))}
               </View>
             </Scroll>
           ) : null}

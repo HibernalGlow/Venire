@@ -5,7 +5,7 @@
  * creators directory, local pools, source visibility, tag workspace, subscriptions).
  */
 
-import { Each, View, type JSX } from "nsh";
+import { View, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 
 export interface PtiloSearchToolActionSpec {
@@ -105,11 +105,7 @@ export function Tree_buildPtiloSearchToolActionSpecs(
 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-      <Each
-        items={specs()}
-        key={(spec) => spec.id}
-      >
-        {(spec) => (
+      {specs().map((spec) => (
           <Button
             testID={spec.testID}
             variant="tonal"
@@ -119,8 +115,7 @@ export function Tree_buildPtiloSearchToolActionSpecs(
           >
             {spec.label}
           </Button>
-        )}
-      </Each>
+        ))}
     </View>
   );
 }
