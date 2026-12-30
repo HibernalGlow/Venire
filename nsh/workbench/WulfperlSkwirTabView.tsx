@@ -30,7 +30,6 @@ import {
   editLocalTag,
   fetchAvailableRoots,
   fetchSkwirTagIndex,
-  formatBytes,
   getWulfperlStatus,
   listLocalDirectory,
   openWulfperlSource,
@@ -57,6 +56,34 @@ import {
   type SkwirViewMode,
 } from "./src/skwirReaderBridge";
 import { WulfperlSkwirReaderPane } from "./src/WulfperlSkwirReaderPane";
+import {
+  WULFPERL_LABELS,
+  buildWulfperlClearTagFilterA11yLabel,
+  buildWulfperlEntryCardA11yLabel,
+  buildWulfperlModeSwitchA11yLabel,
+  buildWulfperlOpenDirAsComicA11yLabel,
+  buildWulfperlRootItemA11yLabel,
+  buildWulfperlTagFacetA11yLabel,
+  buildWulfperlThemeToggleA11yLabel,
+  buildWulfperlToolbarActionA11yLabel,
+  buildWulfperlViewSwitchA11yLabel,
+  filterWulfperlEntries,
+  formatClearTagFilter,
+  formatTagAdded,
+  formatTagRemoved,
+  formatWulfperlCardTitle,
+  formatWulfperlDirectoryStatus,
+  formatWulfperlEntryStatus,
+  formatWulfperlListTrailingStatus,
+  formatWulfperlNativeFailureBanner,
+  formatWulfperlSidebarTagStatus,
+  formatWulfperlTagChipText,
+  getModeLabel,
+  getThemeToggleLabel,
+  getViewSwitchLabel,
+  getWulfperlEntryBadgeMeta,
+  normalizeWulfperlSafeUrl,
+} from "./src/wulfperlTabViewHelpers";
 
 /** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
 const SkwirNativeView = nativeComponent<
@@ -267,7 +294,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         if (launch()?.epoch !== epoch) return;
         activeSource.set({ ...src, tags: updated });
         newTagDraft.set("");
-        tagEditFeedback.set(`已添加标签 #${rawTag}`);
+        tagEditFeedback.set(formatTagAdded(rawTag));
       })
       .catch((err) => {
         if (launch()?.epoch !== epoch) return;
@@ -283,7 +310,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       .then((updated) => {
         if (launch()?.epoch !== epoch) return;
         activeSource.set({ ...src, tags: updated });
-        tagEditFeedback.set(`已移除标签 #${tag.short || tag.text}`);
+        tagEditFeedback.set(formatTagRemoved(tag.short || tag.text));
       })
       .catch((err) => {
         if (launch()?.epoch !== epoch) return;
@@ -316,37 +343,8 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
 
   boot();
 
-  const filteredEntries = (): readonly WulfperlFileEntry[] => {
-    const q = searchQuery().trim().toLowerCase();
-    const tagFilter = selectedTag();
-    return entries().filter((item) => {
-      if (tagFilter) {
-        const hit = item.tags.some(
-          (t) => t.raw === tagFilter || t.text === tagFilter || t.short === tagFilter,
-        );
-        if (!hit) return false;
-      }
-      if (q.length > 0) {
-        const inName = item.name.toLowerCase().includes(q);
-        const inTag = item.tags.some(
-          (t) =>
-            t.text.toLowerCase().includes(q) ||
-            t.short.toLowerCase().includes(q) ||
-            t.raw.toLowerCase().includes(q),
-        );
-        if (!inName && !inTag) return false;
-      }
-      return true;
-    });
-  };
-
-  const entryBadge = (item: WulfperlFileEntry): { label: string; color: string } => {
-    if (item.isDir) return { label: "目录", color: "#3186FF" };
-    if (item.isArchive) return { label: "归档", color: "#FF9F1C" };
-    if (item.isImage) return { label: "图像", color: accent() };
-    if (item.isVideo) return { label: "视频", color: "#A259FF" };
-    return { label: "音频", color: "#FF5E7E" };
-  };
+  const filteredEntries = (): readonly WulfperlFileEntry[] =>
+    filterWulfperlEntries(entries(), searchQuery(), selectedTag());
 
   const renderSidebarPane = () => (
     <View
@@ -362,7 +360,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         <View class="flex-row gap-[6px]">
           <View
             role="button"
-            accessibilityLabel="切换为原版 Skwir 视图"
+            accessibilityLabel={buildWulfperlModeSwitchA11yLabel("nativeSkwir")}
             accessibilityState={{ selected: nativeMode() }}
             onPress={() => nativeMode.set(true)}
             class="flex-1 px-[10px] py-[7px] rounded-[9px] items-center"
@@ -376,12 +374,12 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
               class="text-[11px] leading-[14px] font-bold"
               style={{ color: nativeMode() ? accent() : textMuted() }}
             >
-              原版 Skwir
+              {getModeLabel("nativeSkwir")}
             </Text>
           </View>
           <View
             role="button"
-            accessibilityLabel="切换为 Wulfperl 阅读器视图"
+            accessibilityLabel={buildWulfperlModeSwitchA11yLabel("wulfperlReader")}
             accessibilityState={{ selected: !nativeMode() }}
             onPress={() => nativeMode.set(false)}
             class="flex-1 px-[10px] py-[7px] rounded-[9px] items-center"
@@ -395,7 +393,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
               class="text-[11px] leading-[14px] font-bold"
               style={{ color: !nativeMode() ? accent() : textMuted() }}
             >
-              Wulfperl 阅读器
+              {getModeLabel("wulfperlReader")}
             </Text>
           </View>
         </View>
@@ -403,7 +401,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
 
       <View class="gap-[6px]">
         <Text class="text-[11px] leading-[14px] font-bold" style={{ color: textMuted() }}>
-          WULFPERL 位置与卷
+          {WULFPERL_LABELS.sidebar.rootsTitle}
         </Text>
         <Scroll horizontal={props.compact}>
           <View class={props.compact ? "flex-row gap-[6px]" : "flex-col gap-[4px]"}>
@@ -413,7 +411,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
               return (
                 <View
                   role="button"
-                  accessibilityLabel={`${root.kind === "archive" ? "打开归档" : "打开目录"} ${root.label}`}
+                  accessibilityLabel={buildWulfperlRootItemA11yLabel(root)}
                   accessibilityState={{ selected: active }}
                   onPress={() => {
                     if (nativeMode()) {
@@ -444,7 +442,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                     class="text-[12px] leading-[16px] font-semibold"
                     style={{ color: active ? accent() : textPrimary() }}
                   >
-                    {root.label}
+                    {formatWulfperlCardTitle(root.label, 0)}
                   </Text>
                 </View>
               );
@@ -456,28 +454,24 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       <View class="gap-[6px] flex-1">
         <View class="flex-row items-center justify-between">
           <Text class="text-[11px] leading-[14px] font-bold" style={{ color: textMuted() }}>
-            SKWIR 本地标签
+            {WULFPERL_LABELS.sidebar.tagsTitle}
           </Text>
           <Text class="text-[10px] leading-[14px]" style={{ color: textMuted() }}>
-            {tagIndex()
-              ? `${tagIndex()!.source === "tsi" ? "TagSpaces 索引" : "实时扫描"} · ${tagIndex()!.uniqueTags}`
-              : status.skwirEnabled
-                ? "Skwir 就绪"
-                : "仅名称"}
+            {formatWulfperlSidebarTagStatus(tagIndex(), status.skwirEnabled)}
           </Text>
         </View>
 
         {selectedTag() ? (
           <View
             role="button"
-            accessibilityLabel={`清除标签筛选 #${selectedTag()}`}
+            accessibilityLabel={buildWulfperlClearTagFilterA11yLabel(selectedTag()!)}
             accessibilityState={{ disabled: false }}
             onPress={() => selectedTag.set(null)}
             class="px-[8px] py-[4px] rounded-[8px] self-start"
             style={{ backgroundColor: accentSoft() }}
           >
             <Text class="text-[11px] leading-[14px] font-bold" style={{ color: accent() }}>
-              {`清除筛选: #${selectedTag()}`}
+              {formatClearTagFilter(selectedTag()!)}
             </Text>
           </View>
         ) : null}
@@ -487,11 +481,10 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             {(tagIndex()?.facets ?? []).length > 0 ? (
               (tagIndex()?.facets ?? []).map((facet: SkwirTagFacet) => {
                 const active = selectedTag() === facet.raw;
-                const tagLabel = facet.short || facet.text;
                 return (
                   <View
                     role="button"
-                    accessibilityLabel={`标签筛选 #${tagLabel}，${facet.count} 项`}
+                    accessibilityLabel={buildWulfperlTagFacetA11yLabel(facet, active)}
                     accessibilityState={{ selected: active }}
                     onPress={() => selectedTag.set(active ? null : facet.raw)}
                     class="px-[8px] py-[4px] rounded-full flex-row items-center gap-[4px]"
@@ -505,7 +498,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                       class="text-[11px] leading-[14px] font-semibold"
                       style={{ color: active ? accent() : textPrimary() }}
                     >
-                      {`#${tagLabel}`}
+                      {formatWulfperlTagChipText(facet)}
                     </Text>
                     <Text class="text-[10px] leading-[14px]" style={{ color: textMuted() }}>
                       {String(facet.count)}
@@ -526,7 +519,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                   暂无本地标签
                 </Text>
                 <Text class="text-[11px] leading-[16px]" style={{ color: textMuted() }}>
-                  进入含 TagSpaces / NameTag 标签的目录，或打开示例归档即可按标签筛选。
+                  {WULFPERL_LABELS.sidebar.emptyTags}
                 </Text>
               </View>
             )}
@@ -564,6 +557,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const renderBrowserPane = () => {
     const items = filteredEntries();
     const hasImagesInDir = items.some((i) => i.isImage);
+    const isGrid = viewMode() === "grid";
     return (
       <View class="flex-1 flex-col overflow-hidden">
         {/* Top bar */}
@@ -584,10 +578,10 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             </View>
             <View class="flex-col">
               <Text class="text-[15px] leading-[19px] font-extrabold" style={{ color: textPrimary() }}>
-                Wulfperl / Skwir
+                {WULFPERL_LABELS.browser.title}
               </Text>
               <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                {currentDir() || "本地图库与漫画直读引擎"}
+                {currentDir() || WULFPERL_LABELS.browser.subtitleFallback}
               </Text>
             </View>
           </View>
@@ -596,64 +590,64 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             {parentDir() ? (
               <View
                 role="button"
-                accessibilityLabel="返回上级目录"
+                accessibilityLabel={buildWulfperlToolbarActionA11yLabel("goParent")}
                 onPress={() => openDirectory(parentDir()!)}
                 class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
                 style={{ backgroundColor: surfaceHigh() }}
               >
                 <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
-                  返回上级
+                  {WULFPERL_LABELS.browser.goParent}
                 </Text>
               </View>
             ) : null}
             {hasImagesInDir && currentDir() ? (
               <View
                 role="button"
-                accessibilityLabel="阅读当前目录"
+                accessibilityLabel={buildWulfperlToolbarActionA11yLabel("readCurrentDir")}
                 onPress={() => openReaderSource(currentDir(), { origin: "browser" })}
                 class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
                 style={{ backgroundColor: accentSoft() }}
               >
                 <Text class="text-[12px] leading-[16px] font-bold" style={{ color: accent() }}>
-                  阅读当前目录
+                  {WULFPERL_LABELS.browser.readCurrentDir}
                 </Text>
               </View>
             ) : null}
             {status.demoArchivePath ? (
               <View
                 role="button"
-                accessibilityLabel="打开示例 CBZ 归档"
+                accessibilityLabel={buildWulfperlToolbarActionA11yLabel("openDemoCbz")}
                 onPress={() => openReaderSource(status.demoArchivePath!, { origin: "browser" })}
                 class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
                 style={{ backgroundColor: accentSoft() }}
               >
                 <Text class="text-[12px] leading-[16px] font-bold" style={{ color: accent() }}>
-                  打开示例 CBZ
+                  {WULFPERL_LABELS.browser.openDemoCbz}
                 </Text>
               </View>
             ) : null}
             <View
               role="button"
-              accessibilityLabel={viewMode() === "grid" ? "切换为列表视图" : "切换为网格视图"}
-              accessibilityState={{ selected: viewMode() === "list" }}
+              accessibilityLabel={buildWulfperlViewSwitchA11yLabel(isGrid)}
+              accessibilityState={{ selected: !isGrid }}
               onPress={() => viewMode.update((m) => (m === "grid" ? "list" : "grid"))}
               class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
               style={{ backgroundColor: surfaceHigh() }}
             >
               <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
-                {viewMode() === "grid" ? "列表视图" : "网格视图"}
+                {getViewSwitchLabel(isGrid)}
               </Text>
             </View>
             <View
               role="button"
-              accessibilityLabel={dark() ? "切换为浅色主题" : "切换为深色主题"}
+              accessibilityLabel={buildWulfperlThemeToggleA11yLabel(dark())}
               accessibilityState={{ checked: dark() }}
               onPress={props.onToggleTheme}
               class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
               style={{ backgroundColor: surfaceHigh() }}
             >
               <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
-                {dark() ? "浅色" : "深色"}
+                {getThemeToggleLabel(dark())}
               </Text>
             </View>
           </View>
@@ -666,14 +660,14 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         >
           <Input
             value={searchQuery()}
-            accessibilityLabel="过滤文件名或 Skwir 标签"
+            accessibilityLabel={buildWulfperlToolbarActionA11yLabel("searchInput")}
             onChange={(e) => searchQuery.set(e.value)}
-            placeholder="过滤文件名或 Skwir 标签…"
+            placeholder={WULFPERL_LABELS.browser.searchPlaceholder}
             class="flex-1 h-[32px] px-[10px] rounded-[9px] text-[12px]"
             style={{ backgroundColor: cardBg(), color: textPrimary() }}
           />
           <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: textMuted() }}>
-            {dirLoading() ? "扫描中…" : `${items.length} 项`}
+            {formatWulfperlDirectoryStatus(dirLoading(), items.length)}
           </Text>
         </View>
 
@@ -690,19 +684,21 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                 style={{ backgroundColor: cardBg(), borderWidth: 1, borderColor: borderColor() }}
               >
                 <Text class="text-[13px] leading-[18px] font-bold" style={{ color: textPrimary() }}>
-                  当前目录暂无匹配的媒体或子目录
+                  {WULFPERL_LABELS.browser.emptyTitle}
                 </Text>
                 <Text class="text-[12px] leading-[17px]" style={{ color: textMuted() }}>
-                  点击上方「打开示例 CBZ」或在左侧切换本地卷 / 目录即可浏览。
+                  {WULFPERL_LABELS.browser.emptyHint}
                 </Text>
               </View>
-            ) : viewMode() === "grid" ? (
+            ) : isGrid ? (
               <View class="flex-row flex-wrap gap-[10px]">
                 {items.slice(0, 120).map((item) => {
-                  const badge = entryBadge(item);
+                  const badge = getWulfperlEntryBadgeMeta(item, accent());
+                  const safePreviewUri = normalizeWulfperlSafeUrl(item.previewUri);
                   return (
                     <View
                       role="button"
+                      accessibilityLabel={buildWulfperlEntryCardA11yLabel(item)}
                       onPress={() => handleEntryPress(item)}
                       class={props.compact ? "w-[162px] rounded-[12px] overflow-hidden" : "w-[184px] rounded-[12px] overflow-hidden"}
                       style={{
@@ -715,15 +711,15 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                         class="w-full h-[112px] items-center justify-center relative"
                         style={{ backgroundColor: surfaceHigh() }}
                       >
-                        {item.previewUri ? (
+                        {safePreviewUri ? (
                           <Image
-                            src={item.previewUri}
+                            src={safePreviewUri}
                             class="w-full h-full"
                             style={{ objectFit: "cover" }}
                           />
                         ) : (
                           <VenireGlyph
-                            name={item.isDir ? "folder" : item.isArchive ? "book" : "apps"}
+                            name={badge.glyph}
                             size={28}
                             color={() => badge.color}
                           />
@@ -743,13 +739,13 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                         {item.isDir ? (
                           <View
                             role="button"
-                            accessibilityLabel={`直接阅读目录 ${item.name}`}
+                            accessibilityLabel={buildWulfperlOpenDirAsComicA11yLabel(item.name)}
                             onPress={() => handleEntryPress(item, { openFolderAsComic: true })}
                             class="absolute top-[6px] right-[6px] px-[6px] py-[2px] rounded-[6px]"
                             style={{ backgroundColor: accentSoft() }}
                           >
                             <Text class="text-[10px] leading-[13px] font-bold" style={{ color: accent() }}>
-                              阅读
+                              {WULFPERL_LABELS.entry.read}
                             </Text>
                           </View>
                         ) : null}
@@ -759,23 +755,26 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                           class="text-[12px] leading-[16px] font-bold"
                           style={{ color: textPrimary() }}
                         >
-                          {item.name}
+                          {formatWulfperlCardTitle(item.name)}
                         </Text>
                         <Text class="text-[10px] leading-[13px]" style={{ color: textMuted() }}>
-                          {item.isDir ? (item.hasChildren ? "包含子项" : "空目录") : formatBytes(item.size)}
+                          {formatWulfperlEntryStatus(item)}
                         </Text>
                         {item.tags.length > 0 ? (
                           <View class="flex-row flex-wrap gap-[4px] pt-[2px]">
-                            {item.tags.slice(0, 3).map((t) => (
-                              <View
-                                class="px-[6px] py-[1px] rounded-full"
-                                style={{ backgroundColor: accentSoft() }}
-                              >
-                                <Text class="text-[10px] leading-[13px]" style={{ color: accent() }}>
-                                  {`#${t.short || t.text}`}
-                                </Text>
-                              </View>
-                            ))}
+                            {item.tags.slice(0, 3).map((t) => {
+                              const chip = formatWulfperlTagChipText(t);
+                              return chip ? (
+                                <View
+                                  class="px-[6px] py-[1px] rounded-full"
+                                  style={{ backgroundColor: accentSoft() }}
+                                >
+                                  <Text class="text-[10px] leading-[13px]" style={{ color: accent() }}>
+                                    {chip}
+                                  </Text>
+                                </View>
+                              ) : null;
+                            })}
                           </View>
                         ) : null}
                       </View>
@@ -786,10 +785,11 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             ) : (
               <View class="flex-col gap-[6px]">
                 {items.slice(0, 200).map((item) => {
-                  const badge = entryBadge(item);
+                  const badge = getWulfperlEntryBadgeMeta(item, accent());
                   return (
                     <View
                       role="button"
+                      accessibilityLabel={buildWulfperlEntryCardA11yLabel(item)}
                       onPress={() => handleEntryPress(item)}
                       class="px-[12px] py-[9px] rounded-[10px] flex-row items-center justify-between gap-[10px]"
                       style={{
@@ -800,35 +800,38 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                     >
                       <View class="flex-row items-center gap-[10px] flex-1">
                         <VenireGlyph
-                          name={item.isDir ? "folder" : item.isArchive ? "book" : "apps"}
+                          name={badge.glyph}
                           size={16}
                           color={() => badge.color}
                         />
                         <Text class="text-[12px] leading-[16px] font-bold" style={{ color: textPrimary() }}>
-                          {item.name}
+                          {formatWulfperlCardTitle(item.name)}
                         </Text>
                       </View>
                       <View class="flex-row items-center gap-[8px]">
                         {item.isDir ? (
                           <View
                             role="button"
-                            accessibilityLabel={`直接阅读目录 ${item.name}`}
+                            accessibilityLabel={buildWulfperlOpenDirAsComicA11yLabel(item.name)}
                             onPress={() => handleEntryPress(item, { openFolderAsComic: true })}
                             class="px-[7px] py-[2px] rounded-[6px]"
                             style={{ backgroundColor: accentSoft() }}
                           >
                             <Text class="text-[10px] leading-[13px] font-bold" style={{ color: accent() }}>
-                              阅读
+                              {WULFPERL_LABELS.entry.read}
                             </Text>
                           </View>
                         ) : null}
-                        {item.tags.slice(0, 2).map((t) => (
-                          <Text class="text-[10px] leading-[13px]" style={{ color: accent() }}>
-                            {`#${t.short || t.text}`}
-                          </Text>
-                        ))}
+                        {item.tags.slice(0, 2).map((t) => {
+                          const chip = formatWulfperlTagChipText(t);
+                          return chip ? (
+                            <Text class="text-[10px] leading-[13px]" style={{ color: accent() }}>
+                              {chip}
+                            </Text>
+                          ) : null;
+                        })}
                         <Text class="text-[11px] leading-[14px]" style={{ color: textMuted() }}>
-                          {item.isDir ? badge.label : formatBytes(item.size)}
+                          {formatWulfperlListTrailingStatus(item)}
                         </Text>
                       </View>
                     </View>
@@ -908,10 +911,11 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             class="text-[10px] leading-[13px] font-semibold flex-1"
             style={{ color: dark() ? "#FF6B6B" : "#D9304E" }}
           >
-            {`原版 Skwir 原生视图不可用：${nativeError() ?? "unknown"}`}
+            {formatWulfperlNativeFailureBanner(nativeError())}
           </Text>
           <View
             role="button"
+            accessibilityLabel={buildWulfperlToolbarActionA11yLabel("switchFallback")}
             onPress={() => nativeMode.set(false)}
             class="px-[8px] py-[2px] rounded-[6px]"
             style={{
@@ -921,7 +925,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             }}
           >
             <Text class="text-[10px] leading-[13px] font-bold" style={{ color: textPrimary() }}>
-              切回回退视图
+              {WULFPERL_LABELS.native.switchFallback}
             </Text>
           </View>
         </View>
