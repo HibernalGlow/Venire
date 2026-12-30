@@ -1,7 +1,7 @@
 // Showcase for VenireGlobalCarousel covering populated (dots + counter + thumbnails),
 // loading, error, and empty states using dynamic theme tokens.
 
-import { ScrollView, Text, View, signal } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
 import { Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -43,7 +43,7 @@ export function VenireGlobalCarouselShowcase() {
   const [preloaded, setPreloaded] = signal<string>("—");
 
   return (
-    <ScrollView class="flex-1" style={{ backgroundColor: theme().colors.surface }}>
+    <Scroll class="flex-1" style={{ backgroundColor: theme().colors.surface }}>
       <View class="p-[16px] gap-[14px]">
         <View class="gap-[4px]">
           <Text class="text-[18px] font-semibold" style={{ color: theme().colors.onSurface }}>
@@ -104,6 +104,6 @@ export function VenireGlobalCarouselShowcase() {
           </View>
         </Card>
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }

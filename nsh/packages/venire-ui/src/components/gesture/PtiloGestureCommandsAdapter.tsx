@@ -220,7 +220,7 @@ export function PtiloGestureCommandLayerAdapter(props: PtiloGestureCommandLayerP
       testID={props.testID ?? "ptilo_gesture_command_layer"}
       style={{ flexDirection: "column", rowGap: 8 }}
     >
-      <If when={props.enabled() && props.showLiveHud()}>
+      {props.enabled() && props.showLiveHud() ? (
         <View
           testID="ptilo_gesture_live_hud"
           style={{
@@ -251,7 +251,7 @@ export function PtiloGestureCommandLayerAdapter(props: PtiloGestureCommandLayerP
             </Text>
           ) : null}
         </View>
-      </If>
+      ) : null}
       {props.children}
     </View>
   );

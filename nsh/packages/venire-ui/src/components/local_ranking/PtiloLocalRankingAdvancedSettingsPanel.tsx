@@ -132,7 +132,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
       testID={opts.testID}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={colors().surfaceContainerLow}
       style={{
         paddingHorizontal: 12,
         paddingVertical: 10,
@@ -170,7 +170,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
       testID={opts.testID}
       variant="outlined"
       shape="large"
-      containerColor="surfaceContainerLow"
+      containerColor={colors().surfaceContainerLow}
       style={{
         paddingHorizontal: 12,
         paddingVertical: 9,
@@ -207,7 +207,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
             variant="filled"
             size="compact"
             shape="full"
-            containerColor="surfaceContainerHigh"
+            containerColor={colors().surfaceContainerHigh}
             value={String(opts.value())}
             accessibilityLabel={opts.label}
             onChange={(e) => {
@@ -276,7 +276,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
             testID="adv-cfg-validation-banner"
             variant="outlined"
             shape="medium"
-            containerColor="surfaceContainer"
+            containerColor={colors().surfaceContainer}
             style={{
               paddingHorizontal: 12,
               paddingVertical: 10,
@@ -324,7 +324,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
           })}
         </View>
 
-        <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+        <Divider orientation="horizontal" inset="fullWidth" color={colors().outlineVariant} />
 
         {/* 2. 时间窗 */}
         <View style={{ rowGap: 8 }}>
@@ -364,7 +364,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
                   variant="filled"
                   size="compact"
                   shape="small"
-                  containerColor="surfaceContainerHigh"
+                  containerColor={colors().surfaceContainerHigh}
                   value={draft().timeWindow.startDate ?? ""}
                   placeholder="起始日期 YYYY-MM-DD"
                   onChange={(e) =>
@@ -381,7 +381,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
                   variant="filled"
                   size="compact"
                   shape="small"
-                  containerColor="surfaceContainerHigh"
+                  containerColor={colors().surfaceContainerHigh}
                   value={draft().timeWindow.endDate ?? ""}
                   placeholder="结束日期 YYYY-MM-DD"
                   onChange={(e) =>
@@ -423,7 +423,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
           })}
         </View>
 
-        <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+        <Divider orientation="horizontal" inset="fullWidth" color={colors().outlineVariant} />
 
         {/* 3. 排序权重 */}
         <View style={{ rowGap: 8 }}>
@@ -481,7 +481,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
           })}
         </View>
 
-        <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+        <Divider orientation="horizontal" inset="fullWidth" color={colors().outlineVariant} />
 
         {/* 4. 去重与过滤 */}
         <View style={{ rowGap: 8 }}>
@@ -561,7 +561,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
           })}
         </View>
 
-        <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+        <Divider orientation="horizontal" inset="fullWidth" color={colors().outlineVariant} />
 
         {/* 5. 并发与节流 */}
         <View style={{ rowGap: 8 }}>
@@ -628,7 +628,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
           })}
         </View>
 
-        <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+        <Divider orientation="horizontal" inset="fullWidth" color={colors().outlineVariant} />
 
         {/* 6. 重试与退避 */}
         <View style={{ rowGap: 8 }}>
@@ -686,7 +686,7 @@ export function PtiloLocalRankingAdvancedSettingsPanel(
           })}
         </View>
 
-        <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
+        <Divider orientation="horizontal" inset="fullWidth" color={colors().outlineVariant} />
 
         {/* 7. 结果上限 */}
         <View style={{ rowGap: 8 }}>
