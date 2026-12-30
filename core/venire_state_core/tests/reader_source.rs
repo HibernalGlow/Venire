@@ -179,3 +179,58 @@ fn progress_snapshot_across_processes() {
         assert!(rt.view().data.reader_progress.bookmarks.is_empty());
     }
 }
+
+#[test]
+fn breeze_scheme_validation_and_zero_copy_callback_routing() {
+    use venire_state_core::reader_source::{
+        is_breeze_scheme, is_valid_breeze_picture_url, resolve_image_with_scheme,
+        step_breeze_chapter,
+    };
+
+    let valid_uri =
+        "venire-breeze://pic?d=eyJwIjoiam0iLCJ1IjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8xLmpwZyJ9";
+    assert!(is_breeze_scheme(valid_uri));
+    assert!(is_valid_breeze_picture_url(valid_uri));
+    assert!(is_valid_breeze_picture_url(
+        "VENIRE-BREEZE://pic?d=abc_123-XYZ="
+    ));
+    assert!(!is_valid_breeze_picture_url("venire-breeze://pic"));
+    assert!(!is_valid_breeze_picture_url("venire-breeze://pic?d="));
+    assert!(!is_valid_breeze_picture_url(
+        "venire-breeze://pic?d=bad value"
+    ));
+    assert!(!is_valid_breeze_picture_url("https://example.com/1.jpg"));
+
+    let path = std::env::current_exe().unwrap();
+    let resolved = resolve_image_with_scheme(
+        valid_uri,
+        "jm",
+        |_, _| panic!("Ptilo RPC must not be called for venire-breeze://"),
+        |url, source_id| {
+            assert_eq!(url, valid_uri);
+            assert_eq!(source_id, "jm");
+            Some(Ok(path.clone()))
+        },
+    )
+    .unwrap();
+    assert_eq!(resolved, path);
+
+    let err = resolve_image_with_scheme(
+        valid_uri,
+        "jm",
+        |_, _| panic!("Ptilo RPC must not be called when custom scheme fails"),
+        |_, _| Some(Err("breeze cache miss".into())),
+    )
+    .unwrap_err();
+    assert_eq!(err, "breeze cache miss");
+
+    assert!(resolve_image(valid_uri, "jm", |_, _| panic!()).is_err());
+
+    let chapters = vec!["ch1".to_string(), "ch2".to_string(), "ch3".to_string()];
+    assert_eq!(step_breeze_chapter(&chapters, "ch1", 1), Some("ch2"));
+    assert_eq!(step_breeze_chapter(&chapters, "ch1", -1), None);
+    assert_eq!(step_breeze_chapter(&chapters, "ch2", -1), Some("ch1"));
+    assert_eq!(step_breeze_chapter(&chapters, "ch3", 1), None);
+    assert_eq!(step_breeze_chapter(&chapters, "missing", 1), None);
+    assert_eq!(step_breeze_chapter(&chapters, "ch2", 0), None);
+}

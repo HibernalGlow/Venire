@@ -67,6 +67,56 @@ fn downloaded_original(
     }
 }
 
+pub const BREEZE_SCHEME: &str = "venire-breeze://";
+
+/// Returns true when `src` uses the custom `venire-breeze://` scheme.
+pub fn is_breeze_scheme(src: &str) -> bool {
+    src.trim()
+        .get(..BREEZE_SCHEME.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(BREEZE_SCHEME))
+}
+
+/// Validates a `venire-breeze://pic?d=<base64url>` reference without depending on
+/// `breeze-core` or a base64 crate. Rejects whitespace, control chars, or missing `d=`.
+pub fn is_valid_breeze_picture_url(src: &str) -> bool {
+    let trimmed = src.trim();
+    if !is_breeze_scheme(trimmed) || trimmed.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    let Some((_, rest)) = trimmed.split_once('?') else {
+        return false;
+    };
+    let query = rest.split('#').next().unwrap_or(rest);
+    let Some(encoded) = query.split('&').find_map(|pair| pair.strip_prefix("d=")) else {
+        return false;
+    };
+    !encoded.is_empty()
+        && encoded
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'='))
+}
+
+/// Framework-agnostic chapter stepping helper for ordered comic chapter queues.
+/// Returns the neighbor chapter ID at `index + delta`, or `None` when out of bounds
+/// or `current_chapter_id` is absent.
+pub fn step_breeze_chapter<'a>(
+    chapter_ids: &'a [String],
+    current_chapter_id: &str,
+    delta: i32,
+) -> Option<&'a str> {
+    if delta == 0 || chapter_ids.is_empty() {
+        return None;
+    }
+    let pos = chapter_ids
+        .iter()
+        .position(|id| id == current_chapter_id)?;
+    let target = pos as isize + delta as isize;
+    if target < 0 || target >= chapter_ids.len() as isize {
+        return None;
+    }
+    Some(chapter_ids[target as usize].as_str())
+}
+
 pub fn resolve_image(
     src: &str,
     source_id: &str,
