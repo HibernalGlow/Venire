@@ -1,0 +1,1 @@
+{"name": "Venire", "id": "io.github.hibernalglow.venire", "version": "1.0.0", "build": 1, "dependencies": {"venire-ptilo-native": {"path": "../workbench/ext/venire-ptilo-native"}, "venire-state-nshm": {"path": "../workbench/ext/venire-state-nshm"}, "nsh-m3": "0.3.3"}}
