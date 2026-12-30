@@ -180,7 +180,7 @@ export function PtiloDownloadStoragePanelAdapter(props: PtiloDownloadStoragePane
         </View>
       </View>
 
-      <If when={Boolean(props.statusNotice?.())}>
+      {props.statusNotice?.() ? (
         <View
           testID="download_storage_status_notice"
           style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: c().secondaryContainer }}
@@ -189,9 +189,9 @@ export function PtiloDownloadStoragePanelAdapter(props: PtiloDownloadStoragePane
             {props.statusNotice?.() ?? ""}
           </Text>
         </View>
-      </If>
+      ) : null}
 
-      <If when={Boolean(props.error?.())}>
+      {props.error?.() ? (
         <View
           testID="download_storage_error_banner"
           style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: c().error }}
@@ -200,9 +200,9 @@ export function PtiloDownloadStoragePanelAdapter(props: PtiloDownloadStoragePane
             {props.error?.() ?? ""}
           </Text>
         </View>
-      </If>
+      ) : null}
 
-      <If when={props.snapshot() !== null}>
+      {props.snapshot() !== null ? (
         <View style={{ rowGap: 12 }}>
           {/* 1. Delivery Mode */}
           <View style={{ rowGap: 6 }}>
@@ -226,7 +226,7 @@ export function PtiloDownloadStoragePanelAdapter(props: PtiloDownloadStoragePane
           </View>
 
           {/* 2. Android MediaStore */}
-          <If when={isAndroid() || Object.keys(props.snapshot()?.androidMediaStoreTargets ?? {}).length > 0}>
+          {isAndroid() || Object.keys(props.snapshot()?.androidMediaStoreTargets ?? {}).length > 0 ? (
             <View style={{ rowGap: 6 }}>
               <Text style={{ fontSize: 12, fontWeight: "800", color: c().onSurface }}>
                 安卓媒体库落盘布局
@@ -271,87 +271,85 @@ export function PtiloDownloadStoragePanelAdapter(props: PtiloDownloadStoragePane
                 </View>
               ) : null}
             </View>
-          </If>
+          ) : null}
 
           {/* 3. Registered Roots */}
           <View style={{ rowGap: 6 }}>
             <Text style={{ fontSize: 12, fontWeight: "800", color: c().onSurface }}>
               已注册下载根目录（历史资产跨目录可读）
             </Text>
-            <Each of={props.snapshot()?.roots ?? []} key={(r) => r.rootId}>
-              {(root) => (
-                <View
-                  testID={`download_root_item_${root().rootId}`}
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    columnGap: 8,
-                    rowGap: 6,
-                    padding: 10,
-                    borderRadius: 14,
-                    backgroundColor: root().isActive ? c().primaryContainer : c().surfaceContainerHigh,
-                  }}
-                >
-                  <View style={{ flex: 1, minWidth: 160, rowGap: 3 }}>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4 }}>
-                      <Text style={{ fontSize: 12, fontWeight: "800", color: root().isActive ? c().onPrimaryContainer : c().onSurface, flexShrink: 1 }}>
-                        {root().label}
-                      </Text>
-                      {chip(rootKindBadgeLabel(root().kind), root().isActive)}
-                      {root().isActive ? chip("当前使用", true) : null}
-                      {!root().permissionOk ? chip("权限失效") : null}
-                    </View>
-                    <Text style={{ fontSize: 10, color: root().isActive ? c().onPrimaryContainer : c().onSurfaceVariant, flexShrink: 1 }}>
-                      {root().location}
+            {(props.snapshot()?.roots ?? []).map((root) => (
+              <View
+                testID={`download_root_item_${root.rootId}`}
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  columnGap: 8,
+                  rowGap: 6,
+                  padding: 10,
+                  borderRadius: 14,
+                  backgroundColor: root.isActive ? c().primaryContainer : c().surfaceContainerHigh,
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 160, rowGap: 3 }}>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4 }}>
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: root.isActive ? c().onPrimaryContainer : c().onSurface, flexShrink: 1 }}>
+                      {root.label}
                     </Text>
+                    {chip(rootKindBadgeLabel(root.kind), root.isActive)}
+                    {root.isActive ? chip("当前使用", true) : null}
+                    {!root.permissionOk ? chip("权限失效") : null}
                   </View>
-
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 6, flexShrink: 0 }}>
-                    {root().kind === "android_saf_tree" && props.onVerifySafHealth ? (
-                      <View
-                        testID={`verify_saf_${root().rootId}`}
-                        role="button"
-                        accessibilityLabel={`检查 ${root().label} 授权状态`}
-                        accessibilityState={{ disabled: isMutating() }}
-                        onPress={() => {
-                          if (!isMutating()) props.onVerifySafHealth?.(root().rootId);
-                        }}
-                        style={{
-                          paddingHorizontal: 9,
-                          paddingVertical: 5,
-                          borderRadius: 999,
-                          borderWidth: 1,
-                          borderColor: c().outlineVariant,
-                        }}
-                      >
-                        <Text style={{ fontSize: 10, fontWeight: "700", color: c().onSurface }}>检查目录授权</Text>
-                      </View>
-                    ) : null}
-                    {!root().isActive ? (
-                      <View
-                        testID={`activate_root_${root().rootId}`}
-                        role="button"
-                        accessibilityLabel={`设为当前下载目录：${root().label}`}
-                        accessibilityState={{ disabled: isMutating() }}
-                        onPress={() => {
-                          if (!isMutating()) props.onActivateRoot(root().rootId);
-                        }}
-                        style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 5,
-                          borderRadius: 999,
-                          backgroundColor: c().secondaryContainer,
-                        }}
-                      >
-                        <Text style={{ fontSize: 10, fontWeight: "700", color: c().onSecondaryContainer }}>设为当前</Text>
-                      </View>
-                    ) : null}
-                  </View>
+                  <Text style={{ fontSize: 10, color: root.isActive ? c().onPrimaryContainer : c().onSurfaceVariant, flexShrink: 1 }}>
+                    {root.location}
+                  </Text>
                 </View>
-              )}
-            </Each>
+
+                <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 6, flexShrink: 0 }}>
+                  {root.kind === "android_saf_tree" && props.onVerifySafHealth ? (
+                    <View
+                      testID={`verify_saf_${root.rootId}`}
+                      role="button"
+                      accessibilityLabel={`检查 ${root.label} 授权状态`}
+                      accessibilityState={{ disabled: isMutating() }}
+                      onPress={() => {
+                        if (!isMutating()) props.onVerifySafHealth?.(root.rootId);
+                      }}
+                      style={{
+                        paddingHorizontal: 9,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: c().outlineVariant,
+                      }}
+                    >
+                      <Text style={{ fontSize: 10, fontWeight: "700", color: c().onSurface }}>检查目录授权</Text>
+                    </View>
+                  ) : null}
+                  {!root.isActive ? (
+                    <View
+                      testID={`activate_root_${root.rootId}`}
+                      role="button"
+                      accessibilityLabel={`设为当前下载目录：${root.label}`}
+                      accessibilityState={{ disabled: isMutating() }}
+                      onPress={() => {
+                        if (!isMutating()) props.onActivateRoot(root.rootId);
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        backgroundColor: c().secondaryContainer,
+                      }}
+                    >
+                      <Text style={{ fontSize: 10, fontWeight: "700", color: c().onSecondaryContainer }}>设为当前</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            ))}
 
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 8, marginTop: 4 }}>
               {!isAndroid() && props.onPickDesktopRoot ? (
@@ -408,65 +406,63 @@ export function PtiloDownloadStoragePanelAdapter(props: PtiloDownloadStoragePane
             <Text style={{ fontSize: 12, fontWeight: "800", color: c().onSurface }}>
               相册可见性与 .nomedia 巡检
             </Text>
-            <Each of={props.nomediaEntries()} key={(e) => `${e.role}:${e.path}`}>
-              {(entry) => (
-                <View
-                  testID={`nomedia_entry_${entry().role}`}
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    columnGap: 8,
-                    rowGap: 6,
-                    paddingHorizontal: 10,
-                    paddingVertical: 8,
-                    borderRadius: 12,
-                    backgroundColor: c().surfaceContainerHigh,
-                  }}
-                >
-                  <View style={{ flex: 1, minWidth: 160 }}>
-                    <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurface, flexShrink: 1 }}>
-                      {nomediaRoleLabel(entry().role)}
-                    </Text>
-                    <Text style={{ fontSize: 10, color: c().onSurfaceVariant, flexShrink: 1 }}>{entry().path}</Text>
-                  </View>
-                  {entry().locked ? (
-                    chip("已锁定隐藏")
-                  ) : (
-                    <View
-                      testID={`nomedia_toggle_${entry().role}`}
-                      role="button"
-                      accessibilityLabel={`${nomediaRoleLabel(entry().role)}：${entry().hasNomedia ? "切换为相册可见" : "切换为从相册隐藏"}`}
-                      accessibilityState={{ selected: entry().hasNomedia, disabled: isMutating() }}
-                      onPress={() => {
-                        if (!isMutating()) props.onToggleNomedia(entry().path, !entry().hasNomedia);
-                      }}
+            {props.nomediaEntries().map((entry) => (
+              <View
+                testID={`nomedia_entry_${entry.role}`}
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  columnGap: 8,
+                  rowGap: 6,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  backgroundColor: c().surfaceContainerHigh,
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 160 }}>
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurface, flexShrink: 1 }}>
+                    {nomediaRoleLabel(entry.role)}
+                  </Text>
+                  <Text style={{ fontSize: 10, color: c().onSurfaceVariant, flexShrink: 1 }}>{entry.path}</Text>
+                </View>
+                {entry.locked ? (
+                  chip("已锁定隐藏")
+                ) : (
+                  <View
+                    testID={`nomedia_toggle_${entry.role}`}
+                    role="button"
+                    accessibilityLabel={`${nomediaRoleLabel(entry.role)}：${entry.hasNomedia ? "切换为相册可见" : "切换为从相册隐藏"}`}
+                    accessibilityState={{ selected: entry.hasNomedia, disabled: isMutating() }}
+                    onPress={() => {
+                      if (!isMutating()) props.onToggleNomedia(entry.path, !entry.hasNomedia);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      flexShrink: 0,
+                      backgroundColor: entry.hasNomedia ? c().secondaryContainer : c().surfaceContainerHighest,
+                    }}
+                  >
+                    <Text
                       style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 5,
-                        borderRadius: 999,
-                        flexShrink: 0,
-                        backgroundColor: entry().hasNomedia ? c().secondaryContainer : c().surfaceContainerHighest,
+                        fontSize: 10,
+                        fontWeight: "700",
+                        color: entry.hasNomedia ? c().onSecondaryContainer : c().onSurface,
                       }}
                     >
-                      <Text
-                        style={{
-                          fontSize: 10,
-                          fontWeight: "700",
-                          color: entry().hasNomedia ? c().onSecondaryContainer : c().onSurface,
-                        }}
-                      >
-                        {entry().hasNomedia ? "已从相册隐藏" : "相册可见"}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              )}
-            </Each>
+                      {entry.hasNomedia ? "已从相册隐藏" : "相册可见"}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            ))}
           </View>
         </View>
-      </If>
+      ) : null}
     </View>
   );
 }

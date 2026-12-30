@@ -210,20 +210,16 @@ export function PathPlannerLivePreviewPanel(props: {
         <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().surfaceContainerHighest, flexShrink: 1 }}>
           <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurfaceVariant, flexShrink: 1 }}>下载目录</Text>
         </View>
-        <Each of={props.preview().autoPrefixFolders} key={(f) => `auto-${f}`}>
-          {(f) => (
-            <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().tertiaryContainer, flexShrink: 1 }}>
-              <Text style={{ fontSize: 11, fontWeight: "700", color: c().onTertiaryContainer, flexShrink: 1 }}>{f()}</Text>
-            </View>
-          )}
-        </Each>
-        <Each of={props.preview().templateFolders} key={(f) => `tpl-${f}`}>
-          {(f) => (
-            <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().secondaryContainer, flexShrink: 1 }}>
-              <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSecondaryContainer, flexShrink: 1 }}>{f()}</Text>
-            </View>
-          )}
-        </Each>
+        {props.preview().autoPrefixFolders.map((f) => (
+          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().tertiaryContainer, flexShrink: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", color: c().onTertiaryContainer, flexShrink: 1 }}>{f}</Text>
+          </View>
+        ))}
+        {props.preview().templateFolders.map((f) => (
+          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().secondaryContainer, flexShrink: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSecondaryContainer, flexShrink: 1 }}>{f}</Text>
+          </View>
+        ))}
         <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: c().primaryContainer, flexShrink: 1 }}>
           <Text style={{ fontSize: 11, fontWeight: "800", color: c().onPrimaryContainer, flexShrink: 1 }}>
             {props.preview().fileName}
@@ -245,38 +241,36 @@ export function PathPlannerPresetsSection(props: {
     <View style={{ rowGap: 6 }}>
       <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurfaceVariant }}>快捷预设</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        <Each of={K_PTILO_PATH_PRESETS} key={(p) => p.id}>
-          {(preset) => {
-            const sel = () => props.draftTemplate().trim() === preset().template;
-            return (
-              <View
-                testID={`path_preset_${preset().id}`}
-                role="button"
-                accessibilityLabel={`应用预设 ${preset().labelZh}`}
-                accessibilityState={{ selected: sel() }}
-                onPress={() => props.onSelectPreset(preset().template)}
+        {K_PTILO_PATH_PRESETS.map((preset) => {
+          const sel = () => props.draftTemplate().trim() === preset.template;
+          return (
+            <View
+              testID={`path_preset_${preset.id}`}
+              role="button"
+              accessibilityLabel={`应用预设 ${preset.labelZh}`}
+              accessibilityState={{ selected: sel() }}
+              onPress={() => props.onSelectPreset(preset.template)}
+              style={{
+                paddingHorizontal: 11,
+                paddingVertical: 6,
+                borderRadius: sel() ? 12 : 999,
+                backgroundColor: sel() ? c().primaryContainer : c().surfaceContainerHigh,
+                flexShrink: 1,
+              }}
+            >
+              <Text
                 style={{
-                  paddingHorizontal: 11,
-                  paddingVertical: 6,
-                  borderRadius: sel() ? 12 : 999,
-                  backgroundColor: sel() ? c().primaryContainer : c().surfaceContainerHigh,
+                  fontSize: 11,
+                  fontWeight: sel() ? "800" : "600",
+                  color: sel() ? c().onPrimaryContainer : c().onSurfaceVariant,
                   flexShrink: 1,
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: sel() ? "800" : "600",
-                    color: sel() ? c().onPrimaryContainer : c().onSurfaceVariant,
-                    flexShrink: 1,
-                  }}
-                >
-                  {preset().labelZh}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {preset.labelZh}
+              </Text>
+            </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -293,74 +287,70 @@ export function PathPlannerPaletteSection(props: {
       <View style={{ rowGap: 6 }}>
         <Text style={{ fontSize: 11, fontWeight: "700", color: c().onSurfaceVariant }}>点击添加变量标签</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-          <Each of={K_PTILO_PATH_VARIABLES} key={(v) => v.raw}>
-            {(spec) => (
-              <View
-                testID={`path_var_${spec().raw}`}
-                role="button"
-                accessibilityLabel={`插入变量 ${spec().labelZh}`}
-                onPress={() => props.onInsertToken("variable", spec().raw)}
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor:
-                    spec().toneIndex === 1
-                      ? c().secondaryContainer
-                      : spec().toneIndex === 2
-                        ? c().tertiaryContainer
-                        : c().primaryContainer,
-                  flexShrink: 1,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: "700",
-                    color:
-                      spec().toneIndex === 1
-                        ? c().onSecondaryContainer
-                        : spec().toneIndex === 2
-                          ? c().onTertiaryContainer
-                          : c().onPrimaryContainer,
-                    flexShrink: 1,
-                  }}
-                >
-                  {`+ ${spec().labelZh} ${spec().raw}`}
-                </Text>
-              </View>
-            )}
-          </Each>
-        </View>
-      </View>
-
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        <Each of={K_PTILO_PATH_SEPARATORS} key={(s) => s.key}>
-          {(sep) => (
+          {K_PTILO_PATH_VARIABLES.map((spec) => (
             <View
-              testID={`path_sep_${sep().key}`}
+              testID={`path_var_${spec.raw}`}
               role="button"
-              accessibilityLabel={`插入分隔符 ${sep().label}`}
-              onPress={() => props.onInsertToken(sep().kind, sep().raw)}
+              accessibilityLabel={`插入变量 ${spec.labelZh}`}
+              onPress={() => props.onInsertToken("variable", spec.raw)}
               style={{
-                paddingHorizontal: 11,
+                paddingHorizontal: 10,
                 paddingVertical: 6,
-                borderRadius: 12,
-                backgroundColor: sep().emphasized ? c().tertiaryContainer : c().surfaceContainerHigh,
+                borderRadius: 999,
+                backgroundColor:
+                  spec.toneIndex === 1
+                    ? c().secondaryContainer
+                    : spec.toneIndex === 2
+                      ? c().tertiaryContainer
+                      : c().primaryContainer,
+                flexShrink: 1,
               }}
             >
               <Text
                 style={{
                   fontSize: 11,
-                  fontWeight: "800",
-                  color: sep().emphasized ? c().onTertiaryContainer : c().onSurface,
+                  fontWeight: "700",
+                  color:
+                    spec.toneIndex === 1
+                      ? c().onSecondaryContainer
+                      : spec.toneIndex === 2
+                        ? c().onTertiaryContainer
+                        : c().onPrimaryContainer,
+                  flexShrink: 1,
                 }}
               >
-                {sep().label}
+                {`+ ${spec.labelZh} ${spec.raw}`}
               </Text>
             </View>
-          )}
-        </Each>
+          ))}
+        </View>
+      </View>
+
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
+        {K_PTILO_PATH_SEPARATORS.map((sep) => (
+          <View
+            testID={`path_sep_${sep.key}`}
+            role="button"
+            accessibilityLabel={`插入分隔符 ${sep.label}`}
+            onPress={() => props.onInsertToken(sep.kind, sep.raw)}
+            style={{
+              paddingHorizontal: 11,
+              paddingVertical: 6,
+              borderRadius: 12,
+              backgroundColor: sep.emphasized ? c().tertiaryContainer : c().surfaceContainerHigh,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: "800",
+                color: sep.emphasized ? c().onTertiaryContainer : c().onSurface,
+              }}
+            >
+              {sep.label}
+            </Text>
+          </View>
+        ))}
       </View>
     </>
   );

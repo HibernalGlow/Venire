@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_path_planner_widgets.dart
 
-import { Pressable, Show, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
 import {
@@ -132,7 +132,7 @@ export function PresetPillButton(props: PresetPillButtonProps) {
       : Boolean(props.selected);
 
   return (
-    <Pressable
+    <View
       role="button"
       accessibilityLabel={`应用路径预设：${props.preset.label}`}
       accessibilityState={() => ({ selected: isSelected() })}
@@ -172,7 +172,7 @@ export function PresetPillButton(props: PresetPillButtonProps) {
       >
         {props.preset.label}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -255,9 +255,9 @@ export function ComposerTokenChip(props: ComposerTokenChipProps) {
   };
 
   return (
-    <Pressable
+    <View
       role="button"
-      accessibilityLabel={() => `路径标签：${title()}`}
+      accessibilityLabel={`路径标签：${title()}`}
       accessibilityState={() => ({ selected: isSelected() })}
       onPress={() => props.onPress?.()}
       style={() => ({
@@ -276,13 +276,15 @@ export function ComposerTokenChip(props: ComposerTokenChipProps) {
         backgroundColor: colors().bg,
       })}
     >
-      <Show when={() => iconName() !== undefined}>
-        <DownloadGlyph
-          name={() => iconName() ?? "sliders"}
-          size={14}
-          color={() => colors().fg}
-        />
-      </Show>
+      {() =>
+        iconName() !== undefined ? (
+          <DownloadGlyph
+            name={() => iconName() ?? "sliders"}
+            size={14}
+            color={() => colors().fg}
+          />
+        ) : null
+      }
       <Text
         style={() => ({
           fontSize: 12,
@@ -293,31 +295,35 @@ export function ComposerTokenChip(props: ComposerTokenChipProps) {
       >
         {title}
       </Text>
-      <Show when={() => props.token.kind === "variable" && spec() !== undefined}>
-        <Text
-          style={() => ({
-            fontSize: 10,
-            flexShrink: 1,
-            fontWeight: "600",
-            color: colors().fg,
-            opacity: 0.72,
-          })}
-        >
-          {props.token.raw}
-        </Text>
-      </Show>
-      <Show when={isSelected}>
-        <Pressable
-          role="button"
-          accessibilityLabel={() => `删除标签：${title()}`}
-          accessibilityState={{ disabled: false }}
-          onPress={() => props.onDelete?.()}
-          style={{ paddingLeft: 2, flexShrink: 0 }}
-        >
-          <DownloadGlyph name="close" size={14} color={() => colors().fg} />
-        </Pressable>
-      </Show>
-    </Pressable>
+      {() =>
+        props.token.kind === "variable" && spec() !== undefined ? (
+          <Text
+            style={() => ({
+              fontSize: 10,
+              flexShrink: 1,
+              fontWeight: "600",
+              color: colors().fg,
+              opacity: 0.72,
+            })}
+          >
+            {props.token.raw}
+          </Text>
+        ) : null
+      }
+      {() =>
+        isSelected() ? (
+          <View
+            role="button"
+            accessibilityLabel={`删除标签：${title()}`}
+            accessibilityState={{ disabled: false }}
+            onPress={() => props.onDelete?.()}
+            style={{ paddingLeft: 2, flexShrink: 0 }}
+          >
+            <DownloadGlyph name="close" size={14} color={() => colors().fg} />
+          </View>
+        ) : null
+      }
+    </View>
   );
 }
 
