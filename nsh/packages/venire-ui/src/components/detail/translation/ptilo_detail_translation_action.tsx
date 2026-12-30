@@ -1,15 +1,23 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_action.dart
 
-import { Pressable, Show, Text, View, createSignal } from "nsh";
-import { Button, Card, TextField } from "nsh-m3";
+import { Each, Show, Text, View, createSignal } from "nsh";
+import { Button, Card, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
+import {
+  INDEX_TRANSLATION_MODEL_OPTIONS,
+  IndexTranslationModel,
+  formatIndexTranslationModelLabel,
+  formatTranslationError,
+} from "./venire_translation_parity";
 
 export interface PtiloDetailTranslateActionProps {
   readonly busy?: boolean;
   readonly active?: boolean;
   readonly compact?: boolean;
   readonly tooltip?: string;
+  readonly error?: unknown;
+  readonly errorText?: string;
   readonly onTranslate?: () => void;
   readonly onOpenMenu?: () => void;
 }
@@ -20,88 +28,131 @@ export function PtiloDetailTranslateAction(
   const theme = useVenireExpressiveTheme();
   const busy = () => Boolean(props.busy);
   const active = () => Boolean(props.active);
+  const hasError = () =>
+    props.error !== undefined && props.error !== null
+      ? true
+      : Boolean(props.errorText && props.errorText.trim().length > 0);
+  const errorMessage = () => {
+    if (props.error !== undefined && props.error !== null) {
+      return formatTranslationError(props.error);
+    }
+    if (props.errorText && props.errorText.trim().length > 0) {
+      return formatTranslationError(props.errorText);
+    }
+    return "";
+  };
+  const buttonLabel = () =>
+    props.tooltip ??
+    (busy() ? "正在翻译" : hasError() ? "重试翻译" : active() ? "显示原文" : "翻译");
 
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-      <Pressable
-        role="button"
-        disabled={busy()}
-        onPress={() => {
-          if (!busy()) props.onTranslate?.();
-        }}
-        style={() => ({
-          height: props.compact ? 32 : 36,
-          paddingHorizontal: props.compact ? 8 : 10,
-          borderRadius: props.onOpenMenu ? 10 : 999,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 6,
-          backgroundColor: active()
-            ? theme().colors.primaryContainer
-            : theme().colors.surfaceContainerHigh,
-        })}
-      >
-        <Show
-          when={() => busy()}
-          fallback={
-            <DetailGlyph
-              name="translate"
-              size={16}
-              color={() =>
-                active()
-                  ? theme().colors.onPrimaryContainer
-                  : theme().colors.onSurface
-              }
-            />
-          }
-        >
-          <View
-            style={() => ({
-              width: 14,
-              height: 14,
-              borderRadius: 999,
-              borderWidth: 2,
-              borderColor: active()
-                ? theme().colors.onPrimaryContainer
-                : theme().colors.primary,
-            })}
-          />
-        </Show>
-        <Show when={() => !props.compact}>
-          <Text
-            style={() => ({
-              fontSize: 12,
-              fontWeight: "600",
-              color: active()
-                ? theme().colors.onPrimaryContainer
-                : theme().colors.onSurface,
-            })}
-          >
-            {props.tooltip ?? (active() ? "显示原文" : "翻译")}
-          </Text>
-        </Show>
-      </Pressable>
-
-      <Show when={() => Boolean(props.onOpenMenu)}>
-        <Pressable
+    <View style={{ flexDirection: "column", gap: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+        <View
           role="button"
-          onPress={() => props.onOpenMenu?.()}
+          accessibilityLabel={
+            hasError() ? `${buttonLabel()}：${errorMessage()}` : buttonLabel()
+          }
+          accessibilityState={{
+            selected: active() && !hasError(),
+            busy: busy(),
+            disabled: busy(),
+          }}
+          onPress={() => {
+            if (!busy()) props.onTranslate?.();
+          }}
           style={() => ({
-            width: 28,
             height: props.compact ? 32 : 36,
-            borderRadius: 10,
+            paddingHorizontal: props.compact ? 8 : 10,
+            borderRadius: props.onOpenMenu ? 10 : 999,
+            flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme().colors.surfaceContainerHigh,
+            gap: 6,
+            backgroundColor: hasError()
+              ? theme().colors.surfaceContainerHighest
+              : active()
+                ? theme().colors.primaryContainer
+                : theme().colors.surfaceContainerHigh,
           })}
         >
-          <DetailGlyph
-            name="chevronDown"
-            size={14}
-            color={() => theme().colors.onSurfaceVariant}
-          />
-        </Pressable>
+          <Show
+            when={() => busy()}
+            fallback={
+              <DetailGlyph
+                name={hasError() ? "refresh" : "translate"}
+                size={16}
+                color={() =>
+                  hasError()
+                    ? theme().colors.error
+                    : active()
+                      ? theme().colors.onPrimaryContainer
+                      : theme().colors.onSurface
+                }
+              />
+            }
+          >
+            <View
+              style={() => ({
+                width: 14,
+                height: 14,
+                borderRadius: 999,
+                borderWidth: 2,
+                borderColor: active()
+                  ? theme().colors.onPrimaryContainer
+                  : theme().colors.primary,
+              })}
+            />
+          </Show>
+          <Show when={() => !props.compact}>
+            <Text
+              style={() => ({
+                fontSize: 12,
+                fontWeight: "600",
+                color: hasError()
+                  ? theme().colors.error
+                  : active()
+                    ? theme().colors.onPrimaryContainer
+                    : theme().colors.onSurface,
+              })}
+            >
+              {buttonLabel()}
+            </Text>
+          </Show>
+        </View>
+
+        <Show when={() => Boolean(props.onOpenMenu)}>
+          <View
+            role="button"
+            accessibilityLabel="打开翻译选项菜单"
+            onPress={() => props.onOpenMenu?.()}
+            style={() => ({
+              width: 28,
+              height: props.compact ? 32 : 36,
+              borderRadius: 10,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: theme().colors.surfaceContainerHigh,
+            })}
+          >
+            <DetailGlyph
+              name="chevronDown"
+              size={14}
+              color={() => theme().colors.onSurfaceVariant}
+            />
+          </View>
+        </Show>
+      </View>
+
+      <Show when={() => hasError() && !props.compact}>
+        <Text
+          style={() => ({
+            fontSize: 11,
+            color: theme().colors.error,
+          })}
+        >
+          {errorMessage()}
+        </Text>
       </Show>
     </View>
   );
@@ -112,6 +163,7 @@ export interface PtiloLocalModelDialogProps {
   readonly description?: string;
   readonly initialEndpoint?: string;
   readonly initialModel?: string;
+  readonly selectedModel?: IndexTranslationModel | string;
   readonly onCancel?: () => void;
   readonly onSave?: (endpoint: string, model: string) => void;
 }
@@ -119,7 +171,9 @@ export interface PtiloLocalModelDialogProps {
 export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
   const theme = useVenireExpressiveTheme();
   const [endpoint, setEndpoint] = createSignal(props.initialEndpoint ?? "");
-  const [model, setModel] = createSignal(props.initialModel ?? "");
+  const [model, setModel] = createSignal(
+    props.initialModel ?? props.selectedModel ?? IndexTranslationModel.twoB,
+  );
   const [errorText, setErrorText] = createSignal("");
 
   const hasEmbeddedCredential = (value: string) =>
@@ -175,6 +229,32 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
             {props.description ?? ""}
           </Text>
         </Show>
+
+        <View style={{ flexDirection: "column", gap: 6 }}>
+          <Text
+            style={() => ({
+              fontSize: 12,
+              color: theme().colors.onSurfaceVariant,
+            })}
+          >
+            {`推荐模型：${formatIndexTranslationModelLabel(model())}`}
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <Each of={INDEX_TRANSLATION_MODEL_OPTIONS} key={(item) => item.id}>
+              {(item) => (
+                <Chip
+                  selected={model() === item.id}
+                  onPress={() => {
+                    setModel(item.id);
+                    if (errorText()) setErrorText("");
+                  }}
+                >
+                  {item.label}
+                </Chip>
+              )}
+            </Each>
+          </View>
+        </View>
 
         <TextField
           label="服务地址"

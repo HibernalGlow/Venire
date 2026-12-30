@@ -1,13 +1,19 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_settings.dart
 
-import { Each, Pressable, Scroll, Show, Text, View } from "nsh";
-import { Button, Card, Divider, Switch } from "nsh-m3";
+import { Each, Scroll, Show, Text, View } from "nsh";
+import { Button, Card, Chip, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
 import {
   PtiloTranslationRouteEditor,
   type PtiloTranslationPriorityItem,
 } from "./ptilo_translation_route_editor";
+import {
+  INDEX_TRANSLATION_MODEL_OPTIONS,
+  IndexTranslationModel,
+  formatIndexTranslationModelLabel,
+  formatTranslationError,
+} from "./venire_translation_parity";
 
 export interface TranslationDictionarySummary {
   readonly id: string;
@@ -24,6 +30,8 @@ export interface PtiloTranslationSettingsDialogProps {
   readonly targetLanguageLabel?: string;
   readonly modelStatusText?: string;
   readonly modelDownloading?: boolean;
+  readonly selectedModel?: IndexTranslationModel | string;
+  readonly modelError?: unknown;
   readonly availableEngines?: readonly PtiloTranslationPriorityItem[];
   readonly routeOrder?: readonly string[];
   readonly dictionaries?: readonly TranslationDictionarySummary[];
@@ -31,6 +39,7 @@ export interface PtiloTranslationSettingsDialogProps {
   readonly onToggleOriginBadge?: (value: boolean) => void;
   readonly onCycleDisplayMode?: () => void;
   readonly onCycleTargetLanguage?: () => void;
+  readonly onSelectModel?: (model: IndexTranslationModel) => void;
   readonly onToggleEngine?: (id: string) => void;
   readonly onMoveEngine?: (from: number, to: number) => void;
   readonly onRemoveEngine?: (id: string) => void;
@@ -48,8 +57,9 @@ function SettingSelectRow(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   return (
-    <Pressable
+    <View
       role="button"
+      accessibilityLabel={props.value ? `${props.label}，当前：${props.value}` : props.label}
       onPress={() => props.onPress?.()}
       style={() => ({
         paddingHorizontal: 12,
@@ -86,7 +96,7 @@ function SettingSelectRow(props: {
           color={() => theme().colors.onSurfaceVariant}
         />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -95,6 +105,9 @@ export function PtiloTranslationSettingsDialog(
 ) {
   const theme = useVenireExpressiveTheme();
   const dictionaries = () => props.dictionaries ?? [];
+  const activeModel = () => props.selectedModel ?? IndexTranslationModel.twoB;
+  const hasModelError = () =>
+    props.modelError !== undefined && props.modelError !== null;
 
   return (
     <Card
@@ -203,35 +216,62 @@ export function PtiloTranslationSettingsDialog(
 
             <Divider />
 
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text
-                  style={() => ({
-                    fontSize: 13,
-                    fontWeight: "700",
-                    color: theme().colors.onSurface,
-                  })}
+            <View style={{ flexDirection: "column", gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    style={() => ({
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: theme().colors.onSurface,
+                    })}
+                  >
+                    离线模型
+                  </Text>
+                  <Text
+                    style={() => ({
+                      fontSize: 11,
+                      color: theme().colors.onSurfaceVariant,
+                    })}
+                  >
+                    {props.modelDownloading
+                      ? "正在下载离线翻译模型…"
+                      : props.modelStatusText ??
+                        `当前选择：${formatIndexTranslationModelLabel(activeModel())}`}
+                  </Text>
+                </View>
+                <Button
+                  variant="tonal"
+                  disabled={Boolean(props.modelDownloading)}
+                  onPress={() => props.onDownloadModel?.()}
                 >
-                  离线模型
-                </Text>
+                  {props.modelDownloading ? "下载中" : "检查/下载"}
+                </Button>
+              </View>
+
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                <Each of={INDEX_TRANSLATION_MODEL_OPTIONS} key={(item) => item.id}>
+                  {(item) => (
+                    <Chip
+                      selected={activeModel() === item.id}
+                      onPress={() => props.onSelectModel?.(item.id)}
+                    >
+                      {item.label}
+                    </Chip>
+                  )}
+                </Each>
+              </View>
+
+              <Show when={() => hasModelError()}>
                 <Text
                   style={() => ({
                     fontSize: 11,
-                    color: theme().colors.onSurfaceVariant,
+                    color: theme().colors.error,
                   })}
                 >
-                  {props.modelDownloading
-                    ? "正在下载离线翻译模型…"
-                    : props.modelStatusText ?? "未下载"}
+                  {formatTranslationError(props.modelError)}
                 </Text>
-              </View>
-              <Button
-                variant="tonal"
-                disabled={Boolean(props.modelDownloading)}
-                onPress={() => props.onDownloadModel?.()}
-              >
-                {props.modelDownloading ? "下载中" : "检查/下载"}
-              </Button>
+              </Show>
             </View>
 
             <Show when={() => dictionaries().length > 0}>
@@ -307,7 +347,6 @@ export function Tree__TranslationSettingsDialogState__openDictionaryManager(prop
   children?: unknown;
   onClose?: () => void;
 }) {
-  const theme = useVenireExpressiveTheme();
   return (
     <Card
       variant="elevated"

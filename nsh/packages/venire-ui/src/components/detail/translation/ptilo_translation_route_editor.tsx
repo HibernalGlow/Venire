@@ -29,6 +29,7 @@ export function PtiloTranslationPriorityList(
         {(item) => (
           <Pressable
             role="button"
+            accessibilityLabel={item.enabled ? `已启用：${item.label}` : item.label}
             onPress={() => props.onSelectItem?.(item.id)}
             style={{
               paddingVertical: 6,
@@ -187,6 +188,7 @@ export function PtiloTranslationRouteEditor(
                   </Text>
                   <Pressable
                     role="button"
+                    accessibilityLabel={`上移${engineLabel(id)}`}
                     disabled={idx === 0}
                     onPress={() => props.onMoveEngine?.(idx, idx - 1)}
                     style={{ padding: 4, opacity: idx === 0 ? 0.35 : 1 }}
@@ -199,6 +201,7 @@ export function PtiloTranslationRouteEditor(
                   </Pressable>
                   <Pressable
                     role="button"
+                    accessibilityLabel={`下移${engineLabel(id)}`}
                     disabled={idx >= route().length - 1}
                     onPress={() => props.onMoveEngine?.(idx, idx + 1)}
                     style={{ padding: 4, opacity: idx >= route().length - 1 ? 0.35 : 1 }}
@@ -211,6 +214,7 @@ export function PtiloTranslationRouteEditor(
                   </Pressable>
                   <Pressable
                     role="button"
+                    accessibilityLabel={`移除${engineLabel(id)}`}
                     onPress={() => props.onRemoveEngine?.(id)}
                     style={{ padding: 4 }}
                   >
@@ -264,6 +268,13 @@ export function Tree__RouteEditorState_build_action(props: {
   return (
     <Pressable
       role="button"
+      accessibilityLabel={
+        props.icon === "chevronDown"
+          ? "下移翻译引擎"
+          : props.icon === "close"
+            ? "移除翻译引擎"
+            : "上移翻译引擎"
+      }
       disabled={Boolean(props.disabled)}
       onPress={() => props.onPress?.()}
       style={{ padding: 4, opacity: props.disabled ? 0.35 : 1 }}
