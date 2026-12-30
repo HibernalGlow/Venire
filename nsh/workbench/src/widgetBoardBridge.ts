@@ -1,5 +1,6 @@
-import { cleanup, signal } from "nsh";
+import { cleanup, context, signal } from "nsh";
 import { StateFacade } from "venire-state-nshm";
+import { configureVenireLayoutSpring, useVenireMotion } from "../../packages/venire-ui/src/components/expressive";
 import { dispatchRpc } from "./ptiloBackend";
 import {
   placementFromJson, placementToJson,
@@ -25,6 +26,8 @@ export const freyaBoards: BoardTransport = {
   },
 };
 
+export const BoardProfile = context<BoardTransport>(freyaBoards);
+
 // Flutter's API replaces the whole document. Serialize the read/merge/write
 // pairs across all pages, including when a page unmounts during an import.
 let io: Promise<void> = Promise.resolve();
@@ -33,8 +36,9 @@ function enqueue(work: () => Promise<void>, failed: (reason: unknown) => void) {
 }
 
 export function useWidgetBoard(
-  key: string, defaults: readonly VenireWidgetPlacement[], transport: BoardTransport = freyaBoards,
+  key: string, defaults: readonly VenireWidgetPlacement[], transport: BoardTransport = BoardProfile(),
 ) {
+  const motion = useVenireMotion();
   const view = signal<BoardProjection | null>(null);
   const error = signal<string | null>(null);
   let disposed = false;
@@ -52,6 +56,9 @@ export function useWidgetBoard(
     if (!Array.isArray(board?.items) || !Array.isArray(narrow) || !Array.isArray(wide)) {
       throw new Error("Invalid widget board projection");
     }
+    if (command.op !== "open" && result.changed) {
+      configureVenireLayoutSpring("surfaceCard", motion().tier, motion().systemReducedMotion);
+    }
     view.set({ ...board, items: board.items.map(placementFromJson), narrow, wide });
     return result.changed;
   }
@@ -63,7 +70,8 @@ export function useWidgetBoard(
     enqueue(async () => {
       const document = await transport.read();
       if (disposed) return;
-      project({ op: "open", document, defaults: defaults.map(placementToJson) });
+      const builtin = ["discover", "me", "search", "following", "stats"].includes(key);
+      project({ op: "open", document, defaults: builtin ? undefined : defaults.map(placementToJson) });
       error.set(null);
     }, fail);
   }

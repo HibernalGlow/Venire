@@ -18,7 +18,7 @@ function Harness() {
         {(["callout", "list", "canvas"] as const).map(m => <Button label={m} testID={m} onPress={() => mode.set(m)} />)}
         <Button label="board" testID="board" onPress={() => show.update(v => !v)} />
         <Button testID="fail" label="fail" onPress={() => { broken = true; }} />
-        <Text testID="writes">{writes()}</Text>
+        <Text style={{color:"#eeeeee"}} testID="writes">{writes()}</Text>
       </View>
       {show() ? <FreyaWidgetBoard boardKey="discover" defaults={DEFAULT_DISCOVER_WIDGET_PLACEMENTS}
         transport={{
@@ -28,9 +28,9 @@ function Harness() {
         render={scope => <Text>{scope.id}</Text>} /> :
         <SettingsDynamicStageFrame mode={mode} compact={false} variant="cards"
           left={<View style={{ height: 200, padding: 10 }}>
-            <View ref={pin.ref} onLayout={pin.measure} style={{ height: 64 }}><Text>Preview</Text></View>
+            <View ref={pin.ref} onLayout={pin.measure} style={{ height: 64 }}><Text style={{color:"#eeeeee"}}>Preview</Text></View>
           </View>}
-          right={stageNodes({ id: "title", target: "stage", pin, content: <View style={{ height: 84 }}><Text>Title</Text></View> })} />}
+          right={stageNodes({ id: "title", target: "stage", pin, content: <View style={{ height: 84 }}><Text style={{color:"#eeeeee"}}>Title</Text></View> })} />}
     </View>
   </VenireExpressiveThemeProvider>;
 }

@@ -268,6 +268,7 @@ export interface VenireWidgetBoardProps {
   readonly availableWidth?: number;
   readonly preferredColumns?: number;
   readonly baseCellHeight?: number;
+  readonly fittedHeight?: (item: VenireWidgetPlacement) => number | undefined;
   readonly spacing?: number;
   readonly cycleSpans?: readonly WidgetSpan[];
   readonly maxHeightSpan?: number;
@@ -418,9 +419,10 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
     for (const rect of orderedRects) {
       const slot = slotById.get(rect.id);
       if (!slot) continue;
-      const contentHeight =
-        slot.leader.customHeightDp ??
-        rect.rowSpan * m.cellHeight + (rect.rowSpan - 1) * m.spacing;
+      const baseline = rect.rowSpan * m.cellHeight + (rect.rowSpan - 1) * m.spacing;
+      const contentHeight = slot.leader.customHeightDp ?? Math.max(
+        baseline, ...slot.members.map(member => props.fittedHeight?.(member) ?? 0),
+      );
       const totalSlotHeight = slot.isStacked
         ? contentHeight + STACK_NAV_RESERVE_HEIGHT
         : contentHeight;
