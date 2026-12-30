@@ -58,6 +58,7 @@ export const ZOOM_OUT = "remove";
 export const ROTATE_RIGHT = "rotateRight";
 export const ROTATE_LEFT = "rotateLeft";
 export const COMMENT = "comment";
+export const CHAT = "comment";
 export const CHAT_BUBBLE_OUTLINE = "comment";
 export const CONTENT_COPY = "copy";
 export const BLOCK = "block";
