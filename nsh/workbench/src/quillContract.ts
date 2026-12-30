@@ -1,9 +1,176 @@
 /**
- * Minimal outbound IPC contract from the external `HibernalGlow/quill` process
- * to Venire / NSH (`NSH-88` AC #7).
+ * Unified contract between Venire's standalone Telegram sidebar and the embedded
+ * `HibernalGlow/quill` content view (`dev.venire/quill`, `NSH-88`).
+ *
+ * - Primary tabs mirror Quill's `SidebarTab` (`src/ui/chat_list_state.rs`).
+ * - Menu actions mirror Quill's `main_menu::Entry` / `NavigationAction`
+ *   (`src/ui/main_menu_grid.rs`, `src/ui/navigation.rs`).
+ * - Outbound events (`open_in_reader` / `open_image_detail`) route clicked media
+ *   to Venire Reader and Ptilo-style image detail.
  *
  * Pure TypeScript: zero DOM, zero `node:*`, zero reactive signals.
  */
+
+import type { VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
+
+export const QUILL_NAV_PREFIX = "tg:";
+
+export type QuillSidebarTab = "chats" | "contacts" | "calls";
+
+export type QuillMenuAction =
+  | "my_profile"
+  | "my_stories"
+  | "emoji_status"
+  | "new_group"
+  | "new_channel"
+  | "communities"
+  | "my_groups"
+  | "my_channels"
+  | "downloads"
+  | "archive"
+  | "archive_to_list"
+  | "mark_all_read"
+  | "accounts"
+  | "settings"
+  | "night_mode"
+  | "saved";
+
+export interface QuillSidebarTabSpec {
+  readonly id: QuillSidebarTab;
+  readonly label: string;
+  readonly glyph: VenireGlyphName;
+}
+
+export interface QuillSidebarActionSpec {
+  readonly id: QuillMenuAction;
+  readonly label: string;
+  readonly glyph: VenireGlyphName;
+  readonly group: "个人与动态" | "群组与频道" | "工具与账号";
+  /** Corresponding Rust enum variant in `quill/src/ui/navigation.rs`. */
+  readonly quillAction: string;
+}
+
+export const QUILL_SIDEBAR_TABS: readonly QuillSidebarTabSpec[] = [
+  { id: "chats", label: "聊天", glyph: "comment" },
+  { id: "contacts", label: "联系人", glyph: "people" },
+  { id: "calls", label: "通话", glyph: "headphones" },
+];
+
+export const QUILL_SIDEBAR_ACTIONS: readonly QuillSidebarActionSpec[] = [
+  { id: "my_profile", label: "我的资料", glyph: "account", group: "个人与动态", quillAction: "MyProfile" },
+  { id: "my_stories", label: "我的动态", glyph: "dynamicFeed", group: "个人与动态", quillAction: "MyStories" },
+  { id: "emoji_status", label: "表情状态", glyph: "sparkle", group: "个人与动态", quillAction: "EmojiStatus" },
+  { id: "saved", label: "收藏夹", glyph: "bookmark", group: "个人与动态", quillAction: "Saved" },
+
+  { id: "new_group", label: "新建群组", glyph: "personAdd", group: "群组与频道", quillAction: "Group" },
+  { id: "new_channel", label: "新建频道", glyph: "rssFeed", group: "群组与频道", quillAction: "Channel" },
+  { id: "communities", label: "社群", glyph: "workspaces", group: "群组与频道", quillAction: "Communities" },
+  { id: "my_groups", label: "我的群组", glyph: "people", group: "群组与频道", quillAction: "MyGroups" },
+  { id: "my_channels", label: "我的频道", glyph: "layers", group: "群组与频道", quillAction: "MyChannels" },
+
+  { id: "downloads", label: "下载", glyph: "download", group: "工具与账号", quillAction: "Downloads" },
+  { id: "mark_all_read", label: "全部标记为已读", glyph: "checkDouble", group: "工具与账号", quillAction: "MarkRead" },
+  { id: "accounts", label: "账号", glyph: "person", group: "工具与账号", quillAction: "Accounts" },
+  { id: "settings", label: "设置", glyph: "settings", group: "工具与账号", quillAction: "Settings" },
+];
+
+export interface QuillNativeCommand {
+  readonly type: "tab" | "navigate" | "search" | "setTheme" | "setOptions";
+  readonly [key: string]: unknown;
+}
+
+export function buildQuillTabCommand(tab: QuillSidebarTab): QuillNativeCommand {
+  return { type: "tab", tab };
+}
+
+export function buildQuillNavigateCommand(action: QuillMenuAction): QuillNativeCommand {
+  return { type: "navigate", action };
+}
+
+export function buildQuillSearchCommand(query: string): QuillNativeCommand {
+  return { type: "search", query: query.trim() };
+}
+
+export function buildQuillThemeCommand(isDark: boolean): QuillNativeCommand {
+  return { type: "setTheme", mode: isDark ? "dark" : "light" };
+}
+
+/**
+ * Builds `VenireSidebar` destination specs for the standalone Telegram site
+ * (`PtiloStandaloneSiteShell` parity): outer `VenireSidebar` stays intact while
+ * Quill replaces the content area and receives tab/navigation commands directly.
+ */
+export function buildQuillSidebarDestinations(): readonly VenireSidebarDestinationSpec[] {
+  const tabs: VenireSidebarDestinationSpec[] = QUILL_SIDEBAR_TABS.map((t) => ({
+    id: `${QUILL_NAV_PREFIX}${t.id}`,
+    label: t.label,
+    glyph: t.glyph,
+    group: "Telegram",
+    family: t.id === "chats" ? "blue" : t.id === "contacts" ? "cyan" : "green",
+  }));
+  const actions: VenireSidebarDestinationSpec[] = QUILL_SIDEBAR_ACTIONS.map((a) => ({
+    id: `${QUILL_NAV_PREFIX}${a.id}`,
+    label: a.label,
+    glyph: a.glyph,
+    group: a.group,
+    family:
+      a.group === "个人与动态"
+        ? "violet"
+        : a.group === "群组与频道"
+          ? "blue"
+          : "yellow",
+  }));
+  return [...tabs, ...actions];
+}
+
+export function isQuillNavId(navId: string | null | undefined): boolean {
+  return (navId ?? "").trim().startsWith(QUILL_NAV_PREFIX);
+}
+
+/** Maps a `VenireSidebar` Telegram nav id (`tg:*`) back to a Quill native command. */
+export function resolveQuillNavCommand(navId: string | null | undefined): QuillNativeCommand | null {
+  const trimmed = (navId ?? "").trim();
+  if (!trimmed.startsWith(QUILL_NAV_PREFIX)) return null;
+  const key = trimmed.slice(QUILL_NAV_PREFIX.length);
+  if (key === "chats" || key === "contacts" || key === "calls") {
+    return buildQuillTabCommand(key);
+  }
+  const match = QUILL_SIDEBAR_ACTIONS.find((a) => a.id === key);
+  if (match) {
+    return buildQuillNavigateCommand(match.id);
+  }
+  return null;
+}
+
+export interface QuillNativePlatformHint {
+  readonly name?: string;
+  readonly os?: string;
+  readonly idiom?: string;
+}
+
+/**
+ * Determine whether the macOS AppKit `dev.venire/quill` dylib `NSView` can mount.
+ *
+ * Note: `nsh-platform-gpui 0.11.1` leaves `Environment::platform = None`, so
+ * `platform.name` still reports `"macos"` on macOS GPUI hosts. Always pair this
+ * check with `QuillNative.nativeViewAvailable()` (short-circuited on the right
+ * of `&&`), which gates `dlopen` behind actual `nsh-platform-macos` registration.
+ */
+export function canMountQuillNativeView(
+  platformInfo: QuillNativePlatformHint,
+  dylibAvailable: boolean,
+): boolean {
+  if (!dylibAvailable) return false;
+  const os = (platformInfo.os ?? "").toLowerCase();
+  const name = (platformInfo.name ?? "").toLowerCase();
+  const idiom = (platformInfo.idiom ?? "").toLowerCase();
+  if (os !== "macos") return false;
+  if (name.includes("gpui")) return false;
+  if (name.length > 0 && name !== "macos") return false;
+  if (idiom === "terminal") return false;
+  return true;
+}
 
 export interface QuillMediaItem {
   readonly id: string;
@@ -85,7 +252,7 @@ function normalizeMediaItem(raw: unknown): QuillMediaItem | null {
   };
 }
 
-/** Validates and normalizes an untrusted JSON payload received over Quill IPC. */
+/** Validates and normalizes an untrusted JSON payload received from Quill (IPC or native view). */
 export function normalizeQuillOutboundEvent(raw: unknown): QuillOutboundEvent | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;

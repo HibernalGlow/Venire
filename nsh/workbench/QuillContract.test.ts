@@ -1,5 +1,60 @@
 import { expect, test } from "nsh/test";
-import { normalizeQuillOutboundEvent } from "./src/quillContract";
+import {
+  QUILL_SIDEBAR_ACTIONS,
+  QUILL_SIDEBAR_TABS,
+  buildQuillNavigateCommand,
+  buildQuillSearchCommand,
+  buildQuillSidebarDestinations,
+  buildQuillTabCommand,
+  buildQuillThemeCommand,
+  canMountQuillNativeView,
+  isQuillNavId,
+  normalizeQuillOutboundEvent,
+  resolveQuillNavCommand,
+} from "./src/quillContract";
+
+test("Quill sidebar tabs & menu actions mirror Quill screenshot 1:1", () => {
+  expect(QUILL_SIDEBAR_TABS.map((t) => t.id)).toEqual(["chats", "contacts", "calls"]);
+  const ids = QUILL_SIDEBAR_ACTIONS.map((a) => a.id);
+  for (const required of [
+    "my_profile",
+    "my_stories",
+    "emoji_status",
+    "new_group",
+    "new_channel",
+    "communities",
+    "my_groups",
+    "my_channels",
+    "downloads",
+    "mark_all_read",
+    "accounts",
+    "settings",
+  ]) {
+    expect(ids.includes(required as typeof ids[number])).toBe(true);
+  }
+  expect(buildQuillTabCommand("calls")).toEqual({ type: "tab", tab: "calls" });
+  expect(buildQuillNavigateCommand("my_groups")).toEqual({ type: "navigate", action: "my_groups" });
+  expect(buildQuillSearchCommand("  rust  ")).toEqual({ type: "search", query: "rust" });
+  expect(buildQuillThemeCommand(true)).toEqual({ type: "setTheme", mode: "dark" });
+
+  const destinations = buildQuillSidebarDestinations();
+  expect(destinations.length).toBe(QUILL_SIDEBAR_TABS.length + QUILL_SIDEBAR_ACTIONS.length);
+  expect(destinations[0]?.id).toBe("tg:chats");
+  expect(destinations[0]?.group).toBe("Telegram");
+  expect(isQuillNavId("tg:calls")).toBe(true);
+  expect(isQuillNavId("recommend")).toBe(false);
+  expect(resolveQuillNavCommand("tg:contacts")).toEqual({ type: "tab", tab: "contacts" });
+  expect(resolveQuillNavCommand("tg:my_channels")).toEqual({ type: "navigate", action: "my_channels" });
+  expect(resolveQuillNavCommand("tg:unknown")).toBeNull();
+});
+
+test("canMountQuillNativeView allows only macOS AppKit host", () => {
+  expect(canMountQuillNativeView({ os: "macos", name: "macos", idiom: "desktop" }, true)).toBe(true);
+  expect(canMountQuillNativeView({ os: "macos", name: "macos", idiom: "desktop" }, false)).toBe(false);
+  expect(canMountQuillNativeView({ os: "macos", name: "gpui", idiom: "desktop" }, true)).toBe(false);
+  expect(canMountQuillNativeView({ os: "android", name: "android", idiom: "phone" }, true)).toBe(false);
+  expect(canMountQuillNativeView({ os: "ios", name: "ios", idiom: "phone" }, true)).toBe(false);
+});
 
 test("normalizeQuillOutboundEvent validates open_in_reader and clamps initialIndex", () => {
   const ev = normalizeQuillOutboundEvent({

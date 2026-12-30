@@ -1,25 +1,59 @@
-//! Desktop-only NSH native bridge for launching the external `HibernalGlow/quill`
-//! process (Mode 2, `NSH-88`).
+//! Dual-track NSH native bridge for embedding `HibernalGlow/quill` directly
+//! into Venire's Telegram site content area (`dev.venire/quill`, `NSH-88`).
 //!
-//! Isolation guarantees:
+//! Tracks:
+//! - macOS AppKit (`native` target): embeds `libvenire_quill_view.dylib` as a
+//!   borderless `NSView` (`dev.venire/quill`) via `#[native_components(macos)]`,
+//!   mirroring `venire-skwir-native`'s proven C ABI (`venire_quill_*`).
+//!   Strictly gated behind `MACOS_COMPONENT_REGISTERED` so `gpui` / `gpui-slim`
+//!   hosts NEVER `dlopen` a second GPUI runtime into the same process.
+//! - GPUI target: future zero-dylib same-process `NativeComponent` host
+//!   (Quill already uses `gpui-fast 0.1.25`).
+//! - Fallback / Mode 2 launcher: spawns standalone Quill with explicit
+//!   `QUILL_TDJSON_PATH` and `QUILL_DATA_ROOT` when the embedded dylib isn't
+//!   built yet.
+//!
+//! Mobile isolation:
 //! - Top-level `[dependencies]` contains ONLY `nsh-core = "0.11.1"`.
-//! - Zero `quill`, `tdlib`, `tdjson`, `openssl`, or `nsh-platform-macos` deps.
-//! - Android / iOS / Web targets compile only a tiny stub returning `false`.
-//! - Startup performs zero `dlopen` and zero network/TDLib initialization.
-//! - TDLib `1.8.73` is NEVER bundled and Homebrew prefixes are NEVER searched;
-//!   the host resolves `QUILL_TDJSON_PATH` or `~/.freya/shared/runtime/tdlib/1.8.73/libtdjson.dylib`
-//!   and passes it explicitly to the spawned child process.
+//! - Android / iOS / Web compile only a tiny stub returning `false`.
 
 use nsh_core::prelude::*;
 
-/// Desktop Quill launcher and runtime status probe (`NSH-88` Mode 2).
+/// Desktop Quill embedded view & runtime launcher (`NSH-88`).
 #[module]
 pub struct QuillNative;
 
 #[module]
 impl QuillNative {
-    /// True only on desktop hosts when both a Quill executable and TDLib `1.8.73`
-    /// shared library are resolved. Performs filesystem checks only (no `dlopen`).
+    /// True only when `nsh-platform-macos` registered `dev.venire/quill` AND
+    /// `libvenire_quill_view.dylib` can be loaded (never `dlopen`s on GPUI hosts).
+    pub fn native_view_available() -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            macos_view::available()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            false
+        }
+    }
+
+    /// Resolved path to `libvenire_quill_view.dylib` (filesystem check only, zero `dlopen`).
+    pub fn view_dylib_path() -> String {
+        #[cfg(target_os = "macos")]
+        {
+            macos_view::resolved_path()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            String::new()
+        }
+    }
+
+    /// True on desktop hosts when both a Quill executable and TDLib `1.8.73`
+    /// shared library are resolved. Filesystem checks only (no `dlopen`).
     pub fn available() -> bool {
         #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
         {
@@ -39,7 +73,7 @@ impl QuillNative {
         }
         #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
         {
-            r#"{"ok":true,"available":false,"platformSupported":false,"tdlibVersion":"1.8.73","running":false,"quillPath":"","tdjsonPath":"","dataDir":"","credentialsConfigured":false}"#.to_owned()
+            r#"{"ok":true,"available":false,"nativeViewAvailable":false,"platformSupported":false,"tdlibVersion":"1.8.73","running":false,"quillPath":"","viewDylibPath":"","tdjsonPath":"","dataDir":"","credentialsConfigured":false}"#.to_owned()
         }
     }
 
@@ -85,8 +119,7 @@ impl QuillNative {
         }
     }
 
-    /// Launches Quill in an isolated child process with explicit `QUILL_TDJSON_PATH`,
-    /// `QUILL_DATA_ROOT`, and optional `deepLink` / `ipcSocket`.
+    /// Fallback Mode 2 launcher when `libvenire_quill_view.dylib` is not yet built.
     pub fn launch(options_json: String) -> String {
         #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
         {
@@ -117,6 +150,388 @@ fn native(registry: &mut Registry) {
     registry.module::<QuillNative>();
 }
 
+#[cfg(target_os = "macos")]
+mod macos_view {
+    use std::collections::HashMap;
+    use std::ffi::{CStr, CString, c_char, c_void};
+    use std::path::{Path, PathBuf};
+    use std::sync::{
+        Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicI64, Ordering},
+    };
+
+    use nsh_core::{FocusDirection, JsonValue};
+    use nsh_platform_macos::{
+        ComponentContext, Components, NativeComponent, objc2::MainThreadMarker,
+        objc2::msg_send, objc2::rc::Retained, objc2_app_kit::NSView,
+    };
+    use serde_json::json;
+
+    const COMPONENT_NAME: &str = "dev.venire/quill";
+    const DYLIB_NAME: &str = "libvenire_quill_view.dylib";
+
+    type EventCallback = extern "C" fn(i64, *const c_char);
+    type WakeCallback = extern "C" fn(i64);
+
+    #[derive(Clone, Copy)]
+    struct Lib {
+        create: unsafe extern "C" fn(
+            i64,
+            *const c_char,
+            EventCallback,
+            *mut *mut c_void,
+        ) -> *mut c_void,
+        bind: unsafe extern "C" fn(*mut c_void, i64, Option<WakeCallback>),
+        frame: unsafe extern "C" fn(*mut c_void, *mut c_void, bool) -> *mut c_void,
+        next_target: unsafe extern "C" fn(bool),
+        command: unsafe extern "C" fn(*mut c_void, *const c_char) -> bool,
+        drop_view: unsafe extern "C" fn(*mut c_void),
+        set_theme: unsafe extern "C" fn(*const c_char),
+    }
+
+    static EVENTS: Mutex<Option<HashMap<i64, ComponentContext>>> = Mutex::new(None);
+    static WAKE_VIEWS: Mutex<Option<HashMap<i64, (usize, Lib)>>> = Mutex::new(None);
+    static MACOS_COMPONENT_REGISTERED: AtomicBool = AtomicBool::new(false);
+    static NEXT_ID: AtomicI64 = AtomicI64::new(0);
+    static LIB: OnceLock<Option<Lib>> = OnceLock::new();
+    static PATH: OnceLock<Option<PathBuf>> = OnceLock::new();
+    static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
+
+    extern "C" fn on_event(id: i64, text: *const c_char) {
+        if text.is_null() {
+            return;
+        }
+        let Ok(raw) = (unsafe { CStr::from_ptr(text) }).to_str() else {
+            return;
+        };
+        let Ok(payload) = serde_json::from_str::<JsonValue>(raw) else {
+            return;
+        };
+        let ctx = EVENTS
+            .lock()
+            .ok()
+            .and_then(|map| map.as_ref().and_then(|m| m.get(&id).cloned()));
+        if let Some(ctx) = ctx {
+            ctx.emit("event", payload);
+        }
+    }
+
+    extern "C" fn on_wake(id: i64) {
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            let entry = WAKE_VIEWS
+                .lock()
+                .ok()
+                .and_then(|map| map.as_ref().and_then(|m| m.get(&id).copied()));
+            if let Some((raw, lib)) = entry {
+                unsafe { (lib.frame)(raw as *mut c_void, std::ptr::null_mut(), true) };
+            }
+        });
+    }
+
+    pub fn bundle_dylib_candidates(exe: &Path) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        if let Some(contents) = exe.parent().and_then(Path::parent) {
+            out.push(contents.join("Frameworks").join(DYLIB_NAME));
+        }
+        if let Some(exe_dir) = exe.parent() {
+            out.push(exe_dir.join("Frameworks").join(DYLIB_NAME));
+        }
+        out
+    }
+
+    fn candidate_paths() -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        if let Some(env) = std::env::var_os("VENIRE_QUILL_DYLIB")
+            && !env.is_empty()
+        {
+            out.push(PathBuf::from(env));
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            out.extend(bundle_dylib_candidates(&exe));
+        }
+        out.push(PathBuf::from("Frameworks").join(DYLIB_NAME));
+        let roots = [
+            std::env::var_os("VENIRE_ROOT")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/Users/glow/Base/Code/Freya/Venire")),
+            std::env::current_dir().unwrap_or_default(),
+        ];
+        for root in roots {
+            out.push(root.join("build/quill/Contents/Frameworks").join(DYLIB_NAME));
+            out.push(root.join("build/quill").join(DYLIB_NAME));
+        }
+        out
+    }
+
+    pub fn resolved_path() -> Option<PathBuf> {
+        PATH.get_or_init(|| candidate_paths().into_iter().find(|p| p.is_file()))
+            .clone()
+    }
+
+    pub fn component_registered() -> bool {
+        MACOS_COMPONENT_REGISTERED.load(Ordering::Acquire)
+    }
+
+    /// Only probe/`dlopen` `libvenire_quill_view.dylib` when `nsh-platform-macos`
+    /// actually registered `dev.venire/quill`. On `gpui` hosts, `platform.name`
+    /// falls back to `"macos"` and loading a second GPUI runtime crashes.
+    pub fn available() -> bool {
+        if !component_registered() {
+            return false;
+        }
+        load_lib().is_some()
+    }
+
+    fn load_lib() -> Option<Lib> {
+        LIB.get_or_init(|| {
+            let path = resolved_path()?;
+            let cpath = CString::new(path.to_string_lossy().as_bytes()).ok()?;
+            let handle = unsafe { libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
+            if handle.is_null() {
+                let err = unsafe { libc::dlerror() };
+                let msg = if err.is_null() {
+                    "unknown".to_owned()
+                } else {
+                    unsafe { CStr::from_ptr(err) }.to_string_lossy().into_owned()
+                };
+                let detail = format!("dlopen {}: {msg}", path.display());
+                log::error!("{COMPONENT_NAME}: {detail}");
+                if let Ok(mut guard) = LAST_ERROR.lock() {
+                    *guard = Some(detail);
+                }
+                return None;
+            }
+            let some = |name: &[u8]| {
+                let trimmed = name.strip_suffix(b"\0").unwrap_or(name);
+                let cname = CString::new(trimmed).ok()?;
+                let sym = unsafe { libc::dlsym(handle, cname.as_ptr()) };
+                if sym.is_null() {
+                    if let Ok(mut guard) = LAST_ERROR.lock() {
+                        *guard = Some(format!("missing symbol {}", String::from_utf8_lossy(trimmed)));
+                    }
+                    return None;
+                }
+                Some(sym)
+            };
+            let lib = Lib {
+                create: unsafe { std::mem::transmute(some(b"venire_quill_create\0")?) },
+                bind: unsafe { std::mem::transmute(some(b"venire_quill_bind\0")?) },
+                frame: unsafe { std::mem::transmute(some(b"venire_quill_frame\0")?) },
+                next_target: unsafe { std::mem::transmute(some(b"venire_quill_next_target\0")?) },
+                command: unsafe { std::mem::transmute(some(b"venire_quill_command\0")?) },
+                drop_view: unsafe { std::mem::transmute(some(b"venire_quill_drop\0")?) },
+                set_theme: unsafe { std::mem::transmute(some(b"venire_quill_set_theme\0")?) },
+            };
+            log::info!("{COMPONENT_NAME}: loaded {}", path.display());
+            Some(lib)
+        })
+        .as_ref()
+        .copied()
+    }
+
+    struct QuillNativeView {
+        id: i64,
+        ctx: ComponentContext,
+        view: Retained<NSView>,
+        raw_view: *mut c_void,
+        handle: *mut c_void,
+        lib: Option<Lib>,
+    }
+
+    impl QuillNativeView {
+        fn new(ctx: ComponentContext) -> Self {
+            let mtm = unsafe { MainThreadMarker::new_unchecked() };
+            let id = NEXT_ID.fetch_add(1, Ordering::Relaxed) + 1;
+            let mut raw_view: *mut c_void = std::ptr::null_mut();
+            let mut handle: *mut c_void = std::ptr::null_mut();
+
+            let lib = if component_registered() {
+                load_lib()
+            } else {
+                None
+            };
+
+            if let Some(lib) = lib {
+                let mut opts = serde_json::Map::new();
+                if let Some(tdjson) = super::desktop::resolve_tdjson_path() {
+                    opts.insert(
+                        "tdjsonPath".to_owned(),
+                        JsonValue::String(tdjson.to_string_lossy().into_owned()),
+                    );
+                }
+                if let Some(data_dir) = super::desktop::default_data_dir() {
+                    let _ = std::fs::create_dir_all(&data_dir);
+                    opts.insert(
+                        "dataRoot".to_owned(),
+                        JsonValue::String(data_dir.to_string_lossy().into_owned()),
+                    );
+                }
+                let opts_c = CString::new(JsonValue::Object(opts).to_string())
+                    .unwrap_or_else(|_| CString::new("{}").expect("empty json"));
+                if let Ok(mut guard) = EVENTS.lock() {
+                    guard.get_or_insert_with(HashMap::new).insert(id, ctx.clone());
+                }
+                unsafe {
+                    (lib.next_target)(false);
+                    handle = (lib.create)(id, opts_c.as_ptr(), on_event, &mut raw_view);
+                    if !handle.is_null() && !raw_view.is_null() {
+                        (lib.bind)(raw_view, id, Some(on_wake));
+                        if let Ok(mut guard) = WAKE_VIEWS.lock() {
+                            guard
+                                .get_or_insert_with(HashMap::new)
+                                .insert(id, (raw_view as usize, lib));
+                        }
+                    }
+                }
+            }
+
+            let view = if !raw_view.is_null() {
+                unsafe { Retained::retain(raw_view.cast::<NSView>()) }
+                    .unwrap_or_else(|| NSView::new(mtm))
+            } else {
+                let reason = LAST_ERROR
+                    .lock()
+                    .ok()
+                    .and_then(|g| g.clone())
+                    .unwrap_or_else(|| format!("{DYLIB_NAME} unavailable"));
+                ctx.emit("event", json!({ "type": "failed", "reason": reason }));
+                NSView::new(mtm)
+            };
+
+            Self {
+                id,
+                ctx,
+                view,
+                raw_view,
+                handle,
+                lib,
+            }
+        }
+
+        fn run_command(&self, name: &str, args: &JsonValue) {
+            let Some(lib) = self.lib else {
+                return;
+            };
+            if self.handle.is_null() {
+                return;
+            }
+            let payload = json!({ "type": name, "args": args });
+            if let Ok(cjson) = CString::new(payload.to_string()) {
+                unsafe { (lib.command)(self.handle, cjson.as_ptr()) };
+            }
+        }
+    }
+
+    impl NativeComponent for QuillNativeView {
+        fn view(&self) -> &NSView {
+            &self.view
+        }
+
+        fn set_prop(&mut self, name: &str, value: Option<&JsonValue>) {
+            match name {
+                "theme" => {
+                    if let (Some(lib), Some(val)) = (self.lib, value)
+                        && let Ok(cjson) = CString::new(val.to_string())
+                    {
+                        unsafe { (lib.set_theme)(cjson.as_ptr()) };
+                    }
+                }
+                "tab" => {
+                    if let Some(tab) = value.and_then(JsonValue::as_str) {
+                        self.run_command("tab", &json!({ "tab": tab }));
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        fn command(&mut self, name: &str, args: &JsonValue) {
+            if name == "setTheme"
+                && let Some(lib) = self.lib
+                && let Ok(cjson) = CString::new(args.to_string())
+            {
+                unsafe { (lib.set_theme)(cjson.as_ptr()) };
+                return;
+            }
+            self.run_command(name, args);
+            let _ = &self.ctx;
+        }
+
+        fn focus(&mut self, _direction: FocusDirection) -> bool {
+            unsafe {
+                let accepted: objc2::runtime::Bool = msg_send![&*self.view, becomeFirstResponder];
+                accepted.as_bool()
+            }
+        }
+
+        fn blur(&mut self) {
+            unsafe {
+                let _: () = msg_send![&*self.view, resignFirstResponder];
+            }
+        }
+    }
+
+    impl Drop for QuillNativeView {
+        fn drop(&mut self) {
+            if let (Some(lib), true) = (self.lib, !self.handle.is_null()) {
+                unsafe {
+                    (lib.bind)(self.raw_view, self.id, None);
+                    (lib.drop_view)(self.handle);
+                }
+                if let Ok(mut guard) = EVENTS.lock()
+                    && let Some(map) = guard.as_mut()
+                {
+                    map.remove(&self.id);
+                }
+                if let Ok(mut guard) = WAKE_VIEWS.lock()
+                    && let Some(map) = guard.as_mut()
+                {
+                    map.remove(&self.id);
+                }
+                self.handle = std::ptr::null_mut();
+            }
+        }
+    }
+
+    pub fn register(components: &Components) {
+        MACOS_COMPONENT_REGISTERED.store(true, Ordering::Release);
+        components.register(
+            COMPONENT_NAME,
+            std::rc::Rc::new(|ctx| Box::new(QuillNativeView::new(ctx)) as Box<dyn NativeComponent>),
+        );
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn bundle_dylib_prefers_contents_frameworks() {
+            let exe = Path::new("/Applications/Venire.app/Contents/MacOS/Venire");
+            let candidates = bundle_dylib_candidates(exe);
+            assert_eq!(
+                candidates.first().map(PathBuf::as_path),
+                Some(Path::new(
+                    "/Applications/Venire.app/Contents/Frameworks/libvenire_quill_view.dylib"
+                ))
+            );
+        }
+
+        #[test]
+        fn native_view_stays_false_without_macos_registration() {
+            assert!(!component_registered());
+            assert!(!available());
+            assert!(LIB.get().is_none(), "must not dlopen when unregistered");
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[nsh_core::prelude::native_components(macos)]
+fn register_macos_native_components(components: &nsh_platform_macos::Components) {
+    macos_view::register(components);
+}
+
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 mod desktop {
     use std::path::{Path, PathBuf};
@@ -135,10 +550,12 @@ mod desktop {
     pub struct QuillStatus {
         pub ok: bool,
         pub available: bool,
+        pub native_view_available: bool,
         pub platform_supported: bool,
         pub tdlib_version: &'static str,
         pub running: bool,
         pub quill_path: String,
+        pub view_dylib_path: String,
         pub tdjson_path: String,
         pub data_dir: String,
         pub credentials_configured: bool,
@@ -195,12 +612,6 @@ mod desktop {
         freya_home().map(|h| h.join("projects").join("quill"))
     }
 
-    /// Strict search order:
-    /// 1. Explicit `QUILL_TDJSON_PATH` env override
-    /// 2. Shared Freya runtime `~/.freya/shared/runtime/tdlib/1.8.73/<lib>`
-    /// 3. Optional sibling dev build under `$VENIRE_ROOT/build/quill/`
-    ///
-    /// Homebrew prefixes (`/opt/homebrew`, `/usr/local`) are NEVER searched.
     pub fn tdjson_candidates(
         env_override: Option<PathBuf>,
         freya: Option<&Path>,
@@ -259,10 +670,13 @@ mod desktop {
         {
             candidates.push(dir.join(if cfg!(windows) { "quill.exe" } else { "quill" }));
         }
-        // Standard local sibling checkout beside Venire (`../quill`).
         let bin_name = if cfg!(windows) { "quill.exe" } else { "quill" };
-        candidates.push(PathBuf::from(format!("/Users/glow/Base/Code/Freya/quill/target/release/{bin_name}")));
-        candidates.push(PathBuf::from(format!("/Users/glow/Base/Code/Freya/quill/target/debug/{bin_name}")));
+        candidates.push(PathBuf::from(format!(
+            "/Users/glow/Base/Code/Freya/quill/target/release/{bin_name}"
+        )));
+        candidates.push(PathBuf::from(format!(
+            "/Users/glow/Base/Code/Freya/quill/target/debug/{bin_name}"
+        )));
         #[cfg(target_os = "macos")]
         {
             candidates.push(PathBuf::from("/Applications/Quill.app/Contents/MacOS/Quill"));
@@ -270,7 +684,6 @@ mod desktop {
         candidates.into_iter().find(|p| p.is_file())
     }
 
-    /// Checks whether non-empty Telegram API credentials exist without reading or returning secrets.
     pub fn credentials_configured() -> bool {
         let has = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
         (has("TELEGRAM_API_ID") || has("QUILL_API_ID"))
@@ -300,15 +713,27 @@ mod desktop {
     pub fn status_json() -> String {
         let quill = resolve_quill_path();
         let tdjson = resolve_tdjson_path();
+        #[cfg(target_os = "macos")]
+        let (native_view_available, view_dylib_path) = (
+            super::macos_view::available(),
+            super::macos_view::resolved_path()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        );
+        #[cfg(not(target_os = "macos"))]
+        let (native_view_available, view_dylib_path) = (false, String::new());
+
         let status = QuillStatus {
             ok: true,
             available: quill.is_some() && tdjson.is_some(),
+            native_view_available,
             platform_supported: true,
             tdlib_version: TDLIB_VERSION,
             running: is_running(),
             quill_path: quill
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default(),
+            view_dylib_path,
             tdjson_path: tdjson
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default(),
@@ -355,7 +780,9 @@ mod desktop {
         }
 
         let Some(quill_bin) = resolve_quill_path() else {
-            return set_error("Quill executable not found (set QUILL_BIN or build HibernalGlow/quill)".to_owned());
+            return set_error(
+                "Quill executable not found (set QUILL_BIN or build HibernalGlow/quill)".to_owned(),
+            );
         };
         let Some(tdjson) = resolve_tdjson_path() else {
             return set_error(format!(
@@ -379,7 +806,6 @@ mod desktop {
 
         if let Some(dir) = &data_dir {
             let _ = std::fs::create_dir_all(dir);
-            // Reuses Quill's native `QUILL_DATA_ROOT` env var (enabled in `HibernalGlow/quill:venire`).
             cmd.env("QUILL_DATA_ROOT", dir);
         }
         if let Some(sock) = opts.ipc_socket.filter(|s| !s.trim().is_empty()) {
@@ -460,6 +886,7 @@ mod desktop {
             assert!(!raw.contains("api_hash"));
             assert!(raw.contains("\"tdlibVersion\":\"1.8.73\""));
             assert!(raw.contains("\"platformSupported\":true"));
+            assert!(raw.contains("\"nativeViewAvailable\":false"));
         }
     }
 }
