@@ -1,0 +1,259 @@
+/**
+ * Full operation binding customization panel (`NSH-94`).
+ * Includes context filter, search, nine-grid editor (mouse + touch),
+ * conflict blocker, JSON bundle import/export, and factory reset.
+ */
+
+import { Scroll, signal, Text, View } from "nsh";
+import { Button, Chip, Switch, TextField } from "nsh-m3";
+import {
+  actionDisplayLabel,
+  formatInputDescriptor,
+  type ActionCatalogEntry,
+  type BindingConflict,
+  type BindingPresetId,
+  type OperationBindingEntry,
+} from "../../../../reader-kit/src/rossi/rossi_operation_binding";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { RossiNineGridEditor } from "./RossiNineGridEditor";
+
+export interface RossiOperationBindingEditorProps {
+  readonly bindings: readonly OperationBindingEntry[];
+  readonly catalog?: readonly ActionCatalogEntry[];
+  readonly conflicts: readonly BindingConflict[];
+  readonly onUpdateBindings: (next: readonly OperationBindingEntry[]) => void;
+  readonly onApplyPreset: (presetId: BindingPresetId) => void;
+  readonly onSave: () => void;
+  readonly onExportJson: () => string;
+  readonly onImportJson: (raw: string) => { ok: boolean; error?: string };
+}
+
+const CONTEXT_FILTERS = ["all", "reader", "global", "video", "panel", "modal"] as const;
+
+export function RossiOperationBindingEditor(props: RossiOperationBindingEditorProps) {
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
+  const searchQuery = signal("");
+  const contextFilter = signal<string>("all");
+  const gridDevice = signal<"mouse" | "touch">("mouse");
+  const bundleDraft = signal("");
+  const statusMsg = signal<string | null>(null);
+  const ioOpen = signal(false);
+
+  const hasConflicts = () => props.conflicts.length > 0;
+  const conflictIds = () => {
+    const ids = new Set<string>();
+    for (const conflict of props.conflicts) {
+      for (const id of conflict.bindingIds) ids.add(id);
+    }
+    return ids;
+  };
+
+  const filtered = () => {
+    const q = searchQuery().trim().toLowerCase();
+    const ctx = contextFilter();
+    return props.bindings.filter((b) => {
+      if (ctx !== "all" && b.context !== ctx) return false;
+      if (!q) return true;
+      const label = actionDisplayLabel(b.action, props.catalog).toLowerCase();
+      const inputStr = formatInputDescriptor(b.input).toLowerCase();
+      return (
+        b.action.toLowerCase().includes(q) ||
+        label.includes(q) ||
+        inputStr.includes(q)
+      );
+    });
+  };
+
+  const toggleEnabled = (id: string, enabled: boolean) => {
+    props.onUpdateBindings(
+      props.bindings.map((b) => (b.id === id ? { ...b, enabled } : b)),
+    );
+  };
+
+  const removeBinding = (id: string) => {
+    props.onUpdateBindings(props.bindings.filter((b) => b.id !== id));
+  };
+
+  return (
+    <View testID="rossi-operation-binding-editor" class="flex-col" style={{ rowGap: 14 }}>
+      <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
+        <View class="flex-col" style={{ rowGap: 2 }}>
+          <Text style={{ fontSize: 17, fontWeight: "700", color: c().onSurface }}>
+            阅读器操作绑定与九宫格
+          </Text>
+          <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
+            同上下文存在冲突时将阻止保存；绑定包与 Rossi / neoview JSON 格式互通。
+          </Text>
+        </View>
+        <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
+          <Button
+            testID="binding-io-toggle-btn"
+            variant="outlined"
+            size="small"
+            label={ioOpen() ? "收起导入/导出" : "导入 / 导出 JSON"}
+            onPress={() => {
+              if (!ioOpen()) {
+                bundleDraft.set(props.onExportJson());
+              }
+              ioOpen.update((v) => !v);
+            }}
+          />
+          <Button
+            testID="binding-save-btn"
+            variant="filled"
+            size="small"
+            label={hasConflicts() ? `存在 ${props.conflicts.length} 处冲突` : "保存绑定"}
+            disabled={hasConflicts()}
+            onPress={() => {
+              if (hasConflicts()) return;
+              props.onSave();
+              statusMsg.set("操作绑定已保存");
+            }}
+          />
+        </View>
+      </View>
+
+      {hasConflicts() ? (
+        <View
+          testID="binding-conflict-banner"
+          style={{
+            padding: 12,
+            borderRadius: 12,
+            backgroundColor: c().errorContainer,
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: "700", color: c().onErrorContainer }}>
+            检测到 {props.conflicts.length} 处同上下文输入冲突，请禁用或移除冲突项后再保存。
+          </Text>
+        </View>
+      ) : null}
+
+      {statusMsg() ? (
+        <Text style={{ fontSize: 12, color: c().primary }}>{statusMsg()}</Text>
+      ) : null}
+
+      {ioOpen() ? (
+        <View
+          class="flex-col"
+          style={{
+            rowGap: 8,
+            padding: 14,
+            borderRadius: 14,
+            backgroundColor: c().surfaceContainer,
+            borderWidth: 1,
+            borderColor: c().outlineVariant,
+          }}
+        >
+          <TextField
+            value={bundleDraft()}
+            onChange={(e) => bundleDraft.set(e.value)}
+            placeholder="粘贴 neoview / Rossi 绑定包 JSON"
+            multiline
+          />
+          <View class="flex-row" style={{ columnGap: 8 }}>
+            <Button
+              testID="binding-import-apply-btn"
+              variant="filled"
+              size="small"
+              label="校验并导入"
+              onPress={() => {
+                const res = props.onImportJson(bundleDraft());
+                statusMsg.set(res.ok ? "绑定包已导入并通过校验" : `导入失败：${res.error ?? "格式无效"}`);
+              }}
+            />
+            <Button
+              testID="binding-export-refresh-btn"
+              variant="tonal"
+              size="small"
+              label="刷新导出 JSON"
+              onPress={() => bundleDraft.set(props.onExportJson())}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      <View class="flex-row items-center" style={{ columnGap: 8 }}>
+        <Chip
+          label="鼠标九宫格"
+          selected={gridDevice() === "mouse"}
+          onPress={() => gridDevice.set("mouse")}
+        />
+        <Chip
+          label="触屏九宫格"
+          selected={gridDevice() === "touch"}
+          onPress={() => gridDevice.set("touch")}
+        />
+      </View>
+
+      <RossiNineGridEditor
+        bindings={props.bindings}
+        catalog={props.catalog}
+        device={gridDevice()}
+        onChangeBindings={props.onUpdateBindings}
+        onApplyPreset={(preset) => {
+          props.onApplyPreset(preset);
+          statusMsg.set("已应用预设");
+        }}
+      />
+
+      <View class="flex-col" style={{ rowGap: 10 }}>
+        <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
+          {CONTEXT_FILTERS.map((ctx) => (
+            <Chip
+              key={ctx}
+              label={ctx === "all" ? "全部" : ctx}
+              selected={contextFilter() === ctx}
+              onPress={() => contextFilter.set(ctx)}
+            />
+          ))}
+        </View>
+        <TextField
+          value={searchQuery()}
+          onChange={(e) => searchQuery.set(e.value)}
+          placeholder="搜索动作名、按键或九宫格区域…"
+        />
+      </View>
+
+      <Scroll style={{ maxHeight: 340 }}>
+        <View class="flex-col" style={{ rowGap: 8 }}>
+          {filtered().map((b) => {
+            const conflicted = conflictIds().has(b.id);
+            return (
+              <View
+                key={b.id}
+                class="flex-row items-center justify-between px-[12px] py-[10px] rounded-[12px]"
+                style={{
+                  backgroundColor: conflicted ? c().errorContainer : c().surfaceContainerLow,
+                  borderWidth: 1,
+                  borderColor: conflicted ? c().error : c().outlineVariant,
+                }}
+              >
+                <View class="flex-1 flex-col" style={{ rowGap: 2, paddingRight: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: c().onSurface }}>
+                    {actionDisplayLabel(b.action, props.catalog)}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+                    [{b.context}] {formatInputDescriptor(b.input)}
+                  </Text>
+                </View>
+                <View class="flex-row items-center" style={{ columnGap: 8 }}>
+                  <Switch
+                    checked={b.enabled}
+                    onChange={(e) => toggleEnabled(b.id, e.checked)}
+                  />
+                  <Button
+                    variant="text"
+                    size="small"
+                    label="移除"
+                    onPress={() => removeBinding(b.id)}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </Scroll>
+    </View>
+  );
+}
