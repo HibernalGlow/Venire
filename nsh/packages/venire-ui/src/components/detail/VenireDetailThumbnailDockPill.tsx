@@ -39,8 +39,10 @@ export function VenireDetailThumbnailDockPill(
 
   return (
     <View
-      class="flex-row items-center rounded-full px-[10px] py-[7px] gap-[8px]"
+      accessibilityLabel={`页面缩略图导航，当前第 ${props.activePage() + 1} 页，共 ${props.pageCount} 页`}
+      class="flex-row flex-wrap items-center rounded-full px-[10px] py-[7px] gap-[8px]"
       style={{
+        maxWidth: "100%",
         backgroundColor: detailHexAlpha(scheme().surfaceContainerHigh, 0.72),
       }}
     >
@@ -54,11 +56,14 @@ export function VenireDetailThumbnailDockPill(
         return (
           <View
             role="button"
+            accessibilityLabel={`第 ${i + 1} 页，共 ${props.pageCount} 页`}
+            accessibilityState={{ selected: active() }}
             onPress={() => props.onSelectPage(i)}
             class="overflow-hidden"
             style={{
               width: 36,
               height: 36,
+              flexShrink: 0,
               backgroundColor: tint(),
               borderRadius: active() ? 11 : 18,
               borderWidth: active() ? 2.2 : 0,
@@ -68,6 +73,7 @@ export function VenireDetailThumbnailDockPill(
             {imgUri ? (
               <Image
                 src={imgUri}
+                accessibilityLabel={`第 ${i + 1} 页缩略图`}
                 class="w-full h-full object-cover"
               />
             ) : null}
@@ -79,6 +85,7 @@ export function VenireDetailThumbnailDockPill(
       <View
         class="w-[36px] h-[36px] rounded-full items-center justify-center"
         style={{
+          flexShrink: 0,
           backgroundColor: scheme().primaryContainer,
         }}
       >
@@ -90,11 +97,13 @@ export function VenireDetailThumbnailDockPill(
         </Text>
       </View>
 
-      <DetailGlyph
-        name="layers"
-        size={16}
-        color={() => scheme().onSurfaceVariant}
-      />
+      <View style={{ flexShrink: 0 }}>
+        <DetailGlyph
+          name="layers"
+          size={16}
+          color={() => scheme().onSurfaceVariant}
+        />
+      </View>
     </View>
   );
 }

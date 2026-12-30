@@ -117,6 +117,9 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
                 fontSize: 15,
                 fontWeight: "700",
                 color: c().onSurface,
+                textOverflow: "ellipsis",
+                flexShrink: 1,
+                minWidth: 0,
               }}
             >
               {props.image?.title ?? props.image?.fileName ?? "未命名图片"}
@@ -124,7 +127,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
             {vp() ? (
               <Text
                 testID="reader-detail-viewport-badge"
-                style={{ fontSize: 11, color: c().onSurfaceVariant }}
+                style={{ fontSize: 11, color: c().onSurfaceVariant, textOverflow: "ellipsis", flexShrink: 1 }}
               >
                 {`原阅读位置：第 ${vp()!.pageIndex + 1} / ${vp()!.totalPages} 页 · ${Math.round(vp()!.zoom * 100)}%`}
               </Text>
@@ -137,6 +140,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
               size="small"
               variant={props.isBookmarked ? "filled" : "tonal"}
               accessibilityLabel={props.isBookmarked ? "取消收藏" : "收藏图片"}
+              accessibilityState={{ selected: props.isBookmarked }}
               onPress={() => props.onToggleBookmark(props.image!.id)}
             >
               <Icon source={BOOKMARK} size={18} color={props.isBookmarked ? "onPrimary" : "onSecondaryContainer"} />
@@ -149,6 +153,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
           <Chip
             variant="assist"
             label={`缩放 ${Math.round(props.detailZoom * 100)}%`}
+            accessibilityLabel={`当前缩放 ${Math.round(props.detailZoom * 100)}%，点击重置缩放与旋转`}
             onPress={() => props.onResetTransform()}
           />
           <Button
@@ -156,6 +161,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
             variant="tonal"
             size="small"
             label="缩小"
+            accessibilityLabel="缩小图片"
             onPress={() => props.onChangeZoom(props.detailZoom - 0.25)}
           />
           <Button
@@ -163,6 +169,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
             variant="tonal"
             size="small"
             label="放大"
+            accessibilityLabel="放大图片"
             onPress={() => props.onChangeZoom(props.detailZoom + 0.25)}
           />
           <Button
@@ -170,6 +177,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
             variant="tonal"
             size="small"
             label={`旋转 ${normalizeRotationDeg(props.detailRotationDeg)}°`}
+            accessibilityLabel={`旋转图片，当前 ${normalizeRotationDeg(props.detailRotationDeg)} 度`}
             onPress={props.onRotate90}
           />
           <IconButton
@@ -202,7 +210,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
               class="flex-row items-center justify-between"
               style={{ columnGap: 10 }}
             >
-              <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
+              <Text style={{ fontSize: 12, color: c().onSurfaceVariant, flexShrink: 0 }}>
                 {row.label}
               </Text>
               <Text
@@ -211,6 +219,8 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
                   fontWeight: "600",
                   color: c().onSurface,
                   flexShrink: 1,
+                  minWidth: 0,
+                  textOverflow: "ellipsis",
                   textAlign: "right",
                 }}
               >
@@ -227,6 +237,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
               <Chip
                 variant="assist"
                 label={tag}
+                accessibilityLabel={`标签：${tag}`}
                 onPress={props.onTagPress ? () => props.onTagPress?.(tag) : undefined}
               />
             ))}
@@ -234,13 +245,14 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
         ) : null}
 
         {/* Return & Jump Actions */}
-        <View class="flex-row items-center justify-between" style={{ columnGap: 8 }}>
+        <View class="flex-row flex-wrap items-center justify-between" style={{ columnGap: 8, rowGap: 6 }}>
           {props.onJumpToPage && props.image ? (
             <Button
               testID="reader-detail-jump-page-btn"
               variant="outlined"
               size="small"
               label={`跳至第 ${props.image.pageIndex + 1} 页`}
+              accessibilityLabel={`跳至第 ${props.image.pageIndex + 1} 页`}
               onPress={() => props.onJumpToPage?.(props.image!.pageIndex)}
             />
           ) : null}
@@ -249,6 +261,7 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
             variant="filled"
             size="small"
             label="返回阅读"
+            accessibilityLabel="返回阅读"
             onPress={props.onClose}
           />
         </View>
@@ -413,6 +426,9 @@ export function PtiloReaderDetailAdapter(props: PtiloReaderDetailAdapterProps) {
                   fontSize: 15,
                   fontWeight: "700",
                   color: c().onSurface,
+                  textOverflow: "ellipsis",
+                  flexShrink: 1,
+                  minWidth: 0,
                 }}
               >
                 {props.state.selectedImage?.title ?? "图片详情"}

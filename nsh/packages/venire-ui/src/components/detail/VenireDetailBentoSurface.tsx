@@ -9,10 +9,8 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 import {
-  applyDetailAmoledOverride,
   detailHexAlpha,
   detailSchemeFromExpressiveColors,
-  getDetailScheme,
   resolveDetailBentoStyle,
   type DetailBentoVariant,
   type VenireDetailPalette,
@@ -79,14 +77,12 @@ export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
   const theme = useVenireExpressiveTheme();
   const variant = props.variant ?? "standard";
   const padding = props.padding ?? 14;
-  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () => {
-    const base =
-      props.palette === "ptilo_sage"
-        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
-    return applyDetailAmoledOverride(base, props.isDark(), theme().amoledBlack);
-  };
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      theme().colors,
+      props.isDark(),
+      theme().amoledBlack,
+    );
   const st = () =>
     resolveDetailBentoStyle(variant, scheme(), props.radius ?? 20);
 
@@ -119,29 +115,32 @@ export interface VenireDetailMiniPillProps {
 export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
   const theme = useVenireExpressiveTheme();
   const hl = () => props.highlighted?.() ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () => {
-    const base =
-      props.palette === "ptilo_sage"
-        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
-    return applyDetailAmoledOverride(base, props.isDark(), theme().amoledBlack);
-  };
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      theme().colors,
+      props.isDark(),
+      theme().amoledBlack,
+    );
   return (
     <View
       role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ selected: hl() }}
       onPress={() => props.onPress?.()}
       class="px-[9px] py-[3px] rounded-full flex-row items-center gap-[3px]"
       style={{
         flexShrink: 0,
+        maxWidth: "100%",
         backgroundColor: hl()
           ? scheme().primaryContainer
           : scheme().surfaceContainerHigh,
       }}
     >
       <Text
-        class={`text-[11px] leading-[15px] ${hl() ? "font-bold" : "font-semibold"}`}
+        class={`text-[11px] leading-[15px] truncate ${hl() ? "font-bold" : "font-semibold"}`}
         style={{
+          flexShrink: 1,
+          minWidth: 0,
           color: hl()
             ? scheme().onPrimaryContainer
             : scheme().onSurfaceVariant,
@@ -150,13 +149,15 @@ export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
         {props.label}
       </Text>
       {props.trailingIcon ? (
-        <DetailGlyph
-          name={props.trailingIcon}
-          size={12}
-          color={() =>
-            hl() ? scheme().onPrimaryContainer : scheme().onSurfaceVariant
-          }
-        />
+        <View style={{ flexShrink: 0 }}>
+          <DetailGlyph
+            name={props.trailingIcon}
+            size={12}
+            color={() =>
+              hl() ? scheme().onPrimaryContainer : scheme().onSurfaceVariant
+            }
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -181,20 +182,22 @@ export function VenireDetailBentoSectionHeader(
 ) {
   const theme = useVenireExpressiveTheme();
   const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () => {
-    const base =
-      props.palette === "ptilo_sage"
-        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
-    return applyDetailAmoledOverride(base, props.isDark(), theme().amoledBlack);
-  };
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      theme().colors,
+      props.isDark(),
+      theme().amoledBlack,
+    );
   const accent = () => props.accentColor ?? scheme().primary;
 
   return (
     <View class="flex-row items-center justify-between gap-[6px]">
       <View class="flex-row items-center flex-1 min-w-0">
         {props.leadingShape ? (
-          <View class="w-[20px] h-[20px] items-center justify-center">
+          <View
+            class="w-[20px] h-[20px] items-center justify-center"
+            style={{ flexShrink: 0 }}
+          >
             <Canvas
               style={{ width: 20, height: 20 }}
               draw={(ctx: CanvasRenderingContext2D) => {
@@ -208,13 +211,14 @@ export function VenireDetailBentoSectionHeader(
               width: 4,
               height: 14,
               borderRadius: 999,
+              flexShrink: 0,
               backgroundColor: accent(),
             }}
           />
         )}
         <Text
           class="ml-[7px] text-[14px] leading-[19px] font-extrabold truncate"
-          style={{ color: scheme().onSurface }}
+          style={{ color: scheme().onSurface, flexShrink: 1, minWidth: 0 }}
         >
           {props.title}
         </Text>
@@ -338,21 +342,22 @@ export interface VenireDetailCollapsePillProps {
 export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
   const theme = useVenireExpressiveTheme();
   const elevated = props.elevated ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-  const scheme = () => {
-    const base =
-      props.palette === "ptilo_sage"
-        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
-    return applyDetailAmoledOverride(base, props.isDark(), theme().amoledBlack);
-  };
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      theme().colors,
+      props.isDark(),
+      theme().amoledBlack,
+    );
   return (
     <View
       role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ selected: elevated }}
       onPress={props.onPress}
       class="rounded-full flex-row items-center justify-center gap-[6px]"
       style={{
         minHeight: elevated ? 40 : 44,
+        maxWidth: "100%",
         paddingLeft: elevated ? 18 : 20,
         paddingRight: elevated ? 18 : 20,
         backgroundColor: elevated
@@ -364,16 +369,20 @@ export function VenireDetailCollapsePill(props: VenireDetailCollapsePillProps) {
           : "transparent",
       }}
     >
-      <DetailGlyph
-        name={props.icon ?? "chevronUp"}
-        size={elevated ? 16 : 18}
-        color={() =>
-          elevated ? scheme().onPrimaryContainer : scheme().onSecondaryContainer
-        }
-      />
+      <View style={{ flexShrink: 0 }}>
+        <DetailGlyph
+          name={props.icon ?? "chevronUp"}
+          size={elevated ? 16 : 18}
+          color={() =>
+            elevated ? scheme().onPrimaryContainer : scheme().onSecondaryContainer
+          }
+        />
+      </View>
       <Text
-        class="text-[13px] leading-[18px] font-bold"
+        class="text-[13px] leading-[18px] font-bold truncate"
         style={{
+          flexShrink: 1,
+          minWidth: 0,
           color: elevated
             ? scheme().onPrimaryContainer
             : scheme().onSecondaryContainer,

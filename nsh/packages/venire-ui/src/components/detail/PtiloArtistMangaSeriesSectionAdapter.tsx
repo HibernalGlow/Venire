@@ -105,6 +105,8 @@ export function PtiloArtistMangaSeriesSection(props: {
                 <Button
                   testID={`ptilo_artist_manga_series_${index()}`}
                   disabled={Boolean(props.disabled?.())}
+                  accessibilityLabel={`打开漫画系列：${group().title}，共 ${group().works.length} 话${group().totalPages > 0 ? `，${group().totalPages} 页` : ""}`}
+                  accessibilityState={{ disabled: Boolean(props.disabled?.()) }}
                   onPress={() => {
                     if (props.disabled?.()) return;
                     const g = group();
@@ -164,7 +166,7 @@ export function PtiloArtistMangaSeriesSection(props: {
                       />
                     </View>
                   </If>
-                  <View style={{ width: 10 }} />
+                  <View style={{ width: 10, flexShrink: 0 }} />
                   <View
                     style={{
                       flex: 1,
@@ -181,6 +183,8 @@ export function PtiloArtistMangaSeriesSection(props: {
                         lineHeight: 20,
                         fontWeight: "800",
                         color: props.scheme().onSurface,
+                        maxWidth: "100%",
+                        flexShrink: 1,
                       }}
                     >
                       {group().title}
@@ -192,6 +196,8 @@ export function PtiloArtistMangaSeriesSection(props: {
                         flexWrap: "wrap",
                         columnGap: 5,
                         rowGap: 4,
+                        maxWidth: "100%",
+                        flexShrink: 1,
                       }}
                     >
                       <LaneBMiniPill
@@ -202,7 +208,7 @@ export function PtiloArtistMangaSeriesSection(props: {
                       <If when={group().totalPages > 0}>
                         <LaneBMiniPill
                           scheme={props.scheme}
-                          label={() => `${group().totalPages}P`}
+                          label={() => `${group().totalPages} 页`}
                         />
                       </If>
                     </View>

@@ -256,6 +256,7 @@ export function LaneBMiniPill(props: {
     <View
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel ?? props.label()}
+      accessibilityState={props.highlighted ? { selected: Boolean(props.highlighted()) } : undefined}
       style={{
         paddingHorizontal: 9,
         paddingVertical: 2,
@@ -266,11 +267,14 @@ export function LaneBMiniPill(props: {
         alignSelf: "flex-start",
         flexDirection: "row",
         alignItems: "center",
+        minWidth: 0,
       }}
     >
       <Text
         style={{
           textOverflow: "ellipsis",
+          flexShrink: 1,
+          minWidth: 0,
           fontSize: 11,
           lineHeight: 14,
           fontWeight: props.highlighted?.() ? "700" : "600",
@@ -326,6 +330,7 @@ export function LaneBSectionHeader(props: {
             fontWeight: "800",
             color: props.scheme().onSurface,
             flexShrink: 1,
+            minWidth: 0,
           }}
         >
           {props.title()}
@@ -338,6 +343,7 @@ export function LaneBSectionHeader(props: {
               paddingVertical: 2,
               borderRadius: 999,
               backgroundColor: props.scheme().surfaceContainerHigh,
+              flexShrink: 0,
             }}
           >
             <Text
@@ -356,7 +362,7 @@ export function LaneBSectionHeader(props: {
       </View>
       <If when={props.trailing != null}>
         <View style={{ width: 6 }} />
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 5 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 5, flexShrink: 0 }}>
           {props.trailing}
         </View>
       </If>
@@ -415,6 +421,7 @@ export function LaneBBentoSurface(props: {
         backgroundColor: bentoStyle().bg,
         flexDirection: "column",
         alignItems: "stretch",
+        minWidth: 0,
       }}
     >
       {props.children}
@@ -495,6 +502,7 @@ export function LaneBStatusNotice(props: {
               props.dismissLabel?.() ?? "关闭",
               props.title(),
             )}
+            accessibilityState={{ disabled: false }}
             onPress={props.onDismiss}
             style={{
               width: 24,
@@ -518,6 +526,8 @@ export function LaneBStatusNotice(props: {
       <If when={props.message?.() != null && (props.message?.() ?? "").length > 0}>
         <Text
           style={{
+            width: "100%",
+            flexShrink: 1,
             fontSize: 11,
             lineHeight: 16,
             color: isError()
@@ -538,6 +548,7 @@ export function LaneBStatusNotice(props: {
         <View
           role="button"
           accessibilityLabel={formatLaneBRetryA11yLabel(props.actionLabel?.() ?? "重试", props.title())}
+          accessibilityState={{ disabled: false }}
           onPress={props.onAction}
           style={{
             marginTop: 2,
@@ -549,6 +560,8 @@ export function LaneBStatusNotice(props: {
             backgroundColor: isError()
               ? props.scheme().surfaceContainerLowest
               : props.scheme().primaryContainer,
+            flexShrink: 1,
+            maxWidth: "100%",
           }}
         >
           <Text
@@ -556,6 +569,8 @@ export function LaneBStatusNotice(props: {
               fontSize: 11,
               lineHeight: 14,
               fontWeight: "700",
+              textOverflow: "ellipsis",
+              flexShrink: 1,
               color: isError()
                 ? props.scheme().error
                 : props.scheme().onPrimaryContainer,

@@ -197,15 +197,21 @@ export function PtiloDetailCommentsList(props: PtiloDetailCommentsListProps) {
     <View class="flex-col gap-[8px]">
       {comments.map((c) => (
         <Card variant="filled" style={{ padding: 10, gap: 3 }}>
-          <View class="flex-row items-center justify-between">
-            <Text class="text-[12px] leading-[16px] font-bold" style={{ color: props.scheme().onSurface }}>
+          <View class="flex-row items-center justify-between gap-[8px]">
+            <Text
+              class="text-[12px] leading-[16px] font-bold"
+              style={{ color: props.scheme().onSurface, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}
+            >
               {c.author}
             </Text>
-            <Text class="text-[10px] leading-[14px]" style={{ color: props.scheme().onSurfaceVariant }}>
+            <Text
+              class="text-[10px] leading-[14px]"
+              style={{ color: props.scheme().onSurfaceVariant, flexShrink: 0 }}
+            >
               {c.timestamp}
             </Text>
           </View>
-          <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().onSurfaceVariant }}>
+          <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().onSurfaceVariant, flexShrink: 1 }}>
             {c.text}
           </Text>
         </Card>
@@ -244,11 +250,17 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
       />
       {props.errorText ? (
         <View class="mt-[10px] flex-row items-center justify-between gap-[8px]">
-          <Text class="text-[12px]" style={{ color: props.scheme().error, flex: 1 }}>
+          <Text class="text-[12px]" style={{ color: props.scheme().error, flex: 1, minWidth: 0, flexShrink: 1 }}>
             {tr("detail.shelf_load_failed", { title: props.title, error: props.errorText ?? "" })}
           </Text>
           {props.onRetry ? (
-            <Button variant="tonal" size="small" label={tr("common.retry")} onPress={props.onRetry} />
+            <Button
+              variant="tonal"
+              size="small"
+              label={tr("common.retry")}
+              accessibilityLabel={tr("common.retry")}
+              onPress={props.onRetry}
+            />
           ) : null}
         </View>
       ) : props.items.length === 0 ? (
@@ -263,6 +275,7 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
                 role="button"
                 testID={`detail-shelf-item-${item.id}`}
                 accessibilityLabel={tr("detail.open_artwork_a11y", { title: item.title })}
+                accessibilityState={{ disabled: false }}
                 onPress={() => props.onOpenArtwork?.(item)}
                 style={{ width: 124, gap: 4, flexShrink: 0 }}
               >
@@ -293,13 +306,13 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
                 </View>
                 <Text
                   class="text-[11px] leading-[15px] font-semibold"
-                  style={{ color: props.scheme().onSurface, textOverflow: "ellipsis" }}
+                  style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}
                 >
                   {item.title}
                 </Text>
                 <Text
                   class="text-[10px] leading-[13px]"
-                  style={{ color: props.scheme().onSurfaceVariant, textOverflow: "ellipsis" }}
+                  style={{ color: props.scheme().onSurfaceVariant, textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}
                 >
                   {item.artistName}
                 </Text>
@@ -529,7 +542,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
             isDark={props.isDark}
             themeMode={props.themeMode}
           />
-          <View class="mt-[10px] flex-row gap-[8px]">
+          <View class="mt-[10px] flex-row flex-wrap gap-[8px]">
             {[
               { label: tr("detail.stat_views"), value: formatCompactCount(artwork.views) },
               {
@@ -543,15 +556,22 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
                 variant="filled"
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   paddingVertical: 8,
                   paddingHorizontal: 6,
                   alignItems: "center",
                 }}
               >
-                <Text class="text-[13px] leading-[17px] font-extrabold" style={{ color: props.scheme().onSurface }}>
+                <Text
+                  class="text-[13px] leading-[17px] font-extrabold"
+                  style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", maxWidth: "100%" }}
+                >
                   {stat.value}
                 </Text>
-                <Text class="mt-[2px] text-[10px] leading-[13px] font-medium" style={{ color: props.scheme().onSurfaceVariant }}>
+                <Text
+                  class="mt-[2px] text-[10px] leading-[13px] font-medium"
+                  style={{ color: props.scheme().onSurfaceVariant, textOverflow: "ellipsis", maxWidth: "100%" }}
+                >
                   {stat.label}
                 </Text>
               </Card>
@@ -629,6 +649,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           zoom: effectiveZoom(),
           rotationDeg: props.rotationDeg?.(),
         })}
+        accessibilityState={{ disabled: false }}
         class="w-full overflow-hidden items-center justify-center relative"
         style={{
           height: stageHeight(),
@@ -652,7 +673,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
             </View>
             <Text
               class="text-[13px] leading-[18px] font-bold"
-              style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", maxWidth: "100%" }}
+              style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", maxWidth: "100%", flexShrink: 1 }}
             >
               {props.coverLoadError?.()
                 ? artwork.pageCount > 1

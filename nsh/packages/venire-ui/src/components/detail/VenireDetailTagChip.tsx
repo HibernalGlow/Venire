@@ -12,10 +12,8 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
 import {
-  applyDetailAmoledOverride,
   detailAlphaBlend,
   detailSchemeFromExpressiveColors,
-  getDetailScheme,
   type VenireDetailPalette,
   type VenireDetailTagTone,
 } from "./detail_tokens";
@@ -40,8 +38,6 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
   const isChecked = () => (props.selectable ? (props.selected?.() ?? false) : false);
   const isHovered = () => props.hovered?.() ?? false;
   const isPressed = () => props.pressed?.() ?? false;
-  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
-
   const baseRadius = () => {
     const checked = isChecked();
     switch (tone) {
@@ -61,11 +57,11 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
     isPressed() ? Math.max(2, Math.min(18, baseRadius() - 2)) : baseRadius();
 
   const colors = () => {
-    const rawScheme =
-      props.palette === "ptilo_sage"
-        ? getDetailScheme(props.isDark(), mode(), "ptilo_sage")
-        : detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
-    const s = applyDetailAmoledOverride(rawScheme, props.isDark(), theme().amoledBlack);
+    const s = detailSchemeFromExpressiveColors(
+      theme().colors,
+      props.isDark(),
+      theme().amoledBlack,
+    );
     const checked = isChecked();
     let baseBg = s.surfaceContainerHigh;
     let fg = s.onSurfaceVariant;
@@ -104,9 +100,15 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
 
   const bold = () => tone !== "normal" || isChecked();
 
+  const toneSuffix =
+    tone === "blocked" ? "（已屏蔽）" : tone === "favorite" ? "（收藏）" : "";
+  const chipA11yLabel = `${props.prefixText ?? ""}${props.label}${toneSuffix}`;
+
   return (
     <View
       role="button"
+      accessibilityLabel={chipA11yLabel}
+      accessibilityState={{ selected: isChecked() }}
       onPress={() => props.onPress?.()}
       class="flex-row items-center px-[11px] py-[6px]"
       style={{
@@ -139,7 +141,7 @@ export function VenireDetailTagChip(props: VenireDetailTagChipProps) {
       </Text>
 
       {isChecked() ? (
-        <View class="ml-[4px]">
+        <View class="ml-[4px]" style={{ flexShrink: 0 }}>
           <DetailGlyph name="check" size={13} color={() => colors().fg} />
         </View>
       ) : null}

@@ -203,7 +203,7 @@ export async function openPtiloNovelWithSystem(args: {
       ? await args.ensureBody(rawId)
       : {
           read: null,
-          error: "未接入 novel.read，请先加载小说正文或在宿主中注入 ensureBody 回调",
+          error: "未接入正文读取接口，请先加载小说正文",
         };
     const read = res.read;
     if (read == null || read.text.trim().length === 0) {
@@ -323,7 +323,7 @@ export function PtiloNovelExternalOpenButton(props: {
       if (!props.webLauncher) {
         props.onNotify?.({
           title: "无法在浏览器打开",
-          message: "未接入 webLauncher，请在宿主中提供网页打开回调",
+          message: "未接入网页打开能力，请在宿主中提供网页打开支持",
           tone: "error",
         });
         return;
@@ -357,7 +357,7 @@ export function PtiloNovelExternalOpenButton(props: {
         if (!props.programPicker) {
           props.onNotify?.({
             title: "无法选择外部程序",
-            message: "未接入 programPicker，请在宿主中提供程序选择回调",
+            message: "未接入程序选择能力，请在宿主中提供程序选择支持",
             tone: "error",
           });
           break;
@@ -412,6 +412,7 @@ export function PtiloNovelExternalOpenButton(props: {
         borderColor: detailHexAlpha(props.scheme().outlineVariant, 0.35),
         paddingVertical: 6,
         minWidth: 236,
+        maxWidth: 320,
       }}
       trigger={
         <Button
@@ -421,6 +422,7 @@ export function PtiloNovelExternalOpenButton(props: {
           hasPopup={true}
           expanded={menuOpen()}
           accessibilityLabel="使用系统默认或指定程序打开"
+          accessibilityState={{ disabled: isDisabled(), busy: busy(), expanded: menuOpen() }}
           tooltip={
             <Tooltip
               style={{
@@ -480,6 +482,7 @@ export function PtiloNovelExternalOpenButton(props: {
               <MenuItem
                 testID={entry().testID}
                 destructive={Boolean(entry().destructive)}
+                accessibilityLabel={entry().label ?? ""}
                 onSelect={() => {
                   const id = entry().id;
                   if (id !== "divider") {
@@ -510,6 +513,8 @@ export function PtiloNovelExternalOpenButton(props: {
                     fontSize: 13,
                     lineHeight: 18,
                     color: entry().destructive ? props.scheme().error : props.scheme().onSurface,
+                    flexShrink: 1,
+                    minWidth: 0,
                   }}
                 >
                   {entry().label ?? ""}

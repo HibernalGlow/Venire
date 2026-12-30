@@ -110,13 +110,16 @@ export function PtiloArtistWorkspaceProfile(props: {
                       fontSize: 12,
                       lineHeight: 18,
                       color: props.scheme().onSurfaceVariant,
+                      flexShrink: 1,
+                      textOverflow: "ellipsis",
                     }}
                   >
-                    {`ID: ${(props.artistId?.() ?? "").trim() || "未知"}`}
+                    {`画师编号：${(props.artistId?.() ?? "").trim() || "未知"}`}
                   </Text>
                   <If when={props.onOpenPixiv != null}>
                     <Button
                       testID="ptilo_artist_open_pixiv_btn"
+                      accessibilityLabel="前往 Pixiv 查看该画师资料"
                       onPress={() => props.onOpenPixiv?.()}
                       style={{
                         alignSelf: "flex-start",
@@ -124,6 +127,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                         paddingVertical: 6,
                         borderRadius: 999,
                         backgroundColor: props.scheme().primaryContainer,
+                        maxWidth: "100%",
                       }}
                     >
                       <Text
@@ -132,6 +136,8 @@ export function PtiloArtistWorkspaceProfile(props: {
                           lineHeight: 16,
                           fontWeight: "700",
                           color: props.scheme().onPrimaryContainer,
+                          flexShrink: 1,
+                          textOverflow: "ellipsis",
                         }}
                       >
                         {"前往 Pixiv 查看"}
@@ -195,7 +201,15 @@ export function PtiloArtistWorkspaceProfile(props: {
                 </If>
               </View>
               <View style={{ flex: 1, minWidth: 0, flexDirection: "column", rowGap: 4 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    columnGap: 8,
+                    rowGap: 4,
+                  }}
+                >
                   <Text
                     style={{
                       textOverflow: "ellipsis",
@@ -204,6 +218,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                       fontWeight: "800",
                       color: props.scheme().onSurface,
                       flexShrink: 1,
+                      minWidth: 0,
                     }}
                   >
                     {props.profile()?.name ?? ""}
@@ -218,6 +233,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                         paddingVertical: 2,
                         borderRadius: 999,
                         backgroundColor: props.scheme().tertiaryContainer,
+                        flexShrink: 0,
                       }}
                     >
                       <LaneBGlyph
@@ -234,7 +250,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                           color: props.scheme().onTertiaryContainer,
                         }}
                       >
-                        {"Premium"}
+                        {"高级会员"}
                       </Text>
                     </View>
                   </If>
@@ -244,6 +260,8 @@ export function PtiloArtistWorkspaceProfile(props: {
                     fontSize: 12,
                     lineHeight: 16,
                     color: props.scheme().onSurfaceVariant,
+                    flexShrink: 1,
+                    textOverflow: "ellipsis",
                   }}
                 >
                   {(props.profile()?.account ?? "").trim().length === 0
@@ -280,6 +298,8 @@ export function PtiloArtistWorkspaceProfile(props: {
                   fontSize: 13,
                   lineHeight: 20,
                   color: props.scheme().onSurface,
+                  maxWidth: "100%",
+                  flexShrink: 1,
                 }}
               >
                 {(props.profile()?.comment ?? "").trim()}
@@ -287,6 +307,8 @@ export function PtiloArtistWorkspaceProfile(props: {
               <If when={canExpandBio((props.profile()?.comment ?? "").trim()) || bioExpanded()}>
                 <Button
                   testID="ptilo_artist_bio_toggle_btn"
+                  accessibilityLabel={bioExpanded() ? "收起画师简介" : "展开画师简介"}
+                  accessibilityState={{ expanded: bioExpanded() }}
                   onPress={() => bioExpanded.set(!bioExpanded())}
                   style={{ paddingVertical: 2 }}
                 >
@@ -329,6 +351,8 @@ export function PtiloArtistWorkspaceProfile(props: {
                       backgroundColor: props.scheme().surfaceContainerLow,
                       flexDirection: "column",
                       rowGap: 2,
+                      maxWidth: "100%",
+                      flexShrink: 1,
                     }}
                   >
                     <Text
@@ -336,6 +360,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                         fontSize: 11,
                         lineHeight: 16,
                         color: props.scheme().onSurfaceVariant,
+                        flexShrink: 1,
                       }}
                     >
                       {field()[0]}
@@ -345,6 +370,8 @@ export function PtiloArtistWorkspaceProfile(props: {
                         fontSize: 13,
                         lineHeight: 18,
                         color: props.scheme().onSurface,
+                        flexShrink: 1,
+                        textOverflow: "ellipsis",
                       }}
                     >
                       {field()[1]}
@@ -374,6 +401,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                     lineHeight: 20,
                     fontWeight: "600",
                     color: props.scheme().onSurface,
+                    flexShrink: 1,
                   }}
                 >
                   {"屏蔽该画师"}
@@ -383,6 +411,7 @@ export function PtiloArtistWorkspaceProfile(props: {
                     fontSize: 12,
                     lineHeight: 16,
                     color: props.scheme().onSurfaceVariant,
+                    flexShrink: 1,
                   }}
                 >
                   {"屏蔽后在推荐与搜索中隐藏该画师的作品"}
@@ -393,6 +422,10 @@ export function PtiloArtistWorkspaceProfile(props: {
                 checked={Boolean(props.muted?.())}
                 disabled={Boolean(props.muteDisabled?.())}
                 accessibilityLabel="屏蔽该画师"
+                accessibilityState={{
+                  checked: Boolean(props.muted?.()),
+                  disabled: Boolean(props.muteDisabled?.()),
+                }}
                 onChange={(e) => {
                   if (props.muteDisabled?.()) return;
                   props.onToggleMute?.(e.checked);

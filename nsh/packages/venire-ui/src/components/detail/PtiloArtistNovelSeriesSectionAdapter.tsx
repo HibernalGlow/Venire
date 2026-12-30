@@ -163,6 +163,8 @@ export function PtiloArtistNovelSeriesSection(props: {
                 <Button
                   testID="ptilo_artist_cross_series_download_btn"
                   disabled={Boolean(props.mergeDisabled?.())}
+                  accessibilityLabel={isMulti() ? "跨系列合并下载" : "合并下载"}
+                  accessibilityState={{ disabled: Boolean(props.mergeDisabled?.()) }}
                   onPress={() => {
                     if (props.mergeDisabled?.()) return;
                     const currentGroups = groups();
@@ -190,6 +192,7 @@ export function PtiloArtistNovelSeriesSection(props: {
                     borderRadius: 999,
                     backgroundColor: props.scheme().secondaryContainer,
                     opacity: props.mergeDisabled?.() ? 0.56 : 1,
+                    flexShrink: 0,
                   }}
                 >
                   <LaneBGlyph
@@ -203,6 +206,7 @@ export function PtiloArtistNovelSeriesSection(props: {
                       lineHeight: 16,
                       fontWeight: "600",
                       color: props.scheme().onSecondaryContainer,
+                      flexShrink: 1,
                     }}
                   >
                     {isMulti() ? "跨系列合并下载" : "合并下载"}
@@ -226,6 +230,7 @@ export function PtiloArtistNovelSeriesSection(props: {
               {(group, index) => (
                 <Button
                   testID={`ptilo_artist_novel_series_${index()}`}
+                  accessibilityLabel={`打开小说系列：${group().title}，共 ${group().chapters.length} 章`}
                   onPress={() => {
                     const g = group();
                     props.onOpenSeries({
@@ -261,7 +266,7 @@ export function PtiloArtistNovelSeriesSection(props: {
                       color={() => props.scheme().onTertiaryContainer}
                     />
                   </LaneBShapedBox>
-                  <View style={{ width: 10 }} />
+                  <View style={{ width: 10, flexShrink: 0 }} />
                   <View
                     style={{
                       flex: 1,
@@ -278,6 +283,8 @@ export function PtiloArtistNovelSeriesSection(props: {
                         lineHeight: 20,
                         fontWeight: "800",
                         color: props.scheme().onSurface,
+                        maxWidth: "100%",
+                        flexShrink: 1,
                       }}
                     >
                       {group().title}
@@ -370,7 +377,7 @@ export function PtiloArtistExpressiveNovelTile(props: {
           />
         </If>
       </View>
-      <View style={{ width: 12 }} />
+      <View style={{ width: 12, flexShrink: 0 }} />
       <View
         style={{
           flex: 1,
@@ -381,11 +388,13 @@ export function PtiloArtistExpressiveNovelTile(props: {
       >
         <Button
           testID={`ptilo_artist_novel_${props.novel().id}`}
+          accessibilityLabel={`打开小说：${props.novel().title}`}
           onPress={() => props.onOpenNovel(props.novel())}
           style={{
             alignSelf: "stretch",
             flexDirection: "row",
             alignItems: "center",
+            minWidth: 0,
           }}
         >
           <Text
@@ -396,6 +405,8 @@ export function PtiloArtistExpressiveNovelTile(props: {
               fontWeight: "700",
               color: props.scheme().onSurface,
               flex: 1,
+              minWidth: 0,
+              flexShrink: 1,
             }}
           >
             {props.novel().title}
@@ -405,6 +416,7 @@ export function PtiloArtistExpressiveNovelTile(props: {
           <View style={{ height: 5 }} />
           <Button
             testID={`ptilo_artist_novel_series_pill_${props.novel().id}`}
+            accessibilityLabel={`打开所属系列：${seriesTitle()}`}
             onPress={() => {
               const item = props.novel();
               const title = (item.seriesTitle ?? "").trim();
@@ -427,6 +439,7 @@ export function PtiloArtistExpressiveNovelTile(props: {
               alignItems: "center",
               columnGap: 4,
               maxWidth: "100%",
+              flexShrink: 1,
             }}
           >
             <LaneBGlyph
@@ -443,6 +456,7 @@ export function PtiloArtistExpressiveNovelTile(props: {
                 fontWeight: "700",
                 color: props.scheme().onTertiaryContainer,
                 flexShrink: 1,
+                minWidth: 0,
               }}
             >
               {`系列 · 《${seriesTitle()}》`}
@@ -457,13 +471,15 @@ export function PtiloArtistExpressiveNovelTile(props: {
               fontSize: 11,
               lineHeight: 16,
               color: props.scheme().onSurfaceVariant,
+              maxWidth: "100%",
+              flexShrink: 1,
             }}
           >
             {tagsText()}
           </Text>
         </If>
       </View>
-      <View style={{ width: 8 }} />
+      <View style={{ width: 8, flexShrink: 0 }} />
       <LaneBGlyph
         name={() => "chevronForward"}
         size={18}

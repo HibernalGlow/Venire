@@ -221,6 +221,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 lineHeight: 22,
                 fontWeight: "800",
                 color: props.scheme().onSurface,
+                maxWidth: "100%",
+                flexShrink: 1,
               }}
             >
               {effectiveTitle().length > 0 ? effectiveTitle() : "漫画系列工作空间"}
@@ -230,6 +232,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               <Button
                 testID="manga_series_open_artist_btn"
                 disabled={!canOpenArtist()}
+                accessibilityLabel={`查看作者：${effectiveAuthor()}`}
+                accessibilityState={{ disabled: !canOpenArtist() }}
                 onPress={() => {
                   if (!canOpenArtist()) return;
                   props.onOpenArtist?.();
@@ -243,6 +247,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                   flexDirection: "row",
                   alignItems: "center",
                   columnGap: 4,
+                  maxWidth: "100%",
                   opacity: canOpenArtist() ? 1 : 0.6,
                 }}
               >
@@ -259,6 +264,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                     lineHeight: 16,
                     fontWeight: "700",
                     color: props.scheme().primary,
+                    flexShrink: 1,
+                    minWidth: 0,
                   }}
                 >
                   {effectiveAuthor()}
@@ -288,7 +295,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               <If when={(props.seriesId?.() ?? "").trim().length > 0}>
                 <LaneBMiniPill
                   scheme={props.scheme}
-                  label={() => `Series #${(props.seriesId?.() ?? "").trim()}`}
+                  label={() => `系列 #${(props.seriesId?.() ?? "").trim()}`}
                 />
               </If>
             </View>
@@ -313,15 +320,25 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
         </View>
 
         <If when={works().length > 0}>
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              columnGap: 8,
+              rowGap: 8,
+            }}
+          >
             <Button
               testID="manga_series_read_first_btn"
+              accessibilityLabel="从第 1 话开看"
               onPress={() => {
                 const first = works()[0];
                 if (first) props.onOpenWork(first, { preferReader: true });
               }}
               style={{
                 flex: 1,
+                minWidth: 128,
                 height: 40,
                 borderRadius: 999,
                 backgroundColor: props.scheme().primary,
@@ -344,6 +361,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                   lineHeight: 18,
                   fontWeight: "700",
                   color: props.scheme().onPrimary,
+                  textOverflow: "ellipsis",
+                  flexShrink: 1,
                 }}
               >
                 {"从第 1 话开看"}
@@ -352,6 +371,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
             <If when={works().length >= 2}>
               <Button
                 testID="manga_series_read_latest_btn"
+                accessibilityLabel="阅读最新话"
                 onPress={() => {
                   const list = works();
                   const latest = list[list.length - 1];
@@ -364,6 +384,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                   paddingHorizontal: 14,
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
                 <Text
@@ -380,6 +401,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
             </If>
             <Button
               testID="manga_series_toggle_order_btn"
+              accessibilityLabel={reversedOrder() ? "当前为倒序，切换为正序" : "当前为正序，切换为倒序"}
+              accessibilityState={{ selected: reversedOrder() }}
               onPress={() => reversedOrder.set(!reversedOrder())}
               style={{
                 height: 40,
@@ -391,6 +414,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 flexDirection: "row",
                 alignItems: "center",
                 columnGap: 5,
+                flexShrink: 0,
               }}
             >
               <LaneBGlyph
@@ -429,6 +453,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
           <If when={props.onHandoffWorks != null && works().length > 0}>
             <Button
               testID="manga_series_handoff_rossi_btn"
+              accessibilityLabel="整套移交 Rossi 连读"
               onPress={() => {
                 props.onHandoffWorks?.({
                   title: effectiveTitle(),
@@ -443,6 +468,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 flexDirection: "row",
                 alignItems: "center",
                 columnGap: 6,
+                flexShrink: 0,
               }}
             >
               <LaneBGlyph
@@ -468,6 +494,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               testID="manga_series_batch_download_btn"
               disabled={batchDownloading()}
               busy={batchDownloading()}
+              accessibilityLabel={batchDownloading() ? "正在加入下载队列" : "批量下载系列"}
+              accessibilityState={{ disabled: batchDownloading(), busy: batchDownloading() }}
               onPress={() => void runBatchDownload()}
               style={{
                 height: 36,
@@ -478,6 +506,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 alignItems: "center",
                 columnGap: 6,
                 opacity: batchDownloading() ? 0.56 : 1,
+                flexShrink: 0,
               }}
             >
               <LaneBGlyph
@@ -501,6 +530,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
             <Button
               testID="manga_series_refresh_btn"
               disabled={Boolean(props.isLoadingRemote?.())}
+              accessibilityLabel="刷新系列目录"
+              accessibilityState={{ disabled: Boolean(props.isLoadingRemote?.()) }}
               onPress={() => {
                 if (props.isLoadingRemote?.()) return;
                 void props.onRefreshRemote?.();
@@ -514,6 +545,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 alignItems: "center",
                 columnGap: 6,
                 opacity: props.isLoadingRemote?.() ? 0.56 : 1,
+                flexShrink: 0,
               }}
             >
               <LaneBGlyph
@@ -575,14 +607,16 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
               fontSize: 11,
               lineHeight: 16,
               color: props.scheme().onErrorContainer,
+              minWidth: 0,
             }}
           >
             {`远程目录拉取失败：${props.remoteError?.() ?? ""}`}
           </Text>
           <Button
             testID="manga_series_retry_btn"
+            accessibilityLabel="重试拉取远程目录"
             onPress={() => void props.onRefreshRemote?.()}
-            style={{ paddingHorizontal: 10, paddingVertical: 4 }}
+            style={{ paddingHorizontal: 10, paddingVertical: 4, flexShrink: 0 }}
           >
             <Text
               style={{
@@ -614,6 +648,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
             lineHeight: 20,
             fontWeight: "800",
             color: props.scheme().onSurface,
+            flexShrink: 0,
           }}
         >
           {`系列目录 (${orderedWorks().length})`}
@@ -621,6 +656,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
         <Text
           style={{
             flex: 1,
+            minWidth: 0,
             textAlign: "right",
             textOverflow: "ellipsis",
             fontSize: 11,
@@ -678,6 +714,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                 >
                   <Button
                     testID={`manga_series_item_${work().id}`}
+                    accessibilityLabel={`第 ${order()} 话：${work().title}，${work().pageCount} 页，收藏 ${work().bookmarkCount}`}
+                    accessibilityState={{ selected: isCurrent() }}
                     onPress={() => props.onOpenWork(work(), { preferReader: false })}
                     style={{
                       flex: 1,
@@ -746,6 +784,8 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                           lineHeight: 20,
                           fontWeight: isCurrent() ? "800" : "600",
                           color: props.scheme().onSurface,
+                          flexShrink: 1,
+                          minWidth: 0,
                         }}
                       >
                         {work().title}
@@ -755,14 +795,18 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                           fontSize: 11,
                           lineHeight: 16,
                           color: props.scheme().onSurfaceVariant,
+                          flexShrink: 1,
+                          textOverflow: "ellipsis",
                         }}
                       >
-                        {`${work().pageCount}P · 收藏 ${work().bookmarkCount}`}
+                        {`${work().pageCount} 页 · 收藏 ${work().bookmarkCount}`}
                       </Text>
                     </View>
                   </Button>
                   <Button
                     testID={`manga_series_read_${work().id}`}
+                    accessibilityLabel={isCurrent() ? `当前话：${work().title}` : `阅读第 ${order()} 话：${work().title}`}
+                    accessibilityState={{ selected: isCurrent() }}
                     onPress={() => props.onOpenWork(work(), { preferReader: true })}
                     style={{
                       paddingHorizontal: 10,
@@ -771,6 +815,7 @@ export function PtiloMangaSeriesWorkspaceHost(props: {
                       backgroundColor: isCurrent()
                         ? props.scheme().primary
                         : props.scheme().secondaryContainer,
+                      flexShrink: 0,
                     }}
                   >
                     <Text

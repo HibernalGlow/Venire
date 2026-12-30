@@ -185,6 +185,25 @@ export interface PtiloImageDetailPageProps {
   readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
 }
 
+function sideDrawerVariantLabel(variant: string): string {
+  switch (variant) {
+    case "standard":
+      return "标准";
+    case "modal":
+      return "模态";
+    case "dismissible":
+      return "可收起";
+    case "floating":
+      return "悬浮";
+    case "docked":
+      return "停靠";
+    case "overlay":
+      return "浮层";
+    default:
+      return "侧边抽屉";
+  }
+}
+
 const DIAL_ACTION_SPECS: readonly VenireControlDialActionSpec<PtiloDetailDialActionId>[] = [
   { id: "bookmark", label: "收藏", iconSvg: FAVORITE },
   { id: "follow", label: "关注", iconSvg: PERSON },
@@ -505,7 +524,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           </IconButton>
           <Text
             class="text-[16px] leading-[22px] font-extrabold"
-            style={{ color: scheme().onSurface, textOverflow: "ellipsis", flexShrink: 1 }}
+            style={{ color: scheme().onSurface, textOverflow: "ellipsis", flexShrink: 1, minWidth: 0 }}
           >
             {tr("detail.artwork_detail")}
           </Text>
@@ -524,6 +543,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
                 <IconButton
                   testID="detail-customize-toggle"
                   accessibilityLabel={tr("detail.customize_detail")}
+                  accessibilityState={{ selected: active }}
                   variant={active ? "filled" : "tonal"}
                   size="small"
                   onPress={() => openInspector("customize")}
@@ -578,7 +598,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         <View class="p-[14px] gap-[12px]">
           {props.sessionError?.() ? (
             <Card variant="outlined" style={{ padding: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <Text accessibilityLabel={tr("detail.session_load_failed", { error: props.sessionError?.() ?? "" })} class="text-[12px] leading-[17px]" style={{ color: scheme().error, flex: 1 }}>
+              <Text accessibilityLabel={tr("detail.session_load_failed", { error: props.sessionError?.() ?? "" })} class="text-[12px] leading-[17px]" style={{ color: scheme().error, flex: 1, minWidth: 0, flexShrink: 1 }}>
                 {tr("detail.session_load_failed", { error: props.sessionError?.() ?? "" })}
               </Text>
               {props.onRetrySession ? (
@@ -588,8 +608,8 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           ) : null}
           {!props.wideLayout && mobilePanel() !== "none" ? (
             <Card variant="outlined" style={{ padding: 12, gap: 10 }}>
-              <View class="flex-row items-center justify-between">
-                <Text class="text-[14px] font-bold" style={{ color: scheme().onSurface }}>
+              <View class="flex-row items-center justify-between gap-[8px]">
+                <Text class="text-[14px] font-bold" style={{ color: scheme().onSurface, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}>
                   {mobilePanel() === "customize" ? tr("detail.customize_detail") : tr("detail.full_comments")}
                 </Text>
                 <IconButton accessibilityLabel={tr("detail.close_panel")} variant="text" size="small" onPress={() => mobilePanel.set("none")}>
@@ -604,13 +624,13 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
               {currentConfig().layout.desktopMode === "dockedLeft" ||
               currentConfig().layout.desktopMode === "floatingLeft" ? (
                 <>
-                  <View style={{ flex: 2 }}>{infoModules}</View>
-                  <View style={{ flex: 3 }}>{mediaStage}</View>
+                  <View style={{ flex: 2, minWidth: 0 }}>{infoModules}</View>
+                  <View style={{ flex: 3, minWidth: 0 }}>{mediaStage}</View>
                 </>
               ) : (
                 <>
-                  <View style={{ flex: 3 }}>{mediaStage}</View>
-                  <View style={{ flex: 2 }}>{infoModules}</View>
+                  <View style={{ flex: 3, minWidth: 0 }}>{mediaStage}</View>
+                  <View style={{ flex: 2, minWidth: 0 }}>{infoModules}</View>
                 </>
               )}
             </View>
@@ -663,8 +683,20 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     <Scroll class="flex-1">
       <View class="flex-col gap-[10px] pb-[16px]">
         <ButtonGroup variant="connected" size="small">
-          <ButtonGroupItem label={tr("detail.customize")} selected={drawerPanel() === "customize"} onPress={() => drawerPanel.set("customize")} />
-          <ButtonGroupItem label={tr("detail.comments_count", { count: props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0) })} selected={drawerPanel() === "comments"} onPress={() => drawerPanel.set("comments")} />
+          <ButtonGroupItem
+            label={tr("detail.customize")}
+            selected={drawerPanel() === "customize"}
+            accessibilityLabel={tr("detail.customize")}
+            accessibilityState={{ selected: drawerPanel() === "customize" }}
+            onPress={() => drawerPanel.set("customize")}
+          />
+          <ButtonGroupItem
+            label={tr("detail.comments_count", { count: props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0) })}
+            selected={drawerPanel() === "comments"}
+            accessibilityLabel={tr("detail.comments_count", { count: props.commentsFloors ? props.commentsFloors().length : (artwork.comments?.length ?? 0) })}
+            accessibilityState={{ selected: drawerPanel() === "comments" }}
+            onPress={() => drawerPanel.set("comments")}
+          />
         </ButtonGroup>
         {drawerPanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
       </View>
@@ -709,7 +741,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         maxContainerWidth={currentConfig().sideDrawer.maxContainerWidth}
         dismissOnContentTap={currentConfig().sideDrawer.dismissOnContentTap}
         title={drawerPanel() === "customize" ? tr("detail.customize_detail") : tr("detail.full_comments")}
-        subtitle={`${currentConfig().sideDrawer.variant} · ${drawerWidth()}px`}
+        subtitle={`${sideDrawerVariantLabel(currentConfig().sideDrawer.variant)} · ${drawerWidth()}px`}
         onDismiss={() => drawerOpen.set(false)}
         drawerContent={sidebarDrawerContent}
       >

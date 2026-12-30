@@ -94,17 +94,22 @@ export function VenireDetailIdentityActionCard(
       <View class="flex-row items-start justify-between gap-[10px]">
         <Text
           class="flex-1 text-[18px] leading-[24px] font-extrabold"
-          style={{ color: scheme().onSurface, minWidth: 0 }}
+          style={{ color: scheme().onSurface, minWidth: 0, flexShrink: 1 }}
         >
           {props.title}
         </Text>
         {props.sourceLabel ? (
           <View
             class="px-[8px] py-[3px] rounded-full"
-            style={{ backgroundColor: scheme().secondaryContainer, flexShrink: 0 }}
+            style={{
+              backgroundColor: scheme().secondaryContainer,
+              flexShrink: 0,
+              maxWidth: "45%",
+              overflow: "hidden",
+            }}
           >
             <Text
-              class="text-[11px] leading-[14px] font-bold"
+              class="text-[11px] leading-[14px] font-bold truncate"
               style={{ color: scheme().onSecondaryContainer }}
             >
               {props.sourceLabel}
@@ -153,16 +158,19 @@ export function VenireDetailIdentityActionCard(
             ) : null}
           </View>
 
-          <DetailGlyph
-            name="chevronRight"
-            size={14}
-            color={() => scheme().onSurfaceVariant}
-          />
+          <View style={{ flexShrink: 0 }}>
+            <DetailGlyph
+              name="chevronRight"
+              size={14}
+              color={() => scheme().onSurfaceVariant}
+            />
+          </View>
         </View>
 
         {props.onOpenPixivArtist ? (
           <View
             role="button"
+            accessibilityLabel="在 Pixiv 打开画师主页"
             onPress={() => props.onOpenPixivArtist?.()}
             class="h-[34px] px-[9px] rounded-full flex-row items-center justify-center gap-[3px]"
             style={{
@@ -186,7 +194,11 @@ export function VenireDetailIdentityActionCard(
           </View>
         ) : null}
 
-        <View style={{ flexShrink: 0 }}>
+        <View
+          accessibilityLabel={props.isFollowed() ? "取消关注画师" : "关注画师"}
+          accessibilityState={{ selected: props.isFollowed() }}
+          style={{ flexShrink: 0 }}
+        >
           <Button
             variant={props.isFollowed() ? "tonal" : "filled"}
             size="small"
@@ -203,6 +215,7 @@ export function VenireDetailIdentityActionCard(
         <View class="mt-[8px] flex-row">
           <View
             role="button"
+            accessibilityLabel={`打开系列《${props.seriesTitle.trim()}》`}
             onPress={() => props.onOpenSeries?.()}
             class="px-[11px] py-[6px] rounded-full flex-row items-center gap-[5px]"
             style={{
@@ -211,22 +224,26 @@ export function VenireDetailIdentityActionCard(
               overflow: "hidden",
             }}
           >
-            <DetailGlyph
-              name="openBook"
-              size={14}
-              color={() => scheme().onSecondaryContainer}
-            />
+            <View style={{ flexShrink: 0 }}>
+              <DetailGlyph
+                name="openBook"
+                size={14}
+                color={() => scheme().onSecondaryContainer}
+              />
+            </View>
             <Text
               class="text-[12px] leading-[16px] font-bold truncate"
               style={{ color: scheme().onSecondaryContainer, flexShrink: 1, minWidth: 0 }}
             >
               {`系列 · 《${props.seriesTitle.trim()}》`}
             </Text>
-            <DetailGlyph
-              name="chevronRight"
-              size={14}
-              color={() => scheme().onSecondaryContainer}
-            />
+            <View style={{ flexShrink: 0 }}>
+              <DetailGlyph
+                name="chevronRight"
+                size={14}
+                color={() => scheme().onSecondaryContainer}
+              />
+            </View>
           </View>
         </View>
       ) : null}
@@ -245,9 +262,11 @@ export function VenireDetailIdentityActionCard(
             role="button"
             testID="detail-action-download-btn"
             accessibilityLabel={localDownloadQueued() && !props.onDownload ? "已加入下载队列" : "下载作品"}
+            accessibilityState={{ selected: localDownloadQueued() && !props.onDownload }}
             onPress={handleDownload}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{
+              flexShrink: 0,
               borderTopLeftRadius: 999,
               borderBottomLeftRadius: 999,
               borderTopRightRadius: 8,
@@ -271,9 +290,12 @@ export function VenireDetailIdentityActionCard(
           {/* Bookmark (heart bounce) */}
           <View
             role="button"
+            accessibilityLabel={props.isBookmarked() ? "取消收藏" : "收藏作品"}
+            accessibilityState={{ selected: props.isBookmarked() }}
             onPress={props.onToggleBookmark}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{
+              flexShrink: 0,
               borderRadius: props.isBookmarked() ? 999 : 8,
               backgroundColor: props.isBookmarked()
                 ? scheme().secondaryContainer
@@ -297,9 +319,12 @@ export function VenireDetailIdentityActionCard(
           {props.onToggleWatchLater ? (
             <View
               role="button"
+              accessibilityLabel={props.isWatchLater?.() ? "从稍后查看移除" : "加入稍后查看"}
+              accessibilityState={{ selected: Boolean(props.isWatchLater?.()) }}
               onPress={() => props.onToggleWatchLater?.()}
               class="w-[38px] h-[38px] items-center justify-center"
               style={{
+                flexShrink: 0,
                 borderRadius: props.isWatchLater?.() ? 999 : 8,
                 backgroundColor: props.isWatchLater?.()
                   ? scheme().secondaryContainer
@@ -323,9 +348,11 @@ export function VenireDetailIdentityActionCard(
             role="button"
             testID="detail-action-keep-btn"
             accessibilityLabel={kept() ? "取消保留" : "保留作品"}
+            accessibilityState={{ selected: kept() }}
             onPress={handleToggleKeep}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{
+              flexShrink: 0,
               borderRadius: kept() ? 999 : 8,
               backgroundColor: kept()
                 ? scheme().secondaryContainer
@@ -346,9 +373,11 @@ export function VenireDetailIdentityActionCard(
           {/* Reader */}
           <View
             role="button"
+            accessibilityLabel="在阅读器中打开"
             onPress={() => props.onOpenReader?.()}
             class="w-[38px] h-[38px] items-center justify-center"
             style={{
+              flexShrink: 0,
               borderRadius: props.onOpenInBrowser ? 8 : undefined,
               borderTopLeftRadius: 8,
               borderBottomLeftRadius: 8,
@@ -368,9 +397,11 @@ export function VenireDetailIdentityActionCard(
           {props.onOpenInBrowser ? (
             <View
               role="button"
+              accessibilityLabel="在浏览器中打开"
               onPress={() => props.onOpenInBrowser?.()}
               class="w-[38px] h-[38px] items-center justify-center"
               style={{
+                flexShrink: 0,
                 borderTopLeftRadius: 8,
                 borderBottomLeftRadius: 8,
                 borderTopRightRadius: 999,
@@ -389,20 +420,26 @@ export function VenireDetailIdentityActionCard(
 
         {/* Standalone Translate Action Pill (`nsh-m3` Button) */}
         {props.onToggleTranslate ? (
-          <Button
-            variant={props.isTranslated?.() ? "tonal" : "outlined"}
-            size="small"
-            shape="round"
-            label={props.isTranslated?.() ? "原文" : "翻译"}
-            leadingIcon={
-              <Icon
-                source={TAG}
-                size={14}
-                color={props.isTranslated?.() ? "onPrimaryContainer" : "onSurfaceVariant"}
-              />
-            }
-            onPress={() => props.onToggleTranslate?.()}
-          />
+          <View
+            accessibilityLabel={props.isTranslated?.() ? "切换为原文" : "翻译作品信息"}
+            accessibilityState={{ selected: Boolean(props.isTranslated?.()) }}
+            style={{ flexShrink: 0 }}
+          >
+            <Button
+              variant={props.isTranslated?.() ? "tonal" : "outlined"}
+              size="small"
+              shape="round"
+              label={props.isTranslated?.() ? "原文" : "翻译"}
+              leadingIcon={
+                <Icon
+                  source={TAG}
+                  size={14}
+                  color={props.isTranslated?.() ? "onPrimaryContainer" : "onSurfaceVariant"}
+                />
+              }
+              onPress={() => props.onToggleTranslate?.()}
+            />
+          </View>
         ) : null}
       </View>
     </VenireDetailBentoSurface>

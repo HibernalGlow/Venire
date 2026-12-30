@@ -148,6 +148,7 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                   testID={`detail-sidebar-tab-${tab.id}`}
                   role="button"
                   accessibilityLabel={`切换标签：${tab.title}`}
+                  accessibilityState={{ selected: active }}
                   onPress={() => props.onSelectTab?.(tab.id)}
                   class="flex-row items-center"
                   style={{
@@ -208,6 +209,8 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                             ? themeState().colors.onSecondaryContainer
                             : themeState().colors.onSurface,
                           textOverflow: "ellipsis",
+                          flexShrink: 1,
+                          minWidth: 0,
                         }}
                       >
                         {tab.title}
@@ -220,6 +223,8 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
                               ? themeState().colors.onSecondaryContainer
                               : themeState().colors.onSurfaceVariant,
                             textOverflow: "ellipsis",
+                            flexShrink: 1,
+                            minWidth: 0,
                           }}
                         >
                           {tab.subtitle}
@@ -445,12 +450,27 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
       containerColor="surfaceContainerLow"
     >
       <View class="flex-col" style={{ padding: 14, gap: 10 }}>
-        <View class="flex-row items-center justify-between">
-          <View class="flex-col" style={{ gap: 2 }}>
-            <Text style={{ fontSize: 14, fontWeight: "800", color: themeState().colors.onSurface }}>
+        <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+          <View class="flex-col" style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: "800",
+                color: themeState().colors.onSurface,
+                textOverflow: "ellipsis",
+                flexShrink: 1,
+              }}
+            >
               侧边栏模块顺序与显隐
             </Text>
-            <Text style={{ fontSize: 11, color: themeState().colors.onSurfaceVariant }}>
+            <Text
+              style={{
+                fontSize: 11,
+                color: themeState().colors.onSurfaceVariant,
+                textOverflow: "ellipsis",
+                flexShrink: 1,
+              }}
+            >
               调整后自动输出序列化配置，供 ~/.freya/ 持久化
             </Text>
           </View>
@@ -460,6 +480,7 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
             size="extraSmall"
             disabled={isDefault()}
             accessibilityLabel="恢复默认侧边栏模块顺序"
+            accessibilityState={{ disabled: isDefault() }}
             label="恢复默认"
             onPress={handleReset}
           />
@@ -499,6 +520,8 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
                           ? themeState().colors.onSurface
                           : themeState().colors.onSurfaceVariant,
                         textOverflow: "ellipsis",
+                        flexShrink: 1,
+                        minWidth: 0,
                       }}
                     >
                       {entry.label}
@@ -509,6 +532,7 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
                     <IconButton
                       testID={`detail-module-move-up-${entry.id}`}
                       accessibilityLabel={`上移模块：${entry.label}`}
+                      accessibilityState={{ disabled: !canUp }}
                       variant="text"
                       size={28}
                       disabled={!canUp}
@@ -527,6 +551,7 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
                     <IconButton
                       testID={`detail-module-move-down-${entry.id}`}
                       accessibilityLabel={`下移模块：${entry.label}`}
+                      accessibilityState={{ disabled: !canDown }}
                       variant="text"
                       size={28}
                       disabled={!canDown}
@@ -546,6 +571,7 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
                       testID={`detail-module-visible-${entry.id}`}
                       checked={entry.visible}
                       accessibilityLabel={`显示或隐藏模块：${entry.label}`}
+                      accessibilityState={{ checked: entry.visible }}
                       onChange={(e) =>
                         emit(
                           toggleDetailSidebarModuleVisibility(
