@@ -10,7 +10,7 @@
  * - Hover / focus expands an inline label + optional shortcut hint pill.
  * - Fixed safe positioning with configurable corner (`top-left`, `top-right`,
  *   `bottom-left`, `bottom-right`) and non-negative inset offsets.
- * - Accessible `role="button"` and explicit `accessibilityLabel`.
+ * - Accessible `role="button"`, explicit `accessibilityLabel`, and `accessibilityState`.
  */
 
 import { signal, Text, View } from "nsh";
@@ -120,12 +120,13 @@ export function VenireFloatingBackButton(props: VenireFloatingBackButtonProps) {
   const palette = () => resolveChromePalette(resolvedIsDark(), resolvedMode());
 
   const corner = () => props.corner ?? "top-left";
-  const labelText = () => props.label ?? "返回";
+  const labelText = () => props.label?.trim() || "返回";
+  const shortcutText = () => props.shortcutHint?.trim() || "";
   const a11yLabel = () => {
-    if (props.accessibilityLabel) return props.accessibilityLabel;
-    return props.shortcutHint
-      ? `${labelText()}（${props.shortcutHint}）`
-      : labelText();
+    const customLabel = props.accessibilityLabel?.trim();
+    if (customLabel) return customLabel;
+    const shortcut = shortcutText();
+    return shortcut ? `${labelText()}（${shortcut}）` : labelText();
   };
 
   const posStyle = () =>
@@ -137,23 +138,27 @@ export function VenireFloatingBackButton(props: VenireFloatingBackButtonProps) {
     );
 
   const bgAlpha = () => {
-    if (isDisabled()) return 0.5;
-    if (pressed()) return 0.94;
-    if (expanded()) return 0.92;
-    return 0.78;
+    if (isDisabled()) return 0.56;
+    if (pressed()) return 0.97;
+    if (expanded()) return 0.94;
+    return resolvedIsDark() ? 0.86 : 0.88;
   };
 
   const surfaceBg = () =>
     hexToRgba(palette().surfaceContainerHigh, bgAlpha());
 
-  const borderColor = () =>
-    expanded()
-      ? hexToRgba(palette().primary, 0.42)
-      : hexToRgba(palette().outlineVariant, 0.65);
+  const borderColor = () => {
+    if (isDisabled()) {
+      return hexToRgba(palette().outlineVariant, resolvedIsDark() ? 0.55 : 0.6);
+    }
+    return expanded()
+      ? hexToRgba(palette().primary, resolvedIsDark() ? 0.62 : 0.52)
+      : hexToRgba(palette().outline, resolvedIsDark() ? 0.48 : 0.42);
+  };
 
   const iconColor = () =>
     isDisabled()
-      ? hexToRgba(palette().onSurfaceVariant, 0.45)
+      ? hexToRgba(palette().onSurfaceVariant, 0.58)
       : palette().onSurface;
 
   const triggerPress = () => {
@@ -166,6 +171,7 @@ export function VenireFloatingBackButton(props: VenireFloatingBackButtonProps) {
       testID={props.testID ?? "venire-floating-back-button"}
       role="button"
       accessibilityLabel={a11yLabel()}
+      accessibilityState={{ disabled: isDisabled(), expanded: expanded() }}
       style={{
         ...posStyle(),
         display: isVisible() ? "flex" : "none",
@@ -180,7 +186,7 @@ export function VenireFloatingBackButton(props: VenireFloatingBackButtonProps) {
         borderWidth: 1,
         borderColor: borderColor(),
         columnGap: expanded() ? 6 : 0,
-        opacity: isDisabled() ? 0.55 : pressed() ? 0.88 : 1,
+        opacity: isDisabled() ? 0.62 : pressed() ? 0.88 : 1,
         cursor: isDisabled() ? "default" : "pointer",
       }}
       onFocus={() => focused.set(true)}
@@ -210,15 +216,15 @@ export function VenireFloatingBackButton(props: VenireFloatingBackButtonProps) {
           >
             {labelText()}
           </Text>
-          {props.shortcutHint ? (
+          {shortcutText() ? (
             <View
               style={{
                 paddingHorizontal: 6,
                 paddingVertical: 1,
                 borderRadius: 6,
-                backgroundColor: hexToRgba(palette().surfaceContainerHighest, 0.85),
+                backgroundColor: hexToRgba(palette().surfaceContainerHighest, 0.92),
                 borderWidth: 1,
-                borderColor: hexToRgba(palette().outlineVariant, 0.5),
+                borderColor: hexToRgba(palette().outline, resolvedIsDark() ? 0.42 : 0.35),
               }}
             >
               <Text
@@ -228,7 +234,7 @@ export function VenireFloatingBackButton(props: VenireFloatingBackButtonProps) {
                   color: palette().onSurfaceVariant,
                 }}
               >
-                {props.shortcutHint}
+                {shortcutText()}
               </Text>
             </View>
           ) : null}
