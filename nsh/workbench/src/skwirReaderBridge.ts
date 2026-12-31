@@ -124,13 +124,15 @@ export function buildSiblingBookNavigation(
  * directory navigation or NSH Reader launch with Rossi-compatible arguments.
  */
 export function resolveSkwirEntryClickAction(
-  entry: Pick<WulfperlFileEntry, "path" | "name" | "isDir" | "isArchive" | "isImage">,
+  entry: Pick<WulfperlFileEntry, "path" | "name" | "isDir" | "isArchive" | "isImage"> & {isVideo?:boolean},
   currentDir: string,
   siblingEntries: readonly Pick<WulfperlFileEntry, "path" | "isArchive" | "isDir">[] = [],
   options: SkwirEntryClickOptions = {},
 ): SkwirEntryClickAction {
   const kind = classifySkwirOpenTarget(entry);
   switch (kind) {
+    case "video":
+      return { action:"open_reader", source:entry.path, bookNavigation:null };
     case "archive":
       return {
         action: "open_reader",

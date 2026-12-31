@@ -1,3 +1,4 @@
+import { quillMedia } from "./quillMedia";
 import { registerRossiDownloads, rossiDownloadSummaries } from "./rossiDownloads";
 import { BoardSettings } from "./SettingWidgets";
 import { WidgetStatsPage } from "./WidgetStatsPage";
@@ -304,6 +305,12 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           isDark={props.isDark}
           onToggleTheme={props.onToggleDarkMode}
           pendingCommand={props.quillPendingCommand}
+          onOutboundEvent={event => {
+            const target = quillMedia(event);
+            if (!target) return;
+            if (event.type === "open_in_reader") void openImage(target.artwork,target.page);
+            else props.onOpenExternalDetail?.(target.detail,target.artwork);
+          }}
         />
       ) : props.isRossiWorkspace?.() &&
         (isRossiNavId(props.selectedNav()) ||

@@ -141,12 +141,13 @@ test("resolveSkwirEntryClickAction: clicking a folder browses by default, and op
   });
 });
 
-test("resolveSkwirEntryClickAction: unsupported media returns unsupported action", () => {
+test("resolveSkwirEntryClickAction: video opens its own file without archive navigation", () => {
   expect(
     resolveSkwirEntryClickAction(ENTRY_CLICK_SIBLINGS[7]!, "/books", ENTRY_CLICK_SIBLINGS),
   ).toEqual({
-    action: "unsupported",
-    path: "/books/clip.mp4",
+    action: "open_reader",
+    source: "/books/clip.mp4",
+    bookNavigation: null,
   });
 });
 
