@@ -315,7 +315,7 @@ impl EmbeddedSkwirComponent {
         let open_ctx = self.ctx.clone();
         let pen_flag = Rc::clone(&self.penetration_enabled);
         let on_open_entry: skwir_ui::embed::OpenEntryCallback =
-            Rc::new(move |location, kind, _listing, _window, _cx| {
+            Rc::new(move |location, kind, listing, _window, _cx| {
                 let Some(path) = location.path() else {
                     return OpenEntryOutcome::PassThrough;
                 };
@@ -328,6 +328,15 @@ impl EmbeddedSkwirComponent {
                         "isArchive": has_ext(&source, ARCHIVE_EXTS),
                         "isVideo": has_ext(&source, VIDEO_EXTS),
                     });
+                    if has_ext(&source, VIDEO_EXTS) || initial_page.is_some() {
+                        let items: Vec<_> = listing.entries.iter().filter(|entry| {
+                            entry.parent()==path.parent() &&
+                                (has_ext(entry, IMAGE_EXTS) || has_ext(entry, VIDEO_EXTS))
+                        }).collect();
+                        if items.iter().any(|p| has_ext(p,VIDEO_EXTS)) {
+                            payload["mediaPaths"] = json!(items);
+                        }
+                    }
                     if let Some(name) = initial_page {
                         payload["initialPageName"] = JsonValue::String(name);
                     }

@@ -1,23 +1,32 @@
 //! Shared by both GPUI hosts. The surface owns only the current atlas entry.
 use app_venire_reader::playback::{self, Frame};
 use nsh_platform_gpui::{
-    Components, NativeComponent,
-    gpui::{AnyElement, App, IntoElement, ObjectFit, RenderImage, Styled, Window, img},
+    ComponentContext, Components, NativeComponent,
+    gpui::{
+        AnyElement, App, IntoElement, ObjectFit, RenderImage, Styled, StyledImage, Window, img,
+    },
 };
 use serde_json::Value;
 use std::{rc::Rc, sync::Arc};
 
-#[derive(Default)]
 struct MediaView {
+    ctx: ComponentContext,
     ticket: u32,
     shown: Option<(Arc<Frame>, Arc<RenderImage>)>,
 }
+impl Drop for MediaView {
+    fn drop(&mut self) {
+        playback::unsubscribe_frame(self.ticket);
+    }
+}
 impl NativeComponent for MediaView {
+    fn takes_pointer(&self) -> bool {
+        false
+    }
     fn render(&mut self, window: &mut Window, _: &mut App) -> Option<AnyElement> {
         if self.ticket == 0 {
             return None;
         }
-        window.request_animation_frame();
         let next = playback::frame(self.ticket);
         let unchanged = self
             .shown
@@ -43,13 +52,25 @@ impl NativeComponent for MediaView {
     }
     fn set_prop(&mut self, name: &str, value: Option<&Value>, _: &mut Window, _: &mut App) {
         if name == "ticket" {
+            playback::unsubscribe_frame(self.ticket);
             self.ticket = value.and_then(Value::as_u64).unwrap_or_default() as u32;
+            if self.ticket != 0 {
+                let ctx = self.ctx.clone();
+                playback::subscribe_frame(self.ticket, Arc::new(move || ctx.redraw()));
+                self.ctx.redraw();
+            }
         }
     }
 }
 pub fn register(components: &Components) {
     components.register(
         "dev.venire/media",
-        Rc::new(|_| Box::new(MediaView::default())),
+        Rc::new(|ctx| {
+            Box::new(MediaView {
+                ctx,
+                ticket: 0,
+                shown: None,
+            })
+        }),
     );
 }
