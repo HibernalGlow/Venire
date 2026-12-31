@@ -24,15 +24,17 @@ pub enum Effect {
 pub struct Playback {
     surfaces: Vec<Surface>,
     loaded: Option<String>,
-    readers:usize,
+    readers: usize,
 }
 impl Playback {
     pub fn owner(&self) -> Option<&Surface> {
-        self.surfaces
-            .iter()
-            .rev()
-            .find(|s| s.reader)
-            .or_else(|| if self.readers==0 { self.surfaces.last() } else { None })
+        self.surfaces.iter().rev().find(|s| s.reader).or_else(|| {
+            if self.readers == 0 {
+                self.surfaces.last()
+            } else {
+                None
+            }
+        })
     }
     pub fn update(&mut self, event: Event) -> Effect {
         let before = self.owner().map(|s| s.ticket);
@@ -44,8 +46,12 @@ impl Playback {
                 self.surfaces.push(surface);
             }
             Event::Unmount(ticket) => self.surfaces.retain(|s| s.ticket != ticket),
-            Event::ReaderVisible(open)=> {
-                self.readers=if open {self.readers+1} else {self.readers.saturating_sub(1)};
+            Event::ReaderVisible(open) => {
+                self.readers = if open {
+                    self.readers + 1
+                } else {
+                    self.readers.saturating_sub(1)
+                };
             }
             Event::Expire => {
                 if before.is_none() && self.loaded.take().is_some() {
@@ -85,14 +91,14 @@ mod tests {
     }
     #[test]
     fn image_pages_cover_detail() {
-        let mut p=Playback::default();
-        assert_eq!(p.update(show(1,"a",false)),Open(1));
-        assert_eq!(p.update(ReaderVisible(true)),Suspend);
-        assert_eq!(p.update(show(2,"a",true)),Transfer(2));
-        assert_eq!(p.update(Unmount(2)),Suspend);
-        assert_eq!(p.update(show(3,"b",false)),Keep);
+        let mut p = Playback::default();
+        assert_eq!(p.update(show(1, "a", false)), Open(1));
+        assert_eq!(p.update(ReaderVisible(true)), Suspend);
+        assert_eq!(p.update(show(2, "a", true)), Transfer(2));
+        assert_eq!(p.update(Unmount(2)), Suspend);
+        assert_eq!(p.update(show(3, "b", false)), Keep);
         assert!(p.owner().is_none());
-        assert_eq!(p.update(ReaderVisible(false)),Open(3));
+        assert_eq!(p.update(ReaderVisible(false)), Open(3));
     }
     #[test]
     fn priority_and_stale_release() {
