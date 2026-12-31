@@ -66,6 +66,9 @@ export interface ReaderUpscaleState {
   readonly forceUpscale: boolean;
   readonly denoiseEnabled: boolean;
   readonly originalPreview: boolean;
+  readonly autoEnabled?: boolean;
+  readonly resolutionThreshold?: "720P" | "1080P" | "1440P" | "不限";
+  readonly conditionalEnabled?: boolean;
   readonly phase: UpscalePhase;
   readonly modelId: string;
   readonly scale: number;
@@ -104,6 +107,9 @@ export interface ReaderTranslateState {
   readonly displayMode: TranslateDisplayMode;
   readonly bilingualOpen: boolean;
   readonly targetLang: string;
+  readonly preprocessStage?: "ocr" | "inpaint" | "translate";
+  readonly autoTranslatePage?: boolean;
+  readonly skipInpaint?: boolean;
   readonly chapterPhase: ChapterPreTranslatePhase;
   readonly chapterDone: number;
   readonly chapterTotal: number;
@@ -117,6 +123,9 @@ export const DEFAULT_READER_UPSCALE_STATE: ReaderUpscaleState = {
   forceUpscale: false,
   denoiseEnabled: false,
   originalPreview: false,
+  autoEnabled: false,
+  resolutionThreshold: "720P",
+  conditionalEnabled: false,
   phase: "disabled",
   // No model is selected until the native session supplies its platform default.
   modelId: "",
@@ -133,6 +142,9 @@ export const DEFAULT_READER_TRANSLATE_STATE: ReaderTranslateState = {
   displayMode: "overlay",
   bilingualOpen: false,
   targetLang: "zh-CN",
+  preprocessStage: "translate",
+  autoTranslatePage: false,
+  skipInpaint: false,
   chapterPhase: "idle",
   chapterDone: 0,
   chapterTotal: 0,

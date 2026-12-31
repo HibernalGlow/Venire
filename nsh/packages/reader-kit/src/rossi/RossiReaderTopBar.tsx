@@ -51,6 +51,10 @@ import {
 } from "./rossi_native_session";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import {
+  VenireSuperellipseButton,
+  superellipseConnectedCorners,
+} from "../../../venire-ui/src/components/expressive/VenireSuperellipseButtons";
+import {
   ROSSI_TOP_BAR_HORIZONTAL_MARGIN,
   resolveRossiTopBarLayout,
   type RossiExternalActionItem,
@@ -199,21 +203,16 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
       containerColor="surfaceContainerLow"
     >
       <View class="p-[4px]">
-        <View
+        <VenireSuperellipseButton
           testID="rossi-reader-back-btn"
-          role="button"
           accessibilityLabel={readerLabel("back")}
           onPress={props.onBack}
-          class="items-center justify-center"
-          style={{
-            width: btnSize(),
-            height: btnSize(),
-            borderRadius: 999,
-            backgroundColor: theme().colors.surfaceContainerHigh,
-          }}
+          radius={22}
+          fillColor={theme().colors.surfaceContainerHigh}
+          style={{ width: btnSize(), height: btnSize() }}
         >
           <Icon source={ARROW_BACK} size={20} color="onSurface" />
-        </View>
+        </VenireSuperellipseButton>
       </View>
     </Card>
   );
@@ -251,39 +250,29 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
 
   // Prominent MD3E `VenireShapedButton` for Settings (`primaryContainer` + `onPrimaryContainer`)
   const prominentSettingsButton = () => (
-    <View
+    <VenireSuperellipseButton
       testID="rossi-mobile-settings-btn"
-      role="button"
       accessibilityLabel={readerLabel("settings")}
       onPress={props.onOpenSettings ?? props.onOpenMore}
-      class="items-center justify-center"
-      style={{
-        width: btnSize(),
-        height: btnSize(),
-        borderRadius: 16,
-        backgroundColor: theme().colors.primaryContainer,
-      }}
+      radius={16}
+      fillColor={theme().colors.primaryContainer}
+      style={{ width: btnSize(), height: btnSize() }}
     >
       <Icon source={SETTINGS} size={20} color="onPrimaryContainer" />
-    </View>
+    </VenireSuperellipseButton>
   );
 
   const moreOverflowButton = () => (
-    <View
+    <VenireSuperellipseButton
       testID="rossi-tool-more-btn"
-      role="button"
       accessibilityLabel={readerLabel("more")}
       onPress={props.onOpenMore ?? props.onOpenSettings}
-      class="items-center justify-center"
-      style={{
-        width: btnSize(),
-        height: btnSize(),
-        borderRadius: 24,
-        backgroundColor: theme().colors.surfaceContainerHigh,
-      }}
+      radius={24}
+      fillColor={theme().colors.surfaceContainerHigh}
+      style={{ width: btnSize(), height: btnSize() }}
     >
       <Icon source={MORE_VERT} size={20} color="onSurfaceVariant" />
-    </View>
+    </VenireSuperellipseButton>
   );
 
   // Right island shown in 2-row mode: [More (tonal)] + [Settings (primaryContainer shaped)]
@@ -336,28 +325,26 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
           const isLast = idx === items.length - 1;
           const selected = props.activePanel === item.id;
           return (
-            <View
+            <VenireSuperellipseButton
               testID={item.testID}
-              role="button"
               accessibilityLabel={item.label}
               onPress={() => togglePanel(item.id)}
-              class="items-center justify-center"
-              style={{
-                width: ctrlHeight(),
-                height: ctrlHeight(),
-                borderTopLeftRadius: selected ? 14 : isFirst ? 22 : 6,
-                borderBottomLeftRadius: selected ? 14 : isFirst ? 22 : 6,
-                borderTopRightRadius: selected ? 14 : isLast ? 22 : 6,
-                borderBottomRightRadius: selected ? 14 : isLast ? 22 : 6,
-                backgroundColor: selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
-              }}
+              selected={selected}
+              radius={superellipseConnectedCorners(idx, arr.length, {
+                outerRadius: 22,
+                innerRadius: 6,
+                selected,
+                selectedRadius: 14,
+              })}
+              fillColor={selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
+              style={{ width: ctrlHeight(), height: ctrlHeight() }}
             >
               <Icon
                 source={item.icon}
                 size={19}
                 color={selected ? "onSecondaryContainer" : "onSurfaceVariant"}
               />
-            </View>
+            </VenireSuperellipseButton>
           );
         })}
       </View>
@@ -369,67 +356,63 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
     <View class="flex-row items-center gap-[4px]">
       {/* ReadingModeCapsule: 2-segment icon-only tonal connected group (Webtoon | Paged) */}
       <View class="flex-row items-center" style={{ gap: 2 }}>
-        <View
+        <VenireSuperellipseButton
           testID="rossi-mode-vertical-btn"
-          role="button"
           accessibilityLabel={readerLabel("vertical")}
           onPress={() => props.onLayoutModeChange("vertical")}
-          class="items-center justify-center"
-          style={{
-            width: ctrlHeight(),
-            height: ctrlHeight(),
-            borderTopLeftRadius: 22,
-            borderBottomLeftRadius: 22,
-            borderTopRightRadius: isVertical() ? 14 : 6,
-            borderBottomRightRadius: isVertical() ? 14 : 6,
-            backgroundColor: isVertical() ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
-          }}
+          selected={isVertical()}
+          radius={superellipseConnectedCorners(0, 2, {
+            outerRadius: 22,
+            innerRadius: 6,
+            selected: isVertical(),
+            selectedRadius: 14,
+          })}
+          fillColor={isVertical() ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
+          style={{ width: ctrlHeight(), height: ctrlHeight() }}
         >
           <Icon
             source={VIEW_AGENDA}
             size={18}
             color={isVertical() ? "onSecondaryContainer" : "onSurfaceVariant"}
           />
-        </View>
-        <View
+        </VenireSuperellipseButton>
+        <VenireSuperellipseButton
           testID="rossi-mode-paged-btn"
-          role="button"
           accessibilityLabel={readerLabel("paged")}
           onPress={() => props.onLayoutModeChange("paged")}
-          class="items-center justify-center"
-          style={{
-            width: ctrlHeight(),
-            height: ctrlHeight(),
-            borderTopLeftRadius: !isVertical() ? 14 : 6,
-            borderBottomLeftRadius: !isVertical() ? 14 : 6,
-            borderTopRightRadius: 22,
-            borderBottomRightRadius: 22,
-            backgroundColor: !isVertical() ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
-          }}
+          selected={!isVertical()}
+          radius={superellipseConnectedCorners(1, 2, {
+            outerRadius: 22,
+            innerRadius: 6,
+            selected: !isVertical(),
+            selectedRadius: 14,
+          })}
+          fillColor={!isVertical() ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
+          style={{ width: ctrlHeight(), height: ctrlHeight() }}
         >
           <Icon
             source={LAYERS}
             size={18}
             color={!isVertical() ? "onSecondaryContainer" : "onSurfaceVariant"}
           />
-        </View>
+        </VenireSuperellipseButton>
       </View>
 
       {/* DoublePageToggle: Rossi `ReaderToolbarToggleChip` (outline when off, secondaryContainer fill when on) */}
       {!spec().isMobile ? (
-        <View
+        <VenireSuperellipseButton
           testID="rossi-double-page-chip"
-          role="button"
           accessibilityLabel={readerLabel("double")}
           onPress={props.onToggleDoublePage}
+          selected={Boolean(props.doublePage)}
+          radius={superellipseConnectedCorners(0, 2, { outerRadius: 22, innerRadius: 6, selected: Boolean(props.doublePage), selectedRadius: 14 })}
+          borderWidth={props.doublePage ? 0 : 1}
+          borderColor={theme().colors.outline}
+          fillColor={props.doublePage ? theme().colors.secondaryContainer : theme().colors.surfaceContainerLow}
           class="flex-row items-center justify-center gap-[5px]"
           style={{
             height: ctrlHeight(),
             paddingHorizontal: showChipText() ? 12 : 10,
-            borderRadius: 999,
-            borderWidth: props.doublePage ? 0 : 1,
-            borderColor: theme().colors.outline,
-            backgroundColor: props.doublePage ? theme().colors.secondaryContainer : theme().colors.surfaceContainerLow,
           }}
         >
           <Icon
@@ -445,24 +428,24 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
               {props.doublePage ? readerLabel("double") : readerLabel("singlePage")}
             </Text>
           ) : null}
-        </View>
+        </VenireSuperellipseButton>
       ) : null}
 
       {/* ReadingDirectionToggle: Rossi `ReaderToolbarToggleChip` (dimmed in vertical/webtoon mode) */}
       {!spec().isMobile ? (
-        <View
+        <VenireSuperellipseButton
           testID="rossi-direction-chip"
-          role="button"
           accessibilityLabel={props.rtl ? readerLabel("rtlDir") : readerLabel("ltrDir")}
-          onPress={isVertical() ? undefined : props.onToggleRtl}
+          disabled={isVertical()}
+          onPress={props.onToggleRtl}
+          radius={superellipseConnectedCorners(1, 2, { outerRadius: 22, innerRadius: 6 })}
+          borderWidth={1}
+          borderColor={isVertical() ? theme().colors.outlineVariant : theme().colors.outline}
+          fillColor={theme().colors.surfaceContainerLow}
           class="flex-row items-center justify-center gap-[4px]"
           style={{
             height: ctrlHeight(),
             paddingHorizontal: showChipText() ? 12 : 10,
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: isVertical() ? theme().colors.outlineVariant : theme().colors.outline,
-            opacity: isVertical() ? 0.45 : 1,
           }}
         >
           <Icon
@@ -478,7 +461,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
               {props.rtl ? readerLabel("rtlDir") : readerLabel("ltrDir")}
             </Text>
           ) : null}
-        </View>
+        </VenireSuperellipseButton>
       ) : null}
     </View>
   );
@@ -488,18 +471,18 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
     const active = upscaleActive() || props.activePanel === "upscale";
     const badge = upscaleBadge();
     return (
-      <View
+      <VenireSuperellipseButton
         testID="rossi-tool-upscale-chip"
-        role="button"
         accessibilityLabel={upscaleText()}
         onPress={() => togglePanel("upscale")}
+        selected={active}
+        radius={active ? 14 : 22}
+        fillColor={active ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
         class="flex-row items-center justify-center gap-[6px]"
         style={{
           height: ctrlHeight(),
           minWidth: ctrlHeight(),
           paddingHorizontal: showChipText() ? 12 : 10,
-          borderRadius: 999,
-          backgroundColor: active ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
         }}
       >
         <Icon
@@ -539,7 +522,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
             </Text>
           </View>
         ) : null}
-      </View>
+      </VenireSuperellipseButton>
     );
   };
 
@@ -548,18 +531,18 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
     const active = translateActive() || props.activePanel === "translate";
     const badge = translateBadge();
     return (
-      <View
+      <VenireSuperellipseButton
         testID="rossi-tool-translate-chip"
-        role="button"
         accessibilityLabel={readerLabel("translate")}
         onPress={() => togglePanel("translate")}
+        selected={active}
+        radius={active ? 14 : 22}
+        fillColor={active ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
         class="flex-row items-center justify-center gap-[6px]"
         style={{
           height: ctrlHeight(),
           minWidth: ctrlHeight(),
           paddingHorizontal: showChipText() ? 12 : 10,
-          borderRadius: 999,
-          backgroundColor: active ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
         }}
       >
         <Icon
@@ -599,32 +582,28 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
             </Text>
           </View>
         ) : null}
-      </View>
+      </VenireSuperellipseButton>
     );
   };
 
   // Rossi `_buildWindowConnectedGroup`: Pin Top Bar tonal button
   const windowGroup = () =>
     props.onTogglePinTop ? (
-      <View
+      <VenireSuperellipseButton
         testID="rossi-tool-pin-top-btn"
-        role="button"
         accessibilityLabel={readerLabel("pinTop")}
         onPress={props.onTogglePinTop}
-        class="items-center justify-center"
-        style={{
-          width: ctrlHeight(),
-          height: ctrlHeight(),
-          borderRadius: props.topPinned ? 14 : 22,
-          backgroundColor: props.topPinned ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
-        }}
+        selected={Boolean(props.topPinned)}
+        radius={props.topPinned ? 14 : 22}
+        fillColor={props.topPinned ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
+        style={{ width: ctrlHeight(), height: ctrlHeight() }}
       >
         <Icon
           source={PUSH_PIN}
           size={18}
           color={props.topPinned ? "onSecondaryContainer" : "onSurfaceVariant"}
         />
-      </View>
+      </VenireSuperellipseButton>
     ) : null;
 
   const groupDivider = () => (

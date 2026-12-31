@@ -276,43 +276,40 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
       >
         <View class="flex-row items-center gap-[6px] p-[4px]">
           {!spec().moveSettingsToMoreMenu ? (
-            <View
+            <VenireSuperellipseButton
               testID="rossi-bottombar-settings-btn"
-              role="button"
               accessibilityLabel={readerLabel("readerSettings")}
               onPress={props.onOpenSettings}
-              class="items-center justify-center"
+              radius={16}
+              fillColor={theme().colors.primaryContainer}
               style={{
                 width: btnSize(),
                 height: btnSize(),
-                borderRadius: 16,
-                backgroundColor: theme().colors.primaryContainer,
               }}
             >
               <Icon source={SETTINGS} size={20} color="onPrimaryContainer" />
-            </View>
+            </VenireSuperellipseButton>
           ) : null}
 
-          {/* Icon-only tonal ConnectedButtonGroup (`spacing: 2`, outer radius 24, inner radius 6) */}
+          {/* Icon-only tonal ConnectedButtonGroup (`spacing: 2`, outer superellipse 24, inner 6) */}
           <View class="flex-row items-center" style={{ gap: 2 }}>
             {connectedItems().map((item, idx, arr) => {
-              const isFirst = idx === 0;
-              const isLast = idx === arr.length - 1;
               return (
-                <View
+                <VenireSuperellipseButton
                   testID={item.testID}
-                  role="button"
                   accessibilityLabel={item.label}
                   onPress={item.onPress}
-                  class="items-center justify-center"
+                  selected={item.selected}
+                  radius={superellipseConnectedCorners(idx, arr.length, {
+                    outerRadius: 24,
+                    innerRadius: 6,
+                    selected: item.selected,
+                    selectedRadius: 16,
+                  })}
+                  fillColor={item.selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
                   style={{
                     width: btnSize(),
                     height: btnSize(),
-                    borderTopLeftRadius: item.selected ? 16 : isFirst ? 24 : 6,
-                    borderBottomLeftRadius: item.selected ? 16 : isFirst ? 24 : 6,
-                    borderTopRightRadius: item.selected ? 16 : isLast ? 24 : 6,
-                    borderBottomRightRadius: item.selected ? 16 : isLast ? 24 : 6,
-                    backgroundColor: item.selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
                   }}
                 >
                   <Icon
@@ -320,7 +317,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                     size={19}
                     color={item.selected ? "onSecondaryContainer" : "onSurfaceVariant"}
                   />
-                </View>
+                </VenireSuperellipseButton>
               );
             })}
           </View>
@@ -468,38 +465,28 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
             >
               {hasJumpBack() || hasJumpForward() ? (
                 <View testID="rossi-slider-history-controls" class="flex-row items-center" style={{ gap: 2 }}>
-                  <View
+                  <VenireSuperellipseButton
                     testID="rossi-slider-history-back"
-                    role="button"
                     accessibilityLabel={readerLabel("historyBack")}
-                    onPress={hasJumpBack() ? props.onJumpHistoryBack : undefined}
-                    class="items-center justify-center"
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor: theme().colors.surfaceContainerHigh,
-                      opacity: hasJumpBack() ? 1 : 0.38,
-                    }}
+                    disabled={!hasJumpBack()}
+                    onPress={props.onJumpHistoryBack}
+                    radius={superellipseConnectedCorners(0, 2, { outerRadius: 15, innerRadius: 5 })}
+                    fillColor={theme().colors.surfaceContainerHigh}
+                    style={{ width: 30, height: 30 }}
                   >
                     <Icon source={CHEVRON_LEFT} size={16} color="onSurfaceVariant" />
-                  </View>
-                  <View
+                  </VenireSuperellipseButton>
+                  <VenireSuperellipseButton
                     testID="rossi-slider-history-forward"
-                    role="button"
                     accessibilityLabel={readerLabel("historyForward")}
-                    onPress={hasJumpForward() ? props.onJumpHistoryForward : undefined}
-                    class="items-center justify-center"
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor: theme().colors.surfaceContainerHigh,
-                      opacity: hasJumpForward() ? 1 : 0.38,
-                    }}
+                    disabled={!hasJumpForward()}
+                    onPress={props.onJumpHistoryForward}
+                    radius={superellipseConnectedCorners(1, 2, { outerRadius: 15, innerRadius: 5 })}
+                    fillColor={theme().colors.surfaceContainerHigh}
+                    style={{ width: 30, height: 30 }}
                   >
                     <Icon source={CHEVRON_RIGHT} size={16} color="onSurfaceVariant" />
-                  </View>
+                  </VenireSuperellipseButton>
                 </View>
               ) : null}
 
@@ -553,17 +540,14 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                 ) : null}
               </View>
 
-              <View
+              <VenireSuperellipseButton
                 testID="rossi-bottombar-counter"
-                role="button"
                 accessibilityLabel={readerLabel("overview")}
                 onPress={props.onOpenOverview}
+                radius={18}
+                fillColor={theme().colors.secondaryContainer}
                 class="flex-row items-center justify-center gap-[5px] px-[10px] py-[6px]"
-                style={{
-                  minHeight: 40,
-                  borderRadius: 18,
-                  backgroundColor: theme().colors.secondaryContainer,
-                }}
+                style={{ minHeight: 40 }}
               >
                 <Icon source={DASHBOARD} size={14} color="onSecondaryContainer" />
                 <Text
@@ -572,7 +556,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                 >
                   {total() > 0 ? `${(preview() ?? props.currentPage) + 1} / ${total()}` : "0 / 0"}
                 </Text>
-              </View>
+              </VenireSuperellipseButton>
             </View>
           </View>
         </Card>

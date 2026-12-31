@@ -737,12 +737,12 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 onToggleDenoise={() => dispatchEnhancement({ type: "set_denoise", enabled: !upscale().denoiseEnabled })}
                 onToggleOriginalPreview={() => dispatchEnhancement({ type: "set_original_preview", enabled: !upscale().originalPreview })}
                 onSelectUpscaleModel={modelId => dispatchEnhancement({ type: "set_upscale_model", model_id: modelId })}
-                upscaleAutoEnabled={upscaleAuto()}
-                upscaleResolutionThreshold={upscaleThreshold()}
-                upscaleConditionalEnabled={upscaleConditional()}
-                onSetUpscaleAuto={v => { if (save({ upscaleAutoEnabled: v })) upscaleAuto.set(v); }}
-                onSetUpscaleThreshold={v => { if (save({ upscaleResolutionThreshold: v })) upscaleThreshold.set(v); }}
-                onSetUpscaleConditional={v => { if (save({ upscaleConditionalEnabled: v })) upscaleConditional.set(v); }}
+                upscaleAutoEnabled={upscale().autoEnabled ?? upscaleAuto()}
+                upscaleResolutionThreshold={upscale().resolutionThreshold ?? upscaleThreshold()}
+                upscaleConditionalEnabled={upscale().conditionalEnabled ?? upscaleConditional()}
+                onSetUpscaleAuto={v => { dispatchEnhancement({ type: "set_upscale_auto", enabled: v }, () => upscale.update(u => ({ ...u, autoEnabled: v }))); if (save({ upscaleAutoEnabled: v })) upscaleAuto.set(v); }}
+                onSetUpscaleThreshold={v => { dispatchEnhancement({ type: "set_upscale_resolution_threshold", threshold: v }, () => upscale.update(u => ({ ...u, resolutionThreshold: v }))); if (save({ upscaleResolutionThreshold: v })) upscaleThreshold.set(v); }}
+                onSetUpscaleConditional={v => { dispatchEnhancement({ type: "set_upscale_conditional", enabled: v }, () => upscale.update(u => ({ ...u, conditionalEnabled: v }))); if (save({ upscaleConditionalEnabled: v })) upscaleConditional.set(v); }}
                 onTogglePageTranslation={() => dispatchEnhancement(
                   { type: "toggle_page_translation" },
                   () => translate.update(tr => {
@@ -758,12 +758,12 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                   { type: "set_bilingual_panel", open: !translate().bilingualOpen },
                   () => translate.update(tr => ({ ...tr, bilingualOpen: !tr.bilingualOpen })),
                 )}
-                translatePreprocessStage={translateStage()}
-                translateAutoPage={translateAuto()}
-                translateSkipInpaint={translateSkipInpaint()}
-                onSetTranslatePreprocessStage={v => { if (save({ translatePreprocessStage: v })) translateStage.set(v); }}
-                onSetTranslateAutoPage={v => { if (save({ translateAutoPage: v })) translateAuto.set(v); }}
-                onSetTranslateSkipInpaint={v => { if (save({ translateSkipInpaint: v })) translateSkipInpaint.set(v); }}
+                translatePreprocessStage={translate().preprocessStage ?? translateStage()}
+                translateAutoPage={translate().autoTranslatePage ?? translateAuto()}
+                translateSkipInpaint={translate().skipInpaint ?? translateSkipInpaint()}
+                onSetTranslatePreprocessStage={v => { dispatchEnhancement({ type: "set_translate_preprocess_stage", stage: v }, () => translate.update(tr => ({ ...tr, preprocessStage: v }))); if (save({ translatePreprocessStage: v })) translateStage.set(v); }}
+                onSetTranslateAutoPage={v => { dispatchEnhancement({ type: "set_translate_auto_page", enabled: v }, () => translate.update(tr => ({ ...tr, autoTranslatePage: v }))); if (save({ translateAutoPage: v })) translateAuto.set(v); }}
+                onSetTranslateSkipInpaint={v => { dispatchEnhancement({ type: "set_translate_skip_inpaint", enabled: v }, () => translate.update(tr => ({ ...tr, skipInpaint: v }))); if (save({ translateSkipInpaint: v })) translateSkipInpaint.set(v); }}
                 onStartChapterPreTranslate={() => dispatchEnhancement(
                   { type: "start_chapter_pre_translate" },
                   () => translate.update(tr => ({ ...tr, chapterPhase: "running", chapterTotal: Math.max(1, count()) })),
