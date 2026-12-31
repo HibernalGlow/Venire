@@ -151,15 +151,42 @@ export function createBubbleShell(options: ShellOptions) {
             onPress={b.toggleOverflow} /> : null}
         </View>
       </View> : null}
-      {enabled() && b.lastError() ? <View class="absolute left-[12px] flex-row items-center rounded-full px-[12px]"
-        style={{ bottom: bottom() + 88, backgroundColor: theme().colors.surfaceContainerHigh }}>
-        <Text style={{color:theme().colors.error}}>{tr("bubble.storage")}</Text>
-        <Button variant="text" label={tr("bubble.retry")} onPress={() => void b.retry()} />
-      </View> : null}
       <BubbleDragOverlay isDark={isDark} />
     </>;
   }
-  return { Scope, Stage, Rail, chrome, dockSlot,
+  const manualPhase = signal<"idle" | "syncing" | "success">("idle");
+  let successTimer: ReturnType<typeof setTimeout> | null = null;
+  cleanup(() => { if (successTimer) clearTimeout(successTimer); });
+  const syncPhase = (): "idle" | "syncing" | "success" | "failure" => {
+    if (manualPhase() === "syncing") return "syncing";
+    if (enabled() && b.lastError()) return "failure";
+    return manualPhase();
+  };
+  const triggerSync = () => {
+    if (manualPhase() === "syncing") return;
+    if (successTimer) { clearTimeout(successTimer); successTimer = null; }
+    manualPhase.set("syncing");
+    void b.retry().then(() => {
+      if (b.lastError()) {
+        manualPhase.set("idle");
+        return;
+      }
+      manualPhase.set("success");
+      successTimer = setTimeout(() => {
+        manualPhase.set("idle");
+        successTimer = null;
+      }, 2000);
+    }).catch(() => {
+      manualPhase.set("idle");
+    });
+  };
+  const syncAction = {
+    phase: syncPhase,
+    pendingCount: () => 0,
+    errorMessage: () => (enabled() ? b.lastError() : null),
+    onPress: triggerSync,
+  };
+  return { Scope, Stage, Rail, chrome, dockSlot, syncAction,
     back: () => (expanded() || focused()) && b.navigateBackInWorkspace(),
     collapse: () => { if (focused() || expanded()) b.setWindowMode("collapsed"); },
     openSpecial: (panel: "search" | "settings" | "quickReview", fallback: (id: string) => void) => {
