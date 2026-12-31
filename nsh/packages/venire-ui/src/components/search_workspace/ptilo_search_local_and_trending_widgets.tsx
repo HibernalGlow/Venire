@@ -6,7 +6,7 @@
  */
 
 import { Image, Scroll, Text, View, type JSX } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloTrendingTagItem {
@@ -293,19 +293,16 @@ export function Tree_PtiloBooruFeedModeStrip_build(
       horizontal
       testID={props.testID ?? "ptilo_booru_feed_mode_strip"}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="图源流模式">
         {props.modes.map((mode) => (
-            <Button
-              variant={props.selectedModeId === mode.id ? "filled" : "outlined"}
-              size="extraSmall"
-              shape="round"
-              accessibilityLabel={`切换模式：${mode.label}`}
-              onPress={() => props.onSelectMode(mode.id)}
-            >
-              {mode.label}
-            </Button>
-          ))}
-      </View>
+          <ButtonGroupItem
+            label={mode.label}
+            selected={props.selectedModeId === mode.id}
+            accessibilityLabel={`切换模式：${mode.label}`}
+            onPress={() => props.onSelectMode(mode.id)}
+          />
+        ))}
+      </ButtonGroup>
     </Scroll>
   );
 }

@@ -6,7 +6,7 @@
  */
 
 import { Scroll, Text, View, type JSX } from "nsh";
-import { Button } from "nsh-m3";
+import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PTILO_SEARCH_TYPES, type PtiloSearchTypeId } from "./search_tokens";
 
@@ -129,25 +129,22 @@ export function Tree_PtiloSearchModeTabs_build(
 
   return (
     <Scroll horizontal={true}>
-      <View
+      <ButtonGroup
         testID={props.testID ?? "ptilo_search_mode_tabs"}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          columnGap: props.compact ? 4 : 6,
-        }}
+        variant="connected"
+        size="extraSmall"
+        spacing={2}
+        accessibilityLabel="搜索分类模式"
       >
         {options.map((opt) => (
-            <Button
-              variant={props.selectedMode === opt.value ? "filled" : "tonal"}
-              size="extraSmall"
-              shape="round"
-              onPress={() => props.onSelectMode(opt.value)}
-            >
-              {opt.label}
-            </Button>
-          ))}
-      </View>
+          <ButtonGroupItem
+            label={opt.label}
+            selected={props.selectedIndex === opt.value}
+            accessibilityLabel={`切换到${opt.label}`}
+            onPress={() => props.onSelect(opt.value)}
+          />
+        ))}
+      </ButtonGroup>
     </Scroll>
   );
 }

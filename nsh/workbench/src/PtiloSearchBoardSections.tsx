@@ -10,7 +10,8 @@ import { dispatchRpc } from "./ptiloBackend";
  */
 
 import { Scroll, Text, View } from "nsh";
-import { Button, Card, Chip, SearchBar } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, Chip, SearchBar } from "nsh-m3";
+import type { PtiloTopBarZoneConfig } from "../../packages/site-shell/src/shell/ptilo_top_bar_config";
 import {
   PtiloOverlayArtworkCard,
   type PtiloOverlayArtworkData,
@@ -76,6 +77,8 @@ export interface SearchBoardHeaderProps {
   activePillText: string;
   textPrimary: string;
   accentGreen: string;
+  zoneConfig?: () => PtiloTopBarZoneConfig | null | undefined;
+  onOpenTopBarCustomizer?: () => void;
   onPressBack: () => void;
   onToggleTheme: () => void;
   onSwitchHeaderMode: (mode: SearchHeaderMode) => void;
@@ -119,32 +122,40 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
           </Text>
         </View>
 
-        {props.compact ? (
-          <Button
-            variant="tonal"
-            size="extraSmall"
-            label={props.isDark ? "浅色" : "深色"}
-            onPress={props.onToggleTheme}
-          />
-        ) : null}
+        <View class="flex-row items-center gap-[6px]">
+          {props.onOpenTopBarCustomizer ? (
+            <Button
+              variant="text"
+              size="extraSmall"
+              label="顶部功能区"
+              onPress={props.onOpenTopBarCustomizer}
+            />
+          ) : null}
+          {props.compact ? (
+            <Button
+              variant="tonal"
+              size="extraSmall"
+              label={props.isDark ? "浅色" : "深色"}
+              onPress={props.onToggleTheme}
+            />
+          ) : null}
+        </View>
       </View>
 
       {/* Row 2: Mode Segmented (`搜索`/`本地`) + Filter Button */}
       <View class="flex-row items-center justify-between flex-wrap gap-[8px]">
-        <View class="flex-row items-center gap-[8px]">
-          <Chip
-            variant="filter"
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+          <ButtonGroupItem
             label="在线搜索"
             selected={props.headerMode === "search"}
             onPress={() => props.onSwitchHeaderMode("search")}
           />
-          <Chip
-            variant="filter"
+          <ButtonGroupItem
             label="本地采集"
             selected={props.headerMode === "local"}
             onPress={() => props.onSwitchHeaderMode("local")}
           />
-        </View>
+        </ButtonGroup>
 
         <View class="flex-row items-center gap-[8px]">
           <Chip
@@ -174,14 +185,15 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
             selected={true}
             onPress={props.onCycleSource}
           />
-          {MEDIA_PILLS.map((item) => (
-            <Chip
-              variant="filter"
-              label={item.label}
-              selected={props.mediaPill === item.id}
-              onPress={() => props.onSelectMediaPill(item.id)}
-            />
-          ))}
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+            {MEDIA_PILLS.map((item) => (
+              <ButtonGroupItem
+                label={item.label}
+                selected={props.mediaPill === item.id}
+                onPress={() => props.onSelectMediaPill(item.id)}
+              />
+            ))}
+          </ButtonGroup>
         </View>
       </Scroll>
     </View>
@@ -277,16 +289,15 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
       ) : null}
 
       {/* Category Tabs (`作品` / `画师` / `小说`) */}
-      <View class="flex-row items-center gap-[8px]">
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
         {CATEGORY_TABS.map((tab) => (
-          <Chip
-            variant="filter"
+          <ButtonGroupItem
             label={tab.label}
             selected={props.categoryTab === tab.id}
             onPress={() => props.onSelectCategoryTab(tab.id)}
           />
         ))}
-      </View>
+      </ButtonGroup>
 
       <FreyaWidgetBoard boardKey="search" defaults={DEFAULT_SEARCH_WIDGET_PLACEMENTS}
         editing={() => props.customizing} toggleEditing={props.onToggleCustomizing} cellHeight={182}
@@ -326,16 +337,15 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
           );
         })()}
         <View class="flex-row items-center justify-between flex-wrap gap-[8px]">
-          <View class="flex-row items-center gap-[8px] flex-wrap">
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
             {INPUT_MODES.map((m, idx) => (
-              <Chip
-                variant="filter"
+              <ButtonGroupItem
                 label={m}
                 selected={props.inputModeIdx === idx}
                 onPress={() => props.onSelectInputMode(idx)}
               />
             ))}
-          </View>
+          </ButtonGroup>
           <Button
             variant="filled"
             size="small"

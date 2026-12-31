@@ -62,8 +62,10 @@ export interface PtiloSearchBoardViewProps {
   onInitialQueryUsed?: () => void;
   compact: boolean;
   isDark: () => boolean;
+  sharedStore?: import("./src/freyaSharedStore").FreyaSharedStore;
   onToggleTheme: () => void;
   onPressBack?: () => void;
+  onOpenTopBarCustomizer?: () => void;
   artworks: () => readonly PtiloOverlayArtworkData[];
   bookmarkedIds: () => readonly string[];
   onToggleBookmark: (id: string) => void;
@@ -532,6 +534,8 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
               props.onPressBack();
             }
           }}
+          zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("search")}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onToggleTheme={props.onToggleTheme}
           onSwitchHeaderMode={switchHeaderMode}
           onToggleFilter={() => filterOpen.update((v) => !v)}

@@ -7,7 +7,7 @@
  */
 
 import { Text, TextInput, View, type JSX } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   Tree_PresetNameField_build,
@@ -101,37 +101,31 @@ export function Tree__PresetEditorState_build(
 
       {!props.editing && existing().length > 0 ? (
         <View style={{ rowGap: 8 }}>
-          <View style={{ flexDirection: "row", columnGap: 6 }}>
-            <Button
-              variant={!props.updating ? "filled" : "tonal"}
-              size="extraSmall"
-              shape="round"
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+            <ButtonGroupItem
+              selected={!props.updating}
               onPress={() => props.onChangeUpdating?.(false)}
             >
               新建预设
-            </Button>
-            <Button
-              variant={props.updating ? "filled" : "tonal"}
-              size="extraSmall"
-              shape="round"
+            </ButtonGroupItem>
+            <ButtonGroupItem
+              selected={Boolean(props.updating)}
               onPress={() => props.onChangeUpdating?.(true)}
             >
               替换现有
-            </Button>
-          </View>
+            </ButtonGroupItem>
+          </ButtonGroup>
           {props.updating && existing().length > 1 ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
+            <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
               {existing().map((item) => (
-                  <Button
-                    variant={item.id === props.selectedPresetId ? "filled" : "outlined"}
-                    size="extraSmall"
-                    shape="round"
-                    onPress={() => props.onSelectExisting?.(item)}
-                  >
-                    {item.name}
-                  </Button>
-                ))}
-            </View>
+                <ButtonGroupItem
+                  selected={item.id === props.selectedPresetId}
+                  onPress={() => props.onSelectExisting?.(item)}
+                >
+                  {item.name}
+                </ButtonGroupItem>
+              ))}
+            </ButtonGroup>
           ) : null}
         </View>
       ) : null}
@@ -225,26 +219,22 @@ export function Tree__PresetEditorState_build(
           <Text style={{ fontSize: 16, color: theme().colors.onSurfaceVariant }}>›</Text>
         </View>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 6 }}>
-          <Button
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+          <ButtonGroupItem
             testID="preset_edit_hide_ai"
-            variant={props.hideAi ? "filled" : "outlined"}
-            size="extraSmall"
-            shape="round"
+            selected={Boolean(props.hideAi)}
             onPress={() => props.onToggleHideAi?.()}
           >
             {props.hideAi ? "已隐藏 AI" : "隐藏 AI"}
-          </Button>
-          <Button
+          </ButtonGroupItem>
+          <ButtonGroupItem
             testID="preset_edit_hide_r18"
-            variant={props.hideR18 ? "filled" : "outlined"}
-            size="extraSmall"
-            shape="round"
+            selected={Boolean(props.hideR18)}
             onPress={() => props.onToggleHideR18?.()}
           >
             {props.hideR18 ? "已隐藏 R-18" : "隐藏 R-18"}
-          </Button>
-        </View>
+          </ButtonGroupItem>
+        </ButtonGroup>
 
         <View
           style={{

@@ -226,7 +226,7 @@ export function Tree__PtiloSearchSuperBoardState_build(
             shape="round"
             onPress={() => props.onToggleEdit?.()}
           >
-            {props.editing ? "完成" : "编辑看板"}
+            {props.editing ? "完成编辑" : "定制布局"}
           </Button>
         ) : null}
       </View>
