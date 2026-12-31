@@ -17,6 +17,7 @@ import {
   buildTimelineSections,
   evaluateTimelineQuery,
   mapLiveArtworkToTimelineQueryItem,
+  type TimelineQueryResult,
 } from "../src/ptiloTimelineClient";
 
 // ---------------------------------------------------------------------------
@@ -116,6 +117,8 @@ export interface PtiloFollowingPageProps {
   readonly onToggleBookmark?: (artworkId: string) => void;
   readonly onToggleFollowArtist?: (artistId: string) => void;
   readonly onOpenQuickReview?: () => void;
+  readonly onOpenSearch?: () => void;
+  readonly onOpenTopBarCustomizer?: () => void;
   readonly onRefresh?: (restrict: PtiloFollowingRestrict) => void;
   readonly onLoadMore?: () => void;
   readonly onOpenRecommendedArtists?: () => void;
@@ -261,6 +264,7 @@ export function hasUsableImage(
 export function extractFollowingActiveArtists(
   items: readonly LivePtiloArtwork[],
   avatarMap?: Readonly<Record<string, string | ImageAsset>>,
+  result?: TimelineQueryResult,
 ): PtiloFollowingArtistSummary[] {
   if (items.length === 0) return [];
   const fallbackAvatars = new Map<string, string | ImageAsset>();
@@ -270,7 +274,7 @@ export function extractFollowingActiveArtists(
       fallbackAvatars.set(id, avatarMap?.[id] ?? avatarMap?.[art.artistName] ?? art.cover);
     }
   }
-  const res = evaluateTimelineQuery({
+  const res = result ?? evaluateTimelineQuery({
     items: items.map((art) => mapLiveArtworkToTimelineQueryItem(art, isNovelArtwork(art))),
     sort: "preserveOrder",
   });
@@ -289,6 +293,7 @@ export function extractFollowingActiveArtists(
 export function groupArtworksByTimeBucket(
   items: readonly LivePtiloArtwork[],
   nowIso?: string,
+  result?: TimelineQueryResult,
 ): ReadonlyArray<{
   readonly key: string;
   readonly label: string;
@@ -298,7 +303,7 @@ export function groupArtworksByTimeBucket(
   const anchor = (nowIso || new Date().toISOString()).slice(0, 10);
   const nowMs = Date.parse(`${anchor}T12:00:00Z`);
   const byId = new Map(items.map((art) => [art.id, art]));
-  const sections = buildTimelineSections(
+  const sections = result?.sections ?? buildTimelineSections(
     items.map((art) => mapLiveArtworkToTimelineQueryItem(art, isNovelArtwork(art))),
     { enabled: true, granularity: "smartRelative", intraSort: "preserveOrder" },
     Number.isFinite(nowMs) ? nowMs : Date.now(),

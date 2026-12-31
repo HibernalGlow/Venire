@@ -1,9 +1,10 @@
 /**
- * Header bar, media lens pills, and header action controls for `PtiloFollowingPage`.
+ * Header bar, connected media lens group, and connected header action controls
+ * for `PtiloFollowingPage`.
  */
 
 import { Text, View } from "nsh";
-import { Avatar, Badge, IconButton } from "nsh-m3";
+import { Avatar, Badge, ButtonGroup, ButtonGroupItem, IconButton } from "nsh-m3";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
@@ -12,6 +13,12 @@ import {
   type PtiloFollowingDataStatus,
   type PtiloFollowingMediaLens,
 } from "./ptilo_following_page_shared";
+import type { PtiloTopBarZoneConfig } from "../../packages/site-shell/src/shell/ptilo_top_bar_config";
+import {
+  resolveTabLabelForTopBarMode,
+  TopBarConfiguredActions,
+  TopBarInlineSearchSlot,
+} from "../src/topBarZoneAdapter";
 
 const DESKTOP_CONTROL_HEIGHT = 34;
 const COMPACT_CONTROL_HEIGHT = 32;
@@ -19,10 +26,12 @@ const DESKTOP_ICON_SIZE = 15;
 const COMPACT_ICON_SIZE = 14;
 const DESKTOP_BRAND_SIZE = 30;
 const COMPACT_BRAND_SIZE = 28;
+const CONNECTED_GROUP_SPACING = 2;
 
 export function FollowingHeaderBar(props: {
   readonly pal: () => FollowingPalette;
   readonly isCompact: () => boolean;
+  readonly zoneConfig?: () => PtiloTopBarZoneConfig | null | undefined;
   readonly mediaLens: () => PtiloFollowingMediaLens;
   readonly allCount: () => number;
   readonly illustCount: () => number;
@@ -33,6 +42,8 @@ export function FollowingHeaderBar(props: {
   readonly onBack?: () => void;
   readonly onSelectMediaLens: (lens: PtiloFollowingMediaLens) => void;
   readonly onOpenQuickReview?: () => void;
+  readonly onOpenSearch?: () => void;
+  readonly onOpenTopBarCustomizer?: () => void;
   readonly onRefresh: () => void;
   readonly onOpenFilterSheet: () => void;
 }) {
@@ -43,11 +54,10 @@ export function FollowingHeaderBar(props: {
     isCompact() ? COMPACT_ICON_SIZE : DESKTOP_ICON_SIZE;
   const brandSize = () => (isCompact() ? COMPACT_BRAND_SIZE : DESKTOP_BRAND_SIZE);
   const itemGap = () => (isCompact() ? 6 : 8);
-  const lensGap = () => (isCompact() ? 4 : 6);
   const isRefreshing = () => props.dataStatus() === "loading";
   const canQuickReview = () => typeof props.onOpenQuickReview === "function";
 
-  const renderLensPill = (
+  const renderLensItem = (
     lens: PtiloFollowingMediaLens,
     testID: string,
     iconName: "apps" | "sparkle" | "bookmark",
@@ -55,54 +65,33 @@ export function FollowingHeaderBar(props: {
     count: number,
   ) => {
     const selected = () => props.mediaLens() === lens;
-    const showExpandedLabel = () => selected();
+    const tabMode = () => props.zoneConfig?.()?.tabDisplayMode ?? "selectedOnly";
+    const fullText = count > 0 ? `${label} ${count}` : label;
     const displayLabel = () =>
-      selected() && count > 0 ? `${label} ${count}` : label;
+      resolveTabLabelForTopBarMode(fullText, selected(), tabMode(), true);
     const a11yLabel = () =>
       count > 0
         ? tr("following.lens_filter_count_a11y", { label, count })
         : tr("following.lens_filter_a11y", { label });
 
     return (
-      <View
+      <ButtonGroupItem
         testID={testID}
-        role="button"
+        label={displayLabel()}
         accessibilityLabel={a11yLabel()}
         accessibilityState={{ selected: selected() }}
+        selected={selected()}
+        leadingIcon={
+          <VenireGlyph
+            name={iconName}
+            size={isCompact() ? 13 : 14}
+            color={() =>
+              selected() ? pal().onPrimaryContainer : pal().onSurfaceVariant
+            }
+          />
+        }
         onPress={() => props.onSelectMediaLens(lens)}
-        class="flex-row items-center justify-center rounded-full shrink-0"
-        style={{
-          height: controlHeight(),
-          minWidth: showExpandedLabel() ? undefined : controlHeight(),
-          paddingLeft: showExpandedLabel() ? (isCompact() ? 10 : 12) : 0,
-          paddingRight: showExpandedLabel() ? (isCompact() ? 10 : 12) : 0,
-          gap: showExpandedLabel() ? (isCompact() ? 4 : 5) : 0,
-          backgroundColor: selected()
-            ? pal().primaryContainer
-            : pal().surfaceHigh,
-          flexShrink: 0,
-        }}
-      >
-        <VenireGlyph
-          name={iconName}
-          size={isCompact() ? 13 : 14}
-          color={() =>
-            selected() ? pal().onPrimaryContainer : pal().onSurfaceVariant
-          }
-        />
-        {showExpandedLabel() ? (
-          <Text
-            class="text-[12px] leading-[15px] font-bold"
-            style={{
-              color: selected()
-                ? pal().onPrimaryContainer
-                : pal().onSurfaceVariant,
-            }}
-          >
-            {displayLabel()}
-          </Text>
-        ) : null}
-      </View>
+      />
     );
   };
 
@@ -110,23 +99,29 @@ export function FollowingHeaderBar(props: {
     <View
       accessibilityLabel={tr("following.media_lens_a11y")}
       class="flex-row items-center shrink-0"
-      style={{ gap: lensGap() }}
     >
-      {renderLensPill("all", "following-lens-all", "apps", tr("common.all"), props.allCount())}
-      {renderLensPill(
-        "illust",
-        "following-lens-illust",
-        "sparkle",
-        tr("following.lens_illust"),
-        props.illustCount(),
-      )}
-      {renderLensPill(
-        "novel",
-        "following-lens-novel",
-        "bookmark",
-        tr("following.lens_novel"),
-        props.novelCount(),
-      )}
+      <ButtonGroup
+        testID="following-lens-group"
+        variant="connected"
+        size={controlHeight()}
+        spacing={CONNECTED_GROUP_SPACING}
+      >
+        {renderLensItem("all", "following-lens-all", "apps", tr("common.all"), props.allCount())}
+        {renderLensItem(
+          "illust",
+          "following-lens-illust",
+          "sparkle",
+          tr("following.lens_illust"),
+          props.illustCount(),
+        )}
+        {renderLensItem(
+          "novel",
+          "following-lens-novel",
+          "bookmark",
+          tr("following.lens_novel"),
+          props.novelCount(),
+        )}
+      </ButtonGroup>
     </View>
   );
 
@@ -146,55 +141,61 @@ export function FollowingHeaderBar(props: {
           contentColor={DATA_STATUS_META[props.dataStatus()].content}
         />
       </View>
-      {canQuickReview() ? (
-        <IconButton
-          testID="following-quick-review-btn"
-          accessibilityLabel={tr("following.quick_review_a11y")}
-          variant="tonal"
-          size={controlHeight()}
-          onPress={props.onOpenQuickReview}
-        >
-          <VenireGlyph
-            name="play"
-            size={actionIconSize()}
-            color={() => pal().onSurface}
-          />
-        </IconButton>
-      ) : null}
-      <View
-        class="shrink-0"
-        style={{ flexShrink: 0 }}
-        accessibilityState={{ busy: isRefreshing(), disabled: isRefreshing() }}
-      >
-        <IconButton
-          testID="following-refresh-btn"
-          accessibilityLabel={
-            isRefreshing() ? tr("following.refreshing_a11y") : tr("following.refresh_a11y")
-          }
-          variant="tonal"
-          size={controlHeight()}
-          onPress={props.onRefresh}
-        >
-          <VenireGlyph
-            name="refresh"
-            size={actionIconSize()}
-            color={() => (isRefreshing() ? pal().primary : pal().onSurface)}
-          />
-        </IconButton>
-      </View>
-      <IconButton
-        testID="following-more-btn"
-        accessibilityLabel={tr("following.open_filter_more_a11y")}
-        variant="tonal"
-        size={controlHeight()}
-        onPress={props.onOpenFilterSheet}
-      >
-        <VenireGlyph
-          name="more"
-          size={actionIconSize()}
-          color={() => pal().onSurface}
-        />
-      </IconButton>
+      <TopBarInlineSearchSlot zoneConfig={props.zoneConfig} onOpenSearch={props.onOpenSearch} />
+      <TopBarConfiguredActions
+        testID="following-action-group"
+        zoneConfig={props.zoneConfig}
+        ruleSource="pageActions"
+        size={controlHeight}
+        spacing={CONNECTED_GROUP_SPACING}
+        onOpenCustomize={props.onOpenTopBarCustomizer}
+        actions={[
+          ...(canQuickReview()
+            ? [
+                {
+                  id: "quickReview",
+                  testID: "following-quick-review-btn",
+                  label: tr("following.quick_review_a11y"),
+                  onPress: props.onOpenQuickReview,
+                  renderIcon: () => (
+                    <VenireGlyph
+                      name="play"
+                      size={actionIconSize()}
+                      color={() => pal().onSurface}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: "refresh",
+            testID: "following-refresh-btn",
+            label: isRefreshing() ? tr("following.refreshing_a11y") : tr("following.refresh_a11y"),
+            loading: isRefreshing(),
+            onPress: props.onRefresh,
+            renderIcon: () => (
+              <VenireGlyph
+                name="refresh"
+                size={actionIconSize()}
+                color={() => (isRefreshing() ? pal().primary : pal().onSurface)}
+              />
+            ),
+          },
+          {
+            id: "filter",
+            testID: "following-more-btn",
+            label: tr("following.open_filter_more_a11y"),
+            onPress: props.onOpenFilterSheet,
+            renderIcon: () => (
+              <VenireGlyph
+                name="more"
+                size={actionIconSize()}
+                color={() => pal().onSurface}
+              />
+            ),
+          },
+        ]}
+      />
     </View>
   );
 
@@ -251,29 +252,45 @@ export function FollowingHeaderBar(props: {
             >
               <Avatar name={props.headerAccountInitial()} size={controlHeight()} tone="primary" shape="full" />
             </View>
-            <IconButton
-              accessibilityLabel={tr("following.open_filter_settings_a11y")}
-              variant="tonal"
-              size={controlHeight()}
-              onPress={props.onOpenFilterSheet}
-            >
-              <VenireGlyph name="settings" size={actionIconSize()} color={() => pal().onSurface} />
-            </IconButton>
             {props.headerBadgeText() ? (
-              <View
-                style={{ flexShrink: 0 }}
-                accessibilityLabel={tr("following.unread_updates_a11y", {
-                  count: props.headerBadgeText(),
-                })}
+              <ButtonGroup
+                testID="following-compact-action-group"
+                variant="connected"
+                size={controlHeight()}
+                spacing={CONNECTED_GROUP_SPACING}
               >
-                <Badge
-                  inline={true}
-                  label={props.headerBadgeText()}
-                  containerColor="secondaryContainer"
-                  contentColor="onSecondaryContainer"
-                />
-              </View>
-            ) : null}
+                <IconButton
+                  accessibilityLabel={tr("following.open_filter_settings_a11y")}
+                  variant="tonal"
+                  size={controlHeight()}
+                  onPress={props.onOpenFilterSheet}
+                >
+                  <VenireGlyph name="settings" size={actionIconSize()} color={() => pal().onSurface} />
+                </IconButton>
+                <View
+                  style={{ flexShrink: 0 }}
+                  accessibilityLabel={tr("following.unread_updates_a11y", {
+                    count: props.headerBadgeText(),
+                  })}
+                >
+                  <Badge
+                    inline={true}
+                    label={props.headerBadgeText()}
+                    containerColor="secondaryContainer"
+                    contentColor="onSecondaryContainer"
+                  />
+                </View>
+              </ButtonGroup>
+            ) : (
+              <IconButton
+                accessibilityLabel={tr("following.open_filter_settings_a11y")}
+                variant="tonal"
+                size={controlHeight()}
+                onPress={props.onOpenFilterSheet}
+              >
+                <VenireGlyph name="settings" size={actionIconSize()} color={() => pal().onSurface} />
+              </IconButton>
+            )}
           </View>
         )}
       </View>

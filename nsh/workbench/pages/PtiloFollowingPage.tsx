@@ -6,7 +6,7 @@ import { DEFAULT_FOLLOWING_WIDGET_PLACEMENTS } from "../../packages/venire-ui/sr
  * Sub-views and fetch/filter/layout helpers live in `ptilo_following_page_views.tsx`.
  */
 
-import { cleanup, effect, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, effect, Scroll, signal, Text, View } from "nsh";
 import { resolvePtiloGridSpacing } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import {
   VenireExpressiveThemeProvider,
@@ -46,7 +46,7 @@ import {
   FollowingQuickBarSheetHost,
   buildFollowingFilterSummary,
   executeFollowingFeedFetch,
-  filterAndSortFollowingItems,
+  queryFollowingFeed,
   groupFollowingByArtist,
   resolveFollowingDataStatus,
 } from "./ptilo_following_page_views";
@@ -77,7 +77,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
 
   const restrict = signal<PtiloFollowingRestrict>(props.initialRestrict ?? "all");
   const mediaLens = signal<PtiloFollowingMediaLens>(props.initialMediaLens ?? "all");
-  const cardConfig = () => props.sharedStore?.cardDensityConfig() ?? null;
+  const cardConfig = computed(() => props.sharedStore?.cardDensityConfig() ?? null);
   const layoutModeOverride = signal<PtiloFollowingLayoutMode | null>(
     props.initialLayoutMode ?? null,
   );
@@ -108,7 +108,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
     props.items !== undefined ? props.items : fetchedItems();
   const isLoading = () => (props.loading ? props.loading() : internalLoading());
   const errorMessage = () => (props.error ? props.error() : internalError());
-  const bookmarkedSet = () => new Set(props.bookmarkedIds ? props.bookmarkedIds() : []);
+  const bookmarkedSet = computed(() => new Set(props.bookmarkedIds?.() ?? []));
 
   let bootedFetch = false;
   const lastRetryAtMs = signal<number>(0);
@@ -148,21 +148,25 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   }
 
   const allItems = () => sourceItems();
-  const illustItems = () => allItems().filter((a) => !isNovelArtwork(a));
-  const novelItems = () => allItems().filter((a) => isNovelArtwork(a));
-  const lensItems = () =>
-    mediaLens() === "novel" ? novelItems() : mediaLens() === "illust" ? illustItems() : allItems();
+  const illustItems = computed(() => allItems().filter((a) => !isNovelArtwork(a)));
+  const novelItems = computed(() => allItems().filter((a) => isNovelArtwork(a)));
+  const lensItems = computed(() =>
+    mediaLens() === "novel" ? novelItems() : mediaLens() === "illust" ? illustItems() : allItems());
 
-  const activeArtists = () => extractFollowingActiveArtists(lensItems(), props.artistAvatars);
-  const filteredItems = () =>
-    filterAndSortFollowingItems({
+  // Header counts, filters and the feed share the same Rust timeline queries.
+  const noExclusions = new Set<string>();
+  const timeline = computed(() =>
+    queryFollowingFeed({
       items: lensItems(),
       selectedArtistId: selectedArtistId(),
-      bookmarkedSet: bookmarkedSet(),
+      bookmarkedSet: hideBookmarked() ? bookmarkedSet() : noExclusions,
       hideBookmarked: hideBookmarked(),
       hideAi: hideAi(),
       sortOrder: sortOrder(),
-    });
+    }, props.nowIso));
+  const filteredItems = () => timeline().items;
+  const activeArtists = computed(() =>
+    extractFollowingActiveArtists(lensItems(), props.artistAvatars, timeline().result));
 
   const dataStatus = (): PtiloFollowingDataStatus =>
     resolveFollowingDataStatus({
@@ -174,8 +178,8 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
       fetchedSource: fetchedSource(),
     });
 
-  const timeBuckets = () => groupArtworksByTimeBucket(filteredItems(), props.nowIso);
-  const groupedByArtistEntries = () => groupFollowingByArtist(filteredItems());
+  const timeBuckets = computed(() => groupArtworksByTimeBucket(filteredItems(), props.nowIso, timeline().result));
+  const groupedByArtistEntries = computed(() => groupFollowingByArtist(filteredItems(), timeline().result));
   const filterSummary = () =>
     buildFollowingFilterSummary({
       restrict: restrict(),
@@ -210,13 +214,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
     mediaLens.set(nextLens);
     const currentArtist = selectedArtistId();
     if (currentArtist) {
-      const nextItems =
-        nextLens === "novel"
-          ? novelItems()
-          : nextLens === "illust"
-            ? illustItems()
-            : allItems();
-      const stillPresent = extractFollowingActiveArtists(nextItems, props.artistAvatars).some(
+      const stillPresent = activeArtists().some(
         (artist) => artist.id === currentArtist,
       );
       if (!stillPresent) {
@@ -322,6 +320,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
           <FollowingHeaderBar
             pal={pal}
             isCompact={isCompact}
+            zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("following")}
             mediaLens={mediaLens}
             allCount={() => allItems().length}
             illustCount={() => illustItems().length}
@@ -332,6 +331,8 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             onBack={props.onBack}
             onSelectMediaLens={handleSelectMediaLens}
             onOpenQuickReview={resolveQuickReviewHandler()}
+            onOpenSearch={props.onOpenSearch}
+            onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
             onRefresh={() => triggerBackendFetch(restrict())}
             onOpenFilterSheet={() => filterSheetOpen.set(true)}
           />

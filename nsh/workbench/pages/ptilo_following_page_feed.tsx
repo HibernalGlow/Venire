@@ -6,12 +6,10 @@
  * signal reactivity updates live whenever loading/error/filter/layout signals change.
  */
 
-import { type ImageAsset, Scroll, Text, View } from "nsh";
+import { type ImageAsset, List, Text, View } from "nsh";
 import { Badge, Button, Divider, LoadingIndicator } from "nsh-m3";
 import {
-  PTILO_MASONRY_MIN_CARD_HEIGHT,
   PtiloMasonryGrid,
-  computePtiloAspectRatio,
   resolvePtiloGridSpacing,
   resolvePtiloWaterfallColumns,
   type PtiloCardAspectMode,
@@ -82,6 +80,88 @@ export function FollowingFeedStream(props: {
   const { pal } = props;
   const themeState = useVenireExpressiveTheme();
   const cardPalette = () => mapThemeColorsToPalette(themeState().colors, props.isDark());
+  type ArtistGroup = ReturnType<typeof props.groupedByArtistEntries>[number];
+  const renderArtistWork = (art: LivePtiloArtwork, group: ArtistGroup) => (
+    <FollowingArtworkCard
+      artwork={art}
+      bookmarked={props.bookmarkedSet().has(art.id)}
+      cardWidth={154}
+      cardHeight={184}
+      isDark={props.isDark()}
+      artistAvatar={props.artistAvatars?.[group.id]}
+      onOpenDetail={() => props.onOpenDetail?.(art)}
+      onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
+      onOpenArtist={() => props.onOpenArtist?.(group.id, group.name)}
+    />
+  );
+  const renderArtistGroup = (group: ArtistGroup) => (
+    <VenireSuperellipseSurface
+      testID={`following-grouped-artist-${group.id}`}
+      radius={VENIRE_SHAPE_TOKENS.extraLarge}
+      fillColor={pal().surfaceContainer}
+      borderColor={pal().outlineHairline}
+      borderWidth={1}
+      class="p-[14px] gap-[12px]"
+    >
+      <View
+        role="button"
+        accessibilityLabel={tr("following.open_artist_home_a11y", { name: group.name, count: group.works.length })}
+        onPress={() => props.onOpenArtist?.(group.id, group.name)}
+        class="flex-row items-center justify-between gap-[10px]"
+      >
+        <View class="flex-row items-center gap-[10px]" style={{ minWidth: 0, flex: 1 }}>
+          <View style={{ flexShrink: 0 }}>
+            <ArtistAvatarCircle
+              source={props.artistAvatars?.[group.id]}
+              name={group.name}
+              size={36}
+              tone="primary"
+            />
+          </View>
+          <View class="gap-[2px]" style={{ minWidth: 0, flex: 1 }}>
+            <Text class="text-[14px] font-extrabold" style={{ color: pal().onSurface, minWidth: 0 }}>
+              {group.name}
+            </Text>
+            <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant, minWidth: 0 }}>
+              {tr("following.artist_latest_works_hint", { count: group.works.length })}
+            </Text>
+          </View>
+        </View>
+        <View style={{ flexShrink: 0 }}>
+          <VenireGlyph
+            name="chevronRight"
+            size={16}
+            color={() => pal().onSurfaceVariant}
+          />
+        </View>
+      </View>
+
+      <Divider />
+
+      <List
+        horizontal
+        each={group.works}
+        keyExtractor={(art) => art.id}
+        estimatedItemSize={154}
+        style={{ height: 184, flexShrink: 0 }}
+        contentStyle={{ gap: 10 }}
+      >
+        {(art) => <View>{renderArtistWork(art(), group)}</View>}
+      </List>
+    </VenireSuperellipseSurface>
+  );
+  const renderStreamCard = (art: LivePtiloArtwork, bucketLabel: string) => (
+    <FollowingStreamBentoCard
+      artwork={art}
+      bookmarked={props.bookmarkedSet().has(art.id)}
+      bucketLabel={bucketLabel}
+      isDark={props.isDark()}
+      artistAvatar={props.artistAvatars?.[artistKeyOf(art)]}
+      onOpenDetail={() => props.onOpenDetail?.(art)}
+      onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
+      onOpenArtist={() => props.onOpenArtist?.(artistKeyOf(art), art.artistName)}
+    />
+  );
   const contentWidth = () => Math.max(240, props.width() - props.hPad() * 2);
   const resolvedSpacing = () => resolvePtiloGridSpacing(props.gridSpacing());
   const resolvedColumns = () =>
@@ -208,71 +288,15 @@ export function FollowingFeedStream(props: {
           </View>
         </VenireSuperellipseSurface>
       ) : props.groupByArtist() ? (
-        <View class="gap-[12px]">
-          {props.groupedByArtistEntries().map((group) => (
-            <VenireSuperellipseSurface
-              testID={`following-grouped-artist-${group.id}`}
-              radius={VENIRE_SHAPE_TOKENS.extraLarge}
-              fillColor={pal().surfaceContainer}
-              borderColor={pal().outlineHairline}
-              borderWidth={1}
-              class="p-[14px] gap-[12px]"
-            >
-              <View
-                role="button"
-                accessibilityLabel={tr("following.open_artist_home_a11y", { name: group.name, count: group.works.length })}
-                onPress={() => props.onOpenArtist?.(group.id, group.name)}
-                class="flex-row items-center justify-between gap-[10px]"
-              >
-                <View class="flex-row items-center gap-[10px]" style={{ minWidth: 0, flex: 1 }}>
-                  <View style={{ flexShrink: 0 }}>
-                    <ArtistAvatarCircle
-                      source={props.artistAvatars?.[group.id]}
-                      name={group.name}
-                      size={36}
-                      tone="primary"
-                    />
-                  </View>
-                  <View class="gap-[2px]" style={{ minWidth: 0, flex: 1 }}>
-                    <Text class="text-[14px] font-extrabold" style={{ color: pal().onSurface, minWidth: 0 }}>
-                      {group.name}
-                    </Text>
-                    <Text class="text-[11px]" style={{ color: pal().onSurfaceVariant, minWidth: 0 }}>
-                      {tr("following.artist_latest_works_hint", { count: group.works.length })}
-                    </Text>
-                  </View>
-                </View>
-                <View style={{ flexShrink: 0 }}>
-                  <VenireGlyph
-                    name="chevronRight"
-                    size={16}
-                    color={() => pal().onSurfaceVariant}
-                  />
-                </View>
-              </View>
-
-              <Divider />
-
-              <Scroll horizontal={true}>
-                <View class="flex-row gap-[10px]">
-                  {group.works.map((art) => (
-                    <FollowingArtworkCard
-                      artwork={art}
-                      bookmarked={props.bookmarkedSet().has(art.id)}
-                      cardWidth={154}
-                      cardHeight={184}
-                      isDark={props.isDark()}
-                      artistAvatar={props.artistAvatars?.[group.id]}
-                      onOpenDetail={() => props.onOpenDetail?.(art)}
-                      onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
-                      onOpenArtist={() => props.onOpenArtist?.(group.id, group.name)}
-                    />
-                  ))}
-                </View>
-              </Scroll>
-            </VenireSuperellipseSurface>
-          ))}
-        </View>
+        <List
+          viewport="parent"
+          each={props.groupedByArtistEntries()}
+          keyExtractor={(group) => group.id}
+          estimatedItemSize={273}
+          contentStyle={{ gap: 12 }}
+        >
+          {(group) => <View>{renderArtistGroup(group())}</View>}
+        </List>
       ) : (
         <View class="gap-[18px]">
           {props.timeBuckets().map((bucket) => (
@@ -307,32 +331,19 @@ export function FollowingFeedStream(props: {
               </View>
 
               {props.layoutMode() === "stream" ? (
-                <View class="flex-row flex-wrap" style={{ gap: props.gap() }}>
-                  {bucket.items.map((art) => {
-                    const streamCardW = props.isCompact()
-                      ? props.width() - props.hPad() * 2
-                      : Math.floor((props.width() - props.hPad() * 2 - props.gap()) / 2);
-                    const isBm = props.bookmarkedSet().has(art.id);
-                    return (
-                      <View style={{ width: streamCardW }}>
-                        <FollowingStreamBentoCard
-                          artwork={art}
-                          bookmarked={isBm}
-                          bucketLabel={bucket.label}
-                          isDark={props.isDark()}
-                          artistAvatar={props.artistAvatars?.[artistKeyOf(art)]}
-                          onOpenDetail={() => props.onOpenDetail?.(art)}
-                          onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
-                          onOpenArtist={() =>
-                            props.onOpenArtist?.(artistKeyOf(art), art.artistName)
-                          }
-                        />
-                      </View>
-                    );
-                  })}
-                </View>
+                <List
+                  viewport="parent"
+                  each={bucket.items}
+                  keyExtractor={(art) => art.id}
+                  numColumns={props.isCompact() ? 1 : 2}
+                  estimatedItemSize={400}
+                  contentStyle={{ gap: props.gap() }}
+                >
+                  {(art) => <View>{renderStreamCard(art(), bucket.label)}</View>}
+                </List>
               ) : (
                 <PtiloMasonryGrid<LivePtiloArtwork>
+                  itemKey={(art) => art.id}
                   testID={`following-masonry-grid-${bucket.key}`}
                   items={bucket.items}
                   viewportWidth={contentWidth()}
@@ -344,15 +355,7 @@ export function FollowingFeedStream(props: {
                   aspectMode={props.aspectMode()}
                   getItemSize={(art) => ({ width: art.width, height: art.height })}
                   renderItem={(art, geometry) => {
-                    const ratio = computePtiloAspectRatio({
-                      width: art.width,
-                      height: art.height,
-                      mode: props.aspectMode(),
-                    });
-                    const imgH = Math.max(
-                      PTILO_MASONRY_MIN_CARD_HEIGHT,
-                      Math.round(geometry.width / ratio),
-                    );
+                    const imgH = Math.round(geometry.height);
                     return (
                       <RecommendArtworkCard
                         artwork={art}

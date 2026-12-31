@@ -10,6 +10,7 @@ import { dispatchRpc, fetchFeed, type LivePtiloArtwork } from "../src/ptiloBacke
 import {
   evaluateTimelineQuery,
   mapLiveArtworkToTimelineQueryItem,
+  type TimelineQueryResult,
 } from "../src/ptiloTimelineClient";
 import {
   QUICK_BAR_MODE_META,
@@ -62,17 +63,25 @@ export async function executeFollowingFeedFetch(
   };
 }
 
-export function filterAndSortFollowingItems(params: {
+interface FollowingQueryParams {
   readonly items: readonly LivePtiloArtwork[];
   readonly selectedArtistId: string | null;
   readonly bookmarkedSet: ReadonlySet<string>;
   readonly hideBookmarked: boolean;
   readonly hideAi: boolean;
   readonly sortOrder: PtiloFollowingSortOrder;
-}): LivePtiloArtwork[] {
-  if (params.items.length === 0) return [];
+}
+
+/** One bridge call returns the unfiltered artist counts, sorted matches and both groupings. */
+export function queryFollowingFeed(params: FollowingQueryParams, nowIso?: string) {
+  if (params.items.length === 0) return { items: [], result: undefined };
   const byId = new Map(params.items.map((art) => [art.id, art]));
-  const res = evaluateTimelineQuery({
+  const anchor = (nowIso || new Date().toISOString()).slice(0, 10);
+  const nowMs = Date.parse(`${anchor}T12:00:00Z`);
+  const result = evaluateTimelineQuery({
+    config: { enabled: true, granularity: "smartRelative", intraSort: "preserveOrder" },
+    nowMs: Number.isFinite(nowMs) ? nowMs : Date.now(),
+    tzOffsetSeconds: 0,
     items: params.items.map((art) => mapLiveArtworkToTimelineQueryItem(art)),
     filter: {
       artistKey: params.selectedArtistId,
@@ -81,9 +90,14 @@ export function filterAndSortFollowingItems(params: {
     },
     sort: params.sortOrder === "popular" ? "popularityDesc" : "newest",
   });
-  return res.matchedIds
+  const items = result.matchedIds
     .map((id) => byId.get(id))
     .filter((art): art is LivePtiloArtwork => Boolean(art));
+  return { items, result };
+}
+
+export function filterAndSortFollowingItems(params: FollowingQueryParams): LivePtiloArtwork[] {
+  return queryFollowingFeed(params).items;
 }
 
 export function resolveFollowingDataStatus(params: {
@@ -103,10 +117,11 @@ export function resolveFollowingDataStatus(params: {
 
 export function groupFollowingByArtist(
   items: readonly LivePtiloArtwork[],
+  result?: TimelineQueryResult,
 ): FollowingArtistGroupEntry[] {
   if (items.length === 0) return [];
   const byId = new Map(items.map((art) => [art.id, art]));
-  const res = evaluateTimelineQuery({
+  const res = result ?? evaluateTimelineQuery({
     items: items.map((art) => mapLiveArtworkToTimelineQueryItem(art)),
     sort: "preserveOrder",
   });
