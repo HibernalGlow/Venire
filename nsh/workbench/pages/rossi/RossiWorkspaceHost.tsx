@@ -5,6 +5,7 @@
  */
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import type { RossiSearchRequest } from "../../src/rossiDetail";
 import { normalizeRossiNavId } from "../../src/rossiContract";
 import { cleanup, signal, Text, View } from "nsh";
 import {
@@ -22,13 +23,12 @@ export interface RossiWorkspaceHostProps {
   readonly compact: boolean;
   readonly selectedNav: () => string;
   readonly maskedKeywords?: readonly string[];
-  readonly onSelectNav: (navId: string) => void;
+  readonly search?: () => RossiSearchRequest;
+  readonly onSelectNav: (navId: string, request?: RossiSearchRequest) => void;
   readonly onOpenComicDetail: (detail: PtiloArtworkDetailData, comic: BreezeComicSummary) => void;
 }
 
 export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
-  const pendingSearchPlugin = signal<string | undefined>(undefined);
-  const pendingSearchKeyword = signal<string | undefined>(undefined);
 
   const message = signal("");
   let generation = 0;
@@ -47,11 +47,8 @@ export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
     }
   };
 
-  const openSearch = (pluginId?: string, keyword?: string) => {
-    pendingSearchPlugin.set(pluginId);
-    pendingSearchKeyword.set(keyword);
-    props.onSelectNav("rossi:search");
-  };
+  const openSearch = (pluginId?: string, keyword?: string, extern?: Record<string, unknown>) =>
+    props.onSelectNav("rossi:search", {pluginId, keyword, extern});
 
   return (
     <View testID="rossi-workspace-host" class="flex-1 flex-col">
@@ -59,8 +56,8 @@ export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
       {props.selectedNav() === "rossi:search" ? (
         <RossiSearchPage
           compact={props.compact}
-          initialPluginId={pendingSearchPlugin()}
-          initialKeyword={pendingSearchKeyword()}
+          search={props.search}
+          onSearch={openSearch}
           maskedKeywords={props.maskedKeywords}
           onOpenComic={openComic}
         />
@@ -68,7 +65,7 @@ export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
         <RossiUpdatesPage
           compact={props.compact}
           onOpenComic={openComic}
-          onRunSearch={openSearch}
+          onRunSearch={(pluginId, keyword) => props.onSelectNav("rossi:search", {pluginId, keyword, subscription:true})}
         />
       ) : props.selectedNav() === "rossi:bookshelf" ? (
         <RossiBookshelfPage compact={props.compact} onOpenComic={openComic}

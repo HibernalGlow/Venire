@@ -6,8 +6,9 @@
  */
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
-import { RossiComicGrid } from "./RossiComicGrid";
-import { cleanup, Scroll, signal, Text, View } from "nsh";
+import { RossiFeed } from "./RossiFeed";
+import type { RossiSearchRequest } from "../../src/rossiDetail";
+import { cleanup, effect, untracked, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -22,8 +23,8 @@ import {
 
 export interface RossiSearchPageProps {
   readonly compact: boolean;
-  readonly initialPluginId?: string;
-  readonly initialKeyword?: string;
+  readonly search?: () => RossiSearchRequest;
+  readonly onSearch: (pluginId: string, keyword: string, extern?: Record<string, unknown>) => void;
   readonly maskedKeywords?: readonly string[];
   readonly onOpenComic: (comic: BreezeComicSummary) => void;
 }
@@ -35,12 +36,11 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   const plugins = signal<readonly BreezePluginInfoRecord[]>(
     listInstalledBreezePlugins().filter((p) => p.isEnabled),
   );
-  const selectedPluginIds = signal<readonly string[]>(
-    props.initialPluginId
-      ? [props.initialPluginId]
-      : plugins().map((p) => p.uuid),
-  );
-  const query = signal(props.initialKeyword ?? "");
+  const selectedPluginIds = signal<readonly string[]>([]);
+  const query = signal("");
+  let route: RossiSearchRequest = {};
+  const singleSource = () => selectedPluginIds().length === 1
+    ? plugins().find(p => p.uuid === selectedPluginIds()[0]) : undefined;
   const viewLayout = signal<"grouped" | "merged">("grouped");
   const loading = signal(false);
   const errorMsg = signal<string | null>(null);
@@ -56,6 +56,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   const invalidate = () => { generation++; loading.set(false); outcomes.set([]); page.set(1); notice.set(null); errorMsg.set(null); };
 
   const togglePlugin = (uuid: string) => {
+    route = {};
     invalidate();
     selectedPluginIds.update((prev) =>
       prev.includes(uuid) ? prev.filter((id) => id !== uuid) : [...prev, uuid],
@@ -78,6 +79,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
     notice.set(null);
     const res = await aggregateSearchBreeze({
       keyword: kw,
+      extraArgs: route.pluginId === ids[0] && route.keyword === kw ? route.extern : undefined,
       page: requested,
       pluginIds: ids,
       maskedKeywords: props.maskedKeywords ?? prefs.maskedKeywords ?? [],
@@ -89,7 +91,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
       return;
     }
     page.set(requested);
-    if (requested === 1 && ids.length === 1 && res.outcomes[0]?.ok && props.initialKeyword === kw && props.initialPluginId === ids[0]) {
+    if (requested === 1 && ids.length === 1 && res.outcomes[0]?.ok && route.subscription && route.keyword === kw && route.pluginId === ids[0]) {
       mutateBookshelf("subscriptions.read", {uniqueKey: ids[0] + ":" + kw});
     }
     if (targetIds && targetIds.length === 1) {
@@ -123,7 +125,16 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
     notice.set(ok ? (subscription ? `已订阅「${kw}」` : `已保存「${kw}」`) : tr("rossi.save_failed"));
   };
 
-  if (query().trim()) void runSearch();
+  effect(() => {
+    const next = props.search?.() ?? {};
+    untracked(() => {
+      invalidate();
+      route = next;
+      selectedPluginIds.set(plugins().map(p => p.uuid).filter(id => !next.pluginId || next.pluginId === id));
+      query.set(next.keyword ?? "");
+      if (next.keyword) void runSearch();
+    });
+  });
 
   const mergedItems = () => outcomes().flatMap((o) => (o.ok ? o.items : []));
 
@@ -137,12 +148,15 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
           borderBottomColor: c().outlineVariant,
         }}
       >
+        <Text testID="rossi-search-scope" style={{color:c().onSurfaceVariant}}>
+          {singleSource() ? tr("rossi.source_search") + " · " + singleSource()!.name : tr("rossi.aggregate_search")}
+        </Text>
         <View class="flex-row items-center" style={{ columnGap: 8 }}>
           <View class="flex-1">
             <TextField
               testID="rossi-search-input"
               value={query()}
-              onChange={(e) => { invalidate(); query.set(e.value); }}
+              onChange={(e) => { route = {}; invalidate(); query.set(e.value); }}
               placeholder={tr("rossi.query")}
               onSubmit={() => void runSearch()}
             />
@@ -198,6 +212,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
                   <Chip
                     label={`${String(bm.keyword ?? "")} · ${String(bm.source ?? "")}`}
                     onPress={() => {
+                      route = {};
                       query.set(String(bm.keyword ?? ""));
                       selectedPluginIds.set([String(bm.source ?? "")]);
                       void runSearch(undefined, Number(bm.anchorPage) || 1);
@@ -236,12 +251,12 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
                     {o.error ?? tr("rossi.request_failed")}
                   </Text>
                 ) : (
-                  <RossiComicGrid items={o.items} onOpenComic={props.onOpenComic} />
+                  <RossiFeed items={o.items} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
                 )}
               </View>
             ))
           ) : (
-            <RossiComicGrid items={mergedItems()} onOpenComic={props.onOpenComic} />
+            <RossiFeed items={mergedItems()} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
           )}
           {outcomes().length ? (
             <View class="flex-row justify-center items-center gap-2">

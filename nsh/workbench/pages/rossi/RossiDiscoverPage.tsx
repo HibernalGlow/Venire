@@ -7,7 +7,7 @@
  */
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
-import { RossiScene } from "./RossiComicGrid";
+import { RossiScene } from "./RossiScene";
 import { cleanup, Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
@@ -30,7 +30,7 @@ export interface RossiDiscoverPageProps {
   readonly cloud?: boolean;
   readonly onOpenComic: (comic: BreezeComicSummary) => void;
   readonly onOpenPlugins: () => void;
-  readonly onOpenSearch: (pluginId?: string, keyword?: string) => void;
+  readonly onOpenSearch: (pluginId?: string, keyword?: string, extern?: Record<string, unknown>) => void;
 }
 
 interface BreadcrumbEntry {
@@ -107,7 +107,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
       }
       case "openSearch": {
         const kw = String(payload.keyword ?? "");
-        props.onOpenSearch(pid, kw);
+        props.onOpenSearch(pid, kw, payload.extern as Record<string, unknown> | undefined);
         return;
       }
       case "openComicList":
@@ -277,6 +277,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
               ) : null}
               {tabs().map((t, idx) => (
                 <Chip
+                  testID={`rossi-home-tab-${idx}`}
                   label={t.title}
                   selected={idx === activeTabIdx()}
                   onPress={() => {
@@ -295,6 +296,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
             <Button
               variant="outlined"
               size="small"
+              testID="rossi-search-source"
               label={tr("rossi.search_source")}
               onPress={() => props.onOpenSearch(plugin.uuid)}
             />
@@ -328,7 +330,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
             ) : scene ? (
               <View class="flex-col" style={{rowGap: 12}}>
                 {action ? <Text style={{fontSize: 16, fontWeight: "700", color: c().onSurface}}>{crumbs.at(-1)?.title}</Text> : null}
-                <RossiScene pluginId={plugin.uuid} scene={scene} onAction={handleAction} onOpenComic={props.onOpenComic} />
+                <RossiScene pluginId={plugin.uuid} scene={scene} onSearch={props.onOpenSearch} onAction={handleAction} onOpenComic={props.onOpenComic} />
               </View>
             ) : tab ? (
               <BreezeSchemeRenderer

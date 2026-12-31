@@ -1,3 +1,4 @@
+import { comicMetadata, commentFeed } from "./rossiDetail";
 /**
  * Typed adapter over `venire-breeze-nshm` (`BreezeFacade`).
  * Maps Breeze plugin records, home bundles, comic details, bookshelf tables,
@@ -207,7 +208,7 @@ export function parsePluginRecord(raw: Record<string, unknown>): BreezePluginInf
 
 export function listInstalledBreezePlugins(onError?: (error: string) => void): readonly BreezePluginInfoRecord[] {
   const facade = getFacade();
-  if (!facade || !ensureRossiStorageInitialized()) {
+  if (!facade?.listPlugins || !ensureRossiStorageInitialized()) {
     onError?.("Breeze 未能启动，请检查动态库和数据库路径");
     return [];
   }
@@ -275,17 +276,9 @@ export function normalizeComicSummary(
 ): BreezeComicSummary {
   const comicId = String(raw.comicId ?? raw.id ?? raw._id ?? "");
   const title = String(raw.title ?? raw.name ?? comicId);
-  const authorRaw = raw.author ?? decodeColumn(raw.creator);
-  const author =
-    typeof authorRaw === "string"
-      ? authorRaw
-      : Array.isArray(authorRaw)
-        ? authorRaw.map(String).join(", ")
-        : authorRaw && typeof authorRaw === "object"
-          ? String((authorRaw as Record<string, unknown>).name ?? "")
-          : "";
-  const tagsRaw = raw.tags ?? raw.categories;
-  const tags = Array.isArray(tagsRaw) ? tagsRaw.map(String).filter(Boolean) : [];
+  const metadata = comicMetadata({...raw, creator: decodeColumn(raw.creator)});
+  const author = metadata.author;
+  const tags = Array.from(metadata.tags.keys());
   return {
     pluginId,
     comicId,
@@ -344,6 +337,7 @@ export async function fetchBreezeHomeTabs(
 
 export async function aggregateSearchBreeze(params: {
   keyword: string;
+  extraArgs?: Row;
   pluginIds: readonly string[];
   page?: number;
   maskedKeywords?: readonly string[];
@@ -363,6 +357,7 @@ export async function aggregateSearchBreeze(params: {
     await facade.aggregateSearch(
       JSON.stringify({
         keyword: params.keyword,
+        extraArgs: params.pluginIds.length === 1 ? params.extraArgs : undefined,
         pluginIds: params.pluginIds,
         page: params.page ?? 1,
         maskedKeywords: params.maskedKeywords ?? [],
@@ -499,14 +494,14 @@ export function buildComicDetailData(
     isFollowedComic?: boolean;
   },
 ): PtiloArtworkDetailData {
-  const author = comic.author || comic.pluginId;
+  const author = comic.author;
   return {
     id: `breeze:${comic.pluginId}:${comic.comicId}`,
     title: comic.title,
     artistName: author,
     artistInitial: author.slice(0, 1).toUpperCase() || "R",
     description: comic.description,
-    sourceLabel: `Rossi · ${comic.pluginId}`,
+    sourceLabel: "Rossi",
     pageCount: 1,
     bookmarks: 0,
     views: 0,
@@ -677,6 +672,35 @@ function offlineChapters(source: string, comicId: string, chapterId?: string) {
   return queryBookshelf("downloads.chapters", {source, comicId, chapterId}) as Row[];
 }
 
+// One viewport item shares its pending plugin call with a click. Keep no global
+// book index and never mark a follow as read while preparing a card.
+const viewportRequests = new WeakMap<BreezeComicSummary, Promise<Row>>();
+function requestComicInfo(summary: BreezeComicSummary): Promise<Row> {
+  const existing = viewportRequests.get(summary);
+  if (existing) return existing;
+  const {pluginId, comicId} = summary;
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) return Promise.reject(Error("Breeze unavailable"));
+  const request = facade.callPlugin(pluginId, "getComicDetail",
+    JSON.stringify({comicId, extern:object(summary.raw.extern)}), "detail:" + pluginId + ":" + comicId)
+    .then(raw => {
+      const response = unwrap<Row>(raw);
+      if (!response.ok) throw Error(response.error);
+      const data = object(response.data?.data ?? response.data);
+      return object(data.normal ?? data);
+    });
+  viewportRequests.set(summary, request);
+  request.catch(() => { if (viewportRequests.get(summary) === request) viewportRequests.delete(summary); });
+  return request;
+}
+export function releaseBreezeCard(summary: BreezeComicSummary) {
+  viewportRequests.delete(summary);
+}
+export async function breezeCardInfo(summary: BreezeComicSummary) {
+  const normal = await requestComicInfo(summary);
+  return normalizeComicSummary(summary.pluginId, {...summary.raw, ...object(normal.comicInfo), comicId:summary.comicId});
+}
+
 export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
   const { pluginId, comicId } = summary;
   const facade = getFacade();
@@ -685,11 +709,7 @@ export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
   let normal: Row = {};
   if (!summary.raw.offline || !offline.length) {
     try {
-      const response = unwrap<Row>(await facade.callPlugin(pluginId, "getComicDetail",
-        JSON.stringify({comicId, extern:object(summary.raw.extern)}), "detail:" + pluginId + ":" + comicId));
-      if (!response.ok) throw new Error(response.error);
-      const data = object(response.data?.data ?? response.data);
-      normal = object(data.normal ?? data);
+      normal = await requestComicInfo(summary);
     } catch (error) {
       if (!offline.length) throw error;
     }
@@ -726,7 +746,19 @@ export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
     readChapterIds: read.map(row => String(object(row).chapterId)),
   });
   const {cover, creator, titleMeta, metadata} = full.raw;
-  return { comic, detail: {...detail, breezeMetadata: {cover, creator, titleMeta, metadata}} };
+  const source = listInstalledBreezePlugins().find(p => p.uuid === pluginId)?.name;
+  return { comic, detail: {...detail, sourceLabel: source ? "Rossi · " + source : "Rossi",
+    breezeComments: !useLocal && normal.allowComments === true,
+    breezeMetadata: {cover, creator, titleMeta, metadata}} };
+}
+
+export async function fetchBreezeComments(pluginId: string, comicId: string, page: number) {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) throw Error("Breeze unavailable");
+  const response = unwrap<Row>(await facade.callPlugin(pluginId, "getCommentFeed",
+    JSON.stringify({comicId, page, extern:{}}), `comments:${pluginId}:${comicId}:${page}`));
+  if (!response.ok) throw Error(response.error);
+  return commentFeed(object(response.data.data ?? response.data));
 }
 
 export async function fetchBreezeScene(pluginId: string, scene: Row, page: number) {
@@ -744,7 +776,7 @@ export async function fetchBreezeScene(pluginId: string, scene: Row, page: numbe
   const rows = result.items ?? result.comics ?? result.list;
   const items = Array.isArray(rows) ? rows.map(row => normalizeComicSummary(pluginId, object(row))).filter(c => c.comicId) : [];
   const total = Number(paging.totalPages ?? paging.pages ?? result.totalPages ?? result.pages);
-  const more = items.length > 0 && Boolean(paging.hasNext ?? paging.hasMore ?? result.hasMore ?? (total ? page < total : true));
+  const more = items.length > 0 && !(paging.hasReachedMax ?? result.hasReachedMax) && Boolean(paging.hasNext ?? paging.hasMore ?? result.hasMore ?? (total ? page < total : true));
   return { items, more, scheme: object(response.data.scheme), data: result, isList: Array.isArray(rows) };
 }
 
