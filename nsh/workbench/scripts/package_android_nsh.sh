@@ -76,14 +76,16 @@ SO_SRC="${PTILO_UNIFFI_SO:-$CARGO_TARGET_DIR/$RUST_TARGET/release/libptilo_uniff
 if [[ "${SKIP_RUST_BUILD:-0}" != "1" ]]; then
   echo "==> Cross-compiling ptilo-uniffi ($RUST_TARGET, API $ANDROID_API, no Skwir)"
   if command -v cargo-ndk >/dev/null 2>&1; then
-    cargo ndk \
-      --target "$ANDROID_ABI" \
-      --platform "$ANDROID_API" \
-      --output-dir "$OUT_DIR/jniLibs" \
-      build \
-      --manifest-path "$RUST_WORKSPACE/Cargo.toml" \
-      -p ptilo-uniffi \
-      --release
+    (
+      cd "$RUST_WORKSPACE"
+      cargo ndk \
+        --target "$ANDROID_ABI" \
+        --platform "$ANDROID_API" \
+        --output-dir "$OUT_DIR/jniLibs" \
+        build \
+        -p ptilo-uniffi \
+        --release
+    )
     SO_SRC="$OUT_DIR/jniLibs/$ANDROID_ABI/libptilo_uniffi.so"
   else
     NDK_ROOT="${ANDROID_NDK_HOME:-$(find "$SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)}"
