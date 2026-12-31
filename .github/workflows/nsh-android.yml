@@ -58,11 +58,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git submodule update --init --depth 1 vendor/ptilo vendor/rossi
+          git submodule update --init --recursive --depth 1 vendor/ptilo vendor/rossi
           test -f vendor/ptilo/rust/Cargo.toml \
             || { echo "::error::vendor/ptilo/rust/Cargo.toml 缺失"; exit 1; }
           test -f vendor/rossi/rust/reader_engine/Cargo.toml \
             || { echo "::error::vendor/rossi/rust/reader_engine/Cargo.toml 缺失"; exit 1; }
+          test -f vendor/rossi/vendor/rosier/Cargo.toml \
+            || { echo "::error::vendor/rossi/vendor/rosier/Cargo.toml 缺失"; exit 1; }
           echo "✅ vendor/ptilo 就位：$(git -C vendor/ptilo rev-parse --short HEAD)"
           echo "✅ vendor/rossi 就位：$(git -C vendor/rossi rev-parse --short HEAD)"
 

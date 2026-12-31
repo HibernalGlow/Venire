@@ -12,6 +12,7 @@ on:
       - "nsh/rust-toolchain.toml"
       - "nsh/.cargo/**"
       - "nsh/workbench/scripts/nsh_gpui_host_hash.sh"
+      - "vendor/ptilo"
       - "vendor/rossi"
       - ".github/workflows/nsh-gpui-host.yml"
   pull_request:
@@ -22,6 +23,7 @@ on:
       - "nsh/rust-toolchain.toml"
       - "nsh/.cargo/**"
       - "nsh/workbench/scripts/nsh_gpui_host_hash.sh"
+      - "vendor/ptilo"
       - "vendor/rossi"
       - ".github/workflows/nsh-gpui-host.yml"
   workflow_dispatch:
@@ -60,13 +62,18 @@ jobs:
           lfs: false
           submodules: false
 
-      - name: Init vendor/rossi submodule
+      - name: Init vendor/ptilo and vendor/rossi submodules
         shell: bash
         run: |
           set -euo pipefail
-          git submodule update --init --depth 1 vendor/rossi
+          git submodule update --init --recursive --depth 1 vendor/ptilo vendor/rossi
+          test -f vendor/ptilo/rust/Cargo.toml \
+            || { echo "::error::vendor/ptilo/rust/Cargo.toml 缺失"; exit 1; }
           test -f vendor/rossi/rust/reader_engine/Cargo.toml \
             || { echo "::error::vendor/rossi/rust/reader_engine/Cargo.toml 缺失"; exit 1; }
+          test -f vendor/rossi/vendor/rosier/Cargo.toml \
+            || { echo "::error::vendor/rossi/vendor/rosier/Cargo.toml 缺失"; exit 1; }
+          echo "✅ vendor/ptilo 就位：$(git -C vendor/ptilo rev-parse --short HEAD)"
           echo "✅ vendor/rossi 就位：$(git -C vendor/rossi rev-parse --short HEAD)"
 
       - name: Compute custom host dependency Lock Hash
