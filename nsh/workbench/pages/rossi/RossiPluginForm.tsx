@@ -8,7 +8,7 @@ type Row = Record<string, unknown>;
 const object = (raw: unknown): Row => raw && typeof raw === "object" ? raw as Row : {};
 const list = (raw: unknown): unknown[] => Array.isArray(raw) ? raw : [];
 
-export function RossiPluginForm(props: {plugin: BreezePluginInfoRecord; login: boolean; onClose: () => void}) {
+export function RossiPluginForm(props: {inline?: boolean; plugin: BreezePluginInfoRecord; login: boolean; onClose: () => void}) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const plugin = props.plugin;
@@ -99,10 +99,8 @@ export function RossiPluginForm(props: {plugin: BreezePluginInfoRecord; login: b
       </View>
     );
   };
-  return <Overlay onCancel={() => {props.onClose(); return true;}} style={{top:0,bottom:0,left:0,right:0}}>
-    <View class="flex-1 justify-center items-center p-4" style={{backgroundColor:"#00000066"}}>
-      <View testID="rossi-plugin-form" class="flex-col rounded-[20px] p-4 gap-3"
-        style={{width:"100%",maxWidth:540,maxHeight:"85%",backgroundColor:c().surface}}>
+  const content = <View testID="rossi-plugin-form" class="flex-col rounded-[20px] p-4 gap-3"
+        style={{width:"100%",maxWidth:props.inline?800:540,maxHeight:props.inline?"100%":"85%",backgroundColor:c().surface}}>
         <Text style={{fontSize:18,fontWeight:"700",color:c().onSurface}}>{plugin.name} · {login ? tr("rossi.login") : tr("rossi.settings")}</Text>
         <Scroll style={{flexShrink:1}}>
           <View class="flex-col gap-3">
@@ -118,7 +116,9 @@ export function RossiPluginForm(props: {plugin: BreezePluginInfoRecord; login: b
           <Button variant="text" testID="rossi-plugin-form-close" label={tr("rossi.close")} onPress={props.onClose}/>
           {login && supported() ? <Button label={tr("rossi.login")} disabled={busy()} onPress={() => void signIn()}/> : null}
         </View>
-      </View>
-    </View>
+      </View>;
+  if (props.inline) return <View class="flex-1 items-center p-4">{content}</View>;
+  return <Overlay onCancel={() => {props.onClose(); return true;}} style={{top:0,bottom:0,left:0,right:0}}>
+    <View class="flex-1 justify-center items-center p-4" style={{backgroundColor:"#00000066"}}>{content}</View>
   </Overlay>;
 }

@@ -593,6 +593,8 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
 
 export interface SearchBoardPreviewPaneProps {
   artwork: PtiloOverlayArtworkData | null;
+  activePage: number;
+  onPreview: (id: string, page: number) => void;
   isDark: () => boolean;
   bookmarkedIds: () => readonly string[];
   sidePaneBg: string;
@@ -600,7 +602,7 @@ export interface SearchBoardPreviewPaneProps {
   textPrimary: string;
   textMuted: string;
   onToggleBookmark: (id: string) => void;
-  onOpenDetail: (id: string) => void;
+  onOpenDetail: (id: string, page: number) => void;
 }
 
 export function SearchBoardPreviewPane(props: SearchBoardPreviewPaneProps) {
@@ -623,12 +625,14 @@ export function SearchBoardPreviewPane(props: SearchBoardPreviewPaneProps) {
             isDark={props.isDark}
             bookmarked={() => props.bookmarkedIds().includes(art.id)}
             onToggleBookmark={() => props.onToggleBookmark(art.id)}
-            onOpenDetail={() => props.onOpenDetail(art.id)}
+            activePage={props.activePage}
+            onPageChange={page => props.onPreview(art.id, page)}
+            onOpenDetail={(page = props.activePage) => props.onOpenDetail(art.id, page)}
           />
           <Button
             variant="filled"
             label="打开作品详情"
-            onPress={() => props.onOpenDetail(art.id)}
+            onPress={() => props.onOpenDetail(art.id, props.activePage)}
           />
         </View>
       ) : (

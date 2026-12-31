@@ -5,6 +5,7 @@ import { PtiloOverlayArtworkCard } from "../../packages/venire-ui/src/components
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { WorkspaceBubbleItem } from "../../packages/venire-ui/src/components/bubbles";
 import { AppWorkspacePages, type AppWorkspacePagesProps } from "./AppWorkspacePages";
+import { DownloadNovelExport, NovelDownloadButton } from "./DownloadNovelExport";
 import type { AppBubblesController } from "./appBubblesController";
 import { PtiloDetailViewHost, type PtiloDetailViewHostProps } from "./DesktopDetailSidebarHost";
 import { createImageDetail } from "./ptilo/imageDetail";
@@ -41,6 +42,7 @@ type PageData =
 function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: AppWorkspacePagesProps["onOpenDetail"] }) {
   const { item, bubbles: b, pages } = props;
   const id = item.workspaceId;
+  if (item.customKind === "imageDetail") return null;
   if (item.route === "search" || item.route === "settings" || item.route === "quickReview") {
     return <AppWorkspacePages {...pages} selectedNav={() => item.route!} compact={props.compact()}
       initialSearchQuery={item.searchQuery ?? undefined} onOpenDetail={props.open} onBubbleBack={b.navigateBackInWorkspace} />;
@@ -51,6 +53,7 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
   const offset = computed(() => current()?.offset);
   const data = signal<PageData | null>(null);
   const failed = signal(false);
+  const exporting = signal(false);
   const width = signal(360);
   const columns = () => Math.max(2, Math.floor(width() / 188));
   const cardWidth = () => Math.floor((width() - 24 - (columns() - 1) * 8) / columns());
@@ -83,6 +86,7 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
   const renderPage = (page: PageData) => {
     if (page.kind === "reader") {
       return <Scroll class="flex-1" contentClass="p-[16px] gap-[12px]">
+        {item.contentId ? <NovelDownloadButton novelId={item.contentId} title={item.displayTitle}/> : null}
         {page.seriesId ? <Button label={page.seriesTitle ?? item.displayTitle} variant="tonal"
           onPress={() => b.openNovelSeries(String(page.seriesId), page.seriesTitle ?? item.displayTitle)} /> : null}
         <Text class="text-[17px] leading-[30px]" style={{color:theme().colors.onSurface}}>{page.text}</Text>
@@ -114,7 +118,11 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
         <Button size="small" variant={tab() === key ? "tonal" : "text"} label={tr("bubble." + key)}
           onPress={() => b.selectTab(id, key)} />)}
     </View> : null}
-    {failed() ? <Retry retry={() => void fetchPage()} /> : data() ? renderPage(data()!) :
+    {item.kind === "novelSeries" && item.contentId && !exporting() ?
+      <Button testID="download-novel-series" variant="tonal" label={tr("downloads.series")} onPress={()=>exporting.set(true)}/> : null}
+    {exporting() && item.contentId ?
+      <DownloadNovelExport seriesId={item.contentId} title={item.displayTitle} close={()=>exporting.set(false)}/> :
+      failed() ? <Retry retry={() => void fetchPage()} /> : data() ? renderPage(data()!) :
       <Text class="p-[12px]" style={{color:theme().colors.onSurfaceVariant}}>{tr("bubble.loading")}</Text>}
   </View>;
 }
@@ -143,14 +151,19 @@ export function AppBubblePages(props: PageProps) {
     inspector.close();
     if (!id) return;
     try {
-      const cached = previews.get(id);
+      const root = b.activeItem()?.customKind === "imageDetail" && b.activeBubbleId() === "image:"+id.split(":").at(-1);
+      const initialPage = root ? b.view().detailPage : 0;
+      const image=root ? b.takeImage(id) : undefined;
+      if (image) return inspector.open(image,pages.backendReady(),undefined,initialPage);
+      const cached = root ? undefined : previews.get(id);
       if (cached) return inspector.open(cached.art, pages.backendReady(), undefined, cached.page);
       const full = await b.content<ArtworkDetailReply>(b.activeBubbleId()!, true);
-      if (generation === seq) inspector.open(mapIllustSummary(full.summary, ""), pages.backendReady());
+      if (generation === seq) inspector.open(mapIllustSummary(full.summary, ""), pages.backendReady(),undefined,initialPage);
     } catch { if (generation === seq) failed.set(true); }
   }
   effect(() => {
     const id = detailId();
+    b.activeBubbleId();
     untracked(() => void present(id));
   });
   return <View class="flex-1 relative">
@@ -158,13 +171,13 @@ export function AppBubblePages(props: PageProps) {
       const item = b.items().find(w => w.workspaceId === id())!;
       const visible = () => b.activeBubbleId() === id() && !detailId();
       return <View class="absolute inset-0" accessibilityElementsHidden={!visible()}
-        style={{ display: visible() ? "flex" : "none", pointerEvents: visible() ? "auto" : "none" }}>
+        style={{ flexDirection:"column", display: visible() ? undefined : "none", pointerEvents: visible() ? "auto" : "none" }}>
         <BubbleContent {...props} item={item} open={(key, art, page) => open(id(), key, art, page)} />
       </View>;
     }}</Each>
     {detailId() ? <View class="absolute inset-0" style={{backgroundColor: theme().colors.surface}}>
       {failed() ? <Retry retry={() => void present(detailId())} /> : inspector.art() ?
-        <PtiloDetailViewHost {...props.detail} inspector={inspector} artwork={inspector.art} detailData={inspector.data}
+        <PtiloDetailViewHost {...props.detail} onPopDetail={undefined} inspector={inspector} artwork={inspector.art} detailData={inspector.data}
           activePage={inspector.page} selectedTags={inspector.tags} onSelectPage={inspector.select}
           onToggleTag={inspector.toggleTag} onClose={b.navigateBackInWorkspace}
           onOpenLinkedArtwork={(id, art) => open(b.activeBubbleId()!, id, art)}

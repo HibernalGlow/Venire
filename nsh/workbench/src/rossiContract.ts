@@ -4,7 +4,7 @@
  * Follows the exact architectural pattern of `quillContract.ts`:
  * - Single workspace ID (`ROSSI_WORKSPACE_ID = "rossi"`) — individual `breeze.*`
  *   plugins are NEVER pinned as separate workspaces (User Decision #2).
- * - Discovery is source-rail driven (`rossi:discover`, User Decision #1a).
+ * - Discovery opens independent pages from the plugin home (NSH-115).
  * - Plugins management is cleanly separated (`rossi:plugins`).
  * - Updates (`rossi:updates`) remains an independent sidebar entry.
  *

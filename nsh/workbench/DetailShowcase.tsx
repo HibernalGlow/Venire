@@ -5,6 +5,7 @@
  * State 2+ exercise Energy/Calm themes and `6875e9883` interactive actions.
  */
 
+import { StateFacade } from "venire-state-nshm";
 import { mount, signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
 import {
@@ -260,6 +261,7 @@ function DetailShowcase() {
         />
       ) : (
         <PtiloImageDetailPage
+          gestureBridge={StateFacade}
           artwork={SAMPLE_DETAIL}
           activePage={page}
           isBookmarked={() => true}

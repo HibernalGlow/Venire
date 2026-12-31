@@ -6,9 +6,10 @@
  * - `showSearchBox`: optional inline search entry pill
  * - `topBarActions` / `pageActions`: per-item `placement` (`visible` | `overflow` | `hidden`),
  *   ordering, and per-item `shaped` (`ButtonGroup variant="connected"` for contiguous runs >= 2
- *   vs standalone round `IconButton`s), plus `Menu` overflow with "自定义顶部功能区".
+ *   vs standalone round `IconButton`s), plus `Menu` overflow with tr("rossi.customize_bar").
  */
 
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { signal, View } from "nsh";
 import {
   ButtonGroup,
@@ -49,6 +50,7 @@ export interface TopBarConfiguredActionSpec {
   readonly loading?: boolean;
   readonly defaultPlacement?: PtiloHeaderItemPlacement;
   readonly testID?: string;
+  readonly renderSlot?: () => JSX.Element;
   readonly renderIcon: (selected: boolean) => JSX.Element;
   readonly onPress?: () => void;
 }
@@ -69,7 +71,7 @@ function partitionConfiguredActionRuns(
     buf = [];
   };
   for (const entry of entries) {
-    if (entry.shaped) {
+    if (entry.shaped && !entry.spec.renderSlot) {
       buf.push(entry);
     } else {
       flush();
@@ -103,7 +105,7 @@ export function TopBarConfiguredActions(props: {
         ...base,
         {
           id: PTILO_TOP_BAR_ACTION_IDS.customize,
-          label: "自定义顶部功能区",
+          label: tr("rossi.customize_bar"),
           accessibilityLabel: "自定义顶部功能区",
           defaultPlacement: "overflow",
           renderIcon: () => <Icon source={TUNE} size={16} color="onSurfaceVariant" />,
@@ -156,6 +158,7 @@ export function TopBarConfiguredActions(props: {
 
   const renderBtn = (entry: ResolvedConfiguredAction) => {
     const spec = entry.spec;
+    if (spec.renderSlot) return spec.renderSlot();
     const isSel = Boolean(spec.selected);
     return (
       <IconButton
@@ -236,8 +239,7 @@ export function TopBarInlineSearchSlot(props: {
   readonly hint?: string;
   readonly onOpenSearch?: () => void;
 }) {
-  if (!props.zoneConfig?.()?.showSearchBox || !props.onOpenSearch) return null;
-  return (
+  return <If when={!!props.zoneConfig?.()?.showSearchBox && !!props.onOpenSearch}>
     <Chip
       variant="assist"
       label={props.hint ?? "搜索"}
@@ -245,5 +247,5 @@ export function TopBarInlineSearchSlot(props: {
       leadingIcon={<Icon source={SEARCH} size={15} color="onSurfaceVariant" />}
       onPress={props.onOpenSearch}
     />
-  );
+  </If>;
 }

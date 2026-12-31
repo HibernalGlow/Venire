@@ -3,7 +3,7 @@ import type { BreezeComicSummary, RossiHighlight } from "./rossiBackend";
 import type { RossiCardBadgeProjection, RossiTranslationKind } from "./rossiCruxBridge";
 
 export const keyOf = (comic: BreezeComicSummary) => comic.pluginId + ":" + comic.comicId;
-function coverSize(comic: BreezeComicSummary) {
+export function coverSize(comic: BreezeComicSummary) {
   const cover = comic.raw.cover as Record<string, unknown> | undefined;
   const width = Number(cover?.width ?? comic.raw.width);
   const height = Number(cover?.height ?? comic.raw.height);

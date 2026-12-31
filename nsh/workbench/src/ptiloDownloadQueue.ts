@@ -6,6 +6,7 @@
  * TSX-side filesystem writes or Freya path concatenation.
  */
 
+import { downloadRequest } from "./downloadClient";
 import { PtiloDownloadFacade } from "venire-ptilo-native";
 import {
   projectFreyaDownloadList,
@@ -128,9 +129,6 @@ export async function retryFailedDownloadTasks(
   if (!Array.isArray(failedTaskIds) || failedTaskIds.length === 0) {
     return { retried: 0, errors: [] };
   }
-  if (typeof PtiloDownloadFacade?.booruDownloadResume !== "function") {
-    return { retried: 0, errors: ["当前原生绑定不支持重试下载任务"] };
-  }
   let retried = 0;
   const errors: string[] = [];
   for (const canonicalKey of failedTaskIds) {
@@ -138,7 +136,7 @@ export async function retryFailedDownloadTasks(
     const key = canonicalKey.trim();
     if (!key) continue;
     try {
-      await PtiloDownloadFacade.booruDownloadResume(key);
+      await downloadRequest({ op: "retry", id: key });
       retried += 1;
     } catch (err) {
       errors.push(formatQueueError(err, `重试下载任务 ${key} 失败`));

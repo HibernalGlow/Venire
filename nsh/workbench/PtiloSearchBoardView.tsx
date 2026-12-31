@@ -73,7 +73,7 @@ export interface PtiloSearchBoardViewProps {
   onToggleBookmark: (id: string) => void;
   onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
   onOpenNovel?: (workspaceId: string, title: string) => void;
-  onOpenDetail: (id: string, item?:LivePtiloArtwork) => void;
+  onOpenDetail: (id: string, item?:LivePtiloArtwork, page?: number) => void;
   onSearchRemote?: (opts: {
     query: string;
     source: string;
@@ -153,7 +153,8 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const searching = signal(false);
   const loadingMore = signal(false);
   const smartRouteHint = signal<{ kind: string; id: string } | null>(null);
-  const previewArtworkId = signal<string | null>(null);
+  const preview = signal<{id: string; page: number} | null>(null);
+  const selectPreview = (id: string, page: number) => preview.set({id, page});
 
   let searchSeq = 0;
   let historySeq = 0;
@@ -291,6 +292,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       searchError.set(null);
       searchNote.set(null);
       smartRouteHint.set(null);
+      preview.set(null);
       workResults.set([]);
       artistResults.set([]);
       novelResults.set([]);
@@ -465,13 +467,13 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     }
   };
 
-  const openResult = (id:string) => {
+  const openResult = (id:string, page?: number) => {
     const match = workResults().find(item=>item.id===id);
     const live = match && "pageUrls" in match && "sourceLabel" in match ? match as LivePtiloArtwork : undefined;
-    props.onOpenDetail(id, live);
+    props.onOpenDetail(id, live, page);
   };
   const previewArtwork = () => {
-    const id = previewArtworkId();
+    const id = preview()?.id;
     if (!id) return null;
     return workResults().find((a) => a.id === id) ?? null;
   };
@@ -608,7 +610,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 onResetFilters={resetFilters}
                 onOpenArtist={props.onOpenArtist} onOpenNovel={props.onOpenNovel}
                 onOpenDetail={openResult}
-                onPreview={(id) => previewArtworkId.set(id)}
+                onPreview={selectPreview}
                 onToggleBookmark={props.onToggleBookmark}
               />
             ) : (
@@ -724,6 +726,8 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       {!props.compact ? (
         <SearchBoardPreviewPane
           artwork={previewArtwork()}
+          activePage={preview()?.page ?? 0}
+          onPreview={selectPreview}
           isDark={dark}
           bookmarkedIds={props.bookmarkedIds}
           sidePaneBg={sidePaneBg()}

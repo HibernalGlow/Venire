@@ -280,6 +280,7 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yPill(Pill, { group: "网格布局", label: "信息流", active: layoutMode === "stream", onPress: () => writeSetting("cards.feedLayoutMode", "stream") })}
           {renderA11yPill(Pill, { group: "画幅比例", label: "原比例", active: aspect === "MASONRY", onPress: () => writeSetting("cards.cardAspectMode", "MASONRY") })}
           {renderA11yPill(Pill, { group: "画幅比例", label: "1:1", active: aspect === "SQUARE", onPress: () => writeSetting("cards.cardAspectMode", "SQUARE") })}
+          {renderA11yChip(Chip, { group: "瀑布流展墙", testID: "toggle-masonry-weighted-wall", label: "展墙权重占比", glyph: "sparkle", active: store.boolValue("cards.masonryWeightedWall", false), onPress: () => toggleBool("cards.masonryWeightedWall", false) })}
         </View>
         <View style={{ flexDirection: "row", columnGap: 10 }}>
           <View style={{ flex: 1, minWidth: 0 }}><Stepper testID="card-min-width" label="列宽" valueText={`${minWidth}dp`} value={minWidth} min={140} max={320} step={10} onValue={(n) => writeSetting("cards.cardMinWidthDp", n)} onDec={() => stepNumber("cards.cardMinWidthDp", 210, -10, 140, 320)} onInc={() => stepNumber("cards.cardMinWidthDp", 210, 10, 140, 320)} /></View>

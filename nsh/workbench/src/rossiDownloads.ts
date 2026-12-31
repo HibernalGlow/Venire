@@ -1,14 +1,71 @@
 import {
   SharedDownloadSiteRegistry, SharedDownloadSiteTask, type SharedDownloadSiteProvider,
 } from "../../packages/venire-ui/src/components/downloads/shared_download_parity";
+import type { PtiloDownloadPostActionTrigger } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadAutomationAdapter";
 import type { PtiloDownloadTaskSummary } from "../../packages/venire-ui/src/components/downloads/ptilo_download_models";
-import { mutateBookshelf, queryBookshelf } from "./rossiBackend";
+import type { FreyaSharedStore } from "./freyaSharedStore";
+import { mutateBookshelf, queryBookshelf, readBreezeRecord } from "./rossiBackend";
 import {
   dispatchRossiDomainEvent,
   getRossiDownloadQueueView,
   sortByCruxTaskOrder,
   type RossiDownloadQueueView,
 } from "./rossiCruxBridge";
+
+export interface RossiDownloadAutomationOptions {
+  readonly autoBookmark?: boolean;
+  readonly trigger?: PtiloDownloadPostActionTrigger;
+  readonly store?: FreyaSharedStore;
+}
+
+let boundAutomationStore: FreyaSharedStore | null = null;
+
+/** Bind the shared Freya store so Rossi downloads follow `PtiloDownloadAutomationConfig`. */
+export function bindRossiDownloadAutomationStore(store: FreyaSharedStore | null): void {
+  boundAutomationStore = store;
+}
+
+export function resolveRossiDownloadAutomation(opts?: RossiDownloadAutomationOptions): {
+  readonly autoBookmark: boolean;
+  readonly trigger: PtiloDownloadPostActionTrigger;
+} {
+  const store = opts?.store ?? boundAutomationStore;
+  const autoBookmark = opts?.autoBookmark ?? store?.boolValue("downloads.autoBookmark", false) ?? false;
+  const rawTrigger = opts?.trigger ?? store?.stringValue("downloads.postActionTrigger", "on_complete");
+  const trigger: PtiloDownloadPostActionTrigger = rawTrigger === "on_enqueue" ? "on_enqueue" : "on_complete";
+  return { autoBookmark, trigger };
+}
+
+export function maybeAutoBookmarkRossiDownload(
+  payload: Record<string, unknown>,
+  opts?: RossiDownloadAutomationOptions,
+): boolean {
+  const { autoBookmark, trigger } = resolveRossiDownloadAutomation(opts);
+  if (!autoBookmark) return false;
+  const action = String(payload.action ?? "enqueue");
+  const shouldFire =
+    (trigger === "on_enqueue" && action === "enqueue") ||
+    (trigger === "on_complete" && action === "complete");
+  if (!shouldFire) return false;
+  const source = String(payload.source ?? "");
+  const comicId = String(payload.comicId ?? "");
+  if (!source || !comicId) return false;
+  const uniqueKey = `${source}:${comicId}`;
+  if (readBreezeRecord("favorites.get", uniqueKey)) return false;
+  return mutateBookshelf("favorites.save", {
+    source,
+    comicId,
+    uniqueKey,
+    title: String(payload.title ?? comicId),
+    description: String(payload.description ?? ""),
+    chapterCount: Number(payload.chapterCount ?? 0),
+    chapterTitle: String(payload.chapterTitle ?? ""),
+    creator: payload.creator ?? { name: String(payload.author ?? "") },
+    cover: payload.cover,
+    titleMeta: payload.titleMeta,
+    metadata: payload.metadata,
+  });
+}
 
 const registry = SharedDownloadSiteRegistry.instance;
 const rows = () => queryBookshelf("offline.list") as Record<string, unknown>[];
@@ -38,10 +95,16 @@ function mirrorDownloadToCrux(payload: Record<string, unknown>) {
   }
 }
 
-export function changeRossiDownload(payload: Record<string, unknown>) {
+export function changeRossiDownload(
+  payload: Record<string, unknown>,
+  opts?: RossiDownloadAutomationOptions,
+) {
   mirrorDownloadToCrux(payload);
   const ok = mutateBookshelf("offline.change", payload);
-  if (ok) registry.notifySiteUpdated("rossi");
+  if (ok) {
+    maybeAutoBookmarkRossiDownload(payload, opts);
+    registry.notifySiteUpdated("rossi");
+  }
   return ok;
 }
 

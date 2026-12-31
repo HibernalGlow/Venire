@@ -56,17 +56,18 @@ export function RossiOperationBindingSettingsPanel() {
   const conflicts = signal<readonly BindingConflict[]>(
     bridge ? checkBindingConflicts(bridge, bindings()).conflicts : [],
   );
-  publishActiveBindings(bindings());
-
-  const saved = loadRossiPreferences().bindingsJson;
+  const prefs = loadRossiPreferences();
+  const wheelPaging = signal(prefs.wheelPaging ?? initial?.wheelPaging?.defaults);
+  const saved = prefs.bindingsJson;
   if (bridge && saved) {
     const result = migrateBindingBundle(bridge, saved);
     if (result.ok && result.document) {
       bindings.set(result.document.bindings);
-      publishActiveBindings(result.document.bindings);
       conflicts.set(result.conflicts);
     }
   }
+
+  publishActiveBindings(bindings(), wheelPaging());
 
   const update = (next: readonly OperationBindingEntry[]) => {
     bindings.set(next);
@@ -141,14 +142,17 @@ export function RossiOperationBindingSettingsPanel() {
 
   const save = () => {
     const current = bindings();
-    if (conflicts().length || !mutateBookshelf("rossi.bindings", {bindings:current})) return false;
-    publishActiveBindings(current);
+    if (conflicts().length || !mutateBookshelf("rossi.bindings", {bindings: current, wheelPaging: wheelPaging()})) return false;
+    publishActiveBindings(current, wheelPaging());
     return true;
   };
 
   return (
     <RossiOperationBindingEditor
       bindings={bindings()}
+      wheelControls={initial?.wheelPaging}
+      wheelPaging={wheelPaging()}
+      onWheelPagingChange={value => wheelPaging.set(value)}
       catalog={catalog}
       conflicts={conflicts()}
       onUpdateBindings={update}

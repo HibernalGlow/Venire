@@ -28,7 +28,11 @@ test("scenes, sections, grids and grouped or merged results use the recommendati
   expect(feed + search + scene + scheme).not.toMatch(/PtiloMasonryGrid|ConfiguredArtworkCard|renderComicCard|RossiComicGrid/);
   expect(scheme.match(/props.renderComics\(/g)).toHaveLength(2);
   expect(scene).toContain("renderComics=");
-  expect(search.match(/<RossiFeed layout=\{layout\}/g)).toHaveLength(2);
+  const results = search.match(/<RossiFeed\b[^>]*\/>/g) ?? [];
+  expect(results).toHaveLength(2);
+  for (const feed of results) expect(feed).toContain("layout={layout}");
+  expect(results.some(feed => feed.includes("items={o.items}"))).toBe(true);
+  expect(results.some(feed => feed.includes("items={mergedItems()}"))).toBe(true);
   expect(search).toContain("showHeader={o === firstGroup()}");
 });
 

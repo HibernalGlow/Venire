@@ -48,6 +48,7 @@ export interface PtiloRecommendPageProps {
   readonly embeddedFeed?: boolean;
   readonly feedLayout?: ReturnType<typeof import("./PtiloRecommendPage").createRecommendLayout>;
   readonly prepareArtwork?: (art: LivePtiloArtwork) => () => LivePtiloArtwork;
+  readonly getItemWeight?: (art: LivePtiloArtwork, index: number) => number;
   readonly artworkTestID?: (art: LivePtiloArtwork) => string;
   readonly onArtworkSearch?: (art: LivePtiloArtwork, term: string) => void;
   /** Shared `~/.freya/` store (single source of truth). */

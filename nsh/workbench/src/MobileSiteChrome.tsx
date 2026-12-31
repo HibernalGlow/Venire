@@ -76,6 +76,8 @@ interface ChromeView { top_hidden: boolean; dock_hidden: boolean }
 interface SiteViewport {
   reset: () => void;
   topHidden: () => boolean;
+  dockHidden: () => boolean;
+  onDetailScroll: import("../../packages/venire-ui/src/components/detail/detail_gestures").DetailScrollListener;
   contentBottomPadding: () => number;
   onScroll: (event: ScrollEvent) => void;
   workspaceSwitcher: () => MobileWorkspaceSwitcherConfig | undefined;
@@ -275,6 +277,12 @@ function MobileSiteFrame(props: MobileSiteProps) {
   );
   const headerSwitcher = () =>
     showsHeaderWorkspaceEntry(placement()) ? props.workspaceSwitcher : undefined;
+  const applyScroll = (raw: string) => {
+    if (!raw) return;
+    const { tier, systemReducedMotion } = motion();
+    configureVenireLayoutSpring("navTab", tier, systemReducedMotion);
+    view.set(JSON.parse(raw).data);
+  };
   const viewport: SiteViewport = {
     reset: () => {
       const current = view();
@@ -282,19 +290,18 @@ function MobileSiteFrame(props: MobileSiteProps) {
       if (!equal(current, next)) view.set(next);
     },
     topHidden: () => view().top_hidden,
+    dockHidden: () => view().dock_hidden,
+    onDetailScroll: (previous, offset, extent, expansion) => {
+      if (!keyboardClosed() || !(top() || dock())) return;
+      applyScroll(StateFacade.scrollChromeDetail(handle, previous, offset, extent, expansion));
+    },
     contentBottomPadding: () => (keyboardClosed() ? shell.contentBottomPadding() : 0),
     onScroll: event => {
       if (!keyboardClosed() || !(top() || dock())) return;
       const raw = StateFacade.scrollChrome(
         handle, event.offset.y, Math.max(0, event.contentSize.height - event.size.height),
       );
-      if (!raw) return;
-      // NSH transitions animate transform/opacity. LayoutAnimation owns the
-      // measured header height on actual transitions while the floating dock
-      // overlays the full-height gallery without reserving a bottom strip.
-      const { tier, systemReducedMotion } = motion();
-      configureVenireLayoutSpring("navTab", tier, systemReducedMotion);
-      view.set(JSON.parse(raw).data);
+      applyScroll(raw);
     },
     workspaceSwitcher: headerSwitcher,
     syncAction: () => props.syncAction,
@@ -325,7 +332,7 @@ function MobileSiteFrame(props: MobileSiteProps) {
 }
 
 /** Nested pages can replace a scroll owner without changing the shell route. */
-export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID" | "accessibilityLabel" | "children" | "contentStyle">) {
+export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID" | "accessibilityLabel" | "children" | "contentStyle" | "contentOffset" | "onScroll">) {
   const chrome = SiteChrome();
   if (chrome) untracked(chrome.reset);
   const contentStyle = () => {
@@ -347,7 +354,8 @@ export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID"
   return (
     <Scroll class={props.class} style={props.style} testID={props.testID}
       accessibilityLabel={props.accessibilityLabel} contentStyle={contentStyle()}
-      onScroll={chrome?.onScroll}>
+      contentOffset={props.contentOffset}
+      onScroll={props.onScroll ? event => { chrome?.onScroll(event); props.onScroll?.(event); } : chrome?.onScroll}>
       {props.children}
     </Scroll>
   );

@@ -1,3 +1,4 @@
+import { BreezePictureRef, VenireBreezePictureUrl } from "./flutter_parity/venire_source_contracts/breeze_plugin_bridge";
 import type { DetailCommentItem, PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 
 type Row = Record<string, unknown>;
@@ -89,4 +90,43 @@ export function commentFeed(data: Row) {
   }
   const comments = [...entries(data.topItems), ...data.items].map(row => item(row));
   return {comments, more: data.items.length > 0 && record(data.paging).hasReachedMax === false};
+}
+
+// Match ComicPreviewCapability.fromInfo: an explicit disabled capability wins
+// over a legacy declaration, even when both are present.
+export function previewExtern(normal: Row, entryExtern: unknown) {
+  const preview = [normal.preview, record(normal.extern).preview, record(record(normal.comicInfo).extern).preview]
+    .map(record).find(item => Object.keys(item).length > 0);
+  return preview?.enabled === true ? {...record(entryExtern), ...record(preview.extern)} : undefined;
+}
+
+export function previewFeed(pluginId: string, comicId: string, envelope: Row) {
+  const data = record(envelope.data);
+  const body = [data.preview, data, envelope].map(record).find(row => Array.isArray(row.items));
+  if (!Array.isArray(body?.items)) throw Error("Invalid Breeze preview");
+  const paging = record(body.paging);
+  const pageNumber = (value: unknown) => {
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 0 && n <= 0xffffffff ? n : 1;
+  };
+  const items = body.items.map(raw => {
+    const item = record(raw);
+    const src = [item.thumbnail, item.image, item].map(record)
+      .find(row => row.path || row.url || row.fileServer);
+    if (!src) return {key: "", url: ""};
+    const url = String(src.url ?? src.fileServer ?? "");
+    const path = String(src.path ?? "");
+    const id = String(item.id ?? "").trim();
+    return {
+      key: id ? "id:" + id : JSON.stringify([path, url]),
+      url: VenireBreezePictureUrl.encode(new BreezePictureRef({
+        pluginId, cartoonId: comicId, chapterId: "preview", pictureType: "comic",
+        url, path, extern: record(item.extern),
+      })),
+    };
+  });
+  const total = Number(paging.total);
+  return {items, extern: record(envelope.extern), page: pageNumber(paging.page),
+    total: Number.isInteger(total) && total > 0 && total <= 0xffffffff ? total : 0,
+    pages: pageNumber(paging.pages), ended: paging.hasReachedMax === true};
 }

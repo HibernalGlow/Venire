@@ -1,4 +1,5 @@
 import { mount, signal, Text, View } from "nsh";
+import { StateFacade } from "venire-state-nshm";
 import { Button } from "nsh-m3";
 import { PtiloImageDetailPage } from "../packages/venire-ui/src/components/detail/PtiloImageDetailPage";
 import type { PtiloArtworkDetailData } from "../packages/venire-ui/src/components/detail/detail_tokens";
@@ -67,6 +68,7 @@ function Nsh93BreezeComicDetailShowcase() {
       <View class="flex-1">
         {mode() === "comic" ? (
           <PtiloImageDetailPage
+            gestureBridge={StateFacade}
             artwork={COMIC_DETAIL}
             activePage={activePage}
             isBookmarked={() => false}
@@ -85,6 +87,7 @@ function Nsh93BreezeComicDetailShowcase() {
           />
         ) : (
           <PtiloImageDetailPage
+            gestureBridge={StateFacade}
             artwork={PIXIV_DETAIL}
             activePage={activePage}
             isBookmarked={() => false}

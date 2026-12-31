@@ -1,3 +1,4 @@
+import { artworkRequest } from "../downloadClient";
 import { batch, cleanup, signal, type ImageAsset } from "nsh";
 import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail";
 import {
@@ -5,12 +6,20 @@ import {
   type LivePtiloArtwork,
 } from "../ptiloBackend";
 
-import { fetchBreezeComments } from "../rossiBackend";
+import { detailPageLimit } from "../../../packages/venire-ui/src/components/detail/detail_tokens";
+import { fetchBreezeComments, fetchBreezePreview, resolveBreezeCover as resolveBreezePicture } from "../rossiBackend";
+import { ReaderPreview } from "venire-reader";
+import type { DetailPreviewSelection } from "./readerLaunch";
 import { StateFacade } from "venire-state-nshm";
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 
-type Navigation = { page: number; tags: readonly string[]; preload: readonly number[] };
+type Navigation = {
+  page: number; count: number; tags: readonly string[]; preload: readonly number[];
+  preview?: {request: number | null; added: readonly number[]; pending_slot?: number};
+};
 type Event = {op: "open"; id: string; count: number} | {op: "resize"; count: number}
+  | {op: "preview_start"; limit: number; initial_page?: number}
+  | {op: "preview_batch"; request: number; page: number; pages: number; ended: boolean; keys: string[]}
   | {op: "select"; index: number} | {op: "toggle_tag"; tag: string} | {op: "close"};
 
 function dispatchNavigation(event: Event, send: (raw: string) => string): Navigation {
@@ -37,11 +46,16 @@ type Page = { url?: string | ImageAsset; state: Load };
 type Shelf = "artistWorks" | "relatedWorks";
 type Client = Pick<typeof native, "image" | "detail" | "comments"> & Partial<Pick<typeof native, "shelf" | "download">>;
 
-export function createImageDetail(client: Client = native, send: (raw: string) => string = raw => StateFacade.imageDetail(raw)) {
+export function createImageDetail(
+  client: Client = native,
+  send: (raw: string) => string = raw => StateFacade.imageDetail(raw),
+  // A retained tab can outlive the view displaying it during a host change.
+  onDispose: (release: () => void) => void = cleanup,
+) {
   const dispatch = (event: Event) => dispatchNavigation(event, send);
   const art = signal<LivePtiloArtwork | null>(null);
   const data = signal<PtiloArtworkDetailData | null>(null);
-  const navigation = signal<Navigation>({page: 0, preload: [], tags: []});
+  const navigation = signal<Navigation>({page: 0, count: 0, preload: [], tags: []});
   const page = () => navigation().page;
   const tags = () => navigation().tags;
   const reader = signal(false);
@@ -56,9 +70,11 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
   let revision = 0;
   let slots: readonly string[] = [];
   let connected = false;
+  let previewTotal = 0;
+  let previewExtern: Readonly<Record<string, unknown>> | undefined;
   let queue: number[] = [];
   let running = 0;
-  cleanup(() => { generation++; queue = []; });
+  onDispose(() => { generation++; queue = []; });
 
   function update(i: number, value: Page) {
     const next = pages().slice();
@@ -77,7 +93,8 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
       const live = () => session === generation && version === revision;
       running++;
       update(i, {...pages()[i], state: "pending"});
-      void client.image(url, art()?.sourceLabel).then((uri) => {
+      const image = previewExtern ? resolveBreezePicture(url) : client.image(url, art()?.sourceLabel);
+      void image.then((uri) => {
         if (live()) update(i, uri ? {url: uri, state: "ready"} : {...pages()[i], state: "failed"});
       }, () => {
         if (live()) update(i, {...pages()[i], state: "failed"});
@@ -113,6 +130,52 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
     });
   }
 
+  function readerPreviewFeed(artworkId: string) {
+    const current = data();
+    if (!previewExtern || !current || art()?.id !== artworkId) return;
+    return {
+      chapters: current.chapters?.length ?? 0, covers: current.pageImages?.length ?? 0,
+      slots: slots.length, declared: previewTotal,
+    };
+  }
+
+  function readerPreviewSelection(artworkId: string, slot: number): DetailPreviewSelection | undefined {
+    const feed = readerPreviewFeed(artworkId);
+    return feed && {...feed, slot};
+  }
+
+  // A synchronous view of the same slots used by the inspector. Reader launch
+  // copies just the selected URI into each page descriptor, never the pixels.
+  function readerThumbnails(artworkId: string, chapter?: {pluginId: string; comicId: string; chapterId: string; count: number}) {
+    const current = data();
+    if (!current || art()?.id !== artworkId) return;
+    let start = 0;
+    if (chapter) {
+      const feed = readerPreviewFeed(artworkId);
+      if (!feed || current.breezePluginId !== chapter.pluginId || current.comicId !== chapter.comicId ||
+          current.chapters?.[0]?.chapterId !== chapter.chapterId) return;
+      start = ReaderPreview.detailStart(feed.chapters, chapter.count, feed.covers, feed.slots, feed.declared);
+      if (start < 0) return;
+    } else if (current.breezePluginId) return;
+    const images = pages();
+    const refs = slots;
+    return (index: number) => {
+      const slot = start + index;
+      const cached = images[slot]?.url;
+      if (typeof cached === "string" && images[slot].state === "ready" && cached) return cached;
+      return chapter ? refs[slot] : undefined;
+    };
+  }
+
+  function preloadThumbnails(indices: readonly number[]) {
+    if (!previewExtern) return;
+    // Scrolling replaces queued offscreen thumbnails. The current page and
+    // its neighbours always have priority over the rest of the visible strip.
+    const visible = new Set([...navigation().preload, ...indices]);
+    queue = [...visible].filter(index => pages()[index]?.state === "idle");
+    pump();
+  }
+
   function requestWindow() {
     probeCurrent();
     queue = navigation().preload
@@ -140,7 +203,42 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
     requestWindow();
   }
 
+  // Crux requests the first batch on entry and subsequent ones at the end of
+  // the strip. Keep plugin URLs in the local slot cache, never in a snapshot.
+  function loadPreviews() {
+    const opened = data();
+    const request = navigation().preview?.request;
+    if (!opened?.breezePluginId || !opened.comicId || !previewExtern || !request || detail() === "pending") return;
+    const session = generation;
+    detail.set("pending");
+    void fetchBreezePreview(opened.breezePluginId, opened.comicId, request, previewExtern).then(feed => {
+      if (session !== generation) return;
+      const next = dispatch({
+        op: "preview_batch", request, page: feed.page, pages: feed.pages,
+        ended: feed.ended, keys: feed.items.map(item => item.key),
+      });
+      if (!next.preview) throw Error("Missing preview projection");
+      const added = next.preview.added.map(i => feed.items[i].url);
+      previewExtern = feed.extern;
+      if (feed.total) previewTotal = feed.total;
+      batch(() => {
+        navigation.set(next);
+        if (added.length) {
+          slots = [...slots, ...added];
+          pages.set([...pages(), ...added.map((): Page => ({state: "idle"}))]);
+          data.set({...data()!, pageCount: next.count});
+          requestWindow();
+        }
+        detail.set("ready");
+      });
+      if (next.preview?.request) loadPreviews();
+    }).catch(() => {
+      if (session === generation) detail.set("failed");
+    });
+  }
+
   function loadDetail() {
+    if (previewExtern) return loadPreviews();
     const work = art();
     if (!work || work.illustId <= 0 || detail() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
     const session = generation;
@@ -230,15 +328,19 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
 
   async function downloadOriginal() {
     const work = art();
-    if (!work || !client.download || !connected || work.sourceLabel !== "Pixiv" || work.illustId <= 0 ||
+    if (!work || !client.download || !connected || !artworkRequest(work) ||
         download() === "pending") return;
     const session = generation;
+    actionError.set("");
     download.set("pending");
     try {
       await client.download(work);
       if (session === generation) download.set("ready");
     } catch {
-      if (session === generation) download.set("failed");
+      if (session === generation) {
+        download.set("failed");
+        actionError.set(tr("downloads.submitError"));
+      }
     }
   }
 
@@ -246,6 +348,8 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
     generation++;
     queue = [];
     slots = [];
+    previewExtern = undefined;
+    previewTotal = 0;
     connected = false;
     batch(() => {
       linked.clear();
@@ -271,12 +375,24 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
       art.set(work);
       const base = provided ?? buildBaseDetailData(work);
       navigation.set(dispatch({op: "open", id: work.id, count: base.pageCount}));
-      if (Number.isInteger(initialPage) && initialPage > 0 && initialPage < base.pageCount) {
+      const validPage = Number.isInteger(initialPage) && initialPage > 0 && initialPage < base.pageCount;
+      if (validPage && !provided?.breezePreviewExtern) {
         navigation.set(dispatch({op: "select", index: initialPage}));
       }
       connected = online;
       if (provided) {
-        install(provided, []);
+        previewExtern = provided.breezePreviewExtern;
+        if (previewExtern) {
+          // External details bypass the Pixiv client. A missing cover must
+          // leave slot zero available for the first actual preview.
+          const count = provided.pageImages?.length ?? 0;
+          install({...provided, pageCount: count}, Array(count).fill(""));
+          navigation.set(dispatch({op: "preview_start", limit: detailPageLimit,
+            initial_page: validPage ? initialPage : undefined}));
+          loadPreviews();
+        } else {
+          install(provided, []);
+        }
         if (provided.breezeComments) loadComments();
         return;
       }
@@ -294,14 +410,15 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
 
   function select(index: number) {
     if (!data() || !Number.isInteger(index)) return;
-    if (index === page() || !Number.isSafeInteger(index)) return;
+    if ((index === page() && navigation().preview?.pending_slot == null) || !Number.isSafeInteger(index)) return;
     navigation.set(dispatch({op: "select", index}));
     requestWindow();
+    if (navigation().preview?.request && detail() === "ready") loadPreviews();
   }
 
   function retryImage(index: number) {
     if (!Number.isInteger(index) || index < 0 || !pages()[index]) return;
-    if (pages()[index].state === "pending" || !connected) return;
+    if (pages()[index].state === "pending" || (!connected && !previewExtern)) return;
     if (index === page() && data()?.mediaItems?.[index]?.needsProbe) return probeCurrent();
     if (!slots[index]) return loadDetail();
     update(index, {state: "idle"});
@@ -323,10 +440,12 @@ export function createImageDetail(client: Client = native, send: (raw: string) =
   return {
     art, data, page, tags, reader, detail, comments, actionError,
     download, downloadOriginal, loadShelf, linkedArtwork: (id: string) => linked.get(id),
-    canDownload: () => !!client.download && connected && art()?.sourceLabel === "Pixiv" && (art()?.illustId ?? 0) > 0,
+    canDownload: () => !!client.download && connected && !!art() && !!artworkRequest(art()!),
     shelfError: (kind: Shelf) => shelves[kind]() === "failed" ? tr("detail.fetch_failed") : null,
-    open, close, select, loadDetail, loadComments, retryImage, retrySession, retryComments,
+    open, close, select, loadDetail, loadComments, retryImage, retrySession, retryComments, preloadThumbnails,
     toggleTag: (tag: string) => navigation.set(dispatch({op: "toggle_tag", tag})),
+    readerThumbnails,
+    readerPreviewSelection,
     image: (index: number) => pages()[index]?.url,
     failed: (index: number) => detail() !== "pending" && pages()[index]?.state === "failed",
     sessionError: () => actionError() || (detail() === "failed" ? tr("detail.fetch_failed") : null),

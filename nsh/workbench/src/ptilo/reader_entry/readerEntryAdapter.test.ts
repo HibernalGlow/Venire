@@ -88,7 +88,7 @@ test("online_artwork preserves ordered original pages, clamped index, and merged
     artworkId: "pixiv:10001",
     sourceId: "pixiv",
     pages: [
-      { src: `${PX_HOST}/img-original/10001_p0.jpg` },
+      { src: `${PX_HOST}/img-original/10001_p0.jpg`, thumbnailUrl: `${PX_HOST}/c/600x600/img-master/p0.jpg` },
       { src: `${PX_HOST}/img-original/10001_p1.jpg` },
       { src: `${PX_HOST}/img-original/10001_p2.png` },
     ],
@@ -113,6 +113,7 @@ test("online_artwork rejects missing/master Pixiv URLs and accepts external orig
     id: "danbooru:42",
     illustId: 42,
     sourceLabel: "Danbooru",
+    pagePreviewUrls: [`${CDN_HOST}/preview/42.jpg`],
     pageCount: 1,
     originalFileUrls: [`${CDN_HOST}/original/42.png`],
   } as unknown as LivePtiloArtwork;
@@ -130,7 +131,7 @@ test("online_artwork rejects missing/master Pixiv URLs and accepts external orig
     kind: "ptilo",
     artworkId: "danbooru:42",
     sourceId: "danbooru",
-    pages: [{ src: `${CDN_HOST}/original/42.png` }],
+    pages: [{ src: `${CDN_HOST}/original/42.png`, thumbnailUrl: `${CDN_HOST}/preview/42.jpg` }],
   });
 });
 

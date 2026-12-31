@@ -206,3 +206,12 @@ test("breezeComic launch constructs zero-copy descriptor, chapter key, and opens
   session.dispose();
   expect(calls.at(-1)).toBe("close");
 });
+
+test("external Reader originals keep the provider key and per-file request context", () => {
+  const src = "https://cdn.example.org/image.jpg";
+  const headers = {Referer:"https://site.example.org/"};
+  const source = artworkReaderLaunch({...art, sourceLabel:"Display name", pageCount:1,
+    originalFileUrls:[src], mediaItems:[{kind:"image", mediaKey:"external:1", siteKey:"danbooru",
+      src, headers, postId:"1"}]} as LivePtiloArtwork)?.source;
+  expect(source).toMatchObject({kind:"ptilo", sourceId:"danbooru", pages:[{src, headers}]});
+});

@@ -1,3 +1,4 @@
+import { artworkRequest, downloadRequest } from "./downloadClient";
 import { resolveGif } from "./ptilo/ugoiraPlayback";
 /**
  * Typed client bridging NSH TSX screens to Venire's original Rust backend
@@ -482,12 +483,9 @@ export async function fetchArtworkShelf(art: LivePtiloArtwork, kind: "artistWork
 }
 
 export async function downloadArtwork(art: LivePtiloArtwork) {
-  const result = await dispatchRpc<{illustId: number; files: string[]}>("download.illust", {
-    illustId: art.illustId, title: art.title,
-  });
-  if (result?.illustId !== art.illustId || !Array.isArray(result.files) || !result.files.length) {
-    throw new Error("Incomplete artwork download");
-  }
+  const request = artworkRequest(art);
+  if (!request) throw Error("No downloadable original");
+  await downloadRequest(request);
 }
 
 export const resolveOriginalMedia = createOriginalResolver(

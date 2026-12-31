@@ -1,4 +1,7 @@
-import { comicMetadata, commentFeed } from "./rossiDetail";
+import type { ReaderPreferencePatch } from "../../packages/reader-kit/src/rossi/rossi_reader_preferences";
+import type { RossiReaderPreferences } from "../../packages/reader-kit/src/rossi/rossi_native_session";
+import { comicMetadata, commentFeed, previewExtern, previewFeed } from "./rossiDetail";
+import { coverSize } from "./rossiArtwork";
 /**
  * Typed adapter over `venire-breeze-nshm` (`BreezeFacade`).
  * Maps Breeze plugin records, home bundles, comic details, bookshelf tables,
@@ -14,7 +17,15 @@ import {
   VenireBreezePictureUrl,
 } from "./flutter_parity/venire_source_contracts/breeze_plugin_bridge";
 
+export interface BreezeShortcut {
+  readonly id: string;
+  readonly title: string;
+  readonly action: {readonly type: string; readonly payload?: Readonly<Record<string, unknown>>};
+}
+
 export interface BreezePluginInfoRecord {
+  readonly shortcuts?: readonly BreezeShortcut[];
+  readonly haveHome?: boolean;
   readonly id?: number;
   readonly uuid: string;
   readonly version: string;
@@ -114,6 +125,7 @@ export function setBreezeFacadeForRuntime(facade: NativeBreezeFacade | null): vo
   if (facadeOverride !== facade) {
     storageInitialized = false;
     viewportRequests.clear();
+    coverRequests = new WeakMap();
   }
   facadeOverride = facade;
 }
@@ -157,7 +169,12 @@ export function encodeBreezeCoverUrl(
   comicId = "",
 ): string {
   if (typeof rawCover === "string") {
-    if (rawCover.startsWith("http://") || rawCover.startsWith("https://") || rawCover.startsWith("/")) {
+    if (
+      rawCover.startsWith("http://") ||
+      rawCover.startsWith("https://") ||
+      rawCover.startsWith("/") ||
+      rawCover.startsWith("file://")
+    ) {
       return rawCover;
     }
     if (rawCover.startsWith("venire-breeze://")) return rawCover;
@@ -209,6 +226,8 @@ export function parsePluginRecord(raw: Record<string, unknown>): BreezePluginInf
     name: String(info.name ?? info.title ?? uuid),
     description: String(info.description ?? info.describe ?? ""),
     iconUrl: String(info.icon ?? info.iconUrl ?? ""),
+    haveHome: typeof info.haveHome === "boolean" ? info.haveHome : undefined,
+    shortcuts: Array.isArray(raw.shortcuts) ? raw.shortcuts as BreezeShortcut[] : [],
   };
 }
 
@@ -291,7 +310,14 @@ export function normalizeComicSummary(
     title,
     author,
     description: String(raw.description ?? ""),
-    coverUrl: encodeBreezeCoverUrl(pluginId, decodeColumn(raw.cover) ?? raw.thumb ?? raw.coverUrl, comicId),
+    coverUrl: encodeBreezeCoverUrl(
+      pluginId,
+      (typeof raw.coverUrl === "string" && raw.coverUrl.startsWith("file://") ? raw.coverUrl : undefined) ??
+        decodeColumn(raw.cover) ??
+        raw.thumb ??
+        raw.coverUrl,
+      comicId,
+    ),
     tags,
     hasTags: metadata.hasTags,
     updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
@@ -417,13 +443,7 @@ export function mutateBookshelf(op: string, payload: Record<string, unknown>): b
   return ok;
 }
 
-export interface RossiPreferences {
-  readonly bindingsJson?: string;
-  readonly radialJson?: string;
-  readonly bindingsRuntime?: boolean;
-  readonly invertWheelDirection?: boolean;
-  readonly readMode?: number;
-  readonly doublePageMode?: boolean;
+export interface RossiPreferences extends RossiReaderPreferences {
   readonly homePageIndex?: number;
   readonly hideFavoriteFolders?: boolean;
   readonly tabSide?: "top" | "left" | "right";
@@ -440,6 +460,19 @@ export interface RossiPreferences {
 export function loadRossiPreferences(key = ""): RossiPreferences {
   if (!ensureRossiStorageInitialized()) return {};
   return readBreezeRecord("rossi.preferences", key) ?? {};
+}
+
+// A reader setting must not trigger a shelf refresh or replace its active reader.
+export function saveRossiReaderPreferences(uniqueKey: string, patch: ReaderPreferencePatch): boolean {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) return false;
+  return unwrap(facade.bookshelfMutate("rossi.readerSettings", JSON.stringify({uniqueKey, patch}))).ok;
+}
+
+export function saveRossiThumbnailStrip(showThumbnailStrip: boolean): boolean {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) return false;
+  return unwrap(facade.bookshelfMutate("rossi.thumbnailStrip", JSON.stringify({showThumbnailStrip}))).ok;
 }
 
 export function loadRossiShelf(tab: string, folder: string, query: string, limit: number) {
@@ -502,6 +535,7 @@ export function buildComicDetailData(
   },
 ): PtiloArtworkDetailData {
   const author = comic.author;
+  const {width, height} = coverSize(comic);
   return {
     id: `breeze:${comic.pluginId}:${comic.comicId}`,
     title: comic.title,
@@ -513,6 +547,7 @@ export function buildComicDetailData(
     bookmarks: 0,
     views: 0,
     resolution: "",
+    coverAspectRatio: width / height,
     publishDate: comic.updatedAt ?? "",
     pageImages: comic.coverUrl ? [comic.coverUrl] : [],
     tags: comic.tags.map((label) => ({ label })),
@@ -532,6 +567,7 @@ export function buildComicDetailData(
  * page into a zero-copy `venire-breeze://pic?d=...` or direct URL string.
  */
 interface ChapterMediaHint {
+  originalName?: string;
   primaryFileType?: string;
   mimeType?: string;
   headers?: Readonly<Record<string,string>>;
@@ -569,15 +605,23 @@ export async function fetchBreezeChapterPages(params: {
     : Array.isArray(data.docs) ? data.docs : Array.isArray(data.images) ? data.images : [];
   const pages: string[] = [];
   const mediaHints: ChapterMediaHint[] = [];
-  for (const item of rawList) {
-    if (typeof item === "string" && item.trim()) {
-      pages.push(item.trim());
-    } else if (item && typeof item === "object" && !Array.isArray(item)) {
+  for (const raw of rawList) {
+    // A plugin may emit a bare CDN URL or a Picture record for the same
+    // chapter. Keep both on its fetchImageBytes and disk-cache contract.
+    const value = typeof raw === "string" ? raw.trim() : "";
+    if (value && /^(?:venire-breeze:\/\/|file:\/\/\/|\/)/i.test(value)) {
+      pages.push(value);
+      continue;
+    }
+    const item = value ? (/^https?:\/\//i.test(value) ? {url:value} : {path:value}) : raw;
+    if (item && typeof item === "object" && !Array.isArray(item)) {
       const obj = item as Record<string, unknown>;
       const url = String(obj.url ?? obj.fileServer ?? "");
       const path = String(obj.path ?? "");
       if (!url && !path) return {ok:false,error:"章节缺少原文件"};
+      const originalName = String(obj.originalName ?? obj.name ?? (path || url)).split(/[?#]/, 1)[0].split("/").pop();
       const hint = {
+        originalName,
         primaryFileType: String(obj.type ?? obj.fileType ?? ""),
         mimeType: String(obj.mimeType ?? obj.contentType ?? ""),
         headers: Object.fromEntries(Object.entries(object(obj.headers)).filter((v):v is [string,string]=>typeof v[1]==="string")),
@@ -589,6 +633,7 @@ export async function fetchBreezeChapterPages(params: {
         pages.push(src);
         continue;
       }
+      if (originalName) mediaHints[pages.length] = {originalName};
       pages.push(
         VenireBreezePictureUrl.encode(
           new BreezePictureRef({
@@ -606,6 +651,8 @@ export async function fetchBreezeChapterPages(params: {
           }),
         ),
       );
+    } else {
+      return {ok:false,error:"章节缺少原文件"};
     }
   }
   return { ok: true, pages, ...(mediaHints.length ? {mediaHints} : {}) };
@@ -673,6 +720,20 @@ export async function resolveBreezeCover(url: string): Promise<string> {
     const res = unwrap<{path: string}>(await facade.resolvePictureFile(url));
     return res.ok && res.data.path ? "file://" + res.data.path : "";
   } catch { return ""; }
+}
+
+// The summary is stable across layout changes and replaced by a real refresh.
+// In-flight work survives recycling a cell. A failed resolution remains retryable.
+let coverRequests = new WeakMap<BreezeComicSummary, Promise<string>>();
+export function resolveCardCover(book: BreezeComicSummary) {
+  const cached = coverRequests.get(book);
+  if (cached) return cached;
+  const request = resolveBreezeCover(book.coverUrl);
+  coverRequests.set(book, request);
+  void request.then(src => {
+    if (!src && coverRequests.get(book) === request) coverRequests.delete(book);
+  });
+  return request;
 }
 
 function offlineChapters(source: string, comicId: string, chapterId?: string) {
@@ -753,7 +814,9 @@ export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
   const full = normalizeComicSummary(pluginId, {...summary.raw, ...info, comicId});
   const first = useLocal ? offlineChapters(pluginId, comicId, chapters[0]?.chapterId)[0]?.files : undefined;
   const comic = {...full, coverUrl: Array.isArray(first) && first.length
-    ? "file://" + String(first[0]) : await resolveBreezeCover(full.coverUrl)};
+    ? "file://" + String(first[0])
+    : full.coverUrl === summary.coverUrl ? await resolveCardCover(summary)
+    : await resolveBreezeCover(full.coverUrl) || await resolveCardCover(summary)};
   const key = pluginId + ":" + comicId;
   const history = readBreezeRecord("histories.get", key);
   if (readBreezeRecord("follows.get", key)?.hasUpdate) mutateBookshelf("follows.read", {uniqueKey:key});
@@ -772,7 +835,17 @@ export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
   return { comic, detail: {...detail, sourceLabel: source ? "Rossi · " + source : "Rossi",
     tags: [...labels].map(label => ({label, tone:highlights.has(label) ? "favorite" as const : "normal" as const})),
     breezeComments: !useLocal && normal.allowComments === true,
+    breezePreviewExtern: useLocal ? undefined : previewExtern(normal, summary.raw.extern),
     breezeMetadata: {cover, creator, titleMeta, metadata}} };
+}
+
+export async function fetchBreezePreview(pluginId: string, comicId: string, page: number, extern: Row) {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) throw Error("Breeze unavailable");
+  const response = unwrap<Row>(await facade.callPlugin(pluginId, "getPreview",
+    JSON.stringify({comicId, page, extern}), `preview:${pluginId}:${comicId}:${page}`));
+  if (!response.ok) throw Error(response.error);
+  return previewFeed(pluginId, comicId, response.data);
 }
 
 export async function fetchBreezeComments(pluginId: string, comicId: string, page: number) {
@@ -782,6 +855,31 @@ export async function fetchBreezeComments(pluginId: string, comicId: string, pag
     JSON.stringify({comicId, page, extern:{}}), `comments:${pluginId}:${comicId}:${page}`));
   if (!response.ok) throw Error(response.error);
   return commentFeed(object(response.data.data ?? response.data));
+}
+
+// The original Rossi discovery router has separate contracts for function
+// pages and legacy cloud favourites. Neither is a paginated list request.
+export async function fetchBreezeShortcut(pluginId: string, action: BreezeShortcut["action"], page: number) {
+  const payload = action.payload ?? {};
+  if (action.type === "openComicList") return fetchBreezeScene(pluginId, object(payload.scene ?? payload), page);
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) throw Error("Breeze unavailable");
+  const invoke = async (method: string, args: Row = {}) => {
+    const response = unwrap<Row>(await facade.callPlugin(pluginId, method,
+      JSON.stringify({...args, extern:{}}), "discover:" + pluginId + ":" + method));
+    if (!response.ok) throw Error(response.error);
+    return response.data;
+  };
+  if (action.type === "openPluginFunction") {
+    const envelope = await invoke("getFunctionPage", {id: payload.id});
+    return {items: [], more:false, totalPages: undefined as number | undefined, isList:false, scheme:object(envelope.scheme), data:object(envelope.data)};
+  }
+  if (action.type === "openCloudFavorite") {
+    const envelope = await invoke("getCloudFavoriteSceneBundle").catch(() => invoke("get_cloud_favorite_scene_bundle"));
+    const data = object(envelope.data);
+    return fetchBreezeScene(pluginId, object(data.scene ?? data), page);
+  }
+  throw Error("Unsupported Breeze action");
 }
 
 export async function fetchBreezeScene(pluginId: string, scene: Row, page: number) {
@@ -799,8 +897,9 @@ export async function fetchBreezeScene(pluginId: string, scene: Row, page: numbe
   const rows = result.items ?? result.comics ?? result.list;
   const items = Array.isArray(rows) ? rows.map(row => normalizeComicSummary(pluginId, object(row))).filter(c => c.comicId) : [];
   const total = Number(paging.totalPages ?? paging.pages ?? result.totalPages ?? result.pages);
-  const more = items.length > 0 && !(paging.hasReachedMax ?? result.hasReachedMax) && Boolean(paging.hasNext ?? paging.hasMore ?? result.hasMore ?? (total ? page < total : true));
-  return { items, more, scheme: object(response.data.scheme), data: result, isList: Array.isArray(rows) };
+  const totalPages = Number.isFinite(total) && total > 0 ? Math.floor(total) : undefined;
+  const more = items.length > 0 && !(paging.hasReachedMax ?? result.hasReachedMax) && Boolean(paging.hasNext ?? paging.hasMore ?? result.hasMore ?? (totalPages ? page < totalPages : true));
+  return { items, more, totalPages, scheme: object(response.data.scheme), data: result, isList: Array.isArray(rows) };
 }
 
 export async function pluginFormCall(pluginId: string, fn: string, values: Row = {}): Promise<Row> {

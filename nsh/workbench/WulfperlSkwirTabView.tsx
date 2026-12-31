@@ -23,7 +23,7 @@ import {
   type NativeComponentRef,
 } from "nsh";
 import { SkwirNative } from "venire-skwir-native";
-import { SiteChrome, SiteTitle, SiteTitleWorkspaceAnchor } from "./src/MobileSiteChrome";
+import { SiteChrome } from "./src/MobileSiteChrome";
 import { nativeWorkspaceViewStyle } from "./src/nativeWorkspaceView";
 import type { RossiImageDetailPayload } from "../packages/reader-kit/src/rossi";
 import { useVenireExpressiveTheme } from "../packages/venire-ui/src/components/expressive";
@@ -146,7 +146,6 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   let booted = false;
 
   const siteChrome = SiteChrome();
-  const compactBottomPad = () => (props.compact ? (siteChrome?.contentBottomPadding() ?? 0) : 0);
   const expressiveTheme = useVenireExpressiveTheme();
   const c = () => expressiveTheme().colors;
   const dark = () => props.isDark();
@@ -419,34 +418,8 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const renderNativePane = () => (
     <View
       class="flex-1 flex-col overflow-hidden"
-      style={{ backgroundColor: bg(), paddingBottom: compactBottomPad() }}
+      style={{ backgroundColor: bg() }}
     >
-      {props.compact ? (
-        <SiteTitle>
-          <View
-            class="px-[12px] py-[8px] flex-row items-center gap-[8px]"
-            style={{
-              backgroundColor: cardBg(),
-              borderBottomWidth: 1,
-              borderColor: borderColor(),
-            }}
-          >
-            <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ flexShrink: 0 }}>
-              <Text class="text-[16px] leading-[20px] font-extrabold" style={{ color: textPrimary() }}>
-                Skwir
-              </Text>
-            </SiteTitleWorkspaceAnchor>
-            {currentDir() ? (
-              <Text
-                class="text-[11px] leading-[14px] flex-1"
-                style={{ color: textMuted(), minWidth: 0, numberOfLines: 1 }}
-              >
-                {currentDir()}
-              </Text>
-            ) : null}
-          </View>
-        </SiteTitle>
-      ) : null}
       <SkwirNativeView
         ref={(node) => {
           nativeRef = node;
@@ -474,8 +447,18 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             },
             onLocation: (loc) => {
               lastNativeLocation = loc;
-              if (isNavigableSkwirPath(loc)) currentDir.set(loc);
+              if (isNavigableSkwirPath(loc)) {
+                currentDir.set(loc);
+                siteChrome?.reset();
+              }
               props.onLocationChanged?.(loc);
+            },
+            onScroll: ({ offsetY, contentHeight, viewportHeight }) => {
+              siteChrome?.onScroll({
+                offset: { x: 0, y: offsetY },
+                size: { width: 0, height: viewportHeight },
+                contentSize: { width: 0, height: contentHeight },
+              });
             },
             onOpen: (source, initialPageName, bookNavigationJson, mediaPaths) => {
               if (suspended()) return;

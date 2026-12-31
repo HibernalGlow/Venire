@@ -1,9 +1,12 @@
-import { computed, Text, View } from "nsh";
-import { Chip, Switch } from "nsh-m3";
+import { View } from "nsh";
 import { StateFacade } from "venire-state-nshm";
+import { Chip, Switch } from "nsh-m3";
+import { VenireReactionSettingsPanel } from "../../packages/venire-ui/src/components/reactions";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { FreyaSharedStore } from "./freyaSharedStore";
+import { registerReactionsStateFacade, sharedReactionsBridge } from "./reactionsCruxBridge";
+
+registerReactionsStateFacade(StateFacade as unknown as { reactions(requestJson: string): string });
 
 interface MediaProps { store: FreyaSharedStore; onError: (message: string) => void }
 function writer(props: MediaProps) {
@@ -34,32 +37,12 @@ export function SpotlightControls(props: MediaProps) {
   </View>;
 }
 
-type WheelOption = "secondRingEnabled" | "useTwitterEmojiFont" | "showSlotLabels";
-type Wheel = Record<WheelOption, boolean> & { slots: number; encoded: string; error?: string };
-
 export function ReactionControls(props: MediaProps) {
-  const store = props.store;
-  const theme = useVenireExpressiveTheme();
-  const write = writer(props);
-  const key = "reactions.wheelConfig";
-  const bookmark = "reactions.autoBookmarkOnReact";
-  const project = (option?: WheelOption, enabled?: boolean): Wheel =>
-    JSON.parse(StateFacade.widgetBoard(JSON.stringify({ op: "wheel", raw: store.stringValue(key, ""), option, enabled })));
-  const view = computed(() => project());
-  const toggle = (option: WheelOption) => {
-    const next = project(option, !view()[option]);
-    if (next.error) return props.onError(next.error);
-    write(key, next.encoded);
-  };
-  return <View class="gap-[6px]">
-    <Switch testID="reaction-bookmark" label={tr("board.autoBookmark")}
-      checked={store.boolValue(bookmark, false)} onChange={e => write(bookmark, e.checked)} />
-    {view().error ? <Text style={{color: theme().colors.error}}>{view().error}</Text> :
-      <View class="flex-row flex-wrap items-center gap-[4px]">
-        {(["useTwitterEmojiFont", "showSlotLabels", "secondRingEnabled"] as const).map(option =>
-          <Chip testID={"wheel-" + option} variant="filter" selected={view()[option]}
-            label={tr("board." + option)} onPress={() => toggle(option)} />)}
-        <Text testID="wheel-count" style={{color: theme().colors.onSurfaceVariant}}>{tr("board.slots")} · {view().slots}</Text>
-      </View>}
-  </View>;
+  sharedReactionsBridge.bindFreyaStore(props.store, props.onError);
+  return (
+    <VenireReactionSettingsPanel
+      controller={sharedReactionsBridge}
+      errorText={() => sharedReactionsBridge.lastError() ?? ""}
+    />
+  );
 }

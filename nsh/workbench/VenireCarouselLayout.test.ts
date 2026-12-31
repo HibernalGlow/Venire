@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import {
   carouselBoundary,
   carouselPageWindow,
+  centeredExtent,
   centeredFraction,
   detailCarouselGap,
   fitDetailMediaFrame,
@@ -15,7 +16,7 @@ test("The inspector fits the current photo into its large slot, excluding the ca
       for (const aspect of [0.1, 0.75, 1, 16 / 9, 5]) {
         for (const rotation of [0, 90, 180, 270]) {
           const frame = fitDetailMediaFrame(width, height, count, aspect, rotation);
-          const slot = frame.width * centeredFraction(count) - frame.gap;
+          const slot = centeredExtent(frame.width, count, frame.gap, frame.imageWidth) - frame.gap;
           expect(frame.width <= width && frame.height <= height + 1e-8).toBe(true);
           expect(Math.abs(slot / frame.height - (rotation % 180 ? 1 / aspect : aspect))).toBeLessThan(1e-8);
           expect(Math.abs(slot - frame.imageWidth)).toBeLessThan(1e-8);
@@ -35,10 +36,25 @@ test("A landscape preview followed by a portrait resizes the frame at the same d
   const portrait = fit(120, 160);
   expect(landscape.width).toBe(445);
   expect(landscape.height < portrait.height).toBe(true);
-  expect(portrait.width).toBe(303.125);
+  expect(portrait.width).toBe(240.5 / 0.6);
   expect(portrait.height).toBe(310);
   expect(portrait.imageWidth).toBe(232.5);
   expect(imageRatio({width: 120, height: 0})).toBe(0);
+});
+
+test("A 465px detail dock gives spare space to the previews at the beginning, middle and end", () => {
+  for (const maxHeight of [368, 564]) {
+    const frame = fitDetailMediaFrame(465, maxHeight, 13, 0.75);
+    expect(frame.width).toBe(465);
+    const extent = centeredExtent(465, 13, frame.gap, frame.imageWidth);
+    for (const focus of [0, 6, 12]) {
+      const edge = (i: number) => carouselBoundary(i, 13, 465, extent, focus, true);
+      expect(edge(focus + 1) - edge(focus) - frame.gap).toBe(frame.imageWidth);
+      expect(frame.imageWidth / frame.height).toBe(0.75);
+      expect(edge(Math.max(0, focus - 1))).toBe(0);
+      expect(edge(Math.min(13, focus + 2))).toBe(465);
+    }
+  }
 });
 
 test("Long galleries keep every transitioning mask mounted with a bounded number of pages", () => {

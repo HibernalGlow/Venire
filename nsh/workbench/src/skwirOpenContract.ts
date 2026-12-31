@@ -34,6 +34,12 @@ export type SkwirNativeEvent =
       readonly location: string;
     }
   | {
+      readonly type: "scroll";
+      readonly offsetY: number;
+      readonly contentHeight: number;
+      readonly viewportHeight: number;
+    }
+  | {
       readonly type: "open";
       readonly source: string;
       readonly initialPageName?: string;
@@ -63,6 +69,11 @@ export type SkwirNativeEvent =
 export interface SkwirEventHandlers {
   readonly onReady?: (event: Extract<SkwirNativeEvent, { type: "ready" }>) => void;
   readonly onLocation?: (location: string) => void;
+  readonly onScroll?: (event: {
+    readonly offsetY: number;
+    readonly contentHeight: number;
+    readonly viewportHeight: number;
+  }) => void;
   readonly onOpen?: (
     source: string,
     initialPageName?: string,
@@ -190,6 +201,19 @@ export function normalizeSkwirEvent(raw: unknown): SkwirNativeEvent | null {
       const location = asNonEmptyString(rec.location);
       return location ? { type: "location", location } : null;
     }
+    case "scroll": {
+      const offsetY = typeof rec.offsetY === "number" && Number.isFinite(rec.offsetY) ? rec.offsetY : null;
+      if (offsetY === null) return null;
+      const contentHeight =
+        typeof rec.contentHeight === "number" && Number.isFinite(rec.contentHeight)
+          ? rec.contentHeight
+          : offsetY + 10000;
+      const viewportHeight =
+        typeof rec.viewportHeight === "number" && Number.isFinite(rec.viewportHeight)
+          ? rec.viewportHeight
+          : 800;
+      return { type: "scroll", offsetY, contentHeight, viewportHeight };
+    }
     case "open": {
       const source = asNonEmptyString(rec.source);
       if (!source) return null;
@@ -268,6 +292,13 @@ export function dispatchSkwirEvent(
       break;
     case "location":
       handlers.onLocation?.(event.location);
+      break;
+    case "scroll":
+      handlers.onScroll?.({
+        offsetY: event.offsetY,
+        contentHeight: event.contentHeight,
+        viewportHeight: event.viewportHeight,
+      });
       break;
     case "open":
       handlers.onOpen?.(

@@ -27,6 +27,27 @@ export const TOP_CUSTOMIZER_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[]
   { id: "refresh", label: "刷新", glyph: "refresh", defaultPlacement: "hidden" },
 ];
 
+export const ROSSI_TOP_BAR_METAS: readonly PtiloTopBarEditorActionMeta[] =
+  TOP_CUSTOMIZER_ACTION_METAS.filter(m=>["bubble","uiMode","settings"].includes(m.id))
+    .map(m=>m.id==="bubble" ? m : {...m,defaultPlacement:"hidden" as const});
+
+export const ROSSI_DISCOVER_PAGE_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[] = [
+  { id: "jump", label: "跳页", glyph: "layers", defaultPlacement: "visible" },
+  { id: "layout", label: "瀑布流 / 布局", glyph: "list", defaultPlacement: "visible" },
+  { id: "search", label: "搜此源", glyph: "search", defaultPlacement: "visible" },
+  { id: "refresh", label: "刷新", glyph: "refresh", defaultPlacement: "visible" },
+  { id: "customize", label: "自定义顶部功能区", glyph: "settings", defaultPlacement: "overflow" },
+];
+
+export function resolvePageActionMetasForNav(
+  navId: string,
+): readonly PtiloTopBarEditorActionMeta[] | undefined {
+  if (navId === "rossi:discover" || navId === "rossi:bookshelf") {
+    return ROSSI_DISCOVER_PAGE_ACTION_METAS;
+  }
+  return undefined;
+}
+
 export function normalizeNavId(
   raw: string | null | undefined,
   allowWulfperl = false,

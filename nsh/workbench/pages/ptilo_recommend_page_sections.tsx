@@ -349,6 +349,7 @@ export function RecommendInlinePanels(props: {
   readonly layoutMode: () => PtiloFeedLayoutMode;
   readonly densityOffset: () => number;
   readonly aspectMode: () => PtiloCardAspectMode;
+  readonly weightedWall?: () => boolean;
   readonly mediaLens: () => RecommendMediaLens;
   readonly filteredCount: () => number;
   readonly resolvedColumns: () => number;
@@ -361,6 +362,7 @@ export function RecommendInlinePanels(props: {
   readonly onSetLayoutMode: (mode: PtiloFeedLayoutMode) => void;
   readonly onSetDensityOffset: (off: number) => void;
   readonly onSetAspectMode: (mode: PtiloCardAspectMode) => void;
+  readonly onToggleWeightedWall?: () => void;
   readonly onSelectMediaLens: (lens: RecommendMediaLens) => void;
   readonly onOpenHistoryFromMenu: () => void;
   readonly onSelectBatch: (id: string) => void;
@@ -449,21 +451,34 @@ export function RecommendInlinePanels(props: {
               </View>
             </View>
 
-            <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
-              <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                {tr("recommend.aspect_label")}
-              </Text>
-              <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                {(["masonry", "square", "portrait", "landscape"] as const).map((mode) => (
-                  <ButtonGroupItem
-                    accessibilityLabel={tr("recommend.aspect_a11y", { mode: ASPECT_MODE_LABELS[mode] })}
-                    accessibilityState={{ selected: props.aspectMode() === mode }}
-                    label={ASPECT_MODE_LABELS[mode]}
-                    selected={props.aspectMode() === mode}
-                    onPress={() => props.onSetAspectMode(mode)}
-                  />
-                ))}
-              </ButtonGroup>
+            <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
+              <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
+                  {tr("recommend.aspect_label")}
+                </Text>
+                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                  {(["masonry", "square", "portrait", "landscape"] as const).map((mode) => (
+                    <ButtonGroupItem
+                      accessibilityLabel={tr("recommend.aspect_a11y", { mode: ASPECT_MODE_LABELS[mode] })}
+                      accessibilityState={{ selected: props.aspectMode() === mode }}
+                      label={ASPECT_MODE_LABELS[mode]}
+                      selected={props.aspectMode() === mode}
+                      onPress={() => props.onSetAspectMode(mode)}
+                    />
+                  ))}
+                </ButtonGroup>
+              </View>
+              {props.layoutMode() !== "stream" && props.weightedWall && props.onToggleWeightedWall ? (
+                <Chip
+                  testID="recommend-weighted-wall-toggle"
+                  variant="filter"
+                  accessibilityLabel={`展墙权重占位，${props.weightedWall() ? "已开启" : "已关闭"}`}
+                  accessibilityState={{ selected: props.weightedWall() }}
+                  selected={props.weightedWall()}
+                  label="展墙权重"
+                  onPress={props.onToggleWeightedWall}
+                />
+              ) : null}
             </View>
           </View>
         </Card>

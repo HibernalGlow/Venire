@@ -16,11 +16,21 @@ export interface BreezeComicChapterRef {
   readonly order?: number;
 }
 
+/** One-shot detail click, resolved by reader_progress when the chapter count is known. */
+export interface DetailPreviewSelection {
+  readonly slot: number;
+  readonly chapters: number;
+  readonly covers: number;
+  readonly slots: number;
+  readonly declared: number;
+}
+
 export interface ReaderLaunch {
   readonly title: string;
   readonly artist?: string;
   readonly tags?: readonly string[];
   readonly requested?: number;
+  readonly preview?: DetailPreviewSelection;
   readonly count?: number;
   /** Unified per-page media descriptors for GPUI-safe video & Pixiv Ugoira playback. */
   readonly mediaItems?: readonly VenireMediaDescriptor[];
@@ -31,7 +41,7 @@ export interface ReaderLaunch {
     kind: "ptilo";
     artworkId: string;
     sourceId: string;
-    pages: { src: string; thumbnailUrl?: string }[];
+    pages: { src: string; headers?: Readonly<Record<string,string>>; thumbnailUrl?: string }[];
   } | {
     kind: "local";
     path: string;
@@ -45,7 +55,7 @@ export interface ReaderLaunch {
     chapterTitle: string;
     chapterOrder: number;
     chapters: readonly BreezeComicChapterRef[];
-    pages: { src: string; thumbnailUrl?: string }[];
+    pages: { src: string; headers?: Readonly<Record<string,string>>; thumbnailUrl?: string; originalName?: string }[];
   };
 }
 
@@ -60,13 +70,22 @@ export function breezeComicReaderLaunch(params: {
   chapterOrder: number;
   chapters: readonly BreezeComicChapterRef[];
   pages: readonly string[];
-  mediaHints?: readonly {primaryFileType?: string; mimeType?: string; headers?: Readonly<Record<string,string>>}[];
+  thumbnailAt?: (index: number) => string | undefined;
+  mediaHints?: readonly {originalName?: string; primaryFileType?: string; mimeType?: string; headers?: Readonly<Record<string,string>>}[];
   requested?: number;
+  preview?: DetailPreviewSelection;
 }): ReaderLaunch | null {
   if (params.pages.length === 0) return null;
   const pages = params.pages
     .map((src) => src.trim())
-    .map((src) => ({ src }));
+    .map((src, index) => {
+      const value = params.thumbnailAt?.(index);
+      const thumbnailUrl = value?.startsWith("venire-breeze://pic?d=") ? value : imageSource(value);
+      const originalName = params.mediaHints?.[index]?.originalName;
+      const headers = params.mediaHints?.[index]?.headers;
+      return {src, ...(headers && !src.startsWith("venire-breeze://") ? {headers} : {}), ...(originalName ? {originalName} : {}),
+        ...(thumbnailUrl && thumbnailUrl !== src ? {thumbnailUrl} : {})};
+    });
   if (pages.some(({src}) => !src.startsWith("venire-breeze://") && !imageSource(src))) return null;
   const mediaItems = pages.map(({src}, i) => createMediaDescriptor({
     src, headers:params.mediaHints?.[i]?.headers, hints:{...params.mediaHints?.[i],siteKey:params.pluginId}, fallbackId:`${params.comicId}:${params.chapterId}:${i}`,
@@ -76,6 +95,7 @@ export function breezeComicReaderLaunch(params: {
     artist: params.artist,
     tags: params.tags,
     requested: params.requested,
+    preview: params.preview,
     count: pages.length,
     mediaItems,
     source: {
@@ -104,6 +124,7 @@ export function artworkReaderLaunch(
   art: LivePtiloArtwork,
   data?: PtiloArtworkDetailData,
   requested?: number,
+  thumbnailAt?: (index: number) => string | undefined,
 ): ReaderLaunch | null {
   const pixiv = art.sourceLabel.toLowerCase() === "pixiv";
   const mediaItems =
@@ -159,7 +180,7 @@ export function artworkReaderLaunch(
         : art.mediaItems?.map(m => m.src) ?? [];
   const count = data?.pageCount ?? art.pageCount ?? slots.length;
   if (!count || slots.length !== count) return null;
-  const pages: { src: string; thumbnailUrl?: string }[] = [];
+  const pages: { src: string; headers?: Readonly<Record<string,string>>; thumbnailUrl?: string }[] = [];
   for (let i = 0; i < slots.length; i++) {
     const media = mediaItems[i];
     const src = imageSource(media?.postId ? media.src : slots[i]);
@@ -171,13 +192,11 @@ export function artworkReaderLaunch(
     }
     // Progressive display: attach cached/preview thumbnail so native reader
     // renders it immediately and seamlessly swaps in the original once loaded.
-    const thumbCandidate =
-      media?.posterUrl ??
-      data?.pageImages?.[i] ??
-      art.pagePreviewUrls?.[i] ??
-      (i === 0 ? art.cover ?? art.previewUrl : undefined);
-    const thumbnailUrl = imageSource(thumbCandidate);
-    pages.push(thumbnailUrl && thumbnailUrl !== src ? { src, thumbnailUrl } : { src });
+    const thumbnailUrl = imageSource(thumbnailAt?.(i)) ?? imageSource(media?.posterUrl)
+      ?? imageSource(data?.pageImages?.[i]) ?? imageSource(art.pagePreviewUrls?.[i])
+      ?? (i === 0 ? imageSource(art.cover) ?? imageSource(art.previewUrl) : undefined);
+    const headers = !pixiv && media?.src === src ? media.headers : undefined;
+    pages.push({src, ...(headers ? {headers} : {}), ...(thumbnailUrl && thumbnailUrl !== src ? {thumbnailUrl} : {})});
   }
   const activeIdx = Math.max(0, Math.min(pages.length - 1, requested ?? 0));
   const activeMedia = mediaItems[activeIdx];
@@ -190,7 +209,7 @@ export function artworkReaderLaunch(
     mediaItems: mediaItems.length > 0 ? mediaItems : undefined,
     playbackMediaKey:
       activeMedia && activeMedia.kind !== "image" ? activeMedia.mediaKey : undefined,
-    source: { kind: "ptilo", artworkId: art.id, sourceId: art.sourceLabel.toLowerCase(), pages },
+    source: { kind: "ptilo", artworkId: art.id, sourceId: pixiv ? "pixiv" : (mediaItems[0]?.siteKey || art.sourceLabel).toLowerCase(), pages },
   };
 }
 
@@ -288,7 +307,7 @@ export function openReaderProgress(
   function view(): {key: string; page: number; bookmarks: number[]} {
     return JSON.parse(bridge.getViewModel()).data.reader_progress;
   }
-  send({action: "open", requested: launch.requested, count: launch.count, restored});
+  send({action: "open", requested: launch.requested, preview: launch.preview, count: launch.count, restored});
   return {
     descriptor: {...source, page: view().page},
     returnPage: () => {

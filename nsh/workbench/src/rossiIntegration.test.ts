@@ -5,7 +5,7 @@ import { restoredWorkspaceId, workspaceList } from "./specialWorkspaces";
 import {
   aggregateSearchBreeze, fetchBreezeHomeTabs, fetchBreezeScene, fetchBreezeComicDetail,
   fetchBreezeChapterPages, normalizeComicSummary, recordBreezeReadingProgress, setBreezeFacadeForRuntime,
-  setBreezeFavorite,
+  setBreezeFavorite, loadRossiPreferences, saveRossiThumbnailStrip, saveRossiReaderPreferences,
 } from "./rossiBackend";
 import { VenireBreezePictureUrl } from "./flutter_parity/venire_source_contracts/breeze_plugin_bridge";
 
@@ -149,4 +149,62 @@ test("Breeze chapter video preserves headers and does not use picture decoding",
   expect(launch.mediaItems?.[1].src).toBe("https://example.org/media");
   expect(launch.mediaItems?.[1].kind).toBe("video");
   expect(launch.mediaItems?.[1].headers?.Referer).toBe("https://example.org/");
+});
+
+test("strip toggles update the global Rossi record, failed saves leave it unchanged", () => {
+  let showThumbnailStrip = false;
+  let fail = false;
+  const facade = {
+    initStorage: () => JSON.stringify({ok:true}),
+    bookshelfQuery: (op:string) => {
+      expect(op).toBe("rossi.preferences");
+      return JSON.stringify({ok:true, data:{showThumbnailStrip, thumbnailStripOriginalAspectRatio:true}});
+    },
+    bookshelfMutate: (op:string, raw:string) => {
+      expect(op).toBe("rossi.thumbnailStrip");
+      if (fail) return JSON.stringify({ok:false});
+      showThumbnailStrip = JSON.parse(raw).showThumbnailStrip;
+      return JSON.stringify({ok:true, data:true});
+    },
+  };
+  setBreezeFacadeForRuntime(facade as unknown as Parameters<typeof setBreezeFacadeForRuntime>[0]);
+  expect(loadRossiPreferences("a:1").showThumbnailStrip).toBe(false);
+  expect(saveRossiThumbnailStrip(true)).toBe(true);
+  expect(loadRossiPreferences("b:2")).toMatchObject({showThumbnailStrip:true, thumbnailStripOriginalAspectRatio:true});
+  fail = true;
+  expect(saveRossiThumbnailStrip(false)).toBe(false);
+  expect(loadRossiPreferences().showThumbnailStrip).toBe(true);
+});
+
+test("Breeze bare chapter image URLs use the plugin with chapter identity and retain video URLs", async () => {
+  const reply=(data:unknown)=>JSON.stringify({ok:true,data});
+  const pages=["https://cdn.invalid/a.png?signature=test","https://cdn.invalid/b.mp4","/tmp/download"];
+  setBreezeFacadeForRuntime({
+    initStorage:()=>reply({}), bookshelfQuery:()=>reply([]),
+    callPlugin:async()=>reply({data:{chapter:{pages}}}),
+  } as unknown as Parameters<typeof setBreezeFacadeForRuntime>[0]);
+  const result=await fetchBreezeChapterPages({pluginId:"demo",comicId:"book",chapterId:"1",requestId:"remote",storageChapterId:"local"});
+  if (!result.ok) throw Error(result.error);
+  expect(VenireBreezePictureUrl.tryDecode(result.pages[0])).toMatchObject({
+    pluginId:"demo",cartoonId:"book",chapterId:"remote",storageChapterId:"local",pictureType:"comic",url:pages[0],
+  });
+  expect(result.pages.slice(1)).toEqual(pages.slice(1));
+});
+
+test("reader settings submit one sparse book-aware patch and propagate storage errors", () => {
+  const calls: unknown[] = [];
+  setBreezeFacadeForRuntime({
+    initStorage: () => JSON.stringify({ok:true}),
+    bookshelfMutate: (op:string, raw:string) => {
+      calls.push([op, JSON.parse(raw)]);
+      return JSON.stringify({ok:calls.length === 1});
+    },
+  } as unknown as Parameters<typeof setBreezeFacadeForRuntime>[0]);
+  const patch = {readerFitMode:"contain", readMode:2, doublePageMode:false} as const;
+  expect(saveRossiReaderPreferences("p:b",patch)).toBe(true);
+  expect(saveRossiReaderPreferences("",{bottomBarPinned:false})).toBe(false);
+  expect(calls).toEqual([
+    ["rossi.readerSettings", {uniqueKey:"p:b",patch}],
+    ["rossi.readerSettings", {uniqueKey:"",patch:{bottomBarPinned:false}}],
+  ]);
 });

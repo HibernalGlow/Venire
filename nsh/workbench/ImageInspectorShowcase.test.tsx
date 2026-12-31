@@ -20,10 +20,14 @@ test("live narrow inspector selects pages with thumbnails and overview, zooms, c
   expect(app.count("detail-tags-selection-bar")).toBe(1);
   await app.press("detail-tags-clear-btn");
   expect(app.count("detail-tags-selection-bar")).toBe(0);
-  await app.press("detail-image-tools");
+  expect(app.count("id:detail-image-tools")).toBe(0);
+  expect(app.count("id:detail-zoom-controls")).toBe(0);
+  await app.longPress("id:ptilo_detail_image_2");
   await app.press("detail-zoom-in-btn");
   expect(app.texts()).toContain("125%");
   await app.press("detail-rotate-btn");
+  await app.press("id:detail-close-image-tools");
+  expect(app.count("id:detail-zoom-controls")).toBe(0);
   await app.press("detail-back");
   expect(app.texts()).toContain("closed");
 });
@@ -39,6 +43,9 @@ test("Each selected photo fills its mask at its original ratio, including the la
       return !!mask && !!canvas && mask.height > 0 && Math.abs(mask.width - canvas.width) < 1 &&
         Math.abs(mask.width - mask.height * ratio) < 1.5;
     });
+    const frame = app.layout("id:detail-media-frame")!;
+    const stage = app.layout("id:detail-spatial-media")!;
+    expect(Math.abs(stage.width - frame.width)).toBeLessThan(1);
   }
 });
 
@@ -86,4 +93,25 @@ test("a related work opens a new tab and both tabs retain their artwork", async 
   await app.press("id:detail-sidebar-tab-close-illust:42");
   expect(app.count("venire_side_detail_thumb_1")).toBe(0);
   expect(app.texts()).toContain("朝霞");
+});
+
+test("production inspector separates canvas paging, fold, detail expansion and artist drawer", async () => {
+  const app = await open("./ImageInspectorShowcase.tsx", { platform: "macos", width: 390, height: 806 });
+  await app.waitFor("id:ptilo_detail_image_0");
+  await app.wheel("id:ptilo_detail_image_0", { y: 120 });
+  await app.waitUntil(() => app.texts().includes("2/3"));
+  expect(app.count("id:detail-restore-image")).toBe(0);
+  await app.drag("id:detail-spatial-media", { y: 140 });
+  await app.waitFor("id:detail-restore-image");
+  expect(app.texts()).toContain("展开主图");
+  await app.press("展开主图");
+  await app.drag("id:detail-gesture-strip", { y: -140 });
+  await app.waitFor("id:detail-restore-image");
+  await app.drag("id:detail-gesture-strip", { y: 140 });
+  await app.waitUntil(() => app.count("id:detail-restore-image") === 0);
+  await app.drag("id:detail-gesture-strip", { x: 160 });
+  await app.waitFor("id:detail-artist-drawer-close");
+  await app.press("id:detail-artist-drawer-close");
+  await app.waitUntil(() => app.count("id:detail-artist-drawer") === 0);
+  expect(app.texts()).toContain("2/3");
 });

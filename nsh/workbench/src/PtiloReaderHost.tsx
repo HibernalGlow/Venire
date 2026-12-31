@@ -1,3 +1,5 @@
+import { acquireReaderLayer } from "./readerLayer";
+export { readerLayerVisible } from "./readerLayer";
 import { coverDetailPlayback } from "../../packages/venire-ui/src/components/detail/NativePlaybackSurface";
 import { computed, effect, cleanup, Overlay, safeArea, signal, Storage, Text, untracked, View, windowSize, type JSX } from "nsh";
 import { Button } from "nsh-m3";
@@ -21,7 +23,7 @@ import {
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
 import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
 import { resolveOriginalMedia, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
-import { loadRossiPreferences, recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
+import { loadRossiPreferences, saveRossiReaderPreferences, recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
 import {
   closeRossiReaderSession,
   getRossiReaderSessionView,
@@ -92,14 +94,8 @@ function formatInitError(error: unknown): string {
 
 /** Only the overlay is removed on exit. The launching scroll view and detail
  * controls stay mounted and keep their native scroll position and focus. */
-// Visual stacking only. A reader covers the shell during progress restoration
-// and error handling too, before its native session has opened.
-const readerLayers = signal(0);
-export const readerLayerVisible = () => readerLayers() > 0;
-
 export function PtiloReaderHost(props: PtiloReaderHostProps) {
-  readerLayers.update(n => n + 1);
-  cleanup(() => readerLayers.update(n => n - 1));
+  cleanup(acquireReaderLayer());
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const progress = signal<ReturnType<typeof openReaderProgress> | null>(null);
@@ -306,7 +302,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     ? `${launch.source.pluginId}:${launch.source.comicId}` : "";
   const baseRossiPrefs = loadRossiPreferences(rossiBookKey);
   if (launch.source.kind === "breezeComic") {
-    hydrateRossiReaderGlobalPreference(baseRossiPrefs);
+    hydrateRossiReaderGlobalPreference({readMode: 1, ...baseRossiPrefs});
     openRossiReaderSession({
       uniqueKey: rossiBookKey,
       chapterId: launch.source.chapterId,
@@ -314,7 +310,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     });
     cleanup(() => { closeRossiReaderSession(); });
   }
-  const effectiveRossiPrefs = launch.source.kind === "breezeComic"
+  let effectiveRossiPrefs = launch.source.kind === "breezeComic"
     ? mergeRossiReaderPreferences(baseRossiPrefs, getRossiReaderSessionView())
     : baseRossiPrefs;
   const close = () => {
@@ -390,8 +386,14 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   };
 
   let jumpToPage: ((index:number)=>void) | undefined;
+  const comic = launch.source.kind === "breezeComic" ? launch.source : undefined;
+  const overviewChapters = comic && comic.chapters.length > 1 && props.onSelectChapter ? {
+    current: comic.chapterId, title: comic.chapterTitle, items: comic.chapters,
+    select: (index: number) => props.onSelectChapter?.(comic.chapters[index]),
+  } : undefined;
   const imageViewport = () => untracked(() => (
     <RossiNativeReader
+      overviewChapters={overviewChapters}
       title={launch.title}
       sourceDescriptor={{...progress.descriptor, page:currentPage(), mixedMedia:mixed,
         ...(progress.descriptor.kind!=="local" && mixed ? {
@@ -401,6 +403,15 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
           }))
         } : {})}}
       rossiPreferences={effectiveRossiPrefs}
+      onSavePreferences={patch => {
+        if (!saveRossiReaderPreferences(rossiBookKey, patch)) return false;
+        // Mixed-media books remount the image viewport after leaving a video.
+        effectiveRossiPrefs = {...effectiveRossiPrefs, ...patch};
+        if (rossiBookKey && (patch.readMode != null || patch.doublePageMode != null)) {
+          hydrateRossiReaderGlobalPreference(effectiveRossiPrefs);
+        }
+        return true;
+      }}
       resolveImage={resolveBreezeCover}
       onJumpReady={jump => { jumpToPage = jump; }}
       isMediaPage={index => index===currentPage() ? !!activeMedia() :

@@ -1,6 +1,11 @@
 import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Unified Rossi Search page (`NSH-96`):
+ * - Reuses Ptilo's `search_workspace` widget system:
+ *   1. `PtiloSearchBar` (capsule search input + type switcher + clear + Energy halo)
+ *   2. `PtiloSearchSourceScopeStrip` (source filter dropdown + scope toggle)
+ *   3. `PtiloSearchHistoryCardAdapter` (isolated Rossi-only history & pinned terms)
+ *   4. `PtiloSearchFavoriteTagsCardAdapter` (favorite tags quick search)
  * - Concurrent multi-plugin aggregate search (Rust bounded concurrency + OpenCC mask filtering).
  * - Grouped and merged results share the recommendation controls and layout.
  * - Single-source search mode with SearchBookmark & SearchSubscription save.
@@ -11,11 +16,22 @@ import { createRecommendLayout } from "../PtiloRecommendPage";
 import { BoardSettings } from "../../src/SettingWidgets";
 import { RossiFeed } from "./RossiFeed";
 import type { RossiSearchRequest } from "../../src/rossiDetail";
+import type { FreyaSharedStore } from "../../src/freyaSharedStore";
 import { cleanup, effect, untracked, signal, Text, View } from "nsh";
-import { Button, Chip, TextField } from "nsh-m3";
+import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
+import { detailSchemeFromExpressiveColors } from "../../../packages/venire-ui/src/components/detail/detail_tokens";
 import {
-  aggregateSearchBreeze, loadRossiPreferences,
+  PtiloSearchBar,
+  PtiloSearchSourceScopeStrip,
+  type PtiloMediaLensId,
+  type PtiloSearchTypeId,
+} from "../../../packages/venire-ui/src/components/search_workspace";
+import { PtiloSearchHistoryCardAdapter } from "../../../packages/venire-ui/src/components/search_workspace/PtiloSearchHistoryAdapters";
+import { PtiloSearchFavoriteTagsCardAdapter } from "../../../packages/venire-ui/src/components/search_workspace/PtiloSearchFavoriteTagsCardAdapter";
+import {
+  aggregateSearchBreeze,
+  loadRossiPreferences,
   listInstalledBreezePlugins,
   mutateBookshelf,
   queryBookshelf,
@@ -23,9 +39,27 @@ import {
   type BreezeComicSummary,
   type BreezePluginInfoRecord,
 } from "../../src/rossiBackend";
+import {
+  addRossiHistoryTerm,
+  clearRossiHistoryScope,
+  loadRossiFavoriteTags,
+  loadRossiHistoryMap,
+  loadRossiPinnedMap,
+  persistRossiFavoriteTags,
+  persistRossiHistoryMap,
+  persistRossiPinnedMap,
+  removeRossiHistoryTerm,
+  resolveRossiSearchScopeKey,
+  toggleRossiFavoriteTag,
+  toggleRossiPinnedTerm,
+} from "./rossiSearchState";
 
 export interface RossiSearchPageProps {
   readonly compact: boolean;
+  readonly source?: BreezePluginInfoRecord;
+  readonly sharedStore?: FreyaSharedStore;
+  readonly onCover?: (url: string) => void;
+  readonly onQuery?: (title: string) => void;
   readonly search?: () => RossiSearchRequest;
   readonly onSearch: (pluginId: string, keyword: string, extern?: Record<string, unknown>) => void;
   readonly maskedKeywords?: readonly string[];
@@ -37,27 +71,88 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   const layout = createRecommendLayout(BoardSettings() ?? undefined);
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const isDark = () => theme().isDark;
+  const themeMode = () => (props.sharedStore ? props.sharedStore.uiThemeStyle() : "energy");
+  const detailScheme = () => detailSchemeFromExpressiveColors(c(), isDark());
+
   const plugins = signal<readonly BreezePluginInfoRecord[]>(
-    listInstalledBreezePlugins().filter((p) => p.isEnabled),
+    props.source ? [props.source] : listInstalledBreezePlugins().filter((p) => p.isEnabled),
   );
   const selectedPluginIds = signal<readonly string[]>([]);
   const query = signal("");
+  const searchType = signal<PtiloSearchTypeId>("keyword");
+  const mediaLens = signal<PtiloMediaLensId>("all");
+  const showSourceChips = signal(true);
   let route: RossiSearchRequest = {};
+
   const singleSource = () => selectedPluginIds().length === 1
-    ? plugins().find(p => p.uuid === selectedPluginIds()[0]) : undefined;
+    ? plugins().find((p) => p.uuid === selectedPluginIds()[0]) : undefined;
   const viewLayout = signal<"grouped" | "merged">("grouped");
   const loading = signal(false);
   const errorMsg = signal<string | null>(null);
   const outcomes = signal<readonly AggregateSourceOutcome[]>([]);
   const notice = signal<string | null>(null);
 
+  // Isolated Rossi-only search history, pinned terms, and favorite tags.
+  const scopeKey = () => resolveRossiSearchScopeKey(props.source?.uuid);
+  const historyMap = signal(loadRossiHistoryMap(props.sharedStore));
+  const pinnedMap = signal(loadRossiPinnedMap(props.sharedStore));
+  const favoriteTags = signal<readonly string[]>(loadRossiFavoriteTags(props.sharedStore));
+
+  const currentHistoryEntries = () => historyMap()[scopeKey()] ?? [];
+  const currentHistoryTerms = () => currentHistoryEntries().map((e) => e.term);
+  const currentHistoryTimestamps = () => {
+    const out: Record<string, number> = {};
+    for (const entry of currentHistoryEntries()) out[entry.term] = entry.ts;
+    return out;
+  };
+  const currentPinnedTerms = () => pinnedMap()[scopeKey()] ?? [];
+
+  const recordHistoryTerm = (term: string) => {
+    const next = addRossiHistoryTerm(historyMap(), scopeKey(), term);
+    historyMap.set(next);
+    persistRossiHistoryMap(props.sharedStore, next);
+  };
+  const removeHistoryTerm = (term: string) => {
+    const next = removeRossiHistoryTerm(historyMap(), scopeKey(), term);
+    historyMap.set(next);
+    persistRossiHistoryMap(props.sharedStore, next);
+  };
+  const clearHistory = () => {
+    const next = clearRossiHistoryScope(historyMap(), scopeKey());
+    historyMap.set(next);
+    persistRossiHistoryMap(props.sharedStore, next);
+  };
+  const togglePin = (term: string) => {
+    const next = toggleRossiPinnedTerm(pinnedMap(), scopeKey(), term);
+    pinnedMap.set(next);
+    persistRossiPinnedMap(props.sharedStore, next);
+  };
+  const toggleFavorite = (tag: string) => {
+    const trimmed = tag.trim();
+    if (!trimmed) return;
+    const existed = favoriteTags().includes(trimmed);
+    const next = toggleRossiFavoriteTag(favoriteTags(), trimmed);
+    favoriteTags.set(next);
+    persistRossiFavoriteTags(props.sharedStore, next);
+    notice.set(existed ? `已取消收藏标签「${trimmed}」` : `已收藏标签「${trimmed}」`);
+  };
+
   const page = signal(1);
   const bookmarkRevision = signal(0);
   const bookmarks = () => {
     bookmarkRevision();
-    return queryBookshelf("bookmarks.list") as Record<string, unknown>[];
+    const rows = queryBookshelf("bookmarks.list") as Record<string, unknown>[];
+    return props.source ? rows.filter((row) => row.source === props.source!.uuid) : rows;
   };
-  const invalidate = () => { generation++; loading.set(false); outcomes.set([]); page.set(1); notice.set(null); errorMsg.set(null); };
+  const invalidate = () => {
+    generation++;
+    loading.set(false);
+    outcomes.set([]);
+    page.set(1);
+    notice.set(null);
+    errorMsg.set(null);
+  };
 
   const togglePlugin = (uuid: string) => {
     route = {};
@@ -65,6 +160,32 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
     selectedPluginIds.update((prev) =>
       prev.includes(uuid) ? prev.filter((id) => id !== uuid) : [...prev, uuid],
     );
+  };
+
+  const handleSelectScopeSource = (id: string) => {
+    route = {};
+    invalidate();
+    if (id === "all_prisma") {
+      selectedPluginIds.set(plugins().map((p) => p.uuid));
+    } else {
+      selectedPluginIds.set([id]);
+    }
+  };
+
+  const activeScopeId = () => {
+    const ids = selectedPluginIds();
+    if (ids.length === 1) return ids[0];
+    return "all_prisma";
+  };
+
+  const scopeDropdownLabel = () => {
+    const single = singleSource();
+    if (single) return single.name;
+    const total = plugins().length;
+    const count = selectedPluginIds().length;
+    if (count === 0) return "未选源";
+    if (total > 0 && count === total) return "全部漫画源";
+    return `已选 ${count} 个源`;
   };
 
   let generation = 0;
@@ -87,7 +208,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
       page: requested,
       pluginIds: ids,
       maskedKeywords: props.maskedKeywords ?? prefs.maskedKeywords ?? [],
-    }).catch(e => ({ok:false as const, error:String(e)}));
+    }).catch((e) => ({ ok: false as const, error: String(e) }));
     if (ticket !== generation) return;
     loading.set(false);
     if (!res.ok) {
@@ -95,8 +216,12 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
       return;
     }
     page.set(requested);
+    if (requested === 1) {
+      recordHistoryTerm(kw);
+      props.onQuery?.(kw);
+    }
     if (requested === 1 && ids.length === 1 && res.outcomes[0]?.ok && route.subscription && route.keyword === kw && route.pluginId === ids[0]) {
-      mutateBookshelf("subscriptions.read", {uniqueKey: ids[0] + ":" + kw});
+      mutateBookshelf("subscriptions.read", { uniqueKey: ids[0] + ":" + kw });
     }
     if (targetIds && targetIds.length === 1) {
       const updated = res.outcomes[0];
@@ -119,13 +244,13 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
       notice.set(tr("rossi.need_query"));
       return;
     }
-    const first = outcomes().find(o => o.pluginId === source)?.items[0];
+    const first = outcomes().find((o) => o.pluginId === source)?.items[0];
     const anchor = subscription && page() !== 1 ? undefined : first;
     const ok = mutateBookshelf(subscription ? "subscriptions.save" : "bookmarks.save", {
       source, keyword: kw, anchorComicId: anchor?.comicId, anchorTitle: anchor?.title,
       anchorCover: anchor?.raw.cover ?? {}, anchorPage: page(),
     });
-    if (ok) bookmarkRevision.update(v => v + 1);
+    if (ok) bookmarkRevision.update((v) => v + 1);
     notice.set(ok ? (subscription ? `已订阅「${kw}」` : `已保存「${kw}」`) : tr("rossi.save_failed"));
   };
 
@@ -134,14 +259,23 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
     untracked(() => {
       invalidate();
       route = next;
-      selectedPluginIds.set(plugins().map(p => p.uuid).filter(id => !next.pluginId || next.pluginId === id));
+      selectedPluginIds.set(plugins().map((p) => p.uuid).filter((id) => !next.pluginId || next.pluginId === id));
       query.set(next.keyword ?? "");
       if (next.keyword) void runSearch();
     });
   });
 
-  const firstGroup = () => outcomes().find(o => o.ok && o.items.length > 0);
+  const firstGroup = () => outcomes().find((o) => o.ok && o.items.length > 0);
   const mergedItems = () => outcomes().flatMap((o) => (o.ok ? o.items : []));
+  const externalSourceOptions = () =>
+    plugins().map((p) => ({ id: p.uuid, label: p.name, glyph: "globe" as const }));
+
+  const searchWithTerm = (term: string) => {
+    route = {};
+    invalidate();
+    query.set(term);
+    void runSearch();
+  };
 
   return (
     <View testID="rossi-search-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
@@ -154,30 +288,87 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
             borderBottomColor: c().outlineVariant,
           }}
         >
-          <Text testID="rossi-search-scope" style={{color:c().onSurfaceVariant}}>
+          <Text testID="rossi-search-scope" style={{ fontSize: 13, color: c().onSurfaceVariant }}>
             {singleSource() ? tr("rossi.source_search") + " · " + singleSource()!.name : tr("rossi.aggregate_search")}
           </Text>
-          <View class="flex-row items-center" style={{ columnGap: 8 }}>
-            <View class="flex-1">
-              <TextField
-                testID="rossi-search-input"
-                value={query()}
-                onChange={(e) => { route = {}; invalidate(); query.set(e.value); }}
-                placeholder={tr("rossi.query")}
-                onSubmit={() => void runSearch()}
+
+          <PtiloSearchBar
+            query={query}
+            onQueryChange={(val) => {
+              route = {};
+              invalidate();
+              query.set(val);
+            }}
+            onClear={() => {
+              route = {};
+              invalidate();
+              query.set("");
+            }}
+            onSubmit={() => void runSearch()}
+            searchType={searchType}
+            onSelectSearchType={(t) => searchType.set(t)}
+            isDark={isDark}
+            themeMode={themeMode}
+            isLoading={loading}
+            compact={props.compact}
+            showChipTray={() => false}
+          />
+
+          <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8, columnGap: 8 }}>
+            {!props.source ? (
+              <PtiloSearchSourceScopeStrip
+                testID="rossi-search-scope-strip"
+                activeSourceId={activeScopeId}
+                onSelectSource={handleSelectScopeSource}
+                activeMediaLens={mediaLens}
+                onSelectMediaLens={(m) => mediaLens.set(m)}
+                externalSources={externalSourceOptions}
+                hasExternal={() => plugins().length > 0}
+                showPixiv={() => false}
+                showAllSource={() => true}
+                allSourceLabel={() => "全部漫画源"}
+                allSourceOptionLabel={() => "全部漫画源（多源聚合）"}
+                scopeButtonLabel={() => "多选"}
+                customSelectedLabel={scopeDropdownLabel}
+                showMediaFilter={() => false}
+                showMd5Dedupe={() => false}
+                isDark={isDark}
+                themeMode={themeMode}
+                onOpenScopeSheet={() => showSourceChips.update((v) => !v)}
               />
+            ) : null}
+
+            <View class="flex-row flex-wrap items-center" style={{ columnGap: 6, rowGap: 6 }}>
+              {!props.source ? (
+                <>
+                  <Chip
+                    label={tr("rossi.group")}
+                    selected={viewLayout() === "grouped"}
+                    onPress={() => viewLayout.set("grouped")}
+                  />
+                  <Chip
+                    label={tr("rossi.merge")}
+                    selected={viewLayout() === "merged"}
+                    onPress={() => viewLayout.set("merged")}
+                  />
+                </>
+              ) : null}
+              {query().trim().length > 0 ? (
+                <Button
+                  variant="text"
+                  size="small"
+                  testID="rossi-favorite-tag-btn"
+                  label={favoriteTags().includes(query().trim()) ? "已收藏标签" : "收藏标签"}
+                  onPress={() => toggleFavorite(query())}
+                />
+              ) : null}
+              {prefs.showSearchBookmark !== false ? <Button variant="text" size="small" testID="rossi-save-bookmark" label={tr("rossi.bookmark")} onPress={() => save(false)} /> : null}
+              {prefs.showSearchSubscription !== false ? <Button variant="text" size="small" testID="rossi-save-subscription" label={tr("rossi.subscribe")} onPress={() => save(true)} /> : null}
             </View>
-            <Button
-              testID="rossi-search-submit-btn"
-              variant="filled"
-              label={loading() ? tr("rossi.searching") : tr("rossi.search")}
-              disabled={loading()}
-              onPress={() => void runSearch()}
-            />
           </View>
 
-          <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
-            <View class="flex-row items-center flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
+          {!props.source && showSourceChips() ? (
+            <View testID="rossi-search-source-chips" class="flex-row items-center flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
               {plugins().map((p) => (
                 <Chip
                   label={p.name}
@@ -186,21 +377,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
                 />
               ))}
             </View>
-            <View class="flex-row items-center" style={{ columnGap: 6 }}>
-              <Chip
-                label={tr("rossi.group")}
-                selected={viewLayout() === "grouped"}
-                onPress={() => viewLayout.set("grouped")}
-              />
-              <Chip
-                label={tr("rossi.merge")}
-                selected={viewLayout() === "merged"}
-                onPress={() => viewLayout.set("merged")}
-              />
-              {prefs.showSearchBookmark !== false ? <Button variant="text" size="small" testID="rossi-save-bookmark" label={tr("rossi.bookmark")} onPress={() => save(false)} /> : null}
-              {prefs.showSearchSubscription !== false ? <Button variant="text" size="small" testID="rossi-save-subscription" label={tr("rossi.subscribe")} onPress={() => save(true)} /> : null}
-            </View>
-          </View>
+          ) : null}
 
           {notice() ? <Text style={{ fontSize: 12, color: c().primary }}>{notice()}</Text> : null}
           {errorMsg() ? <Text style={{ fontSize: 12, color: c().error }}>{errorMsg()}</Text> : null}
@@ -209,24 +386,52 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
 
       <SiteScroll style={{ flex: 1 }}>
         <View class="flex-col p-[16px]" style={{ rowGap: 16 }}>
-          {prefs.showSearchBookmark !== false && outcomes().length === 0 && bookmarks().length > 0 ? (
-            <View class="flex-col" style={{ rowGap: 8 }}>
-              <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
-                {tr("rossi.bookmarks")}
-              </Text>
-              <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
-                {bookmarks().map((bm, idx) => (
-                  <Chip
-                    label={`${String(bm.keyword ?? "")} · ${String(bm.source ?? "")}`}
-                    onPress={() => {
-                      route = {};
-                      query.set(String(bm.keyword ?? ""));
-                      selectedPluginIds.set([String(bm.source ?? "")]);
-                      void runSearch(undefined, Number(bm.anchorPage) || 1);
-                    }}
-                  />
-                ))}
-              </View>
+          {outcomes().length === 0 ? (
+            <View class="flex-col" style={{ rowGap: 12 }}>
+              <PtiloSearchHistoryCardAdapter
+                testID="rossi-search-history-card"
+                pinnedKeywords={currentPinnedTerms}
+                searchHistory={currentHistoryTerms}
+                searchQuery={query}
+                timestamps={currentHistoryTimestamps}
+                isCompact={() => props.compact}
+                initialGroupByCategory={false}
+                scheme={detailScheme}
+                onSearchTerm={searchWithTerm}
+                onTogglePinKeyword={togglePin}
+                onRemoveHistoryItem={removeHistoryTerm}
+                onClearSearchHistory={clearHistory}
+                onOpenVisibilitySettings={() => showSourceChips.update((v) => !v)}
+              />
+
+              <PtiloSearchFavoriteTagsCardAdapter
+                testID="rossi-search-favorite-tags-card"
+                tags={favoriteTags}
+                initialGroupByCategory={false}
+                scheme={detailScheme}
+                onSearchTag={searchWithTerm}
+              />
+
+              {prefs.showSearchBookmark !== false && bookmarks().length > 0 ? (
+                <View class="flex-col" style={{ rowGap: 8 }}>
+                  <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
+                    {tr("rossi.bookmarks")}
+                  </Text>
+                  <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
+                    {bookmarks().map((bm) => (
+                      <Chip
+                        label={`${String(bm.keyword ?? "")} · ${String(bm.source ?? "")}`}
+                        onPress={() => {
+                          route = {};
+                          query.set(String(bm.keyword ?? ""));
+                          selectedPluginIds.set([String(bm.source ?? "")]);
+                          void runSearch(undefined, Number(bm.anchorPage) || 1);
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
             </View>
           ) : null}
 
@@ -243,7 +448,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
               >
                 <View class="flex-row items-center justify-between">
                   <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
-                    {plugins().find(p => p.uuid === o.pluginId)?.name ?? o.pluginId}（{o.ok ? `${o.items.length} 条` : tr("rossi.failed")}
+                    {plugins().find((p) => p.uuid === o.pluginId)?.name ?? o.pluginId}（{o.ok ? `${o.items.length} 条` : tr("rossi.failed")}
                     {o.filteredCount > 0 ? `，已屏蔽 ${o.filteredCount}` : ""}）
                   </Text>
                   <Button
@@ -258,19 +463,20 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
                     {o.error ?? tr("rossi.request_failed")}
                   </Text>
                 ) : !o.items.length ? <Text>{tr("rossi.empty")}</Text> : (
-                  <RossiFeed layout={layout} showHeader={o === firstGroup()} items={o.items} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
+                  <RossiFeed layout={layout} onCover={props.onCover} showHeader={o === firstGroup()} items={o.items} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
                 )}
               </View>
             ))
           ) : !mergedItems().length ? (outcomes().length ? <Text>{tr("rossi.empty")}</Text> : null) : (
-            <RossiFeed layout={layout} items={mergedItems()} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
+            <RossiFeed layout={layout} onCover={props.onCover} items={mergedItems()} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
           )}
+
           {outcomes().length ? (
             <View class="flex-row justify-center items-center gap-2">
-              <Button variant="text" label={tr("rossi.previous")} disabled={loading() || page() <= 1} onPress={() => void runSearch(undefined, page()-1)} />
-              <Text style={{color:c().onSurface}}>{tr("rossi.page", {page:page()})}</Text>
+              <Button variant="text" label={tr("rossi.previous")} disabled={loading() || page() <= 1} onPress={() => void runSearch(undefined, page() - 1)} />
+              <Text style={{ color: c().onSurface }}>{tr("rossi.page", { page: page() })}</Text>
               <Button variant="text" testID="rossi-search-next" label={tr("rossi.next")}
-                disabled={loading() || !outcomes().some(o => o.items.length || o.filteredCount)} onPress={() => void runSearch(undefined, page()+1)} />
+                disabled={loading() || !outcomes().some((o) => o.items.length || o.filteredCount)} onPress={() => void runSearch(undefined, page() + 1)} />
             </View>
           ) : null}
         </View>

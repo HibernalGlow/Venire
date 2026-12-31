@@ -9,6 +9,7 @@
  * - Re-exported types keep `freyaSharedStore.ts` 100% API-compatible.
  */
 
+import { rossiPageEdge, rossiPageStyle, type RossiPageEdge, type RossiPageStyle } from "../../packages/site-shell/src/shell/ptilo_top_bar_config";
 import type { VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import type { VenireSegmentOption } from "../../packages/venire-ui/src/components/chrome";
 import type { VenireShapeConfig } from "../../packages/venire-ui/src/components/expressive";
@@ -55,6 +56,8 @@ export interface TopBarHeaderItemRule {
 }
 
 export interface TopBarZoneConfig {
+  readonly rossiPageEdge?: RossiPageEdge;
+  readonly rossiPageStyle?: RossiPageStyle;
   readonly showSearchBox: boolean;
   readonly mergeHeaderRows: boolean;
   readonly tabDisplayMode: "expanded" | "compact" | "selectedOnly";
@@ -351,6 +354,8 @@ export function parseTopBarZoneConfig(raw: unknown): TopBarZoneConfig {
   const tabDisplayMode =
     modeRaw === "expanded" || modeRaw === "selectedOnly" ? modeRaw : "compact";
   return {
+    ...(rossiPageEdge(obj.rossiPageEdge) ? {rossiPageEdge:rossiPageEdge(obj.rossiPageEdge)} : {}),
+    ...(rossiPageStyle(obj.rossiPageStyle) ? {rossiPageStyle:rossiPageStyle(obj.rossiPageStyle)} : {}),
     showSearchBox:
       typeof obj.showSearchBox === "boolean"
         ? obj.showSearchBox

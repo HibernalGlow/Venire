@@ -327,7 +327,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     const imageInteraction = {
       wheelHorizontalScroll: boolValue(
         "appearance.detailImageWheelHorizontalScroll",
-        decoded.imageInteraction?.wheelHorizontalScroll ?? true,
+        decoded.imageInteraction?.wheelHorizontalScroll ?? false,
       ),
       swipeSwitchArtwork: boolValue(
         "appearance.detailSwipeSwitchArtwork",
@@ -545,8 +545,13 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     return { defaultConfig, pageOverrides };
   };
 
+  // Draft values are visible to mounted chrome only. Export, sync and
+  // persistence continue to read the saved configuration until Apply.
+  const topBarDraft = signal<{custom:TopBarCustomizationConfig; bubble:MobileBubblePlacement} | null>(null);
+  const bubblePlacement = (fallback:MobileBubblePlacement) =>
+    topBarDraft()?.bubble ?? stringValue("navigation.mobileBubblePlacement",fallback);
   const resolveTopBarConfigForPage = (pageId: string): TopBarZoneConfig => {
-    const custom = resolveTopBarCustomization();
+    const custom = topBarDraft()?.custom ?? resolveTopBarCustomization();
     return custom.pageOverrides[pageId] ?? custom.defaultConfig;
   };
 
@@ -675,6 +680,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     resolveDesktopDestinations,
     resolveMobileDockTabs,
     resolveTopBarCustomization,
+    topBarDraft, bubblePlacement,
     resolveTopBarConfigForPage,
     resolveTopBarTabs,
     sidebarWorkspaces,

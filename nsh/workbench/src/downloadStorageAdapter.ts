@@ -180,6 +180,8 @@ export function normalizeDeliveryMode(value: unknown): FreyaDownloadDeliveryMode
 }
 
 export function normalizeRootKind(value: unknown): FreyaDownloadRootKind {
+  if (value === "android_saf_tree") return "androidSafTree";
+  if (value === "android_media_store") return "androidMediaStore";
   if (value === "androidMediaStore" || value === "androidSafTree") {
     return value;
   }
@@ -230,7 +232,8 @@ export function normalizeDownloadRootsSnapshot(raw: unknown): FreyaDownloadRoots
     return null;
   }
   const obj = payload as Record<string, unknown>;
-  const rawRoots = Array.isArray(obj.roots) ? obj.roots : [];
+  const registry = obj.registry && typeof obj.registry === "object" ? obj.registry as Record<string,unknown> : obj;
+  const rawRoots = Array.isArray(registry.roots) ? registry.roots : [];
   const roots: FreyaDownloadRootEntry[] = [];
   for (const item of rawRoots) {
     const normalized = normalizeDownloadRootEntry(item);
@@ -239,8 +242,8 @@ export function normalizeDownloadRootsSnapshot(raw: unknown): FreyaDownloadRoots
     }
   }
   return {
-    deliveryMode: normalizeDeliveryMode(obj.deliveryMode),
-    androidUnifiedDownloads: Boolean(obj.androidUnifiedDownloads),
+    deliveryMode: normalizeDeliveryMode(registry.deliveryMode),
+    androidUnifiedDownloads: Boolean(registry.androidUnifiedDownloads),
     androidMediaStoreTargets: normalizeMediaStoreTargets(obj.androidMediaStoreTargets),
     roots,
   };

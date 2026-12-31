@@ -31,6 +31,7 @@ interface Projection {
   readonly windowMode: PersistedWindowMode;
   readonly barState: BubbleBarVisualState;
   readonly detailId: string | null;
+  readonly detailPage:number;
   readonly overflowOpen: boolean;
   readonly liveWorkspaceCount: number;
   readonly estimatedRetainedCacheBytes: number;
@@ -66,6 +67,9 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     return id;
   };
   let handle = create();
+  // One-shot hand-off avoids fetching the same Pixiv detail just to paint
+  // its first frame. Cold bubbles resolve from their persisted root ID.
+  let pendingImage:import("./ptiloBackend").LivePtiloArtwork | undefined;
   let account: number | undefined;
   let loading = false;
   let statusEpoch = 0;
@@ -79,6 +83,7 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
   const windowMode = computed(() => view().windowMode);
   const activeItem = () => items().find(item => item.workspaceId === activeBubbleId());
   const dispose = () => {
+    pendingImage=undefined;
     if (handle) BubblesFacade.engineDispose(handle);
     handle = 0;
   };
@@ -167,6 +172,20 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     select: (workspaceId: string) => dispatch({ op: "selectWorkspace", workspaceId }) ? activeItem() ?? null : null,
     dismiss: (workspaceId: string) => dispatch({ op: "dismissWorkspace", workspaceId }),
     openOrFocus: (item: WorkspaceBubbleItem) => dispatch({ op: "openOrFocus", item }),
+    openImage: (art:import("./ptiloBackend").LivePtiloArtwork,page:number) => {
+      pendingImage=art;
+      const opened=dispatch({op:"openOrFocus",item:{workspaceId:"image:"+art.illustId,kind:"custom",customKind:"imageDetail",
+        displayTitle:art.title,avatarUrl:art.previewUrl || undefined,preferredWindowMode:"floating",
+        metadata:{artworkId:"illust:"+art.illustId,page:String(page)}}});
+      if (!opened) pendingImage=undefined;
+      return opened;
+    },
+    takeImage: (id:string) => {
+      if (!pendingImage || id!=="illust:"+pendingImage.illustId) return;
+      const art=pendingImage;
+      pendingImage=undefined;
+      return art;
+    },
     openTag: (tag: string) => dispatch({op:"openTagSearch", tag}),
     openArtist: (artistId: string | number, artistName: string, avatarUrl = "", forceNew = false) =>
       dispatch({ op: "openArtist", artistId: String(artistId), artistName, avatarUrl, forceNew }),

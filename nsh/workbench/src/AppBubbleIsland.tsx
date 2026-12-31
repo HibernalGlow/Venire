@@ -4,10 +4,10 @@ import { VenireWorkspaceBubbleAvatar } from "../../packages/venire-ui/src/compon
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { buildVenireTransitionStyle, useVenireMotionRole } from "../../packages/venire-ui/src/components/expressive/expressive_motion";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import type { AppBubblesController } from "./appBubblesController";
+import type { BubbleControls } from "./workspaceBubbleControls";
 
 interface Props {
-  bubbles: AppBubblesController;
+  bubbles: BubbleControls;
   isDark: () => boolean;
   title: () => string;
   onPull: (progress: number) => void;

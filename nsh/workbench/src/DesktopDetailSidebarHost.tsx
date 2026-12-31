@@ -1,3 +1,4 @@
+import { StateFacade } from "venire-state-nshm";
 import type { createImageDetail } from "./ptilo/imageDetail";
 import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_defaults";
 import { cleanup, computed, linkedSignal, openUrl, signal, View } from "nsh";
@@ -36,12 +37,17 @@ import {
 import { computeResponsiveMediaLayout } from "../../packages/venire-ui/src/components/detail/PtiloResponsiveMediaLayout";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { LivePtiloArtwork } from "./ptiloBackend";
-import { fetchArtworkDetail, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
+import { dispatchRpc, fetchArtworkDetail, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import { registerReactionsStateFacade, sharedReactionsBridge } from "./reactionsCruxBridge";
+registerReactionsStateFacade(
+  StateFacade as unknown as { reactions(requestJson: string): string },
+  dispatchRpc,
+);
 import { PtiloReaderHost } from "./PtiloReaderHost";
 import { ReaderSeriesOverlay } from "./ReaderSeriesOverlay";
 import { artworkReaderLaunch, breezeComicReaderLaunch, type BreezeComicChapterRef, type ReaderLaunch } from "./ptilo/readerLaunch";
-import { changeRossiDownload } from "./rossiDownloads";
+import { downloadRequest } from "./downloadClient";
 import { fetchBreezeChapterPages, mutateBookshelf, readBreezeRecord, setBreezeFavorite } from "./rossiBackend";
 import type { ComicChapterItem } from "../../packages/venire-ui/src/components/detail/PtiloComicChaptersModule";
 import {
@@ -71,6 +77,11 @@ export interface PtiloDetailViewHostProps {
   detailData: () => PtiloArtworkDetailData | null;
   activePage: () => number;
   inspector?: ReturnType<typeof createImageDetail>;
+  onDetailScroll?: import("../../packages/venire-ui/src/components/detail/detail_gestures").DetailScrollListener;
+  onPopDetail?: (art:LivePtiloArtwork, data:PtiloArtworkDetailData, page:number) => void;
+  rossiLayouts?: import("../../packages/venire-ui/src/components/detail/rossi_detail_layout").RossiDetailLayouts;
+  detached?: boolean;
+  rossiReader?: import("../pages/rossi/rossiPages").RossiPages["reader"];
   onOpenBubbleArtist?: (artistId: number, name: string) => void;
   onOpenLinkedArtwork?: (id: string, item: LivePtiloArtwork) => void;
   moduleOrder?: () => readonly DetailModuleId[];
@@ -117,7 +128,8 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   const chapterStatus = signal<{chapter: ComicChapterItem; loading: boolean} | null>(null);
   const currentDetail = computed(() => {
     const data = props.detailData();
-    if (!data?.breezePluginId || !data.comicId || !historyRevision()) return data;
+    if (!data?.breezePluginId || !data.comicId) return data;
+    if (props.rossiReader?.active() || (!props.rossiReader && !historyRevision())) return data;
     const history = readBreezeRecord("histories.get", data.breezePluginId + ":" + data.comicId);
     if (!history) return data;
     const lastReadChapterId = String(history.chapterId);
@@ -125,7 +137,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       readChapterIds: Array.from(new Set([...(data.readChapterIds ?? []), lastReadChapterId]))};
   });
   let generation = 0;
-  let requested: number | undefined;
+  let retryOpen: (() => void) | undefined;
   const favoriteRevision = signal(0);
   const favorite = (data: PtiloArtworkDetailData, op = "favorites.get") => {
     favoriteRevision();
@@ -142,21 +154,23 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     const art = props.artwork();
     const data = props.detailData();
     if (!art || !data || launch()) return;
+    index ??= props.activePage();
+    retryOpen = () => void openReader(index);
     if (data.breezePluginId && data.comicId) {
       const history = readBreezeRecord("histories.get", data.breezePluginId + ":" + data.comicId);
       const last = data.chapters?.find(ch => ch.chapterId === (history?.chapterId ?? data.lastReadChapterId));
       const chapter = last ?? data.chapters?.[0];
       if (!chapter) { unavailable.set(art.id); return; }
-      return openComicChapter(chapter, last ? Number(history?.pageIndex ?? data.lastReadPageIndex ?? 0) : 0);
+      const preview = props.inspector?.readerPreviewSelection(art.id, index);
+      return openComicChapter(chapter, last ? Number(history?.pageIndex ?? data.lastReadPageIndex ?? 0) : 0, preview);
     }
-    index ??= props.activePage();
-    requested = index;
     unavailable.set(null);
     const attempt = ++generation;
-    let next = artworkReaderLaunch(art, data, index);
+    const thumbnailAt = props.inspector?.readerThumbnails(art.id);
+    let next = artworkReaderLaunch(art, data, index, thumbnailAt);
     if (!next && art.sourceLabel === "Pixiv" && art.illustId > 0) {
       try {
-        next = artworkReaderLaunch(art, (await fetchArtworkDetail(art)).data, index);
+        next = artworkReaderLaunch(art, (await fetchArtworkDetail(art)).data, index, thumbnailAt);
       } catch {
         // Keep the current inspector and let its existing retry button re-fetch.
       }
@@ -168,12 +182,16 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       unavailable.set(art.id);
     }
   };
-  const openComicChapter = async (chapter: ComicChapterItem | BreezeComicChapterRef, pageIndex?: number) => {
+  const openComicChapter = async (
+    chapter: ComicChapterItem | BreezeComicChapterRef, pageIndex?: number, preview?: ReaderLaunch["preview"],
+  ) => {
     const data = props.detailData();
     const art = props.artwork();
     if (!data?.breezePluginId || !data.comicId || !art) return;
+    retryOpen = () => void openComicChapter(chapter, pageIndex, preview);
     unavailable.set(null);
     const attempt = ++generation;
+    const ticket = props.rossiReader?.begin();
     if (launch()) chapterStatus.set({chapter, loading: true});
     const res = await fetchBreezeChapterPages({
       pluginId: data.breezePluginId,
@@ -205,25 +223,28 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       chapterOrder: chapter.order ?? 0,
       chapters,
       pages: res.pages,
+      thumbnailAt: props.inspector?.readerThumbnails(art.id, {
+        pluginId: data.breezePluginId, comicId: data.comicId,
+        chapterId: chapter.chapterId, count: res.pages.length,
+      }),
       mediaHints:res.mediaHints,
       requested: pageIndex,
+      preview,
     });
-    if (next) launch.set(next);
+    if (next && props.rossiReader && ticket !== undefined) props.rossiReader.start(ticket,next);
+    else if (next) launch.set(next);
     else unavailable.set(art.id);
   };
-  const batchDownloadChapters = (chapterIds: readonly string[]) => {
+  const batchDownloadChapters = async (chapterIds?: readonly string[]) => {
     const data = props.detailData();
-    if (!data?.breezePluginId || !data.comicId) return;
-    for (const chapterId of chapterIds) {
-      const chapter = data.chapters?.find(item => item.chapterId === chapterId);
-      if (!chapter) continue;
-      const ok = changeRossiDownload({
-        source: data.breezePluginId, comicId: data.comicId, title: data.title, chapterId,
-        chapterTitle: chapter.title, requestId: chapter.requestId, extern: chapter.extern ?? {}, order: chapter.order,
-        storageChapterId: chapter.storageChapterId, description: data.description, ...data.breezeMetadata,
-      });
-      if (!ok) props.inspector?.actionError.set("无法添加下载任务");
-    }
+    if (!data?.breezePluginId || !data.comicId) throw Error(tr("downloads.unavailable"));
+    const result = await downloadRequest<{count:number; errors:string[]}>({
+      op: "chapters", selected: chapterIds, chapters: data.chapters,
+      book: {...data.breezeMetadata, source: data.breezePluginId, comicId: data.comicId,
+        title: data.title, description: data.description},
+    });
+    if (result.errors.length) throw Error(tr("downloads.partial"));
+    return result.count;
   };
   const batchMarkChaptersRead = (chapterIds: readonly string[]) => {
     const data = props.detailData();
@@ -248,13 +269,18 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
         if (!data || !art) return null;
         return (
           <PtiloImageDetailPage
+            gestureBridge={StateFacade}
+            onDetailScroll={props.onDetailScroll}
             artwork={data}
+            rossiLayouts={data.breezePluginId ? props.rossiLayouts : undefined}
+            detached={props.detached}
             moduleOrder={props.moduleOrder?.()}
             customizerConfig={props.customizerConfig}
             onCustomizerChange={props.onCustomizerChange}
-            imageAt={data.breezePluginId ? undefined : props.inspector?.image}
-            imageFailed={data.breezePluginId ? undefined : props.inspector?.failed}
-            retryImage={data.breezePluginId ? undefined : props.inspector?.retryImage}
+            imageAt={props.inspector?.image}
+            onPreloadPageIndices={data.breezePreviewExtern ? props.inspector?.preloadThumbnails : undefined}
+            imageFailed={props.inspector?.failed}
+            retryImage={props.inspector?.retryImage}
             isCommentsLoading={props.inspector?.isCommentsLoading}
             commentsError={props.inspector?.commentsError}
             onRetryComments={props.inspector?.retryComments}
@@ -273,7 +299,8 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             activePage={props.activePage}
             isBookmarked={() => data.breezePluginId ? favorite(data) : props.bookmarkedIds().includes(art.id)}
             isFollowed={() => data.breezePluginId ? favorite(data, "follows.get") : props.followedArtists().includes(art.artistName)}
-            isKept={() => props.keptIds().includes(art.id)}
+            reactionController={sharedReactionsBridge}
+            isKept={() => props.keptIds().includes(art.id) || sharedReactionsBridge.subjectState("artwork", art.id).isKept}
             isWatchLater={props.watchLaterIds ? () => props.watchLaterIds!().includes(art.id) : undefined}
             isTranslated={props.translatedIds ? () => props.translatedIds!().includes(art.id) : undefined}
             selectedTags={props.selectedTags}
@@ -295,6 +322,8 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             onToggleModuleOrder={props.onToggleModuleOrder}
             onPersistModuleOrder={props.onPersistModuleOrder}
             onSelectPage={props.onSelectPage}
+            onPopDetail={props.onPopDetail && (data.breezePluginId || (art.sourceLabel==="Pixiv" && art.illustId>0))
+              ? ()=>props.onPopDetail?.(art,data,props.activePage()) : undefined}
             onOpenReader={openReader}
             resolveUgoira={resolvePtiloUgoiraPlayback}
             onOpenComicChapter={data.breezePluginId && data.comicId ? (ch, p) => void openComicChapter(ch, p) : undefined}
@@ -306,7 +335,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             onOpenInBrowser={art.sourceLabel === "Pixiv" && art.illustId > 0 ? () => void openPixiv(art, "artworks") : undefined}
             onOpenSeries={() => series.set(data.seriesId ?? art.seriesId ?? null)}
             sessionError={() => unavailable() === art.id ? tr("detail.original_unavailable") : props.inspector?.sessionError() ?? null}
-            onRetrySession={() => unavailable() === art.id ? void openReader(requested) : props.inspector?.retrySession()}
+            onRetrySession={() => unavailable() === art.id ? retryOpen?.() : props.inspector?.retrySession()}
             onToggleBookmark={() => {
               if (!data.breezePluginId) return props.onToggleBookmark(art.id);
               if (setBreezeFavorite(data, !favorite(data))) favoriteRevision.update(value => value + 1);
@@ -323,7 +352,11 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
               if (ok) favoriteRevision.update(value => value + 1);
               else props.inspector?.actionError.set("保存追更失败");
             }}
-            onToggleKeep={() => props.onToggleKeep(art)}
+            onToggleKeep={() => {
+              const nextKept = !(props.keptIds().includes(art.id) || sharedReactionsBridge.subjectState("artwork", art.id).isKept);
+              sharedReactionsBridge.toggleExplicitKeep(art.id, nextKept);
+              props.onToggleKeep(art);
+            }}
             onToggleWatchLater={props.onToggleWatchLater ? () => props.onToggleWatchLater!(art) : undefined}
             onToggleTranslate={props.onToggleTranslate ? () => props.onToggleTranslate!(art) : undefined}
             onToggleTag={props.onToggleTag}
@@ -448,7 +481,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
 
   const vpWidth = () => Math.max(360, props.viewportWidth());
   const vpHeight = () => Math.max(540, props.viewportHeight?.() ?? Math.round(vpWidth() * 0.64));
-  const requestedWidth = () => props.sidebarWidth?.() ?? localWidth();
+  const requestedWidth = computed(() => props.sidebarWidth?.() ?? localWidth());
 
   const mediaLayout = () => {
     const art = props.artwork();
@@ -481,18 +514,18 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       autoAdaptForNarrowWidth: true,
     });
 
-  const effectiveMode = (): PtiloDetailSidebarMode => policy().effectiveMode;
-  const isFloating = () =>
-    effectiveMode() === "floatingCenter" || effectiveMode() === "fullFloating";
+  const effectiveMode = computed(() => policy().effectiveMode);
+  const isFloating = computed(() =>
+    effectiveMode() === "floatingCenter" || effectiveMode() === "fullFloating");
 
-  const metrics = () =>
+  const metrics = computed(() =>
     computeSidebarLayoutMetrics({
       mode: effectiveMode(),
       viewportWidth: vpWidth(),
       viewportHeight: vpHeight(),
       sidebarWidth: activeSidebarWidth(),
       floatingPosition: currentFloatingPos(),
-    });
+    }));
 
   const handleSelectTab = (tabId: string) => {
     if (tabId !== activeTabId()) {
@@ -540,36 +573,33 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     tabStyle.set(DETAIL_TAB_STYLE_CYCLE[(idx + 1) % DETAIL_TAB_STYLE_CYCLE.length]);
   };
 
-  const renderPanelContent = () => {
-    const currentTabs = tabs();
-    const layoutInfo = mediaLayout();
-    const mode = effectiveMode();
-    const m = metrics();
-    const docked = mode === "dockedLeft" || mode === "dockedRight";
-    const dark = props.isDark();
-
+  // The detail host owns launch and chapter requests. Measure the panel in
+  // property bindings so resizing never replaces the owner of an open Reader.
+  const PanelContent = () => {
+    const docked = () => effectiveMode() === "dockedLeft" || effectiveMode() === "dockedRight";
+    const dark = props.isDark;
     return (
       <View
-        testID={`desktop_detail_sidebar_${mode}`}
-        accessibilityLabel={resolveDesktopSidebarModeA11yLabel(mode)}
+        testID={`desktop_detail_sidebar_${effectiveMode()}`}
+        accessibilityLabel={resolveDesktopSidebarModeA11yLabel(effectiveMode())}
         accessibilityState={{ expanded: props.expanded() }}
         class="flex-row overflow-hidden"
         style={{
-          ...(mode === "fullFloating"
-            ? { position: "absolute" as const, left: m.left, top: m.top }
+          ...(effectiveMode() === "fullFloating"
+            ? { position: "absolute" as const, left: metrics().left, top: metrics().top }
             : {}),
-          width: m.width,
-          height: isFloating() ? m.height : "100%",
+          width: metrics().width,
+          height: isFloating() ? metrics().height : "100%",
           maxHeight: isFloating() ? "92%" : "100%",
-          flexDirection: mode === "dockedLeft" ? "row" : "row-reverse",
-          backgroundColor: dark ? c().surfaceContainerLow : c().surface,
-          borderRadius: mode === "floatingCenter" ? 28 : mode === "fullFloating" ? 24 : 0,
-          borderLeftWidth: mode === "dockedRight" ? 1 : 0,
-          borderRightWidth: mode === "dockedLeft" ? 1 : 0,
+          flexDirection: effectiveMode() === "dockedLeft" ? "row" : "row-reverse",
+          backgroundColor: dark() ? c().surfaceContainerLow : c().surface,
+          borderRadius: effectiveMode() === "floatingCenter" ? 28 : effectiveMode() === "fullFloating" ? 24 : 0,
+          borderLeftWidth: effectiveMode() === "dockedRight" ? 1 : 0,
+          borderRightWidth: effectiveMode() === "dockedLeft" ? 1 : 0,
           borderWidth: isFloating() ? 1 : undefined,
           borderColor: detailHexAlpha(
             c().outlineVariant,
-            isFloating() ? (dark ? 0.48 : 0.78) : dark ? 0.44 : 0.72,
+            isFloating() ? (dark() ? 0.48 : 0.78) : dark() ? 0.44 : 0.72,
           ),
           boxShadow: isFloating()
             ? [
@@ -577,22 +607,22 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
                   x: 0,
                   y: 12,
                   blur: 32,
-                  color: detailHexAlpha(c().scrim, dark ? 0.42 : 0.16),
+                  color: detailHexAlpha(c().scrim, dark() ? 0.42 : 0.16),
                 },
                 {
                   x: 0,
                   y: 2,
                   blur: 8,
-                  color: detailHexAlpha(c().scrim, dark ? 0.24 : 0.08),
+                  color: detailHexAlpha(c().scrim, dark() ? 0.24 : 0.08),
                 },
               ]
             : "none",
         }}
       >
         <View class="flex-1 flex-col overflow-hidden" style={{ minWidth: 0, height: "100%" }}>
-          {mode === "fullFloating" ? (
+          {effectiveMode() === "fullFloating" ? (
             <PtiloFloatingDragHeader
-              snapHint={m.snapHint}
+              snapHint={metrics().snapHint}
               onDragDelta={handleFloatingDragDelta}
               onDragEnd={handleFloatingDragEnd}
               onDockLeft={() => props.onChangeMode("dockedLeft")}
@@ -602,10 +632,10 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             />
           ) : props.showLegacyDockedHeader ? (
             <DesktopDetailDockedHeader
-              mode={mode}
+              mode={effectiveMode()}
               expanded={props.expanded()}
-              panelWidth={m.width}
-              dark={dark}
+              panelWidth={metrics().width}
+              dark={dark()}
               orderEditorOpen={orderEditorOpen()}
               onChangeMode={props.onChangeMode}
               onToggleExpanded={props.onToggleExpanded}
@@ -614,29 +644,29 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             />
           ) : null}
 
-          {currentTabs.length > 1 ? (
+          {tabs().length > 1 ? (
             <DesktopDetailTabStripSection
-              tabs={currentTabs}
+              tabs={tabs()}
               activeTabId={activeTabId()}
               tabStyle={tabStyle()}
-              dark={dark}
+              dark={dark()}
               onSelectTab={handleSelectTab}
               onCloseTab={handleCloseTab}
               onCloseAllTabs={props.onClose}
             />
           ) : null}
 
-          {currentTabs.length > 1 ? <DesktopDetailResponsiveBadgeRow
-            layoutInfo={layoutInfo}
+          {tabs().length > 1 ? <DesktopDetailResponsiveBadgeRow
+            layoutInfo={mediaLayout()}
             tabStyle={tabStyle()}
-            dark={dark}
+            dark={dark()}
             onCycleTabStyle={handleCycleTabStyle}
           /> : null}
 
           {orderEditorOpen() ? (
             <DesktopDetailModuleOrderSection
               modules={moduleEntries()}
-              dark={dark}
+              dark={dark()}
               onChange={(next, json) => {
                 setModules(next);
                 props.onSaveModuleOrderJson?.(json, next);
@@ -648,6 +678,9 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           <PtiloDetailViewHost
             inspector={props.inspector}
             onOpenLinkedArtwork={props.onOpenLinkedArtwork}
+            onPopDetail={props.onPopDetail}
+            rossiReader={props.rossiReader}
+            rossiLayouts={props.rossiLayouts}
             onOpenBubbleArtist={props.onOpenBubbleArtist}
             customizerConfig={() => props.customizerConfig ? props.customizerConfig() : config()}
             onCustomizerChange={next => {
@@ -664,7 +697,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             translatedIds={props.translatedIds}
             selectedTags={props.selectedTags}
             isDark={props.isDark}
-            wideLayout={() => m.width >= 640}
+            wideLayout={() => metrics().width >= 640}
             showMobileControlDial={false}
             useQuickStripToolbar={true}
             artworkIndex={props.artworkIndex}
@@ -694,9 +727,9 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           />
         </View>
 
-        {docked ? (
+        {docked() ? (
           <PtiloSidebarResizeHandle
-            mode={mode}
+            mode={effectiveMode() === "dockedLeft" ? "dockedLeft" : "dockedRight"}
             onResizeDelta={handleResizeDelta}
             onCollapse={props.onToggleExpanded}
           />
@@ -705,12 +738,12 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     );
   };
 
-  const presentationState = () =>
+  const presentationState = computed(() =>
     resolveDesktopSidebarPresentationState({
       hasArtwork: Boolean(props.detailData() && props.artwork()),
       isFloating: isFloating(),
       expanded: props.expanded(),
-    });
+    }));
 
   return (
     <>
@@ -727,9 +760,22 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             zIndex: 45,
           }}
         >
-          {renderPanelContent()}
+          <View
+            testID="desktop_detail_sidebar_floating_scrim"
+            accessibilityLabel={tr("common.close")}
+            onPress={props.onClose}
+            style={{
+              cursor: "pointer",
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+            }}
+          />
+          <PanelContent />
         </View>
-      ) : renderPanelContent()}
+      ) : <PanelContent />}
     </>
   );
 }

@@ -22,6 +22,7 @@ import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   PtiloMasonryGrid,
   normalizePtiloFeedLayoutMode,
+  resolveArtworkWeightedWallScore,
   resolvePtiloGridSpacing,
   resolvePtiloWaterfallColumns,
   type PtiloCardAspectMode,
@@ -89,6 +90,11 @@ export function createRecommendLayout(store: PtiloRecommendPageProps["store"]) {
     infoStyle: preference<PtiloCardInfoStyle>("overlay", store?.cardInfoStyle, store?.setCardInfoStyle),
     aspectMode: preference<PtiloCardAspectMode>("masonry", store?.cardAspectMode, store?.setCardAspectMode),
     densityOffset: preference(0, store?.cardDensityOffset, store?.setCardDensityOffset),
+    weightedWall: preference<boolean>(
+      false,
+      store ? () => store.boolValue("cards.masonryWeightedWall", false) : undefined,
+      store ? (value) => store.setSettingValue("cards.masonryWeightedWall", value) : undefined,
+    ),
   };
 }
 
@@ -102,7 +108,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   const pageWidth = signal(0);
   const viewportWidth = () => pageWidth() ||
     (typeof props.viewportWidth === "function" ? props.viewportWidth() : props.viewportWidth ?? 1280);
-  const isCompact = () => viewportWidth() < 760;
+  const isCompact = computed(() => viewportWidth() < 760);
 
   const gridSpacing = () =>
     resolvePtiloGridSpacing(props.store ? props.store.cardGridSpacingDp() : 12);
@@ -116,7 +122,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     props.store ? props.store.autoLoadMoreRecommendations() : false;
 
   const activePageTab = signal<0 | 1>(0);
-  const {layoutMode, infoStyle, aspectMode, densityOffset} = props.feedLayout ?? createRecommendLayout(props.store);
+  const {layoutMode, infoStyle, aspectMode, densityOffset, weightedWall} = props.feedLayout ?? createRecommendLayout(props.store);
   const mediaLens = signal<RecommendMediaLens>("all");
   const showDensityPopover = signal(false);
   const showHistoryDrawer = signal(false);
@@ -201,6 +207,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   };
 
   const contentWidth = () => Math.max(0, pageWidth() - horizontalPadding * 2);
+  const hasWidth = computed(() => contentWidth() > 0);
   const resolvedColumns = () => resolvePtiloWaterfallColumns({
     width: contentWidth(),
     layoutMode: normalizePtiloFeedLayoutMode(layoutMode()),
@@ -354,7 +361,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
             paddingHorizontal: horizontalPadding,
             paddingTop: props.embeddedFeed ? 0 : chrome ? 12 : isCompact() ? 40 : 10,
             paddingBottom: props.embeddedFeed ? 0 : chrome ? 24 : isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 24,
-            gap: isCompact() ? 12 : 12,
+            gap: 12,
           }}
         >
           {/* 1. Top Header Bar */}
@@ -375,6 +382,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
               layoutMode={layoutMode}
               densityOffset={densityOffset}
               aspectMode={aspectMode}
+              weightedWall={weightedWall}
               mediaLens={mediaLens}
               filteredCount={() => filteredWorks().length}
               resolvedColumns={resolvedColumns}
@@ -387,6 +395,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
               onSetLayoutMode={(mode) => layoutMode.set(mode)}
               onSetDensityOffset={(off) => densityOffset.set(off)}
               onSetAspectMode={(mode) => aspectMode.set(mode)}
+              onToggleWeightedWall={() => weightedWall.set(!weightedWall())}
               onSelectMediaLens={(lens) => {
                 mediaLens.set(lens);
                 showMoreMenu.set(false);
@@ -444,7 +453,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                   onRefresh={handleRefresh}
                   onOpenSearch={props.onOpenSearch}
                 />
-              ) : contentWidth() > 0 ? (
+              ) : hasWidth() ? (
                 <PtiloMasonryGrid<LivePtiloArtwork>
                   itemKey={(art) => art.id}
                   testID="recommend-masonry-grid"
@@ -455,6 +464,12 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                   cardMinWidthDp={cardMinWidth()}
                   spacing={gridSpacing()}
                   aspectMode={aspectMode()}
+                  weightedSpan={weightedWall()}
+                  getItemWeight={(art, index) =>
+                    props.getItemWeight
+                      ? props.getItemWeight(art, index)
+                      : resolveArtworkWeightedWallScore(art, { isBookmarked: isArtworkBookmarked(art.id) })
+                  }
                   getItemSize={(art) => ({ width: art.width, height: art.height })}
                   renderItem={(art, geometry) => {
                     const active = props.prepareArtwork?.(art) ?? (() => art);

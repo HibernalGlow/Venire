@@ -69,8 +69,8 @@ export interface SearchResultsPaneProps {
   onResetFilters?: () => void;
   onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
   onOpenNovel?: (workspaceId: string, title: string) => void;
-  onOpenDetail: (id: string) => void;
-  onPreview: (id: string) => void;
+  onOpenDetail: (id: string, page?: number) => void;
+  onPreview: (id: string, page: number) => void;
   onToggleBookmark: (id: string) => void;
 }
 
@@ -447,9 +447,9 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
                   props.onOpenArtist?.(work.authorId, work.artistName);
                 }
               }}
-              onOpenDetail={() => {
-                props.onPreview(art().id);
-                if (props.compact) props.onOpenDetail(art().id);
+              onOpenDetail={(page = 0) => {
+                if (props.compact) props.onOpenDetail(art().id, page);
+                else props.onPreview(art().id, page);
               }}
             />
           )}
