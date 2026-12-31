@@ -44,10 +44,10 @@ import {
 } from "./quillContract";
 
 const QuillNativeView = nativeComponent<
-  { tab?: string; theme?: Record<string, unknown> | string; locale?: string },
+  { theme?: Record<string, unknown> | string; locale?: string },
   { event: Record<string, unknown> }
 >("dev.venire/quill", {
-  props: ["tab", "theme", "locale"],
+  props: ["theme", "locale"],
   events: ["event"],
 });
 
@@ -144,6 +144,8 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
     if (nativeAvailable) nativeRef()?.command(cmd.type, cmd);
   };
 
+  // Tabs are commands, including re-selecting Chats after opening a panel.
+  // A second reactive tab prop would also fetch Contacts and Calls twice.
   let lastCommandSeq = -1;
   if (props.pendingCommand) {
     effect(() => {
@@ -322,7 +324,6 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
               nativeRef.set(node);
             }}
             testID="telegram-quill-native"
-            tab={activeTab()}
             theme={quillTheme()}
             locale={props.locale}
             onEvent={(raw) => {

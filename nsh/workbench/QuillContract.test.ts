@@ -48,6 +48,16 @@ test("Quill sidebar tabs & menu actions mirror Quill screenshot 1:1", () => {
   expect(resolveQuillNavCommand("tg:unknown")).toBeNull();
 });
 
+test("Quill routes repeated Chats selections independently of the last menu action", () => {
+  expect(["tg:settings", "tg:chats", "tg:my_profile", "tg:chats", "tg:chats"].map(resolveQuillNavCommand)).toEqual([
+    { type: "navigate", action: "settings" },
+    { type: "tab", tab: "chats" },
+    { type: "navigate", action: "my_profile" },
+    { type: "tab", tab: "chats" },
+    { type: "tab", tab: "chats" },
+  ]);
+});
+
 test("canMountQuillNativeView allows only macOS AppKit host", () => {
   expect(canMountQuillNativeView({ os: "macos", name: "macos", idiom: "desktop" }, true)).toBe(true);
   expect(canMountQuillNativeView({ os: "macos", name: "macos", idiom: "desktop" }, false)).toBe(false);

@@ -31,7 +31,7 @@ import {
 import {
   type PtiloDetailSidebarMode,
 } from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
-import { VenireEnergyFloatingDock } from "../packages/venire-ui/src/components/mobile";
+import { MobileSiteChrome } from "./src/MobileSiteChrome";
 import { VenireSidebar } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import {
   K_PTILO_MOBILE_BUBBLE_PLACEMENT_KEY,
@@ -443,29 +443,16 @@ export function App() {
         ) : isCompact() ? (
           /* ============ MOBILE RESPONSIVE SHELL (< 760px) ============ */
           <View class="flex-1 flex-col relative" style={{ backgroundColor: panelBg() }}>
-            <View
-              class="flex-1"
-              style={{
-                paddingTop: mobileShell.safeTop(),
-                paddingBottom: mobileShell.contentBottomPadding(),
-                paddingLeft: mobileShell.safeLeft(),
-                paddingRight: mobileShell.safeRight(),
-              }}
-            >
+            <MobileSiteChrome shell={mobileShell} store={sharedStore}
+              route={() => activeWorkspaceId() + "/" + selectedNav()}
+              dock={{
+                destinations: mobileDockTabs(), activeId: selectedNav, onSelect: handleSelectNav, isDark,
+                workspaceShort: () => activeWorkspace().icon,
+                workspaceAccent: () => activeWorkspace().accentColorHex,
+                onPressWorkspace: openWorkspaceSwitcher, safeAreaBottom: mobileShell.safeBottom,
+              }}>
               <AppWorkspacePages {...workspacePagesCommonProps} compact={true} />
-            </View>
-            {mobileShell.dockVisible() ? (
-              <VenireEnergyFloatingDock
-                destinations={mobileDockTabs()}
-                activeId={selectedNav}
-                onSelect={handleSelectNav}
-                isDark={isDark}
-                workspaceShort={() => activeWorkspace().icon}
-                workspaceAccent={() => activeWorkspace().accentColorHex}
-                onPressWorkspace={openWorkspaceSwitcher}
-                safeAreaBottom={mobileShell.safeBottom}
-              />
-            ) : null}
+            </MobileSiteChrome>
           </View>
         ) : (
           /* ============ DESKTOP SHELL (>= 760px) ============ */

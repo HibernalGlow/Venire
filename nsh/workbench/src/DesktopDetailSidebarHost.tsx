@@ -71,6 +71,7 @@ export interface PtiloDetailViewHostProps {
   detailData: () => PtiloArtworkDetailData | null;
   activePage: () => number;
   inspector?: ReturnType<typeof createImageDetail>;
+  onOpenBubbleArtist?: (artistId: number, name: string) => void;
   onOpenLinkedArtwork?: (id: string, item: LivePtiloArtwork) => void;
   moduleOrder?: () => readonly DetailModuleId[];
   customizerConfig?: () => PtiloDetailCustomizerConfig;
@@ -299,6 +300,8 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             onOpenComicChapter={data.breezePluginId && data.comicId ? (ch, p) => void openComicChapter(ch, p) : undefined}
             onBatchDownloadChapters={data.breezePluginId && data.comicId ? batchDownloadChapters : undefined}
             onBatchMarkChaptersRead={data.breezePluginId && data.comicId ? batchMarkChaptersRead : undefined}
+            onOpenBubbleArtist={props.onOpenBubbleArtist && art.sourceLabel === "Pixiv" && art.authorId > 0
+              ? () => props.onOpenBubbleArtist?.(art.authorId, art.artistName) : undefined}
             onOpenPixivArtist={art.sourceLabel === "Pixiv" && art.authorId > 0 ? () => void openPixiv(art, "users") : undefined}
             onOpenInBrowser={art.sourceLabel === "Pixiv" && art.illustId > 0 ? () => void openPixiv(art, "artworks") : undefined}
             onOpenSeries={() => series.set(data.seriesId ?? art.seriesId ?? null)}
@@ -645,6 +648,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           <PtiloDetailViewHost
             inspector={props.inspector}
             onOpenLinkedArtwork={props.onOpenLinkedArtwork}
+            onOpenBubbleArtist={props.onOpenBubbleArtist}
             customizerConfig={() => props.customizerConfig ? props.customizerConfig() : config()}
             onCustomizerChange={next => {
               config.set(next);

@@ -1,8 +1,9 @@
+import { SiteScroll } from "./MobileSiteChrome";
 import { quillMedia } from "./quillMedia";
 import { registerRossiDownloads, rossiDownloadSummaries } from "./rossiDownloads";
 import { BoardSettings } from "./SettingWidgets";
 import { WidgetStatsPage } from "./WidgetStatsPage";
-import { cleanup, effect, Scroll, signal, untracked, View } from "nsh";
+import { cleanup, effect, signal, untracked, View } from "nsh";
 import { K_PTILO_DEFAULT_PATH_TEMPLATE } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadPathPlannerAdapter";
 import type { PtiloDownloadTaskSummary as DownloadCenterTaskSummary } from "../../packages/venire-ui/src/components/downloads/ptilo_download_models";
 import { PtiloDownloadStoragePanel } from "../../packages/venire-ui/src/components/downloads/ptilo_download_storage_panel";
@@ -29,7 +30,7 @@ import type { QuillNativeCommand } from "./quillContract";
 import type { RossiSearchRequest } from "./rossiDetail";
 import { RossiWorkspaceHost } from "../pages/rossi/RossiWorkspaceHost";
 import { isRossiNavId } from "./rossiContract";
-import type { BreezeComicSummary } from "./rossiBackend";
+import { asArtwork } from "./rossiArtwork";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import { FALLBACK_COVERS } from "./appFallbackData";
 import type { FreyaSharedStore } from "./freyaSharedStore";
@@ -103,11 +104,15 @@ export interface AppWorkspacePagesProps {
   onSearchRemote?: (opts: RemoteSearchOptions) => Promise<readonly LivePtiloArtwork[]>;
   onOpenTopBarCustomizer: () => void;
   onToggleBubbles: () => void;
+  onBubbleArtist?: (id: string | number, name: string) => void;
+  onSpecialPanel?: (panel: "quickReview" | "settings" | "search") => void;
+  onBubbleBack?: () => void;
   onToggleSidebarExpanded?: () => void;
   onOpenMultiWindow?: () => void;
 }
 
 export function AppWorkspacePages(props: AppWorkspacePagesProps) {
+  const openPanel = props.onSpecialPanel ?? props.onSelectNav;
   let searchTerm = "";
   const searchFor = (tag: string) => {
     searchTerm = tag;
@@ -337,26 +342,13 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           compact={compact}
           selectedNav={props.selectedNav}
           onSelectNav={props.onSelectNav}
-          onOpenComicDetail={(detail: PtiloArtworkDetailData, comic: BreezeComicSummary) => {
+          onOpenComicDetail={(detail, comic) => {
             props.onOpenExternalDetail?.(detail, {
+              ...asArtwork(comic, comic.coverUrl),
               id: detail.id,
-              illustId: 0,
-              title: comic.title,
-              artistName: detail.artistName,
-              authorId: 0,
-              cover: comic.coverUrl,
-              previewUrl: comic.coverUrl,
-              width: 1200,
-              height: 1680,
-              pageCount: 1,
-              bookmarkCount: 0,
-              viewCount: 0,
               sourceLabel: detail.sourceLabel ?? "Rossi",
-              tags: comic.tags,
-              isBookmarked: false,
-              authorFollowed: false,
-              pageUrls: [],
-            } as unknown as LivePtiloArtwork);
+              pageCount: detail.pageCount,
+            });
           }}
         />
       ) : props.selectedNav() === "search" ? (
@@ -366,7 +358,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           isDark={props.isDark}
           sharedStore={props.sharedStore}
           onToggleTheme={props.onToggleDarkMode}
-          onPressBack={() => props.onSelectNav(props.sharedStore.resolveStartupTab())}
+          onPressBack={props.onBubbleBack ?? (() => props.onSelectNav(props.sharedStore.resolveStartupTab()))}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           artworks={props.artworks}
           bookmarkedIds={props.bookmarkedIds}
@@ -389,10 +381,10 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           trendingTags={props.trendingTags}
           bookmarkedIds={props.bookmarkedIds}
           onOpenDetail={(art) => props.onOpenDetail(art.id, art)}
-          onOpenArtist={(_, name) => searchFor(name)}
+          onOpenArtist={props.onBubbleArtist ?? ((_, name) => searchFor(name))}
           onOpenTagSearch={searchFor}
-          onOpenSearch={() => props.onSelectNav("search")}
-          onOpenSettings={() => props.onSelectNav("settings")}
+          onOpenSearch={() => openPanel("search")}
+          onOpenSettings={() => openPanel("settings")}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("discover", { refresh: true })}
           onToggleBookmark={props.onToggleBookmark}
@@ -408,10 +400,10 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           fallbackCovers={FALLBACK_COVERS}
           bookmarkedIds={props.bookmarkedIds}
           onOpenDetail={(art, page) => props.onOpenDetail(art.id, art, page)}
-          onOpenArtist={(_, name) => searchFor(name)}
+          onOpenArtist={props.onBubbleArtist ?? ((_, name) => searchFor(name))}
           onToggleBookmark={props.onToggleBookmark}
-          onOpenQuickReview={() => props.onSelectNav("quickReview")}
-          onOpenSearch={() => props.onSelectNav("search")}
+          onOpenQuickReview={() => openPanel("quickReview")}
+          onOpenSearch={() => openPanel("search")}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("following", { refresh: true })}
           onLoadMore={() => props.onLoadFeed("following", { refresh: false })}
@@ -430,7 +422,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onToggleBookmark={(art) => props.onToggleBookmark(art.id)}
           onRefresh={() => props.onLoadFeed("library", { refresh: true })}
           onNavigateTab={(tab) => props.onSelectNav(tab)}
-          onOpenSettings={() => props.onSelectNav("settings")}
+          onOpenSettings={() => openPanel("settings")}
           onOpenQuickSettings={props.onOpenTopBarCustomizer}
           onToggleSidebarExpanded={props.onToggleSidebarExpanded ?? (() => {
             void props.sharedStore.setSidebarExpanded(!props.sharedStore.sidebarExpanded()).catch((err) => {
@@ -480,7 +472,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           containerColor="surface"
           appearanceOverride={props.isDark() ? "dark" : "light"}
         >
-          <Scroll style={{ flex: 1, width: "100%", height: "100%" }}>
+          <SiteScroll style={{ flex: 1, width: "100%", height: "100%" }}>
             <View style={{ flex: 1, width: "100%", paddingHorizontal: compact ? 12 : 24, paddingVertical: compact ? 10 : 16, rowGap: 16 }}>
               <PtiloDownloadsViewAdapter
                 tasks={liveDownloadsTasks}
@@ -512,7 +504,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
                 />
               ) : null}
             </View>
-          </Scroll>
+          </SiteScroll>
         </VenireExpressiveThemeProvider>
       ) : props.selectedNav() === "settings" ? (
         <PtiloSettingsPage
@@ -520,6 +512,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenProfile={() => props.onSelectNav("me")}
           onOpenWorkspaces={props.onOpenMultiWindow}
           onBack={() => {
+            if (props.onBubbleBack) return props.onBubbleBack();
             const home = props.sharedStore.resolveStartupTab();
             props.onSelectNav(home === "settings" ? "me" : home);
           }}
@@ -575,12 +568,12 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           liveBookmarkedIds={props.bookmarkedIds}
           onToggleBookmark={props.onToggleBookmark}
           onOpenDetail={(art, page) => props.onOpenDetail(art.id, art, page)}
-          onOpenArtist={() => props.onSelectNav("search")}
+          onOpenArtist={props.onBubbleArtist ?? (() => props.onSelectNav("search"))}
           onOpenTagSearch={searchFor}
           onOpenRanking={() => props.onSelectNav("ranking")}
-          onOpenQuickReview={() => props.onSelectNav("quickReview")}
-          onOpenSearch={() => props.onSelectNav("search")}
-          onOpenSettings={() => props.onSelectNav("settings")}
+          onOpenQuickReview={() => openPanel("quickReview")}
+          onOpenSearch={() => openPanel("search")}
+          onOpenSettings={() => openPanel("settings")}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("recommend", { refresh: true })}
           onLoadMore={() => props.onLoadFeed("recommend", { refresh: false })}
