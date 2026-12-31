@@ -250,6 +250,7 @@ struct EmbeddedSkwirComponent {
     ctx: ComponentContext,
     handle: Option<EmbeddedHandle>,
     init_failed: bool,
+    suspended: bool,
     pending_path: Option<String>,
     pending_locale: Option<String>,
     pending_theme: Option<JsonValue>,
@@ -264,6 +265,7 @@ impl EmbeddedSkwirComponent {
             ctx,
             handle: None,
             init_failed: false,
+            suspended: false,
             pending_path: None,
             pending_locale: None,
             pending_theme: None,
@@ -441,6 +443,11 @@ impl EmbeddedSkwirComponent {
 
 impl NativeComponent for EmbeddedSkwirComponent {
     fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        // Keep the browser entity (location, selection and scroll) alive, but
+        // omit its GPUI hitboxes and drag/menu handlers under the Reader.
+        if self.suspended {
+            return None;
+        }
         let element = self.ensure_mounted(window, cx)?.shell.clone();
         self.emit_location(cx);
         Some(element.into_any_element())
@@ -454,6 +461,10 @@ impl NativeComponent for EmbeddedSkwirComponent {
         cx: &mut App,
     ) {
         match name {
+            "suspended" => {
+                self.suspended = value.and_then(JsonValue::as_bool).unwrap_or(false);
+                window.refresh();
+            }
             "path" | "location" => {
                 if let Some(raw) = value.and_then(JsonValue::as_str) {
                     self.navigate_raw(raw, window, cx);

@@ -429,6 +429,9 @@ mod macos {
 
         fn set_prop(&mut self, name: &str, value: Option<&JsonValue>) {
             match name {
+                "suspended" => {
+                    self.view.setHidden(value.and_then(JsonValue::as_bool).unwrap_or(false));
+                }
                 "path" => {
                     let path = value.and_then(JsonValue::as_str).map(ToOwned::to_owned);
                     if let Ok(mut guard) = LAST_PATH.lock() {
