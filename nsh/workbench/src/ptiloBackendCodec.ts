@@ -5,7 +5,13 @@
 
 import type { ImageAsset } from "nsh";
 import type { PtiloOverlayArtworkData } from "../../packages/venire-ui/src/components/cards";
-import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
+import {
+  createMediaDescriptor,
+  detectMediaKindFromUrl,
+  type PtiloArtworkDetailData,
+  type VenireMediaDescriptor,
+  type VenireMediaKind,
+} from "../../packages/venire-ui/src/components/detail";
 
 export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly illustId: number;
@@ -24,6 +30,12 @@ export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly sourceLabel: string;
   readonly isBookmarked: boolean;
   readonly authorFollowed: boolean;
+  /** Raw provider file type hint (e.g. "ugoira", "video", "mp4", "webm"). */
+  readonly primaryFileType?: string;
+  /** Normalized primary media kind for Detail & Reader playback. */
+  readonly mediaKind?: VenireMediaKind;
+  /** Optional explicit per-page media descriptors (e.g. Telegram Quill, Skwir, multi-media posts). */
+  readonly mediaItems?: readonly VenireMediaDescriptor[];
 }
 
 export interface LiveTrendingTag {
@@ -282,6 +294,7 @@ export function mapIllustSummary(
           .slice(0, 6)
           .map((name) => ({ name }));
 
+  const isUgoira = raw.type === "ugoira";
   return {
     id: `illust:${numId}`,
     illustId: numId,
@@ -299,7 +312,9 @@ export function mapIllustSummary(
         ? [previewUrl]
         : [],
     pageCount: Math.max(1, Number(raw.pageCount ?? raw.pageUrls?.length ?? 1)),
-    isAnimatedGif: raw.type === "ugoira",
+    isAnimatedGif: isUgoira,
+    primaryFileType: isUgoira ? "ugoira" : undefined,
+    mediaKind: isUgoira ? "ugoira" : "image",
     isR18: Boolean(raw.isR18),
     isAi: Boolean(raw.isAi),
     hasSeries: Boolean(raw.seriesId || raw.seriesTitle),
@@ -331,6 +346,10 @@ export function mapBooruPost(
   const cachedCover = previewUrl ? imageCache?.get(previewUrl) : undefined;
   const tags = (raw.tags ?? []).slice(0, 6).map((name) => ({ name }));
   const bookmarkCount = Number(raw.totalBookmarks ?? raw.score ?? 0);
+  const mediaKind = detectMediaKindFromUrl(originalUrl || fullUrl, {
+    primaryFileType: raw.primaryFileType,
+    siteKey: sourceKey,
+  });
 
   return {
     id: canonicalBooruArtworkId(sourceKey, nativeId),
@@ -346,6 +365,9 @@ export function mapBooruPost(
     originalFileUrls: originalUrl ? [originalUrl] : [],
     pagePreviewUrls: previewUrl ? [previewUrl] : [],
     pageCount: 1,
+    isAnimatedGif: mediaKind === "video" || mediaKind === "ugoira",
+    primaryFileType: raw.primaryFileType,
+    mediaKind,
     isR18: isExternalRatingR18(raw),
     tags,
     width: Number(raw.width ?? 0),
@@ -380,9 +402,75 @@ function detailCount(count: number | undefined, length: number) {
   return Math.min(200, Math.max(1, Math.trunc(count || 1), length));
 }
 
+export function buildArtworkMediaItems(
+  art: LivePtiloArtwork,
+  overrideSlots?: readonly string[],
+  overrideIsUgoira?: boolean,
+): readonly VenireMediaDescriptor[] {
+  if (art.mediaItems && art.mediaItems.length > 0 && !overrideSlots?.length) {
+    return art.mediaItems;
+  }
+  const siteKey = art.sourceLabel.trim().toLowerCase();
+  const isPixiv = siteKey === "pixiv";
+  const isUgoira =
+    Boolean(overrideIsUgoira) ||
+    art.mediaKind === "ugoira" ||
+    art.primaryFileType === "ugoira" ||
+    (Boolean(art.isAnimatedGif) && isPixiv && art.illustId > 0);
+  const sourceUrls =
+    overrideSlots && overrideSlots.length > 0
+      ? overrideSlots
+      : art.originalFileUrls && art.originalFileUrls.length > 0
+        ? art.originalFileUrls
+        : art.pageUrls;
+  const coverPoster =
+    typeof art.cover === "string" && art.cover.trim().length > 0
+      ? art.cover.trim()
+      : art.previewUrl || undefined;
+  if (isUgoira) {
+    const primarySrc = sourceUrls[0] || art.previewUrl || coverPoster || "";
+    return [
+      createMediaDescriptor({
+        src: primarySrc,
+        posterUrl: art.pagePreviewUrls[0] || coverPoster,
+        hints: {
+          isUgoira: true,
+          primaryFileType: "ugoira",
+          ugoiraIllustId: art.illustId > 0 ? art.illustId : undefined,
+          siteKey,
+        },
+        fallbackId: art.id,
+        width: art.width > 0 ? art.width : undefined,
+        height: art.height > 0 ? art.height : undefined,
+      }),
+    ];
+  }
+  const count = Math.max(sourceUrls.length, art.pagePreviewUrls.length);
+  if (count === 0) return [];
+  return Array.from({ length: count }, (_, i) => {
+    const src = (sourceUrls[i] ?? art.pageUrls[i] ?? art.pagePreviewUrls[i] ?? "").trim();
+    const poster =
+      art.pagePreviewUrls[i]?.trim() || (i === 0 ? coverPoster : undefined);
+    return createMediaDescriptor({
+      src,
+      posterUrl: poster && poster !== src ? poster : undefined,
+      hints: {
+        primaryFileType: i === 0 ? art.primaryFileType : undefined,
+        siteKey,
+      },
+      fallbackId: `${art.id}:p${i}`,
+      width: i === 0 && art.width > 0 ? art.width : undefined,
+      height: i === 0 && art.height > 0 ? art.height : undefined,
+    });
+  });
+}
+
 export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailData {
   // A bundled feed placeholder must never stand in for an unrelated live work.
   const cover = typeof art.cover === "string" || !art.previewUrl ? art.cover : undefined;
+  const mediaItems = buildArtworkMediaItems(art);
+  const isUgoira = mediaItems.some((m) => m.kind === "ugoira");
+  const ugoiraIllustId = isUgoira && art.illustId > 0 ? art.illustId : undefined;
   return {
     id: art.id,
     title: art.title,
@@ -392,7 +480,7 @@ export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailDa
     artistAccentHex: art.artistRelation === "followed" ? "#3186FF" : "#00B853",
     pixivUserId: art.authorId > 0 ? String(art.authorId) : undefined,
     seriesTitle: art.seriesTitle,
-    pageCount: detailCount(art.pageCount, art.pageUrls.length),
+    pageCount: detailCount(art.pageCount, Math.max(art.pageUrls.length, mediaItems.length)),
     likes: undefined,
     bookmarks: art.bookmarkCount,
     views: art.totalViews,
@@ -403,6 +491,9 @@ export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailDa
     description: "",
     pageColors: ["#3E513B", "#2C4E5A", "#4A5B2A"],
     pageImages: cover ? [cover] : undefined,
+    mediaItems: mediaItems.length > 0 ? mediaItems : undefined,
+    isUgoira,
+    ugoiraIllustId,
     tags: (art.tags ?? []).map((t) => ({
       label: t.name,
       tone: t.kind === "favorite" ? "favorite" : "normal",
@@ -418,7 +509,9 @@ export function mapArtworkDetail(art: LivePtiloArtwork, result: ArtworkDetailRep
   const slots = [result.pageSlots, result.pageUrls, summary.pageUrls, art.pageUrls]
     .find((urls) => Array.isArray(urls) && urls.length > 0) ?? [];
   if (slots.some((url) => typeof url !== "string")) throw new Error("图片地址格式错误");
+  const isUgoira = summary.type === "ugoira" || Boolean(art.isAnimatedGif);
   const base = buildBaseDetailData(art);
+  const mediaItems = buildArtworkMediaItems(art, slots, isUgoira);
   const width = Number(summary.width ?? art.width);
   const height = Number(summary.height ?? art.height);
   const artist = summary.authorName?.trim() || art.artistName;
@@ -428,6 +521,9 @@ export function mapArtworkDetail(art: LivePtiloArtwork, result: ArtworkDetailRep
   const data: PtiloArtworkDetailData = {
     ...base,
     readerSlots: slots,
+    mediaItems: mediaItems.length > 0 ? mediaItems : base.mediaItems,
+    isUgoira,
+    ugoiraIllustId: isUgoira && art.illustId > 0 ? art.illustId : base.ugoiraIllustId,
     title: summary.title?.trim() || base.title,
     artistName: artist,
     artistInitial: Array.from(artist)[0] ?? "画",

@@ -3,6 +3,7 @@ import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_d
 import { cleanup, computed, linkedSignal, openUrl, signal, View } from "nsh";
 import {
   PtiloImageDetailPage,
+  sharedMediaPlaybackCoordinator,
   type PtiloArtworkDetailData,
 } from "../../packages/venire-ui/src/components/detail";
 import {
@@ -36,7 +37,7 @@ import {
 import { computeResponsiveMediaLayout } from "../../packages/venire-ui/src/components/detail/PtiloResponsiveMediaLayout";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { LivePtiloArtwork } from "./ptiloBackend";
-import { fetchArtworkDetail } from "./ptiloBackend";
+import { fetchArtworkDetail, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { PtiloReaderHost } from "./PtiloReaderHost";
 import { ReaderSeriesOverlay } from "./ReaderSeriesOverlay";
@@ -162,8 +163,18 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       }
     }
     if (generation !== attempt || props.artwork()?.id !== art.id) return;
-    if (next) launch.set(next);
-    else unavailable.set(art.id);
+    if (next) {
+      if (next.playbackMediaKey) {
+        sharedMediaPlaybackCoordinator.transferOwnership(
+          next.playbackMediaKey,
+          "detail",
+          "reader",
+        );
+      }
+      launch.set(next);
+    } else {
+      unavailable.set(art.id);
+    }
   };
   const openComicChapter = async (chapter: ComicChapterItem | BreezeComicChapterRef, pageIndex?: number) => {
     const data = props.detailData();
@@ -290,6 +301,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             onPersistModuleOrder={props.onPersistModuleOrder}
             onSelectPage={props.onSelectPage}
             onOpenReader={openReader}
+            resolveUgoira={resolvePtiloUgoiraPlayback}
             onOpenComicChapter={data.breezePluginId && data.comicId ? (ch, p) => void openComicChapter(ch, p) : undefined}
             onBatchDownloadChapters={data.breezePluginId && data.comicId ? batchDownloadChapters : undefined}
             onBatchMarkChaptersRead={data.breezePluginId && data.comicId ? batchMarkChaptersRead : undefined}
@@ -330,6 +342,8 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       {launch() ? (
         <PtiloReaderHost
           launch={launch()!}
+          returnPlaybackToDetail={true}
+          resolveUgoira={resolvePtiloUgoiraPlayback}
           onSelectChapter={ch => void openComicChapter(ch, 0)}
           chapterStatus={chapterStatus}
           retryChapter={() => {

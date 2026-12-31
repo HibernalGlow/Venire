@@ -502,7 +502,7 @@ export function App() {
               />
             </View>
 
-            {!isTelegramWorkspace() && detailSidebarMode() === "dockedLeft" ? (
+            {(!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram") && detailSidebarMode() === "dockedLeft" ? (
               <DesktopDetailSidebarHost
                 {...detailHostProps}
                 viewportWidth={viewportWidth}
@@ -520,7 +520,7 @@ export function App() {
               <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
             </View>
 
-            {!isTelegramWorkspace() && detailSidebarMode() !== "dockedLeft" ? (
+            {(!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram") && detailSidebarMode() !== "dockedLeft" ? (
               <DesktopDetailSidebarHost
                 {...detailHostProps}
                 viewportWidth={viewportWidth}

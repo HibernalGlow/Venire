@@ -39,11 +39,11 @@ test("a missing original never falls back to a cropped preview, master or sample
   expect(result.source).toMatchObject({pages:[{src:original}]});
 });
 
-test("download opens only completed image or archive paths", () => {
+test("download opens completed images, archives and videos", () => {
   const task = {title: "manga", status: "completed", targetPath: "file:///tmp/a.CBZ"};
   expect(downloadReaderLaunch(task)?.source).toEqual({kind: "local", path: "/tmp/a.CBZ"});
   expect(downloadReaderLaunch({...task, status: "queued"})).toBeNull();
-  expect(downloadReaderLaunch({...task, targetPath: "/tmp/a.mp4"})).toBeNull();
+  expect(downloadReaderLaunch({...task, targetPath: "/tmp/a.mp4"})?.mediaItems?.[0].kind).toBe("video");
   expect(downloadReaderLaunch({...task, targetPath: "https://example.org/a.jpg"})).toBeNull();
 });
 

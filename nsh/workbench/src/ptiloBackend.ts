@@ -483,6 +483,73 @@ export async function fetchArtworkDetail(art: LivePtiloArtwork) {
   return mapArtworkDetail(art, decodeReply<ArtworkDetailReply>(method, raw));
 }
 
+export interface PtiloUgoiraPlaybackResult {
+  readonly gifPath: string;
+  readonly frameCount?: number;
+  readonly frames?: readonly { readonly file?: string; readonly delayMs?: number; readonly delay?: number }[];
+}
+
+const ugoiraResolveCache = new Map<number, PtiloUgoiraPlaybackResult>();
+const ugoiraResolveInflight = new Map<number, Promise<PtiloUgoiraPlaybackResult | null>>();
+
+export async function resolvePtiloUgoiraPlayback(
+  illustId: number,
+  rpc: RpcDispatcher = dispatchRpc,
+): Promise<PtiloUgoiraPlaybackResult | null> {
+  if (!Number.isFinite(illustId) || illustId <= 0) return null;
+  const id = Math.trunc(illustId);
+  const cached = ugoiraResolveCache.get(id);
+  if (cached) return cached;
+  const pending = ugoiraResolveInflight.get(id);
+  if (pending) return pending;
+
+  const task = (async (): Promise<PtiloUgoiraPlaybackResult | null> => {
+    try {
+      const resolved = await rpc<{
+        gifPath?: string;
+        path?: string;
+        frameCount?: number;
+        frames?: { file?: string; delayMs?: number; delay?: number }[];
+      }>("illustration.ugoira_resolve_gif", { illustId: id });
+      const rawPath = (resolved?.gifPath ?? resolved?.path ?? "").trim();
+      if (rawPath) {
+        const result: PtiloUgoiraPlaybackResult = {
+          gifPath: toFileUrl(rawPath),
+          frameCount: resolved?.frameCount ?? resolved?.frames?.length,
+          frames: Array.isArray(resolved?.frames) ? resolved.frames : undefined,
+        };
+        ugoiraResolveCache.set(id, result);
+        return result;
+      }
+    } catch {
+      // Fall through to metadata query when direct gif resolution is unavailable.
+    }
+    try {
+      const meta = await rpc<{
+        frames?: { file?: string; delayMs?: number; delay?: number }[];
+      }>("illustration.ugoira_metadata", { illustId: id });
+      const frames = Array.isArray(meta?.frames) ? meta.frames : [];
+      if (frames.length > 0) {
+        const result: PtiloUgoiraPlaybackResult = {
+          gifPath: "",
+          frameCount: frames.length,
+          frames,
+        };
+        ugoiraResolveCache.set(id, result);
+        return result;
+      }
+    } catch {
+      // Caller handles null via retry UI.
+    }
+    return null;
+  })().finally(() => {
+    ugoiraResolveInflight.delete(id);
+  });
+
+  ugoiraResolveInflight.set(id, task);
+  return task;
+}
+
 export async function fetchArtworkComments(art: LivePtiloArtwork) {
   const method = "illustration.comments";
   const raw = await PtiloArtworkFacade.illustrationComments(art.illustId);

@@ -1,10 +1,18 @@
-import { cleanup, Overlay, safeArea, signal, Storage, Text, untracked, View, windowSize, type JSX } from "nsh";
+import { coverDetailPlayback } from "../../packages/venire-ui/src/components/detail/NativePlaybackSurface";
+import { computed, cleanup, Overlay, safeArea, signal, Storage, Text, untracked, View, windowSize, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { StateFacade } from "venire-state-nshm";
 
 import { RossiNativeReader } from "../../packages/reader-kit/src/rossi/RossiNativeReader";
 import { PtiloReaderDetailAdapter } from "../../packages/venire-ui/src/components/detail/PtiloReaderDetailAdapter";
+import {
+  createMediaDescriptor,
+  isVideoMediaUrl,
+  VenireUnifiedMediaSurface,
+  type UgoiraResolvedGif,
+  type VenireMediaDescriptor,
+} from "../../packages/venire-ui/src/components/detail";
 import { detailHexAlpha } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -12,6 +20,7 @@ import {
   snapshotReaderViewport, updateReaderDetailSidebar, updateReaderDetailTransform,
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
 import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
+import { resolvePtiloUgoiraPlayback } from "./ptiloBackend";
 import { loadRossiPreferences, recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
 
 export interface PtiloReaderHostProps {
@@ -21,10 +30,45 @@ export interface PtiloReaderHostProps {
   onSelectChapter?: (chapter: BreezeComicChapterRef) => void;
   chapterStatus?: () => {chapter: {title: string}; loading: boolean} | null;
   retryChapter?: () => void;
+  /** Return active playback ownership back to Detail when Reader closes. */
+  returnPlaybackToDetail?: boolean;
+  /** Optional Pixiv Ugoira resolver; defaults to `resolvePtiloUgoiraPlayback`. */
+  resolveUgoira?: (illustId: number) => Promise<UgoiraResolvedGif | null>;
   footer?: JSX.Element;
 }
 
+export function resolveReaderMediaAt(
+  launch: ReaderLaunch,
+  pageIndex: number,
+): VenireMediaDescriptor | null {
+  const explicit = launch.mediaItems?.[pageIndex];
+  if (explicit && (explicit.kind === "video" || explicit.kind === "ugoira")) {
+    return explicit;
+  }
+  if (launch.source.kind === "local" && pageIndex === 0 && isVideoMediaUrl(launch.source.path)) {
+    return createMediaDescriptor({
+      src: launch.source.path,
+      hints: { siteKey: "local" },
+      fallbackId: launch.source.path,
+      label: launch.title,
+    });
+  }
+  if (launch.source.kind !== "local") {
+    const page = launch.source.pages[pageIndex];
+    if (page && isVideoMediaUrl(page.src)) {
+      return createMediaDescriptor({
+        src: page.src,
+        posterUrl: page.thumbnailUrl,
+        hints: { siteKey: launch.source.kind==="ptilo" ? launch.source.sourceId : launch.source.pluginId },
+        fallbackId: `${launch.source.kind==="ptilo" ? launch.source.artworkId : launch.source.comicId}:p${pageIndex}`,
+      });
+    }
+  }
+  return null;
+}
+
 function hasReadableContent(launch: ReaderLaunch): boolean {
+  if (launch.mediaItems && launch.mediaItems.length > 0) return true;
   return launch.source.kind === "local"
     ? launch.source.path.trim().length > 0
     : launch.source.pages.length > 0;
@@ -40,6 +84,7 @@ function formatInitError(error: unknown): string {
 /** Only the overlay is removed on exit. The launching scroll view and detail
  * controls stay mounted and keep their native scroll position and focus. */
 export function PtiloReaderHost(props: PtiloReaderHostProps) {
+  coverDetailPlayback();
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const progress = signal<ReturnType<typeof openReaderProgress> | null>(null);
@@ -235,6 +280,20 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     if (lastPage !== undefined) syncBreezeHistory(lastPage);
     props.onClose(lastPage);
   };
+  const totalPages = Math.max(
+    1,
+    launch.count ??
+      launch.mediaItems?.length ??
+      (launch.source.kind === "local" ? 1 : launch.source.pages.length),
+  );
+  const initialPage = Math.max(
+    0,
+    Math.min(totalPages - 1, progress.descriptor.page ?? launch.requested ?? 0),
+  );
+  const currentPage = signal(initialPage);
+  const activeMedia = computed(() => resolveReaderMediaAt(launch, currentPage()));
+  const mixed = launch.mediaItems?.some(item => item.kind !== "image") ||
+    (launch.source.kind !== "local" && launch.source.pages.some(page => isVideoMediaUrl(page.src)));
   const bookmarkRevision = signal(0);
   const detail = signal(createInitialReaderDetailState());
   const toggle = (page: number) => {
@@ -264,21 +323,33 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       bookmarkedIds: progress.bookmarked(pageIndex) ? [id] : [],
     });
   };
-  let jumpToPage: ((index: number) => void) | undefined;
-  const viewport = untracked(() => (
+  const stepMediaPage = (delta: -1 | 1) => {
+    const next = Math.max(0, Math.min(totalPages - 1, currentPage() + delta));
+    if (next === currentPage()) return;
+    currentPage.set(next);
+    progress.setPage(next);
+    syncBreezeHistory(next);
+    props.onPageChange?.(next);
+
+  };
+
+  let jumpToPage: ((index:number)=>void) | undefined;
+  const imageViewport = () => untracked(() => (
     <RossiNativeReader
       title={launch.title}
-      sourceDescriptor={progress.descriptor}
+      sourceDescriptor={{...progress.descriptor, page:currentPage(), mixedMedia:mixed}}
       rossiPreferences={loadRossiPreferences(launch.source.kind === "breezeComic"
         ? launch.source.pluginId + ":" + launch.source.comicId : "")}
       resolveImage={resolveBreezeCover}
       onJumpReady={jump => { jumpToPage = jump; }}
+      isMediaPage={index => !!resolveReaderMediaAt(launch,index)}
       viewportWidth={windowSize().width}
       viewportHeight={windowSize().height}
       safeAreaTop={safeArea().top}
       safeAreaBottom={safeArea().bottom}
       onClose={close}
       onPageChange={page => {
+        currentPage.set(page);
         progress.setPage(page);
         syncBreezeHistory(page);
         props.onPageChange?.(page);
@@ -288,6 +359,88 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       onToggleBookmark={toggle}
     />
   ));
+  // Mount only the active surface. Never open a video URL through the image decoder.
+  const viewport = () => {
+    const media = activeMedia();
+    if (!media) return imageViewport();
+    return (
+      <View
+        testID="ptilo-reader-media-stage"
+        class="flex-1 flex-col"
+        style={{
+          backgroundColor: c().surfaceContainerLowest,
+          paddingTop: safeArea().top,
+          paddingBottom: safeArea().bottom,
+        }}
+      >
+        <View
+          testID="ptilo-reader-media-topbar"
+          class="flex-row items-center justify-between px-4 py-2"
+          style={{
+            backgroundColor: c().surfaceContainer,
+            borderBottomWidth: 1,
+            borderColor: detailHexAlpha(c().outlineVariant, 0.3),
+            columnGap: 10,
+          }}
+        >
+          <Button
+            testID="ptilo-reader-media-back-btn"
+            variant="tonal"
+            size="small"
+            label="返回"
+            onPress={close}
+          />
+          <Text
+            class="flex-1"
+            style={{
+              fontSize: 13,
+              fontWeight: "700",
+              color: c().onSurface,
+              textOverflow: "ellipsis",
+            }}
+          >
+            {`${launch.title}${totalPages > 1 ? ` · ${currentPage() + 1}/${totalPages}` : ""}`}
+          </Text>
+          {totalPages > 1 ? (
+            <View class="flex-row items-center" style={{ columnGap: 6 }}>
+              <Button
+                testID="ptilo-reader-media-prev-btn"
+                variant="text"
+                size="small"
+                label="上一页"
+                disabled={currentPage() <= 0}
+                onPress={() => stepMediaPage(-1)}
+              />
+              <Button
+                testID="ptilo-reader-media-next-btn"
+                variant="text"
+                size="small"
+                label="下一页"
+                disabled={currentPage() >= totalPages - 1}
+                onPress={() => stepMediaPage(1)}
+              />
+            </View>
+          ) : null}
+          <Button
+            testID="ptilo-reader-media-detail-btn"
+            variant="text"
+            size="small"
+            label="详情"
+            onPress={() => showDetail(currentPage())}
+          />
+        </View>
+        <View class="flex-1 overflow-hidden">
+          <VenireUnifiedMediaSurface
+            media={media}
+            surfaceRole="reader"
+            returnToDetailOnUnmount={props.returnPlaybackToDetail}
+            resolveUgoira={props.resolveUgoira ?? resolvePtiloUgoiraPlayback}
+            fillContainer={true}
+          />
+        </View>
+      </View>
+    );
+  };
   const sidebar = (patch: Parameters<typeof updateReaderDetailSidebar>[1]) =>
     detail.update(state => updateReaderDetailSidebar(state, patch));
   return (
@@ -305,7 +458,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
           style={{ backgroundColor: c().surfaceContainerLowest }}
         >
         <PtiloReaderDetailAdapter
-          readerContent={viewport}
+          readerContent={viewport()}
           state={detail()}
           availableWidth={windowSize().width}
           availableHeight={windowSize().height}
@@ -321,7 +474,15 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
           onChangeDetailZoom={zoom => detail.update(state => updateReaderDetailTransform(state, {zoom}))}
           onRotate90={() => detail.update(state => updateReaderDetailTransform(state, {rotationDeg: state.detailRotationDeg + 90}))}
           onResetTransform={() => detail.update(state => updateReaderDetailTransform(state, {zoom: 1, rotationDeg: 0}))}
-          onJumpToPage={page => { jumpToPage?.(page); closeDetail(); }}
+          onJumpToPage={page => {
+            if (activeMedia()) {
+              currentPage.set(page);
+              progress.setPage(page);
+              syncBreezeHistory(page);
+              props.onPageChange?.(page);
+            } else jumpToPage?.(page);
+            closeDetail();
+          }}
         />
         </View>
         {props.chapterStatus?.() ? (

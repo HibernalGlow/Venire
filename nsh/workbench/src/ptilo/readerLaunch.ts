@@ -1,5 +1,11 @@
 import type { LivePtiloArtwork } from "../ptiloBackend";
-import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail/detail_tokens";
+import { buildArtworkMediaItems } from "../ptiloBackendCodec";
+import {
+  createMediaDescriptor,
+  isVideoMediaUrl,
+  type PtiloArtworkDetailData,
+  type VenireMediaDescriptor,
+} from "../../../packages/venire-ui/src/components/detail";
 
 export interface BreezeComicChapterRef {
   readonly chapterId: string;
@@ -16,6 +22,11 @@ export interface ReaderLaunch {
   readonly tags?: readonly string[];
   readonly requested?: number;
   readonly count?: number;
+  /** Unified per-page media descriptors for GPUI-safe video & Pixiv Ugoira playback. */
+  readonly mediaItems?: readonly VenireMediaDescriptor[];
+  /** Canonical session key for seamless Detail <-> Reader handoff. */
+  readonly playbackMediaKey?: string;
+  readonly ugoiraIllustId?: number;
   readonly source: {
     kind: "ptilo";
     artworkId: string;
@@ -79,7 +90,7 @@ export function breezeComicReaderLaunch(params: {
 
 function imageSource(value: unknown): string | undefined {
   if (typeof value !== "string") return;
-  if (value.startsWith("file:///")) return value.slice(7);
+  if (value.startsWith("file:///")) return decodeURI(value.slice(7));
   if (/^(https?:\/\/|\/)/.test(value)) return value;
 }
 
@@ -89,28 +100,91 @@ export function artworkReaderLaunch(
   requested?: number,
 ): ReaderLaunch | null {
   const pixiv = art.sourceLabel.toLowerCase() === "pixiv";
-  const slots = pixiv ? data?.readerSlots ?? art.pageUrls : art.originalFileUrls ?? [];
+  const mediaItems =
+    data?.mediaItems && data.mediaItems.length > 0
+      ? data.mediaItems
+      : buildArtworkMediaItems(art, data?.readerSlots, data?.isUgoira);
+  const isUgoira =
+    Boolean(data?.isUgoira) ||
+    mediaItems.some((m) => m.kind === "ugoira") ||
+    (pixiv && Boolean(art.isAnimatedGif) && art.illustId > 0);
+
+  if (isUgoira) {
+    const ugoiraDescriptor =
+      mediaItems[0] ??
+      createMediaDescriptor({
+        src: data?.readerSlots?.[0] ?? art.pageUrls[0] ?? art.previewUrl ?? "",
+        posterUrl: art.pagePreviewUrls[0] ?? (typeof art.cover === "string" ? art.cover : art.previewUrl),
+        hints: {
+          isUgoira: true,
+          primaryFileType: "ugoira",
+          ugoiraIllustId: data?.ugoiraIllustId ?? art.illustId,
+          siteKey: art.sourceLabel.toLowerCase(),
+        },
+        fallbackId: art.id,
+      });
+    const thumb = imageSource(ugoiraDescriptor.posterUrl ?? art.previewUrl);
+    const pageSrc = imageSource(ugoiraDescriptor.src) ?? thumb ?? `ugoira://${art.illustId}`;
+    return {
+      requested: 0,
+      count: 1,
+      title: data?.title ?? art.title,
+      artist: art.artistName,
+      tags: data?.tags?.map((t) => t.label),
+      mediaItems: [ugoiraDescriptor],
+      playbackMediaKey: ugoiraDescriptor.mediaKey,
+      ugoiraIllustId: ugoiraDescriptor.ugoiraIllustId ?? (art.illustId > 0 ? art.illustId : undefined),
+      source: {
+        kind: "ptilo",
+        artworkId: art.id,
+        sourceId: art.sourceLabel.toLowerCase(),
+        pages: [thumb && thumb !== pageSrc ? { src: pageSrc, thumbnailUrl: thumb } : { src: pageSrc }],
+      },
+    };
+  }
+
+  const hasVideoOrExplicitMedia = mediaItems.some((m) => m.kind === "video");
+  const slots = pixiv
+    ? data?.readerSlots ?? art.pageUrls
+    : art.originalFileUrls && art.originalFileUrls.length > 0
+      ? art.originalFileUrls
+      : hasVideoOrExplicitMedia
+        ? mediaItems.map((m) => m.src)
+        : art.mediaItems?.map(m => m.src) ?? [];
   const count = data?.pageCount ?? art.pageCount ?? slots.length;
   if (!count || slots.length !== count) return null;
   const pages: { src: string; thumbnailUrl?: string }[] = [];
   for (let i = 0; i < slots.length; i++) {
+    const media = mediaItems[i];
     const src = imageSource(slots[i]);
-    // Pixiv's mapper falls back to large/medium when the original is absent.
-    // Never infer the extension or pass a display-sized URL as a file.
-    if (!src || (pixiv && !/^https?:\/\/[^/?#]+\/img-original\/[^?#]+/i.test(src))) return null;
+    const isVideoSlot = media?.kind === "video" || isVideoMediaUrl(slots[i]);
+    // Pixiv's image mapper falls back to large/medium when the original is absent.
+    // Never infer the extension or pass a display-sized URL as a file for static Pixiv images.
+    if (!src || (pixiv && !isVideoSlot && !/^https?:\/\/[^/?#]+\/img-original\/[^?#]+/i.test(src))) {
+      return null;
+    }
     // Progressive display: attach cached/preview thumbnail so native reader
     // renders it immediately and seamlessly swaps in the original once loaded.
     const thumbCandidate =
+      media?.posterUrl ??
       data?.pageImages?.[i] ??
       art.pagePreviewUrls?.[i] ??
       (i === 0 ? art.cover ?? art.previewUrl : undefined);
     const thumbnailUrl = imageSource(thumbCandidate);
     pages.push(thumbnailUrl && thumbnailUrl !== src ? { src, thumbnailUrl } : { src });
   }
+  const activeIdx = Math.max(0, Math.min(pages.length - 1, requested ?? 0));
+  const activeMedia = mediaItems[activeIdx];
   return {
-    requested, count, title: data?.title ?? art.title, artist: art.artistName,
-    tags: data?.tags?.map(t => t.label),
-    source: {kind: "ptilo", artworkId: art.id, sourceId: art.sourceLabel.toLowerCase(), pages},
+    requested,
+    count,
+    title: data?.title ?? art.title,
+    artist: art.artistName,
+    tags: data?.tags?.map((t) => t.label),
+    mediaItems: mediaItems.length > 0 ? mediaItems : undefined,
+    playbackMediaKey:
+      activeMedia && activeMedia.kind !== "image" ? activeMedia.mediaKey : undefined,
+    source: { kind: "ptilo", artworkId: art.id, sourceId: art.sourceLabel.toLowerCase(), pages },
   };
 }
 
@@ -118,9 +192,31 @@ export function downloadReaderLaunch(task: {
   title: string; status: string; targetPath?: string;
 }): ReaderLaunch | null {
   const path = imageSource(task.targetPath);
-  if (task.status !== "completed" || !path?.startsWith("/") ||
-    !/\.(?:avif|jxl|heic|heif|png|jpe?g|bmp|webp|gif|tiff?|cbz|zip|rar|cbr)$/i.test(path)) return null;
-  return {title: task.title, source: {kind: "local", path}};
+  if (
+    task.status !== "completed" ||
+    !path?.startsWith("/") ||
+    !/\.(?:avif|jxl|heic|heif|png|jpe?g|bmp|webp|gif|tiff?|cbz|zip|rar|cbr|mp4|webm|mov|m4v|mkv|ogv|avi)$/i.test(
+      path,
+    )
+  ) {
+    return null;
+  }
+  if (isVideoMediaUrl(path)) {
+    const media = createMediaDescriptor({
+      src: path,
+      hints: { siteKey: "local" },
+      fallbackId: path,
+      label: task.title,
+    });
+    return {
+      title: task.title,
+      count: 1,
+      mediaItems: [media],
+      playbackMediaKey: media.mediaKey,
+      source: { kind: "local", path },
+    };
+  }
+  return { title: task.title, source: { kind: "local", path } };
 }
 
 interface ProgressBridge {

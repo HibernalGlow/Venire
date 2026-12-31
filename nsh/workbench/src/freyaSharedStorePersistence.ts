@@ -342,14 +342,37 @@ export function createFreyaStorePersistence(
     config: PtiloDetailCustomizerConfig,
   ): Promise<void> => {
     const encoded = encodePtiloDetailCustomizerConfig(config);
-    await Promise.all([
+    const writes: Promise<void>[] = [
       setSettingValue("detail.toolbarCustomization", encoded),
       setSettingValue("detail.moduleOrder", [...config.globalZone.moduleOrder]),
-    ]);
+    ];
+    if (config.imageLoadFrame) {
+      writes.push(
+        setSettingValue("appearance.detailImageLoadFrameEnabled", config.imageLoadFrame.enabled),
+        setSettingValue("appearance.detailImageLoadFrameStyle", config.imageLoadFrame.style),
+        setSettingValue("appearance.detailImageLoadFrameCenterIndicator", config.imageLoadFrame.showCenterIndicator),
+        setSettingValue("appearance.detailImageLoadFrameIndicatorStyle", config.imageLoadFrame.indicatorStyle),
+        setSettingValue("appearance.detailImageLoadFrameShowPercentage", config.imageLoadFrame.showPercentage),
+      );
+    }
+    if (config.imageInteraction) {
+      writes.push(
+        setSettingValue("appearance.detailImageWheelHorizontalScroll", config.imageInteraction.wheelHorizontalScroll),
+        setSettingValue("appearance.detailSwipeSwitchArtwork", config.imageInteraction.swipeSwitchArtwork),
+        setSettingValue("detail.swipeSwitchArtwork", config.imageInteraction.swipeSwitchArtwork),
+        setSettingValue("appearance.detailCarouselDistancePaging", config.imageInteraction.carouselDistancePaging),
+        setSettingValue("appearance.detailCarouselDistanceThresholdPercent", config.imageInteraction.carouselDistanceThresholdPercent),
+        setSettingValue("appearance.detailTagsGroupByCategory", config.imageInteraction.tagsGroupByCategory),
+      );
+    }
+    await Promise.all(writes);
   };
 
   const setDetailSwipeSwitchArtwork = async (enabled: boolean): Promise<void> => {
-    await setSettingValue("detail.swipeSwitchArtwork", Boolean(enabled));
+    await Promise.all([
+      setSettingValue("appearance.detailSwipeSwitchArtwork", Boolean(enabled)),
+      setSettingValue("detail.swipeSwitchArtwork", Boolean(enabled)),
+    ]);
   };
 
   const setDetailKeepPlaceholder = async (enabled: boolean): Promise<void> => {

@@ -290,18 +290,83 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     const obj = decodeJsonObject(raw);
     const decoded = decodePtiloDetailCustomizerConfig(obj);
     const savedOrder = detailModuleOrder();
-    if (obj) return decoded;
+    const rawIndicatorStyle = stringValue("appearance.detailImageLoadFrameIndicatorStyle", "").trim();
+    const indicatorStyle =
+      rawIndicatorStyle === "circular_wavy" ||
+      rawIndicatorStyle === "circular" ||
+      rawIndicatorStyle === "wavy" ||
+      rawIndicatorStyle === "morph" ||
+      rawIndicatorStyle === "percent" ||
+      rawIndicatorStyle === "wavy_ring"
+        ? rawIndicatorStyle
+        : (decoded.imageLoadFrame?.indicatorStyle ?? "circular_wavy");
+    const rawFrameStyle = stringValue("appearance.detailImageLoadFrameStyle", "").trim();
+    const frameStyle =
+      rawFrameStyle === "auto" ||
+      rawFrameStyle === "energy" ||
+      rawFrameStyle === "expressive" ||
+      rawFrameStyle === "static"
+        ? rawFrameStyle
+        : (decoded.imageLoadFrame?.style ?? "auto");
+    const imageLoadFrame = {
+      enabled: boolValue(
+        "appearance.detailImageLoadFrameEnabled",
+        decoded.imageLoadFrame?.enabled ?? true,
+      ),
+      style: frameStyle,
+      showCenterIndicator: boolValue(
+        "appearance.detailImageLoadFrameCenterIndicator",
+        decoded.imageLoadFrame?.showCenterIndicator ?? true,
+      ),
+      indicatorStyle,
+      showPercentage: boolValue(
+        "appearance.detailImageLoadFrameShowPercentage",
+        decoded.imageLoadFrame?.showPercentage ?? true,
+      ),
+    } as const;
+    const imageInteraction = {
+      wheelHorizontalScroll: boolValue(
+        "appearance.detailImageWheelHorizontalScroll",
+        decoded.imageInteraction?.wheelHorizontalScroll ?? true,
+      ),
+      swipeSwitchArtwork: boolValue(
+        "appearance.detailSwipeSwitchArtwork",
+        boolValue("detail.swipeSwitchArtwork", decoded.imageInteraction?.swipeSwitchArtwork ?? false),
+      ),
+      carouselDistancePaging: boolValue(
+        "appearance.detailCarouselDistancePaging",
+        decoded.imageInteraction?.carouselDistancePaging ?? false,
+      ),
+      carouselDistanceThresholdPercent: Math.round(
+        numberValue(
+          "appearance.detailCarouselDistanceThresholdPercent",
+          decoded.imageInteraction?.carouselDistanceThresholdPercent ?? 35,
+        ),
+      ),
+      tagsGroupByCategory: boolValue(
+        "appearance.detailTagsGroupByCategory",
+        decoded.imageInteraction?.tagsGroupByCategory ?? true,
+      ),
+      danmakuEnabled: decoded.imageInteraction?.danmakuEnabled ?? false,
+    } as const;
     return {
       ...decoded,
-      globalZone: {
-        ...decoded.globalZone,
-        moduleOrder: savedOrder,
-      },
+      globalZone: obj
+        ? decoded.globalZone
+        : {
+            ...decoded.globalZone,
+            moduleOrder: savedOrder,
+          },
+      imageLoadFrame,
+      imageInteraction,
     };
   };
 
   const detailSwipeSwitchArtwork = (): boolean =>
-    boolValue("detail.swipeSwitchArtwork", false);
+    boolValue(
+      "appearance.detailSwipeSwitchArtwork",
+      boolValue("detail.swipeSwitchArtwork", false),
+    );
 
   const detailKeepPlaceholder = (): boolean =>
     boolValue("detail.keepPlaceholderWhenCollapsed", true);
