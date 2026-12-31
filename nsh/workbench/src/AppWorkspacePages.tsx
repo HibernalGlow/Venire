@@ -63,6 +63,7 @@ export type RemoteSearchOptions = Parameters<typeof searchWorks>[0];
 
 export interface AppWorkspacePagesProps {
   compact: boolean;
+  switcherOpen?: () => boolean;
   selectedNav: () => string;
   skwirEnabled: () => boolean;
   isTelegramWorkspace?: () => boolean;
@@ -304,6 +305,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
       {props.isTelegramWorkspace?.() ? (
         <QuillTelegramTabView
           compact={compact}
+          switcherOpen={props.switcherOpen}
           hideSidebar={true}
           isDark={props.isDark}
           locale={props.sharedStore.resolvedLocale() ?? undefined}
@@ -541,6 +543,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           return (
             <WulfperlSkwirTabView
               compact={compact}
+              switcherOpen={props.switcherOpen}
               isDark={props.isDark}
               locale={props.sharedStore.resolvedLocale() ?? undefined}
               themeSeedColor={seedCfg.seed}

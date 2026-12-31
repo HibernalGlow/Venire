@@ -12,6 +12,7 @@
  *   + full-screen 1:1 `PtiloImageDetailPage`
  */
 
+import { readerLayerVisible } from "./src/PtiloReaderHost";
 import { accentColor, mount, signal, View } from "nsh";
 import { platform } from "os";
 import { BreezeFacade } from "venire-breeze-native";
@@ -344,10 +345,14 @@ export function App() {
 
   const workspacePagesCommonProps = {
     selectedNav,
+    switcherOpen,
     skwirEnabled,
     isTelegramWorkspace,
     isRossiWorkspace,
-    onOpenExternalDetail: backend.openExternalDetail,
+    onOpenExternalDetail: (...args: Parameters<typeof backend.openExternalDetail>) => {
+      if (isTelegramWorkspace()) detailSidebarExpanded.set(true);
+      backend.openExternalDetail(...args);
+    },
     onCloseTelegramDetail: (id:string) => {
       if (backend.activeDetailArtwork()?.id.startsWith(`telegram:${id}:`)) backend.closeDetail();
     },
@@ -462,6 +467,10 @@ export function App() {
                   onManageWorkspaces={openWorkspaceSwitcher}
                   expanded={sidebarExpanded}
                   onToggleExpand={handleToggleSidebarExpanded}
+                  canRestoreDetail={() => !readerLayerVisible() && !detailSidebarExpanded() &&
+                    !!backend.currentDetailData() && !!backend.activeDetailArtwork() &&
+                    (!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram")}
+                  onRestoreDetail={() => detailSidebarExpanded.set(true)}
                   isDark={isDark}
                 />
               </View>

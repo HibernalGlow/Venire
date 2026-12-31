@@ -25,6 +25,7 @@ import {
 } from "nsh";
 import { Input } from "nsh/base";
 import { QuillNative } from "venire-quill-native";
+import { nativeWorkspaceViewStyle } from "./nativeWorkspaceView";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import {
@@ -52,6 +53,7 @@ const QuillNativeView = nativeComponent<
 
 export interface QuillTelegramTabViewProps {
   readonly compact: boolean;
+  readonly switcherOpen?: () => boolean;
   readonly isDark: () => boolean;
   readonly locale?: string;
   readonly amoledBlack?: boolean;
@@ -347,7 +349,7 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
                 props.onOutboundEvent?.(parsed);
               }
             }}
-            style={{ flex: 1, width: "100%", height: "100%" }}
+            style={nativeWorkspaceViewStyle(props.switcherOpen?.() ?? false)}
           />
         </View>
       );

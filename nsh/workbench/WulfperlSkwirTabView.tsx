@@ -23,6 +23,7 @@ import {
   type NativeComponentRef,
 } from "nsh";
 import { SkwirNative } from "venire-skwir-native";
+import { nativeWorkspaceViewStyle } from "./src/nativeWorkspaceView";
 import type { RossiImageDetailPayload } from "../packages/reader-kit/src/rossi";
 import { useVenireExpressiveTheme } from "../packages/venire-ui/src/components/expressive";
 import {
@@ -79,6 +80,7 @@ const SkwirNativeView = nativeComponent<
 
 export interface WulfperlSkwirTabViewProps {
   readonly compact: boolean;
+  readonly switcherOpen?: () => boolean;
   readonly isDark: () => boolean;
   readonly onToggleTheme: () => void;
   readonly locale?: string;
@@ -458,7 +460,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             },
           });
         }}
-        style={{ flex: 1, width: "100%", height: "100%" }}
+        style={nativeWorkspaceViewStyle(props.switcherOpen?.() ?? false)}
       />
       {nativeStatus() === "failed" ? (
         <View
