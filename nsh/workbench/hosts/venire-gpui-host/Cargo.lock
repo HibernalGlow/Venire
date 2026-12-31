@@ -8678,6 +8678,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "ptilo-contracts"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+]
+
+[[package]]
+name = "ptilo-domain"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ptilo-network"
+version = "0.1.0"
+dependencies = [
+ "ptilo-contracts",
+ "ptilo-domain",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+ "tokio",
+]
+
+[[package]]
 name = "pxfm"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12210,6 +12239,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "venire-breeze-native"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "nsh-core",
+]
+
+[[package]]
 name = "venire-gpui-host"
 version = "0.1.0"
 dependencies = [
@@ -12245,6 +12282,10 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "nsh-core",
+ "serde",
+ "serde_json",
+ "venire_source_core",
+ "venire_timeline_core",
 ]
 
 [[package]]
@@ -12259,6 +12300,7 @@ dependencies = [
  "serde",
  "serde_json",
  "url",
+ "venire-breeze-native",
  "venire-ptilo-native",
  "venire_state_core",
  "wulfperl",
@@ -12306,6 +12348,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "venire_source_core"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "libc",
+ "ptilo-contracts",
+ "ptilo-network",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+ "tokio",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "venire_state_core"
 version = "0.1.0"
 dependencies = [
@@ -12314,6 +12371,14 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.27",
  "tokio",
+]
+
+[[package]]
+name = "venire_timeline_core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

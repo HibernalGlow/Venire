@@ -1322,8 +1322,10 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "nsh-core",
+ "serde",
  "serde_json",
  "venire_source_core",
+ "venire_timeline_core",
 ]
 
 [[package]]
@@ -1339,6 +1341,14 @@ dependencies = [
  "thiserror",
  "tokio",
  "xxhash-rust",
+]
+
+[[package]]
+name = "venire_timeline_core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
