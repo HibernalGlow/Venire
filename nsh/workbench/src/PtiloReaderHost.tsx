@@ -22,6 +22,17 @@ import {
 import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
 import { resolveOriginalMedia, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
 import { loadRossiPreferences, recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
+import {
+  closeRossiReaderSession,
+  getRossiReaderSessionView,
+  hydrateRossiReaderGlobalPreference,
+  mergeRossiReaderPreferences,
+  openRossiReaderSession,
+  registerRossiStateFacade,
+  turnRossiReaderPage,
+} from "./rossiCruxBridge";
+
+registerRossiStateFacade(StateFacade);
 
 export interface PtiloReaderHostProps {
   launch: ReaderLaunch;
@@ -265,6 +276,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   coverDetailPlayback();
   const syncBreezeHistory = (pageIndex: number) => {
     if (launch.source.kind !== "breezeComic") return;
+    turnRossiReaderPage(pageIndex);
     try {
       recordBreezeReadingProgress({
         pluginId: launch.source.pluginId,
@@ -280,11 +292,6 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       // Offline/headless environments without BreezeFacade degrade cleanly.
     }
   };
-  const close = () => {
-    const lastPage = progress.returnPage();
-    if (lastPage !== undefined) syncBreezeHistory(lastPage);
-    props.onClose(lastPage);
-  };
   const totalPages = Math.max(
     1,
     launch.count ??
@@ -295,6 +302,27 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   const requestedPage = Math.max(0, progress.descriptor.page ?? launch.requested ?? 0);
   const initialPage = launch.source.kind === "local" && launch.count == null
     ? requestedPage : Math.min(totalPages - 1, requestedPage);
+  const rossiBookKey = launch.source.kind === "breezeComic"
+    ? `${launch.source.pluginId}:${launch.source.comicId}` : "";
+  const baseRossiPrefs = loadRossiPreferences(rossiBookKey);
+  if (launch.source.kind === "breezeComic") {
+    hydrateRossiReaderGlobalPreference(baseRossiPrefs);
+    openRossiReaderSession({
+      uniqueKey: rossiBookKey,
+      chapterId: launch.source.chapterId,
+      pageIndex: initialPage,
+    });
+    cleanup(() => { closeRossiReaderSession(); });
+  }
+  const effectiveRossiPrefs = launch.source.kind === "breezeComic"
+    ? mergeRossiReaderPreferences(baseRossiPrefs, getRossiReaderSessionView())
+    : baseRossiPrefs;
+  const close = () => {
+    const lastPage = progress.returnPage();
+    if (lastPage !== undefined) syncBreezeHistory(lastPage);
+    if (launch.source.kind === "breezeComic") closeRossiReaderSession();
+    props.onClose(lastPage);
+  };
   const currentPage = signal(initialPage);
   const checked = signal<{index:number; media:VenireMediaDescriptor | null} | null>(null);
   const retry = signal(0);
@@ -372,8 +400,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
             src:i===currentPage() && checked()?.index===i && checked()?.media ? checked()!.media!.src : p.src,
           }))
         } : {})}}
-      rossiPreferences={loadRossiPreferences(launch.source.kind === "breezeComic"
-        ? launch.source.pluginId + ":" + launch.source.comicId : "")}
+      rossiPreferences={effectiveRossiPrefs}
       resolveImage={resolveBreezeCover}
       onJumpReady={jump => { jumpToPage = jump; }}
       isMediaPage={index => index===currentPage() ? !!activeMedia() :

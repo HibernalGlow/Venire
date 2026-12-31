@@ -341,7 +341,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         : hydratedState?.startupTab ?? deps.sharedStore.resolveStartupTab();
       const startupTab = normalizeNavId(
         rawStartupTab,
-        deps.skwirEnabled(),
+        false,
       ) as PtiloNavTabId;
 
       if (!deps.hasUserSelectedTab()) {

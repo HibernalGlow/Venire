@@ -544,12 +544,13 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onToggleKeep={props.onToggleKeep}
           onOpenBubbles={props.onToggleBubbles}
         />
-      ) : props.skwirEnabled() && props.selectedNav() === "wulfperl" ? (
+      ) : props.isRossiWorkspace?.() && props.skwirEnabled() && props.selectedNav() === "wulfperl" ? (
         (() => {
           const seedCfg = props.sharedStore.resolveThemeSeedConfig();
           return (
             <WulfperlSkwirTabView
               compact={compact}
+              viewportWidth={pageViewportWidth}
               switcherOpen={props.switcherOpen}
               isDark={props.isDark}
               locale={props.sharedStore.resolvedLocale() ?? undefined}

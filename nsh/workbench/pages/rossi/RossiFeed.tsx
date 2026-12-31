@@ -8,6 +8,7 @@ import {
   breezeCardInfo, buildComicDetailData, readBreezeRecord, queryBookshelf, releaseBreezeCard, resolveBreezeCover,
   setBreezeFavorite, subscribeBreezeShelf, rossiHighlights, type BreezeComicSummary, type RossiHighlight,
 } from "../../src/rossiBackend";
+import { projectRossiCardBadges, type RossiCardBadgeProjection } from "../../src/rossiCruxBridge";
 
 export interface Comics {
   readonly onOpenComic: (comic: BreezeComicSummary) => void;
@@ -51,21 +52,29 @@ export function RossiFeed(props: Comics & {items: readonly BreezeComicSummary[];
   // Only ask Rust about mounted rows. Appending a page or measuring one image
   // must not re-match every book in the scroll history.
   const highlights = new WeakMap<BreezeComicSummary, RossiHighlight>();
-  const pending = new Map<(hit: RossiHighlight) => void, BreezeComicSummary>();
+  const badges = new WeakMap<BreezeComicSummary, RossiCardBadgeProjection>();
+  const pending = new Map<(hit: RossiHighlight, badge?: RossiCardBadgeProjection) => void, BreezeComicSummary>();
   let flush: ReturnType<typeof setTimeout> | undefined;
   cleanup(() => { if (flush !== undefined) clearTimeout(flush); pending.clear(); });
-  const requestHighlights = (book: BreezeComicSummary, receive: (hit: RossiHighlight) => void) => {
+  const requestHighlights = (
+    book: BreezeComicSummary,
+    receive: (hit: RossiHighlight, badge?: RossiCardBadgeProjection) => void,
+  ) => {
     pending.set(receive, book);
     flush ??= setTimeout(() => {
       flush = undefined;
       const batch = [...pending];
       pending.clear();
       if (!batch.length) return;
-      void rossiHighlights(batch.map(([, item]) => item)).then(hits => {
+      const books = batch.map(([, item]) => item);
+      const projected = projectRossiCardBadges(books);
+      void rossiHighlights(books).then(hits => {
         batch.forEach(([deliver, item], i) => {
-          if (!hits[i]) return;
-          highlights.set(item, hits[i]);
-          deliver(hits[i]);
+          const badge = projected?.[i];
+          const hit = hits[i] ?? badge?.highlights;
+          if (badge) badges.set(item, badge);
+          if (hit) highlights.set(item, hit);
+          if (hit || badge) deliver(hit ?? {}, badge);
         });
       });
     }, 0);
@@ -84,15 +93,21 @@ export function RossiFeed(props: Comics & {items: readonly BreezeComicSummary[];
     const enriched = signal<LivePtiloArtwork | null>(prepared.get(original)?.artwork ?? null);
     let live = true;
     const hit = signal(highlights.get(original));
-    const receive = (value: RossiHighlight) => { if (live && !enriched()) hit.set(value); };
+    const cardBadge = signal(badges.get(original));
+    const receive = (value: RossiHighlight, nextBadge?: RossiCardBadgeProjection) => {
+      if (!live || enriched()) return;
+      hit.set(value);
+      if (nextBadge) cardBadge.set(nextBadge);
+    };
     if (!highlights.has(original) && !prepared.has(original)) requestHighlights(original, receive);
     const hydrate = async () => {
       try {
         const next = await breezeCardInfo(original);
         if (!live) return;
+        const [badge] = projectRossiCardBadges([next]) ?? [];
         const [highlight] = await rossiHighlights([next]);
         if (!live) return;
-        const artwork = asArtwork(next, "", highlight);
+        const artwork = asArtwork(next, "", highlight ?? badge?.highlights, badge);
         prepared.set(original, {book:next, artwork});
         if (prepared.size > 96) prepared.delete(prepared.keys().next().value!);
         enriched.set(artwork);
@@ -123,7 +138,7 @@ export function RossiFeed(props: Comics & {items: readonly BreezeComicSummary[];
       }
     });
     return computed(() => {
-      const item = enriched() ?? asArtwork(original, "", hit());
+      const item = enriched() ?? asArtwork(original, "", hit(), cardBadge());
       return {...item, cover:cover(), previewUrl:cover(), width:art.width, height:art.height};
     });
   };
