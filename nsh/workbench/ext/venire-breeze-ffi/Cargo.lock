@@ -4806,6 +4806,8 @@ dependencies = [
  "brotli 8.0.4",
  "nsh-core",
  "reqwest",
+ "rquickjs_playground",
+ "scraper",
  "serde",
  "serde_json",
  "skwir-sync",
