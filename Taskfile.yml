@@ -193,7 +193,7 @@ tasks:
 
   # 入口只负责选择和分发，预编译由具体启动任务负责，取消菜单时不触发构建。
   nsh:
-    desc: 交互式 TUI 选择启动 Venire NSH 模式与 Rust 编译输出（native/gpui-slim/gpui-minimal/gpui-skwir/gpui/web/tui；传 NSH_TARGET=... 可跳过菜单直启）
+    desc: 交互式 TUI 选择启动 Venire NSH 模式与 Rust 编译输出（默认 native：macOS 原生 AppKit，无 GPUI 宿主；传 NSH_TARGET=... 可跳过菜单直启）
     interactive: true
     silent: true
     cmds:
@@ -203,7 +203,7 @@ tasks:
         quiet="${CARGO_QUIET:-}"
         if [ -z "$target" ]; then
           if [ ! -t 0 ] || [ ! -t 1 ]; then
-            echo "非交互终端且未指定 NSH_TARGET，默认启动 native（可选：native|gpui-slim|gpui-minimal|gpui-skwir|gpui|web|tui）" >&2
+            echo "非交互终端且未指定 NSH_TARGET，默认启动 native（可选：native|web|tui|gpui|gpui-slim|gpui-minimal|gpui-skwir）" >&2
             target="native"
           elif command -v fzf >/dev/null 2>&1; then
             # Task 默认遇错退出。让空匹配和 Esc 走下方的取消分支，保留其他错误。
@@ -217,13 +217,13 @@ tasks:
               }
             }
             choice="$(printf '%s\n' \
-              'native        — macOS 原生 AppKit (nsh dev)' \
-              'gpui-slim     — 裁剪版 GPUI (with-app-all，关 editor/math/plot/shader/term/webview/updater)' \
-              'gpui-minimal  — 最轻 GPUI 宿主 (带 stub 可直接跑 App.tsx，无 reader/state/skwir_core)' \
-              'gpui-skwir    — 同进程 GPUI + 内嵌 Skwir (零 dylib，dev.venire/skwir)' \
-              'gpui          — 官方 nsh-gpui-host (nsh run --target gpui)' \
+              'native        — macOS 原生 AppKit (推荐，无 GPUI 宿主；Breeze + Skwir/Quill 视图库)' \
               'web           — 浏览器 (nsh run --target web)' \
               'tui           — 终端 TUI (nsh run --target tui)' \
+              'gpui          — [可选/旧版] 官方 nsh-gpui-host (nsh run --target gpui)' \
+              'gpui-slim     — [可选/旧版] 裁剪版 GPUI (with-app-all)' \
+              'gpui-minimal  — [可选/旧版] 最轻 GPUI 宿主 (无 reader/state/skwir_core)' \
+              'gpui-skwir    — [可选/旧版] 同进程 GPUI + 内嵌 Skwir (不含 Quill)' \
               | nsh_pick --height=12 --layout=reverse --border \
                   --prompt='NSH 模式 > ' \
                   --header='↑↓ 选择 · Enter 下一步 · Esc 取消')"
@@ -246,23 +246,23 @@ tasks:
             fi
           else
             echo "请选择 Venire NSH 启动模式："
-            echo "  1) native        — macOS 原生 AppKit (nsh dev)"
-            echo "  2) gpui-slim     — 裁剪版 GPUI (with-app-all)"
-            echo "  3) gpui-minimal  — 最轻 GPUI 宿主 (带 stub 可直接跑 App.tsx，无 reader/state/skwir_core)"
-            echo "  4) gpui-skwir    — 同进程 GPUI + 内嵌 Skwir (零 dylib)"
-            echo "  5) gpui          — 官方 nsh-gpui-host (nsh run --target gpui)"
-            echo "  6) web           — 浏览器 (nsh run --target web)"
-            echo "  7) tui           — 终端 TUI (nsh run --target tui)"
+            echo "  1) native        — macOS 原生 AppKit (推荐，无 GPUI 宿主；Breeze + Skwir/Quill 视图库)"
+            echo "  2) web           — 浏览器 (nsh run --target web)"
+            echo "  3) tui           — 终端 TUI (nsh run --target tui)"
+            echo "  4) gpui          — [可选/旧版] 官方 nsh-gpui-host (nsh run --target gpui)"
+            echo "  5) gpui-slim     — [可选/旧版] 裁剪版 GPUI (with-app-all)"
+            echo "  6) gpui-minimal  — [可选/旧版] 最轻 GPUI 宿主 (无 reader/state/skwir_core)"
+            echo "  7) gpui-skwir    — [可选/旧版] 同进程 GPUI + 内嵌 Skwir (不含 Quill)"
             printf "输入编号 [1-7，默认 1]: "
             read -r idx
             case "${idx:-1}" in
               1|native) target="native" ;;
-              2|gpui-slim) target="gpui-slim" ;;
-              3|gpui-minimal) target="gpui-minimal" ;;
-              4|gpui-skwir) target="gpui-skwir" ;;
-              5|gpui) target="gpui" ;;
-              6|web) target="web" ;;
-              7|tui) target="tui" ;;
+              2|web) target="web" ;;
+              3|tui) target="tui" ;;
+              4|gpui) target="gpui" ;;
+              5|gpui-slim) target="gpui-slim" ;;
+              6|gpui-minimal) target="gpui-minimal" ;;
+              7|gpui-skwir) target="gpui-skwir" ;;
               q|Q) echo "已取消"; exit 0 ;;
               *) echo "无效选择: $idx" >&2; exit 1 ;;
             esac
@@ -286,15 +286,13 @@ tasks:
           gpui-minimal) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" NSH_HOST_FEATURES="" task dev:nsh:gpui-slim NSH_ENTRY="{{.NSH_ENTRY}}" ;;
           gpui-skwir) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" NSH_HOST_FEATURES="with-app-all" task dev:nsh:gpui-skwir NSH_ENTRY="{{.NSH_ENTRY}}" ;;
           gpui|web|tui) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" task dev:nsh NSH_TARGET="$target" NSH_ENTRY="{{.NSH_ENTRY}}" ;;
-          *) echo "未知 NSH_TARGET: $target（可选：native|gpui-slim|gpui-minimal|gpui-skwir|gpui|web|tui）" >&2; exit 1 ;;
+          *) echo "未知 NSH_TARGET: $target（可选：native|web|tui|gpui|gpui-slim|gpui-minimal|gpui-skwir）" >&2; exit 1 ;;
         esac
 
   dev:nsh:
-    desc: 从 nsh/workbench 启动 Venire NSH 桌面版（热重载；NSH_ENTRY 默认 App.tsx，NSH_TARGET 可选 gpui/web/tui，NSH_VERBOSE=1 开 Rust 编译详情）
+    desc: 启动 Venire NSH 桌面版（默认 macOS 原生 AppKit，无 GPUI 宿主；NSH_BUILD_VIEWS=1 同时编 Skwir/Quill 视图库，NSH_TARGET 可选 gpui/web/tui）
     dir: nsh/workbench
     silent: true
-    deps:
-      - task: build:breeze:nsh
     env:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
       RUSTUP_TOOLCHAIN: 'nightly'
@@ -304,6 +302,55 @@ tasks:
     cmds:
       - |
         export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+        target="{{.NSH_TARGET}}"
+        if [ -z "$target" ] || [ "$target" = "gpui" ]; then
+          if [ "${NSH_SKIP_BREEZE:-0}" != "1" ]; then
+            task -d "{{.ROOT_DIR}}" build:breeze:nsh
+          fi
+        fi
+        if [ -z "$target" ]; then
+          if [ "${NSH_BUILD_VIEWS:-0}" = "1" ]; then
+            task -d "{{.ROOT_DIR}}" build:skwir:nsh
+            task -d "{{.ROOT_DIR}}" build:quill:nsh
+          else
+            root="{{.ROOT_DIR}}"
+            skwir_found=""
+            for p in \
+              "${VENIRE_SKWIR_DYLIB:-}" \
+              "$root/nsh/workbench/target/debug/libvenire_skwir_view.dylib" \
+              "$root/build/skwir/migration-local/embedded-pin/Contents/Frameworks/libvenire_skwir_view.dylib" \
+              "$root/build/FlutterSmoke.app/Contents/Frameworks/libvenire_skwir_view.dylib" \
+              "$root/build/skwir/package-test/Contents/Frameworks/libvenire_skwir_view.dylib"
+            do
+              if [ -n "$p" ] && [ -f "$p" ]; then
+                skwir_found="$p"
+                break
+              fi
+            done
+            if [ -n "$skwir_found" ]; then
+              echo "✓ Skwir 原生视图库: $skwir_found"
+            else
+              echo "ℹ 未找到 libvenire_skwir_view.dylib（需要时运行 task build:skwir:nsh 或传 NSH_BUILD_VIEWS=1）" >&2
+            fi
+            quill_found=""
+            for p in \
+              "${VENIRE_QUILL_DYLIB:-}" \
+              "$root/nsh/workbench/target/debug/libvenire_quill_view.dylib" \
+              "$root/build/quill/Contents/Frameworks/libvenire_quill_view.dylib" \
+              "$root/build/quill/libvenire_quill_view.dylib"
+            do
+              if [ -n "$p" ] && [ -f "$p" ]; then
+                quill_found="$p"
+                break
+              fi
+            done
+            if [ -n "$quill_found" ]; then
+              echo "✓ Quill 原生视图库: $quill_found"
+            else
+              echo "ℹ 未找到 libvenire_quill_view.dylib（需要时运行 task build:quill:nsh 或传 NSH_BUILD_VIEWS=1）" >&2
+            fi
+          fi
+        fi
         vflag=""
         if [ "${NSH_VERBOSE:-0}" = "1" ]; then
           vflag="-v"
@@ -312,11 +359,11 @@ tasks:
         elif [ "${CARGO_QUIET:-0}" = "1" ]; then
           export CARGO_TERM_PROGRESS_WHEN=never
         fi
-        if [ -n "{{.NSH_TARGET}}" ]; then
+        if [ -n "$target" ]; then
           if [ -n "$vflag" ]; then
-            "{{.NSH}}" run "$vflag" --target "{{.NSH_TARGET}}" "{{.NSH_ENTRY}}"
+            "{{.NSH}}" run "$vflag" --target "$target" "{{.NSH_ENTRY}}"
           else
-            "{{.NSH}}" run --target "{{.NSH_TARGET}}" "{{.NSH_ENTRY}}"
+            "{{.NSH}}" run --target "$target" "{{.NSH_ENTRY}}"
           fi
         else
           if [ -n "$vflag" ]; then
@@ -325,6 +372,13 @@ tasks:
             "{{.NSH}}" dev "{{.NSH_ENTRY}}"
           fi
         fi
+
+  build:native:nsh:
+    desc: 预编译 macOS 原生 AppKit 宿主所需的全部动态库（Breeze + Skwir 视图库/worker + Quill 视图库，零 GPUI 宿主依赖）
+    cmds:
+      - task: build:breeze:nsh
+      - task: build:skwir:nsh
+      - task: build:quill:nsh
 
   build:breeze:nsh:
     desc: 预编译裁剪版 Breeze QJS/SQLite/WebDAV/S3 FFI 动态库，供 venire-breeze-native 以 RTLD_LOCAL 加载
@@ -337,6 +391,20 @@ tasks:
       COPYFILE_DISABLE: '1'
     cmds:
       - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "{{.ROOT_DIR}}/nsh/workbench/ext/venire-breeze-ffi/Cargo.toml" --lib'
+
+  build:skwir:nsh:
+    desc: 预编译 Skwir AppKit 内嵌视图动态库 libvenire_skwir_view.dylib 与 skwir-archive-worker，供 venire-skwir-native 加载
+    env:
+      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
+      RUSTUP_TOOLCHAIN: 'nightly'
+      RUSTC_WRAPPER: ''
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '1'
+      COPYFILE_DISABLE: '1'
+    cmds:
+      - |
+        src="$(python3 "{{.ROOT_DIR}}/tools/skwir/prepare.py")"
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$src/Cargo.toml" --locked -p skwir-macos-view -p skwir-archive-worker
 
   build:quill:nsh:
     desc: 预编译 Quill AppKit 内嵌视图动态库 libvenire_quill_view.dylib，供 venire-quill-native 加载（可用 QUILL_DIR 指定仓库路径）
