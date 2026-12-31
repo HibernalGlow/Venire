@@ -1,0 +1,207 @@
+name: NSH Android (arm64-v8a)
+
+on:
+  push:
+    branches:
+      - main
+      - feat/nsh-ui-migration
+    paths:
+      - "nsh/**"
+      - "vendor/ptilo"
+      - ".github/workflows/nsh-android.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "可选：将 Venire NSH Android APK 上传到指定的 GitHub Release Tag"
+        required: false
+        type: string
+        default: ""
+      nsh_version:
+        description: "NSH CLI 版本（默认与 nsh/README.md 基线一致：0.11.1）"
+        required: false
+        type: string
+        default: "0.11.1"
+
+permissions:
+  contents: write
+  # Infisical 走 GitHub OIDC 换短期 token，必须有这一条。
+  id-token: write
+
+concurrency:
+  group: nsh-android-${{ inputs.release_tag != '' && format('release-{0}', inputs.release_tag) || github.ref }}
+  cancel-in-progress: ${{ inputs.release_tag == '' }}
+
+env:
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.cargo-target
+  CARGO_BUILD_JOBS: "2"
+  CARGO_INCREMENTAL: "0"
+  ANDROID_ABI: arm64-v8a
+  RUST_TARGET: aarch64-linux-android
+  ANDROID_API: "24"
+  NSH_VERSION_TARGET: ${{ inputs.nsh_version || '0.11.1' }}
+
+jobs:
+  build-nsh-android:
+    name: Build Venire NSH Android APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          lfs: false
+          submodules: false
+
+      - name: Init vendor/ptilo submodule
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth 1 vendor/ptilo
+          test -f vendor/ptilo/rust/Cargo.toml \
+            || { echo "::error::vendor/ptilo/rust/Cargo.toml 缺失"; exit 1; }
+          echo "✅ vendor/ptilo 就位：$(git -C vendor/ptilo rev-parse --short HEAD)"
+
+      - name: Free disk space
+        shell: bash
+        run: |
+          sudo rm -rf /opt/hostedtoolcache /usr/local/lib/android /usr/share/dotnet /opt/codeql
+          sudo mkdir -p /usr/local/lib/android/sdk
+          sudo chown -R "$USER":"$USER" /usr/local/lib/android
+          docker system prune -a -f || true
+          sudo apt-get clean
+
+      # ── 签名（Infisical OIDC，与 android.yml 同源） ────────────────────
+      - name: Fetch Android signing secrets from Infisical (OIDC)
+        uses: Infisical/secrets-action@v1.0.9
+        with:
+          method: "oidc"
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID || 'eecb0a28-d6c3-4daf-b135-ec38f6f30bd1' }}
+          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG || 'breeze-android-signing' }}
+          env-slug: ${{ vars.INFISICAL_ENV_SLUG || 'prod' }}
+          domain: "https://app.infisical.com"
+
+      - name: Decode Breeze-key.keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import base64, os, sys
+          from pathlib import Path
+
+          required = (
+              "ANDROID_KEYSTORE_B64",
+              "ANDROID_KEY_ALIAS",
+              "ANDROID_KEY_PASSWORD",
+              "ANDROID_STORE_PASSWORD",
+          )
+          missing = [k for k in required if not os.environ.get(k)]
+          if missing:
+              print(f"::error::缺少 Infisical secret: {', '.join(missing)}", file=sys.stderr)
+              sys.exit(1)
+
+          raw = base64.b64decode("".join(os.environ["ANDROID_KEYSTORE_B64"].split()), validate=True)
+          if not raw:
+              print("::error::ANDROID_KEYSTORE_B64 解码后为空", file=sys.stderr)
+              sys.exit(1)
+
+          out = Path(os.environ["RUNNER_TEMP"]) / "Breeze-key.keystore"
+          out.write_bytes(raw)
+          out.chmod(0o600)
+          print(f"[signing] 已写入 {out} ({len(raw)} bytes)")
+          PY
+          echo "KEYSTORE_PATH=${RUNNER_TEMP}/Breeze-key.keystore" >> "$GITHUB_ENV"
+
+      # ── 工具链 ──────────────────────────────────────────────────────────
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "gradle"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK components & NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+          ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          NDK_PATH="$ANDROID_HOME/ndk/27.2.12479018"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Install Rust nightly (matching nsh/rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+          components: rustfmt
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Cache Cargo dependencies (registry + git)
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: nsh-android-arm64
+          workspaces: vendor/ptilo/rust
+          cache-targets: false
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/nsh-ui-migration' }}
+
+      - name: Install NSH CLI (${{ env.NSH_VERSION_TARGET }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://nsh.dev/install.sh | sh -s -- --version "${NSH_VERSION_TARGET}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$HOME/.nsh/bin:$PATH"
+          nsh --version
+
+      # ── 构建、注入 libptilo_uniffi.so、签名与校验 ───────────────────────
+      - name: Package NSH Android APK (online resolve)
+        working-directory: nsh/workbench
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$HOME/.nsh/bin:$PATH"
+          mkdir -p .nsh/out-android
+          nsh package --target android --abi "${ANDROID_ABI}" -o .nsh/out-android
+
+      - name: Embed libptilo_uniffi.so, zipalign, sign & verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$HOME/.nsh/bin:$PATH"
+          SKIP_NSH_PACKAGE=1 bash nsh/workbench/scripts/package_android_nsh.sh
+
+      - name: Upload NSH Android APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: venire-nsh-android-arm64
+          path: nsh/workbench/.nsh/out-android/Venire.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload APK to GitHub Release (optional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "${{ inputs.release_tag }}" \
+            nsh/workbench/.nsh/out-android/Venire.apk \
+            --clobber
+          echo "✅ 已上传到 Release：${{ inputs.release_tag }}"
