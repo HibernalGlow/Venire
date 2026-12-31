@@ -6975,6 +6975,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "memsafe"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c575bd324a919007d43a1e6636be4f0927c691d64de1a5978fc731c16d1ce7ce"
+dependencies = [
+ "libc",
+ "winapi",
+]
+
+[[package]]
 name = "mimalloc"
 version = "0.1.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11144,7 +11154,7 @@ version = "3.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32824fab5e16e6c4d86dc1ba84489390419a39f97699852b66480bb87d297ed8"
 dependencies = [
- "dirs 5.0.1",
+ "dirs 6.0.0",
 ]
 
 [[package]]
@@ -11330,6 +11340,7 @@ dependencies = [
  "skwir-plugin-cleaners",
  "skwir-plugin-comics",
  "skwir-plugin-control",
+ "skwir-plugin-convert",
  "skwir-plugin-custom-actions",
  "skwir-plugin-djvu",
  "skwir-plugin-documents",
@@ -11421,6 +11432,7 @@ dependencies = [
  "inotify",
  "jiff 1.1.1",
  "libc",
+ "memsafe",
  "notify",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
@@ -11440,6 +11452,7 @@ dependencies = [
  "unicode-normalization",
  "windows-sys 0.61.2",
  "xattr",
+ "zeroize",
 ]
 
 [[package]]
@@ -11656,6 +11669,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "skwir-plugin-convert"
+version = "0.11.0"
+dependencies = [
+ "anyhow",
+ "schemars",
+ "serde",
+ "serde_json",
+ "skwir-core",
+ "skwir-platform",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "skwir-plugin-custom-actions"
 version = "0.11.0"
 dependencies = [
@@ -11685,7 +11712,6 @@ name = "skwir-plugin-documents"
 version = "0.11.0"
 dependencies = [
  "anyhow",
- "parking_lot",
  "roxmltree",
  "skwir-core",
  "skwir-platform",
@@ -11956,6 +11982,7 @@ name = "skwir-plugin-ops-basic"
 version = "0.11.0"
 dependencies = [
  "anyhow",
+ "jiff 1.1.1",
  "parking_lot",
  "schemars",
  "serde",
@@ -11968,6 +11995,7 @@ name = "skwir-plugin-places"
 version = "0.11.0"
 dependencies = [
  "anyhow",
+ "blake3",
  "crossbeam-channel",
  "parking_lot",
  "schemars",
@@ -12261,6 +12289,7 @@ name = "skwir-plugin-thumbnails"
 version = "0.11.0"
 dependencies = [
  "anyhow",
+ "image",
  "skwir-core",
  "skwir-platform",
  "tracing",
@@ -14230,6 +14259,7 @@ dependencies = [
  "url",
  "venire-breeze-native",
  "venire-ptilo-native",
+ "venire_media_core",
  "venire_state_core",
  "wulfperl",
 ]
@@ -14242,6 +14272,7 @@ dependencies = [
  "gpui-base",
  "gpui-fast",
  "gpui-fast-platform",
+ "image",
  "log",
  "nsh-base",
  "nsh-core",
@@ -14279,6 +14310,15 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "nsh-core",
+]
+
+[[package]]
+name = "venire_media_core"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

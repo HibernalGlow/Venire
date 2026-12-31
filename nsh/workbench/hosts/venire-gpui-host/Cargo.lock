@@ -12251,6 +12251,7 @@ name = "venire-gpui-host"
 version = "0.1.0"
 dependencies = [
  "gpui-base",
+ "image",
  "log",
  "nsh-base",
  "nsh-core",
@@ -12260,6 +12261,7 @@ dependencies = [
  "nsh-platform-gpui",
  "quill-macos-view",
  "serde_json",
+ "venire-breeze-native",
  "venire-novel-nshm",
  "venire-ptilo-native",
  "venire-reader",
@@ -12304,6 +12306,7 @@ dependencies = [
  "url",
  "venire-breeze-native",
  "venire-ptilo-native",
+ "venire_media_core",
  "venire_state_core",
  "wulfperl",
 ]
@@ -12338,6 +12341,15 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "nsh-core",
+]
+
+[[package]]
+name = "venire_media_core"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
