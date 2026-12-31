@@ -4,6 +4,7 @@
  * concurrent aggregate search, and WebDAV/S3 cloud sync into clean TypeScript contracts.
  */
 
+import { detectMediaKindFromUrl } from "../../packages/venire-ui/src/components/detail/media_playback_session";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import type { ComicChapterItem } from "../../packages/venire-ui/src/components/detail/PtiloComicChaptersModule";
 import type { BreezeSyncConfigPayload } from "../../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
@@ -528,6 +529,11 @@ export function buildComicDetailData(
  * Fetches chapter picture list from `BreezeFacade.callPlugin` and encodes every
  * page into a zero-copy `venire-breeze://pic?d=...` or direct URL string.
  */
+interface ChapterMediaHint {
+  primaryFileType?: string;
+  mimeType?: string;
+  headers?: Readonly<Record<string,string>>;
+}
 export async function fetchBreezeChapterPages(params: {
   pluginId: string;
   comicId: string;
@@ -535,7 +541,7 @@ export async function fetchBreezeChapterPages(params: {
   storageChapterId?: string;
   requestId?: string;
   extern?: Readonly<Record<string, unknown>>;
-}): Promise<{ ok: true; pages: readonly string[] } | { ok: false; error: string }> {
+}): Promise<{ ok: true; pages: readonly string[]; mediaHints?: readonly ChapterMediaHint[] } | { ok: false; error: string }> {
   const facade = getFacade();
   if (!facade) return { ok: false, error: "Breeze 原生模块未加载" };
   ensureRossiStorageInitialized();
@@ -560,6 +566,7 @@ export async function fetchBreezeChapterPages(params: {
   const rawList = Array.isArray(data.pages) && data.pages.length ? data.pages
     : Array.isArray(data.docs) ? data.docs : Array.isArray(data.images) ? data.images : [];
   const pages: string[] = [];
+  const mediaHints: ChapterMediaHint[] = [];
   for (const item of rawList) {
     if (typeof item === "string" && item.trim()) {
       pages.push(item.trim());
@@ -567,7 +574,19 @@ export async function fetchBreezeChapterPages(params: {
       const obj = item as Record<string, unknown>;
       const url = String(obj.url ?? obj.fileServer ?? "");
       const path = String(obj.path ?? "");
-      if (!url && !path) continue;
+      if (!url && !path) return {ok:false,error:"章节缺少原文件"};
+      const hint = {
+        primaryFileType: String(obj.type ?? obj.fileType ?? ""),
+        mimeType: String(obj.mimeType ?? obj.contentType ?? ""),
+        headers: Object.fromEntries(Object.entries(object(obj.headers)).filter((v):v is [string,string]=>typeof v[1]==="string")),
+      };
+      const src = /^https?:\/\//i.test(path) ? path : obj.fileServer && path ?
+        url.replace(/\/$/,"")+"/"+path.replace(/^\//,"") : url || path;
+      if (detectMediaKindFromUrl(src,hint)==="video" || detectMediaKindFromUrl(path,hint)==="video") {
+        mediaHints[pages.length]={...hint,primaryFileType:"video"};
+        pages.push(src);
+        continue;
+      }
       pages.push(
         VenireBreezePictureUrl.encode(
           new BreezePictureRef({
@@ -587,7 +606,7 @@ export async function fetchBreezeChapterPages(params: {
       );
     }
   }
-  return { ok: true, pages };
+  return { ok: true, pages, ...(mediaHints.length ? {mediaHints} : {}) };
 }
 
 /**

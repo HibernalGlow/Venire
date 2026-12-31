@@ -131,3 +131,22 @@ test("Breeze uses Rossi progress even with a stale NSH bookmark snapshot", async
   expect(fresh?.descriptor.page).toBe(0);
   expect(fresh?.bookmarked(2)).toBe(true);
 });
+
+test("Breeze chapter video preserves headers and does not use picture decoding",async()=>{
+  const reply=(data:unknown)=>JSON.stringify({ok:true,data});
+  setBreezeFacadeForRuntime({
+    initStorage:()=>reply({}), bookshelfQuery:()=>reply([]),
+    callPlugin:async()=>reply({data:{chapter:{pages:[
+      {fileServer:"https://example.org",path:"1.png"},
+      {fileServer:"https://example.org",path:"/media",mimeType:"video/mp4",headers:{Referer:"https://example.org/"}},
+    ]}}}),
+  } as unknown as Parameters<typeof setBreezeFacadeForRuntime>[0]);
+  const book={pluginId:"b",comicId:"c",chapterId:"chapter"};
+  const chapter=await fetchBreezeChapterPages(book);
+  if(!chapter.ok)throw Error();
+  const launch=breezeComicReaderLaunch({...book,...chapter, title:"A",chapterOrder:0,chapterTitle:"1",chapters:[]})!;
+  expect(launch.mediaItems?.[0].src.startsWith("venire-breeze://")).toBe(true);
+  expect(launch.mediaItems?.[1].src).toBe("https://example.org/media");
+  expect(launch.mediaItems?.[1].kind).toBe("video");
+  expect(launch.mediaItems?.[1].headers?.Referer).toBe("https://example.org/");
+});
