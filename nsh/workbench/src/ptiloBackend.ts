@@ -65,7 +65,10 @@ export type {
   WorkspaceSessionSnapshot,
 } from "./ptiloBackendCodec";
 
+// Keep viewport URI hints bounded even when many workspaces are visited.
+// Actual image bytes and the persistent disk cache stay in the provider.
 const imageUrlCache = new Map<string, string>();
+const MAX_IMAGE_URL_HINTS = 1024;
 const imageInflight = new Map<string, Promise<string | null>>();
 
 export function getBackendStatus(): BackendStatusInfo {
@@ -106,7 +109,11 @@ export async function resolveCachedImageUrl(
     return clean;
   }
   const hit = imageUrlCache.get(clean);
-  if (hit) return hit;
+  if (hit) {
+    imageUrlCache.delete(clean);
+    imageUrlCache.set(clean, hit);
+    return hit;
+  }
 
   const pending = imageInflight.get(clean);
   if (pending) return pending;
@@ -123,6 +130,7 @@ export async function resolveCachedImageUrl(
       if (res && typeof res.path === "string" && res.path.length > 0) {
         const fileUri = toFileUrl(res.path);
         imageUrlCache.set(clean, fileUri);
+        if (imageUrlCache.size > MAX_IMAGE_URL_HINTS) imageUrlCache.delete(imageUrlCache.keys().next().value!);
         return fileUri;
       }
       return null;

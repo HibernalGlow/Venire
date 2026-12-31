@@ -276,7 +276,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
             style={{
               paddingHorizontal: isCompact() ? 14 : 22,
               paddingTop: isCompact() ? 10 : 14,
-              paddingBottom: isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 32,
+              paddingBottom: chrome ? 24 : isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 32,
               gap: isCompact() ? 14 : 18,
             }}
           >

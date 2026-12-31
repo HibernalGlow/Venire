@@ -340,7 +340,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             paddingLeft: hPad(),
             paddingRight: hPad(),
             paddingTop: chrome ? gap() : isCompact() ? 42 : 18,
-            paddingBottom: isCompact()
+            paddingBottom: chrome ? 24 : isCompact()
               ? resolveMobileBottomPadding(props.safeAreaBottom, { fallback: 108 })
               : 88,
             gap: gap(),

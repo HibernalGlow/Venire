@@ -74,17 +74,22 @@ export {
 
 /** One set of presentation controls can drive multiple sections of the same feed. */
 export function createRecommendLayout(store: PtiloRecommendPageProps["store"]) {
-  const layoutMode = signal<PtiloFeedLayoutMode>(
-    store ? store.cardLayoutMode() : "masonry",
-  );
-  const infoStyle = signal<PtiloCardInfoStyle>(
-    store ? store.cardInfoStyle() : "overlay",
-  );
-  const aspectMode = signal<PtiloCardAspectMode>(
-    store ? store.cardAspectMode() : "masonry",
-  );
-  const densityOffset = signal(store?.cardDensityConfig().densityOffset ?? 0);
-  return {layoutMode, infoStyle, aspectMode, densityOffset};
+  // Freya writes update the reactive snapshot before saving. Read that snapshot
+  // directly so a later settings load or a change in another tab is visible.
+  function preference<T>(fallback: T, read?: () => T, write?: (value: T) => Promise<void>) {
+    if (!read || !write) return signal(read?.() ?? fallback);
+    return Object.assign(() => read(), {
+      set(value: T) {
+        void write(value).catch(error => console.warn("Freya card preference", error));
+      },
+    });
+  }
+  return {
+    layoutMode: preference<PtiloFeedLayoutMode>("masonry", store?.cardLayoutMode, store?.setCardLayoutMode),
+    infoStyle: preference<PtiloCardInfoStyle>("overlay", store?.cardInfoStyle, store?.setCardInfoStyle),
+    aspectMode: preference<PtiloCardAspectMode>("masonry", store?.cardAspectMode, store?.setCardAspectMode),
+    densityOffset: preference(0, store?.cardDensityOffset, store?.setCardDensityOffset),
+  };
 }
 
 function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
@@ -348,7 +353,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
           style={{
             paddingHorizontal: horizontalPadding,
             paddingTop: props.embeddedFeed ? 0 : chrome ? 12 : isCompact() ? 40 : 10,
-            paddingBottom: props.embeddedFeed ? 0 : isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 24,
+            paddingBottom: props.embeddedFeed ? 0 : chrome ? 24 : isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 24,
             gap: isCompact() ? 12 : 12,
           }}
         >
