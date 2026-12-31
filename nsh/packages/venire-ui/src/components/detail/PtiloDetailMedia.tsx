@@ -5,22 +5,25 @@ import { tr } from "../../i18n/nsh_i18n";
 import { computed, effect, Image, List, signal, Text, View, type ImageAsset, type ListRef } from "nsh";
 import { fitDetailMediaFrame, imageRatio } from "../carousel/venire_carousel_layout";
 import { VenireExpressiveCarousel } from "../carousel/VenireExpressiveCarousel";
+import { VENIRE_SHAPE_TOKENS } from "../expressive/VenireSuperellipse";
 import {
   PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
   type PtiloImageLoadFrameConfig,
 } from "./detail_customizer_contract";
-import { detailAlphaBlend, detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
+import { detailAlphaBlend, detailHexAlpha, detailPageLimit, type VenireDetailScheme } from "./detail_tokens";
 import type { VenireMediaDescriptor } from "./media_playback_session";
 import { PtiloImageLoadProgressBadge } from "./PtiloDetailImageLoadProgressCard";
 import type { UgoiraResolvedGif } from "./ptilo_detail_ugoira_player_parts";
 import { VenireUnifiedMediaSurface } from "./VenireUnifiedMediaSurface";
 
-export const detailPageLimit = 200;
+export { detailPageLimit };
 const BASE_THUMB_SIZE = 40;
 const THUMB_GAP = 6;
 const ACTIVE_GROW = 4;
 
 export interface DetailMediaProps {
+  readonly onImageWheel?: (e: import("nsh").WheelEvent) => void;
+  readonly onImageTools?: () => void;
   readonly count: number;
   readonly active: () => number;
   readonly scheme: () => VenireDetailScheme;
@@ -28,6 +31,7 @@ export interface DetailMediaProps {
   readonly mediaAt?: (index: number) => VenireMediaDescriptor | undefined;
   readonly resolveUgoira?: (illustId: number) => Promise<UgoiraResolvedGif | null>;
   readonly select: (index: number) => void;
+  readonly preloadThumbnails?: (indices: readonly number[]) => void;
   readonly open: () => void;
   readonly showGrid: () => void;
   readonly failed?: (index: number) => boolean;
@@ -40,10 +44,6 @@ export interface DetailMediaProps {
   readonly rotation?: () => number;
   readonly imageLoadFrame?: () => PtiloImageLoadFrameConfig;
   readonly onDoubleTap?: () => void;
-}
-
-function pageLabel(i: number): string {
-  return tr("detail.page_number", {page: i + 1});
 }
 
 export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
@@ -168,6 +168,9 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
         <List<number>
           each={indices}
           estimatedItemSize={BASE_THUMB_SIZE}
+          onViewableItemsChange={p.preloadThumbnails
+            ? ({viewableItems}) => p.preloadThumbnails?.(viewableItems.map(row => row.index))
+            : undefined}
           contentStyle={{ gap: THUMB_GAP }}
           horizontal
           scrollbar={false}
@@ -235,47 +238,14 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
   const frame = computed(() => fitDetailMediaFrame(
     width(), p.height, count, p.reader ? 0 : aspect(), p.rotation?.() ?? 0,
   ));
-  const tabs = () => !p.reader && width() >= 640;
   const fit = (i: number) => p.reader || i === p.active() ? "contain" : "cover";
+  // Multi-page images have a single rounded clip at the visible carousel
+  // window. A second clip at the expanded canvas would override it on GPUI.
+  const singleRadius = () => !p.reader && count === 1 ? VENIRE_SHAPE_TOKENS.extraLargeIncreased : 0;
 
   const select = (i: number) => {
     const next = Math.max(0, Math.min(count - 1, i));
     if (next !== p.active()) p.select(next);
-  };
-
-  let tabList: ListRef | undefined;
-  effect(() => {
-    const index = p.active();
-    if (tabs() && count > 1) tabList?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
-  });
-  const tab = (i: number) => {
-    const isActive = () => p.active() === i;
-    return (
-      <View
-        class="h-[34px] px-[12px] justify-center"
-        onPress={() => select(i)}
-        testID={`detail_tab_${i}`}
-        accessibilityLabel={
-          tr("detail.switch_to_page_a11y", {page: i + 1})
-        }
-        accessibilityState={{ selected: isActive() }}
-        style={{ cursor: "pointer",
-          borderBottomWidth: 2,
-          borderBottomColor: isActive() ? p.scheme().primary : "transparent",
-        }}
-      >
-        <Text
-          style={{
-            fontWeight: isActive() ? "bold" : "normal",
-            color: isActive()
-              ? p.scheme().primary
-              : p.scheme().onSurfaceVariant,
-          }}
-        >
-          {pageLabel(i)}
-        </Text>
-      </View>
-    );
   };
 
   const tile = (i: number) => {
@@ -299,7 +269,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
         <View
           testID={`ptilo_detail_media_${media.kind}_${i}`}
           class="flex-1 w-full h-full overflow-hidden"
-          style={{ borderRadius: p.reader ? 0 : 24 }}
+          style={{ borderRadius: singleRadius(), borderCurve: "continuous" }}
         >
           {isActive() ? <VenireUnifiedMediaSurface
             media={enrichedMedia}
@@ -316,6 +286,15 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
     return (
       <View
         testID={`ptilo_detail_image_${i}`}
+        onWheel={p.onImageWheel}
+        onLongPress={isActive() ? p.onImageTools : undefined}
+        onContextMenu={isActive() ? p.onImageTools : undefined}
+        focusable={isActive()}
+        onKeyDown={e => {
+          if (isActive() && (e.key === "ContextMenu" || (e.key === "F10" && e.modifiers.shift))) {
+            p.onImageTools?.();
+          }
+        }}
         accessibilityLabel={tr("detail.page_of_total_a11y", {page: i + 1, total: count})}
         accessibilityState={{ selected: isActive() }}
         onPress={(event) => {
@@ -327,7 +306,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
         class="flex-1 w-full overflow-hidden items-center justify-center"
         style={{ cursor: "pointer",
           opacity: p.reader || isActive() ? 1 : 0.88,
-          borderRadius: p.reader ? 0 : 24,
+          borderRadius: singleRadius(), borderCurve: "continuous",
           borderWidth: p.reader || hasImage() ? 0 : (!isFailed() && (p.imageLoadFrame?.().enabled ?? true) ? 2 : 1),
           borderColor: isFailed()
             ? detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.48 : 0.36)
@@ -459,33 +438,12 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             layout={p.reader ? "fullScreen" : "centerAlignedHero"}
             axis="horizontal"
             embedded
+            itemExtent={p.reader ? undefined : frame().imageWidth}
             gap={p.reader ? 0 : frame().gap}
             label={i => tr("detail.page_of_total_a11y", {page: i + 1, total: count})}
-            radius={p.reader ? 0 : 24}
+            radius={p.reader ? 0 : VENIRE_SHAPE_TOKENS.extraLargeIncreased}
             renderPage={tile}
           />
-          {tabs() ? (
-            <View
-              class="absolute top-[8px] left-[12px] right-[12px] rounded-full overflow-hidden"
-              style={{
-                backgroundColor: detailHexAlpha(
-                  p.scheme().surfaceContainerHigh,
-                  p.scheme().isDark ? 0.88 : 0.9,
-                ),
-                borderWidth: 1,
-                borderColor: detailHexAlpha(
-                  p.scheme().outlineVariant,
-                  p.scheme().isDark ? 0.28 : 0.2,
-                ),
-              }}
-            >
-              <List<number> horizontal scrollbar={false} testID="venire_side_detail_tabs"
-                each={indices} estimatedItemSize={76} style={{ height: 34 }}
-                ref={ref => { tabList = ref; }} initialScrollIndex={p.active()}>
-                {row => <View>{tab(row())}</View>}
-              </List>
-            </View>
-          ) : null}
           </>
         ) : tile(0)}
       </View>

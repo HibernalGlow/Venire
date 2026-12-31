@@ -12,6 +12,33 @@
  */
 
 import { computed, List, View, type JSX } from "nsh";
+import {
+  buildWeightedMasonryBands,
+  computeWeightedWallScore,
+  resolveArtworkWeightedWallScore,
+  resolveWeightedMasonrySpans,
+  WEIGHTED_WALL_DEFAULT_EMPHASIS,
+  WEIGHTED_WALL_DEFAULT_WEIGHTS,
+  WEIGHTED_WALL_MAX_FEATURED_RATIO,
+  WEIGHTED_WALL_SPAN_THRESHOLD,
+  type WeightedArtworkLike,
+  type WeightedMasonryBand,
+  type WeightedWallSignals,
+} from "./ptilo_weighted_masonry";
+
+export {
+  buildWeightedMasonryBands,
+  computeWeightedWallScore,
+  resolveArtworkWeightedWallScore,
+  resolveWeightedMasonrySpans,
+  WEIGHTED_WALL_DEFAULT_EMPHASIS,
+  WEIGHTED_WALL_DEFAULT_WEIGHTS,
+  WEIGHTED_WALL_MAX_FEATURED_RATIO,
+  WEIGHTED_WALL_SPAN_THRESHOLD,
+  type WeightedArtworkLike,
+  type WeightedMasonryBand,
+  type WeightedWallSignals,
+};
 
 export type PtiloCardAspectMode = "masonry" | "square" | "portrait" | "landscape";
 export type PtiloCardInfoStyle = "overlay" | "below" | "classic" | "pure" | "minimal";
@@ -138,6 +165,8 @@ export function resolvePtiloWaterfallColumns(options: {
 export interface PtiloMasonryCellGeometry {
   readonly index: number;
   readonly column: number;
+  /** Number of masonry columns spanned by this cell (`1` normal, `2` weighted wall hero). */
+  readonly span?: 1 | 2;
   readonly width: number;
   /** Estimated layout height used for shortest-column bucketing. */
   readonly height: number;
@@ -224,6 +253,12 @@ export interface PtiloMasonryGridProps<T> {
   /** Set true only inside fixed-height grid slots; defaults to false (`minHeight: 144`). */
   readonly boundedHeight?: boolean;
   readonly getItemSize?: (item: T, index: number) => PtiloMasonryItemSize;
+  /** Opt-in exhibition-wall weighting (`false` by default keeps ordinary masonry untouched). */
+  readonly weightedSpan?: boolean;
+  /** Normalized `[0, 1]` item weight used only when `weightedSpan` is true. */
+  readonly getItemWeight?: (item: T, index: number) => number;
+  /** Emphasis multiplier for weighted span promotion (default `0.65`). */
+  readonly weightedEmphasis?: number;
   /** In a Scroll, supply a stable unique key to virtualize each column in that viewport.
    * Leave unset for small, standalone previews without a scrolling ancestor. */
   readonly itemKey?: (item: T) => string;
@@ -234,6 +269,8 @@ export interface PtiloMasonryGridProps<T> {
 /**
  * Reusable NSH masonry grid. Renders one flex column per bucket so variable
  * aspect-ratio cards pack without row gaps, matching Flutter's masonry sliver.
+ * When `weightedSpan` is explicitly enabled, high-weight items promote to
+ * 2-column exhibition-wall spans in banded rows; when off, ordinary masonry runs.
  */
 export function PtiloMasonryGrid<T>(props: PtiloMasonryGridProps<T>) {
   if (!props.itemKey && props.items.length === 0) return null;
@@ -253,6 +290,28 @@ export function PtiloMasonryGrid<T>(props: PtiloMasonryGridProps<T>) {
       1,
       (props.viewportWidth - crossAxisSpacing * (columnCount - 1)) / columnCount,
     );
+    const weightedRequested = Boolean(props.weightedSpan && layoutMode !== "stream" && columnCount >= 2 && props.getItemWeight);
+    if (weightedRequested) {
+      const spans = resolveWeightedMasonrySpans(props.items, {
+        enabled: true,
+        columnCount,
+        getItemWeight: props.getItemWeight,
+        emphasis: props.weightedEmphasis,
+      });
+      if (spans.some((span) => span === 2)) {
+        const bands = buildWeightedMasonryBands(props.items, {
+          columnCount,
+          columnWidth,
+          crossAxisSpacing,
+          mainAxisSpacing,
+          spans,
+          aspectMode: props.aspectMode,
+          boundedHeight: props.boundedHeight,
+          getItemSize: props.getItemSize,
+        });
+        return { mode: "weighted" as const, bands, columns: [] as readonly PtiloMasonryColumn<T>[], columnWidth, crossAxisSpacing, mainAxisSpacing };
+      }
+    }
     const columns = distributePtiloMasonryColumns(props.items, {
       columnCount,
       columnWidth,
@@ -261,37 +320,83 @@ export function PtiloMasonryGrid<T>(props: PtiloMasonryGridProps<T>) {
       boundedHeight: props.boundedHeight,
       getItemSize: props.getItemSize,
     });
-    return { columns, columnWidth, crossAxisSpacing, mainAxisSpacing };
+    return { mode: "standard" as const, bands: [] as readonly WeightedMasonryBand<T>[], columns, columnWidth, crossAxisSpacing, mainAxisSpacing };
   });
   const key = props.itemKey;
   return (
-    <View
-      testID={props.testID}
-      style={{ flexDirection: "row", alignItems: "flex-start", columnGap: layout().crossAxisSpacing }}
-    >
-      <Each of={layout().columns} key={(col) => col.column}>
-        {(col) => key ? (
-          <List
-            viewport="parent"
-            style={{ width: layout().columnWidth, flexShrink: 0 }}
-            contentStyle={{ gap: layout().mainAxisSpacing }}
-            each={col().cells}
-            keyExtractor={(cell) => key(cell.item)}
-            estimatedItemSize={estimateCellHeight(col(), layout().mainAxisSpacing)}
-          >
-            {(row) => {
-              // A page append repacks the columns. Keep unchanged mounted cards alive,
-              // while replacing their content and handlers when a row is recycled.
-              const cell = computed(() => row(), { equals: sameMasonryCell });
-              return <View>{props.renderItem(cell().item, cell().geometry)}</View>;
-            }}
-          </List>
-        ) : (
-          <View style={{ width: layout().columnWidth, flexShrink: 0, rowGap: layout().mainAxisSpacing }}>
-            {col().cells.map((cell) => props.renderItem(cell.item, cell.geometry))}
-          </View>
-        )}
-      </Each>
+    <View testID={props.testID}>
+      {layout().mode === "weighted" ? (
+        <View style={{ flexDirection: "column", rowGap: layout().mainAxisSpacing }}>
+          {layout().bands.map((band) => {
+            if (band.kind === "masonry") {
+              return (
+                <View
+                  style={{ flexDirection: "row", alignItems: "flex-start", columnGap: layout().crossAxisSpacing }}
+                >
+                  {band.columns.map((col) => (
+                    <View style={{ width: layout().columnWidth, flexShrink: 0, rowGap: layout().mainAxisSpacing }}>
+                      {col.cells.map((cell) => props.renderItem(cell.item, cell.geometry))}
+                    </View>
+                  ))}
+                </View>
+              );
+            }
+            const featuredEl = (
+              <View style={{ width: band.featured.geometry.width, flexShrink: 0 }}>
+                {props.renderItem(band.featured.item, band.featured.geometry)}
+              </View>
+            );
+            const sideEls = band.sideColumns.map((col) => (
+              <View style={{ width: layout().columnWidth, flexShrink: 0, rowGap: layout().mainAxisSpacing }}>
+                {col.cells.map((cell) => props.renderItem(cell.item, cell.geometry))}
+              </View>
+            ));
+            return (
+              <View
+                style={{ flexDirection: "row", alignItems: "flex-start", columnGap: layout().crossAxisSpacing }}
+              >
+                {band.featuredSide === "left" ? (
+                  <>
+                    {featuredEl}
+                    {sideEls}
+                  </>
+                ) : (
+                  <>
+                    {sideEls}
+                    {featuredEl}
+                  </>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "flex-start", columnGap: layout().crossAxisSpacing }}>
+          <Each of={layout().columns} key={(col) => col.column}>
+            {(col) => key ? (
+              <List
+                viewport="parent"
+                style={{ width: layout().columnWidth, flexShrink: 0 }}
+                contentStyle={{ gap: layout().mainAxisSpacing }}
+                each={col().cells}
+                keyExtractor={(cell) => key(cell.item)}
+                estimatedItemSize={estimateCellHeight(col(), layout().mainAxisSpacing)}
+              >
+                {(row) => {
+                  // A page append repacks the columns. Keep unchanged mounted cards alive,
+                  // while replacing their content and handlers when a row is recycled.
+                  const cell = computed(() => row(), { equals: sameMasonryCell });
+                  return <View>{props.renderItem(cell().item, cell().geometry)}</View>;
+                }}
+              </List>
+            ) : (
+              <View style={{ width: layout().columnWidth, flexShrink: 0, rowGap: layout().mainAxisSpacing }}>
+                {col().cells.map((cell) => props.renderItem(cell.item, cell.geometry))}
+              </View>
+            )}
+          </Each>
+        </View>
+      )}
     </View>
   );
 }

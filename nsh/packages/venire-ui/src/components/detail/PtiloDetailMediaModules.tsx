@@ -8,12 +8,11 @@
  * - `PtiloDetailCommentsPane` (load/reply/like/send/load-more/empty/error)
  */
 
-import { Image, Scroll, signal, Text, View } from "nsh";
+import { Image, linkedSignal, Scroll, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Card, Icon, IconButton } from "nsh-m3";
 import {
   CLOSE,
-  LAYERS,
   REFRESH,
 } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
@@ -45,6 +44,7 @@ import {
   VenireDetailBentoSectionHeader,
   VenireDetailBentoSurface,
 } from "./VenireDetailBentoSurface";
+import type { ReactionController } from "../reactions";
 import { VenireDetailIdentityActionCard } from "./VenireDetailIdentityActionCard";
 import {
   formatCompactCount,
@@ -106,6 +106,7 @@ export interface PtiloDetailModuleCardProps {
   readonly onToggleKeep?: () => void;
   readonly onToggleWatchLater?: () => void;
   readonly onOpenSeries?: () => void;
+  readonly onPopDetail?: () => void;
   readonly onOpenBubbleArtist?: () => void;
   readonly onOpenPixivArtist?: () => void;
   readonly onOpenInBrowser?: () => void;
@@ -118,6 +119,7 @@ export interface PtiloDetailModuleCardProps {
   readonly onDownload?: () => void;
   readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: () => void;
+  readonly reactionController?: ReactionController;
   readonly onOpenCommentsInspector: () => void;
 }
 
@@ -149,6 +151,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           onToggleKeep={props.onToggleKeep}
           onToggleWatchLater={props.onToggleWatchLater}
           onOpenSeries={props.onOpenSeries}
+          onPopDetail={props.onPopDetail}
           onOpenBubbleArtist={props.onOpenBubbleArtist}
           onOpenPixivArtist={props.onOpenPixivArtist}
           onOpenInBrowser={props.onOpenInBrowser}
@@ -156,6 +159,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           onDownload={props.onDownload}
           downloadState={props.downloadState}
           onOpenReader={props.onOpenReader}
+          artworkId={artwork.id}
+          reactionController={props.reactionController}
         />
       );
     case "tags": {
@@ -336,6 +341,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
 }
 
 export interface PtiloDetailMediaStageProps {
+  readonly onImageWheel?: (e: import("nsh").WheelEvent) => void;
   readonly artwork: PtiloArtworkDetailData;
   readonly activePage: () => number;
   readonly mediaHeight?: number;
@@ -378,106 +384,93 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
   const height = () => props.mediaHeight ?? (props.wideLayout ? 420 : 280);
   const image = (i: number) => props.imageAt?.(i) ?? artwork.pageImages?.[i];
   const grid = signal(false);
-  const tools = signal(false);
+  const tools = linkedSignal(() => {
+    props.safePageIndex();
+    return false;
+  });
   const select = (index: number) => {
     props.onSelectPage(index);
-    if (props.onPreloadPageIndices) {
+    if (!artwork.breezePreviewExtern && props.onPreloadPageIndices) {
       props.onPreloadPageIndices(getPreloadNeighborIndices(index, artwork.pageCount, 1, false));
     }
     grid.set(false);
   };
-  const isActivePlayableMedia = () => {
-    const m = props.artwork.mediaItems?.[props.safePageIndex()];
-    return Boolean(m && (m.kind === "video" || m.kind === "ugoira"));
-  };
   return (
     <View class="relative">
       <PtiloDetailMedia
+        onImageWheel={props.onImageWheel}
+        onImageTools={() => tools.set(true)}
         count={artwork.pageCount}
         resolution={props.artwork.resolution}
         height={height()}
         active={props.safePageIndex}
         image={image}
+        preloadThumbnails={artwork.breezePreviewExtern ? props.onPreloadPageIndices : undefined}
         mediaAt={(i) => props.artwork.mediaItems?.[i]}
         resolveUgoira={props.resolveUgoira}
         failed={props.imageFailed ?? (i => i === props.safePageIndex() && Boolean(props.coverLoadError?.()))}
         retry={props.retryImage ?? props.onRetryCover}
         scheme={props.scheme}
         select={select}
-        open={() => props.onOpenReader?.(props.safePageIndex())}
-        showGrid={() => grid.set(true)}
+        open={() => {
+          if (tools()) tools.set(false);
+          else props.onOpenReader?.(props.safePageIndex());
+        }}
+        showGrid={() => { tools.set(false); grid.set(true); }}
         onDoubleTap={props.onOpenReader ? undefined : props.onDoubleTapZoom}
         zoom={effectiveZoom}
         rotation={props.rotationDeg}
         imageLoadFrame={props.imageLoadFrame}
       />
-      {!isActivePlayableMedia() ? (
-      <View class="absolute right-[10px] flex-row items-center rounded-full"
-        style={{bottom: artwork.pageCount > 1 ? 72 : 8,
-          backgroundColor: detailHexAlpha(props.scheme().surfaceContainer, 0.92)}}>
-        {tools() ? (
-      <View
-        testID="detail-zoom-controls"
-        class="flex-row items-center"
-      >
-        <Button
-          testID="detail-zoom-out-btn"
-          variant="text"
-          size="small"
-          label="−"
-          disabled={effectiveZoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min}
-          accessibilityLabel={tr("detail.zoom_out")}
-          accessibilityState={{ disabled: effectiveZoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min }}
-          onPress={() => applyZoom(effectiveZoom() - 0.25)}
-        />
-        <Button
-          testID="detail-zoom-reset-btn"
-          variant="tonal"
-          size="small"
-          label={`${Math.round(effectiveZoom() * 100)}%`}
-          accessibilityLabel={tr("detail.zoom_reset")}
-          accessibilityState={{ selected: effectiveZoom() === PTILO_DETAIL_ZOOM_BOUNDS.default }}
-          onPress={() => applyZoom(PTILO_DETAIL_ZOOM_BOUNDS.default)}
-        />
-        <Button
-          testID="detail-zoom-in-btn"
-          variant="text"
-          size="small"
-          label="+"
-          disabled={effectiveZoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max}
-          accessibilityLabel={tr("detail.zoom_in")}
-          accessibilityState={{ disabled: effectiveZoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max }}
-          onPress={() => applyZoom(effectiveZoom() + 0.25)}
-        />
-        {props.onRotateStep ? (
-          <IconButton
-            testID="detail-rotate-btn"
+      {tools() ? (
+        <View testID="detail-zoom-controls" class="absolute right-[10px] flex-row items-center rounded-full"
+          style={{ bottom: artwork.pageCount > 1 ? 72 : 8,
+            backgroundColor: detailHexAlpha(props.scheme().surfaceContainer, 0.92) }}>
+          <Button
+            testID="detail-zoom-out-btn"
             variant="text"
             size="small"
-            accessibilityLabel={tr("detail.rotate_cw")}
-            onPress={() => props.onRotateStep?.(stepPtiloDetailRotation(props.rotationDeg?.() ?? 0, 90))}
-          >
-            <Icon source={REFRESH} size={15} color={props.scheme().onSurfaceVariant} />
-          </IconButton>
-        ) : null}
-        {props.coverLoadError?.() && props.onRetryCover ? (
-          <IconButton
+            label="−"
+            disabled={effectiveZoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min}
+            accessibilityLabel={tr("detail.zoom_out")}
+            accessibilityState={{ disabled: effectiveZoom() <= PTILO_DETAIL_ZOOM_BOUNDS.min }}
+            onPress={() => applyZoom(effectiveZoom() - 0.25)}
+          />
+          <Button
+            testID="detail-zoom-reset-btn"
+            variant="tonal"
+            size="small"
+            label={`${Math.round(effectiveZoom() * 100)}%`}
+            accessibilityLabel={tr("detail.zoom_reset")}
+            accessibilityState={{ selected: effectiveZoom() === PTILO_DETAIL_ZOOM_BOUNDS.default }}
+            onPress={() => applyZoom(PTILO_DETAIL_ZOOM_BOUNDS.default)}
+          />
+          <Button
+            testID="detail-zoom-in-btn"
             variant="text"
             size="small"
-            accessibilityLabel={tr("detail.retry_clear_error")}
-            onPress={props.onRetryCover}
-          >
-            <Icon source={CLOSE} size={14} color={props.scheme().error} />
+            label="+"
+            disabled={effectiveZoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max}
+            accessibilityLabel={tr("detail.zoom_in")}
+            accessibilityState={{ disabled: effectiveZoom() >= PTILO_DETAIL_ZOOM_BOUNDS.max }}
+            onPress={() => applyZoom(effectiveZoom() + 0.25)}
+          />
+          {props.onRotateStep ? (
+            <IconButton
+              testID="detail-rotate-btn"
+              variant="text"
+              size="small"
+              accessibilityLabel={tr("detail.rotate_cw")}
+              onPress={() => props.onRotateStep?.(stepPtiloDetailRotation(props.rotationDeg?.() ?? 0, 90))}
+            >
+              <Icon source={REFRESH} size={15} color={props.scheme().onSurfaceVariant} />
+            </IconButton>
+          ) : null}
+          <IconButton variant="text" size="small" testID="detail-close-image-tools"
+            accessibilityLabel={tr("detail.close_panel")} onPress={() => tools.set(false)}>
+            <Icon source={CLOSE} size={16} color={props.scheme().onSurface} />
           </IconButton>
-        ) : null}
-      </View>
-        ) : null}
-        <IconButton variant="text" size="small" testID="detail-image-tools"
-          accessibilityLabel={tr("detail.image_interaction_and_tags")}
-          accessibilityState={{expanded: tools()}} onPress={() => tools.update(v => !v)}>
-          <Icon source={tools() ? CLOSE : LAYERS} size={16} color={props.scheme().onSurface} />
-        </IconButton>
-      </View>
+        </View>
       ) : null}
       {grid() ? (
         <View class="absolute inset-0 p-[8px] rounded-[20px]" style={{backgroundColor: props.scheme().surfaceContainer}}>

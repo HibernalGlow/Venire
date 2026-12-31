@@ -13,9 +13,11 @@
 
 import { signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
-import { Button } from "nsh-m3";
+import { Button, Icon } from "nsh-m3";
+import { PICTURE_IN_PICTURE } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { VenireReactionInlineRow, type ReactionController } from "../reactions";
 import { DetailGlyph } from "./DetailGlyph";
 import { VenireDetailBentoSurface } from "./VenireDetailBentoSurface";
 import {
@@ -48,6 +50,7 @@ export interface VenireDetailIdentityActionCardProps {
   readonly onToggleKeep?: () => void;
   readonly onToggleWatchLater?: () => void;
   readonly onOpenSeries?: () => void;
+  readonly onPopDetail?: () => void;
   readonly onOpenBubbleArtist?: () => void;
   readonly onOpenPixivArtist?: () => void;
   readonly onOpenInBrowser?: () => void;
@@ -55,6 +58,8 @@ export interface VenireDetailIdentityActionCardProps {
   readonly onDownload?: () => void;
   readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: () => void;
+  readonly artworkId?: string;
+  readonly reactionController?: ReactionController;
 }
 
 export function VenireDetailIdentityActionCard(
@@ -71,12 +76,19 @@ export function VenireDetailIdentityActionCard(
   const localReviewNote = signal("");
   const reviewComposerOpen = signal(false);
 
-  const kept = () => (props.isKept ? props.isKept() : localKept());
+  const reactionSubjectKey = () => props.artworkId?.trim() || props.title;
+  const reactionKept = () =>
+    props.reactionController
+      ? props.reactionController.subjectState("artwork", reactionSubjectKey()).isKept
+      : false;
+  const kept = () => (props.isKept ? props.isKept() : localKept()) || reactionKept();
   const watchLater = () => (props.isWatchLater ? props.isWatchLater() : localWatchLater());
   const translated = () => (props.isTranslated ? props.isTranslated() : localTranslated());
 
   const handleToggleKeep = () => {
-    if (!props.isKept) localKept.set(!localKept());
+    const nextKept = !kept();
+    if (!props.isKept) localKept.set(nextKept);
+    props.reactionController?.toggleExplicitKeep(reactionSubjectKey(), nextKept);
     props.onToggleKeep?.();
   };
   const handleToggleWatchLater = () => {
@@ -93,9 +105,10 @@ export function VenireDetailIdentityActionCard(
       : 1.0;
 
   const connectedActionIds = () => {
-    const ids: ("download" | "bookmark" | "watchLater" | "keep" | "reader" | "openBrowser")[] = [];
+    const ids: ("download" | "bookmark" | "watchLater" | "keep" | "reader" | "bubble" | "openBrowser")[] = [];
     if (props.onDownload) ids.push("download");
     ids.push("bookmark", "watchLater", "keep", "reader");
+    if (props.onPopDetail) ids.push("bubble");
     if (props.onOpenInBrowser) ids.push("openBrowser");
     return ids;
   };
@@ -228,6 +241,14 @@ export function VenireDetailIdentityActionCard(
         >
           {connectedActionIds().map((actionId, idx) => {
             const total = connectedActionIds().length;
+            if (actionId === "bubble") {
+              return <View testID="detail-action-pop-bubble" role="button" focusable
+                accessibilityLabel={tr("detail.pop_bubble")} tooltip={tr("detail.pop_bubble")}
+                class="w-[38px] h-[38px] items-center justify-center" onPress={props.onPopDetail}
+                style={{...connectedSlotRadii(idx,total,false),backgroundColor:scheme().surfaceContainerHigh}}>
+                <Icon source={PICTURE_IN_PICTURE} size={18} color="onSurfaceVariant" />
+              </View>;
+            }
             if (actionId === "download") {
               const ready = props.downloadState?.() === "ready";
               return (
@@ -432,63 +453,74 @@ export function VenireDetailIdentityActionCard(
           </View>
         </View>
 
-        {/* Rating Star Badge (`☆`) + `+ 添加评价` pill (matching Flutter detail-dockedRight.png) */}
-        <View
-          testID="detail-action-star-btn"
-          accessibilityLabel={localStarred() ? "取消精选评分" : "标记精选评分"}
-          accessibilityState={{ selected: localStarred() }}
-          onPress={() => localStarred.update((v) => !v)}
-          class="w-[36px] h-[36px] items-center justify-center"
-          style={{
-            cursor: "pointer",
-            flexShrink: 0,
-            borderRadius: localStarred() ? 999 : 12,
-            backgroundColor: localStarred()
-              ? scheme().tertiaryContainer
-              : scheme().surfaceContainerHigh,
-            borderWidth: 1,
-            borderColor: detailHexAlpha(scheme().outlineVariant, props.isDark() ? 0.36 : 0.24),
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 15,
-              color: localStarred() ? scheme().onTertiaryContainer : scheme().onSurfaceVariant,
-            }}
-          >
-            {localStarred() ? "★" : "☆"}
-          </Text>
-        </View>
+        {/* Rating Star Badge (`☆`) + `+ 添加评价` Radial Wheel (Crux-backed Keep upgrade) */}
+        {props.reactionController ? (
+          <VenireReactionInlineRow
+            controller={props.reactionController}
+            subject="artwork"
+            subjectKey={reactionSubjectKey()}
+            isDark={props.isDark}
+          />
+        ) : (
+          <>
+            <View
+              testID="detail-action-star-btn"
+              accessibilityLabel={localStarred() ? "取消精选评分" : "标记精选评分"}
+              accessibilityState={{ selected: localStarred() }}
+              onPress={() => localStarred.update((v) => !v)}
+              class="w-[36px] h-[36px] items-center justify-center"
+              style={{
+                cursor: "pointer",
+                flexShrink: 0,
+                borderRadius: localStarred() ? 999 : 12,
+                backgroundColor: localStarred()
+                  ? scheme().tertiaryContainer
+                  : scheme().surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: detailHexAlpha(scheme().outlineVariant, props.isDark() ? 0.36 : 0.24),
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 15,
+                  color: localStarred() ? scheme().onTertiaryContainer : scheme().onSurfaceVariant,
+                }}
+              >
+                {localStarred() ? "★" : "☆"}
+              </Text>
+            </View>
 
-        <View
-          testID="detail-action-add-review-btn"
-          accessibilityLabel={localReviewNote() ? `已添加评价：${localReviewNote()}` : "添加评价"}
-          onPress={() => reviewComposerOpen.update((v) => !v)}
-          class="h-[34px] px-[12px] rounded-full flex-row items-center justify-center gap-[4px]"
-          style={{
-            cursor: "pointer",
-            flexShrink: 0,
-            backgroundColor: localReviewNote()
-              ? scheme().secondaryContainer
-              : scheme().surfaceContainerHigh,
-            borderWidth: 1,
-            borderColor: detailHexAlpha(scheme().outlineVariant, props.isDark() ? 0.32 : 0.2),
-          }}
-        >
-          <Text
-            class="text-[12px] font-semibold"
-            style={{
-              color: localReviewNote()
-                ? scheme().onSecondaryContainer
-                : scheme().onSurfaceVariant,
-            }}
-          >
-            {localReviewNote() ? `✓ ${localReviewNote()}` : "+ 添加评价"}
-          </Text>
-        </View>
+            <View
+              testID="detail-action-add-review-btn"
+              accessibilityLabel={localReviewNote() ? `已添加评价：${localReviewNote()}` : "添加评价"}
+              onPress={() => reviewComposerOpen.update((v) => !v)}
+              class="h-[34px] px-[12px] rounded-full flex-row items-center justify-center gap-[4px]"
+              style={{
+                cursor: "pointer",
+                flexShrink: 0,
+                backgroundColor: localReviewNote()
+                  ? scheme().secondaryContainer
+                  : scheme().surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: detailHexAlpha(scheme().outlineVariant, props.isDark() ? 0.32 : 0.2),
+              }}
+            >
+              <Text
+                class="text-[12px] font-semibold"
+                style={{
+                  color: localReviewNote()
+                    ? scheme().onSecondaryContainer
+                    : scheme().onSurfaceVariant,
+                }}
+              >
+                {localReviewNote() ? `✓ ${localReviewNote()}` : "+ 添加评价"}
+              </Text>
+            </View>
+          </>
+        )}
       </View>
 
-      {reviewComposerOpen() ? (
+      {!props.reactionController && reviewComposerOpen() ? (
         <View
           class="mt-[8px] flex-row flex-wrap items-center gap-[6px]"
           style={{

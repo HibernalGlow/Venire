@@ -4,7 +4,8 @@
  */
 
 import { Text, View } from "nsh";
-import { Badge } from "nsh-m3";
+import { FOLDER, REFRESH } from "nsh-m3/icons/rounded";
+import { Badge, Icon } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
 import { ptiloFormatBytes } from "./ptilo_download_models";
@@ -50,11 +51,7 @@ export function MigrationWizardHeader(props: { readonly isEn: () => boolean }) {
           justifyContent: "center",
         }}
       >
-        <DownloadGlyph
-          name="folder"
-          size={20}
-          color={() => theme().colors.onPrimaryContainer}
-        />
+        <Icon source={FOLDER} size={20} color="onPrimaryContainer"/>
       </View>
       <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
         <Text
@@ -113,7 +110,6 @@ export function MigrationTargetSelector(props: {
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
         {props.eligibleTargets().map((root) => {
-          {(root) => {
             const selected = () => props.selectedTargetRootId() === root.rootId;
             return (
               <View
@@ -126,7 +122,7 @@ export function MigrationTargetSelector(props: {
                   selected: selected(),
                   disabled: props.busy() || props.scanning(),
                 }}
-                onClick={() => {
+                onPress={() => {
                   if (!props.busy() && !props.scanning()) {
                     props.onSelectTargetRoot(root.rootId);
                   }
@@ -178,7 +174,7 @@ export function MigrationTargetSelector(props: {
             checked: props.deleteSourceAfterVerify(),
             disabled: props.busy() || props.scanning(),
           }}
-          onClick={() => {
+          onPress={() => {
             if (!props.busy() && !props.scanning()) {
               props.onToggleDeleteSource(!props.deleteSourceAfterVerify());
             }
@@ -235,7 +231,7 @@ export function MigrationTargetSelector(props: {
             disabled: props.busy() || props.scanning(),
             busy: props.scanning(),
           }}
-          onClick={() => {
+          onPress={() => {
             if (!props.busy() && !props.scanning()) props.onRescan();
           }}
           style={{
@@ -252,11 +248,7 @@ export function MigrationTargetSelector(props: {
             backgroundColor: theme().colors.surfaceContainer,
           }}
         >
-          <DownloadGlyph
-            name="refresh"
-            size={14}
-            color={() => theme().colors.onSurface}
-          />
+          <Icon source={REFRESH} size={14} color="onSurface"/>
           <Text
             style={{
               fontSize: 12,
@@ -369,14 +361,14 @@ export function MigrationPlanPreview(props: {
                   ? `${props.plan()?.fileCount ?? 0} files`
                   : `待迁移 ${props.plan()?.fileCount ?? 0} 个文件`
               }
-              containerColor={theme().colors.primaryContainer}
-              contentColor={theme().colors.onPrimaryContainer}
+              containerColor="primaryContainer"
+              contentColor="onPrimaryContainer"
             />
             <Badge
               inline
               label={ptiloFormatBytes(props.plan()?.totalBytes ?? 0)}
-              containerColor={theme().colors.surfaceContainerHigh}
-              contentColor={theme().colors.onSurfaceVariant}
+              containerColor="surfaceContainerHigh"
+              contentColor="onSurfaceVariant"
             />
             {(props.plan()?.skippedMissingCount ?? 0) > 0 ? (
               <Badge
@@ -386,8 +378,8 @@ export function MigrationPlanPreview(props: {
                     ? `Missing ${props.plan()?.skippedMissingCount ?? 0}`
                     : `缺失跳过 ${props.plan()?.skippedMissingCount ?? 0}`
                 }
-                containerColor={theme().colors.surfaceContainerHigh}
-                contentColor={theme().colors.onSurfaceVariant}
+                containerColor="surfaceContainerHigh"
+                contentColor="onSurfaceVariant"
               />
             ) : null}
             {(props.plan()?.conflictCount ?? 0) > 0 ? (
@@ -398,8 +390,8 @@ export function MigrationPlanPreview(props: {
                     ? `Conflicts ${props.plan()?.conflictCount ?? 0}`
                     : `目标同名 ${props.plan()?.conflictCount ?? 0}`
                 }
-                containerColor={theme().colors.tertiaryContainer}
-                contentColor={theme().colors.onTertiaryContainer}
+                containerColor="tertiaryContainer"
+                contentColor="onTertiaryContainer"
               />
             ) : null}
           </View>
@@ -455,14 +447,14 @@ export function MigrationReportSummary(props: {
                 ? `Migrated ${props.report()?.migratedCount ?? 0}/${props.report()?.planFileCount ?? 0}`
                 : `已迁移 ${props.report()?.migratedCount ?? 0}/${props.report()?.planFileCount ?? 0}`
             }
-            containerColor={theme().colors.surfaceContainer}
-            contentColor={theme().colors.onSurface}
+            containerColor="surfaceContainer"
+            contentColor="onSurface"
           />
           <Badge
             inline
             label={ptiloFormatBytes(props.report()?.bytesCopied ?? 0)}
-            containerColor={theme().colors.surfaceContainer}
-            contentColor={theme().colors.onSurface}
+            containerColor="surfaceContainer"
+            contentColor="onSurface"
           />
           {(props.report()?.failedCount ?? 0) > 0 ? (
             <Badge
@@ -472,8 +464,8 @@ export function MigrationReportSummary(props: {
                   ? `Failed ${props.report()?.failedCount ?? 0}`
                   : `失败 ${props.report()?.failedCount ?? 0}`
               }
-              containerColor={theme().colors.error}
-              contentColor={theme().colors.onError}
+              containerColor="error"
+              contentColor="onError"
             />
           ) : null}
         </View>
@@ -518,7 +510,7 @@ export function MigrationWizardFooter(props: {
               : "取消"
         }
         accessibilityState={{ disabled: props.busy() }}
-        onClick={() => {
+        onPress={() => {
           if (!props.busy()) props.onClose();
         }}
         style={{
@@ -567,7 +559,7 @@ export function MigrationWizardFooter(props: {
             disabled: !props.canExecute(),
             busy: props.busy(),
           }}
-          onClick={() => {
+          onPress={() => {
             if (props.canExecute()) props.onExecute();
           }}
           style={{

@@ -3,7 +3,7 @@ import { Carousel, CarouselItem } from "nsh-m3";
 import { Carousel as Pager, CarouselContent, CarouselItem as Page } from "nsh/base";
 import { useVenireMotion } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { carouselBoundary, carouselPageWindow, centeredFraction } from "./venire_carousel_layout";
+import { carouselBoundary, carouselPageWindow, centeredExtent, maxPreviewFraction } from "./venire_carousel_layout";
 
 export type VenireCarouselVariant = "multiBrowse" | "hero" | "centerAlignedHero" |
   "uncontained" | "uncontainedMultiAspect" | "fullScreen";
@@ -15,7 +15,7 @@ export interface VenireExpressiveCarouselProps {
   layout: VenireCarouselVariant;
   active?: () => number;
   select?: (index: number) => void;
-  /** Uncontained card width, excluding the gap. */
+  /** Uncontained card or focused centered photo width, excluding the gap. */
   itemExtent?: number;
   aspectRatio?: (index: number) => number;
   axis?: "horizontal" | "vertical";
@@ -75,10 +75,10 @@ export function VenireExpressiveCarousel(p: VenireExpressiveCarouselProps) {
   };
   const extent = computed(() => {
     if (p.count <= 1 || !weighted()) return width();
-    if (centered()) return width() * centeredFraction(p.count);
+    if (centered()) return centeredExtent(width(), p.count, gap(), p.itemExtent);
     if (width() < 112) return width();
     const peek = p.peekWidth ?? (p.embedded ? width() / 5 : Math.min(56, Math.max(40, width() / 5)));
-    return width() - Math.min(Math.max(0, peek), width() * 0.4);
+    return width() - Math.min(Math.max(0, peek), width() * maxPreviewFraction);
   });
   const itemGap = () => extent() === width() ? 0 : Math.min(gap(), width() - extent());
   const offset = linkedSignal(() => extent() * untracked(index));
@@ -96,6 +96,8 @@ export function VenireExpressiveCarousel(p: VenireExpressiveCarouselProps) {
   });
 
   const content = (i: number, visible: () => number, expanded: () => number) => {
+    // Clip the moving window, not the much wider photo behind a narrow peek.
+    const corner = computed(() => Math.max(0, Math.min(radius(), visible() / 2, height() / 2)));
     const size = computed<VenireCarouselSize>(() =>
       visible() <= 56 ? "small" : visible() < expanded() * 0.8 ? "medium" : "large");
     return (
@@ -106,7 +108,8 @@ export function VenireExpressiveCarousel(p: VenireExpressiveCarouselProps) {
         disabled={p.disabled}
         onPress={p.onItemPress ? () => p.onItemPress?.(i) : undefined}
         onLongPress={p.onItemLongPress ? () => p.onItemLongPress?.(i) : undefined}
-        style={{ width: visible(), borderRadius: Math.min(radius(), visible() / 2), borderCurve: "continuous" }}
+        style={{ width: visible(), borderRadius: corner(), borderCurve: "continuous",
+          clipPath: centered() && corner() > 0 ? `inset(0px round ${corner()}px)` : undefined }}
         hoverStyle={p.onItemPress ? { opacity: 0.94 } : undefined}
         activeStyle={{ opacity: 0.82 }}
         focusVisibleStyle={{ outlineWidth: 2, outlineColor: theme().colors.primary }}>

@@ -161,7 +161,7 @@ export const FREYA_PTILO_DEFAULTS = {
   topBar: {
     mergeHeaderRows: true,
     compactTopBar: false,
-    showSearchBox: true,
+    showSearchBox: false,
     tabDisplayMode: "compact" as const,
     visibleTopBarActions: ["bubble", "customize", "settings"] as readonly string[],
     visiblePageActions: ["layout", "quickReview", "r18"] as readonly string[],

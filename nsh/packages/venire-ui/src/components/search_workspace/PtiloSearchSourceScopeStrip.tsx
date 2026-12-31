@@ -25,15 +25,26 @@ import {
   type VenireThemeMode,
 } from "./search_tokens";
 
+export type PtiloExternalSourceOption = Omit<PtiloSearchSourceSpec, "id"> & {
+  readonly id: string;
+};
+
 export interface PtiloSearchSourceScopeStripProps {
   readonly testID?: string;
   readonly activeSourceId: () => PtiloSearchSourceId | string;
-  readonly onSelectSource: (id: PtiloSearchSourceId) => void;
+  readonly onSelectSource: (id: PtiloSearchSourceId | string) => void;
   readonly activeMediaLens: () => PtiloMediaLensId;
   readonly onSelectMediaLens: (id: PtiloMediaLensId) => void;
-  readonly externalSources?: () => readonly PtiloSearchSourceSpec[];
+  readonly externalSources?: () => readonly PtiloExternalSourceOption[];
   readonly hasExternal?: () => boolean;
+  readonly showPixiv?: () => boolean;
+  readonly showAllSource?: () => boolean;
+  readonly allSourceLabel?: () => string;
+  readonly allSourceOptionLabel?: () => string;
+  readonly scopeButtonLabel?: () => string;
+  readonly customSelectedLabel?: () => string | undefined;
   readonly showMediaFilter?: () => boolean;
+  readonly showMd5Dedupe?: () => boolean;
   readonly md5Dedupe?: () => boolean;
   readonly onToggleMd5Dedupe?: () => void;
   readonly isDark: () => boolean;
@@ -71,8 +82,13 @@ export function PtiloSearchSourceScopeStrip(
     props.externalSources ? props.externalSources() : DEFAULT_EXTERNAL_SOURCES;
   const hasExternal = () =>
     props.hasExternal ? props.hasExternal() : externalList().length > 0;
+  const showPixiv = () => (props.showPixiv ? props.showPixiv() : true);
+  const showAllSource = () =>
+    props.showAllSource ? props.showAllSource() : true;
   const showMediaFilter = () =>
     props.showMediaFilter ? props.showMediaFilter() : true;
+  const showMd5Dedupe = () =>
+    props.showMd5Dedupe ? props.showMd5Dedupe() : true;
 
   const hasToolCallbacks = () =>
     Boolean(
@@ -83,9 +99,13 @@ export function PtiloSearchSourceScopeStrip(
     );
 
   const activeSourceLabel = () => {
+    const custom = props.customSelectedLabel?.();
+    if (custom) return custom;
     const id = props.activeSourceId();
     if (id === "pixiv") return "Pixiv";
-    if (id === "all_prisma") return "跨源统一";
+    if (id === "all_prisma") {
+      return props.allSourceLabel ? props.allSourceLabel() : "跨源统一";
+    }
     const ext = externalList().find((s) => s.id === id);
     if (ext) return ext.label;
     const known = PTILO_SEARCH_SOURCES.find((s) => s.id === id);
@@ -181,7 +201,7 @@ export function PtiloSearchSourceScopeStrip(
                 : palette().onSurface,
             }}
           >
-            {"图源"}
+            {props.scopeButtonLabel ? props.scopeButtonLabel() : "图源"}
           </Text>
         </View>
 
@@ -228,7 +248,7 @@ export function PtiloSearchSourceScopeStrip(
         </View>
 
         {/* Conditional MD5 Dedupe Pill (Dart L166: only when hasExternal && all_prisma) */}
-        {hasExternal() && props.activeSourceId() === "all_prisma" ? (
+        {showMd5Dedupe() && hasExternal() && props.activeSourceId() === "all_prisma" ? (
           <View
             role="button"
             testID="ptilo_search_md5_dedupe_chip"
@@ -342,6 +362,7 @@ export function PtiloSearchSourceScopeStrip(
               borderColor: palette().barBorder,
             }}
           >
+          {showPixiv() ? (
           <View
             role="button"
             testID="ptilo_src_pixiv"
@@ -393,9 +414,11 @@ export function PtiloSearchSourceScopeStrip(
               {"Pixiv"}
             </Text>
           </View>
+          ) : null}
 
           {hasExternal() ? (
             <View>
+              {showAllSource() ? (
               <View
                 role="button"
                 testID="ptilo_src_all_prisma"
@@ -447,9 +470,10 @@ export function PtiloSearchSourceScopeStrip(
                         : palette().onSurface,
                   }}
                 >
-                  {"跨源统一（全部启用）"}
+                  {props.allSourceOptionLabel ? props.allSourceOptionLabel() : "跨源统一（全部启用）"}
                 </Text>
               </View>
+              ) : null}
 
               {externalList().length > 0 ? (
                 <View

@@ -28,7 +28,9 @@ export type PtiloTopBarPageId =
   | "settings"
   | "artist"
   | "telegram"
-  | "x";
+  | "x"
+  | "rossi:discover"
+  | "rossi:bookshelf";
 
 export const PTILO_TOP_BAR_PAGE_IDS: readonly PtiloTopBarPageId[] = [
   "recommend",
@@ -50,6 +52,8 @@ export const PTILO_TOP_BAR_PAGE_IDS: readonly PtiloTopBarPageId[] = [
   "artist",
   "telegram",
   "x",
+  "rossi:discover",
+  "rossi:bookshelf",
 ];
 
 export const PTILO_TOP_BAR_PAGE_LABELS: Readonly<Record<string, string>> = {
@@ -72,6 +76,8 @@ export const PTILO_TOP_BAR_PAGE_LABELS: Readonly<Record<string, string>> = {
   artist: "画师主页",
   telegram: "Telegram",
   x: "X",
+  "rossi:discover": "Rossi 发现",
+  "rossi:bookshelf": "Rossi 书架",
 };
 
 export function labelOfPtiloTopBarPage(pageId: string): string {
@@ -129,7 +135,21 @@ export interface PtiloHeaderItemRule {
   readonly shaped?: boolean;
 }
 
+export const ROSSI_PAGE_STYLES = ["circle", "cover"] as const;
+export type RossiPageStyle = typeof ROSSI_PAGE_STYLES[number];
+export function rossiPageStyle(raw: unknown): RossiPageStyle | undefined {
+  return ROSSI_PAGE_STYLES.find(style => style === raw);
+}
+
+export const ROSSI_PAGE_EDGES = ["auto","top","bottom","left","right"] as const;
+export type RossiPageEdge = typeof ROSSI_PAGE_EDGES[number];
+export function rossiPageEdge(raw:unknown):RossiPageEdge | undefined {
+  return ROSSI_PAGE_EDGES.find(edge=>edge===raw);
+}
+
 export interface PtiloTopBarZoneConfig {
+  readonly rossiPageEdge?: RossiPageEdge;
+  readonly rossiPageStyle?: RossiPageStyle;
   readonly showSearchBox: boolean;
   readonly mergeHeaderRows: boolean;
   readonly tabDisplayMode: PtiloTopBarTabMode;
@@ -282,6 +302,8 @@ export function sanitizeTopBarZoneConfig(
   }
   const rec = raw as Record<string, unknown>;
   return {
+    ...(rossiPageEdge(rec.rossiPageEdge) ? {rossiPageEdge:rossiPageEdge(rec.rossiPageEdge)} : {}),
+    ...(rossiPageStyle(rec.rossiPageStyle) ? {rossiPageStyle:rossiPageStyle(rec.rossiPageStyle)} : {}),
     showSearchBox:
       typeof rec.showSearchBox === "boolean"
         ? rec.showSearchBox
@@ -455,6 +477,8 @@ export function serializeTopBarCustomization(
   custom: PtiloTopBarCustomization,
 ): Record<string, unknown> {
   const serializeZone = (zone: PtiloTopBarZoneConfig) => ({
+    ...(zone.rossiPageEdge ? {rossiPageEdge:zone.rossiPageEdge} : {}),
+    ...(zone.rossiPageStyle ? {rossiPageStyle:zone.rossiPageStyle} : {}),
     showSearchBox: Boolean(zone.showSearchBox),
     mergeHeaderRows: Boolean(zone.mergeHeaderRows),
     tabDisplayMode: parseTopBarTabMode(zone.tabDisplayMode, "compact"),

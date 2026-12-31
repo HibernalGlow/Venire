@@ -1,3 +1,4 @@
+import { useDownloadScheme } from "./downloadTheme";
 /**
  * Atomic 1:1 adapter for `PtiloDownloadThumbnail`
  * (`vendor/ptilo/flutter/lib/features/downloads/ptilo_download_thumbnail.dart`).
@@ -15,7 +16,6 @@ import { Canvas, effect, Image, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
-  getDownloadScheme,
   isDownloadImagePath,
   resolveNetworkThumbnailUrl,
   type PtiloDownloadTaskSummary,
@@ -55,7 +55,7 @@ export interface PtiloDownloadThumbnailProps {
 }
 
 export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const scheme = useDownloadScheme();
   const currentTask = () => (typeof props.task === "function" ? props.task() : props.task);
   const w = props.width ?? 60;
   const h = props.height ?? 60;
@@ -320,10 +320,10 @@ export function PtiloDownloadThumbnailAdapter(props: PtiloDownloadThumbnailProps
           <DownloadGlyph
             name="error"
             size={iconSize}
-            color={() => scheme().surface}
+            color={() => scheme().onErrorContainer}
           />
           {props.placeholderLabel || w >= 72 ? (
-            <Text style={{ fontSize: 10, color: scheme().surface, fontWeight: "600" }}>
+            <Text style={{ fontSize: 10, color: scheme().onErrorContainer, fontWeight: "600" }}>
               {props.placeholderLabel ?? tr("ingest.dl_thumb_preview_failed")}
             </Text>
           ) : null}

@@ -6,7 +6,7 @@ import { tr } from "../../i18n/nsh_i18n";
  */
 
 import { Scroll, signal, Text, View } from "nsh";
-import { Button, Chip, Switch, TextField } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Chip, Slider, Switch, TextField } from "nsh-m3";
 import {
   actionDisplayLabel,
   formatInputDescriptor,
@@ -17,10 +17,14 @@ import {
 } from "../../../../reader-kit/src/rossi/rossi_operation_binding";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { withAlpha } from "../expressive/VenireActionGlowPalette";
+import type { WheelPaging, WheelPagingControls } from "../../../../reader-kit/src/rossi/rossi_wheel";
 import { RossiNineGridEditor } from "./RossiNineGridEditor";
 
 export interface RossiOperationBindingEditorProps {
   readonly bindings: readonly OperationBindingEntry[];
+  readonly wheelControls?: WheelPagingControls;
+  readonly wheelPaging?: WheelPaging;
+  readonly onWheelPagingChange?: (value: WheelPaging) => void;
   readonly catalog?: readonly ActionCatalogEntry[];
   readonly conflicts: readonly BindingConflict[];
   readonly onUpdateBindings: (next: readonly OperationBindingEntry[]) => void;
@@ -42,6 +46,33 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
   const bundleDraft = signal("");
   const statusMsg = signal<string | null>(null);
   const ioOpen = signal(false);
+
+  const wheel = props.wheelControls;
+  const changeWheel = (value: WheelPaging) => {
+    statusMsg.set(null);
+    props.onWheelPagingChange?.(value);
+  };
+  const wheelSlider = (field: keyof WheelPaging, label: string, unit: string, step: number) => {
+    if (!wheel) return null;
+    const value = () => (props.wheelPaging ?? wheel.defaults)[field];
+    const caption = () => `${tr(label)} · ${value()} ${tr(unit)}`;
+    return (
+      <View class="flex-col gap-1">
+        <Text class="text-sm" style={{ color: c().onSurface }}>{caption()}</Text>
+        <Slider
+          testID={`binding-wheel-${field}`}
+          accessibilityLabel={caption()}
+          min={wheel.min[field]} max={wheel.max[field]} step={step}
+          value={value()}
+          onChange={e => {
+            if (typeof e.value === "number") {
+              changeWheel({ ...(props.wheelPaging ?? wheel.defaults), [field]: Math.round(e.value) });
+            }
+          }}
+        />
+      </View>
+    );
+  };
 
   const hasConflicts = () => props.conflicts.length > 0;
   const conflictIds = () => {
@@ -74,6 +105,14 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
     );
   };
 
+  const secondary = () => props.bindings.find(b=>b.context==="reader" && b.input.device==="mouse"
+    && b.input.button===2 && b.input.action==="press" && !b.input.area);
+  const setSecondary = (action:string) => {
+    const row=secondary();
+    props.onUpdateBindings(row ? props.bindings.map(b=>b.id===row.id ? {...b,action,enabled:true}:b)
+      : [...props.bindings,{id:"venire-reader-back-secondary",context:"reader",action,enabled:true,
+        input:{device:"mouse",button:2,action:"press"}}]);
+  };
   const removeBinding = (id: string) => {
     props.onUpdateBindings(props.bindings.filter((b) => b.id !== id));
   };
@@ -116,6 +155,16 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
         </View>
       </View>
 
+      <View class="flex-row flex-wrap items-center justify-between gap-2">
+        <Text style={{color:c().onSurface}}>{tr("rossi.secondary_click")}</Text>
+        <ButtonGroup variant="connected" size="small">
+          {(["reader.back","radial.open-default"] as const).map(action =>
+            <ButtonGroupItem testID={"binding-secondary-"+action}
+              label={tr(action==="reader.back" ? "rossi.return_browse" : "rossi.open_radial")}
+              selected={secondary()?.enabled && secondary()?.action===action}
+              onPress={()=>setSecondary(action)} />)}
+        </ButtonGroup>
+      </View>
       {hasConflicts() ? (
         <View
           testID="binding-conflict-banner"
@@ -177,6 +226,20 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
               onPress={() => bundleDraft.set(props.onExportJson())}
             />
           </View>
+        </View>
+      ) : null}
+
+      {wheel && props.onWheelPagingChange ? (
+        <View testID="binding-wheel-paging" class="flex-col gap-2">
+          <View class="flex-row items-center justify-between flex-wrap">
+            <Text class="font-semibold" style={{ color: c().onSurface }}>{tr("rossi.wheel_paging")}</Text>
+            <Button variant="text" label={tr("rossi.wheel_reset")}
+              onPress={() => changeWheel(wheel.defaults)} />
+          </View>
+          <Text class="text-xs" style={{ color: c().onSurfaceVariant }}>{tr("rossi.wheel_hint")}</Text>
+          {wheelSlider("intervalMs", "rossi.wheel_interval", "rossi.wheel_ms", 20)}
+          {wheelSlider("reverseMs", "rossi.wheel_reverse", "rossi.wheel_ms", 20)}
+          {wheelSlider("threshold", "rossi.wheel_threshold", "rossi.wheel_points", 4)}
         </View>
       ) : null}
 

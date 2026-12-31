@@ -1,3 +1,5 @@
+import { tr } from "../../i18n/nsh_i18n";
+import { useDownloadScheme } from "./downloadTheme";
 /**
  * Atomic 1:1 adapters for download progress, status hints, compact stats bar,
  * task status card (with retry/cancel/pause-resume/open/delete callbacks),
@@ -14,7 +16,6 @@ import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
 import {
   clampDownloadProgress,
   DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS,
-  getDownloadScheme,
   getDownloadStatusGroup,
   isDownloadTaskActive,
   ptiloFormatBytes,
@@ -45,6 +46,7 @@ export interface PtiloDownloadTaskStatusCardProps {
   readonly onImageSize?: (size: PtiloThumbnailSize) => void;
   readonly onOpenDetail?: (task: PtiloDownloadTaskSummary) => void;
   readonly onOpenFile?: (outputPath: string) => void;
+  readonly onMenu?: () => void;
   readonly onTogglePause?: (taskId: string) => void;
   readonly onCancel?: (taskId: string) => void;
   readonly onRetry?: (taskId: string) => void;
@@ -61,7 +63,7 @@ export interface PtiloDownloadTaskStatusCardProps {
  * `deleteDownloadTask`, `deleteDownloadTaskWithFiles`).
  */
 export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const scheme = useDownloadScheme();
   const labels = () => props.labels ?? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS;
   const currentTask = () => (typeof props.task === "function" ? props.task() : props.task);
 
@@ -70,7 +72,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
     if (t.title.trim().length > 0) return t.title.trim();
     if (t.nativeId.trim().length > 0) return `#${t.nativeId.trim()}`;
     if (t.workId > 0) return `#${t.workId}`;
-    return t.taskId.trim().length > 0 ? t.taskId : "未命名下载任务";
+    return t.taskId.trim().length > 0 ? t.taskId : tr("downloads.untitled");
   };
 
   const progressPct = () => Math.round(clampDownloadProgress(currentTask().progress) * 100);
@@ -90,10 +92,10 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
     const l = labels();
     if (t.status === "failed") {
       const err = t.errorMessage?.trim() ?? "";
-      return err.length > 0 ? err : "下载失败，可点击重试";
+      return err.length > 0 ? err : tr("downloads.failed");
     }
     if (t.status === "cancelled") {
-      return "任务已取消，可点击重试";
+      return tr("downloads.cancelled");
     }
     if (isCompleted()) {
       const sz = t.totalBytes > 0 ? t.totalBytes : t.downloadedBytes;
@@ -102,7 +104,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
     const bytesInfo =
       t.totalBytes > 0
         ? `${ptiloFormatBytes(t.downloadedBytes)} / ${ptiloFormatBytes(t.totalBytes)}`
-        : `${progressPct()}%`;
+        : t.downloadedBytes > 0 && !t.progress ? ptiloFormatBytes(t.downloadedBytes) : `${progressPct()}%`;
     const prefix =
       t.status === "queued"
         ? l.waiting
@@ -155,6 +157,8 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
   return (
     <View
       testID={props.testID}
+      onLongPress={props.onMenu}
+      onContextMenu={props.onMenu}
       style={{
         flexDirection: "column",
         rowGap: 8,
@@ -168,7 +172,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
       <View style={{ flexDirection: "row", alignItems: "flex-start", columnGap: 12 }}>
         <View
           role={props.onOpenDetail ? "button" : undefined}
-          accessibilityLabel={props.onOpenDetail ? `查看 ${displayTitle()} 详情` : `${displayTitle()} 缩略图`}
+          accessibilityLabel={props.onOpenDetail ? tr("downloads.details")+" "+displayTitle() : tr("ingest.dl_thumb_task")+" "+displayTitle()}
           onPress={() => props.onOpenDetail?.(currentTask())}
           style={{ flexShrink: 0 }}
         >
@@ -207,6 +211,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
               {displayTitle()}
             </Text>
             <PtiloDownloadStatusChip
+              onPress={props.onMenu}
               testID={props.testID ? `${props.testID}-status` : undefined}
               task={currentTask}
               isDark={props.isDark}
@@ -232,7 +237,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
           {!isFailedOrCancelled() && !isCompleted() ? (
             <View
               testID={props.testID ? `${props.testID}-progress` : undefined}
-              accessibilityLabel={`下载进度 ${progressPct()}%`}
+              accessibilityLabel={tr("downloads.progress",{percent:progressPct()})}
               style={{
                 width: "100%",
                 height: 4,
@@ -327,7 +332,7 @@ export function PtiloDownloadTaskStatusCard(props: PtiloDownloadTaskStatusCardPr
                   icon: "trash",
                   label: () => labels().deleteWithFiles,
                   bg: () => scheme().error,
-                  fg: () => scheme().surface,
+                  fg: () => scheme().onErrorContainer,
                   onPress: () => props.onRequestDeleteWithFiles?.(currentTask()),
                 })
               : null}
@@ -356,7 +361,7 @@ export interface PtiloDownloadConfirmDialogProps {
  * `confirmPtiloClearDownloadHistory`, and `confirmDeleteWithFiles`.
  */
 export function PtiloDownloadConfirmDialog(props: PtiloDownloadConfirmDialogProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const scheme = useDownloadScheme();
   return props.open() ? (
     <View
       testID={props.testID}
@@ -380,7 +385,7 @@ export function PtiloDownloadConfirmDialog(props: PtiloDownloadConfirmDialogProp
         <View
           testID={props.testID ? `${props.testID}-cancel` : "download-confirm-cancel"}
           role="button"
-          accessibilityLabel={props.cancelLabel ?? "取消"}
+          accessibilityLabel={props.cancelLabel ?? tr("downloads.cancel")}
           accessibilityState={{ disabled: false }}
           onPress={props.onCancel}
           style={{
@@ -393,7 +398,7 @@ export function PtiloDownloadConfirmDialog(props: PtiloDownloadConfirmDialogProp
           }}
         >
           <Text style={{ fontSize: 12, fontWeight: "700", flexShrink: 1, color: scheme().onSurface }}>
-            {props.cancelLabel ?? "取消"}
+            {props.cancelLabel ?? tr("downloads.cancel")}
           </Text>
         </View>
         <View
@@ -416,7 +421,7 @@ export function PtiloDownloadConfirmDialog(props: PtiloDownloadConfirmDialogProp
               fontSize: 12,
               fontWeight: "700",
               flexShrink: 1,
-              color: props.danger ? scheme().surface : scheme().onPrimaryContainer,
+              color: props.danger ? scheme().onErrorContainer : scheme().onPrimaryContainer,
             }}
           >
             {props.confirmLabel}

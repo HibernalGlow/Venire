@@ -9,6 +9,8 @@
  * and `navigation.mobileBubblePlacement`) — never maintains a second config store.
  */
 
+import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import { tr } from "../../../venire-ui/src/i18n/nsh_i18n";
 import { signal, Text, View } from "nsh";
 import {
   Badge,
@@ -23,7 +25,7 @@ import {
 } from "nsh-m3";
 import { ARROW_DOWNWARD, ARROW_UPWARD } from "nsh-m3/icons/rounded";
 import {
-  resolveChromePalette,
+
   type ChromeGlyphName,
   type VenireThemeMode,
 } from "../../../venire-ui/src/components/chrome/chrome_tokens";
@@ -33,6 +35,7 @@ import {
 } from "../../../venire-ui/src/components/chrome/PtiloTopBar";
 import type { VenireSegmentOption } from "../../../venire-ui/src/components/chrome/VenireSegmentedBar";
 import {
+  ROSSI_PAGE_EDGES, ROSSI_PAGE_STYLES,
   clearTopBarPageOverride,
   DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
   hasTopBarPageOverride,
@@ -65,6 +68,8 @@ export interface PtiloTopBarEditorActionMeta {
 }
 
 export interface PtiloTopBarCustomizerPanelProps {
+  readonly liveStage?: boolean;
+  readonly stageTitle?: () => string | undefined;
   readonly pageId: string;
   readonly customization: () => PtiloTopBarCustomization;
   readonly bubblePlacement: () => PtiloMobileBubblePlacement;
@@ -126,7 +131,8 @@ export function PtiloTopBarShapeToggleStrip(props: {
   readonly isDark: () => boolean;
   readonly themeMode: () => VenireThemeMode;
 }) {
-  const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
+  const theme = useVenireExpressiveTheme();
+  const palette = () => theme().colors;
   const nonSlotItems = () => {
     const byId = new Map(props.metas.map((m) => [m.id, m]));
     return props
@@ -196,7 +202,8 @@ function ActionRuleListEditor(props: {
   readonly isDark: () => boolean;
   readonly themeMode: () => VenireThemeMode;
 }) {
-  const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
+  const theme = useVenireExpressiveTheme();
+  const palette = () => theme().colors;
   const byId = () => new Map(props.metas.map((m) => [m.id, m]));
   const available = () => toAvailable(props.metas);
 
@@ -295,7 +302,8 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
   const previewOverflowOpen = signal<boolean>(false);
 
   const mode = (): VenireThemeMode => props.themeMode?.() ?? "calm_m3e";
-  const palette = () => resolveChromePalette(props.isDark(), mode());
+  const theme = useVenireExpressiveTheme();
+  const palette = () => theme().colors;
   const pageTitle = () => labelOfPtiloTopBarPage(props.pageId);
   const isOverridden = () => hasTopBarPageOverride(draft(), props.pageId);
 
@@ -391,10 +399,10 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
         {/* Header + Scope Switcher */}
         <View class="w-full flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
           <Text
-            class="text-[16px] font-bold"
-            style={{ color: palette().onSurface }}
+            class="text-[16px] font-bold truncate"
+            style={{ color: palette().onSurface,flexShrink:1 }}
           >
-            顶部功能区
+            {props.stageTitle?.() || "顶部功能区"}
           </Text>
           <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
             <ButtonGroupItem
@@ -438,8 +446,8 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
           </View>
         ) : null}
 
-        {/* Live Preview Card */}
-        <Card
+        {/* The app edits its mounted page. Standalone settings have no page host. */}
+        {props.liveStage ? null : <Card
           variant="outlined"
           radius={16}
           containerColor="surface"
@@ -472,7 +480,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
               }
             />
           </View>
-        </Card>
+        </Card>}
 
         {/* Section Switcher */}
         <ButtonGroup variant="connected" size="extraSmall" spacing={4}>
@@ -520,6 +528,26 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                 />
               </View>
 
+              {props.pageId === "rossi:discover" ?
+                <View class="flex-row flex-wrap items-center justify-between" style={{gap:6}}>
+                  <Text class="text-[12px] font-bold" style={{color:palette().onSurface}}>{tr("rossi.tab_default")}</Text>
+                  <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                    {ROSSI_PAGE_STYLES.map(style =>
+                      <ButtonGroupItem testID={"topcustom-style-" + style} label={tr("rossi.tab_" + style)}
+                        selected={(activeConfig().rossiPageStyle ?? "circle") === style}
+                        onPress={()=>updateActiveConfig(c=>({...c,rossiPageStyle:style}))} />)}
+                  </ButtonGroup>
+                </View> : null}
+              {props.pageId === "rossi:discover" ?
+                <View class="flex-row flex-wrap items-center justify-between" style={{gap:6}}>
+                  <Text class="text-[12px] font-bold" style={{color:palette().onSurface}}>{tr("rossi.tab_edge")}</Text>
+                  <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                    {ROSSI_PAGE_EDGES.map(edge =>
+                      <ButtonGroupItem testID={"topcustom-edge-" + edge} label={tr("rossi.edge_" + edge)}
+                        selected={(activeConfig().rossiPageEdge ?? "auto") === edge}
+                        onPress={()=>updateActiveConfig(c=>({...c,rossiPageEdge:edge}))} />)}
+                  </ButtonGroup>
+                </View> : null}
               <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
                 <Text
                   class="text-[12px] font-bold"
@@ -539,26 +567,28 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                 </ButtonGroup>
               </View>
 
-              <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
-                <Text
-                  class="text-[12px] font-bold"
-                  style={{ color: palette().onSurface }}
-                >
-                  Tab 样式
-                </Text>
-                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                  {tabModes.map((tm) => (
-                    <ButtonGroupItem
-                      testID={`topcustom-tabmode-${tm}`}
-                      label={PTILO_TOP_BAR_TAB_MODE_LABELS[tm]}
-                      selected={activeConfig().tabDisplayMode === tm}
-                      onPress={() =>
-                        updateActiveConfig((c) => ({ ...c, tabDisplayMode: tm }))
-                      }
-                    />
-                  ))}
-                </ButtonGroup>
-              </View>
+              {props.pageId !== "rossi:discover" || activeConfig().rossiPageStyle === "cover" ? (
+                <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
+                  <Text
+                    class="text-[12px] font-bold"
+                    style={{ color: palette().onSurface }}
+                  >
+                    {tr(props.pageId === "rossi:discover" ? "rossi.tab_density" : "rossi.tab_style")}
+                  </Text>
+                  <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                    {tabModes.map((tm) => (
+                      <ButtonGroupItem
+                        testID={`topcustom-tabmode-${tm}`}
+                        label={PTILO_TOP_BAR_TAB_MODE_LABELS[tm]}
+                        selected={activeConfig().tabDisplayMode === tm}
+                        onPress={() =>
+                          updateActiveConfig((c) => ({ ...c, tabDisplayMode: tm }))
+                        }
+                      />
+                    ))}
+                  </ButtonGroup>
+                </View>
+              ) : null}
             </View>
           </Card>
         ) : null}
@@ -701,7 +731,8 @@ export function PtiloVirtualTopBarSettingsPanel(
   props: PtiloVirtualTopBarSettingsPanelProps,
 ) {
   const mode = (): VenireThemeMode => props.themeMode?.() ?? "calm_m3e";
-  const palette = () => resolveChromePalette(props.isDark(), mode());
+  const theme = useVenireExpressiveTheme();
+  const palette = () => theme().colors;
 
   return (
     <View class="w-full" style={{ gap: 12 }}>

@@ -30,7 +30,7 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
   const thumbSize = signal(40);
   const visibleCount = signal(0);
   const showCounter = signal(true);
-  const wheelHorizontal = signal(true);
+  const wheelHorizontal = signal(false);
   const distancePaging = signal(false);
 
   const containerStyleLabels: Record<"capsule" | "card" | "glass" | "minimal", string> = {
@@ -49,7 +49,7 @@ export function Tree_showPtiloThumbnailBarCustomizeDialog(
     thumbSize.set(40);
     visibleCount.set(0);
     showCounter.set(true);
-    wheelHorizontal.set(true);
+    wheelHorizontal.set(false);
     distancePaging.set(false);
     props.onResetDefaults?.();
   };

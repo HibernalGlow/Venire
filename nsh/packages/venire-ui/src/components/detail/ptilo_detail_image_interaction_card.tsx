@@ -62,7 +62,7 @@ export function PtiloDetailImageInteractionCard(
         >
           <View
             accessibilityLabel="图片上滚轮横向滚动"
-            accessibilityState={() => ({ checked: props.wheelHorizontalScroll ?? true })}
+            accessibilityState={() => ({ checked: props.wheelHorizontalScroll ?? false })}
             style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 }}
           >
             <View style={{ flex: 1, minWidth: 0, flexShrink: 1, gap: 2 }}>
@@ -87,7 +87,7 @@ export function PtiloDetailImageInteractionCard(
               </Text>
             </View>
             <Switch
-              checked={props.wheelHorizontalScroll ?? true}
+              checked={props.wheelHorizontalScroll ?? false}
               onChange={(event) =>
                 props.onWheelHorizontalScrollChange?.(Boolean(event.checked))
               }

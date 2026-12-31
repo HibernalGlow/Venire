@@ -1,3 +1,4 @@
+import { useDownloadScheme } from "./downloadTheme";
 /**
  * Extracted status badge and compact stats bar sub-components for download
  * progress and status surfaces.
@@ -13,7 +14,6 @@ import { DownloadGlyph, type DownloadGlyphName } from "./DownloadGlyph";
 import {
   clampDownloadProgress,
   DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS,
-  getDownloadScheme,
   getDownloadStatusGroup,
   ptiloFormatBytes,
   type PtiloDownloadCenterLabels,
@@ -31,7 +31,7 @@ export interface PtiloDownloadStatusChipProps {
 
 /** Matches `_buildFeed` `statusAction` chip in `ptilo_downloads_view.dart` (L887-904). */
 export function PtiloDownloadStatusChip(props: PtiloDownloadStatusChipProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const scheme = useDownloadScheme();
   const labels = () => props.labels ?? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS;
   const currentTask = () => (typeof props.task === "function" ? props.task() : props.task);
 
@@ -58,7 +58,7 @@ export function PtiloDownloadStatusChip(props: PtiloDownloadStatusChipProps) {
     const t = currentTask();
     const s = scheme();
     if (t.status === "failed") {
-      return { bg: s.error, fg: s.surface };
+      return { bg: s.error, fg: s.onErrorContainer };
     }
     if (t.status === "cancelled") {
       return { bg: s.surfaceContainerHighest, fg: s.onSurfaceVariant };
@@ -128,7 +128,7 @@ export interface PtiloDownloadCompactStatsBarProps {
 
 /** 1:1 port of `PtiloDownloadCompactStatsBar` (`ptilo_download_center_tools.dart` L176-374). */
 export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBarProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const scheme = useDownloadScheme();
   const labels = () => props.labels ?? DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS;
   const running = () => (typeof props.runningCount === "function" ? props.runningCount() : props.runningCount);
   const completed = () => (typeof props.completedCount === "function" ? props.completedCount() : props.completedCount);
@@ -246,7 +246,7 @@ export function PtiloDownloadCompactStatsBar(props: PtiloDownloadCompactStatsBar
             text: () => `${labels().failed} ${failed()}`,
             selected: () => selectedIdx() === 3,
             bg: () => scheme().error,
-            fg: () => scheme().surface,
+            fg: () => scheme().onErrorContainer,
             onPress: () => props.onSelectFilterIndex(selectedIdx() === 3 ? 0 : 3),
           })
         : null}

@@ -142,7 +142,7 @@ export function Tree__PtiloHorizontalFeedPagerState_build(
   const pages = props.pages ?? [];
   const total = Math.max(1, props.totalPages ?? (pages.length || 1));
   const localPage = signal(Math.max(0, Math.min(props.currentPage ?? 0, total - 1)));
-  const localWheel = signal(props.wheelPagingEnabled ?? true);
+  const localWheel = signal(props.wheelPagingEnabled ?? false);
 
   const page = () =>
     Math.max(0, Math.min(props.currentPage ?? localPage(), total - 1));

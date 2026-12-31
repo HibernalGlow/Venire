@@ -3,8 +3,8 @@
  * Grounded in `vendor/ptilo/flutter/lib/features/downloads/ptilo_download_migration_wizard_dialog.dart`.
  */
 
-import { Overlay, Text, View } from "nsh";
-import { Card } from "nsh-m3";
+import { Text, View } from "nsh";
+import { Card, Dialog } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import {
   MigrationPlanPreview,
@@ -70,7 +70,7 @@ export function Tree__PtiloDownloadMigrationWizardDialogState_build(
   const canExecute = () => !busy() && !scanning() && (plan()?.fileCount ?? 0) > 0;
 
   return (
-    <Card variant="filled" radius={24} containerColor={theme().colors.surfaceContainerHigh}>
+    <Card variant="filled" radius={24} containerColor="surfaceContainerHigh">
       <View
         testID={props.testID ?? "download_migration_wizard_dialog"}
         style={{ padding: 20, rowGap: 14, maxWidth: 520, width: "100%" }}
@@ -133,17 +133,8 @@ export function Tree_showPtiloDownloadMigrationWizardDialog(
   props: PtiloDownloadMigrationWizardDialogProps,
 ) {
   return (
-    <Overlay open={props.open()} onDismiss={() => { if (!props.executing?.()) props.onClose(); }}>
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 20,
-        }}
-      >
-        <Tree__PtiloDownloadMigrationWizardDialogState_build {...props} />
-      </View>
-    </Overlay>
+    <Dialog open={props.open()} onDismiss={() => { if (!props.executing?.()) props.onClose(); }}>
+      <Tree__PtiloDownloadMigrationWizardDialogState_build {...props} />
+    </Dialog>
   );
 }

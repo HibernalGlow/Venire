@@ -1,3 +1,4 @@
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 /**
  * `PtiloImageDetailPageParts` — Extracted cohesive UI blocks, toolbar,
  * action specs, and props contract for `PtiloImageDetailPage.tsx` (V29-R176 split).
@@ -15,13 +16,13 @@ import {
   IconButton,
 } from "nsh-m3";
 import {
-  BOOKMARK,
+  PICTURE_IN_PICTURE, BOOKMARK,
   ARROW_BACK as CHEVRON_LEFT,
   CHEVRON_RIGHT,
   CLOSE,
   APPS as DASHBOARD,
   FAVORITE,
-  DOWNLOAD as FOLDER,
+  DOWNLOAD as FOLDER, DOWNLOAD_DONE,
   LAYERS,
   CHAT as LIST,
   PERSON,
@@ -48,6 +49,7 @@ import {
   type DetailRelatedArtworkItem,
   type PtiloArtworkDetailData,
 } from "./detail_tokens";
+import type { ReactionController } from "../reactions";
 import { DetailGlyph } from "./DetailGlyph";
 import type { ComicChapterItem } from "./PtiloComicChaptersModule";
 import type { PtiloCommentFloorItem } from "./PtiloDetailCommentsAndSwipe";
@@ -60,6 +62,9 @@ import type { PtiloDetailModuleEntry } from "./PtiloDetailSidebarTabsAndOrder";
 type DetailColorScheme = ReturnType<typeof detailSchemeFromExpressiveColors>;
 
 export interface PtiloImageDetailPageProps {
+  readonly rossiLayouts?: import("./rossi_detail_layout").RossiDetailLayouts;
+  readonly detached?: boolean;
+  readonly gestureBridge: import("./detail_gestures").DetailGestureBridge;
   readonly artwork: PtiloArtworkDetailData;
   readonly activePage: () => number;
   readonly imageAt?: (index: number) => string | import("nsh").ImageAsset | undefined;
@@ -89,6 +94,8 @@ export interface PtiloImageDetailPageProps {
   readonly onToggleKeep?: () => void;
   readonly onToggleWatchLater?: () => void;
   readonly onOpenSeries?: () => void;
+  readonly onDetailScroll?: import("./detail_gestures").DetailScrollListener;
+  readonly onPopDetail?: () => void;
   readonly onOpenBubbleArtist?: () => void;
   readonly onOpenPixivArtist?: () => void;
   readonly onOpenInBrowser?: () => void;
@@ -155,8 +162,9 @@ export interface PtiloImageDetailPageProps {
   readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
   // NSH-93 Breeze comic chapters wiring (all optional for Pixiv/Booru compatibility)
   readonly onOpenComicChapter?: (chapter: ComicChapterItem, pageIndex?: number) => void;
-  readonly onBatchDownloadChapters?: (chapterIds: readonly string[]) => void;
+  readonly onBatchDownloadChapters?: (chapterIds?: readonly string[]) => Promise<number>;
   readonly onBatchMarkChaptersRead?: (chapterIds: readonly string[]) => void;
+  readonly reactionController?: ReactionController;
 }
 
 export function sideDrawerVariantLabel(variant: string): string {
@@ -193,7 +201,24 @@ export const PTILO_DETAIL_DIAL_ACTION_SPECS: readonly VenireControlDialActionSpe
   { id: "share", label: "精选", iconSvg: STAR },
 ];
 
-export interface PtiloDetailToolbarProps {
+interface DetailDownloadAction {
+  onDownload?: () => void;
+  downloadState?: PtiloImageDetailPageProps["downloadState"];
+}
+function DetailDownloadButton(props: DetailDownloadAction) {
+  const theme = useVenireExpressiveTheme();
+  return (
+    <IconButton testID="detail-toolbar-download" size="small" variant="tonal"
+      accessibilityLabel={tr("detail.download")} loading={props.downloadState?.() === "pending"}
+      onPress={props.onDownload}>
+      <Icon source={props.downloadState?.() === "ready" ? DOWNLOAD_DONE : FOLDER} size={19}
+        color={props.downloadState?.() === "failed" ? theme().colors.error : theme().colors.onSecondaryContainer} />
+    </IconButton>
+  );
+}
+
+export interface PtiloDetailToolbarProps extends DetailDownloadAction {
+  readonly onPopDetail?: () => void;
   readonly scheme: () => DetailColorScheme;
   readonly wideLayout: boolean;
   readonly pageCount: number;
@@ -234,10 +259,17 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
           variant="assist"
           label={props.wideLayout ? `${props.pageCount}P · ${props.resolution}` : `${props.pageCount}P`}
         />
+        {props.onDownload ? <DetailDownloadButton onDownload={props.onDownload} downloadState={props.downloadState} /> : null}
+        <ButtonGroup variant="connected" size="small" spacing={2}>
+        {props.onPopDetail ? <IconButton testID="detail-toolbar-pop-bubble" variant="tonal" size="small"
+          accessibilityLabel={tr("detail.pop_bubble")} onPress={props.onPopDetail}>
+          <Icon source={PICTURE_IN_PICTURE} size={17} color="onSecondaryContainer" />
+        </IconButton> : null}
         <IconButton testID="detail-comments-toggle" variant="text" size="small"
           accessibilityLabel={tr("detail.full_comments")} onPress={() => props.onOpenInspector("comments")}>
           <Icon source={LIST} size={16} color={props.scheme().onSurfaceVariant} />
         </IconButton>
+        </ButtonGroup>
         {props.primaryActions.some(rule => rule.id === "layout") ? (
           <IconButton accessibilityLabel={tr("detail.toggle_layout")} variant="text" size="small"
             onPress={props.onCycleLayout}>
@@ -255,7 +287,9 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
   );
 }
 
-export interface PtiloDetailQuickStripToolbarProps {
+export interface PtiloDetailQuickStripToolbarProps extends DetailDownloadAction {
+  readonly onPopDetail?: () => void;
+  readonly onToggleArtist?: () => boolean;
   readonly scheme: () => DetailColorScheme;
   readonly pageCount: number;
   readonly commentsCount: number;
@@ -361,6 +395,8 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
           onPress={() => {
             if (inspectorActive()) {
               props.onOpenInspector(props.customizeActive ? "customize" : "comments");
+            } else if (props.onToggleArtist?.()) {
+              return;
             } else if (props.onOpenPixivArtist) {
               props.onOpenPixivArtist();
             } else {
@@ -391,6 +427,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
 
         {/* Right: [⊞ | ◫] Connected Group + [📖 阅读 | 收起 ∨ / 更多 ∧] Split Group + Circular [⋮] */}
         <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
+        {props.onDownload ? <DetailDownloadButton onDownload={props.onDownload} downloadState={props.downloadState} /> : null}
           {/* Window / Layout 2-icon Connected Group */}
           <View
             testID="detail-quick-strip-window-group"
@@ -445,6 +482,10 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
             class="flex-row items-center"
             style={{ gap: 2 }}
           >
+            {props.onPopDetail ? <IconButton testID="detail-quick-strip-pop-bubble" size={34} variant="tonal"
+              accessibilityLabel={tr("detail.pop_bubble")} onPress={props.onPopDetail}>
+              <Icon source={PICTURE_IN_PICTURE} size={17} color="onSecondaryContainer" />
+            </IconButton> : null}
             {props.onOpenReader ? (
               <View
                 testID="detail-quick-strip-reader-btn"

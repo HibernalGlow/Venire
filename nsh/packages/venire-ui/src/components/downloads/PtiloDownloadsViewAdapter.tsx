@@ -1,3 +1,4 @@
+import { useDownloadScheme } from "./downloadTheme";
 /**
  * Atomic 1:1 composition adapter for `PtiloDownloadsView`.
  * Pure mapping/state/style helpers live in `./ptilo_downloads_view_adapter_helpers.ts`.
@@ -5,7 +6,6 @@
 import { signal, Text, View } from "nsh";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
-  getDownloadScheme,
   type PtiloDownloadGrouping,
   type PtiloDownloadHistoryFileFilter,
   type PtiloDownloadHistoryItem,
@@ -73,7 +73,7 @@ export interface PtiloDownloadsViewAdapterProps {
 }
 
 export function PtiloDownloadsViewAdapter(props: PtiloDownloadsViewAdapterProps) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const scheme = useDownloadScheme();
   const isCompact = () => Boolean(props.compact?.());
 
   const filterIndex = signal(0);

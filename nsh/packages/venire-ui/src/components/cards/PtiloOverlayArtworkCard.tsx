@@ -91,6 +91,7 @@ export interface PtiloOverlayArtworkCardProps {
   readonly followCheck?: boolean;
   readonly followTint?: boolean;
   readonly showBookmarkCount?: boolean;
+  readonly showBookmarkAction?: boolean;
   readonly showBadges?: boolean;
   readonly showPageBadge?: boolean;
   readonly authorAnchor?: { ref: (view: ViewRef | null) => void; measure: () => void };
@@ -107,6 +108,7 @@ export interface PtiloOverlayArtworkCardProps {
   readonly enableMultiCarousel?: boolean;
   /** Optional controlled active page index for multi-page carousel preview. */
   readonly activePage?: number;
+  readonly onPageChange?: (page: number) => void;
   readonly isDark: () => boolean;
   /** Optional controlled hover progress `[0..1]` for parity & motion filmstrips. */
   readonly hoverProgress?: () => number;
@@ -357,7 +359,10 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             source={props.previewSource}
             peekWidth={props.peekWidth}
             active={activePage}
-            select={i => internalPage.set(i)}
+            select={i => {
+              if (props.activePage === undefined) internalPage.set(i);
+              props.onPageChange?.(i);
+            }}
             open={openPage}
             read={props.onOpenReader}
           />
@@ -617,7 +622,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         </View>
 
         {/* Right Quick Action: Bookmark Heart */}
-        <View style={{ marginLeft: 4, flexShrink: 0 }}>
+        {props.showBookmarkAction !== false ? <View style={{ marginLeft: 4, flexShrink: 0 }}>
           <PtiloBookmarkHeartButton
             bookmarked={props.bookmarked}
             onToggle={props.onToggleBookmark}
@@ -627,7 +632,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             motionTier={props.motionTier}
             reducedMotion={props.reducedMotion}
           />
-        </View>
+        </View> : null}
       </View>
       )}
     </View>

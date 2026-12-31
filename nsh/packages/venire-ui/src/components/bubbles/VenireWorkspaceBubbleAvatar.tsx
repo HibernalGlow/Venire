@@ -9,6 +9,7 @@
  * - Dormant opacity (`0.58`)
  */
 
+import { RossiPageAvatar } from "./RossiPageAvatar";
 import { Icon } from "nsh-m3";
 import { RECOMMEND, PLAY_ARROW, SEARCH, VIEW_DAY, SETTINGS } from "nsh-m3/icons/rounded";
 import { Canvas, View, context, signal, Image, cleanup } from "nsh";
@@ -102,6 +103,8 @@ export const BubbleImageResolver = context<((url: string) => Promise<string | nu
 
 export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarProps) {
   const { item, size } = props;
+  if (item.rossiBadge) return <RossiPageAvatar id={item.workspaceId} size={size}
+    selected={props.selected} badge={item.rossiBadge} cover={item.avatarUrl} />;
   const expressive = useVenireExpressiveTheme();
   const resolveImage = BubbleImageResolver();
   const portrait = signal<string | null>(null);

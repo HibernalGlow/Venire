@@ -515,6 +515,8 @@ export interface DetailRelatedArtworkItem {
   readonly tintHex?: string;
 }
 
+export const detailPageLimit = 200;
+
 export interface PtiloArtworkDetailData {
   readonly id: string;
   readonly title: string;
@@ -548,7 +550,11 @@ export interface PtiloArtworkDetailData {
   readonly seriesId?: number;
   /** Optional Rossi / Breeze comic extensions (`NSH-93`). */
   readonly breezePluginId?: string;
+  /** Layout hint for covers without a reported pixel resolution. */
+  readonly coverAspectRatio?: number;
   readonly breezeComments?: boolean;
+  /** Present only for online entries whose plugin enables getPreview. */
+  readonly breezePreviewExtern?: Readonly<Record<string, unknown>>;
   readonly breezeMetadata?: {cover?: unknown; creator?: unknown; titleMeta?: unknown; metadata?: unknown};
   readonly comicId?: string;
   readonly chapters?: readonly import("./PtiloComicChaptersModule").ComicChapterItem[];

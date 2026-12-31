@@ -5,6 +5,7 @@
  * Visually verified against `nsh/migration/screenshots/flutter_latest/ptilo/desktop/downloads-4.png`.
  */
 
+import { tr } from "../../i18n/nsh_i18n";
 import { Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { useVenireExpressiveTheme } from "../expressive";
@@ -100,9 +101,9 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
       <DownloadGlyph name="search" size={16} color={() => c().onSurfaceVariant} />
       <Input
         testID="downloads_history_search_field"
-        accessibilityLabel="搜索下载历史"
+        accessibilityLabel={tr("downloads.history")}
         value={props.query()}
-        placeholder="搜索标题、ID、来源或路径"
+        placeholder={tr("ingest.dl_search_placeholder")}
         onChange={(e) => props.onSearchChanged(e.value)}
         style={{
           flex: 1,
@@ -115,7 +116,7 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
         <View
           testID="downloads_history_search_clear"
           role="button"
-          accessibilityLabel="清空搜索词"
+          accessibilityLabel={tr("downloads.clearSearch")}
           onPress={() => props.onSearchChanged("")}
           style={{ padding: 2, flexShrink: 0 }}
         >
@@ -130,9 +131,9 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
       testID="downloads_history_file_filter_group"
       style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4, rowGap: 4 }}
     >
-      {filterBtn("all", () => `全部 (${props.totalCount()})`, "history-filter-all")}
-      {filterBtn("exists", () => `本地可用 (${props.existingCount()})`, "history-filter-exists")}
-      {filterBtn("missing", () => `文件缺失 (${props.missingCount()})`, "history-filter-missing")}
+      {filterBtn("all", () => tr("ingest.dl_filter_all", {count: props.totalCount()}), "history-filter-all")}
+      {filterBtn("exists", () => tr("ingest.dl_filter_exists", {count: props.existingCount()}), "history-filter-exists")}
+      {filterBtn("missing", () => tr("ingest.dl_filter_missing", {count: props.missingCount()}), "history-filter-missing")}
     </View>
   );
 
@@ -140,7 +141,7 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
     <View
       testID="downloads_history_clear_btn"
       role="button"
-      accessibilityLabel="清空下载历史记录"
+      accessibilityLabel={tr("ingest.dl_clear_history")}
       accessibilityState={{ disabled: props.totalCount() <= 0 }}
       onPress={() => {
         if (props.totalCount() > 0) props.onClearHistory();
@@ -170,7 +171,7 @@ export function PtiloDownloadHistoryControlsAdapter(props: PtiloDownloadHistoryC
           color: props.totalCount() > 0 ? c().error : c().onSurfaceVariant,
         }}
       >
-        清空记录
+        {tr("ingest.dl_clear_history")}
       </Text>
     </View>
   );
@@ -258,14 +259,14 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
     const it = item();
     const s = c();
     if (it.status === "failed") {
-      return { label: "下载失败", bg: s.error, fg: s.onError };
+      return { label: tr("downloads.failed"), bg: s.error, fg: s.onError };
     }
     if (it.status === "cancelled") {
-      return { label: "已取消", bg: s.surfaceContainerHighest, fg: s.onSurfaceVariant };
+      return { label: tr("downloads.cancelled"), bg: s.surfaceContainerHighest, fg: s.onSurfaceVariant };
     }
     return it.fileExists
-      ? { label: "本地文件可用", bg: s.secondaryContainer, fg: s.onSecondaryContainer }
-      : { label: "文件缺失", bg: s.tertiaryContainer, fg: s.onTertiaryContainer };
+      ? { label: tr("ingest.dl_status_exists"), bg: s.secondaryContainer, fg: s.onSecondaryContainer }
+      : { label: tr("ingest.dl_status_missing"), bg: s.tertiaryContainer, fg: s.onTertiaryContainer };
   };
 
   const badge = (text: string, bg?: string, fg?: string) => (
@@ -300,7 +301,7 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
         <View
           testID={`history-open-${item().taskId}`}
           role="button"
-          accessibilityLabel={`打开文件 ${displayTitle()}`}
+          accessibilityLabel={tr("downloads.open")+" "+displayTitle()}
           onPress={() => props.onOpenFile?.(item().destFilePath)}
           style={{
             flexDirection: "row",
@@ -323,7 +324,7 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
       <View
         testID={`downloads_history_redownload_${item().taskId}`}
         role="button"
-        accessibilityLabel={`重新下载 ${displayTitle()}`}
+        accessibilityLabel={tr("ingest.dl_redownload")+" "+displayTitle()}
         accessibilityState={{ disabled: !item().canRedownload }}
         onPress={() => {
           if (item().canRedownload) props.onRedownload?.(item());
@@ -349,7 +350,7 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
         <View
           testID={`history-delete-${item().taskId}`}
           role="button"
-          accessibilityLabel={`删除记录 ${displayTitle()}`}
+          accessibilityLabel={tr("downloads.remove")+" "+displayTitle()}
           onPress={() => props.onDeleteEntry?.(item().taskId)}
           style={{
             width: 30,
@@ -370,7 +371,7 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
     <View
       testID={props.testID ?? `downloads_history_item_${item().taskId}`}
       role={props.onOpenDetail ? "button" : undefined}
-      accessibilityLabel={props.onOpenDetail ? `查看详情 ${displayTitle()}` : undefined}
+      accessibilityLabel={props.onOpenDetail ? tr("downloads.details")+" "+displayTitle() : undefined}
       onPress={() => props.onOpenDetail?.(item())}
       style={{
         width: "100%",
@@ -410,13 +411,13 @@ export function PtiloDownloadHistoryTileAdapter(props: PtiloDownloadHistoryTileP
             {timeLabel().length > 0 ? badge(timeLabel()) : null}
             {item().downloadCount > 1
               ? badge(
-                  `已下 ${item().downloadCount} 次`,
+                  tr("ingest.dl_count_times", {count:item().downloadCount}),
                   c().primaryContainer,
                   c().onPrimaryContainer,
                 )
               : null}
             {badge(statusMeta().label, statusMeta().bg, statusMeta().fg)}
-            {item().clearedFromQueueAt != null ? badge("已从队列清理") : null}
+            {item().clearedFromQueueAt != null ? badge(tr("downloads.cleared")) : null}
           </View>
         </View>
 

@@ -258,7 +258,9 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
           {props.emptyLabel}
         </Text>
       ) : (
-        <View class="mt-[10px] w-full" style={{ height: 132 }} accessibilityLabel={props.title}>
+        <View class="mt-[10px] w-full" style={{ height: 132 }} accessibilityLabel={props.title}
+          onTouchStart={e => e.stopPropagation()}
+          onWheel={() => { /* Native horizontal list owns wheel input inside its bounds. */ }}>
           <VenireExpressiveCarousel layout="uncontained" embedded itemExtent={124} radius={12}
             count={Math.min(props.items.length, 12)} renderPage={idx => {
               const item = props.items[idx];

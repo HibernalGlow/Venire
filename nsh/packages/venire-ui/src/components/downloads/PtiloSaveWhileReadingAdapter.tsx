@@ -1,3 +1,4 @@
+import { useDownloadScheme } from "./downloadTheme";
 /**
  * Atomic 1:1 adapter for `PtiloSaveWhileReadingSettingsSection`
  * (`vendor/ptilo/flutter/lib/features/downloads/ptilo_save_while_reading.dart`).
@@ -7,7 +8,6 @@ import { Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
-  getDownloadScheme,
   K_PTILO_SAVE_WHILE_READING_SITES,
   normalizePtiloSaveWhileReadingSiteId,
   ptiloSaveWhileReadingSitesFor,
@@ -25,7 +25,7 @@ export interface PtiloSaveWhileReadingSettingsSectionProps {
 export function PtiloSaveWhileReadingSettingsSectionAdapter(
   props: PtiloSaveWhileReadingSettingsSectionProps,
 ) {
-  const scheme = () => getDownloadScheme(props.isDark());
+  const scheme = useDownloadScheme();
   const localeOpt = () =>
     props.locale === "en" ? "en" : props.locale === "zh" ? "zh-CN" : undefined;
   const isEn = () => props.locale === "en";

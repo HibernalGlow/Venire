@@ -3,7 +3,9 @@ export function centeredFraction(count: number): number {
   return count <= 1 ? 1 : count === 2 ? 8 / 9 : 8 / 10;
 }
 
-export const detailCarouselGap = 10;
+export const detailCarouselGap = 8;
+// Match the leading hero's limit for the portion given to previews.
+export const maxPreviewFraction = 0.4;
 
 export function imageRatio(size?: { width?: number; height?: number }): number {
   const ratio = (size?.width ?? 0) / (size?.height ?? 0);
@@ -28,13 +30,24 @@ export function fitDetailMediaFrame(
   }
   const imageWidth = Math.min(available, maxHeight * aspect);
   const gap = Math.min(maxGap, imageWidth / 15);
+  // A height-limited portrait leaves room for a wider peek. Keep that space
+  // inside the track while the focused image remains the largest card.
+  const extent = imageWidth + gap;
   return {
-    width: Math.min(width, (imageWidth + gap) / fraction),
+    width: count > 1 ? Math.min(width, extent / (1 - maxPreviewFraction)) : imageWidth,
     height: imageWidth / aspect,
     imageWidth,
     rotated,
     gap,
   };
+}
+
+/** The snapped slot includes half a gap at either edge. */
+export function centeredExtent(width: number, count: number, gap: number, imageWidth?: number) {
+  if (count <= 1) return width;
+  const standard = width * centeredFraction(count);
+  if (!imageWidth || !Number.isFinite(imageWidth)) return standard;
+  return Math.min(standard, Math.max(width * (1 - maxPreviewFraction), imageWidth + gap));
 }
 
 /** At most two visible neighbours on either side during a transition. */

@@ -42,6 +42,7 @@ export interface WorkspaceBubbleItem {
   readonly kind: WorkspaceBubbleKind;
   readonly artistId?: string;
   readonly avatarUrl?: string | null;
+  readonly rossiBadge?: import("./RossiPageAvatar").RossiPageBadge;
   readonly ordinal?: number | null;
   readonly route?: string | null;
   readonly searchQuery?: string | null;

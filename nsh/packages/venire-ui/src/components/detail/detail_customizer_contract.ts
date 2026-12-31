@@ -305,7 +305,7 @@ export const PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME: PtiloImageLoadFrameConfig = 
 };
 
 export const PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION: PtiloDetailImageInteractionConfig = {
-  wheelHorizontalScroll: true,
+  wheelHorizontalScroll: false,
   swipeSwitchArtwork: false,
   carouselDistancePaging: false,
   carouselDistanceThresholdPercent: 35,

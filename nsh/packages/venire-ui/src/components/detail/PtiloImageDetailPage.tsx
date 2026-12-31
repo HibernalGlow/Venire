@@ -10,7 +10,10 @@
  * - Mobile (`wideLayout !== true`): mounts `VenireControlDial` + inline expandable card.
  */
 
-import { signal, View } from "nsh";
+import { cleanup, computed, signal, View } from "nsh";
+import { Button } from "nsh-m3";
+import { RossiDetailSettings } from "./RossiDetailSettings";
+import { ROSSI_DETAIL_DEFAULTS } from "./rossi_detail_layout";
 import { tr } from "../../i18n/nsh_i18n";
 import { PtiloDetailSpatialLayout } from "./PtiloDetailSpatialLayout";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
@@ -53,8 +56,13 @@ import {
   PtiloDetailModuleCard,
 } from "./PtiloDetailMediaModules";
 import { VenireDetailCollapsePill } from "./VenireDetailBentoSurface";
+import {
+  createVenireHoverRevealState,
+  VenireHoverBackPill,
+  VenireHoverRevealOverlay,
+} from "./VenireHoverChrome";
 import { detailSchemeFromExpressiveColors } from "./detail_tokens";
-import { PtiloDetailSwipeContainer } from "./PtiloDetailCommentsAndSwipe";
+import { createDetailGestures, restingAxes } from "./detail_gestures";
 import {
   PtiloDetailSidebarModes,
   type PtiloDetailSidebarMode,
@@ -88,6 +96,16 @@ export {
 
 function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const { artwork } = props;
+  const source = artwork.breezePluginId;
+  const layout = computed(() => source && props.rossiLayouts ? props.rossiLayouts.read(source) : ROSSI_DETAIL_DEFAULTS);
+  const draftPercent = signal<number | undefined>(undefined);
+  const percent = () => draftPercent() ?? layout().previewPercent;
+  const tagsFirst = computed(() => layout().tagsFirst);
+  const generalSettings = signal(false);
+  const chapterSelection = signal(false);
+  const downloadAction = artwork.chapters?.length && props.onBatchDownloadChapters
+    ? () => chapterSelection.update(open => !open)
+    : props.onDownload;
   const theme = useVenireExpressiveTheme();
   const mode = () =>
     props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e";
@@ -153,10 +171,38 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     resolvePtiloDetailZone(currentConfig(), props.contextId ?? "other");
   const visibleModuleOrder = (): readonly PtiloDetailModuleId[] => {
     const zone = activeZone();
-    return zone.moduleOrder.filter((id) => !zone.hiddenModules.includes(id));
+    return zone.moduleOrder.filter(id => !(source && id === "tags") && !zone.hiddenModules.includes(id));
   };
 
   const safePageIndex = () => clampPtiloDetailPageIndex(props.activePage(), artwork.pageCount);
+
+  const projection = signal({ axes: restingAxes, settle: false });
+  const axes = () => projection().axes;
+  const expanded = computed(() => Math.max(axes().x, axes().y, axes().flip) > 0.001);
+  const interaction = computed(() => currentConfig().imageInteraction);
+  const changeWork = (step: number) => {
+    const next = (props.artworkIndex?.() ?? 0) + step;
+    if (next >= 0 && next < (props.artworkCount ?? 1)) props.onStepArtwork?.(next);
+  };
+  const gestures = createDetailGestures(props.gestureBridge, {
+    multi: artwork.pageCount > 1,
+    wheelPages: () => interaction()?.wheelHorizontalScroll ?? false,
+    swipeWorks: () => Boolean(props.onStepArtwork && (props.artworkCount ?? 1) > 1 &&
+      (props.swipeSwitchArtwork?.() ?? interaction()?.swipeSwitchArtwork)),
+    openReader: props.onOpenReader ? () => props.onOpenReader?.(safePageIndex()) : undefined,
+    changeWork,
+    changePage: step => {
+      const next = safePageIndex() + step;
+      if (next >= 0 && next < artwork.pageCount) props.onSelectPage(next);
+    },
+    render: (axes, settle) => {
+      const previous = projection().axes.y;
+      projection.set({ axes, settle });
+      if (previous !== axes.y) props.onDetailScroll?.(previous, axes.y, 1, true);
+    },
+  });
+  cleanup(gestures.dispose);
+  const canvas = gestures.bindings("canvas");
 
   const drawerWidth = () => {
     const sd = currentConfig().sideDrawer;
@@ -225,6 +271,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     if (props.wideLayout && drawerOpen()) return drawerOpen.set(false);
     if (!props.wideLayout && mobilePanel() !== "none") return mobilePanel.set("none");
     if (!props.wideLayout && dialExpanded()) return dialExpanded.set(false);
+    if (expanded()) return gestures.collapse();
     if (props.onBackPress?.()) return;
     props.onDismiss?.();
     props.onCancel?.();
@@ -245,7 +292,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const dialActions = () => PTILO_DETAIL_DIAL_ACTION_SPECS.filter(({ id }) => {
     switch (id) {
-      case "download": return !!props.onDownload;
+      case "download": return !!downloadAction;
       case "keep": return !!props.onToggleKeep;
       case "watchLater": return !!props.onToggleWatchLater;
       case "translate": return !!props.onToggleTranslate;
@@ -260,7 +307,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     switch (id) {
       case "bookmark": return props.onToggleBookmark();
       case "follow": return props.onToggleFollow();
-      case "download": return props.onDownload?.();
+      case "download": return downloadAction?.();
       case "keep": return props.onToggleKeep?.();
       case "watchLater": return props.onToggleWatchLater?.();
       case "translate": return props.onToggleTranslate?.();
@@ -276,12 +323,13 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     }
   };
 
-  const mediaStage = (height: number) => (
+  const mediaStage = (height: () => number) => (
     <PtiloDetailMediaStage
       artwork={props.artwork}
       activePage={props.activePage}
       safePageIndex={safePageIndex}
-      mediaHeight={height}
+      mediaHeight={height()}
+      onImageWheel={canvas.onWheel}
       imageAt={props.imageAt}
       imageFailed={props.imageFailed}
       retryImage={props.retryImage}
@@ -330,7 +378,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     />
   );
 
-  const renderInspectorPanel = () => (
+  const renderGeneralPanel = () => (
     <PtiloDetailInspectorPanel
       config={currentConfig}
       scheme={scheme}
@@ -354,6 +402,16 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       onClose={() => (props.wideLayout ? drawerOpen.set(false) : mobilePanel.set("none"))}
     />
   );
+
+  const renderInspectorPanel = () => source && props.rossiLayouts ? (
+    <View class="gap-3">
+      <RossiDetailSettings layouts={props.rossiLayouts} pluginId={source} source={artwork.sourceLabel || source}
+        scheme={scheme} detached={!!props.detached} preview={draftPercent.set} percent={percent} />
+      <Button testID="rossi-general-settings" variant="tonal" size="small" label={tr("rossi.layout_general")}
+        accessibilityState={{expanded: generalSettings()}} onPress={() => generalSettings.update(v => !v)} />
+      {generalSettings() ? renderGeneralPanel() : null}
+    </View>
+  ) : renderGeneralPanel();
 
   const renderCard = (moduleId: PtiloDetailModuleId) => (
         <PtiloDetailModuleCard
@@ -394,6 +452,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onToggleKeep={props.onToggleKeep}
           onToggleWatchLater={props.onToggleWatchLater}
           onOpenSeries={props.onOpenSeries}
+          onPopDetail={props.onPopDetail}
           onOpenBubbleArtist={props.onOpenBubbleArtist}
           onOpenPixivArtist={props.onOpenPixivArtist}
           onOpenInBrowser={props.onOpenInBrowser}
@@ -403,9 +462,10 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onBatchSearchTags={props.onBatchSearchTags}
           onBatchFavoriteTags={props.onBatchFavoriteTags}
           onBatchMuteTags={props.onBatchMuteTags}
-          onDownload={props.onDownload}
+          onDownload={downloadAction}
           downloadState={props.downloadState}
           onOpenReader={props.onOpenReader}
+          reactionController={props.reactionController}
           onOpenCommentsInspector={() => openInspector("comments")}
         />
   );
@@ -419,8 +479,11 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onClose={() => mobilePanel.set("none")}
           content={mobilePanel() === "customize" ? renderInspectorPanel() : renderCommentsList()} />
       ) : null}
+      {source && artwork.tags.length && tagsFirst() ? renderCard("tags") : null}
       {artwork.chapters && artwork.chapters.length > 0 ? (
         <PtiloComicChaptersModule
+          compact={!!source}
+          selection={chapterSelection}
           chapters={artwork.chapters}
           lastReadChapterId={artwork.lastReadChapterId}
           lastReadPageIndex={artwork.lastReadPageIndex}
@@ -434,6 +497,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onBatchMarkRead={props.onBatchMarkChaptersRead}
         />
       ) : null}
+      {source && artwork.tags.length && !tagsFirst() ? renderCard("tags") : null}
     </>
   );
   const commentsCount = props.commentsFloors
@@ -445,11 +509,34 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const isCommentsActive = () =>
     props.wideLayout ? drawerOpen() && drawerPanel() === "comments" : mobilePanel() === "comments";
 
+  const hoverBackReveal = createVenireHoverRevealState();
+
   const mainStage = (
-    <View testID="detail-page-root" class="flex-1 relative" style={{backgroundColor: scheme().surface}}>
+    <View testID="detail-page-root" class="flex-1 relative" style={{backgroundColor: scheme().surface}}
+      onMouseMove={props.wideLayout ? hoverBackReveal.onHostMouseMove : undefined}
+      onMouseLeave={props.wideLayout ? hoverBackReveal.onHostMouseLeave : undefined}
+      focusable onKeyDown={e => {
+        if (e.isComposing || e.repeat || e.modifiers.control || e.modifiers.platform) return;
+        if (e.key === "Escape") handleBackClose();
+        else if (source && isCustomizeActive()) return;
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") gestures.fold(e.key === "ArrowDown");
+        else if (artwork.pageCount <= 1 && e.key === "ArrowLeft") changeWork(-1);
+        else if (artwork.pageCount <= 1 && e.key === "ArrowRight") changeWork(1);
+      }}>
       <PtiloDetailSpatialLayout
+        onDetailScroll={props.onDetailScroll}
+        gestures={gestures}
+        projection={projection}
+        restore={() => (
+          <VenireDetailCollapsePill
+            label={axes().flip > 0.12 ? tr("detail.restore_image") : tr("detail.collapse_detail")}
+            isDark={props.isDark} themeMode={mode} onPress={gestures.collapse}
+          />
+        )}
         resolution={artwork.resolution}
+        coverAspectRatio={artwork.coverAspectRatio}
         count={artwork.pageCount}
+        previewPercent={source ? percent : undefined}
         order={visibleModuleOrder}
         scheme={scheme}
         renderCard={renderCard}
@@ -461,6 +548,9 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         toolbar={
           props.useQuickStripToolbar ? (
             <PtiloDetailQuickStripToolbar
+              onToggleArtist={gestures.toggleArtist}
+              onPopDetail={props.onPopDetail}
+              onDownload={downloadAction} downloadState={props.downloadState}
               scheme={scheme}
               pageCount={artwork.pageCount}
               commentsCount={commentsCount}
@@ -479,6 +569,8 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
             />
           ) : (
             <PtiloDetailToolbar
+              onPopDetail={props.onPopDetail}
+              onDownload={downloadAction} downloadState={props.downloadState}
               scheme={scheme}
               wideLayout={props.wideLayout === true}
               pageCount={artwork.pageCount}
@@ -503,7 +595,20 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           </View>
         }
       />
-      {!props.wideLayout && props.showMobileControlDial !== false ? (
+      {props.wideLayout ? (
+        <VenireHoverRevealOverlay
+          testID="ptilo_detail_centered_hover_back_overlay"
+          state={hoverBackReveal}
+        >
+          <VenireHoverBackPill
+            testID="ptilo_detail_canvas_hover_back_btn"
+            label={tr("common.back")}
+            scheme={scheme}
+            onPress={handleBackClose}
+          />
+        </VenireHoverRevealOverlay>
+      ) : null}
+      {!props.wideLayout && props.showMobileControlDial === true ? (
         <View
           class="absolute left-[12px] bottom-[16px]"
           accessibilityLabel={props.dialAccessibilityLabel ?? tr("detail.quick_dial_a11y")}
@@ -521,22 +626,6 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       ) : null}
     </View>
   );
-
-  const swipableStage =
-    props.onStepArtwork || (props.artworkCount !== undefined && props.artworkCount > 1) ? (
-      <PtiloDetailSwipeContainer
-        currentIndex={props.artworkIndex ? props.artworkIndex() : 0}
-        itemCount={props.artworkCount ?? 1}
-        unitLabel={tr("detail.unit_work")}
-        swipeGestureEnabled={props.swipeSwitchArtwork ? props.swipeSwitchArtwork() : false}
-        onIndexChange={props.onStepArtwork}
-        onBack={handleBackClose}
-      >
-        {mainStage}
-      </PtiloDetailSwipeContainer>
-    ) : (
-      mainStage
-    );
 
   const sidebarDrawerContent = (
     <PtiloDetailSidebarDrawerContent
@@ -556,7 +645,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         availableHeight={760}
         sidebarWidth={drawerWidth()}
         keepPlaceholderWhenCollapsed={true}
-        background={swipableStage}
+        background={mainStage}
         sidebar={sidebarDrawerContent}
         onChangeMode={(nextMode) => {
           localSidebarMode.set(nextMode);
@@ -585,9 +674,9 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         onDismiss={() => drawerOpen.set(false)}
         drawerContent={sidebarDrawerContent}
       >
-        {swipableStage}
+        {mainStage}
       </VenireNonModalSideDrawer>
-    ) : swipableStage}
+    ) : mainStage}
   </>);
 }
 

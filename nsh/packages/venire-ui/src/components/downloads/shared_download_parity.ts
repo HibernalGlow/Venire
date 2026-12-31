@@ -328,6 +328,9 @@ export class SharedDownloadSiteRegistry {
   notifySiteUpdated(siteId: string): void {
     if (this._providers.has(siteId)) this._notify();
   }
+  notifyQueueUpdated(): void {
+    this._notify();
+  }
   get providers(): ReadonlyArray<SharedDownloadSiteProvider> {
     return Object.freeze([...this._providers.values()]);
   }
