@@ -6,7 +6,9 @@
  * Zero nested multi-split tabs (`PlatTabGroup` retired).
  */
 
-import { Image, Scroll, signal, Text, View } from "nsh";
+import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import { RossiScene } from "./RossiComicGrid";
+import { cleanup, Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -17,6 +19,7 @@ import {
   fetchBreezeHomeTabs,
   listInstalledBreezePlugins,
   normalizeComicSummary,
+  resolveSchemeCover,
   type BreezeComicSummary,
   type BreezeHomeTab,
   type BreezePluginInfoRecord,
@@ -24,6 +27,7 @@ import {
 
 export interface RossiDiscoverPageProps {
   readonly compact: boolean;
+  readonly cloud?: boolean;
   readonly onOpenComic: (comic: BreezeComicSummary) => void;
   readonly onOpenPlugins: () => void;
   readonly onOpenSearch: (pluginId?: string, keyword?: string) => void;
@@ -38,8 +42,9 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
 
+  const initError = signal("");
   const plugins = signal<readonly BreezePluginInfoRecord[]>(
-    listInstalledBreezePlugins().filter((p) => p.isEnabled),
+    listInstalledBreezePlugins(msg => initError.set(msg)).filter((p) => p.isEnabled),
   );
   const selectedPluginId = signal<string>(plugins()[0]?.uuid ?? "");
   const railExpanded = signal(true);
@@ -50,7 +55,11 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
   const breadcrumbs = signal<readonly BreadcrumbEntry[]>([]);
   const sourcePickerOpen = signal(false);
 
+  let generation = 0;
+  cleanup(() => { generation++; });
   const loadPluginHome = async (pluginId: string) => {
+    const ticket = ++generation;
+    tabs.set([]);
     if (!pluginId) {
       tabs.set([]);
       return;
@@ -59,7 +68,8 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
     error.set(null);
     breadcrumbs.set([]);
     activeTabIdx.set(0);
-    const res = await fetchBreezeHomeTabs(pluginId);
+    const res = await fetchBreezeHomeTabs(pluginId, props.cloud).catch(e => ({ok:false as const, error:String(e)}));
+    if (generation !== ticket) return;
     loading.set(false);
     if (!res.ok) {
       error.set(res.error);
@@ -85,7 +95,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
 
   const handleAction = (action: BreezeAction) => {
     const pid = selectedPluginId();
-    const payload = (action.payload ?? {}) as Record<string, unknown>;
+    const payload = (action.payload ?? action) as Record<string, unknown>;
     switch (action.type) {
       case "openComicInfo": {
         const raw = (payload.comic ?? payload) as Record<string, unknown>;
@@ -115,15 +125,15 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
       style={{ rowGap: 12 }}
     >
       <Text style={{ fontSize: 16, fontWeight: "700", color: c().onSurface }}>
-        尚未启用任何 Breeze 漫画插件
+        {initError() || tr("rossi.no_plugins")}
       </Text>
       <Text style={{ fontSize: 13, color: c().onSurfaceVariant, textAlign: "center" }}>
-        前往独立的「插件」管理页导入或启用插件后，即可在此按源浏览推荐、榜单与分类。
+        {initError() ? tr("rossi.restart") : tr("rossi.enable_source")}
       </Text>
       <Button
         testID="rossi-discover-goto-plugins-btn"
         variant="filled"
-        label="管理插件"
+        label={tr("rossi.manage")}
         onPress={props.onOpenPlugins}
       />
     </View>
@@ -146,13 +156,13 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
         <View class="flex-row items-center justify-between px-[4px]">
           {railExpanded() ? (
             <Text style={{ fontSize: 12, fontWeight: "700", color: c().onSurfaceVariant }}>
-              漫画源
+              {props.cloud ? tr("rossi.cloud") : tr("rossi.sources")}
             </Text>
           ) : null}
           <Button
             variant="text"
             size="small"
-            label={railExpanded() ? "收起" : "展开"}
+            label={railExpanded() ? tr("rossi.collapse") : tr("rossi.expand")}
             onPress={() => railExpanded.update((v) => !v)}
           />
         </View>
@@ -162,7 +172,6 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
               const active = p.uuid === selectedPluginId();
               return (
                 <View
-                  key={p.uuid}
                   testID={`rossi-source-${p.uuid}`}
                   role="button"
                   accessibilityLabel={p.name}
@@ -210,7 +219,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
         testID="rossi-source-rail-manage-plugins"
         variant="tonal"
         size="small"
-        label={railExpanded() ? "管理插件" : "插件"}
+        label={railExpanded() ? tr("rossi.manage") : tr("rossi.plugins")}
         onPress={props.onOpenPlugins}
       />
     </View>
@@ -221,6 +230,9 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
     if (!plugin) return renderEmptyPlugins();
     const tab = currentTab();
     const crumbs = breadcrumbs();
+    const action = crumbs.at(-1)?.action;
+    const payload = action?.payload ?? action;
+    const scene = payload ? (payload.scene ?? payload) as Record<string, unknown> : tab?.scene;
 
     return (
       <View class="flex-1 flex-col relative">
@@ -239,13 +251,12 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
                 <Button
                   variant="text"
                   size="small"
-                  label="← 返回"
+                  label={tr("rossi.back")}
                   onPress={() => breadcrumbs.update((prev) => prev.slice(0, -1))}
                 />
               ) : null}
               {tabs().map((t, idx) => (
                 <Chip
-                  key={t.id}
                   label={t.title}
                   selected={idx === activeTabIdx()}
                   onPress={() => {
@@ -257,16 +268,20 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
             </View>
           </Scroll>
           <View class="flex-row items-center" style={{ columnGap: 6 }}>
+            {(tab?.headerActions ?? []).map((entry, i) => (
+              <Button variant="text" size="small" label={String(entry.title ?? entry.label ?? tr("rossi.more"))}
+                onPress={() => handleAction((entry.action ?? entry) as BreezeAction)} />
+            ))}
             <Button
               variant="outlined"
               size="small"
-              label="搜此源"
+              label={tr("rossi.search_source")}
               onPress={() => props.onOpenSearch(plugin.uuid)}
             />
             <Button
               variant="text"
               size="small"
-              label="刷新"
+              label={tr("rossi.refresh")}
               onPress={() => void loadPluginHome(plugin.uuid)}
             />
           </View>
@@ -276,38 +291,35 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
           <View class="flex-col p-[16px]" style={{ rowGap: 14 }}>
             {loading() ? (
               <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
-                正在加载 {plugin.name} 内容…
+                {tr("rossi.loading_source", {name: plugin.name})}
               </Text>
             ) : error() ? (
               <View class="flex-col" style={{ rowGap: 8 }}>
                 <Text style={{ fontSize: 13, color: c().error }}>
-                  加载失败：{error()}
+                  {tr("rossi.error")} · {error()}
                 </Text>
                 <Button
                   variant="tonal"
                   size="small"
-                  label="重试"
+                  label={tr("rossi.retry")}
                   onPress={() => void loadPluginHome(plugin.uuid)}
                 />
               </View>
-            ) : crumbs.length > 0 ? (
-              <View class="flex-col" style={{ rowGap: 8 }}>
-                <Text style={{ fontSize: 15, fontWeight: "700", color: c().onSurface }}>
-                  {crumbs[crumbs.length - 1].title}
-                </Text>
-                <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
-                  子页面视图（源：{plugin.name}），可返回上级 Tab 或通过搜索筛选。
-                </Text>
+            ) : scene ? (
+              <View class="flex-col" style={{rowGap: 12}}>
+                {action ? <Text style={{fontSize: 16, fontWeight: "700", color: c().onSurface}}>{crumbs.at(-1)?.title}</Text> : null}
+                <RossiScene pluginId={plugin.uuid} scene={scene} onAction={handleAction} onOpenComic={props.onOpenComic} />
               </View>
             ) : tab ? (
               <BreezeSchemeRenderer
                 scheme={tab.pageScheme}
                 data={tab.pageData}
+                resolveCover={item => resolveSchemeCover(selectedPluginId(), item)}
                 onAction={handleAction}
               />
             ) : (
               <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
-                当前插件未返回首页分页。
+                {tr("rossi.no_tabs")}
               </Text>
             )}
           </View>
@@ -336,12 +348,11 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
               style={{ rowGap: 8, backgroundColor: c().surfaceContainerHigh }}
             >
               <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
-                切换漫画源
+                {tr("rossi.switch")}
               </Text>
               <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
                 {plugins().map((p) => (
                   <Chip
-                    key={p.uuid}
                     label={p.name}
                     selected={p.uuid === selectedPluginId()}
                     onPress={() => selectPlugin(p.uuid)}

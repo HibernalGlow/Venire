@@ -3,11 +3,13 @@
  * 4 segmented views: Favorites (with folders) / History / Offline Downloads / Cloud Favorites.
  */
 
-import { Scroll, signal, Text, View } from "nsh";
+import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import { RossiDiscoverPage } from "./RossiDiscoverPage";
+import { cleanup, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
-  normalizeComicSummary,
+  normalizeComicSummary, subscribeBreezeShelf,
   queryBookshelf,
   type BreezeComicSummary,
 } from "../../src/rossiBackend";
@@ -16,6 +18,8 @@ export type RossiBookshelfTab = "favorites" | "history" | "downloads" | "cloud";
 
 export interface RossiBookshelfPageProps {
   readonly compact: boolean;
+  readonly onOpenPlugins: () => void;
+  readonly onOpenSearch: (pluginId?: string, keyword?: string) => void;
   readonly onOpenComic: (comic: BreezeComicSummary) => void;
 }
 
@@ -24,15 +28,22 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
   const c = () => theme().colors;
   const activeTab = signal<RossiBookshelfTab>("favorites");
   const filterText = signal("");
+  const folder = signal("");
+  const revision = signal(0);
+  cleanup(subscribeBreezeShelf(() => revision.update(n => n + 1)));
 
   const rowsForTab = (tab: RossiBookshelfTab): readonly Record<string, unknown>[] => {
+    revision();
     switch (tab) {
       case "favorites":
         return queryBookshelf("favorites.list") as Record<string, unknown>[];
       case "history":
         return queryBookshelf("histories.list", { limit: 120 }) as Record<string, unknown>[];
       case "downloads":
-        return queryBookshelf("downloads.list") as Record<string, unknown>[];
+        return [
+          ...queryBookshelf("offline.list").filter(item => (item as Record<string, unknown>).status === "completed"),
+          ...queryBookshelf("downloads.list"),
+        ] as Record<string, unknown>[];
       case "cloud":
         return [];
     }
@@ -46,7 +57,11 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
 
   const filteredItems = () => {
     const q = filterText().trim().toLowerCase();
+    const links = activeTab() === "favorites" && folder()
+      ? new Set(queryBookshelf("links.by_folder", { typeData: "favorite", folderSyncId: folder() })
+          .map(link => String((link as Record<string, unknown>).comicUniqueKey))) : null;
     return rowsForTab(activeTab()).filter((row) => {
+      if (links && !links.has(String(row.uniqueKey))) return false;
       if (!q) return true;
       const title = String(row.title ?? "").toLowerCase();
       const source = String(row.source ?? "").toLowerCase();
@@ -68,46 +83,47 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
           <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
             <Chip
               testID="rossi-shelf-favorites"
-              label="收藏"
+              label={tr("rossi.favorites")}
               selected={activeTab() === "favorites"}
               onPress={() => activeTab.set("favorites")}
             />
             <Chip
               testID="rossi-shelf-history"
-              label="历史"
+              label={tr("rossi.history")}
               selected={activeTab() === "history"}
               onPress={() => activeTab.set("history")}
             />
             <Chip
               testID="rossi-shelf-downloads"
-              label="离线下载"
+              label={tr("rossi.downloads")}
               selected={activeTab() === "downloads"}
               onPress={() => activeTab.set("downloads")}
             />
             <Chip
               testID="rossi-shelf-cloud"
-              label="云收藏"
+              label={tr("rossi.cloud")}
               selected={activeTab() === "cloud"}
               onPress={() => activeTab.set("cloud")}
             />
           </View>
-          <View style={{ width: props.compact ? "100%" : 240 }}>
+          {activeTab() !== "cloud" ? <View style={{ width: props.compact ? "100%" : 240 }}>
             <TextField
               value={filterText()}
               onChange={(e) => filterText.set(e.value)}
-              placeholder="筛书架标题 / 来源…"
+              placeholder={tr("rossi.filter")}
             />
-          </View>
+          </View> : null}
         </View>
 
         {activeTab() === "favorites" && folders().length > 0 ? (
           <Scroll horizontal>
             <View class="flex-row" style={{ columnGap: 8 }}>
+              <Chip label={tr("rossi.all")} selected={!folder()} onPress={() => folder.set("")} />
               {folders().map((f) => (
                 <Chip
-                  key={String(f.syncId ?? f.id)}
-                  label={String(f.name ?? "文件夹")}
-                  onPress={() => {}}
+                  label={String(f.name ?? tr("rossi.folders"))}
+                  selected={folder() === String(f.syncId)}
+                  onPress={() => folder.set(String(f.syncId))}
                 />
               ))}
             </View>
@@ -115,24 +131,15 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
         ) : null}
       </View>
 
-      <Scroll style={{ flex: 1 }}>
+      {activeTab() === "cloud" ? (
+        <RossiDiscoverPage cloud compact={props.compact} onOpenComic={props.onOpenComic}
+          onOpenPlugins={props.onOpenPlugins} onOpenSearch={props.onOpenSearch} />
+      ) : <Scroll style={{ flex: 1 }}>
         <View class="flex-col p-[16px]" style={{ rowGap: 10 }}>
-          {activeTab() === "cloud" ? (
-            <View
-              class="rounded-[16px] p-[20px] flex-col"
-              style={{ rowGap: 6, backgroundColor: c().surfaceContainerLow }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
-                插件云收藏
-              </Text>
-              <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
-                登录后将拉取各已启用 Breeze 插件的云端收藏夹（已合并入书架，不单占一级侧栏）。
-              </Text>
-            </View>
-          ) : filteredItems().length === 0 ? (
+          {filteredItems().length === 0 ? (
             <View class="p-[24px] items-center">
               <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
-                暂无记录
+                {tr("rossi.empty")}
               </Text>
             </View>
           ) : (
@@ -143,7 +150,6 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
               const pageIndex = typeof row.pageIndex === "number" ? row.pageIndex : null;
               return (
                 <View
-                  key={`${String(row.uniqueKey ?? comic.comicId)}-${idx}`}
                   role="button"
                   onPress={() => props.onOpenComic(comic)}
                   class="flex-row items-center justify-between rounded-[14px] px-[14px] py-[12px]"
@@ -167,7 +173,7 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
                   <Button
                     variant="tonal"
                     size="small"
-                    label="详情"
+                    label={tr("rossi.details")}
                     onPress={() => props.onOpenComic(comic)}
                   />
                 </View>
@@ -175,7 +181,7 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
             })
           )}
         </View>
-      </Scroll>
+      </Scroll>}
     </View>
   );
 }

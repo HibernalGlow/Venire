@@ -4,9 +4,11 @@
  * and `rossi:plugins`, routing comic taps into the main shell's detail sidebar.
  */
 
-import { signal, View } from "nsh";
+import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import { normalizeRossiNavId } from "../../src/rossiContract";
+import { cleanup, signal, Text, View } from "nsh";
 import {
-  buildComicDetailData,
+  fetchBreezeComicDetail,
   type BreezeComicSummary,
 } from "../../src/rossiBackend";
 import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail/detail_tokens";
@@ -28,9 +30,21 @@ export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
   const pendingSearchPlugin = signal<string | undefined>(undefined);
   const pendingSearchKeyword = signal<string | undefined>(undefined);
 
-  const openComic = (comic: BreezeComicSummary) => {
-    const detail = buildComicDetailData(comic, []);
-    props.onOpenComicDetail(detail, comic);
+  const message = signal("");
+  let generation = 0;
+  cleanup(() => { generation++; });
+  const openComic = async (comic: BreezeComicSummary) => {
+    const ticket = ++generation;
+    const from = normalizeRossiNavId(props.selectedNav());
+    message.set(tr("rossi.loading_detail"));
+    try {
+      const result = await fetchBreezeComicDetail(comic);
+      if (ticket !== generation) return;
+      message.set("");
+      if (from === normalizeRossiNavId(props.selectedNav())) props.onOpenComicDetail(result.detail, result.comic);
+    } catch (err) {
+      if (ticket === generation) message.set(from === normalizeRossiNavId(props.selectedNav()) ? String(err) : "");
+    }
   };
 
   const openSearch = (pluginId?: string, keyword?: string) => {
@@ -41,6 +55,7 @@ export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
 
   return (
     <View testID="rossi-workspace-host" class="flex-1 flex-col">
+      {message() ? <Text testID="rossi-detail-status" class="p-[12px]">{message()}</Text> : null}
       {props.selectedNav() === "rossi:search" ? (
         <RossiSearchPage
           compact={props.compact}
@@ -56,7 +71,8 @@ export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
           onRunSearch={openSearch}
         />
       ) : props.selectedNav() === "rossi:bookshelf" ? (
-        <RossiBookshelfPage compact={props.compact} onOpenComic={openComic} />
+        <RossiBookshelfPage compact={props.compact} onOpenComic={openComic}
+          onOpenPlugins={() => props.onSelectNav("rossi:plugins")} onOpenSearch={openSearch} />
       ) : props.selectedNav() === "rossi:plugins" ? (
         <RossiPluginsPage compact={props.compact} />
       ) : (

@@ -76,6 +76,8 @@ interface NativeBreezeFacade {
   cancelTaskGroup(pluginId: string, taskGroupKey: string): Promise<string>;
   getPluginConfig(pluginId: string, key: string, fallbackJson: string): string;
   setPluginConfig(pluginId: string, key: string, valueJson: string): string;
+  pluginCatalog?(uuid: string): Promise<string>;
+  refreshUpdates?(): Promise<string>;
   aggregateSearch(requestJson: string): Promise<string>;
   bookshelfQuery(op: string, paramsJson: string): string;
   bookshelfMutate(op: string, payloadJson: string): string;
@@ -104,6 +106,7 @@ function getFacade(): NativeBreezeFacade | null {
 }
 
 export function setBreezeFacadeForRuntime(facade: NativeBreezeFacade | null): void {
+  if (facadeOverride !== facade) storageInitialized = false;
   facadeOverride = facade;
 }
 
@@ -153,7 +156,7 @@ export function encodeBreezeCoverUrl(
   }
   if (rawCover && typeof rawCover === "object" && !Array.isArray(rawCover)) {
     const obj = rawCover as Record<string, unknown>;
-    const url = String(obj.url ?? "");
+    const url = String(obj.url ?? obj.fileServer ?? "");
     const path = String(obj.path ?? "");
     if (!url && !path) return "";
     return VenireBreezePictureUrl.encode(
@@ -196,17 +199,22 @@ export function parsePluginRecord(raw: Record<string, unknown>): BreezePluginInf
     lastLoadError: typeof raw.lastLoadError === "string" ? raw.lastLoadError : null,
     getInfoJson: typeof rawInfo === "string" ? rawInfo : undefined,
     name: String(info.name ?? info.title ?? uuid),
-    description: String(info.description ?? ""),
+    description: String(info.description ?? info.describe ?? ""),
     iconUrl: String(info.icon ?? info.iconUrl ?? ""),
   };
 }
 
-export function listInstalledBreezePlugins(): readonly BreezePluginInfoRecord[] {
+export function listInstalledBreezePlugins(onError?: (error: string) => void): readonly BreezePluginInfoRecord[] {
   const facade = getFacade();
-  if (!facade) return [];
-  ensureRossiStorageInitialized();
+  if (!facade || !ensureRossiStorageInitialized()) {
+    onError?.("Breeze 未能启动，请检查动态库和数据库路径");
+    return [];
+  }
   const res = unwrap<{ items?: Record<string, unknown>[] }>(facade.listPlugins());
-  if (!res.ok || !Array.isArray(res.data?.items)) return [];
+  if (!res.ok || !Array.isArray(res.data?.items)) {
+    onError?.(res.ok ? "插件列表无法解析" : res.error);
+    return [];
+  }
   return res.data.items
     .map(parsePluginRecord)
     .filter((p) => !p.isDeleted)
@@ -264,9 +272,9 @@ export function normalizeComicSummary(
   pluginId: string,
   raw: Record<string, unknown>,
 ): BreezeComicSummary {
-  const comicId = String(raw.id ?? raw.comicId ?? raw._id ?? "");
+  const comicId = String(raw.comicId ?? raw.id ?? raw._id ?? "");
   const title = String(raw.title ?? raw.name ?? comicId);
-  const authorRaw = raw.author ?? raw.creator;
+  const authorRaw = raw.author ?? decodeColumn(raw.creator);
   const author =
     typeof authorRaw === "string"
       ? authorRaw
@@ -283,7 +291,7 @@ export function normalizeComicSummary(
     title,
     author,
     description: String(raw.description ?? ""),
-    coverUrl: encodeBreezeCoverUrl(pluginId, raw.cover ?? raw.thumb ?? raw.coverUrl, comicId),
+    coverUrl: encodeBreezeCoverUrl(pluginId, decodeColumn(raw.cover) ?? raw.thumb ?? raw.coverUrl, comicId),
     tags,
     updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
     raw,
@@ -291,7 +299,7 @@ export function normalizeComicSummary(
 }
 
 export async function fetchBreezeHomeTabs(
-  pluginId: string,
+  pluginId: string, cloud = false,
 ): Promise<{ ok: true; tabs: readonly BreezeHomeTab[] } | { ok: false; error: string }> {
   const facade = getFacade();
   if (!facade) return { ok: false, error: "Breeze 原生模块未加载" };
@@ -299,14 +307,14 @@ export async function fetchBreezeHomeTabs(
   const res = unwrap<Record<string, unknown>>(
     await facade.callPlugin(
       pluginId,
-      "getPluginHomePagesBundle",
+      cloud ? "getPluginCloudFavoritePagesBundle" : "getPluginHomePagesBundle",
       JSON.stringify({ extern: {} }),
-      `home:${pluginId}`,
+      `${cloud ? "cloud" : "home"}:${pluginId}`,
     ),
   );
   if (!res.ok) return res;
   const data = (res.data?.data ?? {}) as Record<string, unknown>;
-  const rawTabs = Array.isArray(data.pages)
+  const rawTabs = Array.isArray(data.pages) && data.pages.length > 0
     ? data.pages
     : Array.isArray(data.tabs)
       ? data.tabs
@@ -319,7 +327,7 @@ export async function fetchBreezeHomeTabs(
         : undefined;
       const page = (tab.page ?? {}) as Record<string, unknown>;
       const header = (tab.header ?? {}) as Record<string, unknown>;
-      const rawActions = Array.isArray(header.actions) ? header.actions : [];
+      const rawActions = Array.isArray(header.actions) ? header.actions : Array.isArray(tab.actions) ? tab.actions : [];
       return {
         id: String(tab.id ?? tab.key ?? `tab_${idx}`),
         title: String(tab.title ?? `分页 ${idx + 1}`),
@@ -379,11 +387,38 @@ export function queryBookshelf(op: string, params: Record<string, unknown> = {})
   return res.ok && Array.isArray(res.data) ? res.data : [];
 }
 
+export async function checkBreezeUpdates() {
+  const facade = getFacade();
+  if (!facade?.refreshUpdates || !ensureRossiStorageInitialized()) throw Error("请重启更新后的 Breeze 宿主");
+  const res = unwrap<{total:number; failed:number}>(await facade.refreshUpdates());
+  if (!res.ok) throw Error(res.error);
+  notifyShelfChanged();
+  return res.data;
+}
+
+const shelfListeners = new Set<() => void>();
+function notifyShelfChanged() {
+  for (const refresh of shelfListeners) refresh();
+}
+export function subscribeBreezeShelf(refresh: () => void) {
+  shelfListeners.add(refresh);
+  return () => { shelfListeners.delete(refresh); };
+}
+
 export function mutateBookshelf(op: string, payload: Record<string, unknown>): boolean {
   const facade = getFacade();
   if (!facade) return false;
   ensureRossiStorageInitialized();
-  return unwrap(facade.bookshelfMutate(op, JSON.stringify(payload))).ok;
+  const ok = unwrap(facade.bookshelfMutate(op, JSON.stringify(payload))).ok;
+  if (ok) notifyShelfChanged();
+  return ok;
+}
+
+export function loadRossiCloudSettings(): BreezeSyncConfigPayload | undefined {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) return;
+  const res = unwrap<BreezeSyncConfigPayload>(facade.bookshelfQuery("sync.get", "{}"));
+  return res.ok && res.data?.syncSetting ? res.data : undefined;
 }
 
 export async function testRossiCloudSync(
@@ -436,7 +471,7 @@ export function buildComicDetailData(
     artistInitial: author.slice(0, 1).toUpperCase() || "R",
     description: comic.description,
     sourceLabel: `Rossi · ${comic.pluginId}`,
-    pageCount: Math.max(1, chapters.length),
+    pageCount: 1,
     bookmarks: 0,
     views: 0,
     resolution: "",
@@ -463,10 +498,14 @@ export async function fetchBreezeChapterPages(params: {
   comicId: string;
   chapterId: string;
   storageChapterId?: string;
+  requestId?: string;
+  extern?: Readonly<Record<string, unknown>>;
 }): Promise<{ ok: true; pages: readonly string[] } | { ok: false; error: string }> {
   const facade = getFacade();
   if (!facade) return { ok: false, error: "Breeze 原生模块未加载" };
   ensureRossiStorageInitialized();
+  const local = offlineChapters(params.pluginId, params.comicId).find(item => item.chapterId === params.chapterId);
+  if (local && Array.isArray(local.files) && local.files.length) return {ok:true, pages:local.files.map(String)};
   const res = unwrap<Record<string, unknown>>(
     await facade.callPlugin(
       params.pluginId,
@@ -474,28 +513,24 @@ export async function fetchBreezeChapterPages(params: {
       JSON.stringify({
         comicId: params.comicId,
         cartoonId: params.comicId,
-        chapterId: params.chapterId,
-        extern: {},
+        chapterId: params.requestId || params.chapterId,
+        extern: params.extern ?? {},
       }),
       `chapter:${params.pluginId}:${params.comicId}:${params.chapterId}`,
     ),
   );
   if (!res.ok) return res;
-  const data = (res.data?.data ?? res.data ?? {}) as Record<string, unknown>;
-  const rawList = Array.isArray(data.docs)
-    ? data.docs
-    : Array.isArray(data.images)
-      ? data.images
-      : Array.isArray(data.pages)
-        ? data.pages
-        : [];
+  const envelope = object(res.data?.data ?? res.data);
+  const data = object(envelope.chapter ?? envelope);
+  const rawList = Array.isArray(data.pages) && data.pages.length ? data.pages
+    : Array.isArray(data.docs) ? data.docs : Array.isArray(data.images) ? data.images : [];
   const pages: string[] = [];
   for (const item of rawList) {
     if (typeof item === "string" && item.trim()) {
       pages.push(item.trim());
     } else if (item && typeof item === "object" && !Array.isArray(item)) {
       const obj = item as Record<string, unknown>;
-      const url = String(obj.url ?? "");
+      const url = String(obj.url ?? obj.fileServer ?? "");
       const path = String(obj.path ?? "");
       if (!url && !path) continue;
       pages.push(
@@ -505,7 +540,7 @@ export async function fetchBreezeChapterPages(params: {
             url,
             path,
             cartoonId: params.comicId,
-            chapterId: params.chapterId,
+            chapterId: params.requestId || params.chapterId,
             storageChapterId: params.storageChapterId ?? params.chapterId,
             pictureType: "comic",
             extern:
@@ -534,28 +569,148 @@ export function recordBreezeReadingProgress(params: {
   pageIndex: number;
   pageCount?: number;
 }): boolean {
-  const nowIso = new Date().toISOString();
-  const historyOk = mutateBookshelf("histories.put", {
-    uniqueKey: `${params.pluginId}:${params.comicId}`,
-    source: params.pluginId,
-    comicId: params.comicId,
-    title: params.title,
-    chapterId: params.chapterId,
-    epTitle: params.chapterTitle,
-    epId: params.chapterOrder,
-    epPage: params.pageIndex,
-    history: nowIso,
-    updatedAt: nowIso,
+  return mutateBookshelf("reader.progress", {
+    ...params, source: params.pluginId,
   });
-  const chapterOk = mutateBookshelf("reader.chapter_put", {
-    uniqueKey: `${params.pluginId}:${params.comicId}:${params.chapterId}`,
-    source: params.pluginId,
-    comicId: params.comicId,
-    chapterId: params.chapterId,
-    chapterTitle: params.chapterTitle,
-    lastPageIndex: params.pageIndex,
-    pageCount: params.pageCount ?? 0,
-    updatedAt: nowIso,
+}
+
+type Row = Record<string, unknown>;
+function object(value: unknown): Row {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
+}
+
+function decodeColumn(value: unknown): unknown {
+  if (typeof value !== "string" || !value.trim().startsWith("{")) return value;
+  try { return JSON.parse(value); } catch { return value; }
+}
+
+export function readBreezeRecord(op: string, uniqueKey: string): Row | null {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) return null;
+  const result = unwrap<Row | null>(facade.bookshelfQuery(op, JSON.stringify({ uniqueKey })));
+  return result.ok && result.data && !result.data.deleted ? result.data : null;
+}
+
+export function setBreezeFavorite(detail: PtiloArtworkDetailData, enabled: boolean): boolean {
+  const source = detail.breezePluginId;
+  const comicId = detail.comicId;
+  if (!source || !comicId) return false;
+  const uniqueKey = source + ":" + comicId;
+  if (!enabled) return mutateBookshelf("favorites.delete_keys", { uniqueKeys: [uniqueKey] });
+  return mutateBookshelf("favorites.save", {
+    source, comicId, uniqueKey, title: detail.title, description: detail.description,
+    creator: {name: detail.artistName}, ...detail.breezeMetadata,
   });
-  return historyOk || chapterOk;
+}
+
+export function resolveSchemeCover(pluginId: string, item: Row) {
+  const payload = object(object(item.action).payload);
+  return resolveBreezeCover(normalizeComicSummary(pluginId, {...item, ...payload}).coverUrl);
+}
+
+export async function resolveBreezeCover(url: string): Promise<string> {
+  if (!url.startsWith("venire-breeze://")) return url;
+  const facade = getFacade();
+  if (!facade) return "";
+  try {
+    const res = unwrap<{path: string}>(await facade.resolvePictureFile(url));
+    return res.ok && res.data.path ? "file://" + res.data.path : "";
+  } catch { return ""; }
+}
+
+function offlineChapters(source: string, comicId: string) {
+  return (queryBookshelf("offline.list") as Row[]).filter(row =>
+    row.source === source && row.comicId === comicId && row.status === "completed");
+}
+
+export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
+  const { pluginId, comicId } = summary;
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) throw new Error("Breeze 未就绪");
+  const offline = offlineChapters(pluginId,comicId);
+  const response = summary.raw.status === "completed" && offline.length
+    ? { ok: true as const, data: { normal: {comicInfo:summary.raw, eps: offline.map(item => ({
+        id:item.chapterId, name:item.chapterTitle, order:item.order, requestId:item.requestId, extern:item.extern,
+      }))} } as Row }
+    : unwrap<Row>(await facade.callPlugin(pluginId, "getComicDetail",
+    JSON.stringify({ comicId, extern: object(summary.raw.extern) }), "detail:" + pluginId + ":" + comicId));
+  if (!response.ok) throw new Error(response.error);
+  const data = object(response.data.data ?? response.data);
+  const normal = object(data.normal ?? data);
+  const info = object(normal.comicInfo);
+  const eps = Array.isArray(normal.eps) ? normal.eps : [];
+  const chapters: ComicChapterItem[] = eps.map((raw, index) => {
+    const item = object(raw);
+    const chapterId = String(item.id ?? item.chapterId ?? item.requestId ?? "");
+    return {
+      chapterId, requestId: String(item.requestId || chapterId),
+      storageChapterId: String(item.storageChapterId || chapterId),
+      extern: object(item.extern), volume: String(item.groupTitle ?? ""),
+      order: Number(item.order) || 0, title: String(item.name || item.title || chapterId || index + 1),
+    };
+  }).filter(ch => ch.chapterId);
+  if (chapters.every(ch => Number(ch.order) > 0)) chapters.sort((a,b) => a.order! - b.order!);
+  if (!chapters.length && !Object.keys(info).length) throw new Error("插件没有返回漫画详情");
+  const full = normalizeComicSummary(pluginId, {...summary.raw, ...info, comicId});
+  const comic = {...full, coverUrl: await resolveBreezeCover(full.coverUrl)};
+  const key = pluginId + ":" + comicId;
+  const history = readBreezeRecord("histories.get", key);
+  if (readBreezeRecord("follows.get", key)?.hasUpdate) mutateBookshelf("follows.read", {uniqueKey:key});
+  const read = queryBookshelf("reader.read_chapters", {source: pluginId, comicId});
+  const detail = buildComicDetailData(comic, chapters, {
+    lastReadChapterId: history ? String(history.chapterId) : undefined,
+    lastReadPageIndex: history ? Number(history.pageIndex ?? 0) : undefined,
+    downloadedChapterIds: offline.map(item => String(item.chapterId)),
+    readChapterIds: read.map(row => String(object(row).chapterId)),
+  });
+  const {cover, creator, titleMeta, metadata} = full.raw;
+  return { comic, detail: {...detail, breezeMetadata: {cover, creator, titleMeta, metadata}} };
+}
+
+export async function fetchBreezeScene(pluginId: string, scene: Row, page: number) {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) throw new Error("Breeze 未就绪");
+  const body = object(scene.body ?? scene.list ?? scene);
+  const req = object(body.request ?? body);
+  const fn = String(req.fnPath ?? req.fn_path ?? req.fn ?? req.function ?? req.functionName ?? "");
+  if (!fn) throw new Error("插件未提供列表请求");
+  const args = { ...object(req.core ?? req.args), page, extern: object(req.extern) };
+  const response = unwrap<Row>(await facade.callPlugin(pluginId, fn, JSON.stringify(args), "list:" + pluginId + ":" + fn));
+  if (!response.ok) throw new Error(response.error);
+  const result = object(response.data.data ?? response.data);
+  const paging = object(result.paging ?? result.pagination ?? result.page);
+  const rows = result.items ?? result.comics ?? result.list;
+  const items = Array.isArray(rows) ? rows.map(row => normalizeComicSummary(pluginId, object(row))).filter(c => c.comicId) : [];
+  const total = Number(paging.totalPages ?? paging.pages ?? result.totalPages ?? result.pages);
+  const more = items.length > 0 && Boolean(paging.hasNext ?? paging.hasMore ?? result.hasMore ?? (total ? page < total : true));
+  return { items, more, scheme: object(response.data.scheme), data: result, isList: Array.isArray(rows) };
+}
+
+export async function pluginFormCall(pluginId: string, fn: string, values: Row = {}): Promise<Row> {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) throw Error("Breeze 未就绪");
+  const reply = unwrap<Row>(await facade.callPlugin(pluginId, fn,
+    JSON.stringify({...values, extern:{}}), "form:" + pluginId));
+  if (!reply.ok || reply.data?.ok === false || reply.data?.success === false) throw Error("插件未接受请求");
+  return object(reply.data);
+}
+
+export async function savePluginField(pluginId: string, field: Row, value: unknown) {
+  const key = String(field.key ?? "");
+  if (!key) throw Error("缺少配置项标识");
+  if (field.fnPath) await pluginFormCall(pluginId, String(field.fnPath), {key, value});
+  if (field.persist !== false) {
+    const raw = getFacade()?.setPluginConfig(pluginId, key, JSON.stringify(value));
+    if (!raw || !unwrap(raw).ok) throw Error("无法保存插件配置");
+  }
+}
+
+export async function pluginCatalog(uuid = "") {
+  const facade = getFacade();
+  if (!facade?.pluginCatalog || !ensureRossiStorageInitialized()) throw Error("请重启更新后的 Breeze 宿主");
+  const reply = unwrap<{items?: {repo:string;manifest:Row}[]}>(await facade.pluginCatalog(uuid));
+  if (!reply.ok) throw Error(reply.error);
+  return (reply.data?.items ?? []).map(({repo,manifest}) => ({
+    repo, name:String(manifest.name ?? repo), version:String(manifest.version ?? ""), uuid:String(manifest.uuid),
+  }));
 }

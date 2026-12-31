@@ -4,12 +4,14 @@
  * debug URL display, and soft deletion.
  */
 
+import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import { RossiPluginForm } from "./RossiPluginForm";
 import { Scroll, signal, Text, View } from "nsh";
 import { Button, Switch, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   deleteBreezePlugin,
-  installBreezePlugin,
+  installBreezePlugin, pluginCatalog,
   listInstalledBreezePlugins,
   reorderBreezePlugins,
   setBreezePluginEnabled,
@@ -25,6 +27,24 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const plugins = signal<readonly BreezePluginInfoRecord[]>(listInstalledBreezePlugins());
+  const modal = signal<{plugin:BreezePluginInfoRecord;login:boolean} | null>(null);
+  const store = signal<Awaited<ReturnType<typeof pluginCatalog>> | null>(null);
+  const pending = signal(false);
+  const choice = signal("");
+  const browse = async (uuid = "") => {
+    if (pending()) return;
+    statusMsg.set(null);
+    pending.set(true);
+    try {
+      const result = await pluginCatalog(uuid);
+      if (uuid) {
+        choice.set("");
+        reload();
+        statusMsg.set(tr("rossi.installed"));
+      } else store.set(result);
+    } catch (e) { statusMsg.set(String(e)); }
+    finally { pending.set(false); }
+  };
   const installOpen = signal(false);
   const draftUuid = signal("");
   const draftName = signal("");
@@ -41,7 +61,7 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
     const uuid = draftUuid().trim();
     const script = draftScript().trim();
     if (!uuid || !script) {
-      statusMsg.set("请填写插件 UUID 与 CJS 脚本内容");
+      statusMsg.set(tr("rossi.need_script"));
       return;
     }
     const res = await installBreezePlugin({
@@ -55,14 +75,14 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
       }),
     });
     if (res.ok) {
-      statusMsg.set(res.loadError ? `已保存，但加载异常：${res.loadError}` : "插件已安装并加载");
+      statusMsg.set(res.loadError ? `已保存，但加载异常：${res.loadError}` : tr("rossi.loaded"));
       draftUuid.set("");
       draftName.set("");
       draftScript.set("");
       installOpen.set(false);
       reload();
     } else {
-      statusMsg.set(`安装失败：${res.error ?? "未知错误"}`);
+      statusMsg.set(`安装失败：${res.error ?? tr("rossi.unknown")}`);
     }
   };
 
@@ -78,6 +98,7 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
 
   return (
     <Scroll testID="rossi-plugins-page" style={{ flex: 1, backgroundColor: c().surface }}>
+      {modal() ? <RossiPluginForm plugin={modal()!.plugin} login={modal()!.login} onClose={() => modal.set(null)}/> : null}
       <View
         class="flex-col"
         style={{
@@ -89,21 +110,24 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
         <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
           <View class="flex-col" style={{ rowGap: 2 }}>
             <Text style={{ fontSize: 20, fontWeight: "700", color: c().onSurface }}>
-              Breeze 插件管理
+              {tr("rossi.plugin_title")}
             </Text>
             <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
-              已独立于「发现」页；管理启停、顺序、本地安装与调试来源。
+              {tr("rossi.plugin_intro")}
             </Text>
           </View>
-          <View class="flex-row" style={{ columnGap: 8 }}>
+          <View class="flex-row flex-wrap" style={{ columnGap: 8 }}>
+            <Button testID="rossi-plugin-store" variant="tonal" size="small" disabled={pending()}
+              label={pending() ? tr("rossi.busy") : store() ? tr("rossi.close_store") : tr("rossi.store")}
+              onPress={() => { if (store()) {store.set(null); choice.set("");} else void browse(); }} />
             <Button
               testID="rossi-plugin-install-toggle"
               variant="filled"
               size="small"
-              label={installOpen() ? "收起安装表单" : "安装本地插件"}
+              label={installOpen() ? tr("rossi.hide_install") : tr("rossi.local")}
               onPress={() => installOpen.update((v) => !v)}
             />
-            <Button variant="outlined" size="small" label="刷新" onPress={reload} />
+            <Button variant="outlined" size="small" label={tr("rossi.refresh")} onPress={reload} />
           </View>
         </View>
 
@@ -111,6 +135,22 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
           <Text style={{ fontSize: 12, color: c().primary }}>{statusMsg()}</Text>
         ) : null}
 
+        {store() ? (
+          <View class="flex-col gap-3">
+            <Text style={{color:c().onSurfaceVariant}}>{tr("rossi.warning")}</Text>
+            {store()!.map(item => (
+              <View class="flex-row items-center gap-2">
+                <View class="flex-1 flex-col">
+                  <Text style={{color:c().onSurface}}>{item.name} {item.version}</Text>
+                  <Text style={{color:c().onSurfaceVariant,fontSize:12}}>{item.repo}</Text>
+                </View>
+                {plugins().some(p => p.uuid === item.uuid) ? <Text style={{color:c().primary}}>{tr("rossi.installed_badge")}</Text> :
+                  <Button size="small" disabled={pending()} label={choice() === item.uuid ? tr("rossi.confirm") : tr("rossi.install")}
+                    onPress={() => {if (choice() === item.uuid) void browse(item.uuid); else choice.set(item.uuid);}} />}
+              </View>
+            ))}
+          </View>
+        ) : null}
         {installOpen() ? (
           <View
             class="flex-col rounded-[16px] p-[14px]"
@@ -121,16 +161,16 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
               borderColor: c().outlineVariant,
             }}
           >
-            <TextField value={draftUuid()} onChange={(e) => draftUuid.set(e.value)} placeholder="插件 UUID（必填）" />
-            <TextField value={draftName()} onChange={(e) => draftName.set(e.value)} placeholder="展示名称" />
-            <TextField value={draftVersion()} onChange={(e) => draftVersion.set(e.value)} placeholder="版本号（默认 1.0.0）" />
+            <TextField value={draftUuid()} onChange={(e) => draftUuid.set(e.value)} placeholder={tr("rossi.uuid")} />
+            <TextField value={draftName()} onChange={(e) => draftName.set(e.value)} placeholder={tr("rossi.display_name")} />
+            <TextField value={draftVersion()} onChange={(e) => draftVersion.set(e.value)} placeholder={tr("rossi.version")} />
             <TextField
               value={draftScript()}
               onChange={(e) => draftScript.set(e.value)}
-              placeholder="粘贴 Breeze CJS Bundle 脚本"
+              placeholder={tr("rossi.script")}
               multiline
             />
-            <Button variant="filled" size="small" label="保存并加载插件" onPress={() => void handleInstall()} />
+            <Button variant="filled" size="small" label={tr("rossi.load")} onPress={() => void handleInstall()} />
           </View>
         ) : null}
 
@@ -140,16 +180,15 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
             style={{ backgroundColor: c().surfaceContainerLow }}
           >
             <Text style={{ fontSize: 14, color: c().onSurfaceVariant }}>
-              暂无已安装插件，点击上方「安装本地插件」导入 Breeze CJS 包。
+              {tr("rossi.no_local")}
             </Text>
           </View>
         ) : (
           <View class="flex-col" style={{ rowGap: 10 }}>
             {plugins().map((p, idx) => (
               <View
-                key={p.uuid}
                 testID={`rossi-plugin-row-${p.uuid}`}
-                class="flex-row items-center justify-between rounded-[14px] p-[14px]"
+                class={props.compact ? "flex-col rounded-[14px] p-[14px] gap-2" : "flex-row items-center justify-between rounded-[14px] p-[14px]"}
                 style={{
                   backgroundColor: c().surfaceContainerLow,
                   borderWidth: 1,
@@ -164,13 +203,16 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
                   <Text style={{ fontSize: 12, color: c().onSurfaceVariant, numberOfLines: 1 }}>
                     {p.description || p.uuid}
                   </Text>
+                  {p.debug && p.debugUrl ? <Text style={{fontSize:12,color:c().onSurfaceVariant}}>{p.debugUrl.split("?")[0]}</Text> : null}
                   {p.lastLoadError ? (
                     <Text style={{ fontSize: 11, color: c().error, numberOfLines: 1 }}>
                       上次加载错误：{p.lastLoadError}
                     </Text>
                   ) : null}
                 </View>
-                <View class="flex-row items-center" style={{ columnGap: 6 }}>
+                <View class="flex-row flex-wrap items-center" style={{ columnGap: 6 }}>
+                  <Button testID={`rossi-config-${p.uuid}`} variant="text" size="small" disabled={!p.isEnabled} label={tr("rossi.settings")} onPress={() => modal.set({plugin:p,login:false})} />
+                  <Button testID={`rossi-login-${p.uuid}`} variant="text" size="small" disabled={!p.isEnabled} label={tr("rossi.login")} onPress={() => modal.set({plugin:p,login:true})} />
                   <Button variant="text" size="small" label="↑" disabled={idx === 0} onPress={() => move(idx, -1)} />
                   <Button
                     variant="text"
@@ -189,7 +231,7 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
                   <Button
                     variant="text"
                     size="small"
-                    label="移除"
+                    label={tr("rossi.remove")}
                     onPress={() => {
                       void deleteBreezePlugin(p.uuid).then(() => reload());
                     }}

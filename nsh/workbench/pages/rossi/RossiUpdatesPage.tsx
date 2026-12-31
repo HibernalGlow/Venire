@@ -2,11 +2,12 @@
  * Independent Rossi Updates (追更 & Search Subscriptions) page (`NSH-95`).
  */
 
-import { Scroll, signal, Text, View } from "nsh";
+import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import { cleanup, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
-  normalizeComicSummary,
+  normalizeComicSummary, checkBreezeUpdates, subscribeBreezeShelf,
   queryBookshelf,
   type BreezeComicSummary,
 } from "../../src/rossiBackend";
@@ -23,6 +24,21 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
   const viewMode = signal<"follows" | "subscriptions">("follows");
   const refreshTick = signal(0);
 
+  const busy = signal(false);
+  const notice = signal("");
+  cleanup(subscribeBreezeShelf(() => refreshTick.update(n => n + 1)));
+  const refresh = async () => {
+    if (busy()) return;
+    busy.set(true);
+    notice.set("");
+    try {
+      const {total, failed} = await checkBreezeUpdates();
+      notice.set(`已检查 ${total - failed} 项` + (failed ? `，${failed} 项未能刷新，已保留上次结果` : ""));
+    } catch (error) {
+      notice.set(String(error));
+    } finally { busy.set(false); }
+  };
+
   const follows = () => {
     refreshTick();
     return queryBookshelf("follows.list") as Record<string, unknown>[];
@@ -35,7 +51,7 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
   return (
     <View testID="rossi-updates-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
       <View
-        class="flex-row items-center justify-between px-[16px] py-[12px]"
+        class="flex-row flex-wrap items-center justify-between px-[16px] py-[12px]"
         style={{
           borderBottomWidth: 1,
           borderBottomColor: c().outlineVariant,
@@ -48,6 +64,7 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
             onPress={() => viewMode.set("follows")}
           />
           <Chip
+            testID="rossi-updates-subscriptions"
             label={`搜索订阅 (${subscriptions().length})`}
             selected={viewMode() === "subscriptions"}
             onPress={() => viewMode.set("subscriptions")}
@@ -56,17 +73,20 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
         <Button
           variant="tonal"
           size="small"
-          label="刷新动态"
-          onPress={() => refreshTick.update((v) => v + 1)}
+          testID="rossi-check-updates"
+          disabled={busy()}
+          label={busy() ? tr("rossi.checking") : tr("rossi.refresh_updates")}
+          onPress={() => void refresh()}
         />
       </View>
 
+      {notice() ? <Text class="px-[16px]" style={{color:c().onSurfaceVariant}}>{notice()}</Text> : null}
       <Scroll style={{ flex: 1 }}>
         <View class="flex-col p-[16px]" style={{ rowGap: 10 }}>
           {viewMode() === "follows" ? (
             follows().length === 0 ? (
               <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
-                暂无追更漫画。在详情页点击「追更」后，新章节动态会汇总至此。
+                {tr("rossi.no_follows")}
               </Text>
             ) : (
               follows().map((row, idx) => {
@@ -76,7 +96,6 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
                 const latestTitle = String(row.detectedChapterTitle ?? "");
                 return (
                   <View
-                    key={`${String(row.uniqueKey ?? comic.comicId)}-${idx}`}
                     role="button"
                     onPress={() => props.onOpenComic(comic)}
                     class="flex-row items-center justify-between rounded-[14px] px-[14px] py-[12px]"
@@ -88,7 +107,7 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
                   >
                     <View class="flex-1 flex-col" style={{ rowGap: 2 }}>
                       <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
-                        {hasUpdate ? "[更新] " : ""}
+                        {hasUpdate ? tr("rossi.updated") : ""}
                         {comic.title}
                       </Text>
                       <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
@@ -96,14 +115,14 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
                         {latestTitle ? ` · 最新：${latestTitle}` : ""}
                       </Text>
                     </View>
-                    <Button variant="text" size="small" label="查看" onPress={() => props.onOpenComic(comic)} />
+                    <Button variant="text" size="small" label={tr("rossi.view")} onPress={() => props.onOpenComic(comic)} />
                   </View>
                 );
               })
             )
           ) : subscriptions().length === 0 ? (
             <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
-              暂无搜索订阅。在「搜索」页保存关键词后可追踪最新更新。
+              {tr("rossi.no_subs")}
             </Text>
           ) : (
             subscriptions().map((sub, idx) => {
@@ -112,7 +131,6 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
               const hasUpdate = Boolean(sub.hasUpdate);
               return (
                 <View
-                  key={`${String(sub.uniqueKey ?? kw)}-${idx}`}
                   role="button"
                   onPress={() => props.onRunSearch?.(source, kw)}
                   class="flex-row items-center justify-between rounded-[14px] px-[14px] py-[12px]"
@@ -124,17 +142,17 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
                 >
                   <View class="flex-1 flex-col" style={{ rowGap: 2 }}>
                     <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
-                      {hasUpdate ? "[新结果] " : ""}
+                      {hasUpdate ? tr("rossi.result") : ""}
                       {kw}
                     </Text>
                     <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
-                      {source} · {String(sub.detectedFirstComicTitle ?? "等待检测")}
+                      {source} · {String(sub.detectedFirstComicTitle ?? tr("rossi.waiting"))}
                     </Text>
                   </View>
                   <Button
                     variant="text"
                     size="small"
-                    label="打开搜索"
+                    label={tr("rossi.open_search")}
                     onPress={() => props.onRunSearch?.(source, kw)}
                   />
                 </View>

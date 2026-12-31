@@ -5,7 +5,9 @@
  * - Single-source search mode with SearchBookmark & SearchSubscription save.
  */
 
-import { Scroll, signal, Text, View } from "nsh";
+import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import { RossiComicGrid } from "./RossiComicGrid";
+import { cleanup, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -44,34 +46,50 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   const outcomes = signal<readonly AggregateSourceOutcome[]>([]);
   const notice = signal<string | null>(null);
 
-  const bookmarks = () => queryBookshelf("bookmarks.list") as Record<string, unknown>[];
+  const page = signal(1);
+  const bookmarkRevision = signal(0);
+  const bookmarks = () => {
+    bookmarkRevision();
+    return queryBookshelf("bookmarks.list") as Record<string, unknown>[];
+  };
+  const invalidate = () => { generation++; loading.set(false); outcomes.set([]); page.set(1); notice.set(null); errorMsg.set(null); };
 
   const togglePlugin = (uuid: string) => {
+    invalidate();
     selectedPluginIds.update((prev) =>
       prev.includes(uuid) ? prev.filter((id) => id !== uuid) : [...prev, uuid],
     );
   };
 
-  const runSearch = async (targetIds?: readonly string[]) => {
+  let generation = 0;
+  cleanup(() => { generation++; });
+  const runSearch = async (targetIds?: readonly string[], requested = targetIds ? page() : 1) => {
     const kw = query().trim();
     const ids = targetIds ?? selectedPluginIds();
     if (!kw) return;
     if (ids.length === 0) {
-      errorMsg.set("请至少选择一个参与搜索的漫画源");
+      errorMsg.set(tr("rossi.need_source"));
       return;
     }
+    const ticket = ++generation;
     loading.set(true);
     errorMsg.set(null);
     notice.set(null);
     const res = await aggregateSearchBreeze({
       keyword: kw,
+      page: requested,
       pluginIds: ids,
       maskedKeywords: props.maskedKeywords,
-    });
+    }).catch(e => ({ok:false as const, error:String(e)}));
+    if (ticket !== generation) return;
     loading.set(false);
     if (!res.ok) {
       errorMsg.set(res.error);
       return;
+    }
+    page.set(requested);
+    if (requested === 1 && ids.length === 1 && res.outcomes[0]?.ok && props.initialKeyword === kw && props.initialPluginId === ids[0]) {
+      mutateBookshelf("subscriptions.read", {uniqueKey: ids[0] + ":" + kw});
     }
     if (targetIds && targetIds.length === 1) {
       const updated = res.outcomes[0];
@@ -87,39 +105,24 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
     }
   };
 
-  const saveBookmark = () => {
+  const save = (subscription: boolean) => {
     const kw = query().trim();
-    const source = selectedPluginIds()[0] ?? "";
-    if (!kw || !source) return;
-    const ok = mutateBookshelf("bookmarks.put", {
-      uniqueKey: `${source}:${kw}`,
-      source,
-      keyword: kw,
-      externJson: {},
-      anchorComicId: "",
-      anchorTitle: "",
-      anchorCover: {},
-      anchorPage: 1,
-      anchorIndex: 0,
+    const source = selectedPluginIds()[0];
+    if (!kw || !source || selectedPluginIds().length !== 1) {
+      notice.set(tr("rossi.need_query"));
+      return;
+    }
+    const first = outcomes().find(o => o.pluginId === source)?.items[0];
+    const anchor = subscription && page() !== 1 ? undefined : first;
+    const ok = mutateBookshelf(subscription ? "subscriptions.save" : "bookmarks.save", {
+      source, keyword: kw, anchorComicId: anchor?.comicId, anchorTitle: anchor?.title,
+      anchorCover: anchor?.raw.cover ?? {}, anchorPage: page(),
     });
-    notice.set(ok ? `已保存搜索书签：${kw}` : "保存搜索书签失败");
+    if (ok) bookmarkRevision.update(v => v + 1);
+    notice.set(ok ? (subscription ? `已订阅「${kw}」` : `已保存「${kw}」`) : tr("rossi.save_failed"));
   };
 
-  const saveSubscription = () => {
-    const kw = query().trim();
-    const source = selectedPluginIds()[0] ?? "";
-    if (!kw || !source) return;
-    const ok = mutateBookshelf("subscriptions.put", {
-      uniqueKey: `${source}:${kw}`,
-      source,
-      keyword: kw,
-      externJson: {},
-      deleted: false,
-      hasUpdate: false,
-      schemaVersion: 1,
-    });
-    notice.set(ok ? `已订阅关键词：${kw}` : "保存订阅失败");
-  };
+  if (query().trim()) void runSearch();
 
   const mergedItems = () => outcomes().flatMap((o) => (o.ok ? o.items : []));
 
@@ -136,16 +139,17 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
         <View class="flex-row items-center" style={{ columnGap: 8 }}>
           <View class="flex-1">
             <TextField
+              testID="rossi-search-input"
               value={query()}
-              onChange={(e) => query.set(e.value)}
-              placeholder="跨插件聚合搜索，或输入漫画 ID 直达…"
+              onChange={(e) => { invalidate(); query.set(e.value); }}
+              placeholder={tr("rossi.query")}
               onSubmit={() => void runSearch()}
             />
           </View>
           <Button
             testID="rossi-search-submit-btn"
             variant="filled"
-            label={loading() ? "搜索中…" : "搜索"}
+            label={loading() ? tr("rossi.searching") : tr("rossi.search")}
             disabled={loading()}
             onPress={() => void runSearch()}
           />
@@ -155,7 +159,6 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
           <View class="flex-row items-center flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
             {plugins().map((p) => (
               <Chip
-                key={p.uuid}
                 label={p.name}
                 selected={selectedPluginIds().includes(p.uuid)}
                 onPress={() => togglePlugin(p.uuid)}
@@ -164,17 +167,17 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
           </View>
           <View class="flex-row items-center" style={{ columnGap: 6 }}>
             <Chip
-              label="按源分组"
+              label={tr("rossi.group")}
               selected={viewLayout() === "grouped"}
               onPress={() => viewLayout.set("grouped")}
             />
             <Chip
-              label="合并列表"
+              label={tr("rossi.merge")}
               selected={viewLayout() === "merged"}
               onPress={() => viewLayout.set("merged")}
             />
-            <Button variant="text" size="small" label="存书签" onPress={saveBookmark} />
-            <Button variant="text" size="small" label="订阅" onPress={saveSubscription} />
+            <Button variant="text" size="small" testID="rossi-save-bookmark" label={tr("rossi.bookmark")} onPress={() => save(false)} />
+            <Button variant="text" size="small" testID="rossi-save-subscription" label={tr("rossi.subscribe")} onPress={() => save(true)} />
           </View>
         </View>
 
@@ -187,17 +190,16 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
           {outcomes().length === 0 && bookmarks().length > 0 ? (
             <View class="flex-col" style={{ rowGap: 8 }}>
               <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
-                搜索书签
+                {tr("rossi.bookmarks")}
               </Text>
               <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
                 {bookmarks().map((bm, idx) => (
                   <Chip
-                    key={`${String(bm.uniqueKey ?? idx)}`}
                     label={`${String(bm.keyword ?? "")} · ${String(bm.source ?? "")}`}
                     onPress={() => {
                       query.set(String(bm.keyword ?? ""));
                       selectedPluginIds.set([String(bm.source ?? "")]);
-                      void runSearch([String(bm.source ?? "")]);
+                      void runSearch(undefined, Number(bm.anchorPage) || 1);
                     }}
                   />
                 ))}
@@ -208,7 +210,6 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
           {viewLayout() === "grouped" ? (
             outcomes().map((o) => (
               <View
-                key={o.pluginId}
                 class="flex-col rounded-[16px] p-[14px]"
                 style={{
                   rowGap: 10,
@@ -219,44 +220,36 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
               >
                 <View class="flex-row items-center justify-between">
                   <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
-                    {o.pluginId}（{o.ok ? `${o.items.length} 条` : "失败"}
+                    {plugins().find(p => p.uuid === o.pluginId)?.name ?? o.pluginId}（{o.ok ? `${o.items.length} 条` : tr("rossi.failed")}
                     {o.filteredCount > 0 ? `，已屏蔽 ${o.filteredCount}` : ""}）
                   </Text>
                   <Button
                     variant="text"
                     size="small"
-                    label={o.ok ? "刷新此源" : "重试此源"}
+                    label={o.ok ? tr("rossi.refresh_source") : tr("rossi.retry_source")}
                     onPress={() => void runSearch([o.pluginId])}
                   />
                 </View>
                 {!o.ok ? (
                   <Text style={{ fontSize: 12, color: c().error }}>
-                    {o.error ?? "请求失败"}
+                    {o.error ?? tr("rossi.request_failed")}
                   </Text>
                 ) : (
-                  <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
-                    {o.items.map((comic) => (
-                      <Chip
-                        key={`${comic.pluginId}:${comic.comicId}`}
-                        label={comic.title}
-                        onPress={() => props.onOpenComic(comic)}
-                      />
-                    ))}
-                  </View>
+                  <RossiComicGrid items={o.items} onOpenComic={props.onOpenComic} />
                 )}
               </View>
             ))
           ) : (
-            <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
-              {mergedItems().map((comic) => (
-                <Chip
-                  key={`${comic.pluginId}:${comic.comicId}`}
-                  label={`${comic.title} · ${comic.pluginId}`}
-                  onPress={() => props.onOpenComic(comic)}
-                />
-              ))}
-            </View>
+            <RossiComicGrid items={mergedItems()} onOpenComic={props.onOpenComic} />
           )}
+          {outcomes().length ? (
+            <View class="flex-row justify-center items-center gap-2">
+              <Button variant="text" label={tr("rossi.previous")} disabled={loading() || page() <= 1} onPress={() => void runSearch(undefined, page()-1)} />
+              <Text style={{color:c().onSurface}}>{tr("rossi.page", {page:page()})}</Text>
+              <Button variant="text" testID="rossi-search-next" label={tr("rossi.next")}
+                disabled={loading() || !outcomes().some(o => o.items.length || o.filteredCount)} onPress={() => void runSearch(undefined, page()+1)} />
+            </View>
+          ) : null}
         </View>
       </Scroll>
     </View>

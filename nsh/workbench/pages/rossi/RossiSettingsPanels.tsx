@@ -21,7 +21,7 @@ import {
 } from "../../../packages/reader-kit/src/rossi/rossi_operation_binding";
 import { RossiCloudSyncSettingsSection } from "../../../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
 import { RossiOperationBindingEditor } from "../../../packages/venire-ui/src/components/settings/RossiOperationBindingEditor";
-import { runRossiCloudSync, testRossiCloudSync } from "../../src/rossiBackend";
+import { loadRossiCloudSettings, mutateBookshelf, runRossiCloudSync, testRossiCloudSync } from "../../src/rossiBackend";
 
 const FALLBACK_NINE_GRID_BINDINGS: readonly OperationBindingEntry[] = [
   {
@@ -169,6 +169,8 @@ export function RossiOperationBindingSettingsPanel() {
 export function RossiCloudSyncSettingsPanel() {
   return (
     <RossiCloudSyncSettingsSection
+      initialConfig={loadRossiCloudSettings()}
+      onSaveConfig={cfg => mutateBookshelf("sync.save", {syncSetting:cfg.syncSetting})}
       onTestConnection={testRossiCloudSync}
       onRunSync={runRossiCloudSync}
     />
