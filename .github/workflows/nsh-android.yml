@@ -150,6 +150,19 @@ jobs:
           echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
           echo "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
 
+      - name: Prepare host dav1d and Android dav1d sysroot
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libdav1d-dev meson ninja-build
+          bash tools/android_dav1d.sh
+          PC_DIR="$PWD/vendor/rossi/third_party/android_sysroot/aarch64-linux-android/lib/pkgconfig"
+          test -f "$PC_DIR/dav1d.pc"
+          echo "PKG_CONFIG_ALLOW_CROSS=1" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_LIBDIR_aarch64_linux_android=$PC_DIR" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH_aarch64_linux_android=$PC_DIR" >> "$GITHUB_ENV"
+
       - name: Install Rust nightly (matching nsh/rust-toolchain.toml)
         uses: dtolnay/rust-toolchain@master
         with:

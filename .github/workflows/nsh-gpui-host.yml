@@ -12,6 +12,7 @@ on:
       - "nsh/rust-toolchain.toml"
       - "nsh/.cargo/**"
       - "nsh/workbench/scripts/nsh_gpui_host_hash.sh"
+      - "vendor/rossi"
       - ".github/workflows/nsh-gpui-host.yml"
   pull_request:
     paths:
@@ -21,6 +22,7 @@ on:
       - "nsh/rust-toolchain.toml"
       - "nsh/.cargo/**"
       - "nsh/workbench/scripts/nsh_gpui_host_hash.sh"
+      - "vendor/rossi"
       - ".github/workflows/nsh-gpui-host.yml"
   workflow_dispatch:
     inputs:
