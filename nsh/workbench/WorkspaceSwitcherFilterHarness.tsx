@@ -5,7 +5,7 @@ import { VenireExpressiveThemeProvider } from "../packages/venire-ui/src/compone
 
 function Harness() {
   const current = signal("one");
-  const open = signal(true);
+  const open = signal(false);
   const dismiss = () => open.set(false);
   const workspaces = ["one", "two", "three", "four", "five", "six", "seven"].map(id => ({
     id, name: id, iconText: id[0], subtitle: "", accentColor: "#669977",
