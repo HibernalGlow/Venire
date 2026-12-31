@@ -8,7 +8,6 @@
 
 import { View, signal } from "nsh";
 import type { JSX } from "nsh";
-import { Button } from "nsh-m3";
 import {
   configureVenireLayoutSpring,
   useVenireMotion,
@@ -301,32 +300,6 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
           {showRightDocked() ? renderDockedSlot("right") : null}
         </View>
       </View>
-
-      {/* Collapsed docked edge pill to re-open quickly */}
-      {policy().isDocked && !policy().expanded && !props.keepPlaceholderWhenCollapsed ? (
-        <View
-          testID="ptilo_sidebar_collapsed_edge_pill"
-          accessibilityLabel={
-            policy().effectiveMode === "dockedLeft"
-              ? "展开左侧停靠详情侧栏"
-              : "展开右侧停靠详情侧栏"
-          }
-          accessibilityState={{ expanded: false }}
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: policy().effectiveMode === "dockedLeft" ? 8 : undefined,
-            right: policy().effectiveMode === "dockedRight" ? 8 : undefined,
-          }}
-        >
-          <Button
-            testID="ptilo_sidebar_expand_edge_btn"
-            variant="tonal"
-            label={policy().effectiveMode === "dockedLeft" ? "展开 ›" : "‹ 展开"}
-            onPress={() => triggerExpandedChange(true)}
-          />
-        </View>
-      ) : null}
 
       {/* Floating overlay layer (`floatingCenter` / `fullFloating`) */}
       {policy().isFloating && policy().expanded ? (
