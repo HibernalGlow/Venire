@@ -14,6 +14,7 @@
 import { Text, View, type JSX } from "nsh";
 import { Button } from "nsh/base";
 import { Icon, Toolbar } from "nsh-m3";
+import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import { normalizeSafeAreaBottom } from "../mobile/VenireEnergyFloatingDock";
 import { configureVenireLayoutSpring, useVenireMotion, useVenireMotionRole } from "./expressive_motion";
 import { useVenireExpressiveTheme } from "./expressive_theme";
@@ -29,8 +30,9 @@ export const VENIRE_DOCK_LABEL_MODES: readonly VenireDockLabelMode[] = [
 export interface VenireDockDestination {
   readonly id: string;
   readonly label: string;
-  readonly iconSource: string;
+  readonly iconSource?: string;
   readonly selectedIconSource?: string;
+  readonly glyph?: VenireGlyphName;
   readonly disabled?: boolean;
 }
 
@@ -139,11 +141,15 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
                   opacity: disabled ? 0.38 : 1,
                 }}
               >
-                <Icon
-                  source={isSelected() && dest.selectedIconSource ? dest.selectedIconSource : dest.iconSource}
-                  size={20}
-                  color={fg()}
-                />
+                {dest.glyph ? (
+                  <VenireGlyph name={dest.glyph} size={20} color={fg} filled={isSelected} />
+                ) : dest.iconSource ? (
+                  <Icon
+                    source={isSelected() && dest.selectedIconSource ? dest.selectedIconSource : dest.iconSource}
+                    size={20}
+                    color={fg()}
+                  />
+                ) : null}
                 {showLabel() ? (
                   <Text
                     style={{

@@ -7,6 +7,7 @@ export {
   normalizeSafeAreaBottom,
   resolveMobileBottomPadding,
   resolveMobileDockBottomOffset,
+  resolveMobileDockMotionSpec,
   VenireEnergyFloatingDock,
   type MobileDockFamily,
   type ResolveMobileBottomPaddingOptions,

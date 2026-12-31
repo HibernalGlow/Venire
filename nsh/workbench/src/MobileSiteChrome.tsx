@@ -1,7 +1,22 @@
-import { cleanup, computed, context, linkedSignal, Scroll, signal, untracked, View, type JSX, type ScrollEvent, type ScrollProps } from "nsh";
+import { cleanup, computed, context, linkedSignal, Scroll, signal, Text, untracked, View, type JSX, type ScrollEvent, type ScrollProps } from "nsh";
+import { IconButton } from "nsh-m3";
 import { StateFacade } from "venire-state-nshm";
+import {
+  formatPtiloSyncSemanticsLabel,
+  PtiloSyncActionGlyph,
+  type PtiloSyncPhase,
+} from "../../packages/site-shell/src/shell/ptilo_sync_action";
 import { buildVenireTransitionStyle, configureVenireLayoutSpring, resolveVenireMotionTierFromSettings, useVenireMotion, useVenireMotionRole, VenireMotionScope } from "../../packages/venire-ui/src/components/expressive/expressive_motion";
-import { VenireEnergyFloatingDock, type VenireEnergyFloatingDockProps } from "../../packages/venire-ui/src/components/mobile";
+import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import { VenireFloatingDock } from "../../packages/venire-ui/src/components/expressive/VenireFloatingDock";
+import {
+  MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
+  MOBILE_DOCK_OUTER_HEIGHT_PX,
+  resolveMobileDockBottomOffset,
+  resolveMobileDockMotionSpec,
+  VenireEnergyFloatingDock,
+  type VenireEnergyFloatingDockProps,
+} from "../../packages/venire-ui/src/components/mobile";
 import type { AppMobileSafeAreaState } from "./appMobileShell";
 import type { FreyaSharedStore } from "./freyaSharedStore";
 
@@ -50,12 +65,21 @@ export interface MobileWorkspaceSwitcherConfig {
   readonly onPress: () => void;
 }
 
+export interface MobileTopBarSyncConfig {
+  readonly phase: () => PtiloSyncPhase;
+  readonly pendingCount: () => number;
+  readonly errorMessage?: () => string | null;
+  readonly onPress: () => void;
+}
+
 interface ChromeView { top_hidden: boolean; dock_hidden: boolean }
 interface SiteViewport {
   reset: () => void;
   topHidden: () => boolean;
+  contentBottomPadding: () => number;
   onScroll: (event: ScrollEvent) => void;
   workspaceSwitcher: () => MobileWorkspaceSwitcherConfig | undefined;
+  syncAction: () => MobileTopBarSyncConfig | undefined;
 }
 
 // Only the primary vertical scroll owner opts in. Embedded grids, horizontal
@@ -69,10 +93,44 @@ interface MobileSiteProps {
   route: () => string;
   dock: VenireEnergyFloatingDockProps;
   workspaceSwitcher?: MobileWorkspaceSwitcherConfig;
+  syncAction?: MobileTopBarSyncConfig;
   bubbleTop?: (hidden: boolean) => JSX.Element;
   bubbleFloating?: (hidden: boolean) => JSX.Element;
   bubbleHidesDock?: (hidden: boolean) => boolean;
   children?: JSX.Element;
+}
+
+/**
+ * 1:1 port of Flutter `PtiloSyncActionGlyph` slot in `PtiloMobileBrandTopBar`.
+ * Reads sync status from `SiteChrome` (mirroring `PtiloSyncStatusScope`) so it
+ * appears in the top workspace bar on main pages and never on the detail page.
+ */
+export function SiteTopBarSyncButton(props: {
+  readonly size?: number | "extraSmall" | "small";
+  readonly testID?: string;
+} = {}) {
+  const chrome = SiteChrome();
+  const sync = () => chrome?.syncAction();
+  return sync() ? (
+    <IconButton
+      testID={props.testID ?? "mobile-topbar-sync-btn"}
+      variant="tonal"
+      size={props.size ?? 34}
+      accessibilityLabel={
+        sync()!.errorMessage?.()
+          ? `${formatPtiloSyncSemanticsLabel({ phase: sync()!.phase(), pendingCount: sync()!.pendingCount() })}（${sync()!.errorMessage!()}）`
+          : formatPtiloSyncSemanticsLabel({ phase: sync()!.phase(), pendingCount: sync()!.pendingCount() })
+      }
+      accessibilityState={{ busy: sync()!.phase() === "syncing" }}
+      onPress={sync()!.onPress}
+    >
+      <PtiloSyncActionGlyph
+        phase={sync()!.phase()}
+        pendingCount={sync()!.pendingCount()}
+        size={17}
+      />
+    </IconButton>
+  ) : null;
 }
 
 /**
@@ -123,6 +181,73 @@ export function MobileSiteChrome(props: MobileSiteProps) {
   );
 }
 
+function MobileThemedFloatingDock(props: VenireEnergyFloatingDockProps) {
+  const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotion();
+  const effectiveTier = () => (props.motionTier ? props.motionTier() : motion().tier);
+  const isReduced = () => motion().systemReducedMotion || Boolean(props.reducedMotion?.());
+  const tabMotionSpec = () => resolveMobileDockMotionSpec("tab", effectiveTier(), isReduced());
+  const hidden = () => props.hidden?.() ?? false;
+  const bottomPad = () =>
+    resolveMobileDockBottomOffset(
+      props.safeAreaBottom,
+      props.bottomInset ?? MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
+    );
+  const orbShort = () => (props.workspaceShort ? props.workspaceShort() : "PT");
+
+  return theme().isEnergy ? (
+    <VenireEnergyFloatingDock {...props} />
+  ) : (
+    <View
+      testID="mobile-expressive-floating-dock-host"
+      class="absolute left-0 right-0 flex-row items-center justify-center px-[14px] gap-[8px]"
+      accessibilityElementsHidden={hidden()}
+      style={{
+        bottom: bottomPad(),
+        opacity: hidden() ? 0 : 1,
+        pointerEvents: hidden() ? "none" : "box-none",
+        transform: [{ translateY: hidden() ? bottomPad() + MOBILE_DOCK_OUTER_HEIGHT_PX : 0 }],
+        ...buildVenireTransitionStyle(tabMotionSpec(), "transform, opacity"),
+      }}
+    >
+      <VenireFloatingDock
+        destinations={props.destinations}
+        selectedId={props.activeId()}
+        onSelect={props.onSelect}
+        labelMode="selectedOnly"
+        safeAreaBottom={0}
+      />
+      {props.bubbleSlot?.()}
+      {props.onPressWorkspace ? (
+        <View
+          role="button"
+          accessibilityLabel={`切换工作区（当前 ${orbShort()}）`}
+          accessibilityState={{ selected: false, disabled: false }}
+          onPress={() => {
+            if (!resolveMobileDockMotionSpec("workspaceOrb", effectiveTier(), isReduced()).isInstant) {
+              configureVenireLayoutSpring("navWorkspace", effectiveTier(), isReduced());
+            }
+            props.onPressWorkspace?.();
+          }}
+          class="w-[56px] h-[56px] rounded-full items-center justify-center"
+          style={{
+            backgroundColor: theme().colors.primaryContainer,
+            borderWidth: 1,
+            borderColor: theme().colors.outlineVariant,
+          }}
+        >
+          <Text
+            class="text-[13px] leading-[16px] font-extrabold"
+            style={{ color: theme().colors.onPrimaryContainer }}
+          >
+            {orbShort()}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function MobileSiteFrame(props: MobileSiteProps) {
   const { shell, store } = props;
   const handle = StateFacade.scrollChromeCreate();
@@ -157,6 +282,7 @@ function MobileSiteFrame(props: MobileSiteProps) {
       if (!equal(current, next)) view.set(next);
     },
     topHidden: () => view().top_hidden,
+    contentBottomPadding: () => (keyboardClosed() ? shell.contentBottomPadding() : 0),
     onScroll: event => {
       if (!keyboardClosed() || !(top() || dock())) return;
       const raw = StateFacade.scrollChrome(
@@ -164,12 +290,14 @@ function MobileSiteFrame(props: MobileSiteProps) {
       );
       if (!raw) return;
       // NSH transitions animate transform/opacity. LayoutAnimation owns the
-      // measured header height and dock clearance, only on actual transitions.
+      // measured header height on actual transitions while the floating dock
+      // overlays the full-height gallery without reserving a bottom strip.
       const { tier, systemReducedMotion } = motion();
       configureVenireLayoutSpring("navTab", tier, systemReducedMotion);
       view.set(JSON.parse(raw).data);
     },
     workspaceSwitcher: headerSwitcher,
+    syncAction: () => props.syncAction,
   };
   const dockHidden = () => view().dock_hidden || !!props.bubbleHidesDock?.(viewport.topHidden());
   return (
@@ -177,7 +305,7 @@ function MobileSiteFrame(props: MobileSiteProps) {
       <View class="flex-1 flex-col relative overflow-hidden" style={{ backgroundColor: props.backgroundColor() }}>
         <View class="flex-1" style={{
           paddingTop: shell.safeTop(),
-          paddingBottom: keyboardClosed() && dockHidden() ? shell.safeBottom() : shell.contentBottomPadding(),
+          paddingBottom: keyboardClosed() ? 0 : shell.contentBottomPadding(),
           paddingLeft: shell.safeLeft(), paddingRight: shell.safeRight(),
         }}>
           {props.bubbleTop?.(viewport.topHidden())}
@@ -185,7 +313,7 @@ function MobileSiteFrame(props: MobileSiteProps) {
         </View>
         {keyboardClosed() ? props.bubbleFloating?.(viewport.topHidden()) : null}
         {keyboardClosed() ? (
-          <VenireEnergyFloatingDock
+          <MobileThemedFloatingDock
             {...props.dock}
             onPressWorkspace={showsDockWorkspaceEntry(placement()) ? props.dock.onPressWorkspace : undefined}
             hidden={dockHidden}
@@ -200,9 +328,25 @@ function MobileSiteFrame(props: MobileSiteProps) {
 export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID" | "accessibilityLabel" | "children" | "contentStyle">) {
   const chrome = SiteChrome();
   if (chrome) untracked(chrome.reset);
+  const contentStyle = () => {
+    const base = props.contentStyle;
+    const dockPad = chrome ? chrome.contentBottomPadding() : 0;
+    if (dockPad <= 0) return base;
+    const existing =
+      base &&
+      typeof base === "object" &&
+      "paddingBottom" in base &&
+      typeof (base as { paddingBottom?: unknown }).paddingBottom === "number"
+        ? (base as { paddingBottom: number }).paddingBottom
+        : 0;
+    return {
+      ...(base as Record<string, unknown> | undefined),
+      paddingBottom: Math.max(existing, dockPad),
+    };
+  };
   return (
     <Scroll class={props.class} style={props.style} testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel} contentStyle={props.contentStyle}
+      accessibilityLabel={props.accessibilityLabel} contentStyle={contentStyle()}
       onScroll={chrome?.onScroll}>
       {props.children}
     </Scroll>

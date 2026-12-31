@@ -46,7 +46,7 @@ import {
   TopBarConfiguredActions,
   TopBarInlineSearchSlot,
 } from "../src/topBarZoneAdapter";
-import { SiteTitleWorkspaceAnchor } from "../src/MobileSiteChrome";
+import { SiteTitleWorkspaceAnchor, SiteTopBarSyncButton } from "../src/MobileSiteChrome";
 
 export {
   RecommendEmptyOrLoadingFeed,
@@ -260,7 +260,8 @@ export function RecommendHeaderBar(props: {
             </View>
           ) : null}
         </View>
-        <View style={{ flexShrink: 0 }}>
+        <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
+          <SiteTopBarSyncButton size={controlSize()} />
           <IconButton
             accessibilityLabel={
               props.showHistoryDrawer() ? tr("recommend.history_collapse_a11y") : tr("recommend.history_expand_a11y")

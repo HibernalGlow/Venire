@@ -19,6 +19,7 @@ import {
   TopBarConfiguredActions,
   TopBarInlineSearchSlot,
 } from "../src/topBarZoneAdapter";
+import { SiteTopBarSyncButton } from "../src/MobileSiteChrome";
 
 const DESKTOP_CONTROL_HEIGHT = 34;
 const COMPACT_CONTROL_HEIGHT = 32;
@@ -244,6 +245,7 @@ export function FollowingHeaderBar(props: {
           renderHeaderActions()
         ) : (
           <View class="flex-row items-center shrink-0" style={{ gap: itemGap(), flexShrink: 0 }}>
+            <SiteTopBarSyncButton size={controlHeight()} />
             <View
               class="shrink-0"
               accessibilityLabel={tr("following.current_account_a11y", {

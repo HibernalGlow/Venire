@@ -27,6 +27,7 @@ import {
   MeQuickActionTile,
 } from "./ptilo_me_page_parts";
 import type { PtiloMeNavTabId, PtiloMePageProps } from "./ptilo_me_page_types";
+import { SiteTopBarSyncButton } from "../src/MobileSiteChrome";
 
 export interface MePageTitleRowProps {
   readonly isPhone: () => boolean;
@@ -139,6 +140,7 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
 
       {p.isPhone() ? (
         <View class="flex-row items-center gap-[6px]">
+          <SiteTopBarSyncButton size="extraSmall" />
           <Badge
             count={
               p.activeDownloads() > 0

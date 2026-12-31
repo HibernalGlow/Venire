@@ -16,6 +16,7 @@ import {
   DiscoverShapeBadge,
   useDiscoverSemanticPalette,
 } from "./ptilo_discover_page_shared";
+import { SiteTopBarSyncButton } from "../src/MobileSiteChrome";
 
 export interface DiscoverHeaderBarProps {
   readonly compact: boolean;
@@ -69,6 +70,7 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
             </View>
           </View>
           <View class="flex-row items-center" style={{ gap: 8, flexShrink: 0 }}>
+            <SiteTopBarSyncButton size="extraSmall" />
             <View
               class="rounded-full items-center justify-center"
               accessibilityLabel={tr("discover.account_badge_a11y")}

@@ -3,8 +3,9 @@
 
 import { Text, View } from "nsh";
 import { Icon, LoadingIndicator } from "nsh-m3";
-import { CHECK_CIRCLE, CLOSE, REFRESH } from "nsh-m3/icons/rounded";
+import { CHECK_CIRCLE } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import { AppGlyphs, VenireGlyph } from "../../../venire-ui/src/components/icons/VenireGlyph";
 
 export type PtiloSyncPhase = "idle" | "syncing" | "success" | "failure";
 
@@ -79,7 +80,7 @@ export interface PtiloSyncActionGlyphProps {
 
 export function PtiloSyncActionGlyph(props: PtiloSyncActionGlyphProps) {
   const theme = useVenireExpressiveTheme();
-  const size = () => Math.max(16, props.size ?? 18);
+  const size = () => Math.max(16, props.size ?? 17);
   const phase = (): PtiloSyncPhase => props.phase ?? "idle";
   const pendingCount = () => Math.max(0, Math.floor(props.pendingCount ?? 0));
 
@@ -105,9 +106,9 @@ export function PtiloSyncActionGlyph(props: PtiloSyncActionGlyphProps) {
       ) : phase() === "success" ? (
         <Icon source={CHECK_CIRCLE} size={size()} color="primary" />
       ) : phase() === "failure" ? (
-        <Icon source={CLOSE} size={size()} color="error" />
+        <VenireGlyph name={AppGlyphs.error} size={size()} color={() => theme().colors.error} />
       ) : (
-        <Icon source={REFRESH} size={size()} color="onSurfaceVariant" />
+        <VenireGlyph name="cloudSync" size={size()} color={() => theme().colors.onSurfaceVariant} />
       )}
       {pendingCount() > 0 ? (
         <View
