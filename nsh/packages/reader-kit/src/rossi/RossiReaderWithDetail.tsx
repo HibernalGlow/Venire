@@ -18,9 +18,10 @@ import {
 } from "../../../venire-ui/src/components/detail/PtiloReaderDetailAdapter";
 import type { PtiloDetailSidebarMode } from "../../../venire-ui/src/components/detail/detail_sidebar_modes_contract";
 import { RossiReaderView, type RossiReaderViewProps } from "./RossiReaderView";
-import type {
-  RossiImageDetailPayload,
-  RossiViewportSnapshot,
+import {
+  buildReaderDetailImagePayload,
+  type RossiImageDetailPayload,
+  type RossiViewportSnapshot,
 } from "./rossi_reader_contract";
 
 export interface RossiReaderWithDetailProps
@@ -42,31 +43,30 @@ export function RossiReaderWithDetail(props: RossiReaderWithDetailProps) {
     if (props.initialDetailOpen && props.pages.length > 0) {
       const idx = Math.max(0, Math.min(props.pages.length - 1, props.initialPageIndex ?? 0));
       const p = props.pages[idx];
+      const payload = buildReaderDetailImagePayload(p, idx, props.pages.length, {
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        rotationDeg: 0,
+      });
       return openReaderImageDetail(
         base,
         {
-          id: p.id,
-          pageIndex: idx,
-          title: p.title ?? p.caption ?? p.fileName ?? `第 ${idx + 1} 页`,
-          src: p.src,
-          fileName: p.fileName,
-          width: p.width,
-          height: p.height,
-          fileSizeBytes: p.fileSizeBytes,
-          format: p.format,
-          artistName: p.artistName,
-          tags: p.tags,
-          sourceUrl: p.sourceUrl,
-          bookmarked: p.bookmarked,
+          id: payload.id,
+          pageIndex: payload.pageIndex,
+          title: payload.title,
+          src: payload.src,
+          fileName: payload.fileName,
+          width: payload.width,
+          height: payload.height,
+          fileSizeBytes: payload.fileSizeBytes,
+          format: payload.format,
+          artistName: payload.artistName,
+          tags: payload.tags,
+          sourceUrl: payload.sourceUrl,
+          bookmarked: payload.bookmarked,
         },
-        {
-          pageIndex: idx,
-          totalPages: props.pages.length,
-          zoom: 1,
-          panX: 0,
-          panY: 0,
-          rotationDeg: 0,
-        },
+        payload.viewport,
       );
     }
     return base;
@@ -141,9 +141,19 @@ export function RossiReaderWithDetail(props: RossiReaderWithDetailProps) {
     props.onToggleBookmark?.(imageId);
   };
 
+  const {
+    isPhone: _isPhone,
+    safeAreaTop: _safeAreaTop,
+    initialDetailMode: _initialDetailMode,
+    initialDetailOpen: _initialDetailOpen,
+    onDetailStateChange: _onDetailStateChange,
+    onViewportRestored: _onViewportRestored,
+    ...readerProps
+  } = props;
+
   const readerNode = (
     <RossiReaderView
-      {...props}
+      {...readerProps}
       inspectorOpen={detailState().open}
       bookmarkedIds={detailState().bookmarkedIds}
       restoredViewport={restoredViewport()}

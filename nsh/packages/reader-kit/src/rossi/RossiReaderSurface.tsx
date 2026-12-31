@@ -103,7 +103,9 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
     dragY.set(panY());
     emitTransform();
   };
-  syncRestoredViewport();
+  effect(() => {
+    syncRestoredViewport();
+  });
 
   const setZoom = (next: number) => {
     const clamped = clampRossiZoom(next, ROSSI_ZOOM_MIN, ROSSI_ZOOM_MAX);
@@ -174,8 +176,8 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
         <View
           role="button"
           pan={props.layoutMode === "paged" ? { x: dragX, y: dragY } : undefined}
-          accessibilityLabel={`第 ${pageIndex + 1} 页，点击查看详情`}
-          onPress={() => triggerImageDetail(pageIndex)}
+          accessibilityLabel={`第 ${pageIndex + 1} 页，点击切换工具栏`}
+          onPress={props.onToggleChrome}
           class="w-full h-full items-center justify-center"
           style={{
             borderRadius: original() ? 0 : 12,
@@ -286,14 +288,16 @@ export function RossiReaderSurface(props: RossiReaderSurfaceProps) {
             const nextY = Number(e?.y ?? e?.scrollY ?? e?.contentOffset?.y ?? 0);
             if (!Number.isFinite(nextY)) return;
             scrollY.set(Math.max(0, nextY));
-            const slice = computeVirtualizedViewport(
-              props.pages,
-              Math.max(0, nextY),
-              props.viewportHeight,
-              { viewportWidth: props.viewportWidth },
-            );
-            if (slice.visibleIndices.length > 0 && props.onVisiblePageChange) {
-              props.onVisiblePageChange(slice.visibleIndices[0]);
+            if (props.onVisiblePageChange) {
+              const slice = computeVirtualizedViewport(
+                props.pages,
+                Math.max(0, nextY),
+                props.viewportHeight,
+                { viewportWidth: props.viewportWidth },
+              );
+              if (slice.visibleIndices.length > 0) {
+                props.onVisiblePageChange(slice.visibleIndices[0]);
+              }
             }
           }}
         >

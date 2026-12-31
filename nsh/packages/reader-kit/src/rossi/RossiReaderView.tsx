@@ -6,7 +6,7 @@
 // - Isolates zoom/pan inside `RossiReaderSurface` so chrome bars never re-render on zoom/pan.
 // - Wires four-posture chrome visibility (`posture.ts`) and NSH-62 inspector mutual exclusion.
 
-import { computed, signal, View } from "nsh";
+import { computed, effect, signal, untracked, View } from "nsh";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import {
   resolveChromeVisibilityForPosture,
@@ -189,9 +189,14 @@ export function RossiReaderView(props: RossiReaderViewProps) {
     );
   };
 
-  syncRestoredViewport();
-  // Trigger initial neighbor prefetch window without blocking first render.
-  dispatchPrefetchFor(currentPage());
+  effect(() => {
+    syncRestoredViewport();
+  });
+  // Trigger initial neighbor prefetch window and re-dispatch on epoch switches.
+  effect(() => {
+    epoch();
+    untracked(() => dispatchPrefetchFor(currentPage()));
+  });
 
   return (
     <View
