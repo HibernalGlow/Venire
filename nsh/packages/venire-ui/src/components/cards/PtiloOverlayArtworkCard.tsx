@@ -15,6 +15,7 @@
  *   Motion tokens with `reducedMotion` degradation.
  */
 
+import { PtiloArtworkCarousel, type PreviewResolver } from "../carousel/PtiloMediaCarousel";
 import { PtiloArtworkScrim } from "./PtiloArtworkScrim";
 import { Canvas, Image, signal, Text, View, type ImageAsset, type ViewRef } from "nsh";
 import {
@@ -67,7 +68,9 @@ export interface PtiloOverlayArtworkData {
 export interface PtiloOverlayArtworkCardProps {
   readonly artwork: PtiloOverlayArtworkData;
   readonly bookmarked: () => boolean;
-  readonly onOpenDetail?: () => void;
+  readonly onOpenDetail?: (page?: number) => void;
+  readonly resolvePreview?: PreviewResolver;
+  readonly previewSource?: string;
   readonly onOpenReader?: (index?: number) => void;
   readonly onTagPress?: (tag: string) => void;
   readonly onToggleBookmark: () => void;
@@ -255,40 +258,14 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const formattedCount = compactCount
     ? formatBookmarkCount(art.bookmarkCount)
     : String(art.bookmarkCount);
-  const previewUrls =
-    art.pagePreviewUrls && art.pagePreviewUrls.length > 0
-      ? art.pagePreviewUrls
-      : art.carouselCovers ?? [];
-  const hasMultiplePreviews = previewUrls.length > 1;
+  const previewUrls = art.pagePreviewUrls?.length ? art.pagePreviewUrls : art.carouselCovers ?? [];
   const pageCount = Math.max(art.pageCount ?? 1, previewUrls.length);
-  // Zero overhead when no preview URLs are supplied (keeps single-image layout untouched).
-  const useCarousel =
-    width >= 112 &&
-    hasMultiplePreviews &&
-    props.enableMultiCarousel !== false;
+  const useCarousel = () => previewUrls.length > 1 && props.enableMultiCarousel !== false;
   const internalPage = signal(0);
-  const activePage = () =>
-    Math.max(
-      0,
-      Math.min(pageCount - 1, props.activePage ?? internalPage()),
-    );
-  const primaryCover = () =>
-    previewUrls.length > 0
-      ? previewUrls[Math.min(activePage(), previewUrls.length - 1)]
-      : art.cover;
-  const peekCover = () =>
-    hasMultiplePreviews
-      ? previewUrls[(activePage() + 1) % previewUrls.length]
-      : art.cover;
-  const cyclePage = () => {
-    if (!hasMultiplePreviews || props.activePage !== undefined) return;
-    internalPage.set((internalPage() + 1) % pageCount);
-  };
-  const hasExplicitPeekWidth =
-    props.peekWidth !== undefined && props.peekWidth > 0;
-  const resolvedPeekWidth = hasExplicitPeekWidth
-    ? Math.min(props.peekWidth!, Math.max(12, Math.floor(width * 0.4)))
-    : undefined;
+  const activePage = () => useCarousel()
+    ? Math.max(0, Math.min(previewUrls.length - 1, props.activePage ?? internalPage()))
+    : 0;
+  const openPage = (page: number) => props.onOpenDetail ? props.onOpenDetail(page) : props.onOpenReader?.(page);
   const maxVisibleTags = isTight ? 1 : (art.maxVisibleTags ?? 2);
   const visibleTags = tags.slice(0, maxVisibleTags);
   const extraTags = Math.max(0, tags.length - maxVisibleTags);
@@ -319,7 +296,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       role="button"
       testID={props.testID}
       accessibilityLabel={art.title}
-      onPress={props.onOpenDetail ?? (() => props.onOpenReader?.(activePage()))}
+      onPress={() => openPage(activePage())}
       onLongPress={props.onOpenDetail && props.onOpenReader ? () => props.onOpenReader?.(activePage()) : undefined}
       onMouseEnter={() => {
         internalHovered.set(true);
@@ -369,68 +346,22 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       }}
     >
       {/* Layer 1: Cover Artwork (single full-bleed or Flutter [8, 2] multi-page peek) */}
-      {useCarousel ? (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            flexDirection: "row",
-            columnGap: 4,
-          }}
-        >
-          <View
-            style={{
-              flex: hasExplicitPeekWidth ? 1 : 8,
-              height: "100%",
-              borderRadius: 14,
-              borderCurve: "continuous",
-              overflow: "hidden",
-            }}
-          >
-            <Image
-              src={primaryCover()}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-            />
-          </View>
-          <View
-            role={props.activePage === undefined ? "button" : undefined}
-            accessibilityLabel={props.activePage === undefined ? "切换下一页预览" : undefined}
-            testID={props.testID ? `${props.testID}-peek-slice` : undefined}
-            onPress={props.activePage === undefined ? cyclePage : props.onOpenDetail}
-            onLongPress={props.onOpenReader ? () => props.onOpenReader?.((activePage() + 1) % pageCount) : undefined}
-            style={{
-              ...(resolvedPeekWidth !== undefined
-                ? { width: resolvedPeekWidth, flexShrink: 0 }
-                : { flex: 2 }),
-              height: "100%",
-              borderRadius: 14,
-              borderCurve: "continuous",
-              overflow: "hidden",
-            }}
-          >
-            <Image
-              src={peekCover()}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-            />
-          </View>
+      {useCarousel() ? (
+        <View class="absolute inset-0">
+          <PtiloArtworkCarousel
+            testID={`artwork-carousel-${art.id}`}
+            covers={previewUrls}
+            resolve={props.resolvePreview}
+            source={props.previewSource}
+            peekWidth={props.peekWidth}
+            active={activePage}
+            select={i => internalPage.set(i)}
+            open={openPage}
+            read={props.onOpenReader}
+          />
         </View>
       ) : (
-        <Image
-          src={primaryCover()}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-          }}
-        />
+        <Image src={art.cover} class="absolute inset-0 w-full h-full" style={{ objectFit: "cover" }} />
       )}
 
       {/* Layer 2: Bottom Dark Gradient Scrim (exact 3-stop Dart match) */}
@@ -456,7 +387,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           isAnimatedGif={art.isAnimatedGif}
           pageCount={pageCount}
           activePage={activePage()}
-          useCarousel={useCarousel}
+          useCarousel={useCarousel()}
           showMultiImageBadge={props.showPageBadge ?? (props.enableMultiCarousel !== false)}
           hasSeries={art.hasSeries}
           isAi={art.isAi}

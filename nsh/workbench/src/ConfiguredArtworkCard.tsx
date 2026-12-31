@@ -5,7 +5,7 @@ import type { FreyaSharedStore } from "./freyaSharedStore";
 export function ConfiguredArtworkCard(props: Pick<PtiloOverlayArtworkCardProps,
   "artwork" | "width" | "height" | "testID" | "metadataAnchor" | "authorAnchor" | "bookmarked" |
   "onToggleBookmark" | "onOpenReader" | "onOpenArtist" | "onOpenDetail" | "onTagPress" |
-  "infoStyle" | "cornerRadius"> & {store: FreyaSharedStore}) {
+  "infoStyle" | "cornerRadius" | "resolvePreview" | "previewSource"> & {store: FreyaSharedStore}) {
   const store = props.store;
   const enabled = (key: string) => store.boolValue("cards." + key, true);
   const tagMode = () => store.stringValue("cards.cardTagDisplayMode", store.cardShowTags() ? "ALL" : "OFF").toUpperCase();
@@ -15,6 +15,7 @@ export function ConfiguredArtworkCard(props: Pick<PtiloOverlayArtworkCardProps,
       maxVisibleTags: store.numberValue("cards.cardMaxVisibleTags", 3),
       rankBadge: enabled("cardShowRankBadge") ? props.artwork.rankBadge : undefined,
       isR18: enabled("cardShowR18Badge") && props.artwork.isR18 }}
+    resolvePreview={props.resolvePreview} previewSource={props.previewSource}
     width={props.width} height={props.height}
     borderWidth={store.numberValue("cards.cardBorderWidthDp", 0)}
     elevation={store.numberValue("cards.cardElevationDp", 1)}
