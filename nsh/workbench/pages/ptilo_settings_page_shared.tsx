@@ -57,6 +57,10 @@ export const PTILO_SETTINGS_SECTIONS: readonly PtiloSettingSectionSpec[] = [
 ];
 
 export interface PtiloSettingsPageProps {
+  readonly account?: { userName: string; avatarUrl?: string } | null;
+  readonly onOpenProfile?: () => void;
+  readonly onOpenWorkspaces?: () => void;
+  readonly diagnosticsRpc?: import("../src/ptiloBackend").RpcDispatcher;
   readonly previewArtwork?: PtiloOverlayArtworkData;
   readonly store: FreyaSharedStore;
   readonly initialSection?: PtiloSettingSectionId;

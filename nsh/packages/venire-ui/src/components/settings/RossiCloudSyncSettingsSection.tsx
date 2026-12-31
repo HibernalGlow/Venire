@@ -20,7 +20,7 @@ export interface BreezeSyncConfigPayload {
       readonly host: string;
       readonly username: string;
       readonly password: string;
-      readonly path: string;
+      readonly path?: string;
     };
     readonly s3Setting: {
       readonly endpoint: string;
@@ -28,14 +28,17 @@ export interface BreezeSyncConfigPayload {
       readonly bucket: string;
       readonly accessKey: string;
       readonly secretKey: string;
-      readonly prefix: string;
+      readonly prefix?: string;
+      readonly pathStyle?: boolean;
+      readonly useSSL?: boolean;
+      readonly port?: number;
     };
   };
 }
 
 export interface RossiCloudSyncSettingsSectionProps {
   readonly initialConfig?: BreezeSyncConfigPayload;
-  readonly onSaveConfig?: (cfg: BreezeSyncConfigPayload) => void;
+  readonly onSaveConfig?: (cfg: BreezeSyncConfigPayload) => boolean | void;
   readonly onTestConnection: (cfg: BreezeSyncConfigPayload) => Promise<{ ok: boolean; error?: string }>;
   readonly onRunSync: (
     mode: "auto" | "upload" | "download",
@@ -56,14 +59,16 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
   const davHost = signal(init?.webdavSetting?.host ?? "");
   const davUser = signal(init?.webdavSetting?.username ?? "");
   const davPass = signal(init?.webdavSetting?.password ?? "");
-  const davPath = signal(init?.webdavSetting?.path ?? "/breeze");
+
 
   const s3Endpoint = signal(init?.s3Setting?.endpoint ?? "");
   const s3Region = signal(init?.s3Setting?.region ?? "auto");
   const s3Bucket = signal(init?.s3Setting?.bucket ?? "");
   const s3AccessKey = signal(init?.s3Setting?.accessKey ?? "");
   const s3SecretKey = signal(init?.s3Setting?.secretKey ?? "");
-  const s3Prefix = signal(init?.s3Setting?.prefix ?? "breeze");
+  const s3PathStyle = signal(init?.s3Setting?.pathStyle ?? false);
+  const s3SSL = signal(init?.s3Setting?.useSSL ?? true);
+  const s3Port = signal(String(init?.s3Setting?.port || ""));
 
   const busy = signal(false);
   const statusText = signal<string | null>(null);
@@ -71,24 +76,27 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
 
   const buildPayload = (): BreezeSyncConfigPayload => ({
     syncSetting: {
+      ...init,
       syncServiceType: serviceType(),
       encryptionKey: encryptionKey().trim(),
       syncSettings: syncSettings(),
       syncPlugins: syncPlugins(),
       autoSync: autoSync(),
       webdavSetting: {
+        ...init?.webdavSetting,
         host: davHost().trim(),
         username: davUser().trim(),
         password: davPass(),
-        path: davPath().trim() || "/breeze",
+
       },
       s3Setting: {
+        ...init?.s3Setting,
         endpoint: s3Endpoint().trim(),
         region: s3Region().trim() || "auto",
         bucket: s3Bucket().trim(),
         accessKey: s3AccessKey().trim(),
         secretKey: s3SecretKey(),
-        prefix: s3Prefix().trim() || "breeze",
+        pathStyle: s3PathStyle(), useSSL: s3SSL(), port: Number(s3Port()) || 0,
       },
     },
   });
@@ -110,7 +118,11 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
     statusText.set(null);
     try {
       const payload = buildPayload();
-      props.onSaveConfig?.(payload);
+      if (props.onSaveConfig?.(payload) === false) {
+        statusIsError.set(true);
+        statusText.set("无法保存同步设置");
+        return;
+      }
       const res = await props.onRunSync(mode, payload);
       statusIsError.set(!res.ok);
       statusText.set(res.ok ? (res.message ?? "同步完成") : `同步失败：${res.error ?? "未知错误"}`);
@@ -137,7 +149,7 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
           Rossi / Breeze 云同步
         </Text>
         <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
-          与上游 Breeze 格式完全互通（brotli + AES-256-CTR）；已按决策移除 breeze-server 远程服务端模式。
+          使用 Breeze 的同步格式。保存设置后可测试连接或手动同步。
         </Text>
       </View>
 
@@ -166,8 +178,8 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
         <View class="flex-col" style={{ rowGap: 8 }}>
           <TextField value={davHost()} onChange={(e) => davHost.set(e.value)} placeholder="WebDAV 地址（https://...）" />
           <TextField value={davUser()} onChange={(e) => davUser.set(e.value)} placeholder="用户名" />
-          <TextField value={davPass()} onChange={(e) => davPass.set(e.value)} placeholder="密码" secure />
-          <TextField value={davPath()} onChange={(e) => davPath.set(e.value)} placeholder="远程目录（如 /breeze）" />
+          <TextField value={davPass()} onChange={(e) => davPass.set(e.value)} placeholder="密码" masked />
+
         </View>
       ) : null}
 
@@ -177,8 +189,16 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
           <TextField value={s3Region()} onChange={(e) => s3Region.set(e.value)} placeholder="Region（默认 auto）" />
           <TextField value={s3Bucket()} onChange={(e) => s3Bucket.set(e.value)} placeholder="Bucket 名称" />
           <TextField value={s3AccessKey()} onChange={(e) => s3AccessKey.set(e.value)} placeholder="Access Key" />
-          <TextField value={s3SecretKey()} onChange={(e) => s3SecretKey.set(e.value)} placeholder="Secret Key" secure />
-          <TextField value={s3Prefix()} onChange={(e) => s3Prefix.set(e.value)} placeholder="对象前缀（如 breeze）" />
+          <TextField value={s3SecretKey()} onChange={(e) => s3SecretKey.set(e.value)} placeholder="Secret Key" masked />
+          <TextField value={s3Port()} onChange={(e) => s3Port.set(e.value)} placeholder="端口（留空使用默认值）" />
+          <View class="flex-row items-center justify-between">
+            <Text style={{color:c().onSurface}}>使用 HTTPS</Text>
+            <Switch checked={s3SSL()} onChange={e => s3SSL.set(e.checked)} />
+          </View>
+          <View class="flex-row items-center justify-between">
+            <Text style={{color:c().onSurface}}>路径式访问</Text>
+            <Switch checked={s3PathStyle()} onChange={e => s3PathStyle.set(e.checked)} />
+          </View>
         </View>
       ) : null}
 
@@ -188,7 +208,7 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
             value={encryptionKey()}
             onChange={(e) => encryptionKey.set(e.value)}
             placeholder="端到端加密密钥（与上游 Breeze 保持一致）"
-            secure
+            masked
           />
           <View class="flex-row items-center justify-between">
             <Text style={{ fontSize: 13, color: c().onSurface }}>同步插件清单与配置</Text>
@@ -237,6 +257,12 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
         </View>
       ) : null}
 
+      {props.onSaveConfig ? <Button variant="tonal" size="small" label="保存同步设置" disabled={busy()}
+        onPress={() => {
+          const saved = props.onSaveConfig?.(buildPayload()) !== false;
+          statusIsError.set(!saved);
+          statusText.set(saved ? "已保存同步设置" : "无法保存同步设置");
+        }} /> : null}
       {statusText() ? (
         <Text
           testID="sync-status-text"

@@ -74,21 +74,20 @@ export function Tree__PtiloDirectTestPaneState_build(
               size="extraSmall"
               accessibilityLabel="重置测试结果"
               onPress={() => props.onReset?.()}
-            >
-              重置
-            </Button>
+              label="重置"
+            />
           ) : null}
           {props.onRunTests ? (
             <Button
               variant="filled"
               size="extraSmall"
               shape="round"
+              testID="diag-direct-run"
               disabled={Boolean(props.running)}
               accessibilityLabel="开始直连测试"
               onPress={() => props.onRunTests?.()}
-            >
-              {props.running ? "测试中…" : "开始测试"}
-            </Button>
+              label={props.running ? "测试中…" : "开始测试"}
+            />
           ) : null}
         </View>
       </View>

@@ -1,28 +1,27 @@
 import { stageActions } from "../src/settingsStageActions";
 import { PinSettingMenu } from "../src/PinSettingMenu";
-import { StageWorkspace, stageWorkspace } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
+import { SettingsStageEmblem, StageWorkspace, stageWorkspace } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
 import { SettingsPreviewBoard } from "../src/SettingsPreviewBoard";
-import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
-import { buildPtiloSettingsBoardDefaults } from "./ptilo_settings_board";
+import { PtiloPageBadge } from "../../packages/site-shell/src/shell/ptilo_page_badge";
+import { SettingsBrandActions, SettingsHome, SettingsRail, SettingsSidebarOrder } from "./ptilo_settings_navigation";
 /**
  * Standalone Ptilo Settings Page (`PtiloSettingsPage`) — migrated to `nsh-m3@0.3.3`
  * Material 3 Expressive primitives while preserving the 20 Dart settings sections,
  * Expressive Bento live-stage layouts, and `FreyaSharedStore` (`~/.freya/`) single source of truth.
  */
+import { configureVenireLayoutSpring, useVenireMotion } from "../../packages/venire-ui/src/components/expressive/expressive_motion";
 import { accentColor, Scroll, signal, Text, View } from "nsh";
-import { Badge, Button, ButtonGroup, ButtonGroupItem, Card as M3Card, Chip as M3Chip, IconButton, NavigationRail, NavigationRailItem, Slider } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card as M3Card, Chip as M3Chip, IconButton, Slider } from "nsh-m3";
 import { VenireExpressiveThemeProvider, useVenireExpressiveTheme, type VenirePalettePreset } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { getSettingsScheme, withAlpha, type SettingsScheme } from "../../packages/venire-ui/src/components/settings/settings_tokens";
 import {
   SETTINGS_STAGE_SHELL_STORE_KEYS,
   SETTINGS_STAGE_VIEW_MODE_ORDER,
-  SETTINGS_STAGE_VIEW_MODES,
   parseSettingsStageViewMode,
 } from "../../packages/venire-ui/src/components/settings/settings_dynamic_stage_contract";
 import {
   PtiloSettingsAiTranslateLiveStage,
-  PtiloSettingsDiagnosticsLiveStage,
   PtiloSettingsThemeLiveStage,
   SettingsDynamicStageFrame,
   type SettingsDynamicStageStoreBridge,
@@ -44,19 +43,17 @@ import {
 import {
   VenireSettingSearchBar,
   VenireSettingSearchEngine,
+  VenireSettingSearchResultsList,
   type VenireSettingSearchCategory,
 } from "../../packages/venire-ui/src/components/settings/settings_kit_search_parity";
-import { VenireDiagnosticsCenterView } from "../src/flutter_parity/venire_diagnostics_widgets";
+import { SettingsDiagnostics } from "./ptilo_settings_diagnostics";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   PTILO_SETTINGS_SECTIONS,
   SECTION_BY_ID,
-  cardBg,
   clampInt,
   paneBg,
   railBg,
-  resolveAccent,
-  resolveSectionBg,
   sliderNumber,
   type PtiloSettingSectionId,
   type PtiloSettingSectionSpec,
@@ -65,7 +62,6 @@ import {
   type SettingsSectionRenderCtx,
 } from "./ptilo_settings_page_shared";
 import {
-  BentoCardVisual,
   renderAppearanceSection,
   renderCardsSection,
   renderDownloadSection,
@@ -98,7 +94,7 @@ const SETTINGS_SEARCH_CATEGORIES: readonly VenireSettingSearchCategory<PtiloSett
 
 function createViewport(initial?: PtiloSettingSectionId) {
   return {
-    selectedSection: signal<PtiloSettingSectionId>(initial ?? "appearance"),
+    selectedSection: signal<PtiloSettingSectionId>(initial ?? "cards"),
     showDetailOnCompact: signal(Boolean(initial)),
     workspace: stageWorkspace(input => <SettingsPreviewBoard section={input.section} nodes={input.nodes} />),
   };
@@ -124,11 +120,11 @@ function pageViewport(props: PtiloSettingsPageProps) {
 
 function paneState({ selectedSection, showDetailOnCompact }: ReturnType<typeof createViewport>) {
   const searchQuery = signal("");
-  const showDiagnosticsCenter = signal(false);
+  const showSidebarOrder = signal(false);
   const mediaUrlInput = signal("");
   const playingSource = signal("");
   const lastWriteError = signal<string | null>(null);
-  return { selectedSection, showDetailOnCompact, searchQuery, showDiagnosticsCenter, mediaUrlInput, playingSource, lastWriteError };
+  return { selectedSection, showDetailOnCompact, searchQuery, showSidebarOrder, mediaUrlInput, playingSource, lastWriteError };
 }
 
 function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnType<typeof paneState> }) {
@@ -138,11 +134,18 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
   const viewportWidth = signal(props.compact ? 390 : 1280);
   const isCompact = () => props.compact ?? viewportWidth() < 640;
   const isTablet = () => !isCompact() && viewportWidth() < 1080;
-  const { selectedSection, showDetailOnCompact, searchQuery, showDiagnosticsCenter, mediaUrlInput, playingSource, lastWriteError } = props.pane;
+  const { selectedSection, showDetailOnCompact, searchQuery, showSidebarOrder, mediaUrlInput, playingSource, lastWriteError } = props.pane;
   const scheme = (): SettingsScheme => {
     const base = getSettingsScheme(store.isDark(), store.uiThemeStyle());
     const c = tc();
     return { ...base, primary: c.primary, primaryContainer: c.primaryContainer, onPrimaryContainer: c.onPrimaryContainer, surface: c.surface, surfaceContainerLow: c.surfaceContainerLow, surfaceContainer: c.surfaceContainer, surfaceContainerHigh: c.surfaceContainerHigh, onSurface: c.onSurface, onSurfaceVariant: c.onSurfaceVariant, outlineVariant: c.outlineVariant };
+  };
+  const workspace = StageWorkspace();
+  const motion = useVenireMotion();
+  const collapse = () => {
+    configureVenireLayoutSpring("navWorkspace", motion().tier,
+      motion().systemReducedMotion || store.boolValue("appearance.reducedMotion", false));
+    writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.bentoCollapsed.key, true);
   };
   const collapsed = () => store.boolValue(SETTINGS_STAGE_SHELL_STORE_KEYS.bentoCollapsed.key, SETTINGS_STAGE_SHELL_STORE_KEYS.bentoCollapsed.defaultValue);
   const viewMode = (): SettingsLayoutViewMode =>
@@ -174,11 +177,6 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     selectedSection.set(id);
     if (isCompact()) showDetailOnCompact.set(true);
   };
-  const toggleDiagnosticsCenter = () => {
-    const next = !showDiagnosticsCenter();
-    showDiagnosticsCenter.set(next);
-    if (next && isCompact()) showDetailOnCompact.set(true);
-  };
   const searchHits = () => {
     const q = searchQuery().trim();
     if (!q) return [];
@@ -187,20 +185,6 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
       categories: SETTINGS_SEARCH_CATEGORIES,
     });
   };
-  const filteredSections = () => {
-    const q = searchQuery().trim();
-    if (!q) return PTILO_SETTINGS_SECTIONS;
-    const seen = new Set<PtiloSettingSectionId>();
-    const matched: PtiloSettingSectionSpec[] = [];
-    for (const hit of searchHits()) {
-      if (seen.has(hit.categoryId)) continue;
-      seen.add(hit.categoryId);
-      const spec = SECTION_BY_ID[hit.categoryId];
-      if (spec) matched.push(spec);
-    }
-    return matched;
-  };
-
   // --- nsh-m3 control wrappers (preserving Venire testIDs & store semantics) ---
   const Pill = (opt: { label: string; active: boolean; onPress: () => void; testID?: string }) => (
     <Button testID={opt.testID} label={opt.label} accessibilityLabel={opt.active ? `${opt.label}，已选中` : opt.label} accessibilityState={{ selected: opt.active }} variant={opt.active ? "tonal" : "outlined"} size="extraSmall" shape="round" leadingIcon={opt.active ? <VenireGlyph name="check" size={12} color={() => scheme().primary} /> : undefined} onPress={opt.onPress} />
@@ -236,9 +220,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     const tint = opt.accent ?? sc.primary;
     const heading = (
       <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-        <View style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 8, backgroundColor: withAlpha(tint, sc.isDark ? 0.2 : 0.14), alignItems: "center", justifyContent: "center" }}>
-          <VenireGlyph name={opt.glyph} size={13.5} color={() => tint} />
-        </View>
+        <SettingsStageEmblem section={selectedSection()} name={opt.glyph} seedKey={opt.pin ?? opt.title} />
         <Text style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "800", color: sc.onSurface }}>{opt.title}</Text>
         {opt.badge ? <View style={{ flexShrink: 0 }}><Badge inline label={opt.badge} containerColor="primaryContainer" contentColor="onPrimaryContainer" /></View> : null}
       </View>
@@ -291,7 +273,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
       case "permissions": return renderPermissionsSection(sectionCtx);
       case "theme": return <PtiloSettingsThemeLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
       case "aiTranslate": return <PtiloSettingsAiTranslateLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
-      case "diagnostics": return <PtiloSettingsDiagnosticsLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />;
+      case "diagnostics": return null; // The center owns its header and scroll container.
       case "reader": return (
         <View class="flex-col" style={{ rowGap: 16 }}>
           <PtiloSettingsReaderLiveStage bridge={stageBridge} mode={viewMode} compact={isCompact()} />
@@ -318,10 +300,9 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
   // --- Navigation chrome ---
   const renderBentoHome = (mobile: boolean) => {
     const sc = scheme();
-    const list = filteredSections();
     return (
       <View style={{ flex: 1, backgroundColor: railBg(sc) }}>
-        <View style={{ paddingHorizontal: 12, paddingTop: mobile ? 10 : 14, paddingBottom: 8, rowGap: 8 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, rowGap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
             <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
               {mobile && (props.onBack || props.onDismiss || props.onCancel || props.onBackPress) ? (
@@ -343,120 +324,58 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
                   </IconButton>
                 </View>
               ) : null}
-              <View style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 9, backgroundColor: withAlpha(sc.primary, sc.isDark ? 0.24 : 0.16), alignItems: "center", justifyContent: "center" }}>
-                <VenireGlyph name="settings" size={15} color={() => sc.primary} />
-              </View>
-              <Text testID="settings-home-title" style={{ flex: 1, minWidth: 0, fontSize: 20, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
+              <PtiloPageBadge pageId="settings" size={26} />
+              <Text testID="settings-home-title" style={{ flex: 1, minWidth: 0, fontSize: 28, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
             </View>
-            {!mobile ? (
+            {mobile ? <SettingsBrandActions account={props.account}
+              onOpenProfile={props.onOpenProfile} onOpenWorkspaces={props.onOpenWorkspaces}
+              onOpenTopBarCustomizer={props.onOpenTopBarCustomizer} /> : (
               <View style={{ flexShrink: 0 }} accessibilityState={{ expanded: true }}>
-                <IconButton testID="settings-bento-collapse" accessibilityLabel="收起侧栏" variant="tonal" size="extraSmall" shape="square" onPress={() => writeSetting("settings.bentoCollapsed", true)}>
-                  <VenireGlyph name="sidebar" size={14} color={() => sc.onSurfaceVariant} />
+                <IconButton testID="settings-bento-collapse" accessibilityLabel={tr("sidebar.collapse_rail")} variant="text" size="small" shape="round" onPress={collapse}>
+                  <VenireGlyph name="sidebar" size={20} color={() => sc.onSurfaceVariant} />
                 </IconButton>
               </View>
-            ) : null}
+            )}
           </View>
           <VenireSettingSearchBar
             testID="settings-search-input"
             query={searchQuery()}
-            hintText="搜索设置：主题、画框、WebDAV、手势"
-            clearTooltip="清空设置搜索关键词"
+            hintText={tr("settings.search_hint")}
+            clearTooltip={tr("settings.search_clear")}
             isDark={sc.isDark}
-            onChanged={(v) => searchQuery.set(v)}
-            onClear={() => searchQuery.set("")}
+            onChanged={searchQuery.set}
+            onSubmitted={() => {
+              const hit = searchHits()[0];
+              if (hit) selectSection(hit.categoryId);
+            }}
           />
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
-            <Text style={{ fontSize: 10.5, color: sc.onSurfaceVariant }}>
-              {searchQuery().trim() ? `匹配 ${list.length} 项设置` : `共 ${PTILO_SETTINGS_SECTIONS.length} 项设置`}
-            </Text>
-            <View
-              role="button"
-              testID="settings-home-diagnostics-toggle"
-              accessibilityLabel={showDiagnosticsCenter() ? "收起调试与性能诊断中心" : "展开调试与性能诊断中心"}
-              accessibilityState={{ expanded: showDiagnosticsCenter() }}
-              onPress={toggleDiagnosticsCenter}
-              style={{ flexDirection: "row", alignItems: "center", columnGap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: showDiagnosticsCenter() ? sc.primaryContainer : sc.surfaceContainerHigh }}
-            >
-              <VenireGlyph name="bug" size={12} color={() => (showDiagnosticsCenter() ? sc.onPrimaryContainer : sc.onSurfaceVariant)} />
-              <Text style={{ fontSize: 10.5, fontWeight: "700", color: showDiagnosticsCenter() ? sc.onPrimaryContainer : sc.onSurfaceVariant }}>
-                {showDiagnosticsCenter() ? "收起诊断" : "诊断中心"}
-              </Text>
-            </View>
-          </View>
         </View>
-        <Scroll class="flex-1">
-          {(() => {
-            const tile = (sec: PtiloSettingSectionSpec, w: "100%" | "48%" | "47%", hero = false) => {
-              const active = !mobile && selectedSection() === sec.id;
-              const secAccent = resolveAccent(sec.accent, tc());
-              return (
-                <View role="button" testID={`settings-nav-${sec.id}`} accessibilityLabel={`${sec.title}，${sec.subtitle}${active ? "，当前选中" : ""}`} accessibilityState={{ selected: active }} onPress={() => selectSection(sec.id)} style={{ width: w, height: w === "100%" ? "100%" : undefined, minWidth: 0, padding: 10, borderRadius: 20, backgroundColor: sc.isDark ? resolveSectionBg(sec.cardBg, tc()) : cardBg(sc), borderWidth: active ? 1.5 : 1, borderColor: active ? withAlpha(secAccent, sc.isDark ? 0.78 : 0.65) : withAlpha(sc.outlineVariant, sc.isDark ? 0.32 : 0.42), rowGap: hero ? 8 : 6, justifyContent: "space-between" }}>
-                  <BentoCardVisual section={sec} isDark={sc.isDark} colors={tc()} heroTall={hero} />
-                  <View style={{ rowGap: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: hero ? 14.5 : 13.5, fontWeight: "800", color: sc.onSurface }}>{sec.title}</Text>
-                    <Text style={{ fontSize: 10, color: sc.onSurfaceVariant }}>{sec.subtitle}</Text>
-                  </View>
-                </View>
-              );
-            };
-            if (!searchQuery().trim()) {
-              return (
-                <View style={{ paddingHorizontal: 10, paddingBottom: 20 }}>
-                  <FreyaWidgetBoard boardKey="settings.home" title={tr("common.settings")} cellHeight={50} fixedCells
-                    defaults={buildPtiloSettingsBoardDefaults(PTILO_SETTINGS_SECTIONS)}
-                    titleFor={id => SECTION_BY_ID[id as PtiloSettingSectionId]?.title ?? id}
-                    render={scope => {
-                      const sec = SECTION_BY_ID[scope.id as PtiloSettingSectionId];
-                      return sec ? tile(sec, "100%", scope.effectiveSpan.rows > 1) : null;
-                    }} />
-                </View>
-              );
-            }
-            if (list.length === 0) {
-              return (
-                <View
-                  testID="settings-search-empty"
-                  accessibilityLabel={`未找到匹配“${searchQuery().trim()}”的设置项`}
-                  style={{ marginHorizontal: 12, marginTop: 12, padding: 18, borderRadius: 18, backgroundColor: cardBg(sc), borderWidth: 1, borderColor: withAlpha(sc.outlineVariant, 0.4), alignItems: "center", rowGap: 8 }}
-                >
-                  <VenireGlyph name="search" size={20} color={() => sc.onSurfaceVariant} />
-                  <Text style={{ fontSize: 13, fontWeight: "700", color: sc.onSurface }}>未找到匹配的设置项</Text>
-                  <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>可尝试其他关键词，或清空搜索查看全部设置。</Text>
-                  <Button testID="settings-search-clear-btn" label="清空搜索" accessibilityLabel="清空设置搜索关键词" variant="tonal" size="extraSmall" shape="round" onPress={() => searchQuery.set("")} />
-                </View>
-              );
-            }
-            return (
-              <View style={{ paddingHorizontal: 10, paddingBottom: 20, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {list.map((sec) => tile(sec, mobile ? "48%" : "47%"))}
-              </View>
-            );
-          })()}
-        </Scroll>
+        {searchQuery().trim() ? (
+          <VenireSettingSearchResultsList testID="settings-search-results" hits={searchHits()}
+            isDark={sc.isDark} emptyText={tr("settings.search_empty")}
+            onSelectHit={hit => selectSection(hit.categoryId)} />
+        ) : (
+          <Scroll class="flex-1" testID="settings-bento-home">
+            <SettingsHome store={store} selected={selectedSection} mobile={mobile} select={selectSection} />
+          </Scroll>
+        )}
       </View>
-    );
-  };
-
-  const renderCollapsedRail = () => {
-    const sc = scheme();
-    return (
-      <NavigationRail expanded={false} arrangement="top" containerColor="surfaceContainerLow" accessibilityLabel="设置分类导航" header={<View accessibilityState={{ expanded: false }}><IconButton testID="settings-bento-expand" accessibilityLabel="展开设置首页" variant="tonal" size="small" shape="square" onPress={() => writeSetting("settings.bentoCollapsed", false)}><VenireGlyph name="sidebar" size={16} color={() => sc.onSurface} /></IconButton></View>}>
-        <Scroll class="flex-1">
-          {PTILO_SETTINGS_SECTIONS.map((sec) => {
-            const active = selectedSection() === sec.id;
-            return (
-              <NavigationRailItem testID={`settings-rail-${sec.id}`} label={sec.title} accessibilityLabel={`${sec.title}，${sec.subtitle}${active ? "，当前选中" : ""}`} accessibilityState={{ selected: active }} selected={active} icon={<VenireGlyph name={sec.glyph} size={17} color={() => (active ? sc.onPrimaryContainer : sc.onSurfaceVariant)} />} onPress={() => selectSection(sec.id)} />
-            );
-          })}
-        </Scroll>
-      </NavigationRail>
     );
   };
 
   const renderDetailPane = (showBack: boolean) => {
     const sc = scheme();
     const spec = SECTION_BY_ID[selectedSection()];
+    if (spec.id === "diagnostics") {
+      return <View style={{ flex: 1, minWidth: 0, backgroundColor: paneBg(sc) }}>
+        <SettingsDiagnostics store={store} write={writeSetting} rpc={props.diagnosticsRpc}
+          onBack={showBack ? () => showDetailOnCompact.set(false) : undefined} />
+        {lastWriteError() ? <Text style={{ color: sc.error }}>{lastWriteError()}</Text> : null}
+      </View>;
+    }
     const vm = viewMode();
+    const scene = workspace?.state(spec.id);
+    const supportsPreview = spec.id !== "about" && spec.id !== "fushiMedia";
     return (
       <View style={{ flex: 1, backgroundColor: paneBg(sc) }}>
         <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingTop: showBack ? 12 : 16, paddingBottom: 8, rowGap: 8 }}>
@@ -470,22 +389,20 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
                 </View>
               ) : null}
               <View style={{ flex: 1, minWidth: 0, rowGap: 1 }}>
-                <Text style={{ fontSize: showBack ? 19 : 23, fontWeight: "800", color: sc.onSurface }}>{spec.headerTitle ?? spec.title}</Text>
-                <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>{spec.subtitle}</Text>
+                <Text style={{ fontSize: showBack ? 22 : 28, fontWeight: "800", color: sc.onSurface }}>{spec.headerTitle ?? spec.title}</Text>
+                <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>{spec.id === "cards" ? tr("settings.cards_summary") : spec.subtitle}</Text>
               </View>
             </View>
-            {!showBack ? (
-              <View style={{ flexDirection: "row", flexShrink: 0, alignItems: "center", columnGap: 6 }}>
-                {props.onOpenTopBarCustomizer ? (
-                  <Pill testID="settings-header-customize-layout" label="定制布局" active={false} onPress={props.onOpenTopBarCustomizer} />
-                ) : null}
-                <Pill testID="settings-header-diagnostics-toggle" label={showDiagnosticsCenter() ? "收起诊断" : "诊断中心"} active={showDiagnosticsCenter()} onPress={toggleDiagnosticsCenter} />
-                <Pill testID="settings-header-shape-morph" label="换形" active={store.boolValue("appearance.shapeMorphEnabled", true)} onPress={() => toggleBool("appearance.shapeMorphEnabled", true)} />
-
-              </View>
-            ) : null}
           </View>
-          <View class="flex-row flex-wrap gap-[8px] items-start">
+          {supportsPreview ? <View class="flex-row flex-wrap gap-[8px] items-center justify-end" style={{ paddingTop: 12 }}>
+          {scene && vm !== "canvas" && !scene.editing() ? (
+            <Button variant="outlined" size="extraSmall" label={tr("board.edit")}
+              testID="settings-header-customize-layout" onPress={() => scene.editing.set(true)}
+              leadingIcon={<VenireGlyph name="sliders" size={14} color={() => sc.onSurfaceVariant} />} />
+          ) : null}
+          {scene && !scene.editing() ? <Button variant="outlined" size="extraSmall"
+            testID="settings-header-shape-morph" label={tr("settings.shuffle")}
+            onPress={() => scene.shapeSeed.update(seed => seed + 1)} /> : null}
           <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel={tr("board.detail")}>
             {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => {
               const modeSelected = vm === m;
@@ -497,13 +414,15 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
                   accessibilityLabel={modeLabel}
                   accessibilityState={{ selected: modeSelected }}
                   selected={modeSelected}
-                  onPress={() => { if (!modeSelected) writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m); }}
+                  onPress={() => { if (!modeSelected) {
+                    if (m === "canvas") scene?.editing.set(false);
+                    writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m);
+                  } }}
                 />
               );
             })}
           </ButtonGroup>
-          <PinSettingMenu />
-          </View>
+          </View> : null}
           {lastWriteError() ? (
             <View
               testID="settings-write-error-banner"
@@ -520,21 +439,6 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
         </View>
         <Scroll class="flex-1" testID="settings-detail-scroll">
           <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingBottom: 24, rowGap: 10 }}>
-            {showDiagnosticsCenter() ? (
-              <View
-                testID="settings-diagnostics-center-panel"
-                style={{
-                  height: showBack ? 420 : 460,
-                  borderRadius: 20,
-                  overflow: "hidden",
-                  borderWidth: 1,
-                  borderColor: withAlpha(sc.outlineVariant, sc.isDark ? 0.42 : 0.5),
-                  backgroundColor: sc.surfaceContainerLow,
-                }}
-              >
-                <VenireDiagnosticsCenterView appName="Ptilo" onBack={() => showDiagnosticsCenter.set(false)} />
-              </View>
-            ) : null}
             {renderDetailBody()}
           </View>
         </Scroll>
@@ -547,7 +451,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
       testID={props.testID ?? "ptilo-settings-page"}
       style={{ flex: 1, flexDirection: isCompact() ? "column" : "row", backgroundColor: tc().surface }}
       onLayout={(e) => {
-        if (props.compact === undefined && e.bounds.size.width > 0 && Math.abs(e.bounds.size.width - viewportWidth()) > 4) {
+        if (e.bounds.size.width > 0 && Math.abs(e.bounds.size.width - viewportWidth()) > 4) {
           viewportWidth.set(e.bounds.size.width);
         }
       }}
@@ -556,8 +460,13 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
         ? (showDetailOnCompact() ? renderDetailPane(true) : renderBentoHome(true))
         : (
           <View style={{ flex: 1, flexDirection: "row" }}>
-            {collapsed() ? renderCollapsedRail() : <View style={{ width: isTablet() ? 316 : 372, height: "100%" }}>{renderBentoHome(false)}</View>}
+            <View testID="settings-category-pane" style={{ width: collapsed() ? 76 : isTablet() ? 316 : 372, height: "100%", flexShrink: 0, overflow: "hidden" }}>
+              {collapsed() ? <SettingsRail store={store} selected={selectedSection} select={selectSection}
+                expand={() => writeSetting("settings.bentoCollapsed", false)} customize={() => showSidebarOrder.set(true)} />
+                : renderBentoHome(false)}
+            </View>
             {renderDetailPane(false)}
+            {showSidebarOrder() ? <SettingsSidebarOrder store={store} close={() => showSidebarOrder.set(false)} /> : null}
           </View>
         )}
     </View>

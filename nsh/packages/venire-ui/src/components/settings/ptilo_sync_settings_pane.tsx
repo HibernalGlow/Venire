@@ -5,7 +5,7 @@
  */
 
 import { Text, View, signal, type JSX } from "nsh";
-import { Button, Divider, Switch } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloSyncSettingsPaneProps {
@@ -123,27 +123,23 @@ export function Tree__PtiloSyncSettingsPaneState_build(
         </Text>
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
         {(["local", "webdav", "s3"] as const).map((item) => {
-          const isSelected = provider() === item;
           const label = SYNC_PROVIDER_LABELS[item];
           return (
-            <Button
-              variant={isSelected ? "filled" : "outlined"}
-              size="extraSmall"
-              shape="round"
+            <ButtonGroupItem
+              selected={provider() === item}
               accessibilityLabel={`同步服务提供商：${label}`}
-              accessibilityState={{ selected: isSelected }}
               onPress={() => {
                 provider.set(item);
                 props.onChangeProvider?.(item);
               }}
             >
               {label}
-            </Button>
+            </ButtonGroupItem>
           );
         })}
-      </View>
+      </ButtonGroup>
 
       <Divider />
 

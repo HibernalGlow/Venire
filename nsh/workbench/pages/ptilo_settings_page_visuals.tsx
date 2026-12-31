@@ -9,15 +9,13 @@ import { stageNodes, stagePin, stageTarget } from "../../packages/venire-ui/src/
  * Mechanically extracted from `PtiloSettingsPage.tsx` (r71), split with
  * `ptilo_settings_page_visuals_parts.tsx` (r178).
  */
-import { Canvas, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Badge, Card as M3Card, Switch } from "nsh-m3";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { withAlpha } from "../../packages/venire-ui/src/components/settings/settings_tokens";
 import { normalizeLocaleTag, tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   clampInt,
-  resolveAccent,
-  type PtiloSettingSectionSpec,
   type SettingsSectionRenderCtx,
 } from "./ptilo_settings_page_shared";
 import { renderA11yChip, renderA11yPill } from "./ptilo_settings_page_visuals_parts";
@@ -36,113 +34,6 @@ const MOTION_TIER_LABELS: Readonly<Record<string, string>> = {
   standard: "标准",
   rich: "丰富",
 };
-
-/** Mini visual artwork preview inside Bento Home cards (domain-specific, matching `settings-index.png`). */
-export function BentoCardVisual(props: { section: PtiloSettingSectionSpec; isDark: boolean; colors: { primary: string; secondary: string; tertiary: string; error: string; onSurface: string; onSurfaceVariant: string; onPrimary: string; onPrimaryContainer: string }; heroTall?: boolean }) {
-  const s = props.section;
-  const c = props.colors;
-  const pri = c.primary;
-  const secAccent = resolveAccent(s.accent, c);
-  switch (s.id) {
-    case "cards":
-      return (
-        <View style={{ flexDirection: "row", columnGap: 5, height: props.heroTall ? 116 : 64 }}>
-          <View style={{ flex: 1, borderRadius: 10, backgroundColor: withAlpha(pri, 0.72), padding: 6, justifyContent: "space-between" }}>
-            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-              <Text style={{ fontSize: 8, fontWeight: "800", color: c.onPrimary, backgroundColor: withAlpha(c.onSurface, 0.55), paddingHorizontal: 4, borderRadius: 999 }}>3P</Text>
-            </View>
-            <View style={{ rowGap: 3 }}>
-              <View style={{ height: 4, width: "70%", borderRadius: 99, backgroundColor: withAlpha(c.onPrimary, 0.82) }} />
-              {props.heroTall ? <View style={{ height: 3, width: "48%", borderRadius: 99, backgroundColor: withAlpha(c.onPrimary, 0.48) }} /> : null}
-            </View>
-          </View>
-          <View style={{ flex: 1, rowGap: 4 }}>
-            <View style={{ flex: 1, borderRadius: 8, backgroundColor: withAlpha(pri, 0.44) }} />
-            <View style={{ flex: 1.35, borderRadius: 8, backgroundColor: withAlpha(pri, 0.62), padding: 4, alignItems: "flex-end", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 7.5, fontWeight: "800", color: c.onPrimary, backgroundColor: withAlpha(c.onSurface, 0.5), paddingHorizontal: 3, borderRadius: 999 }}>AI</Text>
-              {props.heroTall ? <View style={{ height: 3, width: "60%", borderRadius: 99, backgroundColor: withAlpha(c.onPrimary, 0.55), alignSelf: "flex-start" }} /> : null}
-            </View>
-          </View>
-        </View>
-      );
-    case "theme":
-      return (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 40 }}>
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            {[pri, c.secondary, c.tertiary].map((hex, i) => (
-              <View style={{ width: 26, height: 26, borderRadius: 999, backgroundColor: hex, marginLeft: i === 0 ? 0 : -9 }} />
-            ))}
-          </View>
-          <Badge inline label={props.isDark ? "深色" : "浅色"} containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-        </View>
-      );
-    case "reader":
-      return (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 40 }}>
-          <View style={{ rowGap: 2 }}>
-            <Text style={{ fontSize: 17, fontWeight: "800", color: pri }}>Aa</Text>
-            <Badge inline label="分页 · 左至右" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-          </View>
-          <View style={{ width: 32, height: 32, flexDirection: "row", flexWrap: "wrap", gap: 3 }}>
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <View style={{ width: 8, height: 8, borderRadius: 2.5, backgroundColor: i === 4 ? c.tertiary : withAlpha(pri, 0.45) }} />
-            ))}
-          </View>
-        </View>
-      );
-    case "navigation":
-      return (
-        <View style={{ height: 36, borderRadius: 11, backgroundColor: withAlpha(c.onSurface, props.isDark ? 0.14 : 0.1), paddingHorizontal: 10, justifyContent: "flex-end", paddingBottom: 6 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", columnGap: 5, backgroundColor: withAlpha(pri, 0.22), paddingHorizontal: 10, paddingVertical: 3.5, borderRadius: 999, alignSelf: "center" }}>
-            <View style={{ width: 13, height: 4, borderRadius: 999, backgroundColor: pri }} />
-            <View style={{ width: 4, height: 4, borderRadius: 999, backgroundColor: withAlpha(pri, 0.6) }} />
-            <View style={{ width: 4, height: 4, borderRadius: 999, backgroundColor: withAlpha(pri, 0.6) }} />
-          </View>
-        </View>
-      );
-    case "appearance":
-      return (
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 7, height: 36 }}>
-          <View style={{ flex: 1, height: 30, borderRadius: 9, backgroundColor: pri }} />
-          <View style={{ alignItems: "center", rowGap: 2 }}>
-            <View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: withAlpha(pri, 0.55) }} />
-            <Text style={{ fontSize: 8.5, color: pri, fontWeight: "700" }}>中文</Text>
-          </View>
-        </View>
-      );
-    case "gestureCommands":
-      return (
-        <View style={{ height: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Canvas
-            class="w-[74px] h-[30px]"
-            draw={(cx, sz) => {
-              cx.strokeStyle = pri;
-              cx.lineWidth = 2.8;
-              cx.lineCap = "round";
-              cx.beginPath();
-              cx.moveTo(6, sz.height * 0.72);
-              cx.bezierCurveTo(24, 4, 48, sz.height - 4, sz.width - 8, sz.height * 0.32);
-              cx.stroke();
-              cx.fillStyle = c.tertiary;
-              cx.beginPath(); cx.arc(6, sz.height * 0.72, 3, 0, Math.PI * 2); cx.fill();
-              cx.fillStyle = c.onPrimaryContainer;
-              cx.beginPath(); cx.arc(sz.width - 8, sz.height * 0.32, 3, 0, Math.PI * 2); cx.fill();
-            }}
-          />
-          <Badge inline label="已绑 8 项" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-        </View>
-      );
-    default:
-      return (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 30 }}>
-          <View style={{ width: 28, height: 28, borderRadius: 10, backgroundColor: withAlpha(secAccent, props.isDark ? 0.22 : 0.14), alignItems: "center", justifyContent: "center" }}>
-            <VenireGlyph name={s.glyph} size={15} color={() => secAccent} />
-          </View>
-          <Badge inline label={s.badge} containerColor="surfaceContainerHigh" contentColor="onSurfaceVariant" />
-        </View>
-      );
-  }
-}
 
 export function renderAppearanceSection(ctx: SettingsSectionRenderCtx) {
   const { store, scheme, tc, writeSetting, toggleBool, selectSection, setLastWriteError, Pill, Chip, Card, TwoColStage } = ctx;
@@ -355,11 +246,6 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
         <SpotlightControls store={store} onError={ctx.setLastWriteError} />
       </Card>
       ) },
-      { id: "reactions", title: tr("board.setting:cards.reactions"), content: (
-        <Card pin="cards.reactions" glyph="heart" title={tr("board.setting:cards.reactions")} accent={tc().primary}>
-          <ReactionControls store={store} onError={ctx.setLastWriteError} />
-        </Card>
-      ) },
     ),
     stageNodes(
       { id: "frame", title: "画框信息栏与质感", target: "stage", pin: framePin, fragment, layer: () => infoStyle + " · " + radius + " dp", content: (
@@ -408,6 +294,11 @@ export function renderCardsSection(ctx: SettingsSectionRenderCtx) {
             onValue={n => writeSetting("cards.recommendedArtistPreviewCount", n)}
             onDec={() => stepNumber("cards.recommendedArtistPreviewCount", 6, -1, 1, 12)}
             onInc={() => stepNumber("cards.recommendedArtistPreviewCount", 6, 1, 1, 12)} />
+        </Card>
+      ) },
+      { id: "reactions", title: tr("board.setting:cards.reactions"), content: (
+        <Card pin="cards.reactions" glyph="heart" title={tr("board.setting:cards.reactions")} accent={tc().primary}>
+          <ReactionControls store={store} onError={ctx.setLastWriteError} />
         </Card>
       ) },
     ),

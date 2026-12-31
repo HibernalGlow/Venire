@@ -1,4 +1,5 @@
 import { Overlay, Scroll, signal, Text, View, type ViewRef } from "nsh";
+import { VenireGlyph } from "../icons/VenireGlyph";
 import { Input } from "nsh/base";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 
@@ -266,7 +267,6 @@ export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
   const s = schemeOf(props.isDark);
   return (
     <View
-      testID={props.testID}
       class="w-full flex-row items-center rounded-full"
       style={{
         height: 42,
@@ -276,8 +276,9 @@ export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
         backgroundColor: s.surfaceHigh,
       }}
     >
-      <Text style={{ fontSize: 15, color: s.onSurfaceVariant }}>{"⌕"}</Text>
+      <VenireGlyph name="search" size={18} color={() => s.onSurfaceVariant} />
       <Input
+        testID={props.testID}
         value={props.query}
         placeholder={props.hintText}
         returnKeyType="search"
@@ -297,6 +298,7 @@ export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
       {props.query.length > 0 ? (
         <View
           role="button"
+          testID={props.testID ? props.testID + "-clear" : undefined}
           accessibilityLabel={props.clearTooltip ?? "清空搜索词"}
           onPress={() => {
             props.onChanged("");
@@ -333,13 +335,14 @@ export function VenireSettingSearchResultsList<T = string>(props: VenireSettingS
             <Text style={{ fontSize: 14, color: s.onSurfaceVariant }}>{props.emptyText}</Text>
           </View>
         ) : null}
-        {props.hits.map((hit) => {
+        {props.hits.map((hit, index) => {
           const parts: string[] = [];
           if (hit.sectionTitle && hit.sectionTitle !== hit.title) parts.push(hit.sectionTitle);
           if (hit.description.length > 0) parts.push(hit.description);
           return (
             <View
               role="button"
+              testID={props.testID ? props.testID + "-" + index : undefined}
               accessibilityLabel={`跳转到设置项 ${hit.title}`}
               onPress={() => props.onSelectHit(hit)}
               class="flex-row items-center rounded-[16px]"

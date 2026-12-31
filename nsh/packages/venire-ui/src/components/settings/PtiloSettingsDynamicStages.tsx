@@ -1,5 +1,5 @@
 import { tr } from "../../i18n/nsh_i18n";
-import { stageNodes, stageTarget } from "./SettingsLiveScene";
+import { SettingsStageEmblem, stageNodes, stageTarget } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules for Ptilo Settings (`PtiloSettingsDynamicStages`).
  *
@@ -103,7 +103,7 @@ export function PtiloSettingsThemeLiveStage(props: {
       id: "theme-dynamic-color",
       title: "跟随系统动态取色",
       description: "优先读取系统强调色；不可用时回退默认主题色",
-      leading: <VenireGlyph name="sparkle" size={16} color={() => c().primary} />,
+      leading: <SettingsStageEmblem section="theme" name="sparkle" tone="primary" />,
       value: props.bridge.boolValue("appearance.useDynamicColor", false),
       onChange: (next) => props.bridge.writeSetting("appearance.useDynamicColor", next),
     },
@@ -111,7 +111,7 @@ export function PtiloSettingsThemeLiveStage(props: {
       id: "theme-amoled-black",
       title: "AMOLED 纯黑表面",
       description: "深色模式下将画布背景压低至纯黑表面",
-      leading: <VenireGlyph name="contrast" size={16} color={() => c().tertiary} />,
+      leading: <SettingsStageEmblem section="theme" name="contrast" tone="tertiary" />,
       value: props.bridge.boolValue("appearance.blackTheme", false),
       onChange: (next) => props.bridge.writeSetting("appearance.blackTheme", next),
     },
@@ -379,7 +379,7 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
       id: "ai-bilingual",
       title: "双语对照显示",
       description: "保留原文并叠加译文，方便核对专有名词",
-      leading: <VenireGlyph name="translate" size={16} color={() => c().primary} />,
+      leading: <SettingsStageEmblem section="aiTranslate" name="translate" tone="primary" />,
       value: showBilingual(),
       onChange: (next) => props.bridge.writeSetting("ai.showBilingual", next),
     },
@@ -387,7 +387,7 @@ export function PtiloSettingsAiTranslateLiveStage(props: {
       id: "ai-tags",
       title: "自动翻译作品标签",
       description: "优先命中本地 ~/.freya 词典，未命中回退翻译引擎",
-      leading: <VenireGlyph name="sparkle" size={16} color={() => c().tertiary} />,
+      leading: <SettingsStageEmblem section="aiTranslate" name="sparkle" tone="tertiary" />,
       value: autoTag(),
       onChange: (next) => props.bridge.writeSetting("ai.translateTags", next),
     },

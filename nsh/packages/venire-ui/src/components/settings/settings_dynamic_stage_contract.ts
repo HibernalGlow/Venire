@@ -148,8 +148,8 @@ export const SETTINGS_STAGE_SHELL_STORE_KEYS = {
   bentoCollapsed: {
     key: "settings.bentoCollapsed",
     kind: "boolean",
-    defaultValue: true,
-    description: "桌面端左侧设置导航是否折叠为 NavigationRail。",
+    defaultValue: false,
+    description: "桌面设置首页是否收起为共享 VenireSidebar。",
   },
 } as const satisfies Record<string, SettingsStageStoreBinding>;
 

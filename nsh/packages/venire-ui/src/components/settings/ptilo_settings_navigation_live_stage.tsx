@@ -6,7 +6,7 @@
  */
 
 import { Text, View, signal, type JSX } from "nsh";
-import { Button, Switch } from "nsh-m3";
+import { ButtonGroup, ButtonGroupItem, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   Tree__MiniBubblePlacementGlyph_build,
@@ -214,7 +214,6 @@ export function Tree__PtiloNavigationLiveStageState_build(props: {
             const selected = dockStyle() === mode;
             return (
               <View
-                key={mode}
                 role="button"
                 accessibilityLabel={`切换 Dock 形态：${label}`}
                 accessibilityState={{ selected }}
@@ -253,26 +252,21 @@ export function Tree__PtiloNavigationLiveStageState_build(props: {
           气泡位置与舞台风格
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-          {([
-            ["inTopBar", "顶栏"],
-            ["inBottomDock", "底栏"],
-            ["floatingAboveDock", "悬浮"],
-          ] as const).map(([mode, label]) => {
-            const selected = bubblePlacement() === mode;
-            return (
-              <Button
-                key={mode}
-                variant={selected ? "tonal" : "outlined"}
-                size="extraSmall"
-                shape="round"
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+            {([
+              ["inTopBar", "顶栏"],
+              ["inBottomDock", "底栏"],
+              ["floatingAboveDock", "悬浮"],
+            ] as const).map(([mode, label]) => (
+              <ButtonGroupItem
+                selected={bubblePlacement() === mode}
                 accessibilityLabel={`切换气泡位置：${label}`}
-                accessibilityState={{ selected }}
                 onPress={() => bubblePlacement.set(mode)}
               >
                 {label}
-              </Button>
-            );
-          })}
+              </ButtonGroupItem>
+            ))}
+          </ButtonGroup>
           <Tree__MiniBubblePlacementGlyph_build placement={bubblePlacement()} selected />
           <Tree__MiniStageStyleGlyph_build mode={stageStyle()} selected />
         </View>

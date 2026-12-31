@@ -1,5 +1,7 @@
 import { Canvas, computed, context, signal, Text, View, type JSX, type ViewRef } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, Shape } from "nsh-m3";
+import { pickRandomExpressiveShape } from "../expressive/expressive_shapes";
+import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { connect, fitScene, type Box, type Edge, type Point } from "./stageGeometry";
@@ -90,6 +92,8 @@ function unpack(input: JSX.Element | StageNodes, id: string, target?: string): S
 
 function viewportState() {
   return {
+    editing: signal(false),
+    shapeSeed: signal(0),
     offsets: signal<Record<string, Point>>({}),
     manualCamera: signal<(Point & {scale: number}) | null>(null),
     layers: signal(false),
@@ -106,6 +110,23 @@ export function stageWorkspace(board: (props: { section: string; nodes: StageNod
 }
 export const StageWorkspace = context<ReturnType<typeof stageWorkspace> | null>(null);
 
+/** Both editor cards and toggle rows follow the active section's shape control. */
+export function SettingsStageEmblem(props: {
+  section: PtiloDynamicStageSectionId;
+  name: VenireGlyphName;
+  seedKey?: string;
+  tone?: "primary" | "secondary" | "tertiary";
+}) {
+  const theme = useVenireExpressiveTheme();
+  const scene = StageWorkspace()?.state(props.section);
+  const tone = props.tone ?? "secondary";
+  return <Shape size={26} containerColor={tone === "tertiary" ? "tertiaryContainer"
+      : tone === "primary" ? "primaryContainer" : "secondaryContainer"}
+    shape={pickRandomExpressiveShape({seedKey: props.seedKey ?? props.name, shuffleSeed: scene?.shapeSeed()})}>
+    <VenireGlyph name={props.name} size={15} color={() => theme().colors[tone]} />
+  </Shape>;
+}
+
 export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps) {
   const colors = useVenireExpressiveTheme();
   const c = () => colors().colors;
@@ -113,6 +134,12 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
   const left = unpack(props.left, "stage");
   const right = unpack(props.right, "controls", left[0]?.id);
   const nodes = [...left, ...right];
+  if (variant === "about" || variant === "fushiMedia") {
+    return <View testID={"settings-content-" + variant}
+      style={{ width: "100%", alignSelf: "center", maxWidth: variant === "about" ? 600 : 900, rowGap: 12 }}>
+      {nodes.map(node => node.content)}
+    </View>;
+  }
   const width = signal(props.compact ? 340 : 760);
   const heights = signal<Record<string, number>>({});
   const workspace = StageWorkspace();
@@ -131,8 +158,8 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
   const layerId = (id: string) => "layer-" + id;
   const layout = computed(() => {
     const boxes: Record<string, Box> = {};
-    const gap = canvas() ? 84 : 42;
-    const dual = !canvas() && !single() && width() >= 1060 && right.length > 1;
+    const gap = canvas() ? 84 : variant === "cards" ? 16 : 42;
+    const dual = variant !== "cards" && !canvas() && !single() && width() >= 1060 && right.length > 1;
     const w = single() ? width() : canvas() ? 364 : dual ? (width() - 2 * gap) / 3 : (width() - gap) / 2;
     const columns = dual
       ? [right.filter((_, i) => i % 2 === 0), left, right.filter((_, i) => i % 2 === 1)]
@@ -333,7 +360,7 @@ export function SettingsDynamicStageFrame(props: SettingsDynamicStageFrameProps)
   return (
     <View testID={"settings-stage-" + props.mode() + "-" + variant} style={{ width: "100%", rowGap: 8 }}
       onLayout={e => { if (e.bounds.size.width > 0) width.set(e.bounds.size.width); }}>
-      {workspace && props.mode() === "list" ? workspace.board({ section: variant, nodes }) : <>
+      {workspace && (props.mode() === "list" || (!canvas() && state.editing())) ? workspace.board({ section: variant, nodes }) : <>
       {canvas() ? toolbar() : null}
       <View testID="stage-viewport"
         onWheel={canvas() ? e => {

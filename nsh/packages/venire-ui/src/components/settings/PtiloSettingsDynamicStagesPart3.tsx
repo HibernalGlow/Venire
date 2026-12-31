@@ -1,5 +1,5 @@
 import { tr } from "../../i18n/nsh_i18n";
-import { stageNodes, stageTarget } from "./SettingsLiveScene";
+import { SettingsStageEmblem, stageNodes, stageTarget } from "./SettingsLiveScene";
 /**
  * Reusable Dynamic Stage modules (Part 3 — Final 5 sections) for Ptilo Settings.
  *
@@ -51,7 +51,7 @@ export function PtiloSettingsBrowseLiveStage(props: StageProps) {
       id: "browse-record-history",
       title: "记录浏览足迹历史",
       description: "写入本地 ~/.freya/ 索引以便跨视图快速回溯",
-      leading: <VenireGlyph name="clock" size={16} color={() => c().primary} />,
+      leading: <SettingsStageEmblem section="browse" name="clock" tone="primary" />,
       value: props.bridge.boolValue("browse.recordHistory", true),
       onChange: (next) => props.bridge.writeSetting("browse.recordHistory", next),
     },
@@ -59,7 +59,7 @@ export function PtiloSettingsBrowseLiveStage(props: StageProps) {
       id: "browse-remember-scroll",
       title: "记住瀑布流滚动位置",
       description: "返回列表或重启后恢复上次浏览锚点",
-      leading: <VenireGlyph name="bookmark" size={16} color={() => c().tertiary} />,
+      leading: <SettingsStageEmblem section="browse" name="bookmark" tone="tertiary" />,
       value: props.bridge.boolValue("browse.rememberScroll", true),
       onChange: (next) => props.bridge.writeSetting("browse.rememberScroll", next),
     },
@@ -153,7 +153,7 @@ export function PtiloSettingsMuteLiveStage(props: StageProps) {
       id: "mute-hide-completely",
       title: "完全隐藏屏蔽作品",
       description: "关闭时以毛玻璃折叠卡片占位，便于临时查看",
-      leading: <VenireGlyph name="gavel" size={16} color={() => c().primary} />,
+      leading: <SettingsStageEmblem section="mute" name="gavel" tone="primary" />,
       value: props.bridge.boolValue("mute.hideCompletely", true),
       onChange: (next) => props.bridge.writeSetting("mute.hideCompletely", next),
     },
@@ -161,7 +161,7 @@ export function PtiloSettingsMuteLiveStage(props: StageProps) {
       id: "mute-sync-artists",
       title: "联动屏蔽关联画师",
       description: "命中屏蔽规则时同步折叠其转发与合集",
-      leading: <VenireGlyph name="person" size={16} color={() => c().tertiary} />,
+      leading: <SettingsStageEmblem section="mute" name="person" tone="tertiary" />,
       value: props.bridge.boolValue("mute.syncArtists", false),
       onChange: (next) => props.bridge.writeSetting("mute.syncArtists", next),
     },
@@ -254,7 +254,7 @@ export function PtiloSettingsBooruSourcesLiveStage(props: StageProps) {
       id: "booru-danbooru",
       title: "启用 Danbooru 图源",
       description: "主图源健康度良好 · 支持标签树补全",
-      leading: <VenireGlyph name="apps" size={16} color={() => c().primary} />,
+      leading: <SettingsStageEmblem section="booruSources" name="apps" tone="primary" />,
       value: props.bridge.boolValue("booru.enableDanbooru", true),
       onChange: (next) => props.bridge.writeSetting("booru.enableDanbooru", next),
     },
@@ -262,7 +262,7 @@ export function PtiloSettingsBooruSourcesLiveStage(props: StageProps) {
       id: "booru-gelbooru",
       title: "启用 Gelbooru 图源",
       description: "备用聚合源 · 异常时自动降权",
-      leading: <VenireGlyph name="globe" size={16} color={() => c().tertiary} />,
+      leading: <SettingsStageEmblem section="booruSources" name="globe" tone="tertiary" />,
       value: props.bridge.boolValue("booru.enableGelbooru", true),
       onChange: (next) => props.bridge.writeSetting("booru.enableGelbooru", next),
     },
@@ -355,7 +355,7 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
       id: "backup-auto-sync",
       title: "启动时自动检查云端快照",
       description: "仅对比配置摘要，不主动覆盖本地未保存更改",
-      leading: <VenireGlyph name="cloudSync" size={16} color={() => c().primary} />,
+      leading: <SettingsStageEmblem section="backup" name="cloudSync" tone="primary" />,
       value: props.bridge.boolValue("backup.autoSyncOnLaunch", true),
       onChange: (next) => props.bridge.writeSetting("backup.autoSyncOnLaunch", next),
     },
@@ -363,7 +363,7 @@ export function PtiloSettingsBackupLiveStage(props: StageProps) {
       id: "backup-include-rules",
       title: "快照包含屏蔽规则与词典",
       description: "同步 ~/.freya/ 规则清单，排除敏感登录凭据",
-      leading: <VenireGlyph name="shield" size={16} color={() => c().tertiary} />,
+      leading: <SettingsStageEmblem section="backup" name="shield" tone="tertiary" />,
       value: props.bridge.boolValue("backup.includeRules", true),
       onChange: (next) => props.bridge.writeSetting("backup.includeRules", next),
     },
@@ -439,19 +439,15 @@ export function PtiloSettingsAboutLiveStage(props: StageProps) {
 
   const anchor = stageTarget(binding => (
     <View {...binding} style={{ padding: 12, borderRadius: 16, backgroundColor: c().surfaceContainerHigh, borderWidth: 1, borderColor: withAlpha(c().primary, 0.24), rowGap: 5 }}>
-      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`更新通道：${channelLabel(channel())} · 界面底座：nsh-m3@0.3.3`}</Text>
-      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>开源许可：GPL-3.0 · 配置真源：~/.freya/</Text>
-      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`当前主题种子：${themeState().seed} · 动态舞台覆盖：20 / 20`}</Text>
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>{`更新通道：${channelLabel(channel())}`}</Text>
+      <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>开源许可：GPL-3.0</Text>
     </View>
   ));
   const left = (
     <Card variant="filled" radius={20} containerColor="surfaceContainer">
       <View testID="about-live-stage" style={{ padding: 14, rowGap: 10 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 8 }}>
-          <Text style={{ fontSize: 15, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>Ptilo · Venire Workbench</Text>
-          <View style={{ flexShrink: 0 }}>
-            <Badge inline label="v0.11.1" containerColor="primaryContainer" contentColor="onPrimaryContainer" />
-          </View>
+          <Text style={{ fontSize: 15, fontWeight: "800", color: c().onSurface, flexShrink: 1 }}>Ptilo</Text>
         </View>
         {anchor.live()}
       </View>

@@ -5,7 +5,7 @@
  */
 
 import { Text, View, type JSX } from "nsh";
-import { Button, Divider, Switch } from "nsh-m3";
+import { ButtonGroup, ButtonGroupItem, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloPerformanceSettingsProps {
@@ -69,28 +69,20 @@ export function Tree__PtiloPerformanceSettingsState_build(
             {`当前 ${hz()} Hz`}
           </Text>
         </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          <Button
-            variant={hz() === 60 ? "filled" : "outlined"}
-            size="extraSmall"
-            shape="round"
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+          <ButtonGroupItem
+            selected={hz() === 60}
             accessibilityLabel="目标刷新率 60 Hz"
-            accessibilityState={{ selected: hz() === 60 }}
             onPress={() => props.onChangeTargetHz?.(60)}
-          >
-            60 Hz
-          </Button>
-          <Button
-            variant={hz() === 120 ? "filled" : "outlined"}
-            size="extraSmall"
-            shape="round"
+            label="60 Hz"
+          />
+          <ButtonGroupItem
+            selected={hz() === 120}
             accessibilityLabel="目标刷新率 120 Hz"
-            accessibilityState={{ selected: hz() === 120 }}
             onPress={() => props.onChangeTargetHz?.(120)}
-          >
-            120 Hz
-          </Button>
-        </View>
+            label="120 Hz"
+          />
+        </ButtonGroup>
       </View>
 
       <Divider />

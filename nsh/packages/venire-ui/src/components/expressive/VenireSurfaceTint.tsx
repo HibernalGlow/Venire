@@ -52,10 +52,12 @@ export function parseHexRgb(hex: string): RgbColor | null {
     return { r, g, b };
   }
   if (raw.length === 6 || raw.length === 8) {
-    const offset = raw.length === 8 ? 2 : 0;
-    const r = parseInt(raw.slice(offset, offset + 2), 16);
-    const g = parseInt(raw.slice(offset + 2, offset + 4), 16);
-    const b = parseInt(raw.slice(offset + 4, offset + 6), 16);
+    // CSS and `nsh-m3` 8-digit hex strings use `#RRGGBBAA` (alpha last).
+    // Reading from offset 2 treated alpha (`FF`) as the blue channel, turning every
+    // tinted surface and translucent badge into saturated indigo/royal blue.
+    const r = parseInt(raw.slice(0, 2), 16);
+    const g = parseInt(raw.slice(2, 4), 16);
+    const b = parseInt(raw.slice(4, 6), 16);
     if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
     return { r, g, b };
   }
@@ -285,8 +287,10 @@ export function deriveCoverTintedSurface(
   // Fall back to the theme's chromatic primary for such seeds.
   const parsedSeed = parseHexRgb(coverSeed);
   const seedHsl = parsedSeed ? rgbToHsl(parsedSeed) : null;
-  const effectiveSeed =
+  const rawEffectiveSeed =
     !seedHsl || seedHsl.s < 0.12 || seedHsl.l < 0.25 ? baseScheme.primary : coverSeed;
+  const parsedEffectiveSeed = parseHexRgb(rawEffectiveSeed);
+  const effectiveSeed = parsedEffectiveSeed ? rgbToHex(parsedEffectiveSeed) : rawEffectiveSeed;
   const coverTheme = resolveVenireM3ThemeSafe({ seed: effectiveSeed, scheme: "tonalSpot" });
   const coverScheme = resolveVenireThemeColors(coverTheme, appearance);
   const themeInks = resolveThemeInkPair(baseScheme);

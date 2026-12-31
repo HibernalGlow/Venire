@@ -6,7 +6,7 @@
  */
 
 import { Text, View, type JSX } from "nsh";
-import { Button, Switch } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export function Tree_PtiloSettingSectionJumpPill_build(
@@ -190,20 +190,17 @@ export function Tree_PtiloConnectedPillGroup_build(
   }
 
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+    <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
       {items.map((item) => (
-        <Button
-          variant={props.selected === item ? "filled" : "outlined"}
-          size="extraSmall"
-          shape="round"
+        <ButtonGroupItem
+          selected={props.selected === item}
           accessibilityLabel={item}
-          accessibilityState={{ selected: props.selected === item }}
           onPress={() => props.onSelect?.(item)}
         >
           {item}
-        </Button>
+        </ButtonGroupItem>
       ))}
-    </View>
+    </ButtonGroup>
   );
 }
 

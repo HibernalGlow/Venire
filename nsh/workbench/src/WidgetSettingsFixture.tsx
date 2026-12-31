@@ -1,3 +1,5 @@
+import { VenireSidebar } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
+import { VenireExpressiveThemeProvider } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import cover from "../FeedCardsShowcase_cover_main.png";
 import { PageTopBoard } from "./FreyaWidgetBoard";
 import { Button } from "nsh-m3";
@@ -26,21 +28,49 @@ function testProfile(withNativeTitle = false) {
     async saveWorkspaceSession() {},
   };
   const store = createFreyaSharedStore(adapter);
-  store.kvCache.set({ "settings.bentoCollapsed": "false" });
+
   return {transport, store};
 }
 
-export function SettingsHarness(props: {capture?: boolean; fromHome?: boolean}) {
+export function SettingsHarness(props: {capture?: boolean; fromHome?: boolean; withShell?: boolean}) {
   const {transport, store} = testProfile(props.fromHome);
+  // Match the reference capture's palette without changing app defaults.
+  if (props.withShell) store.snapshot.set({
+    appearance: { activeThemePresetId: "ptiloSage", useDynamicColor: false, themeMode: "dark" },
+  });
+  const desktop = signal(false);
+  const expanded = signal(false);
   const top = signal(false);
+  const destination = signal("");
   return <BoardProfile.Provider value={transport}>
     <BoardSettings.Provider value={store}>
-      <View class="flex-1">
+      <View class="flex-1 flex-row" onLayout={e => desktop.set(Boolean(props.withShell) && e.bounds.size.width >= 760)}>
+        {desktop() ? <View style={{width: expanded() ? 220 : 64}}>
+          <VenireExpressiveThemeProvider preset="ptiloSage" appearanceOverride="dark">
+            <VenireSidebar destinations={store.resolveDesktopDestinations(undefined, false)}
+              selectedId={() => "settings"} onSelect={id => destination.set(id === "settings" ? "" : id)}
+              workspaces={store.sidebarWorkspaces()} activeWorkspaceId={store.activeWorkspaceId}
+              onSelectWorkspace={() => destination.set("workspaces")} expanded={expanded}
+              onToggleExpand={() => expanded.update(value => !value)} isDark={store.isDark} />
+          </VenireExpressiveThemeProvider>
+        </View> : null}
+        <View class="flex-1 min-w-0">
         {props.capture ? null : <Button size="extraSmall" testID="test-switch-page" label="Switch" onPress={() => top.update(value => !value)} />}
-        {top() ? <PageTopBoard page="discover" /> : <PtiloSettingsPage initialSection={props.fromHome ? undefined : "cards"} store={store}
+        {destination() ? <Button testID={"fixture-" + destination()} label="Return" onPress={() => destination.set("")} />
+          : top() ? <PageTopBoard page="discover" /> : <PtiloSettingsPage initialSection={props.fromHome ? undefined : "cards"} store={store}
+          onBack={() => destination.set("back")}
+          onOpenProfile={() => destination.set("me")}
+          onOpenWorkspaces={() => destination.set("workspaces")}
+          onOpenTopBarCustomizer={() => destination.set("customize")}
+          diagnosticsRpc={async <T,>(method: string) => {
+            if (method === "system.logs") return {entries: [{seq: 1, level: "INFO", timestampMs: 1, target: "fixture", message: "Sample log"}]} as T;
+            if (method === "network.layered_probe") return {layers: [{layer: "fixture", ok: true, latencyMs: 17}]} as T;
+            throw new Error(method);
+          }}
           previewArtwork={props.capture ? undefined : {id: "test", title: "Blueberries", artistName: "Illustrator",
             cover, bookmarkCount: 4100, artistRelation: "followed", rankBadge: 1,
             tags: [{ name: "blue", kind: "favorite" }]}} />}
+        </View>
       </View>
     </BoardSettings.Provider>
   </BoardProfile.Provider>;

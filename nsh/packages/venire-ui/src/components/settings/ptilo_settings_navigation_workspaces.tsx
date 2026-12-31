@@ -5,7 +5,7 @@
  */
 
 import { Text, View, type JSX } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface NavigationWorkspaceOption {
@@ -56,20 +56,17 @@ export function Tree__NavigationWorkspaces__workspaceIslandOptions(
           暂无可选工作区
         </Text>
       ) : (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
           {options.map((opt) => (
-            <Button
-              variant={opt.selected ? "filled" : "tonal"}
-              size="extraSmall"
-              shape="round"
+            <ButtonGroupItem
+              selected={Boolean(opt.selected)}
               accessibilityLabel={opt.subtitle ? `${opt.label}，${opt.subtitle}` : opt.label}
-              accessibilityState={{ selected: Boolean(opt.selected) }}
               onPress={opt.onPress}
             >
               {opt.label}
-            </Button>
+            </ButtonGroupItem>
           ))}
-        </View>
+        </ButtonGroup>
       )}
     </View>
   );

@@ -5,15 +5,19 @@
  * Notifications Pulse Hub, and Gesture Commands.
  */
 
-import { Text, View, type JSX } from "nsh";
+import { Shape } from "nsh-m3";
+import { withAlpha } from "./settings_tokens";
+import { Canvas, Text, View, type JSX } from "nsh";
+import { BentoTileSurface } from "../detail/bento_detail_surfaces_parity";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { SettingsGlyph } from "./SettingsGlyph";
+import { VenireGlyph } from "../icons/VenireGlyph";
 import type { Scope } from "../../ptiloBindings";
 
 export interface PtiloQuickReviewBentoTileProps {
   readonly scope?: Scope;
   readonly autoAdvance?: boolean;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -22,22 +26,22 @@ export function Tree_PtiloQuickReviewBentoTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const autoAdvance = props.autoAdvance ?? true;
-  const selected = props.selected ?? false;
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`快速回顾，${autoAdvance ? "完成后自动切入下一批" : "手动切换回顾批次"}`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`快速回顾，${autoAdvance ? "完成后自动切入下一批" : "手动切换回顾批次"}`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={28}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.secondaryContainer}
+      layout={{
         minWidth: 0,
         padding: 14,
-        borderRadius: 24,
-        backgroundColor: theme().colors.secondaryContainer,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
-        rowGap: 10,
+        flex: 1,
+        justifyContent: "space-between",
       }}
     >
       <View
@@ -48,7 +52,17 @@ export function Tree_PtiloQuickReviewBentoTile_build(
           columnGap: 6,
         }}
       >
-        <SettingsGlyph name="style" size={20} color={theme().colors.onSecondaryContainer} />
+        <View style={{ width: 62, height: 46, flexShrink: 0 }}>
+          <View style={{ position: "absolute", left: 6, top: 5, width: 32, height: 40,
+            borderRadius: 10, backgroundColor: theme().colors.tertiaryContainer, transform: [{rotate: "-10deg"}] }} />
+          <View style={{ position: "absolute", left: 21, top: 2, width: 34, height: 42,
+            alignItems: "center", justifyContent: "center", borderWidth: 2, borderRadius: 11,
+            borderColor: theme().colors.secondaryContainer, backgroundColor: theme().colors.primary, transform: [{rotate: "7deg"}] }}>
+            <Shape shape="cookie9Sided" size={20} containerColor="primaryContainer">
+              <VenireGlyph name="check" size={12} color={() => theme().colors.onPrimaryContainer} />
+            </Shape>
+          </View>
+        </View>
         <View
           style={{
             paddingHorizontal: 8,
@@ -60,7 +74,7 @@ export function Tree_PtiloQuickReviewBentoTile_build(
         >
           <Text
             style={{
-              maxLines: 1,
+              numberOfLines: 1,
               textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
@@ -75,7 +89,7 @@ export function Tree_PtiloQuickReviewBentoTile_build(
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -87,7 +101,7 @@ export function Tree_PtiloQuickReviewBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -98,7 +112,7 @@ export function Tree_PtiloQuickReviewBentoTile_build(
           {autoAdvance ? "完成后自动切入下一批" : "手动切换回顾批次"}
         </Text>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }
 
@@ -106,6 +120,7 @@ export interface PtiloStackReviewBentoTileProps {
   readonly scope?: Scope;
   readonly stackEnabled?: boolean;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -114,22 +129,22 @@ export function Tree_PtiloStackReviewBentoTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const enabled = props.stackEnabled ?? true;
-  const selected = props.selected ?? false;
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`卡片栈回顾，${enabled ? "已启用" : "未启用"}，空间堆叠与弹簧阻尼`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`卡片栈回顾，${enabled ? "已启用" : "未启用"}，空间堆叠与弹簧阻尼`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={28}
+      pressedCornerRadius={18}
+      containerColor={withAlpha(theme().colors.tertiaryContainer, 0.72)}
+      layout={{
         minWidth: 0,
         padding: 14,
-        borderRadius: 24,
-        backgroundColor: theme().colors.tertiaryContainer,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.tertiary : theme().colors.outlineVariant,
-        rowGap: 10,
+        flex: 1,
+        justifyContent: "space-between",
       }}
     >
       <View
@@ -140,7 +155,16 @@ export function Tree_PtiloStackReviewBentoTile_build(
           columnGap: 6,
         }}
       >
-        <SettingsGlyph name="layers" size={20} color={theme().colors.onTertiaryContainer} />
+        <View style={{ width: 56, height: 46, flexShrink: 0 }}>
+          <View style={{ position: "absolute", left: 11, width: 34, height: 18, borderRadius: 7,
+            backgroundColor: withAlpha(theme().colors.onTertiaryContainer, 0.18) }} />
+          <View style={{ position: "absolute", top: 7, left: 6, width: 44, height: 22, borderRadius: 8,
+            backgroundColor: withAlpha(theme().colors.tertiary, 0.45) }} />
+          <View style={{ position: "absolute", top: 15, left: 1, width: 54, height: 28, borderRadius: 10,
+            backgroundColor: theme().colors.tertiary }}>
+            <View style={{ width: 20, height: 4, borderRadius: 2, marginLeft: 7, marginTop: 19, backgroundColor: theme().colors.onTertiary }} />
+          </View>
+        </View>
         <View
           style={{
             paddingHorizontal: 8,
@@ -152,7 +176,7 @@ export function Tree_PtiloStackReviewBentoTile_build(
         >
           <Text
             style={{
-              maxLines: 1,
+              numberOfLines: 1,
               textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
@@ -167,7 +191,7 @@ export function Tree_PtiloStackReviewBentoTile_build(
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -179,7 +203,7 @@ export function Tree_PtiloStackReviewBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -190,7 +214,7 @@ export function Tree_PtiloStackReviewBentoTile_build(
           空间堆叠与弹簧阻尼
         </Text>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }
 
@@ -200,6 +224,7 @@ export interface PtiloPulseHubBentoTileProps {
   readonly pulseAuto?: boolean;
   readonly pulseInterval?: number;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -210,38 +235,44 @@ export function Tree_PtiloPulseHubBentoTile_build(
   const enabled = props.pulseEnabled ?? true;
   const auto = props.pulseAuto ?? true;
   const interval = props.pulseInterval ?? 5;
-  const selected = props.selected ?? false;
   const badge = !enabled ? "已关闭" : auto ? `轮播 ${interval} 秒` : "已启用";
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`通知与脉搏中枢，${badge}，微胶囊与轮播提醒`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`通知与脉搏中枢，${badge}，微胶囊与轮播提醒`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={28}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.surfaceContainerHigh}
+      layout={{
         minWidth: 0,
         padding: 14,
-        borderRadius: 24,
-        backgroundColor: theme().colors.surfaceContainerHigh,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
-        rowGap: 10,
+        flex: 1,
+        justifyContent: "space-between",
       }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          columnGap: 6,
-        }}
-      >
-        <SettingsGlyph
-          name="notifications"
-          size={20}
-          color={enabled ? theme().colors.primary : theme().colors.onSurfaceVariant}
-        />
+      <View class="flex-row items-center gap-[8px]" style={{ height: 44, paddingHorizontal: 9,
+        borderRadius: 16, backgroundColor: theme().colors.surfaceContainerLow }}>
+        <Shape shape="sunny" size={24} containerColor={enabled ? "primaryContainer" : "surfaceContainerHighest"}>
+          <VenireGlyph name="bell" size={14} color={() => enabled ? theme().colors.primary : theme().colors.onSurfaceVariant} />
+        </Shape>
+        <View class="flex-1 gap-[5px]">
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: theme().colors.primary }} />
+          <View class="flex-row gap-[3px]">
+            <View style={{ width: "40%", height: 4, borderRadius: 2, backgroundColor: theme().colors.outlineVariant }} />
+            {[10, 4, 4].map((width, index) => <View style={{ width, height: 4, borderRadius: 2,
+              backgroundColor: index ? theme().colors.outlineVariant : theme().colors.tertiary }} />)}
+          </View>
+        </View>
+      </View>
+      <View class="flex-row items-end gap-[6px]">
+        <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
+          <Text class="truncate" adjustsFontSizeToFit minimumFontScale={0.68} style={{ fontSize: 14, fontWeight: "800", color: theme().colors.onSurface }}>通知与脉搏中枢</Text>
+          <Text class="truncate" style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>微胶囊与轮播提醒</Text>
+        </View>
         <View
           style={{
             paddingHorizontal: 8,
@@ -253,7 +284,7 @@ export function Tree_PtiloPulseHubBentoTile_build(
         >
           <Text
             style={{
-              maxLines: 1,
+              numberOfLines: 1,
               textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
@@ -265,32 +296,7 @@ export function Tree_PtiloPulseHubBentoTile_build(
           </Text>
         </View>
       </View>
-      <View style={{ minWidth: 0, rowGap: 2 }}>
-        <Text
-          style={{
-            maxLines: 1,
-            textOverflow: "ellipsis",
-            fontSize: 15,
-            fontWeight: "800",
-            flexShrink: 1,
-            color: theme().colors.onSurface,
-          }}
-        >
-          通知与脉搏中枢
-        </Text>
-        <Text
-          style={{
-            maxLines: 1,
-            textOverflow: "ellipsis",
-            fontSize: 11,
-            flexShrink: 1,
-            color: theme().colors.onSurfaceVariant,
-          }}
-        >
-          微胶囊与轮播提醒
-        </Text>
-      </View>
-    </View>
+    </BentoTileSurface>
   );
 }
 
@@ -298,6 +304,7 @@ export interface PtiloGestureCommandsBentoTileProps {
   readonly scope?: Scope;
   readonly bindingCount?: number;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -306,33 +313,45 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const count = props.bindingCount ?? 0;
-  const selected = props.selected ?? false;
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`手势命令，已绑定 ${count} 项，单笔轨迹、右键触发与录制`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`手势命令，已绑定 ${count} 项，单笔轨迹、右键触发与录制`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={28}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.surfaceContainerHigh}
+      layout={{
         minWidth: 0,
         padding: 14,
-        borderRadius: 24,
-        backgroundColor: theme().colors.surfaceContainerHigh,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
-        rowGap: 10,
+        flex: 1,
+        justifyContent: "space-between",
       }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          columnGap: 6,
-        }}
-      >
-        <SettingsGlyph name="gesture" size={20} color={theme().colors.primary} />
+      <View class="flex-row items-center gap-[8px]" style={{ height: 44, paddingHorizontal: 10,
+        borderRadius: 16, backgroundColor: theme().colors.surfaceContainerLow }}>
+        <Canvas class="flex-1 h-[32px]" draw={(cx, { width: w, height: h }) => {
+          const { primary, tertiary } = theme().colors;
+          cx.beginPath();
+          cx.moveTo(w * 0.08, h * 0.72);
+          cx.bezierCurveTo(w * 0.28, h * 0.08, w * 0.56, h * 0.14, w * 0.44, h * 0.68);
+          cx.bezierCurveTo(w * 0.36, h * 0.96, w * 0.74, h * 0.92, w * 0.92, h * 0.28);
+          cx.strokeStyle = withAlpha(primary, 0.22);
+          cx.lineWidth = 6;
+          cx.stroke();
+          cx.strokeStyle = primary;
+          cx.lineWidth = 2.6;
+          cx.stroke();
+          for (const [x, y, r, color] of [[0.08, 0.72, 3.2, tertiary], [0.92, 0.28, 3.6, primary]] as const) {
+            cx.beginPath();
+            cx.arc(w * x, h * y, r, 0, Math.PI * 2);
+            cx.fillStyle = color;
+            cx.fill();
+          }
+        }} />
         <View
           style={{
             paddingHorizontal: 8,
@@ -344,7 +363,7 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
         >
           <Text
             style={{
-              maxLines: 1,
+              numberOfLines: 1,
               textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
@@ -359,7 +378,7 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -371,7 +390,7 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -381,6 +400,6 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
           单笔轨迹 · 右键触发与录制
         </Text>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }

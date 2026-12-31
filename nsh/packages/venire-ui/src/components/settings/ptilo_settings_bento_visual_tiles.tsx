@@ -8,7 +8,9 @@
  * - Navigation & Bubbles, Appearance & Details, Quick Review Banner (re-exported from `*_parts.tsx`)
  */
 
+import { Shape } from "nsh-m3";
 import { Text, View, type JSX } from "nsh";
+import { BentoTileSurface } from "../detail/bento_detail_surfaces_parity";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { Scope } from "../../ptiloBindings";
 import { Tree__MiniArtworkCard_build } from "./ptilo_settings_bento_visual_tiles_parts";
@@ -27,8 +29,10 @@ export {
 export interface PtiloCardsHeroBentoTileProps {
   readonly scope?: Scope;
   readonly cornerDp?: number;
+  readonly spacingDp?: number;
   readonly aspectLabel?: string;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -37,29 +41,30 @@ export function Tree_PtiloCardsHeroBentoTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const cornerDp = props.cornerDp ?? 16;
-  const miniRadius = Math.min(18, Math.max(5, Math.round(cornerDp * 0.72)));
+  const miniRadius = Math.min(18, Math.max(5, cornerDp * 0.72));
+  const miniGap = Math.min(10, Math.max(5, (props.spacingDp ?? 12) * 0.45));
   const aspectLabel = props.aspectLabel ?? "自适应";
-  const selected = props.selected ?? false;
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`画框卡片，圆角 ${cornerDp}dp，${aspectLabel}`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`画框卡片，圆角 ${cornerDp}dp，${aspectLabel}`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={32}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.primaryContainer}
+      layout={{
         flex: 1,
         minWidth: 0,
         padding: 14,
-        borderRadius: 32,
-        backgroundColor: theme().colors.primaryContainer,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         rowGap: 10,
+        backgroundImage: `linear-gradient(180deg, ${theme().colors.primaryContainer}, ${theme().colors.secondaryContainer})`,
       }}
     >
-      <View style={{ flex: 1, flexDirection: "row", columnGap: 6 }}>
-        <View style={{ flex: 1, rowGap: 6 }}>
+      <View style={{ flex: 1, flexDirection: "row", columnGap: miniGap }}>
+        <View style={{ flex: 1, rowGap: miniGap }}>
           <View style={{ flex: 126 }}>
             <Tree__MiniArtworkCard_build
               radius={miniRadius}
@@ -71,22 +76,25 @@ export function Tree_PtiloCardsHeroBentoTile_build(
           <View style={{ flex: 74 }}>
             <Tree__MiniArtworkCard_build
               radius={miniRadius}
-              backgroundColor={theme().colors.tertiaryContainer}
-              accentColor={theme().colors.surfaceContainerLowest}
+              decorShape="clover4Leaf"
+              backgroundColor={theme().colors.surfaceContainerLowest}
+              accentColor={theme().colors.tertiaryContainer}
             />
           </View>
         </View>
-        <View style={{ flex: 1, rowGap: 6 }}>
+        <View style={{ flex: 1, rowGap: miniGap }}>
           <View style={{ flex: 84 }}>
             <Tree__MiniArtworkCard_build
               radius={miniRadius}
-              backgroundColor={theme().colors.tertiary}
-              accentColor={theme().colors.primaryContainer}
+              decorShape="flower"
+              backgroundColor={theme().colors.tertiaryContainer}
+              accentColor={theme().colors.primary}
             />
           </View>
           <View style={{ flex: 116 }}>
             <Tree__MiniArtworkCard_build
               radius={miniRadius}
+              decorShape="cookie7Sided"
               backgroundColor={theme().colors.secondary}
               accentColor={theme().colors.primary}
               badgeText="AI"
@@ -97,7 +105,7 @@ export function Tree_PtiloCardsHeroBentoTile_build(
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -109,7 +117,7 @@ export function Tree_PtiloCardsHeroBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -120,7 +128,7 @@ export function Tree_PtiloCardsHeroBentoTile_build(
           {`圆角 ${cornerDp}dp · ${aspectLabel}`}
         </Text>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }
 
@@ -130,6 +138,7 @@ export interface PtiloThemeBentoTileProps {
   readonly isDark?: boolean;
   readonly blackTheme?: boolean;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -138,23 +147,22 @@ export function Tree_PtiloThemeBentoTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const presetName = props.presetName ?? "Ptilopsis";
-  const modeLabel = props.blackTheme ? "纯黑" : props.isDark ? "深色模式" : "浅色模式";
-  const selected = props.selected ?? false;
+  const modeLabel = props.blackTheme ? "纯黑" : props.isDark ? "深色" : "浅色";
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`主题色彩，${modeLabel}，${presetName}`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`主题色彩，${modeLabel}，${presetName}`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={30}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.tertiaryContainer}
+      layout={{
         flex: 1,
         minWidth: 0,
         padding: 14,
-        borderRadius: 30,
-        backgroundColor: theme().colors.tertiaryContainer,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.tertiary : theme().colors.outlineVariant,
         justifyContent: "space-between",
       }}
     >
@@ -167,25 +175,9 @@ export function Tree_PtiloThemeBentoTile_build(
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
-          <View style={{ width: 28, height: 28, borderRadius: 10, backgroundColor: theme().colors.primary }} />
-          <View
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              backgroundColor: theme().colors.secondary,
-              marginLeft: -9,
-            }}
-          />
-          <View
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 8,
-              backgroundColor: theme().colors.tertiary,
-              marginLeft: -9,
-            }}
-          />
+          <Shape shape="cookie9Sided" size={26} containerColor="primary" />
+          <View style={{ marginLeft: -11 }}><Shape shape="flower" size={26} containerColor="secondary" /></View>
+          <View style={{ marginLeft: -11 }}><Shape shape="softBurst" size={26} containerColor="tertiary" /></View>
         </View>
         <View
           style={{
@@ -199,7 +191,7 @@ export function Tree_PtiloThemeBentoTile_build(
         >
           <Text
             style={{
-              maxLines: 1,
+              numberOfLines: 1,
               textOverflow: "ellipsis",
               fontSize: 10,
               fontWeight: "700",
@@ -214,7 +206,7 @@ export function Tree_PtiloThemeBentoTile_build(
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -226,7 +218,7 @@ export function Tree_PtiloThemeBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -237,7 +229,7 @@ export function Tree_PtiloThemeBentoTile_build(
           {presetName}
         </Text>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }
 
@@ -247,6 +239,7 @@ export interface PtiloReaderBentoTileProps {
   readonly modeLabel?: string;
   readonly rtl?: boolean;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -257,22 +250,21 @@ export function Tree_PtiloReaderBentoTile_build(
   const fontSize = props.fontSizeSp ?? 17;
   const modeLabel = props.modeLabel ?? "翻页";
   const dir = props.rtl ? "从右到左" : "从左到右";
-  const selected = props.selected ?? false;
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`阅读器与操作，${modeLabel}，${dir}，字号 ${fontSize}sp`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`阅读器与操作，${modeLabel}，${dir}，字号 ${fontSize}sp`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={30}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.surfaceContainerHigh}
+      layout={{
         flex: 1,
         minWidth: 0,
         padding: 14,
-        borderRadius: 30,
-        backgroundColor: theme().colors.surfaceContainerHigh,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         justifyContent: "space-between",
       }}
     >
@@ -305,7 +297,7 @@ export function Tree_PtiloReaderBentoTile_build(
           >
             <Text
               style={{
-                maxLines: 1,
+                numberOfLines: 1,
                 textOverflow: "ellipsis",
                 fontSize: 9,
                 fontWeight: "700",
@@ -346,7 +338,7 @@ export function Tree_PtiloReaderBentoTile_build(
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -358,7 +350,7 @@ export function Tree_PtiloReaderBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -368,6 +360,6 @@ export function Tree_PtiloReaderBentoTile_build(
           {`字号 ${fontSize}sp · 九宫格与滚轮`}
         </Text>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }

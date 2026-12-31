@@ -7,13 +7,16 @@
  * - Quick Review Banner (wide pill banner with tilted stacked cards)
  */
 
+import { Shape, type MaterialShape } from "nsh-m3";
 import { Text, View, type JSX } from "nsh";
+import { BentoTileSurface } from "../detail/bento_detail_surfaces_parity";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { SettingsGlyph } from "./SettingsGlyph";
+import { VenireGlyph } from "../icons/VenireGlyph";
 import type { Scope } from "../../ptiloBindings";
 
 export interface MiniArtworkCardProps {
   readonly scope?: Scope;
+  readonly decorShape?: MaterialShape;
   readonly radius?: number;
   readonly backgroundColor?: string;
   readonly accentColor?: string;
@@ -34,20 +37,15 @@ export function Tree__MiniArtworkCard_build(
         flex: 1,
         borderRadius: radius,
         backgroundColor: bg,
+        backgroundImage: `linear-gradient(135deg, ${bg}, ${accent})`,
         padding: 6,
         justifyContent: "space-between",
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View
-          style={{
-            width: 14,
-            height: 14,
-            borderRadius: 7,
-            backgroundColor: accent,
-            opacity: 0.48,
-          }}
-        />
+        <View style={{ opacity: 0.34 }}>
+          <Shape shape={props.decorShape ?? "sunny"} size={16} containerColor="onSurface" />
+        </View>
         {props.badgeText ? (
           <View
             style={{
@@ -61,7 +59,7 @@ export function Tree__MiniArtworkCard_build(
           >
             <Text
               style={{
-                maxLines: 1,
+                numberOfLines: 1,
                 textOverflow: "ellipsis",
                 fontSize: 8,
                 fontWeight: "800",
@@ -101,6 +99,7 @@ export interface PtiloNavigationBentoTileProps {
   readonly scope?: Scope;
   readonly bubblesOn?: boolean;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -109,22 +108,21 @@ export function Tree_PtiloNavigationBentoTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const bubblesOn = props.bubblesOn ?? true;
-  const selected = props.selected ?? false;
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`导航与气泡，Venire 侧栏${bubblesOn ? "，气泡已开启" : "，气泡已关闭"}`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`导航与气泡，Venire 侧栏${bubblesOn ? "，气泡已开启" : "，气泡已关闭"}`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={28}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.secondaryContainer}
+      layout={{
         flex: 1,
         minWidth: 0,
         padding: 14,
-        borderRadius: 28,
-        backgroundColor: theme().colors.secondaryContainer,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         justifyContent: "space-between",
       }}
     >
@@ -189,7 +187,7 @@ export function Tree_PtiloNavigationBentoTile_build(
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -201,7 +199,7 @@ export function Tree_PtiloNavigationBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -212,7 +210,7 @@ export function Tree_PtiloNavigationBentoTile_build(
           {`Venire 侧栏${bubblesOn ? " · 气泡开" : " · 气泡关"}`}
         </Text>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }
 
@@ -221,6 +219,7 @@ export interface PtiloAppearanceBentoTileProps {
   readonly detailMode?: "floating_center" | "docked_right" | "docked_left" | "dome_expand";
   readonly langTag?: string;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -230,7 +229,6 @@ export function Tree_PtiloAppearanceBentoTile_build(
   const theme = useVenireExpressiveTheme();
   const detailMode = props.detailMode ?? "floating_center";
   const langTag = props.langTag ?? "中文";
-  const selected = props.selected ?? false;
   const detailLabel =
     detailMode === "docked_right"
       ? "右侧停靠"
@@ -241,19 +239,19 @@ export function Tree_PtiloAppearanceBentoTile_build(
           : "悬浮居中";
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`外观与详情，${detailLabel}，异形与动效，语言 ${langTag}`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`外观与详情，${detailLabel}，异形与动效，语言 ${langTag}`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={28}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.surfaceContainerHigh}
+      layout={{
         flex: 1,
         minWidth: 0,
         padding: 14,
-        borderRadius: 28,
-        backgroundColor: theme().colors.surfaceContainerHigh,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         justifyContent: "space-between",
       }}
     >
@@ -322,7 +320,7 @@ export function Tree_PtiloAppearanceBentoTile_build(
             }}
           />
           <Text
-            style={{ maxLines: 1, textOverflow: "ellipsis", fontSize: 9, fontWeight: "800", color: theme().colors.primary }}
+            style={{ numberOfLines: 1, textOverflow: "ellipsis", fontSize: 9, fontWeight: "800", color: theme().colors.primary }}
           >
             {langTag}
           </Text>
@@ -331,7 +329,7 @@ export function Tree_PtiloAppearanceBentoTile_build(
       <View style={{ minWidth: 0, rowGap: 2 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -343,7 +341,7 @@ export function Tree_PtiloAppearanceBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -353,7 +351,7 @@ export function Tree_PtiloAppearanceBentoTile_build(
           {`${detailLabel} · 异形与动效`}
         </Text>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }
 
@@ -361,6 +359,7 @@ export interface PtiloQuickReviewBannerBentoTileProps {
   readonly scope?: Scope;
   readonly autoAdvance?: boolean;
   readonly selected?: boolean;
+  readonly testID?: string;
   readonly onPress?: () => void;
 }
 
@@ -369,22 +368,21 @@ export function Tree_PtiloQuickReviewBannerBentoTile_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const autoAdvance = props.autoAdvance ?? true;
-  const selected = props.selected ?? false;
 
   return (
-    <View
-      role="button"
-      accessibilityLabel={`快速回顾，${autoAdvance ? "完成后自动切入下一批" : "手动切换批次"}，关注动态未读积压清理`}
-      accessibilityState={{ selected }}
-      onPress={props.onPress}
-      style={{
+    <BentoTileSurface
+      testID={props.testID}
+      semanticLabel={`快速回顾，${autoAdvance ? "完成后自动切入下一批" : "手动切换批次"}，关注动态未读积压清理`}
+      onTap={props.onPress}
+      selected={props.selected ?? false}
+      scheme={theme().colors}
+      cornerRadius={36}
+      pressedCornerRadius={18}
+      containerColor={theme().colors.secondaryContainer}
+      layout={{
         minWidth: 0,
         paddingHorizontal: 20,
         paddingVertical: 12,
-        borderRadius: 36,
-        backgroundColor: theme().colors.secondaryContainer,
-        borderWidth: selected ? 2 : 1,
-        borderColor: selected ? theme().colors.primary : theme().colors.outlineVariant,
         flexDirection: "row",
         alignItems: "center",
         columnGap: 12,
@@ -393,7 +391,7 @@ export function Tree_PtiloQuickReviewBannerBentoTile_build(
       <View style={{ flex: 1, minWidth: 0, rowGap: 3 }}>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 15,
             fontWeight: "800",
@@ -405,7 +403,7 @@ export function Tree_PtiloQuickReviewBannerBentoTile_build(
         </Text>
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             flexShrink: 1,
@@ -438,9 +436,9 @@ export function Tree_PtiloQuickReviewBannerBentoTile_build(
             justifyContent: "center",
           }}
         >
-          <SettingsGlyph name="check" size={14} color={theme().colors.onPrimary} />
+          <VenireGlyph name="check" size={14} color={() => theme().colors.onPrimary} />
         </View>
       </View>
-    </View>
+    </BentoTileSurface>
   );
 }

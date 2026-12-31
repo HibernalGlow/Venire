@@ -7,7 +7,7 @@
  */
 
 import { Text, View, signal, type JSX } from "nsh";
-import { Button, Switch } from "nsh-m3";
+import { ButtonGroup, ButtonGroupItem, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PtiloMiniBadgePill } from "./PtiloMiniBadgePill";
 import { SettingsGlyph } from "./SettingsGlyph";
@@ -161,63 +161,54 @@ export function Tree__PtiloAppearanceLiveStageState_build(props: {
         </View>
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
         {([
           ["zh", "简体中文"],
           ["en", "English"],
           ["ja", "日本語"],
         ] as const).map(([code, label]) => (
-          <Button
-            variant={lang() === code ? "filled" : "outlined"}
-            size="extraSmall"
-            shape="round"
+          <ButtonGroupItem
+            selected={lang() === code}
             accessibilityLabel={`界面语言：${label}`}
-            accessibilityState={{ selected: lang() === code }}
             onPress={() => lang.set(code)}
           >
             {label}
-          </Button>
+          </ButtonGroupItem>
         ))}
-      </View>
+      </ButtonGroup>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
         {([
           ["off", "关闭"],
           ["reduced", "精简"],
           ["standard", "标准"],
           ["rich", "丰富"],
         ] as const).map(([tier, label]) => (
-          <Button
-            variant={motion() === tier ? "tonal" : "outlined"}
-            size="extraSmall"
-            shape="round"
+          <ButtonGroupItem
+            selected={motion() === tier}
             accessibilityLabel={`动效分级：${label}`}
-            accessibilityState={{ selected: motion() === tier }}
             onPress={() => motion.set(tier)}
           >
             {label}
-          </Button>
+          </ButtonGroupItem>
         ))}
-      </View>
+      </ButtonGroup>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
         {([
           ["native", "原生"],
           ["transparent", "透明"],
           ["fused", "内嵌"],
         ] as const).map(([mode, label]) => (
-          <Button
-            variant={titleBar() === mode ? "filled" : "outlined"}
-            size="extraSmall"
-            shape="round"
+          <ButtonGroupItem
+            selected={titleBar() === mode}
             accessibilityLabel={`桌面标题栏样式：${label}`}
-            accessibilityState={{ selected: titleBar() === mode }}
             onPress={() => titleBar.set(mode)}
           >
             {label}
-          </Button>
+          </ButtonGroupItem>
         ))}
-      </View>
+      </ButtonGroup>
 
       <View
         style={{

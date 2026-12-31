@@ -52,6 +52,19 @@ test("native pinned fields and live card share count format, independent author 
   expect(preview().includes("4.1k")).toBe(false);
 }, 120000);
 
+test("customizing a settings preview leaves its Bento destinations intact", async () => {
+  const app = await open("./WidgetSettingsHomeHarness.tsx", { width: 1280, height: 1200 });
+  const wait = (id: string) => app.waitFor("id:" + id, { timeout: 20000 });
+  await wait("settings-live-edges");
+  await app.press("id:settings-header-customize-layout");
+  await wait("settings.preview.cards_slot___venire_preview_stage__");
+  await wait("widget-board-toggle-edit");
+  expect(app.count("id:settings-live-edges")).toBe(0);
+  await app.press("id:widget-board-toggle-edit");
+  await wait("settings-live-edges");
+  for (const {id} of PTILO_SETTINGS_SECTIONS) expect(app.count("id:settings-nav-" + id)).toBe(1);
+}, 90000);
+
 test("production settings preserves manual camera across mode and section changes", async () => {
   const app = await open("./WidgetSettingsHarness.tsx", { width: 1280, height: 960 });
   await app.press("id:settings-view-mode-callout");
@@ -81,12 +94,25 @@ test("production settings preserves manual camera across mode and section change
   expect(app.texts("id:stage-scale")).toEqual(zoom);
 }, 180000);
 
-test("production settings mounts each section by its own stage key", async () => {
+test("production settings gives diagnostics its own pane and keeps live previews separate", async () => {
   const app = await open("./WidgetSettingsHarness.tsx", { width: 1400, height: 6400 });
   await app.press("id:settings-view-mode-callout");
   await app.waitFor("id:settings-stage-callout-cards", {timeout: 20000});
   for (const {id} of PTILO_SETTINGS_SECTIONS) {
     await app.press("id:settings-nav-" + id);
+    if (id === "diagnostics") {
+      await app.waitFor("id:venire_diagnostics_center_view", {timeout: 20000});
+      expect(app.count("id:settings-live-edges")).toBe(0);
+      expect(app.count("id:settings-view-mode-canvas")).toBe(0);
+      continue;
+    }
+    expect(app.count("id:venire_diagnostics_center_view")).toBe(0);
+    if (id === "about" || id === "fushiMedia") {
+      await app.waitFor("id:settings-content-" + id, {timeout: 20000});
+      expect(app.count("id:settings-view-mode-canvas")).toBe(0);
+      expect(app.count("id:settings-live-edges")).toBe(0);
+      continue;
+    }
     await app.waitFor("id:settings-stage-callout-" + id, {timeout: 20000});
     expect(app.count("id:settings-live-edges")).toBe(1);
     if (id === "permissions") {
