@@ -230,3 +230,23 @@ test("createAppRootBackHandler handles missing BackHandler gracefully", () => {
   });
   expect(direct()).toBe(false);
 });
+
+test("root back consumes customizer, bubble layers, then the underlying detail", () => {
+  const closed: string[] = [];
+  let modal = true, layers = 2;
+  const back = createAppRootBackHandler({
+    topCustomizerOpen: () => modal, switcherOpen: () => false,
+    activeDetailId: () => "illust:1", selectedNav: () => "search",
+    onCloseTopCustomizer: () => { modal = false; closed.push("modal"); },
+    onCloseSwitcher: () => closed.push("switcher"),
+    onBubbleBack: () => {
+      if (!layers) return false;
+      layers--;
+      closed.push("bubble");
+      return true;
+    },
+    onCloseDetail: () => closed.push("detail"), onReturnRecommend: () => closed.push("feed"),
+  });
+  for (let i = 0; i < 4; i++) expect(back()).toBe(true);
+  expect(closed).toEqual(["modal","bubble","bubble","detail"]);
+});

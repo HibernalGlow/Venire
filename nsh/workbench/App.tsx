@@ -24,7 +24,6 @@ import {
 } from "../packages/venire-ui/src/components/expressive/expressive_theme";
 import { bindAppRootBackHandler, createAppMobileSafeArea } from "./src/appMobileShell";
 import {
-  VenireSidebarWorkspaceBubbles,
   VenireWorkspaceSwitcherStage,
   type VenireWorkspaceSwitcherMode,
 } from "../packages/venire-ui/src/components/bubbles";
@@ -41,6 +40,8 @@ import {
 } from "../packages/site-shell/src/shell/ptilo_top_bar_config";
 import { PtiloTopBarCustomizerPanel } from "../packages/site-shell/src/shell/ptilo_top_bar_editor";
 import { createFreyaSharedStore } from "./src/freyaSharedStore";
+import { createBubbleShell } from "./src/AppBubbleShell";
+import { getBackendStatus } from "./src/ptiloBackend";
 import { createAppBubblesController } from "./src/appBubblesController";
 import {
   TOP_CUSTOMIZER_ACTION_METAS,
@@ -124,7 +125,6 @@ export function App() {
   const detailSidebarWidth = signal<number | null>(null);
 
   let userSelectedTab = false;
-  let bubblesCtrl: ReturnType<typeof createAppBubblesController> | null = null;
 
   const backend = createAppBackendController({
     sharedStore,
@@ -132,14 +132,22 @@ export function App() {
     selectedNav,
     selectedTab,
     hasUserSelectedTab: () => userSelectedTab,
-    onAccountReady: (accountId) => {
-      void bubblesCtrl?.load(accountId);
-    },
+    onAccountReady: accountId => void bubbles.load(accountId),
   });
   const bubbles = createAppBubblesController({
-    accountId: backend.activeAccountId,
+    accountId: backend.activeAccountId, local: getBackendStatus().available ? undefined : {},
+    isPhone: isCompact,
+    restoreOnStartup: () => sharedStore.boolValue("navigation.restoreBubblesOnStartup", true),
+    singleMode: () => sharedStore.stringValue("navigation.singleBubbleWindowMode", "FULLSCREEN"),
+    singleInstance: () => sharedStore.boolValue("navigation.specialBubbleSingleInstance",
+      sharedStore.boolValue("ptiloExtensions.specialBubbleSingleInstance", true)),
+    mobilePlacementSetting: () => sharedStore.stringValue(K_PTILO_MOBILE_BUBBLE_PLACEMENT_KEY, "floatingAboveDock"),
   });
-  bubblesCtrl = bubbles;
+  const bubbleShell = createBubbleShell({
+    bubbles, store: sharedStore, shell: mobileShell, compact: isCompact, isDark, sidebarExpanded,
+    width: viewportWidth, height: viewportHeight, enabled: () => !isTelegramWorkspace() && !isRossiWorkspace(),
+  });
+  const { Scope: BubbleScope, Rail: BubbleRail, Stage: BubbleStage } = bubbleShell;
   backend.bootOriginalRustBackend();
 
   const bg = () => (isDark() ? "#000000" : "#FFFFFF");
@@ -209,6 +217,7 @@ export function App() {
       selectedNav.set(normalizeRossiNavId(id === "search" ? "rossi:search" : id));
       return;
     }
+    bubbleShell.collapse();
     const normalizedId = normalizeNavId(id, skwirEnabled());
     const isChanging = selectedNav() !== normalizedId;
     selectedNav.set(normalizedId);
@@ -293,6 +302,7 @@ export function App() {
     onCloseTopCustomizer: () => topCustomizerOpen.set(false),
     onCloseSwitcher: () => switcherOpen.set(false),
     onCloseDetail: closeDetail,
+    onBubbleBack: bubbleShell.back,
     onReturnRecommend: () => handleSelectNav("recommend"),
   });
 
@@ -321,6 +331,7 @@ export function App() {
     selectedTags: backend.selectedDetailTags,
     isDark,
     inspector: backend.inspector,
+    onOpenBubbleArtist: bubbles.openArtist,
     onOpenLinkedArtwork: backend.openDetail,
     moduleOrder: sharedStore.detailModuleOrder,
     moduleOrderJson: sharedStore.detailModuleOrderJson,
@@ -399,6 +410,9 @@ export function App() {
     onSearchRemote: backend.handleSearchRemote,
     onOpenTopBarCustomizer: () => topCustomizerOpen.set(true),
     onToggleBubbles: bubbles.toggleBarExpanded,
+    onBubbleArtist: bubbles.openArtist, onBubbleNovel: bubbles.openNovel, onBubbleTag: bubbles.openTag,
+    onOpenRecommendedArtists: () => bubbles.openSpecialPanel("recommendedArtists"),
+    onSpecialPanel: (panel: "search" | "settings" | "quickReview") => bubbleShell.openSpecial(panel, handleSelectNav),
     onToggleSidebarExpanded: handleToggleSidebarExpanded,
     onOpenMultiWindow: openWorkspaceSwitcher,
   };
@@ -411,6 +425,7 @@ export function App() {
       appearanceOverride={isDark() ? "dark" : "light"}
       containerColor="surface"
     >
+      <BubbleScope>
       <AppShellChromeScope
         isCompact={isCompact()}
         notificationCenter={notificationCenter}
@@ -442,18 +457,20 @@ export function App() {
           </View>
         ) : isCompact() ? (
           /* ============ MOBILE RESPONSIVE SHELL (< 760px) ============ */
-          <View class="flex-1 flex-col relative" style={{ backgroundColor: panelBg() }}>
-            <MobileSiteChrome shell={mobileShell} store={sharedStore}
-              route={() => activeWorkspaceId() + "/" + selectedNav()}
-              dock={{
-                destinations: mobileDockTabs(), activeId: selectedNav, onSelect: handleSelectNav, isDark,
-                workspaceShort: () => activeWorkspace().icon,
-                workspaceAccent: () => activeWorkspace().accentColorHex,
-                onPressWorkspace: openWorkspaceSwitcher, safeAreaBottom: mobileShell.safeBottom,
-              }}>
-              <AppWorkspacePages {...workspacePagesCommonProps} compact={true} />
-            </MobileSiteChrome>
-          </View>
+          <MobileSiteChrome {...bubbleShell.chrome} shell={mobileShell} store={sharedStore} backgroundColor={panelBg}
+            route={() => activeWorkspaceId() + "/" + selectedNav()}
+            workspaceSwitcher={{
+              name: () => activeWorkspace().name, short: () => activeWorkspace().icon,
+              accent: () => activeWorkspace().accentColorHex, isDark, onPress: openWorkspaceSwitcher,
+            }}
+            dock={{
+              bubbleSlot: bubbleShell.dockSlot, destinations: mobileDockTabs(), activeId: selectedNav, onSelect: handleSelectNav, isDark,
+              workspaceShort: () => activeWorkspace().icon,
+              workspaceAccent: () => activeWorkspace().accentColorHex,
+              onPressWorkspace: openWorkspaceSwitcher, safeAreaBottom: mobileShell.safeBottom,
+            }}>
+            <AppWorkspacePages {...workspacePagesCommonProps} compact={true} />
+          </MobileSiteChrome>
         ) : (
           /* ============ DESKTOP SHELL (>= 760px) ============ */
           <View class="flex-1 flex-row">
@@ -476,44 +493,7 @@ export function App() {
                   isDark={isDark}
                 />
               </View>
-              <VenireSidebarWorkspaceBubbles
-                items={bubbles.items()}
-                activeWorkspaceId={bubbles.activeBubbleId}
-                barState={bubbles.barState}
-                sidebarExpanded={sidebarExpanded}
-                isDark={isDark}
-                onSelectWorkspace={(id) => {
-                  const item = bubbles.select(id);
-                  if (!item) return;
-                  if (item.kind === "specialPanel") {
-                    switch (item.specialPanelKind) {
-                      case "search":
-                        handleSelectNav("search");
-                        break;
-                      case "settings":
-                        handleSelectNav("settings");
-                        break;
-                      case "quickReview":
-                        handleSelectNav("quickReview");
-                        break;
-                      case "localRanking":
-                        handleSelectNav("ranking");
-                        break;
-                      case "recommendedArtists":
-                        handleSelectNav("following");
-                        break;
-                    }
-                  } else if (item.kind === "artist" && item.artistId) {
-                    const match = backend.artworks().find(
-                      (a) => String(a.authorId) === item.artistId,
-                    );
-                    if (match) backend.openDetail(match.id);
-                    else handleSelectNav("search");
-                  }
-                }}
-                onDismissWorkspace={(id) => bubbles.dismiss(id)}
-                onToggleExpandedBar={bubbles.toggleBarExpanded}
-              />
+              <BubbleRail />
             </View>
 
             {(!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram") && detailSidebarMode() === "dockedLeft" ? (
@@ -550,6 +530,8 @@ export function App() {
           </View>
         )}
 
+        <BubbleStage pages={workspacePagesCommonProps} detail={detailHostProps} />
+
         {/* Workspace Switcher: fullscreen stage on landscape/desktop (>=600px), local bottom sheet on phone (<600px) */}
         <VenireWorkspaceSwitcherStage
           workspaces={popoverWorkspaces()}
@@ -564,7 +546,7 @@ export function App() {
           currentBadgeLabel="当前"
           compactPanelWidth={isCompact() ? Math.min(344, Math.max(280, viewportWidth() - 28)) : 340}
           anchorLeft={isCompact() ? 14 : 16}
-          anchorTop={isCompact() ? 420 : 56}
+          anchorTop={56}
           onSelectWorkspace={handleSwitchWorkspace}
           onDismiss={() => switcherOpen.set(false)}
         />
@@ -607,6 +589,7 @@ export function App() {
         />
       </View>
       </AppShellChromeScope>
+      </BubbleScope>
     </VenireExpressiveThemeProvider>
   );
 }

@@ -104,17 +104,25 @@ export interface AppWorkspacePagesProps {
   onSearchRemote?: (opts: RemoteSearchOptions) => Promise<readonly LivePtiloArtwork[]>;
   onOpenTopBarCustomizer: () => void;
   onToggleBubbles: () => void;
-  onBubbleArtist?: (id: string | number, name: string) => void;
+  onBubbleArtist?: (id: string | number, name: string, avatarUrl?: string) => void;
+  onBubbleNovel?: (workspaceId: string, title: string) => void;
+  onBubbleTag?: (query: string) => void;
+  initialSearchQuery?: string;
   onSpecialPanel?: (panel: "quickReview" | "settings" | "search") => void;
   onBubbleBack?: () => void;
+  onOpenRecommendedArtists?: () => void;
   onToggleSidebarExpanded?: () => void;
   onOpenMultiWindow?: () => void;
 }
 
 export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   const openPanel = props.onSpecialPanel ?? props.onSelectNav;
-  let searchTerm = "";
+  let searchTerm = props.initialSearchQuery ?? "";
   const searchFor = (tag: string) => {
+    if (props.onBubbleTag && props.sharedStore.boolValue("navigation.tagSearchInBubble", true)) {
+      props.onBubbleTag(tag);
+      return;
+    }
     searchTerm = tag;
     props.onSelectNav("search");
   };
@@ -353,6 +361,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         />
       ) : props.selectedNav() === "search" ? (
         <PtiloSearchBoardView
+          onOpenArtist={props.onBubbleArtist} onOpenNovel={props.onBubbleNovel}
           initialQuery={searchTerm} onInitialQueryUsed={() => { searchTerm = ""; }}
           compact={compact}
           isDark={props.isDark}
@@ -391,6 +400,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         />
       ) : props.selectedNav() === "following" ? (
         <PtiloFollowingPage
+          onOpenRecommendedArtists={props.onOpenRecommendedArtists}
           onOpenReader={openImage}
           accountId={props.activeAccountId}
           sharedStore={props.sharedStore}
