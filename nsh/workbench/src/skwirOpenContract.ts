@@ -38,6 +38,7 @@ export type SkwirNativeEvent =
       readonly source: string;
       readonly initialPageName?: string;
       readonly bookNavigationJson?: string;
+      readonly mediaPaths?: readonly string[];
     }
   | {
       readonly type: "toggleFavorite";
@@ -66,6 +67,7 @@ export interface SkwirEventHandlers {
     source: string,
     initialPageName?: string,
     bookNavigationJson?: string,
+    mediaPaths?: readonly string[],
   ) => void;
   readonly onToggleFavorite?: (
     path: string,
@@ -196,6 +198,8 @@ export function normalizeSkwirEvent(raw: unknown): SkwirNativeEvent | null {
         source,
         initialPageName: asNonEmptyString(rec.initialPageName),
         bookNavigationJson: asNonEmptyString(rec.bookNavigationJson),
+        ...(Array.isArray(rec.mediaPaths) ? {mediaPaths:rec.mediaPaths.filter((v):v is string=>
+          typeof v==="string" && v.startsWith("/") && !v.includes("\0"))} : {}),
       };
     }
     case "toggleFavorite": {
@@ -270,6 +274,7 @@ export function dispatchSkwirEvent(
         event.source,
         event.initialPageName,
         event.bookNavigationJson,
+        event.mediaPaths,
       );
       break;
     case "toggleFavorite":

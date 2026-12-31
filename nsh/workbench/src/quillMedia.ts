@@ -14,7 +14,7 @@ export function quillMedia(event: QuillOutboundEvent) {
   const mediaItems = items.map(item => createMediaDescriptor({
     src: toFileUrl(item.localPath!),
     hints: {siteKey:"telegram", primaryFileType:item.kind, mimeType:item.mimeType},
-    fallbackId:item.id, width:item.width, height:item.height, label:item.caption,
+    fallbackId:`${event.chatId}:${item.id}`, width:item.width, height:item.height, label:item.caption,
   }));
   const originals = mediaItems.map(item => item.src);
   const previews = mediaItems.map(item => item.kind === "image" ? item.src : "");

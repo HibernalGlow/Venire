@@ -53,6 +53,7 @@ export interface QuillTelegramTabViewProps {
   readonly compact: boolean;
   readonly isDark: () => boolean;
   readonly onToggleTheme: () => void;
+  readonly onChatClosed?: (chatId:string) => void;
   readonly onOutboundEvent?: (event: QuillOutboundEvent) => void;
   /** Set true when hosted inside outer `VenireSidebar` (`PtiloStandaloneSiteShell` parity). */
   readonly hideSidebar?: boolean;
@@ -298,6 +299,10 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
             onEvent={(raw) => {
               if (raw?.type === "failed") {
                 nativeFailed.set(String(raw.reason ?? "libvenire_quill_view.dylib 加载失败"));
+                return;
+              }
+              if (raw?.type === "chat_closed" && typeof raw.chatId === "string") {
+                props.onChatClosed?.(raw.chatId);
                 return;
               }
               const parsed = normalizeQuillOutboundEvent(raw);

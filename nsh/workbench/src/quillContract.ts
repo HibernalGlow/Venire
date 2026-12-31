@@ -264,8 +264,8 @@ export function normalizeQuillOutboundEvent(raw: unknown): QuillOutboundEvent | 
   if (!chatId || !messageId) return null;
 
   const rawItems = Array.isArray(obj.mediaItems) ? obj.mediaItems : [];
-  const mediaItems = rawItems
-    .map(normalizeMediaItem)
+  const normalized = rawItems.map(normalizeMediaItem);
+  const mediaItems = normalized
     .filter((item): item is QuillMediaItem => item !== null);
   if (mediaItems.length === 0) return null;
 
@@ -276,7 +276,9 @@ export function normalizeQuillOutboundEvent(raw: unknown): QuillOutboundEvent | 
       typeof obj.initialIndex === "number" && Number.isFinite(obj.initialIndex)
         ? Math.floor(obj.initialIndex)
         : 0;
-    const initialIndex = Math.max(0, Math.min(rawIndex, mediaItems.length - 1));
+    const target = normalized[Math.max(0, Math.min(rawIndex, normalized.length - 1))];
+    if (!target) return null;
+    const initialIndex = mediaItems.indexOf(target);
     return {
       type: "open_in_reader",
       sourceKind: "telegram",

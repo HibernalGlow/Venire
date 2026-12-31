@@ -50,6 +50,7 @@ export interface SkwirReaderReturnContext {
 }
 
 export interface SkwirReaderLaunchRequest {
+  readonly mediaPaths?: readonly string[];
   readonly source: string;
   readonly initialPageName?: string;
   readonly bookNavigation: SkwirBookNavigation | null;

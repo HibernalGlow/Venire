@@ -1,3 +1,4 @@
+import { isSkwirVideoPath } from "./src/skwirOpenContract";
 /**
  * Embedded Wulfperl / Skwir sidebar tab inside Venire's NSH shell.
  *
@@ -217,7 +218,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
     if (launch()?.epoch !== request.epoch) return;
     const first = readerSession.snapshot.phase === "opening";
     readerSession.acceptNativePage(request.epoch, page);
-    if (!first || !status.available) return;
+    if (!first || !status.available || request.mediaPaths?.length || isSkwirVideoPath(request.source)) return;
     void openWulfperlSource(request.source).then(src => {
       if (launch()?.epoch !== request.epoch) return;
       activeSource.set(src);
@@ -234,6 +235,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       readonly initialPageName?: string;
       readonly bookNavigation?: SkwirBookNavigation | null;
       readonly bookNavigationJson?: string;
+      readonly mediaPaths?: readonly string[];
     },
   ) => {
     const origin: SkwirReaderOrigin = opts?.origin ?? (nativeMode() ? "native" : "browser");
@@ -249,7 +251,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       searchQuery: searchQuery(),
       viewMode: viewMode(),
     });
-    executeReaderLaunch(request);
+    executeReaderLaunch(request && opts?.mediaPaths ? {...request,mediaPaths:opts.mediaPaths} : request);
   };
 
   const stepReaderBook = (delta: -1 | 1) => {
@@ -376,6 +378,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const renderReaderView = (request: SkwirReaderLaunchRequest) => (
     <WulfperlSkwirReaderPane
       request={request}
+      siblings={filteredEntries()}
       source={activeSource}
       newTagDraft={newTagDraft()}
       tagEditFeedback={tagEditFeedback()}
@@ -428,11 +431,12 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
               if (isNavigableSkwirPath(loc)) currentDir.set(loc);
               props.onLocationChanged?.(loc);
             },
-            onOpen: (source, initialPageName, bookNavigationJson) => {
+            onOpen: (source, initialPageName, bookNavigationJson, mediaPaths) => {
               openReaderSource(source, {
                 origin: "native",
                 initialPageName,
                 bookNavigationJson,
+                mediaPaths,
               });
             },
             onToggleFavorite: (path, name, isDirectory) => {

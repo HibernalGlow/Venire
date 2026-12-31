@@ -1,3 +1,4 @@
+import { skwirMediaLaunch } from "./skwirMedia";
 import { Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { Button } from "nsh-m3";
@@ -8,6 +9,7 @@ import { PtiloReaderHost } from "./PtiloReaderHost";
 
 export interface WulfperlSkwirReaderPaneProps {
   readonly request: SkwirReaderLaunchRequest;
+  readonly siblings?: readonly import("./wulfperlBackend").WulfperlFileEntry[];
   readonly source: () => WulfperlSourceInfo | null;
   readonly newTagDraft: string;
   readonly tagEditFeedback: string | null;
@@ -32,6 +34,11 @@ export interface WulfperlSkwirReaderPaneProps {
 export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
   const { request, colors } = props;
   const nav = request.bookNavigation;
+  const path = request.initialPageName ?
+    request.source.replace(/\/$/,"")+"/"+request.initialPageName : request.source;
+  const media = skwirMediaLaunch(path, request.mediaPaths?.map(path=>({
+    path, isImage:true, isVideo:false, isDir:false,
+  })) ?? props.siblings ?? []);
   const hasTagDraft = props.newTagDraft.trim().length > 0;
   const footer = (
     <View
@@ -241,7 +248,7 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
   );
   return (
     <PtiloReaderHost
-      launch={{
+      launch={media ?? {
         title: request.source.split("/").pop() ?? request.source,
         source: { kind: "local", path: request.source, initialPageName: request.initialPageName },
       }}

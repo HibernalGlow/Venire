@@ -67,6 +67,7 @@ export interface AppWorkspacePagesProps {
   skwirEnabled: () => boolean;
   isTelegramWorkspace?: () => boolean;
   isRossiWorkspace?: () => boolean;
+  onCloseTelegramDetail?: (id:string)=>void;
   onOpenExternalDetail?: (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork) => void;
   quillPendingCommand?: () => { readonly seq: number; readonly command: QuillNativeCommand } | null;
   sharedStore: FreyaSharedStore;
@@ -113,7 +114,9 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   let pending = 0;
   cleanup(() => { pending++; });
   effect(() => {
-    if (props.isRossiWorkspace?.() || props.isTelegramWorkspace?.()) {
+    const telegram = !!props.isTelegramWorkspace?.();
+    const current = untracked(reader)?.source;
+    if (props.isRossiWorkspace?.() || telegram || current?.kind === "ptilo" && current.sourceId === "telegram") {
       pending++;
       if (untracked(reader)) reader.set(null);
     }
@@ -305,7 +308,13 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           isDark={props.isDark}
           onToggleTheme={props.onToggleDarkMode}
           pendingCommand={props.quillPendingCommand}
+          onChatClosed={id => {
+            const current = reader()?.source;
+            if (current?.kind === "ptilo" && current.artworkId.startsWith(`telegram:${id}:`)) reader.set(null);
+            props.onCloseTelegramDetail?.(id);
+          }}
           onOutboundEvent={event => {
+            if (!props.isTelegramWorkspace?.()) return;
             const target = quillMedia(event);
             if (!target) return;
             if (event.type === "open_in_reader") void openImage(target.artwork,target.page);
