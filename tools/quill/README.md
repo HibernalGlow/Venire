@@ -29,6 +29,11 @@
 | `QUILL_DATA_ROOT` | 上游原仅在 `#[cfg(feature = "demo-capture")]` 开启；**已在 `HibernalGlow/quill:venire` 分支放开**（非测试构建生效） |
 | 媒体联动 IPC | **已在 `HibernalGlow/quill:venire` 分支新增 `src/ui/venire_ipc.rs`**，在 `open_media_viewer_at` 中向 `VENIRE_QUILL_IPC_SOCKET` 发送 `open_in_reader` JSON 行（失败或未配置时自动回退 Quill 内置查看器） |
 
+## 同进程图标与侧栏（NSH-88）
+
+- 两个 GPUI 宿主都通过 fork 的 `EmbeddedQuill::new` 调用 `crates/quill-macos-view/src/embedded_assets.rs`。每个 GPUI App 只注册一次 Quill 图标，保留宿主已有资源，缺失的图标由独立版的 `QuillAssets` 提供。fork 的 `third_party/gpui-fast/src/app.rs` 提供 `App::set_asset_source`，与 `Application::with_assets` 共用同一套资源和 SVG 渲染器初始化逻辑。
+- 外层侧栏每次点选只发送一条 `tab` 命令，包括重新点选当前标签。Quill 的 `src/ui/venire_embed.rs::show_host_tab` 退出设置、资料等覆盖页面并显示对应列表。宽屏保留当前对话，单栏沿用 Quill 的返回逻辑。独立版内部标签行为不变。
+
 ## 消息媒体操作（NSH-88 / NSH-105）
 
 - 内嵌聊天中，单击图片沿用 Reader。单击视频或媒体右上角的「详情」（窄图块显示信息图标）打开 Venire 详情并展开侧栏。相册从点中的原件开始，仅展示同组可用原件。未揭开的剧透、阅后即焚媒体和上传中的消息不提供该按钮。
