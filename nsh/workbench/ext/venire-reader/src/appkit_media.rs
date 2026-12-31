@@ -3,17 +3,29 @@
 use super::playback;
 use block2::RcBlock;
 use nsh_platform_macos::{Components, NativeComponent};
-use objc2::{AnyThread, MainThreadMarker, rc::Retained};
+use objc2::{AnyThread, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained};
 use objc2_app_kit::{
     NSBitmapImageRep, NSDeviceRGBColorSpace, NSImage, NSImageScaling, NSImageView, NSView,
 };
-use objc2_foundation::{NSSize, NSTimer};
+use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSSize, NSTimer};
 use std::{
     cell::{Cell, RefCell},
     ptr::{self, NonNull},
     rc::Rc,
     sync::Arc,
 };
+
+define_class!(
+    #[unsafe(super(NSImageView, objc2_app_kit::NSControl, NSView, objc2_app_kit::NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "VenirePlaybackImage"]
+    struct PlaybackImage;
+    unsafe impl NSObjectProtocol for PlaybackImage {}
+    impl PlaybackImage {
+        #[unsafe(method_id(hitTest:))]
+        fn hit_test(&self, _point: NSPoint) -> Option<Retained<NSView>> { None }
+    }
+);
 
 struct View {
     image: Retained<NSImageView>,
@@ -62,8 +74,10 @@ pub fn register(components: &Components) {
     components.register(
         "dev.venire/media",
         Rc::new(|_| {
-            let image =
-                NSImageView::new(MainThreadMarker::new().expect("AppKit component on main thread"));
+            let mtm = MainThreadMarker::new().expect("AppKit component on main thread");
+            let image: Retained<PlaybackImage> =
+                unsafe { msg_send![PlaybackImage::alloc(mtm), init] };
+            let image = image.into_super();
             image.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
             let ticket = Rc::new(Cell::new(0));
             let current = ticket.clone();

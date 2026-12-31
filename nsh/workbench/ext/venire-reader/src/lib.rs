@@ -42,6 +42,8 @@ enum Source {
 struct Page {
     src: String,
     thumbnail_url: Option<String>,
+    #[serde(default)]
+    standalone: bool,
 }
 
 #[derive(Deserialize, Debug)]
@@ -125,8 +127,12 @@ pub(crate) fn core_lock() -> &'static Mutex<ReaderCore> {
 }
 
 fn send(command: Command) {
-    #[cfg(any(feature = "image-viewport",feature="appkit-media"))]
-    if core_lock().lock().unwrap_or_else(|e| e.into_inner()).image_command(command) {
+    #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
+    if core_lock()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .image_command(command)
+    {
         return;
     }
     if let Some(session) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
@@ -143,9 +149,12 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
         return Err("invalid_source_descriptor");
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    #[cfg(any(feature = "image-viewport",feature="appkit-media"))]
+    #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
     if let Source::BreezeComic { pages, .. } | Source::Ptilo { pages, .. } = &source.source
-        && (mixed || (cfg!(feature = "image-viewport") && matches!(source.source,Source::BreezeComic{..}))) {
+        && (mixed
+            || (cfg!(feature = "image-viewport")
+                && matches!(source.source, Source::BreezeComic { .. })))
+    {
         if let Some(old) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take() {
             old.send(Command::Close);
         }
@@ -183,12 +192,23 @@ pub struct Reader;
 
 #[module]
 impl Reader {
-    pub fn media_reader_visible(visible:bool){
+    pub async fn media_probe(src: String, headers: JsonValue) -> String {
+        venire_media_core::probe::inspect(&src, &headers)
+            .await
+            .to_owned()
+    }
+    pub fn media_reader_visible(visible: bool) {
         #[cfg(unix)]
         playback::reader_visible(visible);
     }
     pub fn media_available() -> bool {
-        cfg!(all(unix,any(feature="image-viewport", all(target_os="macos",feature="appkit-media"))))
+        cfg!(all(
+            unix,
+            any(
+                feature = "image-viewport",
+                all(target_os = "macos", feature = "appkit-media")
+            )
+        ))
     }
     pub fn media_attach(input: JsonValue) -> u32 {
         #[cfg(unix)]
@@ -196,19 +216,19 @@ impl Reader {
         #[cfg(not(unix))]
         0
     }
-    pub fn media_detach(ticket:u32) {
+    pub fn media_detach(ticket: u32) {
         #[cfg(unix)]
         playback::unmount(ticket);
     }
-    pub fn media_status(ticket:u32) -> String {
+    pub fn media_status(ticket: u32) -> String {
         #[cfg(unix)]
         return playback::status(ticket).to_string();
         #[cfg(not(unix))]
         String::from("null")
     }
-    pub fn media_control(ticket:u32,command:JsonValue){
+    pub fn media_control(ticket: u32, command: JsonValue) {
         #[cfg(unix)]
-        playback::control(ticket,command);
+        playback::control(ticket, command);
     }
 
     /// Open a local path or Ptilo page list. Returns a session ID or zero on invalid input.
@@ -479,7 +499,8 @@ impl Reader {
                     }
                 }
             },
-            Ok(ReaderEvent::SetDirection { direction }) => match ReaderDirection::parse(&direction) {
+            Ok(ReaderEvent::SetDirection { direction }) => match ReaderDirection::parse(&direction)
+            {
                 Some(parsed) => {
                     send(Command::Rtl(parsed == ReaderDirection::Rtl));
                     let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -580,30 +601,32 @@ impl Reader {
                     }
                 }
             }
-            Ok(ReaderEvent::SetSort { order }) => match (Sort::parse(&order), ReaderSort::parse(&order)) {
-                (Some(cmd_sort), Some(core_sort)) => {
-                    send(Command::Sort(cmd_sort));
-                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                    let changed = core.set_sort(core_sort);
-                    ReaderDispatchResult {
-                        ok: true,
-                        changed,
-                        revision: core.revision(),
-                        session: core.session(),
-                        error: None,
+            Ok(ReaderEvent::SetSort { order }) => {
+                match (Sort::parse(&order), ReaderSort::parse(&order)) {
+                    (Some(cmd_sort), Some(core_sort)) => {
+                        send(Command::Sort(cmd_sort));
+                        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                        let changed = core.set_sort(core_sort);
+                        ReaderDispatchResult {
+                            ok: true,
+                            changed,
+                            revision: core.revision(),
+                            session: core.session(),
+                            error: None,
+                        }
+                    }
+                    _ => {
+                        let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                        ReaderDispatchResult {
+                            ok: false,
+                            changed: false,
+                            revision: core.revision(),
+                            session: core.session(),
+                            error: Some(format!("invalid_sort: {order}")),
+                        }
                     }
                 }
-                _ => {
-                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                    ReaderDispatchResult {
-                        ok: false,
-                        changed: false,
-                        revision: core.revision(),
-                        session: core.session(),
-                        error: Some(format!("invalid_sort: {order}")),
-                    }
-                }
-            },
+            }
             Ok(ReaderEvent::SetSlideshow { interval_ms }) => {
                 send(Command::Slideshow(interval_ms));
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -631,68 +654,148 @@ impl Reader {
             Ok(ReaderEvent::SetUpscale { enabled }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.set_upscale(enabled);
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::SetForceUpscale { enabled }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.set_force_upscale(enabled);
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::SetDenoise { enabled }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.set_denoise(enabled);
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::SetOriginalPreview { enabled }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.set_original_preview(enabled);
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::SetUpscaleModel { model_id }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.set_upscale_model(&model_id);
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::SetTranslationVisible { visible }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.set_translation_visible(visible);
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::TogglePageTranslation) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.toggle_page_translation();
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
-            Ok(ReaderEvent::SetTranslationDisplayMode { mode }) => match translate::TranslateDisplayMode::parse(&mode) {
-                Some(parsed) => {
-                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                    let changed = core.set_translation_display_mode(parsed);
-                    ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            Ok(ReaderEvent::SetTranslationDisplayMode { mode }) => {
+                match translate::TranslateDisplayMode::parse(&mode) {
+                    Some(parsed) => {
+                        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                        let changed = core.set_translation_display_mode(parsed);
+                        ReaderDispatchResult {
+                            ok: true,
+                            changed,
+                            revision: core.revision(),
+                            session: core.session(),
+                            error: None,
+                        }
+                    }
+                    None => {
+                        let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                        ReaderDispatchResult {
+                            ok: false,
+                            changed: false,
+                            revision: core.revision(),
+                            session: core.session(),
+                            error: Some(format!("invalid_display_mode: {mode}")),
+                        }
+                    }
                 }
-                None => {
-                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                    ReaderDispatchResult { ok: false, changed: false, revision: core.revision(), session: core.session(), error: Some(format!("invalid_display_mode: {mode}")) }
-                }
-            },
+            }
             Ok(ReaderEvent::SetBilingualPanel { open }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.set_bilingual_panel(open);
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::StartChapterPreTranslate) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.start_chapter_pre_translate();
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::PauseChapterPreTranslate) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.pause_chapter_pre_translate();
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::StopChapterPreTranslate) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.stop_chapter_pre_translate();
-                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                ReaderDispatchResult {
+                    ok: true,
+                    changed,
+                    revision: core.revision(),
+                    session: core.session(),
+                    error: None,
+                }
             }
             Ok(ReaderEvent::MemoryPressure) => {
                 send(Command::Pressure);
@@ -852,12 +955,12 @@ mod trace;
 pub mod translate;
 mod viewport;
 
+#[cfg(all(target_os = "macos", feature = "appkit-media"))]
+mod appkit_media;
 #[cfg(unix)]
 pub mod playback;
-#[cfg(all(target_os="macos",feature="appkit-media"))]
-mod appkit_media;
-#[cfg(all(target_os="macos",feature="appkit-media"))]
+#[cfg(all(target_os = "macos", feature = "appkit-media"))]
 #[nsh_core::prelude::native_components(macos)]
-fn register_macos_native_components(components:&nsh_platform_macos::Components){
+fn register_macos_native_components(components: &nsh_platform_macos::Components) {
     appkit_media::register(components);
 }

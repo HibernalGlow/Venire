@@ -31,8 +31,29 @@ static OUTPUT: Mutex<Published> = Mutex::new(Published {
     frame: None,
     status: Value::Null,
 });
+type Redraw = Arc<dyn Fn() + Send + Sync>;
+static VIEWS: Mutex<Vec<(u32, Redraw)>> = Mutex::new(Vec::new());
+pub fn subscribe_frame(ticket: u32, redraw: Redraw) {
+    if let Ok(mut views) = VIEWS.lock() {
+        views.retain(|(id, _)| *id != ticket);
+        views.push((ticket, redraw));
+    }
+}
+pub fn unsubscribe_frame(ticket: u32) {
+    if let Ok(mut views) = VIEWS.lock() {
+        views.retain(|(id, _)| *id != ticket);
+    }
+}
+fn invalidate() {
+    let callbacks = VIEWS.lock().map(|v| v.clone()).unwrap_or_default();
+    for (_, callback) in callbacks {
+        callback()
+    }
+}
 static NEXT: AtomicU32 = AtomicU32::new(1);
-pub fn reader_visible(visible:bool){send(Request::ReaderVisible(visible))}
+pub fn reader_visible(visible: bool) {
+    send(Request::ReaderVisible(visible))
+}
 enum Request {
     ReaderVisible(bool),
     Mount(Surface, Value),
@@ -106,6 +127,7 @@ struct Worker {
     resume: VecDeque<(String, Value)>,
     state: Value,
     last_tick: Option<Instant>,
+    opening: Option<Instant>,
 }
 impl Worker {
     fn run(&mut self, rx: mpsc::Receiver<Request>) {
@@ -123,6 +145,8 @@ impl Worker {
             .and_then(|_| self.tick());
             if let Err(error) = result {
                 self.decoder = None;
+                self.opening = None;
+                self.state["buffering"] = json!(false);
                 self.state["error"] = json!(error);
                 self.state["playing"] = json!(false);
                 self.publish();
@@ -131,7 +155,7 @@ impl Worker {
     }
     fn handle(&mut self, req: Request) -> Result<(), String> {
         let effect = match req {
-            Request::ReaderVisible(open)=>self.model.update(Event::ReaderVisible(open)),
+            Request::ReaderVisible(open) => self.model.update(Event::ReaderVisible(open)),
             Request::Mount(surface, input) => {
                 self.inputs.insert(surface.ticket, input);
                 self.model.update(Event::Mount(surface))
@@ -145,6 +169,9 @@ impl Worker {
                     return Ok(());
                 }
                 if command["type"] == "retry" {
+                    if self.decoder.is_some() {
+                        return Ok(());
+                    }
                     return self.open(ticket);
                 }
                 let Some(player) = self.decoder.as_mut() else {
@@ -169,10 +196,14 @@ impl Worker {
                 for op in translate_transport_command(&cmd) {
                     player.op(op)?
                 }
+                if let Command::SetLoopFile { enabled } = cmd {
+                    self.state["repeat"] = json!(enabled);
+                }
                 self.last_tick = None;
                 return Ok(());
             }
         };
+        let changed = effect != Effect::Keep;
         match effect {
             Effect::Keep => (),
             Effect::Open(ticket) => self.open(ticket)?,
@@ -205,6 +236,9 @@ impl Worker {
             }
             Effect::Close => unreachable!(),
         }
+        if changed {
+            invalidate();
+        }
         Ok(())
     }
     fn save(&mut self) {
@@ -221,6 +255,7 @@ impl Worker {
         self.decoder = None;
         self.expires = None;
         self.instance += 1;
+        self.opening = Some(Instant::now());
         let input = &self.inputs[&ticket];
         self.key = input["mediaKey"].as_str().unwrap_or_default().to_owned();
         let prior = self
@@ -229,7 +264,7 @@ impl Worker {
             .find(|(k, _)| k == &self.key)
             .map(|(_, v)| v)
             .unwrap_or(input);
-        self.state = json!({"instance":self.instance,"ready":false,"playing":prior["playing"]!=false,
+        self.state = json!({"instance":self.instance,"ready":false,"buffering":true,"repeat":prior["repeat"]!=false,"playing":prior["playing"]!=false,
             "muted":prior["muted"]!=false,"volume":prior["volume"].as_f64().unwrap_or(1.).clamp(0.,1.),
             "rate":prior["rate"].as_f64().unwrap_or(1.).clamp(0.25,4.),
             "currentTimeSec":prior["currentTimeSec"].as_f64().unwrap_or(0.).max(0.),
@@ -245,7 +280,7 @@ impl Worker {
         player.set("keep-open", "yes")?;
         player.set(
             "loop-file",
-            if input["repeat"] != false {
+            if self.state["repeat"] != false {
                 "inf"
             } else {
                 "no"
@@ -280,7 +315,8 @@ impl Worker {
                 .iter()
                 .filter_map(|(k, v)| {
                     let value = v.as_str()?;
-                    (k.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+                    (!k.is_empty()
+                        && k.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
                         && !value.contains(['\r', '\n']))
                     .then(|| format!("{k}: {}", value.replace(',', "\\,")))
                 })
@@ -318,7 +354,14 @@ impl Worker {
             return Ok(());
         };
         player.poll()?;
+        if self
+            .opening
+            .is_some_and(|t| t.elapsed() > Duration::from_secs(30))
+        {
+            return Err("No playable video frame".into());
+        }
         if let Some((width, height, pixels)) = player.frame()? {
+            self.opening = None;
             self.state["ready"] = json!(true);
             if let Ok(mut p) = OUTPUT.lock() {
                 p.frame = Some(Arc::new(Frame {
@@ -326,6 +369,16 @@ impl Worker {
                     height,
                     pixels,
                 }))
+            }
+            if let Some(owner) = self.model.owner() {
+                let callback = VIEWS.lock().ok().and_then(|v| {
+                    v.iter()
+                        .find(|(id, _)| *id == owner.ticket)
+                        .map(|(_, cb)| cb.clone())
+                });
+                if let Some(cb) = callback {
+                    cb()
+                }
             }
         }
         if self.expires.is_some()
@@ -345,6 +398,7 @@ impl Worker {
                 self.state[name] = json!(value);
             }
         }
+        self.state["buffering"] = json!(self.opening.is_some() || player.flag(c"paused-for-cache"));
         self.state["playing"] = json!(!player.flag(c"pause"));
         self.state["muted"] = json!(player.flag(c"mute"));
         self.state["volume"] = json!(player.number(c"volume").unwrap_or(100.) / 100.);
@@ -352,3 +406,7 @@ impl Worker {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "playback_tests.rs"]
+mod tests;

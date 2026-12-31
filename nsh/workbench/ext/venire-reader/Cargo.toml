@@ -20,7 +20,7 @@ objc2 = { version = "0.6.5", optional = true }
 block2 = { version = "0.6", optional = true }
 
 [dependencies]
-venire_media_core = { path = "../../../../core/venire_media_core" }
+venire_media_core = { path = "../../../../core/venire_media_core", features = ["http-probe"] }
 anyhow = "1"
 bytemuck = "1"
 nsh-core = "=0.11.1"

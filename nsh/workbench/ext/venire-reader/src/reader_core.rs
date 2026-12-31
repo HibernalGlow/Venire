@@ -238,8 +238,10 @@ pub enum ReaderFacadeCommand {
 pub struct ReaderCore {
     revision: u64,
     model: ReaderViewModel,
-    #[cfg(any(feature = "image-viewport",feature="appkit-media"))]
+    #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
     image_names: Vec<String>,
+    #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
+    standalone_pages: Vec<bool>,
 }
 
 impl ReaderCore {
@@ -277,7 +279,7 @@ impl ReaderCore {
     }
 
     fn commit(&mut self, next: ReaderViewModel) -> bool {
-        #[cfg(any(feature = "image-viewport",feature="appkit-media"))]
+        #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
         let next = self.project_spread(next);
         if self.model == next {
             return false;
@@ -288,8 +290,11 @@ impl ReaderCore {
     }
 
     pub fn on_session_opened(&mut self, session_id: u32) -> bool {
-        #[cfg(any(feature = "image-viewport",feature="appkit-media"))]
-        self.image_names.clear();
+        #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
+        {
+            self.image_names.clear();
+            self.standalone_pages.clear();
+        }
         let mut next = ReaderViewModel {
             session: session_id,
             load_state: ReaderLoadState::Loading,
@@ -307,8 +312,11 @@ impl ReaderCore {
     }
 
     pub fn on_closed(&mut self) -> bool {
-        #[cfg(any(feature = "image-viewport",feature="appkit-media"))]
-        self.image_names.clear();
+        #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
+        {
+            self.image_names.clear();
+            self.standalone_pages.clear();
+        }
         if self.model.session == 0 && self.model.load_state == ReaderLoadState::Idle {
             return false;
         }
@@ -649,6 +657,6 @@ mod tests {
     }
 }
 
-#[cfg(any(feature = "image-viewport",feature="appkit-media"))]
+#[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
 #[path = "image_viewport.rs"]
 mod image_viewport;
