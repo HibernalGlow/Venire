@@ -1,7 +1,7 @@
 ---
 id: NSH-105
-title: Telegram Quill 与 Wulfperl Skwir（GPUI）视频/动图详情与 Reader 适配
-status: To Do
+title: 'Quill 和 Skwir 的 GPUI 媒体入口及退出'
+status: In Progress
 assignee:
   - '@coordinator'
 created_date: '2026-12-30 23:40'
@@ -25,24 +25,17 @@ ordinal: 105000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-为两个 GPUI 原生嵌入宿主（Telegram Quill `dev.venire/quill` 与 Wulfperl Skwir `dev.venire/skwir`）补齐视频/动图从 GPUI 视图进入 Venire 详情页与 Reader 的完整链路：
+Quill 的 src/ui/media_viewer/navigation.rs 和 src/ui/venire_ipc.rs 同时识别进程内回调与独立 IPC。只交接已完成的实际视频，未就绪留给 Quill 下载。Venire 的 quillContract.ts、quillMedia.ts 和 AppWorkspacePages.tsx 负责事件校验、相册原索引映射及导航。
 
-1. **Telegram Quill（GPUI `dev.venire/quill`）适配**：
-   - 在 `nsh/workbench/src/quillContract.ts` 中新增辅助函数，将 `QuillOutboundEvent`（`open_image_detail` 与 `open_in_reader`，包含 `kind: "image" | "video" | "document"`）转换为 `LivePtiloArtwork`（含规范化 `mediaItems` 与 `file://` 本地视频路径）以及 `PtiloReaderLaunch`。
-   - 在 `nsh/workbench/src/AppWorkspacePages.tsx` 中为 `<QuillTelegramTabView>` 接入 `onOutboundEvent`：
-     - `open_image_detail` → 调用 `onOpenExternalDetail(artwork)` 打开详情页并直接播放视频/查看图片，详情页点击可无缝转入 Reader。
-     - `open_in_reader` → 直接打开 `PtiloReaderHost` 播放 Quill 视频/图集，且支持在 Reader 内切页或点击查看详情。
-   - 在 `nsh/workbench/App.tsx` 中调整 `DesktopDetailSidebarHost` 显隐条件：当 Telegram 工作区主动打开了外部详情（`backend.activeDetailArtwork()` 非空）时正常显示详情侧栏，关闭后恢复清爽聊天视图。
-2. **Wulfperl Skwir（GPUI `dev.venire/skwir`）适配**：
-   - 在 `nsh/workbench/src/skwirOpenContract.ts` 中扩展 `SkwirOpenTargetKind` 增加 `"video"` 与 `isSkwirVideoPath(path)`，让 GPUI `dev.venire/skwir` 发出的 `open` 事件（以及降级浏览器）能正确识别本地视频文件。
-   - 在 `nsh/workbench/src/skwirReaderBridge.ts` 中更新 `resolveSkwirEntryClickAction`：点击 `item.isVideo` 或视频扩展名文件时触发 `open_reader`（支持同目录视频/图片混合翻页或单视频播放）。
-   - 在 `nsh/workbench/src/WulfperlSkwirReaderPane.tsx` 中检测视频源并构造携带 `mediaItems`（`kind: "video"`）的 `PtiloReaderLaunch`，交由统一 Reader 播放层直接播放；同时支持从 Reader/Skwir 触发详情页查看并在详情页与 Reader 间无缝交接。
+Skwir 的原生 open 与浏览器事件共用路径。普通视频可单文件打开，有同目录可用列表时通过 ReaderLaunch.mediaItems 传有序图片/视频列表及选中索引；SkwirBookNavigation 仅保留原来的压缩包和目录语义。保留原浏览器实例，关闭后恢复原路径、滚动位置、选中项与筛选。
+
+依据 [原生播放交接决策](../decisions/ptilo-native-media-handoff.md)。
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Telegram Quill 发出的 `open_image_detail` 与 `open_in_reader`（含视频）在 `AppWorkspacePages` 完整接线并可打开详情页/Reader 播放
-- [ ] #2 Telegram 工作区打开详情页时 `DesktopDetailSidebarHost` 正常展示，关闭后恢复
-- [ ] #3 Skwir（GPUI 原生事件与降级浏览器）可识别视频文件并直接进入统一 Reader 播放，同步支持详情页切换
-- [ ] #4 `QuillOutbound` 与 `SkwirOpenContract` 均补充视频场景单元测试并通过
+- [ ] #1 用 GPUI 实测 Quill 发出完整视频原文件，禁止缩略图、未下载临时文件和错位相册；覆盖 open_image_detail 与 open_in_reader 及无 socket 的进程内回调。
+- [ ] #2 Telegram 打开自身详情后，切回 Pixiv/Rossi、关闭聊天或移除视图均清理该聊天的 Reader、详情与租约，其他站点详情不受影响。
+- [ ] #3 Skwir GPUI 原生和回退浏览器覆盖单视频、混排、关闭返回、滚动与选中项恢复，目录和压缩包导航不退化。
+- [ ] #4 两个 GPUI 宿主共用同名媒体表面，分别记录转换单测和真实点击证据。普通 AppKit 和移动端由 NSH-104 验收。
 <!-- AC:END -->

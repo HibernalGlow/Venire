@@ -1,6 +1,6 @@
 ---
 id: NSH-102
-title: 统一媒体契约与单主控播放协调器（MediaPlaybackCoordinator + 全站点 Video/Ugoira 归一化）
+title: '媒体描述、原生解码与租约前置门禁'
 status: In Progress
 assignee:
   - '@coordinator'
@@ -12,7 +12,8 @@ labels:
   - ugoira
   - architecture
 milestone: m-2
-dependencies: []
+dependencies:
+  - NSH-74
 priority: high
 ordinal: 102000
 ---
@@ -20,31 +21,19 @@ ordinal: 102000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-建立跨 Detail 与 Reader 共享的统一媒体描述符与单主控播放状态机，消除站点差异和双播放器状态漂移：
+阶段 A 由 nsh/workbench/src/ptiloBackendCodec.ts 将源数据投影为有序媒体描述。nsh/workbench/src/ptilo/readerLaunch.ts 的 ReaderLaunch 对齐 mediaItems、source.pages、requested。优先使用站点稳定身份（站点、作品、附件），临时签名和海报不作为作品 ID。保留原 URL 查询、合法请求头及本地路径。
 
-1. **统一媒体分类与契约 (`nsh/packages/venire-ui/src/components/detail/media_playback_session.ts`)**：
-   - 定义 `VenireMediaKind = "image" | "video" | "ugoira"` 与 `VenireMediaDescriptor`（`mediaKey`, `kind`, `src`, `posterUrl`, `mimeType`, `ugoiraIllustId`, `siteKey`, `durationSec`）。
-   - 提供纯函数 `detectMediaKindFromUrl(url, hints)`，统一识别 `.mp4/.webm/.mov/.m4v/.mkv/.m3u8/.ogv/.avi`、Pixiv Ugoira（`ugoira` 类型或 `isAnimatedGif` + Pixiv `illustId`）、以及各站点动画/视频 MIME。
-   - 实现 `MediaPlaybackCoordinator`（基于 `nsh` `signal` 的无 DOM 状态中心）：
-     - `ensureSession(descriptor)` / `getSession(mediaKey)`
-     - `claimOwnership(mediaKey, owner, snapshot?)`：递增 `generation` 令牌，强制单主控互斥（`detail` 与 `reader` 永不同时活跃）
-     - `transferOwnership(mediaKey, fromOwner, toOwner, snapshot?)`：Detail ↔ Reader 无缝交接，保留 `currentTimeSec` / `frameIndex` / `playing` / `rate` / `muted` / `volume` / `resolvedSrc` / `ugoiraMeta`
-     - `updateProgress(mediaKey, owner, generation, patch)`：带代际防抖（stale generation fencing），丢弃已失权表面的延迟回调，防止旧播放器覆盖新进度
-     - `releaseOwnership(mediaKey, owner, snapshot?)`
-2. **全站点后端解码与 Detail 数据归一化**：
-   - 更新 `nsh/workbench/src/ptiloBackendCodec.ts`：`LivePtiloArtwork` 增加 `mediaKind`、`primaryFileType`、`ugoiraIllustId`、`pageMedia`；`mapBooruPost` 消费 `raw.primaryFileType` 与原始/样本 URL 扩展名，不再把 Booru/Kemono/X 视频误判为静态图。
-   - 更新 `nsh/packages/venire-ui/src/components/detail/detail_tokens.ts`：`PtiloArtworkDetailData` 扩展 `mediaItems?: readonly VenireMediaDescriptor[]`、`isUgoira?: boolean`、`ugoiraIllustId?: number`。
-   - 更新 `nsh/workbench/src/ptilo/imageDetail.ts`：为所有站点作品构造规范化 `mediaItems`（含 poster 与 canonical `mediaKey`）。
-   - 更新 `nsh/workbench/src/ptiloBackend.ts`：封装 `resolvePtiloUgoiraPlayback(illustId)`，调用既有 Rust RPC `illustration.ugoira_resolve_gif` / `illustration.ugoira_metadata` / `illustration.ugoira_frames`（不新增重复 Rust 代码）。
-3. **Reader 启动契约扩展 (`nsh/workbench/src/ptilo/readerLaunch.ts`)**：
-   - 放开 `artworkReaderLaunch` 对 Pixiv Ugoira 与全站点视频 URL 的过滤限制（不再因不含 `/img-original/` 而拒绝 Ugoira）。
-   - `downloadReaderLaunch` 支持本地视频文件（`.mp4/.webm/.mov/.m4v/.mkv`）。
-   - 在 `PtiloReaderLaunch` 中携带 `mediaItems` 与 `playbackMediaKey`，供 Reader 直接接管会话。
+阶段 B 为 NSH-103/104 前置门禁。core/venire_state_core/src/playback.rs 负责租约归属与事件，core/venire_media_core 复用 NSH-74 的 libmpv 驱动、命令翻译、帧输出。nsh/workbench/ext/venire-reader 负责后台串行调度、nshm 命令和原生表面。只保留一个活动解码器，TSX 不持有第二个播放时钟。先完成 A/B 的契约和真帧验证，再验收 UI。
+
+无扩展名按站点显式类型、附件 MIME、Content-Type（忽略参数）、路径后缀判断。仍未知时由源适配器对原文件做一次有界 Range 探测，按响应类型或文件签名分类，复用解析中的请求。拒绝将 HTML 错误页、海报或不明文件冒充视频。401/403/410 由原站适配器重新获取作品与选中附件一次，仅当前请求可更新地址；失败显示可重试状态。严禁打印签名和鉴权头。
+
+依据 [原生播放交接决策](../decisions/ptilo-native-media-handoff.md)。
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `MediaPlaybackCoordinator` 具备互斥所有权、双向交接与 generation 防陈旧写入保护，并有完整单测覆盖
-- [ ] #2 全站点（Pixiv Ugoira / Booru / Kemono / Coomer / X / 本地视频）均可正确归类为 `video` 或 `ugoira` 并生成 `mediaItems`
-- [ ] #3 `artworkReaderLaunch` 与 `downloadReaderLaunch` 不再拒绝 Pixiv Ugoira 或视频文件，并透传 `mediaItems` / `playbackMediaKey`
+- [ ] #1 验证扩展名、无扩展名、签名 URL、响应 MIME、重定向、缺失原文件与失效重签，重签后仍能匹配同一附件，失败有界。
+- [ ] #2 详情和 Reader 的媒体标识与页码相同。下载仅接受已完成文件，Pixiv Ugoira 走作品 ID 解析，静态图不回退到海报。
+- [ ] #3 Rust 测试覆盖同源换手、迟到释放、失效 seek、Reader 优先、同页连点、异源切换、静态页遮挡、最后租约释放。
+- [ ] #4 真实 libmpv 输出持续变化的帧，同源双向转移仅打开一次；缺库和损坏文件可退出并重试。JS 桥不传像素。
 <!-- AC:END -->

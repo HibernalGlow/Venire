@@ -1,7 +1,7 @@
 ---
 id: NSH-103
-title: 详情页全站点 Video 与 Ugoira 播放及点击直入 Reader 无缝交接
-status: To Do
+title: '详情页按当前页播放及点击交接'
+status: In Progress
 assignee:
   - '@coordinator'
 created_date: '2026-12-30 23:40'
@@ -20,20 +20,14 @@ ordinal: 103000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-将详情页媒体舞台升级为全站点 Video + Pixiv Ugoira 原生播放舞台，并与 `MediaPlaybackCoordinator` 绑定实现点击直入 Reader 无缝交接：
+PtiloDetailMedia 仅给当前页挂播放表面，相邻页显示海报。点击画面打开 Reader，播放控制独立响应。详情在 Reader 真正接管前保留租约，导航失败继续可用。加载、缓冲、播放、暂停、失败和重试由同一个原生会话驱动，异步结果按请求与租约核对。Pixiv 先通过 illustration.ugoira_resolve_gif 查共享下载和本地缓存，再按 metadata 帧延迟解析。离线缺帧或转换失败保留海报、明确重试，单有时间表不视为可播。
 
-1. **详情页视频播放器与 Ugoira 播放器接入 (`PtiloDetailMedia.tsx` / `PtiloDetailMediaModules.tsx`)**：
-   - 当当前页 `media.kind === "video"` 且 `owner === "detail"` 时，渲染 NSH 原生 `<Video>`（受控 `paused` / `muted` / `rate` / `repeat`，挂载 `onLoad` 一次性回放 seek 与 `onProgress` 同步，底部提供 M3E 风格播放/暂停、倍速、静音、时间进度与「进入 Reader」操作条）。
-   - 当当前页 `media.kind === "ugoira"` 时，接入既有 `PtiloDetailUgoiraPlayerLayout`，通过 `resolveUgoira` 自动解析 GIF/帧时间表并与协调器同步 `frameIndex` / `playing` / `rate`；当 `owner !== "detail"`（例如 Reader 已接管）时自动停止计时器并进入海报/接管占位态。
-   - **零双播放器保证**：当 `owner === "reader"` 时，详情页不挂载 `<Video>`（回退海报 +「已在 Reader 中播放」提示），避免音画重叠或解码器重复创建。
-2. **点击直入 Reader 交接 (`PtiloImageDetailPage.tsx` / `DesktopDetailSidebarHost.tsx`)**：
-   - 点击详情页视频/Ugoira 画面或「在 Reader 中播放」按钮时，调用 `coordinator.transferOwnership(mediaKey, "detail", "reader", liveSnapshot)` 后打开 `PtiloReaderHost`。
-   - `PtiloReaderHost` 关闭回调中，将所有权从 `"reader"` 交还 `"detail"`，详情页无缝从 Reader 停下的时间点/帧号继续播放。
+依据 [原生播放交接决策](../decisions/ptilo-native-media-handoff.md)。
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 详情页可直接播放全站点视频（`<Video>`）与 Pixiv Ugoira（`PtiloDetailUgoiraPlayerLayout`）
-- [ ] #2 点击详情页视频/Ugoira 直接进入 Reader，且进入瞬间详情页立即释放播放所有权，不出现双播放器
-- [ ] #3 退出 Reader 返回详情页时，自动同步回 Reader 最新播放进度、帧号、倍速与播放状态
+- [ ] #1 加载中点击或快速连点只打开一个 Reader，复用同一解析任务和网络加载，不重复创建实例。打开失败时详情可以继续控制。
+- [ ] #2 覆盖播放与暂停往返、拖动、静音、倍速、循环；返回按 Reader 最后页显示，旧表面无权覆盖状态。
+- [ ] #3 验证离线缓存命中、无扩展名动图、缺 GIF、仅 metadata、失败后重试及过期回调。离开当前页不留后台音轨。
 <!-- AC:END -->
