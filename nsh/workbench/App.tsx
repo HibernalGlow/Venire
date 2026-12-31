@@ -14,6 +14,8 @@
 
 import { accentColor, mount, signal, View } from "nsh";
 import { platform } from "os";
+import { BreezeFacade } from "venire-breeze-native";
+import { setBreezeFacadeForRuntime } from "./src/rossiBackend";
 import {
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
@@ -61,7 +63,6 @@ import {
   ROSSI_DEFAULT_TAB,
   buildRossiMobileDockTabs,
   buildRossiSidebarDestinations,
-  isRossiNavId,
   isRossiWorkspaceId,
   normalizeRossiNavId,
 } from "./src/rossiContract";
@@ -73,6 +74,7 @@ import {
 } from "./src/appShellChromeHost";
 
 export function App() {
+  setBreezeFacadeForRuntime(BreezeFacade);
   const isMobileOs = platform() === "ios" || platform() === "android";
   const viewportWidth = signal(isMobileOs ? 390 : 1180);
   const viewportHeight = signal(isMobileOs ? 844 : 760);
@@ -113,7 +115,9 @@ export function App() {
   };
   const topBarOverflowOpen = signal(false);
   const topCustomizerOpen = signal(false);
-  const detailSidebarMode = signal<PtiloDetailSidebarMode>("dockedRight");
+  const detailSidebarModeOverride = signal<PtiloDetailSidebarMode | null>(null);
+  const detailSidebarMode = (): PtiloDetailSidebarMode =>
+    detailSidebarModeOverride() ?? sharedStore.detailSidebarMode();
   const detailSidebarExpanded = signal(true);
   const detailSidebarWidth = signal<number | null>(null);
 
@@ -146,7 +150,9 @@ export function App() {
         ? buildRossiSidebarDestinations(skwirEnabled())
         : sharedStore.resolveDesktopDestinations(undefined, skwirEnabled());
   const mobileDockTabs = () =>
-    isRossiWorkspace()
+    isTelegramWorkspace()
+      ? buildQuillSidebarDestinations().slice(0, 3).map(tab => ({ ...tab, family: "blue" as const }))
+      : isRossiWorkspace()
       ? buildRossiMobileDockTabs()
       : sharedStore.resolveMobileDockTabs(undefined, skwirEnabled());
   const topTabs = () => sharedStore.resolveTopBarTabs();
@@ -182,9 +188,12 @@ export function App() {
       .catch((err) => reportShellError("setSidebarExpanded", err));
   };
 
+  let switchGeneration = 0;
   const handleSelectNav = (id: string) => {
     userSelectedTab = true;
-    if (isTelegramWorkspace() && isQuillNavId(id)) {
+    ++switchGeneration;
+    if (isTelegramWorkspace()) {
+      if (!isQuillNavId(id)) return;
       selectedNav.set(id);
       const command = resolveQuillNavCommand(id);
       if (command) {
@@ -192,8 +201,8 @@ export function App() {
       }
       return;
     }
-    if (isRossiWorkspace() && (isRossiNavId(id) || id === "wulfperl" || id === "downloads" || id === "settings")) {
-      selectedNav.set(normalizeRossiNavId(id));
+    if (isRossiWorkspace()) {
+      selectedNav.set(normalizeRossiNavId(id === "search" ? "rossi:search" : id));
       return;
     }
     const normalizedId = normalizeNavId(id, skwirEnabled());
@@ -217,19 +226,23 @@ export function App() {
 
   const handleSwitchWorkspace = (targetWorkspaceId: string) => {
     switcherOpen.set(false);
+    if (targetWorkspaceId === activeWorkspaceId()) return;
+    userSelectedTab = true;
+    const generation = ++switchGeneration;
+    const previousTab = selectedNav();
     backend.closeDetail();
-    void sharedStore
-      .switchActiveWorkspace(targetWorkspaceId, { activeTab: selectedNav() })
-      .then((res) => {
-        if (!isMobileOs && targetWorkspaceId.trim().toLowerCase() === "telegram") {
-          selectedNav.set("tg:chats");
-          quillPendingCommand.set({ seq: ++quillCmdSeq, command: { type: "tab", tab: "chats" } });
-          return;
-        }
-        if (isRossiWorkspaceId(targetWorkspaceId)) {
-          selectedNav.set(ROSSI_DEFAULT_TAB);
-          return;
-        }
+    topCustomizerOpen.set(false);
+    const switched = sharedStore.switchActiveWorkspace(targetWorkspaceId, { activeTab: previousTab });
+    if (isTelegramWorkspace()) {
+      handleSelectNav("tg:chats");
+    } else if (isRossiWorkspace()) {
+      selectedNav.set(ROSSI_DEFAULT_TAB);
+    } else {
+      selectedNav.set(normalizeNavId(sharedStore.resolveStartupTab(), skwirEnabled()));
+    }
+    void switched.then((res) => {
+        if (generation !== switchGeneration || res.workspace.id !== activeWorkspaceId()) return;
+        if (isTelegramWorkspace() || isRossiWorkspace()) return;
         const siteCtx = sharedStore.activeSiteContext(res.workspace);
         const transition = coordinateSiteSwitch(
           { siteKey: siteCtx.canonicalKey, archetype: siteCtx.archetype },
@@ -276,6 +289,15 @@ export function App() {
   void pageTitle;
   void actions;
 
+  const handleChangeDetailSidebarMode = (m: PtiloDetailSidebarMode) => {
+    detailSidebarModeOverride.set(m);
+    void sharedStore.setDetailSidebarMode(m).catch((err) => reportShellError("setDetailSidebarMode", err));
+  };
+  const handleChangeDetailSidebarWidth = (w: number) => {
+    detailSidebarWidth.set(w);
+    void sharedStore.setDetailSidebarWidthDp(w).catch((err) => reportShellError("setDetailSidebarWidthDp", err));
+  };
+
   const detailHostProps = {
     artwork: backend.activeDetailArtwork,
     detailData: backend.currentDetailData,
@@ -283,16 +305,39 @@ export function App() {
     bookmarkedIds: backend.bookmarkedIds,
     followedArtists: backend.followedArtists,
     keptIds: backend.keptIds,
+    watchLaterIds: backend.watchLaterIds,
+    translatedIds: backend.translatedIds,
     selectedTags: backend.selectedDetailTags,
     isDark,
     inspector: backend.inspector,
     onOpenLinkedArtwork: backend.openDetail,
     moduleOrder: sharedStore.detailModuleOrder,
+    moduleOrderJson: sharedStore.detailModuleOrderJson,
+    customizerConfig: sharedStore.detailCustomizerConfig,
+    onCustomizerChange: (next: Parameters<typeof sharedStore.setDetailCustomizerConfig>[0]) => {
+      void sharedStore.setDetailCustomizerConfig(next).catch((err) => reportShellError("setDetailCustomizerConfig", err));
+    },
+    onSaveModuleOrderJson: (json: string, modules: readonly { readonly id: string }[]) => {
+      void sharedStore.setDetailModuleOrderJson(json, modules.map((m) => m.id)).catch((err) => reportShellError("setDetailModuleOrderJson", err));
+    },
+    artworkIndex: backend.activeDetailIndex,
+    artworkCount: backend.activeDetailCount,
+    onStepArtwork: backend.stepDetailArtwork,
+    swipeSwitchArtwork: sharedStore.detailSwipeSwitchArtwork,
+    onToggleSwipeSwitchArtwork: (enabled: boolean) => {
+      void sharedStore.setDetailSwipeSwitchArtwork(enabled).catch((err) => reportShellError("setDetailSwipeSwitchArtwork", err));
+    },
+    keepPlaceholderWhenCollapsed: sharedStore.detailKeepPlaceholder,
+    onToggleKeepPlaceholder: (enabled: boolean) => {
+      void sharedStore.setDetailKeepPlaceholder(enabled).catch((err) => reportShellError("setDetailKeepPlaceholder", err));
+    },
     onSelectPage: backend.inspector.select,
     onSelectArtworkId: backend.openDetail,
     onToggleBookmark: backend.handleToggleBookmark,
     onToggleFollow: backend.handleToggleFollow,
     onToggleKeep: backend.handleToggleKeep,
+    onToggleWatchLater: backend.handleToggleWatchLater,
+    onToggleTranslate: backend.handleToggleTranslate,
     onToggleTag: backend.handleToggleDetailTag,
     onClose: backend.closeDetail,
   };
@@ -457,7 +502,7 @@ export function App() {
               />
             </View>
 
-            {detailSidebarMode() === "dockedLeft" ? (
+            {!isTelegramWorkspace() && detailSidebarMode() === "dockedLeft" ? (
               <DesktopDetailSidebarHost
                 {...detailHostProps}
                 viewportWidth={viewportWidth}
@@ -465,9 +510,9 @@ export function App() {
                 mode={detailSidebarMode}
                 expanded={detailSidebarExpanded}
                 sidebarWidth={() => detailSidebarWidth() ?? sharedStore.detailSidebarWidthDp()}
-                onChangeMode={(m) => detailSidebarMode.set(m)}
+                onChangeMode={handleChangeDetailSidebarMode}
                 onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
-                onChangeSidebarWidth={(w) => detailSidebarWidth.set(w)}
+                onChangeSidebarWidth={handleChangeDetailSidebarWidth}
               />
             ) : null}
 
@@ -475,7 +520,7 @@ export function App() {
               <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
             </View>
 
-            {detailSidebarMode() !== "dockedLeft" ? (
+            {!isTelegramWorkspace() && detailSidebarMode() !== "dockedLeft" ? (
               <DesktopDetailSidebarHost
                 {...detailHostProps}
                 viewportWidth={viewportWidth}
@@ -483,9 +528,9 @@ export function App() {
                 mode={detailSidebarMode}
                 expanded={detailSidebarExpanded}
                 sidebarWidth={() => detailSidebarWidth() ?? sharedStore.detailSidebarWidthDp()}
-                onChangeMode={(m) => detailSidebarMode.set(m)}
+                onChangeMode={handleChangeDetailSidebarMode}
                 onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
-                onChangeSidebarWidth={(w) => detailSidebarWidth.set(w)}
+                onChangeSidebarWidth={handleChangeDetailSidebarWidth}
               />
             ) : null}
           </View>

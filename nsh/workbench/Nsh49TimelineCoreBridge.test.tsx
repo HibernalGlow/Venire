@@ -13,6 +13,7 @@ import {
 } from "./pages/ptilo_following_page_shared";
 import {
   filterAndSortFollowingItems,
+  queryFollowingFeed,
   groupFollowingByArtist,
 } from "./pages/ptilo_following_page_views";
 import type { LivePtiloArtwork } from "./src/ptiloBackend";
@@ -54,12 +55,19 @@ function mkLiveArtwork(
 ): LivePtiloArtwork {
   return {
     id,
+    illustId: Number(id.slice(1)),
     title: `Title ${id}`,
     artistName,
     authorId,
     artistRelation: "followed",
     bookmarkCount,
     cover: "",
+    previewUrl: "",
+    pageUrls: [],
+    pagePreviewUrls: [],
+    totalViews: 0,
+    authorFollowed: true,
+    isBookmarked: false,
     width: 800,
     height: 1000,
     pageCount: 1,
@@ -154,14 +162,22 @@ describe("NSH-49 Rust-Core venire_timeline_core bridge & pagination cursor", () 
       mkLiveArtwork("w4", "2026-12-10T08:00:00Z", 30, "Carol", 80),
     ];
 
-    const filtered = filterAndSortFollowingItems({
+    const query = {
       items: works,
       selectedArtistId: null,
       bookmarkedSet: new Set(["w4"]),
       hideBookmarked: true,
       hideAi: true,
-      sortOrder: "popular",
-    });
+      sortOrder: "popular" as const,
+    };
+    const filtered = filterAndSortFollowingItems(query);
+    const feed = queryFollowingFeed(query, "2026-12-30");
+    expect(feed.items).toEqual(filtered);
+    expect(feed.result).toBeDefined();
+    expect(extractFollowingActiveArtists(works, undefined, feed.result)).toEqual(extractFollowingActiveArtists(works));
+    expect(groupFollowingByArtist(feed.items, feed.result)).toEqual(groupFollowingByArtist(filtered));
+    expect(groupArtworksByTimeBucket(feed.items, "2026-12-30", feed.result))
+      .toEqual(groupArtworksByTimeBucket(filtered, "2026-12-30"));
     expect(filtered.map((w) => w.id)).toEqual(["w3", "w1"]);
 
     const artists = extractFollowingActiveArtists(works);

@@ -21,7 +21,7 @@ test("full original slots supersede compact feed URLs and exclude cached preview
   expect(result.source).toEqual({
     kind: "ptilo", artworkId: art.id, sourceId: "pixiv",
     pages: [
-      {src: "https://i.pximg.net/img-original/a.jpg"},
+      {src: "https://i.pximg.net/img-original/a.jpg", thumbnailUrl: "/cache/thumb.jpg"},
       {src: "https://i.pximg.net/img-original/b.jpg"},
     ],
   });

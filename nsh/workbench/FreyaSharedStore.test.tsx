@@ -313,8 +313,8 @@ test("multi-workspace switching, session round-trip & sidebar/popover metadata",
   expect(initial.workspace.id).toBe("ptilo");
   expect(initial.startupTab).toBe("following");
 
-  // Sidebar & popover preserve orderedWorkspaces order and metadata (built-in rossi is auto-merged by freyaSharedStorePersistence)
-  expect(store.sidebarWorkspaces().map((w) => w.id)).toEqual(["wallhaven", "ptilo", "minimal", "rossi"]);
+  // Keep the registry order before appending the desktop built-ins.
+  expect(store.sidebarWorkspaces().map((w) => w.id)).toEqual(["wallhaven", "ptilo", "minimal", "rossi", "telegram"]);
   const popovers = store.popoverWorkspaces();
   expect(popovers[0].badgeText).toBe("单站");
   expect(popovers[0].pinned).toBe(true);
@@ -337,6 +337,59 @@ test("multi-workspace switching, session round-trip & sidebar/popover metadata",
   const backToPtilo = await store.switchActiveWorkspace("ptilo");
   expect(backToPtilo.workspace.id).toBe("ptilo");
   expect(backToPtilo.targetTab).toBe("library");
+});
+
+test("a legacy registry returning Telegram cannot restore it over Rossi or mix sessions", async () => {
+  const telegram = normalizeWorkspaceRecord({ id: "telegram", name: "Telegram", icon: "TG" });
+  const { adapter, savedSessions } = createMockAdapter({}, {}, {
+    workspaces: [telegram, buildDefaultWorkspaces().ptiloWs],
+    activeWorkspaceId: "telegram",
+    sessionsByWorkspace: { rossi: { activeTab: "rossi:bookshelf" } },
+  });
+  // An old engine acknowledges an unknown ID with the unchanged registry.
+  adapter.switchWorkspace = () => adapter.fetchWorkspaces();
+  const store = createFreyaSharedStore(adapter);
+  await store.hydrate();
+  const switched = store.switchActiveWorkspace("rossi", { activeTab: "tg:chats" });
+  expect(store.activeWorkspaceId()).toBe("rossi");
+  const result = await switched;
+  expect(result.workspace.id).toBe("rossi");
+  expect(result.session.activeTab).toBe("rossi:bookshelf");
+  expect(store.activeWorkspace().id).toBe("rossi");
+  expect(store.sidebarWorkspaces().filter(w => w.id === "telegram").length).toBe(1);
+  await store.switchActiveWorkspace("telegram", { activeTab: "rossi:discover" });
+  expect(store.activeWorkspace().id).toBe("telegram");
+  expect(savedSessions).toEqual([
+    { workspaceId: "telegram", snapshot: { activeTab: "tg:chats" } },
+    { workspaceId: "rossi", snapshot: { activeTab: "rossi:discover" } },
+  ]);
+});
+
+test("a late Telegram switch cannot override a second click on Rossi", async () => {
+  const { adapter } = createMockAdapter();
+  const persist = adapter.switchWorkspace;
+  let started!: () => void;
+  let release!: () => void;
+  const inFlight = new Promise<void>(resolve => { started = resolve; });
+  const delay = new Promise<void>(resolve => { release = resolve; });
+  adapter.switchWorkspace = async id => {
+    if (id === "telegram") {
+      started();
+      await delay;
+    }
+    return persist(id);
+  };
+  const store = createFreyaSharedStore(adapter);
+  await store.hydrate();
+  const first = store.switchActiveWorkspace("telegram");
+  await inFlight;
+  const second = store.switchActiveWorkspace("rossi", { activeTab: "tg:contacts" });
+  expect(store.activeWorkspaceId()).toBe("rossi");
+  release();
+  await Promise.all([first, second]);
+  expect(store.activeWorkspace().id).toBe("rossi");
+  expect((await adapter.fetchWorkspaces()).activeWorkspaceId).toBe("rossi");
+  expect((await adapter.fetchWorkspaceSession("telegram")).activeTab).toBe("tg:contacts");
 });
 
 test("hydrate & switchActiveWorkspace resilience on backend failures and ptiloAccount stripping", async () => {

@@ -3,6 +3,9 @@ import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/com
 
 export interface BreezeComicChapterRef {
   readonly chapterId: string;
+  readonly requestId?: string;
+  readonly storageChapterId?: string;
+  readonly extern?: Readonly<Record<string, unknown>>;
   readonly title: string;
   readonly order?: number;
 }
@@ -17,20 +20,21 @@ export interface ReaderLaunch {
     kind: "ptilo";
     artworkId: string;
     sourceId: string;
-    pages: { src: string }[];
+    pages: { src: string; thumbnailUrl?: string }[];
   } | {
     kind: "local";
     path: string;
     initialPageName?: string;
   } | {
     kind: "breezeComic";
+    comicTitle?: string;
     pluginId: string;
     comicId: string;
     chapterId: string;
     chapterTitle: string;
     chapterOrder: number;
     chapters: readonly BreezeComicChapterRef[];
-    pages: { src: string }[];
+    pages: { src: string; thumbnailUrl?: string }[];
   };
 }
 
@@ -61,6 +65,7 @@ export function breezeComicReaderLaunch(params: {
     count: pages.length,
     source: {
       kind: "breezeComic",
+      comicTitle: params.title,
       pluginId: params.pluginId,
       comicId: params.comicId,
       chapterId: params.chapterId,
@@ -87,13 +92,20 @@ export function artworkReaderLaunch(
   const slots = pixiv ? data?.readerSlots ?? art.pageUrls : art.originalFileUrls ?? [];
   const count = data?.pageCount ?? art.pageCount ?? slots.length;
   if (!count || slots.length !== count) return null;
-  const pages: {src: string}[] = [];
-  for (const slot of slots) {
-    const src = imageSource(slot);
+  const pages: { src: string; thumbnailUrl?: string }[] = [];
+  for (let i = 0; i < slots.length; i++) {
+    const src = imageSource(slots[i]);
     // Pixiv's mapper falls back to large/medium when the original is absent.
     // Never infer the extension or pass a display-sized URL as a file.
     if (!src || (pixiv && !/^https?:\/\/[^/?#]+\/img-original\/[^?#]+/i.test(src))) return null;
-    pages.push({src});
+    // Progressive display: attach cached/preview thumbnail so native reader
+    // renders it immediately and seamlessly swaps in the original once loaded.
+    const thumbCandidate =
+      data?.pageImages?.[i] ??
+      art.pagePreviewUrls?.[i] ??
+      (i === 0 ? art.cover ?? art.previewUrl : undefined);
+    const thumbnailUrl = imageSource(thumbCandidate);
+    pages.push(thumbnailUrl && thumbnailUrl !== src ? { src, thumbnailUrl } : { src });
   }
   return {
     requested, count, title: data?.title ?? art.title, artist: art.artistName,

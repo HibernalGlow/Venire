@@ -334,7 +334,7 @@ test("R36 edge cases: offline workspace fallback, nested JSON/CSV decoding, cust
   const store = createFreyaSharedStore(offlineAdapter);
   const hydrated = await store.hydrate();
   expect(hydrated.workspace.id).toBe("ptilo");
-  expect(store.workspaces().map((w) => w.id)).toEqual(["ptilo"]);
+  expect(store.workspaces().map((w) => w.id)).toEqual(["ptilo", "rossi", "telegram"]);
   expect("ptiloAccount" in store.snapshot()).toBe(false);
 
   // Comma-separated string order & blank rule id filtering

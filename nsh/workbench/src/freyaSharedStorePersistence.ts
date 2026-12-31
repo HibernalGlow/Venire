@@ -28,13 +28,18 @@ import {
   writeFreyaLanguagePreference,
 } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
+  encodePtiloDetailCustomizerConfig,
+  type PtiloDetailCustomizerConfig,
+} from "../../packages/venire-ui/src/components/detail/detail_customizer_contract";
+import type { PtiloDetailSidebarMode } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
+import {
   encodeSettingValue,
   type WorkspaceDefRecord,
   type WorkspaceSessionSnapshot,
 } from "./ptiloBackend";
-import { isHiddenLegacyBreezeWorkspace } from "./rossiContract";
+import { workspaceList, restoredWorkspaceId } from "./specialWorkspaces";
 import {
-  OFFLINE_FALLBACK_WORKSPACES,
+  desktopWorkspaces,
   clampInt,
   decodeStringList,
   flattenKv,
@@ -244,6 +249,14 @@ export function createFreyaStorePersistence(
     }
   };
 
+  let selection = 0;
+  let switchWrites = Promise.resolve();
+  const acceptLists = (all: readonly WorkspaceDefRecord[], ordered: readonly WorkspaceDefRecord[]) => {
+    if (!all.length && !ordered.length) return;
+    workspaces.set(workspaceList([...all, ...ordered], desktopWorkspaces()));
+    orderedWorkspaces.set(workspaceList(ordered.length ? ordered : all, desktopWorkspaces()));
+  };
+
   const hydrate = async (): Promise<FreyaHydrateResult> => {
     const [settingsRes, workspacesRes] = await Promise.allSettled([
       adapter.exportSettingsSnapshot(false),
@@ -254,18 +267,10 @@ export function createFreyaStorePersistence(
       applySnapshot(settingsRes.value);
     }
 
-    if (workspacesRes.status === "fulfilled" && workspacesRes.value.workspaces.length > 0) {
-      const mergeRossi = (list: readonly WorkspaceDefRecord[]): WorkspaceDefRecord[] => {
-        const filtered = list.filter((w) => !isHiddenLegacyBreezeWorkspace(w.id));
-        if (!filtered.some((w) => w.id.toLowerCase() === "rossi")) {
-          const rossiDef = OFFLINE_FALLBACK_WORKSPACES.find((w) => w.id === "rossi");
-          if (rossiDef) filtered.push(rossiDef);
-        }
-        return filtered;
-      };
-      workspaces.set(mergeRossi(workspacesRes.value.workspaces));
-      orderedWorkspaces.set(mergeRossi(workspacesRes.value.orderedWorkspaces));
-      activeWorkspaceId.set(workspacesRes.value.activeWorkspaceId);
+    if (workspacesRes.status === "fulfilled" && selection === 0) {
+      const payload = workspacesRes.value;
+      acceptLists(payload.workspaces, payload.orderedWorkspaces);
+      activeWorkspaceId.set(restoredWorkspaceId(payload.activeWorkspaceId, workspaces()));
     }
 
     const active = activeWorkspace();
@@ -303,6 +308,52 @@ export function createFreyaStorePersistence(
 
   const setSidebarExpanded = async (expanded: boolean): Promise<void> => {
     await setSettingValue("navigation.sidebarExpanded", expanded);
+  };
+
+  const setDetailSidebarMode = async (mode: PtiloDetailSidebarMode): Promise<void> => {
+    await Promise.all([
+      setSettingValue("detail.sidebarMode", mode),
+      setSettingValue("cards.detailPresentationStyle", mode),
+    ]);
+  };
+
+  const setDetailSidebarWidthDp = async (widthDp: number): Promise<void> => {
+    const clamped = clampInt(widthDp, 280, 820);
+    await Promise.all([
+      setSettingValue("ptiloExtensions.detailSidebarWidthDp", clamped),
+      setSettingValue("detail.sidebarWidthDp", clamped),
+    ]);
+  };
+
+  const setDetailModuleOrderJson = async (
+    serializedJson: string,
+    moduleIds?: readonly string[],
+  ): Promise<void> => {
+    const writes: Promise<void>[] = [
+      setSettingValue("detail.moduleOrderJson", serializedJson),
+    ];
+    if (moduleIds && moduleIds.length > 0) {
+      writes.push(setSettingValue("detail.moduleOrder", [...moduleIds]));
+    }
+    await Promise.all(writes);
+  };
+
+  const setDetailCustomizerConfig = async (
+    config: PtiloDetailCustomizerConfig,
+  ): Promise<void> => {
+    const encoded = encodePtiloDetailCustomizerConfig(config);
+    await Promise.all([
+      setSettingValue("detail.toolbarCustomization", encoded),
+      setSettingValue("detail.moduleOrder", [...config.globalZone.moduleOrder]),
+    ]);
+  };
+
+  const setDetailSwipeSwitchArtwork = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("detail.swipeSwitchArtwork", Boolean(enabled));
+  };
+
+  const setDetailKeepPlaceholder = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("detail.keepPlaceholderWhenCollapsed", Boolean(enabled));
   };
 
   const setShapeConfig = async (
@@ -468,34 +519,23 @@ export function createFreyaStorePersistence(
     currentSessionPatch?: WorkspaceSessionSnapshot,
   ): Promise<FreyaWorkspaceSwitchResult> => {
     const prevId = activeWorkspaceId();
-    if (currentSessionPatch && prevId) {
-      try {
-        await saveSession(prevId, currentSessionPatch);
-      } catch {
-        // Non-fatal: continue switching workspace
+    const active = workspaces().find(item => item.id === targetWorkspaceId);
+    if (!active) throw new Error("站点已不可用");
+    const ticket = ++selection;
+    // Switch both panes on the same tick. Serialize writes so a slow RPC cannot
+    // persist the previous selection after a newer one.
+    activeWorkspaceId.set(active.id);
+    switchWrites = switchWrites.then(async () => {
+      if (currentSessionPatch && prevId) {
+        await saveSession(prevId, currentSessionPatch).catch(() => {});
       }
-    }
-
-    try {
-      const payload = await adapter.switchWorkspace(targetWorkspaceId);
-      if (payload.workspaces.length > 0) {
-        const mergeRossi = (list: readonly WorkspaceDefRecord[]): WorkspaceDefRecord[] => {
-          const filtered = list.filter((w) => !isHiddenLegacyBreezeWorkspace(w.id));
-          if (!filtered.some((w) => w.id.toLowerCase() === "rossi")) {
-            const rossiDef = OFFLINE_FALLBACK_WORKSPACES.find((w) => w.id === "rossi");
-            if (rossiDef) filtered.push(rossiDef);
-          }
-          return filtered;
-        };
-        workspaces.set(mergeRossi(payload.workspaces));
-        orderedWorkspaces.set(mergeRossi(payload.orderedWorkspaces));
-      }
-      activeWorkspaceId.set(payload.activeWorkspaceId || targetWorkspaceId);
-    } catch {
-      activeWorkspaceId.set(targetWorkspaceId);
-    }
-
-    const active = activeWorkspace();
+      if (ticket !== selection) return;
+      const payload = await adapter.switchWorkspace(active.id);
+      if (ticket === selection) acceptLists(payload.workspaces, payload.orderedWorkspaces);
+    }).catch(() => {
+      // Offline shells retain the requested local workspace.
+    });
+    await switchWrites;
     let session: WorkspaceSessionSnapshot = {};
     try {
       session = await adapter.fetchWorkspaceSession(active.id);
@@ -569,6 +609,12 @@ export function createFreyaStorePersistence(
     setLanguagePreference,
     setDarkMode,
     setSidebarExpanded,
+    setDetailSidebarMode,
+    setDetailSidebarWidthDp,
+    setDetailModuleOrderJson,
+    setDetailCustomizerConfig,
+    setDetailSwipeSwitchArtwork,
+    setDetailKeepPlaceholder,
     setShapeConfig,
     resetShapeConfig,
     setCardCornerRadiusDp,

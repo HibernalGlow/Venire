@@ -27,6 +27,8 @@ import {
   normalizeWorkspaceRecord,
   type WorkspaceDefRecord,
 } from "./ptiloBackend";
+import { platform } from "os";
+import { workspaceList } from "./specialWorkspaces";
 import { allowsTabName, resolveActiveSiteContext } from "./siteArchetype";
 
 export type PtiloNavTabId =
@@ -113,7 +115,9 @@ export const THEME_PRESET_SEEDS: Readonly<Record<string, string>> = {
   system: "#5D7A44",
 };
 
-export const OFFLINE_FALLBACK_WORKSPACES: readonly WorkspaceDefRecord[] = [
+export const desktopWorkspaces = () => platform() !== "ios" && platform() !== "android";
+
+export const OFFLINE_FALLBACK_WORKSPACES: readonly WorkspaceDefRecord[] = workspaceList([
   normalizeWorkspaceRecord({
     id: "ptilo",
     name: "Pixiv",
@@ -141,23 +145,7 @@ export const OFFLINE_FALLBACK_WORKSPACES: readonly WorkspaceDefRecord[] = [
     builtIn: true,
     pinned: true,
   }),
-  normalizeWorkspaceRecord({
-    id: "rossi",
-    name: "Rossi",
-    icon: "RS",
-    subtitle: "漫画总聚合站点",
-    providers: [{ providerId: "rossi", instanceId: "rossi", enabled: true }],
-    features: ["GALLERY", "DETAIL", "SEARCH", "COLLECTION", "DOWNLOAD", "HISTORY"],
-    navigation: { visibleTabNames: [], homeTabName: "RECOMMEND" },
-    preferences: {
-      defaultGalleryScope: "AGGREGATED",
-      defaultSearchInstanceId: "rossi",
-      accentColorArgb: 0xffb3261e,
-    },
-    builtIn: true,
-    pinned: true,
-  }),
-];
+], desktopWorkspaces());
 
 export function clampInt(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));

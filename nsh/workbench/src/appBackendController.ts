@@ -1,3 +1,4 @@
+import { ROSSI_DEFAULT_TAB, isRossiWorkspaceId } from "./rossiContract";
 import { createImageDetail } from "./ptilo/imageDetail";
 import { createVenireStateBridge } from "./venireStateBridge";
 import { signal } from "nsh";
@@ -70,6 +71,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const bookmarkedIds = () => stateBridge.bookmarkedIds();
   const keptIds = () => stateBridge.keptIds();
   const followedArtists = signal<readonly string[]>([]);
+  const watchLaterIds = signal<readonly string[]>([]);
+  const translatedIds = signal<readonly string[]>([]);
   const activeDetailId = () => inspector.art()?.id ?? null;
 
   let feedSeq = 0;
@@ -326,6 +329,13 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       }
       deps.onAccountReady?.(activeAccountId());
 
+      const workspace = deps.sharedStore.activeWorkspaceId();
+      if (isRossiWorkspaceId(workspace) || workspace.toLowerCase() === "telegram") {
+        if (!deps.hasUserSelectedTab()) {
+          deps.selectedNav.set(isRossiWorkspaceId(workspace) ? ROSSI_DEFAULT_TAB : "tg:chats");
+        }
+        return;
+      }
       const rawStartupTab = deps.hasUserSelectedTab()
         ? deps.selectedNav()
         : hydratedState?.startupTab ?? deps.sharedStore.resolveStartupTab();
@@ -407,6 +417,39 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     }
   };
 
+  const handleToggleWatchLater = (art: LivePtiloArtwork) => {
+    if (!art || typeof art.id !== "string" || art.id.trim().length === 0) return;
+    toggleIn(watchLaterIds, art.id);
+  };
+
+  const handleToggleTranslate = (art: LivePtiloArtwork) => {
+    if (!art || typeof art.id !== "string" || art.id.trim().length === 0) return;
+    toggleIn(translatedIds, art.id);
+  };
+
+  const activeDetailList = () =>
+    artworks().length > 0 ? artworks() : searchArtworksCache();
+
+  const activeDetailIndex = () => {
+    const id = activeDetailId();
+    if (!id) return 0;
+    const idx = activeDetailList().findIndex((a) => a.id === id);
+    return idx >= 0 ? idx : 0;
+  };
+
+  const activeDetailCount = () => {
+    const id = activeDetailId();
+    if (!id) return 0;
+    const list = activeDetailList();
+    return list.some((a) => a.id === id) ? list.length : 1;
+  };
+
+  const stepDetailArtwork = (nextIndex: number) => {
+    const list = activeDetailList();
+    if (nextIndex < 0 || nextIndex >= list.length) return;
+    openDetail(list[nextIndex].id, list[nextIndex]);
+  };
+
   const handleSearchRemote = async (opts: RemoteSearchOptions) => {
     const rawItems = await searchWorks(opts, FALLBACK_COVERS);
     const items = Array.isArray(rawItems) ? rawItems : [];
@@ -442,7 +485,12 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     bookmarkedIds,
     followedArtists,
     keptIds,
+    watchLaterIds,
+    translatedIds,
     activeDetailId,
+    activeDetailIndex,
+    activeDetailCount,
+    stepDetailArtwork,
     detailPage: inspector.page,
     selectedDetailTags: inspector.tags,
     activeDetailArtwork: inspector.art,
@@ -456,6 +504,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     handleToggleBookmark,
     handleToggleFollow,
     handleToggleKeep,
+    handleToggleWatchLater,
+    handleToggleTranslate,
     handleToggleDetailTag: inspector.toggleTag,
     handleSearchRemote,
   };

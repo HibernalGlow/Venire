@@ -1,6 +1,7 @@
+import { registerRossiDownloads, rossiDownloadSummaries } from "./rossiDownloads";
 import { BoardSettings } from "./SettingWidgets";
 import { WidgetStatsPage } from "./WidgetStatsPage";
-import { cleanup, Scroll, signal, View } from "nsh";
+import { cleanup, effect, Scroll, signal, untracked, View } from "nsh";
 import { K_PTILO_DEFAULT_PATH_TEMPLATE } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadPathPlannerAdapter";
 import type { PtiloDownloadTaskSummary as DownloadCenterTaskSummary } from "../../packages/venire-ui/src/components/downloads/ptilo_download_models";
 import { PtiloDownloadStoragePanel } from "../../packages/venire-ui/src/components/downloads/ptilo_download_storage_panel";
@@ -110,6 +111,12 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   const reader = signal<ReaderLaunch | null>(null);
   let pending = 0;
   cleanup(() => { pending++; });
+  effect(() => {
+    if (props.isRossiWorkspace?.() || props.isTelegramWorkspace?.()) {
+      pending++;
+      if (untracked(reader)) reader.set(null);
+    }
+  });
   const openImage = async (art: LivePtiloArtwork, page?: number) => {
     if (reader()) return;
     const id = ++pending;
@@ -166,7 +173,14 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
       });
   };
   const previousPathTemplate = signal<string | null>(null);
+  registerRossiDownloads();
+  const registry = SharedDownloadSiteRegistry.instance;
   const downloadRegistryTick = signal(0);
+  effect(() => {
+    if (props.selectedNav() !== "downloads") return;
+    const timer = setInterval(() => registry.notifySiteUpdated("rossi"), 1500);
+    cleanup(() => clearInterval(timer));
+  });
   cleanup(
     SharedDownloadSiteRegistry.instance.onChanged(() => {
       downloadRegistryTick.update((n) => n + 1);
@@ -188,7 +202,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   };
   const liveDownloadsTasks = (): readonly DownloadCenterTaskSummary[] => {
     downloadRegistryTick();
-    return downloadSnapshot().tasks.map((t) => ({
+    return [...rossiDownloadSummaries(), ...downloadSnapshot().tasks.map((t) => ({
       taskId: t.taskId,
       title: t.title,
       workId: Number(t.taskId.replace(/\D+/g, "")) || 0,
@@ -203,7 +217,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
       mediaUrl: "",
       errorMessage: t.errorMessage ?? null,
       updatedAt: t.updatedAt,
-    }));
+    }))];
   };
   const liveDownloadStorageBytes = () =>
     liveDownloadsTasks().reduce((sum, t) => sum + (t.totalBytes > 0 ? t.totalBytes : t.downloadedBytes), 0);
@@ -283,9 +297,9 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
   return (
     <BoardSettings.Provider value={props.sharedStore}>
       {reader() ? <PtiloReaderHost launch={reader()!} onClose={() => reader.set(null)} /> : null}
-      {!compact && props.isTelegramWorkspace?.() ? (
+      {props.isTelegramWorkspace?.() ? (
         <QuillTelegramTabView
-          compact={false}
+          compact={compact}
           hideSidebar={true}
           isDark={props.isDark}
           onToggleTheme={props.onToggleDarkMode}
@@ -311,7 +325,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
               previewUrl: comic.coverUrl,
               width: 1200,
               height: 1680,
-              pageCount: Math.max(1, detail.chapters?.length ?? 1),
+              pageCount: 1,
               bookmarkCount: 0,
               viewCount: 0,
               sourceLabel: `Rossi · ${comic.pluginId}`,
@@ -327,8 +341,10 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           initialQuery={searchTerm} onInitialQueryUsed={() => { searchTerm = ""; }}
           compact={compact}
           isDark={props.isDark}
+          sharedStore={props.sharedStore}
           onToggleTheme={props.onToggleDarkMode}
           onPressBack={() => props.onSelectNav(props.sharedStore.resolveStartupTab())}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           artworks={props.artworks}
           bookmarkedIds={props.bookmarkedIds}
           onToggleBookmark={props.onToggleBookmark}
@@ -354,6 +370,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenTagSearch={searchFor}
           onOpenSearch={() => props.onSelectNav("search")}
           onOpenSettings={() => props.onSelectNav("settings")}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("discover", { refresh: true })}
           onToggleBookmark={props.onToggleBookmark}
         />
@@ -370,6 +387,8 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenArtist={(_, name) => searchFor(name)}
           onToggleBookmark={props.onToggleBookmark}
           onOpenQuickReview={() => props.onSelectNav("quickReview")}
+          onOpenSearch={() => props.onSelectNav("search")}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("following", { refresh: true })}
           onLoadMore={() => props.onLoadFeed("following", { refresh: false })}
         />
@@ -422,6 +441,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onNavigateTab={(tab) => props.onSelectNav(tab)}
           onOpenDetail={(item) => props.onOpenDetail(item.id)}
           onOpenLibrarySection={() => props.onSelectNav("library")}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
         />
       ) : props.selectedNav() === "stats" ? (
         <WidgetStatsPage bookmarkedIds={props.bookmarkedIds}
@@ -448,8 +468,15 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
                 compact={() => compact}
                 onApplyPathTemplate={applyDownloadPathTemplate}
                 onRollbackPathTemplate={rollbackDownloadPathTemplate}
-                onRetryAllFailed={retryFailedDownloads}
-                onRetry={() => retryFailedDownloads()}
+                hasRossiSite={true}
+                activeSiteName={props.isRossiWorkspace?.() ? "Rossi" : "Pixiv"}
+                onRetryAllFailed={() => {
+                  for (const task of registry.tasksForSite("rossi")) if (task.status === "failed") void registry.retryTask(task.taskId);
+                  retryFailedDownloads();
+                }}
+                onTogglePause={id => { void registry.togglePauseTask(id); }}
+                onCancel={id => { void registry.cancelTask(id); }}
+                onRetry={id => id.startsWith("rossi:") ? void registry.retryTask(id) : retryFailedDownloads()}
               />
               {props.backendReady() && isDownloadStorageFacadeReady() ? (
                 <PtiloDownloadStoragePanel
@@ -465,6 +492,13 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         </VenireExpressiveThemeProvider>
       ) : props.selectedNav() === "settings" ? (
         <PtiloSettingsPage
+          account={props.activeAccount?.()}
+          onOpenProfile={() => props.onSelectNav("me")}
+          onOpenWorkspaces={props.onOpenMultiWindow}
+          onBack={() => {
+            const home = props.sharedStore.resolveStartupTab();
+            props.onSelectNav(home === "settings" ? "me" : home);
+          }}
           previewArtwork={props.artworks()[0]}
           store={props.sharedStore}
           compact={compact}
@@ -522,6 +556,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenQuickReview={() => props.onSelectNav("quickReview")}
           onOpenSearch={() => props.onSelectNav("search")}
           onOpenSettings={() => props.onSelectNav("settings")}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("recommend", { refresh: true })}
           onLoadMore={() => props.onLoadFeed("recommend", { refresh: false })}
         />

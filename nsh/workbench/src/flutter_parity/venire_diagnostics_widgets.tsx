@@ -5,7 +5,8 @@
  * - `venire_performance_charts.dart` -> `VenireHealthScoreGauge`, `VenirePerformanceSparklineChart`, `VenireSegmentedUsageBar`
  * - `venire_screenshot_host.dart` -> `VenireScreenshotHost`
  */
-import { Canvas, Scroll, Text, View, cleanup, computed, signal, type JSX } from "nsh";
+import { Canvas, fpsEnabled, perfStats, setFpsEnabled, setFpsMode, untracked, Scroll, Text, View, cleanup, computed, signal, type JSX } from "nsh";
+import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import { Button, Card, Chip, Divider, IconButton, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../../../packages/venire-ui/src/components/icons/VenireGlyph";
@@ -111,17 +112,17 @@ export function VenirePerformanceSparklineChart(props: VenirePerformanceSparklin
   const theme = useVenireExpressiveTheme();
   const colors = theme().colors;
   const height = props.height ?? 112;
-  const hasData = props.values.length > 0;
-  const latest = hasData ? props.values[props.values.length - 1] : 0;
-  const peak = hasData ? Math.max(...props.values) : 0;
+  const hasData = () => props.values.length > 0;
+  const latest = () => hasData() ? props.values[props.values.length - 1] : 0;
+  const peak = () => hasData() ? Math.max(...props.values) : 0;
   return (
     <View testID="venire_performance_sparkline_chart" style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, borderRadius: 18, backgroundColor: colors.surfaceContainerLowest, borderWidth: 1, borderColor: withAlpha(colors.onSurfaceVariant, 0.22) }}>
       <View class="flex-row items-center justify-between gap-2 mb-2.5">
         <Text class="flex-1 text-xs font-bold" style={{ color: colors.onSurface }}>{props.title}</Text>
-        {hasData ? <Text class="text-xs" style={{ color: colors.onSurfaceVariant }}>{`${latest.toFixed(1)} ${props.unit} · max ${peak.toFixed(1)}`}</Text> : null}
+        {hasData() ? <Text class="text-xs" style={{ color: colors.onSurfaceVariant }}>{`${latest().toFixed(1)} ${props.unit} · max ${peak().toFixed(1)}`}</Text> : null}
       </View>
       <View style={{ height, position: "relative", justifyContent: "center" }}>
-        {!hasData ? (
+        {!hasData() ? (
           <Text class="text-xs text-center" style={{ color: colors.onSurfaceVariant }}>{props.emptyHint ?? "—"}</Text>
         ) : (
           <Canvas
@@ -166,7 +167,7 @@ export function VenirePerformanceSparklineChart(props: VenirePerformanceSparklin
             }}
           />
         )}
-        {hasData && props.warningLabel && props.warningThreshold !== undefined ? (
+        {hasData() && props.warningLabel && props.warningThreshold !== undefined ? (
           <View style={{ position: "absolute", top: 0, right: 0, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, backgroundColor: withAlpha(colors.surfaceContainerHigh, 0.85) }}>
             <Text style={{ fontSize: 10, color: colors.error, fontWeight: "600" }}>{props.warningLabel}</Text>
           </View>
@@ -324,6 +325,36 @@ export function VenireDiagnosticsCenterView(props: VenireDiagnosticsCenterViewPr
   const snap = signal<VenirePerformanceSnapshot>(perf.snapshot.value);
   const allEntries = signal<readonly VenireLogEntry[]>(logs.currentEntries());
 
+  // NSH counts frames actually presented, including idle seconds. It does
+  // not expose per-frame build/raster durations. Keep those series separate.
+  const enabledAtMount = untracked(fpsEnabled);
+  // Keep one minute of plot points only while this view is mounted.
+  const sample = signal(untracked(perfStats));
+  const frames = signal<number[]>([]);
+  const memoryMb = signal<number[]>([]);
+  if (!enabledAtMount) {
+    setFpsMode("hidden");
+    setFpsEnabled(true);
+  }
+  const timer = setInterval(() => {
+    if (isPaused()) return;
+    const next = perfStats();
+    sample.set(next);
+    if (next) {
+      frames.update(data => [...data.slice(-59), next.fps]);
+      const bytes = next.memory;
+      if (bytes != null) memoryMb.update(data => [...data.slice(-59), bytes / 1048576]);
+    }
+    void perf.sampleNow();
+  }, 1000);
+  cleanup(() => {
+    clearInterval(timer);
+    if (!enabledAtMount) {
+      setFpsEnabled(false);
+      setFpsMode("expanded");
+    }
+  });
+
   const unsubPause = perf.paused.addListener((v) => isPaused.set(v));
   const unsubSnap = perf.snapshot.addListener((v) => snap.set(v));
   const unsubLogs = logs.entries.addListener((v) => allEntries.set(v));
@@ -341,15 +372,18 @@ export function VenireDiagnosticsCenterView(props: VenireDiagnosticsCenterViewPr
       title: includeScreenshot ? `${appName} 截图与诊断反馈包` : `${appName} 手动诊断日志导出`,
       perfSnapshot: perf.snapshot.value, screenshotPath: shot?.filePath ?? null,
     });
-    await props.onCopyText?.(report);
+    if (!props.onCopyText) return;
+    try { await props.onCopyText(report); }
+    catch (error) { bannerNotice.set(String(error)); return; }
     bannerNotice.set(includeScreenshot
       ? (shot?.filePath ? `已复制完整反馈包，截图已保存：${shot.filePath}` : "已复制完整反馈包（当前环境未挂载全局截屏边界）")
-      : `已复制 Rust+Flutter 统一日志与性能报告（${report.length} 字符）`);
+      : `已复制 统一日志与性能报告（${report.length} 字符）`);
   };
   const runQuickAction = async (action: VenirePerformanceQuickAction) => {
     if (action === VenirePerformanceQuickAction.clearImageCache) {
       bannerNotice.set(`已释放图片内存缓存：${formatVenirePerfBytes(await perf.clearMemoryImageCache())}`);
     } else if (action === VenirePerformanceQuickAction.resetSessionMetrics) {
+      frames.set([]); memoryMb.set([]);
       await perf.resetSessionMetrics(); bannerNotice.set("已重置本次会话性能统计");
     } else { tabIndex.set(1); await syncRust(); }
   };
@@ -363,9 +397,10 @@ export function VenireDiagnosticsCenterView(props: VenireDiagnosticsCenterViewPr
     }).slice().reverse().slice(0, 120);
   });
 
-  const colors = theme().colors, s = snap();
-  const accent = venireSeverityAccentColor(colors, s.overallSeverity);
-  const badgeBg = venireSeverityContainerColor(colors, s.overallSeverity);
+  const colors = theme().colors;
+  const hasMetrics = () => snap().frame.hasSamples || snap().memory.processRssBytes > 0 || snap().network.totalRequests > 0;
+  const accent = () => venireSeverityAccentColor(colors, snap().overallSeverity);
+  const badgeBg = () => venireSeverityContainerColor(colors, snap().overallSeverity);
 
   return (
     <Scroll testID="venire_diagnostics_center_view" class="flex-1 w-full" contentClass="px-5 pt-4 pb-24 gap-3">
@@ -376,8 +411,8 @@ export function VenireDiagnosticsCenterView(props: VenireDiagnosticsCenterViewPr
           </IconButton>
         ) : null}
         <View class="flex-1 gap-0.5">
-          <Text class="text-xl font-extrabold" style={{ color: colors.onSurface }}>调试与性能监控中心</Text>
-          <Text class="text-xs" style={{ color: colors.onSurfaceVariant }}>Rust + Flutter 统一日志 · 实时帧率/内存监控 · Release 一键反馈</Text>
+          <Text style={{ fontSize: 28, fontWeight: "800", color: colors.onSurface }}>调试与性能监控中心</Text>
+          <Text class="text-xs" style={{ color: colors.onSurfaceVariant }}>{tr("settings.monitor_summary")}</Text>
         </View>
       </View>
 
@@ -398,11 +433,11 @@ export function VenireDiagnosticsCenterView(props: VenireDiagnosticsCenterViewPr
       ) : null}
       {props.headerExtra ?? null}
 
-      <View testID="diag_center_tab_switcher" class="flex-row gap-2">
+      <View testID="diag_center_tab_switcher" class="flex-row flex-wrap gap-2">
         {([0, 1] as const).map((idx) => (
-          <View role="button" accessibilityLabel={idx === 0 ? "切换到性能监控中心" : "切换到 Rust 与 Flutter 日志"} onPress={() => tabIndex.set(idx)} class="flex-1 flex-row items-center justify-center gap-1.5 py-2.5 px-3" style={{ borderRadius: 999, backgroundColor: tabIndex() === idx ? colors.secondaryContainer : colors.surfaceContainerHigh }}>
+          <View role="button" testID={"diag-tab-" + idx} accessibilityLabel={idx === 0 ? "切换到性能监控中心" : tr("settings.monitor_logs")} onPress={() => tabIndex.set(idx)} class="flex-row items-center justify-center gap-1.5 py-2.5 px-3" style={{ borderRadius: 999, backgroundColor: tabIndex() === idx ? colors.secondaryContainer : colors.surfaceContainerHigh }}>
             <VenireGlyph name={idx === 0 ? "speed" : "code"} size={16} color={() => (tabIndex() === idx ? colors.onSecondaryContainer : colors.onSurfaceVariant)} />
-            <Text class="text-xs font-bold" style={{ color: tabIndex() === idx ? colors.onSecondaryContainer : colors.onSurfaceVariant }}>{idx === 0 ? "性能监控中心" : "Rust + Flutter 日志"}</Text>
+            <Text class="text-xs font-bold" style={{ color: tabIndex() === idx ? colors.onSecondaryContainer : colors.onSurfaceVariant }}>{idx === 0 ? "性能监控中心" : tr("settings.monitor_logs")}</Text>
           </View>
         ))}
       </View>
@@ -418,26 +453,26 @@ export function VenireDiagnosticsCenterView(props: VenireDiagnosticsCenterViewPr
             </View>
           }>
             <View class="flex-row items-center gap-4">
-              <VenireHealthScoreGauge score={s.healthScore} severity={s.overallSeverity} label="健康评分" />
+              {hasMetrics() ? <VenireHealthScoreGauge score={snap().healthScore} severity={snap().overallSeverity} label="健康评分" /> : null}
               <View class="flex-1 gap-1.5">
-                <View class="flex-row flex-wrap gap-2">
-                  <View class="px-2.5 py-1" style={{ borderRadius: 999, backgroundColor: badgeBg }}><Text class="text-xs font-bold" style={{ color: accent }}>{severityLabel(s.overallSeverity)}</Text></View>
-                  <View class="px-2.5 py-1" style={{ borderRadius: 999, backgroundColor: colors.surfaceContainerHighest }}><Text class="text-xs font-bold" style={{ color: s.warningOrCriticalCount > 0 ? colors.error : colors.onSurfaceVariant }}>{s.warningOrCriticalCount > 0 ? `${s.warningOrCriticalCount} 项预警` : "无异常预警"}</Text></View>
-                </View>
-                <Text class="text-sm font-semibold" style={{ color: colors.onSurface }}>{`运行时长：${formatDurationMs(s.uptimeMs)}`}</Text>
+                {hasMetrics() ? <View class="flex-row flex-wrap gap-2">
+                  <View class="px-2.5 py-1" style={{ borderRadius: 999, backgroundColor: badgeBg() }}><Text class="text-xs font-bold" style={{ color: accent() }}>{severityLabel(snap().overallSeverity)}</Text></View>
+                  <View class="px-2.5 py-1" style={{ borderRadius: 999, backgroundColor: colors.surfaceContainerHighest }}><Text class="text-xs font-bold" style={{ color: snap().warningOrCriticalCount > 0 ? colors.error : colors.onSurfaceVariant }}>{snap().warningOrCriticalCount > 0 ? `${snap().warningOrCriticalCount} 项预警` : "无异常预警"}</Text></View>
+                </View> : null}
+                <Text class="text-sm font-semibold" style={{ color: colors.onSurface }}>{`运行时长：${formatDurationMs(snap().uptimeMs)}`}</Text>
                 <Text class="text-xs" style={{ color: colors.onSurfaceVariant }}>{isPaused() ? "周期采样已暂停" : "每秒实时采样中（离开自动停表）"}</Text>
               </View>
             </View>
             <View class="flex-row flex-wrap gap-2">
-              <KpiCard icon="speed" label="实时 FPS" value={s.frame.hasSamples ? `${s.frame.currentFps.toFixed(0)} FPS` : "—"} colors={colors} />
-              <KpiCard icon="memory" label="进程 RSS" value={s.memory.processRssBytes > 0 ? formatVenirePerfBytes(s.memory.processRssBytes) : "—"} colors={colors} />
-              <KpiCard icon="photos" label="图片缓存" value={formatVenirePerfBytes(s.memory.imageCacheCurrentBytes)} colors={colors} />
-              <KpiCard icon="networkCheck" label="RPC 延迟" value={s.network.totalRequests > 0 ? `${s.network.avgLatencyMs.toFixed(0)} ms` : "—"} colors={colors} />
+              <KpiCard icon="speed" label="实时 FPS" value={sample() ? sample()!.fps.toFixed(0) + " FPS" : snap().frame.hasSamples ? `${snap().frame.currentFps.toFixed(0)} FPS` : "—"} colors={colors} />
+              <KpiCard icon="memory" label="进程内存" value={sample()?.memory != null ? formatVenirePerfBytes(sample()!.memory!) : snap().memory.processRssBytes > 0 ? formatVenirePerfBytes(snap().memory.processRssBytes) : "—"} colors={colors} />
+              <KpiCard icon="photos" label="图片缓存" value={snap().memory.imageCacheMaxBytes ? formatVenirePerfBytes(snap().memory.imageCacheCurrentBytes) : "—"} colors={colors} />
+              <KpiCard icon="networkCheck" label="RPC 延迟" value={snap().network.totalRequests > 0 ? `${snap().network.avgLatencyMs.toFixed(0)} ms` : "—"} colors={colors} />
             </View>
           </SectionBox>
 
-          <SectionBox title="预警与优化建议" colors={colors}>
-            {s.diagnostics.map((item) => {
+          {hasMetrics() ? <SectionBox title="预警与优化建议" colors={colors}>
+            {snap().diagnostics.map((item) => {
               const iAccent = venireSeverityAccentColor(colors, item.severity), iBg = venireSeverityContainerColor(colors, item.severity);
               return (
                 <View class="flex-row items-start gap-2.5 pb-2">
@@ -449,36 +484,41 @@ export function VenireDiagnosticsCenterView(props: VenireDiagnosticsCenterViewPr
                     </View>
                     <Text class="text-xs" style={{ color: colors.onSurfaceVariant }}>{item.descriptionZh}</Text>
                     <Text class="text-xs font-medium" style={{ color: colors.onSurface }}>{`建议：${item.suggestionZh}`}</Text>
-                    {item.quickAction ? <Button variant="tonal" label={item.quickAction === VenirePerformanceQuickAction.clearImageCache ? "立即释放图片缓存" : item.quickAction === VenirePerformanceQuickAction.resetSessionMetrics ? "重置会话统计" : "查看 Rust+Flutter 日志"} accessibilityLabel={item.titleZh} onPress={() => { if (item.quickAction) void runQuickAction(item.quickAction); }} /> : null}
+                    {item.quickAction ? <Button variant="tonal" label={item.quickAction === VenirePerformanceQuickAction.clearImageCache ? "立即释放图片缓存" : item.quickAction === VenirePerformanceQuickAction.resetSessionMetrics ? "重置会话统计" : "查看统一日志"} accessibilityLabel={item.titleZh} onPress={() => { if (item.quickAction) void runQuickAction(item.quickAction); }} /> : null}
                   </View>
                 </View>
               );
             })}
-          </SectionBox>
+          </SectionBox> : null}
 
           <SectionBox title="帧率与渲染耗时" colors={colors}>
-            <VenirePerformanceSparklineChart title="FPS 实时趋势" values={s.frame.fpsHistory} unit="FPS" lineColor={colors.primary} emptyHint="滑动页面以采集帧样本" minY={0} maxY={125} warningThreshold={45} warningLabel="45 FPS" />
-            <VenirePerformanceSparklineChart title="单帧总耗时 (Build + Raster)" values={s.frame.frameTimeHistoryMs} unit="ms" lineColor={colors.tertiary} emptyHint="等待渲染样本" minY={0} warningThreshold={16.67} warningLabel="16.7ms" />
-            <PairLine label="Build / Raster 平均" value={s.frame.hasSamples ? `${s.frame.avgBuildMs.toFixed(1)} ms / ${s.frame.avgRasterMs.toFixed(1)} ms` : "—"} colors={colors} />
-            <PairLine label="P95 / 峰值帧耗时" value={s.frame.hasSamples ? `${s.frame.p95TotalMs.toFixed(1)} ms / ${s.frame.worstFrameMs.toFixed(1)} ms` : "—"} colors={colors} />
-            <PairLine label="掉帧率 · 严重掉帧" value={s.frame.hasSamples ? `${(s.frame.jankRate * 100).toFixed(1)}% (${s.frame.jankFrameCount}) · ${s.frame.severeJankCount}` : "—"} colors={colors} />
+            <VenirePerformanceSparklineChart title="FPS 实时趋势" values={frames().length ? frames() : snap().frame.fpsHistory} unit="FPS" lineColor={colors.primary} emptyHint="滑动页面以采集帧样本" minY={0} maxY={Math.max(125, sample()?.refreshRate ?? 0)} />
+            <Text class="text-xs" style={{ color: colors.onSurfaceVariant }}>{tr("settings.fps_hint")}</Text>
+            {snap().frame.hasSamples ? <>
+            <VenirePerformanceSparklineChart title="单帧总耗时 (Build + Raster)" values={snap().frame.frameTimeHistoryMs} unit="ms" lineColor={colors.tertiary} emptyHint="等待渲染样本" minY={0} warningThreshold={16.67} warningLabel="16.7ms" />
+            <PairLine label="Build / Raster 平均" value={snap().frame.hasSamples ? `${snap().frame.avgBuildMs.toFixed(1)} ms / ${snap().frame.avgRasterMs.toFixed(1)} ms` : "—"} colors={colors} />
+            <PairLine label="P95 / 峰值帧耗时" value={snap().frame.hasSamples ? `${snap().frame.p95TotalMs.toFixed(1)} ms / ${snap().frame.worstFrameMs.toFixed(1)} ms` : "—"} colors={colors} />
+            <PairLine label="掉帧率 · 严重掉帧" value={snap().frame.hasSamples ? `${(snap().frame.jankRate * 100).toFixed(1)}% (${snap().frame.jankFrameCount}) · ${snap().frame.severeJankCount}` : "—"} colors={colors} />
+            </> : null}
           </SectionBox>
 
-          <SectionBox title="内存、图片缓存与 Rust 引擎" colors={colors} trailing={<Button variant="tonal" label="释放图片缓存" accessibilityLabel="释放图片内存缓存" onPress={() => { void runQuickAction(VenirePerformanceQuickAction.clearImageCache); }} />}>
-            <VenirePerformanceSparklineChart title="进程 RSS 走势" values={s.memory.rssHistoryMb} unit="MB" lineColor={colors.secondary} minY={0} />
-            <PairLine label="进程 RSS / 峰值" value={`${formatVenirePerfBytes(s.memory.processRssBytes)} / ${formatVenirePerfBytes(s.memory.maxRssBytes)}`} colors={colors} />
-            <PairLine label="Flutter ImageCache" value={`${formatVenirePerfBytes(s.memory.imageCacheCurrentBytes)} / ${formatVenirePerfBytes(s.memory.imageCacheMaxBytes)} (${s.memory.imageCacheCount}/${s.memory.imageCacheMaxCount})`} colors={colors} />
+          <SectionBox title="内存、图片缓存与 Rust 引擎" colors={colors} trailing={snap().memory.imageCacheMaxBytes ? <Button variant="tonal" label="释放图片缓存" accessibilityLabel="释放图片内存缓存" onPress={() => { void runQuickAction(VenirePerformanceQuickAction.clearImageCache); }} /> : undefined}>
+            <VenirePerformanceSparklineChart title={tr("settings.memory_plot")} values={memoryMb().length ? memoryMb() : snap().memory.rssHistoryMb} unit="MB" lineColor={colors.secondary} minY={0} />
+            {snap().memory.processRssBytes > 0 ? <PairLine label="进程 RSS / 峰值" value={`${formatVenirePerfBytes(snap().memory.processRssBytes)} / ${formatVenirePerfBytes(snap().memory.maxRssBytes)}`} colors={colors} /> : null}
+            {snap().memory.imageCacheMaxBytes ? <>
+            <PairLine label="Flutter ImageCache" value={`${formatVenirePerfBytes(snap().memory.imageCacheCurrentBytes)} / ${formatVenirePerfBytes(snap().memory.imageCacheMaxBytes)} (${snap().memory.imageCacheCount}/${snap().memory.imageCacheMaxCount})`} colors={colors} />
             <View class="w-full overflow-hidden" style={{ height: 8, borderRadius: 999, backgroundColor: colors.surfaceContainerHighest }}>
-              <View style={{ width: `${Math.max(0, Math.min(100, s.memory.imageCacheBytesRatio * 100))}%`, height: 8, borderRadius: 999, backgroundColor: colors.primary }} />
+              <View style={{ width: `${Math.max(0, Math.min(100, snap().memory.imageCacheBytesRatio * 100))}%`, height: 8, borderRadius: 999, backgroundColor: colors.primary }} />
             </View>
-            {s.memory.rustEngine.available ? <View class="flex-row flex-wrap gap-1.5 pt-1">{Object.entries(s.memory.rustEngine.extraStats).map(([k, v]) => <Chip variant="assist" label={`${k}: ${v}`} />)}</View> : null}
+            </> : null}
+            {snap().memory.rustEngine.available ? <View class="flex-row flex-wrap gap-1.5 pt-1">{Object.entries(snap().memory.rustEngine.extraStats).map(([k, v]) => <Chip variant="assist" label={`${k}: ${v}`} />)}</View> : null}
           </SectionBox>
 
           <SectionBox title="Rust RPC 与网络延迟" colors={colors}>
-            <VenirePerformanceSparklineChart title="最近 RPC / 网络耗时" values={s.network.recentLatenciesMs} unit="ms" lineColor={colors.primary} emptyHint="暂无 RPC/网络请求记录" minY={0} warningThreshold={1500} warningLabel="1500ms" />
-            <PairLine label="总调用（成功 / 失败 / 慢）" value={`${s.network.totalRequests} (${s.network.successCount} / ${s.network.errorCount} / ${s.network.slowRequestCount})`} colors={colors} />
-            <PairLine label="平均 / P95 延迟" value={s.network.totalRequests > 0 ? `${s.network.avgLatencyMs.toFixed(0)} ms / ${s.network.p95LatencyMs.toFixed(0)} ms` : "—"} colors={colors} />
-            {s.network.recentAnomalies.slice(0, 6).map((rec) => (
+            <VenirePerformanceSparklineChart title="最近 RPC / 网络耗时" values={snap().network.recentLatenciesMs} unit="ms" lineColor={colors.primary} emptyHint="暂无 RPC/网络请求记录" minY={0} warningThreshold={1500} warningLabel="1500ms" />
+            <PairLine label="总调用（成功 / 失败 / 慢）" value={`${snap().network.totalRequests} (${snap().network.successCount} / ${snap().network.errorCount} / ${snap().network.slowRequestCount})`} colors={colors} />
+            <PairLine label="平均 / P95 延迟" value={snap().network.totalRequests > 0 ? `${snap().network.avgLatencyMs.toFixed(0)} ms / ${snap().network.p95LatencyMs.toFixed(0)} ms` : "—"} colors={colors} />
+            {snap().network.recentAnomalies.slice(0, 6).map((rec) => (
               <View class="flex-row items-center gap-2 py-0.5">
                 <View class="px-1.5 py-0.5" style={{ borderRadius: 6, backgroundColor: rec.isError ? withAlpha(colors.error, 0.16) : "rgba(217, 119, 6, 0.16)" }}>
                   <Text style={{ fontSize: 10, fontWeight: "700", color: rec.isError ? colors.error : "#D97706" }}>{rec.statusLabel ?? (rec.isError ? "ERR" : "SLOW")}</Text>
@@ -507,7 +547,7 @@ export function VenireDiagnosticsCenterView(props: VenireDiagnosticsCenterViewPr
                 return (
                   <View>
                     {idx > 0 ? <Divider /> : null}
-                    <View role="button" accessibilityLabel={`复制日志 ${entry.tag}`} onPress={() => { void Promise.resolve(props.onCopyText?.(entry.toFullBlock())).then(() => bannerNotice.set("已复制单条日志到剪贴板")); }} class="px-3 py-2 gap-1">
+                    <View role="button" accessibilityLabel={`复制日志 ${entry.tag}`} onPress={() => { if (props.onCopyText) void Promise.resolve(props.onCopyText(entry.toFullBlock())).then(() => bannerNotice.set("已复制单条日志到剪贴板"), error => bannerNotice.set(String(error))); }} class="px-3 py-2 gap-1">
                       <View class="flex-row items-center gap-1.5">
                         <Text style={{ fontSize: 10, color: colors.onSurfaceVariant }}>{entry.timeLabel}</Text>
                         <View class="px-1.5 py-0.5" style={{ borderRadius: 6, backgroundColor: withAlpha(lvColor, 0.14) }}><Text style={{ fontSize: 10, fontWeight: "700", color: lvColor }}>{`${entry.source.toUpperCase()}·${entry.level.toUpperCase()}`}</Text></View>

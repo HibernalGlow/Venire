@@ -1,7 +1,8 @@
 import { cleanup, Overlay, safeArea, signal, Storage, Text, untracked, View, windowSize, type JSX } from "nsh";
 import { Button } from "nsh-m3";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { StateFacade } from "venire-state-nshm";
-import { Reader } from "venire-reader";
+
 import { RossiNativeReader } from "../../packages/reader-kit/src/rossi/RossiNativeReader";
 import { PtiloReaderDetailAdapter } from "../../packages/venire-ui/src/components/detail/PtiloReaderDetailAdapter";
 import { detailHexAlpha } from "../../packages/venire-ui/src/components/detail/detail_tokens";
@@ -11,13 +12,15 @@ import {
   snapshotReaderViewport, updateReaderDetailSidebar, updateReaderDetailTransform,
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
 import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
-import { recordBreezeReadingProgress } from "./rossiBackend";
+import { recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
 
 export interface PtiloReaderHostProps {
   launch: ReaderLaunch;
   onClose: (page?: number) => void;
   onPageChange?: (index: number) => void;
   onSelectChapter?: (chapter: BreezeComicChapterRef) => void;
+  chapterStatus?: () => {chapter: {title: string}; loading: boolean} | null;
+  retryChapter?: () => void;
   footer?: JSX.Element;
 }
 
@@ -216,7 +219,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       recordBreezeReadingProgress({
         pluginId: launch.source.pluginId,
         comicId: launch.source.comicId,
-        title: launch.title,
+        title: launch.source.comicTitle ?? launch.title,
         chapterId: launch.source.chapterId,
         chapterTitle: launch.source.chapterTitle,
         chapterOrder: launch.source.chapterOrder,
@@ -261,10 +264,13 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       bookmarkedIds: progress.bookmarked(pageIndex) ? [id] : [],
     });
   };
+  let jumpToPage: ((index: number) => void) | undefined;
   const viewport = untracked(() => (
     <RossiNativeReader
       title={launch.title}
       sourceDescriptor={progress.descriptor}
+      resolveImage={resolveBreezeCover}
+      onJumpReady={jump => { jumpToPage = jump; }}
       viewportWidth={windowSize().width}
       viewportHeight={windowSize().height}
       safeAreaTop={safeArea().top}
@@ -313,9 +319,21 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
           onChangeDetailZoom={zoom => detail.update(state => updateReaderDetailTransform(state, {zoom}))}
           onRotate90={() => detail.update(state => updateReaderDetailTransform(state, {rotationDeg: state.detailRotationDeg + 90}))}
           onResetTransform={() => detail.update(state => updateReaderDetailTransform(state, {zoom: 1, rotationDeg: 0}))}
-          onJumpToPage={page => { Reader.goTo(page); closeDetail(); }}
+          onJumpToPage={page => { jumpToPage?.(page); closeDetail(); }}
         />
         </View>
+        {props.chapterStatus?.() ? (
+          <View testID="rossi-chapter-status" class="flex-row items-center px-4 py-2">
+            <Text class="flex-1" style={{color: c().onSurface, numberOfLines: 2}}>
+              {tr(props.chapterStatus()!.loading ? "rossi.opening_chapter" : "rossi.chapter_failed",
+                {title: props.chapterStatus()!.chapter.title})}
+            </Text>
+            {!props.chapterStatus()!.loading ? (
+              <Button testID="rossi-retry-chapter" size="small" variant="tonal"
+                label={tr("rossi.retry")} onPress={() => props.retryChapter?.()} />
+            ) : null}
+          </View>
+        ) : null}
         {launch.source.kind === "breezeComic" && launch.source.chapters.length > 1 && props.onSelectChapter ? (() => {
           const src = launch.source;
           const idx = src.chapters.findIndex(ch => ch.chapterId === src.chapterId);
@@ -331,7 +349,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
                 testID="ptilo-rossi-breeze-prev-chapter"
                 variant="tonal"
                 size="small"
-                label="上一话"
+                label={tr("rossi.previous_chapter")}
                 disabled={!prevCh}
                 onPress={() => prevCh && props.onSelectChapter?.(prevCh)}
               />
@@ -342,7 +360,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
                 testID="ptilo-rossi-breeze-next-chapter"
                 variant="tonal"
                 size="small"
-                label="下一话"
+                label={tr("rossi.next_chapter")}
                 disabled={!nextCh}
                 onPress={() => nextCh && props.onSelectChapter?.(nextCh)}
               />

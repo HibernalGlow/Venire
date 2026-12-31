@@ -3,6 +3,7 @@
  * (`ptilo-engine` / `libptilo_uniffi.dylib`) via `venire-ptilo-native`.
  */
 
+import { SPECIAL_WORKSPACES } from "./specialWorkspaces";
 import type { ImageAsset } from "nsh";
 import { PtiloArtworkFacade, PtiloBackend } from "venire-ptilo-native";
 
@@ -581,8 +582,18 @@ export async function fetchActiveWorkspace(): Promise<WorkspaceDefRecord | null>
 }
 
 export async function switchWorkspace(workspaceId: string): Promise<WorkspaceRegistryPayload> {
-  const data = await dispatchRpc<Record<string, unknown>>("workspace.switch", { workspaceId });
-  return normalizeWorkspaceRegistryPayload(data ?? {});
+  const select = async () => normalizeWorkspaceRegistryPayload(
+    await dispatchRpc<Record<string, unknown>>("workspace.switch", { workspaceId }) ?? {},
+  );
+  const result = await select();
+  if (result.activeWorkspaceId === workspaceId || result.workspaces.some(w => w.id === workspaceId)) {
+    return result;
+  }
+  // Older engines accept unknown IDs, returning the previous workspace unchanged.
+  const workspace = SPECIAL_WORKSPACES.find(w => w.id === workspaceId);
+  if (!workspace) return result;
+  await dispatchRpc("workspace.upsert", { workspace });
+  return select();
 }
 
 export async function fetchWorkspaceSession(workspaceId: string): Promise<WorkspaceSessionSnapshot> {

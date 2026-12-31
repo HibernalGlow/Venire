@@ -36,6 +36,11 @@ import {
   type VenireShapeConfig,
 } from "../../packages/venire-ui/src/components/expressive";
 import {
+  decodePtiloDetailCustomizerConfig,
+  type PtiloDetailCustomizerConfig,
+} from "../../packages/venire-ui/src/components/detail/detail_customizer_contract";
+import type { PtiloDetailSidebarMode } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
+import {
   DEFAULT_HIDDEN_TAB_IDS,
   OFFLINE_FALLBACK_WORKSPACES,
   TAB_BY_ID,
@@ -254,16 +259,52 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
 
   // --- Detail & Browsing reactive getters ---
 
+  const detailSidebarMode = (): PtiloDetailSidebarMode => {
+    const raw = stringValue("detail.sidebarMode", stringValue("cards.detailPresentationStyle", "dockedRight")).trim();
+    if (raw === "dockedLeft" || raw === "dockedRight" || raw === "floatingCenter" || raw === "fullFloating") {
+      return raw;
+    }
+    if (raw === "center") return "floatingCenter";
+    if (raw === "floating" || raw === "floatingRight" || raw === "floatingLeft") return "fullFloating";
+    return "dockedRight";
+  };
+
   const detailSidebarWidthDp = (): number =>
     numberValue("ptiloExtensions.detailSidebarWidthDp", numberValue("detail.sidebarWidthDp", FREYA_PTILO_DEFAULTS.detail.sidebarWidthDp));
 
   const detailModuleOrder = (): readonly DetailModuleId[] => {
     const raw =
-      readNested(snapshot(), "detail.toolbarCustomization.contexts.following.moduleOrder") ??
-      readNested(snapshot(), "detail.moduleOrder");
+      readNested(snapshot(), "detail.moduleOrder") ??
+      readNested(snapshot(), "detail.toolbarCustomization.contexts.following.moduleOrder");
     const parsed = decodeStringList(raw) as DetailModuleId[];
     return parsed.length > 0 ? parsed : FREYA_PTILO_DEFAULTS.detail.moduleOrder;
   };
+
+  const detailModuleOrderJson = (): string | undefined => {
+    const raw = stringValue("detail.moduleOrderJson", "").trim();
+    return raw.length > 0 ? raw : undefined;
+  };
+
+  const detailCustomizerConfig = (): PtiloDetailCustomizerConfig => {
+    const raw = readNested(snapshot(), "detail.toolbarCustomization") ?? kvCache()["detail.toolbarCustomization"];
+    const obj = decodeJsonObject(raw);
+    const decoded = decodePtiloDetailCustomizerConfig(obj);
+    const savedOrder = detailModuleOrder();
+    if (obj) return decoded;
+    return {
+      ...decoded,
+      globalZone: {
+        ...decoded.globalZone,
+        moduleOrder: savedOrder,
+      },
+    };
+  };
+
+  const detailSwipeSwitchArtwork = (): boolean =>
+    boolValue("detail.swipeSwitchArtwork", false);
+
+  const detailKeepPlaceholder = (): boolean =>
+    boolValue("detail.keepPlaceholderWhenCollapsed", true);
 
   // --- Browsing / Recommendation auto-refresh settings ---
 
@@ -556,8 +597,13 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     shapeRandomIntervalSeconds,
     shapeFixedHeroPreset,
     ...cardReaders,
+    detailSidebarMode,
     detailSidebarWidthDp,
     detailModuleOrder,
+    detailModuleOrderJson,
+    detailCustomizerConfig,
+    detailSwipeSwitchArtwork,
+    detailKeepPlaceholder,
     autoLoadMoreRecommendations,
     recommendedArtistsRefreshOnEnter,
     recommendRefreshOnEnter,
