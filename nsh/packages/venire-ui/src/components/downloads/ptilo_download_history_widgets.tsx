@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_history_widgets.dart
 
 import { Text, View } from "nsh";
-import { Card, SearchBar } from "nsh-m3";
+import { ButtonGroup, ButtonGroupItem, Card, SearchBar } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -257,40 +257,17 @@ export function PtiloDownloadHistoryControls(
           gap: 8,
         }}
       >
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="历史文件类型筛选">
           {filterOptions().map((opt) => (
-            <View
-              role="button"
+            <ButtonGroupItem
+              label={opt.label}
               accessibilityLabel={opt.label}
               accessibilityState={{ selected: filter() === opt.value }}
+              selected={filter() === opt.value}
               onPress={() => props.onFileFilterChanged?.(opt.value)}
-              style={() => ({
-                maxWidth: "100%",
-                paddingHorizontal: 11,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor:
-                  filter() === opt.value
-                    ? theme().scheme.primaryContainer
-                    : theme().scheme.surfaceContainerHigh,
-              })}
-            >
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  flexShrink: 1,
-                  fontWeight: filter() === opt.value ? "800" : "600",
-                  color:
-                    filter() === opt.value
-                      ? theme().scheme.onPrimaryContainer
-                      : theme().scheme.onSurfaceVariant,
-                })}
-              >
-                {opt.label}
-              </Text>
-            </View>
+            />
           ))}
-        </View>
+        </ButtonGroup>
 
         <View
           role="button"

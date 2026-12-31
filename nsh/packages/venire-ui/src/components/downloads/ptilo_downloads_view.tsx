@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_downloads_view.dart
 
 import { signal, Text, View } from "nsh";
-import { Badge } from "nsh-m3";
+import { Badge, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
 import {
@@ -393,49 +393,20 @@ export function PtiloDownloadsView(props: PtiloDownloadsViewProps) {
         </View>
       </View>
 
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: 6,
-        }}
-      >
-        {() =>
-          statusTabs().map((tab) => (
-            <View
-              role="button"
-              accessibilityLabel={tab.label}
-              accessibilityState={() => ({ selected: filterIndex() === tab.value })}
-              onPress={() => {
-                filterIndex.set(tab.value);
-                if (tab.value !== 1) statusGroup.set("all");
-              }}
-              style={() => ({
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor:
-                  filterIndex() === tab.value
-                    ? theme().scheme.primaryContainer
-                    : theme().scheme.surfaceContainerHigh,
-              })}
-            >
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  fontWeight: filterIndex() === tab.value ? "800" : "600",
-                  color:
-                    filterIndex() === tab.value
-                      ? theme().scheme.onPrimaryContainer
-                      : theme().scheme.onSurfaceVariant,
-                })}
-              >
-                {tab.label}
-              </Text>
-            </View>
-          ))
-        }
-      </View>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="下载视图分页">
+        {statusTabs().map((tab) => (
+          <ButtonGroupItem
+            label={tab.label}
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected: filterIndex() === tab.value }}
+            selected={filterIndex() === tab.value}
+            onPress={() => {
+              filterIndex.set(tab.value);
+              if (tab.value !== 1) statusGroup.set("all");
+            }}
+          />
+        ))}
+      </ButtonGroup>
 
       <DownloadsSiteFilterBar
         siteFilter={siteFilter}

@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/downloads/ptilo_download_center_tools.dart
 
 import { signal, Text, View } from "nsh";
-import { Card } from "nsh-m3";
+import { ButtonGroup, ButtonGroupItem, Card } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DownloadGlyph } from "./DownloadGlyph";
@@ -255,41 +255,17 @@ export function PtiloDownloadCenterToolbar(
         />
       </View>
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="下载状态筛选">
         {filters().map((item) => (
-          <View
-            role="button"
+          <ButtonGroupItem
+            label={`${item.label} ${count(item.group)}`}
             accessibilityLabel={`${item.label} ${count(item.group)}`}
             accessibilityState={{ selected: activeFilter() === item.group }}
-            onClick={() => props.onFilterChanged?.(item.group)}
-            style={() => ({
-              cursor: "pointer",
-              maxWidth: "100%",
-              paddingHorizontal: 11,
-              paddingVertical: 6,
-              borderRadius: 999,
-              backgroundColor:
-                activeFilter() === item.group
-                  ? theme().colors.primaryContainer
-                  : theme().colors.surfaceContainerHigh,
-            })}
-          >
-            <Text
-              style={() => ({
-                fontSize: 12,
-                flexShrink: 1,
-                fontWeight: activeFilter() === item.group ? "800" : "600",
-                color:
-                  activeFilter() === item.group
-                    ? theme().colors.onPrimaryContainer
-                    : theme().colors.onSurfaceVariant,
-              })}
-            >
-              {`${item.label} ${count(item.group)}`}
-            </Text>
-          </View>
+            selected={activeFilter() === item.group}
+            onPress={() => props.onFilterChanged?.(item.group)}
+          />
         ))}
-      </View>
+      </ButtonGroup>
 
       <View
         style={{
@@ -298,48 +274,18 @@ export function PtiloDownloadCenterToolbar(
           gap: 8,
         }}
       >
-        <View
-          style={{
-            flex: 1,
-            minWidth: 0,
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: 6,
-          }}
-        >
-          {groupOptions().map((opt) => (
-            <View
-              role="button"
-              accessibilityLabel={tr("ingest.dl_grouping_a11y", { label: opt.label })}
-              accessibilityState={{ selected: activeGrouping() === opt.value }}
-              onClick={() => props.onGroupingChanged?.(opt.value)}
-              style={() => ({
-                cursor: "pointer",
-                maxWidth: "100%",
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-                borderRadius: 999,
-                backgroundColor:
-                  activeGrouping() === opt.value
-                    ? theme().colors.secondaryContainer
-                    : theme().colors.surfaceContainerLow,
-              })}
-            >
-              <Text
-                style={() => ({
-                  fontSize: 12,
-                  flexShrink: 1,
-                  fontWeight: "700",
-                  color:
-                    activeGrouping() === opt.value
-                      ? theme().colors.onSecondaryContainer
-                      : theme().colors.onSurfaceVariant,
-                })}
-              >
-                {opt.label}
-              </Text>
-            </View>
-          ))}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="下载分组方式">
+            {groupOptions().map((opt) => (
+              <ButtonGroupItem
+                label={opt.label}
+                accessibilityLabel={tr("ingest.dl_grouping_a11y", { label: opt.label })}
+                accessibilityState={{ selected: activeGrouping() === opt.value }}
+                selected={activeGrouping() === opt.value}
+                onPress={() => props.onGroupingChanged?.(opt.value)}
+              />
+            ))}
+          </ButtonGroup>
         </View>
         <View
           role="button"

@@ -79,7 +79,7 @@ export function PtiloDownloadStoragePanel(
     <Card
       variant="filled"
       radius={22}
-      containerColor={theme().colors.surfaceContainerLow}
+      containerColor="surfaceContainerLow"
     >
       <View
         style={{
@@ -409,8 +409,8 @@ export function PtiloDownloadStoragePanel(
                         <Badge
                           inline
                           label={`${entry.key}: ${entry.value}`}
-                          containerColor={theme().colors.surfaceContainerHigh}
-                          contentColor={theme().colors.onSurfaceVariant}
+                          containerColor="surfaceContainerHigh"
+                          contentColor="onSurfaceVariant"
                         />
                       ))}
                     </View>
