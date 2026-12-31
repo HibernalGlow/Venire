@@ -70,6 +70,11 @@ fn send(request: Request) {
         })
         .send(request);
 }
+fn supported_source(src: &str) -> bool {
+    ["https://", "http://", "file:///", "/"]
+        .iter()
+        .any(|prefix| src.starts_with(prefix))
+}
 pub fn mount(input: Value) -> u32 {
     let Some(key) = input["mediaKey"].as_str().filter(|s| !s.is_empty()) else {
         return 0;
@@ -77,10 +82,7 @@ pub fn mount(input: Value) -> u32 {
     let Some(src) = input["src"].as_str() else {
         return 0;
     };
-    if !["https://", "http://", "file:///", "/"]
-        .iter()
-        .any(|prefix| src.starts_with(prefix))
-    {
+    if !supported_source(src) {
         return 0;
     }
     let ticket = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -171,6 +173,19 @@ impl Worker {
                 if command["type"] == "retry" {
                     if self.decoder.is_some() {
                         return Ok(());
+                    }
+                    // Only a failed decoder's current owner may replace an expired
+                    // URL. A subsequent handoff must keep the refreshed original.
+                    if let Some(src) = command["src"].as_str() {
+                        if !supported_source(src) {
+                            return Ok(());
+                        }
+                        for input in self.inputs.values_mut() {
+                            if input["mediaKey"] == self.key {
+                                input["src"] = json!(src);
+                                input["headers"] = command["headers"].clone();
+                            }
+                        }
                     }
                     return self.open(ticket);
                 }
