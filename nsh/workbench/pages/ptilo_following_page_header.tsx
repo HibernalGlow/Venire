@@ -55,9 +55,9 @@ export function FollowingHeaderBar(props: {
     count: number,
   ) => {
     const selected = () => props.mediaLens() === lens;
-    const showExpandedLabel = () => isCompact() || selected();
+    const showExpandedLabel = () => selected();
     const displayLabel = () =>
-      !isCompact() && selected() && count > 0 ? `${label} ${count}` : label;
+      selected() && count > 0 ? `${label} ${count}` : label;
     const a11yLabel = () =>
       count > 0
         ? tr("following.lens_filter_count_a11y", { label, count })

@@ -13,6 +13,11 @@ import {
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
 import type { LivePtiloArtwork } from "../src/ptiloBackend";
+import {
+  buildTimelineSections,
+  evaluateTimelineQuery,
+  mapLiveArtworkToTimelineQueryItem,
+} from "../src/ptiloTimelineClient";
 
 // ---------------------------------------------------------------------------
 // Public Types & Enums (1:1 mirror of Dart contracts)
@@ -251,40 +256,35 @@ export function hasUsableImage(
 }
 
 /**
- * Extract active artists sorted descending by work count (mirrors `extractFollowingActiveArtists`).
+ * Extract active artists sorted descending by work count via Rust Core `venire_timeline_core` (`NSH-49`).
  */
 export function extractFollowingActiveArtists(
   items: readonly LivePtiloArtwork[],
   avatarMap?: Readonly<Record<string, string | ImageAsset>>,
 ): PtiloFollowingArtistSummary[] {
-  const counts = new Map<string, number>();
-  const names = new Map<string, string>();
+  if (items.length === 0) return [];
   const fallbackAvatars = new Map<string, string | ImageAsset>();
   for (const art of items) {
     const id = artistKeyOf(art);
-    if (!id) continue;
-    counts.set(id, (counts.get(id) ?? 0) + 1);
-    if (!names.has(id)) names.set(id, art.artistName || tr("following.unknown_artist"));
-    if (!fallbackAvatars.has(id)) {
-      const mapped = avatarMap?.[id] ?? avatarMap?.[art.artistName];
-      fallbackAvatars.set(id, mapped ?? art.cover);
+    if (id && !fallbackAvatars.has(id)) {
+      fallbackAvatars.set(id, avatarMap?.[id] ?? avatarMap?.[art.artistName] ?? art.cover);
     }
   }
-  const out: PtiloFollowingArtistSummary[] = [];
-  for (const [id, count] of counts.entries()) {
-    out.push({
-      id,
-      name: names.get(id) ?? tr("following.unknown_artist"),
-      avatarUrl: fallbackAvatars.get(id),
-      count,
-    });
-  }
-  out.sort((a, b) => b.count - a.count);
-  return out;
+  const res = evaluateTimelineQuery({
+    items: items.map((art) => mapLiveArtworkToTimelineQueryItem(art, isNovelArtwork(art))),
+    sort: "preserveOrder",
+  });
+  return res.activeArtists.map((a) => ({
+    id: a.artistKey,
+    name: a.label || tr("following.unknown_artist"),
+    avatarUrl: fallbackAvatars.get(a.artistKey) ?? a.avatarUrl ?? undefined,
+    count: a.count,
+  }));
 }
 
 /**
- * Group artworks into chronological timeline buckets (`今天` / `昨天` / `本周` / `更早`).
+ * Group artworks into chronological timeline buckets (`今天` / `昨天` / `本周` / `更早`)
+ * via Rust Core `venire_timeline_core` (`SmartRelative`), preserving legacy bucket keys.
  */
 export function groupArtworksByTimeBucket(
   items: readonly LivePtiloArtwork[],
@@ -294,28 +294,63 @@ export function groupArtworksByTimeBucket(
   readonly label: string;
   readonly items: readonly LivePtiloArtwork[];
 }> {
-  const buckets: Record<string, { label: string; items: LivePtiloArtwork[] }> = {
-    today: { label: tr("following.bucket_today"), items: [] },
-    yesterday: { label: tr("following.bucket_yesterday"), items: [] },
-    thisWeek: { label: tr("following.bucket_this_week"), items: [] },
-    earlier: { label: tr("following.bucket_earlier"), items: [] },
-  };
+  if (items.length === 0) return [];
   const anchor = (nowIso || new Date().toISOString()).slice(0, 10);
-  const nowMs = Date.parse(anchor);
-  for (const art of items) {
-    const dateStr = (art.createDate || "").slice(0, 10);
-    const parsed = dateStr ? Date.parse(dateStr) : Number.NaN;
-    if (!Number.isFinite(parsed) || !Number.isFinite(nowMs)) {
-      buckets.earlier.items.push(art);
-      continue;
+  const nowMs = Date.parse(`${anchor}T12:00:00Z`);
+  const byId = new Map(items.map((art) => [art.id, art]));
+  const sections = buildTimelineSections(
+    items.map((art) => mapLiveArtworkToTimelineQueryItem(art, isNovelArtwork(art))),
+    { enabled: true, granularity: "smartRelative", intraSort: "preserveOrder" },
+    Number.isFinite(nowMs) ? nowMs : Date.now(),
+    0,
+  );
+
+  const buckets: Record<"today" | "yesterday" | "thisWeek" | "earlier", LivePtiloArtwork[]> = {
+    today: [],
+    yesterday: [],
+    thisWeek: [],
+    earlier: [],
+  };
+
+  if (sections.length > 0) {
+    for (const sec of sections) {
+      const targetKey: "today" | "yesterday" | "thisWeek" | "earlier" =
+        sec.bucketKey === "rel:today"
+          ? "today"
+          : sec.bucketKey === "rel:yesterday"
+            ? "yesterday"
+            : sec.bucketKey === "rel:this_week"
+              ? "thisWeek"
+              : "earlier";
+      for (const id of sec.itemIds) {
+        const art = byId.get(id);
+        if (art) buckets[targetKey].push(art);
+      }
     }
-    const diffDays = Math.floor((nowMs - parsed) / 86_400_000);
-    if (diffDays <= 0) buckets.today.items.push(art);
-    else if (diffDays === 1) buckets.yesterday.items.push(art);
-    else if (diffDays <= 7) buckets.thisWeek.items.push(art);
-    else buckets.earlier.items.push(art);
+  } else {
+    const fallbackNow = Date.parse(anchor);
+    for (const art of items) {
+      const dateStr = (art.createDate || "").slice(0, 10);
+      const parsed = dateStr ? Date.parse(dateStr) : Number.NaN;
+      if (!Number.isFinite(parsed) || !Number.isFinite(fallbackNow)) {
+        buckets.earlier.push(art);
+        continue;
+      }
+      const diffDays = Math.floor((fallbackNow - parsed) / 86_400_000);
+      if (diffDays <= 0) buckets.today.push(art);
+      else if (diffDays === 1) buckets.yesterday.push(art);
+      else if (diffDays <= 7) buckets.thisWeek.push(art);
+      else buckets.earlier.push(art);
+    }
   }
+
+  const labels: Record<"today" | "yesterday" | "thisWeek" | "earlier", string> = {
+    today: tr("following.bucket_today"),
+    yesterday: tr("following.bucket_yesterday"),
+    thisWeek: tr("following.bucket_this_week"),
+    earlier: tr("following.bucket_earlier"),
+  };
   return (["today", "yesterday", "thisWeek", "earlier"] as const)
-    .map((key) => ({ key, label: buckets[key].label, items: buckets[key].items }))
+    .map((key) => ({ key, label: labels[key], items: buckets[key] }))
     .filter((b) => b.items.length > 0);
 }

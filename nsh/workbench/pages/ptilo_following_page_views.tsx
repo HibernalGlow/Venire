@@ -8,6 +8,10 @@ import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/Venir
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { dispatchRpc, fetchFeed, type LivePtiloArtwork } from "../src/ptiloBackend";
 import {
+  evaluateTimelineQuery,
+  mapLiveArtworkToTimelineQueryItem,
+} from "../src/ptiloTimelineClient";
+import {
   QUICK_BAR_MODE_META,
   RESTRICT_LABELS,
   artistKeyOf,
@@ -66,16 +70,20 @@ export function filterAndSortFollowingItems(params: {
   readonly hideAi: boolean;
   readonly sortOrder: PtiloFollowingSortOrder;
 }): LivePtiloArtwork[] {
-  const list = params.items.filter((a) => {
-    if (params.selectedArtistId && artistKeyOf(a) !== params.selectedArtistId) return false;
-    if (params.hideBookmarked && params.bookmarkedSet.has(a.id)) return false;
-    if (params.hideAi && a.isAi) return false;
-    return true;
+  if (params.items.length === 0) return [];
+  const byId = new Map(params.items.map((art) => [art.id, art]));
+  const res = evaluateTimelineQuery({
+    items: params.items.map((art) => mapLiveArtworkToTimelineQueryItem(art)),
+    filter: {
+      artistKey: params.selectedArtistId,
+      excludeIds: params.hideBookmarked ? Array.from(params.bookmarkedSet) : [],
+      hideAi: params.hideAi,
+    },
+    sort: params.sortOrder === "popular" ? "popularityDesc" : "newest",
   });
-  if (params.sortOrder === "popular") {
-    return [...list].sort((a, b) => b.bookmarkCount - a.bookmarkCount);
-  }
-  return [...list].sort((a, b) => (b.createDate || "").localeCompare(a.createDate || ""));
+  return res.matchedIds
+    .map((id) => byId.get(id))
+    .filter((art): art is LivePtiloArtwork => Boolean(art));
 }
 
 export function resolveFollowingDataStatus(params: {
@@ -96,14 +104,19 @@ export function resolveFollowingDataStatus(params: {
 export function groupFollowingByArtist(
   items: readonly LivePtiloArtwork[],
 ): FollowingArtistGroupEntry[] {
-  const map = new Map<string, FollowingArtistGroupEntry>();
-  for (const art of items) {
-    const id = artistKeyOf(art);
-    const existing = map.get(id);
-    if (existing) existing.works.push(art);
-    else map.set(id, { id, name: art.artistName || tr("following.unknown_artist"), works: [art] });
-  }
-  return Array.from(map.values());
+  if (items.length === 0) return [];
+  const byId = new Map(items.map((art) => [art.id, art]));
+  const res = evaluateTimelineQuery({
+    items: items.map((art) => mapLiveArtworkToTimelineQueryItem(art)),
+    sort: "preserveOrder",
+  });
+  return res.artistGroups.map((group) => ({
+    id: group.subKey,
+    name: group.label || tr("following.unknown_artist"),
+    works: group.itemIds
+      .map((id) => byId.get(id))
+      .filter((art): art is LivePtiloArtwork => Boolean(art)),
+  }));
 }
 
 export function buildFollowingFilterSummary(params: {
