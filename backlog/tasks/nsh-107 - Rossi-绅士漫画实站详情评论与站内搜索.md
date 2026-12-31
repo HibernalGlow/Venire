@@ -11,7 +11,7 @@ ordinal: 107000
 
 ## Description
 
-复用 .freya 已启用的绅士漫画插件。按真实的 metadata 与 onTap 打开单源搜索。上游 0.1.8 未提供评论，Venire 适配公开评论列表，独立加载和重试，不影响开书。
+复用 .freya 已启用的绅士漫画插件。按真实的 metadata 与 onTap 打开单源搜索。站点请求、作者识别、评论解析和标签动作由 Breeze QJS 插件实现。Venire 只消费通用契约，按能力独立加载评论和重试，不影响开书。旧版插件未声明评论能力时不发请求。
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
