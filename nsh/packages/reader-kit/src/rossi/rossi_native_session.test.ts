@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { applyReaderScale, openReaderSession, readerThumbs, type RossiControlsFacade, type RossiSourceDescriptor } from "./rossi_native_session";
+import { wheelEventToInputDescriptor } from "./rossi_operation_binding";
 import { originalPoints } from "./rossi_pixel_layout";
 
 const original = [["fit", "original"], ["zoom", 1]];
@@ -149,7 +150,7 @@ test("NSH-84 renderer registration, animated props and event names match the TSX
   }
   expect(tsx).toContain("pinchScale={pinch}");
   expect(tsx).not.toMatch(/on(PanMove|Pinch|Scroll)=/);
-  expect(tsx).toContain("onWheel={e => { dispatchInput(wheelEventToInputDescriptor(e)); }}");
+  expect(tsx).toContain("onWheel={e => { dispatchInput(wheelEventToInputDescriptor(e, preferences?.invertWheelDirection)); }}");
   const bar = readFileSync(join(import.meta.dir, "RossiReaderBottomBar.tsx"), "utf8");
   expect(bar).toMatch(/onChange=\{[^}]*preview\.set\([^}]*\}/);
   expect(bar).toMatch(/onChangeEnd=\{[^}]*props\.onPageChange\(/);
@@ -236,7 +237,7 @@ test("rossi-42 session close is idempotent and dismiss follows popup -> panel ->
   expect(tsx).toMatch(/let closing = false;/);
   expect(tsx).toMatch(/const close = \(\) => \{\s*if \(closing\) return;\s*closing = true;\s*session\(\)\?\.dispose\(\);\s*props\.onClose\(\);\s*\};/);
   expect(tsx).toMatch(
-    /const dismiss = \(\) => \{\s*if \(radialOpen\(\)\) radialOpen\.set\(false\);\s*else if \(popup\(\)\) popup\.set\(null\);\s*else if \(panel\(\)\) panel\.set\(null\);\s*else if \(loupe\(\)\) loupe\.set\(false\);\s*else close\(\);\s*\};/,
+    /const dismiss = \(\) => \{\s*if \(nineGridPreview\(\)\) nineGridPreview\.set\(false\);\s*else if \(radialOpen\(\)\) radialOpen\.set\(false\);\s*else if \(popup\(\)\) popup\.set\(null\);\s*else if \(panel\(\)\) panel\.set\(null\);\s*else if \(loupe\(\)\) loupe\.set\(false\);\s*else close\(\);\s*\};/,
   );
   expect(tsx).toContain('keymap.bind("escape", dismiss);');
   expect(tsx).toContain("onBack={close}");
@@ -324,4 +325,12 @@ test("rossi-47 scale, fit modes, mod+0 reset and scaleText contract stay aligned
   expect(tsx).toContain('case "fit_width": return readerLabel("width");');
   expect(tsx).toContain('case "fit_height": return readerLabel("height");');
   expect(tsx).toContain('case "original": return zoom() === 1 ? readerLabel("original") : `${Math.round(zoom() * 100)}%`;');
+});
+
+test("Rossi wheel inversion applies to the dominant axis and preserves modifiers", () => {
+  const event = { delta: { x: 1, y: 4 }, modifiers: { shift: true } };
+  expect(wheelEventToInputDescriptor(event)).toMatchObject({ direction: "down" });
+  expect(wheelEventToInputDescriptor(event, true)).toMatchObject({ direction: "up", shift: true });
+  expect(wheelEventToInputDescriptor({delta:{x:-4}}, true)).toMatchObject({ direction: "right" });
+  expect(wheelEventToInputDescriptor({}, true)).toBeNull();
 });

@@ -8,8 +8,6 @@
  * Pure TypeScript: zero DOM, zero `node:*`, zero reactive signals.
  */
 
-export const ROSSI_OPERATION_BINDINGS_STORAGE_KEY = "rossi.operationBindings.v1";
-
 export const NINE_GRID_AREAS = [
   "top-left",
   "top-center",
@@ -233,9 +231,9 @@ export function wheelEventToInputDescriptor(event: {
     readonly shift?: boolean;
     readonly meta?: boolean;
   };
-}): InputDescriptor | null {
-  const dx = event.delta?.x ?? 0;
-  const dy = event.delta?.y ?? 0;
+}, invert = false): InputDescriptor | null {
+  const dx = (event.delta?.x ?? 0) * (invert ? -1 : 1);
+  const dy = (event.delta?.y ?? 0) * (invert ? -1 : 1);
   if (dx === 0 && dy === 0) return null;
   const direction =
     Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? "down" : "up") : dx > 0 ? "right" : "left";

@@ -12,7 +12,7 @@ import {
   snapshotReaderViewport, updateReaderDetailSidebar, updateReaderDetailTransform,
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
 import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
-import { recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
+import { loadRossiPreferences, recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
 
 export interface PtiloReaderHostProps {
   launch: ReaderLaunch;
@@ -269,6 +269,8 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     <RossiNativeReader
       title={launch.title}
       sourceDescriptor={progress.descriptor}
+      rossiPreferences={loadRossiPreferences(launch.source.kind === "breezeComic"
+        ? launch.source.pluginId + ":" + launch.source.comicId : "")}
       resolveImage={resolveBreezeCover}
       onJumpReady={jump => { jumpToPage = jump; }}
       viewportWidth={windowSize().width}

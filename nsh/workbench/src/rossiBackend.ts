@@ -414,6 +414,41 @@ export function mutateBookshelf(op: string, payload: Record<string, unknown>): b
   return ok;
 }
 
+export interface RossiPreferences {
+  readonly bindingsJson?: string;
+  readonly radialJson?: string;
+  readonly bindingsRuntime?: boolean;
+  readonly invertWheelDirection?: boolean;
+  readonly readMode?: number;
+  readonly doublePageMode?: boolean;
+  readonly homePageIndex?: number;
+  readonly hideFavoriteFolders?: boolean;
+  readonly tabSide?: "top" | "left" | "right";
+  readonly tabRailWidth?: number;
+  readonly tabIconEnabled?: boolean;
+  readonly hideDownloadFolders?: boolean;
+  readonly maskedKeywords?: readonly string[];
+  readonly showPluginCloudFavorite?: boolean;
+  readonly showSearchBookmark?: boolean;
+  readonly showSearchSubscription?: boolean;
+  readonly autoFollowOnCollect?: boolean;
+}
+
+export function loadRossiPreferences(key = ""): RossiPreferences {
+  if (!ensureRossiStorageInitialized()) return {};
+  return readBreezeRecord("rossi.preferences", key) ?? {};
+}
+
+export function loadRossiShelf(tab: string, folder: string, query: string, limit: number) {
+  const facade = getFacade();
+  const empty = { rows: [] as Row[], count: 0, failed: true };
+  if (!facade || !ensureRossiStorageInitialized()) return empty;
+  const result = unwrap<{rows:Row[]; count:number}>(facade.bookshelfQuery(
+    "rossi.shelf", JSON.stringify({tab, folder, query, limit}),
+  ));
+  return result.ok && Array.isArray(result.data?.rows) ? {...result.data, failed:false} : empty;
+}
+
 export function loadRossiCloudSettings(): BreezeSyncConfigPayload | undefined {
   const facade = getFacade();
   if (!facade || !ensureRossiStorageInitialized()) return;
@@ -504,7 +539,7 @@ export async function fetchBreezeChapterPages(params: {
   const facade = getFacade();
   if (!facade) return { ok: false, error: "Breeze 原生模块未加载" };
   ensureRossiStorageInitialized();
-  const local = offlineChapters(params.pluginId, params.comicId).find(item => item.chapterId === params.chapterId);
+  const local = offlineChapters(params.pluginId, params.comicId, params.chapterId).find(item => item.chapterId === params.chapterId);
   if (local && Array.isArray(local.files) && local.files.length) return {ok:true, pages:local.files.map(String)};
   const res = unwrap<Record<string, unknown>>(
     await facade.callPlugin(
@@ -599,6 +634,7 @@ export function setBreezeFavorite(detail: PtiloArtworkDetailData, enabled: boole
   if (!enabled) return mutateBookshelf("favorites.delete_keys", { uniqueKeys: [uniqueKey] });
   return mutateBookshelf("favorites.save", {
     source, comicId, uniqueKey, title: detail.title, description: detail.description,
+    chapterCount: detail.chapters?.length ?? 0, chapterTitle: detail.chapters?.at(-1)?.title ?? "",
     creator: {name: detail.artistName}, ...detail.breezeMetadata,
   });
 }
@@ -618,27 +654,32 @@ export async function resolveBreezeCover(url: string): Promise<string> {
   } catch { return ""; }
 }
 
-function offlineChapters(source: string, comicId: string) {
-  return (queryBookshelf("offline.list") as Row[]).filter(row =>
-    row.source === source && row.comicId === comicId && row.status === "completed");
+function offlineChapters(source: string, comicId: string, chapterId?: string) {
+  return queryBookshelf("downloads.chapters", {source, comicId, chapterId}) as Row[];
 }
 
 export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
   const { pluginId, comicId } = summary;
   const facade = getFacade();
   if (!facade || !ensureRossiStorageInitialized()) throw new Error("Breeze 未就绪");
-  const offline = offlineChapters(pluginId,comicId);
-  const response = summary.raw.status === "completed" && offline.length
-    ? { ok: true as const, data: { normal: {comicInfo:summary.raw, eps: offline.map(item => ({
-        id:item.chapterId, name:item.chapterTitle, order:item.order, requestId:item.requestId, extern:item.extern,
-      }))} } as Row }
-    : unwrap<Row>(await facade.callPlugin(pluginId, "getComicDetail",
-    JSON.stringify({ comicId, extern: object(summary.raw.extern) }), "detail:" + pluginId + ":" + comicId));
-  if (!response.ok) throw new Error(response.error);
-  const data = object(response.data.data ?? response.data);
-  const normal = object(data.normal ?? data);
-  const info = object(normal.comicInfo);
-  const eps = Array.isArray(normal.eps) ? normal.eps : [];
+  const offline = offlineChapters(pluginId, comicId);
+  let normal: Row = {};
+  if (!summary.raw.offline || !offline.length) {
+    try {
+      const response = unwrap<Row>(await facade.callPlugin(pluginId, "getComicDetail",
+        JSON.stringify({comicId, extern:object(summary.raw.extern)}), "detail:" + pluginId + ":" + comicId));
+      if (!response.ok) throw new Error(response.error);
+      const data = object(response.data?.data ?? response.data);
+      normal = object(data.normal ?? data);
+    } catch (error) {
+      if (!offline.length) throw error;
+    }
+  }
+  const useLocal = offline.length > 0 && (!Array.isArray(normal.eps) || !normal.eps.length);
+  const info = useLocal ? summary.raw : object(normal.comicInfo);
+  const eps = useLocal ? offline.map(item => ({
+    id:item.chapterId, name:item.chapterTitle, order:item.order, storageChapterId:item.storageChapterId,
+  })) : Array.isArray(normal.eps) ? normal.eps : [];
   const chapters: ComicChapterItem[] = eps.map((raw, index) => {
     const item = object(raw);
     const chapterId = String(item.id ?? item.chapterId ?? item.requestId ?? "");
@@ -652,7 +693,9 @@ export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
   if (chapters.every(ch => Number(ch.order) > 0)) chapters.sort((a,b) => a.order! - b.order!);
   if (!chapters.length && !Object.keys(info).length) throw new Error("插件没有返回漫画详情");
   const full = normalizeComicSummary(pluginId, {...summary.raw, ...info, comicId});
-  const comic = {...full, coverUrl: await resolveBreezeCover(full.coverUrl)};
+  const first = useLocal ? offlineChapters(pluginId, comicId, chapters[0]?.chapterId)[0]?.files : undefined;
+  const comic = {...full, coverUrl: Array.isArray(first) && first.length
+    ? "file://" + String(first[0]) : await resolveBreezeCover(full.coverUrl)};
   const key = pluginId + ":" + comicId;
   const history = readBreezeRecord("histories.get", key);
   if (readBreezeRecord("follows.get", key)?.hasUpdate) mutateBookshelf("follows.read", {uniqueKey:key});

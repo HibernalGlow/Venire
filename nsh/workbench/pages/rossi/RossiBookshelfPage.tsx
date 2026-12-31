@@ -5,12 +5,12 @@
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import { RossiDiscoverPage } from "./RossiDiscoverPage";
-import { cleanup, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   normalizeComicSummary, subscribeBreezeShelf,
-  queryBookshelf,
+  loadRossiPreferences, loadRossiShelf, queryBookshelf,
   type BreezeComicSummary,
 } from "../../src/rossiBackend";
 
@@ -26,48 +26,33 @@ export interface RossiBookshelfPageProps {
 export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
-  const activeTab = signal<RossiBookshelfTab>("favorites");
+  const prefs = loadRossiPreferences();
+  const activeTab = signal<RossiBookshelfTab>(prefs.homePageIndex === 1 ? "history" : prefs.homePageIndex === 2 ? "downloads" : "favorites");
+  const visible = signal(40);
   const filterText = signal("");
   const folder = signal("");
   const revision = signal(0);
   cleanup(subscribeBreezeShelf(() => revision.update(n => n + 1)));
 
-  const rowsForTab = (tab: RossiBookshelfTab): readonly Record<string, unknown>[] => {
+  const selectTab = (tab: RossiBookshelfTab) => {
+    folder.set("");
+    visible.set(40);
+    activeTab.set(tab);
+  };
+  const folders = computed(() => {
     revision();
-    switch (tab) {
-      case "favorites":
-        return queryBookshelf("favorites.list") as Record<string, unknown>[];
-      case "history":
-        return queryBookshelf("histories.list", { limit: 120 }) as Record<string, unknown>[];
-      case "downloads":
-        return [
-          ...queryBookshelf("offline.list").filter(item => (item as Record<string, unknown>).status === "completed"),
-          ...queryBookshelf("downloads.list"),
-        ] as Record<string, unknown>[];
-      case "cloud":
-        return [];
-    }
-  };
-
-  const folders = () =>
-    queryBookshelf("folders.list", {
-      typeData: activeTab() === "history" ? "history" : "favorite",
-      ascending: true,
-    }) as Record<string, unknown>[];
-
-  const filteredItems = () => {
-    const q = filterText().trim().toLowerCase();
-    const links = activeTab() === "favorites" && folder()
-      ? new Set(queryBookshelf("links.by_folder", { typeData: "favorite", folderSyncId: folder() })
-          .map(link => String((link as Record<string, unknown>).comicUniqueKey))) : null;
-    return rowsForTab(activeTab()).filter((row) => {
-      if (links && !links.has(String(row.uniqueKey))) return false;
-      if (!q) return true;
-      const title = String(row.title ?? "").toLowerCase();
-      const source = String(row.source ?? "").toLowerCase();
-      return title.includes(q) || source.includes(q);
-    });
-  };
+    const tab = activeTab();
+    if (tab === "history" || tab === "cloud" ||
+        (tab === "downloads" ? prefs.hideDownloadFolders : prefs.hideFavoriteFolders)) return [];
+    return queryBookshelf("folders.list", {
+      typeData: tab === "downloads" ? "download" : "favorite", ascending:true,
+    }) as Record<string,unknown>[];
+  });
+  const page = computed(() => {
+    revision();
+    return activeTab() === "cloud" ? {rows:[],count:0,failed:false}
+      : loadRossiShelf(activeTab(), folder(), filterText(), visible());
+  });
 
   return (
     <View testID="rossi-bookshelf-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
@@ -85,37 +70,37 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
               testID="rossi-shelf-favorites"
               label={tr("rossi.favorites")}
               selected={activeTab() === "favorites"}
-              onPress={() => activeTab.set("favorites")}
+              onPress={() => selectTab("favorites")}
             />
             <Chip
               testID="rossi-shelf-history"
               label={tr("rossi.history")}
               selected={activeTab() === "history"}
-              onPress={() => activeTab.set("history")}
+              onPress={() => selectTab("history")}
             />
             <Chip
               testID="rossi-shelf-downloads"
               label={tr("rossi.downloads")}
               selected={activeTab() === "downloads"}
-              onPress={() => activeTab.set("downloads")}
+              onPress={() => selectTab("downloads")}
             />
-            <Chip
+            {prefs.showPluginCloudFavorite !== false ? <Chip
               testID="rossi-shelf-cloud"
               label={tr("rossi.cloud")}
               selected={activeTab() === "cloud"}
-              onPress={() => activeTab.set("cloud")}
-            />
+              onPress={() => selectTab("cloud")}
+            /> : null}
           </View>
           {activeTab() !== "cloud" ? <View style={{ width: props.compact ? "100%" : 240 }}>
             <TextField
               value={filterText()}
-              onChange={(e) => filterText.set(e.value)}
+              onChange={(e) => { visible.set(40); filterText.set(e.value); }}
               placeholder={tr("rossi.filter")}
             />
           </View> : null}
         </View>
 
-        {activeTab() === "favorites" && folders().length > 0 ? (
+        {folders().length > 0 ? (
           <Scroll horizontal>
             <View class="flex-row" style={{ columnGap: 8 }}>
               <Chip label={tr("rossi.all")} selected={!folder()} onPress={() => folder.set("")} />
@@ -136,14 +121,14 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
           onOpenPlugins={props.onOpenPlugins} onOpenSearch={props.onOpenSearch} />
       ) : <Scroll style={{ flex: 1 }}>
         <View class="flex-col p-[16px]" style={{ rowGap: 10 }}>
-          {filteredItems().length === 0 ? (
+          {page().count === 0 ? (
             <View class="p-[24px] items-center">
               <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
-                {tr("rossi.empty")}
+                {tr(page().failed ? "rossi.shelf_failed" : "rossi.empty")}
               </Text>
             </View>
           ) : (
-            filteredItems().map((row, idx) => {
+            page().rows.map((row) => {
               const source = String(row.source ?? "");
               const comic = normalizeComicSummary(source, row);
               const chapterTitle = String(row.chapterTitle ?? "");
@@ -180,6 +165,9 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
               );
             })
           )}
+          {page().count > visible() ? <Button variant="text" testID="rossi-shelf-more"
+            label={tr("rossi.load_more") + " · " + visible() + " / " + page().count}
+            onPress={() => visible.update(n => n + 40)} /> : null}
         </View>
       </Scroll>}
     </View>

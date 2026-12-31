@@ -1,8 +1,9 @@
 import {
-  Animated, cleanup, createAnimatedValue, gpuView, keymap, reduceMotion, Storage, untracked,
+  Animated, cleanup, createAnimatedValue, effect, Image, gpuView, keymap, reduceMotion, untracked,
   signal, Text, View,
 } from "nsh";
 import { Button, Card, Chip, TextField } from "nsh-m3";
+import { platform } from "os";
 import { OperationBinding, Reader } from "venire-reader";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
 import { RossiReaderBottomBar } from "./RossiReaderBottomBar";
@@ -10,7 +11,7 @@ import { RossiRadialMenuOverlay } from "./RossiRadialMenuOverlay";
 import {
   DEFAULT_NINE_GRID_LABELS,
   NINE_GRID_AREAS,
-  ROSSI_OPERATION_BINDINGS_STORAGE_KEY,
+  migrateBindingBundle,
   actionDisplayLabel,
   dispatchResolvedAction,
   getNineGridActionMap,
@@ -28,12 +29,32 @@ import {
   type OperationBindingEntry,
 } from "./rossi_operation_binding";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
-import { applyReaderScale, openReaderSession, type ReaderEvents, type ReaderPageEvent, type ReaderSettings, type RossiSourceDescriptor } from "./rossi_native_session";
+import {
+  DEFAULT_READER_TRANSLATE_STATE,
+  DEFAULT_READER_UPSCALE_STATE,
+  applyReaderScale,
+  openReaderSession,
+  type ReaderEvents,
+  type ReaderPageEvent,
+  type ReaderSettings,
+  type ReaderTranslateState,
+  type ReaderUpscaleState,
+  type RossiSourceDescriptor,
+  type TranslateDisplayMode,
+} from "./rossi_native_session";
 import type { RossiReaderFitMode, RossiReaderLayoutMode, RossiReaderPanelId } from "./rossi_reader_contract";
 
 export type { RossiSourceDescriptor } from "./rossi_native_session";
 
 export interface RossiNativeReaderProps {
+  readonly rossiPreferences?: {
+    readonly bindingsJson?: string;
+    readonly radialJson?: string;
+    readonly bindingsRuntime?: boolean;
+    readonly readMode?: number;
+    readonly doublePageMode?: boolean;
+    readonly invertWheelDirection?: boolean;
+  };
   readonly sourceDescriptor: RossiSourceDescriptor;
   readonly onClose: () => void;
   readonly title?: string;
@@ -41,6 +62,8 @@ export interface RossiNativeReaderProps {
   readonly viewportHeight?: number;
   readonly safeAreaTop?: number;
   readonly safeAreaBottom?: number;
+  readonly resolveImage?: (src: string) => Promise<string>;
+  readonly onJumpReady?: (jump: (index: number) => void) => void;
   readonly onPageChange?: (pageIndex: number) => void;
   readonly bookmarked?: (pageIndex: number) => boolean;
   readonly onToggleBookmark?: (pageIndex: number) => void;
@@ -68,12 +91,16 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const title = (source.kind === "local" ? source.path.split("/").pop() : source.kind === "ptilo" ? source.artworkId : `${source.comicId}/${source.chapterId}`)?.trim() || undefined;
   const width = signal(props.viewportWidth ?? 1280);
   const height = signal(props.viewportHeight ?? 800);
-  const page = signal(0);
-  const sourcePage = signal(0);
+  const initialCount = source.kind === "local" ? 0 : source.pages.length;
+  const initialPage = Math.max(0, Math.min(source.page ?? 0, Math.max(0, initialCount - 1)));
+  const page = signal(initialPage);
+  const sourcePage = signal(initialPage);
   const order = signal<readonly number[]>([]);
-  const count = signal(0);
+  const count = signal(initialCount);
   const zoom = signal(1);
   const native = signal<ReaderSettings | undefined>(undefined);
+  const upscale = signal<ReaderUpscaleState>(DEFAULT_READER_UPSCALE_STATE);
+  const translate = signal<ReaderTranslateState>(DEFAULT_READER_TRANSLATE_STATE);
   const fitLabel = () => native()?.fit ?? "original";
   const layoutLabel = () => native()?.mode ?? "paged";
   const directionLabel = () => native()?.direction ?? "ltr";
@@ -89,34 +116,15 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const nineGridPreview = signal(false);
 
   const bindingBridge = () => resolveOperationBindingBridge(OperationBinding);
-  const initialBindings = (() => {
-    const existing = readActiveBindings();
-    if (existing.length > 0) return existing;
-    const bridge = bindingBridge();
-    const defaults = bridge ? loadDefaultBundle(bridge)?.bindings ?? [] : [];
-    if (defaults.length > 0) publishActiveBindings(defaults);
-    return defaults;
-  })();
-  const localBindings = signal<readonly OperationBindingEntry[]>(initialBindings);
-  const activeBindings = (): readonly OperationBindingEntry[] => {
-    const shared = readActiveBindings();
-    return shared.length > 0 ? shared : localBindings();
-  };
-
-  untracked(() => {
-    void Storage.getItem(ROSSI_OPERATION_BINDINGS_STORAGE_KEY).then((saved) => {
-      if (!saved) return;
-      try {
-        const parsed = JSON.parse(saved) as { bindings?: OperationBindingEntry[] };
-        if (Array.isArray(parsed.bindings) && parsed.bindings.length > 0) {
-          localBindings.set(parsed.bindings);
-          publishActiveBindings(parsed.bindings);
-        }
-      } catch {
-        // Ignore corrupt persisted bundle and keep factory defaults.
-      }
-    });
-  });
+  const preferences = props.rossiPreferences;
+  const bridge = bindingBridge();
+  const saved = bridge && preferences?.bindingsJson
+    ? migrateBindingBundle(bridge, preferences.bindingsJson).document : undefined;
+  const existing = readActiveBindings();
+  const bindings = saved?.bindings ?? (!preferences && existing.length ? existing : undefined)
+    ?? (bridge ? loadDefaultBundle(bridge)?.bindings : undefined) ?? [];
+  publishActiveBindings(bindings);
+  const activeBindings = () => preferences?.bindingsRuntime === false ? [] : readActiveBindings();
 
   const panel = signal<RossiReaderPanelId | null>(null);
   const popup = signal<"jump" | "settings" | null>(null);
@@ -135,6 +143,54 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     x.set(0);
     y.set(0);
   };
+  // GPUI skips GpuView. Only hosts which explicitly project imagePages
+  // render this layer. AppKit keeps its GPU session and event stream.
+  type Snapshot = ReaderPageEvent & ReaderSettings & {
+    imagePages?: number[]; order: number[]; slideshowIntervalMs: number; slideshowPaused: boolean;
+  };
+  const spread = signal<readonly number[]>([]);
+  const images = signal<readonly { index: number; src: string }[]>([]);
+  const ready = signal(false);
+  let epoch = 0;
+  function syncProjection() {
+    if (source.kind !== "breezeComic") return;
+    const view: Snapshot = JSON.parse(Reader.getViewModel()).data;
+    const pages = view?.imagePages;
+    if (!pages?.length || !session()?.owns(view.session)) return;
+    native.set({...view, intervalMs: view.slideshowIntervalMs, paused: view.slideshowPaused});
+    zoom.set(view.zoom);
+    order.set(view.order);
+    const same = pages.join(",") === spread().join(",");
+    if (!same) {
+      spread.set(pages);
+      ready.set(false);
+      loading.set(true);
+      images.set([]);
+      const ticket = ++epoch;
+      void Promise.all(pages.map(async index => {
+        const url = source.pages[index].src;
+        const path = props.resolveImage ? await props.resolveImage(url) : url;
+        if (!path) throw Error(readerLabel("failed"));
+        return {index, src: path.startsWith("/") ? "file://" + path : path};
+      })).then(result => {
+        if (ticket === epoch && session()?.owns(view.session)) images.set(result);
+      }).catch(() => {
+        if (ticket === epoch && session()?.owns(view.session)) {
+          loading.set(false);
+          error.set(readerLabel("failed"));
+        }
+      });
+    }
+    if (ready()) receivePage(view);
+    else { page.set(view.page); count.set(view.pageCount); sourcePage.set(view.sourcePage); }
+  }
+  function loaded(index: number) {
+    if (index !== sourcePage() || !session()?.owns(native()?.session ?? 0)) return;
+    ready.set(true);
+    loading.set(false);
+    error.set(null);
+    syncProjection();
+  }
   let closing = false;
   const open = () => {
     closing = false;
@@ -145,22 +201,63 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     loupe.set(false);
     error.set(null);
     loading.set(true);
-    page.set(0);
-    sourcePage.set(0);
+    page.set(initialPage);
+    sourcePage.set(initialPage);
     order.set([]);
-    count.set(0);
+    count.set(initialCount);
     zoom.set(1);
     native.set(undefined);
+    upscale.set(DEFAULT_READER_UPSCALE_STATE);
+    translate.set(DEFAULT_READER_TRANSLATE_STATE);
     visible.set(true);
     reset();
     try {
-      const handle = openReaderSession(Reader, source);
-      if (handle) session.set(handle);
+      spread.set([]);
+      images.set([]);
+      ready.set(false);
+      const handle = openReaderSession(Reader, source, syncProjection);
+      if (handle) {
+        session.set(handle);
+        if (source.kind === "breezeComic" && preferences?.readMode != null) {
+          const mode = preferences.readMode;
+          handle.run(reader => {
+            reader.setDirection(mode === 2 ? "rtl" : "ltr");
+            reader.setMode(mode === 0 ? "vertical" : preferences.doublePageMode ? "double" : "paged");
+          });
+        }
+        syncProjection();
+        syncEnhancementState();
+      }
       else error.set(readerLabel("failed"));
     } catch (e) {
       error.set(String(e));
     }
   };
+  function syncEnhancementState() {
+    try {
+      const raw = Reader.getViewModel?.();
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { data?: { upscale?: ReaderUpscaleState; translate?: ReaderTranslateState } };
+      if (parsed?.data?.upscale) upscale.set(parsed.data.upscale);
+      if (parsed?.data?.translate) translate.set(parsed.data.translate);
+    } catch {
+      // Headless or mock host without getViewModel keeps local reactive state.
+    }
+  }
+  function dispatchEnhancement(event: Record<string, unknown>, fallback?: () => void) {
+    try {
+      if (typeof Reader.dispatch === "function") {
+        const res = JSON.parse(Reader.dispatch(JSON.stringify(event))) as { ok?: boolean };
+        if (res?.ok) {
+          syncEnhancementState();
+          return;
+        }
+      }
+    } catch {
+      // Fall back to local signal update if native bridge is mocked.
+    }
+    fallback?.();
+  }
   untracked(open);
   cleanup(() => session()?.dispose());
 
@@ -171,7 +268,8 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     props.onClose();
   };
   const dismiss = () => {
-    if (radialOpen()) radialOpen.set(false);
+    if (nineGridPreview()) nineGridPreview.set(false);
+    else if (radialOpen()) radialOpen.set(false);
     else if (popup()) popup.set(null);
     else if (panel()) panel.set(null);
     else if (loupe()) loupe.set(false);
@@ -186,6 +284,13 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const goTo = (index: number) => session()?.run(r => { reset(); r.goTo(index); });
   const next = () => session()?.run(r => { reset(); r.next(); });
   const prev = () => session()?.run(r => { reset(); r.prev(); });
+  props.onJumpReady?.(goTo);
+  effect(() => {
+    const settings = native();
+    if (!ready() || !settings?.intervalMs || settings.paused || page() + 1 >= count()) return;
+    const timer = setTimeout(next, settings.intervalMs);
+    cleanup(() => clearTimeout(timer));
+  });
   const selectLayout = (mode: RossiReaderLayoutMode | "double") => session()?.run(r => {
     reset();
     r.setMode(mode);
@@ -264,6 +369,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     );
     return dispatchResolvedAction(match, bindingHandlers());
   };
+  const touchGrid = platform() === "ios" || platform() === "android";
   const handleNineGridTap = (normX: number, normY: number) => {
     const bridge = bindingBridge();
     const list = activeBindings();
@@ -276,7 +382,9 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
       toggle();
       return;
     }
-    if (!dispatchInput({ device: "mouse", area, button: 0, action: "click" })) {
+    if (!dispatchInput(touchGrid
+      ? { device: "touch", area, gesture: "tap", fingers: 1 }
+      : { device: "mouse", area, button: 0, action: "click" })) {
       toggle();
     }
   };
@@ -326,6 +434,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
               if (e.state === "ready") {
                 error.set(null);
                 receivePage(e);
+                syncEnhancementState();
               } else if (e.state === "error" && !error()) error.set(readerLabel("failed"));
             }}
             onZoomChanged={e => { if (session()?.owns(e.session)) zoom.set(e.zoom); }}
@@ -334,6 +443,23 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
               loading.set(false);
               error.set(e.message || readerLabel("failed"));
             }}>
+            {spread().length ? (
+              <View class="absolute inset-0 flex-row overflow-hidden" testID="rossi-image-viewport"
+                style={{backgroundColor: "#121212", pointerEvents: "none"}}>
+                {images().map(item => (
+                  <Image src={item.src} testID={`rossi-reader-page-${item.index}`}
+                    onLoad={() => loaded(item.index)}
+                    onError={() => {
+                      if (!images().includes(item)) return;
+                      loading.set(false);
+                      error.set(readerLabel("failed"));
+                    }}
+                    style={{flex: 1, height: "100%", objectFit: "contain",
+                      transform: [{translateX: x}, {translateY: y}, {scale: Animated.multiply(pinch, zoom())},
+                        {rotate: (native()?.rotation ?? 0) + "deg"}]}} />
+                ))}
+              </View>
+            ) : null}
             <View class="absolute inset-0" testID="rossi-native-gestures"
               pan={loupe() ? { x: loupeX, y: loupeY } : { x, y }} pinch={{ scale: pinch }}
               onPinchEnd={e => pinchLabel.set(e.scale)}
@@ -341,7 +467,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 e.position.x / Math.max(1, width()),
                 e.position.y / Math.max(1, height()),
               )}
-              onWheel={e => { dispatchInput(wheelEventToInputDescriptor(e)); }}
+              onWheel={e => { dispatchInput(wheelEventToInputDescriptor(e, preferences?.invertWheelDirection)); }}
               onAuxClick={e => {
                 if (e.button === "right") {
                   if (!dispatchInput({ device: "mouse", button: 2, action: "press" })) {
@@ -361,6 +487,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 layoutMode={layoutLabel() === "vertical" ? "vertical" : "paged"}
                 doublePage={layoutLabel() === "double"} rtl={directionLabel() === "rtl"}
                 nativeSettings={native()} activePanel={panel()}
+                upscale={upscale()} translate={translate()} topPinned={topPinned()}
                 rotationDeg={native()?.rotation ?? 0}
                 onSetSort={sort => session()?.run(r => r.setSort(sort))}
                 onSetSlideshow={ms => session()?.run(r => r.setSlideshow(ms))}
@@ -373,6 +500,58 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 onRotateStep={() => session()?.run(r => r.rotate(90))}
                 onResetRotation={() => session()?.run(r => r.rotate(-(native()?.rotation ?? 0)))}
                 onFitModeChange={selectScale}
+                onToggleUpscale={() => dispatchEnhancement(
+                  { type: "set_upscale", enabled: !upscale().bookEnabled },
+                  () => upscale.update(u => ({ ...u, bookEnabled: !u.bookEnabled, phase: !u.bookEnabled ? "applied" : "disabled" })),
+                )}
+                onToggleForceUpscale={() => dispatchEnhancement(
+                  { type: "set_force_upscale", enabled: !upscale().forceUpscale },
+                  () => upscale.update(u => ({ ...u, forceUpscale: !u.forceUpscale, phase: !u.forceUpscale ? "applied" : (u.bookEnabled ? "applied" : "disabled") })),
+                )}
+                onToggleDenoise={() => dispatchEnhancement(
+                  { type: "set_denoise", enabled: !upscale().denoiseEnabled },
+                  () => upscale.update(u => ({ ...u, denoiseEnabled: !u.denoiseEnabled })),
+                )}
+                onToggleOriginalPreview={() => dispatchEnhancement(
+                  { type: "set_original_preview", enabled: !upscale().originalPreview },
+                  () => {
+                    const nextOrig = !upscale().originalPreview;
+                    upscale.update(u => ({ ...u, originalPreview: nextOrig, phase: nextOrig ? "original_preview" : (u.bookEnabled ? "applied" : "disabled") }));
+                    translate.update(tr => ({ ...tr, phase: !tr.pageEnabled ? "idle" : (nextOrig ? "blocked_by_original_preview" : "showing") }));
+                  },
+                )}
+                onSelectUpscaleModel={modelId => dispatchEnhancement(
+                  { type: "set_upscale_model", model_id: modelId },
+                  () => upscale.update(u => ({ ...u, modelId, scale: modelId.includes("2x") ? 2 : 4 })),
+                )}
+                onTogglePageTranslation={() => dispatchEnhancement(
+                  { type: "toggle_page_translation" },
+                  () => translate.update(tr => {
+                    const nextOn = !tr.pageEnabled;
+                    return { ...tr, pageEnabled: nextOn, phase: !nextOn ? "idle" : (upscale().originalPreview ? "blocked_by_original_preview" : "showing") };
+                  }),
+                )}
+                onSetTranslationDisplayMode={(mode: TranslateDisplayMode) => dispatchEnhancement(
+                  { type: "set_translation_display_mode", mode },
+                  () => translate.update(tr => ({ ...tr, displayMode: mode })),
+                )}
+                onToggleBilingualPanel={() => dispatchEnhancement(
+                  { type: "set_bilingual_panel", open: !translate().bilingualOpen },
+                  () => translate.update(tr => ({ ...tr, bilingualOpen: !tr.bilingualOpen })),
+                )}
+                onStartChapterPreTranslate={() => dispatchEnhancement(
+                  { type: "start_chapter_pre_translate" },
+                  () => translate.update(tr => ({ ...tr, chapterPhase: "running", chapterTotal: Math.max(1, count()) })),
+                )}
+                onPauseChapterPreTranslate={() => dispatchEnhancement(
+                  { type: "pause_chapter_pre_translate" },
+                  () => translate.update(tr => ({ ...tr, chapterPhase: "paused" })),
+                )}
+                onStopChapterPreTranslate={() => dispatchEnhancement(
+                  { type: "stop_chapter_pre_translate" },
+                  () => translate.update(tr => ({ ...tr, chapterPhase: "idle", chapterDone: 0 })),
+                )}
+                onTogglePinTop={() => topPinned.update(v => !v)}
                 onOpenMore={settings} onOpenSettings={settings} />
               {popup() ? (
                 <Card containerColor="surfaceContainerHighest" variant="filled" radius={16}>
@@ -394,7 +573,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                         <Chip label={readerLabel("loupe")} variant="filter" selected={loupe()}
                           onPress={() => { loupe.update(value => !value); popup.set(null); loupeX.set(0); loupeY.set(0); }} />
                         <Chip testID="rossi-toggle-nine-grid-preview" label="九宫格预览" variant="filter"
-                          selected={nineGridPreview()} onPress={() => nineGridPreview.update(v => !v)} />
+                          selected={nineGridPreview()} onPress={() => { popup.set(null); nineGridPreview.set(true); }} />
                         <Chip testID="rossi-open-radial-menu" label="轮盘菜单" variant="filter"
                           selected={radialOpen()} onPress={() => { radialOpen.set(true); popup.set(null); }} />
                       </View>
@@ -412,15 +591,80 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 order={order()}
                 nativePageCount={count()} currentPage={page()} viewportWidth={width()}
                 rtl={directionLabel() === "rtl"} safeAreaBottom={props.safeAreaBottom} showThumbnailStrip={thumbnails()}
+                bottomPinned={bottomPinned()}
                 onPageChange={goTo} onNext={next} onPrevious={prev}
                 onOpenOverview={showJump}
                 onToggleThumbnailStrip={toggleThumbnails}
+                onTogglePinBottom={() => bottomPinned.update(v => !v)}
                 onToggleRtl={toggleDirection}
                 bookmarked={props.bookmarked?.(sourcePage())}
                 onToggleBookmark={props.onToggleBookmark ? () => props.onToggleBookmark?.(sourcePage()) : undefined}
                 onOpenDetail={props.onOpenDetail ? () => props.onOpenDetail?.(sourcePage()) : undefined}
                 onOpenSettings={settings} />
             </View>
+            {translate().pageEnabled && translate().phase === "showing" && translate().displayMode === "overlay" && (translate().blocks?.length ?? 0) > 0 ? (
+              <View
+                testID="rossi-translation-overlay"
+                class="absolute inset-0"
+                style={{ pointerEvents: "none" }}
+              >
+                {(translate().blocks ?? []).map(block => (
+                  <View
+                    style={{
+                      position: "absolute",
+                      left: `${Math.round(block.x * 100)}%`,
+                      top: `${Math.round(block.y * 100)}%`,
+                      width: `${Math.max(8, Math.round(block.width * 100))}%`,
+                      minHeight: `${Math.max(4, Math.round(block.height * 100))}%`,
+                      padding: 4,
+                    }}
+                  >
+                    <Card variant="filled" radius={8} containerColor="surfaceContainerHighest">
+                      <View class="px-[6px] py-[4px]">
+                        <Text class="text-[12px] font-medium">{block.translatedText}</Text>
+                      </View>
+                    </Card>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {translate().bilingualOpen ? (
+              <View
+                testID="rossi-bilingual-panel"
+                style={{ position: "absolute", right: 12, top: 88, bottom: 96, width: 280 }}
+              >
+                <Card variant="filled" radius={20} containerColor="surfaceContainerHighest" style={{ flex: 1 }}>
+                  <View class="flex-1 flex-col gap-[8px] p-[12px]">
+                    <View class="flex-row items-center justify-between">
+                      <Text class="text-[13px] font-semibold">{readerLabel("translateBilingual")}</Text>
+                      <Button
+                        variant="text"
+                        size="small"
+                        label={readerLabel("done")}
+                        onPress={() => dispatchEnhancement(
+                          { type: "set_bilingual_panel", open: false },
+                          () => translate.update(tr => ({ ...tr, bilingualOpen: false })),
+                        )}
+                      />
+                    </View>
+                    {(translate().blocks?.length ?? 0) === 0 ? (
+                      <Text class="text-[12px]">
+                        {translate().pageEnabled ? readerLabel("loading") : readerLabel("translatePage")}
+                      </Text>
+                    ) : (
+                      (translate().blocks ?? []).map(block => (
+                        <Card variant="outlined" radius={12} containerColor="surfaceContainerLow">
+                          <View class="flex-col gap-[4px] p-[8px]">
+                            <Text class="text-[11px]">{block.sourceText}</Text>
+                            <Text class="text-[12px] font-semibold">{block.translatedText}</Text>
+                          </View>
+                        </Card>
+                      ))
+                    )}
+                  </View>
+                </Card>
+              </View>
+            ) : null}
           </Viewport>
       ) : null}
       {nineGridPreview() ? (
@@ -433,12 +677,16 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
             <View class="flex-1 flex-row">
               {[0, 1, 2].map(col => {
                 const area = NINE_GRID_AREAS[row * 3 + col];
-                const act = getNineGridActionMap(activeBindings(), "mouse")[area];
+                const act = getNineGridActionMap(activeBindings(), touchGrid ? "touch" : "mouse")[area];
                 return (
                   <View
                     role="button"
                     accessibilityLabel={`${DEFAULT_NINE_GRID_LABELS[area]}：${actionDisplayLabel(act)}`}
-                    onPress={() => handleNineGridTap((col + 0.5) / 3, (row + 0.5) / 3)}
+                    testID={`rossi-nine-grid-${area}`}
+                    onPress={() => {
+                      nineGridPreview.set(false);
+                      handleNineGridTap((col + 0.5) / 3, (row + 0.5) / 3);
+                    }}
                     class="flex-1 items-center justify-center"
                     style={{
                       borderWidth: 1,
@@ -463,7 +711,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
         open={radialOpen()}
         slots={(() => {
           const bridge = bindingBridge();
-          return bridge ? loadRadialSlots(bridge) : [];
+          return bridge ? loadRadialSlots(bridge, preferences?.radialJson ?? "") : [];
         })()}
         catalog={(() => {
           const bridge = bindingBridge();

@@ -146,6 +146,9 @@ export async function restoreReaderProgress(
   bridge: ProgressBridge, launch: ReaderLaunch, storage: ReaderStorage,
   active: () => boolean,
 ) {
+  // Breeze progress belongs to UnifiedComicHistory. Only NSH page bookmarks
+  // have no Rossi equivalent. A stale NSH page must never override the library.
+  const breeze = launch.source.kind === "breezeComic";
   const slot = "rossi.reader.v1:" + progressKey(launch);
   let restored: string | undefined;
   try {
@@ -154,9 +157,10 @@ export async function restoreReaderProgress(
     console.warn("Reader progress read failed", e);
   }
   if (!active()) return null;
-  return openReaderProgress(bridge, launch, restored, snapshot => {
+  return openReaderProgress(bridge, breeze ? {...launch, requested: launch.requested ?? 0} : launch, restored, snapshot => {
     // NSH Storage serializes writes and subsequent reads, including quick reopens.
-    void storage.setItem(slot, snapshot).catch(e => console.warn("Reader progress write failed", e));
+    const saved = breeze ? JSON.stringify({...JSON.parse(snapshot), page:0}) : snapshot;
+    void storage.setItem(slot, saved).catch(e => console.warn("Reader progress write failed", e));
   }, active);
 }
 
@@ -173,7 +177,8 @@ export function openReaderProgress(
       domain: "reader_progress", payload: {key, ...payload},
     })));
     if (!result.ok) throw new Error(result.error ?? "Reader progress unavailable");
-    if (persist && payload.action !== "open") {
+    if (persist && payload.action !== "open" &&
+        (source.kind !== "breezeComic" || payload.action === "toggle_bookmark")) {
       const snapshot = view();
       if (snapshot.key === key) persist(JSON.stringify(snapshot));
     }

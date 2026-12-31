@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { breezeComicReaderLaunch, restoreReaderProgress } from "./ptilo/readerLaunch";
 import { normalizeWorkspaceRecord } from "./ptiloBackendCodec";
 import { restoredWorkspaceId, workspaceList } from "./specialWorkspaces";
 import {
@@ -69,4 +70,64 @@ test("Breeze scene, plugin args, sorted detail, resume, image reference and muta
   expect(mutations.map(([op])=>op)).toEqual(["favorites.save","reader.progress"]);
   const results = await aggregateSearchBreeze({keyword:"test",pluginIds:["p","q"],maskedKeywords:["hidden"]});
   expect(results.ok && results.outcomes.map(o=>o.ok)).toEqual([true,false]);
+});
+
+test("Rossi downloads open directly and a failed online detail can use the same local chapter", async () => {
+  const reply = (data: unknown) => JSON.stringify({ok:true,data});
+  let calls = 0;
+  const facade = {
+    initStorage: (raw: string) => {
+      expect(Object.keys(JSON.parse(raw))).toEqual(["appVersion"]);
+      return reply({});
+    },
+    callPlugin: async () => { calls++; throw new Error("offline"); },
+    bookshelfQuery: (op:string, raw:string) => {
+      const {source,comicId,chapterId} = JSON.parse(raw);
+      if (op === "downloads.chapters") {
+        expect([source,comicId]).toEqual(["plugin","comic"]);
+        return reply([{chapterId:"c1", chapterTitle:"First", order:1,
+          files:chapterId === "c1" ? ["/tmp/p1","/tmp/p2"] : null}]);
+      }
+      if (op === "histories.get") return reply({chapterId:"c1",pageIndex:1});
+      return reply(null);
+    },
+  };
+  setBreezeFacadeForRuntime(facade as unknown as Parameters<typeof setBreezeFacadeForRuntime>[0]);
+  for (const offline of [true,false]) {
+    const summary = normalizeComicSummary("plugin",{comicId:"comic",title:"Book",offline});
+    const {detail} = await fetchBreezeComicDetail(summary);
+    expect(detail.lastReadPageIndex).toBe(1);
+    expect(detail.pageImages).toEqual(["file:///tmp/p1"]);
+    expect(detail.downloadedChapterIds).toEqual(["c1"]);
+    expect(await fetchBreezeChapterPages({pluginId:"plugin",comicId:"comic",chapterId:"c1"}))
+      .toEqual({ok:true,pages:["/tmp/p1","/tmp/p2"]});
+    expect(calls).toBe(offline ? 0 : 1);
+  }
+});
+
+test("Breeze uses Rossi progress even with a stale NSH bookmark snapshot", async () => {
+  const launch = breezeComicReaderLaunch({pluginId:"demo",comicId:"b",title:"Demo",
+    chapterId:"1",chapterTitle:"One",chapterOrder:1,chapters:[],pages:["/a","/b","/c"],requested:1})!;
+  const view = {key:"breeze:demo:b:1",page:2,bookmarks:[2]};
+  const writes: string[] = [];
+  const storage = {
+    getItem: async () => JSON.stringify(view),
+    setItem: async (_:string,value:string) => {writes.push(value);},
+  };
+  const bridge = {
+    dispatch(raw:string) {
+      const {payload} = JSON.parse(raw);
+      if (payload.action === "open") view.page = payload.requested ?? JSON.parse(payload.restored).page;
+      if (payload.action === "page") view.page = payload.page;
+      return '{"ok":true}';
+    },
+    getViewModel: () => JSON.stringify({data:{reader_progress:view}}),
+  };
+  const current = await restoreReaderProgress(bridge,launch,storage,()=>true);
+  expect(current?.descriptor.page).toBe(1);
+  current?.setPage(2);
+  expect(writes).toHaveLength(0);
+  const fresh = await restoreReaderProgress(bridge,{...launch,requested:undefined},storage,()=>true);
+  expect(fresh?.descriptor.page).toBe(0);
+  expect(fresh?.bookmarked(2)).toBe(true);
 });

@@ -216,6 +216,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       const ok = changeRossiDownload({
         source: data.breezePluginId, comicId: data.comicId, title: data.title, chapterId,
         chapterTitle: chapter.title, requestId: chapter.requestId, extern: chapter.extern ?? {}, order: chapter.order,
+        storageChapterId: chapter.storageChapterId, description: data.description, ...data.breezeMetadata,
       });
       if (!ok) props.inspector?.actionError.set("无法添加下载任务");
     }

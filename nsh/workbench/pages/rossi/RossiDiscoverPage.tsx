@@ -16,7 +16,7 @@ import {
   type BreezeAction,
 } from "../../../packages/venire-ui/src/components/rossi/BreezeSchemeRenderer";
 import {
-  fetchBreezeHomeTabs,
+  fetchBreezeHomeTabs, loadRossiPreferences,
   listInstalledBreezePlugins,
   normalizeComicSummary,
   resolveSchemeCover,
@@ -42,6 +42,9 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
 
+  const prefs = loadRossiPreferences();
+  const side = prefs.tabSide ?? "left";
+  const railWidth = Math.min(260, Math.max(68, prefs.tabRailWidth ?? 188));
   const initError = signal("");
   const plugins = signal<readonly BreezePluginInfoRecord[]>(
     listInstalledBreezePlugins(msg => initError.set(msg)).filter((p) => p.isEnabled),
@@ -144,9 +147,11 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
       testID="rossi-source-rail"
       class="h-full flex-col justify-between"
       style={{
-        width: railExpanded() ? 188 : 56,
+        width: railExpanded() ? railWidth : 56,
         backgroundColor: c().surfaceContainerLow,
-        borderRightWidth: 1,
+        borderRightWidth: side === "left" ? 1 : 0,
+        borderLeftWidth: side === "right" ? 1 : 0,
+        borderLeftColor: c().outlineVariant,
         borderRightColor: c().outlineVariant,
         paddingVertical: 10,
         paddingHorizontal: 8,
@@ -183,7 +188,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
                     backgroundColor: active ? c().secondaryContainer : "transparent",
                   }}
                 >
-                  {p.iconUrl ? (
+                  {prefs.tabIconEnabled === false && railExpanded() ? null : p.iconUrl ? (
                     <Image src={p.iconUrl} style={{ width: 24, height: 24, borderRadius: 6 }} />
                   ) : (
                     <View
@@ -222,6 +227,21 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
         label={railExpanded() ? tr("rossi.manage") : tr("rossi.plugins")}
         onPress={props.onOpenPlugins}
       />
+    </View>
+  );
+
+  const renderHorizontalSources = () => (
+    <View class="flex-row items-center px-[12px] py-[8px]" style={{ columnGap: 8 }}>
+      <Scroll horizontal style={{ flex: 1 }}>
+        <View class="flex-row items-center" style={{ columnGap: 6 }}>
+          {plugins().map(p => (
+            <Chip testID={`rossi-source-${p.uuid}`} label={p.name}
+              selected={selectedPluginId() === p.uuid} onPress={() => selectPlugin(p.uuid)} />
+          ))}
+        </View>
+      </Scroll>
+      <Button testID="rossi-source-rail-manage-plugins" size="small" variant="tonal"
+        label={tr("rossi.manage")} onPress={props.onOpenPlugins} />
     </View>
   );
 
@@ -367,9 +387,11 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
   };
 
   return (
-    <View testID="rossi-discover-page" class="flex-1 flex-row" style={{ backgroundColor: c().surface }}>
-      {!props.compact && plugins().length > 0 ? renderSourceRail() : null}
+    <View testID="rossi-discover-page" class={side === "top" ? "flex-1 flex-col" : "flex-1 flex-row"} style={{ backgroundColor: c().surface }}>
+      {!props.compact && plugins().length > 0 && side === "top" ? renderHorizontalSources() : null}
+      {!props.compact && plugins().length > 0 && side === "left" ? renderSourceRail() : null}
       {renderStage()}
+      {!props.compact && plugins().length > 0 && side === "right" ? renderSourceRail() : null}
     </View>
   );
 }

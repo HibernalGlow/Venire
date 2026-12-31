@@ -4,10 +4,9 @@
  * and `BreezeFacade` (`venire-breeze-nshm`) for `PtiloSettingsPage`.
  */
 
-import { signal, Storage } from "nsh";
+import { signal } from "nsh";
 import { OperationBinding } from "venire-reader";
 import {
-  ROSSI_OPERATION_BINDINGS_STORAGE_KEY,
   checkBindingConflicts,
   loadActionCatalog,
   loadDefaultBundle,
@@ -21,7 +20,7 @@ import {
 } from "../../../packages/reader-kit/src/rossi/rossi_operation_binding";
 import { RossiCloudSyncSettingsSection } from "../../../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
 import { RossiOperationBindingEditor } from "../../../packages/venire-ui/src/components/settings/RossiOperationBindingEditor";
-import { loadRossiCloudSettings, mutateBookshelf, runRossiCloudSync, testRossiCloudSync } from "../../src/rossiBackend";
+import { loadRossiPreferences, loadRossiCloudSettings, mutateBookshelf, runRossiCloudSync, testRossiCloudSync } from "../../src/rossiBackend";
 
 const FALLBACK_NINE_GRID_BINDINGS: readonly OperationBindingEntry[] = [
   {
@@ -59,21 +58,15 @@ export function RossiOperationBindingSettingsPanel() {
   );
   publishActiveBindings(bindings());
 
-  void Storage.getItem(ROSSI_OPERATION_BINDINGS_STORAGE_KEY).then((saved) => {
-    if (!saved) return;
-    try {
-      const parsed = JSON.parse(saved) as { bindings?: OperationBindingEntry[] };
-      if (Array.isArray(parsed.bindings)) {
-        bindings.set(parsed.bindings);
-        publishActiveBindings(parsed.bindings);
-        if (bridge) {
-          conflicts.set(checkBindingConflicts(bridge, parsed.bindings).conflicts);
-        }
-      }
-    } catch {
-      // Ignore corrupt persisted bundle and keep factory defaults.
+  const saved = loadRossiPreferences().bindingsJson;
+  if (bridge && saved) {
+    const result = migrateBindingBundle(bridge, saved);
+    if (result.ok && result.document) {
+      bindings.set(result.document.bindings);
+      publishActiveBindings(result.document.bindings);
+      conflicts.set(result.conflicts);
     }
-  });
+  }
 
   const update = (next: readonly OperationBindingEntry[]) => {
     bindings.set(next);
@@ -148,8 +141,9 @@ export function RossiOperationBindingSettingsPanel() {
 
   const save = () => {
     const current = bindings();
+    if (conflicts().length || !mutateBookshelf("rossi.bindings", {bindings:current})) return false;
     publishActiveBindings(current);
-    void Storage.setItem(ROSSI_OPERATION_BINDINGS_STORAGE_KEY, exportJson());
+    return true;
   };
 
   return (

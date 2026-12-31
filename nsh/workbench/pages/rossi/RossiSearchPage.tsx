@@ -11,7 +11,7 @@ import { cleanup, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
-  aggregateSearchBreeze,
+  aggregateSearchBreeze, loadRossiPreferences,
   listInstalledBreezePlugins,
   mutateBookshelf,
   queryBookshelf,
@@ -29,6 +29,7 @@ export interface RossiSearchPageProps {
 }
 
 export function RossiSearchPage(props: RossiSearchPageProps) {
+  const prefs = loadRossiPreferences();
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const plugins = signal<readonly BreezePluginInfoRecord[]>(
@@ -79,7 +80,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
       keyword: kw,
       page: requested,
       pluginIds: ids,
-      maskedKeywords: props.maskedKeywords,
+      maskedKeywords: props.maskedKeywords ?? prefs.maskedKeywords ?? [],
     }).catch(e => ({ok:false as const, error:String(e)}));
     if (ticket !== generation) return;
     loading.set(false);
@@ -176,8 +177,8 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
               selected={viewLayout() === "merged"}
               onPress={() => viewLayout.set("merged")}
             />
-            <Button variant="text" size="small" testID="rossi-save-bookmark" label={tr("rossi.bookmark")} onPress={() => save(false)} />
-            <Button variant="text" size="small" testID="rossi-save-subscription" label={tr("rossi.subscribe")} onPress={() => save(true)} />
+            {prefs.showSearchBookmark !== false ? <Button variant="text" size="small" testID="rossi-save-bookmark" label={tr("rossi.bookmark")} onPress={() => save(false)} /> : null}
+            {prefs.showSearchSubscription !== false ? <Button variant="text" size="small" testID="rossi-save-subscription" label={tr("rossi.subscribe")} onPress={() => save(true)} /> : null}
           </View>
         </View>
 
@@ -187,7 +188,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
 
       <Scroll style={{ flex: 1 }}>
         <View class="flex-col p-[16px]" style={{ rowGap: 16 }}>
-          {outcomes().length === 0 && bookmarks().length > 0 ? (
+          {prefs.showSearchBookmark !== false && outcomes().length === 0 && bookmarks().length > 0 ? (
             <View class="flex-col" style={{ rowGap: 8 }}>
               <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
                 {tr("rossi.bookmarks")}

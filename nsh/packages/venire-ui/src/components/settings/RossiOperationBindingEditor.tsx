@@ -1,3 +1,4 @@
+import { tr } from "../../i18n/nsh_i18n";
 /**
  * Full operation binding customization panel (`NSH-94`).
  * Includes context filter, search, nine-grid editor (mouse + touch),
@@ -24,7 +25,7 @@ export interface RossiOperationBindingEditorProps {
   readonly conflicts: readonly BindingConflict[];
   readonly onUpdateBindings: (next: readonly OperationBindingEntry[]) => void;
   readonly onApplyPreset: (presetId: BindingPresetId) => void;
-  readonly onSave: () => void;
+  readonly onSave: () => boolean | void;
   readonly onExportJson: () => string;
   readonly onImportJson: (raw: string) => { ok: boolean; error?: string };
 }
@@ -109,8 +110,7 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
             disabled={hasConflicts()}
             onPress={() => {
               if (hasConflicts()) return;
-              props.onSave();
-              statusMsg.set("操作绑定已保存");
+              statusMsg.set(tr(props.onSave() === false ? "rossi.save_failed" : "rossi.binding_saved"));
             }}
           />
         </View>
