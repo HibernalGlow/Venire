@@ -12,6 +12,7 @@ version: '3'
 #   task dev:ptilo           从 vendor/ptilo 启动独立 Ptilo（Compose Desktop）
 #   task dev:ptilo:flutter   从 vendor/ptilo/flutter 启动独立版 Flutter Ptilo（macOS，含 Rossi/Fushi/Prisma/Venire）
 #   task nsh                 启动 Venire NSH（固定单套优化 dev：依赖 O2 / 本体 O1，走 target/debug）
+#   task build:nsh           只编译 Skwir GPUI 宿主，不启动，默认跳过 Quill
 #   task test:nsh            运行 nsh/workbench 全部 NSH 无头测试
 #   task check:nsh           运行 nsh/workbench 类型检查
 #   task build:ptilo:macos   从 vendor/ptilo/flutter 编译独立版 Ptilo macOS release 应用
@@ -75,29 +76,11 @@ vars:
   XCODE_DEVELOPER: /Applications/Xcode.app/Contents/Developer
   JDK21_HOME: /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
   RUST_TARGET_DIR:
-    sh: |
-      git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
-      mode_file="$git_dir/venire-rust-target-mode"
-      mode="${VENIRE_TARGET_MODE:-}"
-      if [ -z "$mode" ] && [ -f "$mode_file" ]; then
-        mode="$(tr -d '[:space:]' < "$mode_file")"
-      fi
-      case "${mode:-auto}" in
-        local|internal)
-          echo "{{.ROOT_DIR}}/nsh/workbench/target"
-          ;;
-        box|auto|*)
-          if [ -d /Volumes/BOX ] && [ -w /Volumes/BOX ]; then
-            echo "/Volumes/BOX/rossi-target"
-          else
-            echo "{{.ROOT_DIR}}/nsh/workbench/target"
-          fi
-          ;;
-      esac
+    sh: bash "{{.ROOT_DIR}}/tools/nsh/target.sh" rust
 
 env:
   DEVELOPER_DIR: '{{.XCODE_DEVELOPER}}'
-  # 自动判断 BOX 盘是否挂载可写；未挂载时自动回退到内置盘（可用 task target:local|box|auto 切换）
+  # 非 NSH 任务保留原有自动选择。NSH 在命令内显式固定目录，覆盖外层 Task 环境。
   CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
   # 与 Ptilo 共用 OpenJDK 21 与 APFS ~/.gradle 缓存
   JAVA_HOME: '{{.JDK21_HOME}}'
@@ -213,19 +196,27 @@ tasks:
 
   # 入口只负责选择和分发，预编译由具体启动任务负责，取消菜单时不触发构建。
   nsh:
-    desc: 启动 Venire NSH（固定单套优化 dev：依赖 O2 / 本体 O1、保留断言，走 target/debug；传 NSH_TARGET=... 可跳过菜单直启）
+    desc: 启动 Venire NSH（NSH_TARGET=... 跳过菜单，NSH_QUILL=1 加编 Quill，追加 -- --build-only 只编译）
     interactive: true
     silent: true
     cmds:
       - |
+        # Forward CLI overrides even when the parent shell exports a different value.
+        export NSH_QUILL={{.NSH_QUILL | default "0" | shellQuote}}
+        if [ {{.CLI_ARGS | shellQuote}} = "--build-only" ] || [ {{.NSH_BUILD_ONLY | default "0" | shellQuote}} = 1 ]; then
+          task build:nsh NSH_TARGET={{.NSH_TARGET | default "gpui-skwir" | shellQuote}}
+          exit $?
+        fi
         picked="$(NSH_TARGET="{{.NSH_TARGET}}" bash "{{.ROOT_DIR}}/tools/nsh/launch_tui.sh" dev)"
         rc=$?
         [ "$rc" -eq 0 ] || exit "$rc"
         eval "$picked"
         [ -n "${NSH_TARGET:-}" ] || exit 0
+        export NSH_BUILD_VIEWS={{.NSH_BUILD_VIEWS | default "0" | shellQuote}}
         verbose="$NSH_VERBOSE"
         quiet="$CARGO_QUIET"
         case "$NSH_TARGET" in
+          build-skwir) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" task build:nsh NSH_TARGET=gpui-skwir NSH_QUILL=0 ;;
           native) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" task dev:nsh NSH_TARGET="" NSH_ENTRY="{{.NSH_ENTRY}}" ;;
           gpui-slim) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" NSH_HOST_FEATURES="with-app-all" task dev:nsh:gpui-slim NSH_ENTRY="{{.NSH_ENTRY}}" ;;
           gpui-minimal) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" NSH_HOST_FEATURES="" task dev:nsh:gpui-slim NSH_ENTRY="{{.NSH_ENTRY}}" ;;
@@ -241,72 +232,47 @@ tasks:
       UI_SITE: '{{.SITE | default "ptilo"}}'
       UI_SIZE: '{{.SIZE | default "390x844"}}'
     cmds:
-      - python3 tools/nsh/site_preview.py --site "$UI_SITE" --size "$UI_SIZE" {{.CLI_ARGS}}
+      - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
+        python3 tools/nsh/site_preview.py --site "$UI_SITE" --size "$UI_SIZE" {{.CLI_ARGS}}
 
   target:
-    desc: 查看当前 Rust target 目录模式（auto/box/local）与生效路径
+    desc: 查看 NSH 固定缓存目录与其他 Rust 任务的缓存目录
     silent: true
     cmds:
-      - |
-        git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
-        mode_file="$git_dir/venire-rust-target-mode"
-        mode="auto"
-        [ -f "$mode_file" ] && mode="$(tr -d '[:space:]' < "$mode_file")"
-        box_state="未挂载/不可写"
-        if [ -d /Volumes/BOX ] && [ -w /Volumes/BOX ]; then
-          box_state="已挂载可写"
-        fi
-        echo "模式: $mode（BOX 盘: $box_state）"
-        echo "当前 CARGO_TARGET_DIR: {{.RUST_TARGET_DIR}}"
-        echo "切换命令: task target:auto | task target:box | task target:local"
+      - bash tools/nsh/target.sh status
+      - 'echo "其他 Rust 任务: {{.RUST_TARGET_DIR}}"'
 
   target:auto:
-    desc: 切换 Rust target 为自动模式（BOX 挂载可写时用 BOX，拔掉后自动回退内置盘）
+    desc: 仅其他 Rust 任务恢复自动选盘，NSH 重置为固定内盘
     silent: true
     cmds:
-      - |
-        git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
-        printf 'auto\n' > "$git_dir/venire-rust-target-mode"
-        if [ -d /Volumes/BOX ] && [ -w /Volumes/BOX ]; then
-          echo "✓ 已切换为 auto 模式 → /Volumes/BOX/rossi-target（拔掉 BOX 将自动回退内置盘）"
-        else
-          echo "✓ 已切换为 auto 模式 → {{.ROOT_DIR}}/nsh/workbench/target（插上 BOX 后将自动切回 BOX 盘）"
-        fi
+      - bash tools/nsh/target.sh auto
 
   target:box:
-    desc: 切换 Rust target 优先使用外接 BOX 盘（未挂载时仍自动回退内置盘）
+    desc: 选择 BOX 缓存，NSH 在 BOX 不可用时停止构建
     silent: true
     cmds:
-      - |
-        git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
-        printf 'box\n' > "$git_dir/venire-rust-target-mode"
-        if [ -d /Volumes/BOX ] && [ -w /Volumes/BOX ]; then
-          echo "✓ 已切换为 box 模式 → /Volumes/BOX/rossi-target"
-        else
-          echo "✓ 已切换为 box 模式（BOX 当前未挂载/不可写，暂回退到 {{.ROOT_DIR}}/nsh/workbench/target）"
-        fi
+      - bash tools/nsh/target.sh box
 
   target:local:
-    desc: 切换 Rust target 强制使用内置盘（nsh/workbench/target）
+    desc: 固定使用内盘缓存 nsh/workbench/target
     silent: true
     cmds:
-      - |
-        git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
-        printf 'local\n' > "$git_dir/venire-rust-target-mode"
-        echo "✓ 已切换为 local 模式 → {{.ROOT_DIR}}/nsh/workbench/target"
+      - bash tools/nsh/target.sh local
 
   dev:nsh:
-    desc: 启动 Venire NSH 桌面版（默认 macOS 原生 AppKit，无 GPUI 宿主；NSH_BUILD_VIEWS=1 同时编 Skwir/Quill 视图库，NSH_TARGET 可选 gpui/web/tui）
+    desc: 启动 Venire NSH 桌面版（默认 AppKit，NSH_BUILD_VIEWS=1 编 Skwir，NSH_QUILL=1 编 Quill，NSH_TARGET 可选 gpui/web/tui）
     dir: nsh/workbench
     silent: true
     env:
-      CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
       RUSTUP_TOOLCHAIN: 'nightly'
       CARGO_INCREMENTAL: '1'
       RUSTFLAGS: '-Z share-generics=y'
       COPYFILE_DISABLE: '1'
     cmds:
       - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
         export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
         target="{{.NSH_TARGET}}"
         if [ -z "$target" ] || [ "$target" = "gpui" ]; then
@@ -315,15 +281,14 @@ tasks:
           fi
         fi
         if [ -z "$target" ]; then
-          if [ "${NSH_BUILD_VIEWS:-0}" = "1" ]; then
+          if [ {{.NSH_BUILD_VIEWS | default "0" | shellQuote}} = "1" ]; then
             task -d "{{.ROOT_DIR}}" build:skwir:nsh
-            task -d "{{.ROOT_DIR}}" build:quill:nsh
           else
             root="{{.ROOT_DIR}}"
             skwir_found=""
             for p in \
               "${VENIRE_SKWIR_DYLIB:-}" \
-              "$root/nsh/workbench/target/debug/libvenire_skwir_view.dylib" \
+              "$CARGO_TARGET_DIR/debug/libvenire_skwir_view.dylib" \
               "$root/build/skwir/migration-local/embedded-pin/Contents/Frameworks/libvenire_skwir_view.dylib" \
               "$root/build/FlutterSmoke.app/Contents/Frameworks/libvenire_skwir_view.dylib" \
               "$root/build/skwir/package-test/Contents/Frameworks/libvenire_skwir_view.dylib"
@@ -338,23 +303,9 @@ tasks:
             else
               echo "ℹ 未找到 libvenire_skwir_view.dylib（需要时运行 task build:skwir:nsh 或传 NSH_BUILD_VIEWS=1）" >&2
             fi
-            quill_found=""
-            for p in \
-              "${VENIRE_QUILL_DYLIB:-}" \
-              "$root/nsh/workbench/target/debug/libvenire_quill_view.dylib" \
-              "$root/build/quill/Contents/Frameworks/libvenire_quill_view.dylib" \
-              "$root/build/quill/libvenire_quill_view.dylib"
-            do
-              if [ -n "$p" ] && [ -f "$p" ]; then
-                quill_found="$p"
-                break
-              fi
-            done
-            if [ -n "$quill_found" ]; then
-              echo "✓ Quill 原生视图库: $quill_found"
-            else
-              echo "ℹ 未找到 libvenire_quill_view.dylib（需要时运行 task build:quill:nsh 或传 NSH_BUILD_VIEWS=1）" >&2
-            fi
+          fi
+          if [ {{.NSH_QUILL | default "0" | shellQuote}} = "1" ]; then
+            task -d "{{.ROOT_DIR}}" build:quill:nsh
           fi
         fi
         vflag=""
@@ -379,31 +330,48 @@ tasks:
           fi
         fi
 
+  build:nsh:
+    desc: 只编译，不启动（默认 gpui-skwir，不含 Quill；可传 NSH_QUILL=1 或 NSH_TARGET=gpui-slim/gpui-minimal/native）
+    dir: nsh/workbench
+    silent: true
+    env:
+      RUSTUP_TOOLCHAIN: 'nightly'
+      CARGO_INCREMENTAL: '1'
+      COPYFILE_DISABLE: '1'
+    cmds:
+      - |
+        export NSH_QUILL={{.NSH_QUILL | default "0" | shellQuote}}
+        case {{.NSH_TARGET | default "gpui-skwir" | shellQuote}} in
+          gpui-skwir) variant=skwir; export NSH_HOST_FEATURES=with-full ;;
+          gpui-slim) variant=slim; export NSH_HOST_FEATURES=with-app-all ;;
+          gpui-minimal) variant=slim; export NSH_HOST_FEATURES="" ;;
+          native) task -d "{{.ROOT_DIR}}" build:native:nsh; exit $? ;;
+          *) echo "只编译支持 gpui-skwir、gpui-slim、gpui-minimal 或 native" >&2; exit 1 ;;
+        esac
+        bash "{{.ROOT_DIR}}/tools/nsh/dev_gpui.sh" "$variant" --build-only
+
   build:native:nsh:
-    desc: 预编译 macOS 原生 AppKit 宿主所需的全部动态库（Breeze + Skwir 视图库/worker + Quill 视图库，零 GPUI 宿主依赖）
+    desc: 预编译 AppKit 的 Breeze 与 Skwir 视图库/worker（NSH_QUILL=1 加编 Quill 视图库）
     cmds:
       - task: build:breeze:nsh
       - task: build:skwir:nsh
-      - task: build:quill:nsh
+      - 'if [ {{.NSH_QUILL | default "0" | shellQuote}} = "1" ]; then task build:quill:nsh; fi'
 
   build:breeze:nsh:
     desc: 预编译裁剪版 Breeze QJS/SQLite/WebDAV/S3 FFI 动态库，供 venire-breeze-native 以 RTLD_LOCAL 加载（共用 nsh/workbench/.cargo/config.toml）
     dir: nsh/workbench
     env:
-      # Keep Breeze's Cargo outputs on the internal workspace disk. The shared
-      # /Volumes/BOX target is used by concurrent NSH/Rossi builds and can race
-      # while Cargo removes AppleDouble sidecars on that volume.
-      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
       RUSTUP_TOOLCHAIN: 'nightly'
       COPYFILE_DISABLE: '1'
     cmds:
-      - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "{{.ROOT_DIR}}/nsh/workbench/ext/venire-breeze-ffi/Cargo.toml" --lib'
+      - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "{{.ROOT_DIR}}/nsh/workbench/ext/venire-breeze-ffi/Cargo.toml" --lib
 
   build:skwir:nsh:
     desc: 预编译 Skwir AppKit 内嵌视图动态库 libvenire_skwir_view.dylib 与 skwir-archive-worker，供 venire-skwir-native 加载（共用 nsh/workbench/.cargo/config.toml）
     dir: nsh/workbench
     env:
-      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
       RUSTUP_TOOLCHAIN: 'nightly'
       RUSTC_WRAPPER: ''
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -411,6 +379,7 @@ tasks:
       COPYFILE_DISABLE: '1'
     cmds:
       - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
         src="$(python3 "{{.ROOT_DIR}}/tools/skwir/prepare.py")"
         PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$src/Cargo.toml" --locked -p skwir-macos-view -p skwir-archive-worker
 
@@ -418,7 +387,6 @@ tasks:
     desc: 预编译 Quill AppKit 内嵌视图动态库 libvenire_quill_view.dylib，供 venire-quill-native 加载（可用 QUILL_DIR 指定仓库路径；共用 nsh/workbench/.cargo/config.toml）
     dir: nsh/workbench
     env:
-      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
       RUSTUP_TOOLCHAIN: 'nightly'
       RUSTC_WRAPPER: ''
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -427,12 +395,13 @@ tasks:
       COPYFILE_DISABLE: '1'
     cmds:
       - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
         quill_dir="${QUILL_DIR:-{{.ROOT_DIR}}/../quill}"
         if [ ! -f "$quill_dir/Cargo.toml" ]; then
           echo "未找到 Quill 仓库: $quill_dir（可通过 QUILL_DIR=... 指定路径）" >&2
           exit 1
         fi
-        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$quill_dir/Cargo.toml" --locked -p quill-macos-view
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$quill_dir/Cargo.toml" --locked -p quill-macos-view --config "{{.ROOT_DIR}}/tools/quill/dev.toml"
 
   dev:nsh:gpui-slim:
     desc: 启动裁剪版 GPUI 宿主（关掉 editor/math/plot/shader/term/highlight/rich-editor/webview/updater；按 profile 缓存二进制零重编切换；NSH_REBUILD=1 强制重编）
@@ -443,59 +412,10 @@ tasks:
       CARGO_INCREMENTAL: '1'
       COPYFILE_DISABLE: '1'
     cmds:
-      - |
-        export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-        if [ "${NSH_SKIP_BREEZE:-0}" != "1" ]; then
-          task -d "{{.ROOT_DIR}}" build:breeze:nsh
-        fi
-        feats="${NSH_HOST_FEATURES-with-app-all}"
-        port="${NSH_PORT:-8791}"
-        host_target="{{.RUST_TARGET_DIR}}"
-        describe_target="{{.RUST_TARGET_DIR}}"
-        case "$feats" in
-          "") profile="minimal" ;;
-          "with-app-all") profile="slim" ;;
-          *) profile="$(printf '%s' "$feats" | tr ',/ ' '---')" ;;
-        esac
-        cached_dir="$host_target/profiles"
-        cached_bin="$cached_dir/venire-gpui-host-${profile}"
-        # 1) 按 profile 复用已编好的 host 二进制；未命中或 NSH_REBUILD=1 时才编译
-        if [ "${NSH_REBUILD:-0}" = "1" ] || [ ! -x "$cached_bin" ] || [ hosts/venire-gpui-host/Cargo.toml -nt "$cached_bin" ] || [ hosts/venire-gpui-host/src/main.rs -nt "$cached_bin" ]; then
-          cflag=""
-          if [ "${CARGO_QUIET:-0}" = "1" ]; then
-            cflag="--quiet"
-          elif [ "${NSH_VERBOSE:-0}" = "1" ]; then
-            export CARGO_TERM_PROGRESS_WHEN=never
-          fi
-          if [ -n "$feats" ]; then
-            CARGO_TARGET_DIR="$host_target" RUSTFLAGS="-Z share-generics=y" \
-              cargo build ${cflag:+$cflag} --manifest-path hosts/venire-gpui-host/Cargo.toml --features "$feats"
-          else
-            CARGO_TARGET_DIR="$host_target" RUSTFLAGS="-Z share-generics=y" \
-              cargo build ${cflag:+$cflag} --manifest-path hosts/venire-gpui-host/Cargo.toml
-          fi
-          mkdir -p "$cached_dir"
-          cp -c "$host_target/debug/venire-gpui-host" "$cached_bin" 2>/dev/null || cp "$host_target/debug/venire-gpui-host" "$cached_bin"
-        else
-          echo "✓ 复用缓存宿主: venire-gpui-host-${profile}（改了 Rust 请加 NSH_REBUILD=1）"
-        fi
-        # 2) 启动 dev server（单独复用 workbench/target 且不改变 RUSTFLAGS，避免触发 rust-describe 全量重编 751 crate）
-        if [ "${NSH_VERBOSE:-0}" = "1" ]; then
-          CARGO_TARGET_DIR="$describe_target" CARGO_TERM_PROGRESS_WHEN=never \
-            "{{.NSH}}" dev -v --server-only --port "$port" "{{.NSH_ENTRY}}" &
-        else
-          CARGO_TARGET_DIR="$describe_target" \
-            "{{.NSH}}" dev --server-only --port "$port" "{{.NSH_ENTRY}}" &
-        fi
-        srv=$!
-        trap 'kill "$srv" 2>/dev/null || true' EXIT
-        # 3) 直接拉起对应 profile 的缓存二进制
-        "$cached_bin" \
-          --dev-server "ws://127.0.0.1:${port}/ws" \
-          --app-id io.github.hibernalglow.venire
+      - NSH_QUILL={{.NSH_QUILL | default "0" | shellQuote}} bash "{{.ROOT_DIR}}/tools/nsh/dev_gpui.sh" slim "{{.NSH}}" "{{.NSH_ENTRY}}"
 
   dev:nsh:gpui-skwir:
-    desc: 启动同进程 NSH 0.11.1 + 内嵌 Skwir GPUI 宿主（Skwir、Quill、Rossi、小说；按 profile 缓存二进制零重编切换；NSH_REBUILD=1 强制重编；NSH_HOST_FEATURES 默认 with-full）
+    desc: 启动同进程 Skwir GPUI 宿主（默认 with-full，含 Rossi、小说；NSH_QUILL=1 加编 Quill；NSH_REBUILD=1 强制重编）
     dir: nsh/workbench
     silent: true
     env:
@@ -503,98 +423,33 @@ tasks:
       CARGO_INCREMENTAL: '1'
       COPYFILE_DISABLE: '1'
     cmds:
-      - |
-        export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
-        if [ "${NSH_SKIP_BREEZE:-0}" != "1" ]; then
-          task -d "{{.ROOT_DIR}}" build:breeze:nsh
-        fi
-        feats="${NSH_HOST_FEATURES-with-full}"
-        port="${NSH_PORT:-8792}"
-        host_target="{{.RUST_TARGET_DIR}}"
-        describe_target="{{.RUST_TARGET_DIR}}"
-        case "$feats" in
-          "") profile="default" ;;
-          "with-full") profile="full" ;;
-          *) profile="$(printf '%s' "$feats" | tr ',/ ' '---')" ;;
-        esac
-        cached_dir="$host_target/profiles"
-        cached_bin="$cached_dir/venire-skwir-gpui-host-${profile}"
-        # 1) 按 profile 复用已编好的 host 二进制；宿主或 ext 胶水 Rust 有改动或 NSH_REBUILD=1 时才增量编译
-        need_build=0
-        if [ "${NSH_REBUILD:-0}" = "1" ] || [ ! -x "$cached_bin" ]; then
-          need_build=1
-        elif [ -n "$(find hosts/venire-skwir-gpui-host ext -maxdepth 4 -not -path '*/target/*' \( -name '*.rs' -o -name 'Cargo.toml' \) -newer "$cached_bin" 2>/dev/null | head -1)" ]; then
-          need_build=1
-        fi
-        if [ "$need_build" = "1" ]; then
-          cflag=""
-          if [ "${CARGO_QUIET:-0}" = "1" ]; then
-            cflag="--quiet"
-          elif [ "${NSH_VERBOSE:-0}" = "1" ]; then
-            export CARGO_TERM_PROGRESS_WHEN=never
-          fi
-          if [ -n "$feats" ]; then
-            CARGO_TARGET_DIR="$host_target" RUSTFLAGS="-Z share-generics=y" \
-              cargo build ${cflag:+$cflag} --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml --features "$feats"
-          else
-            CARGO_TARGET_DIR="$host_target" RUSTFLAGS="-Z share-generics=y" \
-              cargo build ${cflag:+$cflag} --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml
-          fi
-          mkdir -p "$cached_dir"
-          cp -c "$host_target/debug/venire-skwir-gpui-host" "$cached_bin" 2>/dev/null || cp "$host_target/debug/venire-skwir-gpui-host" "$cached_bin"
-        else
-          echo "✓ 复用缓存宿主: venire-skwir-gpui-host-${profile}（改了外部依赖 Rust 请加 NSH_REBUILD=1）"
-        fi
-        # 2) 启动 dev server（不改变 RUSTFLAGS，避免触发 rust-describe 全量重编）
-        if [ "${NSH_VERBOSE:-0}" = "1" ]; then
-          CARGO_TARGET_DIR="$describe_target" CARGO_TERM_PROGRESS_WHEN=never \
-            "{{.NSH}}" dev -v --server-only --port "$port" "{{.NSH_ENTRY}}" &
-        else
-          CARGO_TARGET_DIR="$describe_target" \
-            "{{.NSH}}" dev --server-only --port "$port" "{{.NSH_ENTRY}}" &
-        fi
-        srv=$!
-        trap 'kill "$srv" 2>/dev/null || true' EXIT
-        # 优先把本地已打包的 Skwir helper 目录（archive/pdf/djvu/heif/git/math 等 worker）加入 PATH
-        for wdir in \
-          "{{.ROOT_DIR}}/build/dist/Wulfperl.app/Contents/MacOS" \
-          "{{.ROOT_DIR}}/build/dist/Skwir.app/Contents/MacOS" \
-          "{{.ROOT_DIR}}/build/SkwirSmoke.app/Contents/MacOS"
-        do
-          if [ -x "$wdir/skwir-archive-worker" ]; then
-            export PATH="$wdir:$PATH"
-            export SKWIR_ARCHIVE_WORKER="${SKWIR_ARCHIVE_WORKER:-$wdir/skwir-archive-worker}"
-            break
-          fi
-        done
-        # 3) 直接拉起对应 profile 的缓存二进制
-        "$cached_bin" \
-          --dev-server "ws://127.0.0.1:${port}/ws" \
-          --app-id io.github.hibernalglow.venire
+      - NSH_QUILL={{.NSH_QUILL | default "0" | shellQuote}} bash "{{.ROOT_DIR}}/tools/nsh/dev_gpui.sh" skwir "{{.NSH}}" "{{.NSH_ENTRY}}"
 
   test:nsh:
     desc: 运行 nsh/workbench 全部 NSH 无头测试
     dir: nsh/workbench
     env:
-      CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
       RUSTUP_TOOLCHAIN: 'nightly'
       CARGO_INCREMENTAL: '1'
       RUSTFLAGS: '-Z share-generics=y'
       COPYFILE_DISABLE: '1'
     cmds:
-      - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" test'
+      - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" test
 
   check:nsh:
     desc: 运行 nsh/workbench 类型检查（可传 NSH_ENTRY=xxx.tsx）
     dir: nsh/workbench
     env:
-      CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
       RUSTUP_TOOLCHAIN: 'nightly'
       CARGO_INCREMENTAL: '1'
       RUSTFLAGS: '-Z share-generics=y'
       COPYFILE_DISABLE: '1'
     cmds:
-      - 'PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" check "{{.NSH_ENTRY}}"'
+      - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" "{{.NSH}}" check "{{.NSH_ENTRY}}"
 
   hmr:
     desc: 以 debug + --hot 启动聚合壳，支持热重载（ENTRY=rossi|ptilo 指定入口；终端按 r 热重载 / R 热重启）

@@ -31,7 +31,7 @@
 
 ## 同进程图标与侧栏（NSH-88）
 
-- 两个 GPUI 宿主都通过 fork 的 `EmbeddedQuill::new` 调用 `crates/quill-macos-view/src/embedded_assets.rs`。每个 GPUI App 只注册一次 Quill 图标，保留宿主已有资源，缺失的图标由独立版的 `QuillAssets` 提供。fork 的 `third_party/gpui-fast/src/app.rs` 提供 `App::set_asset_source`，与 `Application::with_assets` 共用同一套资源和 SVG 渲染器初始化逻辑。
+- 两个 GPUI 宿主都通过 fork 的 `EmbeddedQuill::new` 调用 `crates/quill-embed/src/embedded_assets.rs`。每个 GPUI App 只注册一次 Quill 图标，保留宿主已有资源，缺失的图标由独立版的 `QuillAssets` 提供。fork 的 `third_party/gpui-fast/src/app.rs` 提供 `App::set_asset_source`，与 `Application::with_assets` 共用同一套资源和 SVG 渲染器初始化逻辑。
 - 外层侧栏每次点选只发送一条 `tab` 命令，包括重新点选当前标签。Quill 的 `src/ui/venire_embed.rs::show_host_tab` 退出设置、资料等覆盖页面并显示对应列表。宽屏保留当前对话，单栏沿用 Quill 的返回逻辑。独立版内部标签行为不变。
 
 ## 消息媒体操作（NSH-88 / NSH-105）
@@ -41,17 +41,33 @@
 - fork 中的 `history/venire_detail.rs` 复用 Quill 的媒体按钮，`media_viewer/venire.rs` 选择原件和相册，`play_intent.rs` 跟踪本次聊天的下载，`venire_ipc.rs` 通过进程内回调发送 `open_image_detail` 或 `open_in_reader`。独立进程 socket 仍使用 Reader。宿主沿用 `quillContract.ts`、`quillMedia.ts` 和 `AppWorkspacePages.tsx`。
 - 离线交互测试在 fork 的 `history/venire_detail_tests.rs`，使用 GPUI `TestAppContext` 和模拟聊天，不创建系统窗口。验证期间不要启动会打开窗口的截图演示。
 
+## 嵌入版编译边界
+
+- 同级 Quill fork 的 `crates/quill-embed` 以 `rlib` 提供 `EmbeddedQuill`、`EventCallback` 和共享 UI。两个 GPUI 宿主启用 `with-quill` 时直接链接它。AppKit 单独通过 `crates/quill-macos-view` 构建 `cdylib`，七个 C 入口沿用原名。修改 C 入口时，共享 UI 可以复用。
+- `src/ui/mod.rs` 与 `screenshot_demo.rs` 控制独立客户端的截图场景和注册。普通嵌入构建跳过这些场景，保留实际界面依赖的辅助函数。独立客户端、Web 演示、测试和 `demo-capture` 仍可用完整场景。
+- `crates/quill-thorvg` 独立构建贴纸渲染器，保留 C++14 和 O3。语言包、UI 功能和消息组件的构建脚本变动不会直接触发 ThorVG 编译。
+- Venire 的 Quill 开发构建通过 [dev.toml](dev.toml) 将 `quill` 和 `quill-embed` 调至 O0、128 个代码生成单元，启用增量编译。这会牺牲部分调试版运行性能。GPUI、编解码库和发布构建沿用原优化设置。测量交互性能时请使用发布版。
+
 ## 本机开发
 
-从 Venire 根目录执行，使用与 AppKit Skwir 相同的内盘缓存。
+默认跳过 Quill 编译。需要内嵌 Telegram 时，从 Venire 根目录给对应命令加 `NSH_QUILL=1`。也可以在终端导出同名环境变量，单次传 `NSH_QUILL=0` 可覆盖它。
 
 ```sh
-export CARGO_TARGET_DIR="$PWD/nsh/workbench/target"
-(cd ../quill && RUSTUP_TOOLCHAIN=nightly RUSTC_WRAPPER="" CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=1 RUSTFLAGS="-Z share-generics=y" cargo build --locked -p quill-macos-view)
-nm -gU "$CARGO_TARGET_DIR/debug/libvenire_quill_view.dylib" | grep _venire_quill_
-task nsh NSH_TARGET=native
+task build:nsh                               # 只编译 Skwir GPUI 宿主，默认不编 Quill，不启动
+task build:nsh NSH_QUILL=1                   # 加编 Quill，仍不启动
+task build:skwir:nsh                         # 仅编 AppKit Skwir 视图库和 worker
+task nsh NSH_TARGET=gpui-skwir               # 保留 Skwir、Rossi、小说，跳过 Quill
+task nsh NSH_TARGET=gpui-skwir NSH_QUILL=1   # 同进程内嵌 Quill
+task nsh NSH_TARGET=gpui-slim NSH_QUILL=1
+task nsh NSH_TARGET=native NSH_QUILL=1       # 启动前构建 Quill 视图库
+task build:native:nsh                        # 只编 Breeze、Skwir 视图库和 worker
+task build:native:nsh NSH_QUILL=1            # 同时编 Quill 视图库
+task build:quill:nsh                         # 单独编译 Quill 视图库
 ```
 
-调试版会查找该目录中的 dylib。发布包从 Contents/Frameworks 加载。AppKit 用 next_target(false) 让 Quill 管理自己的 Metal layer。GPUI 宿主不加载此库，未启用 `with-quill` 时注册 quill_stub。
+- **只编译** 时，`task nsh NSH_TARGET=gpui-skwir -- --build-only` 等价于 `task build:nsh`。在 `task nsh` 菜单选 `build-skwir` 会固定跳过 Quill，即使环境中导出了 `NSH_QUILL=1`。两种入口均交给 Cargo 检查增量变化，不启动开发服务器或宿主。
+- **GPUI** 的 `with-app-all` 和 `with-full` 均使用 `quill_stub`，直接用 Cargo 时追加 `with-quill`，例如 `--features with-full,with-quill`。Task 分开缓存两种宿主。`gpui-minimal` 始终使用桩。两个宿主仍从 `../quill/third_party` 复用 GPUI 补丁，Cargo 也会解析可选路径依赖，请保留同级 Quill 仓库。
+- **AppKit** 的 `NSH_BUILD_VIEWS=1` 单独控制 Skwir。Quill 开关只控制编译，已有的 dylib 仍可由轻量桥加载。调试时查找当前 Cargo 缓存，发布包从 `Contents/Frameworks` 加载。AppKit 用 `next_target(false)` 让 Quill 管理自己的 Metal layer。
+- **无界面验证** 用 `python3 tools/quill/test_build_features.py` 离线检查两个 GPUI 宿主的 Cargo 构建计划，用 `bash tools/nsh/test_target.sh` 在临时仓库中验证 Task 转发和缓存切换。
 
 桌面 Telegram 由 App.tsx 调用 buildQuillSidebarDestinations，AppWorkspacePages.tsx 只挂载 hideSidebar 的 QuillTelegramTabView。导航经 quillContract.ts、venire-quill-native 转至 Quill 的 src/ui/venire_embed.rs。独立客户端的 wait-phone 冒烟结果不能证明嵌入视图已显示。

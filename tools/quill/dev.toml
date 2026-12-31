@@ -1,0 +1,13 @@
+# Loaded only by Venire's embedded dev builds. Keep codecs, GPUI and ThorVG
+# optimized. Let rustc reuse smaller units of Quill core and UI across edits.
+[profile.dev.package.quill]
+opt-level = 0
+codegen-units = 128
+debug = 0
+incremental = true
+
+[profile.dev.package.quill-embed]
+opt-level = 0
+codegen-units = 128
+debug = 0
+incremental = true

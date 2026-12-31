@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # macOS regression for the same-process Quill key interceptor. Build with
-# task nsh NSH_TARGET=gpui-skwir first, then run this script from any directory.
+# task nsh NSH_TARGET=gpui-skwir NSH_QUILL=1 first, then run from any directory.
 set -euo pipefail
 
 cd "$(dirname "$0")/../../nsh/workbench"
 host="$PWD/target/debug/venire-skwir-gpui-host"
 if [[ ! -x "$host" || $("$host" --print-features) != *with-quill* ]]; then
-  echo 'Build venire-skwir-gpui-host with with-app-all first' >&2
+  echo 'Build venire-skwir-gpui-host with --features with-full,with-quill first' >&2
   exit 1
 fi
 pid=""

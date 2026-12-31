@@ -30,13 +30,14 @@ if [ -z "$target" ]; then
   elif command -v fzf >/dev/null 2>&1; then
     choice="$(printf '%s\n' \
       'native        — macOS 原生 AppKit (nsh dev)' \
-      'gpui-slim     — 裁剪版 GPUI (with-app-all，关 editor/math/plot/shader/term/webview/updater)' \
+      'gpui-slim     — 裁剪版 GPUI (with-app-all，NSH_QUILL=1 启用 Quill)' \
       'gpui-minimal  — 最轻 GPUI 宿主 (带 stub 可直接跑 App.tsx，无 reader/state/skwir_core)' \
-      'gpui-skwir    — 完整版 GPUI Fast + Skwir + Quill + Rossi/Breeze + 小说' \
+      'gpui-skwir    — 启动 Skwir + Rossi/Breeze + 小说（NSH_QUILL=1 启用 Quill）' \
+      'build-skwir   — 只编译 Skwir GPUI 宿主，不编 Quill，不启动' \
       'gpui          — 官方 nsh-gpui-host (nsh run --target gpui)' \
       'web           — 浏览器 (nsh run --target web)' \
       'tui           — 终端 TUI (nsh run --target tui)' \
-      | nsh_pick --height=12 --layout=reverse --border \
+      | nsh_pick --height=13 --layout=reverse --border \
           --prompt="NSH ${mode} 模式 > " \
           --header='↑↓ 选择 · Enter 下一步 · Esc 取消')"
     [ -z "$choice" ] && { echo "已取消" >&2; exit 0; }
@@ -48,7 +49,7 @@ if [ -z "$target" ]; then
         'quiet    — 静默（仅显示警告与报错）' \
         | nsh_pick --height=8 --layout=reverse --border \
             --prompt="Rust 编译输出 (${mode}) > " \
-            --header='↑↓ 选择 · Enter 启动 · Esc 取消')"
+            --header='↑↓ 选择 · Enter 确认 · Esc 取消')"
       [ -z "$log_choice" ] && { echo "已取消" >&2; exit 0; }
       case "${log_choice%% *}" in
         verbose) verbose=1; quiet=0 ;;
@@ -59,13 +60,14 @@ if [ -z "$target" ]; then
   else
     echo "请选择 Venire NSH 启动模式（${mode}）：" >&2
     echo "  1) native        — macOS 原生 AppKit (nsh dev)" >&2
-    echo "  2) gpui-slim     — 裁剪版 GPUI (with-app-all)" >&2
+    echo "  2) gpui-slim     — 裁剪版 GPUI (with-app-all，NSH_QUILL=1 启用 Quill)" >&2
     echo "  3) gpui-minimal  — 最轻 GPUI 宿主 (带 stub 可直接跑 App.tsx，无 reader/state/skwir_core)" >&2
-    echo "  4) gpui-skwir    — 完整版 GPUI Fast + Skwir + Quill + Rossi/Breeze + 小说" >&2
+    echo "  4) gpui-skwir    — GPUI Fast + Skwir + Rossi/Breeze + 小说（NSH_QUILL=1 启用 Quill）" >&2
     echo "  5) gpui          — 官方 nsh-gpui-host (nsh run --target gpui)" >&2
     echo "  6) web           — 浏览器 (nsh run --target web)" >&2
     echo "  7) tui           — 终端 TUI (nsh run --target tui)" >&2
-    printf "输入编号 [1-7，默认 1]: " >&2
+    echo "  8) build-skwir   — 只编译 Skwir GPUI 宿主，不编 Quill，不启动" >&2
+    printf "输入编号 [1-8，默认 1]: " >&2
     read -r idx
     case "${idx:-1}" in
       1|native) target="native" ;;
@@ -75,6 +77,7 @@ if [ -z "$target" ]; then
       5|gpui) target="gpui" ;;
       6|web) target="web" ;;
       7|tui) target="tui" ;;
+      8|build-skwir) target="build-skwir" ;;
       q|Q) echo "已取消" >&2; exit 0 ;;
       *) echo "无效选择: $idx" >&2; exit 1 ;;
     esac
@@ -92,8 +95,8 @@ if [ -z "$target" ]; then
 fi
 
 case "$target" in
-  native|gpui-slim|gpui-minimal|gpui-skwir|gpui|web|tui) ;;
-  *) echo "未知 NSH_TARGET: ${target}（可选：native|gpui-slim|gpui-minimal|gpui-skwir|gpui|web|tui）" >&2; exit 1 ;;
+  native|gpui-slim|gpui-minimal|gpui-skwir|build-skwir|gpui|web|tui) ;;
+  *) echo "未知 NSH_TARGET: ${target}（可选：native|gpui-slim|gpui-minimal|gpui-skwir|build-skwir|gpui|web|tui）" >&2; exit 1 ;;
 esac
 
 verbose="${verbose:-0}"

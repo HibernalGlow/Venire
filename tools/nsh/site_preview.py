@@ -15,7 +15,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 WORKBENCH = HERE.parents[1] / "nsh" / "workbench"
-TARGET = WORKBENCH / "target"
+TARGET = Path(os.environ.get("CARGO_TARGET_DIR") or WORKBENCH / "target").resolve()
 HOST_NAME = "venire-skwir-gpui-host"
 PREVIEW_HOST = TARGET / "site-preview" / "bin" / HOST_NAME
 APP_ID = "io.github.hibernalglow.venire.sitepreview"
@@ -102,9 +102,10 @@ def prepare(project, site):
         )
         # Reuse the workbench registry with the existing no-Telegram policy.
         aliases["./specialWorkspaces"] = "./sites.ts"
+        workspaces = json.dumps(os.path.relpath(WORKBENCH / "src/specialWorkspaces", project))
         (project / "sites.ts").write_text(
-            'import { workspaceList as list } from "../../../src/specialWorkspaces";\n'
-            'export { SPECIAL_WORKSPACES, restoredWorkspaceId } from "../../../src/specialWorkspaces";\n'
+            f'import {{ workspaceList as list }} from {workspaces};\n'
+            f'export {{ SPECIAL_WORKSPACES, restoredWorkspaceId }} from {workspaces};\n'
             'export const workspaceList = (records: Parameters<typeof list>[0]) => list(records, false);\n'
         )
     manifest = {"name": "Venire Site Preview", "id": APP_ID, "resolve": {"alias": aliases}}

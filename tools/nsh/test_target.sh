@@ -8,19 +8,32 @@ trap 'rm -rf "$tmp"' EXIT
 cd -P "$tmp"
 tmp=$PWD
 unset VENIRE_TARGET_MODE NSH_SKIP_BREEZE NSH_REBUILD NSH_BUILD_VIEWS VENIRE_BREEZE_FFI_LIB
+unset NSH_QUILL NSH_HOST_FEATURES NSH_BUILD_ONLY
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
 git init -q
-mkdir -p bin tools/nsh nsh/workbench/{hosts/venire-skwir-gpui-host,ext} BOX
+mkdir -p bin tools/{nsh,quill} nsh/workbench/{hosts/venire-skwir-gpui-host,hosts/venire-gpui-host/src,ext} BOX
+cp "$repo/tools/quill/dev.toml" tools/quill/
 export PATH="$tmp/bin:$PATH" TRACE="$tmp/trace" CARGO_TARGET_DIR="$tmp/ignored"
 local_dir="$tmp/nsh/workbench/target"
-box_dir="$tmp/BOX/rossi-target"
+box_dir="$tmp/VenireBuild/rossi-target"
+export CARGO_BUILD_BUILD_DIR="$tmp/ignored"
 sed "s|/opt/homebrew/opt/rustup/bin|$tmp/bin|g" "$repo/Taskfile.yml" > Taskfile.yml
 sed "s|/opt/homebrew/opt/rustup/bin|$tmp/bin|g" "$repo/tools/nsh/dev_gpui.sh" > tools/nsh/dev_gpui.sh
-sed "s|^box=/Volumes/BOX|box=$tmp/BOX|" "$repo/tools/nsh/target.sh" > tools/nsh/target.sh
+sed "s|=/Volumes/|=$tmp/|g" "$repo/tools/nsh/target.sh" > tools/nsh/target.sh
 cp "$repo/tools/nsh/launch_tui.sh" tools/nsh/
+mkdir BOX/VenireBuild.sparsebundle
+cat > tools/nsh/box_image.py <<'STUB'
+import sys
+from pathlib import Path
+image, volume, git_dir = map(Path, sys.argv[1:])
+if not image.is_dir() or image.name != "VenireBuild.sparsebundle":
+    sys.exit(1)
+volume.mkdir(exist_ok=True)
+STUB
 cat > bin/cargo <<'STUB'
 #!/usr/bin/env bash
 set -eu
+[ "$CARGO_BUILD_BUILD_DIR" = "$CARGO_TARGET_DIR" ] || exit 1
 echo "cargo $CARGO_TARGET_DIR $*" >> "$TRACE"
 case "$*" in
   *hosts/*)
@@ -32,16 +45,25 @@ esac
 STUB
 cat > bin/nsh <<'STUB'
 #!/usr/bin/env bash
+[ "${CARGO_BUILD_BUILD_DIR:-}" = "$CARGO_TARGET_DIR" ] || exit 1
 echo "$(basename "$0") $CARGO_TARGET_DIR ${VENIRE_BREEZE_FFI_LIB:-} $*" >> "$TRACE"
 STUB
 chmod +x bin/cargo bin/nsh
 expect() { grep -Fq -- "$1" "$TRACE" || { cat "$TRACE"; exit 1; }; }
+expect_build_only() {
+  expect "$1"
+  if grep -v '^cargo ' "$TRACE"; then exit 1; fi
+}
 
 # Neither a legacy auto mode nor a mounted disk changes NSH's default.
 task target:auto
 task build:breeze:nsh
 expect "cargo $local_dir build"
 task target:box
+task target > status.log
+grep -Fq "NSH CARGO_TARGET_DIR: $box_dir" status.log
+grep -Fq "NSH CARGO_BUILD_BUILD_DIR: $box_dir" status.log
+grep -Fq "其他 Rust 任务: $box_dir" status.log
 : > "$TRACE"
 task nsh NSH_TARGET=gpui-skwir
 expect "cargo $box_dir build --manifest-path $tmp/nsh/workbench/ext/venire-breeze-ffi"
@@ -62,11 +84,95 @@ if task build:breeze:nsh > error.log 2>&1; then exit 1; fi
 grep -q 'task target:local' error.log
 [ ! -s "$TRACE" ] && [ ! -e BOX ] || exit 1
 mv disconnected BOX
+mv BOX/VenireBuild.sparsebundle BOX/original
+if task build:breeze:nsh > error.log 2>&1; then exit 1; fi
+[ ! -s "$TRACE" ] && [ ! -e BOX/rossi-target ] || exit 1
+mv BOX/original BOX/VenireBuild.sparsebundle
 task build:breeze:nsh
 expect "cargo $box_dir build"
 task target:local
 : > "$TRACE"
 task nsh NSH_TARGET=gpui-slim
 expect "venire-gpui-host-slim $local_dir"
+expect "--features with-app-all"
+if grep -q 'with-quill' "$TRACE"; then exit 1; fi
+
+# Exercise both Task CLI and inherited environment, including a round trip
+# through the profile cache. The executables in this fixture only log argv.
+: > "$TRACE"
+NSH_QUILL=0 task nsh NSH_TARGET=gpui-slim NSH_QUILL=1
+expect "--features with-app-all,with-quill"
+expect "venire-gpui-host-slim-quill $local_dir"
+: > "$TRACE"
+NSH_QUILL=1 task nsh NSH_TARGET=gpui-slim NSH_QUILL=0
+expect "venire-gpui-host-slim $local_dir"
+if grep -q 'build --manifest-path hosts/' "$TRACE"; then exit 1; fi
+NSH_QUILL=1 task nsh NSH_TARGET=gpui-skwir
+expect "--features with-full,with-quill"
+expect "venire-skwir-gpui-host-full-quill $local_dir"
+# Reuse an unchanged Quill profile. Invalidate just the opted-in cache
+# when its Cargo settings or the shared component change.
+: > "$TRACE"
+NSH_QUILL=1 task nsh NSH_TARGET=gpui-skwir
+if grep -q 'build --manifest-path hosts/' "$TRACE"; then exit 1; fi
+touch -t 200101010000 "$local_dir/profiles/venire-skwir-gpui-host-full-quill"
+touch -t 200201010000 tools/quill/dev.toml
+: > "$TRACE"
+NSH_QUILL=1 task nsh NSH_TARGET=gpui-skwir
+expect "--config $tmp/tools/quill/dev.toml"
+touch -t 200301010000 "$local_dir/profiles/venire-skwir-gpui-host-full-quill"
+touch -t 200401010000 nsh/workbench/hosts/venire-gpui-host/src/quill_component.rs
+: > "$TRACE"
+NSH_QUILL=1 task nsh NSH_TARGET=gpui-skwir
+expect "--features with-full,with-quill"
+: > "$TRACE"
+task nsh NSH_TARGET=gpui-skwir
+expect "--features with-full"
+task nsh NSH_TARGET=gpui-minimal NSH_QUILL=1
+expect "venire-gpui-host-minimal $local_dir"
+if grep -q 'with-quill' "$TRACE"; then exit 1; fi
+
+# Explicit builds must reach Cargo even with warm profiles and never run
+# the server or host. The dedicated menu choice always excludes Quill.
+: > "$TRACE"
+task build:nsh
+expect_build_only 'hosts/venire-skwir-gpui-host/Cargo.toml --features with-full'
+NSH_QUILL=1 task nsh NSH_TARGET=build-skwir
+if grep -q 'quill' "$TRACE"; then exit 1; fi
+expect_build_only 'venire-skwir-gpui-host'
+[ -x "$local_dir/profiles/venire-skwir-gpui-host-full" ]
+: > "$TRACE"
+task nsh NSH_TARGET=gpui-skwir NSH_QUILL=1 -- --build-only
+expect_build_only '--features with-full,with-quill'
+expect "--config $tmp/tools/quill/dev.toml"
+: > "$TRACE"
+task nsh NSH_TARGET=gpui-slim NSH_BUILD_ONLY=1
+expect_build_only '--features with-app-all'
+: > "$TRACE"
+if task build:nsh NSH_TARGET=web > error.log 2>&1; then exit 1; fi
+[ ! -s "$TRACE" ]
+
+mkdir -p tools/skwir
+echo 'print("stub-skwir")' > tools/skwir/prepare.py
+export QUILL_DIR="$tmp/stub-quill"
+: > "$TRACE"
+task build:nsh NSH_TARGET=native
+expect_build_only '-p skwir-macos-view'
+: > "$TRACE"
+task nsh NSH_TARGET=native NSH_BUILD_VIEWS=1
+expect "-p skwir-macos-view"
+NSH_QUILL=1 task build:native:nsh NSH_QUILL=0
+if grep -q 'quill-macos-view' "$TRACE"; then exit 1; fi
+mkdir "$QUILL_DIR"
+touch "$QUILL_DIR/Cargo.toml"
+task build:native:nsh NSH_QUILL=1
+expect "-p quill-macos-view"
+: > "$TRACE"
+task nsh NSH_TARGET=native NSH_QUILL=1
+expect "-p quill-macos-view"
+: > "$TRACE"
+task build:quill:nsh
+expect "-p quill-macos-view"
+expect "--config $tmp/tools/quill/dev.toml"
 [ ! -e "$tmp/ignored" ]
 echo 'NSH cache selection checks passed'

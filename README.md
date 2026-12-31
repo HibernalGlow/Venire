@@ -55,6 +55,12 @@ touch vendor/rossi/.env.proxy flutter/apps/unified/.env.proxy
 
 [Rust 构建缓存](./.cargo/config.toml)默认写入 `nsh/workbench/target`（内盘）。如需覆盖，可参考 [macOS 构建流程](./.github/workflows/unified-macos.yml) 设置 `CARGO_TARGET_DIR`。
 
+用 `task target` 查看 NSH 的构建目录。`task target:local` 使用内盘 `nsh/workbench/target`。`task target:box` 使用 BOX 上的 APFS 稀疏映像 `/Volumes/BOX/VenireBuild.sparsebundle`，自动挂载到 `/Volumes/VenireBuild`。Cargo 编译的依赖、增量缓存、最终产物和宿主副本都存放在该卷的 `rossi-target` 下，避免直接在 NTFS 上清理 `._*` 时出错。
+
+首次配置新盘时，可用 `diskutil image create blank --format UDSB --fs APFS --size 171798691840 --volumeName VenireBuild /Volumes/BOX/VenireBuild.sparsebundle` 创建上限 160 GiB 的按需增长映像。已有映像无需重建。拔盘前先结束使用该卷的任务，用 `diskutil eject /Volumes/VenireBuild` 弹出映像，再弹出 BOX。
+
+选择保存在本地 Git 配置目录。两盘分别缓存，切换不会搬移或删除缓存，切回时可复用该盘已有的编译结果。BOX 模式下映像缺失、不可写或挂载点被占用时，NSH 停止构建。未设置或旧的 `auto` 模式下，NSH 固定使用内盘。`task target:auto` 只为其他 Rust 任务恢复自动选盘，同时将 NSH 重置到内盘。
+
 从仓库根目录启动聚合版，直接进入 **Ptilo**。
 
 ```sh

@@ -2,9 +2,16 @@
 # Run from nsh/workbench. target.sh pins Breeze, Cargo, profiles and rust-describe.
 set -eu
 variant=$1
-nsh=$2
-entry=$3
-shift 3
+shift
+build_only=0
+if [ "$1" = --build-only ]; then
+  build_only=1
+  shift
+else
+  nsh=$1
+  entry=$2
+  shift 2
+fi
 . ../../tools/nsh/target.sh
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 if [ "${NSH_SKIP_BREEZE:-0}" != 1 ]; then
@@ -34,9 +41,27 @@ case "$variant" in
     ;;
   *) exit 1 ;;
 esac
+# Keep gpui-minimal (empty features) minimal even with a global opt-in.
+# Profile names must distinguish the two binaries when switching back and forth.
+if [ "${NSH_QUILL:-0}" = 1 ] && [ -n "$feats" ]; then
+  case ",${feats// /,}," in
+    *,with-quill,*) ;;
+    *) feats="$feats,with-quill"; profile="$profile-quill" ;;
+  esac
+fi
+quill_config=
+case ",${feats// /,}," in
+  *,with-quill,*) quill_config="$root/tools/quill/dev.toml" ;;
+esac
 cached_bin="$CARGO_TARGET_DIR/profiles/$host-$profile"
 needs_build() {
-  if [ "${NSH_REBUILD:-0}" = 1 ] || [ ! -x "$cached_bin" ]; then
+  # Explicit builds let Cargo check external Skwir and core changes too.
+  if [ "$build_only" = 1 ] || [ "${NSH_REBUILD:-0}" = 1 ] || [ ! -x "$cached_bin" ]; then
+    return 0
+  fi
+  # Both hosts import this component from the slim host's source tree.
+  if [ -n "$quill_config" ] && { [ "$quill_config" -nt "$cached_bin" ] ||
+      [ hosts/venire-gpui-host/src/quill_component.rs -nt "$cached_bin" ]; }; then
     return 0
   fi
   if [ "$variant" = skwir ]; then
@@ -55,12 +80,18 @@ if needs_build; then
     export CARGO_TERM_PROGRESS_WHEN=never
   fi
   if [ -n "$feats" ]; then args+=(--features "$feats"); fi
+  if [ -n "$quill_config" ]; then args+=(--config "$quill_config"); fi
   # Scope the host's rustflags to Cargo to preserve the rust-describe cache.
   RUSTFLAGS="-Z share-generics=y" cargo "${args[@]}"
   mkdir -p "$CARGO_TARGET_DIR/profiles"
   cp -c "$CARGO_TARGET_DIR/debug/$host" "$cached_bin" 2>/dev/null || cp "$CARGO_TARGET_DIR/debug/$host" "$cached_bin"
 else
   echo "✓ 复用缓存宿主: ${host}-${profile}（改了外部依赖 Rust 请加 NSH_REBUILD=1）"
+fi
+
+if [ "$build_only" = 1 ]; then
+  echo "已编译 $cached_bin"
+  exit 0
 fi
 
 args=(dev)

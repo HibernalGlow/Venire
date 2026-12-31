@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
 # Task sources this file without arguments in each NSH command. Override inherited
-# CARGO_TARGET_DIR here, since Task's env block can lose to a parent process.
+# Cargo paths here, since Task's env block can lose to a parent process.
 root=$(git rev-parse --show-toplevel) || exit 1
 git_dir=$(git rev-parse --git-common-dir) || exit 1
 mode_file="$git_dir/venire-rust-target-mode"
 local_target="$root/nsh/workbench/target"
 box=/Volumes/BOX
-box_target="$box/rossi-target"
+box_image="$box/VenireBuild.sparsebundle"
+box_volume=/Volumes/VenireBuild
+box_target="$box_volume/rossi-target"
+
+target_writable() {
+  [ -d "$1" ] && [ -w "$1" ] &&
+    { [ ! -e "$1/rossi-target" ] || { [ -d "$1/rossi-target" ] && [ -w "$1/rossi-target" ]; }; }
+}
 
 box_ready() {
-  [ -d "$box" ] && [ -w "$box" ] &&
-    { [ ! -e "$box_target" ] || { [ -d "$box_target" ] && [ -w "$box_target" ]; }; }
+  python3 "$root/tools/nsh/box_image.py" "$box_image" "$box_volume" "$git_dir" &&
+    [ ! -L "$box_target" ] && target_writable "$box_volume"
 }
 
 action=${1:-env}
@@ -32,7 +39,8 @@ esac
 if [ "$action" = rust ]; then
   case "$mode" in
     local|internal) echo "$local_target" ;;
-    *) if box_ready; then echo "$box_target"; else echo "$local_target"; fi ;;
+    box) if box_ready; then echo "$box_target"; else echo "$local_target"; fi ;;
+    *) if target_writable "$box"; then echo "$box/rossi-target"; else echo "$local_target"; fi ;;
   esac
   exit 0
 fi
@@ -42,9 +50,13 @@ case "$mode" in
   local|internal|auto|'') mode=local; CARGO_TARGET_DIR=$local_target ;;
   *) echo "未知 NSH 缓存模式 ${mode}，请使用 local 或 box" >&2; exit 1 ;;
 esac
+# Keep intermediates and incremental state on the same APFS volume as outputs.
+CARGO_BUILD_BUILD_DIR=$CARGO_TARGET_DIR
 if [ "$action" = status ]; then
   echo "NSH 固定模式: $mode"
+  if [ "$mode" = box ]; then echo "BOX APFS 映像: $box_image"; fi
   echo "NSH CARGO_TARGET_DIR: $CARGO_TARGET_DIR"
+  echo "NSH CARGO_BUILD_BUILD_DIR: $CARGO_BUILD_BUILD_DIR"
   echo "手动切换: task target:local | task target:box"
 fi
 if [ "$mode" = box ] && ! box_ready; then
@@ -55,7 +67,7 @@ fi
 [ "$action" != status ] || exit 0
 
 # Keep nested task invocations on the same disk even if the saved mode changes.
-export VENIRE_TARGET_MODE="$mode" CARGO_TARGET_DIR
+export VENIRE_TARGET_MODE="$mode" CARGO_TARGET_DIR CARGO_BUILD_BUILD_DIR
 if [ "$mode" = box ]; then
   # The native loaders otherwise only probe the workbench and app bundle.
   export VENIRE_BREEZE_FFI_LIB="${VENIRE_BREEZE_FFI_LIB:-$CARGO_TARGET_DIR/debug/libvenire_breeze_ffi.dylib}"
