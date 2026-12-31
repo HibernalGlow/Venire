@@ -3,6 +3,8 @@
  * (`ptilo-engine` / `libptilo_uniffi.dylib`) via `venire-ptilo-native`.
  */
 
+import { Reader } from "venire-reader";
+import { createOriginalResolver } from "./ptilo/originalMedia";
 import { SPECIAL_WORKSPACES } from "./specialWorkspaces";
 import type { ImageAsset } from "nsh";
 import { PtiloArtworkFacade, PtiloBackend } from "venire-ptilo-native";
@@ -477,6 +479,22 @@ export async function downloadArtwork(art: LivePtiloArtwork) {
   }
 }
 
+export const resolveOriginalMedia = createOriginalResolver(
+  async item => {
+    const reader = Reader as unknown as {
+      mediaProbe(src:string, headers:Readonly<Record<string,string>>):Promise<string>;
+    };
+    return reader.mediaProbe(item.src,item.headers ?? {});
+  },
+  async item => {
+    if (!item.siteKey || !item.postId) return;
+    const raw = await dispatchRpc<RawBooruPost>("booru.post_detail", {
+      sourceId:item.siteKey, engine:item.siteKey, postId:item.postId,
+    });
+    return mapBooruPost(raw,item.siteKey,"").mediaItems?.find(media=>media.mediaKey===item.mediaKey);
+  },
+);
+
 export async function fetchArtworkDetail(art: LivePtiloArtwork) {
   const method = "illustration.detail";
   const raw = await PtiloArtworkFacade.illustrationDetail(art.illustId);
@@ -518,28 +536,16 @@ export async function resolvePtiloUgoiraPlayback(
           frameCount: resolved?.frameCount ?? resolved?.frames?.length,
           frames: Array.isArray(resolved?.frames) ? resolved.frames : undefined,
         };
+        if (ugoiraResolveCache.size >= 32) {
+          const oldest = ugoiraResolveCache.keys().next().value;
+          if (oldest !== undefined) ugoiraResolveCache.delete(oldest);
+        }
         ugoiraResolveCache.set(id, result);
         return result;
       }
     } catch {
-      // Fall through to metadata query when direct gif resolution is unavailable.
-    }
-    try {
-      const meta = await rpc<{
-        frames?: { file?: string; delayMs?: number; delay?: number }[];
-      }>("illustration.ugoira_metadata", { illustId: id });
-      const frames = Array.isArray(meta?.frames) ? meta.frames : [];
-      if (frames.length > 0) {
-        const result: PtiloUgoiraPlaybackResult = {
-          gifPath: "",
-          frameCount: frames.length,
-          frames,
-        };
-        ugoiraResolveCache.set(id, result);
-        return result;
-      }
-    } catch {
-      // Caller handles null via retry UI.
+      // The provider already tries cached GIF and frame reconstruction.
+      // Metadata alone cannot be played. A retry must reach the provider again.
     }
     return null;
   })().finally(() => {

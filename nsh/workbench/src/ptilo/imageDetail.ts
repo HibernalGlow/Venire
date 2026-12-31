@@ -1,7 +1,7 @@
 import { batch, cleanup, signal, type ImageAsset } from "nsh";
 import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail";
 import {
-  buildBaseDetailData, downloadArtwork, fetchArtworkShelf, fetchArtworkComments, fetchArtworkDetail, resolveCachedImageUrl,
+  buildBaseDetailData, downloadArtwork, fetchArtworkShelf, fetchArtworkComments, fetchArtworkDetail, resolveOriginalMedia, resolveCachedImageUrl,
   type LivePtiloArtwork,
 } from "../ptiloBackend";
 
@@ -69,7 +69,7 @@ export function createImageDetail(client: Client = native) {
     while (running < 3 && queue.length) {
       const i = queue.shift()!;
       const url = slots[i];
-      if (!url || pages()[i]?.state !== "idle") continue;
+      if (!url || data()?.mediaItems?.[i]?.needsProbe || pages()[i]?.state !== "idle") continue;
       const session = generation;
       const version = revision;
       const live = () => session === generation && version === revision;
@@ -86,7 +86,33 @@ export function createImageDetail(client: Client = native) {
     }
   }
 
+  function probeCurrent() {
+    const index = page();
+    const item = data()?.mediaItems?.[index];
+    if (!item?.needsProbe) return;
+    const session = generation;
+    const live = () => session === generation && data()?.mediaItems?.[index] === item;
+    update(index, {...pages()[index], state:"pending"});
+    void resolveOriginalMedia(item).then(resolved => {
+      if (!live()) return;
+      const current = data()!;
+      const mediaItems = current.mediaItems!.slice();
+      mediaItems[index] = resolved;
+      const next = slots.slice();
+      next[index] = resolved.kind === "image" ? resolved.src : resolved.posterUrl ?? "";
+      slots = next;
+      batch(() => {
+        data.set({...current,mediaItems});
+        update(index,{...pages()[index], state:next[index] && connected ? "idle" : "ready"});
+      });
+      if (index === page()) { queue = [index, ...queue]; pump(); }
+    }, () => {
+      if (live()) update(index, {...pages()[index], state:"failed"});
+    });
+  }
+
   function requestWindow() {
+    probeCurrent();
     queue = navigation().preload
       .filter((index) => pages()[index]?.state === "idle");
     pump();
@@ -94,13 +120,19 @@ export function createImageDetail(client: Client = native) {
 
   function install(next: PtiloArtworkDetailData, urls: readonly string[]) {
     revision++;
-    slots = urls;
+    slots = urls.map((url,i) => {
+      const item = next.mediaItems?.[i];
+      return !item || (item.kind === "image" && !item.needsProbe) ? url :
+        item.posterUrl && item.posterUrl !== item.src ? item.posterUrl : "";
+    });
     const count = Math.max(0, next.pageCount);
     data.set(next);
     navigation.set(dispatch({op: "resize", count}));
     pages.set(Array.from({ length: count }, (_, i): Page => {
       const url = next.pageImages?.[i];
-      const load = connected && urls[i]?.trim();
+      const item = next.mediaItems?.[i];
+      const load = connected && slots[i]?.trim();
+      if (item && item.kind !== "image" && !load) return {url, state:"ready"};
       return {url, state: load ? "idle" : url ? "ready" : "failed"};
     }));
     requestWindow();
@@ -239,6 +271,7 @@ export function createImageDetail(client: Client = native) {
   function retryImage(index: number) {
     if (!Number.isInteger(index) || index < 0 || !pages()[index]) return;
     if (pages()[index].state === "pending" || !connected) return;
+    if (index === page() && data()?.mediaItems?.[index]?.needsProbe) return probeCurrent();
     if (!slots[index]) return loadDetail();
     update(index, {state: "idle"});
     queue = [index, ...queue.filter((item) => item !== index)];

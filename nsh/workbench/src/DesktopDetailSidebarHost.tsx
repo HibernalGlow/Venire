@@ -3,7 +3,6 @@ import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_d
 import { cleanup, computed, linkedSignal, openUrl, signal, View } from "nsh";
 import {
   PtiloImageDetailPage,
-  sharedMediaPlaybackCoordinator,
   type PtiloArtworkDetailData,
 } from "../../packages/venire-ui/src/components/detail";
 import {
@@ -164,13 +163,6 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     }
     if (generation !== attempt || props.artwork()?.id !== art.id) return;
     if (next) {
-      if (next.playbackMediaKey) {
-        sharedMediaPlaybackCoordinator.transferOwnership(
-          next.playbackMediaKey,
-          "detail",
-          "reader",
-        );
-      }
       launch.set(next);
     } else {
       unavailable.set(art.id);
@@ -213,6 +205,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       chapterOrder: chapter.order ?? 0,
       chapters,
       pages: res.pages,
+      mediaHints:res.mediaHints,
       requested: pageIndex,
     });
     if (next) launch.set(next);
@@ -342,7 +335,6 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
       {launch() ? (
         <PtiloReaderHost
           launch={launch()!}
-          returnPlaybackToDetail={true}
           resolveUgoira={resolvePtiloUgoiraPlayback}
           onSelectChapter={ch => void openComicChapter(ch, 0)}
           chapterStatus={chapterStatus}

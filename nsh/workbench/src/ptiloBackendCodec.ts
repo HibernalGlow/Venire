@@ -7,11 +7,10 @@ import type { ImageAsset } from "nsh";
 import type { PtiloOverlayArtworkData } from "../../packages/venire-ui/src/components/cards";
 import {
   createMediaDescriptor,
-  detectMediaKindFromUrl,
-  type PtiloArtworkDetailData,
   type VenireMediaDescriptor,
   type VenireMediaKind,
-} from "../../packages/venire-ui/src/components/detail";
+} from "../../packages/venire-ui/src/components/detail/media_playback_session";
+import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 
 export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly illustId: number;
@@ -179,6 +178,12 @@ export interface RawBooruPost {
   sourceId?: string;
   publishedAt?: string | null;
   primaryFileType?: string;
+  mimeType?: string;
+  contentType?: string;
+  mediaHeaders?: Record<string,string>;
+  pageUrls?: string[];
+  attachments?: { id?: string | number; name?: string; url?: string; kind?: string;
+    previewOnly?: boolean; previewUrl?: string; mimeType?: string; contentType?: string }[];
 }
 
 export function normalizeBooruSourceKey(raw: string): string {
@@ -268,7 +273,7 @@ export function toFileUrl(localPath: string): string {
   ) {
     return localPath;
   }
-  return `file://${localPath}`;
+  return `file://${localPath.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 export function mapIllustSummary(
@@ -340,16 +345,35 @@ export function mapBooruPost(
 ): LivePtiloArtwork {
   const nativeId = String(raw.nativeId ?? raw.id ?? "").trim();
   const sourceKey = normalizeBooruSourceKey(raw.sourceId || sourceLabel);
-  const previewUrl = (raw.previewUrl ?? raw.sampleUrl ?? raw.originalUrl ?? raw.fileUrl ?? "").trim();
-  const originalUrl = (raw.originalUrl ?? raw.fileUrl ?? "").trim();
-  const fullUrl = (originalUrl || raw.sampleUrl || previewUrl).trim();
+  const originalUrl = (raw.originalUrl || raw.fileUrl || "").trim();
+  const attachments = raw.attachments ?? [];
+  const rejected = new Set(attachments.filter(a=>a.previewOnly || /^(audio|archive|link|other)$/i.test(a.kind ?? "")).map(a=>a.url));
+  // Keep provider order. Some sources repeat the primary file in attachments.
+  const files = attachments.map(a=>a.url ?? "").filter(url=>url && !rejected.has(url));
+  const pages = raw.pageUrls ?? [];
+  const originals = [...new Set([
+    ...(files.every(url=>pages.includes(url)) ? pages : [...files, ...pages]),
+    originalUrl,
+  ].map(url=>url.trim()).filter(url=>url && !rejected.has(url)))];
+  const artworkId = nativeId;
+  const mediaItems = originals.map((src,i) => {
+    const file = attachments.find(a=>a.url===src);
+    const primary = src===originalUrl || (!originalUrl && i===0);
+    const poster = file?.previewUrl || (primary ? raw.previewUrl || raw.sampleUrl : undefined);
+    const identity = file?.id ?? (file?.name && attachments.filter(a=>a.name===file.name).length===1 ? file.name : undefined);
+    return { postId:nativeId, ...createMediaDescriptor({
+      src, posterUrl:poster===src ? undefined : poster, headers:raw.mediaHeaders,
+      hints:{ siteKey:sourceKey, primaryFileType:file?.kind || (primary ? raw.primaryFileType : undefined),
+        mimeType:file?.mimeType || file?.contentType || (primary ? raw.mimeType || raw.contentType : undefined) },
+      fallbackId:nativeId ? `${artworkId}:${identity == null ? "p"+i : "file:"+identity}` : undefined,
+    }) };
+  });
+  const previewUrl = (mediaItems[0]?.posterUrl || (mediaItems[0]?.kind==="image" && !mediaItems[0]?.needsProbe ?
+    originals[0] : undefined) || (!originals.length ? raw.previewUrl || raw.sampleUrl : "") || "").trim();
   const cachedCover = previewUrl ? imageCache?.get(previewUrl) : undefined;
   const tags = (raw.tags ?? []).slice(0, 6).map((name) => ({ name }));
   const bookmarkCount = Number(raw.totalBookmarks ?? raw.score ?? 0);
-  const mediaKind = detectMediaKindFromUrl(originalUrl || fullUrl, {
-    primaryFileType: raw.primaryFileType,
-    siteKey: sourceKey,
-  });
+  const mediaKind = mediaItems[0]?.kind ?? "image";
 
   return {
     id: canonicalBooruArtworkId(sourceKey, nativeId),
@@ -361,10 +385,11 @@ export function mapBooruPost(
     bookmarkCount,
     cover: cachedCover ?? fallbackCover,
     previewUrl,
-    pageUrls: fullUrl ? [fullUrl] : [],
-    originalFileUrls: originalUrl ? [originalUrl] : [],
-    pagePreviewUrls: previewUrl ? [previewUrl] : [],
-    pageCount: 1,
+    pageUrls: originals.length ? originals : previewUrl ? [previewUrl] : [],
+    originalFileUrls: originals,
+    pagePreviewUrls: mediaItems.map(item => item.posterUrl ?? ""),
+    mediaItems,
+    pageCount: Math.max(1, originals.length),
     isAnimatedGif: mediaKind === "video" || mediaKind === "ugoira",
     primaryFileType: raw.primaryFileType,
     mediaKind,
@@ -407,7 +432,7 @@ export function buildArtworkMediaItems(
   overrideSlots?: readonly string[],
   overrideIsUgoira?: boolean,
 ): readonly VenireMediaDescriptor[] {
-  if (art.mediaItems && art.mediaItems.length > 0 && !overrideSlots?.length) {
+  if (art.mediaItems && !overrideSlots?.length) {
     return art.mediaItems;
   }
   const siteKey = art.sourceLabel.trim().toLowerCase();
@@ -448,7 +473,7 @@ export function buildArtworkMediaItems(
   const count = Math.max(sourceUrls.length, art.pagePreviewUrls.length);
   if (count === 0) return [];
   return Array.from({ length: count }, (_, i) => {
-    const src = (sourceUrls[i] ?? art.pageUrls[i] ?? art.pagePreviewUrls[i] ?? "").trim();
+    const src = (sourceUrls[i] ?? "").trim();
     const poster =
       art.pagePreviewUrls[i]?.trim() || (i === 0 ? coverPoster : undefined);
     return createMediaDescriptor({

@@ -3,9 +3,9 @@ import { buildArtworkMediaItems } from "../ptiloBackendCodec";
 import {
   createMediaDescriptor,
   isVideoMediaUrl,
-  type PtiloArtworkDetailData,
   type VenireMediaDescriptor,
-} from "../../../packages/venire-ui/src/components/detail";
+} from "../../../packages/venire-ui/src/components/detail/media_playback_session";
+import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail/detail_tokens";
 
 export interface BreezeComicChapterRef {
   readonly chapterId: string;
@@ -60,20 +60,24 @@ export function breezeComicReaderLaunch(params: {
   chapterOrder: number;
   chapters: readonly BreezeComicChapterRef[];
   pages: readonly string[];
+  mediaHints?: readonly {primaryFileType?: string; mimeType?: string; headers?: Readonly<Record<string,string>>}[];
   requested?: number;
 }): ReaderLaunch | null {
   if (params.pages.length === 0) return null;
   const pages = params.pages
     .map((src) => src.trim())
-    .filter((src) => src.startsWith("venire-breeze://") || imageSource(src) !== undefined)
     .map((src) => ({ src }));
-  if (pages.length === 0) return null;
+  if (pages.some(({src}) => !src.startsWith("venire-breeze://") && !imageSource(src))) return null;
+  const mediaItems = pages.map(({src}, i) => createMediaDescriptor({
+    src, headers:params.mediaHints?.[i]?.headers, hints:{...params.mediaHints?.[i],siteKey:params.pluginId}, fallbackId:`${params.comicId}:${params.chapterId}:${i}`,
+  }));
   return {
     title: `${params.title} · ${params.chapterTitle}`,
     artist: params.artist,
     tags: params.tags,
     requested: params.requested,
     count: pages.length,
+    mediaItems,
     source: {
       kind: "breezeComic",
       comicTitle: params.title,
@@ -90,7 +94,9 @@ export function breezeComicReaderLaunch(params: {
 
 function imageSource(value: unknown): string | undefined {
   if (typeof value !== "string") return;
-  if (value.startsWith("file:///")) return decodeURI(value.slice(7));
+  if (value.startsWith("file:///")) {
+    try { return decodeURIComponent(value.slice(7)); } catch { return; }
+  }
   if (/^(https?:\/\/|\/)/.test(value)) return value;
 }
 
@@ -156,7 +162,7 @@ export function artworkReaderLaunch(
   const pages: { src: string; thumbnailUrl?: string }[] = [];
   for (let i = 0; i < slots.length; i++) {
     const media = mediaItems[i];
-    const src = imageSource(slots[i]);
+    const src = imageSource(media?.postId ? media.src : slots[i]);
     const isVideoSlot = media?.kind === "video" || isVideoMediaUrl(slots[i]);
     // Pixiv's image mapper falls back to large/medium when the original is absent.
     // Never infer the extension or pass a display-sized URL as a file for static Pixiv images.
@@ -201,7 +207,7 @@ export function downloadReaderLaunch(task: {
   ) {
     return null;
   }
-  if (isVideoMediaUrl(path)) {
+  if (isVideoMediaUrl(path) || /\.gif$/i.test(path)) {
     const media = createMediaDescriptor({
       src: path,
       hints: { siteKey: "local" },

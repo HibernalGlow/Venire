@@ -348,6 +348,9 @@ export function App() {
     isTelegramWorkspace,
     isRossiWorkspace,
     onOpenExternalDetail: backend.openExternalDetail,
+    onCloseTelegramDetail: (id:string) => {
+      if (backend.activeDetailArtwork()?.id.startsWith(`telegram:${id}:`)) backend.closeDetail();
+    },
     quillPendingCommand,
     sharedStore,
     isDark,

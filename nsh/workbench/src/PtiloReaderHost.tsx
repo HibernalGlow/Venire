@@ -1,5 +1,5 @@
 import { coverDetailPlayback } from "../../packages/venire-ui/src/components/detail/NativePlaybackSurface";
-import { computed, cleanup, Overlay, safeArea, signal, Storage, Text, untracked, View, windowSize, type JSX } from "nsh";
+import { computed, effect, cleanup, Overlay, safeArea, signal, Storage, Text, untracked, View, windowSize, type JSX } from "nsh";
 import { Button } from "nsh-m3";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { StateFacade } from "venire-state-nshm";
@@ -20,7 +20,7 @@ import {
   snapshotReaderViewport, updateReaderDetailSidebar, updateReaderDetailTransform,
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
 import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
-import { resolvePtiloUgoiraPlayback } from "./ptiloBackend";
+import { resolveOriginalMedia, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
 import { loadRossiPreferences, recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
 
 export interface PtiloReaderHostProps {
@@ -30,8 +30,6 @@ export interface PtiloReaderHostProps {
   onSelectChapter?: (chapter: BreezeComicChapterRef) => void;
   chapterStatus?: () => {chapter: {title: string}; loading: boolean} | null;
   retryChapter?: () => void;
-  /** Return active playback ownership back to Detail when Reader closes. */
-  returnPlaybackToDetail?: boolean;
   /** Optional Pixiv Ugoira resolver; defaults to `resolvePtiloUgoiraPlayback`. */
   resolveUgoira?: (illustId: number) => Promise<UgoiraResolvedGif | null>;
   footer?: JSX.Element;
@@ -84,7 +82,6 @@ function formatInitError(error: unknown): string {
 /** Only the overlay is removed on exit. The launching scroll view and detail
  * controls stay mounted and keep their native scroll position and focus. */
 export function PtiloReaderHost(props: PtiloReaderHostProps) {
-  coverDetailPlayback();
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const progress = signal<ReturnType<typeof openReaderProgress> | null>(null);
@@ -258,6 +255,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   const c = () => theme().colors;
   const launch = props.launch;
   const progress = props.progress;
+  coverDetailPlayback();
   const syncBreezeHistory = (pageIndex: number) => {
     if (launch.source.kind !== "breezeComic") return;
     try {
@@ -291,8 +289,31 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     Math.min(totalPages - 1, progress.descriptor.page ?? launch.requested ?? 0),
   );
   const currentPage = signal(initialPage);
-  const activeMedia = computed(() => resolveReaderMediaAt(launch, currentPage()));
-  const mixed = launch.mediaItems?.some(item => item.kind !== "image") ||
+  const checked = signal<{index:number; media:VenireMediaDescriptor | null} | null>(null);
+  const retry = signal(0);
+  effect(() => {
+    retry();
+    const index = currentPage();
+    const item = launch.mediaItems?.[index];
+    let live = true;
+    checked.set(null);
+    if (!item?.needsProbe) return;
+    cleanup(() => { live = false; });
+    void resolveOriginalMedia(item).then(media => {
+      if (live) checked.set({index, media});
+    }, () => {
+      if (live) checked.set({index, media:null});
+    });
+  });
+  const activeMedia = computed(() => {
+    const index = currentPage();
+    const item = launch.mediaItems?.[index];
+    if (!item?.needsProbe) return resolveReaderMediaAt(launch,index);
+    const result = checked();
+    const media = result?.index===index && result.media || item;
+    return media.kind==="image" && !media.needsProbe ? null : media;
+  });
+  const mixed = launch.mediaItems?.some(item => item.kind !== "image" || item.needsProbe) ||
     (launch.source.kind !== "local" && launch.source.pages.some(page => isVideoMediaUrl(page.src)));
   const bookmarkRevision = signal(0);
   const detail = signal(createInitialReaderDetailState());
@@ -337,12 +358,19 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   const imageViewport = () => untracked(() => (
     <RossiNativeReader
       title={launch.title}
-      sourceDescriptor={{...progress.descriptor, page:currentPage(), mixedMedia:mixed}}
+      sourceDescriptor={{...progress.descriptor, page:currentPage(), mixedMedia:mixed,
+        ...(progress.descriptor.kind!=="local" && mixed ? {
+          pages:progress.descriptor.pages.map((p,i)=>({
+            ...p, standalone:!!launch.mediaItems?.[i]?.needsProbe || !!resolveReaderMediaAt(launch,i),
+            src:i===currentPage() && checked()?.media ? checked()!.media!.src : p.src,
+          }))
+        } : {})}}
       rossiPreferences={loadRossiPreferences(launch.source.kind === "breezeComic"
         ? launch.source.pluginId + ":" + launch.source.comicId : "")}
       resolveImage={resolveBreezeCover}
       onJumpReady={jump => { jumpToPage = jump; }}
-      isMediaPage={index => !!resolveReaderMediaAt(launch,index)}
+      isMediaPage={index => index===currentPage() ? !!activeMedia() :
+        !!launch.mediaItems?.[index]?.needsProbe || !!resolveReaderMediaAt(launch,index)}
       viewportWidth={windowSize().width}
       viewportHeight={windowSize().height}
       safeAreaTop={safeArea().top}
@@ -430,13 +458,18 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
           />
         </View>
         <View class="flex-1 overflow-hidden">
-          <VenireUnifiedMediaSurface
+          {media.needsProbe ? (
+            <View class="flex-1 items-center justify-center">
+              {checked()?.media===null ?
+                <Button variant="tonal" label={tr("common.retry")} onPress={()=>retry.update(n=>n+1)}/> :
+                <Text style={{color:c().onSurface}}>{tr("common.loading")}</Text>}
+            </View>
+          ) : <VenireUnifiedMediaSurface
             media={media}
             surfaceRole="reader"
-            returnToDetailOnUnmount={props.returnPlaybackToDetail}
             resolveUgoira={props.resolveUgoira ?? resolvePtiloUgoiraPlayback}
             fillContainer={true}
-          />
+          />}
         </View>
       </View>
     );

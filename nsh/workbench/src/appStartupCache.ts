@@ -46,6 +46,7 @@ function sanitizeArtwork(item: LivePtiloArtwork): LivePtiloArtwork {
       : "";
   return {
     ...item,
+    mediaItems: item.mediaItems?.map(({headers, ...descriptor})=>descriptor),
     cover: safeCover,
     pageUrls: Array.isArray(item.pageUrls) ? item.pageUrls.filter((u) => typeof u === "string") : [],
     pagePreviewUrls: Array.isArray(item.pagePreviewUrls)
