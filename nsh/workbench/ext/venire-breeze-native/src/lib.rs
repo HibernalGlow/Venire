@@ -154,6 +154,12 @@ impl BreezeFacade {
         dispatch_json_sync("bookshelf_query", &payload)
     }
 
+    /// Match card metadata off the UI thread, including the first dictionary load.
+    pub async fn card_highlights(params_json: String) -> String {
+        run_blocking(move || BreezeFacade::bookshelf_query("rossi.highlights".into(), params_json))
+            .await
+    }
+
     /// Mutates Breeze bookshelf SQLite tables.
     pub fn bookshelf_mutate(op: String, payload_json: String) -> String {
         let payload = format!(

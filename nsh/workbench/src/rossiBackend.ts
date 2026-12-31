@@ -81,6 +81,7 @@ interface NativeBreezeFacade {
   pluginCatalog?(uuid: string): Promise<string>;
   refreshUpdates?(): Promise<string>;
   aggregateSearch(requestJson: string): Promise<string>;
+  cardHighlights?(paramsJson: string): Promise<string>;
   bookshelfQuery(op: string, paramsJson: string): string;
   bookshelfMutate(op: string, payloadJson: string): string;
   resolvePictureFile(breezeUrl: string): Promise<string>;
@@ -746,8 +747,10 @@ export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
     readChapterIds: read.map(row => String(object(row).chapterId)),
   });
   const {cover, creator, titleMeta, metadata} = full.raw;
+  const highlights = new Set((await rossiHighlights([comic], true))[0]?.tags ?? []);
   const source = listInstalledBreezePlugins().find(p => p.uuid === pluginId)?.name;
   return { comic, detail: {...detail, sourceLabel: source ? "Rossi · " + source : "Rossi",
+    tags: comic.tags.map(label => ({label, tone:highlights.has(label) ? "favorite" as const : "normal" as const})),
     breezeComments: !useLocal && normal.allowComments === true,
     breezeMetadata: {cover, creator, titleMeta, metadata}} };
 }
@@ -807,4 +810,26 @@ export async function pluginCatalog(uuid = "") {
   return (reply.data?.items ?? []).map(({repo,manifest}) => ({
     repo, name:String(manifest.name ?? repo), version:String(manifest.version ?? ""), uuid:String(manifest.uuid),
   }));
+}
+
+export interface RossiHighlight {
+  readonly artist?: string | null;
+  readonly tags?: readonly string[];
+  readonly labels?: Readonly<Record<string, string>>;
+}
+
+export async function rossiHighlights(items: readonly BreezeComicSummary[], detail = false): Promise<readonly RossiHighlight[]> {
+  const facade = getFacade();
+  if (!items.length || !facade || !ensureRossiStorageInitialized()) return [];
+  const params = {items: items.map(book => {
+    const {artists, circles} = comicMetadata(book.raw);
+    return {title:book.title, author:book.author, tags:book.tags, artists, circles, detail};
+  })};
+  try {
+    const raw = JSON.stringify(params);
+    const result = unwrap<RossiHighlight[]>(facade.cardHighlights
+      ? await facade.cardHighlights(raw)
+      : facade.bookshelfQuery("rossi.highlights", raw));
+    return result.ok && Array.isArray(result.data) ? result.data : [];
+  } catch { return []; } // A broken preference must never block opening the book.
 }

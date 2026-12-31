@@ -1,0 +1,137 @@
+import { cleanup, computed, effect, Image, signal } from "nsh";
+import { asArtwork, keyOf } from "../../src/rossiArtwork";
+import { PtiloRecommendPage, createRecommendLayout } from "../PtiloRecommendPage";
+import { BoardSettings } from "../../src/SettingWidgets";
+import { comicMetadata } from "../../src/rossiDetail";
+import type { LivePtiloArtwork } from "../../src/ptiloBackend";
+import {
+  breezeCardInfo, buildComicDetailData, readBreezeRecord, queryBookshelf, resolveBreezeCover,
+  setBreezeFavorite, subscribeBreezeShelf, rossiHighlights, type BreezeComicSummary, type RossiHighlight,
+} from "../../src/rossiBackend";
+
+export interface Comics {
+  readonly onOpenComic: (comic: BreezeComicSummary) => void;
+  readonly onSearch: (pluginId: string, keyword: string, extern?: Record<string, unknown>) => void;
+}
+
+// Only mounted cells need missing metadata. A click can always start immediately.
+const queued = new Set<() => Promise<void>>();
+let running = 0;
+function pump() {
+  while (running < 2 && queued.size) {
+    const next = queued.values().next().value!;
+    queued.delete(next);
+    running++;
+    void next().finally(() => { running--; pump(); });
+  }
+}
+
+/** Data and actions only. The same recommendation page owns every card and layout setting. */
+export function RossiFeed(props: Comics & {items: readonly BreezeComicSummary[]; layout?: ReturnType<typeof createRecommendLayout>; showHeader?: boolean}) {
+  const store = BoardSettings()!;
+  const layout = props.layout ?? createRecommendLayout(store);
+  const originals = computed(() => new Map(props.items.map(book => ["breeze:" + keyOf(book), book])));
+  const summaries = new WeakMap<BreezeComicSummary, BreezeComicSummary>();
+  const prepared = new WeakMap<BreezeComicSummary, LivePtiloArtwork>();
+  // Stable row objects prevent page append or a neighboring cover measurement
+  // from tearing down mounted cards and restarting their plugin calls.
+  const cells = new WeakMap<BreezeComicSummary, LivePtiloArtwork>();
+  const covers = new WeakMap<BreezeComicSummary, string>();
+  const metrics = signal(0);
+  let reflow: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => { if (reflow !== undefined) clearTimeout(reflow); });
+  const works = computed(() => {
+    metrics();
+    return props.items.map(item => {
+      const cell = cells.get(item) ?? asArtwork(item);
+      cells.set(item, cell);
+      return cell;
+    });
+  });
+  const highlights = signal(new WeakMap<BreezeComicSummary, RossiHighlight>());
+  effect(() => {
+    const items = props.items;
+    let current = true;
+    cleanup(() => { current = false; });
+    void rossiHighlights(items).then(hits => {
+      if (!current) return;
+      const byBook = new WeakMap<BreezeComicSummary, RossiHighlight>();
+      hits.forEach((hit, i) => { if (items[i]) byBook.set(items[i], hit); });
+      highlights.set(byBook);
+    });
+  });
+  const revision = signal(0);
+  cleanup(subscribeBreezeShelf(() => revision.update(v => v + 1)));
+  const favorite = (book: BreezeComicSummary) => !!readBreezeRecord("favorites.get", keyOf(book));
+  const bookmarks = computed(() => {
+    revision();
+    return queryBookshelf("favorites.active_keys", {uniqueKeys: props.items.map(keyOf)}).map(key => "breeze:" + key);
+  });
+  const prepare = (art: LivePtiloArtwork) => {
+    const original = originals().get(art.id);
+    if (!original) return () => art;
+    const cover = signal(covers.get(original) ?? "");
+    const enriched = signal<LivePtiloArtwork | null>(prepared.get(original) ?? null);
+    let live = true;
+    const hydrate = async () => {
+      try {
+        const next = await breezeCardInfo(original);
+        if (!live) return;
+        const [highlight] = await rossiHighlights([next]);
+        if (!live) return;
+        summaries.set(original, next);
+        const artwork = asArtwork(next, "", highlight);
+        prepared.set(original, artwork);
+        enriched.set(artwork);
+      } catch { /* A failed preview must not prevent opening a detail. */ }
+    };
+    cleanup(() => { live = false; queued.delete(hydrate); });
+    if (!cover()) void resolveBreezeCover(original.coverUrl).then(async src => {
+      if (!live || !src) return;
+      covers.set(original, src);
+      cover.set(src);
+      // Measure the file already cached by Breeze. The recommendation page owns
+      // all aspect-mode clamping, column packing and spacing.
+      if (!src.startsWith("file://") || typeof Image.getSize !== "function") return;
+      const size = await Image.getSize(src).catch(() => null);
+      if (!live || !size || !(size.width > 0 && size.height > 0)) return;
+      if (art.width * size.height === art.height * size.width) return;
+      cells.set(original, {...art, width:size.width, height:size.height});
+      reflow ??= setTimeout(() => { reflow = undefined; metrics.update(v => v + 1); }, 80);
+    });
+    effect(() => {
+      const showTags = store.stringValue("cards.cardTagDisplayMode", store.cardShowTags() ? "ALL" : "OFF").toUpperCase() !== "OFF";
+      if (!original.raw.offline && !enriched() && !["minimal","pure"].includes(layout.infoStyle()) &&
+          ((!original.author && store.boolValue("cards.cardShowAuthor", true)) || (!original.tags.length && showTags))) {
+        queued.add(hydrate);
+        cleanup(() => { queued.delete(hydrate); });
+        pump();
+      }
+    });
+    return computed(() => {
+      const item = enriched() ?? asArtwork(original, "", highlights().get(original));
+      return {...item, cover:cover(), previewUrl:cover(), width:art.width, height:art.height};
+    });
+  };
+  const search = (art: LivePtiloArtwork, name: string) => {
+    const original = originals().get(art.id);
+    if (!name || !original) return;
+    const book = summaries.get(original) ?? original;
+    const action = comicMetadata(book.raw).actions.get(name);
+    props.onSearch(book.pluginId, action?.keyword || name, action?.extern);
+  };
+  const toggle = (id: string) => {
+    const original = originals().get(id);
+    if (!original) return;
+    const current = summaries.get(original) ?? original;
+    setBreezeFavorite({...buildComicDetailData(current, []), breezeMetadata: {
+      cover:current.raw.cover, creator:current.raw.creator ?? {name:current.author},
+      metadata:current.raw.metadata, titleMeta:current.raw.titleMeta,
+    }}, !favorite(current));
+  };
+  return <PtiloRecommendPage embeddedFeed store={store} feedLayout={layout} showHeader={props.showHeader} testID="rossi-feed"
+    liveWorks={works} liveBookmarkedIds={bookmarks} prepareArtwork={prepare}
+    artworkTestID={art => `rossi-comic-${art.id.slice("breeze:".length).replace(":", "-")}`}
+    onArtworkSearch={search} onToggleBookmark={toggle}
+    onOpenDetail={art => { const item = originals().get(art.id); if (item) props.onOpenComic(item); }} />;
+}

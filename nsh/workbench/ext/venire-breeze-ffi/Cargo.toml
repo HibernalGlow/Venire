@@ -12,9 +12,8 @@ name = "venire_breeze_ffi"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+venire_state_core = { path = "../../../../core/venire_state_core" }
 anyhow = "1.0"
-scraper = "0.27"
-rquickjs_playground = { path = "../../../../vendor/rossi/rust/rquickjs_playground", default-features = false }
 # Use Rossi's own Freya state / lock implementation, without linking windcore.
 tempfile = "3"
 skwir-sync = { path = "../../../../vendor/rossi/rust/skwir_sync" }

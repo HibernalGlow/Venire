@@ -1,3 +1,4 @@
+import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Source-rail-driven Rossi Discover page (`NSH-95`, User Decision 1a).
  * - Desktop (`>= 760px`): collapsible secondary source rail (enabled Breeze plugins)
@@ -7,19 +8,17 @@
  */
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
-import { RossiScene } from "./RossiScene";
+import { RossiScene, RossiScheme } from "./RossiScene";
 import { cleanup, Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
-  BreezeSchemeRenderer,
   type BreezeAction,
 } from "../../../packages/venire-ui/src/components/rossi/BreezeSchemeRenderer";
 import {
   fetchBreezeHomeTabs, loadRossiPreferences,
   listInstalledBreezePlugins,
   normalizeComicSummary,
-  resolveSchemeCover,
   type BreezeComicSummary,
   type BreezeHomeTab,
   type BreezePluginInfoRecord,
@@ -256,60 +255,62 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
 
     return (
       <View class="flex-1 flex-col relative">
-        <View
-          class="flex-row items-center justify-between px-[16px] py-[10px]"
-          style={{
-            columnGap: 10,
-            borderBottomWidth: 1,
-            borderBottomColor: c().outlineVariant,
-            backgroundColor: c().surface,
-          }}
-        >
-          <Scroll horizontal style={{ flex: 1 }}>
-            <View class="flex-row items-center" style={{ columnGap: 8 }}>
-              {crumbs.length > 0 ? (
-                <Button
-                  variant="text"
-                  size="small"
-                  label={tr("rossi.back")}
-                  onPress={() => breadcrumbs.update((prev) => prev.slice(0, -1))}
-                />
-              ) : null}
-              {tabs().map((t, idx) => (
-                <Chip
-                  testID={`rossi-home-tab-${idx}`}
-                  label={t.title}
-                  selected={idx === activeTabIdx()}
-                  onPress={() => {
-                    activeTabIdx.set(idx);
-                    breadcrumbs.set([]);
-                  }}
-                />
+        <SiteTitle>
+          <View
+            class="flex-row items-center justify-between px-[16px] py-[10px]"
+            style={{
+              columnGap: 10,
+              borderBottomWidth: 1,
+              borderBottomColor: c().outlineVariant,
+              backgroundColor: c().surface,
+            }}
+          >
+            <Scroll horizontal style={{ flex: 1 }}>
+              <View class="flex-row items-center" style={{ columnGap: 8 }}>
+                {crumbs.length > 0 ? (
+                  <Button
+                    variant="text"
+                    size="small"
+                    label={tr("rossi.back")}
+                    onPress={() => breadcrumbs.update((prev) => prev.slice(0, -1))}
+                  />
+                ) : null}
+                {tabs().map((t, idx) => (
+                  <Chip
+                    testID={`rossi-home-tab-${idx}`}
+                    label={t.title}
+                    selected={idx === activeTabIdx()}
+                    onPress={() => {
+                      activeTabIdx.set(idx);
+                      breadcrumbs.set([]);
+                    }}
+                  />
+                ))}
+              </View>
+            </Scroll>
+            <View class="flex-row items-center" style={{ columnGap: 6 }}>
+              {(tab?.headerActions ?? []).map((entry, i) => (
+                <Button variant="text" size="small" label={String(entry.title ?? entry.label ?? tr("rossi.more"))}
+                  onPress={() => handleAction((entry.action ?? entry) as BreezeAction)} />
               ))}
+              <Button
+                variant="outlined"
+                size="small"
+                testID="rossi-search-source"
+                label={tr("rossi.search_source")}
+                onPress={() => props.onOpenSearch(plugin.uuid)}
+              />
+              <Button
+                variant="text"
+                size="small"
+                label={tr("rossi.refresh")}
+                onPress={() => void loadPluginHome(plugin.uuid)}
+              />
             </View>
-          </Scroll>
-          <View class="flex-row items-center" style={{ columnGap: 6 }}>
-            {(tab?.headerActions ?? []).map((entry, i) => (
-              <Button variant="text" size="small" label={String(entry.title ?? entry.label ?? tr("rossi.more"))}
-                onPress={() => handleAction((entry.action ?? entry) as BreezeAction)} />
-            ))}
-            <Button
-              variant="outlined"
-              size="small"
-              testID="rossi-search-source"
-              label={tr("rossi.search_source")}
-              onPress={() => props.onOpenSearch(plugin.uuid)}
-            />
-            <Button
-              variant="text"
-              size="small"
-              label={tr("rossi.refresh")}
-              onPress={() => void loadPluginHome(plugin.uuid)}
-            />
           </View>
-        </View>
+        </SiteTitle>
 
-        <Scroll style={{ flex: 1 }}>
+        <SiteScroll style={{ flex: 1 }}>
           <View class="flex-col p-[16px]" style={{ rowGap: 14 }}>
             {loading() ? (
               <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
@@ -333,10 +334,12 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
                 <RossiScene pluginId={plugin.uuid} scene={scene} onSearch={props.onOpenSearch} onAction={handleAction} onOpenComic={props.onOpenComic} />
               </View>
             ) : tab ? (
-              <BreezeSchemeRenderer
+              <RossiScheme
                 scheme={tab.pageScheme}
                 data={tab.pageData}
-                resolveCover={item => resolveSchemeCover(selectedPluginId(), item)}
+                pluginId={plugin.uuid}
+                onOpenComic={props.onOpenComic}
+                onSearch={props.onOpenSearch}
                 onAction={handleAction}
               />
             ) : (
@@ -345,7 +348,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
               </Text>
             )}
           </View>
-        </Scroll>
+        </SiteScroll>
 
         {props.compact && plugins().length > 0 ? (
           <View class="absolute" style={{ right: 16, bottom: 16, zIndex: 20 }}>

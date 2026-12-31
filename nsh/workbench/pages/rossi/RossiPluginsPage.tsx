@@ -1,3 +1,4 @@
+import { SiteChrome, SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Dedicated Rossi plugin management page (`NSH-95`, separated from Discover).
  * Supports local JS bundle install, enable/disable toggle, sort order move,
@@ -6,7 +7,7 @@
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import { RossiPluginForm } from "./RossiPluginForm";
-import { Scroll, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Button, Switch, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -96,8 +97,38 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
     reload();
   };
 
+  const chrome = SiteChrome();
+  const title = () => (
+    <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
+      <View class="flex-col" style={{ rowGap: 2 }}>
+        <Text style={{ fontSize: 20, fontWeight: "700", color: c().onSurface }}>
+          {tr("rossi.plugin_title")}
+        </Text>
+        <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
+          {tr("rossi.plugin_intro")}
+        </Text>
+      </View>
+      <View class="flex-row flex-wrap" style={{ columnGap: 8 }}>
+        <Button testID="rossi-plugin-store" variant="tonal" size="small" disabled={pending()}
+          label={pending() ? tr("rossi.busy") : store() ? tr("rossi.close_store") : tr("rossi.store")}
+          onPress={() => { if (store()) {store.set(null); choice.set("");} else void browse(); }} />
+        <Button
+          testID="rossi-plugin-install-toggle"
+          variant="filled"
+          size="small"
+          label={installOpen() ? tr("rossi.hide_install") : tr("rossi.local")}
+          onPress={() => installOpen.update((v) => !v)}
+        />
+        <Button variant="outlined" size="small" label={tr("rossi.refresh")} onPress={reload} />
+      </View>
+    </View>
+  );
   return (
-    <Scroll testID="rossi-plugins-page" style={{ flex: 1, backgroundColor: c().surface }}>
+    <>
+    {chrome ? <SiteTitle>
+      <View style={{ paddingHorizontal: 14, paddingTop: 12, backgroundColor: c().surface }}>{title()}</View>
+    </SiteTitle> : null}
+    <SiteScroll testID="rossi-plugins-page" style={{ flex: 1, backgroundColor: c().surface }}>
       {modal() ? <RossiPluginForm plugin={modal()!.plugin} login={modal()!.login} onClose={() => modal.set(null)}/> : null}
       <View
         class="flex-col"
@@ -107,30 +138,7 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
           maxWidth: 880,
         }}
       >
-        <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
-          <View class="flex-col" style={{ rowGap: 2 }}>
-            <Text style={{ fontSize: 20, fontWeight: "700", color: c().onSurface }}>
-              {tr("rossi.plugin_title")}
-            </Text>
-            <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
-              {tr("rossi.plugin_intro")}
-            </Text>
-          </View>
-          <View class="flex-row flex-wrap" style={{ columnGap: 8 }}>
-            <Button testID="rossi-plugin-store" variant="tonal" size="small" disabled={pending()}
-              label={pending() ? tr("rossi.busy") : store() ? tr("rossi.close_store") : tr("rossi.store")}
-              onPress={() => { if (store()) {store.set(null); choice.set("");} else void browse(); }} />
-            <Button
-              testID="rossi-plugin-install-toggle"
-              variant="filled"
-              size="small"
-              label={installOpen() ? tr("rossi.hide_install") : tr("rossi.local")}
-              onPress={() => installOpen.update((v) => !v)}
-            />
-            <Button variant="outlined" size="small" label={tr("rossi.refresh")} onPress={reload} />
-          </View>
-        </View>
-
+        {!chrome ? title() : null}
         {statusMsg() ? (
           <Text style={{ fontSize: 12, color: c().primary }}>{statusMsg()}</Text>
         ) : null}
@@ -242,6 +250,7 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
           </View>
         )}
       </View>
-    </Scroll>
+    </SiteScroll>
+    </>
   );
 }

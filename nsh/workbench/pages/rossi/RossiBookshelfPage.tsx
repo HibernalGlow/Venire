@@ -1,3 +1,4 @@
+import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Unified Rossi Bookshelf page (`NSH-95`):
  * 4 segmented views: Favorites (with folders) / History / Offline Downloads / Cloud Favorites.
@@ -56,70 +57,72 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
 
   return (
     <View testID="rossi-bookshelf-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
-      <View
-        class="flex-col px-[16px] py-[12px]"
-        style={{
-          rowGap: 10,
-          borderBottomWidth: 1,
-          borderBottomColor: c().outlineVariant,
-        }}
-      >
-        <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
-          <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
-            <Chip
-              testID="rossi-shelf-favorites"
-              label={tr("rossi.favorites")}
-              selected={activeTab() === "favorites"}
-              onPress={() => selectTab("favorites")}
-            />
-            <Chip
-              testID="rossi-shelf-history"
-              label={tr("rossi.history")}
-              selected={activeTab() === "history"}
-              onPress={() => selectTab("history")}
-            />
-            <Chip
-              testID="rossi-shelf-downloads"
-              label={tr("rossi.downloads")}
-              selected={activeTab() === "downloads"}
-              onPress={() => selectTab("downloads")}
-            />
-            {prefs.showPluginCloudFavorite !== false ? <Chip
-              testID="rossi-shelf-cloud"
-              label={tr("rossi.cloud")}
-              selected={activeTab() === "cloud"}
-              onPress={() => selectTab("cloud")}
-            /> : null}
-          </View>
-          {activeTab() !== "cloud" ? <View style={{ width: props.compact ? "100%" : 240 }}>
-            <TextField
-              value={filterText()}
-              onChange={(e) => { visible.set(40); filterText.set(e.value); }}
-              placeholder={tr("rossi.filter")}
-            />
-          </View> : null}
-        </View>
-
-        {folders().length > 0 ? (
-          <Scroll horizontal>
-            <View class="flex-row" style={{ columnGap: 8 }}>
-              <Chip label={tr("rossi.all")} selected={!folder()} onPress={() => folder.set("")} />
-              {folders().map((f) => (
-                <Chip
-                  label={String(f.name ?? tr("rossi.folders"))}
-                  selected={folder() === String(f.syncId)}
-                  onPress={() => folder.set(String(f.syncId))}
-                />
-              ))}
+      <SiteTitle>
+        <View
+          class="flex-col px-[16px] py-[12px]"
+          style={{
+            rowGap: 10,
+            borderBottomWidth: 1,
+            borderBottomColor: c().outlineVariant,
+          }}
+        >
+          <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
+            <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
+              <Chip
+                testID="rossi-shelf-favorites"
+                label={tr("rossi.favorites")}
+                selected={activeTab() === "favorites"}
+                onPress={() => selectTab("favorites")}
+              />
+              <Chip
+                testID="rossi-shelf-history"
+                label={tr("rossi.history")}
+                selected={activeTab() === "history"}
+                onPress={() => selectTab("history")}
+              />
+              <Chip
+                testID="rossi-shelf-downloads"
+                label={tr("rossi.downloads")}
+                selected={activeTab() === "downloads"}
+                onPress={() => selectTab("downloads")}
+              />
+              {prefs.showPluginCloudFavorite !== false ? <Chip
+                testID="rossi-shelf-cloud"
+                label={tr("rossi.cloud")}
+                selected={activeTab() === "cloud"}
+                onPress={() => selectTab("cloud")}
+              /> : null}
             </View>
-          </Scroll>
-        ) : null}
-      </View>
+            {activeTab() !== "cloud" ? <View style={{ width: props.compact ? "100%" : 240 }}>
+              <TextField
+                value={filterText()}
+                onChange={(e) => { visible.set(40); filterText.set(e.value); }}
+                placeholder={tr("rossi.filter")}
+              />
+            </View> : null}
+          </View>
+
+          {folders().length > 0 ? (
+            <Scroll horizontal>
+              <View class="flex-row" style={{ columnGap: 8 }}>
+                <Chip label={tr("rossi.all")} selected={!folder()} onPress={() => folder.set("")} />
+                {folders().map((f) => (
+                  <Chip
+                    label={String(f.name ?? tr("rossi.folders"))}
+                    selected={folder() === String(f.syncId)}
+                    onPress={() => folder.set(String(f.syncId))}
+                  />
+                ))}
+              </View>
+            </Scroll>
+          ) : null}
+        </View>
+      </SiteTitle>
 
       {activeTab() === "cloud" ? (
         <RossiDiscoverPage cloud compact={props.compact} onOpenComic={props.onOpenComic}
           onOpenPlugins={props.onOpenPlugins} onOpenSearch={props.onOpenSearch} />
-      ) : <Scroll style={{ flex: 1 }}>
+      ) : <SiteScroll style={{ flex: 1 }}>
         <View class="flex-col p-[16px]" style={{ rowGap: 10 }}>
           {page().count === 0 ? (
             <View class="p-[24px] items-center">
@@ -169,7 +172,7 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
             label={tr("rossi.load_more") + " · " + visible() + " / " + page().count}
             onPress={() => visible.update(n => n + 40)} /> : null}
         </View>
-      </Scroll>}
+      </SiteScroll>}
     </View>
   );
 }

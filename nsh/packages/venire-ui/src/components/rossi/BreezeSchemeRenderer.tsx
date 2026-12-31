@@ -4,7 +4,7 @@
  * `list`, `chip-list`, `action-grid`, `comic-section-list`, `comic-grid`.
  */
 
-import { cleanup, effect, Image, Scroll, signal, Text, View } from "nsh";
+import { cleanup, effect, Image, type JSX, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -28,6 +28,8 @@ export interface BreezeSchemeNode {
 export interface BreezeSchemeRendererProps {
   readonly scheme: Readonly<Record<string, unknown>>;
   readonly data: Readonly<Record<string, unknown>>;
+  /** The workspace supplies its production feed, including card settings and navigation. */
+  readonly renderComics: (items: readonly Record<string, unknown>[], first: boolean) => JSX.Element;
   readonly resolveCover?: (item: Record<string, unknown>) => Promise<string>;
   readonly onAction: (action: BreezeAction) => void;
   readonly onLoadMore?: () => void;
@@ -91,6 +93,23 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const rootBody = () => (props.scheme.body ?? props.scheme) as BreezeSchemeNode;
+
+  function firstComics(node: BreezeSchemeNode): readonly Record<string, unknown>[] | undefined {
+    if (node.type === "list") {
+      for (const child of node.children ?? []) {
+        const first = firstComics(child);
+        if (first) return first;
+      }
+    } else if (node.type === "comic-grid") {
+      const items = resolveItems(node, props.data);
+      if (items.length) return items;
+    } else if (node.type === "comic-section-list") {
+      for (const section of resolveItems(node, props.data)) {
+        const items = Array.isArray(section.comics) ? section.comics : section.items;
+        if (Array.isArray(items) && items.length) return items;
+      }
+    }
+  }
 
   const renderNode = (node: BreezeSchemeNode, key: string) => {
     const kind = String(node.type ?? "");
@@ -204,11 +223,7 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
                       />
                     ) : null}
                   </View>
-                  <Scroll horizontal>
-                    <View class="flex-row" style={{ columnGap: 10 }}>
-                      {secComics.map((comic, ci) => renderComicCard(comic, `${key}-sec-${idx}-c-${ci}`))}
-                    </View>
-                  </Scroll>
+                  {secComics.length ? props.renderComics(secComics, secComics === firstComics(rootBody())) : null}
                 </View>
               );
             })}
@@ -236,64 +251,13 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
                 ) : null}
               </View>
             ) : null}
-            <View class="flex-row flex-wrap" style={{ columnGap: 10, rowGap: 12 }}>
-              {items.map((comic, idx) => renderComicCard(comic, `${key}-g-${idx}`))}
-            </View>
+            {props.renderComics(items, items === firstComics(rootBody()))}
           </View>
         );
       }
       default:
         return null;
     }
-  };
-
-  const renderComicCard = (comic: Record<string, unknown>, key: string) => {
-    const title = String(comic.title ?? comic.name ?? "");
-    const subtitle = String(comic.author ?? comic.subtitle ?? "");
-    const cover = coverUrlOf(comic);
-    const id = String(comic.id ?? comic.comicId ?? "");
-    return (
-      <View
-        role="button"
-        accessibilityLabel={title}
-        onPress={() =>
-          props.onAction({
-            type: "openComicInfo",
-            payload: { comicId: id, comic },
-          })
-        }
-        class="flex-col rounded-[12px] overflow-hidden"
-        style={{
-          width: 146,
-          backgroundColor: c().surfaceContainerLow,
-          borderWidth: 1,
-          borderColor: c().outlineVariant,
-        }}
-      >
-        {cover ? (
-          <SchemeCover item={comic} resolveCover={props.resolveCover} width={146} height={196} />
-        ) : (
-          <View
-            class="items-center justify-center"
-            style={{ width: 146, height: 196, backgroundColor: c().surfaceContainerHigh }}
-          >
-            <Text style={{ fontSize: 22, fontWeight: "700", color: c().onSurfaceVariant }}>
-              {title.slice(0, 1) || "漫"}
-            </Text>
-          </View>
-        )}
-        <View class="flex-col p-[8px]" style={{ rowGap: 2 }}>
-          <Text style={{ fontSize: 12, fontWeight: "600", color: c().onSurface, numberOfLines: 2 }}>
-            {title}
-          </Text>
-          {subtitle ? (
-            <Text style={{ fontSize: 11, color: c().onSurfaceVariant, numberOfLines: 1 }}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-    );
   };
 
   return (

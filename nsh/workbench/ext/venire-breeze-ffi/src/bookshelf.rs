@@ -17,10 +17,55 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
 
     match op {
         "rossi.preferences" => crate::rossi::preferences(handle, str_arg("uniqueKey")),
+        "rossi.highlights" => {
+            use std::sync::Mutex;
+            use venire_state_core::domain::rossi_highlights::Highlights;
+            // Retain only matching preferences. A sync or an edit in Rossi invalidates
+            // the index on the next query, even if the SQLite handle is unchanged.
+            static INDEX: Mutex<Option<(Value, Highlights)>> = Mutex::new(None);
+            let mut settings = crate::sync_ops::global_settings(handle)?;
+            if let Some(map) = settings.as_object_mut() {
+                map.retain(|k, _| {
+                    matches!(
+                        k.as_str(),
+                        "favoriteTagSetting" | "favoriteArtistSetting" | "comicCardSetting"
+                    )
+                });
+            }
+            let mut cache = INDEX.lock().unwrap_or_else(|err| err.into_inner());
+            if cache
+                .as_ref()
+                .is_some_and(|(previous, _)| previous != &settings)
+            {
+                *cache = None;
+            }
+            let (_, index) = cache.get_or_insert_with(|| {
+                let index = Highlights::new(&settings);
+                (settings, index)
+            });
+            Ok(Value::Array(
+                params["items"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|item| index.project(item))
+                    .collect(),
+            ))
+        }
         "rossi.shelf" => crate::rossi_shelf::page(handle, params),
         "downloads.chapters" => crate::rossi::offline_chapters(handle, params),
         "sync.get" => crate::sync_ops::current_sync(handle),
         "offline.list" => crate::offline::list(),
+        "favorites.active_keys" => {
+            let records = favorites::get_by_keys(handle, &string_array(params, "uniqueKeys")?)?;
+            Ok(json!(
+                records
+                    .iter()
+                    .filter(|row| row["deleted"] != true && row["deleted"] != 1)
+                    .filter_map(|row| row["uniqueKey"].as_str())
+                    .collect::<Vec<_>>()
+            ))
+        }
         "favorites.list" => Ok(json!(favorites::list_active(handle)?)),
         "favorites.get" => Ok(json!(favorites::get_by_key(handle, str_arg("uniqueKey"))?)),
         "favorites.count" => Ok(json!(favorites::count(handle)?)),

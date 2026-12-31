@@ -1,9 +1,10 @@
+import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Independent Rossi Updates (追更 & Search Subscriptions) page (`NSH-95`).
  */
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
-import { cleanup, Scroll, signal, Text, View } from "nsh";
+import { cleanup, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -50,38 +51,40 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
 
   return (
     <View testID="rossi-updates-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
-      <View
-        class="flex-row flex-wrap items-center justify-between px-[16px] py-[12px]"
-        style={{
-          borderBottomWidth: 1,
-          borderBottomColor: c().outlineVariant,
-        }}
-      >
-        <View class="flex-row items-center" style={{ columnGap: 8 }}>
-          <Chip
-            label={`追更漫画 (${follows().length})`}
-            selected={viewMode() === "follows"}
-            onPress={() => viewMode.set("follows")}
-          />
-          <Chip
-            testID="rossi-updates-subscriptions"
-            label={`搜索订阅 (${subscriptions().length})`}
-            selected={viewMode() === "subscriptions"}
-            onPress={() => viewMode.set("subscriptions")}
+      <SiteTitle>
+        <View
+          class="flex-row flex-wrap items-center justify-between px-[16px] py-[12px]"
+          style={{
+            borderBottomWidth: 1,
+            borderBottomColor: c().outlineVariant,
+          }}
+        >
+          <View class="flex-row items-center" style={{ columnGap: 8 }}>
+            <Chip
+              label={`追更漫画 (${follows().length})`}
+              selected={viewMode() === "follows"}
+              onPress={() => viewMode.set("follows")}
+            />
+            <Chip
+              testID="rossi-updates-subscriptions"
+              label={`搜索订阅 (${subscriptions().length})`}
+              selected={viewMode() === "subscriptions"}
+              onPress={() => viewMode.set("subscriptions")}
+            />
+          </View>
+          <Button
+            variant="tonal"
+            size="small"
+            testID="rossi-check-updates"
+            disabled={busy()}
+            label={busy() ? tr("rossi.checking") : tr("rossi.refresh_updates")}
+            onPress={() => void refresh()}
           />
         </View>
-        <Button
-          variant="tonal"
-          size="small"
-          testID="rossi-check-updates"
-          disabled={busy()}
-          label={busy() ? tr("rossi.checking") : tr("rossi.refresh_updates")}
-          onPress={() => void refresh()}
-        />
-      </View>
+      </SiteTitle>
 
       {notice() ? <Text class="px-[16px]" style={{color:c().onSurfaceVariant}}>{notice()}</Text> : null}
-      <Scroll style={{ flex: 1 }}>
+      <SiteScroll style={{ flex: 1 }}>
         <View class="flex-col p-[16px]" style={{ rowGap: 10 }}>
           {viewMode() === "follows" ? (
             follows().length === 0 ? (
@@ -160,7 +163,7 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
             })
           )}
         </View>
-      </Scroll>
+      </SiteScroll>
     </View>
   );
 }
