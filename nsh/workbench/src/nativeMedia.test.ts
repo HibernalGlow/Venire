@@ -191,3 +191,34 @@ test("Telegram photo details keep the selected image and sender in a mixed album
   expect(target.detail.mediaItems?.[1].src).toBe("file:///t/photo.jpg");
   expect(artworkReaderLaunch(target.artwork, target.detail, target.page)?.requested).toBe(1);
 });
+
+test("Telegram streams before completion and keeps the same seekable input in Reader", () => {
+  const streamUrl = "http://127.0.0.1:54321/quill/0123456789abcdef0123456789abcdef/video";
+  const event = (url: string, kind = "video", type = "open_image_detail") =>
+    normalizeQuillOutboundEvent({ type, chatId: "-11", messageId: "812", senderName: "Ada",
+      initialIndex: 1, mediaItems: [
+        { id: "811:74", kind: "image", localPath: "/t/photo.jpg" },
+        { id: "812:75", kind, streamUrl: url, localPath: null },
+      ] })!;
+  const target = quillMedia(event(streamUrl))!;
+  const selected = target.detail.mediaItems?.[target.page];
+  expect(target.page).toBe(1);
+  expect(selected?.kind).toBe("video");
+  expect(selected?.src).toBe(streamUrl);
+  expect(selected?.needsProbe).toBe(false);
+  const launch = artworkReaderLaunch(target.artwork, target.detail, target.page)!;
+  expect(launch.mediaItems?.[1].src).toBe(streamUrl);
+  expect(launch.playbackMediaKey).toBe(selected?.mediaKey);
+  const reopened = quillMedia(event(streamUrl.replace("54321", "54322")))!;
+  expect(reopened.detail.mediaItems?.[1].mediaKey === selected?.mediaKey).toBe(false);
+  expect(selected?.mediaKey.includes("0123456789abcdef")).toBe(false);
+  const neighbor = normalizeQuillOutboundEvent({ ...event(streamUrl), initialIndex: 0 })!;
+  expect(neighbor.mediaItems[1].streamUrl).toBeUndefined();
+  expect(quillMedia(neighbor)?.artwork.pageCount).toBe(1);
+  expect(quillMedia(event(streamUrl, "image"))).toBeNull();
+  expect(quillMedia(event(streamUrl, "video", "open_in_reader"))).toBeNull();
+  for (const bad of [streamUrl + "?next=1", streamUrl.replace("127.0.0.1", "example.org"),
+    streamUrl.replace("54321", "65536"), "file:///tmp/part.mp4"]) {
+    expect(quillMedia(event(bad))).toBeNull();
+  }
+});

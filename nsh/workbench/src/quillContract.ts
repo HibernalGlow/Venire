@@ -76,7 +76,7 @@ export const QUILL_SIDEBAR_ACTIONS: readonly QuillSidebarActionSpec[] = [
 ];
 
 export interface QuillNativeCommand {
-  readonly type: "tab" | "navigate" | "search" | "setTheme" | "setOptions";
+  readonly type: "tab" | "navigate" | "search" | "setTheme" | "setOptions" | "closeMediaDetail";
   readonly [key: string]: unknown;
 }
 
@@ -271,6 +271,8 @@ export interface QuillMediaItem {
   readonly id: string;
   readonly kind: "image" | "video" | "document";
   readonly localPath?: string;
+  /** Temporary, seekable input from the embedded Quill chat. */
+  readonly streamUrl?: string;
   readonly width?: number;
   readonly height?: number;
   readonly mimeType?: string;
@@ -321,12 +323,20 @@ function safeAbsolutePath(raw: unknown): string | undefined {
   return undefined;
 }
 
-function normalizeMediaItem(raw: unknown): QuillMediaItem | null {
+function quillStreamUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || CONTROL_CHAR_RE.test(raw)) return undefined;
+  const match = /^http:\/\/127\.0\.0\.1:([1-9]\d{3,4})\/quill\/[a-f0-9]{32}\/video$/.exec(raw);
+  return match && +match[1] >= 1024 && +match[1] <= 65535 ? raw : undefined;
+}
+
+function normalizeMediaItem(raw: unknown, allowStream: boolean): QuillMediaItem | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
   const id = safeNonEmpty(obj.id);
   if (!id) return null;
   const kind = obj.kind === "video" || obj.kind === "document" ? obj.kind : "image";
+  const localPath = safeAbsolutePath(obj.localPath);
+  const streamUrl = allowStream && kind === "video" && !localPath ? quillStreamUrl(obj.streamUrl) : undefined;
   const width =
     typeof obj.width === "number" && Number.isFinite(obj.width) && obj.width > 0
       ? Math.floor(obj.width)
@@ -338,7 +348,8 @@ function normalizeMediaItem(raw: unknown): QuillMediaItem | null {
   return {
     id,
     kind,
-    ...(safeAbsolutePath(obj.localPath) ? { localPath: safeAbsolutePath(obj.localPath) } : {}),
+    ...(localPath ? { localPath } : {}),
+    ...(streamUrl ? { streamUrl } : {}),
     ...(width !== undefined ? { width } : {}),
     ...(height !== undefined ? { height } : {}),
     ...(safeNonEmpty(obj.mimeType) ? { mimeType: safeNonEmpty(obj.mimeType)! } : {}),
@@ -360,16 +371,18 @@ export function normalizeQuillOutboundEvent(raw: unknown): QuillOutboundEvent | 
   if (!chatId || !messageId) return null;
 
   const rawItems = Array.isArray(obj.mediaItems) ? obj.mediaItems : [];
-  const normalized = rawItems.map(normalizeMediaItem);
+  const rawIndex = typeof obj.initialIndex === "number" && Number.isFinite(obj.initialIndex)
+    ? Math.floor(obj.initialIndex) : 0;
+  const selectedIndex = Math.max(0, Math.min(rawIndex, rawItems.length - 1));
+  const normalized = rawItems.map((item, index) =>
+    normalizeMediaItem(item, type === "open_image_detail" && index === selectedIndex));
   const mediaItems = normalized
     .filter((item): item is QuillMediaItem => item !== null);
   if (mediaItems.length === 0) return null;
 
   const albumId = safeNonEmpty(obj.albumId) ?? undefined;
 
-  const rawIndex = typeof obj.initialIndex === "number" && Number.isFinite(obj.initialIndex)
-    ? Math.floor(obj.initialIndex) : 0;
-  const target = normalized[Math.max(0, Math.min(rawIndex, normalized.length - 1))];
+  const target = normalized[selectedIndex];
   if (!target) return null;
   const initialIndex = mediaItems.indexOf(target);
   if (type === "open_in_reader") {

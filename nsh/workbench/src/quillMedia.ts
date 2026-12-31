@@ -6,15 +6,18 @@ import { buildBaseDetailData, toFileUrl, type LivePtiloArtwork } from "./ptiloBa
  * Never substitute a poster or a different Telegram message for a missing clip. */
 export function quillMedia(event: QuillOutboundEvent) {
   const index = event.initialIndex ?? 0;
-  const items = event.mediaItems.filter(item => item.localPath &&
+  const items = event.mediaItems.filter(item => (item.localPath || item.streamUrl) &&
     (item.kind !== "document" || /^(video|image)\//i.test(item.mimeType ?? "")));
   const selected = event.mediaItems[index];
   const page = items.indexOf(selected);
   if (page < 0) return null;
   const mediaItems = items.map(item => createMediaDescriptor({
-    src: toFileUrl(item.localPath!),
+    src: item.streamUrl ?? toFileUrl(item.localPath!),
     hints: {siteKey:"telegram", primaryFileType:item.kind, mimeType:item.mimeType},
-    fallbackId:`${event.chatId}:${item.id}`, width:item.width, height:item.height, label:item.caption,
+    // Reopening a closed stream must not inherit a suspended decoder still
+    // attached to the old port. Keep the private route out of the session key.
+    fallbackId: [event.chatId, item.id, item.streamUrl?.split("/", 3)[2]].filter(Boolean).join(":"),
+    width:item.width, height:item.height, label:item.caption,
   }));
   const originals = mediaItems.map(item => item.src);
   const previews = mediaItems.map(item => item.kind === "image" ? item.src : "");
