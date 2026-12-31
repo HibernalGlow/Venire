@@ -248,40 +248,25 @@ pub fn dispatch_json_sync(method: &str, params_json: &str) -> String {
 pub fn resolve_picture_sync(breeze_url: &str) -> Result<PathBuf, String> {
     let payload = format!("{{\"url\":{}}}", json_escape(breeze_url));
     let raw = dispatch_json_sync("resolve_picture_file", &payload);
-    if !raw.contains("\"ok\":true") {
-        return Err(raw);
-    }
-    extract_json_string_field(&raw, "path")
-        .map(PathBuf::from)
-        .ok_or_else(|| format!("missing path in breeze resolve response: {raw}"))
+    resolved_picture_path(&raw)
 }
 
-fn extract_json_string_field(json: &str, field: &str) -> Option<String> {
-    let needle = format!("\"{field}\":\"");
-    let start = json.find(&needle)? + needle.len();
-    let bytes = json.as_bytes();
-    let mut out = String::new();
-    let mut i = start;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'"' => return Some(out),
-            b'\\' if i + 1 < bytes.len() => {
-                i += 1;
-                match bytes[i] {
-                    b'"' => out.push('"'),
-                    b'\\' => out.push('\\'),
-                    b'/' => out.push('/'),
-                    b'n' => out.push('\n'),
-                    b'r' => out.push('\r'),
-                    b't' => out.push('\t'),
-                    other => out.push(other as char),
-                }
-            }
-            c => out.push(c as char),
-        }
-        i += 1;
+fn resolved_picture_path(raw: &str) -> Result<PathBuf, String> {
+    // Use the same JSON decoding as the detail view, including non-ASCII paths.
+    let reply = raw
+        .parse::<nsh_core::JsonValue>()
+        .map_err(|e| e.to_string())?;
+    if reply["ok"] != true {
+        return Err(reply["error"]
+            .as_str()
+            .unwrap_or("Breeze picture unavailable")
+            .into());
     }
-    None
+    reply["data"]["path"]
+        .as_str()
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| "missing path in Breeze picture response".to_owned())
 }
 
 async fn run_blocking(f: impl FnOnce() -> String + Send + 'static) -> String {
@@ -429,11 +414,13 @@ mod tests {
     #[test]
     fn json_escape_and_path_extraction_work() {
         assert_eq!(json_escape("a\"b\\c\n"), "\"a\\\"b\\\\c\\n\"");
-        let sample = "{\"ok\":true,\"data\":{\"path\":\"/tmp/img_1.webp\"}}";
+        let sample = r#"{"ok": true, "data":{"path":"/tmp/漫画/\u9875_1.webp"}}"#;
         assert_eq!(
-            extract_json_string_field(sample, "path").as_deref(),
-            Some("/tmp/img_1.webp")
+            resolved_picture_path(sample).unwrap(),
+            PathBuf::from("/tmp/漫画/页_1.webp")
         );
+        assert!(resolved_picture_path(r#"{"ok":false,"data":{"path":"wrong"}}"#).is_err());
+        assert!(resolved_picture_path(r#"{"ok":true,"data":{"path":""}}"#).is_err());
     }
 
     #[test]
