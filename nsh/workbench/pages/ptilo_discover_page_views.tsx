@@ -1,3 +1,4 @@
+import { SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { ShaftRankContent } from "../src/ShaftRankContent";
 /**
@@ -64,96 +65,97 @@ export function DiscoverSubChannelView(props: {
 
   return (
     <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
-      <View
-        class="flex-col"
-        style={{
-          paddingHorizontal: props.compact ? 14 : 20,
-          paddingTop: 12,
-          paddingBottom: 10,
-          gap: 10,
-        }}
-      >
-        <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
-          <View class="flex-row items-center flex-1" style={{ gap: 8, minWidth: 0 }}>
-            <View style={{ flexShrink: 0 }}>
-              <IconButton
-                testID="discover-subchannel-back"
-                accessibilityLabel={tr("discover.back_a11y")}
-                accessibilityState={{ disabled: false }}
-                variant="tonal"
-                size="small"
-                onPress={props.onBack}
-              >
-                <DiscoverIcon name="back" size={18} />
-              </IconButton>
+      <SiteTitle>
+        <View
+          class="flex-col"
+          style={{
+            paddingHorizontal: props.compact ? 14 : 20,
+            paddingTop: 12,
+            paddingBottom: 10,
+            gap: 10,
+          }}
+        >
+          <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
+            <View class="flex-row items-center flex-1" style={{ gap: 8, minWidth: 0 }}>
+              <View style={{ flexShrink: 0 }}>
+                <IconButton
+                  testID="discover-subchannel-back"
+                  accessibilityLabel={tr("discover.back_a11y")}
+                  accessibilityState={{ disabled: false }}
+                  variant="tonal"
+                  size="small"
+                  onPress={props.onBack}
+                >
+                  <DiscoverIcon name="back" size={18} />
+                </IconButton>
+              </View>
+
+              <Scroll horizontal={true} class="flex-1">
+                <Tabs variant="secondary" accessibilityLabel={tr("discover.channels_a11y")}>
+                  {PTILO_DISCOVER_CHANNELS.map((ch) => (
+                    <Tab
+                      label={ch.label}
+                      accessibilityLabel={ch.label}
+                      accessibilityState={{ selected: props.channel === ch.id }}
+                      icon={<DiscoverIcon name={ch.glyph} size={15} />}
+                      selected={props.channel === ch.id}
+                      onPress={() => props.onSelectChannel(ch.id)}
+                    />
+                  ))}
+                </Tabs>
+              </Scroll>
             </View>
 
-            <Scroll horizontal={true} class="flex-1">
-              <Tabs variant="secondary" accessibilityLabel={tr("discover.channels_a11y")}>
-                {PTILO_DISCOVER_CHANNELS.map((ch) => (
-                  <Tab
-                    label={ch.label}
-                    accessibilityLabel={ch.label}
-                    accessibilityState={{ selected: props.channel === ch.id }}
-                    icon={<DiscoverIcon name={ch.glyph} size={15} />}
-                    selected={props.channel === ch.id}
-                    onPress={() => props.onSelectChannel(ch.id)}
-                  />
-                ))}
-              </Tabs>
-            </Scroll>
+            {!props.compact ? (
+              <View style={{ flexShrink: 0 }}>
+                <ButtonGroup variant="connected" size="extraSmall">
+                  {(
+                    [
+                      { id: "all", label: tr("common.all") },
+                      { id: "illust", label: tr("recommend.lens_illust_manga") },
+                      { id: "novel", label: tr("recommend.lens_novel") },
+                    ] as const
+                  ).map((lens) => (
+                    <ButtonGroupItem
+                      label={lens.label}
+                      accessibilityLabel={tr("discover.filter_a11y", { label: lens.label })}
+                      accessibilityState={{ selected: props.mediaLens() === lens.id }}
+                      selected={props.mediaLens() === lens.id}
+                      onPress={() => props.onSelectLens(lens.id)}
+                    />
+                  ))}
+                </ButtonGroup>
+              </View>
+            ) : null}
           </View>
 
-          {!props.compact ? (
-            <View style={{ flexShrink: 0 }}>
-              <ButtonGroup variant="connected" size="extraSmall">
-                {(
-                  [
-                    { id: "all", label: tr("common.all") },
-                    { id: "illust", label: tr("recommend.lens_illust_manga") },
-                    { id: "novel", label: tr("recommend.lens_novel") },
-                  ] as const
-                ).map((lens) => (
-                  <ButtonGroupItem
-                    label={lens.label}
-                    accessibilityLabel={tr("discover.filter_a11y", { label: lens.label })}
-                    accessibilityState={{ selected: props.mediaLens() === lens.id }}
-                    selected={props.mediaLens() === lens.id}
-                    onPress={() => props.onSelectLens(lens.id)}
-                  />
-                ))}
-              </ButtonGroup>
-            </View>
-          ) : null}
-        </View>
-
-        <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
-          {props.channel === "ranking" ? (
-            <Scroll horizontal={true} class="flex-1">
-              <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                {PTILO_DISCOVER_RANKING_PERIODS.map((period) => (
-                  <ButtonGroupItem
-                    accessibilityLabel={tr("discover.period_a11y", { label: period.label })}
-                    accessibilityState={{ selected: props.rankingPeriod() === period.id }}
-                    label={period.label}
-                    selected={props.rankingPeriod() === period.id}
-                    onPress={() => props.onSelectPeriod(period.id)}
-                  />
-                ))}
-              </ButtonGroup>
-            </Scroll>
-          ) : (
-            <Text style={{ fontSize: 12, fontWeight: "600", color: p().onSurfaceVariant, minWidth: 0, flexShrink: 1 }}>
-              {activeChannelMeta()?.label ?? tr("discover.channel_fallback")}
+          <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+            {props.channel === "ranking" ? (
+              <Scroll horizontal={true} class="flex-1">
+                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                  {PTILO_DISCOVER_RANKING_PERIODS.map((period) => (
+                    <ButtonGroupItem
+                      accessibilityLabel={tr("discover.period_a11y", { label: period.label })}
+                      accessibilityState={{ selected: props.rankingPeriod() === period.id }}
+                      label={period.label}
+                      selected={props.rankingPeriod() === period.id}
+                      onPress={() => props.onSelectPeriod(period.id)}
+                    />
+                  ))}
+                </ButtonGroup>
+              </Scroll>
+            ) : (
+              <Text style={{ fontSize: 12, fontWeight: "600", color: p().onSurfaceVariant, minWidth: 0, flexShrink: 1 }}>
+                {activeChannelMeta()?.label ?? tr("discover.channel_fallback")}
+              </Text>
+            )}
+            <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant, flexShrink: 0 }}>
+              {tr("discover.items_count", { count: props.items.length })}
             </Text>
-          )}
-          <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant, flexShrink: 0 }}>
-            {tr("discover.items_count", { count: props.items.length })}
-          </Text>
+          </View>
         </View>
-      </View>
-
-      <Scroll class="flex-1">
+      </SiteTitle>
+      <SiteScroll class="flex-1">
         {props.loading && !props.items.length ? <Text style={{padding: 20, color:p().onSurfaceVariant}}>{tr("board.loading")}</Text>
           : props.error ? <View class="p-[16px] gap-[8px]">
             <Text style={{color: p().onSurface}}>{String(props.error)}</Text>
@@ -275,7 +277,7 @@ export function DiscoverSubChannelView(props: {
             ))}
           </View>
         )}
-      </Scroll>
+      </SiteScroll>
     </View>
   );
 }
@@ -309,47 +311,48 @@ export function DiscoverShaftRankBoardView(props: {
 
   return (
     <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
-      <View class="flex-col" style={{ padding: 16, gap: 10 }}>
-        <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
-          <View class="flex-row items-center" style={{ gap: 10, minWidth: 0, flex: 1 }}>
-            <View style={{ flexShrink: 0 }}>
-              <IconButton
-                testID="discover-shaft-back"
-                accessibilityLabel={tr("discover.back_a11y")}
-                accessibilityState={{ disabled: false }}
-                variant="tonal"
-                size="small"
-                onPress={props.onBack}
-              >
-                <DiscoverIcon name="back" size={18} />
-              </IconButton>
-            </View>
-            <View class="flex-col" style={{ gap: 1, minWidth: 0, flexShrink: 1 }}>
-              <Text style={{ fontSize: 19, fontWeight: "900", color: p().onSurface }}>
-                {tr("discover.menu_shaft_ranks")}
-              </Text>
-              <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
-                {activeChannelMeta()?.subtitle}
-              </Text>
+      <SiteTitle>
+        <View class="flex-col" style={{ padding: 16, gap: 10 }}>
+          <View class="flex-row items-center justify-between" style={{ gap: 10 }}>
+            <View class="flex-row items-center" style={{ gap: 10, minWidth: 0, flex: 1 }}>
+              <View style={{ flexShrink: 0 }}>
+                <IconButton
+                  testID="discover-shaft-back"
+                  accessibilityLabel={tr("discover.back_a11y")}
+                  accessibilityState={{ disabled: false }}
+                  variant="tonal"
+                  size="small"
+                  onPress={props.onBack}
+                >
+                  <DiscoverIcon name="back" size={18} />
+                </IconButton>
+              </View>
+              <View class="flex-col" style={{ gap: 1, minWidth: 0, flexShrink: 1 }}>
+                <Text style={{ fontSize: 19, fontWeight: "900", color: p().onSurface }}>
+                  {tr("discover.menu_shaft_ranks")}
+                </Text>
+                <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
+                  {activeChannelMeta()?.subtitle}
+                </Text>
+              </View>
             </View>
           </View>
+          <Scroll horizontal={true}>
+            <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+              {PTILO_SHAFT_RANK_CHANNELS.map((ch) => (
+                <ButtonGroupItem
+                  accessibilityLabel={tr("discover.shaft_board_channel_a11y", { label: ch.shortLabel, subtitle: ch.subtitle })}
+                  accessibilityState={{ selected: props.activeChannel === ch.id }}
+                  label={ch.shortLabel}
+                  selected={props.activeChannel === ch.id}
+                  onPress={() => props.onSelectChannel(ch.id)}
+                />
+              ))}
+            </ButtonGroup>
+          </Scroll>
         </View>
-        <Scroll horizontal={true}>
-          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-            {PTILO_SHAFT_RANK_CHANNELS.map((ch) => (
-              <ButtonGroupItem
-                accessibilityLabel={tr("discover.shaft_board_channel_a11y", { label: ch.shortLabel, subtitle: ch.subtitle })}
-                accessibilityState={{ selected: props.activeChannel === ch.id }}
-                label={ch.shortLabel}
-                selected={props.activeChannel === ch.id}
-                onPress={() => props.onSelectChannel(ch.id)}
-              />
-            ))}
-          </ButtonGroup>
-        </Scroll>
-      </View>
-
-      <Scroll class="flex-1">
+      </SiteTitle>
+      <SiteScroll class="flex-1">
         {!activeChannelMeta()?.isArtistRank ? (
           <ShaftRankContent channel={props.activeChannel} account={props.account} onOpenArtist={props.onOpenArtist}
             onOpenDetail={props.onOpenDetail} onOpenReader={props.onOpenReader} />
@@ -477,7 +480,7 @@ export function DiscoverShaftRankBoardView(props: {
             })}
           </View>
         )}
-      </Scroll>
+      </SiteScroll>
     </View>
   );
 }

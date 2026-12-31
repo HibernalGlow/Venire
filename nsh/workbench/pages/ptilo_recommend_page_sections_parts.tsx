@@ -8,7 +8,7 @@
 
 import { PtiloArtworkScrim } from "../../packages/venire-ui/src/components/cards/PtiloArtworkScrim";
 import { Image, Text, View } from "nsh";
-import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
+import { VenireExpressiveCarousel } from "../../packages/venire-ui/src/components/carousel/VenireExpressiveCarousel";
 import { Button, Card, Icon, Shape } from "nsh-m3";
 import { VenireCoverTintedBentoCard } from "../../packages/venire-ui/src/components/expressive/VenireCoverTintedBentoCard";
 import {
@@ -72,75 +72,75 @@ export function RecommendRankingStrip(props: {
         </View>
       </View>
 
-      <Carousel testID="recommend-ranking-carousel" style={{ height: cardH }}>
-        <CarouselContent class="flex-1" style={{ paddingHorizontal: 12, gap: 8 }}>
-          {props.items.slice(0, 12).map((art, idx) => (
-            <CarouselItem style={{ width: cardW, height: cardH }}>
-            <View
-              role="button"
-              accessibilityLabel={tr("recommend.ranking_item_a11y", { rank: idx + 1, title: art.title, artist: art.artistName })}
-              onPress={() => props.onSelectArtwork?.(art)}
-              style={{
-                width: cardW,
-                height: cardH,
-                borderRadius: 20,
-                borderCurve: "continuous",
-                borderWidth: 1,
-                borderColor: props.palette.outlineVariant,
-                overflow: "hidden",
-                backgroundColor: props.palette.surfaceContainerHigh,
-                position: "relative",
-                flexShrink: 0,
-                cursor: "pointer",
-              }}
-            >
-              {art.cover ? (
-                <Image
-                  src={art.cover}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
+      <View style={{ height: cardH, paddingHorizontal: 8 }}>
+        <VenireExpressiveCarousel testID="recommend-ranking-carousel" layout="uncontained" embedded
+          itemExtent={cardW} radius={20} count={Math.min(props.items.length, 12)} renderPage={idx => {
+            const art = props.items[idx];
+            return (
+              <View
+                role="button"
+                accessibilityLabel={tr("recommend.ranking_item_a11y", { rank: idx + 1, title: art.title, artist: art.artistName })}
+                onPress={() => props.onSelectArtwork?.(art)}
+                style={{
+                  width: cardW,
+                  height: cardH,
+                  borderRadius: 20,
+                  borderCurve: "continuous",
+                  borderWidth: 1,
+                  borderColor: props.palette.outlineVariant,
+                  overflow: "hidden",
+                  backgroundColor: props.palette.surfaceContainerHigh,
+                  position: "relative",
+                  flexShrink: 0,
+                  cursor: "pointer",
+                }}
+              >
+                {art.cover ? (
+                  <Image
+                    src={art.cover}
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                    }}
+                  />
+                ) : null}
+                <PtiloArtworkScrim
+                  stops={`${toRgba(props.palette.scrim, 0)} 42%, ${toRgba(props.palette.scrim, 0.82)} 100%`}
                 />
-              ) : null}
-              <PtiloArtworkScrim
-                stops={`${toRgba(props.palette.scrim, 0)} 42%, ${toRgba(props.palette.scrim, 0.82)} 100%`}
-              />
-              <View style={{ position: "absolute", top: 8, left: 8 }}>
-                <ExpressiveRankBadge rank={idx + 1} palette={props.palette} />
+                <View style={{ position: "absolute", top: 8, left: 8 }}>
+                  <ExpressiveRankBadge rank={idx + 1} palette={props.palette} />
+                </View>
+                <View style={{ position: "absolute", left: 10, right: 10, bottom: 9, gap: 1.5 }}>
+                  <Text
+                    style={{
+                      color: props.palette.overlayText,
+                      fontSize: 12,
+                      fontWeight: "700",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {art.title}
+                  </Text>
+                  <Text
+                    style={{
+                      color: props.palette.overlayTextMuted,
+                      fontSize: 10.5,
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {art.artistName}
+                  </Text>
+                </View>
               </View>
-              <View style={{ position: "absolute", left: 10, right: 10, bottom: 9, gap: 1.5 }}>
-                <Text
-                  style={{
-                    color: props.palette.overlayText,
-                    fontSize: 12,
-                    fontWeight: "700",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {art.title}
-                </Text>
-                <Text
-                  style={{
-                    color: props.palette.overlayTextMuted,
-                    fontSize: 10.5,
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {art.artistName}
-                </Text>
-              </View>
-            </View>
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-      </Carousel>
+            );
+          }} />
+      </View>
     </VenireSuperellipseSurface>
   );
 }

@@ -331,7 +331,7 @@ export function FollowingStreamBentoCard(props: {
         covers.length > 1 ? (
           <PtiloArtworkCarousel testID={`stream-carousel-${art.id}`} covers={covers}
             active={active} select={i => active.set(i)} source={art.sourceLabel}
-            resolve={resolveCachedImageUrl} contain={true}
+            resolve={resolveCachedImageUrl}
             open={i => props.onOpenDetail?.(i)} read={props.onOpenReader} />
         ) : hasUsableImage(art.cover) ? (
           <Image src={art.cover} class="w-full h-full" style={{ objectFit: "cover" }} />

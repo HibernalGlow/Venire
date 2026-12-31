@@ -4,7 +4,7 @@
  */
 
 import { Image, Text, View } from "nsh";
-import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
+import { VenireExpressiveCarousel } from "../../packages/venire-ui/src/components/carousel/VenireExpressiveCarousel";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   useVenireExpressiveTheme,
@@ -236,142 +236,141 @@ export function DiscoverLatestPulseStrip(props: {
 
         {/* Right Horizontal Artwork Strip */}
         {props.items.length === 0 ? (
-              <View
-                class="items-center justify-center"
-                style={{ minWidth: 180, paddingHorizontal: 14 }}
-                accessibilityLabel={tr("discover.latest_empty_a11y")}
-              >
-                <Text style={{ fontSize: 12, fontWeight: "600", color: p().tealCardFg }}>
-                  {tr("discover.latest_empty_hint")}
-                </Text>
-              </View>
+          <View
+            class="items-center justify-center"
+            style={{ minWidth: 180, paddingHorizontal: 14 }}
+            accessibilityLabel={tr("discover.latest_empty_a11y")}
+          >
+            <Text style={{ fontSize: 12, fontWeight: "600", color: p().tealCardFg }}>
+              {tr("discover.latest_empty_hint")}
+            </Text>
+          </View>
         ) : (
-        <Carousel class="flex-1" testID="discover-latest-carousel" style={{ minWidth: 0 }}>
-          <CarouselContent class="flex-1" style={{ gap: 8 }}>
-            {props.items.map((art) => {
-              const saved = props.bookmarkedIds().includes(art.id);
-              const initial = Array.from(art.artistName)[0] ?? tr("discover.artist_initial_fallback");
-              return (
-                <CarouselItem class="h-full" style={{ width: cardW }}>
-                <View
-                  role="button"
-                  accessibilityLabel={`${tr("discover.artwork_a11y", { title: art.title, artist: art.artistName })}${(art.pageCount ?? 1) > 1 ? tr("discover.artwork_pages_suffix", { count: art.pageCount }) : ""}${art.isAi ? tr("discover.artwork_ai_suffix") : ""}${saved ? tr("discover.artwork_saved_suffix") : ""}`}
-                  accessibilityState={{ selected: saved }}
-                  onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(art)}
-                  onLongPress={() => props.onOpenReader?.(art)}
-                  style={{ width: cardW, height: "100%" }}
-                >
-                  <VenireSuperellipseSurface
-                    radius={VENIRE_SHAPE_TOKENS.large}
-                    fillColor={p().tealCardBg}
-                    class="relative overflow-hidden h-full w-full"
-                    style={{ borderRadius: VENIRE_SHAPE_TOKENS.large, overflow: "hidden" }}
+          <View class="flex-1" style={{ minWidth: 0 }}>
+            <VenireExpressiveCarousel testID="discover-latest-carousel" layout="uncontained" embedded
+              count={props.items.length} itemExtent={cardW} radius={16}
+              renderPage={i => {
+                const art = props.items[i];
+                const saved = props.bookmarkedIds().includes(art.id);
+                const initial = Array.from(art.artistName)[0] ?? tr("discover.artist_initial_fallback");
+                return (
+                  <View
+                    role="button"
+                    accessibilityLabel={`${tr("discover.artwork_a11y", { title: art.title, artist: art.artistName })}${(art.pageCount ?? 1) > 1 ? tr("discover.artwork_pages_suffix", { count: art.pageCount }) : ""}${art.isAi ? tr("discover.artwork_ai_suffix") : ""}${saved ? tr("discover.artwork_saved_suffix") : ""}`}
+                    accessibilityState={{ selected: saved }}
+                    onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(art)}
+                    onLongPress={() => props.onOpenReader?.(art)}
+                    style={{ width: cardW, height: "100%" }}
                   >
-                    <Image
-                      src={art.cover}
-                      class="w-full h-full"
-                      style={{ objectFit: "cover" }}
-                    />
-                    <View
-                      class="absolute flex-row items-center"
-                      style={{ top: 8, left: 8, gap: 4 }}
+                    <VenireSuperellipseSurface
+                      radius={VENIRE_SHAPE_TOKENS.large}
+                      fillColor={p().tealCardBg}
+                      class="relative overflow-hidden h-full w-full"
+                      style={{ borderRadius: VENIRE_SHAPE_TOKENS.large, overflow: "hidden" }}
                     >
-                      {(art.pageCount ?? 1) > 1 ? (
-                        <View
-                          class="rounded-full"
-                          style={{
-                            paddingHorizontal: 7,
-                            paddingVertical: 2.5,
-                            backgroundColor: p().surfaceHighest,
-                          }}
-                        >
-                          <Text style={{ fontSize: 10, fontWeight: "800", color: p().onSurface }}>
-                            {`${art.pageCount}P`}
-                          </Text>
-                        </View>
-                      ) : null}
-                      {art.isAi ? (
-                        <View
-                          class="rounded-full"
-                          style={{
-                            paddingHorizontal: 7,
-                            paddingVertical: 2.5,
-                            backgroundColor: p().tealCardBg,
-                          }}
-                        >
-                          <Text style={{ fontSize: 10, fontWeight: "800", color: p().tealCardFg }}>
-                            AI
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <View
-                      class="absolute left-0 right-0 bottom-0 flex-col"
-                      style={{
-                        paddingLeft: 10,
-                        paddingRight: 10,
-                        paddingTop: 10,
-                        paddingBottom: 9,
-                        backgroundColor: p().surfaceHighest,
-                        gap: 4,
-                      }}
-                    >
-                      <Text
-                        style={{ fontSize: 12, fontWeight: "800", lineHeight: 15, color: p().onSurface }}
+                      <Image
+                        src={art.cover}
+                        class="w-full h-full"
+                        style={{ objectFit: "cover" }}
+                      />
+                      <View
+                        class="absolute flex-row items-center"
+                        style={{ top: 8, left: 8, gap: 4 }}
                       >
-                        {art.title}
-                      </Text>
-                      <View class="flex-row items-center justify-between" style={{ gap: 6 }}>
-                        <View class="flex-row items-center flex-1" style={{ gap: 5, minWidth: 0 }}>
+                        {(art.pageCount ?? 1) > 1 ? (
                           <View
-                            class="rounded-full items-center justify-center shrink-0"
+                            class="rounded-full"
                             style={{
-                              width: 18,
-                              height: 18,
-                              flexShrink: 0,
-                              backgroundColor: p().primaryContainer,
+                              paddingHorizontal: 7,
+                              paddingVertical: 2.5,
+                              backgroundColor: p().surfaceHighest,
                             }}
                           >
-                            <Text style={{ fontSize: 9, fontWeight: "700", color: p().onPrimaryContainer }}>
-                              {initial}
+                            <Text style={{ fontSize: 10, fontWeight: "800", color: p().onSurface }}>
+                              {`${art.pageCount}P`}
                             </Text>
                           </View>
-                          <Text
+                        ) : null}
+                        {art.isAi ? (
+                          <View
+                            class="rounded-full"
                             style={{
-                              fontSize: 10.5,
-                              color: p().onSurfaceVariant,
-                              fontWeight: "600",
-                              minWidth: 0,
-                              flexShrink: 1,
+                              paddingHorizontal: 7,
+                              paddingVertical: 2.5,
+                              backgroundColor: p().tealCardBg,
                             }}
                           >
-                            {art.artistName}
-                          </Text>
-                        </View>
-                        <View
-                          role="button"
-                          accessibilityLabel={saved ? tr("discover.unbookmark_item_a11y", { title: art.title }) : tr("discover.bookmark_item_a11y", { title: art.title })}
-                          accessibilityState={{ selected: saved, disabled: !props.onToggleBookmark }}
-                          onPress={() => props.onToggleBookmark?.(art.id)}
-                          class="items-center justify-center shrink-0"
-                          style={{ width: 24, height: 24, flexShrink: 0 }}
+                            <Text style={{ fontSize: 10, fontWeight: "800", color: p().tealCardFg }}>
+                              AI
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+
+                      <View
+                        class="absolute left-0 right-0 bottom-0 flex-col"
+                        style={{
+                          paddingLeft: 10,
+                          paddingRight: 10,
+                          paddingTop: 10,
+                          paddingBottom: 9,
+                          backgroundColor: p().surfaceHighest,
+                          gap: 4,
+                        }}
+                      >
+                        <Text
+                          style={{ fontSize: 12, fontWeight: "800", lineHeight: 15, color: p().onSurface }}
                         >
-                          <DiscoverIcon
-                            name="heart"
-                            size={14}
-                            color={saved ? p().error : p().onSurfaceVariant}
-                          />
+                          {art.title}
+                        </Text>
+                        <View class="flex-row items-center justify-between" style={{ gap: 6 }}>
+                          <View class="flex-row items-center flex-1" style={{ gap: 5, minWidth: 0 }}>
+                            <View
+                              class="rounded-full items-center justify-center shrink-0"
+                              style={{
+                                width: 18,
+                                height: 18,
+                                flexShrink: 0,
+                                backgroundColor: p().primaryContainer,
+                              }}
+                            >
+                              <Text style={{ fontSize: 9, fontWeight: "700", color: p().onPrimaryContainer }}>
+                                {initial}
+                              </Text>
+                            </View>
+                            <Text
+                              style={{
+                                fontSize: 10.5,
+                                color: p().onSurfaceVariant,
+                                fontWeight: "600",
+                                minWidth: 0,
+                                flexShrink: 1,
+                              }}
+                            >
+                              {art.artistName}
+                            </Text>
+                          </View>
+                          <View
+                            role="button"
+                            accessibilityLabel={saved ? tr("discover.unbookmark_item_a11y", { title: art.title }) : tr("discover.bookmark_item_a11y", { title: art.title })}
+                            accessibilityState={{ selected: saved, disabled: !props.onToggleBookmark }}
+                            onPress={() => props.onToggleBookmark?.(art.id)}
+                            class="items-center justify-center shrink-0"
+                            style={{ width: 24, height: 24, flexShrink: 0 }}
+                          >
+                            <DiscoverIcon
+                              name="heart"
+                              size={14}
+                              color={saved ? p().error : p().onSurfaceVariant}
+                            />
+                          </View>
                         </View>
                       </View>
-                    </View>
-                  </VenireSuperellipseSurface>
-                </View>
-                </CarouselItem>
-              );
-            })}
-          </CarouselContent>
-        </Carousel>
+                    </VenireSuperellipseSurface>
+                  </View>
+                );
+              }} />
+          </View>
         )}
       </VenireSuperellipseSurface>
     </View>

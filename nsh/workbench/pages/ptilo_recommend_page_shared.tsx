@@ -44,6 +44,12 @@ export interface PtiloRecommendBatchInfo {
 }
 
 export interface PtiloRecommendPageProps {
+  /** A source can supply its own scroll container, navigation and paging. */
+  readonly embeddedFeed?: boolean;
+  readonly feedLayout?: ReturnType<typeof import("./PtiloRecommendPage").createRecommendLayout>;
+  readonly prepareArtwork?: (art: LivePtiloArtwork) => () => LivePtiloArtwork;
+  readonly artworkTestID?: (art: LivePtiloArtwork) => string;
+  readonly onArtworkSearch?: (art: LivePtiloArtwork, term: string) => void;
   /** Shared `~/.freya/` store (single source of truth). */
   readonly store?: FreyaSharedStore;
   /** Controlled viewport width (static or reactive getter) for responsive desktop/mobile parity. */

@@ -5,8 +5,8 @@
 
 import { Image, Scroll, Text, View } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import { Badge, Chip, Carousel as M3Carousel, CarouselItem as M3CarouselItem } from "nsh-m3";
-import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
+import { Badge, Chip } from "nsh-m3";
+import { VenireExpressiveCarousel } from "../../packages/venire-ui/src/components/carousel/VenireExpressiveCarousel";
 import {
   deriveCoverTintedSurface,
   useVenireExpressiveTheme,
@@ -73,83 +73,80 @@ export function DiscoverHotTagsShelf(props: {
       </View>
 
       {props.tags.length === 0 ? (
-            <View
-              class="items-center justify-center"
-              style={{ paddingVertical: 14, paddingHorizontal: 12 }}
-              accessibilityLabel={tr("discover.hot_tags_empty")}
-            >
-              <Text style={{ fontSize: 12, color: p().onSurfaceVariant }}>
-                {tr("discover.hot_tags_empty")}
-              </Text>
-            </View>
+        <View
+          class="items-center justify-center"
+          style={{ paddingVertical: 14, paddingHorizontal: 12 }}
+          accessibilityLabel={tr("discover.hot_tags_empty")}
+        >
+          <Text style={{ fontSize: 12, color: p().onSurfaceVariant }}>
+            {tr("discover.hot_tags_empty")}
+          </Text>
+        </View>
       ) : (
-      <Carousel testID="discover-tags-carousel" style={{ height: props.compact ? 128 : 152 }}>
-        <CarouselContent class="flex-1" style={{ gap: 8 }}>
-          {props.tags.map((tag) => {
-            const p0 = tag.previews[0];
-            const p1 = tag.previews[1];
-            const p2 = tag.previews[2];
-            const multi = Boolean(p0 && p1 && p2);
-            return (
-              <CarouselItem style={{ width: cardSize }}>
-              <View
-                role="button"
-                accessibilityLabel={tr("discover.hot_tag_a11y", { zh: tag.zh, jp: tag.jp })}
-                accessibilityState={{ disabled: !props.onOpenTag }}
-                onPress={() => props.onOpenTag?.(tag.jp.replace(/^#/, ""))}
-                class="flex-col"
-                style={{ width: cardSize, gap: 5 }}
-              >
-                <VenireSuperellipseSurface
-                  radius={VENIRE_SHAPE_TOKENS.large}
-                  fillColor={p().surfaceHigh}
-                  class="overflow-hidden flex-row"
-                  style={{
-                    width: cardSize,
-                    height: props.compact ? 88 : 112,
-                    borderRadius: VENIRE_SHAPE_TOKENS.large,
-                    gap: 2,
-                    overflow: "hidden",
-                  }}
+        <View style={{ height: props.compact ? 128 : 152 }}>
+          <VenireExpressiveCarousel testID="discover-tags-carousel" layout="uncontained" embedded
+            count={props.tags.length} itemExtent={cardSize} radius={16}
+            renderPage={i => {
+              const tag = props.tags[i];
+              const [p0, p1, p2] = tag.previews;
+              const multi = Boolean(p0 && p1 && p2);
+              return (
+                <View
+                  role="button"
+                  accessibilityLabel={tr("discover.hot_tag_a11y", { zh: tag.zh, jp: tag.jp })}
+                  accessibilityState={{ disabled: !props.onOpenTag }}
+                  onPress={() => props.onOpenTag?.(tag.jp.replace(/^#/, ""))}
+                  class="flex-col"
+                  style={{ width: cardSize, gap: 5 }}
                 >
-                  {multi ? (
-                    <>
-                      <Image src={p0} style={{ flex: 2, height: "100%", objectFit: "cover" }} />
-                      <View class="flex-col" style={{ flex: 1, gap: 2 }}>
-                        <Image src={p1} style={{ flex: 1, width: "100%", objectFit: "cover" }} />
-                        <Image src={p2} style={{ flex: 1, width: "100%", objectFit: "cover" }} />
-                      </View>
-                    </>
-                  ) : p0 ? (
-                    <Image src={p0} class="w-full h-full" style={{ objectFit: "cover" }} />
-                  ) : null}
-                </VenireSuperellipseSurface>
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: "800",
-                    color: p().onSurface,
-                    lineHeight: 16,
-                  }}
-                >
-                  {tag.zh}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: "500",
-                    color: p().onSurfaceVariant,
-                    lineHeight: 13,
-                  }}
-                >
-                  {tag.jp}
-                </Text>
-              </View>
-              </CarouselItem>
-            );
-          })}
-        </CarouselContent>
-      </Carousel>
+                  <VenireSuperellipseSurface
+                    radius={VENIRE_SHAPE_TOKENS.large}
+                    fillColor={p().surfaceHigh}
+                    class="overflow-hidden flex-row"
+                    style={{
+                      width: cardSize,
+                      height: props.compact ? 88 : 112,
+                      borderRadius: VENIRE_SHAPE_TOKENS.large,
+                      gap: 2,
+                      overflow: "hidden",
+                    }}
+                  >
+                    {multi ? (
+                      <>
+                        <Image src={p0} style={{ flex: 2, height: "100%", objectFit: "cover" }} />
+                        <View class="flex-col" style={{ flex: 1, gap: 2 }}>
+                          <Image src={p1} style={{ flex: 1, width: "100%", objectFit: "cover" }} />
+                          <Image src={p2} style={{ flex: 1, width: "100%", objectFit: "cover" }} />
+                        </View>
+                      </>
+                    ) : p0 ? (
+                      <Image src={p0} class="w-full h-full" style={{ objectFit: "cover" }} />
+                    ) : null}
+                  </VenireSuperellipseSurface>
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: "800",
+                      color: p().onSurface,
+                      lineHeight: 16,
+                    }}
+                  >
+                    {tag.zh}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: "500",
+                      color: p().onSurfaceVariant,
+                      lineHeight: 13,
+                    }}
+                  >
+                    {tag.jp}
+                  </Text>
+                </View>
+              );
+            }} />
+        </View>
       )}
     </View>
   );
@@ -173,84 +170,48 @@ export function DiscoverPixivisionShelf(props: {
   return (
     <View class="flex-col" style={{ gap: 6 }}>
       {props.isEditing ? <WidgetEditHeader title={tr("discover.spotlight_title")} spanLabel="2×2" /> : null}
-      <M3Carousel testID="discover-spotlight-carousel" variant="multiBrowse" itemHeight={props.height} gap={12}>
-          {props.articles.map((article, idx) => {
-            const isHero = idx === 0;
-            const coverH = Math.round(props.height * (isHero ? 0.65 : 0.44));
+      <View style={{ height: props.height }}>
+        <VenireExpressiveCarousel testID="discover-spotlight-carousel" layout="multiBrowse"
+          count={props.articles.length}
+          disabled={!props.onOpenArticle}
+          onItemPress={i => props.onOpenArticle?.(props.articles[i])}
+          label={i => {
+            const article = props.articles[i];
+            return tr("discover.spotlight_item_a11y", {
+              kind: tr("discover.spotlight_title"), title: article.title,
+              category: article.categoryLabel, date: article.publishDate.split("T")[0],
+            });
+          }}
+          renderPage={i => (
+            <Image src={props.articles[i].thumbnail} class="w-full h-full" style={{ objectFit: "cover" }} />
+          )}
+          renderOverlay={(i, size) => {
+            const article = props.articles[i];
             const tint = deriveCoverTintedSurface({
               baseScheme: theme().colors,
-              coverSeed: theme().isEnergy
-                ? theme().colors.surfaceContainerHigh
-                : (isHero ? theme().colors.primary : theme().colors.tertiary),
+              coverSeed: theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.primary,
               isDark: props.isDark(),
               washFraction: theme().isEnergy ? 0 : 0.30,
             });
             return (
-              <M3CarouselItem>
-              <View
-                role="button"
-                accessibilityLabel={tr("discover.spotlight_item_a11y", { kind: isHero ? tr("discover.spotlight_hero_label") : tr("discover.spotlight_title"), title: article.title, category: article.categoryLabel, date: article.publishDate.split("T")[0] })}
-                accessibilityState={{ disabled: !props.onOpenArticle }}
-                onPress={() => props.onOpenArticle?.(article)}
-                class="w-full h-full"
-              >
-                <VenireSuperellipseSurface
-                  radius={VENIRE_SHAPE_TOKENS.extraLarge}
-                  fillColor={tint.surface}
-                  borderColor={tint.borderColor}
-                  borderWidth={1}
-                  class="flex-col overflow-hidden h-full w-full"
-                  style={{ borderRadius: VENIRE_SHAPE_TOKENS.extraLarge, overflow: "hidden" }}
-                >
-                  <View class="relative overflow-hidden" style={{ height: coverH, width: "100%" }}>
-                    <Image
-                      src={article.thumbnail}
-                      class="w-full h-full"
-                      style={{ objectFit: "cover" }}
-                    />
-                    <View
-                      class="absolute flex-row items-center"
-                      style={{ top: 10, left: 10, gap: 6 }}
-                    >
-                      {isHero ? (
-                        <DiscoverShapeBadge
-                          size={28}
-                          shape="cookie6Sided"
-                          containerColor="primary"
-                          contentColor="onPrimary"
-                          glyph="bookmark"
-                        />
-                      ) : null}
-                      <Badge
-                        inline={true}
-                        label={article.categoryLabel}
-                        containerColor={isHero ? "primaryContainer" : "tertiaryContainer"}
-                        contentColor={isHero ? "onPrimaryContainer" : "onTertiaryContainer"}
-                      />
-                    </View>
-                  </View>
-
-                  <View class="flex-col" style={{ padding: 14, gap: 6, minWidth: 0 }}>
-                    <Text
-                      style={{
-                        fontSize: isHero ? 15 : 13.5,
-                        fontWeight: "800",
-                        lineHeight: isHero ? 21 : 19,
-                        color: tint.onSurface,
-                      }}
-                    >
+              <View class="absolute inset-0 justify-end" style={{ pointerEvents: "none" }}>
+                {size() !== "small" ? (
+                  <View class="gap-[4px]" style={{ padding: size() === "large" ? 14 : 8, backgroundColor: tint.surface }}>
+                    <Text style={{ numberOfLines: size() === "large" ? 2 : 1, textOverflow: "ellipsis",
+                      fontSize: size() === "large" ? 15 : 13, fontWeight: "800", color: tint.onSurface }}>
                       {article.title}
                     </Text>
-                    <Text style={{ fontSize: 11.5, color: tint.onSurfaceVariant }}>
-                      {article.publishDate.split("T")[0]}
-                    </Text>
+                    {size() === "large" ? (
+                      <Text style={{ numberOfLines: 1, textOverflow: "ellipsis", fontSize: 11.5, color: tint.onSurfaceVariant }}>
+                        {article.categoryLabel + " · " + article.publishDate.split("T")[0]}
+                      </Text>
+                    ) : null}
                   </View>
-                </VenireSuperellipseSurface>
+                ) : null}
               </View>
-              </M3CarouselItem>
             );
-          })}
-      </M3Carousel>
+          }} />
+      </View>
     </View>
   );
 }

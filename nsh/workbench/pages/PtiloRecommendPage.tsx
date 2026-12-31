@@ -1,3 +1,4 @@
+import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 /**
  * Standalone Ptilo Recommend Page (`recommend`) — migrated to `nsh-m3@0.3.3` +
  * Batch 2 Venire Expressive surfaces (`VenireSuperellipseSurface`, `VenireCoverTintedBentoCard`).
@@ -16,7 +17,7 @@
  * - NEVER introduces a second independent config store or touches old merged grid.
  */
 
-import { computed, Scroll, signal, View } from "nsh";
+import { computed, signal, View } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   PtiloMasonryGrid,
@@ -71,7 +72,23 @@ export {
   type RecommendMediaLens,
 };
 
+/** One set of presentation controls can drive multiple sections of the same feed. */
+export function createRecommendLayout(store: PtiloRecommendPageProps["store"]) {
+  const layoutMode = signal<PtiloFeedLayoutMode>(
+    store ? store.cardLayoutMode() : "masonry",
+  );
+  const infoStyle = signal<PtiloCardInfoStyle>(
+    store ? store.cardInfoStyle() : "overlay",
+  );
+  const aspectMode = signal<PtiloCardAspectMode>(
+    store ? store.cardAspectMode() : "masonry",
+  );
+  const densityOffset = signal(store?.cardDensityConfig().densityOffset ?? 0);
+  return {layoutMode, infoStyle, aspectMode, densityOffset};
+}
+
 function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
+  const chrome = SiteChrome();
   const themeState = useVenireExpressiveTheme();
   const dark = () => themeState().isDark;
   const palette = () => mapThemeColorsToPalette(themeState().colors, dark());
@@ -94,16 +111,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     props.store ? props.store.autoLoadMoreRecommendations() : false;
 
   const activePageTab = signal<0 | 1>(0);
-  const layoutMode = signal<PtiloFeedLayoutMode>(
-    props.store ? props.store.cardLayoutMode() : "masonry",
-  );
-  const infoStyle = signal<PtiloCardInfoStyle>(
-    props.store ? props.store.cardInfoStyle() : "overlay",
-  );
-  const aspectMode = signal<PtiloCardAspectMode>(
-    props.store ? props.store.cardAspectMode() : "masonry",
-  );
-  const densityOffset = signal<number>(0);
+  const {layoutMode, infoStyle, aspectMode, densityOffset} = props.feedLayout ?? createRecommendLayout(props.store);
   const mediaLens = signal<RecommendMediaLens>("all");
   const showDensityPopover = signal(false);
   const showHistoryDrawer = signal(false);
@@ -303,47 +311,49 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     showFilterChips() ||
     showHistoryDrawer();
 
+  const title = () => (
+    <RecommendHeaderBar
+      embeddedFeed={props.embeddedFeed}
+      palette={palette}
+      dark={dark}
+      isCompact={isCompact}
+      zoneConfig={() => props.store?.resolveTopBarConfigForPage("recommend")}
+      activePageTab={activePageTab}
+      layoutMode={layoutMode}
+      showDensityPopover={showDensityPopover}
+      showHistoryDrawer={showHistoryDrawer}
+      showFilterChips={showFilterChips}
+      showMoreMenu={showMoreMenu}
+      r18Enabled={r18Enabled}
+      isLoading={isLoading}
+      effectiveStatus={effectiveStatus}
+      dataSourceLabel={dataSourceLabel}
+      onSelectTab={(tab) => activePageTab.set(tab)}
+      onToggleDensityPopover={() => showDensityPopover.update((v) => !v)}
+      onToggleR18={() => {
+        r18Enabled.update((v) => !v);
+        props.onOpenR18?.();
+      }}
+      onRefresh={handleRefresh}
+      onToggleFilterChips={() => showFilterChips.update((v) => !v)}
+      onOpenSearch={props.onOpenSearch}
+      onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
+      onToggleMoreMenu={() => showMoreMenu.update((v) => !v)}
+      onToggleHistoryDrawer={() => showHistoryDrawer.update((v) => !v)}
+    />
+  );
+
   const content = () => (
         <View
           style={{
             paddingHorizontal: horizontalPadding,
-            paddingTop: props.embeddedFeed ? 0 : isCompact() ? 40 : 10,
+            paddingTop: props.embeddedFeed ? 0 : chrome ? 12 : isCompact() ? 40 : 10,
             paddingBottom: props.embeddedFeed ? 0 : isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 24,
             gap: isCompact() ? 12 : 12,
           }}
         >
           {/* 1. Top Header Bar */}
-          {props.showHeader !== false ? (
-            <RecommendHeaderBar
-              embeddedFeed={props.embeddedFeed}
-              palette={palette}
-              dark={dark}
-              isCompact={isCompact}
-              zoneConfig={() => props.store?.resolveTopBarConfigForPage("recommend")}
-              activePageTab={activePageTab}
-              layoutMode={layoutMode}
-              showDensityPopover={showDensityPopover}
-              showHistoryDrawer={showHistoryDrawer}
-              showFilterChips={showFilterChips}
-              showMoreMenu={showMoreMenu}
-              r18Enabled={r18Enabled}
-              isLoading={isLoading}
-              effectiveStatus={effectiveStatus}
-              dataSourceLabel={dataSourceLabel}
-              onSelectTab={(tab) => activePageTab.set(tab)}
-              onToggleDensityPopover={() => showDensityPopover.update((v) => !v)}
-              onToggleR18={() => {
-                r18Enabled.update((v) => !v);
-                props.onOpenR18?.();
-              }}
-              onRefresh={handleRefresh}
-              onToggleFilterChips={() => showFilterChips.update((v) => !v)}
-              onOpenSearch={props.onOpenSearch}
-              onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
-              onToggleMoreMenu={() => showMoreMenu.update((v) => !v)}
-              onToggleHistoryDrawer={() => showHistoryDrawer.update((v) => !v)}
-            />
-          ) : null}
+          {props.showHeader !== false && (!chrome || props.embeddedFeed) ? title() : null}
 
           {/* Inline Error Banner, Density Popover, More Menu, Filter Chips & History Drawer */}
           {hasInlinePanels() ? (
@@ -418,7 +428,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                 </View>
               ) : null}
 
-              {emptyFeed() ? (
+              {emptyFeed() ? props.embeddedFeed ? null : (
                 <RecommendEmptyOrLoadingFeed
                   palette={palette}
                   isLoading={isLoading}
@@ -501,9 +511,14 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
         backgroundColor: palette().bg,
       }}
     >
-      <Scroll style={{ flex: 1 }}>
+      {chrome && props.showHeader !== false ? (
+        <SiteTitle>
+          <View style={{ paddingHorizontal: horizontalPadding, paddingTop: 10 }}>{title()}</View>
+        </SiteTitle>
+      ) : null}
+      <SiteScroll style={{ flex: 1 }}>
         {content()}
-      </Scroll>
+      </SiteScroll>
     </View>
   );
 }

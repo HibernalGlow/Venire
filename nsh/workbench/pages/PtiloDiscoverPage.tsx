@@ -1,3 +1,4 @@
+import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { openUrl } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { bindDiscoverWidgets, projectDiscoverFeed } from "../src/discoverWidgetSources";
@@ -85,6 +86,7 @@ const DISCOVER_MEDIA_LENSES: readonly {
 ];
 
 function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
+  const chrome = SiteChrome();
   const measuredWidth = signal(1200);
   const subChannel = signal<PtiloDiscoverChannel | null>(props.initialSubChannel ?? null);
   const rankingPeriod = signal<PtiloDiscoverRankingPeriod>("day");
@@ -190,6 +192,36 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
   const activeLensLabel = () =>
     DISCOVER_MEDIA_LENSES.find((lens) => lens.id === mediaLens())?.label ?? tr("common.all");
 
+  const title = () => (
+    <View
+      style={{
+        paddingTop: isCompact() ? 2 : 0,
+        paddingBottom: 2,
+        paddingRight: isCompact() ? 0 : 2,
+      }}
+    >
+      <DiscoverHeaderBar
+        compact={isCompact()}
+        isEditing={isEditing}
+        isRefreshing={resolvedLoading}
+        moreMenuOpen={moreMenuOpen}
+        onMoreOpenChange={(open) => moreMenuOpen.set(open)}
+        onOpenMore={props.onOpenMore}
+        onToggleEdit={() => isEditing.update((v) => !v)}
+        onOpenRanking={() => {
+          rankingPeriod.set("day");
+          subChannel.set("ranking");
+        }}
+        onOpenLatest={() => subChannel.set("latest")}
+        onOpenShaft={() => shaftChannel.set("artistTotal")}
+        onOpenSearch={props.onOpenSearch}
+        onRefresh={handleRefresh}
+        onOpenSettings={props.onOpenSettings}
+        onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
+      />
+    </View>
+  );
+
   return (
     <View
       testID="ptilo-discover-page"
@@ -233,7 +265,11 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
           onOpenReader={props.onOpenReader}
         />
       ) : (
-        <Scroll class="flex-1" accessibilityLabel={tr("discover.main_list_label")}>
+        <>
+        {chrome ? <SiteTitle>
+          <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>{title()}</View>
+        </SiteTitle> : null}
+        <SiteScroll class="flex-1" accessibilityLabel={tr("discover.main_list_label")}>
           <PageTopBoard page="discover" />
           <View
             class="flex-col"
@@ -244,33 +280,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
               gap: isCompact() ? 14 : 18,
             }}
           >
-            <View
-              style={{
-                paddingTop: isCompact() ? 2 : 0,
-                paddingBottom: 2,
-                paddingRight: isCompact() ? 0 : 2,
-              }}
-            >
-              <DiscoverHeaderBar
-                compact={isCompact()}
-                isEditing={isEditing}
-                isRefreshing={resolvedLoading}
-                moreMenuOpen={moreMenuOpen}
-                onMoreOpenChange={(open) => moreMenuOpen.set(open)}
-                onOpenMore={props.onOpenMore}
-                onToggleEdit={() => isEditing.update((v) => !v)}
-                onOpenRanking={() => {
-                  rankingPeriod.set("day");
-                  subChannel.set("ranking");
-                }}
-                onOpenLatest={() => subChannel.set("latest")}
-                onOpenShaft={() => shaftChannel.set("artistTotal")}
-                onOpenSearch={props.onOpenSearch}
-                onRefresh={handleRefresh}
-                onOpenSettings={props.onOpenSettings}
-                onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
-              />
-            </View>
+            {!chrome ? title() : null}
 
             {/* Category Filter & Channel Quick-Switch Strip */}
             <Scroll horizontal={true} accessibilityLabel={tr("discover.filter_strip_label")}>
@@ -444,7 +454,8 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                 }} />
             ) : null}
           </View>
-        </Scroll>
+        </SiteScroll>
+        </>
       )}
     </View>
   );

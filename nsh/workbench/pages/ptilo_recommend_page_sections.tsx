@@ -56,6 +56,7 @@ export {
 
 /** Top header bar with tab switcher, data-source status badge, and connected action buttons. */
 export function RecommendHeaderBar(props: {
+  readonly embeddedFeed?: boolean;
   readonly palette: () => SagePalette;
   readonly dark: () => boolean;
   readonly isCompact: () => boolean;
@@ -123,7 +124,7 @@ export function RecommendHeaderBar(props: {
 
   const actionGroup = () => (
     <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
-      <TopBarInlineSearchSlot zoneConfig={props.zoneConfig} onOpenSearch={props.onOpenSearch} />
+      {props.embeddedFeed ? null : <TopBarInlineSearchSlot zoneConfig={props.zoneConfig} onOpenSearch={props.onOpenSearch} />}
       <TopBarConfiguredActions
         testID="recommend-action-group"
         zoneConfig={props.zoneConfig}
@@ -139,7 +140,7 @@ export function RecommendHeaderBar(props: {
               : tr("recommend.toggle_density_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") }),
             selected: props.showDensityPopover(),
             onPress: props.onToggleDensityPopover,
-            renderIcon: (sel) => (
+            renderIcon: (sel: boolean) => (
               <VenireGlyph
                 name={props.layoutMode() === "stream" ? AppGlyphs.gridView : AppGlyphs.layoutList}
                 size={17}
@@ -153,7 +154,7 @@ export function RecommendHeaderBar(props: {
             accessibilityLabel: props.r18Enabled() ? tr("recommend.r18_on_a11y") : tr("recommend.r18_off_a11y"),
             selected: props.r18Enabled(),
             onPress: props.onToggleR18,
-            renderIcon: (sel) => (
+            renderIcon: (sel: boolean) => (
               <Text style={{ fontSize: 10, fontWeight: "800", color: sel ? palette().onPrimary : palette().text }}>
                 {"18+"}
               </Text>
@@ -206,7 +207,7 @@ export function RecommendHeaderBar(props: {
             accessibilityLabel: props.showMoreMenu() ? tr("recommend.collapse_more_a11y") : tr("recommend.action_more_a11y"),
             selected: props.showMoreMenu(),
             onPress: props.onToggleMoreMenu,
-            renderIcon: (sel) => (
+            renderIcon: (sel: boolean) => (
               <VenireGlyph
                 name={AppGlyphs.more}
                 size={17}
@@ -214,11 +215,12 @@ export function RecommendHeaderBar(props: {
               />
             ),
           },
-        ]}
+        ].filter(action => !props.embeddedFeed || action.id === "layout")}
       />
     </View>
   );
 
+  if (props.embeddedFeed) return actionGroup();
   return isCompact() ? (
     <View accessibilityLabel={tr("recommend.header_bar_a11y")} style={{ gap: 6 }}>
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>

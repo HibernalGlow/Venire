@@ -1,3 +1,4 @@
+import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { PageTopBoard } from "../src/FreyaWidgetBoard";
 import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
 import { DEFAULT_FOLLOWING_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
@@ -6,7 +7,7 @@ import { DEFAULT_FOLLOWING_WIDGET_PLACEMENTS } from "../../packages/venire-ui/sr
  * Sub-views and fetch/filter/layout helpers live in `ptilo_following_page_views.tsx`.
  */
 
-import { cleanup, computed, effect, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, effect, signal, Text, View } from "nsh";
 import { resolvePtiloGridSpacing } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import {
   VenireExpressiveThemeProvider,
@@ -69,6 +70,7 @@ export {
 };
 
 function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
+  const chrome = SiteChrome();
   const isDark = () =>
     props.isDark ? props.isDark() : props.sharedStore ? props.sharedStore.isDark() : true;
   const pageWidth = signal(0);
@@ -297,6 +299,28 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const headerAccountInitial = () =>
     props.accountInitial ?? (props.authenticated === false ? tr("following.guest_initial") : "PX");
 
+  const title = () => (
+    <FollowingHeaderBar
+      pal={pal}
+      isCompact={isCompact}
+      zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("following")}
+      mediaLens={mediaLens}
+      allCount={() => allItems().length}
+      illustCount={() => illustItems().length}
+      novelCount={() => novelItems().length}
+      dataStatus={dataStatus}
+      headerAccountInitial={headerAccountInitial}
+      headerBadgeText={headerBadgeText}
+      onBack={props.onBack}
+      onSelectMediaLens={handleSelectMediaLens}
+      onOpenQuickReview={resolveQuickReviewHandler()}
+      onOpenSearch={props.onOpenSearch}
+      onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
+      onRefresh={() => triggerBackendFetch(restrict())}
+      onOpenFilterSheet={() => filterSheetOpen.set(true)}
+    />
+  );
+
   return (
     <View
       testID="ptilo-following-page"
@@ -305,39 +329,24 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
       class="flex-1 relative"
       style={{ backgroundColor: pal().canvas, minWidth: 0 }}
     >
-      <Scroll class="flex-1">
+      {chrome ? <SiteTitle>
+        <View style={{ paddingHorizontal: hPad(), paddingTop: 10 }}>{title()}</View>
+      </SiteTitle> : null}
+      <SiteScroll class="flex-1">
           <PageTopBoard page="following" />
         <View
           style={{
             minWidth: 0,
             paddingLeft: hPad(),
             paddingRight: hPad(),
-            paddingTop: isCompact() ? 42 : 18,
+            paddingTop: chrome ? gap() : isCompact() ? 42 : 18,
             paddingBottom: isCompact()
               ? resolveMobileBottomPadding(props.safeAreaBottom, { fallback: 108 })
               : 88,
             gap: gap(),
           }}
         >
-          <FollowingHeaderBar
-            pal={pal}
-            isCompact={isCompact}
-            zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("following")}
-            mediaLens={mediaLens}
-            allCount={() => allItems().length}
-            illustCount={() => illustItems().length}
-            novelCount={() => novelItems().length}
-            dataStatus={dataStatus}
-            headerAccountInitial={headerAccountInitial}
-            headerBadgeText={headerBadgeText}
-            onBack={props.onBack}
-            onSelectMediaLens={handleSelectMediaLens}
-            onOpenQuickReview={resolveQuickReviewHandler()}
-            onOpenSearch={props.onOpenSearch}
-            onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
-            onRefresh={() => triggerBackendFetch(restrict())}
-            onOpenFilterSheet={() => filterSheetOpen.set(true)}
-          />
+          {!chrome ? title() : null}
           <FollowingToolbarRow
             pal={pal}
             isCompact={isCompact}
@@ -430,7 +439,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             />
           ) : null}
         </View>
-      </Scroll>
+      </SiteScroll>
       <FollowingFilterSheetHost
         pal={pal}
         isCompact={isCompact}
