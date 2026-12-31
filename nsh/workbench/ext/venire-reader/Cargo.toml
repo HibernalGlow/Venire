@@ -10,7 +10,7 @@ publish = false
 default = ["appkit-media"]
 appkit-media = ["dep:nsh-platform-macos", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2", "dep:block2"]
 # GPUI currently skips NSH GpuView mounts. Use the same reader model with NSH Image.
-image-viewport = ["dep:tempfile"]
+image-viewport = []
 
 [target.'cfg(target_os = "macos")'.dependencies]
 nsh-platform-macos = { version = "=0.11.1", optional = true }
@@ -28,13 +28,14 @@ nsh-gpu = "=0.11.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # rosier_backend/build.rs resolves the upstream checkout from the lexical parent.
-rossi-reader-engine = { path = "../../../../vendor/rossi/rust/reader_engine" }
+rossi-reader-engine = { path = "../../../../vendor/rossi/rust/reader_engine", features = ["super-resolution"] }
 wulfperl = { path = "../../../../vendor/rossi/rust/wulfperl", default-features = false }
 venire_state_core = { path = "../../../../core/venire_state_core" }
 venire-ptilo-native = { path = "../venire-ptilo-native" }
 venire-breeze-native = { path = "../venire-breeze-native" }
 url = "2"
-tempfile = { version = "3", optional = true }
+tempfile = "3"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 [profile.dev]
 debug = 0
@@ -42,3 +43,6 @@ debug = 0
 [dev-dependencies]
 nsh-core = { version = "=0.11.1", features = ["declarations"] }
 pollster = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }

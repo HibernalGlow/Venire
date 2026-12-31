@@ -18,6 +18,7 @@ pub struct Session {
     pub replies: Mutex<mpsc::Receiver<Reply>>,
     jobs: mpsc::Sender<Job>,
     generation: AtomicU64,
+    pub inputs: OnceLock<crate::pipeline::Inputs>,
     pub startup: Mutex<Option<Trace>>,
 }
 
@@ -57,6 +58,7 @@ impl Session {
             jobs,
             replies: Mutex::new(replies),
             generation: AtomicU64::new(0),
+            inputs: OnceLock::new(),
             startup: Mutex::new(Trace::start("startup")),
         });
         let weak = Arc::downgrade(&this);
@@ -79,6 +81,12 @@ impl Session {
                     return;
                 }
             };
+            if let Some(s) = weak.upgrade() {
+                let _ = s.inputs.set(match &book.local {
+                    Some(book) => crate::pipeline::Inputs::Local(book.clone()),
+                    None => crate::pipeline::Inputs::Remote(book.pages.clone(), book.source_id.clone()),
+                });
+            }
             notify(Reply::Opened {
                 page: book.page,
                 count: book.count,
@@ -150,7 +158,7 @@ impl Session {
         });
         this
     }
-    fn wake(&self) {
+    pub fn wake(&self) {
         if let Some(w) = self.wake.lock().unwrap().clone() {
             w.wake()
         }
@@ -206,9 +214,9 @@ struct Book {
     order: Option<PageOrder>,
     count: usize,
     page: usize,
-    local: Option<BookHandle>,
+    local: Option<Arc<BookHandle>>,
     remote: Option<(usize, BookHandle)>,
-    pages: Vec<Page>,
+    pages: Arc<Vec<Page>>,
     source_id: String,
 }
 
@@ -277,9 +285,9 @@ impl Book {
             order: None,
             count,
             page,
-            local,
+            local: local.map(Arc::new),
             remote: None,
-            pages,
+            pages: Arc::new(pages),
             source_id: input.source_id.unwrap_or(default_source_id),
         })
     }
@@ -303,20 +311,7 @@ impl Book {
         }
         let page = &self.pages[view.page];
         let fetch = |src: &str| -> Result<BookHandle> {
-            let file = if src.starts_with('/') || src.starts_with("file:///") {
-                path(src)?
-            } else {
-                reader_source::resolve_image_with_scheme(
-                    src,
-                    &self.source_id,
-                    venire_ptilo_native::PtiloBackend::dispatch_json_sync,
-                    |url, _| {
-                        reader_source::is_breeze_scheme(url)
-                            .then(|| venire_breeze_native::resolve_picture_sync(url))
-                    },
-                )
-                .map_err(anyhow::Error::msg)?
-            };
+            let file = resolve(src, &self.source_id)?;
             BookHandle::open_files(vec![file])
         };
         let draw = |book: &BookHandle| -> Result<FrameSet> {
@@ -341,4 +336,21 @@ impl Book {
         }
         Ok(())
     }
+}
+
+pub(super) fn resolve(src: &str, source_id: &str) -> Result<PathBuf> {
+            if src.starts_with('/') || src.starts_with("file:///") {
+                path(src)
+            } else {
+                reader_source::resolve_image_with_scheme(
+                    src,
+                    source_id,
+                    venire_ptilo_native::PtiloBackend::dispatch_json_sync,
+                    |url, _| {
+                        reader_source::is_breeze_scheme(url)
+                            .then(|| venire_breeze_native::resolve_picture_sync(url))
+                    },
+                )
+                .map_err(anyhow::Error::msg)
+            }
 }

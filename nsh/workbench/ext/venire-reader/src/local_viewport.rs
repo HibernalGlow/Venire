@@ -145,3 +145,11 @@ pub(super) fn uri(id: u32, index: usize) -> String {
         .map(String::from)
         .unwrap_or_default()
 }
+
+pub(super) fn input(id:u32,page:usize)->Result<rossi_reader_engine::super_resolution::Input> {
+    let book=match ACTIVE.lock().unwrap_or_else(|e|e.into_inner()).as_ref(){
+        Some(State::Ready(n,book)) if *n==id=>book.clone(),
+        _=>anyhow::bail!("stale local reader"),
+    };
+    Ok(rossi_reader_engine::super_resolution::Input::Encoded(book.source.page_bytes(page)?))
+}
