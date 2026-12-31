@@ -97,6 +97,10 @@ pub fn format_mpv_api_version(version: u64) -> String {
 
 #[cfg(unix)]
 mod unix_ffi {
+    mod software {
+        include!("software.rs");
+    }
+    pub use software::SoftwarePlayer;
     use std::ffi::{CStr, CString, c_char, c_double, c_int, c_ulong, c_void};
     use std::path::{Path, PathBuf};
     use std::ptr;
@@ -141,8 +145,7 @@ mod unix_ffi {
         pub fn load_from_path(path: &Path) -> Result<Self, String> {
             let cpath = CString::new(path.to_string_lossy().as_bytes())
                 .map_err(|e| format!("invalid path {}: {e}", path.display()))?;
-            let handle =
-                unsafe { libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
+            let handle = unsafe { libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
             if handle.is_null() {
                 let err_ptr = unsafe { libc::dlerror() };
                 let msg = if err_ptr.is_null() {
@@ -242,7 +245,9 @@ mod unix_ffi {
             api_version: None,
             api_version_string: None,
             capabilities: MediaBackendCapabilities::L1_MINIMAL,
-            error: Some(last_error.unwrap_or_else(|| "libmpv dynamic library not found".to_string())),
+            error: Some(
+                last_error.unwrap_or_else(|| "libmpv dynamic library not found".to_string()),
+            ),
         }
     }
 
@@ -255,11 +260,19 @@ mod unix_ffi {
 
     impl LiveMpvDriver {
         pub fn open_default() -> Result<Self, String> {
-            let probe = probe_libmpv(None);
-            let path = probe
-                .dylib_path
-                .ok_or_else(|| probe.error.unwrap_or_else(|| "libmpv unavailable".to_string()))?;
-            let lib = DynamicLibMpv::load_from_path(Path::new(&path))?;
+            static LIB: std::sync::OnceLock<DynamicLibMpv> = std::sync::OnceLock::new();
+            let lib = if let Some(lib) = LIB.get() {
+                *lib
+            } else {
+                let probe = probe_libmpv(None);
+                let path = probe.dylib_path.ok_or_else(|| {
+                    probe
+                        .error
+                        .unwrap_or_else(|| "libmpv unavailable".to_string())
+                })?;
+                let lib = DynamicLibMpv::load_from_path(Path::new(&path))?;
+                *LIB.get_or_init(|| lib)
+            };
             let handle = unsafe { (lib.create)() };
             if handle.is_null() {
                 return Err("mpv_create returned null".to_string());
@@ -379,7 +392,7 @@ mod unix_ffi {
 }
 
 #[cfg(unix)]
-pub use unix_ffi::{DynamicLibMpv, LiveMpvDriver, probe_libmpv};
+pub use unix_ffi::{DynamicLibMpv, LiveMpvDriver, SoftwarePlayer, probe_libmpv};
 
 #[cfg(not(unix))]
 pub fn probe_libmpv(_custom_paths: Option<&[PathBuf]>) -> MpvProbeResult {
