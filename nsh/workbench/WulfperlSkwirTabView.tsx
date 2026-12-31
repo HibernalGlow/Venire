@@ -72,10 +72,16 @@ import {
 
 /** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
 const SkwirNativeView = nativeComponent<
-  { suspended?: boolean; path?: string; theme?: Record<string, unknown> | string; locale?: string },
+  {
+    suspended?: boolean;
+    compact?: boolean;
+    path?: string;
+    theme?: Record<string, unknown> | string;
+    locale?: string;
+  },
   { event: Record<string, unknown> }
 >("dev.venire/skwir", {
-  props: ["path", "theme", "locale", "suspended"],
+  props: ["path", "theme", "locale", "suspended", "compact"],
   events: ["event"],
 });
 
@@ -418,39 +424,26 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       {props.compact ? (
         <SiteTitle>
           <View
-            class="px-[12px] py-[8px] flex-row items-center justify-between gap-[8px]"
+            class="px-[12px] py-[8px] flex-row items-center gap-[8px]"
             style={{
               backgroundColor: cardBg(),
               borderBottomWidth: 1,
               borderColor: borderColor(),
             }}
           >
-            <View class="flex-row items-center gap-[8px] flex-1" style={{ minWidth: 0 }}>
-              <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ flexShrink: 0 }}>
-                <Text class="text-[16px] leading-[20px] font-extrabold" style={{ color: textPrimary() }}>
-                  Skwir
-                </Text>
-              </SiteTitleWorkspaceAnchor>
-              {currentDir() ? (
-                <Text
-                  class="text-[11px] leading-[14px] flex-1"
-                  style={{ color: textMuted(), minWidth: 0, numberOfLines: 1 }}
-                >
-                  {currentDir()}
-                </Text>
-              ) : null}
-            </View>
-            <View
-              role="button"
-              accessibilityLabel={buildWulfperlToolbarActionA11yLabel("switchFallback")}
-              onPress={() => nativeMode.set(false)}
-              class="h-[28px] px-[10px] rounded-[8px] items-center justify-center shrink-0"
-              style={{ backgroundColor: surfaceHigh(), borderWidth: 1, borderColor: borderColor() }}
-            >
-              <Text class="text-[11px] leading-[14px] font-bold" style={{ color: textPrimary() }}>
-                目录视图
+            <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ flexShrink: 0 }}>
+              <Text class="text-[16px] leading-[20px] font-extrabold" style={{ color: textPrimary() }}>
+                Skwir
               </Text>
-            </View>
+            </SiteTitleWorkspaceAnchor>
+            {currentDir() ? (
+              <Text
+                class="text-[11px] leading-[14px] flex-1"
+                style={{ color: textMuted(), minWidth: 0, numberOfLines: 1 }}
+              >
+                {currentDir()}
+              </Text>
+            ) : null}
           </View>
         </SiteTitle>
       ) : null}
@@ -460,6 +453,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         }}
         testID="wulfperl-skwir-native"
         suspended={suspended()}
+        compact={props.compact}
         path={currentDir() || undefined}
         theme={skwirTheme()}
         locale={props.locale}

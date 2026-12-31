@@ -432,6 +432,10 @@ mod macos {
                 "suspended" => {
                     self.view.setHidden(value.and_then(JsonValue::as_bool).unwrap_or(false));
                 }
+                "compact" => {
+                    let compact = value.and_then(JsonValue::as_bool).unwrap_or(false);
+                    self.run_command("setOptions", &json!({"compact": compact}));
+                }
                 "path" => {
                     let path = value.and_then(JsonValue::as_str).map(ToOwned::to_owned);
                     if let Ok(mut guard) = LAST_PATH.lock() {

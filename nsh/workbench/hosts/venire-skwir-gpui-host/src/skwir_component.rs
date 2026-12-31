@@ -251,6 +251,8 @@ struct EmbeddedSkwirComponent {
     handle: Option<EmbeddedHandle>,
     init_failed: bool,
     suspended: bool,
+    compact: bool,
+    sidebar_hidden_before_compact: Option<bool>,
     pending_path: Option<String>,
     pending_locale: Option<String>,
     pending_theme: Option<JsonValue>,
@@ -266,6 +268,8 @@ impl EmbeddedSkwirComponent {
             handle: None,
             init_failed: false,
             suspended: false,
+            compact: false,
+            sidebar_hidden_before_compact: None,
             pending_path: None,
             pending_locale: None,
             pending_theme: None,
@@ -349,6 +353,11 @@ impl EmbeddedSkwirComponent {
                 }
             });
 
+        let vp = window.viewport_size();
+        let initial_size = (
+            f32::from(vp.width).max(320.0),
+            f32::from(vp.height).max(240.0),
+        );
         let handle = mount_embedded_shell(
             app,
             EmbeddedOptions {
@@ -356,7 +365,7 @@ impl EmbeddedSkwirComponent {
                 on_close: Some(on_close),
                 on_open_entry: Some(on_open_entry),
                 install_keymap: true,
-                initial_size: (960.0, 720.0),
+                initial_size,
             },
             window,
             cx,
@@ -372,6 +381,9 @@ impl EmbeddedSkwirComponent {
             }),
         );
         self.handle = Some(handle);
+        if self.compact {
+            self.sync_compact_sidebar(cx);
+        }
         self.handle.as_ref()
     }
 
@@ -421,6 +433,38 @@ impl EmbeddedSkwirComponent {
         }
     }
 
+    fn sync_compact_sidebar(&mut self, cx: &mut App) {
+        let Some(handle) = &self.handle else {
+            return;
+        };
+        if self.compact {
+            let previous = handle.shell.update(cx, |shell, cx| {
+                let prev = shell.sidebar_hidden;
+                if !shell.sidebar_hidden {
+                    shell.sidebar_hidden = true;
+                    cx.notify();
+                }
+                prev
+            });
+            self.sidebar_hidden_before_compact.get_or_insert(previous);
+        } else if let Some(previous) = self.sidebar_hidden_before_compact.take() {
+            handle.shell.update(cx, |shell, cx| {
+                if shell.sidebar_hidden != previous {
+                    shell.sidebar_hidden = previous;
+                    cx.notify();
+                }
+            });
+        }
+    }
+
+    fn apply_compact(&mut self, compact: bool, cx: &mut App) {
+        if self.compact == compact {
+            return;
+        }
+        self.compact = compact;
+        self.sync_compact_sidebar(cx);
+    }
+
     fn navigate_raw(&mut self, raw: &str, window: &mut Window, cx: &mut App) {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
@@ -464,6 +508,10 @@ impl NativeComponent for EmbeddedSkwirComponent {
             "suspended" => {
                 self.suspended = value.and_then(JsonValue::as_bool).unwrap_or(false);
                 window.refresh();
+            }
+            "compact" => {
+                let compact = value.and_then(JsonValue::as_bool).unwrap_or(false);
+                self.apply_compact(compact, cx);
             }
             "path" | "location" => {
                 if let Some(raw) = value.and_then(JsonValue::as_str) {
@@ -515,6 +563,9 @@ impl NativeComponent for EmbeddedSkwirComponent {
                 }
                 if let Some(new_tab) = args.get("openFolderInNewTab").and_then(JsonValue::as_bool) {
                     self.open_folder_in_new_tab.set(new_tab);
+                }
+                if let Some(compact) = args.get("compact").and_then(JsonValue::as_bool) {
+                    self.apply_compact(compact, cx);
                 }
                 if let Some(locale) = args.get("locale").and_then(JsonValue::as_str) {
                     self.apply_locale(locale, cx);
