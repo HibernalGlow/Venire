@@ -1,3 +1,4 @@
+import { resolveGif } from "./ptilo/ugoiraPlayback";
 /**
  * Typed client bridging NSH TSX screens to Venire's original Rust backend
  * (`ptilo-engine` / `libptilo_uniffi.dylib`) via `venire-ptilo-native`.
@@ -501,59 +502,9 @@ export async function fetchArtworkDetail(art: LivePtiloArtwork) {
   return mapArtworkDetail(art, decodeReply<ArtworkDetailReply>(method, raw));
 }
 
-export interface PtiloUgoiraPlaybackResult {
-  readonly gifPath: string;
-  readonly frameCount?: number;
-  readonly frames?: readonly { readonly file?: string; readonly delayMs?: number; readonly delay?: number }[];
-}
-
-const ugoiraResolveCache = new Map<number, PtiloUgoiraPlaybackResult>();
-const ugoiraResolveInflight = new Map<number, Promise<PtiloUgoiraPlaybackResult | null>>();
-
-export async function resolvePtiloUgoiraPlayback(
-  illustId: number,
-  rpc: RpcDispatcher = dispatchRpc,
-): Promise<PtiloUgoiraPlaybackResult | null> {
-  if (!Number.isFinite(illustId) || illustId <= 0) return null;
-  const id = Math.trunc(illustId);
-  const cached = ugoiraResolveCache.get(id);
-  if (cached) return cached;
-  const pending = ugoiraResolveInflight.get(id);
-  if (pending) return pending;
-
-  const task = (async (): Promise<PtiloUgoiraPlaybackResult | null> => {
-    try {
-      const resolved = await rpc<{
-        gifPath?: string;
-        path?: string;
-        frameCount?: number;
-        frames?: { file?: string; delayMs?: number; delay?: number }[];
-      }>("illustration.ugoira_resolve_gif", { illustId: id });
-      const rawPath = (resolved?.gifPath ?? resolved?.path ?? "").trim();
-      if (rawPath) {
-        const result: PtiloUgoiraPlaybackResult = {
-          gifPath: toFileUrl(rawPath),
-          frameCount: resolved?.frameCount ?? resolved?.frames?.length,
-          frames: Array.isArray(resolved?.frames) ? resolved.frames : undefined,
-        };
-        if (ugoiraResolveCache.size >= 32) {
-          const oldest = ugoiraResolveCache.keys().next().value;
-          if (oldest !== undefined) ugoiraResolveCache.delete(oldest);
-        }
-        ugoiraResolveCache.set(id, result);
-        return result;
-      }
-    } catch {
-      // The provider already tries cached GIF and frame reconstruction.
-      // Metadata alone cannot be played. A retry must reach the provider again.
-    }
-    return null;
-  })().finally(() => {
-    ugoiraResolveInflight.delete(id);
-  });
-
-  ugoiraResolveInflight.set(id, task);
-  return task;
+export type { PtiloUgoiraPlaybackResult } from "./ptilo/ugoiraPlayback";
+export function resolvePtiloUgoiraPlayback(illustId: number, rpc: RpcDispatcher = dispatchRpc) {
+  return resolveGif(illustId, rpc);
 }
 
 export async function fetchArtworkComments(art: LivePtiloArtwork) {

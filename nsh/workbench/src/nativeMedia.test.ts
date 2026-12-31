@@ -107,3 +107,67 @@ test("Rossi chapter media retain the original chapter index and stable key",()=>
   expect(a.mediaItems?.[1].mediaKey===b.mediaItems?.[1].mediaKey).toBe(false);
   expect(a.requested).toBe(1);
 });
+
+import { resolveGif } from "./ptilo/ugoiraPlayback";
+import type { RpcDispatcher } from "./ptiloBackendCodec";
+
+test("detail finishing a probe before Reader mounts still shares its result and can renew", async()=>{
+  const item = work("old").mediaItems![1];
+  let probes = 0;
+  const resolve = createOriginalResolver(async () => ++probes === 2 ? "expired" : "video",
+    async () => work("renewed").mediaItems![1]);
+  const result = await resolve(item);
+  expect(await resolve(item)).toBe(result);
+  expect(probes).toBe(1);
+  const [retry, concurrent] = await Promise.all([result.retryOriginal!(), result.retryOriginal!()]);
+  expect(retry).toBe(concurrent);
+  expect(retry.src).toBe("https://cdn/clip?token=renewed");
+  expect(probes).toBe(3);
+});
+
+test("Ugoira accepts an offline file without extension, drops stale paths and shares conversion",async()=>{
+  let calls = 0;
+  const rpc:RpcDispatcher = async <T>(method:string, params?:Record<string,unknown>)=>{
+    expect(method).toBe("illustration.ugoira_resolve_gif");
+    expect(params?.illustId).toBe(19);
+    return {gifPath:"/local/offline frame "+(++calls), frames:[{delayMs:80},{delayMs:145}]} as T;
+  };
+  const [a,b]=await Promise.all([resolveGif(19,rpc),resolveGif(19,rpc)]);
+  expect(a).toBe(b);
+  expect(a?.gifPath).toBe("file:///local/offline%20frame%201");
+  expect(a?.frames?.[1].delayMs).toBe(145);
+  expect(await resolveGif(19,rpc)).toBe(a);
+  expect(calls).toBe(1);
+  a!.invalidate();
+  const current=await resolveGif(19,rpc);
+  a!.invalidate();
+  expect(await resolveGif(19,rpc)).toBe(current);
+  expect(calls).toBe(2);
+});
+
+test("Ugoira offline failure, metadata and a remote poster are never playable cache hits",async()=>{
+  let attempts = 0;
+  const rpc:RpcDispatcher = async <T>()=>{
+    attempts++;
+    if(attempts===1) throw new Error("offline");
+    return [null,null,{frames:[{delay:100}]},{path:"https://cdn/poster.jpg"},{path:"/local/cache.gif"}][attempts] as T;
+  };
+  for(let i=0;i<3;i++) expect(await resolveGif(20,rpc)).toBeNull();
+  expect((await resolveGif(20,rpc))?.gifPath).toBe("file:///local/cache.gif");
+  expect(attempts).toBe(4);
+});
+
+test("Telegram's embedded video opens the selected detail page and keeps it on Reader entry",()=>{
+  const raw={type:"open_image_detail",chatId:"1",messageId:"23",senderName:"Example",initialIndex:3,mediaItems:[
+    null,{id:"1",kind:"video"},{id:"2",kind:"image",localPath:"/t/1.png"},
+    {id:"3",kind:"video",localPath:"/t/clip"},
+  ]};
+  const target=quillMedia(normalizeQuillOutboundEvent(raw)!)!;
+  expect(target.page).toBe(1);
+  expect(target.detail.mediaItems?.[1].kind).toBe("video");
+  const launch=artworkReaderLaunch(target.artwork,target.detail,target.page)!;
+  expect(launch.requested).toBe(1);
+  expect(launch.mediaItems?.[1].src).toBe("file:///t/clip");
+  expect(launch.playbackMediaKey).toBe(target.detail.mediaItems?.[1].mediaKey);
+  expect(quillMedia(normalizeQuillOutboundEvent({...raw,initialIndex:1})!)).toBeNull();
+});

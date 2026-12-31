@@ -238,7 +238,7 @@ export function createImageDetail(client: Client = native) {
     });
   }
 
-  function open(work: LivePtiloArtwork, online: boolean, provided?: PtiloArtworkDetailData) {
+  function open(work: LivePtiloArtwork, online: boolean, provided?: PtiloArtworkDetailData, initialPage = 0) {
     batch(() => {
       close();
       art.set(work);
@@ -247,6 +247,7 @@ export function createImageDetail(client: Client = native) {
       connected = online;
       if (provided) {
         install(provided, []);
+        select(initialPage);
         return;
       }
       // Don't use compact feed URLs while the authoritative slot map is pending.
