@@ -1,6 +1,6 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_following_users_dialog.dart
 import { Input, signal, Text, View } from "nsh";
-import { Button, Chip, Divider, Icon, IconButton } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Chip, Divider, Icon, IconButton } from "nsh-m3";
 import { CLOSE, PERSON, SEARCH } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -71,16 +71,18 @@ export function Tree__PtiloFollowingUsersDialogState__buildFilterBar(props: {
   return (
     <View class="flex-col gap-[8px]">
       <View class="flex-row flex-wrap items-center gap-[8px]">
-        <Chip
-          label="本地镜像"
-          selected={props.mode() === "mirror"}
-          onPress={() => props.onModeChange("mirror")}
-        />
-        <Chip
-          label="在线列表"
-          selected={props.mode() === "online"}
-          onPress={() => props.onModeChange("online")}
-        />
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="关注列表数据源">
+          <ButtonGroupItem
+            label="本地镜像"
+            selected={props.mode() === "mirror"}
+            onPress={() => props.onModeChange("mirror")}
+          />
+          <ButtonGroupItem
+            label="在线列表"
+            selected={props.mode() === "online"}
+            onPress={() => props.onModeChange("online")}
+          />
+        </ButtonGroup>
         <View class="flex-1" style={{ minWidth: 8 }} />
         <Chip
           label={props.sortOrder() === "recent" ? "最近关注" : "最早关注"}

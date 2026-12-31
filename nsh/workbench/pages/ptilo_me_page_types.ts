@@ -140,4 +140,5 @@ export interface PtiloMePageProps {
   readonly onRefreshDownloads?: () => void;
   readonly onRetryAllFailedDownloads?: () => void;
   readonly onToggleSidebarExpanded?: () => void;
+  readonly onOpenTopBarCustomizer?: () => void;
 }

@@ -1,6 +1,6 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_me_control_widgets.dart
 import { signal, Text, View } from "nsh";
-import { Button, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { Tree_PtiloMeWidgetCardShell_build } from "./ptilo_me_widgets";
 
@@ -27,11 +27,11 @@ export function Tree_MeCardStyleWidget_build(props: {
 
   return (
     <Tree_PtiloMeWidgetCardShell_build title={() => "卡片与布局"}>
-      <View class="flex-row flex-wrap gap-[8px]">
-        <Chip label="瀑布流" selected={cur() === "masonry"} onPress={() => set("masonry")} />
-        <Chip label="网格" selected={cur() === "grid"} onPress={() => set("grid")} />
-        <Chip label="列表" selected={cur() === "list"} onPress={() => set("list")} />
-      </View>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="卡片与布局切换">
+        <ButtonGroupItem label="瀑布流" selected={cur() === "masonry"} onPress={() => set("masonry")} />
+        <ButtonGroupItem label="网格" selected={cur() === "grid"} onPress={() => set("grid")} />
+        <ButtonGroupItem label="列表" selected={cur() === "list"} onPress={() => set("list")} />
+      </ButtonGroup>
     </Tree_PtiloMeWidgetCardShell_build>
   );
 }
@@ -49,16 +49,18 @@ export function Tree_MeAppearanceWidget_build(props: {
   return (
     <Tree_PtiloMeWidgetCardShell_build title={() => "外观主题"}>
       <View class="flex-row flex-wrap items-center gap-[8px]">
-        <Chip
-          label="能量主题"
-          selected={mode() === "energy"}
-          onPress={() => props.onThemeModeChange?.("energy")}
-        />
-        <Chip
-          label="柔和主题"
-          selected={mode() === "calm_m3e"}
-          onPress={() => props.onThemeModeChange?.("calm_m3e")}
-        />
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="外观主题切换">
+          <ButtonGroupItem
+            label="能量主题"
+            selected={mode() === "energy"}
+            onPress={() => props.onThemeModeChange?.("energy")}
+          />
+          <ButtonGroupItem
+            label="柔和主题"
+            selected={mode() === "calm_m3e"}
+            onPress={() => props.onThemeModeChange?.("calm_m3e")}
+          />
+        </ButtonGroup>
         <Button
           variant="tonal"
           size="sm"
@@ -96,11 +98,11 @@ export function Tree_MeDockNavWidget_build(props: {
         />
       }
     >
-      <View class="flex-row flex-wrap gap-[8px]">
-        <Chip label="始终显示" selected={cur() === "always"} onPress={() => set("always")} />
-        <Chip label="仅选中" selected={cur() === "selected"} onPress={() => set("selected")} />
-        <Chip label="纯图标" selected={cur() === "icon"} onPress={() => set("icon")} />
-      </View>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="导航标签显示模式">
+        <ButtonGroupItem label="始终显示" selected={cur() === "always"} onPress={() => set("always")} />
+        <ButtonGroupItem label="仅选中" selected={cur() === "selected"} onPress={() => set("selected")} />
+        <ButtonGroupItem label="纯图标" selected={cur() === "icon"} onPress={() => set("icon")} />
+      </ButtonGroup>
     </Tree_PtiloMeWidgetCardShell_build>
   );
 }
@@ -163,15 +165,15 @@ export function Tree__PtiloMotionShowcaseViewState_build(props: {
       }
     >
       <View class="flex-col gap-[10px]">
-        <View class="flex-row flex-wrap gap-[6px]">
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="动效分类切换">
           {MOTION_CATEGORIES.map((cat) => (
-            <Chip
+            <ButtonGroupItem
               label={cat}
               selected={active() === cat}
               onPress={() => active.set(cat)}
             />
           ))}
-        </View>
+        </ButtonGroup>
         <Tree__PtiloMotionShowcaseViewState__buildDemoBody
           activeCategory={active}
           replayTick={replayTick}

@@ -40,6 +40,7 @@ export interface MePageTitleRowProps {
   readonly onBack?: () => void;
   readonly openDownloads?: () => void;
   readonly openSettings?: () => void;
+  readonly openTopBarCustomizer?: () => void;
 }
 
 export function MePageTitleRow(p: MePageTitleRowProps) {
@@ -170,6 +171,21 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
               />
             </IconButton>
           </Badge>
+          {p.openTopBarCustomizer ? (
+            <IconButton
+              testID="me_mobile_topbar_customize_icon"
+              accessibilityLabel="自定义顶部功能区"
+              variant="tonal"
+              size="extraSmall"
+              onPress={p.openTopBarCustomizer}
+            >
+              <Icon
+                source={ME_ICON_SVG.settings}
+                size={15}
+                color="primary"
+              />
+            </IconButton>
+          ) : null}
           <IconButton
             testID="me_mobile_settings_icon"
             accessibilityLabel={tr(p.openSettings ? "me.open_settings_a11y" : "me.settings_unavailable_a11y")}

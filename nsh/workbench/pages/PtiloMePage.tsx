@@ -398,6 +398,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           onBack={props.onBack}
           openDownloads={openDownloads}
           openSettings={openSettings}
+          openTopBarCustomizer={props.onOpenTopBarCustomizer}
         />
 
         <MeHeroSection

@@ -1,6 +1,6 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_me_profile_dialogs.dart
 import { signal, Text, View } from "nsh";
-import { Button, Chip, Divider, Icon, IconButton } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Divider, Icon, IconButton } from "nsh-m3";
 import { CLOSE, PERSON } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -158,23 +158,23 @@ export function Tree__PtiloPersonalProfileDialogState_build(
         <Divider orientation="horizontal" thickness={1} />
       </View>
 
-      <View class="flex-row flex-wrap items-center gap-[8px]">
-        <Chip
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="个人主页标签切换">
+        <ButtonGroupItem
           label="收藏"
           selected={currentTab() === "bookmarks"}
           onPress={() => setTab("bookmarks")}
         />
-        <Chip
+        <ButtonGroupItem
           label="历史"
           selected={currentTab() === "history"}
           onPress={() => setTab("history")}
         />
-        <Chip
+        <ButtonGroupItem
           label="关注"
           selected={currentTab() === "following"}
           onPress={() => setTab("following")}
         />
-      </View>
+      </ButtonGroup>
 
       <Text
         class="text-[12px] mt-[10px]"

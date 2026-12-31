@@ -21,14 +21,19 @@ export interface MeDirectEntryItem {
 
 export interface PtiloMePageProps {
   readonly activeSiteName?: () => string;
+  readonly displayName?: () => string;
+  readonly authenticated?: () => boolean;
+  readonly accountSubtitle?: () => string;
   readonly activeDownloadCount?: () => number;
   readonly slots?: () => readonly string[];
   readonly onAddWidget?: () => void;
   readonly onOpenInbox?: () => void;
   readonly onOpenHistory?: () => void;
+  readonly onOpenDownloads?: () => void;
   readonly onOpenProfile?: () => void;
   readonly onOpenOriginSite?: () => void;
   readonly onManageAuth?: () => void;
+  readonly onOpenSlot?: (slot: string) => void;
   readonly testID?: string;
 }
 
@@ -136,7 +141,12 @@ export function Tree__PtiloMePageState__buildWidgetForSlot(
 ) {
   switch (slot) {
     case "downloads":
-      return <Tree__MeDownloadsWidgetState_build />;
+      return (
+        <Tree__MeDownloadsWidgetState_build
+          activeCount={props.activeDownloadCount}
+          onOpenDownloads={props.onOpenDownloads ?? props.onOpenHistory}
+        />
+      );
     case "following":
       return <Tree_MeFollowingArtistsWidget_build siteName={props.activeSiteName} />;
     case "appearance":
@@ -150,6 +160,7 @@ export function Tree__PtiloMePageState__buildWidgetForSlot(
         <Tree__MeQuickActionBentoTile_build
           label={() => resolveMeSlotLabel(slot)}
           caption={() => "工作台小组件"}
+          onPress={props.onOpenSlot ? () => props.onOpenSlot?.(slot) : undefined}
         />
       );
   }
@@ -195,6 +206,9 @@ export function Tree__PtiloMePageState_build(props: PtiloMePageProps) {
       </View>
 
       <Tree__MeCompactAccountHeader_build
+        displayName={props.displayName}
+        authenticated={props.authenticated}
+        subtitle={props.accountSubtitle}
         siteName={activeSite}
         onOpenProfile={props.onOpenProfile}
         onOpenOriginSite={props.onOpenOriginSite}
@@ -209,7 +223,7 @@ export function Tree__PtiloMePageState_build(props: PtiloMePageProps) {
         <Tree__MeQuickActionBentoTile_build
           label={() => "下载中心"}
           caption={() => "队列与目录"}
-          onPress={props.onOpenHistory}
+          onPress={props.onOpenDownloads ?? props.onOpenHistory}
         />
         <Tree__MeQuickActionBentoTile_build
           label={() => "个人主页"}
