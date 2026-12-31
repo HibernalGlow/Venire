@@ -136,3 +136,19 @@ describe("Operation binding & nine-grid helpers (NSH-94)", () => {
     expect(called).toBe("prev");
   });
 });
+
+test("reader grid keeps global defaults and ignores video, modal and secondary clicks", () => {
+  const base = setNineGridCellAction([], "middle-right", "reader.page-right")[0];
+  const global = {...base, context: "global"};
+  const video = {...base, context: "video", action:"video.seek-forward"};
+  const modal = {...base, context: "modal", action:"modal.close"};
+  const secondary = {...base, input:{...base.input,button:2}, action:"reader.open-settings"};
+  const defaults = [global, video, modal, secondary];
+  expect(getNineGridActionMap(defaults)["middle-right"]).toBe("reader.page-right");
+  const edited = setNineGridCellAction(defaults,"middle-right","reader.toggle-controls");
+  expect(getNineGridActionMap(edited)["middle-right"]).toBe("reader.toggle-controls");
+  expect(edited).toContain(secondary);
+  expect(getNineGridActionMap(edited,"touch")["middle-right"]).toBeNull();
+  const touch = setNineGridCellAction(edited,"middle-right","reader.page-left","touch");
+  expect(getNineGridActionMap(touch,"touch")["middle-right"]).toBe("reader.page-left");
+});
