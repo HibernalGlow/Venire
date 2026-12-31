@@ -373,11 +373,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       });
   };
 
-  const openDetail = (id: string, item?: LivePtiloArtwork) => {
+  const openDetail = (id: string, item?: LivePtiloArtwork, page = 0) => {
     if (item && item.id === id) externalDetailArtwork.set(item);
     if (typeof id !== "string" || id.trim().length === 0) return;
     const art = findArtworkById(id);
-    if (art) inspector.open(art, backendReady());
+    if (art) inspector.open(art, backendReady(), undefined, page);
   };
 
   const handleToggleBookmark = (id: string, item?: LivePtiloArtwork) => {

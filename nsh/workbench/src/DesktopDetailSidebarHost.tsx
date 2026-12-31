@@ -257,6 +257,8 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             isCommentsLoading={props.inspector?.isCommentsLoading}
             commentsError={props.inspector?.commentsError}
             onRetryComments={props.inspector?.retryComments}
+            hasMoreComments={props.inspector?.moreComments}
+            onLoadMoreComments={data.breezeComments ? props.inspector?.loadComments : undefined}
             artistWorksError={() => props.inspector?.shelfError("artistWorks") ?? null}
             relatedWorksError={() => props.inspector?.shelfError("relatedWorks") ?? null}
             onRetryArtistWorks={() => void props.inspector?.loadShelf("artistWorks")}

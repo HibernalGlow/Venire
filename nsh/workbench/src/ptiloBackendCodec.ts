@@ -37,6 +37,16 @@ export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly mediaItems?: readonly VenireMediaDescriptor[];
 }
 
+/** Match cardCarouselUrlsFor without changing page numbers or fetching originals eagerly. */
+export function artworkPreviewCovers(art: LivePtiloArtwork): readonly (string | ImageAsset)[] {
+  const previews = art.pagePreviewUrls ?? [];
+  const pages = art.pageUrls ?? [];
+  if (art.isAnimatedGif || art.mediaKind === "video") return [art.cover];
+  return Array.from({ length: Math.max(previews.length, pages.length, 1) }, (_, i) =>
+    i === 0 ? art.cover || previews[0] || pages[0] : previews[i] ||
+      (art.mediaItems?.[i]?.kind === "video" ? art.mediaItems[i].posterUrl : pages[i]) || "");
+}
+
 export interface LiveTrendingTag {
   readonly id: string;
   readonly zh: string;

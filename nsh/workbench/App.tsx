@@ -16,6 +16,7 @@ import { readerLayerVisible } from "./src/PtiloReaderHost";
 import { accentColor, mount, signal, View } from "nsh";
 import { platform } from "os";
 import { BreezeFacade } from "venire-breeze-native";
+import { rossiTagSearch, type RossiSearchRequest } from "./src/rossiDetail";
 import { setBreezeFacadeForRuntime } from "./src/rossiBackend";
 import {
   VenireExpressiveThemeProvider,
@@ -190,7 +191,8 @@ export function App() {
   };
 
   let switchGeneration = 0;
-  const handleSelectNav = (id: string) => {
+  const rossiSearch = signal<RossiSearchRequest>({});
+  const handleSelectNav = (id: string, request?: RossiSearchRequest) => {
     userSelectedTab = true;
     ++switchGeneration;
     if (isTelegramWorkspace()) {
@@ -203,6 +205,7 @@ export function App() {
       return;
     }
     if (isRossiWorkspace()) {
+      rossiSearch.set(request ?? {});
       selectedNav.set(normalizeRossiNavId(id === "search" ? "rossi:search" : id));
       return;
     }
@@ -225,13 +228,20 @@ export function App() {
     }
   };
 
+  const closeDetail = () => {
+    if (isTelegramWorkspace() && backend.activeDetailArtwork()?.sourceLabel === "Telegram") {
+      quillPendingCommand.set({ seq: ++quillCmdSeq, command: { type: "closeMediaDetail" } });
+    }
+    backend.closeDetail();
+  };
+
   const handleSwitchWorkspace = (targetWorkspaceId: string) => {
     switcherOpen.set(false);
     if (targetWorkspaceId === activeWorkspaceId()) return;
     userSelectedTab = true;
     const generation = ++switchGeneration;
     const previousTab = selectedNav();
-    backend.closeDetail();
+    closeDetail();
     topCustomizerOpen.set(false);
     const switched = sharedStore.switchActiveWorkspace(targetWorkspaceId, { activeTab: previousTab });
     if (isTelegramWorkspace()) {
@@ -282,7 +292,7 @@ export function App() {
     selectedNav,
     onCloseTopCustomizer: () => topCustomizerOpen.set(false),
     onCloseSwitcher: () => switcherOpen.set(false),
-    onCloseDetail: backend.closeDetail,
+    onCloseDetail: closeDetail,
     onReturnRecommend: () => handleSelectNav("recommend"),
   });
 
@@ -339,8 +349,13 @@ export function App() {
     onToggleKeep: backend.handleToggleKeep,
     onToggleWatchLater: backend.handleToggleWatchLater,
     onToggleTranslate: backend.handleToggleTranslate,
-    onToggleTag: backend.handleToggleDetailTag,
-    onClose: backend.closeDetail,
+    onToggleTag: (tag: string) => {
+      const request = rossiTagSearch(backend.currentDetailData(), tag);
+      if (!request) return backend.handleToggleDetailTag(tag);
+      backend.closeDetail();
+      if (isRossiWorkspace()) handleSelectNav("rossi:search", request);
+    },
+    onClose: closeDetail,
   };
 
   const workspacePagesCommonProps = {
@@ -348,9 +363,9 @@ export function App() {
     switcherOpen,
     skwirEnabled,
     isTelegramWorkspace,
-    isRossiWorkspace,
+    isRossiWorkspace, rossiSearch,
     onOpenExternalDetail: (...args: Parameters<typeof backend.openExternalDetail>) => {
-      if (isTelegramWorkspace()) detailSidebarExpanded.set(true);
+      if (isTelegramWorkspace() || isRossiWorkspace()) detailSidebarExpanded.set(true);
       backend.openExternalDetail(...args);
     },
     onCloseTelegramDetail: (id:string) => {

@@ -5,6 +5,7 @@ import {
   type LivePtiloArtwork,
 } from "../ptiloBackend";
 
+import { fetchBreezeComments } from "../rossiBackend";
 import { StateFacade } from "venire-state-nshm";
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 
@@ -161,7 +162,30 @@ export function createImageDetail(client: Client = native) {
     });
   }
 
+  const moreComments = signal(false);
+  let commentPage = 0;
   function loadComments() {
+    const opened = data();
+    if (opened?.breezePluginId) {
+      if (!opened.comicId || !opened.breezeComments || comments() === "pending" || (commentPage && !moreComments())) return;
+      const session = generation;
+      const page = commentPage + 1;
+      comments.set("pending");
+      void fetchBreezeComments(opened.breezePluginId, opened.comicId, page).then(feed => {
+        if (generation !== session) return;
+        const current = data()!;
+        const rows = new Map((current.comments ?? []).map(row => [row.id, row]));
+        const before = rows.size;
+        for (const row of feed.comments) rows.set(row.id, row);
+        commentPage = page;
+        batch(() => {
+          moreComments.set(feed.more && rows.size > before);
+          data.set({...current, comments: Array.from(rows.values())});
+          comments.set("ready");
+        });
+      }).catch(() => { if (generation === session) comments.set("failed"); });
+      return;
+    }
     const work = art();
     if (!work || work.illustId <= 0 || comments() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
     const session = generation;
@@ -233,6 +257,8 @@ export function createImageDetail(client: Client = native) {
       reader.set(false);
       pages.set([]);
       detail.set("idle");
+      commentPage = 0;
+      moreComments.set(false);
       comments.set("idle");
       actionError.set("");
     });
@@ -244,10 +270,13 @@ export function createImageDetail(client: Client = native) {
       art.set(work);
       const base = provided ?? buildBaseDetailData(work);
       navigation.set(dispatch({op: "open", id: work.id, count: base.pageCount}));
+      if (Number.isInteger(initialPage) && initialPage > 0 && initialPage < base.pageCount) {
+        navigation.set(dispatch({op: "select", index: initialPage}));
+      }
       connected = online;
       if (provided) {
         install(provided, []);
-        select(initialPage);
+        if (provided.breezeComments) loadComments();
         return;
       }
       // Don't use compact feed URLs while the authoritative slot map is pending.
@@ -300,6 +329,7 @@ export function createImageDetail(client: Client = native) {
     image: (index: number) => pages()[index]?.url,
     failed: (index: number) => detail() !== "pending" && pages()[index]?.state === "failed",
     sessionError: () => actionError() || (detail() === "failed" ? tr("detail.fetch_failed") : null),
+    moreComments,
     isCommentsLoading: () => comments() === "pending",
     commentsError: () => (comments() === "failed" ? tr("detail.fetch_comments_failed") : null),
     coverLoadError: () => detail() !== "pending" && pages()[page()]?.state === "failed",

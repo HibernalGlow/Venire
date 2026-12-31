@@ -26,6 +26,7 @@ import { PtiloSettingsPage } from "../pages/PtiloSettingsPage";
 import { WulfperlSkwirTabView } from "../WulfperlSkwirTabView";
 import { QuillTelegramTabView } from "./QuillTelegramTabView";
 import type { QuillNativeCommand } from "./quillContract";
+import type { RossiSearchRequest } from "./rossiDetail";
 import { RossiWorkspaceHost } from "../pages/rossi/RossiWorkspaceHost";
 import { isRossiNavId } from "./rossiContract";
 import type { BreezeComicSummary } from "./rossiBackend";
@@ -90,8 +91,9 @@ export interface AppWorkspacePagesProps {
   mobileCardWidth: () => number;
   mobileCardHeight: () => number;
   onToggleDarkMode: () => void;
-  onSelectNav: (id: string) => void;
-  onOpenDetail: (id: string, item?: LivePtiloArtwork) => void;
+  rossiSearch?: () => RossiSearchRequest;
+  onSelectNav: (id: string, request?: RossiSearchRequest) => void;
+  onOpenDetail: (id: string, item?: LivePtiloArtwork, page?: number) => void;
   onToggleBookmark: (id: string, item?: LivePtiloArtwork) => void;
   onToggleKeep: (art: LivePtiloArtwork) => void;
   onLoadFeed: (
@@ -137,7 +139,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
     }
     if (id !== pending || nav !== props.selectedNav()) return;
     if (next) reader.set(next);
-    else props.onOpenDetail(art.id, art);
+    else props.onOpenDetail(art.id, art, page);
   };
   const compact = props.compact;
   const pageViewportWidth = () =>
@@ -331,6 +333,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
             props.selectedNav() !== "downloads" &&
             props.selectedNav() !== "settings")) ? (
         <RossiWorkspaceHost
+          search={props.rossiSearch}
           compact={compact}
           selectedNav={props.selectedNav}
           onSelectNav={props.onSelectNav}
@@ -339,7 +342,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
               id: detail.id,
               illustId: 0,
               title: comic.title,
-              artistName: comic.author || comic.pluginId,
+              artistName: detail.artistName,
               authorId: 0,
               cover: comic.coverUrl,
               previewUrl: comic.coverUrl,
@@ -348,7 +351,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
               pageCount: 1,
               bookmarkCount: 0,
               viewCount: 0,
-              sourceLabel: `Rossi · ${comic.pluginId}`,
+              sourceLabel: detail.sourceLabel ?? "Rossi",
               tags: comic.tags,
               isBookmarked: false,
               authorFollowed: false,
@@ -396,6 +399,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         />
       ) : props.selectedNav() === "following" ? (
         <PtiloFollowingPage
+          onOpenReader={openImage}
           accountId={props.activeAccountId}
           sharedStore={props.sharedStore}
           isDark={props.isDark}
@@ -403,7 +407,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           items={props.artworks()}
           fallbackCovers={FALLBACK_COVERS}
           bookmarkedIds={props.bookmarkedIds}
-          onOpenDetail={(art) => props.onOpenDetail(art.id, art)}
+          onOpenDetail={(art, page) => props.onOpenDetail(art.id, art, page)}
           onOpenArtist={(_, name) => searchFor(name)}
           onToggleBookmark={props.onToggleBookmark}
           onOpenQuickReview={() => props.onSelectNav("quickReview")}
@@ -570,7 +574,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           liveTrendingTags={props.trendingTags}
           liveBookmarkedIds={props.bookmarkedIds}
           onToggleBookmark={props.onToggleBookmark}
-          onOpenDetail={(art) => props.onOpenDetail(art.id, art)}
+          onOpenDetail={(art, page) => props.onOpenDetail(art.id, art, page)}
           onOpenArtist={() => props.onSelectNav("search")}
           onOpenTagSearch={searchFor}
           onOpenRanking={() => props.onSelectNav("ranking")}
