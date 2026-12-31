@@ -11,6 +11,7 @@
 //! - Projects only lightweight `Revisioned<VenireViewModel>` (never full artwork
 //!   waterfalls or UI transients like hover/popover/scroll/draft_input).
 
+mod rossi;
 mod scroll_chrome;
 mod widget_board;
 
@@ -25,8 +26,11 @@ pub use venire_state_core::{
     ArtistWorkspaceEvent, ArtistWorkspaceTab, ArtistWorkspaceView, DownloadEvent,
     DownloadQueueView, DownloadStatus, DownloadSummary, DownloadTask, HostAck, HostOperation,
     LibraryGuardEvent, LibraryGuardView, NovelProgressEntry, NovelProgressEvent,
-    NovelProgressView, Revisioned, ShellBridgeAck, StateError, SyncStatus, VenireEvent,
-    VenireStateRuntime, VenireViewModel,
+    NovelProgressView, Revisioned, RossiDownloadEvent, RossiDownloadView, RossiPluginsEvent,
+    RossiPluginsView, RossiPolicyEvent, RossiPolicyView, RossiReaderSessionEvent,
+    RossiReaderSessionView, RossiShelfEvent, RossiShelfView, RossiSyncConfigEvent,
+    RossiSyncConfigView, ShellBridgeAck, StateError, SyncStatus, VenireEvent, VenireStateRuntime,
+    VenireViewModel,
 };
 
 pub type StateEvent = VenireEvent;
@@ -153,6 +157,15 @@ impl StateFacade {
     /// Dispatch a board event and return only the affected projection.
     pub fn widget_board(request_json: String) -> String {
         widget_board::request(&request_json)
+            .unwrap_or_else(|error| serde_json::json!({ "error": error }))
+            .to_string()
+    }
+
+    /// Run a stateless read-only Rossi projection query (card badges, comment/history
+    /// filtering, context menu layout resolution, insights, portable import/export,
+    /// version comparison, SR condition, quick read, and LWW settings/plugin merge).
+    pub fn rossi_query(request_json: String) -> String {
+        rossi::query(&request_json)
             .unwrap_or_else(|error| serde_json::json!({ "error": error }))
             .to_string()
     }
@@ -850,6 +863,12 @@ mod tests {
                 "reader_progress",
                 "image_detail",
                 "widget_boards",
+                "rossi_policy",
+                "rossi_shelf",
+                "rossi_plugins",
+                "rossi_download",
+                "rossi_reader_session",
+                "rossi_sync_config",
                 "artist_workspace",
                 "last_host_error",
                 "active_opaque_surface_handle",
@@ -874,4 +893,56 @@ fn image_detail_facade_round_trip() {
     assert_eq!(call(r#"{"op":"select","index":5}"#)["page"], 2);
     assert!(call(r#"{"op":"select"}"#)["error"].is_string());
     assert_eq!(call(r#"{"op":"close"}"#)["id"], "");
+}
+
+#[test]
+fn rossi_domains_and_query_facade_round_trip() {
+    let rt = VenireStateRuntime::buffered();
+    let (changed, _, effects) = dispatch_and_resolve(
+        &rt,
+        VenireEvent::RossiPolicy(RossiPolicyEvent::SetShowRestrictedSources { show: true }),
+    )
+    .unwrap();
+    assert!(changed);
+    assert_eq!(effects.len(), 1);
+    assert!(rt.view().data.rossi_policy.show_restricted_sources);
+
+    let (changed, _, effects) = dispatch_and_resolve(
+        &rt,
+        VenireEvent::RossiDownload(RossiDownloadEvent::Enqueue {
+            task_id: "dl_r1".into(),
+            source: "bika".into(),
+            comic_id: "99".into(),
+            title: "Test".into(),
+            chapter_ids: vec!["c1".into()],
+            pinned: true,
+        }),
+    )
+    .unwrap();
+    assert!(changed);
+    assert_eq!(effects.len(), 1);
+    assert_eq!(rt.view().data.rossi_download.active_count, 1);
+
+    let (changed, _, effects) = dispatch_and_resolve(
+        &rt,
+        VenireEvent::RossiSyncConfig(RossiSyncConfigEvent::TriggerCloudSync {
+            mode: "auto".into(),
+        }),
+    )
+    .unwrap();
+    assert!(changed);
+    assert_eq!(effects.len(), 1);
+
+    let q: serde_json::Value = serde_json::from_str(&StateFacade::rossi_query(
+        r#"{"op":"is_restricted_source","uuid":"0a0e5858-a467-4702-994a-79e608a4589d"}"#
+            .to_string(),
+    ))
+    .unwrap();
+    assert_eq!(q["restricted"], true);
+
+    let ver: serde_json::Value = serde_json::from_str(&StateFacade::rossi_query(
+        r#"{"op":"compare_version","left":"v2.1.0","right":"2.0.9"}"#.to_string(),
+    ))
+    .unwrap();
+    assert_eq!(ver["ordering"], 1);
 }
