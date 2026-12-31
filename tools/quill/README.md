@@ -32,9 +32,9 @@
 ## 消息媒体操作（NSH-88 / NSH-105）
 
 - 内嵌聊天中，单击图片沿用 Reader。单击视频或媒体右上角的「详情」（窄图块显示信息图标）打开 Venire 详情并展开侧栏。相册从点中的原件开始，仅展示同组可用原件。未揭开的剧透、阅后即焚媒体和上传中的消息不提供该按钮。
-- 详情所需原件尚未就绪时，Quill 请求完整下载并提示进度。离开聊天、取消下载或改点其他媒体后，原请求不得再打开详情。封面和未完成的文件不能作为视频交接。
+- 支持串流的视频通过 Quill 的 `StreamBuffer` 按范围读取，已缓冲内容可立即播放，拖动时 TDLib 按偏移补齐。仅向内嵌详情交接临时回环地址 `streamUrl`，详情与 Reader 共用它，关闭详情或离开聊天即释放。无法串流的视频沿用 Quill 查看器。图片详情等待原图时提示下载，离开、取消或改点其他媒体后丢弃旧请求。
 - fork 中的 `history/venire_detail.rs` 复用 Quill 的媒体按钮，`media_viewer/venire.rs` 选择原件和相册，`play_intent.rs` 跟踪本次聊天的下载，`venire_ipc.rs` 通过进程内回调发送 `open_image_detail` 或 `open_in_reader`。独立进程 socket 仍使用 Reader。宿主沿用 `quillContract.ts`、`quillMedia.ts` 和 `AppWorkspacePages.tsx`。
-- 离线点击验证使用 fork 的 `--features demo-capture --bin quill` 构建。运行 `QUILL_DEMO_VENIRE=1 QUILL_DEMO_CAPTURE=/tmp/quill-album.png quill --screenshot-demo ready-albums /tmp`，以 `QUILL_DEMO_CLICK` 传入点击坐标。演示回调只记录事件类型、页码和测试文件标识。去掉 `QUILL_DEMO_VENIRE` 可检查独立版。
+- 离线交互测试在 fork 的 `history/venire_detail_tests.rs`，使用 GPUI `TestAppContext` 和模拟聊天，不创建系统窗口。验证期间不要启动会打开窗口的截图演示。
 
 ## 本机开发
 
