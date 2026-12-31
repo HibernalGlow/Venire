@@ -129,3 +129,244 @@ fn tap_drag_reentry_and_directional_cycle() {
     s.dx = 90.;
     assert_eq!(classify(s), Feedback::Previous);
 }
+
+#[test]
+fn collapsed_restore_cannot_revive_a_detail_or_obsolete_focus() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"restore","state":{"workspaces":[
+        {"workspaceId":"ws-1","kind":"artist","artistId":"10","localDetailStack":["illust:1"]}],
+        "focusStack":["ws-1"],"selectedWorkspaceId":"ws-1","windowMode":"collapsed"}}),
+    );
+    let v = rt.view().data.bubbles;
+    assert!(v.detail_id.is_none() && v.selected_workspace_id.is_none());
+    assert!(v.mounted_ids.is_empty() && v.focus_stack.is_empty());
+    assert!(v.content_query("ws-1", 1).is_err());
+    send(&rt, json!({"op":"selectWorkspace","workspaceId":"ws-1"}));
+    assert_eq!(
+        rt.view().data.bubbles.detail_request().unwrap().params,
+        json!({"illustId":1})
+    );
+}
+
+#[test]
+fn artist_tabs_and_cursor_history_are_independent_and_never_persist_page_rows() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"openArtist","artistId":"13","artistName":"A"}),
+    );
+    let query = || rt.view().data.bubbles.content_query("ws-1", 42).unwrap();
+    assert_eq!(query().request.method, "user.illustrations");
+    rt.drain_host_buffer();
+    send(
+        &rt,
+        json!({"op":"selectArtistTab","workspaceId":"ws-1","tab":"novels"}),
+    );
+    assert_eq!(query().request.method, "user.novels");
+    let result = query().project(json!({"items":[{"id":99,"title":"Chapter","text":"secret"}],"nextCursor":"test?x=1&offset=33"})).unwrap();
+    assert_eq!(result["next"], 33);
+    assert_eq!(result["kind"], "chapters");
+    assert!(result["items"][0].get("text").is_none());
+    send(
+        &rt,
+        json!({"op":"contentPage","workspaceId":"ws-1","next":result["next"]}),
+    );
+    assert_eq!(query().request.params, json!({"userId":13,"offset":33}));
+    let before = rt.view();
+    assert!(
+        rt.dispatch(VenireEvent::Bubbles(BubbleEvent::ContentPage {
+            workspace_id: "ws-1".into(),
+            next: Some(33)
+        }))
+        .is_err()
+    );
+    assert_eq!(before, rt.view());
+    send(&rt, json!({"op":"contentPage","workspaceId":"ws-1"}));
+    assert!(rt.drain_host_buffer().is_empty());
+    send(
+        &rt,
+        json!({"op":"openArtist","artistId":"14","artistName":"B"}),
+    );
+    assert_eq!(query().request.method, "user.novels");
+    assert_eq!(query().request.params["offset"], 0);
+    assert_eq!(
+        rt.view()
+            .data
+            .bubbles
+            .content_query("ws-2", 42)
+            .unwrap()
+            .request
+            .method,
+        "user.illustrations"
+    );
+    assert!(!json!(rt.view()).to_string().contains("Chapter"));
+}
+
+#[test]
+fn series_viewport_is_bounded_and_uses_disjoint_windows() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"openNovelSeries","seriesId":"22","seriesTitle":"Series"}),
+    );
+    let data = json!({"items":(0..10000).map(|i|json!({"id":i,"title":"ch"})).collect::<Vec<_>>()});
+    let query = || {
+        rt.view()
+            .data
+            .bubbles
+            .content_query("series:22", 1)
+            .unwrap()
+    };
+    let first = query().project(data.clone()).unwrap();
+    assert_eq!(first["next"], 60);
+    assert_eq!(first["items"].as_array().unwrap().len(), 60);
+    send(
+        &rt,
+        json!({"op":"contentPage","workspaceId":"series:22","next":60}),
+    );
+    assert_eq!(query().project(data).unwrap()["items"][0]["id"], 60);
+    assert!(json!(rt.view().data.bubbles).to_string().len() < 1024);
+}
+
+#[test]
+fn recommendation_and_ranking_queries_are_scoped() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"openSpecialPanel","panelKind":"recommendedArtists","singleInstance":true}),
+    );
+    let authors = rt.view().data.bubbles.content_query("ws-1", 77).unwrap();
+    assert_eq!(authors.request.params["accountId"], 77);
+    assert_eq!(authors.request.params["recommendationType"], "artist");
+    send(
+        &rt,
+        json!({"op":"openSpecialPanel","panelKind":"localRanking","singleInstance":true}),
+    );
+    let ranking = rt.view().data.bubbles.content_query("ws-2", 77).unwrap();
+    assert!(ranking.ranking_request(&json!({})).is_none());
+    let req = ranking
+        .ranking_request(&json!({"lastLocalRankingPresetId":"saved"}))
+        .unwrap();
+    assert_eq!(req.params["presetId"], "saved");
+    assert_eq!(req.method, "local_ranking.list");
+}
+
+#[test]
+fn drag_samples_never_dispatch_or_enqueue_writes() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"openArtist","artistId":"3","artistName":"A"}),
+    );
+    rt.drain_host_buffer();
+    let before = rt.view();
+    for i in 0..10000 {
+        let s = gesture::Sample {
+            edge: gesture::Edge::Left,
+            dx: -(i as f64),
+            dy: 0.,
+            elapsed_ms: 10.,
+            in_drop_zone: false,
+            was_dragging: false,
+        };
+        let hot = gesture::classify(std::hint::black_box(s)) == gesture::Feedback::OverDropZone;
+        assert_eq!(hot, i >= 64);
+    }
+    assert_eq!(rt.view(), before);
+    assert!(rt.drain_host_buffer().is_empty());
+}
+
+#[test]
+fn tag_search_keeps_flutter_key_and_survives_ptilo_kind_allowlist() {
+    let rt = VenireStateRuntime::buffered();
+    let tag = json!({"op":"openTagSearch","tag":" #猫 "});
+    send(&rt, tag.clone());
+    let mut effects = rt.drain_host_buffer();
+    let HostOperation::PersistBubbles { state: Some(state) } = effects.pop().unwrap().operation
+    else {
+        panic!()
+    };
+    assert_eq!(state["workspaces"][0]["kind"], "specialPanel");
+    let restored = VenireStateRuntime::buffered();
+    send(&restored, json!({"op":"restore","state":state}));
+    send(&restored, tag);
+    let view = restored.view().data.bubbles;
+    assert_eq!(view.workspaces.len(), 1);
+    assert_eq!(view.workspaces[0].workspace_id, "search_tag:pixiv:0:猫");
+    assert_eq!(view.workspaces[0].search_query.as_deref(), Some("猫"));
+    assert_eq!(view.workspaces[0].route.as_deref(), Some("search"));
+}
+
+#[test]
+fn island_locks_axis_cycles_once_and_separates_close_from_collapse() {
+    use gesture::*;
+    let mut island = Island::default();
+    let mut sample = |dx, dy, vy, release| {
+        island.sample(
+            IslandSample {
+                dx,
+                dy,
+                vx: 0.,
+                vy,
+                release,
+            },
+            "ws-1",
+        )
+    };
+    assert!(!sample(2., 3., 0., false).claimed);
+    assert!(matches!(
+        sample(-28., 4., 0., false).command,
+        Some(BubbleEvent::SwipeCycleWorkspace { step: 1 })
+    ));
+    assert!(sample(-30., -90., -500., true).command.is_none());
+    assert_eq!(sample(0., 36., 0., false).progress, 0.5);
+    assert!(sample(0., 0., 0., true).command.is_none());
+    assert!(matches!(
+        sample(0., 16., 361., true).command,
+        Some(BubbleEvent::SetWindowMode {
+            mode: WorkspaceWindowMode::Collapsed
+        })
+    ));
+    assert!(matches!(
+        sample(0., -14., -381., true).command,
+        Some(BubbleEvent::DismissWorkspace { .. })
+    ));
+}
+
+#[test]
+fn cold_start_keeps_chips_in_feed_and_preferences_control_future_writes() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"restore","coldStart":true,"state":{
+        "workspaces":[{"workspaceId":"existing","kind":"artist","artistId":"10"}],
+        "selectedWorkspaceId":"existing","windowMode":"fullscreen","focusStack":["existing"],"barState":"expanded"}}),
+    );
+    let view = rt.view().data.bubbles;
+    assert_eq!(view.workspaces.len(), 1);
+    assert!(view.mounted_ids.is_empty() && view.selected_workspace_id.is_none());
+    assert_eq!(view.bar_state, BubbleBarVisualState::Collapsed);
+    let configure = |enabled| json!({"op":"configure","restoreOnStartup":enabled,"singleBubbleWindowMode":"FLOATING"});
+    send(&rt, configure(false));
+    send(
+        &rt,
+        json!({"op":"selectWorkspace","workspaceId":"existing"}),
+    );
+    send(
+        &rt,
+        json!({"op":"openArtist","artistId":"42","artistName":"A"}),
+    );
+    send(
+        &rt,
+        json!({"op":"dismissWorkspace","workspaceId":"existing"}),
+    );
+    assert_eq!(
+        rt.view().data.bubbles.window_mode,
+        WorkspaceWindowMode::Floating
+    );
+    assert!(rt.drain_host_buffer().is_empty());
+    send(&rt, configure(true));
+    assert_eq!(rt.drain_host_buffer().len(), 1);
+}

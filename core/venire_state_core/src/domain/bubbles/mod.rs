@@ -1,6 +1,8 @@
 //! Workspace lifecycle. The shared engine owns selection, history and retention.
 //! No file commands or platform handles are accepted by this Crux slice.
+pub mod content;
 pub mod gesture;
+use crate::domain::artist_workspace::ArtistWorkspaceTab;
 mod persistence;
 #[cfg(test)]
 mod tests;
@@ -18,6 +20,15 @@ pub enum BubbleEvent {
         state: Value,
         #[serde(default)]
         retention_config: WorkspaceRetentionConfig,
+        #[serde(default)]
+        cold_start: bool,
+    },
+    Configure {
+        restore_on_startup: bool,
+        single_bubble_window_mode: String,
+    },
+    OpenTagSearch {
+        tag: String,
     },
     OpenArtist {
         artist_id: String,
@@ -89,6 +100,14 @@ pub enum BubbleEvent {
         item_count: i64,
         is_loading: bool,
     },
+    SelectArtistTab {
+        workspace_id: String,
+        tab: ArtistWorkspaceTab,
+    },
+    ContentPage {
+        workspace_id: String,
+        next: Option<u32>,
+    },
     Clear,
 }
 
@@ -111,7 +130,10 @@ pub struct BubbleSummary {
     pub ordinal: Option<usize>,
     pub mounted: bool,
     pub route: Option<String>,
+    pub search_query: Option<String>,
     pub content_id: Option<u64>,
+    pub tab: ArtistWorkspaceTab,
+    pub offset: u32,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
@@ -132,16 +154,20 @@ pub struct BubbleView {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BubbleState {
     engine: BubbleEngine,
+    persist: bool,
     visited: HashSet<String>,
     extensions: persistence::Extensions,
+    positions: HashMap<String, content::Position>,
 }
 
 impl Default for BubbleState {
     fn default() -> Self {
         Self {
+            persist: true,
             engine: BubbleEngine::new(vec![], None, Default::default()),
             visited: HashSet::new(),
             extensions: Default::default(),
+            positions: Default::default(),
         }
     }
 }
@@ -158,6 +184,7 @@ impl BubbleState {
                 persistence::decode(state)?;
                 return Ok(());
             }
+            OpenTagSearch { tag } => tag.trim().trim_start_matches('#'),
             OpenArtist { artist_id, .. } => artist_id,
             OpenNovel {
                 workspace_id,
@@ -181,6 +208,32 @@ impl BubbleState {
                     return Err(invalid("inactive detail owner"));
                 }
                 work_id
+            }
+            SelectArtistTab { workspace_id, tab } => {
+                if *tab == ArtistWorkspaceTab::Bookmarks
+                    || !self.engine.is_workspace_focused()
+                    || !self.engine.active_workspace().is_some_and(|w| {
+                        w.workspace_id == *workspace_id && w.kind == WorkspaceBubbleKind::Artist
+                    })
+                {
+                    return Err(invalid("invalid artist tab owner"));
+                }
+                workspace_id
+            }
+            ContentPage { workspace_id, next } => {
+                let offset = self
+                    .positions
+                    .get(workspace_id)
+                    .and_then(|p| p.history.last())
+                    .copied()
+                    .unwrap_or(0);
+                if !self.engine.is_workspace_focused()
+                    || self.engine.effective_selected_id() != Some(workspace_id)
+                    || next.map_or(offset == 0, |n| n <= offset)
+                {
+                    return Err(invalid("invalid page cursor"));
+                }
+                workspace_id
             }
             SelectWorkspace { workspace_id }
             | DismissWorkspace { workspace_id }
@@ -218,7 +271,51 @@ impl BubbleState {
     ) -> Result<Option<Option<HostOperation>>, StateError> {
         use BubbleEvent::*;
         self.validate(&event)?;
-        let before = self.clone();
+        // A viewport change has no storage effect and never clones the engine.
+        match &event {
+            SelectArtistTab { workspace_id, tab } => {
+                if self
+                    .positions
+                    .get(workspace_id)
+                    .map(|v| v.tab)
+                    .unwrap_or_default()
+                    == *tab
+                {
+                    return Ok(None);
+                }
+                self.positions.insert(
+                    workspace_id.clone(),
+                    content::Position {
+                        tab: *tab,
+                        history: vec![],
+                    },
+                );
+                return Ok(Some(None));
+            }
+            ContentPage { workspace_id, next } => {
+                let history = &mut self
+                    .positions
+                    .entry(workspace_id.clone())
+                    .or_default()
+                    .history;
+                if let Some(cursor) = next {
+                    history.push(*cursor);
+                } else {
+                    history.pop();
+                }
+                return Ok(Some(None));
+            }
+            _ => {}
+        }
+        let before = self.engine.clone();
+        let persisted_before = self.persist;
+        let restore_previous = matches!(event, Restore { .. }).then(|| {
+            (
+                self.extensions.clone(),
+                self.positions.clone(),
+                self.visited.clone(),
+            )
+        });
         let e = &mut self.engine;
         let restore = matches!(event, Restore { .. });
         let clear = matches!(event, Clear);
@@ -226,12 +323,65 @@ impl BubbleState {
             Restore {
                 state,
                 retention_config,
+                cold_start,
             } => {
                 let (saved, extras) = persistence::decode(&state)?;
                 self.extensions = extras;
                 self.visited.clear();
+                self.positions.clear();
                 *e = BubbleEngine::new(vec![], None, retention_config);
                 e.restore_from_persisted(saved, None);
+                if cold_start {
+                    e.collapse_to_feed();
+                    e.set_bar_state(BubbleBarVisualState::Collapsed);
+                }
+            }
+            Configure {
+                restore_on_startup,
+                single_bubble_window_mode,
+            } => {
+                self.persist = restore_on_startup;
+                e.set_single_bubble_window_mode(
+                    if single_bubble_window_mode
+                        .trim()
+                        .eq_ignore_ascii_case("floating")
+                    {
+                        WorkspaceWindowMode::Floating
+                    } else {
+                        WorkspaceWindowMode::Fullscreen
+                    },
+                );
+            }
+            OpenTagSearch { tag } => {
+                let query = tag.trim().trim_start_matches('#').trim();
+                let id = format!("search_tag:pixiv:0:{query}");
+                if !e.select_workspace(&id, true, true, None) {
+                    let item = WorkspaceBubbleItem {
+                        workspace_id: id,
+                        display_title: query.into(),
+                        kind: WorkspaceBubbleKind::Custom,
+                        custom_kind: Some("search_query".into()),
+                        artist_id: String::new(),
+                        avatar_url: None,
+                        item_count: 0,
+                        progress: 0.,
+                        chapter_count: 0,
+                        special_panel_kind: None,
+                        last_used_at: 0,
+                        dormant: false,
+                        background_loading: false,
+                        pinned_as_bubble: true,
+                        preferred_window_mode: WorkspaceWindowMode::Fullscreen,
+                        local_detail_stack: vec![],
+                        metadata: [
+                            ("query".into(), query.into()),
+                            ("sourceId".into(), "pixiv".into()),
+                            ("mode".into(), "0".into()),
+                        ]
+                        .into(),
+                    };
+                    e.open_or_focus(item, true, None);
+                }
             }
             OpenArtist {
                 artist_id,
@@ -315,10 +465,9 @@ impl BubbleState {
                 e.close_all_local_details(&workspace_id);
             }
             NavigateBackInWorkspace => {
-                let s = e.snapshot();
-                if s.overflow_open {
+                if e.overflow_open() {
                     e.toggle_overflow();
-                } else if s.bar_state == BubbleBarVisualState::Expanded {
+                } else if e.bar_state() == BubbleBarVisualState::Expanded {
                     e.set_bar_state(BubbleBarVisualState::Collapsed)
                 } else {
                     e.navigate_back_in_workspace(None);
@@ -338,6 +487,20 @@ impl BubbleState {
                 item_count,
                 is_loading,
             } => {
+                if !is_loading
+                    && e.workspaces()
+                        .iter()
+                        .any(|w| w.workspace_id == workspace_id && !w.dormant)
+                {
+                    e.update_workspace_meta(
+                        &workspace_id,
+                        None,
+                        None,
+                        None,
+                        Some(item_count),
+                        None,
+                    );
+                }
                 e.report_workspace_usage(
                     &workspace_id,
                     estimated_bytes,
@@ -346,6 +509,7 @@ impl BubbleState {
                     None,
                 );
             }
+            SelectArtistTab { .. } | ContentPage { .. } => unreachable!(),
             Clear => {
                 self.extensions = Default::default();
                 e.restore_from_persisted(None, None);
@@ -356,6 +520,7 @@ impl BubbleState {
             e.workspaces().iter().any(|w| {
                 w.workspace_id == *id
                     && (!w.dormant
+                        || w.custom_kind.as_deref() == Some("search_query")
                         || matches!(
                             w.special_panel_kind,
                             Some(
@@ -371,15 +536,26 @@ impl BubbleState {
         {
             self.visited.insert(id.to_owned());
         }
-        if *self == before && !clear {
+        self.positions.retain(|id, _| self.visited.contains(id));
+        if self.engine == before
+            && persisted_before == self.persist
+            && !clear
+            && restore_previous.as_ref().is_none_or(|(x, p, v)| {
+                x == &self.extensions && p == &self.positions && v == &self.visited
+            })
+        {
             return Ok(None);
         }
-        let effect = if clear {
+        let effect = if !self.persist {
+            None
+        } else if clear {
             Some(HostOperation::PersistBubbles { state: None })
-        } else if !restore && before.engine.to_persisted_state() != self.engine.to_persisted_state()
-        {
-            Some(HostOperation::PersistBubbles {
-                state: Some(self.extensions.encode(self.engine.to_persisted_state())),
+        } else if !restore {
+            let current = self.engine.to_persisted_state();
+            (!persisted_before || before.to_persisted_state() != current).then(|| {
+                HostOperation::PersistBubbles {
+                    state: Some(self.extensions.encode(current)),
+                }
             })
         } else {
             None
@@ -388,7 +564,7 @@ impl BubbleState {
     }
 
     pub fn view(&self) -> BubbleView {
-        let s = self.engine.snapshot();
+        let s = &self.engine;
         let mut counts = HashMap::new();
         let mut ordinals = HashMap::new();
         let group = |w: &WorkspaceBubbleItem| match w.kind {
@@ -400,7 +576,7 @@ impl BubbleState {
             WorkspaceBubbleKind::Artist => None,
             kind => Some(format!("{kind:?}")),
         };
-        for item in s.workspaces.iter() {
+        for item in s.workspaces().iter() {
             if let Some(key) = group(item) {
                 let count = counts.entry(key).or_insert(0usize);
                 *count += 1;
@@ -412,19 +588,24 @@ impl BubbleState {
             .active_workspace()
             .and_then(|w| w.local_detail_stack.last().cloned());
         let workspaces = s
-            .workspaces
-            .into_iter()
+            .workspaces()
+            .iter()
             .map(|w| {
-                let ordinal = group(&w)
+                let ordinal = group(w)
                     .filter(|k| counts[k] > 1)
                     .map(|_| ordinals[&w.workspace_id]);
+                let search_query = w
+                    .metadata
+                    .get("query")
+                    .filter(|_| w.custom_kind.as_deref() == Some("search_query"))
+                    .cloned();
                 let route = w.special_panel_kind.map(|kind| {
                     match kind {
                         SpecialPanelKind::Search => "search",
                         SpecialPanelKind::Settings => "settings",
                         SpecialPanelKind::QuickReview => "quickReview",
                         SpecialPanelKind::LocalRanking => "ranking",
-                        SpecialPanelKind::RecommendedArtists => "following",
+                        SpecialPanelKind::RecommendedArtists => "recommendedArtists",
                     }
                     .to_owned()
                 });
@@ -438,18 +619,25 @@ impl BubbleState {
                     }
                     _ => None,
                 };
+                let position = self.positions.get(&w.workspace_id);
                 BubbleSummary {
+                    offset: position
+                        .and_then(|p| p.history.last())
+                        .copied()
+                        .unwrap_or(0),
+                    tab: position.map(|p| p.tab).unwrap_or_default(),
                     content_id,
                     mounted: self.visited.contains(&w.workspace_id),
                     ordinal,
-                    route,
-                    workspace_id: w.workspace_id,
-                    display_title: w.display_title,
+                    route: route.or_else(|| search_query.as_ref().map(|_| "search".into())),
+                    search_query,
+                    workspace_id: w.workspace_id.clone(),
+                    display_title: w.display_title.clone(),
                     kind: w.kind,
-                    artist_id: w.artist_id,
-                    avatar_url: w.avatar_url,
+                    artist_id: w.artist_id.clone(),
+                    avatar_url: w.avatar_url.clone(),
                     special_panel_kind: w.special_panel_kind,
-                    custom_kind: w.custom_kind,
+                    custom_kind: w.custom_kind.clone(),
                     progress: w.progress,
                     item_count: w.item_count,
                     chapter_count: w.chapter_count,
@@ -467,14 +655,14 @@ impl BubbleState {
                 .map(|w| w.workspace_id.clone())
                 .collect(),
             workspaces,
-            selected_workspace_id: s.selected_workspace_id,
-            focus_stack: s.focus_stack,
-            window_mode: s.window_mode,
-            bar_state: s.bar_state,
-            overflow_open: s.overflow_open,
+            selected_workspace_id: s.effective_selected_id().map(str::to_owned),
+            focus_stack: s.focus_stack().to_vec(),
+            window_mode: s.window_mode(),
+            bar_state: s.bar_state(),
+            overflow_open: s.overflow_open(),
             detail_id,
-            live_workspace_count: s.live_workspace_count,
-            estimated_retained_cache_bytes: s.estimated_retained_cache_bytes,
+            live_workspace_count: s.live_workspace_count(),
+            estimated_retained_cache_bytes: s.estimated_retained_cache_bytes(),
         }
     }
 }

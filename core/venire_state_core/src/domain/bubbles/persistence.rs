@@ -44,6 +44,10 @@ pub(super) fn decode(
         }
         row.insert("workspaceId".into(), json!(id));
         row.entry("displayTitle").or_insert(json!(id));
+        if row.get("customKind").and_then(Value::as_str) == Some("search_query") {
+            row.insert("kind".into(), json!("custom"));
+            row.remove("specialPanelKind");
+        }
         row.remove("dormant");
         row.remove("backgroundLoading");
         let item: PersistedWorkspaceItem =
@@ -65,7 +69,7 @@ pub(super) fn decode(
     let selected_workspace_id = obj
         .remove("selectedWorkspaceId")
         .and_then(|v| v.as_str().map(str::to_owned));
-    let focus_stack = obj
+    let mut focus_stack: Vec<String> = obj
         .remove("focusStack")
         .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default();
@@ -77,6 +81,13 @@ pub(super) fn decode(
         .remove("barState")
         .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default();
+    if window_mode == WorkspaceWindowMode::Collapsed
+        || !selected_workspace_id
+            .as_ref()
+            .is_some_and(|id| extras.items.contains_key(id))
+    {
+        focus_stack.clear();
+    }
     extras.root = obj;
     Ok((
         Some(PersistedBubbleState {
@@ -99,6 +110,12 @@ impl Extensions {
         let mut out = json!(state);
         out.as_object_mut().unwrap().extend(self.root.clone());
         for item in out["workspaces"].as_array_mut().unwrap() {
+            // Ptilo's sanitizer whitelists specialPanel and drops custom.
+            // Store a search-compatible fallback while preserving the tag identity.
+            if item["customKind"] == "search_query" {
+                item["kind"] = json!("specialPanel");
+                item["specialPanelKind"] = json!("search");
+            }
             if let Some(extra) = item["workspaceId"]
                 .as_str()
                 .and_then(|id| self.items.get(id))

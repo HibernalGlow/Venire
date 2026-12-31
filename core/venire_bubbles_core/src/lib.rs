@@ -1,5 +1,6 @@
 pub mod engine;
 mod engine_persistence;
+mod engine_projection;
 pub mod ffi;
 pub mod model;
 pub mod placement;
