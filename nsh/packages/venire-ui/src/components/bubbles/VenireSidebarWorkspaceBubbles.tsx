@@ -91,8 +91,8 @@ export function VenireSidebarWorkspaceBubbles(
   props: VenireSidebarWorkspaceBubblesProps,
 ) {
   const maxInline = props.maxInline ?? 3;
-  const visibleItems = props.items.slice(0, maxInline);
-  const overflowCount = Math.max(0, props.items.length - maxInline);
+  const visibleItems = () => props.items.slice(0, maxInline);
+  const overflowCount = () => Math.max(0, props.items.length - maxInline);
   const expressive = useVenireExpressiveTheme();
   const motion = useVenireMotion();
 
@@ -183,10 +183,10 @@ export function VenireSidebarWorkspaceBubbles(
             {`工作区气泡 (${props.items.length})`}
           </Text>
 
-          {overflowCount > 0 ? (
+          {overflowCount() > 0 ? (
             <View
               role="button"
-              accessibilityLabel={`展开其余 ${overflowCount} 个工作区气泡`}
+              accessibilityLabel={`展开其余 ${overflowCount()} 个工作区气泡`}
               onPress={() => {
                 triggerBarMotion();
                 props.onToggleExpandedBar?.();
@@ -212,7 +212,7 @@ export function VenireSidebarWorkspaceBubbles(
                   })(),
                 }}
               >
-                {`+${overflowCount} 展开`}
+                {`+${overflowCount()} 展开`}
               </Text>
             </View>
           ) : null}
@@ -221,7 +221,7 @@ export function VenireSidebarWorkspaceBubbles(
 
       {/* Inline bubble entries with 6px vertical spacing */}
       <View class="flex-col gap-[6px]">
-        {visibleItems.map((item) => (
+        {visibleItems().map((item) => (
           <BubbleDragTarget item={item} edge="left">
           <VenireBubbleInlineEntry
             onNavigate={props.onNavigate}
@@ -257,12 +257,12 @@ export function VenireSidebarWorkspaceBubbles(
       </View>
 
       {/* Collapsed overflow pill */}
-      {!props.sidebarExpanded() && (overflowCount > 0 || props.items.length > 1) ? (
+      {!props.sidebarExpanded() && (overflowCount() > 0 || props.items.length > 1) ? (
         <View class="mt-[6px] items-center">
           <View
             role="button"
             accessibilityLabel={
-              overflowCount > 0 ? `展开其余 ${overflowCount} 个工作区气泡` : "切换气泡栏"
+              overflowCount() > 0 ? `展开其余 ${overflowCount()} 个工作区气泡` : "切换气泡栏"
             }
             onPress={() => {
               triggerBarMotion();
@@ -285,7 +285,7 @@ export function VenireSidebarWorkspaceBubbles(
                 })(),
               }}
             >
-              {overflowCount > 0 ? `+${overflowCount > 99 ? "99+" : overflowCount}` : "•••"}
+              {overflowCount() > 0 ? `+${overflowCount() > 99 ? "99+" : overflowCount()}` : "•••"}
             </Text>
           </View>
         </View>

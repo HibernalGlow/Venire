@@ -1,9 +1,25 @@
 // NSH projection only. Crux owns the engine, restoration, account-scoped writes,
 // resource policy, navigation history and gesture outcomes.
-import { batch, signal } from "nsh";
+import { batch, computed, signal } from "nsh";
 import { BubblesFacade } from "venire-bubbles-nshm";
-import type { BubbleBarVisualState, SpecialPanelKind, WorkspaceBubbleItem } from "../../packages/venire-ui/src/components/bubbles";
-import type { MobileBubblePlacementDecision, WorkspaceRetentionConfig, WorkspaceMemorySnapshot } from "./flutter_parity/venire_workspace_bubbles/models_and_policy";
+import type { BubbleBarVisualState, SpecialPanelKind, WorkspaceBubbleItem } from "../../packages/venire-ui/src/components/bubbles/types";
+interface MobileBubblePlacementDecision {
+  showInTopBar: boolean;
+  showInBottomDock: boolean;
+  showFloatingCapsule: boolean;
+  hideBottomDock: boolean;
+  topBarHandlesExpandedBubble: boolean;
+  showQuickReviewBottomBarBubble: boolean;
+}
+
+interface WorkspaceRetentionConfig {
+  maxLiveWorkspaces?: number;
+  maxRetainedCacheBytes?: number;
+  highMemoryUsageRatio?: number;
+  highMemoryTargetLiveCount?: number;
+  criticalMemoryUsageRatio?: number;
+  criticalMemoryTargetLiveCount?: number;
+}
 
 export type PersistedWindowMode = "collapsed" | "floating" | "fullscreen";
 
@@ -35,6 +51,8 @@ export interface AppBubblesControllerDeps {
   readonly mobilePlacementSetting?: () => string | undefined;
   readonly workspaceBubblesInBottomDock?: () => boolean;
   readonly singleInstance?: () => boolean;
+  readonly restoreOnStartup?: () => boolean;
+  readonly singleMode?: () => string;
   /** An unattached session for standalone previews and contract tests. */
   readonly local?: { state?: unknown };
 }
@@ -48,15 +66,17 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     return id;
   };
   let handle = create();
-  let started = false;
+  let account: number | undefined;
+  let loading = false;
+  let statusEpoch = 0;
   const read = () => JSON.parse(BubblesFacade.engineSnapshot(handle)) as Projection;
   const view = signal(read());
   const loaded = signal(!!deps.local);
   const lastError = signal<string | null>(null);
   const items = () => view().workspaces;
-  const activeBubbleId = () => view().selectedWorkspaceId;
-  const barState = () => view().barState;
-  const windowMode = () => view().windowMode;
+  const activeBubbleId = computed(() => view().selectedWorkspaceId);
+  const barState = computed(() => view().barState);
+  const windowMode = computed(() => view().windowMode);
   const activeItem = () => items().find(item => item.workspaceId === activeBubbleId());
   const dispose = () => {
     if (handle) BubblesFacade.engineDispose(handle);
@@ -67,23 +87,25 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     lastError.set(message);
     console.warn("[ptilo bubbles]", message);
   };
-  async function storageStatus(id: number) {
+  async function storageStatus(id: number, retry = false) {
+    const epoch = ++statusEpoch;
     try {
-      const result = JSON.parse(await BubblesFacade.storageStatus(id));
-      if (id === handle) lastError.set(result.error ?? null);
-    } catch (err) { if (id === handle) fail(err); }
+      const result = JSON.parse(await (retry ? BubblesFacade.retryStorage(id) : BubblesFacade.storageStatus(id)));
+      if (id === handle && epoch === statusEpoch) lastError.set(result.error ?? null);
+    } catch (err) { if (id === handle && epoch === statusEpoch) fail(err); }
   }
   async function load(accountId = deps.accountId()) {
-    if (!handle) return;
-    if (started) {
+    if (!handle || deps.local || (account === accountId && (loading || loaded()))) return;
+    if (account !== undefined && account !== accountId) {
       dispose();
       handle = create();
       batch(() => { view.set(read()); loaded.set(false); lastError.set(null); });
     }
-    started = true;
+    account = accountId;
+    loading = true;
     const id = handle;
     try {
-      const result: Reply = JSON.parse(await BubblesFacade.engineLoad(id, accountId));
+      const result: Reply = JSON.parse(await BubblesFacade.engineLoad(id, accountId, deps.restoreOnStartup?.() ?? true, deps.singleMode?.() ?? "FULLSCREEN"));
       if (id !== handle) return;
       if (!result.ok) throw new Error(result.error ?? "bubbles.load");
       // A synchronous press may have landed after the load completed on the worker.
@@ -91,6 +113,8 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
       void storageStatus(id);
     } catch (err) {
       if (id === handle) fail(err);
+    } finally {
+      if (id === handle) loading = false;
     }
   }
   function dispatch(event: object): boolean {
@@ -113,13 +137,37 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     })));
   }
   return {
+    retry: async () => {
+      if (!loaded()) return load();
+      if (handle) await storageStatus(handle, true);
+    },
     view, items, activeBubbleId, activeItem, barState, windowMode, loaded, lastError, load, dispose,
     focusStack: () => view().focusStack, resolvePlacement,
+    configure: (restoreOnStartup: boolean, singleBubbleWindowMode: string) =>
+      dispatch({op:"configure", restoreOnStartup, singleBubbleWindowMode}),
+    content: async <T>(workspaceId: string, detail = false): Promise<T> => {
+      const id = handle;
+      const result = JSON.parse(await BubblesFacade.content(id, workspaceId, detail));
+      if (!id || id !== handle || result.error) throw new Error(result.error ?? "Expired workspace");
+      return result as T;
+    },
+    selectTab: (workspaceId: string, tab: "illusts" | "manga" | "novels") =>
+      dispatch({op:"selectArtistTab", workspaceId, tab}),
+    page: (workspaceId: string, next?: number) => dispatch({op:"contentPage", workspaceId, next}),
     inspector: (raw: string) => BubblesFacade.imageDetail(handle, raw),
+    island: (owner: string, sample?: object) => {
+      const result = JSON.parse(BubblesFacade.islandInput(handle, owner, sample ? JSON.stringify(sample) : ""));
+      if (result.snapshot) {
+        view.set(result.snapshot);
+        if (!deps.local) void storageStatus(handle);
+      }
+      return result as { claimed: boolean; progress: number; hint?: string; haptic?: "medium" | "light" | "selection" };
+    },
     classify: (sample: object) => BubblesFacade.dragFeedback(JSON.stringify(sample)),
     select: (workspaceId: string) => dispatch({ op: "selectWorkspace", workspaceId }) ? activeItem() ?? null : null,
     dismiss: (workspaceId: string) => dispatch({ op: "dismissWorkspace", workspaceId }),
     openOrFocus: (item: WorkspaceBubbleItem) => dispatch({ op: "openOrFocus", item }),
+    openTag: (tag: string) => dispatch({op:"openTagSearch", tag}),
     openArtist: (artistId: string | number, artistName: string, avatarUrl = "", forceNew = false) =>
       dispatch({ op: "openArtist", artistId: String(artistId), artistName, avatarUrl, forceNew }),
     openSpecialPanel: (panelKind: SpecialPanelKind, initialWindowMode?: PersistedWindowMode) =>
@@ -138,7 +186,7 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     toggleBarExpanded: () => dispatch({ op: "toggleBarExpanded" }),
     toggleOverflow: () => dispatch({ op: "toggleOverflow" }),
     clear: () => dispatch({ op: "clear" }),
-    trimUnderMemoryPressure: (memorySnapshot?: WorkspaceMemorySnapshot) => {
+    trimUnderMemoryPressure: (memorySnapshot?: { usedBytes: number; maxBytes: number }) => {
       const before = view().liveWorkspaceCount;
       dispatch({ op: "trimUnderMemoryPressure", memorySnapshot });
       return Math.max(0, before - view().liveWorkspaceCount);

@@ -1,6 +1,6 @@
 // Flutter workspace_bubble_drag_dismiss.dart. Only coordinates, hit testing and
 // feedback live here. The host supplies the shared Rust gesture classifier.
-import { context, signal, Text, View, type GestureResponderEvent, type JSX } from "nsh";
+import { cleanup, computed, context, signal, Text, View, type GestureResponderEvent, type JSX } from "nsh";
 import { Haptics } from "nsh/mobile";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { buildVenireTransitionStyle, useVenireMotionRole } from "../expressive/expressive_motion";
@@ -15,6 +15,7 @@ interface Preview {
   x: number; y: number;
   zone: { left: number; top: number; width: number; height: number };
   hot: boolean;
+  dismissing?: boolean;
 }
 export interface BubbleDragPort {
   width: () => number;
@@ -26,10 +27,24 @@ export interface BubbleDragPort {
 
 export function createBubbleDrag(port: BubbleDragPort) {
   const preview = signal<Preview | null>(null);
+  const dragging = computed(() => preview()?.item.workspaceId);
   let pointer: { event: GestureResponderEvent; item: WorkspaceBubbleItem; edge: Edge } | null = null;
-  const cancel = () => { pointer = null; preview.set(null); };
+  let exitTimer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => {
+    if (exitTimer !== undefined) clearTimeout(exitTimer);
+    exitTimer = undefined;
+    pointer = null;
+    preview.set(null);
+  };
+  let claimed = false;
+  let lastDrag: string | undefined;
+  const canPress = (id: string) => lastDrag !== id;
+  const dismissDuration = signal(0);
   const start = (item: WorkspaceBubbleItem, edge: Edge, e: GestureResponderEvent) => {
-    if (e.touches.length > 1) return cancel();
+    cancel();
+    claimed = false;
+    lastDrag = undefined;
+    if (e.touches.length > 1) return;
     pointer = { item, edge, event: e };
   };
   function move(e: GestureResponderEvent, release: boolean) {
@@ -40,23 +55,37 @@ export function createBubbleDrag(port: BubbleDragPort) {
     const clamp = (v: number, max: number) => Math.max(12, Math.min(max - 12, v));
     const zone = {
       width, height: 52,
-      left: clamp(event.pageX - (edge === "left" ? width + 42 : width / 2), port.width() - width),
-      top: clamp(event.pageY + (edge === "up" ? -94 : edge === "down" ? 42 : -26), port.height() - 52),
+      left: clamp(event.pageX - (edge === "left" ? width + 20 : width / 2), port.width() - width),
+      top: clamp(event.pageY + (edge === "up" ? -72 : edge === "down" ? 20 : -26), port.height() - 52),
     };
     const inDropZone = e.pageX >= zone.left - 24 && e.pageX < zone.left + width + 24 &&
       e.pageY >= zone.top - 24 && e.pageY < zone.top + 76;
     const feedback = port.classify({ edge, dx, dy, inDropZone,
       wasDragging: !!preview(), elapsedMs: e.timestamp - event.timestamp }) as Feedback;
     const hot = feedback === "overDropZone";
+    if (feedback !== "idle") claimed = true;
     if (release) {
+      pointer = null;
+      if (claimed) {
+        lastDrag = item.workspaceId;
+        queueMicrotask(() => { lastDrag = undefined; });
+      }
+      if (hot) {
+        if (dismissDuration() > 0) {
+          preview.set({ item, zone, x: e.pageX - 22, y: e.pageY - 22, hot, dismissing: true });
+          exitTimer = setTimeout(cancel, dismissDuration());
+        } else cancel();
+        port.dismiss(item.workspaceId);
+        Haptics.impact("medium");
+        return;
+      }
       cancel();
-      if (hot) { Haptics.impact("medium"); port.dismiss(item.workspaceId); }
-      else if (feedback === "next" || feedback === "previous") port.cycle(feedback === "next" ? 1 : -1);
+      if (feedback === "next" || feedback === "previous") port.cycle(feedback === "next" ? 1 : -1);
     } else if (feedback === "dragging" || hot) {
       preview.set({ item, zone, x: e.pageX - 22, y: e.pageY - 22, hot });
     }
   }
-  return { preview, start, move, cancel };
+  return { preview, dragging, start, move, cancel, canPress, dismissDuration, claimed: () => claimed };
 }
 export const BubbleDragScope = context<ReturnType<typeof createBubbleDrag> | null>(null);
 
@@ -64,8 +93,12 @@ export function BubbleDragTarget(props: { item: WorkspaceBubbleItem; edge: Edge;
   const drag = BubbleDragScope();
   if (!drag) return props.children;
   return <View testID={"bubble-drag-" + props.item.workspaceId}
-    style={{ opacity: drag.preview()?.item.workspaceId === props.item.workspaceId ? 0.24 : 1 }}
+    style={{ opacity: drag.dragging() === props.item.workspaceId ? 0.24 : 1 }}
     onTouchStartCapture={e => drag.start(props.item, props.edge, e)}
+    onMoveShouldSetResponderCapture={drag.claimed}
+    onResponderGrant={() => true}
+    onResponderTerminationRequest={() => false}
+    onResponderTerminate={drag.cancel}
     onTouchMoveCapture={e => drag.move(e, false)}
     onTouchEndCapture={e => drag.move(e, true)}
     onTouchCancelCapture={drag.cancel}>
@@ -77,20 +110,24 @@ export function BubbleDragOverlay(props: { isDark: () => boolean }) {
   const drag = BubbleDragScope();
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotionRole("microEffect");
+  if (drag) {
+    drag.dismissDuration.set(motion().durationMs);
+    cleanup(drag.cancel);
+  }
   return <If when={drag?.preview()}>{p =>
     <View class="absolute inset-0" style={{ pointerEvents: "none" }}>
       <View class="absolute items-center justify-center" style={{
-        ...p().zone, borderRadius: 16, elevation: p().hot ? 8 : 4,
+        ...p().zone, opacity: p().dismissing ? 0 : 1, borderRadius: 16, borderWidth: 1, borderColor: theme().colors.error,
         backgroundColor: p().hot ? theme().colors.error : theme().colors.surfaceContainerHigh,
         transform: [{ scale: p().hot ? 1.06 : 1 }],
-        ...buildVenireTransitionStyle(motion(), "background-color, transform"),
+        ...buildVenireTransitionStyle(motion(), "background-color, transform, opacity"),
       }}>
         <Text class="font-bold" style={{ color: p().hot ? theme().colors.onError : theme().colors.error }}>
           {tr(p().hot ? "bubble.drop" : "bubble.drag")}
         </Text>
       </View>
-      <View class="absolute" style={{ left: p().x, top: p().y, opacity: p().hot ? 0.72 : 0.96,
-        transform: [{ scale: p().hot ? 0.9 : 1.08 }], ...buildVenireTransitionStyle(motion(), "transform, opacity") }}>
+      <View class="absolute" style={{ left: p().x, top: p().y, opacity: p().dismissing ? 0 : p().hot ? 0.72 : 0.96,
+        transform: [{ scale: p().dismissing ? 0.6 : p().hot ? 0.9 : 1.08 }], ...buildVenireTransitionStyle(motion(), "transform, opacity") }}>
         <VenireWorkspaceBubbleAvatar item={p().item} selected={() => true} size={44} isDark={props.isDark} />
       </View>
     </View>

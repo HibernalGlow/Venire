@@ -32,14 +32,23 @@ test("switching workspace replaces Pixiv content, then returns to the feed", asy
   expect(app.count("id:telegram-workspace-host")).toBe(0);
 }, 60000);
 
-test("compact workspace picker replaces the feed and the dock navigates within Rossi", async () => {
+test("compact workspace picker lives in the top-left title bar and navigates within Rossi", async () => {
   const app = await open("./App.tsx", { platform: "macos", width: 390, height: 844 });
-  await app.waitFor("label:切换工作区（当前 PX）");
-  await app.press("label:切换工作区（当前 PX）");
+  await app.waitFor("id:mobile-title-workspace-switcher");
+  expect(app.count("label:切换工作区（当前 PX）")).toBe(1);
+  const pxBtn = app.layout("id:mobile-title-workspace-switcher")!;
+  expect(pxBtn.x).toBeLessThan(60);
+  expect(pxBtn.y).toBeLessThan(120);
+  await app.press("id:mobile-title-workspace-switcher");
   await app.waitFor("id:venire-ws-card-rossi");
   await app.press("id:venire-ws-card-rossi");
   await app.waitFor("id:rossi-discover-page");
   expect(app.count("id:ptilo-recommend-page")).toBe(0);
+  await app.waitFor("id:mobile-title-workspace-switcher");
+  expect(app.count("label:切换工作区（当前 RS）")).toBe(1);
+  const rsBtn = app.layout("id:mobile-title-workspace-switcher")!;
+  expect(rsBtn.x).toBeLessThan(60);
+  expect(rsBtn.y).toBeLessThan(120);
   await app.press("label:搜索");
   await app.waitFor("id:rossi-search-page");
   expect(app.count("id:ptilo-recommend-page")).toBe(0);

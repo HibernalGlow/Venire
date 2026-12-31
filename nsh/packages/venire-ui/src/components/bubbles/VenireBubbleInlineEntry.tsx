@@ -11,6 +11,8 @@
  */
 
 import { Text, View } from "nsh";
+import { BubbleDragScope } from "./BubbleDrag";
+import { tr } from "../../i18n/nsh_i18n";
 import {
   buildVenireTransitionStyle,
   configureVenireLayoutSpring,
@@ -100,6 +102,8 @@ function badgeColors(scheme: VenireEnergyBubbleScheme, tone: BubbleCornerBadgeTo
 
 export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
   const { item, onSelect, onDismiss, translucent = false } = props;
+  const drag = BubbleDragScope();
+  const title = () => item.specialPanelKind ? tr("bubble." + item.specialPanelKind) : item.displayTitle;
   const expressive = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const subtitle = resolveBubbleSubtitle(item);
@@ -129,14 +133,14 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
     if (!bubbleMotionSpec().isInstant) {
       configureVenireLayoutSpring("microEffect", effectiveTier(), isReduced());
     }
-    onSelect(item.workspaceId);
+    if (drag?.canPress(item.workspaceId) !== false) onSelect(item.workspaceId);
   };
 
   const triggerDismiss = () => {
     if (!bubbleMotionSpec().isInstant) {
       configureVenireLayoutSpring("microEffect", effectiveTier(), isReduced());
     }
-    onDismiss(item.workspaceId);
+    if (drag?.canPress(item.workspaceId) !== false) onDismiss(item.workspaceId);
   };
 
   const surfaceState = () =>
@@ -157,14 +161,14 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
       {props.sidebarExpanded() ? (
         <View
           role="button"
-          accessibilityLabel={`切换到 ${item.displayTitle}`}
+          accessibilityLabel={tr("bubble.select", {name: title()})}
           onPress={() => {
             if (surfaceState().interactive) triggerSelect();
           }}
           onKeyDown={(e) => {
             if (!surfaceState().interactive) return;
             if (e.key === "Enter" || e.key === " ") {
-              onSelect(item.workspaceId);
+              if (drag?.canPress(item.workspaceId) !== false) onSelect(item.workspaceId);
             } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
               props.onNavigate?.(-1);
             } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
@@ -222,7 +226,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
                 })(),
               }}
             >
-              {item.displayTitle}
+              {title()}
             </Text>
             {subtitle ? (
               <Text
@@ -235,7 +239,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
           </View>
           <View
             role="button"
-            accessibilityLabel={`关闭 ${item.displayTitle} 工作区`}
+            accessibilityLabel={tr("bubble.close", {name: title()})}
             onPress={() => {
               if (surfaceState().interactive) triggerDismiss();
             }}
@@ -251,14 +255,14 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
       ) : (
         <View
           role="button"
-          accessibilityLabel={`切换到 ${item.displayTitle}`}
+          accessibilityLabel={tr("bubble.select", {name: title()})}
           onPress={() => {
             if (surfaceState().interactive) triggerSelect();
           }}
           onKeyDown={(e) => {
             if (!surfaceState().interactive) return;
             if (e.key === "Enter" || e.key === " ") {
-              onSelect(item.workspaceId);
+              if (drag?.canPress(item.workspaceId) !== false) onSelect(item.workspaceId);
             } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
               props.onNavigate?.(-1);
             } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {

@@ -27,6 +27,7 @@ static ENGINES: LazyLock<Mutex<HashMap<u64, Session>>> =
 struct Config {
     retention_config: WorkspaceRetentionConfig,
     pending_load: bool,
+    cold_start: bool,
     state: Value,
 }
 
@@ -37,6 +38,8 @@ struct Session {
     pending: Option<Vec<BubbleEvent>>,
     // Serialize host acknowledgements with dispatch (including its validator mirror).
     gate: Arc<Mutex<()>>,
+    writer: storage::Writer,
+    island: gesture::Island,
 }
 
 impl Session {
@@ -47,30 +50,65 @@ impl Session {
             retention: config.retention_config,
             pending: config.pending_load.then(Vec::new),
             gate: Default::default(),
+            writer: Default::default(),
+            island: Default::default(),
         };
-        session.restore(config.state)?;
+        session.restore(config.state, config.cold_start)?;
         Ok(session)
     }
 
-    fn restore(&self, state: Value) -> Result<(), String> {
+    fn restore(&self, state: Value, cold_start: bool) -> Result<(), String> {
         self.runtime
             .dispatch(VenireEvent::Bubbles(BubbleEvent::Restore {
                 state,
                 retention_config: self.retention,
+                cold_start,
             }))
             .map(|_| ())
             .map_err(|err| err.to_string())
     }
 
+    #[cfg(test)]
     fn attach(&mut self, account: i64, state: Value) -> Result<(), String> {
+        self.attach_with_preferences(
+            account,
+            state,
+            BubbleEvent::Configure {
+                restore_on_startup: true,
+                single_bubble_window_mode: "FULLSCREEN".into(),
+            },
+        )
+    }
+
+    fn attach_with_preferences(
+        &mut self,
+        account: i64,
+        state: Value,
+        preferences: BubbleEvent,
+    ) -> Result<(), String> {
         if self.account.is_some() {
             return Err("account already attached".into());
         }
-        self.restore(state)?;
-        self.account = Some(account);
-        for event in self.pending.take().unwrap_or_default() {
-            self.dispatch(event)?;
+        // Attach transactionally. Invalid pending input must never publish or
+        // persist a partially restored account.
+        let mut next = Self::create(Config {
+            state,
+            retention_config: self.retention,
+            pending_load: false,
+            cold_start: true,
+        })?;
+        next.runtime
+            .dispatch(VenireEvent::Bubbles(preferences))
+            .map_err(|e| e.to_string())?;
+        for event in self.pending.iter().flatten() {
+            next.runtime
+                .dispatch(VenireEvent::Bubbles(event.clone()))
+                .map_err(|e| e.to_string())?;
         }
+        next.account = Some(account);
+        next.writer = self.writer.clone();
+        next.flush()?;
+        *self = next;
         Ok(())
     }
 
@@ -88,11 +126,25 @@ impl Session {
             return Ok(false);
         }
         let _guard = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        if matches!(
+            event,
+            BubbleEvent::Configure {
+                restore_on_startup: false,
+                ..
+            }
+        ) {
+            self.writer.suspend()?;
+        }
         let before = self.runtime.view().revision;
         let after = self
             .runtime
             .dispatch(VenireEvent::Bubbles(event))
             .map_err(|err| err.to_string())?;
+        self.flush()?;
+        Ok(before != after)
+    }
+
+    fn flush(&self) -> Result<(), String> {
         for mut request in self.runtime.drain_host_buffer() {
             let HostOperation::PersistBubbles { state } = &mut request.operation else {
                 unreachable!()
@@ -106,16 +158,32 @@ impl Session {
             };
             let runtime = self.runtime.clone();
             let gate = self.gate.clone();
+            let writer = self.writer.clone();
+            let ticket = writer.schedule();
             storage::enqueue(move || {
-                let ack = match storage::write(account, state) {
-                    Ok(()) => HostAck::Ok,
-                    Err(message) => HostAck::Failed { message },
-                };
+                let ack = writer.scheduled(ticket, account, state);
                 let _guard = gate.lock().unwrap_or_else(|e| e.into_inner());
                 let _ = runtime.resolve_buffered_host(&mut request, ack);
             })?;
         }
-        Ok(before != after)
+        Ok(())
+    }
+
+    fn retry(&self) -> Result<(), String> {
+        let Some(account) = self.account else {
+            return Ok(());
+        };
+        let (writer, runtime, gate) =
+            (self.writer.clone(), self.runtime.clone(), self.gate.clone());
+        storage::enqueue(move || {
+            if let Some(ack) = writer.retry(account) {
+                let _guard = gate.lock().unwrap_or_else(|e| e.into_inner());
+                let _ = runtime.dispatch(VenireEvent::HostAck {
+                    operation: HostOperation::PersistBubbles { state: None },
+                    ack,
+                });
+            }
+        })
     }
 }
 
@@ -163,14 +231,32 @@ impl BubblesFacade {
             .remove(&handle);
     }
     /// Read after preceding writes. A stale reply cannot bind to a replaced handle.
-    pub async fn engine_load(handle: u64, account_id: i64) -> String {
+    pub async fn engine_load(
+        handle: u64,
+        account_id: i64,
+        restore: bool,
+        single_mode: String,
+    ) -> String {
+        let preferences = BubbleEvent::Configure {
+            restore_on_startup: restore,
+            single_bubble_window_mode: single_mode,
+        };
+        if !restore {
+            return with_session(handle, |session| {
+                session.attach_with_preferences(account_id, Value::Null, preferences)?;
+                Ok(session.snapshot())
+            });
+        }
         let result =
             storage::ordered(move || storage::rpc("bubbles.load", json!({"accountId":account_id})))
                 .await;
         with_session(handle, |session| {
             let data = result??;
+            if data["accountId"] != account_id {
+                return Err("wrong workspace account".into());
+            }
             let state = data.get("state").ok_or("missing bubble state")?.clone();
-            session.attach(account_id, state)?;
+            session.attach_with_preferences(account_id, state, preferences)?;
             Ok(session.snapshot())
         })
     }
@@ -184,12 +270,52 @@ impl BubblesFacade {
             Ok(response)
         })
     }
+    /// Fetch a bounded page outside Crux. Query selection, pagination and
+    /// response projection stay in the framework-independent bubble domain.
+    pub async fn content(handle: u64, workspace_id: String, detail: bool) -> String {
+        let plan = {
+            let sessions = ENGINES.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(session) = sessions.get(&handle) else {
+                return json!({"error":"invalid session"}).to_string();
+            };
+            let view = session.runtime.view().data.bubbles;
+            if detail {
+                view.detail_request().map(Err)
+            } else {
+                view.content_query(&workspace_id, session.account.unwrap_or_default())
+                    .map(Ok)
+            }
+        };
+        let result = blocking(move || -> Result<Value, String> {
+            let plan = plan.map_err(|e| e.to_string())?;
+            let query = match plan {
+                Ok(query) => query,
+                Err(req) => return storage::rpc(req.method, req.params),
+            };
+            let mut data = storage::rpc(query.request.method, query.request.params.clone())?;
+            if let Some(req) = query.ranking_request(&data) {
+                data = storage::rpc(req.method, req.params)?;
+            } else if query.request.method == "search.presets.list" {
+                data = json!({"items":[]});
+            }
+            query.project(data).map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
+        result
+            .unwrap_or_else(|message| json!({"error":message}))
+            .to_string()
+    }
     /// Route local inspector events to this session, never the underlying feed inspector.
     pub fn image_detail(handle: u64, event_json: String) -> String {
         with_session(handle, |session| {
             let event = serde_json::from_str(&event_json).map_err(|err| err.to_string())?;
             let _guard = session.gate.lock().unwrap_or_else(|e| e.into_inner());
-            session.runtime.dispatch(VenireEvent::ImageDetail(event)).map_err(|err| err.to_string())?;
+            session
+                .runtime
+                .dispatch(VenireEvent::ImageDetail(event))
+                .map_err(|err| err.to_string())?;
             Ok(json!(session.runtime.view().data.image_detail))
         })
     }
@@ -209,6 +335,14 @@ impl BubblesFacade {
             Ok(json!({"ok":true,"error":session.runtime.view().data.last_host_error}))
         })
     }
+    /// Requeue only a failed write, ordered with account switches and clear.
+    pub async fn retry_storage(handle: u64) -> String {
+        let scheduled = with_session(handle, |session| session.retry().map(|_| Value::Null));
+        if scheduled != "null" {
+            return scheduled;
+        }
+        Self::storage_status(handle).await
+    }
     /// A setting may use either Flutter wire spelling or its NSH alias.
     pub fn resolve_placement(input_json: String) -> String {
         let mut input: Value = serde_json::from_str(&input_json).unwrap_or(Value::Null);
@@ -226,6 +360,32 @@ impl BubblesFacade {
         serde_json::from_str(&sample_json)
             .map(|s| json!(gesture::classify(s)).as_str().unwrap().to_owned())
             .unwrap_or_else(|_| "idle".into())
+    }
+    /// Only a committed gesture produces a revision, snapshot or host write.
+    pub fn island_input(handle: u64, owner: String, sample_json: String) -> String {
+        with_session(handle, |session| {
+            if sample_json.is_empty() {
+                session.island = Default::default();
+                return Ok(json!({"claimed":false,"progress":0}));
+            }
+            let sample = serde_json::from_str(&sample_json).map_err(|e| e.to_string())?;
+            let mut feedback = session.island.sample(sample, &owner);
+            let mut response = json!(feedback);
+            if let Some(event) = feedback.command.take()
+                && session
+                    .runtime
+                    .view()
+                    .data
+                    .bubbles
+                    .selected_workspace_id
+                    .as_deref()
+                    == Some(owner.as_str())
+                && session.dispatch(event)?
+            {
+                response["snapshot"] = json!(session.runtime.view().data.bubbles);
+            }
+            Ok(response)
+        })
     }
     /// Return the shared workspace retention estimate.
     pub fn estimate_bytes(input_json: String) -> i64 {

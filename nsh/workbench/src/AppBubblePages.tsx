@@ -1,4 +1,4 @@
-import { cleanup, computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
+import { cleanup, computed, effect, List, Scroll, signal, Text, untracked, View } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { PtiloOverlayArtworkCard } from "../../packages/venire-ui/src/components/cards/PtiloOverlayArtworkCard";
@@ -8,7 +8,7 @@ import { AppWorkspacePages, type AppWorkspacePagesProps } from "./AppWorkspacePa
 import type { AppBubblesController } from "./appBubblesController";
 import { PtiloDetailViewHost, type PtiloDetailViewHostProps } from "./DesktopDetailSidebarHost";
 import { createImageDetail } from "./ptilo/imageDetail";
-import { dispatchRpc, resolveCachedImageUrl, type ArtworkDetailReply, type LivePtiloArtwork } from "./ptiloBackend";
+import { resolveCachedImageUrl, type ArtworkDetailReply, type LivePtiloArtwork } from "./ptiloBackend";
 import { mapIllustSummary, type RawIllustSummary } from "./ptiloBackendCodec";
 
 interface PageProps {
@@ -20,10 +20,7 @@ interface PageProps {
 interface Publication {
   id: number;
   title: string;
-  seriesId?: number;
-  seriesTitle?: string;
-  text?: string;
-  items?: readonly Publication[];
+  coverUrl?: string;
 }
 
 function Retry(props: { retry: () => void }) {
@@ -36,65 +33,89 @@ function Retry(props: { retry: () => void }) {
 
 // This viewport is owned by one keyed workspace. Eviction drops its image rows
 // and invalidates in-flight replies, while a hidden live workspace keeps its scroll.
+type PageData =
+  | { kind: "reader"; text: string; seriesId?: number; seriesTitle?: string }
+  | { kind: "works"; items: RawIllustSummary[]; next?: number }
+  | { kind: "artists" | "chapters"; items: Publication[]; next?: number };
+
 function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: AppWorkspacePagesProps["onOpenDetail"] }) {
   const { item, bubbles: b, pages } = props;
-  if (item.route && item.route !== "ranking") {
+  const id = item.workspaceId;
+  if (item.route === "search" || item.route === "settings" || item.route === "quickReview") {
     return <AppWorkspacePages {...pages} selectedNav={() => item.route!} compact={props.compact()}
-      onOpenDetail={props.open} onBubbleBack={b.navigateBackInWorkspace} />;
+      initialSearchQuery={item.searchQuery ?? undefined} onOpenDetail={props.open} onBubbleBack={b.navigateBackInWorkspace} />;
   }
   const theme = useVenireExpressiveTheme();
-  const works = signal<readonly LivePtiloArtwork[] | null>(null);
-  const novel = signal<Publication | null>(null);
+  const current = () => b.items().find(w => w.workspaceId === id);
+  const tab = computed(() => current()?.tab);
+  const offset = computed(() => current()?.offset);
+  const data = signal<PageData | null>(null);
   const failed = signal(false);
   const width = signal(360);
   const columns = () => Math.max(2, Math.floor(width() / 188));
   const cardWidth = () => Math.floor((width() - 24 - (columns() - 1) * 8) / columns());
-  let alive = true;
-  cleanup(() => { alive = false; });
+  let generation = 0;
+  cleanup(() => { generation++; });
   async function fetchPage() {
+    const seq = ++generation;
     failed.set(false);
+    data.set(null);
     try {
-      if (item.kind === "novel" || item.kind === "novelSeries") {
-        const result = item.kind === "novel"
-          ? await dispatchRpc<Publication>("novel.read", { novelId: item.contentId })
-          : await dispatchRpc<Publication>("novel.series", { seriesId: item.contentId });
-        if (alive) novel.set(result);
-        return;
-      }
-      const page = item.kind === "artist"
-        ? await dispatchRpc<{ items: RawIllustSummary[] }>("user.illustrations", { userId: item.contentId })
-        : item.kind === "manga"
-          ? await dispatchRpc<{ items: RawIllustSummary[] }>("illust.series", { seriesId: item.contentId })
-          : await dispatchRpc<{ items: RawIllustSummary[] }>("illustration.ranking", { mode: "day" });
-      if (!alive) return;
-      works.set(page.items.map(raw => mapIllustSummary(raw, "")));
-      if (item.kind === "artist") b.reportUsage(item.workspaceId, page.items.length, false);
-    } catch { if (alive) failed.set(true); }
+      const page = await b.content<PageData>(id);
+      if (seq !== generation) return;
+      data.set(page);
+      if (page.kind === "works" && item.kind === "artist") b.reportUsage(id, page.items.length, false);
+    } catch { if (seq === generation) failed.set(true); }
   }
-  void fetchPage();
+  effect(() => {
+    tab();
+    if (offset() !== undefined) untracked(() => void fetchPage());
+  });
+  const renderCard = (raw: RawIllustSummary) => {
+    const art = mapIllustSummary(raw, raw.previewUrl ?? "");
+    return <PtiloOverlayArtworkCard artwork={art} isDark={pages.isDark}
+      width={cardWidth()} height={Math.round(cardWidth() * 1.38)} resolvePreview={resolveCachedImageUrl}
+      previewSource={art.sourceLabel} bookmarked={() => pages.bookmarkedIds().includes(art.id)}
+      onToggleBookmark={() => pages.onToggleBookmark(art.id, art)}
+      onOpenArtist={() => b.openArtist(art.authorId, art.artistName)}
+      onOpenDetail={page => props.open(art.id, art, page)} />;
+  };
+  const renderPage = (page: PageData) => {
+    if (page.kind === "reader") {
+      return <Scroll class="flex-1" contentClass="p-[16px] gap-[12px]">
+        {page.seriesId ? <Button label={page.seriesTitle ?? item.displayTitle} variant="tonal"
+          onPress={() => b.openNovelSeries(String(page.seriesId), page.seriesTitle ?? item.displayTitle)} /> : null}
+        <Text class="text-[17px] leading-[30px]" style={{color:theme().colors.onSurface}}>{page.text}</Text>
+      </Scroll>;
+    }
+    return <>
+      {!page.items.length ? <Text class="p-[12px]" style={{color:theme().colors.onSurfaceVariant}}>{tr("bubble.empty")}</Text> :
+        page.kind === "works" ?
+          <List testID="bubble-works" class="flex-1" each={page.items} numColumns={columns()}
+            contentClass="p-[12px] gap-[8px]" estimatedItemSize={Math.round(cardWidth() * 1.38)}
+            keyExtractor={row => String(row.id)}>
+            {row => <View>{renderCard(row())}</View>}
+          </List> :
+          <List testID="bubble-publications" class="flex-1" each={page.items} estimatedItemSize={48}
+            contentClass="p-[12px] gap-[6px]" keyExtractor={row => String(row.id)}>
+            {row => <Button variant="text" label={row().title ?? String(row().id)}
+              onPress={() => page.kind === "artists" ? b.openArtist(row().id, row().title, row().coverUrl)
+                : b.openNovel("novel:" + row().id, row().title, row().coverUrl)} />}
+          </List>}
+      {offset() || page.next ? <View class="flex-row items-center justify-center gap-[8px] p-[6px]">
+        {offset() ? <Button variant="text" label={tr("bubble.previous")} onPress={() => b.page(id)} /> : null}
+        {page.next ? <Button variant="tonal" label={tr("bubble.next")} onPress={() => b.page(id, page.next)} /> : null}
+      </View> : null}
+    </>;
+  };
   return <View class="flex-1" onLayout={e => { if (e.bounds.size.width > 0) width.set(e.bounds.size.width); }}>
-    {failed() ? <Retry retry={() => void fetchPage()} /> :
-      <Scroll class="flex-1">
-        <View class="p-[12px] gap-[8px]">
-          {!works() && !novel() ? <Text style={{color:theme().colors.onSurfaceVariant}}>{tr("bubble.loading")}</Text> : null}
-          {works()?.length === 0 || novel()?.items?.length === 0 ?
-            <Text style={{color:theme().colors.onSurfaceVariant}}>{tr("bubble.empty")}</Text> : null}
-          {novel()?.seriesId && item.kind === "novel" ?
-            <Button label={novel()!.seriesTitle ?? item.displayTitle} variant="tonal"
-              onPress={() => b.openNovelSeries(String(novel()!.seriesId), novel()!.seriesTitle ?? item.displayTitle)} /> : null}
-          {novel()?.text ? <Text class="text-[17px] leading-[30px]" style={{color: theme().colors.onSurface}}>{novel()!.text}</Text> : null}
-          {(novel()?.items ?? []).map(chapter => <Button variant="text" label={chapter.title}
-            onPress={() => b.openNovel("novel:" + chapter.id, chapter.title)} />)}
-          <View class="flex-row flex-wrap gap-[8px]">
-            {(works() ?? []).map(art => <PtiloOverlayArtworkCard artwork={art}
-              width={cardWidth()} height={Math.round(cardWidth() * 1.38)} resolvePreview={resolveCachedImageUrl}
-              previewSource={art.sourceLabel} bookmarked={() => pages.bookmarkedIds().includes(art.id)}
-              onToggleBookmark={() => pages.onToggleBookmark(art.id, art)}
-              onOpenArtist={() => pages.onBubbleArtist?.(art.authorId, art.artistName)}
-              onOpenDetail={page => props.open(art.id, art, page)} />)}
-          </View>
-        </View>
-      </Scroll>}
+    {item.kind === "artist" ? <View class="flex-row justify-center gap-[4px] py-[6px]">
+      {(["illusts", "manga", "novels"] as const).map(key =>
+        <Button size="small" variant={tab() === key ? "tonal" : "text"} label={tr("bubble." + key)}
+          onPress={() => b.selectTab(id, key)} />)}
+    </View> : null}
+    {failed() ? <Retry retry={() => void fetchPage()} /> : data() ? renderPage(data()!) :
+      <Text class="p-[12px]" style={{color:theme().colors.onSurfaceVariant}}>{tr("bubble.loading")}</Text>}
   </View>;
 }
 
@@ -124,7 +145,7 @@ export function AppBubblePages(props: PageProps) {
     try {
       const cached = previews.get(id);
       if (cached) return inspector.open(cached.art, pages.backendReady(), undefined, cached.page);
-      const full = await dispatchRpc<ArtworkDetailReply>("illustration.detail", { illustId: Number(id.split(":").pop()) });
+      const full = await b.content<ArtworkDetailReply>(b.activeBubbleId()!, true);
       if (generation === seq) inspector.open(mapIllustSummary(full.summary, ""), pages.backendReady());
     } catch { if (generation === seq) failed.set(true); }
   }
@@ -137,7 +158,7 @@ export function AppBubblePages(props: PageProps) {
       const item = b.items().find(w => w.workspaceId === id())!;
       const visible = () => b.activeBubbleId() === id() && !detailId();
       return <View class="absolute inset-0" accessibilityElementsHidden={!visible()}
-        style={{ opacity: visible() ? 1 : 0, pointerEvents: visible() ? "auto" : "none" }}>
+        style={{ display: visible() ? "flex" : "none", pointerEvents: visible() ? "auto" : "none" }}>
         <BubbleContent {...props} item={item} open={(key, art, page) => open(id(), key, art, page)} />
       </View>;
     }}</Each>

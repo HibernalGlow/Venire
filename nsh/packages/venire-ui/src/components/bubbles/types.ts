@@ -44,7 +44,10 @@ export interface WorkspaceBubbleItem {
   readonly avatarUrl?: string | null;
   readonly ordinal?: number | null;
   readonly route?: string | null;
+  readonly searchQuery?: string | null;
   readonly contentId?: number | null;
+  readonly tab?: "illusts" | "manga" | "novels";
+  readonly offset?: number;
   readonly specialPanelKind?: SpecialPanelKind;
   readonly itemCount?: number;
   readonly progress?: number;

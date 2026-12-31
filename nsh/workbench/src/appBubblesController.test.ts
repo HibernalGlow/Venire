@@ -1,115 +1,96 @@
 import { expect, test } from "nsh/test";
 import { createAppBubblesController } from "./appBubblesController";
 
-test("appBubblesController starts empty with zero fake bubbles", () => {
-  const ctrl = createAppBubblesController({
-    accountId: () => 123,
-    rpc: async () => null as never,
-  });
-  expect(ctrl.items()).toEqual([]);
-  expect(ctrl.activeBubbleId()).toBeNull();
-  expect(ctrl.loaded()).toBe(false);
-});
-
-test("appBubblesController loads, selects, dismisses, and persists real bubbles", async () => {
-  const calls: Array<{ method: string; params?: Record<string, unknown> }> = [];
-  const ctrl = createAppBubblesController({
-    accountId: () => 42,
-    rpc: (async (method: string, params?: Record<string, unknown>) => {
-      calls.push({ method, params });
-      if (method === "bubbles.load") {
-        return {
-          workspaces: [
-            {
-              workspaceId: "artist:1001",
-              displayTitle: "Real Artist",
-              kind: "artist",
-              artistId: "1001",
-              avatarUrl: "https://example.com/a.jpg",
-              itemCount: 12,
-              localDetailStack: ["999"],
-            },
-            {
-              workspaceId: "special:search",
-              displayTitle: "搜索",
-              kind: "specialPanel",
-              specialPanelKind: "search",
-            },
-          ],
-          selectedWorkspaceId: "artist:1001",
-          focusStack: ["artist:1001"],
-          windowMode: "fullscreen",
-          barState: "collapsed",
-        };
-      }
-      return { ok: true };
-    }) as never,
-  });
-
-  await ctrl.load(42);
-  expect(ctrl.loaded()).toBe(true);
-  expect(ctrl.items().length).toBe(2);
-  expect(ctrl.items()[0].workspaceId).toBe("artist:1001");
-  expect(ctrl.items()[0].displayTitle).toBe("Real Artist");
-  expect(ctrl.activeBubbleId()).toBe("artist:1001");
-
-  // Select second bubble -> updates active & persists preserving unknown fields on first
-  const selected = ctrl.select("special:search");
-  expect(selected?.workspaceId).toBe("special:search");
-  expect(ctrl.activeBubbleId()).toBe("special:search");
-
-  const saveCall = calls.find((c) => c.method === "bubbles.save");
-  expect(saveCall).toBeTruthy();
-  const savedState = saveCall!.params!.state as Record<string, unknown>;
-  expect(savedState.selectedWorkspaceId).toBe("special:search");
-  const savedWs = savedState.workspaces as Array<Record<string, unknown>>;
-  expect(savedWs[0].avatarUrl).toBe("https://example.com/a.jpg");
-  expect(savedWs[0].localDetailStack).toEqual(["999"]);
-
-  // Dismiss removes item & falls back focusStack
-  ctrl.dismiss("special:search");
-  expect(ctrl.items().length).toBe(1);
-  expect(ctrl.activeBubbleId()).toBe("artist:1001");
-
-  // Clear empties list and calls bubbles.clear
-  ctrl.clear();
-  expect(ctrl.items()).toEqual([]);
-  expect(ctrl.activeBubbleId()).toBeNull();
-  expect(calls.some((c) => c.method === "bubbles.clear")).toBe(true);
-});
-
-test("appBubblesController surfaces bubbles.save and bubbles.clear errors instead of swallowing them", async () => {
-  const warnings: unknown[][] = [];
-  const origWarn = console.warn;
-  console.warn = (...args: unknown[]) => {
-    warnings.push(args);
-  };
+test("Flutter restore, artist jump and single-step return retain search", () => {
+  const b = createAppBubblesController({ accountId: () => 42, local: { state: {
+    workspaces: [{workspaceId:"ws-2",displayTitle:"Search",kind:"specialPanel",specialPanelKind:"search"}],
+    selectedWorkspaceId:"ws-2",focusStack:["ws-2"],windowMode:"fullscreen",barState:"collapsed",
+  }}});
   try {
-    const ctrl = createAppBubblesController({
-      accountId: () => 99,
-      rpc: (async (method: string) => {
-        if (method === "bubbles.save") throw new Error("save boom");
-        if (method === "bubbles.clear") throw new Error("clear boom");
-        return null;
-      }) as never,
-    });
+    expect(b.activeItem()?.route).toBe("search");
+    b.openArtist(1001, "Artist");
+    const id = b.activeBubbleId()!;
+    expect(b.items().length).toBe(2);
+    expect(b.view().mountedIds).toEqual([id, "ws-2"]);
+    b.openLocalDetail(id, "illust:2");
+    b.toggleBarExpanded();
+    b.navigateBackInWorkspace();
+    expect(b.view().detailId).toBe("illust:2");
+    b.navigateBackInWorkspace();
+    expect(b.activeBubbleId()).toBe(id);
+    b.navigateBackInWorkspace();
+    expect(b.activeBubbleId()).toBe("ws-2");
+    b.navigateBackInWorkspace();
+    expect(b.activeBubbleId()).toBeNull();
+    expect(b.items().length).toBe(2);
+    b.clear();
+    expect(b.items()).toEqual([]);
+  } finally { b.dispose(); }
+});
 
-    ctrl.openOrFocus({
-      workspaceId: "artist:777",
-      displayTitle: "Test Artist",
-      kind: "artist",
-    });
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(ctrl.lastError()).toContain("bubbles.save: save boom");
-    expect(warnings.some((w) => String(w[0]).includes("bubbles.save failed"))).toBe(true);
+test("multi-instance ordinals, pressure eviction and mobile placement use the native core", () => {
+  const b = createAppBubblesController({accountId: () => 0, local: {}, isPhone: () => true,
+    singleInstance: () => false, mobilePlacementSetting: () => "IN_TOP_BAR"});
+  try {
+    expect(b.items()).toEqual([]);
+    b.openSpecialPanel("search");
+    b.openSpecialPanel("search");
+    expect(b.items().map(item => item.ordinal)).toEqual([1,2]);
+    b.setWindowMode("collapsed");
+    b.setBarState("stashed");
+    expect(b.barState()).toBe("stashed");
+    expect(b.resolvePlacement().showInTopBar).toBe(true);
+    expect(b.resolvePlacement(true).showFloatingCapsule).toBe(true);
+    b.toggleBarExpanded();
+    expect(b.barState()).toBe("expanded");
+    b.select(b.items()[0].workspaceId);
+    b.toggleFloating();
+    expect(b.windowMode()).toBe("floating");
+    expect(b.trimUnderMemoryPressure({usedBytes:95,maxBytes:100})).toBe(1);
+    expect(b.view().mountedIds.length).toBe(2);
+    b.cycle(1);
+    expect(b.activeItem()?.dormant).toBe(false);
+  } finally { b.dispose(); }
+});
 
-    ctrl.clear();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(ctrl.lastError()).toContain("bubbles.clear: clear boom");
-    expect(warnings.some((w) => String(w[0]).includes("bubbles.clear failed"))).toBe(true);
-  } finally {
-    console.warn = origWarn;
-  }
+test("artist tab, chapters and page cursor survive the nested reader", () => {
+  const b = createAppBubblesController({ accountId: () => 0, local: {} });
+  try {
+    b.openArtist(71, "A");
+    const id = b.activeBubbleId()!;
+    b.selectTab(id, "novels");
+    b.page(id, 30);
+    b.openNovel("novel:88", "N");
+    expect(b.activeItem()?.contentId).toBe(88);
+    b.openNovelSeries("17","S");
+    expect(b.activeItem()?.contentId).toBe(17);
+    b.navigateBackInWorkspace();
+    b.navigateBackInWorkspace();
+    expect(b.activeItem()?.tab).toBe("novels");
+    expect(b.activeItem()?.offset).toBe(30);
+    b.page(id);
+    expect(b.activeItem()?.offset).toBe(0);
+  } finally { b.dispose(); }
+});
+
+test("island gesture cannot close the next workspace after cycling", () => {
+  const b = createAppBubblesController({accountId: () => 7, local: {}});
+  try {
+    b.openTag(" #猫 ");
+    const search = b.activeBubbleId()!;
+    expect(b.activeItem()?.searchQuery).toBe("猫");
+    b.openArtist(123, "Ada");
+    const origin = b.activeBubbleId()!;
+    b.island(origin);
+    const move = (dx: number,dy: number,release: boolean) => b.island(origin,{dx,dy,vx:0,vy:0,release});
+    expect(move(-28,1,false).haptic).toBe("selection");
+    expect(b.activeBubbleId()).toBe(search);
+    move(-32,-80,true);
+    expect(b.activeBubbleId()).toBe(search);
+    expect(b.items().length).toBe(2);
+    b.island(search);
+    b.island(search,{dx:1,dy:40,vx:0,vy:0,release:true});
+    expect(b.activeBubbleId()).toBeNull();
+    expect(b.items().length).toBe(2);
+  } finally { b.dispose(); }
 });

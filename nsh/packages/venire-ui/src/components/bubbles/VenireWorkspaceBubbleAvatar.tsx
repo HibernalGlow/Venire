@@ -9,6 +9,8 @@
  * - Dormant opacity (`0.58`)
  */
 
+import { Icon } from "nsh-m3";
+import { RECOMMEND, PLAY_ARROW, SEARCH, VIEW_DAY, SETTINGS } from "nsh-m3/icons/rounded";
 import { Canvas, View, context, signal, Image, cleanup } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -92,24 +94,9 @@ function drawOpenBookIcon(cx: any, centerX: number, centerY: number, iconSize: n
   cx.restore();
 }
 
-function drawSearchGlyph(cx: any, centerX: number, centerY: number, iconSize: number, color: string) {
-  const u = iconSize / 24;
-  const ox = centerX - iconSize / 2;
-  const oy = centerY - iconSize / 2;
-  cx.save();
-  cx.strokeStyle = color;
-  cx.lineWidth = 1.9 * u;
-  cx.lineCap = "round";
-  cx.lineJoin = "round";
-  cx.beginPath();
-  cx.arc(ox + 10.8 * u, oy + 10.8 * u, 6.2 * u, 0, Math.PI * 2);
-  cx.stroke();
-  cx.beginPath();
-  cx.moveTo(ox + 15.4 * u, oy + 15.4 * u);
-  cx.lineTo(ox + 19.6 * u, oy + 19.6 * u);
-  cx.stroke();
-  cx.restore();
-}
+const panelIcons = {
+  recommendedArtists: RECOMMEND, quickReview: PLAY_ARROW, search: SEARCH, localRanking: VIEW_DAY, settings: SETTINGS,
+};
 
 export const BubbleImageResolver = context<((url: string) => Promise<string | null>) | null>(null);
 
@@ -118,11 +105,12 @@ export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarPr
   const expressive = useVenireExpressiveTheme();
   const resolveImage = BubbleImageResolver();
   const portrait = signal<string | null>(null);
-  if (item.avatarUrl && resolveImage && !item.dormant) {
+  if (item.avatarUrl && resolveImage && !item.dormant && !item.specialPanelKind) {
     let live = true;
     cleanup(() => { live = false; });
     void resolveImage(item.avatarUrl).then(uri => { if (live) portrait.set(uri); }, () => {});
   }
+  const panel = item.specialPanelKind ?? (item.customKind === "search_query" ? "search" : undefined);
   const opacity = item.dormant ? 0.58 : 1.0;
 
   const resolveScheme = (): VenireEnergyBubbleScheme =>
@@ -153,7 +141,7 @@ export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarPr
 
           const isNovel = item.kind === "novel" || item.kind === "manga";
           const isSeries = item.kind === "novelSeries";
-          const isSpecial = item.kind === "specialPanel";
+          const isSpecial = !!panel;
 
           // Container fill color
           const fillCol = isNovel
@@ -242,9 +230,8 @@ export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarPr
           }
 
           // 4. Inner glyph or 2-char initials
-          if (isSpecial) {
-            drawSearchGlyph(cx, w / 2, h / 2, s * 0.5, scheme.onSecondaryContainer);
-          } else if (isNovel || isSeries) {
+          if (isSpecial || portrait()) return;
+          if (isNovel || isSeries) {
             const fg = isNovel ? scheme.onTertiaryContainer : scheme.onPrimaryContainer;
             drawOpenBookIcon(cx, w / 2, h / 2, s * 0.48, fg);
           } else {
@@ -260,6 +247,8 @@ export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarPr
           }
         }}
       />
+      {panel ? <Icon source={panelIcons[panel]} size={Math.round(size / 2)} color="onSecondaryContainer"
+        style={{position:"absolute", left:size / 4, top:size / 4}} /> : null}
       {portrait() ? <Image src={portrait()!} class="absolute object-cover" style={{
         left: 2, top: 2, width: size - 4, height: size - 4,
         borderRadius: item.kind === "artist" ? (props.selected() ? 12 : size / 2) : 9,
