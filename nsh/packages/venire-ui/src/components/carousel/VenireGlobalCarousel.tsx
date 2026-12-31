@@ -1,8 +1,12 @@
-// Global reusable carousel component for Venire/Ptilo (NSH-53).
-// Decoupled from detail views so detail pages, discovery banners, and multi-image cards can share one primitive.
-// Reference Dart patterns (read-only):
-// - vendor/ptilo/flutter/lib/features/detail/ptilo_detail_illust_modes.dart
-// - vendor/ptilo/flutter/lib/features/discover/ptilo_discover_shelf_list.dart
+// Global reusable Material 3 Expressive Carousel component for Venire/Ptilo (NSH-53).
+// 1:1 aligned with Flutter `VenireExpressiveCarousel` (`venire_carousel.dart`)
+// and `CenteredMediaCarousel` (`centered_media_carousel.dart`):
+// - Weighted multi-slot peeking geometry:
+//   - `centered`: `[1, 8, 1]` interior dual superellipse peeks (`[8, 1]` / `[1, 8]` at boundaries)
+//   - `hero`: `[7, 2, 1]` (>= 720px & count >= 3) or `[8, 2]`
+//   - `multiBrowse`: `[5, 3, 2]` (>= 840px), `[6, 3, 1]` (>= 520px), `[7, 3]`
+//   - `uncontained`: equal-width scrollable cards with edge peek
+// - Expressive capsule thumbnail strip with active shape morphing + page badge.
 
 import { Image, Scroll, Text, View, computed, effect, signal, type JSX } from "nsh";
 import { Button, Card, Chip, IconButton, LinearProgressIndicator } from "nsh-m3";
@@ -23,6 +27,13 @@ import {
 } from "../expressive/expressive_motion";
 
 export type VenireCarouselIndicatorMode = "dots" | "counter" | "both" | "none";
+export type VenireCarouselLayout = "centered" | "hero" | "multiBrowse" | "uncontained";
+
+export interface VenireCarouselSlot {
+  readonly index: number;
+  readonly weight: number;
+  readonly isFocused: boolean;
+}
 
 export interface VenireCarouselItem {
   id: string;
@@ -36,6 +47,11 @@ export interface VenireCarouselItem {
 
 export interface VenireGlobalCarouselProps {
   items: readonly VenireCarouselItem[];
+  layout?: VenireCarouselLayout;
+  flexWeights?: readonly number[];
+  itemExtent?: number;
+  borderRadius?: number;
+  focusBeforeOpen?: boolean;
   activeIndex?: number;
   initialIndex?: number;
   loop?: boolean;
@@ -83,6 +99,114 @@ export function stepCarouselIndex(
     return (((safeCurrent + delta) % count) + count) % count;
   }
   return clampCarouselIndex(safeCurrent + delta, count);
+}
+
+/**
+ * Mirrors Flutter `VenireExpressiveCarousel._resolveWeights` and `CenteredMediaCarousel._weights`.
+ */
+export function resolveVenireCarouselWeights(
+  layout: VenireCarouselLayout,
+  viewportWidth: number,
+  count: number,
+  activeIndex: number,
+  customWeights?: readonly number[],
+): readonly number[] {
+  if (count <= 1) return [1];
+  if (customWeights && customWeights.length > 0) {
+    return customWeights;
+  }
+  const safeActive = clampCarouselIndex(activeIndex, count);
+  switch (layout) {
+    case "centered":
+      if (count === 2) return safeActive === 0 ? [8, 1] : [1, 8];
+      if (safeActive === 0) return [8, 1];
+      if (safeActive === count - 1) return [1, 8];
+      return [1, 8, 1];
+    case "hero":
+      return viewportWidth >= 720
+        ? count >= 3
+          ? [7, 2, 1]
+          : [7, 3]
+        : [8, 2];
+    case "multiBrowse":
+      if (viewportWidth >= 840 && count >= 3) return [5, 3, 2];
+      if (viewportWidth >= 520 && count >= 3) return [6, 3, 1];
+      return [7, 3];
+    case "uncontained":
+    default:
+      return [1];
+  }
+}
+
+/**
+ * Projects visible weighted slots (focused item + M3 Expressive superellipse peek items).
+ */
+export function resolveVenireCarouselSlots(
+  layout: VenireCarouselLayout,
+  viewportWidth: number,
+  count: number,
+  activeIndex: number,
+  loop: boolean,
+  customWeights?: readonly number[],
+): readonly VenireCarouselSlot[] {
+  if (count <= 0) return [];
+  const safeActive = clampCarouselIndex(activeIndex, count);
+  if (count === 1 || layout === "uncontained") {
+    return [{ index: safeActive, weight: 1, isFocused: true }];
+  }
+
+  const weights = resolveVenireCarouselWeights(
+    layout,
+    viewportWidth,
+    count,
+    safeActive,
+    customWeights,
+  );
+
+  if (layout === "centered" && !customWeights) {
+    const slots: VenireCarouselSlot[] = [];
+    const prevIdx = loop
+      ? (safeActive - 1 + count) % count
+      : safeActive > 0
+        ? safeActive - 1
+        : -1;
+    const nextIdx = loop
+      ? (safeActive + 1) % count
+      : safeActive < count - 1
+        ? safeActive + 1
+        : -1;
+    if (prevIdx >= 0 && prevIdx !== safeActive) {
+      slots.push({ index: prevIdx, weight: 1, isFocused: false });
+    }
+    slots.push({ index: safeActive, weight: 8, isFocused: true });
+    if (nextIdx >= 0 && nextIdx !== safeActive && nextIdx !== prevIdx) {
+      slots.push({ index: nextIdx, weight: 1, isFocused: false });
+    }
+    return slots;
+  }
+
+  // Hero / multiBrowse / custom weights: focused item occupies max-weight slot,
+  // trailing slots show upcoming peeking items.
+  const maxW = Math.max(...weights);
+  const focusPos = weights.indexOf(maxW);
+  const slots: VenireCarouselSlot[] = [];
+  const seen = new Set<number>();
+
+  for (let slotIdx = 0; slotIdx < weights.length; slotIdx++) {
+    const delta = slotIdx - focusPos;
+    const candidate = loop
+      ? (((safeActive + delta) % count) + count) % count
+      : safeActive + delta;
+    if (candidate >= 0 && candidate < count && !seen.has(candidate)) {
+      seen.add(candidate);
+      slots.push({
+        index: candidate,
+        weight: weights[slotIdx],
+        isFocused: candidate === safeActive,
+      });
+    }
+  }
+  return slots.length > 0 ? slots : [{ index: safeActive, weight: 1, isFocused: true }];
 }
 
 export function getPreloadNeighborIndices(
@@ -248,17 +372,21 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
   const internalIndex = signal(
     clampCarouselIndex(props.initialIndex ?? 0, props.items.length),
   );
+  const stageWidth = signal(720);
   const dragStartX = signal<number | null>(null);
 
   const count = computed(() => props.items.length);
+  const layout = computed<VenireCarouselLayout>(() => props.layout ?? "centered");
   const loop = computed(() => Boolean(props.loop));
   const indicatorMode = computed<VenireCarouselIndicatorMode>(() => props.indicatorMode ?? "both");
   const showArrows = computed(() => props.showArrows ?? true);
   const showThumbnails = computed(() => props.showThumbnails ?? false);
-  const thumbnailSize = computed(() => Math.max(36, Math.min(96, props.thumbnailSize ?? 52)));
+  const thumbnailSize = computed(() => Math.max(36, Math.min(96, props.thumbnailSize ?? 44)));
   const preloadRadius = computed(() => props.preloadRadius ?? 1);
   const slideHeight = computed(() => Math.max(120, props.aspectHeight ?? 240));
   const swipeThreshold = computed(() => Math.max(16, props.swipeThresholdPx ?? 48));
+  const itemRadius = computed(() => props.borderRadius ?? 24);
+  const focusBeforeOpen = computed(() => props.focusBeforeOpen ?? true);
 
   const currentIndex = computed(() => {
     const raw = props.activeIndex !== undefined ? props.activeIndex : internalIndex();
@@ -270,6 +398,17 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
     if (len <= 0) return undefined;
     return props.items[currentIndex()];
   });
+
+  const visibleSlots = computed(() =>
+    resolveVenireCarouselSlots(
+      layout(),
+      stageWidth(),
+      count(),
+      currentIndex(),
+      loop(),
+      props.flexWeights,
+    ),
+  );
 
   const canGoPrev = computed(() => count() > 1 && (loop() || currentIndex() > 0));
   const canGoNext = computed(() => count() > 1 && (loop() || currentIndex() < count() - 1));
@@ -370,11 +509,75 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
     return count() > 0 && (mode === "counter" || mode === "both");
   });
 
+  const renderSlotBody = (item: VenireCarouselItem, idx: number, isFocused: boolean) => {
+    if (props.renderSlide) {
+      return props.renderSlide(item, idx, isFocused) as JSX.Element;
+    }
+    const img = isFocused ? item.imageUrl ?? item.thumbnailUrl : item.thumbnailUrl ?? item.imageUrl;
+    return (
+      <View class="relative w-full h-full">
+        {img ? (
+          <Image src={img} class="w-full h-full object-cover" />
+        ) : (
+          <View
+            class="w-full h-full items-center justify-center p-[14px]"
+            style={{
+              backgroundColor: isFocused
+                ? theme().colors.secondaryContainer
+                : theme().colors.surfaceContainerHigh,
+            }}
+          >
+            <Text
+              class="text-[14px] font-semibold"
+              style={{
+                color: isFocused
+                  ? theme().colors.onSecondaryContainer
+                  : theme().colors.onSurfaceVariant,
+              }}
+            >
+              {isFocused ? (item.title ?? `第 ${idx + 1} 页`) : `${idx + 1}`}
+            </Text>
+          </View>
+        )}
+
+        {isFocused && (item.title || item.subtitle || item.badge) ? (
+          <View
+            class="absolute bottom-0 left-0 right-0 p-[14px] gap-[4px]"
+            style={{ backgroundColor: theme().colors.scrim, opacity: 0.82 }}
+          >
+            <View class="flex-row items-center gap-[8px]">
+              {item.badge ? <Chip label={item.badge ?? ""} selected={false} /> : null}
+              {item.title ? (
+                <Text
+                  class="text-[14px] font-semibold flex-1"
+                  style={{ color: theme().colors.surface }}
+                >
+                  {item.title}
+                </Text>
+              ) : null}
+            </View>
+            {item.subtitle ? (
+              <Text
+                class="text-[12px]"
+                style={{ color: theme().colors.onSurfaceVariant }}
+              >
+                {item.subtitle}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
   return (
     <View
       class="gap-[10px]"
       accessibilityLabel={props.accessibilityLabel ?? "全局轮播图"}
       onKeyDown={handleKeyDown}
+      onLayout={(e) => {
+        if (e.bounds.size.width > 0) stageWidth.set(e.bounds.size.width);
+      }}
     >
       {props.loading ? (
         <Card variant="outlined" radius={18} containerColor="surfaceContainerLow">
@@ -398,10 +601,7 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
             style={{ minHeight: slideHeight() }}
             accessibilityLabel={props.error ?? "轮播图加载失败"}
           >
-            <Text
-              class="text-[13px] font-medium"
-              style={{ color: theme().colors.onError }}
-            >
+            <Text class="text-[13px] font-medium" style={{ color: theme().colors.onError }}>
               {props.error ?? "加载失败"}
             </Text>
             {props.onRetry ? (
@@ -438,13 +638,44 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
 
       {!props.loading && !props.error && count() > 0 ? (
         <View class="gap-[10px]">
-          <Card variant="outlined" radius={20} containerColor="surfaceContainerLow">
+          {/* M3 Expressive stage: uncontained horizontal shelf OR weighted multi-slot peeking carousel */}
+          {layout() === "uncontained" ? (
+            <Scroll horizontal scrollbar={false} class="w-full">
+              <View class="flex-row items-center gap-[8px] px-[4px]">
+                {props.items.map((item, idx) => {
+                  const isFocused = () => idx === currentIndex();
+                  return (
+                    <View
+                      role="button"
+                      accessibilityLabel={
+                        item.accessibilityLabel ?? item.title ?? `第 ${idx + 1} 张，共 ${count()} 张`
+                      }
+                      onPress={() => {
+                        if (!isFocused() && focusBeforeOpen()) commitIndex(idx);
+                        else props.onItemPress?.(idx, item);
+                      }}
+                      class="overflow-hidden"
+                      style={{
+                        width: Math.max(120, props.itemExtent ?? 220),
+                        height: slideHeight(),
+                        borderRadius: itemRadius(),
+                        backgroundColor: theme().colors.surfaceContainerHigh,
+                        borderWidth: isFocused() ? 2 : 1,
+                        borderColor: isFocused()
+                          ? theme().colors.primary
+                          : theme().colors.outlineVariant,
+                      }}
+                    >
+                      {renderSlotBody(item, idx, isFocused())}
+                    </View>
+                  );
+                })}
+              </View>
+            </Scroll>
+          ) : (
             <View
-              class="relative overflow-hidden"
-              style={{
-                minHeight: slideHeight(),
-                backgroundColor: theme().colors.surfaceContainerHigh,
-              }}
+              class="relative w-full"
+              style={{ height: slideHeight() }}
               onWheel={handleWheel}
               onTouchStart={(e) => handleDragStart(e.pageX)}
               onTouchEnd={(e) => handleDragEnd(e.pageX)}
@@ -456,77 +687,53 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
                 if (dragStartX() !== null) handleDragEnd(e.pagePosition.x);
               }}
             >
-              {activeItem()
-                ? (() => {
-                    const item = activeItem() as VenireCarouselItem;
-                    const idx = currentIndex();
-                    if (props.renderSlide) {
-                      return props.renderSlide(item, idx, true) as JSX.Element;
-                    }
-                    return (
-                      <View
-                        role="button"
-                        accessibilityLabel={
-                          item.accessibilityLabel ??
-                          item.title ??
-                          `第 ${idx + 1} 张，共 ${count()} 张`
+              <View class="w-full h-full flex-row items-stretch" style={{ gap: 8 }}>
+                {visibleSlots().map((slot) => {
+                  const item = props.items[slot.index];
+                  if (!item) return null;
+                  return (
+                    <View
+                      testID={
+                        slot.isFocused
+                          ? `venire-carousel-focused-${slot.index}`
+                          : `venire-carousel-peek-${slot.index}`
+                      }
+                      role="button"
+                      accessibilityLabel={
+                        item.accessibilityLabel ??
+                        item.title ??
+                        `第 ${slot.index + 1} 张，共 ${count()} 张`
+                      }
+                      onPress={() => {
+                        if (!slot.isFocused && focusBeforeOpen()) {
+                          commitIndex(slot.index);
+                        } else {
+                          props.onItemPress?.(slot.index, item);
                         }
-                        onPress={() => props.onItemPress?.(idx, item)}
-                      >
-                        <View class="relative w-full" style={{ height: slideHeight() }}>
-                          {item.imageUrl ? (
-                            <Image src={item.imageUrl ?? ""} class="w-full h-full" />
-                          ) : (
-                            <View
-                              class="w-full h-full items-center justify-center p-[20px]"
-                              style={{ backgroundColor: theme().colors.secondaryContainer }}
-                            >
-                              <Text
-                                class="text-[15px] font-semibold"
-                                style={{ color: theme().colors.onSecondaryContainer }}
-                              >
-                                {item.title ?? `第 ${idx + 1} 页`}
-                              </Text>
-                            </View>
-                          )}
-
-                          {item.title || item.subtitle || item.badge ? (
-                            <View
-                              class="absolute bottom-0 left-0 right-0 p-[14px] gap-[4px]"
-                              style={{ backgroundColor: theme().colors.scrim, opacity: 0.82 }}
-                            >
-                              <View class="flex-row items-center gap-[8px]">
-                                {item.badge ? (
-                                  <Chip label={item.badge ?? ""} selected={false} />
-                                ) : null}
-                                {item.title ? (
-                                  <Text
-                                    class="text-[14px] font-semibold flex-1"
-                                    style={{ color: theme().colors.surface }}
-                                  >
-                                    {item.title}
-                                  </Text>
-                                ) : null}
-                              </View>
-                              {item.subtitle ? (
-                                <Text
-                                  class="text-[12px]"
-                                  style={{ color: theme().colors.onSurfaceVariant }}
-                                >
-                                  {item.subtitle}
-                                </Text>
-                              ) : null}
-                            </View>
-                          ) : null}
-                        </View>
-                      </View>
-                    );
-                  })()
-                : null}
+                      }}
+                      class="relative overflow-hidden"
+                      style={{
+                        flex: slot.weight,
+                        minWidth: 0,
+                        height: "100%",
+                        borderRadius: itemRadius(),
+                        backgroundColor: theme().colors.surfaceContainerHigh,
+                        borderWidth: 1,
+                        borderColor: slot.isFocused
+                          ? theme().colors.outlineVariant
+                          : theme().colors.surfaceContainerHighest,
+                        opacity: slot.isFocused ? 1 : 0.88,
+                      }}
+                    >
+                      {renderSlotBody(item, slot.index, slot.isFocused)}
+                    </View>
+                  );
+                })}
+              </View>
 
               {showArrows() && count() > 1 ? (
                 <>
-                  <View class="absolute left-[8px] top-0 bottom-0 justify-center">
+                  <View class="absolute left-[10px] top-0 bottom-0 justify-center">
                     <IconButton
                       disabled={!canGoPrev()}
                       accessibilityLabel="上一张"
@@ -535,7 +742,7 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
                       <VenireGlyph name="back" size={18} color={() => theme().colors.onSurface} />
                     </IconButton>
                   </View>
-                  <View class="absolute right-[8px] top-0 bottom-0 justify-center">
+                  <View class="absolute right-[10px] top-0 bottom-0 justify-center">
                     <IconButton
                       disabled={!canGoNext()}
                       accessibilityLabel="下一张"
@@ -549,17 +756,17 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
 
               {showCounter() ? (
                 <View
-                  class="absolute top-[10px] right-[10px] px-[10px] py-[4px] rounded-[999px]"
-                  style={{ backgroundColor: theme().colors.scrim, opacity: 0.78 }}
+                  class="absolute top-[10px] right-[12px] px-[10px] py-[4px] rounded-[999px]"
+                  style={{ backgroundColor: theme().colors.surfaceContainerLowest, opacity: 0.86 }}
                   accessibilityLabel={`当前页码 ${resolveCarouselIndicatorText(currentIndex(), count())}`}
                 >
-                  <Text class="text-[11px] font-medium" style={{ color: theme().colors.surface }}>
+                  <Text class="text-[11px] font-semibold" style={{ color: theme().colors.onSurface }}>
                     {resolveCarouselIndicatorText(currentIndex(), count())}
                   </Text>
                 </View>
               ) : null}
             </View>
-          </Card>
+          )}
 
           {showDots() ? (
             <View class="flex-row items-center justify-center gap-[6px]">
@@ -588,51 +795,117 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
             </View>
           ) : null}
 
+          {/* Expressive capsule thumbnail strip matching Flutter `VenireDetailThumbnailStrip` / `CenteredMediaCarousel` */}
           {showThumbnails() && count() > 1 ? (
-            <Scroll horizontal class="w-full">
-              <View class="flex-row items-center gap-[8px] py-[2px]">
-                {props.items.map((item, idx) => {
-                  const isActive = () => idx === currentIndex();
-                  return (
-                    <View
-                      role="button"
-                      accessibilityLabel={`缩略图 ${idx + 1}：${item.title ?? item.id}`}
-                      onPress={() => commitIndex(idx)}
-                    >
-                      <View
-                        class="overflow-hidden rounded-[10px]"
-                        style={{
-                          width: thumbnailSize(),
-                          height: thumbnailSize(),
-                          borderWidth: isActive() ? 2 : 1,
-                          borderColor: isActive()
-                            ? theme().colors.primary
-                            : theme().colors.outlineVariant,
-                          backgroundColor: theme().colors.surfaceContainerHigh,
-                          opacity: isActive() ? 1 : 0.72,
-                        }}
-                      >
-                        {item.thumbnailUrl || item.imageUrl ? (
-                          <Image
-                            src={item.thumbnailUrl ?? item.imageUrl ?? ""}
-                            class="w-full h-full"
-                          />
-                        ) : (
-                          <View class="w-full h-full items-center justify-center">
+            <View class="w-full items-center">
+              <View
+                class="flex-row items-center overflow-hidden"
+                style={{
+                  maxWidth: "100%",
+                  borderRadius: 999,
+                  paddingHorizontal: 8,
+                  paddingVertical: 6,
+                  columnGap: 8,
+                  backgroundColor: theme().colors.surfaceContainer,
+                  borderWidth: 1,
+                  borderColor: theme().colors.outlineVariant,
+                }}
+              >
+                <Scroll horizontal scrollbar={false} style={{ flexShrink: 1 }}>
+                  <View class="flex-row items-center" style={{ columnGap: 6 }}>
+                    {props.items.map((item, idx) => {
+                      const isActive = () => idx === currentIndex();
+                      const dim = () => (isActive() ? thumbnailSize() + 4 : thumbnailSize());
+                      return (
+                        <View
+                          role="button"
+                          accessibilityLabel={`缩略图 ${idx + 1}：${item.title ?? item.id}`}
+                          onPress={() => commitIndex(idx)}
+                          class="relative overflow-hidden items-center justify-center"
+                          style={{
+                            width: dim(),
+                            height: dim(),
+                            borderRadius: isActive() ? dim() / 2 : Math.round(dim() * 0.3),
+                            borderWidth: isActive() ? 2 : 1,
+                            borderColor: isActive()
+                              ? theme().colors.primary
+                              : theme().colors.outlineVariant,
+                            backgroundColor: isActive()
+                              ? theme().colors.primaryContainer
+                              : theme().colors.surfaceContainerHigh,
+                          }}
+                        >
+                          {item.thumbnailUrl || item.imageUrl ? (
+                            <Image
+                              src={item.thumbnailUrl ?? item.imageUrl ?? ""}
+                              class="w-full h-full object-cover"
+                            />
+                          ) : (
                             <Text
-                              class="text-[11px] font-medium"
-                              style={{ color: theme().colors.onSurfaceVariant }}
+                              class="text-[11px] font-semibold"
+                              style={{
+                                color: isActive()
+                                  ? theme().colors.onPrimaryContainer
+                                  : theme().colors.onSurfaceVariant,
+                              }}
                             >
                               {`${idx + 1}`}
                             </Text>
+                          )}
+                          <View
+                            class="absolute bottom-[2px] left-[2px] right-[2px] items-center"
+                            style={{ pointerEvents: "none" }}
+                          >
+                            <View
+                              style={{
+                                paddingHorizontal: 4,
+                                paddingVertical: 0.5,
+                                borderRadius: 999,
+                                backgroundColor: isActive()
+                                  ? theme().colors.primary
+                                  : theme().colors.surfaceContainerLowest,
+                                opacity: isActive() ? 1 : 0.85,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 9,
+                                  lineHeight: 11,
+                                  fontWeight: isActive() ? "700" : "500",
+                                  color: isActive()
+                                    ? theme().colors.onPrimary
+                                    : theme().colors.onSurface,
+                                }}
+                              >
+                                {`${idx + 1}`}
+                              </Text>
+                            </View>
                           </View>
-                        )}
-                      </View>
-                    </View>
-                  );
-                })}
+                        </View>
+                      );
+                    })}
+                  </View>
+                </Scroll>
+                <View
+                  class="items-center justify-center rounded-full"
+                  style={{
+                    width: Math.max(32, thumbnailSize() - 2),
+                    height: Math.max(32, thumbnailSize() - 2),
+                    backgroundColor: theme().colors.primaryContainer,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "600",
+                      color: theme().colors.onPrimaryContainer,
+                    }}
+                  >
+                    {`${currentIndex() + 1}/${count()}`}
+                  </Text>
+                </View>
               </View>
-            </Scroll>
+            </View>
           ) : null}
         </View>
       ) : null}

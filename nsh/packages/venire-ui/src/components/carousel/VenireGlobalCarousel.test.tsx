@@ -3,6 +3,8 @@ import {
   getPreloadNeighborIndices,
   resolveCarouselIndicatorText,
   resolveCarouselKeyAction,
+  resolveVenireCarouselSlots,
+  resolveVenireCarouselWeights,
   stepCarouselIndex,
 } from "./VenireGlobalCarousel";
 
@@ -59,6 +61,24 @@ export function runVenireGlobalCarouselTests(): { passed: number; total: number 
         assertEqual(resolveCarouselKeyAction("Enter"), "activate", "Enter");
         assertEqual(resolveCarouselKeyAction(" "), "activate", "Space");
         assertEqual(resolveCarouselKeyAction("Escape"), null, "unmapped key");
+      },
+    ],
+    [
+      "resolveVenireCarouselWeights & Slots match Flutter MD3E centered/hero/multiBrowse curves",
+      () => {
+        assertEqual(resolveVenireCarouselWeights("centered", 800, 4, 1), [1, 8, 1], "centered interior");
+        assertEqual(resolveVenireCarouselWeights("centered", 800, 4, 0), [8, 1], "centered start");
+        assertEqual(resolveVenireCarouselWeights("hero", 900, 4, 0), [7, 2, 1], "hero wide");
+        assertEqual(resolveVenireCarouselWeights("multiBrowse", 900, 4, 0), [5, 3, 2], "multiBrowse wide");
+        assertEqual(
+          resolveVenireCarouselSlots("centered", 800, 4, 1, false),
+          [
+            { index: 0, weight: 1, isFocused: false },
+            { index: 1, weight: 8, isFocused: true },
+            { index: 2, weight: 1, isFocused: false },
+          ],
+          "centered interior slots",
+        );
       },
     ],
   ];
