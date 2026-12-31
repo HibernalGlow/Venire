@@ -1,0 +1,11 @@
+{
+  "name": "VenireGelbooruParityR236",
+  "id": "io.github.hibernalglow.venire.gelbooru.r236",
+  "version": "1.0.0",
+  "build": 1,
+  "resolve": {
+    "alias": {
+      "nsh-m3": "./nsh-m3.shim.tsx"
+    }
+  }
+}
