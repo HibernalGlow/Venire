@@ -15,6 +15,9 @@ const DENOISE: &str = "flutter.image_denoise_books";
 const AUTO: &str = "flutter.realsr_auto_upscale";
 const CLEAN: &str = "flutter.image_denoise_enabled";
 const MODEL: &str = "flutter.realsr_mimage_onnx_model";
+const ENGINE: &str = "flutter.realsr_apple_engine";
+const FAMILY: &str = "flutter.realsr_coreml_family";
+const VARIANT: &str = "flutter.realsr_coreml_variant";
 const READER_MODEL: &str = "flutter.realsr_nsh_model";
 
 pub fn root() -> Option<PathBuf> {
@@ -66,7 +69,7 @@ fn read(root: &Path) -> Result<Value> {
 }
 
 fn preferences(p: &Value, key: &str) -> Result<(UpscaleState, (usize, usize))> {
-    let mut state = UpscaleState::default();
+    let mut state = initial_state();
     state.book_enabled = table(p, BOOKS)?[key]["e"]
         .as_bool()
         .or(p[AUTO].as_bool())
@@ -75,14 +78,21 @@ fn preferences(p: &Value, key: &str) -> Result<(UpscaleState, (usize, usize))> {
         .as_bool()
         .or(p[CLEAN].as_bool())
         .unwrap_or(false);
-    if let Some(id) = p[READER_MODEL]
-        .as_str()
-        .or(p[MODEL].as_str())
-        .filter(|id| is_supported_model(id))
-    {
-        state.model_id = id.into();
-        state.scale = model_scale(id);
-    }
+    let id = if cfg!(target_os = "macos") && p[ENGINE] != "mimage_onnx" {
+        coreml_selection(
+            p[FAMILY].as_str().unwrap_or_default(),
+            p[VARIANT].as_str().unwrap_or_default(),
+        )
+        .id
+    } else {
+        [READER_MODEL, MODEL]
+            .into_iter()
+            .filter_map(|key| p[key].as_str())
+            .find(|id| is_supported_model(id) && coreml_variant(id).is_none())
+            .unwrap_or("realcugan_4x")
+    };
+    state.model_id = id.into();
+    state.scale = model_scale(id);
     state.reset_page((0, 0));
     let distance = |name: &str, fallback| p[name].as_i64().unwrap_or(fallback).clamp(0, 5) as usize;
     Ok((
@@ -142,11 +152,21 @@ fn save(root: &Path, key: &str, change: ReaderEvent) -> Result<()> {
         ReaderEvent::SetUpscaleModel { model_id } => {
             // MangaJaNai is an overlay in Rossi. Don't write an unrecognized
             // value into the shared base-model enum.
-            if model_id.starts_with("mangajanai_") || model_id == "nmkd_siax_4x" {
-                p[READER_MODEL] = json!(model_id);
+            ensure!(supported_here(&model_id), "unsupported model");
+            if let Some(native) = coreml_variant(&model_id) {
+                p[ENGINE] = json!("breeze_coreml");
+                p[FAMILY] = json!(native.family);
+                p[VARIANT] = json!(native.file);
             } else {
-                p.as_object_mut().unwrap().remove(READER_MODEL);
-                p[MODEL] = json!(model_id);
+                if cfg!(target_os = "macos") {
+                    p[ENGINE] = json!("mimage_onnx");
+                }
+                if model_id.starts_with("mangajanai_") || model_id == "nmkd_siax_4x" {
+                    p[READER_MODEL] = json!(model_id);
+                } else {
+                    p.as_object_mut().unwrap().remove(READER_MODEL);
+                    p[MODEL] = json!(model_id);
+                }
             }
         }
         _ => return Ok(()),
@@ -215,7 +235,7 @@ pub fn change(event: ReaderEvent) -> ReaderDispatchResult {
     };
     let id = core.session();
     let invalid =
-        matches!(&event,ReaderEvent::SetUpscaleModel{model_id} if !is_supported_model(model_id));
+        matches!(&event,ReaderEvent::SetUpscaleModel{model_id} if !supported_here(model_id));
     let result = ReaderDispatchResult {
         ok: !invalid,
         changed,
@@ -286,4 +306,46 @@ fn rossi_overrides_are_atomic_scoped_and_follow_global_when_reset() {
     assert_eq!(p["unrelated"]["keep"], true);
     save(root, "book", ReaderEvent::SetUpscale { enabled: true }).unwrap();
     assert_eq!(table(&read(root).unwrap(), BOOKS).unwrap(), json!({}));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn coreml_preferences_keep_engines_separate() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    fs::create_dir(root.join("config")).unwrap();
+    let prefs = json!({
+        ENGINE:"breeze_coreml", FAMILY:"waifu2x", MODEL:"realcugan_4x",
+        READER_MODEL:"mangajanai_4x", AUTO:true,
+        "flutter.realsr_prefetch_forward":3, "flutter.realsr_prefetch_back":1
+    });
+    fs::write(root.join("config/prefs.json"), prefs.to_string()).unwrap();
+    let (s, range) = preferences(&prefs, "book").unwrap();
+    assert_eq!(s.model_id, "coreml_waifu2x");
+    assert_eq!(s.scale, 2);
+    assert!(s.book_enabled);
+    assert_eq!(range, (3, 1));
+    let select = |id: &str| {
+        save(
+            root,
+            "book",
+            ReaderEvent::SetUpscaleModel {
+                model_id: id.to_owned(),
+            },
+        )
+        .unwrap();
+        let saved = read(root).unwrap();
+        assert_eq!(preferences(&saved, "book").unwrap().0.model_id, id);
+        saved
+    };
+    let native = select("coreml_realcugan");
+    assert_eq!(native[FAMILY], "realcugan");
+    assert_eq!(native[VARIANT], COREML_VARIANTS[1].file);
+    assert_eq!(native[MODEL], "realcugan_4x");
+    let onnx = select("realesrgan_anime6b");
+    assert_eq!(onnx[ENGINE], "mimage_onnx");
+    assert_eq!(onnx[VARIANT], native[VARIANT]);
+    let restored = select("coreml_waifu2x");
+    assert_eq!(restored[ENGINE], "breeze_coreml");
+    assert_eq!(restored[MODEL], "realesrgan_anime6b");
 }

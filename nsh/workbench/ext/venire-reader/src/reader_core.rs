@@ -5,7 +5,7 @@
 //! validation, and `dispatch` / `subscribe` / `execute` / `get_view_model`
 //! contracts. Pixel buffers and archive bytes never enter this state layer.
 
-use crate::enhance::{UpscaleState, is_supported_model, model_scale};
+use crate::enhance::{UpscaleState, model_scale, supported_here};
 use crate::translate::{TranslateDisplayMode, TranslateState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -150,7 +150,7 @@ impl Default for ReaderViewModel {
             slideshow_interval_ms: 0,
             slideshow_paused: false,
             memory_pressure_count: 0,
-            upscale: UpscaleState::default(),
+            upscale: crate::enhance::initial_state(),
             translate: TranslateState::default(),
             last_error: None,
         }
@@ -572,7 +572,7 @@ impl ReaderCore {
     }
 
     pub fn set_upscale_model(&mut self, model_id: &str) -> bool {
-        if !is_supported_model(model_id) {
+        if !supported_here(model_id) {
             return false;
         }
         let mut next = self.model.clone();

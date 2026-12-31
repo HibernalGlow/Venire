@@ -1,0 +1,47 @@
+import { Text } from "nsh";
+import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
+import { platform } from "os";
+
+const coreML = [
+  { id: "coreml_waifu2x", label: "waifu2x 2×" },
+  { id: "coreml_realcugan", label: "Real-CUGAN 2×" },
+  { id: "coreml_realesrgan", label: "Real-ESRGAN 4×" },
+];
+const onnx = [
+  { id: "realcugan_4x", label: "Real-CUGAN 4×" },
+  { id: "realesrgan_anime6b", label: "Anime6B 4×" },
+  { id: "realesr_general_v3", label: "General 4×" },
+  { id: "realesrgan_x4plus", label: "Real-ESRGAN 4×" },
+  { id: "mangajanai_4x", label: "MangaJaNai 4×" },
+  { id: "mangajanai_2x", label: "MangaJaNai 2×" },
+  { id: "nmkd_siax_4x", label: "NMKD Siax 4×" },
+];
+
+export function RossiUpscaleModels(props: {
+  readonly selected: string;
+  readonly onSelect?: (modelId: string) => void;
+}) {
+  const group = (models: typeof onnx) => (
+    <ButtonGroup variant="connected" size="extraSmall">
+      {models.map(m => (
+        <ButtonGroupItem
+          label={m.label}
+          selected={props.selected === m.id}
+          onPress={() => props.onSelect?.(m.id)}
+        />
+      ))}
+    </ButtonGroup>
+  );
+  return (
+    <>
+      {platform() === "macos" ? (
+        <>
+          <Text class="text-sm text-on-surface">Core ML</Text>
+          {group(coreML)}
+          <Text class="text-sm text-on-surface">ONNX</Text>
+        </>
+      ) : null}
+      {group(onnx)}
+    </>
+  );
+}

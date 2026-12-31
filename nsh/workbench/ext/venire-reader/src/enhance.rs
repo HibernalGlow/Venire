@@ -43,6 +43,30 @@ pub fn evaluate_upscale_gate(
     }
 }
 
+/// Rossi pads both axes to the content tile before allocating the canvas.
+pub fn native_canvas_fits(model: CoreMlVariant, w: u32, h: u32) -> bool {
+    let tile = (model.block - 2 * model.shrink) as u64;
+    let tiles = u64::from(w).div_ceil(tile) * u64::from(h).div_ceil(tile);
+    tiles <= MAX_UPSCALE_OUTPUT_PIXELS / (tile * u64::from(model.scale)).pow(2)
+}
+
+pub fn supported_here(id: &str) -> bool {
+    is_supported_model(id) && (cfg!(target_os = "macos") || coreml_variant(id).is_none())
+}
+
+pub fn initial_state() -> UpscaleState {
+    if cfg!(target_os = "macos") {
+        let variant = COREML_VARIANTS[0];
+        UpscaleState {
+            model_id: variant.id.into(),
+            scale: variant.scale,
+            ..Default::default()
+        }
+    } else {
+        UpscaleState::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

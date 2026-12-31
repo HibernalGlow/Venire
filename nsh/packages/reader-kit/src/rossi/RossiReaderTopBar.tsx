@@ -31,6 +31,7 @@ import {
   TUNE,
   VIEW_AGENDA,
 } from "nsh-m3/icons/rounded";
+import { RossiUpscaleModels } from "./RossiUpscaleModels";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
 import {
   DEFAULT_READER_TRANSLATE_STATE,
@@ -850,22 +851,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                       label={readerLabel("upscaleCompare")}
                       onPress={props.onToggleOriginalPreview}
                     />
-                    <ButtonGroup variant="connected" size="extraSmall">
-                      {[
-                        { id: "realcugan_4x", label: "Real-CUGAN 4×" },
-                        { id: "realesrgan_anime6b", label: "Anime6B 4×" },
-                        { id: "realesr_general_v3", label: "General 4×" },
-                        { id: "realesrgan_x4plus", label: "Real-ESRGAN 4×" },
-                        { id: "mangajanai_4x", label: "MangaJaNai 4×" },
-                        { id: "mangajanai_2x", label: "MangaJaNai 2×" },
-                      ].map((m) => (
-                        <ButtonGroupItem
-                          label={m.label}
-                          selected={u.modelId === m.id}
-                          onPress={() => props.onSelectUpscaleModel?.(m.id)}
-                        />
-                      ))}
-                    </ButtonGroup>
+                    <RossiUpscaleModels selected={u.modelId} onSelect={props.onSelectUpscaleModel} />
                     {u.phase === "failed" ? <Text class="text-sm text-on-surface">{readerLabel(
                       u.error?.includes("model missing") ? "upscaleMissing" : "upscaleFallback"
                     )}</Text> : null}

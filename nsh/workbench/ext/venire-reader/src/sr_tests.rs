@@ -115,6 +115,7 @@ fn real_model_offscreen_toggle_compare_turn_and_disable() {
     drive(&canvas, &mut renderer, "disabled");
     let raw = canvas.pixels();
     eprintln!("first original {:?}", start.elapsed());
+    Reader::set_upscale_model("realcugan_4x".into());
     let receipt: Value = serde_json::from_str(&Reader::dispatch(
         json!({"type":"set_force_upscale","enabled":true}).to_string(),
     ))
@@ -166,6 +167,21 @@ fn real_model_offscreen_toggle_compare_turn_and_disable() {
 #[test]
 #[ignore = "requires installed Rossi Real-CUGAN"]
 fn real_model_image_projection_requires_matching_load_ack() {
+    check_projection("realcugan_4x", (512, 768), false);
+}
+
+#[cfg(all(
+    target_os = "macos",
+    any(feature = "image-viewport", feature = "appkit-media")
+))]
+#[test]
+#[ignore = "requires isolated Rossi waifu2x and RealPLKSR models"]
+fn coreml_image_projection_with_denoise() {
+    check_projection("coreml_waifu2x", (256, 384), true);
+}
+
+#[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
+fn check_projection(model: &str, output: (u32, u32), denoise: bool) {
     let _guard = FACADE.lock().unwrap_or_else(|e| e.into_inner());
     let temp = tempfile::tempdir().unwrap();
     let file = temp.path().join("image.png");
@@ -177,6 +193,8 @@ fn real_model_image_projection_requires_matching_load_ack() {
     let id = Reader::open(
         json!({"kind":"ptilo","artworkId":"fixture","mixedMedia":true,"pages":[{"src":file}]}),
     );
+    Reader::set_upscale_model(model.into());
+    Reader::set_denoise(denoise);
     Reader::set_force_upscale(true);
     let project =
         || serde_json::from_str::<Value>(&Reader::image_enhancement(id, 128, 192)).unwrap();
@@ -193,7 +211,7 @@ fn real_model_image_projection_requires_matching_load_ack() {
         std::thread::sleep(Duration::from_millis(10));
     };
     let path = url::Url::parse(&uri).unwrap().to_file_path().unwrap();
-    assert_eq!(image::image_dimensions(&path).unwrap(), (512, 768));
+    assert_eq!(image::image_dimensions(&path).unwrap(), output);
     Reader::image_presented(id, 0, "file:///stale".into(), true);
     assert_eq!(project()["upscale"]["phase"], "processing");
     Reader::image_presented(id, 0, uri.clone(), true);
@@ -290,4 +308,93 @@ fn real_model_prefetch_hit_and_cancel_stale_denoise() {
         Status::Ready(Output::Texture(p)) => assert_eq!(p.width, 128),
         _ => panic!("expected independent denoise"),
     }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires the two Rossi MacOS-iOS models in an isolated FREYA_HOME"]
+fn coreml_prefetch_switch_and_cancel() {
+    use crate::pipeline::{Inputs, Output, Pipeline, Status};
+    use rossi_reader_engine::BookHandle;
+    let book = Arc::new(BookHandle::open(BOOK).unwrap());
+    let mut worker = Pipeline::new(Inputs::Local(book), false, || {});
+    let plan = |page, model: &str| {
+        Plan::new(
+            vec![ViewState::new(page, 128, 192)],
+            Options {
+                model: Some(model.into()),
+                denoise: false,
+                force: true,
+            },
+            page,
+            2,
+            (1, 1),
+            |i| i,
+        )
+    };
+    let poll = |p: &Pipeline, page| {
+        let start = Instant::now();
+        loop {
+            if let Some(event) = p.poll() {
+                assert_eq!(event.page, page);
+                break event.status;
+            }
+            assert!(start.elapsed() < Duration::from_secs(60));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    };
+    let ready = |p: &Pipeline, page| match poll(p, page) {
+        Status::Ready(Output::Texture(p)) => {
+            assert_eq!((p.width, p.height), (256, 384));
+            assert_eq!((p.source_width, p.source_height), (128, 192));
+            assert!(p.rgba.chunks_exact(4).any(|px| px[0] > 50));
+            p
+        }
+        Status::Failed(e) => panic!("{e}"),
+        _ => panic!("expected ready pixels for page {page}"),
+    };
+    let start = Instant::now();
+    worker.submit(plan(0, "coreml_waifu2x"), vec![]);
+    assert!(matches!(poll(&worker, 0), Status::Processing));
+    ready(&worker, 0);
+    eprintln!("waifu2x first page {:?}", start.elapsed());
+    assert_eq!(
+        worker
+            .prefetched
+            .recv_timeout(Duration::from_secs(60))
+            .unwrap(),
+        1
+    );
+    let start = Instant::now();
+    worker.submit(plan(1, "coreml_waifu2x"), vec![]);
+    let cached = ready(&worker, 1); // cache hit skips Processing
+    eprintln!("waifu2x prefetched page {:?}", start.elapsed());
+    worker.submit(plan(1, "coreml_realcugan"), vec![]);
+    assert!(matches!(poll(&worker, 1), Status::Processing));
+    let other = ready(&worker, 1);
+    assert_ne!(cached.rgba, other.rgba);
+    worker.submit(plan(0, "coreml_waifu2x"), vec![]);
+    assert!(matches!(poll(&worker, 0), Status::Processing));
+    let old = worker.token().unwrap().upgrade().unwrap();
+    worker.submit(plan(1, "coreml_realcugan"), vec![]);
+    assert!(old.load(Ordering::Acquire));
+    assert!(matches!(poll(&worker, 1), Status::Processing));
+    ready(&worker, 1);
+}
+
+#[test]
+fn coreml_gate_counts_reflected_padding_before_decode() {
+    let view = ViewState::new(0, 512, 768);
+    let mut options = Options {
+        model: Some("coreml_waifu2x".into()),
+        force: true,
+        denoise: false,
+    };
+    assert_eq!(
+        crate::pipeline::recipe(view, (3000, 4000), &options),
+        Err("exceeds_48mp_cap")
+    );
+    options.denoise = true;
+    let fallback = crate::pipeline::recipe(view, (3000, 4000), &options).unwrap();
+    assert!(fallback.denoise && fallback.model.is_none());
 }

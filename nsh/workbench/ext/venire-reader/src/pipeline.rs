@@ -146,9 +146,10 @@ impl Pipeline {
         #[cfg(test)]
         let (prefetch, prefetched) = mpsc::channel();
         std::thread::spawn(move || {
-            let root =
-                crate::sr_prefs::root().map(|p| p.join("models/super_resolution/mimage_onnx"));
+            let root = crate::sr_prefs::root().map(|p| p.join("models/super_resolution"));
             let mut cache = Cache::default();
+            #[cfg(target_os = "macos")]
+            let mut used_native = false;
             while let Ok(job) = rx.recv() {
                 let Job {
                     plan,
@@ -247,13 +248,29 @@ impl Pipeline {
                                 size == (original.width, original.height),
                                 "source size changed"
                             );
-                            let p = Arc::new(sr::enhance(
-                                &original,
-                                root.as_deref().context("missing Rossi root")?,
-                                options.model.as_deref(),
-                                options.denoise,
-                                &current,
-                            )?);
+                            let models = root.as_deref().context("missing Rossi root")?;
+                            let onnx = models.join("mimage_onnx");
+                            let model = options.model.as_deref();
+                            let p = Arc::new(match model.and_then(coreml_variant) {
+                                #[cfg(target_os = "macos")]
+                                Some(native) => {
+                                    let clean;
+                                    let pixels = if options.denoise {
+                                        clean =
+                                            sr::enhance(&original, &onnx, None, true, &current)?;
+                                        &clean
+                                    } else {
+                                        original.as_ref()
+                                    };
+                                    used_native = true;
+                                    crate::coreml::run(pixels, models, native, &stop)?
+                                }
+                                #[cfg(not(target_os = "macos"))]
+                                Some(_) => anyhow::bail!("Core ML unavailable"),
+                                None => {
+                                    sr::enhance(&original, &onnx, model, options.denoise, &current)?
+                                }
+                            });
                             if !current() {
                                 return Ok(());
                             }
@@ -286,6 +303,10 @@ impl Pipeline {
                         Err(_) => publish(size, Status::Failed("model runtime failure".into())),
                     }
                 }
+            }
+            #[cfg(target_os = "macos")]
+            if used_native {
+                crate::coreml::release();
             }
         });
         Self {
@@ -347,14 +368,20 @@ pub(crate) fn recipe(
     selected.force = false;
     if let Some(model) = &options.model {
         let rect = view.placement(size, (0., 0.));
-        if let UpscaleGateDecision::Skip(reason) = evaluate_upscale_gate(
+        let decision = evaluate_upscale_gate(
             w,
             h,
             rect.width.round() as u32,
             rect.height.round() as u32,
             model_scale(model),
             options.force,
-        ) {
+        );
+        let decision = if coreml_variant(model).is_some_and(|v| !native_canvas_fits(v, w, h)) {
+            UpscaleGateDecision::Skip("exceeds_48mp_cap")
+        } else {
+            decision
+        };
+        if let UpscaleGateDecision::Skip(reason) = decision {
             if !options.denoise {
                 return Err(reason);
             }

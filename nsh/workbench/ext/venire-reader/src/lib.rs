@@ -128,7 +128,11 @@ pub(crate) fn core_lock() -> &'static Mutex<ReaderCore> {
 
 fn send(command: Command) {
     if command == Command::Pressure {
-        std::thread::spawn(rossi_reader_engine::super_resolution::release_sessions);
+        std::thread::spawn(|| {
+            #[cfg(target_os = "macos")]
+            coreml::release();
+            rossi_reader_engine::super_resolution::release_sessions();
+        });
     }
     #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
     {
@@ -962,6 +966,8 @@ impl Reader {
 
 mod bindings;
 mod controls;
+#[cfg(target_os = "macos")]
+mod coreml;
 pub mod enhance;
 mod gpu;
 #[cfg(feature = "image-viewport")]

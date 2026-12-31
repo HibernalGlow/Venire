@@ -106,8 +106,9 @@ export const DEFAULT_READER_UPSCALE_STATE: ReaderUpscaleState = {
   denoiseEnabled: false,
   originalPreview: false,
   phase: "disabled",
-  modelId: "realcugan_4x",
-  scale: 4,
+  // No model is selected until the native session supplies its platform default.
+  modelId: "",
+  scale: 1,
   sourceWidth: 0,
   sourceHeight: 0,
   enhancedWidth: 0,
