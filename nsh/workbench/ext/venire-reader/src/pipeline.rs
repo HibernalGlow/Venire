@@ -368,13 +368,15 @@ pub(crate) fn recipe(
     selected.force = false;
     if let Some(model) = &options.model {
         let rect = view.placement(size, (0., 0.));
-        let decision = evaluate_upscale_gate(
+        let decision = evaluate_upscale_policy_gate(
             w,
             h,
             rect.width.round() as u32,
             rect.height.round() as u32,
             model_scale(model),
             options.force,
+            options.threshold_max_width,
+            options.conditional_enabled,
         );
         let decision = if coreml_variant(model).is_some_and(|v| !native_canvas_fits(v, w, h)) {
             UpscaleGateDecision::Skip("exceeds_48mp_cap")

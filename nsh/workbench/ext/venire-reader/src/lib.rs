@@ -726,11 +726,14 @@ impl Reader {
                 }
             }
             Ok(
-                event @ (ReaderEvent::SetUpscale { .. }
-                | ReaderEvent::SetForceUpscale { .. }
-                | ReaderEvent::SetOriginalPreview { .. }
-                | ReaderEvent::SetDenoise { .. }
-                | ReaderEvent::SetUpscaleModel { .. }),
+                event @ (ReaderEvent::SetUpscale { .. } | ReaderEvent::SetForceUpscale { .. }
+                | ReaderEvent::SetOriginalPreview { .. } | ReaderEvent::SetDenoise { .. }
+                | ReaderEvent::SetUpscaleModel { .. } | ReaderEvent::SetUpscaleAuto { .. }
+                | ReaderEvent::SetUpscaleResolutionThreshold { .. }
+                | ReaderEvent::SetUpscaleConditional { .. }
+                | ReaderEvent::SetTranslatePreprocessStage { .. }
+                | ReaderEvent::SetTranslateAutoPage { .. }
+                | ReaderEvent::SetTranslateSkipInpaint { .. }),
             ) => sr_prefs::change(event),
             Ok(ReaderEvent::SetTranslationVisible { visible }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -974,6 +977,7 @@ mod gpu;
 #[cfg(feature = "image-viewport")]
 pub mod local_viewport;
 pub mod math_core;
+pub mod ocr_pipeline;
 mod pipeline;
 pub mod preview;
 pub mod reader_core;
@@ -985,7 +989,6 @@ mod tests;
 mod trace;
 pub mod translate;
 mod viewport;
-
 #[cfg(all(target_os = "macos", feature = "appkit-media"))]
 mod appkit_media;
 #[cfg(unix)]

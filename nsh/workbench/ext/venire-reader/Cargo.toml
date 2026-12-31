@@ -29,6 +29,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # rosier_backend/build.rs resolves the upstream checkout from the lexical parent.
 rossi-reader-engine = { path = "../../../../vendor/rossi/rust/reader_engine", features = ["super-resolution"] }
+rossi_ocr_core = { path = "../../../../vendor/rossi/rust/ocr_core" }
 wulfperl = { path = "../../../../vendor/rossi/rust/wulfperl", default-features = false }
 venire_state_core = { path = "../../../../core/venire_state_core" }
 venire-ptilo-native = { path = "../venire-ptilo-native" }

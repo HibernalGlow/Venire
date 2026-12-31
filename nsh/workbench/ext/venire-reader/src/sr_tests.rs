@@ -234,6 +234,7 @@ fn denoise_survives_the_display_gain_gate() {
         model: Some("realcugan_4x".into()),
         denoise: true,
         force: false,
+        ..Default::default()
     };
     let select = |v| crate::pipeline::recipe(v, (128, 192), &options).unwrap();
     assert_eq!(select(view).model, None);
@@ -256,6 +257,7 @@ fn real_model_prefetch_hit_and_cancel_stale_denoise() {
                 model: Some("realcugan_4x".into()),
                 denoise: true,
                 force,
+                ..Default::default()
             },
             page,
             2,
@@ -325,6 +327,7 @@ fn coreml_prefetch_switch_and_cancel() {
                 model: Some(model.into()),
                 denoise: false,
                 force: true,
+                ..Default::default()
             },
             page,
             2,
@@ -389,6 +392,7 @@ fn coreml_gate_counts_reflected_padding_before_decode() {
         model: Some("coreml_waifu2x".into()),
         force: true,
         denoise: false,
+        ..Default::default()
     };
     assert_eq!(
         crate::pipeline::recipe(view, (3000, 4000), &options),
@@ -397,4 +401,32 @@ fn coreml_gate_counts_reflected_padding_before_decode() {
     options.denoise = true;
     let fallback = crate::pipeline::recipe(view, (3000, 4000), &options).unwrap();
     assert!(fallback.denoise && fallback.model.is_none());
+}
+
+#[test]
+fn conditional_threshold_skips_upscale_but_keeps_denoise() {
+    let mut view = ViewState::new(0, 800, 1200);
+    view.zoom = 2.0;
+    let mut options = Options {
+        model: Some("realcugan_4x".into()),
+        denoise: false,
+        force: false,
+        threshold_max_width: Some(720),
+        conditional_enabled: true,
+    };
+    assert_eq!(
+        crate::pipeline::recipe(view, (800, 1200), &options),
+        Err("exceeds_resolution_threshold")
+    );
+    options.denoise = true;
+    let fallback = crate::pipeline::recipe(view, (800, 1200), &options).unwrap();
+    assert!(fallback.denoise && fallback.model.is_none());
+    options.force = true;
+    assert_eq!(
+        crate::pipeline::recipe(view, (800, 1200), &options)
+            .unwrap()
+            .model
+            .as_deref(),
+        Some("realcugan_4x")
+    );
 }

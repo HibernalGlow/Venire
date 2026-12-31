@@ -5,8 +5,8 @@
 //! validation, and `dispatch` / `subscribe` / `execute` / `get_view_model`
 //! contracts. Pixel buffers and archive bytes never enter this state layer.
 
-use crate::enhance::{UpscaleState, model_scale, supported_here};
-use crate::translate::{TranslateDisplayMode, TranslateState};
+use crate::enhance::{UpscaleState, model_scale, normalize_resolution_threshold, supported_here};
+use crate::translate::{TranslateDisplayMode, TranslatePrefs, TranslatePreprocessStage, TranslateState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -213,10 +213,16 @@ pub enum ReaderEvent {
     SetDenoise { enabled: bool },
     SetOriginalPreview { enabled: bool },
     SetUpscaleModel { model_id: String },
+    SetUpscaleAuto { enabled: bool },
+    SetUpscaleResolutionThreshold { threshold: String },
+    SetUpscaleConditional { enabled: bool },
     SetTranslationVisible { visible: bool },
     TogglePageTranslation,
     SetTranslationDisplayMode { mode: String },
     SetBilingualPanel { open: bool },
+    SetTranslatePreprocessStage { stage: String },
+    SetTranslateAutoPage { enabled: bool },
+    SetTranslateSkipInpaint { enabled: bool },
     StartChapterPreTranslate,
     PauseChapterPreTranslate,
     StopChapterPreTranslate,
@@ -298,10 +304,18 @@ impl ReaderCore {
         true
     }
 
-    pub(crate) fn restore_upscale(&mut self, state: UpscaleState, distances: (usize, usize)) {
+    pub(crate) fn restore_enhancement(
+        &mut self,
+        state: UpscaleState,
+        translate_prefs: TranslatePrefs,
+        distances: (usize, usize),
+    ) {
         self.distances = Some(distances);
         let mut next = self.model.clone();
         next.upscale = state;
+        next.translate.preprocess_stage = translate_prefs.preprocess_stage;
+        next.translate.auto_translate_page = translate_prefs.auto_translate_page;
+        next.translate.skip_inpaint = translate_prefs.skip_inpaint;
         self.commit(next);
     }
     // The public pressure counter is process-wide. Scope speculative work to this book.
@@ -516,8 +530,11 @@ impl ReaderCore {
         &mut self,
         session: u32,
         page: usize,
-        state: UpscaleState,
+        mut state: UpscaleState,
     ) -> bool {
+        state.auto_enabled = self.model.upscale.auto_enabled;
+        state.resolution_threshold = self.model.upscale.resolution_threshold.clone();
+        state.conditional_enabled = self.model.upscale.conditional_enabled;
         if session != self.session()
             || page != self.model.source_page
             || self.model.upscale.book_enabled != state.book_enabled
@@ -596,6 +613,36 @@ impl ReaderCore {
         self.commit(next)
     }
 
+    pub fn set_upscale_auto(&mut self, enabled: bool) -> bool {
+        let mut next = self.model.clone();
+        if next.upscale.auto_enabled == enabled {
+            return false;
+        }
+        next.upscale.auto_enabled = enabled;
+        self.commit(next)
+    }
+
+    pub fn set_upscale_resolution_threshold(&mut self, threshold: &str) -> bool {
+        let Some(canonical) = normalize_resolution_threshold(threshold) else {
+            return false;
+        };
+        let mut next = self.model.clone();
+        if next.upscale.resolution_threshold == canonical {
+            return false;
+        }
+        next.upscale.resolution_threshold = canonical.to_string();
+        self.commit(next)
+    }
+
+    pub fn set_upscale_conditional(&mut self, enabled: bool) -> bool {
+        let mut next = self.model.clone();
+        if next.upscale.conditional_enabled == enabled {
+            return false;
+        }
+        next.upscale.conditional_enabled = enabled;
+        self.commit(next)
+    }
+
     pub fn set_translation_visible(&mut self, visible: bool) -> bool {
         let mut next = self.model.clone();
         let original_preview = next.upscale.original_preview;
@@ -618,6 +665,41 @@ impl ReaderCore {
         let mut next = self.model.clone();
         next.translate.bilingual_open = open;
         self.commit(next)
+    }
+
+    pub fn set_translate_preprocess_stage(&mut self, stage: TranslatePreprocessStage) -> bool {
+        let mut next = self.model.clone();
+        if next.translate.preprocess_stage == stage {
+            return false;
+        }
+        next.translate.preprocess_stage = stage;
+        self.commit(next)
+    }
+
+    pub fn set_translate_auto_page(&mut self, enabled: bool) -> bool {
+        let mut next = self.model.clone();
+        if next.translate.auto_translate_page == enabled {
+            return false;
+        }
+        next.translate.auto_translate_page = enabled;
+        self.commit(next)
+    }
+
+    pub fn set_translate_skip_inpaint(&mut self, enabled: bool) -> bool {
+        let mut next = self.model.clone();
+        if next.translate.skip_inpaint == enabled {
+            return false;
+        }
+        next.translate.skip_inpaint = enabled;
+        self.commit(next)
+    }
+
+    pub fn ocr_stage_plan(&self) -> crate::ocr_pipeline::OcrStagePlan {
+        crate::ocr_pipeline::OcrStagePlan::from_prefs(&TranslatePrefs {
+            preprocess_stage: self.model.translate.preprocess_stage,
+            auto_translate_page: self.model.translate.auto_translate_page,
+            skip_inpaint: self.model.translate.skip_inpaint,
+        })
     }
 
     pub fn start_chapter_pre_translate(&mut self) -> bool {

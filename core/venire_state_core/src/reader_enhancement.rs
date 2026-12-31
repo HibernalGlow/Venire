@@ -96,6 +96,44 @@ pub fn is_supported_model(model_id: &str) -> bool {
         )
 }
 
+/// Canonicalize a Rossi resolution threshold (`"p720"` / `"720P"` / `"p2160"` / `"不限"`).
+pub fn normalize_resolution_threshold(raw: &str) -> Option<&'static str> {
+    match raw.trim() {
+        "720P" | "720p" | "p720" | "p540" => Some("720P"),
+        "1080P" | "1080p" | "p1080" => Some("1080P"),
+        "1440P" | "1440p" | "p1440" => Some("1440P"),
+        "不限" | "unlimited" | "p2160" | "2160P" | "2160p" => Some("不限"),
+        _ => None,
+    }
+}
+
+/// Convert canonical UI threshold to Rossi `RealSrResolutionThreshold.name` for `prefs.json`.
+pub fn threshold_to_rossi_pref(raw: &str) -> Option<&'static str> {
+    match normalize_resolution_threshold(raw)? {
+        "720P" => Some("p720"),
+        "1080P" => Some("p1080"),
+        "1440P" => Some("p1440"),
+        "不限" => Some("p2160"),
+        _ => None,
+    }
+}
+
+/// Width threshold (in source pixels) for conditional super-resolution.
+/// `"不限"` (mapped to `p2160` in Rossi `prefs.json`) disables the width cap.
+pub fn resolution_threshold_max_width(raw: &str) -> Option<u32> {
+    match normalize_resolution_threshold(raw)? {
+        "720P" => Some(720),
+        "1080P" => Some(1080),
+        "1440P" => Some(1440),
+        "不限" => None,
+        _ => None,
+    }
+}
+
+fn default_resolution_threshold() -> String {
+    "720P".to_string()
+}
+
 /// Lightweight UI-facing super-resolution & denoise telemetry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -104,6 +142,12 @@ pub struct UpscaleState {
     pub force_upscale: bool,
     pub denoise_enabled: bool,
     pub original_preview: bool,
+    #[serde(default)]
+    pub auto_enabled: bool,
+    #[serde(default = "default_resolution_threshold")]
+    pub resolution_threshold: String,
+    #[serde(default)]
+    pub conditional_enabled: bool,
     pub phase: UpscalePhase,
     pub model_id: String,
     pub scale: u8,
@@ -124,6 +168,9 @@ impl Default for UpscaleState {
             force_upscale: false,
             denoise_enabled: false,
             original_preview: false,
+            auto_enabled: false,
+            resolution_threshold: default_resolution_threshold(),
+            conditional_enabled: false,
             phase: UpscalePhase::Disabled,
             model_id: "realcugan_4x".to_string(),
             scale: 4,
@@ -147,6 +194,11 @@ impl UpscaleState {
             model: (self.book_enabled || self.force_upscale).then(|| self.model_id.clone()),
             force: self.force_upscale,
             denoise: self.denoise_enabled,
+            threshold_max_width: self
+                .conditional_enabled
+                .then(|| resolution_threshold_max_width(&self.resolution_threshold))
+                .flatten(),
+            conditional_enabled: self.conditional_enabled,
         }
     }
 
@@ -191,6 +243,8 @@ pub struct Options {
     pub model: Option<String>,
     pub force: bool,
     pub denoise: bool,
+    pub threshold_max_width: Option<u32>,
+    pub conditional_enabled: bool,
 }
 
 #[cfg(test)]

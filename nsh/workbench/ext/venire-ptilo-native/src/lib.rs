@@ -28,6 +28,10 @@ static BACKEND: OnceLock<Result<LoadedPtiloBackend, String>> = OnceLock::new();
 #[cfg(target_os = "android")]
 static ANDROID_PROCESS_ENV_APPLIED: OnceLock<()> = OnceLock::new();
 static ACTIVE_ANDROID_PLAN: RwLock<Option<AndroidFreyaEnvPlan>> = RwLock::new(None);
+#[cfg(target_os = "android")]
+const DEFAULT_ANDROID_SHARED_FREYA_ROOT: &str = "/storage/emulated/0/.freya";
+#[cfg(target_os = "android")]
+const DEFAULT_ANDROID_PRIVATE_FILES_DIR: &str = "/data/user/0/io.github.hibernalglow.venire/files";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct AndroidFreyaEnvPlan {
@@ -65,6 +69,58 @@ fn validate_android_abs_dir(raw: &str) -> Result<String, String> {
     }
 }
 
+#[cfg(any(target_os = "android", test))]
+fn resolve_android_shared_ptilo_db_path(shared_root: &str) -> PathBuf {
+    PathBuf::from(shared_root)
+        .join("projects")
+        .join("ptilo")
+        .join("database")
+        .join("ptilo_rust.db")
+}
+
+/// Probes whether the Android shared Freya directory (default `/storage/emulated/0/.freya`)
+/// is readable/writable (i.e. `MANAGE_EXTERNAL_STORAGE` / all-files access has been granted).
+#[cfg(any(target_os = "android", test))]
+fn probe_android_shared_freya_root(shared_root: &str) -> bool {
+    let root = std::path::Path::new(shared_root);
+    let shared_db = resolve_android_shared_ptilo_db_path(shared_root);
+    if std::fs::File::open(&shared_db).is_ok() {
+        return true;
+    }
+    if root.join("manifest.json").is_file() && std::fs::read_dir(root).is_ok() {
+        return true;
+    }
+    if root.is_dir() && std::fs::read_dir(root).is_ok() {
+        let probe = root.join(".venire_nsh_probe");
+        if std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&probe)
+            .is_ok()
+        {
+            let _ = std::fs::remove_file(&probe);
+            return true;
+        }
+    }
+    if let Some(parent) = root.parent()
+        && parent.is_dir()
+    {
+        let probe = parent.join(".venire_nsh_freya_probe");
+        if std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(&probe)
+            .is_ok()
+        {
+            let _ = std::fs::remove_file(&probe);
+            return true;
+        }
+    }
+    false
+}
+
 fn build_android_freya_env_plan(
     files_dir: &str,
     shared_root: &str,
@@ -86,6 +142,10 @@ fn build_android_freya_env_plan(
     } else {
         "private_sandbox"
     };
+    let freya_home = effective_shared
+        .as_ref()
+        .cloned()
+        .unwrap_or_else(|| clean_files.clone());
 
     let freya_init_spec = match &effective_shared {
         Some(override_root) => format!(
@@ -103,7 +163,7 @@ fn build_android_freya_env_plan(
 
     Ok(AndroidFreyaEnvPlan {
         files_dir: clean_files.clone(),
-        freya_home: clean_files.clone(),
+        freya_home,
         home: clean_files,
         xdg_config_home,
         xdg_data_home,
@@ -150,10 +210,20 @@ fn apply_android_freya_env_if_unset(
     has_storage_permission: bool,
 ) -> Result<AndroidFreyaEnvPlan, String> {
     let plan = build_android_freya_env_plan(files_dir, shared_root, has_storage_permission)?;
+    let target_db_path = if plan.has_storage_permission {
+        let shared_db = resolve_android_shared_ptilo_db_path(&plan.freya_home);
+        if let Some(parent) = shared_db.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        shared_db.to_string_lossy().into_owned()
+    } else {
+        plan.fallback_db_path.clone()
+    };
     ANDROID_PROCESS_ENV_APPLIED.get_or_init(|| {
         for (key, value) in [
             ("HOME", plan.home.as_str()),
             ("FREYA_HOME", plan.freya_home.as_str()),
+            ("PTILO_RUST_DB_PATH", target_db_path.as_str()),
             ("XDG_CONFIG_HOME", plan.xdg_config_home.as_str()),
             ("XDG_DATA_HOME", plan.xdg_data_home.as_str()),
         ] {
@@ -168,6 +238,28 @@ fn apply_android_freya_env_if_unset(
         }
     });
     Ok(store_active_android_plan(plan))
+}
+
+#[cfg(target_os = "android")]
+fn auto_init_android_freya_if_needed() {
+    if read_active_android_plan().is_some() {
+        return;
+    }
+    let files_dir = std::env::var("HOME")
+        .ok()
+        .filter(|v| v.trim().starts_with('/'))
+        .or_else(|| {
+            std::env::var("XDG_DATA_HOME")
+                .ok()
+                .filter(|v| v.trim().starts_with('/'))
+        })
+        .unwrap_or_else(|| DEFAULT_ANDROID_PRIVATE_FILES_DIR.to_owned());
+    let shared_root = std::env::var("FREYA_SHARED_ROOT")
+        .ok()
+        .filter(|v| v.trim().starts_with('/'))
+        .unwrap_or_else(|| DEFAULT_ANDROID_SHARED_FREYA_ROOT.to_owned());
+    let granted = probe_android_shared_freya_root(&shared_root);
+    let _ = apply_android_freya_env_if_unset(&files_dir, &shared_root, granted);
 }
 
 #[native_module("venire-ptilo-native")]
@@ -231,8 +323,11 @@ impl PtiloBackend {
         }
     }
 
-    /// Returns the currently active Android Freya path plan without mutating environment state.
+    /// Returns the currently active Android Freya path plan (auto-probing `/storage/emulated/0/.freya` once on Android).
     pub fn android_path_status() -> String {
+        #[cfg(target_os = "android")]
+        auto_init_android_freya_if_needed();
+
         let platform = if cfg!(target_os = "android") {
             "android"
         } else {
@@ -324,6 +419,9 @@ fn load_backend() -> Result<&'static LoadedPtiloBackend, &'static str> {
 
 #[cfg(unix)]
 fn init_backend() -> Result<LoadedPtiloBackend, String> {
+    #[cfg(target_os = "android")]
+    auto_init_android_freya_if_needed();
+
     let mut tried = Vec::new();
     for path in candidate_lib_paths() {
         let is_bare_soname = cfg!(target_os = "android") && path.components().count() == 1;
@@ -522,6 +620,7 @@ mod tests {
         )
         .expect("granted shared root plan should succeed");
         assert!(plan.has_storage_permission);
+        assert_eq!(plan.freya_home, "/storage/emulated/0/.freya");
         assert!(plan
             .freya_init_spec
             .contains("\"platformOverrideRoot\":\"/storage/emulated/0/.freya\""));
@@ -586,5 +685,17 @@ mod tests {
         );
         assert!(revoked_json.contains("\"storageMode\":\"private_sandbox\""));
         assert!(!revoked_json.contains("platformOverrideRoot"));
+    }
+
+    #[test]
+    fn probe_android_shared_freya_root_detects_readable_freya_dir() {
+        let tmp = std::env::temp_dir().join(format!("venire_freya_probe_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let db_dir = tmp.join("projects").join("ptilo").join("database");
+        std::fs::create_dir_all(&db_dir).expect("create temp freya db dir");
+        let db_path = resolve_android_shared_ptilo_db_path(&tmp.to_string_lossy());
+        std::fs::write(&db_path, b"sqlite").expect("write temp db marker");
+        assert!(probe_android_shared_freya_root(&tmp.to_string_lossy()));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

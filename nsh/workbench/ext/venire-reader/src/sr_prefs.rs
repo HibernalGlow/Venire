@@ -1,6 +1,9 @@
 //! Rossi FreyaFilePreferences. Serialize mutations and reload under its file
-//! lock. Only book/denoise and model decisions survive a reader session.
-use crate::{ReaderDispatchResult, ReaderEvent, SESSION, Source, core_lock, enhance::*, session};
+//! lock. Book/denoise/model and global upscale/translate preferences survive sessions.
+use crate::{
+    ReaderDispatchResult, ReaderEvent, SESSION, Source, core_lock, enhance::*, session,
+    translate::{TranslatePrefs, TranslatePreprocessStage},
+};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
@@ -13,12 +16,17 @@ use std::{
 const BOOKS: &str = "flutter.realsr_book_overrides_json";
 const DENOISE: &str = "flutter.image_denoise_books";
 const AUTO: &str = "flutter.realsr_auto_upscale";
+const THRESHOLD: &str = "flutter.realsr_resolution_threshold";
+const CONDITIONAL: &str = "flutter.realsr_conditional_enabled";
 const CLEAN: &str = "flutter.image_denoise_enabled";
 const MODEL: &str = "flutter.realsr_mimage_onnx_model";
 const ENGINE: &str = "flutter.realsr_apple_engine";
 const FAMILY: &str = "flutter.realsr_coreml_family";
 const VARIANT: &str = "flutter.realsr_coreml_variant";
 const READER_MODEL: &str = "flutter.realsr_nsh_model";
+const OCR_STAGE: &str = "flutter.ocr_preprocess_stage";
+const OCR_AUTO: &str = "flutter.ocr_auto_translate_page";
+const OCR_SKIP_INPAINT: &str = "flutter.ocr_skip_inpaint";
 
 pub fn root() -> Option<PathBuf> {
     let home = std::env::var_os("FREYA_HOME")
@@ -68,8 +76,15 @@ fn read(root: &Path) -> Result<Value> {
     Ok(prefs)
 }
 
-fn preferences(p: &Value, key: &str) -> Result<(UpscaleState, (usize, usize))> {
+fn preferences(p: &Value, key: &str) -> Result<(UpscaleState, TranslatePrefs, (usize, usize))> {
     let mut state = initial_state();
+    state.auto_enabled = p[AUTO].as_bool().unwrap_or(false);
+    state.resolution_threshold = p[THRESHOLD]
+        .as_str()
+        .and_then(normalize_resolution_threshold)
+        .unwrap_or("720P")
+        .to_string();
+    state.conditional_enabled = p[CONDITIONAL].as_bool().unwrap_or(false);
     state.book_enabled = table(p, BOOKS)?[key]["e"]
         .as_bool()
         .or(p[AUTO].as_bool())
@@ -94,9 +109,18 @@ fn preferences(p: &Value, key: &str) -> Result<(UpscaleState, (usize, usize))> {
     state.model_id = id.into();
     state.scale = model_scale(id);
     state.reset_page((0, 0));
+    let translate_prefs = TranslatePrefs {
+        preprocess_stage: p[OCR_STAGE]
+            .as_str()
+            .and_then(TranslatePreprocessStage::parse)
+            .unwrap_or_default(),
+        auto_translate_page: p[OCR_AUTO].as_bool().unwrap_or(false),
+        skip_inpaint: p[OCR_SKIP_INPAINT].as_bool().unwrap_or(false),
+    };
     let distance = |name: &str, fallback| p[name].as_i64().unwrap_or(fallback).clamp(0, 5) as usize;
     Ok((
         state,
+        translate_prefs,
         (
             distance("flutter.realsr_prefetch_forward", 2),
             distance("flutter.realsr_prefetch_back", 1),
@@ -169,6 +193,27 @@ fn save(root: &Path, key: &str, change: ReaderEvent) -> Result<()> {
                 }
             }
         }
+        ReaderEvent::SetUpscaleAuto { enabled } => {
+            p[AUTO] = json!(enabled);
+        }
+        ReaderEvent::SetUpscaleResolutionThreshold { threshold } => {
+            let pref = threshold_to_rossi_pref(&threshold).context("invalid resolution threshold")?;
+            p[THRESHOLD] = json!(pref);
+        }
+        ReaderEvent::SetUpscaleConditional { enabled } => {
+            p[CONDITIONAL] = json!(enabled);
+        }
+        ReaderEvent::SetTranslatePreprocessStage { stage } => {
+            let parsed =
+                TranslatePreprocessStage::parse(&stage).context("invalid preprocess stage")?;
+            p[OCR_STAGE] = json!(parsed.as_str());
+        }
+        ReaderEvent::SetTranslateAutoPage { enabled } => {
+            p[OCR_AUTO] = json!(enabled);
+        }
+        ReaderEvent::SetTranslateSkipInpaint { enabled } => {
+            p[OCR_SKIP_INPAINT] = json!(enabled);
+        }
         _ => return Ok(()),
     }
     let mut tmp = tempfile::NamedTempFile::new_in(&dir)?;
@@ -210,14 +255,14 @@ pub fn restore(id: u32) -> bool {
             .and_then(|p| preferences(&p, &key).ok());
         let _ = tx.send(prefs);
     }));
-    let Ok(Some((state, distances))) = rx.recv() else {
+    let Ok(Some((state, translate_prefs, distances))) = rx.recv() else {
         return false;
     };
     let mut core = core_lock().lock().unwrap();
     if core.session() != id || core.sr_edited {
         return false;
     }
-    core.restore_upscale(state, distances);
+    core.restore_enhancement(state, translate_prefs, distances);
     drop(core);
     wake(id);
     true
@@ -225,36 +270,71 @@ pub fn restore(id: u32) -> bool {
 
 pub fn change(event: ReaderEvent) -> ReaderDispatchResult {
     let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let mut error: Option<String> = None;
     let changed = match &event {
         ReaderEvent::SetUpscale { enabled } => core.set_upscale(*enabled),
         ReaderEvent::SetForceUpscale { enabled } => core.set_force_upscale(*enabled),
         ReaderEvent::SetDenoise { enabled } => core.set_denoise(*enabled),
         ReaderEvent::SetOriginalPreview { enabled } => core.set_original_preview(*enabled),
-        ReaderEvent::SetUpscaleModel { model_id } => core.set_upscale_model(model_id),
+        ReaderEvent::SetUpscaleModel { model_id } => {
+            if !supported_here(model_id) {
+                error = Some("unsupported_model".into());
+                false
+            } else {
+                core.set_upscale_model(model_id)
+            }
+        }
+        ReaderEvent::SetUpscaleAuto { enabled } => core.set_upscale_auto(*enabled),
+        ReaderEvent::SetUpscaleResolutionThreshold { threshold } => {
+            if normalize_resolution_threshold(threshold).is_none() {
+                error = Some(format!("invalid_resolution_threshold: {threshold}"));
+                false
+            } else {
+                core.set_upscale_resolution_threshold(threshold)
+            }
+        }
+        ReaderEvent::SetUpscaleConditional { enabled } => core.set_upscale_conditional(*enabled),
+        ReaderEvent::SetTranslatePreprocessStage { stage } => {
+            if let Some(parsed) = TranslatePreprocessStage::parse(stage) {
+                core.set_translate_preprocess_stage(parsed)
+            } else {
+                error = Some(format!("invalid_preprocess_stage: {stage}"));
+                false
+            }
+        }
+        ReaderEvent::SetTranslateAutoPage { enabled } => core.set_translate_auto_page(*enabled),
+        ReaderEvent::SetTranslateSkipInpaint { enabled } => {
+            core.set_translate_skip_inpaint(*enabled)
+        }
         _ => unreachable!(),
     };
     let id = core.session();
-    let invalid =
-        matches!(&event,ReaderEvent::SetUpscaleModel{model_id} if !supported_here(model_id));
     let result = ReaderDispatchResult {
-        ok: !invalid,
+        ok: error.is_none(),
         changed,
         revision: core.revision(),
         session: id,
-        error: invalid.then(|| "unsupported_model".into()),
+        error,
     };
     if changed {
         core.sr_edited = true;
-        if !cfg!(test)
-            && id != 0
-            && !core.book_key.is_empty()
+        let is_global_pref = matches!(
+            event,
+            ReaderEvent::SetUpscaleAuto { .. }
+                | ReaderEvent::SetUpscaleResolutionThreshold { .. }
+                | ReaderEvent::SetUpscaleConditional { .. }
+                | ReaderEvent::SetTranslatePreprocessStage { .. }
+                | ReaderEvent::SetTranslateAutoPage { .. }
+                | ReaderEvent::SetTranslateSkipInpaint { .. }
+        );
+        let is_book_pref = !core.book_key.is_empty()
             && matches!(
                 event,
                 ReaderEvent::SetUpscale { .. }
                     | ReaderEvent::SetDenoise { .. }
                     | ReaderEvent::SetUpscaleModel { .. }
-            )
-        {
+            );
+        if !cfg!(test) && (is_global_pref || (id != 0 && is_book_pref)) {
             let key = core.book_key.clone();
             let _ = IO.send(Box::new(move || {
                 if let Some(root) = root()
@@ -297,8 +377,8 @@ fn rossi_overrides_are_atomic_scoped_and_follow_global_when_reset() {
     )
     .unwrap();
     let p = read(root).unwrap();
-    let (a, range) = preferences(&p, "book").unwrap();
-    let (b, _) = preferences(&p, "other").unwrap();
+    let (a, _, range) = preferences(&p, "book").unwrap();
+    let (b, _, _) = preferences(&p, "other").unwrap();
     assert_eq!(range, (5, 0));
     assert!(!a.book_enabled && a.denoise_enabled && !a.force_upscale);
     assert!(b.book_enabled && !b.denoise_enabled);
@@ -306,6 +386,79 @@ fn rossi_overrides_are_atomic_scoped_and_follow_global_when_reset() {
     assert_eq!(p["unrelated"]["keep"], true);
     save(root, "book", ReaderEvent::SetUpscale { enabled: true }).unwrap();
     assert_eq!(table(&read(root).unwrap(), BOOKS).unwrap(), json!({}));
+}
+
+#[test]
+fn six_popover_prefs_round_trip_with_rossi_prefs_json_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("config")).unwrap();
+    save(root, "book", ReaderEvent::SetUpscaleAuto { enabled: true }).unwrap();
+    save(
+        root,
+        "book",
+        ReaderEvent::SetUpscaleResolutionThreshold {
+            threshold: "1440P".into(),
+        },
+    )
+    .unwrap();
+    save(
+        root,
+        "book",
+        ReaderEvent::SetUpscaleConditional { enabled: true },
+    )
+    .unwrap();
+    save(
+        root,
+        "book",
+        ReaderEvent::SetTranslatePreprocessStage {
+            stage: "inpaint".into(),
+        },
+    )
+    .unwrap();
+    save(
+        root,
+        "book",
+        ReaderEvent::SetTranslateAutoPage { enabled: true },
+    )
+    .unwrap();
+    save(
+        root,
+        "book",
+        ReaderEvent::SetTranslateSkipInpaint { enabled: true },
+    )
+    .unwrap();
+
+    let p = read(root).unwrap();
+    assert_eq!(p[AUTO], true);
+    assert_eq!(p[THRESHOLD], "p1440");
+    assert_eq!(p[CONDITIONAL], true);
+    assert_eq!(p[OCR_STAGE], "inpaint");
+    assert_eq!(p[OCR_AUTO], true);
+    assert_eq!(p[OCR_SKIP_INPAINT], true);
+
+    let (up, tr, _) = preferences(&p, "book").unwrap();
+    assert!(up.auto_enabled);
+    assert_eq!(up.resolution_threshold, "1440P");
+    assert!(up.conditional_enabled);
+    assert_eq!(tr.preprocess_stage, TranslatePreprocessStage::Inpaint);
+    assert!(tr.auto_translate_page);
+    assert!(tr.skip_inpaint);
+
+    save(
+        root,
+        "book",
+        ReaderEvent::SetUpscaleResolutionThreshold {
+            threshold: "不限".into(),
+        },
+    )
+    .unwrap();
+    let p2 = read(root).unwrap();
+    assert_eq!(p2[THRESHOLD], "p2160");
+    assert_eq!(
+        preferences(&p2, "book").unwrap().0.resolution_threshold,
+        "不限"
+    );
 }
 
 #[cfg(target_os = "macos")]
@@ -320,7 +473,7 @@ fn coreml_preferences_keep_engines_separate() {
         "flutter.realsr_prefetch_forward":3, "flutter.realsr_prefetch_back":1
     });
     fs::write(root.join("config/prefs.json"), prefs.to_string()).unwrap();
-    let (s, range) = preferences(&prefs, "book").unwrap();
+    let (s, _, range) = preferences(&prefs, "book").unwrap();
     assert_eq!(s.model_id, "coreml_waifu2x");
     assert_eq!(s.scale, 2);
     assert!(s.book_enabled);

@@ -34,6 +34,41 @@ impl TranslateDisplayMode {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum TranslatePreprocessStage {
+    Ocr,
+    Inpaint,
+    #[default]
+    Translate,
+}
+
+impl TranslatePreprocessStage {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "ocr" => Some(Self::Ocr),
+            "inpaint" => Some(Self::Inpaint),
+            "translate" => Some(Self::Translate),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ocr => "ocr",
+            Self::Inpaint => "inpaint",
+            Self::Translate => "translate",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TranslatePrefs {
+    pub preprocess_stage: TranslatePreprocessStage,
+    pub auto_translate_page: bool,
+    pub skip_inpaint: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ChapterPreTranslatePhase {
     #[default]
     Idle,
@@ -66,6 +101,12 @@ pub struct TranslateState {
     pub display_mode: TranslateDisplayMode,
     pub bilingual_open: bool,
     pub target_lang: String,
+    #[serde(default)]
+    pub preprocess_stage: TranslatePreprocessStage,
+    #[serde(default)]
+    pub auto_translate_page: bool,
+    #[serde(default)]
+    pub skip_inpaint: bool,
     pub chapter_phase: ChapterPreTranslatePhase,
     pub chapter_done: usize,
     pub chapter_total: usize,
@@ -85,6 +126,9 @@ impl Default for TranslateState {
             display_mode: TranslateDisplayMode::Overlay,
             bilingual_open: false,
             target_lang: "zh-CN".to_string(),
+            preprocess_stage: TranslatePreprocessStage::Translate,
+            auto_translate_page: false,
+            skip_inpaint: false,
             chapter_phase: ChapterPreTranslatePhase::Idle,
             chapter_done: 0,
             chapter_total: 0,
