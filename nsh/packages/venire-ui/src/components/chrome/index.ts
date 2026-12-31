@@ -5,3 +5,4 @@ export * from "./VenireSegmentedBar";
 export * from "./PtiloTopBar";
 export * from "./ConnectedButtonGroup";
 export * from "./ConnectedSettingsToolbar";
+export * from "./VenireFloatingBackButton";

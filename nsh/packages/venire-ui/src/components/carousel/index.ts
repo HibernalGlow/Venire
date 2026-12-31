@@ -18,3 +18,6 @@ export {
 export { VenireGlobalCarouselShowcase } from "./VenireGlobalCarouselShowcase";
 
 export { VenireExpressiveCarousel, type VenireExpressiveCarouselProps, type VenireCarouselVariant, type VenireCarouselSize } from "./VenireExpressiveCarousel";
+
+export * from "./PtiloMediaCarousel";
+export * from "./venire_carousel_layout";
