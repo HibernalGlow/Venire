@@ -399,7 +399,8 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
             role={props.activePage === undefined ? "button" : undefined}
             accessibilityLabel={props.activePage === undefined ? "切换下一页预览" : undefined}
             testID={props.testID ? `${props.testID}-peek-slice` : undefined}
-            onPress={props.onOpenReader ? () => props.onOpenReader?.((activePage() + 1) % pageCount) : cyclePage}
+            onPress={props.activePage === undefined ? cyclePage : props.onOpenDetail}
+            onLongPress={props.onOpenReader ? () => props.onOpenReader?.((activePage() + 1) % pageCount) : undefined}
             style={{
               ...(resolvedPeekWidth !== undefined
                 ? { width: resolvedPeekWidth, flexShrink: 0 }

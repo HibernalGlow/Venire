@@ -468,13 +468,14 @@ export function RecommendArtworkCard(props: {
       {/* Multi-page peeking second page strip */}
       {peekWidth > 0 ? (
         <View
-          role={props.onOpenReader && hasSecondaryCover ? "button" : undefined}
+          role={hasSecondaryCover ? "button" : undefined}
           accessibilityLabel={
-            props.onOpenReader && hasSecondaryCover
+            hasSecondaryCover
               ? tr("recommend.preview_page2_a11y", { title: art.title })
               : undefined
           }
-          onPress={props.onOpenReader && hasSecondaryCover ? () => props.onOpenReader?.(1) : undefined}
+          onPress={hasSecondaryCover ? props.onOpenDetail : undefined}
+          onLongPress={props.onOpenReader && hasSecondaryCover ? () => props.onOpenReader?.(1) : undefined}
           style={{
             width: peekWidth,
             height: imageHeight,

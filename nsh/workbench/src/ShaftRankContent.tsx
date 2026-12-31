@@ -58,8 +58,8 @@ export function ShaftRankContent(props: {
       const series = "coverUrl" in item;
       const src = series ? item.coverUrl : item.cover;
       return <View role="button" accessibilityLabel={item.title}
-        onPress={() => series ? props.onOpenArtist?.(String(item.userId), item.userName) : (props.onOpenReader ?? props.onOpenDetail)?.(item)}
-        onLongPress={() => { if (!series) props.onOpenDetail?.(item); }}
+        onPress={() => series ? props.onOpenArtist?.(String(item.userId), item.userName) : (props.onOpenDetail ?? props.onOpenReader)?.(item)}
+        onLongPress={() => { if (!series && props.onOpenDetail && props.onOpenReader) props.onOpenReader(item); }}
         class="flex-row gap-[12px] items-center rounded-[16px] p-[10px]" style={{backgroundColor: c().surfaceContainer}}>
         <Text style={{color: c().primary, fontWeight: "800"}}>{"#" + (series ? item.rank : i + 1)}</Text>
         {src ? <Image src={src} style={{width: 78, height: 84, objectFit: "cover", borderRadius: 10}} /> : null}

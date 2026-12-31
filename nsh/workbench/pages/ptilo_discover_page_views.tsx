@@ -211,9 +211,9 @@ export function DiscoverSubChannelView(props: {
                     ? tr("discover.rank_artwork_a11y", { rank: idx + 1, title: art.title, artist: art.artistName })
                     : tr("discover.artwork_a11y", { title: art.title, artist: art.artistName })
                 }
-                accessibilityState={{ disabled: !(props.onOpenReader ?? props.onOpenDetail) }}
-                onPress={() => (props.onOpenReader ?? props.onOpenDetail)?.(art)}
-                onLongPress={() => props.onOpenDetail?.(art)}
+                accessibilityState={{ disabled: !(props.onOpenDetail ?? props.onOpenReader) }}
+                onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(art)}
+                onLongPress={props.onOpenDetail && props.onOpenReader ? () => props.onOpenReader?.(art) : undefined}
                 style={{
                   width: props.compact ? "48%" : `${Math.floor(100 / cols) - 1}%`,
                   height: props.compact ? 210 : 250,
