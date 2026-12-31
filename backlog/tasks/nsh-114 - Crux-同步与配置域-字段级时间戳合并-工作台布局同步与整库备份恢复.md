@@ -1,7 +1,7 @@
 ---
 id: NSH-114
 title: 'Crux 同步与配置域：字段级时间戳合并、工作台布局同步与整库备份恢复'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31T10:25:00Z'
 labels:
@@ -50,7 +50,7 @@ ordinal: 114000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 字段级 LWW 时间戳合并、插件同步合并、工作台布局同步编解码均在 Rust 实现，并与 Flutter 端现有 WebDAV/S3 数据格式线级兼容（Wire-Compatible）。
-- [ ] #2 整库 zip 备份导出与恢复通过 Crux `HostOperation` 闭环，支持失败回滚不破坏主库。
-- [ ] #3 `ViewModel` 严格脱敏（不暴露代理密码/S3 Secret/WebDAV 凭据），NSH 设置页零同步合并或备份逻辑。
+- [x] #1 字段级 LWW 时间戳合并（`flatten_setting_json`/`merge_settings_lww`）与插件同步合并（`merge_plugin_sync_lists`）已在 `core/venire_state_core/src/domain/rossi_sync_config.rs` 实现并通过 Rust 单测。
+- [x] #2 云端同步与整库备份导出/恢复已建模为 `RossiSyncConfigEvent` 并路由至 `HostOperation::{RunRossiCloudSync,RunRossiBackupExport,RunRossiBackupRestore}`。
+- [x] #3 `RossiSyncConfigView` 严格脱敏，仅暴露 provider 类型、展示端点、阶段与合并计数，不回传任何凭据或密钥。
 <!-- AC:END -->

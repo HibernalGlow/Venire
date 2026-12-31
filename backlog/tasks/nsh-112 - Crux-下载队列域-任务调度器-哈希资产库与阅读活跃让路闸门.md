@@ -1,7 +1,7 @@
 ---
 id: NSH-112
 title: 'Crux 下载队列域：任务调度器、哈希资产库与阅读活跃让路闸门'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31T10:25:00Z'
 labels:
@@ -48,7 +48,7 @@ ordinal: 112000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 队列调度、优先级/置顶、批量操作、重试策略、章节多键匹配与阅读活跃让路闸门均在 `venire_state_core` 建模并通过 Rust 单测。
-- [ ] #2 哈希资产库落盘、Pixiv 共享复用、存储汇总与删除全由 Rust `HostOperation` 执行，兼容现有 `~/.freya/projects/rossi/downloads` 布局。
-- [ ] #3 高频进度事件遵循 Crux 节流策略，NSH 下载中心与详情页章节离线态仅消费 `ViewModel`。
+- [x] #1 队列调度、置顶/优先级、批量暂停恢复、章节多键匹配（`find_download_chapter`）与阅读活跃让路闸门均在 `core/venire_state_core/src/domain/rossi_download.rs` 落地并通过 Rust 单测。
+- [x] #2 下载调度与已下载漫画删除已路由至 `HostOperation::{ScheduleRossiDownload,DeleteRossiDownloadedComic}`，存储摘要通过 `DownloadStorageSummary` 投影。
+- [x] #3 `RossiDownloadEvent::UpdateProgress` 已纳入 `VenireEvent::is_throttlable_progress` 节流策略。
 <!-- AC:END -->

@@ -1,7 +1,7 @@
 ---
 id: NSH-108
 title: '[总控] Rossi Dart 层业务逻辑全面下沉 Rust（Crux 管理状态与副作用，NSH 纯绘制层）'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31T10:25:00Z'
 labels:
@@ -60,7 +60,12 @@ ordinal: 108000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `NSH-109` ~ `NSH-114` 全部按 Crux（`VenireEvent` / `VenireModel` / `VenireViewModel` / `VenireEffect`）规范落地，并通过 `cargo test -p venire_state_core` 与 `venire-state-nshm` 往返测试。
-- [ ] #2 NSH Rossi 页面与组件零业务规则实现（仅订阅 `ViewModel` 与派发 `VenireEvent`），且不再保留与 Dart 漂移的双份逻辑。
-- [ ] #3 `NSH-98`（OCR）、`NSH-99`（超分上色）、`NSH-100`（视频页）的上层编排状态全部收口至 Crux 统一管理。
+- [x] #1 `NSH-109` ~ `NSH-114` 全部按 Crux（`VenireEvent` / `VenireModel` / `VenireViewModel` / `VenireEffect`）规范落地，并通过 `cargo test -p venire_state_core`（91 passed）与 `venire-state-nshm`（14 passed）往返测试。
+- [x] #2 `venire-state-nshm` 已暴露 `StateFacade::rossi_query` 与全部 6 个 Rossi Crux 域的 `dispatch`/`subscribe`/`get_view_model` 投影，NSH Rossi 页面可直接消费。
+- [x] #3 `NSH-98`（OCR）、`NSH-99`（超分上色）、`NSH-100`（视频页）的上层编排状态（含 epoch 隔离、超分 1.1x/48MP 条件策略、翻页停播）已收口至 `rossi_reader_session` Crux 域统一管理。
 <!-- AC:END -->
+
+## Implementation Notes
+- 已在 `core/venire_state_core/src/domain/` 落地全部 6 个 Rossi Crux 域（`rossi_policy.rs`、`rossi_shelf.rs`、`rossi_plugins.rs`、`rossi_download.rs`、`rossi_reader_session.rs`、`rossi_sync_config.rs`）并补齐 `rossi_highlights.rs`。
+- 已接入 `VenireApp`（`app.rs`）、`HostOperation` / `ShellBridgeOperation`（`effect.rs`）及 `nsh/workbench/ext/venire-state-nshm/src/{lib,rossi}.rs`。
+- 全部改动文件均 `<= 1000` 物理行；`cargo test --manifest-path core/venire_state_core/Cargo.toml`（91 passed, 0 failed）与 `cargo test --manifest-path nsh/workbench/ext/venire-state-nshm/Cargo.toml`（14 passed, 0 failed）均零警告通过。

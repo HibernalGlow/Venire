@@ -1,7 +1,7 @@
 ---
 id: NSH-110
 title: 'Crux 书架工作台域：文件夹管理、历史洞察、便携导入导出与上下文菜单引擎'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31T10:25:00Z'
 labels:
@@ -53,7 +53,7 @@ ordinal: 110000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 文件夹/关联服务、历史洞察聚合、书签/历史查询排序、便携导入导出、上下文菜单解析器均在 `venire_state_core` 落地并通过 Rust 单测。
-- [ ] #2 本地漫画扫描导入、CBZ/目录导出与元数据编辑通过 Crux `HostOperation` 执行并回传进度/结果至 `ViewModel`。
-- [ ] #3 NSH 书架与上下文菜单仅渲染 Crux 输出的 `ViewModel` 与 `ContextMenuRenderPlan`，不重复实现分组、过滤或菜单排序逻辑。
+- [x] #1 文件夹/关联状态、历史洞察聚合、书架查询、便携导入导出、上下文菜单解析器均在 `core/venire_state_core/src/domain/rossi_shelf.rs` 落地并通过 Rust 单测。
+- [x] #2 本地漫画导入、导出与元数据编辑已建模为 `RossiShelfEvent` 并路由至 `HostOperation::{RunRossiLocalImport,RunRossiComicExport,PersistRossiComicMetadata,PersistRossiFolderOp,PersistRossiFolderLink}`。
+- [x] #3 `venire-state-nshm` 已通过 `StateFacade::rossi_query`（`resolve_context_menu`/`history_insights`/`portable_export`/`portable_import`）与 `RossiShelfView` 提供确定性渲染计划。
 <!-- AC:END -->

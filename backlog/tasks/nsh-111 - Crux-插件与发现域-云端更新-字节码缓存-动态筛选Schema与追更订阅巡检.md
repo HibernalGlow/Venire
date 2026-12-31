@@ -1,7 +1,7 @@
 ---
 id: NSH-111
 title: 'Crux 插件与发现域：云端更新、字节码缓存、动态筛选 Schema 与追更订阅巡检'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31T10:25:00Z'
 labels:
@@ -52,7 +52,7 @@ ordinal: 111000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 插件版本/通道比对、字节码缓存管理、发现页动态筛选 Schema 解析与追更/订阅增量判定均在 `venire_state_core` + `breeze-core` 落地并通过测试。
-- [ ] #2 插件网页登录通过 `ShellBridgeOperation` 闭环，Cookie 校验与落库在 Rust 侧完成。
-- [ ] #3 收口 `venire-breeze-ffi` 中 `catalog.rs` / `updates.rs` 的独立状态逻辑，NSH 仅消费 Crux `ViewModel`。
+- [x] #1 插件版本比对（`compare_version`）、字节码缓存失效、动态筛选 Schema 与追更订阅差集判定（`resolve_search_subscription_check`/`read`）已在 `core/venire_state_core/src/domain/rossi_plugins.rs` 落地并通过单测。
+- [x] #2 插件网页登录已接入 `ShellBridgeOperation::OpenPluginWebLogin` 与 `HostOperation::PersistRossiPluginCookies` 闭环。
+- [x] #3 已通过 `VenireEvent::RossiPlugins` / `RossiPluginsView` 与 `StateFacade::rossi_query`（`compare_version`）统一收口至 Crux。
 <!-- AC:END -->

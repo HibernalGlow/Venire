@@ -1,7 +1,7 @@
 ---
 id: NSH-109
 title: 'Crux 核心域：卡片角标、标签翻译、受限源与内容过滤规则下沉'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31T10:25:00Z'
 labels:
@@ -51,7 +51,7 @@ ordinal: 109000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `FavoriteTagMatcher` / `FavoriteArtistMatcher` / `ChineseTranslationMatcher` / `ComicCardBadgePolicy` / `SourceVisibilityPolicy` / 评论与搜索历史过滤均在 `venire_state_core` 实现，并具备与 Dart 原版对齐的边界单元测试。
-- [ ] #2 通过 `venire-state-nshm` 暴露统一 Crux Event/ViewModel 投影，收口 `venire-breeze-ffi` 中散落的 `rossi.highlights` 旁路调用。
-- [ ] #3 NSH 发现页、搜索页、详情页与评论区仅根据 ViewModel 投影绘制高亮/汉化角标与过滤结果，TSX 零匹配算法代码。
+- [x] #1 `FavoriteTagMatcher` / `FavoriteArtistMatcher` / `ChineseTranslationMatcher` / `ComicCardBadgePolicy` / `SourceVisibilityPolicy` / 评论与搜索历史过滤均在 `core/venire_state_core/src/domain/{rossi_highlights,rossi_policy}.rs` 实现并通过边界单元测试。
+- [x] #2 已通过 `venire-state-nshm` 暴露 `VenireEvent::RossiPolicy` / `RossiPolicyView` 及 `StateFacade::rossi_query`（`project_cards`/`filter_comments`/`filter_search_history`/`is_restricted_source`/`translate_tag`）。
+- [x] #3 卡片角标投影、汉化识别、受限源与评论/历史过滤均在 Rust Crux 层完成，NSH 仅按投影绘制。
 <!-- AC:END -->

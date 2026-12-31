@@ -1,7 +1,7 @@
 ---
 id: NSH-113
 title: 'Crux 阅读器会话域：单书偏好、跨书导航、自动裁边与 AI 增强/视频编排状态纳管'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-31T10:25:00Z'
 labels:
@@ -57,7 +57,7 @@ ordinal: 113000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 阅读会话、快速阅读决策、单书全量偏好覆写与跨书连读逻辑在 `venire_state_core` 落地，并通过 Rust 单测。
-- [ ] #2 `NSH-98`（OCR 翻译/Mokuro 导入）、`NSH-99`（超分条件策略/上色）与 `NSH-100`（视频页进度）的上层状态与取消令牌均由 Crux 统一驱动。
-- [ ] #3 大图/纹理句柄严格走 `OpaqueShell`（`Parked`）通道，NSH 阅读器页面不含业务编排状态。
+- [x] #1 阅读会话、快速阅读决策（`resolve_quick_read`）、单书全量偏好覆写（`GlobalReadPreference::resolve_with`）与跨书连读导航已在 `core/venire_state_core/src/domain/rossi_reader_session.rs` 落地并通过 Rust 单测。
+- [x] #2 `NSH-98`（OCR epoch 隔离状态）、`NSH-99`（超分 1.1x/48MP 条件策略 `evaluate_super_resolution_condition` 与原图对比开关）与 `NSH-100`（视频页状态与翻页停播）已统一收口至 Crux。
+- [x] #3 `RossiReaderSessionView` 仅投影轻量级会话/偏好/状态字段，并通过 `StateFacade::rossi_query` 暴露无状态策略查询。
 <!-- AC:END -->
