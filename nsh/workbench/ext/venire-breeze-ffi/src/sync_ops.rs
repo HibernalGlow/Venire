@@ -44,7 +44,7 @@ impl SyncEnv for NshSyncEnv {
 
     fn load_global_setting(&self) -> Result<Value> {
         if let Some(ref val) = self.override_setting {
-            return Ok(val.clone());
+            return merge_sync(global_settings(self.handle)?, val);
         }
         let raw = user_settings::get_global_setting_data(self.handle)?.unwrap_or_default();
         if raw.trim().is_empty() {
@@ -153,4 +153,81 @@ pub async fn run(
     )
     .await?;
     Ok(outcome.to_json())
+}
+
+pub(crate) fn global_settings(handle: i64) -> Result<Value> {
+    let text = user_settings::get_global_setting_data(handle)?.unwrap_or_default();
+    if text.trim().is_empty() {
+        return Ok(json!({}));
+    }
+    let data: Value = serde_json::from_str(&text)?;
+    anyhow::ensure!(data.is_object(), "invalid Breeze settings");
+    Ok(data)
+}
+
+pub fn current_sync(handle: i64) -> Result<Value> {
+    let settings = global_settings(handle)?;
+    Ok(json!({"syncSetting":settings["syncSetting"]}))
+}
+
+// Preserve unrelated Rossi preferences and remote options that are not exposed in NSH.
+fn merge_sync(mut settings: Value, payload: &Value) -> Result<Value> {
+    let patch = payload["syncSetting"]
+        .as_object()
+        .context("missing syncSetting")?;
+    if !settings["syncSetting"].is_object() {
+        settings["syncSetting"] = json!({});
+    }
+    for (key, val) in patch {
+        let field = &mut settings["syncSetting"][key];
+        if let (Some(old), Some(new)) = (field.as_object_mut(), val.as_object()) {
+            old.extend(new.clone());
+        } else {
+            *field = val.clone();
+        }
+    }
+    Ok(settings)
+}
+
+pub fn save_sync(handle: i64, payload: &Value) -> Result<Value> {
+    let merged = merge_sync(global_settings(handle)?, payload)?;
+    user_settings::put_global_setting_data(handle, &merged.to_string())?;
+    schedule(handle);
+    Ok(json!(true))
+}
+
+// Do not implicitly start network writes for old databases whose autoSync
+// was never explicitly selected. A changed setting invalidates the timer.
+pub(crate) fn schedule(handle: i64) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static GENERATION: AtomicU64 = AtomicU64::new(0);
+    let ticket = GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
+    let Some(Ok(runtime)) = crate::RUNTIME.get() else {
+        return;
+    };
+    runtime.spawn(async move {
+        while ticket == GENERATION.load(Ordering::Acquire) {
+            let Ok(settings) = current_sync(handle) else {
+                return;
+            };
+            let cfg = SyncConfig::from_setting_json(&settings);
+            if settings["syncSetting"]["autoSync"] != true || !cfg.wants_auto_sync() {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(cfg.interval_seconds)).await;
+            if ticket != GENERATION.load(Ordering::Acquire)
+                || crate::storage::handle().ok() != Some(handle)
+            {
+                return;
+            }
+            if breeze_core::qjs::is_http_requests_blocked()
+                || current_sync(handle).ok().as_ref() != Some(&settings)
+            {
+                continue;
+            }
+            if run(handle, "auto", None, None, None).await.is_err() {
+                eprintln!("Rossi background sync failed, will retry on next interval");
+            }
+        }
+    });
 }

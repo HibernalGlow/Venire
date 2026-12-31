@@ -1,6 +1,6 @@
 //! Storage initialization and SQLite v5 handle management for `venire-breeze-nshm`.
 //!
-//! Keeps comic tables isolated under `~/.freya/projects/rossi/breeze.sqlite`
+//! Keeps comic tables isolated under `~/.freya/projects/rossi/database/breeze_db.sqlite3`
 //! (schema v5, compatible with upstream Breeze / Rossi per ADR-0015 & ADR-0019).
 
 use std::path::{Path, PathBuf};
@@ -89,6 +89,9 @@ pub fn handle() -> Result<i64> {
 }
 
 pub fn default_root_dir() -> Result<PathBuf> {
+    if let Some(root) = std::env::var_os("FREYA_HOME").filter(|s| !s.is_empty()) {
+        return Ok(PathBuf::from(root).join("projects").join("rossi"));
+    }
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .ok_or_else(|| anyhow!("cannot resolve user home directory"))?;
@@ -99,8 +102,17 @@ pub fn default_root_dir() -> Result<PathBuf> {
 }
 
 pub fn default_paths(base_dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    // Use the same v5 database as Rossi. Respect an existing standalone NSH
+    // database when there is no upstream database, without moving either file.
+    let upstream = base_dir.join("database").join("breeze_db.sqlite3");
+    let previous = base_dir.join("breeze.sqlite");
+    let database = if !upstream.exists() && previous.is_file() {
+        previous
+    } else {
+        upstream
+    };
     (
-        base_dir.join("breeze.sqlite"),
+        database,
         base_dir.join("cache").join("images"),
         base_dir.join("downloads"),
     )

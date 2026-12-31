@@ -4,10 +4,13 @@
 //! `venire-reader` so image bytes never traverse JS/JSON.
 
 pub mod bookshelf;
+mod catalog;
 pub mod image_cache;
+mod offline;
 pub mod search;
 pub mod storage;
 pub mod sync_ops;
+mod updates;
 
 use std::ffi::{CStr, CString, c_char};
 use std::path::PathBuf;
@@ -160,6 +163,31 @@ impl BreezeFacade {
             Ok(h) => h,
             Err(e) => return err_json(e),
         };
+        let mut payload = payload;
+        let Some(uuid) = payload["uuid"].as_str().filter(|v| !v.trim().is_empty()) else {
+            return err_json("missing plugin id");
+        };
+        if payload["originScript"]
+            .as_str()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            return err_json("empty plugin");
+        }
+        let now = breeze_core::db::row::now_millis();
+        let previous = match plugins::get_info_by_uuid(handle, uuid) {
+            Ok(value) => value,
+            Err(err) => return err_json(err),
+        };
+        payload["updatedAt"] = json!(now);
+        payload["scriptUpdatedAt"] = json!(now);
+        payload["insertedAt"] = json!(now);
+        if let Some(previous) = previous {
+            for field in ["id", "insertedAt", "sortOrder"] {
+                payload[field] = previous[field].clone();
+            }
+        } else if let Some(obj) = payload.as_object_mut() {
+            obj.remove("id");
+        }
         let id = match plugins::put_info_with_script(handle, &payload) {
             Ok(id) => id,
             Err(e) => return err_json(e),
@@ -311,9 +339,6 @@ impl BreezeFacade {
             Ok(r) => r,
             Err(e) => return err_json(format!("invalid aggregate search request: {e}")),
         };
-        for id in &req.plugin_ids {
-            let _ = ensure_runtime_loaded(id).await;
-        }
         match search::run_aggregate_search(req).await {
             Ok(resp) => ok_json(serde_json::to_value(resp).unwrap_or_else(|_| json!({}))),
             Err(e) => err_json(e),
@@ -457,7 +482,13 @@ fn dispatch_internal(method: &str, params_json: &str) -> String {
     };
     match method {
         "status" => ok_json(json!({ "available": true })),
-        "init_storage" => BreezeFacade::init_storage(params_json.to_owned()),
+        "init_storage" => {
+            let reply = BreezeFacade::init_storage(params_json.to_owned());
+            if let Ok(handle) = storage::handle() {
+                sync_ops::schedule(handle);
+            }
+            reply
+        }
         "configure_network" => BreezeFacade::configure_network(params_json.to_owned()),
         "list_plugins" => BreezeFacade::list_plugins(),
         "install_plugin" => runtime.block_on(BreezeFacade::install_plugin(params_json.to_owned())),
@@ -486,6 +517,14 @@ fn dispatch_internal(method: &str, params_json: &str) -> String {
             string("key").to_owned(),
             string("valueJson").to_owned(),
         ),
+        "plugin_catalog" => match runtime.block_on(catalog::run(string("uuid"))) {
+            Ok(data) => ok_json(data),
+            Err(e) => err_json(e),
+        },
+        "refresh_updates" => match runtime.block_on(updates::refresh()) {
+            Ok(data) => ok_json(data),
+            Err(e) => err_json(e),
+        },
         "aggregate_search" => {
             runtime.block_on(BreezeFacade::aggregate_search(params_json.to_owned()))
         }

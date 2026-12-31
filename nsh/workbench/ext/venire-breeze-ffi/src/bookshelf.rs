@@ -16,6 +16,8 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
     let opt_i64 = |k: &str| params.get(k).and_then(Value::as_i64);
 
     match op {
+        "sync.get" => crate::sync_ops::current_sync(handle),
+        "offline.list" => crate::offline::list(),
         "favorites.list" => Ok(json!(favorites::list_active(handle)?)),
         "favorites.get" => Ok(json!(favorites::get_by_key(handle, str_arg("uniqueKey"))?)),
         "favorites.count" => Ok(json!(favorites::count(handle)?)),
@@ -38,7 +40,7 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
         "folders.all" => Ok(json!(folders::get_all(handle)?)),
         "links.by_folder" => Ok(json!(links::list_active_by_folder(
             handle,
-            opt_i64("folderId").map(|_| str_arg("folderSyncId")),
+            params.get("folderSyncId").and_then(Value::as_str),
             str_arg("typeData"),
             bool_arg("ascending", false),
         )?)),
@@ -67,6 +69,59 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
 pub fn mutate(handle: i64, op: &str, payload: &Value) -> Result<Value> {
     let record = payload.get("record").unwrap_or(payload);
     match op {
+        "sync.save" => crate::sync_ops::save_sync(handle, record),
+        "offline.change" => crate::offline::change(record),
+        "reader.progress" | "reader.mark" => transaction(handle, |tx| {
+            save_reading(tx, record, op == "reader.progress")
+        }),
+        "subscriptions.save" | "bookmarks.save" => transaction(handle, |tx| {
+            crate::updates::save(tx, record, op == "subscriptions.save")
+        }),
+        "subscriptions.read" | "follows.read" => transaction(handle, |tx| {
+            crate::updates::mark_read(
+                tx,
+                required(record, "uniqueKey")?,
+                op == "subscriptions.read",
+            )
+        }),
+        "favorites.save" | "follows.save" => {
+            let key = required(record, "uniqueKey")?;
+            let now = breeze_core::db::row::now_millis();
+            let follow = op == "follows.save";
+            let mut row = if follow {
+                follows::get_by_key(handle, key)?
+            } else {
+                favorites::get_by_key(handle, key)?
+            }
+            .unwrap_or_else(|| empty_comic(now));
+            for field in [
+                "source",
+                "comicId",
+                "title",
+                "description",
+                "cover",
+                "creator",
+                "titleMeta",
+                "metadata",
+                "uniqueKey",
+            ] {
+                if let Some(value) = record.get(field).filter(|v| !v.is_null()) {
+                    row[field] = value.clone();
+                }
+            }
+            row["deleted"] = json!(false);
+            row["updatedAt"] = json!(now);
+            if follow {
+                row["deleted"] = json!(record["deleted"].as_bool().unwrap_or(false));
+                row["hasUpdate"] = json!(false);
+                row["updateTime"] = json!(now);
+                row["lastChapterCount"] = record["chapterCount"].clone();
+                row["detectedChapterCount"] = record["chapterCount"].clone();
+                row["detectedChapterTitle"] = record["chapterTitle"].clone();
+                return Ok(json!({"id": follows::put(handle,&row)?}));
+            }
+            Ok(json!({"id": favorites::put(handle, &row)?}))
+        }
         "favorites.put" => Ok(json!({ "id": favorites::put(handle, record)? })),
         "favorites.delete_keys" => {
             let keys = string_array(payload, "uniqueKeys")?;
@@ -128,4 +183,82 @@ fn string_array(payload: &Value, key: &str) -> Result<Vec<String>> {
         .filter_map(Value::as_str)
         .map(ToOwned::to_owned)
         .collect())
+}
+
+fn required<'a>(record: &'a Value, key: &str) -> Result<&'a str> {
+    record
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .with_context(|| format!("missing {key}"))
+}
+
+fn empty_comic(now: i64) -> Value {
+    json!({"schemaVersion":1, "createdAt":now, "description":"", "creator":{},
+        "cover":{}, "titleMeta":[], "metadata":[], "deleted":false})
+}
+
+// Breeze upserts by the numeric row id. Keep existing metadata and revive
+// soft-deleted history entries when a comic is opened again.
+fn save_reading(handle: i64, record: &Value, progress: bool) -> Result<Value> {
+    let source = required(record, "source")?;
+    let comic = required(record, "comicId")?;
+    let chapter = required(record, "chapterId")?;
+    let key = format!("{source}:{comic}");
+    let chapter_key = format!("{key}:{chapter}");
+    let now = breeze_core::db::row::now_millis();
+    let mut read = reader::chapter_get_by_key(handle, &chapter_key)?.unwrap_or_else(|| json!({}));
+    read["uniqueKey"] = json!(chapter_key);
+    read["readAt"] = json!(now);
+    read["updatedAt"] = json!(now);
+    for field in [
+        "source",
+        "comicId",
+        "chapterId",
+        "chapterOrder",
+        "chapterTitle",
+    ] {
+        read[field] = record[field].clone();
+    }
+    if progress {
+        let mut history = histories::get_by_key(handle, &key)?
+            .or(favorites::get_by_key(handle, &key)?.map(|mut v| {
+                v.as_object_mut().unwrap().remove("id");
+                v["createdAt"] = json!(now);
+                v
+            }))
+            .unwrap_or_else(|| empty_comic(now));
+        history["uniqueKey"] = json!(key);
+        history["lastReadAt"] = json!(now);
+        history["deleted"] = json!(false);
+        for field in [
+            "source",
+            "comicId",
+            "chapterId",
+            "chapterTitle",
+            "chapterOrder",
+            "updatedAt",
+        ] {
+            history[field] = read[field].clone();
+        }
+        history["title"] = json!(required(record, "title")?);
+        history["pageIndex"] = json!(record["pageIndex"].as_u64().unwrap_or(0));
+        histories::put(handle, &history)?;
+    }
+    Ok(json!({"id":reader::chapter_put(handle, &read)?}))
+}
+
+pub(crate) fn transaction(handle: i64, f: impl FnOnce(i64) -> Result<Value>) -> Result<Value> {
+    use breeze_core::db::sql;
+    let tx = sql::begin(handle, true)?;
+    match f(tx) {
+        Ok(value) => {
+            sql::commit(tx)?;
+            Ok(value)
+        }
+        Err(error) => {
+            let _ = sql::rollback(tx);
+            Err(error)
+        }
+    }
 }

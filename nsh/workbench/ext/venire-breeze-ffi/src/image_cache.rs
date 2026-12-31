@@ -148,19 +148,21 @@ pub async fn resolve_breeze_picture_async(raw_url: &str) -> Result<PathBuf> {
     }
     let args = json!({
         "url": pic.url,
+        "timeoutMs": 30000,
         "path": pic.path,
         "cartoonId": pic.cartoon_id,
         "chapterId": pic.chapter_id,
         "pictureType": pic.picture_type,
         "extern": pic.extern_data,
     });
+    crate::ensure_runtime_loaded(&pic.plugin_id).await?;
     let raw_cbor = qjs::qjs_fetch_image(
         pic.plugin_id.clone(),
         format!("pic:{}:{}", pic.plugin_id, pic.cartoon_id),
         false,
         None,
         None,
-        "getPicture".to_string(),
+        "fetchImageBytes".to_string(),
         args.to_string(),
     )
     .await?;
@@ -172,7 +174,10 @@ pub async fn resolve_breeze_picture_async(raw_url: &str) -> Result<PathBuf> {
         bail!("plugin image fetch returned empty bytes");
     }
     let final_bytes = maybe_deobfuscate(&pic, fetched.bytes)?;
-    let tmp = cache_file.with_extension("part");
+    // A card and its detail may be fetching the same picture concurrently.
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = cache_file.with_extension(format!("{}-{seq}.part", std::process::id()));
     tokio::fs::write(&tmp, &final_bytes)
         .await
         .with_context(|| format!("write temp image {}", tmp.display()))?;

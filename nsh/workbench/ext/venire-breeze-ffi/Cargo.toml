@@ -13,6 +13,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 anyhow = "1.0"
+brotli = "8.0.4"
+reqwest = { version = "0.13.4", default-features = false, features = ["rustls", "stream"] }
 base64 = "0.22"
 breeze-core = { path = "../../../../vendor/rossi/rust/breeze-core", default-features = false, features = [
     "qjs-runtime",

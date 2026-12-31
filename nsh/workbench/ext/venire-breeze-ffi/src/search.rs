@@ -44,7 +44,7 @@ fn default_timeout_ms() -> u64 {
     15_000
 }
 fn default_fn_path() -> String {
-    "search".to_string()
+    "searchComic".to_string()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -99,9 +99,18 @@ pub fn filter_masked_items(items: Vec<Value>, masked_keywords: &[String]) -> (Ve
 
 fn item_search_text(item: &Value) -> String {
     let mut parts: Vec<String> = Vec::new();
-    for key in ["title", "name", "author", "description", "chineseTeam"] {
+    for key in [
+        "title",
+        "name",
+        "author",
+        "creator",
+        "description",
+        "chineseTeam",
+    ] {
         if let Some(s) = item.get(key).and_then(Value::as_str) {
             parts.push(s.to_string());
+        } else if let Some(name) = item[key]["name"].as_str() {
+            parts.push(name.to_owned());
         } else if let Some(arr) = item.get(key).and_then(Value::as_array) {
             for entry in arr {
                 if let Some(s) = entry.as_str() {
@@ -129,6 +138,7 @@ fn extract_items(decoded: &Value) -> Vec<Value> {
         return arr.clone();
     }
     for path in [
+        &["items"][..],
         &["data", "items"][..],
         &["data", "comics"][..],
         &["data", "docs"][..],
@@ -157,10 +167,17 @@ pub async fn run_aggregate_search(req: AggregateSearchRequest) -> Result<Aggrega
     let concurrency = req.max_concurrency.clamp(1, 12);
     let timeout = Duration::from_millis(req.timeout_ms.clamp(1_000, 60_000));
     let semaphore = Arc::new(Semaphore::new(concurrency));
-    let masks = Arc::new(req.masked_keywords);
+    let mut masks = req.masked_keywords;
+    if let Ok(settings) = crate::storage::handle().and_then(crate::sync_ops::global_settings)
+        && let Some(saved) = settings["maskedKeywords"].as_array()
+    {
+        masks.extend(saved.iter().filter_map(Value::as_str).map(str::to_owned));
+    }
+    let masks = Arc::new(masks);
     let keyword = req.keyword.trim().to_string();
     let mut set = JoinSet::new();
 
+    let aggregate = req.plugin_ids.len() > 1;
     for (idx, raw_id) in req.plugin_ids.into_iter().enumerate() {
         let plugin_id = raw_id.trim().to_string();
         if plugin_id.is_empty() {
@@ -188,23 +205,25 @@ pub async fn run_aggregate_search(req: AggregateSearchRequest) -> Result<Aggrega
                     );
                 }
             };
-            let mut payload = json!({
+            let payload = json!({
+                "isSearchAggregate": aggregate,
                 "keyword": kw,
                 "page": page,
                 "extern": if extra.is_object() { extra } else { json!({}) },
             });
-            if let Some(obj) = payload.as_object_mut() {
-                obj.insert("searchKeyword".to_string(), json!(kw));
-            }
-            let call = qjs::qjs_task_call(
-                plugin_id.clone(),
-                format!("agg-search:{plugin_id}:{kw}:{page}"),
-                false,
-                None,
-                None,
-                fn_path,
-                payload.to_string(),
-            );
+            let call = async {
+                crate::ensure_runtime_loaded(&plugin_id).await?;
+                qjs::qjs_task_call(
+                    plugin_id.clone(),
+                    format!("agg-search:{plugin_id}:{kw}:{page}"),
+                    false,
+                    None,
+                    None,
+                    fn_path,
+                    payload.to_string(),
+                )
+                .await
+            };
             let outcome = match tokio::time::timeout(timeout, call).await {
                 Err(_) => SourceSearchOutcome {
                     plugin_id,

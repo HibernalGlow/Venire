@@ -133,6 +133,17 @@ impl BreezeFacade {
         run_blocking(move || dispatch_json_sync("aggregate_search", &request_json)).await
     }
 
+    /// Empty uuid lists the catalog. Installation requires a listed uuid.
+    pub async fn plugin_catalog(uuid: String) -> String {
+        let payload = format!("{{\"uuid\":{}}}", json_escape(&uuid));
+        run_blocking(move || dispatch_json_sync("plugin_catalog", &payload)).await
+    }
+
+    /// Check enabled sources without blocking the UI thread.
+    pub async fn refresh_updates() -> String {
+        run_blocking(|| dispatch_json_sync("refresh_updates", "{}")).await
+    }
+
     /// Queries Breeze bookshelf SQLite tables.
     pub fn bookshelf_query(op: String, params_json: String) -> String {
         let payload = format!(
@@ -296,19 +307,15 @@ fn candidate_paths() -> Vec<PathBuf> {
             out.push(PathBuf::from(trimmed));
         }
     }
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    if let Some(ext_dir) = manifest_dir.parent() {
-        let ffi_dir = ext_dir.join("venire-breeze-ffi");
-        out.push(ffi_dir.join("target").join("release").join(name));
-        out.push(ffi_dir.join("target").join("debug").join(name));
-        if let Some(workbench_dir) = ext_dir.parent() {
-            let workbench_target = workbench_dir.join("target");
-            out.push(workbench_target.join("release").join(name));
-            out.push(workbench_target.join("debug").join(name));
-        }
+    let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target");
+    let profiles = if cfg!(debug_assertions) {
+        ["debug", "release"]
+    } else {
+        ["release", "debug"]
+    };
+    for profile in profiles {
+        out.push(target.join(profile).join(name));
     }
-    out.push(PathBuf::from("/Volumes/BOX/rossi-target/release").join(name));
-    out.push(PathBuf::from("/Volumes/BOX/rossi-target/debug").join(name));
     out
 }
 
