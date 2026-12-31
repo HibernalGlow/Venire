@@ -1,4 +1,4 @@
-import { SiteChrome, SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
+import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Unified Rossi Search page (`NSH-96`):
  * - Concurrent multi-plugin aggregate search (Rust bounded concurrency + OpenCC mask filtering).
@@ -143,18 +143,14 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   const firstGroup = () => outcomes().find(o => o.ok && o.items.length > 0);
   const mergedItems = () => outcomes().flatMap((o) => (o.ok ? o.items : []));
 
-  const hasSiteChrome = Boolean(SiteChrome());
-
   return (
     <View testID="rossi-search-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
-      <SiteTitle divider={hasSiteChrome}>
+      <SiteTitle>
         <View
-          class="flex-col py-[12px]"
+          class="flex-col px-[16px] py-[12px]"
           style={{
-            paddingLeft: hasSiteChrome ? 8 : 16,
-            paddingRight: 16,
             rowGap: 10,
-            borderBottomWidth: hasSiteChrome ? 0 : 1,
+            borderBottomWidth: 1,
             borderBottomColor: c().outlineVariant,
           }}
         >

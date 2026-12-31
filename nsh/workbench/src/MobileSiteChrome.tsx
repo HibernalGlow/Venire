@@ -1,9 +1,6 @@
-import { cleanup, computed, context, linkedSignal, Scroll, signal, Text, untracked, View, type JSX, type ScrollEvent, type ScrollProps } from "nsh";
+import { cleanup, computed, context, linkedSignal, Scroll, signal, untracked, View, type JSX, type ScrollEvent, type ScrollProps } from "nsh";
 import { StateFacade } from "venire-state-nshm";
-import { hexToRgba } from "../../packages/venire-ui/src/components/chrome/chrome_tokens";
 import { buildVenireTransitionStyle, configureVenireLayoutSpring, resolveVenireMotionTierFromSettings, useVenireMotion, useVenireMotionRole, VenireMotionScope } from "../../packages/venire-ui/src/components/expressive/expressive_motion";
-import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
-import { AppGlyphs, VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { VenireEnergyFloatingDock, type VenireEnergyFloatingDockProps } from "../../packages/venire-ui/src/components/mobile";
 import type { AppMobileSafeAreaState } from "./appMobileShell";
 import type { FreyaSharedStore } from "./freyaSharedStore";
@@ -59,7 +56,6 @@ interface SiteViewport {
   topHidden: () => boolean;
   onScroll: (event: ScrollEvent) => void;
   workspaceSwitcher: () => MobileWorkspaceSwitcherConfig | undefined;
-  registerTitle: () => () => void;
 }
 
 // Only the primary vertical scroll owner opts in. Embedded grids, horizontal
@@ -79,47 +75,37 @@ interface MobileSiteProps {
   children?: JSX.Element;
 }
 
-function MobileWorkspaceTitleButton(props: MobileWorkspaceSwitcherConfig) {
-  const accent = () => props.accent();
-  const dark = () => props.isDark();
-  const short = () => props.short();
-  return (
+/**
+ * 1:1 port of Flutter `PtiloWorkspaceTitleAnchor` (`ptilo_workspace_switcher.dart`).
+ * Wraps the home page's own title node in-place so tapping the title opens the
+ * workspace/site switcher without adding extra buttons or shifting the layout.
+ */
+export function SiteTitleWorkspaceAnchor(props: {
+  children?: JSX.Element;
+  testID?: string;
+  class?: string;
+  style?: Record<string, unknown>;
+}) {
+  const chrome = SiteChrome();
+  const switcher = () => chrome?.workspaceSwitcher();
+  return switcher() ? (
     <View
-      testID="mobile-title-workspace-switcher"
+      testID={props.testID ?? "mobile-title-workspace-switcher"}
       role="button"
-      accessibilityLabel={`切换工作区（当前 ${short()}）`}
+      accessibilityLabel={`切换工作区（当前 ${switcher()!.short()}）`}
       accessibilityState={{ selected: false, disabled: false }}
-      onPress={props.onPress}
-      class="flex-row items-center rounded-full"
-      style={{
-        height: 34,
-        paddingLeft: 5,
-        paddingRight: 8,
-        columnGap: 4,
-        backgroundColor: hexToRgba(accent(), dark() ? 0.22 : 0.14),
-        borderWidth: 1,
-        borderColor: hexToRgba(accent(), dark() ? 0.42 : 0.28),
-      }}
+      onPress={switcher()!.onPress}
+      class={props.class}
+      style={props.style}
     >
-      <View
-        class="items-center justify-center rounded-full"
-        style={{
-          width: 22,
-          height: 22,
-          backgroundColor: hexToRgba(accent(), dark() ? 0.26 : 0.18),
-          borderWidth: 1,
-          borderColor: hexToRgba(accent(), dark() ? 0.55 : 0.4),
-        }}
-      >
-        <Text
-          class="text-[10px] leading-[12px] font-extrabold"
-          style={{ color: accent() }}
-        >
-          {short()}
-        </Text>
-      </View>
-      <VenireGlyph name={AppGlyphs.unfold} size={13} color={accent} />
+      {props.children}
     </View>
+  ) : props.class || props.style ? (
+    <View class={props.class} style={props.style}>
+      {props.children}
+    </View>
+  ) : (
+    <>{props.children}</>
   );
 }
 
@@ -139,7 +125,6 @@ export function MobileSiteChrome(props: MobileSiteProps) {
 
 function MobileSiteFrame(props: MobileSiteProps) {
   const { shell, store } = props;
-  const titleCount = signal(0);
   const handle = StateFacade.scrollChromeCreate();
   cleanup(() => StateFacade.scrollChromeDispose(handle));
   const motion = useVenireMotion();
@@ -185,10 +170,6 @@ function MobileSiteFrame(props: MobileSiteProps) {
       view.set(JSON.parse(raw).data);
     },
     workspaceSwitcher: headerSwitcher,
-    registerTitle: () => {
-      titleCount.update(n => n + 1);
-      return () => titleCount.update(n => Math.max(0, n - 1));
-    },
   };
   const dockHidden = () => view().dock_hidden || !!props.bubbleHidesDock?.(viewport.topHidden());
   return (
@@ -199,13 +180,6 @@ function MobileSiteFrame(props: MobileSiteProps) {
           paddingBottom: keyboardClosed() && dockHidden() ? shell.safeBottom() : shell.contentBottomPadding(),
           paddingLeft: shell.safeLeft(), paddingRight: shell.safeRight(),
         }}>
-          {headerSwitcher() && titleCount() === 0 ? (
-            <SiteTitle hideWorkspaceSwitcher>
-              <View class="flex-row items-center" style={{ paddingHorizontal: 12, paddingTop: 9, paddingBottom: 6 }}>
-                <MobileWorkspaceTitleButton {...headerSwitcher()!} />
-              </View>
-            </SiteTitle>
-          ) : null}
           {props.bubbleTop?.(viewport.topHidden())}
           {props.children}
         </View>
@@ -236,16 +210,9 @@ export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID"
 }
 
 /** Collapse the measured title without unmounting its controls or the feed. */
-export function SiteTitle(props: {
-  children?: JSX.Element;
-  divider?: boolean;
-  hideWorkspaceSwitcher?: boolean;
-}) {
+export function SiteTitle(props: { children?: JSX.Element }) {
   const chrome = SiteChrome();
   if (!chrome) return props.children;
-  const theme = useVenireExpressiveTheme();
-  const switcher = () => (props.hideWorkspaceSwitcher ? undefined : chrome.workspaceSwitcher());
-  if (!props.hideWorkspaceSwitcher) cleanup(chrome.registerTitle());
   const hidden = chrome.topHidden;
   const height = signal(0);
   const motion = useVenireMotionRole("navTab");
@@ -257,20 +224,9 @@ export function SiteTitle(props: {
       <View onLayout={event => height.set(event.bounds.size.height)} style={{
         flexShrink: 0, opacity: hidden() ? 0 : 1,
         transform: [{ translateY: hidden() && motion().enableSpatialTransform ? -height() : 0 }],
-        borderBottomWidth: props.divider ? 1 : 0,
-        borderBottomColor: theme().colors.outlineVariant,
         ...buildVenireTransitionStyle(motion(), "transform, opacity"),
       }}>
-        {switcher() ? (
-          <View class="flex-row items-start" style={{ minWidth: 0 }}>
-            <View style={{ flexShrink: 0, paddingLeft: 12, paddingTop: 9, paddingBottom: 9 }}>
-              <MobileWorkspaceTitleButton {...switcher()!} />
-            </View>
-            <View class="flex-1" style={{ minWidth: 0 }}>
-              {props.children}
-            </View>
-          </View>
-        ) : props.children}
+        {props.children}
       </View>
     </View>
   );

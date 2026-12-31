@@ -1,4 +1,4 @@
-import { SiteChrome, SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
+import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Unified Rossi Bookshelf page (`NSH-95`):
  * 4 segmented views: Favorites (with folders) / History / Offline Downloads / Cloud Favorites.
@@ -55,18 +55,14 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
       : loadRossiShelf(activeTab(), folder(), filterText(), visible());
   });
 
-  const hasSiteChrome = Boolean(SiteChrome());
-
   return (
     <View testID="rossi-bookshelf-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
-      <SiteTitle divider={hasSiteChrome}>
+      <SiteTitle>
         <View
-          class="flex-col py-[12px]"
+          class="flex-col px-[16px] py-[12px]"
           style={{
-            paddingLeft: hasSiteChrome ? 8 : 16,
-            paddingRight: 16,
             rowGap: 10,
-            borderBottomWidth: hasSiteChrome ? 0 : 1,
+            borderBottomWidth: 1,
             borderBottomColor: c().outlineVariant,
           }}
         >

@@ -1,4 +1,4 @@
-import { SiteChrome, SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
+import { SiteScroll, SiteTitle, SiteTitleWorkspaceAnchor } from "../../src/MobileSiteChrome";
 /**
  * Source-rail-driven Rossi Discover page (`NSH-95`, User Decision 1a).
  * - Desktop (`>= 760px`): collapsible secondary source rail (enabled Breeze plugins)
@@ -253,22 +253,25 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
     const payload = action?.payload ?? action;
     const scene = payload ? (payload.scene ?? payload) as Record<string, unknown> : tab?.scene;
 
-    const hasSiteChrome = Boolean(SiteChrome()) && !props.cloud;
-
     return (
       <View class="flex-1 flex-col relative">
-        <SiteTitle divider={hasSiteChrome} hideWorkspaceSwitcher={Boolean(props.cloud)}>
+        <SiteTitle>
           <View
-            class="flex-row items-center justify-between py-[10px]"
+            class="flex-row items-center justify-between px-[16px] py-[10px]"
             style={{
-              paddingLeft: hasSiteChrome ? 8 : 16,
-              paddingRight: 16,
               columnGap: 10,
-              borderBottomWidth: hasSiteChrome ? 0 : 1,
+              borderBottomWidth: 1,
               borderBottomColor: c().outlineVariant,
               backgroundColor: c().surface,
             }}
           >
+            {props.compact && !props.cloud ? (
+              <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ flexShrink: 0 }}>
+                <Text style={{ fontSize: 18, fontWeight: "800", letterSpacing: -0.2, color: c().onSurface }}>
+                  {"Rossi"}
+                </Text>
+              </SiteTitleWorkspaceAnchor>
+            ) : null}
             <Scroll horizontal style={{ flex: 1 }}>
               <View class="flex-row items-center" style={{ columnGap: 8 }}>
                 {crumbs.length > 0 ? (

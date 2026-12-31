@@ -46,6 +46,7 @@ import {
   TopBarConfiguredActions,
   TopBarInlineSearchSlot,
 } from "../src/topBarZoneAdapter";
+import { SiteTitleWorkspaceAnchor } from "../src/MobileSiteChrome";
 
 export {
   RecommendEmptyOrLoadingFeed,
@@ -225,20 +226,22 @@ export function RecommendHeaderBar(props: {
     <View accessibilityLabel={tr("recommend.header_bar_a11y")} style={{ gap: 6 }}>
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
-          <VenireEnergyOverlapBadge icon="sparkle" family="green" size={28} isDark={props.dark} />
-          <Text
-            accessibilityLabel={tr("recommend.pixiv_page_a11y")}
-            style={{
-              fontSize: 20,
-              fontWeight: "800",
-              letterSpacing: -0.3,
-              color: palette().text,
-              flexShrink: 1,
-              textOverflow: "ellipsis",
-            }}
-          >
-            {"Pixiv"}
-          </Text>
+          <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ gap: 8, flexShrink: 1, minWidth: 0 }}>
+            <VenireEnergyOverlapBadge icon="sparkle" family="green" size={28} isDark={props.dark} />
+            <Text
+              accessibilityLabel={tr("recommend.pixiv_page_a11y")}
+              style={{
+                fontSize: 20,
+                fontWeight: "800",
+                letterSpacing: -0.3,
+                color: palette().text,
+                flexShrink: 1,
+                textOverflow: "ellipsis",
+              }}
+            >
+              {"Pixiv"}
+            </Text>
+          </SiteTitleWorkspaceAnchor>
           {showStatusBadge() ? (
             <View style={{ flexShrink: 0 }}>
               <Badge
