@@ -41,6 +41,8 @@ export type PtiloArtistRelation = "followed" | "bookmarked" | "neutral" | "block
 export interface PtiloArtworkTagChip {
   readonly name: string;
   readonly kind?: PtiloTagKind;
+  /** Optional display alias. Keep name as the source search key. */
+  readonly label?: string;
 }
 
 export interface PtiloOverlayArtworkData {
@@ -270,9 +272,9 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const visibleTags = tags.slice(0, maxVisibleTags);
   const extraTags = Math.max(0, tags.length - maxVisibleTags);
   const relation = art.artistRelation ?? "neutral";
-  const tinted = relation === "followed" && props.followTint !== false;
+  const tinted = relation === "bookmarked" || (relation === "followed" && props.followTint !== false);
   const checked = relation === "followed" && props.followCheck === true;
-  const showIdentity = props.showAuthor !== false || props.showAuthorAvatar === true;
+  const showIdentity = !!art.artistName && (props.showAuthor !== false || props.showAuthorAvatar === true);
   const artistInitial = art.artistName.length > 0 ? art.artistName.slice(0, 1) : "?";
 
   const surfaceColor = () => colors().surfaceContainerLow;
@@ -296,8 +298,8 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       role="button"
       testID={props.testID}
       accessibilityLabel={art.title}
-      onPress={() => openPage(activePage())}
-      onLongPress={props.onOpenDetail && props.onOpenReader ? () => props.onOpenReader?.(activePage()) : undefined}
+      onPress={useCarousel() ? undefined : () => openPage(0)}
+      onLongPress={!useCarousel() && props.onOpenDetail && props.onOpenReader ? () => props.onOpenReader?.(0) : undefined}
       onMouseEnter={() => {
         internalHovered.set(true);
         const s = pressSpec();
@@ -430,7 +432,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
         }
       >
         {/* Left Metadata Column */}
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0 }} onPress={useCarousel() ? () => openPage(activePage()) : undefined}>
           {/* Title */}
           {props.showTitle !== false ? <Text ref={props.metadataAnchor?.ref} onLayout={props.metadataAnchor?.measure}
             style={{
@@ -485,7 +487,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
                         lineHeight: 12,
                       }}
                     >
-                      {`#${tag.name}`}
+                      {`#${tag.label || tag.name}`}
                     </Text>
                   </View>
                 );

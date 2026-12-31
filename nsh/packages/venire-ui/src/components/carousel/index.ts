@@ -16,3 +16,5 @@ export {
 } from "./VenireGlobalCarousel";
 
 export { VenireGlobalCarouselShowcase } from "./VenireGlobalCarouselShowcase";
+
+export { VenireExpressiveCarousel, type VenireExpressiveCarouselProps, type VenireCarouselVariant, type VenireCarouselSize } from "./VenireExpressiveCarousel";

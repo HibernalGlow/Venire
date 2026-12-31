@@ -10,6 +10,7 @@
 
 import { Image, Scroll, Text, View, computed, effect, signal, type JSX } from "nsh";
 import { Button, Card, Chip, IconButton, LinearProgressIndicator } from "nsh-m3";
+import { VenireCarouselCanvas } from "./VenireExpressiveCarousel";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -468,12 +469,11 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
   };
 
   let lastWheelAtMs = 0;
-  const handleWheel = (event: { deltaX?: number; deltaY?: number }) => {
+  const handleWheel = (event: { delta: { x: number; y: number } }) => {
     if (count() <= 1) return;
     const now = Date.now();
     if (now - lastWheelAtMs < 220) return;
-    const dx = event?.deltaX ?? 0;
-    const dy = event?.deltaY ?? 0;
+    const { x: dx, y: dy } = event.delta;
     const primary = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
     if (Math.abs(primary) < 8) return;
     lastWheelAtMs = now;
@@ -513,11 +513,19 @@ export function VenireGlobalCarousel(props: VenireGlobalCarouselProps) {
     if (props.renderSlide) {
       return props.renderSlide(item, idx, isFocused) as JSX.Element;
     }
-    const img = isFocused ? item.imageUrl ?? item.thumbnailUrl : item.thumbnailUrl ?? item.imageUrl;
+    const img = item.imageUrl ?? item.thumbnailUrl;
+    const itemWidth = signal(0);
+    const expandedWidth = () => {
+      if (layout() === "uncontained") return itemWidth();
+      const weights = resolveVenireCarouselWeights(layout(), stageWidth(), count(), currentIndex(), props.flexWeights);
+      return (stageWidth() - 8 * (weights.length - 1)) * Math.max(...weights) / weights.reduce((a, b) => a + b, 0);
+    };
     return (
-      <View class="relative w-full h-full">
+      <View class="relative w-full h-full" onLayout={e => itemWidth.set(e.bounds.size.width)}>
         {img ? (
-          <Image src={img} class="w-full h-full object-cover" />
+          <VenireCarouselCanvas width={itemWidth()} expanded={Math.max(itemWidth(), expandedWidth())}>
+            <Image src={img} class="w-full h-full" style={{ objectFit: "cover" }} />
+          </VenireCarouselCanvas>
         ) : (
           <View
             class="w-full h-full items-center justify-center p-[14px]"

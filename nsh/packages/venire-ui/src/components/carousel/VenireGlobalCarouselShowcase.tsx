@@ -38,9 +38,9 @@ const SAMPLE_SLIDES: readonly VenireCarouselItem[] = [
 
 export function VenireGlobalCarouselShowcase() {
   const theme = useVenireExpressiveTheme();
-  const [mode, setMode] = signal<"normal" | "loading" | "error" | "empty">("normal");
-  const [activeIndex, setActiveIndex] = signal(0);
-  const [preloaded, setPreloaded] = signal<string>("—");
+  const mode = signal<"normal" | "loading" | "error" | "empty">("normal");
+  const activeIndex = signal(0);
+  const preloaded = signal<string>("—");
 
   return (
     <Scroll class="flex-1" style={{ backgroundColor: theme().colors.surface }}>
@@ -58,22 +58,22 @@ export function VenireGlobalCarouselShowcase() {
           <Chip
             label="正常多图"
             selected={mode() === "normal"}
-            onPress={() => setMode("normal")}
+            onPress={() => mode.set("normal")}
           />
           <Chip
             label="加载态"
             selected={mode() === "loading"}
-            onPress={() => setMode("loading")}
+            onPress={() => mode.set("loading")}
           />
           <Chip
             label="错误态"
             selected={mode() === "error"}
-            onPress={() => setMode("error")}
+            onPress={() => mode.set("error")}
           />
           <Chip
             label="空态"
             selected={mode() === "empty"}
-            onPress={() => setMode("empty")}
+            onPress={() => mode.set("empty")}
           />
         </View>
 
@@ -87,10 +87,10 @@ export function VenireGlobalCarouselShowcase() {
           preloadRadius={1}
           loading={mode() === "loading"}
           error={mode() === "error" ? "网络超时，无法加载轮播资源" : null}
-          onIndexChange={(idx) => setActiveIndex(idx)}
-          onPreloadIndices={(indices) => setPreloaded(indices.map((i) => i + 1).join(", "))}
-          onRetry={() => setMode("normal")}
-          onEmptyAction={() => setMode("normal")}
+          onIndexChange={(idx) => activeIndex.set(idx)}
+          onPreloadIndices={(indices) => preloaded.set(indices.map((i) => i + 1).join(", "))}
+          onRetry={() => mode.set("normal")}
+          onEmptyAction={() => mode.set("normal")}
         />
 
         <Card variant="outlined" radius={14} containerColor="surfaceContainerLow">
