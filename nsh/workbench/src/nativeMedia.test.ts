@@ -171,3 +171,23 @@ test("Telegram's embedded video opens the selected detail page and keeps it on R
   expect(launch.playbackMediaKey).toBe(target.detail.mediaItems?.[1].mediaKey);
   expect(quillMedia(normalizeQuillOutboundEvent({...raw,initialIndex:1})!)).toBeNull();
 });
+
+test("Telegram photo details keep the selected image and sender in a mixed album", () => {
+  const event = normalizeQuillOutboundEvent({
+    type: "open_image_detail", chatId: "-11", messageId: "811", senderName: "Ada",
+    initialIndex: 2,
+    mediaItems: [
+      { id: "809:72", kind: "image", localPath: null },
+      { id: "810:73", kind: "video", localPath: "/t/clip.mp4" },
+      { id: "811:74", kind: "image", localPath: "/t/photo.jpg", caption: "Lake" },
+    ],
+  })!;
+  const target = quillMedia(event)!;
+  expect(target.artwork.artistName).toBe("Ada");
+  expect(target.artwork.title).toBe("Lake");
+  expect(target.artwork.id).toBe("telegram:-11:811");
+  expect(target.page).toBe(1);
+  expect(target.detail.mediaItems?.[1].kind).toBe("image");
+  expect(target.detail.mediaItems?.[1].src).toBe("file:///t/photo.jpg");
+  expect(artworkReaderLaunch(target.artwork, target.detail, target.page)?.requested).toBe(1);
+});
