@@ -24,6 +24,9 @@ impl<T> Revisioned<T> {
 /// `revision` remain completely unchanged (error atomicity).
 #[derive(Debug, Clone, PartialEq, Eq, Error, Serialize, Deserialize)]
 pub enum StateError {
+    #[error("workspace bubble: {0}")]
+    InvalidBubble(String),
+
     #[error("widget board: {0}")]
     InvalidBoard(String),
 

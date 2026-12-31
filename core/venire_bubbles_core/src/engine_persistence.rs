@@ -12,6 +12,17 @@ use crate::retention::{
 };
 
 impl BubbleEngine {
+    // After a removal, restored IDs can be sparse. len + 1 may already exist.
+    pub(crate) fn next_workspace_id(&mut self) -> String {
+        loop {
+            let id = format!("ws-{}", self.seq);
+            self.seq += 1;
+            if !self.workspaces.iter().any(|item| item.workspace_id == id) {
+                return id;
+            }
+        }
+    }
+
     pub fn update_workspace_meta(
         &mut self,
         workspace_id: &str,

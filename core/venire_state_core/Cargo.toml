@@ -6,6 +6,7 @@ license = "GPL-3.0-or-later"
 description = "100% framework-agnostic Rust domain state core for Venire powered by Crux (ADR-0028). Zero Flutter/FRB/UniFFI/UI dependencies."
 
 [dependencies]
+venire_bubbles_core = { path = "../venire_bubbles_core" }
 crux_core = "0.20"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

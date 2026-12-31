@@ -13,7 +13,7 @@ pub const MAX_VISIBLE_EXPANDED: usize = 5;
 pub const MAX_VISIBLE_COLLAPSED: usize = 2;
 
 /// 领域无关的工作区气泡核心状态机（1:1 复刻 Ptilo CMP `WorkspaceManager`，并支持 Rossi/任意第三方扩展）。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BubbleEngine {
     pub(crate) workspaces: Vec<WorkspaceBubbleItem>,
     pub(crate) focus_stack: Vec<String>,
@@ -186,8 +186,7 @@ impl BubbleEngine {
             }
         }
 
-        let id = format!("ws-{}", self.seq);
-        self.seq += 1;
+        let id = self.next_workspace_id();
         self.tick += 1;
         let now = self.tick;
         let display_title = if artist_name.is_empty() {
@@ -457,8 +456,7 @@ impl BubbleEngine {
             }
         }
 
-        let id = format!("ws-{}", self.seq);
-        self.seq += 1;
+        let id = self.next_workspace_id();
         self.tick += 1;
         let now = self.tick;
         let created = WorkspaceBubbleItem {

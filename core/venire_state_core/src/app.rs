@@ -1,3 +1,4 @@
+use crate::domain::bubbles::{BubbleEvent, BubbleState, BubbleView};
 use crate::domain::image_detail::{ImageDetailEvent, ImageDetailView};
 use crate::domain::widget_board::{BoardEvent, BoardViews, Boards};
 use crux_core::{App, Command, render::render};
@@ -22,6 +23,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "domain", content = "payload", rename_all = "snake_case")]
 pub enum VenireEvent {
+    Bubbles(BubbleEvent),
     AccountSync(AccountSyncEvent),
     LibraryGuard(LibraryGuardEvent),
     Download(DownloadEvent),
@@ -71,6 +73,7 @@ pub struct VenireModel {
     revision: u64,
     pub account_sync: AccountSyncState,
     pub library_guard: LibraryGuardState,
+    pub bubbles: BubbleState,
     pub downloads: DownloadQueueState,
     pub novel_progress: NovelProgressState,
     pub reader_progress: crate::reader_source::ReaderProgress,
@@ -106,6 +109,8 @@ impl VenireModel {
 pub struct VenireViewModel {
     pub account_sync: AccountSyncView,
     pub library_guard: LibraryGuardView,
+    #[serde(default)]
+    pub bubbles: BubbleView,
     pub downloads: DownloadQueueView,
     #[serde(default)]
     pub novel_progress: NovelProgressView,
@@ -132,6 +137,7 @@ impl VenireApp {
     /// `Result<u64, StateError>` while preserving atomic immutability on error.
     pub fn validate_event(model: &VenireModel, event: &VenireEvent) -> Result<(), StateError> {
         match event {
+            VenireEvent::Bubbles(ev) => model.bubbles.validate(ev),
             VenireEvent::AccountSync(ev) => model.account_sync.validate(ev),
             VenireEvent::LibraryGuard(ev) => model
                 .library_guard
@@ -181,6 +187,15 @@ impl App for VenireApp {
         model: &mut Self::Model,
     ) -> Command<Self::Effect, Self::Event> {
         match event {
+            VenireEvent::Bubbles(ev) => {
+                match model.bubbles.apply(ev) {
+                    Ok(Some(effect)) => {
+                        model.bump_revision();
+                        effect.map(emit_render_and_host).unwrap_or_else(render)
+                    }
+                    _ => Command::done(),
+                }
+            }
             VenireEvent::AccountSync(ev) => {
                 let removed_account = match &ev {
                     AccountSyncEvent::RemoveAccount { account_id } => Some(account_id.clone()),
@@ -498,6 +513,7 @@ impl App for VenireApp {
                 library_guard: model
                     .library_guard
                     .view(model.account_sync.active_account_id.as_deref()),
+                bubbles: model.bubbles.view(),
                 downloads: model.downloads.view(),
                 novel_progress: model.novel_progress.view(),
                 reader_progress: model.reader_progress.view(),

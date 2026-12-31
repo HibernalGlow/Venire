@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum HostOperation {
+    /// None clears both the primary snapshot and its backup.
+    PersistBubbles { state: Option<serde_json::Value> },
     PersistKeepState {
         account_id: String,
         key: String,

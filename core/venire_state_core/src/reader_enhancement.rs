@@ -82,7 +82,6 @@ impl UpscaleState {
         self.book_enabled || self.force_upscale || self.denoise_enabled
     }
 
-
     pub fn options(&self) -> Options {
         Options {
             model: (self.book_enabled || self.force_upscale).then(|| self.model_id.clone()),
@@ -91,19 +90,39 @@ impl UpscaleState {
         }
     }
 
-    pub fn reset_page(&mut self, size: (u32,u32)) {
-        let phase = if self.effective_enabled() { UpscalePhase::Queued } else { UpscalePhase::Disabled };
+    pub fn reset_page(&mut self, size: (u32, u32)) {
+        let phase = if self.effective_enabled() {
+            UpscalePhase::Queued
+        } else {
+            UpscalePhase::Disabled
+        };
         self.present(size, phase, None, None);
     }
 
-    pub fn present(&mut self, source: (u32,u32), phase: UpscalePhase, size: Option<(u32,u32)>, reason: Option<&str>) {
-        (self.source_width,self.source_height) = source;
-        self.phase = if self.original_preview { UpscalePhase::OriginalPreview } else { phase };
-        (self.enhanced_width,self.enhanced_height) = if self.phase == UpscalePhase::Applied {
+    pub fn present(
+        &mut self,
+        source: (u32, u32),
+        phase: UpscalePhase,
+        size: Option<(u32, u32)>,
+        reason: Option<&str>,
+    ) {
+        (self.source_width, self.source_height) = source;
+        self.phase = if self.original_preview {
+            UpscalePhase::OriginalPreview
+        } else {
+            phase
+        };
+        (self.enhanced_width, self.enhanced_height) = if self.phase == UpscalePhase::Applied {
             size.unwrap_or_default()
-        } else { (0,0) };
-        self.skip_reason = reason.filter(|_| self.phase == UpscalePhase::Skipped).map(str::to_owned);
-        self.error = reason.filter(|_| self.phase == UpscalePhase::Failed).map(str::to_owned);
+        } else {
+            (0, 0)
+        };
+        self.skip_reason = reason
+            .filter(|_| self.phase == UpscalePhase::Skipped)
+            .map(str::to_owned);
+        self.error = reason
+            .filter(|_| self.phase == UpscalePhase::Failed)
+            .map(str::to_owned);
     }
 }
 
@@ -119,19 +138,22 @@ mod tests {
     use super::*;
     #[test]
     fn comparison_is_a_bypass_and_cannot_report_stale_dimensions() {
-        let mut s = UpscaleState {book_enabled:true,..Default::default()};
-        s.reset_page((80,90));
+        let mut s = UpscaleState {
+            book_enabled: true,
+            ..Default::default()
+        };
+        s.reset_page((80, 90));
         assert_eq!(s.phase, UpscalePhase::Queued);
         let recipe = s.options();
-        s.present((80,90), UpscalePhase::Applied, Some((320,360)), None);
-        assert_eq!(s.enhanced_width,320);
+        s.present((80, 90), UpscalePhase::Applied, Some((320, 360)), None);
+        assert_eq!(s.enhanced_width, 320);
         s.original_preview = true;
-        s.present((80,90), UpscalePhase::Applied, Some((320,360)), None);
-        assert_eq!(s.options(),recipe);
+        s.present((80, 90), UpscalePhase::Applied, Some((320, 360)), None);
+        assert_eq!(s.options(), recipe);
         assert_eq!(s.phase, UpscalePhase::OriginalPreview);
-        assert_eq!(s.enhanced_width,0);
-        s.original_preview=false;
-        s.reset_page((0,0));
-        assert_eq!(s.enhanced_height,0);
+        assert_eq!(s.enhanced_width, 0);
+        s.original_preview = false;
+        s.reset_page((0, 0));
+        assert_eq!(s.enhanced_height, 0);
     }
 }
