@@ -1,6 +1,6 @@
 // Rewritten NSH TSX implementation of vendor/ptilo/flutter/lib/shell/ptilo_virtual_top_bar_settings_page.dart
 import { Scroll, signal, Text, View } from "nsh";
-import { Badge, Button, Card, Chip, Divider, Switch } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 
 export type VirtualMobileBubblePlacement = "bottomRight" | "bottomLeft" | "topRight" | "hidden";
@@ -127,17 +127,16 @@ export function Tree__VirtualTopBarPreviewCard_build(props: {
             class="flex-row items-center justify-between"
             style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}
           >
-            <View class="flex-row items-center" style={{ gap: 6 }}>
+            <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
               {DEFAULT_VIRTUAL_TOP_BAR_TABS.map((tab) => (
-                <Chip
-                  variant="filter"
+                <ButtonGroupItem
                   selected={tab.id === activeTab()}
                   label={props.showTabLabels === false ? `${tab.id + 1}` : tab.label}
                   accessibilityLabel={`预览标签：${tab.label}`}
                   onPress={() => props.onSelectTab?.(tab.id)}
                 />
               ))}
-            </View>
+            </ButtonGroup>
             <View class="flex-row items-center" style={{ gap: 4 }}>
               {DEFAULT_VIRTUAL_PAGE_ACTION_SPECS.filter((a) =>
                 props.compactActions ? a.pinned : true,
@@ -236,10 +235,9 @@ export function Tree__PtiloVirtualTopBarSettingsPageState_build(
             title="移动端悬浮气泡位置"
             subtitle="控制快捷入口气泡在窄屏视口中的停靠角"
           />
-          <View class="flex-row flex-wrap" style={{ gap: 6 }}>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
             {BUBBLE_PLACEMENT_OPTIONS.map((opt) => (
-              <Chip
-                variant="filter"
+              <ButtonGroupItem
                 selected={bubble() === opt.id}
                 label={opt.label}
                 accessibilityLabel={`悬浮气泡位置：${opt.label}`}
@@ -249,7 +247,7 @@ export function Tree__PtiloVirtualTopBarSettingsPageState_build(
                 }}
               />
             ))}
-          </View>
+          </ButtonGroup>
         </View>
 
         <View class="flex-col" style={{ gap: 8 }}>

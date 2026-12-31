@@ -1,5 +1,6 @@
 // Hand-rewritten NSH TSX component from vendor/ptilo/flutter/lib/shell/ptilo_top_bar_customizer.dart (R44).
-// Preserves all 9 legacy `Tree_*` exports while reusing `ptilo_top_bar_config.ts` & `nsh-m3@0.3.3`.
+// Preserves all 9 legacy `Tree_*` exports while reusing `ptilo_top_bar_config.ts` & `nsh-m3@0.3.3`
+// with all 4 ConnectedButtonGroup selectors (scope, section, bubblePlacement, tabDisplayMode) + rule placement.
 
 import { signal, Text, View } from "nsh";
 import {
@@ -21,16 +22,20 @@ import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expr
 import {
   DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
   PTILO_HEADER_ITEM_PLACEMENT_LABELS,
+  PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS,
   PTILO_TOP_BAR_TAB_MODE_LABELS,
   type PtiloHeaderItemPlacement,
   type PtiloHeaderItemRule,
+  type PtiloMobileBubblePlacement,
   type PtiloTopBarTabMode,
   type PtiloTopBarZoneConfig,
 } from "./ptilo_top_bar_config";
 
 export interface PtiloTopBarCustomizerProps {
   readonly config?: PtiloTopBarZoneConfig;
+  readonly bubblePlacement?: PtiloMobileBubblePlacement;
   readonly onChange?: (next: PtiloTopBarZoneConfig) => void;
+  readonly onChangeBubblePlacement?: (placement: PtiloMobileBubblePlacement) => void;
   readonly onReset?: () => void;
   readonly onClose?: () => void;
   readonly title?: string;
@@ -39,6 +44,11 @@ export interface PtiloTopBarCustomizerProps {
 
 const TAB_MODES: readonly PtiloTopBarTabMode[] = ["expanded", "compact", "selectedOnly"];
 const PLACEMENTS: readonly PtiloHeaderItemPlacement[] = ["visible", "overflow", "hidden"];
+const BUBBLE_PLACEMENTS: readonly PtiloMobileBubblePlacement[] = [
+  "inTopBar",
+  "inBottomDock",
+  "floatingAboveDock",
+];
 
 export function PtiloCompactToggleTag(props: {
   readonly label?: string;
@@ -77,7 +87,7 @@ export function PtiloTopBarShapeToggleStrip(props: {
 }) {
   const current = () => props.mode ?? "expanded";
   return (
-    <ButtonGroup variant="connected" size="small">
+    <ButtonGroup variant="connected" size="small" spacing={2}>
       {TAB_MODES.map((m) => (
         <ButtonGroupItem
           label={PTILO_TOP_BAR_TAB_MODE_LABELS[m]}
@@ -120,6 +130,7 @@ export function PtiloActionRuleEditor(props: {
   readonly onMoveUp?: () => void;
   readonly onMoveDown?: () => void;
   readonly onPlacementChange?: (placement: PtiloHeaderItemPlacement) => void;
+  readonly onToggleShaped?: (shaped: boolean) => void;
 }) {
   const theme = useVenireExpressiveTheme();
   const rule = () => props.rule;
@@ -148,14 +159,22 @@ export function PtiloActionRuleEditor(props: {
         {rule()!.id}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
-        {PLACEMENTS.map((p) => (
-          <Chip
-            variant="filter"
-            label={PTILO_HEADER_ITEM_PLACEMENT_LABELS[p]}
-            selected={rule()!.placement === p}
-            onPress={() => props.onPlacementChange?.(p)}
+        {props.onToggleShaped ? (
+          <PtiloShapeTagChip
+            label="连接"
+            selected={Boolean(rule()!.shaped)}
+            onPress={() => props.onToggleShaped?.(!rule()!.shaped)}
           />
-        ))}
+        ) : null}
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+          {PLACEMENTS.map((p) => (
+            <ButtonGroupItem
+              label={PTILO_HEADER_ITEM_PLACEMENT_LABELS[p]}
+              selected={rule()!.placement === p}
+              onPress={() => props.onPlacementChange?.(p)}
+            />
+          ))}
+        </ButtonGroup>
         <IconButton accessibilityLabel="上移" variant="text" size="small" onPress={props.onMoveUp}>
           <Icon source={ARROW_UPWARD} size={16} color="onSurfaceVariant" />
         </IconButton>
@@ -172,11 +191,11 @@ export function PtiloTopBarLivePreviewCard(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const cfg = () => props.config ?? DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG;
-  const visible = () => cfg().items.filter((i) => i.placement === "visible");
+  const visible = () => cfg().topBarActions.filter((i) => i.placement === "visible");
   return (
     <Card variant="outlined" style={{ padding: 12, gap: 8 }}>
       <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
-        {`实时预览 · ${PTILO_TOP_BAR_TAB_MODE_LABELS[cfg().tabMode]}`}
+        {`实时预览 · ${PTILO_TOP_BAR_TAB_MODE_LABELS[cfg().tabDisplayMode]}`}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
         {visible().map((item) => (
@@ -189,19 +208,50 @@ export function PtiloTopBarLivePreviewCard(props: {
 
 export function PtiloTopBarLayoutSection(props: {
   readonly config?: PtiloTopBarZoneConfig;
+  readonly bubblePlacement?: PtiloMobileBubblePlacement;
   readonly onChange?: (next: PtiloTopBarZoneConfig) => void;
+  readonly onChangeBubblePlacement?: (placement: PtiloMobileBubblePlacement) => void;
 }) {
   const theme = useVenireExpressiveTheme();
   const cfg = () => props.config ?? DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG;
+  const bubble = () => props.bubblePlacement ?? "floatingAboveDock";
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
-        标签展示模式
-      </Text>
-      <PtiloTopBarShapeToggleStrip
-        mode={cfg().tabMode}
-        onModeChange={(tabMode) => props.onChange?.({ ...cfg(), tabMode })}
-      />
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        <PtiloCompactToggleTag
+          label="顶栏嵌入搜索框"
+          selected={cfg().showSearchBox}
+          onPress={() => props.onChange?.({ ...cfg(), showSearchBox: !cfg().showSearchBox })}
+        />
+        <PtiloCompactToggleTag
+          label="合并为单行"
+          selected={cfg().mergeHeaderRows}
+          onPress={() => props.onChange?.({ ...cfg(), mergeHeaderRows: !cfg().mergeHeaderRows })}
+        />
+      </View>
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+          气泡摆位
+        </Text>
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+          {BUBBLE_PLACEMENTS.map((bm) => (
+            <ButtonGroupItem
+              label={PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS[bm]}
+              selected={bubble() === bm}
+              onPress={() => props.onChangeBubblePlacement?.(bm)}
+            />
+          ))}
+        </ButtonGroup>
+      </View>
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+          标签展示模式
+        </Text>
+        <PtiloTopBarShapeToggleStrip
+          mode={cfg().tabDisplayMode}
+          onModeChange={(tabDisplayMode) => props.onChange?.({ ...cfg(), tabDisplayMode })}
+        />
+      </View>
     </View>
   );
 }
@@ -211,18 +261,24 @@ export function PtiloTopBarCustomizerSheet(props: PtiloTopBarCustomizerProps) {
   const local = signal<PtiloTopBarZoneConfig>(
     props.config ?? DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
   );
+  const scope = signal<"currentPage" | "global">("currentPage");
+  const section = signal<"layout" | "topBar">("layout");
+  const localBubble = signal<PtiloMobileBubblePlacement>(
+    props.bubblePlacement ?? "floatingAboveDock",
+  );
   const current = () => props.config ?? local();
+  const activeBubble = () => props.bubblePlacement ?? localBubble();
   const commit = (next: PtiloTopBarZoneConfig) => {
     local.set(next);
     props.onChange?.(next);
   };
 
   const moveItem = (index: number, delta: -1 | 1) => {
-    const items = [...current().items];
+    const items = [...current().topBarActions];
     const target = index + delta;
     if (target < 0 || target >= items.length) return;
     [items[index], items[target]] = [items[target], items[index]];
-    commit({ ...current(), items });
+    commit({ ...current(), topBarActions: items });
   };
 
   return (
@@ -231,11 +287,23 @@ export function PtiloTopBarCustomizerSheet(props: PtiloTopBarCustomizerProps) {
       variant="outlined"
       style={{ padding: 14, gap: 12, backgroundColor: theme().colors.surfaceContainerLow }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <Text style={{ fontSize: 16, fontWeight: "800", color: theme().colors.onSurface }}>
           {props.title ?? "顶栏自定义"}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+            <ButtonGroupItem
+              label="当前页"
+              selected={scope() === "currentPage"}
+              onPress={() => scope.set("currentPage")}
+            />
+            <ButtonGroupItem
+              label="全局"
+              selected={scope() === "global"}
+              onPress={() => scope.set("global")}
+            />
+          </ButtonGroup>
           <Button
             variant="text"
             size="small"
@@ -254,26 +322,57 @@ export function PtiloTopBarCustomizerSheet(props: PtiloTopBarCustomizerProps) {
       </View>
 
       <PtiloTopBarLivePreviewCard config={current()} />
-      <Divider orientation="horizontal" color="outlineVariant" />
-      <PtiloTopBarLayoutSection config={current()} onChange={commit} />
-      <Divider orientation="horizontal" color="outlineVariant" />
 
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
-          操作项排序与显隐
-        </Text>
-        {current().items.map((item, idx) => (
-          <PtiloActionRuleEditor
-            rule={item}
-            onMoveUp={() => moveItem(idx, -1)}
-            onMoveDown={() => moveItem(idx, 1)}
-            onPlacementChange={(placement) => {
-              const items = current().items.map((r, i) => (i === idx ? { ...r, placement } : r));
-              commit({ ...current(), items });
-            }}
-          />
-        ))}
-      </View>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+        <ButtonGroupItem
+          label="布局"
+          selected={section() === "layout"}
+          onPress={() => section.set("layout")}
+        />
+        <ButtonGroupItem
+          label="顶栏按钮"
+          selected={section() === "topBar"}
+          onPress={() => section.set("topBar")}
+        />
+      </ButtonGroup>
+
+      <Divider orientation="horizontal" color="outlineVariant" />
+      {section() === "layout" ? (
+        <PtiloTopBarLayoutSection
+          config={current()}
+          bubblePlacement={activeBubble()}
+          onChange={commit}
+          onChangeBubblePlacement={(bm) => {
+            localBubble.set(bm);
+            props.onChangeBubblePlacement?.(bm);
+          }}
+        />
+      ) : (
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
+            操作项排序与显隐
+          </Text>
+          {current().topBarActions.map((item, idx) => (
+            <PtiloActionRuleEditor
+              rule={item}
+              onMoveUp={() => moveItem(idx, -1)}
+              onMoveDown={() => moveItem(idx, 1)}
+              onPlacementChange={(placement) => {
+                const topBarActions = current().topBarActions.map((r, i) =>
+                  i === idx ? { ...r, placement } : r,
+                );
+                commit({ ...current(), topBarActions });
+              }}
+              onToggleShaped={(shaped) => {
+                const topBarActions = current().topBarActions.map((r, i) =>
+                  i === idx ? { ...r, shaped } : r,
+                );
+                commit({ ...current(), topBarActions });
+              }}
+            />
+          ))}
+        </View>
+      )}
     </Card>
   );
 }

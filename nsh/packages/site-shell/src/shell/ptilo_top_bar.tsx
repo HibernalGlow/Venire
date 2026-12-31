@@ -1,17 +1,35 @@
 // Hand-rewritten NSH TSX component from vendor/ptilo/flutter/lib/shell/ptilo_top_bar.dart (R44).
-// Preserves all legacy `Tree_*` exports while exposing typed Ptilo top bar primitives.
+// Preserves all legacy `Tree_*` exports while exposing typed Ptilo top bar primitives
+// with full `PtiloTopBarZoneConfig` + `ButtonGroup variant="connected"` adaptation.
 
 import { signal, Text, View } from "nsh";
-import { ButtonGroup, ButtonGroupItem, Icon, IconButton } from "nsh-m3";
+import {
+  Button,
+  ButtonGroup,
+  ButtonGroupItem,
+  Icon,
+  IconButton,
+  Menu,
+  MenuItem,
+} from "nsh-m3";
 import {
   CLOSE,
+  MORE_VERT,
   SEARCH,
   SETTINGS,
   TUNE,
 } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import { PtiloPageBadge } from "./ptilo_page_badge";
-import { PTILO_TOP_BAR_ACTION_IDS } from "./ptilo_top_bar_config";
+import {
+  DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
+  normalizeTopBarRules,
+  PTILO_TOP_BAR_ACTION_IDS,
+  type PtiloHeaderItemPlacement,
+  type PtiloHeaderItemRule,
+  type PtiloTopBarTabMode,
+  type PtiloTopBarZoneConfig,
+} from "./ptilo_top_bar_config";
 
 export interface PtiloTopBarActionSpec {
   readonly id: string;
@@ -19,6 +37,8 @@ export interface PtiloTopBarActionSpec {
   readonly icon: string;
   readonly onPress?: () => void;
   readonly active?: boolean;
+  readonly defaultPlacement?: PtiloHeaderItemPlacement;
+  readonly isSlotPlaceholder?: boolean;
   readonly testID?: string;
 }
 
@@ -30,12 +50,14 @@ export interface PtiloTopBarTabOption {
 
 export function buildPtiloCustomizeActionSpec(
   onPress?: () => void,
+  defaultPlacement: PtiloHeaderItemPlacement = "overflow",
 ): PtiloTopBarActionSpec {
   return {
     id: PTILO_TOP_BAR_ACTION_IDS.customize,
-    label: "自定义顶栏",
+    label: "自定义顶部功能区",
     icon: TUNE,
     onPress,
+    defaultPlacement,
     testID: "ptilo-topbar-action-customize",
   };
 }
@@ -51,14 +73,16 @@ export function buildPtiloDefaultTopBarSpecs(options: {
       label: "搜索",
       icon: SEARCH,
       onPress: options.onSearch,
+      defaultPlacement: "hidden",
       testID: "ptilo-topbar-action-search",
     },
-    buildPtiloCustomizeActionSpec(options.onCustomize),
+    buildPtiloCustomizeActionSpec(options.onCustomize, "overflow"),
     {
       id: "settings",
       label: "设置",
       icon: SETTINGS,
       onPress: options.onSettings,
+      defaultPlacement: "visible",
       testID: "ptilo-topbar-action-settings",
     },
   ];
@@ -68,54 +92,211 @@ export interface PtiloAdaptiveSegmentedTabsProps {
   readonly tabs?: readonly PtiloTopBarTabOption[];
   readonly selectedValue?: string;
   readonly onSelect?: (value: string) => void;
+  readonly mode?: PtiloTopBarTabMode;
+  readonly size?: "extraSmall" | "small" | "medium" | number;
+  readonly spacing?: number;
   readonly testID?: string;
 }
 
 export function PtiloAdaptiveSegmentedTabs(props: PtiloAdaptiveSegmentedTabsProps) {
   const tabs = () => props.tabs ?? [];
   if (tabs().length === 0) return null;
+  const mode = () => props.mode ?? "expanded";
+  const selectedVal = () => props.selectedValue ?? tabs()[0]?.value;
+
   return (
     <View testID={props.testID ?? "ptilo-adaptive-segmented-tabs"} style={{ flexShrink: 1 }}>
-      <ButtonGroup variant="connected" size="small">
-        {tabs().map((tab) => (
-          <ButtonGroupItem
-            label={tab.label}
-            selected={(props.selectedValue ?? tabs()[0]?.value) === tab.value}
-            onPress={() => props.onSelect?.(tab.value)}
-          />
-        ))}
+      <ButtonGroup
+        variant="connected"
+        size={props.size ?? "small"}
+        spacing={props.spacing ?? 2}
+      >
+        {tabs().map((tab) => {
+          const isSelected = selectedVal() === tab.value;
+          const showLabel =
+            mode() === "expanded" ||
+            (mode() === "selectedOnly" && isSelected) ||
+            !tab.icon;
+          return (
+            <ButtonGroupItem
+              label={showLabel ? tab.label : ""}
+              accessibilityLabel={isSelected ? `${tab.label}，已选中` : tab.label}
+              leadingIcon={tab.icon ? <Icon source={tab.icon} size={16} /> : undefined}
+              selected={isSelected}
+              onPress={() => props.onSelect?.(tab.value)}
+            />
+          );
+        })}
       </ButtonGroup>
     </View>
   );
 }
 
+interface ResolvedTopBarEntry {
+  readonly spec: PtiloTopBarActionSpec;
+  readonly shaped: boolean;
+}
+
+interface TopBarShapeRun {
+  readonly connected: boolean;
+  readonly entries: readonly ResolvedTopBarEntry[];
+}
+
+function partitionTopBarActionRuns(entries: readonly ResolvedTopBarEntry[]): TopBarShapeRun[] {
+  const runs: TopBarShapeRun[] = [];
+  let buf: ResolvedTopBarEntry[] = [];
+  const flush = () => {
+    if (buf.length === 0) return;
+    runs.push({ connected: buf.length >= 2, entries: buf });
+    buf = [];
+  };
+  for (const entry of entries) {
+    if (entry.shaped) {
+      buf.push(entry);
+    } else {
+      flush();
+      runs.push({ connected: false, entries: [entry] });
+    }
+  }
+  flush();
+  return runs;
+}
+
 export interface PtiloCustomizableActionGroupProps {
   readonly actions?: readonly PtiloTopBarActionSpec[];
+  readonly rules?: readonly PtiloHeaderItemRule[];
+  readonly onOpenCustomize?: () => void;
+  readonly showCustomizeInOverflow?: boolean;
+  readonly size?: "extraSmall" | "small" | "medium" | number;
+  readonly spacing?: number;
   readonly testID?: string;
 }
 
 export function PtiloCustomizableActionGroup(props: PtiloCustomizableActionGroupProps) {
-  const actions = () => props.actions ?? buildPtiloDefaultTopBarSpecs();
+  const overflowOpen = signal(false);
+  const rawActions = () => props.actions ?? buildPtiloDefaultTopBarSpecs();
+  const effectiveSpecs = () => {
+    const base = rawActions();
+    if (
+      props.showCustomizeInOverflow !== false &&
+      props.onOpenCustomize &&
+      !base.some((s) => s.id === PTILO_TOP_BAR_ACTION_IDS.customize)
+    ) {
+      return [...base, buildPtiloCustomizeActionSpec(props.onOpenCustomize, "overflow")];
+    }
+    return base;
+  };
+
+  const resolved = () => {
+    const specs = effectiveSpecs();
+    const byId = new Map(specs.map((s) => [s.id, s]));
+    const visible: ResolvedTopBarEntry[] = [];
+    const overflow: ResolvedTopBarEntry[] = [];
+    const rules = props.rules;
+
+    if (!rules || rules.length === 0) {
+      for (const spec of specs) {
+        if (spec.isSlotPlaceholder) continue;
+        const p = spec.defaultPlacement ?? "visible";
+        if (p === "visible") visible.push({ spec, shaped: true });
+        else if (p === "overflow") overflow.push({ spec, shaped: false });
+      }
+      return { visible, overflow };
+    }
+
+    const normalized = normalizeTopBarRules(
+      rules,
+      specs.map((s) => ({
+        id: s.id,
+        defaultPlacement: s.defaultPlacement ?? "visible",
+        isSlotPlaceholder: s.isSlotPlaceholder,
+      })),
+    );
+    for (const rule of normalized) {
+      const spec = byId.get(rule.id);
+      if (!spec || spec.isSlotPlaceholder) continue;
+      if (rule.placement === "hidden") continue;
+      if (rule.placement === "overflow") {
+        overflow.push({ spec, shaped: Boolean(rule.shaped) });
+      } else {
+        visible.push({ spec, shaped: Boolean(rule.shaped) });
+      }
+    }
+    return { visible, overflow };
+  };
+
+  const btnSize = () => props.size ?? "small";
+  const renderAction = (entry: ResolvedTopBarEntry) => {
+    const spec = entry.spec;
+    return (
+      <IconButton
+        testID={spec.testID ?? `ptilo-topbar-action-${spec.id}`}
+        accessibilityLabel={spec.active ? `${spec.label}，已选中` : spec.label}
+        variant={spec.active ? "filled" : "tonal"}
+        size={btnSize()}
+        shape="round"
+        selected={spec.active === true}
+        onPress={spec.onPress}
+      >
+        <Icon
+          source={spec.icon}
+          size={18}
+          color={spec.active ? "onPrimary" : "onSurfaceVariant"}
+        />
+      </IconButton>
+    );
+  };
+
   return (
     <View
       testID={props.testID ?? "ptilo-customizable-action-group"}
-      style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}
+      style={{ flexDirection: "row", alignItems: "center", gap: props.spacing ?? 2, flexShrink: 0 }}
     >
-      {actions().map((spec) => (
-        <IconButton
-          testID={spec.testID ?? `ptilo-topbar-action-${spec.id}`}
-          accessibilityLabel={spec.label}
-          variant={spec.active ? "filled" : "text"}
-          size="small"
-          onPress={spec.onPress}
+      {partitionTopBarActionRuns(resolved().visible).map((run) =>
+        run.connected ? (
+          <ButtonGroup variant="connected" size={btnSize()} spacing={props.spacing ?? 2}>
+            {run.entries.map((entry) => renderAction(entry))}
+          </ButtonGroup>
+        ) : (
+          renderAction(run.entries[0])
+        ),
+      )}
+      {resolved().overflow.length > 0 ? (
+        <Menu
+          open={overflowOpen()}
+          presentation="popover"
+          placement="bottom"
+          align="end"
+          onOpenChange={(e) => overflowOpen.set(e.open)}
+          trigger={
+            <IconButton
+              testID="ptilo-topbar-overflow-trigger"
+              accessibilityLabel={`更多操作 (${resolved().overflow.length})`}
+              variant={overflowOpen() ? "filled" : "tonal"}
+              size={btnSize()}
+              shape="round"
+              selected={overflowOpen()}
+            >
+              <Icon
+                source={MORE_VERT}
+                size={18}
+                color={overflowOpen() ? "onPrimary" : "onSurfaceVariant"}
+              />
+            </IconButton>
+          }
         >
-          <Icon
-            source={spec.icon}
-            size={18}
-            color={spec.active ? "onPrimary" : "onSurfaceVariant"}
-          />
-        </IconButton>
-      ))}
+          {resolved().overflow.map((entry) => (
+            <MenuItem
+              label={entry.spec.label}
+              leadingIcon={<Icon source={entry.spec.icon} size={16} color="onSurfaceVariant" />}
+              onSelect={() => {
+                overflowOpen.set(false);
+                entry.spec.onPress?.();
+              }}
+            />
+          ))}
+        </Menu>
+      ) : null}
     </View>
   );
 }
@@ -190,16 +371,22 @@ export function PtiloInlineSearchPill(props: PtiloInlineSearchPillProps) {
 export interface PtiloMobileBrandTopBarProps {
   readonly pageId?: string;
   readonly title?: string;
+  readonly config?: PtiloTopBarZoneConfig;
   readonly actions?: readonly PtiloTopBarActionSpec[];
   readonly onTitlePress?: () => void;
+  readonly onOpenSearch?: () => void;
+  readonly onOpenCustomize?: () => void;
+  readonly showCustomizeInOverflow?: boolean;
   readonly testID?: string;
 }
 
 export function PtiloMobileBrandTopBar(props: PtiloMobileBrandTopBarProps) {
   const theme = useVenireExpressiveTheme();
+  const cfg = () => props.config ?? DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG;
   return (
     <View
       testID={props.testID ?? "ptilo-mobile-brand-top-bar"}
+      onLongPress={props.onOpenCustomize}
       style={{
         height: 52,
         paddingHorizontal: 12,
@@ -229,26 +416,41 @@ export function PtiloMobileBrandTopBar(props: PtiloMobileBrandTopBarProps) {
           {props.title ?? "Ptilo"}
         </Text>
       </View>
-      <PtiloCustomizableActionGroup actions={props.actions} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 }}>
+        {cfg().showSearchBox ? (
+          <PtiloInlineSearchPill onPress={props.onOpenSearch} />
+        ) : null}
+        <PtiloCustomizableActionGroup
+          actions={props.actions}
+          rules={props.config?.topBarActions}
+          onOpenCustomize={props.onOpenCustomize}
+          showCustomizeInOverflow={props.showCustomizeInOverflow}
+          size="extraSmall"
+        />
+      </View>
     </View>
   );
 }
 
 export interface PtiloUnifiedControlRowProps {
+  readonly config?: PtiloTopBarZoneConfig;
   readonly tabs?: readonly PtiloTopBarTabOption[];
   readonly selectedTab?: string;
   readonly onSelectTab?: (value: string) => void;
   readonly actions?: readonly PtiloTopBarActionSpec[];
+  readonly onOpenCustomize?: () => void;
   readonly testID?: string;
 }
 
 export function PtiloUnifiedControlRow(props: PtiloUnifiedControlRowProps) {
+  const cfg = () => props.config ?? DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG;
+  const merged = () => cfg().mergeHeaderRows !== false;
   return (
     <View
       testID={props.testID ?? "ptilo-unified-control-row"}
       style={{
-        flexDirection: "row",
-        alignItems: "center",
+        flexDirection: merged() ? "row" : "column",
+        alignItems: merged() ? "center" : "stretch",
         justifyContent: "space-between",
         gap: 8,
         paddingHorizontal: 12,
@@ -259,8 +461,13 @@ export function PtiloUnifiedControlRow(props: PtiloUnifiedControlRowProps) {
         tabs={props.tabs}
         selectedValue={props.selectedTab}
         onSelect={props.onSelectTab}
+        mode={cfg().tabDisplayMode}
       />
-      <PtiloCustomizableActionGroup actions={props.actions} />
+      <PtiloCustomizableActionGroup
+        actions={props.actions}
+        rules={props.config?.pageActions}
+        onOpenCustomize={props.onOpenCustomize}
+      />
     </View>
   );
 }
