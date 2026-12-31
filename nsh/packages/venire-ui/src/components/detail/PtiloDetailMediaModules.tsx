@@ -384,7 +384,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
     grid.set(false);
   };
   const isActivePlayableMedia = () => {
-    const m = artwork.mediaItems?.[props.safePageIndex()];
+    const m = props.artwork.mediaItems?.[props.safePageIndex()];
     return Boolean(m && (m.kind === "video" || m.kind === "ugoira"));
   };
   return (
@@ -394,7 +394,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
         height={height()}
         active={props.safePageIndex}
         image={image}
-        mediaAt={(i) => artwork.mediaItems?.[i]}
+        mediaAt={(i) => props.artwork.mediaItems?.[i]}
         resolveUgoira={props.resolveUgoira}
         failed={props.imageFailed ?? (i => i === props.safePageIndex() && Boolean(props.coverLoadError?.()))}
         retry={props.retryImage ?? props.onRetryCover}

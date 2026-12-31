@@ -278,7 +278,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const mediaStage = (height: number) => (
     <PtiloDetailMediaStage
-      artwork={artwork}
+      artwork={props.artwork}
       activePage={props.activePage}
       safePageIndex={safePageIndex}
       mediaHeight={height}

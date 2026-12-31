@@ -66,6 +66,8 @@ export function NativePlaybackSurface(props: VenireUnifiedMediaSurfaceProps) {
   const failed = signal(false);
   const drag = signal<number | null>(null);
   const revision = signal(0);
+  const refreshing = signal(false);
+  let retry = () => revision.update(v => v + 1);
   effect(() => {
     revision();
     if (!nativePlaybackAvailable()) { failed.set(true); return; }
@@ -76,6 +78,31 @@ export function NativePlaybackSurface(props: VenireUnifiedMediaSurfaceProps) {
     let id = 0;
     let timer: ReturnType<typeof setInterval> | undefined;
     failed.set(false);
+    refreshing.set(false);
+    let invalidateGif: (() => void) | undefined;
+    retry = () => {
+      if (disposed || refreshing()) return;
+      if (!id) { revision.update(v => v + 1); return; }
+      const restart = async () => {
+        if (media.kind === "ugoira" && media.ugoiraIllustId && resolve) {
+          invalidateGif?.();
+          const result = await resolve(media.ugoiraIllustId);
+          if (!result?.gifPath) return;
+          invalidateGif = result.invalidate;
+          return {src:result.gifPath,headers:{}};
+        }
+        const next = media.retryOriginal ? await media.retryOriginal() : media;
+        if (next.mediaKey !== media.mediaKey || next.kind !== media.kind) return;
+        return {src:next.src,headers:next.headers ?? {}};
+      };
+      refreshing.set(true);
+      void restart().then(source => {
+        if (disposed || !source) return;
+        bridge.mediaControl?.(id,{type:"retry", ...source});
+      }).catch(() => {
+        // Keep showing the error. A manual retry can re-resolve an expired URL.
+      }).finally(() => { if (!disposed) refreshing.set(false); });
+    };
     state.set(null);
     drag.set(null);
     ticket.set(0);
@@ -90,14 +117,18 @@ export function NativePlaybackSurface(props: VenireUnifiedMediaSurfaceProps) {
       timer = setInterval(() => {
         if (disposed) return;
         const raw = bridge.mediaStatus?.(id) ?? "null";
-        if (raw !== last) {
+        // No ownership while covered. Preserve the last projection until return.
+        if (raw !== "null" && raw !== last) {
           last = raw;
           state.set(JSON.parse(raw) as Projection | null);
         }
       }, 100);
     };
     if (media.kind === "ugoira" && media.ugoiraIllustId && resolve) {
-      void resolve(media.ugoiraIllustId).then(result => attach(result?.gifPath), () => attach());
+      void resolve(media.ugoiraIllustId).then(result => {
+        invalidateGif = result?.invalidate;
+        attach(result?.gifPath);
+      }, () => attach());
     } else attach(media.src);
     cleanup(() => {
       disposed = true;
@@ -115,7 +146,7 @@ export function NativePlaybackSurface(props: VenireUnifiedMediaSurfaceProps) {
     <View testID={`native-media-${props.surfaceRole}`} class="w-full flex-col overflow-hidden"
       style={{flex:props.fillContainer?1:undefined,height:props.fillContainer?"100%":props.height,
         backgroundColor:scheme().surfaceContainer}}>
-      <View class="relative flex-1 w-full items-center justify-center" style={{pointerEvents:"box-only"}}
+      <View testID={`native-media-picture-${props.surfaceRole}`} class="relative flex-1 w-full items-center justify-center" style={{pointerEvents:"box-only"}}
         accessibilityLabel={label(props.onOpenReader ? "enter":state()?.playing?"pause":"play")}
         onPress={() => props.onOpenReader ? props.onOpenReader() : toggle()}>
         {ticket() ? <Picture class="absolute inset-0" ticket={ticket()} /> : null}
@@ -126,7 +157,7 @@ export function NativePlaybackSurface(props: VenireUnifiedMediaSurfaceProps) {
           {label(error()?"error":state()?.ready?"buffering":"preparing")}</Text> : null}
       </View>
       {error() ? <Button variant="text" label={label("retry")}
-        onPress={() => failed() ? revision.update(v=>v+1) : send("retry")} /> :
+        disabled={refreshing()} onPress={() => retry()} /> :
         <View class="flex-row items-center px-1">
           <IconButton variant="text" accessibilityLabel={label(state()?.playing?"pause":"play")} onPress={toggle}>
             <Icon source={state()?.playing ? PAUSE:PLAY_ARROW} size={20} color={scheme().onSurface}/>

@@ -5,6 +5,8 @@ export type MediaPlaybackOwner = "none" | "detail" | "reader";
 export interface VenireMediaDescriptor {
   readonly postId?: string;
   readonly needsProbe?: boolean;
+  /** Runtime only, provided by the original-file adapter after probing. */
+  readonly retryOriginal?: () => Promise<VenireMediaDescriptor>;
   readonly headers?: Readonly<Record<string,string>>;
   readonly mediaKey: string;
   readonly kind: VenireMediaKind;

@@ -33,6 +33,7 @@ export interface UgoiraTimetable {
 
 export interface UgoiraResolvedGif {
   readonly gifPath: string;
+  readonly invalidate?: () => void;
   readonly frameCount?: number;
   readonly frames?: readonly UgoiraFrameMeta[];
 }
