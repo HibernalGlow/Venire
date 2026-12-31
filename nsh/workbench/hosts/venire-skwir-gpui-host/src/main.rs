@@ -169,6 +169,8 @@ fn main() -> ExitCode {
     nsh_platform_gpui::set_ui_sets(build_ui_sets());
 
     let components = Components::default();
+    #[cfg(all(unix,feature = "with-reader"))]
+    media_component::register(&components);
     skwir_component::register_component(&components);
     #[cfg(feature = "with-quill")]
     quill_component::register_component(&components);
@@ -284,3 +286,7 @@ mod tests {
         assert!(sets.len() >= 2);
     }
 }
+
+#[cfg(all(unix,feature = "with-reader"))]
+#[path="../../media_component.rs"]
+mod media_component;

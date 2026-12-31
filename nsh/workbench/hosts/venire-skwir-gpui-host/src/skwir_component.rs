@@ -190,6 +190,10 @@ fn default_location() -> Option<Location> {
         .map(Location::from_path)
 }
 
+const VIDEO_EXTS: &[&str] = &[
+    "mp4", "m4v", "mov", "webm", "mkv", "avi", "mpeg", "mpg", "flv", "ogv", "m3u8", "ts", "3gp",
+];
+
 fn should_open_in_reader(path: &Path, kind: &OpenEntryKind, penetration: bool) -> Option<(PathBuf, Option<String>)> {
     match kind {
         OpenEntryKind::Custom(cmd) if cmd == "rossi.open_in_reader" => {
@@ -205,7 +209,7 @@ fn should_open_in_reader(path: &Path, kind: &OpenEntryKind, penetration: bool) -
             if *force_enter {
                 return None;
             }
-            if has_ext(path, ARCHIVE_EXTS) && path.is_file() {
+            if (has_ext(path, ARCHIVE_EXTS) || has_ext(path, VIDEO_EXTS)) && path.is_file() {
                 return Some((path.to_path_buf(), None));
             }
             if has_ext(path, IMAGE_EXTS) && path.is_file() {
@@ -322,6 +326,7 @@ impl EmbeddedSkwirComponent {
                         "type": "open",
                         "source": source.to_string_lossy(),
                         "isArchive": has_ext(&source, ARCHIVE_EXTS),
+                        "isVideo": has_ext(&source, VIDEO_EXTS),
                     });
                     if let Some(name) = initial_page {
                         payload["initialPageName"] = JsonValue::String(name);
