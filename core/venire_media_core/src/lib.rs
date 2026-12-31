@@ -6,6 +6,7 @@
 //! - Dynamic `dlopen`/`dlsym` `libmpv` loader with graceful degradation (`available: false`)
 //! - `MediaPlayerSession` with 100ms position coalescing throttle & `MockMpvDriver`
 
+pub mod probe;
 pub mod contracts;
 pub mod engine;
 pub mod mpv_commands;
