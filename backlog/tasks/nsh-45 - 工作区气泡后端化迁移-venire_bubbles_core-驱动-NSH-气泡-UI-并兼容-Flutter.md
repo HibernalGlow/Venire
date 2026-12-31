@@ -1,8 +1,8 @@
 ---
 id: NSH-45
 title: 工作区气泡后端化迁移（venire_bubbles_core 驱动 NSH 气泡 UI 并兼容 Flutter）
-status: To Do
-assignee: []
+status: In Progress
+assignee: ['@group-b']
 created_date: '2026-12-28 18:04'
 updated_date: '2026-12-28 18:04'
 labels:
