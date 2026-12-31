@@ -68,7 +68,7 @@ mod quill_stub {
 }
 
 fn build_ui_sets() -> Vec<Registry> {
-    let mut sets = vec![nsh_base::registry()];
+    let mut sets = vec![nsh_base::registry(), app_venire_breeze_native::__nsh_native_module()];
 
     #[cfg(feature = "with-m3")]
     sets.push({
@@ -123,6 +123,7 @@ fn build_ui_sets() -> Vec<Registry> {
 fn print_feature_summary() {
     let mut enabled = vec![
         "nsh-base(minimal)",
+        "venire-breeze-native",
         "nsh-platform-gpui(0.11.1+gpui-fast)",
         "dev",
         "js",

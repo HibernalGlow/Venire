@@ -6,11 +6,15 @@
 use std::collections::HashMap;
 use std::ffi::{CStr, c_char};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::{Mutex, atomic::{AtomicI64, Ordering}};
 
 use nsh_core::{JsonValue, element::Registry, prelude::*};
-use nsh_platform_gpui::{ComponentContext, Components, NativeComponent, gpui::{AnyElement, App, Window}};
-use quill_macos_view::{EmbeddedQuill, EventCallback};
+use nsh_platform_gpui::{ComponentContext, Components, NativeComponent};
+use nsh_platform_gpui::gpui::{
+    AnyElement, App, AppContext as _, Context, Entity, IntoElement, Render, Window,
+};
+use app_quill_macos_view::{EmbeddedQuill, EventCallback};
 use serde_json::json;
 
 const COMPONENT_NAME: &str = "dev.venire/quill";
@@ -83,42 +87,65 @@ pub fn module_registry() -> Registry {
 pub fn register_component(components: &Components) {
     components.register(
         COMPONENT_NAME,
-        std::rc::Rc::new(|context| Box::new(QuillComponent::new(context))),
+        Rc::new(|context| Box::new(QuillComponent::new(context))),
     );
+}
+
+struct QuillContent(Rc<EmbeddedQuill>);
+
+impl Render for QuillContent {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.0.element()
+    }
+}
+
+struct MountedQuill {
+    view: Rc<EmbeddedQuill>,
+    root: Entity<gpui_base::Root>,
+}
+
+impl MountedQuill {
+    fn new(window: &mut Window, cx: &mut App) -> Self {
+        // NSH owns the window. EmbeddedQuill registers Kit's plugins, but only
+        // constructing Root installs their per-window state for key handlers,
+        // dialogs and inputs. Retain it across frames, including commands
+        // delivered before the first render.
+        let view = Rc::new(EmbeddedQuill::new(window, cx));
+        let content = cx.new(|_| QuillContent(view.clone()));
+        let root = cx.new(|cx| gpui_base::Root::new(content, window, cx));
+        Self { view, root }
+    }
 }
 
 struct QuillComponent {
     context: ComponentContext,
     id: i64,
-    view: Option<EmbeddedQuill>,
+    mounted: Option<MountedQuill>,
     dark: bool,
 }
 
 impl QuillComponent {
     fn new(context: ComponentContext) -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        Self { context, id, view: None, dark: true }
+        Self { context, id, mounted: None, dark: true }
     }
 
-    fn ensure_view(&mut self, window: &mut Window, cx: &mut App) {
-        if self.view.is_some() {
-            return;
-        }
-        if let Ok(mut contexts) = EVENTS.lock() {
-            contexts.get_or_insert_with(HashMap::new).insert(self.id, self.context.clone());
-        }
-        self.view = Some(EmbeddedQuill::new(window, cx));
-        EmbeddedQuill::set_event_sink(self.id, Some(on_event as EventCallback));
-        if let Some(view) = self.view.as_ref() {
-            view.set_theme(self.dark, window, cx);
-        }
+    fn ensure_view(&mut self, window: &mut Window, cx: &mut App) -> &MountedQuill {
+        self.mounted.get_or_insert_with(|| {
+            let mounted = MountedQuill::new(window, cx);
+            if let Ok(mut contexts) = EVENTS.lock() {
+                contexts.get_or_insert_with(HashMap::new).insert(self.id, self.context.clone());
+            }
+            EmbeddedQuill::set_event_sink(self.id, Some(on_event as EventCallback));
+            mounted.view.set_theme(self.dark, window, cx);
+            mounted
+        })
     }
 }
 
 impl NativeComponent for QuillComponent {
     fn render(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
-        self.ensure_view(window, cx);
-        self.view.as_ref().map(EmbeddedQuill::element)
+        Some(self.ensure_view(window, cx).root.clone().into_any_element())
     }
 
     fn set_prop(&mut self, name: &str, value: Option<&JsonValue>, window: &mut Window, cx: &mut App) {
@@ -127,15 +154,15 @@ impl NativeComponent for QuillComponent {
                 self.dark = value
                     .and_then(JsonValue::as_str)
                     .is_none_or(|theme| theme != "light");
-                if let Some(view) = self.view.as_ref() {
-                    view.set_theme(self.dark, window, cx);
+                if let Some(mounted) = &self.mounted {
+                    mounted.view.set_theme(self.dark, window, cx);
                 }
             }
             "tab" => {
                 let tab = value.and_then(JsonValue::as_str).unwrap_or("chats");
-                if let Some(view) = self.view.as_ref() {
+                if let Some(mounted) = &self.mounted {
                     let command = json!({ "type": "tab", "tab": tab });
-                    let _ = view.command(&command, window, cx);
+                    let _ = mounted.view.command(&command, window, cx);
                 }
             }
             _ => {}
@@ -143,19 +170,14 @@ impl NativeComponent for QuillComponent {
     }
 
     fn command(&mut self, name: &str, args: &JsonValue, window: &mut Window, cx: &mut App) {
-        self.ensure_view(window, cx);
-        if let Some(view) = self.view.as_ref() {
-            let command = if args.get("type").and_then(JsonValue::as_str).is_some() {
-                args.clone()
-            } else {
-                let mut command = args.clone();
-                if let Some(object) = command.as_object_mut() {
-                    object.insert("type".to_owned(), name.into());
-                }
-                command
-            };
-            let _ = view.command(&command, window, cx);
+        let mounted = self.ensure_view(window, cx);
+        let mut command = args.clone();
+        if command.get("type").and_then(JsonValue::as_str).is_none() {
+            if let Some(object) = command.as_object_mut() {
+                object.insert("type".to_owned(), name.into());
+            }
         }
+        let _ = mounted.view.command(&command, window, cx);
     }
 }
 
@@ -183,8 +205,5 @@ fn tdjson_path() -> Option<PathBuf> {
 }
 
 fn data_dir() -> PathBuf {
-    std::env::var_os("QUILL_DATA_ROOT")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(PathBuf::from).map(|home| home.join(".freya/projects/quill")))
-        .unwrap_or_else(|| PathBuf::from("quill-data"))
+    EmbeddedQuill::data_root().unwrap_or_default()
 }

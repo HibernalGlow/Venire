@@ -2,17 +2,17 @@
 [build]
 target-dir = "target"
 
-# 开发态最快编译配置：覆盖 nsh 自动生成的 rust-describe/gpui/Cargo.toml 中
-# `[profile.dev.package."*"] opt-level = 3` 与 `debug = "line-tables-only"`，
-# 避免 skwir_core / rustls / nsh_package 等大依赖在 debug 开发时按 opt-level=3 优化编译。
+# 统一开发态优化配置：由于 task nsh / dev:nsh:* 的工作目录是 nsh/workbench，
+# Cargo 只会向上查找此配置（不会向下读 hosts/*/.cargo/config.toml）。
 [profile.dev]
-opt-level = 0
+opt-level = 1
 debug = 0
 incremental = true
-codegen-units = 256
+codegen-units = 16
+lto = false
 
 [profile.dev.package."*"]
-opt-level = 0
+opt-level = 2
 debug = 0
 
 [profile.test]

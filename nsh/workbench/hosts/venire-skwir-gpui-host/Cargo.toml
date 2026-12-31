@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [features]
 default = ["with-m3", "with-ptilo", "with-wulfperl"]
-with-app-all = ["with-m3", "with-ptilo", "with-wulfperl", "with-reader", "with-state"]
+with-app-all = ["with-m3", "with-ptilo", "with-wulfperl", "with-reader", "with-state", "with-quill"]
 with-full = ["with-app-all", "with-novel"]
 
 with-m3 = ["dep:app_nsh_m3"]
@@ -21,7 +21,7 @@ with-wulfperl = ["dep:app_venire_wulfperl_native"]
 with-reader = ["dep:app_venire_reader"]
 with-state = ["dep:app_venire_state_nshm"]
 with-novel = ["dep:app_venire_novel_nshm"]
-with-quill = ["dep:app_quill_macos_view"]
+with-quill = ["dep:app_quill_macos_view", "dep:gpui-base"]
 with-shot = ["nsh-platform-gpui/shot"]
 runtime-shaders = ["nsh-platform-gpui/runtime-shaders"]
 
@@ -43,11 +43,13 @@ skwir-platform = { path = "../../../../../Wulfperl/vendor/skwir/crates/platform"
 skwir-ui = { path = "../../../../../Wulfperl/vendor/skwir/crates/ui" }
 
 app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/nsh-m3/0.3.3", optional = true }
+app_venire_breeze_native = { package = "venire-breeze-native", path = "../../ext/venire-breeze-native" }
 app_venire_ptilo_native = { package = "venire-ptilo-native", path = "../../ext/venire-ptilo-native", optional = true }
 app_venire_wulfperl_native = { package = "venire-wulfperl-native", path = "../../ext/venire-wulfperl-native", optional = true }
-app_venire_reader = { package = "venire-reader", path = "../../ext/venire-reader", optional = true }
+app_venire_reader = { package = "venire-reader", path = "../../ext/venire-reader", features = ["image-viewport"], optional = true }
 app_venire_state_nshm = { package = "venire-state-nshm", path = "../../ext/venire-state-nshm", optional = true }
 app_venire_novel_nshm = { package = "venire-novel-nshm", path = "../../ext/venire-novel-nshm", optional = true }
+gpui-base = { version = "=1.2.0", default-features = false, features = ["gpui-fast"], optional = true }
 app_quill_macos_view = { package = "quill-macos-view", path = "../../../../../quill/crates/quill-macos-view", default-features = false, features = ["ui"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]

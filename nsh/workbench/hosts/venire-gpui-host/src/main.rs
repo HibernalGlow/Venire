@@ -163,7 +163,7 @@ mod state_stub {
 }
 
 fn build_ui_sets() -> Vec<Registry> {
-    let mut sets = vec![nsh_base::registry()];
+    let mut sets = vec![nsh_base::registry(), app_venire_breeze_native::__nsh_native_module()];
 
     #[cfg(feature = "with-m3")]
     sets.push({
@@ -233,7 +233,8 @@ fn build_ui_sets() -> Vec<Registry> {
 }
 
 fn print_feature_summary() {
-    let mut enabled = vec!["nsh-base(minimal)", "dev", "js", "net", "svg", "websocket"];
+    let mut enabled = vec!["nsh-base(minimal)",
+        "venire-breeze-native", "dev", "js", "net", "svg", "websocket"];
     if cfg!(feature = "with-m3") {
         enabled.push("with-m3");
     }
