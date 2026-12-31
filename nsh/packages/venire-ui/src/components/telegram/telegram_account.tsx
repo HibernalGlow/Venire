@@ -1,6 +1,6 @@
 // Rewritten NSH TSX implementation of vendor/ptilo/flutter/lib/features/telegram/telegram_account.dart
 import { Scroll, signal, Text, View, type JSX } from "nsh";
-import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface TelegramAccountProfile {
@@ -80,32 +80,24 @@ export function Tree__TelegramAccountPane_build(props: TelegramAccountPaneProps 
               </>
             ) : null}
             <View class="flex-row items-center justify-end" style={{ gap: 8, paddingTop: 4 }}>
-              {props.onRefresh ? (
-                <Button
-                  variant="tonal"
-                  size="small"
-                  accessibilityLabel="刷新账号状态"
-                  label="刷新"
-                  onPress={props.onRefresh}
-                />
-              ) : null}
-              {props.onOpenProfile ? (
-                <Button
-                  variant="outlined"
-                  size="small"
-                  accessibilityLabel="查看资料页"
-                  label="查看资料"
-                  onPress={props.onOpenProfile}
-                />
-              ) : null}
-              {profile?.authenticated && props.onLogout ? (
-                <Button
-                  variant="text"
-                  size="small"
-                  accessibilityLabel="退出登录"
-                  label="退出登录"
-                  onPress={props.onLogout}
-                />
+              {props.onRefresh || props.onOpenProfile || (profile?.authenticated && props.onLogout) ? (
+                <ButtonGroup variant="connected" size="small" spacing={2}>
+                  {props.onRefresh ? (
+                    <ButtonGroupItem accessibilityLabel="刷新账号状态" onPress={props.onRefresh}>
+                      刷新
+                    </ButtonGroupItem>
+                  ) : null}
+                  {props.onOpenProfile ? (
+                    <ButtonGroupItem accessibilityLabel="查看资料页" onPress={props.onOpenProfile}>
+                      查看资料
+                    </ButtonGroupItem>
+                  ) : null}
+                  {profile?.authenticated && props.onLogout ? (
+                    <ButtonGroupItem accessibilityLabel="退出登录" onPress={props.onLogout}>
+                      退出登录
+                    </ButtonGroupItem>
+                  ) : null}
+                </ButtonGroup>
               ) : null}
             </View>
           </View>
@@ -140,25 +132,25 @@ export function Tree__PtiloTelegramProfilePageState_build(
         title={props.profile?.displayName ?? "个人资料"}
         subtitle={props.profile?.username ? `@${props.profile.username}` : undefined}
       />
-      <View class="flex-row items-center" style={{ gap: 6 }}>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
         {(
           [
             { id: "media", label: "媒体" },
             { id: "messages", label: "消息" },
           ] as const
         ).map((item) => (
-          <Chip
-            variant="filter"
+          <ButtonGroupItem
             selected={tab() === item.id}
-            label={item.label}
             accessibilityLabel={`查看${item.label}`}
             onPress={() => {
               localTab.set(item.id);
               props.onTabChange?.(item.id);
             }}
-          />
+          >
+            {item.label}
+          </ButtonGroupItem>
         ))}
-      </View>
+      </ButtonGroup>
       <View style={{ flex: 1, minHeight: 0 }}>
         {tab() === "media" ? props.mediaSlot : props.messagesSlot}
       </View>

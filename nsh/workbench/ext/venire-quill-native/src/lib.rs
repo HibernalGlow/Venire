@@ -614,7 +614,24 @@ mod desktop {
     }
 
     pub fn default_data_dir() -> Option<PathBuf> {
+        // Match the fork's settings::safe_app_root in both the dylib and
+        // child process. Never create a relative directory for a key file.
+        #[cfg(target_os = "macos")]
+        {
+            let custom = std::env::var_os("QUILL_DATA_ROOT")
+                .filter(|path| !path.is_empty())
+                .map(PathBuf::from);
+            profile_dir(custom, freya_home())
+        }
+        #[cfg(not(target_os = "macos"))]
         freya_home().map(|h| h.join("projects").join("quill"))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn profile_dir(custom: Option<PathBuf>, freya: Option<PathBuf>) -> Option<PathBuf> {
+        custom
+            .or_else(|| freya.map(|base| base.join("projects/quill")))
+            .filter(|path| path.is_absolute())
     }
 
     pub fn tdjson_candidates(
@@ -676,6 +693,10 @@ mod desktop {
             candidates.push(dir.join(if cfg!(windows) { "quill.exe" } else { "quill" }));
         }
         let bin_name = if cfg!(windows) { "quill.exe" } else { "quill" };
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        if let Some(workbench) = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2) {
+            candidates.push(workbench.join("target/debug").join(bin_name));
+        }
         candidates.push(PathBuf::from(format!(
             "/Users/glow/Base/Code/Freya/quill/target/release/{bin_name}"
         )));
@@ -860,6 +881,20 @@ mod desktop {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[cfg(target_os = "macos")]
+        #[test]
+        fn macos_profile_matches_standalone_and_rejects_relative_roots() {
+            let base = Some(PathBuf::from("/home/test/.freya"));
+            assert_eq!(
+                profile_dir(None, base.clone()),
+                Some(PathBuf::from("/home/test/.freya/projects/quill"))
+            );
+            let custom = Some(PathBuf::from("/other/profile"));
+            assert_eq!(profile_dir(custom.clone(), base.clone()), custom);
+            assert_eq!(profile_dir(Some(PathBuf::from("relative")), base), None);
+            assert_eq!(profile_dir(None, None), None);
+        }
 
         #[test]
         fn tdjson_candidates_prefer_env_then_freya_and_never_homebrew() {

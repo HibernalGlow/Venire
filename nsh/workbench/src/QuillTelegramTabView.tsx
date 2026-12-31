@@ -13,7 +13,9 @@
  */
 
 import {
+  computed,
   effect,
+  linkedSignal,
   nativeComponent,
   Scroll,
   signal,
@@ -85,12 +87,21 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
   // The host module is the source of truth. AppKit hosts report the registered
   // dylib, while the GPUI Fast host reports its same-process NativeComponent.
   const nativeAvailable = QuillNative.nativeViewAvailable();
-  const activeTab = signal<QuillSidebarTab>("chats");
+  // Keep menu actions from resetting the last tab. Local sidebar clicks can
+  // still select a tab when the view runs without an outer sidebar.
+  const requestedTab = computed<QuillSidebarTab>((previous) => {
+    const command = props.pendingCommand?.()?.command;
+    const tab = command?.type === "tab" ? command.tab : undefined;
+    return tab === "chats" || tab === "contacts" || tab === "calls"
+      ? tab
+      : previous ?? "chats";
+  });
+  const activeTab = linkedSignal<QuillSidebarTab>(requestedTab);
   const searchQuery = signal("");
   const nativeFailed = signal<string | null>(null);
   const status = signal<QuillRuntimeStatus>(readStatus());
   const actionNote = signal<string | null>(null);
-  let nativeRef: NativeComponentRef | null = null;
+  const nativeRef = signal<NativeComponentRef | null>(null);
 
   const dark = () => props.isDark();
   const palette = () =>
@@ -106,23 +117,15 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
   const accentSoft = () => (dark() ? "rgba(75,168,255,0.16)" : "rgba(10,110,209,0.12)");
 
   const sendCommand = (cmd: { readonly type: string; readonly [k: string]: unknown }) => {
-    if (nativeAvailable && nativeRef) {
-      nativeRef.command(cmd.type, cmd);
-    }
+    if (nativeAvailable) nativeRef()?.command(cmd.type, cmd);
   };
 
   let lastCommandSeq = -1;
   if (props.pendingCommand) {
     effect(() => {
       const next = props.pendingCommand?.();
-      if (!next || next.seq === lastCommandSeq) return;
+      if (!nativeRef() || !next || next.seq === lastCommandSeq) return;
       lastCommandSeq = next.seq;
-      if (next.command.type === "tab") {
-        const tab = next.command.tab;
-        if (tab === "chats" || tab === "contacts" || tab === "calls") {
-          activeTab.set(tab);
-        }
-      }
       sendCommand(next.command);
     });
   }
@@ -287,7 +290,7 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
         <View class="flex-1 overflow-hidden" style={{ backgroundColor: bg() }}>
           <QuillNativeView
             ref={(node) => {
-              nativeRef = node;
+              nativeRef.set(node);
             }}
             testID="telegram-quill-native"
             tab={activeTab()}
@@ -382,6 +385,7 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
 
   return (
     <View
+      testID="telegram-workspace-host"
       class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
       style={{ backgroundColor: bg() }}
     >
