@@ -2,7 +2,7 @@
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
 import { Scroll, Text, View } from "nsh";
-import { Button, Card, Chip, Dialog, Divider } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, Dialog, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   Tree_buildPtiloStatsBoardWidget,
@@ -69,25 +69,25 @@ export function Tree__PtiloStatsViewState__buildContent(props: PtiloStatsViewPro
   return (
     <Scroll class="flex-1">
       <View class="p-[16px] gap-[12px]">
-        <View class="flex-row flex-wrap gap-[8px]">
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="统计时间范围">
           {ranges.map((item) => (
-            <Chip
+            <ButtonGroupItem
               label={item.label}
               selected={props.rangeKey === item.key}
               onPress={() => props.onRangeChange?.(item.key)}
             />
           ))}
-        </View>
+        </ButtonGroup>
 
-        <View class="flex-row flex-wrap gap-[8px]">
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="统计分类标签">
           {tabs.map((item) => (
-            <Chip
+            <ButtonGroupItem
               label={item.label}
               selected={props.activeTab === item.key}
               onPress={() => props.onTabChange?.(item.key)}
             />
           ))}
-        </View>
+        </ButtonGroup>
 
         <Tree_buildPtiloStatsBoardWidget
           bookmarkCount={props.bookmarkCount}

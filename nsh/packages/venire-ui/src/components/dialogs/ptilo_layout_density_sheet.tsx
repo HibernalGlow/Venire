@@ -2,7 +2,7 @@
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
 import { signal, Text, View } from "nsh";
-import { Button, Card, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export type PtiloLayoutDensityPreset = "compact" | "standard" | "spacious";
@@ -27,11 +27,11 @@ export function Tree_showPtiloLayoutDensitySheet(props: PtiloLayoutDensitySheetP
           <Text class="text-[16px] font-bold" style={{ color: theme().colors.onSurface }}>
             布局密度
           </Text>
-          <View class="flex-row flex-wrap gap-[8px]">
-            <Chip variant="filter" selected={preset() === "compact"} label="紧凑" onPress={() => preset.set("compact")} />
-            <Chip variant="filter" selected={preset() === "standard"} label="标准" onPress={() => preset.set("standard")} />
-            <Chip variant="filter" selected={preset() === "spacious"} label="舒适" onPress={() => preset.set("spacious")} />
-          </View>
+          <ButtonGroup variant="connected" size="small" spacing={2} accessibilityLabel="布局密度预设">
+            <ButtonGroupItem selected={preset() === "compact"} label="紧凑" onPress={() => preset.set("compact")} />
+            <ButtonGroupItem selected={preset() === "standard"} label="标准" onPress={() => preset.set("standard")} />
+            <ButtonGroupItem selected={preset() === "spacious"} label="舒适" onPress={() => preset.set("spacious")} />
+          </ButtonGroup>
           <View class="flex-row items-center justify-end gap-[8px]">
             {props.onClose ? <Button variant="text" size="small" label="取消" onPress={props.onClose} /> : null}
             <Button

@@ -2,7 +2,7 @@
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
 import { signal, Text, View } from "nsh";
-import { Button, Card, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface ExpressiveDateTimeRangeValue {
@@ -161,13 +161,13 @@ export function Tree__ExpressiveDateTimeRangeBodyState_build(
       <Text class="text-[13px] font-semibold" style={{ color: theme().colors.primary }}>
         {`${year()}-${String(month()).padStart(2, "0")}-${String(day()).padStart(2, "0")} ${String(hour()).padStart(2, "0")}:${String(minute()).padStart(2, "0")}`}
       </Text>
-      <View class="flex-row flex-wrap gap-[6px]">
-        <Tree__QuickPill_build label="年" selected={tab() === "year"} onPress={() => tab.set("year")} />
-        <Tree__QuickPill_build label="月" selected={tab() === "month"} onPress={() => tab.set("month")} />
-        <Tree__QuickPill_build label="日" selected={tab() === "day"} onPress={() => tab.set("day")} />
-        <Tree__QuickPill_build label="时" selected={tab() === "hour"} onPress={() => tab.set("hour")} />
-        <Tree__QuickPill_build label="分" selected={tab() === "minute"} onPress={() => tab.set("minute")} />
-      </View>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="时间维度切换">
+        <ButtonGroupItem label="年" selected={tab() === "year"} onPress={() => tab.set("year")} />
+        <ButtonGroupItem label="月" selected={tab() === "month"} onPress={() => tab.set("month")} />
+        <ButtonGroupItem label="日" selected={tab() === "day"} onPress={() => tab.set("day")} />
+        <ButtonGroupItem label="时" selected={tab() === "hour"} onPress={() => tab.set("hour")} />
+        <ButtonGroupItem label="分" selected={tab() === "minute"} onPress={() => tab.set("minute")} />
+      </ButtonGroup>
       {tab() === "year" ? (
         <Tree__ExpressiveDateTimeRangeBodyState__buildYearGrid selectedYear={year()} onSelect={(v) => year.set(v)} />
       ) : tab() === "month" ? (

@@ -2,7 +2,7 @@
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
 
 import { Text, View } from "nsh";
-import { BottomSheet, Button, Card, Chip, LinearProgressIndicator } from "nsh-m3";
+import { BottomSheet, Button, ButtonGroup, ButtonGroupItem, Card, Chip, LinearProgressIndicator } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export type ChallengeStatus = "active" | "expired" | "none";
@@ -77,8 +77,10 @@ export function Tree__PtiloWebChallengePanelState_build(props: PtiloWebChallenge
 
       <View class="flex-row flex-wrap items-center justify-between gap-[8px] pt-[4px]">
         <View class="flex-row gap-[8px]">
-          <Button variant="outlined" label="复制过盾链接" onPress={() => props.onCopyUrl?.()} />
-          <Button variant="text" label="清除会话" onPress={() => props.onClearSession?.()} />
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="过盾会话操作">
+            <ButtonGroupItem label="复制过盾链接" onPress={() => props.onCopyUrl?.()} />
+            <ButtonGroupItem label="清除会话" onPress={() => props.onClearSession?.()} />
+          </ButtonGroup>
         </View>
         <View class="flex-row gap-[8px]">
           <Button variant="tonal" label="刷新状态" onPress={() => props.onRefreshStatus?.()} />

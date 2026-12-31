@@ -3,7 +3,7 @@
 // Polished dynamic light/dark semantic colors, slider track, Chinese labels & a11y ([V29-R168-HEL-UI-DLG-DENS]).
 
 import { signal, Text, View } from "nsh";
-import { Button, Card, Chip, Divider, Switch } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, Chip, Divider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export type FeedDensityLevel = "compact" | "balanced" | "cozy";
@@ -258,8 +258,8 @@ export function Tree_PtiloFeedDensityPanel_build(props: PtiloFeedDensityPanelPro
       accessibilityLabel="瀑布流密度设置面板"
     >
       <Tree__Section_build title="排版密度">
-        <View class="flex-row flex-wrap gap-[6px]">
-          <Tree__MiniChoiceChip_build
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="排版密度选择">
+          <ButtonGroupItem
             label="紧凑"
             selected={density() === "compact"}
             onPress={() => {
@@ -267,7 +267,7 @@ export function Tree_PtiloFeedDensityPanel_build(props: PtiloFeedDensityPanelPro
               emit();
             }}
           />
-          <Tree__MiniChoiceChip_build
+          <ButtonGroupItem
             label="适中"
             selected={density() === "balanced"}
             onPress={() => {
@@ -275,7 +275,7 @@ export function Tree_PtiloFeedDensityPanel_build(props: PtiloFeedDensityPanelPro
               emit();
             }}
           />
-          <Tree__MiniChoiceChip_build
+          <ButtonGroupItem
             label="宽松"
             selected={density() === "cozy"}
             onPress={() => {
@@ -283,7 +283,7 @@ export function Tree_PtiloFeedDensityPanel_build(props: PtiloFeedDensityPanelPro
               emit();
             }}
           />
-        </View>
+        </ButtonGroup>
         <Text class="text-[11px]" style={{ color: theme().colors.onSurfaceVariant }}>
           {DENSITY_HINTS[density()]}
         </Text>
