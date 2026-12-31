@@ -10,14 +10,11 @@ import {
   Chip,
   Divider,
   Icon,
-  IconButton,
   LoadingIndicator,
   TextField,
 } from "nsh-m3";
 import {
   ARROW_BACK,
-  CHEVRON_LEFT,
-  CHEVRON_RIGHT,
   SEND,
 } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -324,8 +321,6 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
   const dragStartX = signal<number | null>(null);
 
   const unit = () => props.unitLabel ?? tr("detail.unit_item");
-  const atStart = () => props.itemCount <= 1 || props.currentIndex <= 0;
-  const atEnd = () => props.itemCount <= 1 || props.currentIndex >= props.itemCount - 1;
 
   const applyOutcome = (outcome: SwipeDeltaOutcome) => {
     lastOffset.set(outcome.dampedOffset);
@@ -337,17 +332,6 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
     if (outcome.action === "prev" || outcome.action === "next") {
       props.onIndexChange?.(outcome.nextIndex);
     }
-  };
-
-  const handleStep = (delta: -1 | 1) => {
-    const threshold = props.thresholdPx ?? 72;
-    const outcome = resolveSwipeDeltaOutcome({
-      deltaX: delta === -1 ? threshold + 8 : -(threshold + 8),
-      thresholdPx: threshold,
-      currentIndex: props.currentIndex,
-      itemCount: props.itemCount,
-    });
-    applyOutcome(outcome);
   };
 
   const handleDragStart = (clientX: number) => {
@@ -399,7 +383,7 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
     <View
       testID="ptilo-detail-swipe-container"
       accessibilityLabel={tr("detail.swipe_container_a11y", { current: props.currentIndex + 1, total: Math.max(1, props.itemCount), unit: unit() })}
-      class="w-full h-full flex-col gap-[8px]"
+      class="w-full h-full flex-col"
       style={{ backgroundColor: theme().colors.surface }}
       onKeyDown={handleKeyDown}
     >
@@ -432,74 +416,6 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
           />
         </View>
       ) : null}
-
-      <View
-        class="flex-row items-center justify-between gap-[8px] px-[12px] py-[6px]"
-        style={{
-          backgroundColor: theme().colors.surfaceContainerLow,
-          borderTopWidth: 1,
-          borderTopColor: theme().colors.outlineVariant,
-        }}
-      >
-        <IconButton
-          testID="swipe-nav-prev-btn"
-          size="small"
-          accessibilityLabel={
-            atStart()
-              ? `${tr("detail.swipe_prev", { unit: unit() })}（${tr("detail.swipe_first_item")}）`
-              : tr("detail.swipe_prev", { unit: unit() })
-          }
-          accessibilityState={{ disabled: atStart() }}
-          tooltip={
-            atStart()
-              ? `${tr("detail.swipe_prev", { unit: unit() })}（${tr("detail.swipe_first_item")}）`
-              : tr("detail.swipe_prev", { unit: unit() })
-          }
-          onPress={() => handleStep(-1)}
-        >
-          <Icon
-            source={CHEVRON_LEFT}
-            size={20}
-            color={atStart() ? "onSurfaceVariant" : "onSurface"}
-          />
-        </IconButton>
-        <Text
-          class="text-[12px] font-semibold"
-          style={{ color: theme().colors.onSurfaceVariant }}
-          accessibilityLabel={
-            props.itemCount > 0
-              ? tr("detail.page_of_total_a11y", {
-                  page: props.currentIndex + 1,
-                  total: props.itemCount,
-                })
-              : "0 / 0"
-          }
-        >
-          {props.itemCount > 0 ? `${props.currentIndex + 1} / ${props.itemCount}` : "0 / 0"}
-        </Text>
-        <IconButton
-          testID="swipe-nav-next-btn"
-          size="small"
-          accessibilityLabel={
-            atEnd()
-              ? `${tr("detail.swipe_next", { unit: unit() })}（${tr("detail.swipe_last_item")}）`
-              : tr("detail.swipe_next", { unit: unit() })
-          }
-          accessibilityState={{ disabled: atEnd() }}
-          tooltip={
-            atEnd()
-              ? `${tr("detail.swipe_next", { unit: unit() })}（${tr("detail.swipe_last_item")}）`
-              : tr("detail.swipe_next", { unit: unit() })
-          }
-          onPress={() => handleStep(1)}
-        >
-          <Icon
-            source={CHEVRON_RIGHT}
-            size={20}
-            color={atEnd() ? "onSurfaceVariant" : "onSurface"}
-          />
-        </IconButton>
-      </View>
     </View>
   );
 }
