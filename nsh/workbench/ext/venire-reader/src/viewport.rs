@@ -1,6 +1,7 @@
 use crate::{
-    Command, Fit, Mode, SESSION, core_lock,
+    Command, Fit, Mode, SESSION,
     controls::{Settings, Slideshow, Sort},
+    core_lock,
     gpu::{self, Draw, Gpu, Image, Pending},
     reader_core::{ReaderDirection, ReaderFit, ReaderLoadState, ReaderMode, ReaderSort},
     session::{Reply, Session},
@@ -188,7 +189,7 @@ impl Viewport {
             }
             Command::Pressure => {
                 self.pressure = true;
-                self.sr=Default::default();
+                self.sr = Default::default();
                 let keep = self.page.map(|p| self.source(p));
                 self.cache.retain(|k, _| Some(*k) == keep);
                 self.requests.clear();
@@ -514,7 +515,7 @@ impl Viewport {
             if cmd == Command::Close {
                 self.session = None;
                 self.cache.clear();
-                self.sr=Default::default();
+                self.sr = Default::default();
                 self.uploading = None;
                 return;
             }
@@ -589,6 +590,7 @@ impl Viewport {
             }
             s.request(missing);
         }
+        let raw_upload = self.uploading.is_some();
         if let Some(up) = self.uploading.as_mut() {
             self.again = true;
             if self.gpu.as_mut().unwrap().upload_frame(f, &mut up.data) {
@@ -659,7 +661,7 @@ impl Viewport {
                 c.used = self.frame
             }
         }
-        self.enhance(s,f,ready,moving);
+        self.enhance(s, f, ready, moving, raw_upload);
         self.evict();
         let mut draws = vec![];
         let pane = |index: usize, len: usize| {
@@ -684,7 +686,7 @@ impl Viewport {
             for (i, (p, r)) in self.previous.iter().enumerate() {
                 if let Some(c) = self.cache.get(p) {
                     draws.push(Draw {
-                        image: self.sr.image(*p,&c.image),
+                        image: self.sr.image(*p, &c.image),
                         rect: *r,
                         clip: pane(i, self.previous.len()),
                         turn: self.turn,
@@ -697,7 +699,7 @@ impl Viewport {
             for (i, (p, r)) in current.iter().enumerate() {
                 if let Some(c) = self.cache.get(p) {
                     draws.push(Draw {
-                        image: self.sr.image(*p,&c.image),
+                        image: self.sr.image(*p, &c.image),
                         rect: *r,
                         clip: pane(i, current.len()),
                         turn: self.turn,
@@ -723,7 +725,7 @@ impl Viewport {
                         height: r.height * 2.,
                     };
                     draws.push(Draw {
-                        image: self.sr.image(*p,&c.image),
+                        image: self.sr.image(*p, &c.image),
                         rect,
                         clip: dst,
                         turn: self.turn,
@@ -750,7 +752,7 @@ impl Viewport {
         } else {
             384 << 20
         };
-        let mut total = self.sr.bytes()+self.cache.values().map(|c| c.image.bytes).sum::<u64>();
+        let mut total = self.sr.bytes() + self.cache.values().map(|c| c.image.bytes).sum::<u64>();
         while total > budget {
             let Some((&page, c)) = self
                 .cache
@@ -823,7 +825,7 @@ impl GpuRenderer for Viewport {
         if self.gpu.as_ref().is_none_or(|g| !g.compatible(f)) {
             self.gpu = Some(Gpu::new(f));
             self.cache.clear();
-                self.sr=Default::default();
+            self.sr = Default::default();
             self.requests.clear();
         }
         let screen = Rect {

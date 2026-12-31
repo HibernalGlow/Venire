@@ -30,6 +30,9 @@ fn generated_facade_contract() {
         "setSort",
         "setSlideshow",
         "pauseSlideshow",
+        "restoreEnhancement",
+        "imageEnhancement",
+        "imagePresented",
         "setUpscale",
         "setForceUpscale",
         "setDenoise",
@@ -74,7 +77,8 @@ fn descriptor_rejects_binary_payloads() {
 #[test]
 fn breeze_comic_descriptor_validation_and_session_open() {
     use session::Reply;
-    let valid_pic = "venire-breeze://pic?d=eyJwIjoiam0iLCJ1IjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8xLmpwZyJ9";
+    let valid_pic =
+        "venire-breeze://pic?d=eyJwIjoiam0iLCJ1IjoiaHR0cHM6Ly9leGFtcGxlLmNvbS8xLmpwZyJ9";
     assert!(
         Open::parse(json!({
             "kind":"breezeComic",
@@ -654,7 +658,9 @@ fn reader_facade_dispatch_subscribe_execute_and_get_view_model() {
     let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
     let parse = |raw: String| -> JsonValue { serde_json::from_str(&raw).unwrap() };
 
-    let reset = parse(Reader::execute(json!({"kind":"reset_for_test"}).to_string()));
+    let reset = parse(Reader::execute(
+        json!({"kind":"reset_for_test"}).to_string(),
+    ));
     assert_eq!(reset["ok"], true);
     assert_eq!(reset["revision"], 0);
 
@@ -708,16 +714,24 @@ fn reader_facade_dispatch_subscribe_execute_and_get_view_model() {
     assert_eq!(vm_ready["data"]["sourcePage"], 0);
     assert_eq!(vm_ready["data"]["pageCount"], 2);
 
-    let bad_mode = parse(Reader::dispatch(json!({"type":"set_mode","mode":"grid"}).to_string()));
+    let bad_mode = parse(Reader::dispatch(
+        json!({"type":"set_mode","mode":"grid"}).to_string(),
+    ));
     assert_eq!(bad_mode["ok"], false);
-    let set_dir = parse(Reader::dispatch(json!({"type":"set_direction","direction":"rtl"}).to_string()));
+    let set_dir = parse(Reader::dispatch(
+        json!({"type":"set_direction","direction":"rtl"}).to_string(),
+    ));
     assert_eq!(set_dir["ok"], true);
     assert_eq!(set_dir["changed"], true);
-    let set_dir_dup = parse(Reader::dispatch(json!({"type":"set_direction","direction":"rtl"}).to_string()));
+    let set_dir_dup = parse(Reader::dispatch(
+        json!({"type":"set_direction","direction":"rtl"}).to_string(),
+    ));
     assert_eq!(set_dir_dup["ok"], true);
     assert_eq!(set_dir_dup["changed"], false);
 
-    let mp = parse(Reader::execute(json!({"kind":"memory_pressure"}).to_string()));
+    let mp = parse(Reader::execute(
+        json!({"kind":"memory_pressure"}).to_string(),
+    ));
     assert_eq!(mp["ok"], true);
     assert_eq!(mp["detail"], "pressure_count:1");
     let closed = parse(Reader::execute(json!({"kind":"close"}).to_string()));
@@ -728,3 +742,6 @@ fn reader_facade_dispatch_subscribe_execute_and_get_view_model() {
     assert_eq!(closed_again["ok"], true);
     assert_eq!(closed_again["detail"], "already_idle");
 }
+
+#[path = "sr_tests.rs"]
+mod sr_tests;

@@ -1,7 +1,7 @@
 //! Reader engine policy with a hard host allocation limit, including force mode.
-pub use venire_state_core::reader_enhancement::*;
-use rossi_reader_engine::enhance as policy;
 pub use policy::MAX_UPSCALE_OUTPUT_PIXELS;
+use rossi_reader_engine::enhance as policy;
+pub use venire_state_core::reader_enhancement::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpscaleGateDecision {
@@ -19,18 +19,27 @@ pub fn evaluate_upscale_gate(
     scale: u8,
     force: bool,
 ) -> UpscaleGateDecision {
-    let scale = scale.clamp(2,4);
-    let decision = policy::evaluate_upscale_gate(src_w,src_h,dst_w,dst_h,u32::from(scale),force);
-    if decision.output_pixels > MAX_UPSCALE_OUTPUT_PIXELS {
+    let scale = scale.clamp(2, 4);
+    let decision =
+        policy::evaluate_upscale_gate(src_w, src_h, dst_w, dst_h, u32::from(scale), force);
+    if force && decision.output_pixels > MAX_UPSCALE_OUTPUT_PIXELS {
         return UpscaleGateDecision::Skip("exceeds_48mp_cap");
     }
     match decision.decision {
         policy::UpscaleGateDecision::Run => UpscaleGateDecision::Run {
-            scale, out_w: src_w * u32::from(scale), out_h: src_h * u32::from(scale),
+            scale,
+            out_w: src_w * u32::from(scale),
+            out_h: src_h * u32::from(scale),
         },
-        policy::UpscaleGateDecision::SkipInvalidDimensions => UpscaleGateDecision::Skip("empty_source"),
-        policy::UpscaleGateDecision::SkipInsufficientDisplayGain => UpscaleGateDecision::Skip("already_high_res"),
-        policy::UpscaleGateDecision::SkipOutputExceedsPixelCap => UpscaleGateDecision::Skip("exceeds_48mp_cap"),
+        policy::UpscaleGateDecision::SkipInvalidDimensions => {
+            UpscaleGateDecision::Skip("empty_source")
+        }
+        policy::UpscaleGateDecision::SkipInsufficientDisplayGain => {
+            UpscaleGateDecision::Skip("already_high_res")
+        }
+        policy::UpscaleGateDecision::SkipOutputExceedsPixelCap => {
+            UpscaleGateDecision::Skip("exceeds_48mp_cap")
+        }
     }
 }
 

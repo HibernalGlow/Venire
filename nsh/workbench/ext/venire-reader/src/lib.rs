@@ -127,13 +127,21 @@ pub(crate) fn core_lock() -> &'static Mutex<ReaderCore> {
 }
 
 fn send(command: Command) {
+    if command == Command::Pressure {
+        std::thread::spawn(rossi_reader_engine::super_resolution::release_sessions);
+    }
     #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
-    if core_lock()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .image_command(command)
     {
-        return;
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let revision = core.revision();
+        if core.image_command(command) {
+            let changed = core.revision() != revision;
+            drop(core);
+            if changed || command == Command::Pressure {
+                sr_images::invalidate(command == Command::Pressure);
+            }
+            return;
+        }
     }
     if let Some(session) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         session.send(command);
@@ -149,6 +157,8 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
         return Err("invalid_source_descriptor");
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let book_key = sr_prefs::key(&source.source, source.source_id.as_deref());
+    sr_images::clear();
     #[cfg(feature = "image-viewport")]
     {
         local_viewport::clear();
@@ -156,22 +166,35 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
             if let Some(old) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take() {
                 old.send(Command::Close);
             }
-            core_lock().lock().unwrap_or_else(|e| e.into_inner()).on_session_opened(id);
+            let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+            core.on_session_opened(id);
+            core.book_key = book_key;
+            drop(core);
+            sr_images::begin(id, pipeline::Inputs::Archive(id));
             local_viewport::begin(id, source);
             return Ok(id);
         }
     }
     #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
     if let Source::BreezeComic { pages, .. } | Source::Ptilo { pages, .. } = &source.source
-        && (mixed
-            || (cfg!(feature = "image-viewport")
-                && matches!(source.source, Source::BreezeComic { .. })))
+        && (mixed || cfg!(feature = "image-viewport"))
     {
         if let Some(old) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take() {
             old.send(Command::Close);
         }
         let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
         core.open_images(id, pages, source.page.unwrap_or_default());
+        core.book_key = book_key;
+        drop(core);
+        let source_id = source.source_id.unwrap_or_else(|| match &source.source {
+            Source::BreezeComic { plugin_id, .. } => plugin_id.clone(),
+            _ => "pixiv".into(),
+        });
+        let pages = match source.source {
+            Source::Ptilo { pages, .. } | Source::BreezeComic { pages, .. } => pages,
+            _ => unreachable!(),
+        };
+        sr_images::begin(id, pipeline::Inputs::remote(Arc::new(pages), source_id));
         return Ok(id);
     }
     let session = session::Session::new(id, source);
@@ -184,10 +207,12 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
     }
     let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
     core.on_session_opened(id);
+    core.book_key = book_key;
     Ok(id)
 }
 
 fn close_internal() -> bool {
+    sr_images::clear();
     #[cfg(feature = "image-viewport")]
     local_viewport::clear();
     let old = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -251,15 +276,38 @@ impl Reader {
     }
     pub async fn prepare_local(session: u32) -> bool {
         #[cfg(feature = "image-viewport")]
-        return blocking(move || local_viewport::prepare(session)).await.unwrap_or(false);
+        return blocking(move || local_viewport::prepare(session))
+            .await
+            .unwrap_or(false);
         #[cfg(not(feature = "image-viewport"))]
-        { session != 0 } // GPU worker prepares its own book.
+        {
+            session != 0
+        } // GPU worker prepares its own book.
     }
     pub async fn local_page_uri(session: u32, index: u32) -> String {
         #[cfg(feature = "image-viewport")]
-        return blocking(move || local_viewport::uri(session, index as usize)).await.unwrap_or_default();
+        return blocking(move || local_viewport::uri(session, index as usize))
+            .await
+            .unwrap_or_default();
         #[cfg(not(feature = "image-viewport"))]
-        { let _ = (session, index); String::new() }
+        {
+            let _ = (session, index);
+            String::new()
+        }
+    }
+    /// Restore Rossi preferences without blocking the first frame.
+    pub async fn restore_enhancement(session: u32) -> bool {
+        blocking(move || sr_prefs::restore(session))
+            .await
+            .unwrap_or(false)
+    }
+    /// Project enhanced image handles for hosts without GpuView.
+    pub fn image_enhancement(session: u32, width: u32, height: u32) -> String {
+        sr_images::project(session, width, height)
+    }
+    /// Acknowledge decoding before reporting a projected image as applied.
+    pub fn image_presented(session: u32, page: u32, uri: String, ok: bool) {
+        sr_images::presented(session, page as usize, &uri, ok);
     }
     /// Request a zero-based page in the active book.
     pub fn go_to(page: u32) {
@@ -355,28 +403,23 @@ impl Reader {
     }
     /// Enable or disable book-level AI super-resolution.
     pub fn set_upscale(enabled: bool) {
-        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-        core.set_upscale(enabled);
+        sr_prefs::change(ReaderEvent::SetUpscale { enabled });
     }
     /// Temporarily force super-resolution even when source meets display size.
     pub fn set_force_upscale(enabled: bool) {
-        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-        core.set_force_upscale(enabled);
+        sr_prefs::change(ReaderEvent::SetForceUpscale { enabled });
     }
     /// Enable or disable AI image denoise.
     pub fn set_denoise(enabled: bool) {
-        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-        core.set_denoise(enabled);
+        sr_prefs::change(ReaderEvent::SetDenoise { enabled });
     }
     /// Toggle or hold original image comparison (bypasses upscale & overlays).
     pub fn set_original_preview(enabled: bool) {
-        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-        core.set_original_preview(enabled);
+        sr_prefs::change(ReaderEvent::SetOriginalPreview { enabled });
     }
     /// Select active super-resolution model id.
     pub fn set_upscale_model(model_id: String) {
-        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-        core.set_upscale_model(&model_id);
+        sr_prefs::change(ReaderEvent::SetUpscaleModel { model_id });
     }
     /// Toggle translation on the current page.
     pub fn toggle_page_translation() {
@@ -677,61 +720,13 @@ impl Reader {
                     error: None,
                 }
             }
-            Ok(ReaderEvent::SetUpscale { enabled }) => {
-                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                let changed = core.set_upscale(enabled);
-                ReaderDispatchResult {
-                    ok: true,
-                    changed,
-                    revision: core.revision(),
-                    session: core.session(),
-                    error: None,
-                }
-            }
-            Ok(ReaderEvent::SetForceUpscale { enabled }) => {
-                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                let changed = core.set_force_upscale(enabled);
-                ReaderDispatchResult {
-                    ok: true,
-                    changed,
-                    revision: core.revision(),
-                    session: core.session(),
-                    error: None,
-                }
-            }
-            Ok(ReaderEvent::SetDenoise { enabled }) => {
-                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                let changed = core.set_denoise(enabled);
-                ReaderDispatchResult {
-                    ok: true,
-                    changed,
-                    revision: core.revision(),
-                    session: core.session(),
-                    error: None,
-                }
-            }
-            Ok(ReaderEvent::SetOriginalPreview { enabled }) => {
-                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                let changed = core.set_original_preview(enabled);
-                ReaderDispatchResult {
-                    ok: true,
-                    changed,
-                    revision: core.revision(),
-                    session: core.session(),
-                    error: None,
-                }
-            }
-            Ok(ReaderEvent::SetUpscaleModel { model_id }) => {
-                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
-                let changed = core.set_upscale_model(&model_id);
-                ReaderDispatchResult {
-                    ok: true,
-                    changed,
-                    revision: core.revision(),
-                    session: core.session(),
-                    error: None,
-                }
-            }
+            Ok(
+                event @ (ReaderEvent::SetUpscale { .. }
+                | ReaderEvent::SetForceUpscale { .. }
+                | ReaderEvent::SetOriginalPreview { .. }
+                | ReaderEvent::SetDenoise { .. }
+                | ReaderEvent::SetUpscaleModel { .. }),
+            ) => sr_prefs::change(event),
             Ok(ReaderEvent::SetTranslationVisible { visible }) => {
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 let changed = core.set_translation_visible(visible);
@@ -969,11 +964,14 @@ mod bindings;
 mod controls;
 pub mod enhance;
 mod gpu;
-pub mod math_core;
-pub mod reader_core;
-mod session;
 #[cfg(feature = "image-viewport")]
 mod local_viewport;
+pub mod math_core;
+mod pipeline;
+pub mod reader_core;
+mod session;
+mod sr_images;
+mod sr_prefs;
 #[cfg(test)]
 mod tests;
 mod trace;

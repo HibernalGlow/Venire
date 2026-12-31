@@ -66,6 +66,10 @@ impl OperationBinding {
 
     /// Maps a normalized `[0..1, 0..1]` viewport tap coordinate to the canonical 3×3 nine-grid cell ID.
     pub fn resolve_nine_grid_cell(norm_x: f64, norm_y: f64) -> String {
+        // A gesture ending outside the viewport must not turn the page.
+        if !(0.0..=1.0).contains(&norm_x) || !(0.0..=1.0).contains(&norm_y) {
+            return ok(json!({ "area": Value::Null }));
+        }
         match resolve::reader_view_area_at_point(norm_x, norm_y, 1.0, 1.0) {
             Some(area) => ok(json!({ "area": area.as_str() })),
             None => ok(json!({ "area": Value::Null })),

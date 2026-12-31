@@ -249,8 +249,8 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                     testID="rossi-bottombar-thumbnail-strip"
                     horizontal
                     onScroll={(e) => {
-                      const offset = e?.contentOffset?.x ?? 0;
-                      const viewport = e?.layoutMeasurement?.width ?? props.viewportWidth;
+                      const offset = e.offset.x ?? 0;
+                      const viewport = e.size.width ?? props.viewportWidth;
                       const ideal = Math.max(
                         0,
                         8 + props.currentPage * (thumbTileWidth() + 7) + thumbTileWidth() / 2 - viewport / 2,

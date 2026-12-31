@@ -134,16 +134,17 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
   const upscaleText = () => {
     const u = upscale();
     if (u.originalPreview) return readerLabel("upscaleCompare");
-    if (u.phase === "applied" && (u.bookEnabled || u.forceUpscale)) return readerLabel("upscaleApplied");
-    if (u.denoiseEnabled && !u.bookEnabled && !u.forceUpscale) return readerLabel("upscaleDenoise");
+    if (u.phase === "processing" || u.phase === "queued") return readerLabel("upscaleBusy");
+    if (u.phase === "failed") return readerLabel("upscaleFailed");
+    if (u.phase === "applied" && u.enhancedWidth > u.sourceWidth) return readerLabel("upscaleApplied");
+    if (u.phase === "applied" && u.denoiseEnabled) return readerLabel("denoiseApplied");
     if (u.phase === "skipped") return readerLabel("upscaleSkipped");
     return readerLabel("upscale");
   };
 
   const upscaleBadge = (): string | null => {
     const u = upscale();
-    if (u.forceUpscale) return `${u.scale}×`;
-    if (u.phase === "applied" && u.bookEnabled) return `${u.scale}×`;
+    if (u.phase === "applied" && u.enhancedWidth > u.sourceWidth) return `${u.scale}×`;
     return null;
   };
 
@@ -469,7 +470,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
       <View
         testID="rossi-tool-upscale-chip"
         role="button"
-        accessibilityLabel={readerLabel("upscale")}
+        accessibilityLabel={upscaleText()}
         onPress={() => togglePanel("upscale")}
         class="flex-row items-center justify-center gap-[6px]"
         style={{
@@ -853,6 +854,8 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                       {[
                         { id: "realcugan_4x", label: "Real-CUGAN 4×" },
                         { id: "realesrgan_anime6b", label: "Anime6B 4×" },
+                        { id: "realesr_general_v3", label: "General 4×" },
+                        { id: "realesrgan_x4plus", label: "Real-ESRGAN 4×" },
                         { id: "mangajanai_4x", label: "MangaJaNai 4×" },
                         { id: "mangajanai_2x", label: "MangaJaNai 2×" },
                       ].map((m) => (
@@ -863,6 +866,9 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                         />
                       ))}
                     </ButtonGroup>
+                    {u.phase === "failed" ? <Text class="text-sm text-on-surface">{readerLabel(
+                      u.error?.includes("model missing") ? "upscaleMissing" : "upscaleFallback"
+                    )}</Text> : null}
                     {u.sourceWidth > 0 && u.sourceHeight > 0 ? (
                       <Chip
                         variant="assist"

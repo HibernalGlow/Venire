@@ -18,6 +18,7 @@ pub struct Session {
     pub replies: Mutex<mpsc::Receiver<Reply>>,
     jobs: mpsc::Sender<Job>,
     generation: AtomicU64,
+    pub enhancement: Mutex<Option<std::sync::Weak<std::sync::atomic::AtomicBool>>>,
     pub inputs: OnceLock<crate::pipeline::Inputs>,
     pub startup: Mutex<Option<Trace>>,
 }
@@ -59,6 +60,7 @@ impl Session {
             replies: Mutex::new(replies),
             generation: AtomicU64::new(0),
             inputs: OnceLock::new(),
+            enhancement: Mutex::default(),
             startup: Mutex::new(Trace::start("startup")),
         });
         let weak = Arc::downgrade(&this);
@@ -84,7 +86,9 @@ impl Session {
             if let Some(s) = weak.upgrade() {
                 let _ = s.inputs.set(match &book.local {
                     Some(book) => crate::pipeline::Inputs::Local(book.clone()),
-                    None => crate::pipeline::Inputs::Remote(book.pages.clone(), book.source_id.clone()),
+                    None => {
+                        crate::pipeline::Inputs::remote(book.pages.clone(), book.source_id.clone())
+                    }
                 });
             }
             notify(Reply::Opened {
@@ -129,10 +133,17 @@ impl Session {
                             if !current(epoch) {
                                 break;
                             }
+                            let _interactive = wulfperl::compute_budget::begin_interactive_decode();
                             let result = book.render(
                                 view,
                                 |frame, preview| {
                                     if current(epoch) {
+                                        if !preview
+                                            && let Some(session) = weak.upgrade()
+                                            && let Some(inputs) = session.inputs.get()
+                                        {
+                                            inputs.remember_original(view.page, &frame.base);
+                                        }
                                         notify(Reply::Frame {
                                             epoch,
                                             view,
@@ -168,6 +179,15 @@ impl Session {
             let _ = self.jobs.send(Job::Trim);
         }
         if cmd == Command::Close {
+            if let Some(token) = self
+                .enhancement
+                .lock()
+                .unwrap()
+                .take()
+                .and_then(|w| w.upgrade())
+            {
+                token.store(true, Ordering::Release);
+            }
             self.generation.fetch_add(1, Ordering::Release);
             let _ = self.jobs.send(Job::Stop);
         }
@@ -339,18 +359,18 @@ impl Book {
 }
 
 pub(super) fn resolve(src: &str, source_id: &str) -> Result<PathBuf> {
-            if src.starts_with('/') || src.starts_with("file:///") {
-                path(src)
-            } else {
-                reader_source::resolve_image_with_scheme(
-                    src,
-                    source_id,
-                    venire_ptilo_native::PtiloBackend::dispatch_json_sync,
-                    |url, _| {
-                        reader_source::is_breeze_scheme(url)
-                            .then(|| venire_breeze_native::resolve_picture_sync(url))
-                    },
-                )
-                .map_err(anyhow::Error::msg)
-            }
+    if src.starts_with('/') || src.starts_with("file:///") {
+        path(src)
+    } else {
+        reader_source::resolve_image_with_scheme(
+            src,
+            source_id,
+            venire_ptilo_native::PtiloBackend::dispatch_json_sync,
+            |url, _| {
+                reader_source::is_breeze_scheme(url)
+                    .then(|| venire_breeze_native::resolve_picture_sync(url))
+            },
+        )
+        .map_err(anyhow::Error::msg)
+    }
 }

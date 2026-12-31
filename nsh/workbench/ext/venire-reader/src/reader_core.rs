@@ -238,6 +238,9 @@ pub enum ReaderFacadeCommand {
 pub struct ReaderCore {
     revision: u64,
     model: ReaderViewModel,
+    pub(crate) book_key: String,
+    pub(crate) sr_edited: bool,
+    pub(crate) distances: Option<(usize, usize)>,
     #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
     image_names: Vec<String>,
     #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
@@ -278,7 +281,10 @@ impl ReaderCore {
         self.model = ReaderViewModel::default();
     }
 
-    fn commit(&mut self, next: ReaderViewModel) -> bool {
+    fn commit(&mut self, mut next: ReaderViewModel) -> bool {
+        if next.source_page != self.model.source_page {
+            next.upscale.reset_page((0, 0));
+        }
         #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
         let next = self.project_spread(next);
         if self.model == next {
@@ -289,7 +295,16 @@ impl ReaderCore {
         true
     }
 
+    pub(crate) fn restore_upscale(&mut self, state: UpscaleState, distances: (usize, usize)) {
+        self.distances = Some(distances);
+        let mut next = self.model.clone();
+        next.upscale = state;
+        self.commit(next);
+    }
     pub fn on_session_opened(&mut self, session_id: u32) -> bool {
+        self.sr_edited = false;
+        self.distances = None;
+        self.book_key.clear();
         #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
         {
             self.image_names.clear();
@@ -480,54 +495,78 @@ impl ReaderCore {
         self.commit(next)
     }
 
-    pub fn on_viewport_source_size(
+    pub(crate) fn projection(&self) -> &ReaderViewModel {
+        &self.model
+    }
+    pub(crate) fn upscale(&self) -> &UpscaleState {
+        &self.model.upscale
+    }
+
+    pub(crate) fn report_upscale(
         &mut self,
-        session_id: u32,
-        src_w: u32,
-        src_h: u32,
-        dst_w: u32,
-        dst_h: u32,
+        session: u32,
+        page: usize,
+        state: UpscaleState,
     ) -> bool {
-        if self.model.session != session_id {
+        if session != self.session()
+            || page != self.model.source_page
+            || self.model.upscale.book_enabled != state.book_enabled
+            || self.model.upscale.model_id != state.model_id
+            || self.model.upscale.options() != state.options()
+            || self.model.upscale.original_preview != state.original_preview
+            || self.model.upscale == state
+        {
             return false;
         }
-        let mut next = self.model.clone();
-        next.upscale.recompute_for_page(src_w, src_h, dst_w, dst_h);
-        self.commit(next)
+        self.model.upscale = state;
+        self.revision = self.revision.saturating_add(1);
+        true
     }
 
     pub fn set_upscale(&mut self, enabled: bool) -> bool {
         let mut next = self.model.clone();
+        if next.upscale.book_enabled == enabled {
+            return false;
+        }
         next.upscale.book_enabled = enabled;
         if !enabled {
             next.upscale.force_upscale = false;
         }
         let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
-        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        next.upscale.reset_page((sw, sh));
         self.commit(next)
     }
 
     pub fn set_force_upscale(&mut self, enabled: bool) -> bool {
         let mut next = self.model.clone();
+        if next.upscale.force_upscale == enabled {
+            return false;
+        }
         next.upscale.force_upscale = enabled;
         let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
-        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        next.upscale.reset_page((sw, sh));
         self.commit(next)
     }
 
     pub fn set_denoise(&mut self, enabled: bool) -> bool {
         let mut next = self.model.clone();
+        if next.upscale.denoise_enabled == enabled {
+            return false;
+        }
         next.upscale.denoise_enabled = enabled;
         let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
-        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        next.upscale.reset_page((sw, sh));
         self.commit(next)
     }
 
     pub fn set_original_preview(&mut self, enabled: bool) -> bool {
         let mut next = self.model.clone();
+        if next.upscale.original_preview == enabled {
+            return false;
+        }
         next.upscale.original_preview = enabled;
         let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
-        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        next.upscale.reset_page((sw, sh));
         next.translate.sync_original_preview(enabled);
         self.commit(next)
     }
@@ -537,10 +576,13 @@ impl ReaderCore {
             return false;
         }
         let mut next = self.model.clone();
+        if next.upscale.model_id == model_id {
+            return false;
+        }
         next.upscale.model_id = model_id.to_string();
         next.upscale.scale = model_scale(model_id);
         let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
-        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        next.upscale.reset_page((sw, sh));
         self.commit(next)
     }
 

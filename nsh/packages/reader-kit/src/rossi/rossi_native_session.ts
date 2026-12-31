@@ -139,6 +139,7 @@ export type ReaderSettings = {
 };
 export type ReaderPageEvent = { session: number; page: number; pageCount: number; sourcePage: number };
 export type ReaderEvents = {
+  upscaleChanged: { session: number; sourcePage: number; upscale: ReaderUpscaleState };
   pageChanged: ReaderPageEvent;
   loadState: ReaderPageEvent & { state: string };
   zoomChanged: { session: number; zoom: number };

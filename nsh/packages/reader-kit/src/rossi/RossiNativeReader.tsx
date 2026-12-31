@@ -5,6 +5,7 @@ import {
 import { Button, Card, Chip, TextField } from "nsh-m3";
 import { platform } from "os";
 import { OperationBinding, Reader } from "venire-reader";
+import { imageEnhancement } from "./rossi_image_enhancement";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
 import { RossiReaderBottomBar } from "./RossiReaderBottomBar";
 import { RossiRadialMenuOverlay } from "./RossiRadialMenuOverlay";
@@ -83,7 +84,7 @@ const Viewport = gpuView<{
   transitionMs: number;
 }, ReaderEvents>("venire-reader/viewport", {
   props: ["session", "panX", "panY", "pinchScale", "scrollY", "loupeX", "loupeY", "loupeSize", "transitionMs"],
-  events: ["pageChanged", "loadState", "zoomChanged", "error", "settingsChanged", "orderChanged"],
+  events: ["pageChanged", "loadState", "zoomChanged", "error", "settingsChanged", "orderChanged", "upscaleChanged"],
 });
 
 export function RossiNativeReader(props: RossiNativeReaderProps) {
@@ -152,6 +153,17 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const spread = signal<readonly number[]>([]);
   const images = signal<readonly { index: number; src: string }[]>([]);
   const ready = signal(false);
+  const selection = signal(0);
+  const enhanced = imageEnhancement(Reader, () => {
+    const handle = session();
+    const id = handle?.session;
+    selection();
+    zoom();
+    order();
+    sourcePage();
+    if (!id || !handle.owns(id) || !ready() || !spread().length || props.isMediaPage?.(sourcePage())) return;
+    return { session: id, width: width() * pinchLabel(), height: height() * pinchLabel() };
+  }, state => upscale.set(state));
   let epoch = 0;
   const localReader = Reader as typeof Reader & {
     prepareLocal(session: number): Promise<boolean>;
@@ -166,6 +178,9 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     order.set(view.order);
     if (props.isMediaPage?.(view.sourcePage)) {
       ++epoch;
+      ready.set(false);
+      spread.set([]);
+      images.set([]);
       receivePage(view);
       return;
     }
@@ -249,6 +264,13 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
           syncProjection();
         }
         syncEnhancementState();
+        if (typeof Reader.restoreEnhancement === "function") {
+          void Reader.restoreEnhancement(handle.session).then(restored => {
+            if (!restored || !handle.owns(handle.session)) return;
+            syncEnhancementState();
+            selection.update(v => v + 1);
+          });
+        }
       }
       else error.set(readerLabel("failed"));
     } catch (e) {
@@ -267,11 +289,14 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     }
   }
   function dispatchEnhancement(event: Record<string, unknown>, fallback?: () => void) {
+    const handle = session();
+    if (!handle?.owns(handle.session)) return;
     try {
       if (typeof Reader.dispatch === "function") {
         const res = JSON.parse(Reader.dispatch(JSON.stringify(event))) as { ok?: boolean };
         if (res?.ok) {
           syncEnhancementState();
+          selection.update(v => v + 1);
           return;
         }
       }
@@ -426,6 +451,14 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     });
   }
 
+  function enhancedLayer(index: number, src?: string) {
+    if (!src) return null;
+    return <Image class="absolute inset-0" src={src} testID={`rossi-enhanced-page-${index}`}
+      fadeDuration={0} style={{objectFit: "contain", opacity: !upscale().originalPreview && enhanced.presented(index) ? 1 : 0}}
+      onLoad={() => enhanced.loaded(index, src, true)}
+      onError={() => enhanced.loaded(index, src, false)} />;
+  }
+
   keymap.bind("escape", dismiss);
   keymap.bind("pagedown", next);
   keymap.bind("pageup", prev);
@@ -442,6 +475,9 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
             loupeX={Animated.add(loupeX, width() / 2)} loupeY={Animated.add(loupeY, height() / 2)}
             loupeSize={loupe() ? 160 : 0} transitionMs={reduceMotion() ? 110 : 190}
             onPageChanged={receivePage}
+            onUpscaleChanged={e => {
+              if (session()?.owns(e.session) && sourcePage() === e.sourcePage) upscale.set(e.upscale);
+            }}
             onSettingsChanged={e => {
               if (!session()?.owns(e.session)) return;
               native.set(e);
@@ -469,16 +505,20 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
               <View class="absolute inset-0 flex-row overflow-hidden" testID="rossi-image-viewport"
                 style={{backgroundColor: "#121212", pointerEvents: "none"}}>
                 {images().map(item => (
-                  <Image src={item.src} testID={`rossi-reader-page-${item.index}`}
-                    onLoad={() => { if (images().includes(item)) loaded(item.index); }}
-                    onError={() => {
-                      if (!images().includes(item)) return;
-                      loading.set(false);
-                      error.set(readerLabel("failed"));
-                    }}
-                    style={{flex: 1, height: "100%", objectFit: "contain",
-                      transform: [{translateX: x}, {translateY: y}, {scale: Animated.multiply(pinch, zoom())},
-                        {rotate: (native()?.rotation ?? 0) + "deg"}]}} />
+                  <View style={{flex: 1, height: "100%",
+                    transform: [{translateX: x}, {translateY: y}, {scale: Animated.multiply(pinch, zoom())},
+                      {rotate: (native()?.rotation ?? 0) + "deg"}]}}>
+                    <Image src={item.src} testID={`rossi-reader-page-${item.index}`}
+                      class="absolute inset-0" style={{objectFit: "contain",
+                        opacity: !upscale().originalPreview && enhanced.presented(item.index) ? 0 : 1}}
+                      onLoad={() => { if (images().includes(item)) loaded(item.index); }}
+                      onError={() => {
+                        if (!images().includes(item)) return;
+                        loading.set(false);
+                        error.set(readerLabel("failed"));
+                      }} />
+                    {enhancedLayer(item.index, enhanced.src(item.index))}
+                  </View>
                 ))}
               </View>
             ) : null}
@@ -522,30 +562,11 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 onRotateStep={() => session()?.run(r => r.rotate(90))}
                 onResetRotation={() => session()?.run(r => r.rotate(-(native()?.rotation ?? 0)))}
                 onFitModeChange={selectScale}
-                onToggleUpscale={() => dispatchEnhancement(
-                  { type: "set_upscale", enabled: !upscale().bookEnabled },
-                  () => upscale.update(u => ({ ...u, bookEnabled: !u.bookEnabled, phase: !u.bookEnabled ? "applied" : "disabled" })),
-                )}
-                onToggleForceUpscale={() => dispatchEnhancement(
-                  { type: "set_force_upscale", enabled: !upscale().forceUpscale },
-                  () => upscale.update(u => ({ ...u, forceUpscale: !u.forceUpscale, phase: !u.forceUpscale ? "applied" : (u.bookEnabled ? "applied" : "disabled") })),
-                )}
-                onToggleDenoise={() => dispatchEnhancement(
-                  { type: "set_denoise", enabled: !upscale().denoiseEnabled },
-                  () => upscale.update(u => ({ ...u, denoiseEnabled: !u.denoiseEnabled })),
-                )}
-                onToggleOriginalPreview={() => dispatchEnhancement(
-                  { type: "set_original_preview", enabled: !upscale().originalPreview },
-                  () => {
-                    const nextOrig = !upscale().originalPreview;
-                    upscale.update(u => ({ ...u, originalPreview: nextOrig, phase: nextOrig ? "original_preview" : (u.bookEnabled ? "applied" : "disabled") }));
-                    translate.update(tr => ({ ...tr, phase: !tr.pageEnabled ? "idle" : (nextOrig ? "blocked_by_original_preview" : "showing") }));
-                  },
-                )}
-                onSelectUpscaleModel={modelId => dispatchEnhancement(
-                  { type: "set_upscale_model", model_id: modelId },
-                  () => upscale.update(u => ({ ...u, modelId, scale: modelId.includes("2x") ? 2 : 4 })),
-                )}
+                onToggleUpscale={() => dispatchEnhancement({ type: "set_upscale", enabled: !upscale().bookEnabled })}
+                onToggleForceUpscale={() => dispatchEnhancement({ type: "set_force_upscale", enabled: !upscale().forceUpscale })}
+                onToggleDenoise={() => dispatchEnhancement({ type: "set_denoise", enabled: !upscale().denoiseEnabled })}
+                onToggleOriginalPreview={() => dispatchEnhancement({ type: "set_original_preview", enabled: !upscale().originalPreview })}
+                onSelectUpscaleModel={modelId => dispatchEnhancement({ type: "set_upscale_model", model_id: modelId })}
                 onTogglePageTranslation={() => dispatchEnhancement(
                   { type: "toggle_page_translation" },
                   () => translate.update(tr => {
