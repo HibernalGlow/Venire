@@ -20,6 +20,10 @@ title: "spec: shared-data"
 - **WHEN** venire、rossi、ptilo 各自读写数据
 - **THEN** 三者 SHALL 位于 `projects/` 下的平级目录，各自拥有独立的 schema/data 版本，且彼此数据 SHALL NOT 嵌套或互相覆盖
 
+#### Scenario: macOS Quill 内嵌版与 fork 独立版切换
+- **WHEN** 用户交替启动 Venire 内嵌 Quill 和自行编译的 Quill
+- **THEN** 两者默认使用同一份 `projects/quill` 本地数据，可用绝对路径 `QUILL_DATA_ROOT` 隔离配置。数据库密钥按账号保存在项目私有目录，不进入共享偏好或同步区。旧数据库首次导入成功后，重启、重新编译或切换宿主不应再请求钥匙串授权。保留 Quill 本地密码锁和 Telegram 登录验证。
+
 #### Scenario: 共享模型与业务数据分离
 - **WHEN** 存放跨模块共享的模型与下载数据
 - **THEN** 系统 SHALL 将其放入共享区（shared_models / shared_downloads），与项目私有数据分离
