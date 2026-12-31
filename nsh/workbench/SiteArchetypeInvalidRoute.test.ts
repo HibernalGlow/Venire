@@ -1,7 +1,7 @@
 import { expect, test } from "nsh/test";
 import { allowsTabName } from "./src/siteArchetype";
 
-test("allowsTabName(\"pixiv\") permits all valid pixiv, tool, and spine routes", () => {
+test("allowsTabName(\"pixiv\") permits all valid pixiv, tool, and spine routes without wulfperl", () => {
   const validRoutes = [
     "recommend",
     "discover",
@@ -10,7 +10,6 @@ test("allowsTabName(\"pixiv\") permits all valid pixiv, tool, and spine routes",
     "search",
     "keep",
     "watchlater",
-    "wulfperl",
     "library",
     "settings",
   ] as const;
@@ -20,6 +19,8 @@ test("allowsTabName(\"pixiv\") permits all valid pixiv, tool, and spine routes",
     expect(allowsTabName("pixiv", route, { allowDiscoverForLegacy: false })).toBe(true);
     expect(allowsTabName("pixiv", route, { allowDiscoverForLegacy: true })).toBe(true);
   }
+  expect(allowsTabName("pixiv", "wulfperl")).toBe(false);
+  expect(allowsTabName("comic", "wulfperl")).toBe(true);
 });
 
 test("allowsTabName(\"pixiv\") rejects invalid, empty, standalone-only, and traversal routes", () => {
@@ -30,6 +31,7 @@ test("allowsTabName(\"pixiv\") rejects invalid, empty, standalone-only, and trav
     "   ",
     "chats",
     "feed",
+    "wulfperl",
     "recommend/../admin",
   ] as const;
 
@@ -49,7 +51,6 @@ test("allowsTabName(\"pixiv\") normalizes mixed case and surrounding whitespace 
     "SeArCh",
     "\tKeEp\n",
     "WatchLater",
-    "WulfPerl",
     "LiBrArY",
     "  SeTtInGs ",
   ] as const;
@@ -65,6 +66,7 @@ test("allowsTabName(\"pixiv\") normalizes mixed case and surrounding whitespace 
     "  CHATS  ",
     "FeEd",
     "\tFEED\n",
+    "WulfPerl",
     "Recommend/../Admin",
     "  Recommend/../ADMIN  ",
   ] as const;

@@ -121,7 +121,7 @@ test("Assembled Venire demo opens Bento PtiloSearchBoardView & keeps new sidebar
   await shot(mob, "../migration/screenshots/nsh_latest/assembled_demo_search_mobile_dark.png");
 });
 
-test("Assembled Venire demo opens embedded Wulfperl / Skwir sidebar tab", async () => {
+test("Assembled Venire demo hides Skwir on Pixiv and opens Skwir tab inside Rossi", async () => {
   const desk = await open("./App.tsx", {
     platform: "macos",
     width: 1180,
@@ -129,24 +129,35 @@ test("Assembled Venire demo opens embedded Wulfperl / Skwir sidebar tab", async 
   });
 
   await ensureHomeAndSidebarExpanded(desk);
-  expect(desk.texts()).toContain("Wulfperl");
-  await desk.press("Wulfperl");
-  const tabTexts = desk.texts();
-  if (tabTexts.includes("WULFPERL 位置与卷")) {
-    expect(tabTexts).toContain("Wulfperl / Skwir");
-    expect(tabTexts).toContain("SKWIR 本地标签");
-  } else {
-    try {
-      const native = desk.nativeProps("id:wulfperl-skwir-native");
-      expect(native?.name).toBe("dev.venire/skwir");
-    } catch (err) {
-      if (!String(err).includes("unsupported here")) throw err;
+  expect(desk.texts()).not.toContain("Wulfperl");
+  expect(desk.texts()).not.toContain("Skwir");
+
+  if (desk.texts().includes("Rossi")) {
+    await desk.press("Rossi");
+    expect(desk.texts()).toContain("Skwir");
+    await desk.press("Skwir");
+    const tabTexts = desk.texts();
+    if (tabTexts.includes("WULFPERL 位置与卷")) {
+      expect(tabTexts).toContain("Wulfperl / Skwir");
+      expect(tabTexts).toContain("SKWIR 本地标签");
+    } else {
+      try {
+        const native = desk.nativeProps("id:wulfperl-skwir-native");
+        expect(native?.name).toBe("dev.venire/skwir");
+      } catch (err) {
+        if (!String(err).includes("unsupported here")) throw err;
+      }
+    }
+    await shot(desk, "../migration/screenshots/nsh_latest/assembled_demo_wulfperl_desktop_dark.png");
+    if (desk.texts().includes("Pixiv")) {
+      await desk.press("Pixiv");
     }
   }
-  await shot(desk, "../migration/screenshots/nsh_latest/assembled_demo_wulfperl_desktop_dark.png");
 
   // Restore ~/.freya/ defaults (recommend tab + collapsed sidebar)
-  await desk.press("推荐");
+  if (desk.texts().includes("推荐")) {
+    await desk.press("推荐");
+  }
   if (desk.texts().includes("收起")) {
     await desk.press("收起");
   }

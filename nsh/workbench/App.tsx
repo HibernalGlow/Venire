@@ -103,7 +103,7 @@ export function App() {
   let quillCmdSeq = 0;
   const resolvedSeed = () => sharedStore.resolveThemeSeedConfig(accentColor());
 
-  const initialTab = normalizeNavId(sharedStore.resolveStartupTab(), skwirEnabled());
+  const initialTab = normalizeNavId(sharedStore.resolveStartupTab(), false);
   const selectedNav = signal<string>(initialTab);
   const selectedTab = signal<string>(initialTab);
   const switcherOpen = signal(false);
@@ -158,13 +158,13 @@ export function App() {
       ? buildQuillSidebarDestinations()
       : isRossiWorkspace()
         ? buildRossiSidebarDestinations(skwirEnabled())
-        : sharedStore.resolveDesktopDestinations(undefined, skwirEnabled());
+        : sharedStore.resolveDesktopDestinations(undefined, false);
   const mobileDockTabs = () =>
     isTelegramWorkspace()
       ? buildQuillSidebarDestinations().slice(0, 3).map(tab => ({ ...tab, family: "blue" as const }))
       : isRossiWorkspace()
-      ? buildRossiMobileDockTabs()
-      : sharedStore.resolveMobileDockTabs(undefined, skwirEnabled());
+      ? buildRossiMobileDockTabs(skwirEnabled())
+      : sharedStore.resolveMobileDockTabs(undefined, false);
   const topTabs = () => sharedStore.resolveTopBarTabs();
   const topBarConfig = () => sharedStore.resolveTopBarConfigForPage(selectedNav());
   const topBarBubblePlacement = (): PtiloMobileBubblePlacement =>
@@ -214,11 +214,11 @@ export function App() {
     }
     if (isRossiWorkspace()) {
       rossiSearch.set(request ?? {});
-      selectedNav.set(normalizeRossiNavId(id === "search" ? "rossi:search" : id));
+      selectedNav.set(normalizeRossiNavId(id === "search" ? "rossi:search" : id, skwirEnabled()));
       return;
     }
     bubbleShell.collapse();
-    const normalizedId = normalizeNavId(id, skwirEnabled());
+    const normalizedId = normalizeNavId(id, false);
     const isChanging = selectedNav() !== normalizedId;
     selectedNav.set(normalizedId);
     if (topTabs().some((t) => t.value === normalizedId)) {
@@ -258,7 +258,7 @@ export function App() {
     } else if (isRossiWorkspace()) {
       selectedNav.set(ROSSI_DEFAULT_TAB);
     } else {
-      selectedNav.set(normalizeNavId(sharedStore.resolveStartupTab(), skwirEnabled()));
+      selectedNav.set(normalizeNavId(sharedStore.resolveStartupTab(), false));
     }
     void switched.then((res) => {
         if (generation !== switchGeneration || res.workspace.id !== activeWorkspaceId()) return;
@@ -269,7 +269,7 @@ export function App() {
           res.targetTab || selectedNav(),
           { allowDiscoverForLegacy: true },
         );
-        const normalizedTab = normalizeNavId(transition.activeRoute, skwirEnabled());
+        const normalizedTab = normalizeNavId(transition.activeRoute, false);
         selectedNav.set(normalizedTab);
         if (topTabs().some((t) => t.value === normalizedTab)) {
           selectedTab.set(normalizedTab);
@@ -457,7 +457,7 @@ export function App() {
           </View>
         ) : isCompact() ? (
           /* ============ MOBILE RESPONSIVE SHELL (< 760px) ============ */
-          <MobileSiteChrome {...bubbleShell.chrome} shell={mobileShell} store={sharedStore} backgroundColor={panelBg}
+          <MobileSiteChrome {...bubbleShell.chrome} syncAction={bubbleShell.syncAction} shell={mobileShell} store={sharedStore} backgroundColor={panelBg}
             route={() => activeWorkspaceId() + "/" + selectedNav()}
             workspaceSwitcher={{
               name: () => activeWorkspace().name, short: () => activeWorkspace().icon,

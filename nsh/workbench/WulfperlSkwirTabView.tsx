@@ -23,6 +23,7 @@ import {
   type NativeComponentRef,
 } from "nsh";
 import { SkwirNative } from "venire-skwir-native";
+import { SiteChrome, SiteTitle, SiteTitleWorkspaceAnchor } from "./src/MobileSiteChrome";
 import { nativeWorkspaceViewStyle } from "./src/nativeWorkspaceView";
 import type { RossiImageDetailPayload } from "../packages/reader-kit/src/rossi";
 import { useVenireExpressiveTheme } from "../packages/venire-ui/src/components/expressive";
@@ -80,6 +81,7 @@ const SkwirNativeView = nativeComponent<
 
 export interface WulfperlSkwirTabViewProps {
   readonly compact: boolean;
+  readonly viewportWidth?: () => number;
   readonly switcherOpen?: () => boolean;
   readonly isDark: () => boolean;
   readonly onToggleTheme: () => void;
@@ -137,6 +139,8 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   let dirSeq = 0;
   let booted = false;
 
+  const siteChrome = SiteChrome();
+  const compactBottomPad = () => (props.compact ? (siteChrome?.contentBottomPadding() ?? 0) : 0);
   const expressiveTheme = useVenireExpressiveTheme();
   const c = () => expressiveTheme().colors;
   const dark = () => props.isDark();
@@ -381,6 +385,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
 
   const renderReaderView = (request: SkwirReaderLaunchRequest) => (
     <WulfperlSkwirReaderPane
+      compact={props.compact}
       request={request}
       siblings={filteredEntries()}
       source={activeSource}
@@ -406,7 +411,49 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   );
 
   const renderNativePane = () => (
-    <View class="flex-1 flex-col overflow-hidden" style={{ backgroundColor: bg() }}>
+    <View
+      class="flex-1 flex-col overflow-hidden"
+      style={{ backgroundColor: bg(), paddingBottom: compactBottomPad() }}
+    >
+      {props.compact ? (
+        <SiteTitle>
+          <View
+            class="px-[12px] py-[8px] flex-row items-center justify-between gap-[8px]"
+            style={{
+              backgroundColor: cardBg(),
+              borderBottomWidth: 1,
+              borderColor: borderColor(),
+            }}
+          >
+            <View class="flex-row items-center gap-[8px] flex-1" style={{ minWidth: 0 }}>
+              <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ flexShrink: 0 }}>
+                <Text class="text-[16px] leading-[20px] font-extrabold" style={{ color: textPrimary() }}>
+                  Skwir
+                </Text>
+              </SiteTitleWorkspaceAnchor>
+              {currentDir() ? (
+                <Text
+                  class="text-[11px] leading-[14px] flex-1"
+                  style={{ color: textMuted(), minWidth: 0, numberOfLines: 1 }}
+                >
+                  {currentDir()}
+                </Text>
+              ) : null}
+            </View>
+            <View
+              role="button"
+              accessibilityLabel={buildWulfperlToolbarActionA11yLabel("switchFallback")}
+              onPress={() => nativeMode.set(false)}
+              class="h-[28px] px-[10px] rounded-[8px] items-center justify-center shrink-0"
+              style={{ backgroundColor: surfaceHigh(), borderWidth: 1, borderColor: borderColor() }}
+            >
+              <Text class="text-[11px] leading-[14px] font-bold" style={{ color: textPrimary() }}>
+                目录视图
+              </Text>
+            </View>
+          </View>
+        </SiteTitle>
+      ) : null}
       <SkwirNativeView
         ref={(node) => {
           nativeRef = node;
@@ -500,9 +547,9 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   return (
     <View
       class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
-      style={{ backgroundColor: bg(), paddingTop: props.compact ? 36 : 0 }}
+      style={{ backgroundColor: bg() }}
     >
-      <View class={props.compact ? "flex-1 flex-col" : "flex-1 flex-row"}
+      <View class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
         style={{pointerEvents: suspended() ? "none" : "auto"}}>
       {nativeAvailable && nativeMode() ? (
         renderNativePane()
@@ -525,6 +572,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
           />
           <WulfperlSkwirBrowserPane
             compact={props.compact}
+            viewportWidth={props.viewportWidth}
             isDark={dark()}
             currentDir={currentDir()}
             parentDir={parentDir()}

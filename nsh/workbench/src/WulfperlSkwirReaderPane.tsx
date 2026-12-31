@@ -8,6 +8,7 @@ import type { SkwirDisplayTag, WulfperlSourceInfo } from "./wulfperlBackend";
 import { PtiloReaderHost } from "./PtiloReaderHost";
 
 export interface WulfperlSkwirReaderPaneProps {
+  readonly compact?: boolean;
   readonly request: SkwirReaderLaunchRequest;
   readonly siblings?: readonly import("./wulfperlBackend").WulfperlFileEntry[];
   readonly source: () => WulfperlSourceInfo | null;
@@ -44,7 +45,7 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
     <View
       testID="wulfperl-skwir-reader"
       accessibilityLabel="阅读器底部操作栏与 Skwir 标签"
-      class="px-[14px] py-[10px] flex-row items-center gap-[10px] flex-wrap"
+      class={props.compact ? "px-[10px] py-[8px] flex-row items-center gap-[8px] flex-wrap" : "px-[14px] py-[10px] flex-row items-center gap-[10px] flex-wrap"}
       style={{
         backgroundColor: colors.cardBg,
         borderTopWidth: 1,
@@ -55,7 +56,7 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
         <View
           class="flex-row items-center gap-[6px] pr-[10px]"
           style={{
-            borderRightWidth: 1,
+            borderRightWidth: props.compact ? 0 : 1,
             borderColor: colors.borderColor,
             flexShrink: 0,
           }}
@@ -185,7 +186,7 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
       </View>
 
       <View
-        class="flex-row items-center gap-[6px] flex-wrap"
+        class={props.compact ? "w-full flex-row items-center gap-[6px] flex-wrap" : "flex-row items-center gap-[6px] flex-wrap"}
         style={{ minWidth: 0, flexShrink: 1 }}
       >
         <Input
@@ -194,7 +195,7 @@ export function WulfperlSkwirReaderPane(props: WulfperlSkwirReaderPaneProps) {
           onChange={(e) => props.onTagDraftChange(e.value)}
           onSubmit={props.onAddTag}
           placeholder="新增本地标签…"
-          class="h-[28px] w-[156px] px-[10px] rounded-[8px] text-[11px]"
+          class={props.compact ? "flex-1 h-[30px] px-[10px] rounded-[8px] text-[11px]" : "h-[28px] w-[156px] px-[10px] rounded-[8px] text-[11px]"}
           style={{
             backgroundColor: colors.surfaceHigh,
             borderWidth: 1,

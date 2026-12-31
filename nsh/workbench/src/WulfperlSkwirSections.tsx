@@ -6,6 +6,7 @@
 
 import { Image, Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
+import { SiteScroll, SiteTitle, SiteTitleWorkspaceAnchor } from "./MobileSiteChrome";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../packages/venire-ui/src/tokens/venire_theme";
 import type {
@@ -73,7 +74,7 @@ export function WulfperlSkwirSidebarPane(props: WulfperlSkwirSidebarPaneProps) {
 
   return (
     <View
-      class={props.compact ? "w-full px-[12px] py-[10px] gap-[10px]" : "w-[236px] h-full p-[12px] gap-[14px] shrink-0"}
+      class={props.compact ? "w-full px-[12px] py-[8px] gap-[8px] shrink-0" : "w-[236px] h-full p-[12px] gap-[14px] shrink-0"}
       style={{
         backgroundColor: colors.panelBg,
         borderRightWidth: props.compact ? 0 : 1,
@@ -164,7 +165,7 @@ export function WulfperlSkwirSidebarPane(props: WulfperlSkwirSidebarPaneProps) {
         </Scroll>
       </View>
 
-      <View class="gap-[6px] flex-1">
+      <View class={props.compact ? "gap-[6px] shrink-0" : "gap-[6px] flex-1"}>
         <View class="flex-row items-center justify-between">
           <Text class="text-[11px] leading-[14px] font-bold" style={{ color: colors.textMuted }}>
             {WULFPERL_LABELS.sidebar.tagsTitle}
@@ -189,55 +190,91 @@ export function WulfperlSkwirSidebarPane(props: WulfperlSkwirSidebarPaneProps) {
           </View>
         ) : null}
 
-        <Scroll class="flex-1">
-          <View class="flex-row flex-wrap gap-[6px]">
-            {facets.length > 0 ? (
-              facets.map((facet: SkwirTagFacet) => {
-                const active = props.selectedTag === facet.raw;
-                return (
-                  <View
-                    role="button"
-                    accessibilityLabel={buildWulfperlTagFacetA11yLabel(facet, active)}
-                    accessibilityState={{ selected: active }}
-                    onPress={() => props.onSelectTag(active ? null : facet.raw)}
-                    class="px-[8px] py-[4px] rounded-full flex-row items-center gap-[4px]"
-                    style={{
-                      backgroundColor: active ? colors.accentSoft : colors.surfaceHigh,
-                      borderWidth: 1,
-                      borderColor: active ? colors.accent : "transparent",
-                    }}
-                  >
-                    <Text
-                      class="text-[11px] leading-[14px] font-semibold"
-                      style={{ color: active ? colors.accent : colors.textPrimary }}
+        {props.compact ? (
+          facets.length > 0 ? (
+            <Scroll horizontal>
+              <View class="flex-row items-center gap-[6px]">
+                {facets.map((facet: SkwirTagFacet) => {
+                  const active = props.selectedTag === facet.raw;
+                  return (
+                    <View
+                      role="button"
+                      accessibilityLabel={buildWulfperlTagFacetA11yLabel(facet, active)}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => props.onSelectTag(active ? null : facet.raw)}
+                      class="px-[8px] py-[4px] rounded-full flex-row items-center gap-[4px]"
+                      style={{
+                        backgroundColor: active ? colors.accentSoft : colors.surfaceHigh,
+                        borderWidth: 1,
+                        borderColor: active ? colors.accent : "transparent",
+                      }}
                     >
-                      {formatWulfperlTagChipText(facet)}
-                    </Text>
-                    <Text class="text-[10px] leading-[14px]" style={{ color: colors.textMuted }}>
-                      {String(facet.count)}
-                    </Text>
-                  </View>
-                );
-              })
-            ) : (
-              <View
-                class="w-full px-[10px] py-[8px] rounded-[10px] gap-[3px]"
-                style={{
-                  backgroundColor: colors.cardBg,
-                  borderWidth: 1,
-                  borderColor: colors.borderColor,
-                }}
-              >
-                <Text class="text-[11px] leading-[15px] font-bold" style={{ color: colors.textPrimary }}>
-                  暂无本地标签
-                </Text>
-                <Text class="text-[11px] leading-[16px]" style={{ color: colors.textMuted }}>
-                  {WULFPERL_LABELS.sidebar.emptyTags}
-                </Text>
+                      <Text
+                        class="text-[11px] leading-[14px] font-semibold"
+                        style={{ color: active ? colors.accent : colors.textPrimary }}
+                      >
+                        {formatWulfperlTagChipText(facet)}
+                      </Text>
+                      <Text class="text-[10px] leading-[14px]" style={{ color: colors.textMuted }}>
+                        {String(facet.count)}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
-            )}
-          </View>
-        </Scroll>
+            </Scroll>
+          ) : null
+        ) : (
+          <Scroll class="flex-1">
+            <View class="flex-row flex-wrap gap-[6px]">
+              {facets.length > 0 ? (
+                facets.map((facet: SkwirTagFacet) => {
+                  const active = props.selectedTag === facet.raw;
+                  return (
+                    <View
+                      role="button"
+                      accessibilityLabel={buildWulfperlTagFacetA11yLabel(facet, active)}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => props.onSelectTag(active ? null : facet.raw)}
+                      class="px-[8px] py-[4px] rounded-full flex-row items-center gap-[4px]"
+                      style={{
+                        backgroundColor: active ? colors.accentSoft : colors.surfaceHigh,
+                        borderWidth: 1,
+                        borderColor: active ? colors.accent : "transparent",
+                      }}
+                    >
+                      <Text
+                        class="text-[11px] leading-[14px] font-semibold"
+                        style={{ color: active ? colors.accent : colors.textPrimary }}
+                      >
+                        {formatWulfperlTagChipText(facet)}
+                      </Text>
+                      <Text class="text-[10px] leading-[14px]" style={{ color: colors.textMuted }}>
+                        {String(facet.count)}
+                      </Text>
+                    </View>
+                  );
+                })
+              ) : (
+                <View
+                  class="w-full px-[10px] py-[8px] rounded-[10px] gap-[3px]"
+                  style={{
+                    backgroundColor: colors.cardBg,
+                    borderWidth: 1,
+                    borderColor: colors.borderColor,
+                  }}
+                >
+                  <Text class="text-[11px] leading-[15px] font-bold" style={{ color: colors.textPrimary }}>
+                    暂无本地标签
+                  </Text>
+                  <Text class="text-[11px] leading-[16px]" style={{ color: colors.textMuted }}>
+                    {WULFPERL_LABELS.sidebar.emptyTags}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </Scroll>
+        )}
       </View>
     </View>
   );
@@ -245,6 +282,7 @@ export function WulfperlSkwirSidebarPane(props: WulfperlSkwirSidebarPaneProps) {
 
 export interface WulfperlSkwirBrowserPaneProps {
   readonly compact: boolean;
+  readonly viewportWidth?: () => number;
   readonly isDark: boolean;
   readonly currentDir: string;
   readonly parentDir: string | null;
@@ -271,30 +309,44 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
   const { colors, items } = props;
   const hasImagesInDir = items.some((i) => i.isImage);
   const isGrid = props.viewMode === "grid";
+  const compactCardWidth = () =>
+    Math.max(140, Math.floor((Math.max(320, props.viewportWidth?.() ?? 390) - 24 - 10) / 2));
 
   return (
     <View class="flex-1 flex-col overflow-hidden">
       {/* Top bar */}
+      <SiteTitle>
       <View
-        class="px-[14px] py-[10px] flex-row items-center justify-between gap-[10px] flex-wrap"
+        class={props.compact ? "px-[12px] py-[8px] flex-row items-center justify-between gap-[8px] flex-wrap" : "px-[14px] py-[10px] flex-row items-center justify-between gap-[10px] flex-wrap"}
         style={{
           backgroundColor: colors.cardBg,
           borderBottomWidth: 1,
           borderColor: colors.borderColor,
         }}
       >
-        <View class="flex-row items-center gap-[8px]">
+        <View class="flex-row items-center gap-[8px] flex-1" style={{ minWidth: 0 }}>
           <View
-            class="w-[30px] h-[30px] rounded-[10px] items-center justify-center"
+            class="w-[30px] h-[30px] rounded-[10px] items-center justify-center shrink-0"
             style={{ backgroundColor: colors.accentSoft }}
           >
             <VenireGlyph name="folder" size={16} color={() => colors.accent} />
           </View>
-          <View class="flex-col">
-            <Text class="text-[15px] leading-[19px] font-extrabold" style={{ color: colors.textPrimary }}>
-              {WULFPERL_LABELS.browser.title}
-            </Text>
-            <Text class="text-[11px] leading-[14px]" style={{ color: colors.textMuted }}>
+          <View class="flex-col flex-1" style={{ minWidth: 0 }}>
+            {props.compact ? (
+              <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ flexShrink: 0 }}>
+                <Text class="text-[15px] leading-[19px] font-extrabold" style={{ color: colors.textPrimary }}>
+                  {WULFPERL_LABELS.browser.title}
+                </Text>
+              </SiteTitleWorkspaceAnchor>
+            ) : (
+              <Text class="text-[15px] leading-[19px] font-extrabold" style={{ color: colors.textPrimary }}>
+                {WULFPERL_LABELS.browser.title}
+              </Text>
+            )}
+            <Text
+              class="text-[11px] leading-[14px]"
+              style={{ color: colors.textMuted, minWidth: 0, numberOfLines: 1 }}
+            >
               {props.currentDir || WULFPERL_LABELS.browser.subtitleFallback}
             </Text>
           </View>
@@ -366,10 +418,11 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
           </View>
         </View>
       </View>
+      </SiteTitle>
 
       {/* Search & status strip */}
       <View
-        class="px-[14px] py-[8px] flex-row items-center justify-between gap-[10px]"
+        class={props.compact ? "px-[12px] py-[8px] flex-row items-center justify-between gap-[8px]" : "px-[14px] py-[8px] flex-row items-center justify-between gap-[10px]"}
         style={{ borderBottomWidth: 1, borderColor: colors.borderColor }}
       >
         <Input
@@ -380,14 +433,14 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
           class="flex-1 h-[32px] px-[10px] rounded-[9px] text-[12px]"
           style={{ backgroundColor: colors.cardBg, color: colors.textPrimary }}
         />
-        <Text class="text-[11px] leading-[14px] font-semibold" style={{ color: colors.textMuted }}>
+        <Text class="text-[11px] leading-[14px] font-semibold shrink-0" style={{ color: colors.textMuted }}>
           {formatWulfperlDirectoryStatus(props.dirLoading, items.length)}
         </Text>
       </View>
 
       {/* Directory entries */}
-      <Scroll class="flex-1">
-        <View class="p-[14px] gap-[10px]">
+      <SiteScroll class="flex-1">
+        <View class={props.compact ? "p-[12px] gap-[10px]" : "p-[14px] gap-[10px]"}>
           {props.dirError ? (
             <Text
               class="text-[12px] leading-[17px]"
@@ -425,8 +478,9 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
                     role="button"
                     accessibilityLabel={buildWulfperlEntryCardA11yLabel(item)}
                     onPress={() => props.onEntryPress(item)}
-                    class={props.compact ? "w-[162px] rounded-[12px] overflow-hidden" : "w-[184px] rounded-[12px] overflow-hidden"}
+                    class={props.compact ? "rounded-[12px] overflow-hidden" : "w-[184px] rounded-[12px] overflow-hidden"}
                     style={{
+                      ...(props.compact ? { width: compactCardWidth() } : {}),
                       backgroundColor: colors.cardBg,
                       borderWidth: 1,
                       borderColor: colors.borderColor,
@@ -523,13 +577,16 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
                       borderColor: colors.borderColor,
                     }}
                   >
-                    <View class="flex-row items-center gap-[10px] flex-1">
+                    <View class="flex-row items-center gap-[10px] flex-1" style={{ minWidth: 0 }}>
                       <VenireGlyph
                         name={badge.glyph}
                         size={16}
                         color={() => badge.color}
                       />
-                      <Text class="text-[12px] leading-[16px] font-bold" style={{ color: colors.textPrimary }}>
+                      <Text
+                        class="text-[12px] leading-[16px] font-bold flex-1"
+                        style={{ color: colors.textPrimary, minWidth: 0, numberOfLines: 1 }}
+                      >
                         {formatWulfperlCardTitle(item.name)}
                       </Text>
                     </View>
@@ -565,7 +622,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
             </View>
           )}
         </View>
-      </Scroll>
+      </SiteScroll>
     </View>
   );
 }

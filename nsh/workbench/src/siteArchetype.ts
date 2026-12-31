@@ -84,15 +84,19 @@ export function allowsTabName(
         upper === "FOLLOWING" ||
         upper === "SEARCH" ||
         upper === "KEEP" ||
-        upper === "WATCHLATER" ||
-        upper === "WULFPERL"
+        upper === "WATCHLATER"
       );
     case "creatorArchive":
       return upper === "FOLLOWING" || upper === "SEARCH" || (allowDiscover && upper === "DISCOVER");
     case "booru":
       return upper === "SEARCH" || (allowDiscover && upper === "DISCOVER");
     case "comic":
-      return upper === "RECOMMEND" || upper === "SEARCH" || (allowDiscover && upper === "DISCOVER");
+      return (
+        upper === "RECOMMEND" ||
+        upper === "SEARCH" ||
+        upper === "WULFPERL" ||
+        (allowDiscover && upper === "DISCOVER")
+      );
   }
 }
 
