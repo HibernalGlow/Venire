@@ -2,7 +2,7 @@
 //!
 //! Resolution priority:
 //! 1. Local downloaded chapter file matching Breeze's canonical `paths::encode_path` layout.
-//! 2. Disk image cache under `<rossi>/cache/images/`.
+//! 2. Rossi's DownloadAssetStore layout under `<rossi>/cache/`.
 //! 3. `breeze_core::qjs::qjs_fetch_image` + optional JM deobfuscation (`decode::deobfuscate_image_bytes`).
 //!
 //! Only local filesystem paths cross back to `venire-reader`; pixels never enter JS/JSON.
@@ -77,6 +77,19 @@ pub fn decode_breeze_picture_url(raw: &str) -> Result<BreezePictureRef> {
 }
 
 pub fn cache_path_for(cache_dir: &Path, pic: &BreezePictureRef) -> PathBuf {
+    if !pic.path.trim().is_empty()
+        && !pic.cartoon_id.is_empty()
+        && let Ok(path) = paths::download_asset_path(
+            cache_dir,
+            &pic.plugin_id,
+            &pic.cartoon_id,
+            chapter_key(pic),
+            &pic.path,
+        )
+    {
+        return path;
+    }
+    // Some plugins return only URLs. They have no upstream asset key.
     let key_material = format!(
         "{}|{}|{}|{}|{}|{}",
         pic.plugin_id, pic.cartoon_id, pic.chapter_id, pic.picture_type, pic.url, pic.path
@@ -105,33 +118,29 @@ fn guess_extension(url: &str, path: &str) -> &'static str {
     }
 }
 
-fn try_find_downloaded_file(downloads_dir: &Path, pic: &BreezePictureRef) -> Option<PathBuf> {
-    if pic.cartoon_id.is_empty() || pic.chapter_id.is_empty() {
-        return None;
-    }
-    let file_hint = if !pic.path.is_empty() {
-        &pic.path
-    } else if !pic.url.is_empty() {
-        &pic.url
-    } else {
-        return None;
-    };
-    let name = paths::normalize_stored_asset_path(file_hint).ok()?;
-    let chapter = if !pic.storage_chapter_id.is_empty() {
-        &pic.storage_chapter_id
-    } else {
+fn chapter_key(pic: &BreezePictureRef) -> &str {
+    if pic.storage_chapter_id.is_empty() {
         &pic.chapter_id
-    };
-    let candidate = downloads_dir
-        .join(paths::encode_path(&pic.plugin_id))
-        .join(paths::encode_path(&pic.cartoon_id))
-        .join(paths::encode_path(chapter))
-        .join(paths::encode_path(&name));
-    if !paths::is_within_root(downloads_dir, &candidate) {
+    } else {
+        &pic.storage_chapter_id
+    }
+}
+
+fn find_shared_file(root: &Path, pic: &BreezePictureRef) -> Option<PathBuf> {
+    if pic.cartoon_id.is_empty() || pic.path.is_empty() {
         return None;
     }
-    if candidate.is_file() && candidate.metadata().is_ok_and(|m| m.len() > 0) {
-        return Some(candidate);
+    let canonical = root.canonicalize().ok()?;
+    for chapter in [chapter_key(pic), &pic.chapter_id] {
+        let candidate =
+            paths::download_asset_path(root, &pic.plugin_id, &pic.cartoon_id, chapter, &pic.path)
+                .ok()?;
+        if crate::rossi::valid_file(&canonical, &candidate) {
+            return Some(candidate);
+        }
+        if chapter == pic.chapter_id {
+            break;
+        }
     }
     None
 }
@@ -139,11 +148,13 @@ fn try_find_downloaded_file(downloads_dir: &Path, pic: &BreezePictureRef) -> Opt
 pub async fn resolve_breeze_picture_async(raw_url: &str) -> Result<PathBuf> {
     let pic = decode_breeze_picture_url(raw_url)?;
     let st = storage::current()?;
-    if let Some(local) = try_find_downloaded_file(&st.downloads_dir, &pic) {
+    if let Some(local) =
+        find_shared_file(&st.downloads_dir, &pic).or_else(|| find_shared_file(&st.cache_dir, &pic))
+    {
         return Ok(local);
     }
     let cache_file = cache_path_for(&st.cache_dir, &pic);
-    if cache_file.is_file() && cache_file.metadata().is_ok_and(|m| m.len() > 0) {
+    if crate::rossi::valid_file(&st.cache_dir.canonicalize()?, &cache_file) {
         return Ok(cache_file);
     }
     let args = json!({
@@ -177,6 +188,16 @@ pub async fn resolve_breeze_picture_async(raw_url: &str) -> Result<PathBuf> {
     // A card and its detail may be fetching the same picture concurrently.
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let seq = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let parent = cache_file.parent().context("missing cache directory")?;
+    let mut target = st.cache_dir.clone();
+    for part in parent.strip_prefix(&st.cache_dir)?.components() {
+        target.push(part);
+        std::fs::create_dir_all(&target)?;
+        anyhow::ensure!(
+            target.symlink_metadata()?.is_dir(),
+            "invalid Rossi cache directory"
+        );
+    }
     let tmp = cache_file.with_extension(format!("{}-{seq}.part", std::process::id()));
     tokio::fs::write(&tmp, &final_bytes)
         .await

@@ -5,14 +5,11 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+use crate::freya_sync::{self, SyncState};
 use anyhow::{Context, Result};
 use breeze_core::db::repos::user_settings;
-use breeze_core::db::sql;
 use breeze_core::sync::{self, BlockMeta, SyncConfig, SyncEnv, SyncGate, SyncMode, SyncOverrides};
 use serde_json::{Value, json};
-
-const BLOCK_META_KEY: &str = "nsh.sync_settings_block_meta_v3";
-const DEVICE_ID_KEY: &str = "nsh.sync_device_id";
 
 static GATE: OnceLock<SyncGate> = OnceLock::new();
 
@@ -24,15 +21,46 @@ pub struct NshSyncEnv {
     handle: i64,
     override_setting: Option<Value>,
     device_id: String,
+    lease: SyncState,
+}
+
+pub(crate) fn device_id(config: &std::path::Path) -> Result<String> {
+    std::fs::create_dir_all(config)?;
+    let candidate = if config.join("sync/device-id").exists() {
+        String::new()
+    } else {
+        let prefs = config.join("prefs.json");
+        let prefs: Value = if prefs.exists() {
+            serde_json::from_slice(&std::fs::read(prefs)?)?
+        } else {
+            json!({})
+        };
+        prefs["flutter.sync.device_id"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(sync::new_device_id)
+    };
+    freya_sync::device_id(config, &candidate)
 }
 
 impl NshSyncEnv {
     pub fn new(handle: i64, override_setting: Option<Value>) -> Result<Self> {
-        let device_id = load_or_create_device_id(handle)?;
+        let state = crate::storage::current()?;
+        anyhow::ensure!(state.db_handle == handle, "stale Rossi handle");
+        let config = state
+            .downloads_dir
+            .parent()
+            .context("Rossi root")?
+            .join("config");
+        std::fs::create_dir_all(&config)?;
+        let lease = SyncState::try_acquire(&config)?.context("Rossi sync already running")?;
+        let device_id = device_id(&config)?;
         Ok(Self {
             handle,
             override_setting,
             device_id,
+            lease,
         })
     }
 }
@@ -58,7 +86,7 @@ impl SyncEnv for NshSyncEnv {
     }
 
     fn load_block_meta(&self) -> Result<BTreeMap<String, BlockMeta>> {
-        let raw = read_meta(self.handle, BLOCK_META_KEY)?;
+        let raw = self.lease.read_settings_meta()?.unwrap_or_default();
         if raw.is_empty() {
             return Ok(BTreeMap::new());
         }
@@ -75,44 +103,29 @@ impl SyncEnv for NshSyncEnv {
             .iter()
             .map(|(key, value)| (key.clone(), value.to_json()))
             .collect();
-        write_meta(self.handle, BLOCK_META_KEY, &serde_json::to_string(&raw)?)
+        let mut existing: Value = match self.lease.read_settings_meta()? {
+            Some(s) => serde_json::from_str(&s)?,
+            None => json!({}),
+        };
+        // Preserve blocks owned by other shells (including Skwir and workspace).
+        for (key, fields) in raw {
+            if let Some(block) = existing[&key].as_object_mut() {
+                block.extend(
+                    fields
+                        .as_object()
+                        .context("invalid block metadata")?
+                        .clone(),
+                );
+            } else {
+                existing[key] = fields;
+            }
+        }
+        self.lease.write_settings_meta(&existing.to_string())
     }
 
     fn device_id(&self) -> &str {
         &self.device_id
     }
-}
-
-fn read_meta(handle: i64, key: &str) -> Result<String> {
-    sql::with_conn_read(handle, |conn| {
-        let mut stmt = conn.prepare_cached("SELECT value FROM app_meta WHERE key = ? LIMIT 1")?;
-        let val = stmt
-            .query_row([key], |row| row.get::<_, String>(0))
-            .ok()
-            .unwrap_or_default();
-        Ok(val)
-    })
-}
-
-fn write_meta(handle: i64, key: &str, value: &str) -> Result<()> {
-    sql::with_conn_write(handle, |conn| {
-        conn.execute(
-            "INSERT INTO app_meta (key, value) VALUES (?, ?) \
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [key, value],
-        )?;
-        Ok(())
-    })
-}
-
-fn load_or_create_device_id(handle: i64) -> Result<String> {
-    let existing = read_meta(handle, DEVICE_ID_KEY)?;
-    if !existing.trim().is_empty() {
-        return Ok(existing);
-    }
-    let id = sync::new_device_id();
-    write_meta(handle, DEVICE_ID_KEY, &id)?;
-    Ok(id)
 }
 
 /// Validates a sync config JSON payload (`{ syncSetting: { ... } }`) without hitting the network.
@@ -190,8 +203,11 @@ fn merge_sync(mut settings: Value, payload: &Value) -> Result<Value> {
 }
 
 pub fn save_sync(handle: i64, payload: &Value) -> Result<Value> {
-    let merged = merge_sync(global_settings(handle)?, payload)?;
-    user_settings::put_global_setting_data(handle, &merged.to_string())?;
+    crate::bookshelf::transaction(handle, |tx| {
+        let merged = merge_sync(global_settings(tx)?, payload)?;
+        user_settings::put_global_setting_data(tx, &merged.to_string())?;
+        Ok(json!(true))
+    })?;
     schedule(handle);
     Ok(json!(true))
 }

@@ -1,5 +1,4 @@
-//! NSH chapter downloads. Keep the queue and page manifests out of Breeze's
-//! Flutter-only DownloadTask payload. A completed chapter is readable offline.
+//! NSH transfer queue. Completed pages and metadata belong to Rossi only.
 use crate::{BreezeFacade, image_cache, storage};
 use anyhow::{Context, Result, bail};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -51,7 +50,10 @@ fn load(base: &Path, tasks: &mut BTreeMap<PathBuf, Value>) -> Result<()> {
     if tasks.contains_key(base) {
         return Ok(());
     }
-    std::fs::create_dir_all(base)?;
+    if !base.exists() {
+        tasks.insert(base.to_owned(), Value::Null);
+        return Ok(());
+    }
     for file in std::fs::read_dir(base)?.flatten() {
         let dir = file.path();
         if !file.file_type()?.is_dir() {
@@ -64,6 +66,9 @@ fn load(base: &Path, tasks: &mut BTreeMap<PathBuf, Value>) -> Result<()> {
             continue;
         };
         if task_dir(base, &task).ok().as_ref() != Some(&dir) {
+            continue;
+        }
+        if task["status"] == "completed" && task["published"] == true {
             continue;
         }
         if task["status"] == "completed" {
@@ -107,7 +112,9 @@ pub fn list() -> Result<Value> {
             if let Some(map) = item.as_object_mut() {
                 map.remove("extern");
             }
-            item["path"] = json!(dir);
+            if task["published"] != true {
+                item["path"] = json!(dir);
+            }
             item["key"] = json!(dir.file_name().unwrap().to_string_lossy());
             item
         })
@@ -125,11 +132,17 @@ pub fn change(input: &Value) -> Result<Value> {
     let mut task = tasks.get(&dir).cloned().unwrap_or_else(|| {
         json!({
             "source":input["source"],"comicId":input["comicId"],"chapterId":input["chapterId"],
+            "storageChapterId":input["storageChapterId"],"description":input["description"],
+            "cover":input["cover"],"creator":input["creator"],"titleMeta":input["titleMeta"],"metadata":input["metadata"],
             "title":input["title"],"chapterTitle":input["chapterTitle"],"order":input["order"],
             "requestId":input["requestId"],"extern":input["extern"],"done":0,"total":0
         })
     });
-    if task["status"] == "completed" {
+    if action == "enqueue"
+        && !crate::rossi::offline_chapters(storage::handle()?, input)?
+            .as_array()
+            .is_none_or(Vec::is_empty)
+    {
         return Ok(json!(true));
     }
     if action == "enqueue" && matches!(task["status"].as_str(), Some("queued" | "downloading")) {
@@ -227,30 +240,40 @@ async fn download(dir: &Path, task: &mut Value) -> Result<()> {
             .or_else(|| page["url"].as_str())
             .or_else(|| page["fileServer"].as_str())
             .unwrap_or("");
-        let pic = json!({"p":source,"u":url,"k":page["path"].as_str().unwrap_or(""),"c":task["comicId"],"e":id,"t":"comic","x":page.get("extern").cloned().unwrap_or(json!({}))});
+        let pic = json!({"p":source,"u":url,"k":page["path"].as_str().unwrap_or(""),"c":task["comicId"],"e":id,"s":task["storageChapterId"].as_str().or_else(||task["chapterId"].as_str()).unwrap_or(""),"t":"comic","x":page.get("extern").cloned().unwrap_or(json!({}))});
         let uri = format!(
             "venire-breeze://pic?d={}",
             URL_SAFE_NO_PAD.encode(pic.to_string())
         );
         let src = image_cache::resolve_breeze_picture_async(&uri).await?;
-        let ext = src.extension().and_then(|s| s.to_str()).unwrap_or("jpg");
-        let dest = dir.join(format!("{i:06}.{ext}"));
-        let tmp = dir.join(format!("{i:06}-{}.part", task["revision"]));
-        tokio::fs::copy(src, &tmp).await?;
-        {
-            let tasks = queue().lock().unwrap_or_else(|e| e.into_inner());
-            if tasks.get(dir).map(|v| &v["revision"]) != Some(&task["revision"]) {
-                let _ = std::fs::remove_file(tmp);
-                bail!("download superseded")
-            }
-            std::fs::rename(tmp, &dest)?;
-        }
-        files.push(dest);
+        files.push(src);
         task["done"] = json!(i + 1);
     }
-    task["files"] = json!(files);
+    let mut tasks = queue().lock().unwrap_or_else(|e| e.into_inner());
+    if tasks.get(dir).map(|v| &v["revision"]) != Some(&task["revision"]) {
+        bail!("download superseded")
+    }
+    let state = storage::current()?;
+    if dir.parent() != Some(root()?.as_path()) {
+        bail!("Rossi project changed");
+    }
+    crate::rossi_download::publish(task, &files)?;
+    task["path"] = json!(breeze_core::paths::comic_dir(
+        &state.downloads_dir,
+        &source,
+        task["comicId"].as_str().context("comicId")?
+    ));
+    task["published"] = json!(true);
+    task["status"] = json!("completed");
+    task["updatedAt"] = json!(now_millis());
     if let Some(map) = task.as_object_mut() {
         map.remove("extern");
     }
-    update(dir, task, "completed")
+    // Retain only an in-memory notification for the current download center.
+    tasks.insert(dir.to_owned(), task.clone());
+    if std::fs::remove_file(dir.join("task.json")).is_err() {
+        save(dir, task)?;
+    }
+    let _ = std::fs::remove_dir(dir);
+    Ok(())
 }

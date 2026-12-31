@@ -13,6 +13,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 anyhow = "1.0"
+# Use Rossi's own Freya state / lock implementation, without linking windcore.
+tempfile = "3"
+skwir-sync = { path = "../../../../vendor/rossi/rust/skwir_sync" }
 brotli = "8.0.4"
 reqwest = { version = "0.13.4", default-features = false, features = ["rustls", "stream"] }
 base64 = "0.22"

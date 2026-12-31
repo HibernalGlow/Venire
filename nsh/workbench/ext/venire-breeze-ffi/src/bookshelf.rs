@@ -16,7 +16,8 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
     let opt_i64 = |k: &str| params.get(k).and_then(Value::as_i64);
 
     match op {
-        "rossi.preferences" => crate::rossi::preferences(handle),
+        "rossi.preferences" => crate::rossi::preferences(handle, str_arg("uniqueKey")),
+        "rossi.shelf" => crate::rossi_shelf::page(handle, params),
         "downloads.chapters" => crate::rossi::offline_chapters(handle, params),
         "sync.get" => crate::sync_ops::current_sync(handle),
         "offline.list" => crate::offline::list(),
@@ -71,7 +72,7 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
 pub fn mutate(handle: i64, op: &str, payload: &Value) -> Result<Value> {
     let record = payload.get("record").unwrap_or(payload);
     match op {
-        "rossi.bindings" => crate::rossi::save_bindings(handle,record),
+        "rossi.bindings" => crate::rossi::save_bindings(handle, record),
         "sync.save" => crate::sync_ops::save_sync(handle, record),
         "offline.change" => crate::offline::change(record),
         "reader.progress" | "reader.mark" => transaction(handle, |tx| {
@@ -87,49 +88,26 @@ pub fn mutate(handle: i64, op: &str, payload: &Value) -> Result<Value> {
                 op == "subscriptions.read",
             )
         }),
-        "favorites.save" | "follows.save" => {
+        "favorites.save" => transaction(handle, |tx| {
             let key = required(record, "uniqueKey")?;
-            let now = breeze_core::db::row::now_millis();
-            let follow = op == "follows.save";
-            let mut row = if follow {
-                follows::get_by_key(handle, key)?
-            } else {
-                favorites::get_by_key(handle, key)?
+            let result = save_comic(tx, record, false)?;
+            crate::rossi_shelf::ensure_link(tx, key, "favorite")?;
+            if crate::sync_ops::global_settings(tx)?["autoFollowOnCollect"] == true
+                && !follows::get_by_key(tx, key)?.is_some_and(|r| r["deleted"] != true)
+            {
+                save_comic(tx, record, true)?;
             }
-            .unwrap_or_else(|| empty_comic(now));
-            for field in [
-                "source",
-                "comicId",
-                "title",
-                "description",
-                "cover",
-                "creator",
-                "titleMeta",
-                "metadata",
-                "uniqueKey",
-            ] {
-                if let Some(value) = record.get(field).filter(|v| !v.is_null()) {
-                    row[field] = value.clone();
-                }
-            }
-            row["deleted"] = json!(false);
-            row["updatedAt"] = json!(now);
-            if follow {
-                row["deleted"] = json!(record["deleted"].as_bool().unwrap_or(false));
-                row["hasUpdate"] = json!(false);
-                row["updateTime"] = json!(now);
-                row["lastChapterCount"] = record["chapterCount"].clone();
-                row["detectedChapterCount"] = record["chapterCount"].clone();
-                row["detectedChapterTitle"] = record["chapterTitle"].clone();
-                return Ok(json!({"id": follows::put(handle,&row)?}));
-            }
-            Ok(json!({"id": favorites::put(handle, &row)?}))
-        }
+            Ok(result)
+        }),
+        "follows.save" => save_comic(handle, record, true),
         "favorites.put" => Ok(json!({ "id": favorites::put(handle, record)? })),
-        "favorites.delete_keys" => {
+        "favorites.delete_keys" => transaction(handle, |tx| {
             let keys = string_array(payload, "uniqueKeys")?;
-            Ok(json!({ "affected": favorites::mark_deleted_by_keys(handle, &keys)? }))
-        }
+            for key in &keys {
+                crate::rossi_shelf::remove_favorite_links(tx, key)?;
+            }
+            Ok(json!({ "affected": favorites::mark_deleted_by_keys(tx, &keys)? }))
+        }),
         "histories.put" => Ok(json!({ "id": histories::put(handle, record)? })),
         "histories.delete_keys" => {
             let keys = string_array(payload, "uniqueKeys")?;
@@ -264,4 +242,43 @@ pub(crate) fn transaction(handle: i64, f: impl FnOnce(i64) -> Result<Value>) -> 
             Err(error)
         }
     }
+}
+
+fn save_comic(handle: i64, record: &Value, follow: bool) -> Result<Value> {
+    let key = required(record, "uniqueKey")?;
+    let now = breeze_core::db::row::now_millis();
+
+    let mut row = if follow {
+        follows::get_by_key(handle, key)?
+    } else {
+        favorites::get_by_key(handle, key)?
+    }
+    .unwrap_or_else(|| empty_comic(now));
+    for field in [
+        "source",
+        "comicId",
+        "title",
+        "description",
+        "cover",
+        "creator",
+        "titleMeta",
+        "metadata",
+        "uniqueKey",
+    ] {
+        if let Some(value) = record.get(field).filter(|v| !v.is_null()) {
+            row[field] = value.clone();
+        }
+    }
+    row["deleted"] = json!(false);
+    row["updatedAt"] = json!(now);
+    if follow {
+        row["deleted"] = json!(record["deleted"].as_bool().unwrap_or(false));
+        row["hasUpdate"] = json!(false);
+        row["updateTime"] = json!(now);
+        row["lastChapterCount"] = json!(record["chapterCount"].as_i64().unwrap_or_default());
+        row["detectedChapterCount"] = json!(record["chapterCount"].as_i64().unwrap_or_default());
+        row["detectedChapterTitle"] = json!(record["chapterTitle"].as_str().unwrap_or_default());
+        return Ok(json!({"id": follows::put(handle,&row)?}));
+    }
+    Ok(json!({"id": favorites::put(handle, &row)?}))
 }

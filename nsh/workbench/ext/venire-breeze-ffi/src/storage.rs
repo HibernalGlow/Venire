@@ -112,7 +112,7 @@ pub fn default_paths(base_dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
     // A legacy standalone NSH database must never shadow Rossi's store.
     (
         base_dir.join("database").join("breeze_db.sqlite3"),
-        base_dir.join("cache").join("images"),
+        base_dir.join("cache"),
         base_dir.join("downloads"),
     )
 }

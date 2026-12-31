@@ -5,9 +5,15 @@
 
 pub mod bookshelf;
 mod catalog;
+// Only the upstream file lease and metadata are used. Desktop Skwir sync is host-owned.
+#[allow(dead_code)]
+#[path = "../../../../../vendor/rossi/rust/src/freya_sync.rs"]
+mod freya_sync;
 pub mod image_cache;
 mod offline;
 mod rossi;
+mod rossi_download;
+mod rossi_shelf;
 pub mod search;
 pub mod storage;
 pub mod sync_ops;
@@ -91,12 +97,22 @@ impl BreezeFacade {
         let app_version = parsed.get("appVersion").and_then(Value::as_str);
 
         match storage::init_storage(db_path, cache_dir, downloads_dir, app_version) {
-            Ok(st) => ok_json(json!({
-                "dbHandle": st.db_handle,
-                "dbPath": st.db_path,
-                "cacheDir": st.cache_dir,
-                "downloadsDir": st.downloads_dir,
-            })),
+            Ok(st) => {
+                // An invalid proxy must not make local books inaccessible or leak requests.
+                let network_ready = rossi::apply_network(st.db_handle).is_ok();
+                if network_ready {
+                    sync_ops::schedule(st.db_handle);
+                } else {
+                    let _ = qjs::set_http_requests_blocked(true);
+                }
+                ok_json(json!({
+                    "networkReady": network_ready,
+                    "dbHandle": st.db_handle,
+                    "dbPath": st.db_path,
+                    "cacheDir": st.cache_dir,
+                    "downloadsDir": st.downloads_dir,
+                }))
+            }
             Err(e) => err_json(e),
         }
     }
@@ -483,16 +499,7 @@ fn dispatch_internal(method: &str, params_json: &str) -> String {
     };
     match method {
         "status" => ok_json(json!({ "available": true })),
-        "init_storage" => {
-            let reply = BreezeFacade::init_storage(params_json.to_owned());
-            if let Ok(handle) = storage::handle() {
-                if let Err(err) = rossi::apply_network(handle) {
-                    return err_json(err);
-                }
-                sync_ops::schedule(handle);
-            }
-            reply
-        }
+        "init_storage" => BreezeFacade::init_storage(params_json.to_owned()),
         "configure_network" => BreezeFacade::configure_network(params_json.to_owned()),
         "list_plugins" => BreezeFacade::list_plugins(),
         "install_plugin" => runtime.block_on(BreezeFacade::install_plugin(params_json.to_owned())),

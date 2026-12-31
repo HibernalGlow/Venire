@@ -205,3 +205,126 @@ fn search_records_reuse_ids_and_preserve_breeze_fields() {
     }
     storage::reset_for_test();
 }
+
+#[test]
+fn shared_rossi_settings_are_projected_and_patched_without_replacing_the_document()
+-> anyhow::Result<()> {
+    use breeze_core::{
+        db::repos::{reader, user_settings},
+        sync::SyncEnv,
+    };
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    storage::reset_for_test();
+    let root = tempfile::tempdir()?;
+    let (db, cache, dl) = storage::default_paths(root.path());
+    let h = storage::init_storage(db.clone(), cache.clone(), dl.clone(), None)?.db_handle;
+    assert_eq!(storage::init_storage(db, cache, dl, None)?.db_handle, h);
+    let bundle = json!({"bindings":[],"format":"operation-bindings","format_version":2,
+        "contexts":[{"id":"custom"}],"extra":42});
+    let settings = json!({"futureOption":true, "readSetting":{"readMode":1,"doublePageMode":true},
+        "bookshelfSetting":{"homePageIndex":2},"syncSetting":{"secret":"test-only"},
+        "operationBindingSetting":{"bindingsJson":bundle.to_string(),"invertWheelDirection":true,"radialJson":"[]"}});
+    user_settings::put_global_setting_data(h, &settings.to_string())?;
+    reader::preference_put(
+        h,
+        &json!({"uniqueKey":"p:b","source":"p","comicId":"b","updatedAt":123,
+        "overridesJson":{"readMode":2},"deleted":false}),
+    )?;
+    let prefs = bookshelf::query(h, "rossi.preferences", &json!({"uniqueKey":"p:b"}))?;
+    assert_eq!(prefs["readMode"], 2);
+    assert_eq!(prefs["doublePageMode"], true);
+    assert_eq!(prefs["homePageIndex"], 2);
+    assert_eq!(prefs["invertWheelDirection"], true);
+    assert!(!prefs.to_string().contains("test-only"));
+    assert_eq!(rossi::preferences(h, "")?["readMode"], 1);
+    bookshelf::mutate(h, "rossi.bindings", &json!({"bindings":[{"id":"custom"}]}))?;
+    let after = sync_ops::global_settings(h)?;
+    let updated: Value = serde_json::from_str(
+        after["operationBindingSetting"]["bindingsJson"]
+            .as_str()
+            .unwrap(),
+    )?;
+    assert_eq!(updated["contexts"], bundle["contexts"]);
+    assert_eq!(updated["extra"], 42);
+    assert_eq!(updated["bindings"][0]["id"], "custom");
+    assert_eq!(after["syncSetting"], settings["syncSetting"]);
+    assert_eq!(after["futureOption"], true);
+    assert!(after["settingUpdatedAt"]["operationBindingSetting.bindingsJson"].is_number());
+    let config = root.path().join("config");
+    std::fs::create_dir_all(&config)?;
+    std::fs::write(
+        config.join("prefs.json"),
+        r#"{"flutter.sync.device_id":"legacy-id"}"#,
+    )?;
+    assert_eq!(sync_ops::device_id(&config)?, "legacy-id");
+    std::fs::write(config.join("sync/device-id"), "shared-id")?;
+    std::fs::write(
+        config.join("sync/settings-meta-v3.json"),
+        r#"{"custom":{"unknown":17},"reader":{"updatedAt":42,"hash":"test"}}"#,
+    )?;
+    let env = sync_ops::NshSyncEnv::new(h, None)?;
+    assert_eq!(env.device_id(), "shared-id");
+    assert!(freya_sync::SyncState::try_acquire(&config)?.is_none());
+    assert_eq!(env.load_block_meta()?["reader"].updated_at, 42);
+    env.save_block_meta(&env.load_block_meta()?)?;
+    drop(env);
+    let meta: Value =
+        serde_json::from_slice(&std::fs::read(config.join("sync/settings-meta-v3.json"))?)?;
+    assert_eq!(meta["custom"]["unknown"], 17);
+    storage::reset_for_test();
+    Ok(())
+}
+
+#[test]
+fn shared_shelf_download_and_folder_links_roundtrip() -> anyhow::Result<()> {
+    use breeze_core::db::repos::{downloads, links, user_settings};
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    storage::reset_for_test();
+    let root = tempfile::tempdir()?;
+    let (db, cache, dl) = storage::default_paths(root.path());
+    let h = storage::init_storage(db, cache, dl.clone(), None)?.db_handle;
+    user_settings::put_global_setting_data(h, r#"{"autoFollowOnCollect":true}"#)?;
+    let mut item = json!({"source":"p","comicId":"b","uniqueKey":"p:b","title":"Example","chapterCount":2,
+        "chapterId":"one","chapterTitle":"First","storageChapterId":"disk1","order":1});
+    bookshelf::mutate(h, "favorites.save", &item)?;
+    assert_eq!(links::list_active_by_comic(h, "p:b", "favorite")?.len(), 1);
+    assert_eq!(
+        bookshelf::query(h, "follows.list", &json!({}))?[0]["title"],
+        "Example"
+    );
+    bookshelf::mutate(h, "favorites.delete_keys", &json!({"uniqueKeys":["p:b"]}))?;
+    assert!(links::list_active_by_comic(h, "p:b", "favorite")?.is_empty());
+    bookshelf::mutate(h, "favorites.save", &item)?;
+    assert_eq!(links::list_active_by_comic(h, "p:b", "favorite")?.len(), 1);
+    let page = root.path().join("one.png");
+    std::fs::write(&page, b"first")?;
+    rossi_download::publish(&item, std::slice::from_ref(&page))?;
+    let before = rossi::offline_chapters(h, &item)?;
+    let file = std::path::Path::new(before[0]["files"][0].as_str().unwrap());
+    assert!(file.starts_with(breeze_core::paths::chapter_dir(&dl, "p", "b", "disk1")));
+    assert_eq!(std::fs::read(file)?, b"first");
+    item["chapterId"] = json!("two");
+    item["storageChapterId"] = json!("disk2");
+    item["order"] = json!(2);
+    rossi_download::publish(&item, &[page])?;
+    assert_eq!(downloads::list_active(h)?.len(), 1);
+    assert_eq!(links::list_active_by_comic(h, "p:b", "download")?.len(), 1);
+    let chapters = rossi::offline_chapters(h, &json!({"source":"p","comicId":"b"}))?;
+    assert_eq!(chapters.as_array().unwrap().len(), 2);
+    assert!(chapters[0]["files"].is_null());
+    let shelf = rossi_shelf::page(h, &json!({"tab":"downloads","query":"exAMPLe","limit":1}))?;
+    assert_eq!(shelf["count"], 1);
+    assert_eq!(shelf["rows"][0]["offline"], true);
+    assert!(shelf["rows"][0].get("chapters").is_none());
+    assert_eq!(rossi_shelf::page(h, &json!({"tab":"history"}))?["count"], 0);
+    std::fs::remove_file(file)?;
+    assert_eq!(
+        rossi::offline_chapters(h, &json!({"source":"p","comicId":"b"}))?
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    storage::reset_for_test();
+    Ok(())
+}
