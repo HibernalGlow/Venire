@@ -315,7 +315,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           <Canvas
             width={34}
             height={34}
-            onDraw={(ctx) => drawCookieHeaderBadge(ctx, s().primaryContainer, s().onPrimaryContainer)}
+            draw={(ctx) => drawCookieHeaderBadge(ctx, s().primaryContainer, s().onPrimaryContainer)}
           />
           <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
             <Text class="text-[14.5px] leading-[19px] font-bold" style={{ color: s().onSurface }}>

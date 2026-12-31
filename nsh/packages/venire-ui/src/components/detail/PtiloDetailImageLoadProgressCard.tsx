@@ -209,7 +209,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
         <Canvas
           width={40}
           height={40}
-          onDraw={(ctx) => {
+          draw={(ctx) => {
             ctx.clearRect(0, 0, 40, 40);
             if (isWavy) {
               drawWavyRing(ctx, 20, 20, 15.2, pct(), s().primary, trackColor());
@@ -248,7 +248,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
         <Canvas
           width={56}
           height={10}
-          onDraw={(ctx) => {
+          draw={(ctx) => {
             ctx.clearRect(0, 0, 56, 10);
             drawWavyLinearBar(ctx, 2, 5, 52, pct(), s().primary, trackColor());
           }}
@@ -271,7 +271,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
         <Canvas
           width={18}
           height={18}
-          onDraw={(ctx) => {
+          draw={(ctx) => {
             ctx.clearRect(0, 0, 18, 18);
             drawScallopMorphBadge(ctx, 9, 9, 7.2, s().primary);
           }}
@@ -318,7 +318,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
         <Canvas
           width={13}
           height={13}
-          onDraw={(ctx) => {
+          draw={(ctx) => {
             ctx.clearRect(0, 0, 13, 13);
             drawSmoothRing(ctx, 6.5, 6.5, 4.8, pct(), 1.8, s().primary, trackColor());
           }}
@@ -332,7 +332,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
       <Canvas
         width={56}
         height={10}
-        onDraw={(ctx) => {
+        draw={(ctx) => {
           ctx.clearRect(0, 0, 56, 10);
           drawWavyLinearBar(ctx, 2, 5, 52, pct(), s().primary, trackColor());
         }}

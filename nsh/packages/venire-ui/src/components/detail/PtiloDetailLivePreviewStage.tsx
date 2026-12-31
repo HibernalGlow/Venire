@@ -194,7 +194,7 @@ export function PtiloDetailLivePreviewStage(props: PtiloDetailLivePreviewStagePr
                 <Canvas
                   width={14}
                   height={14}
-                  onDraw={(ctx) => drawPreviewGridDots(ctx, s().onSurfaceVariant)}
+                  draw={(ctx) => drawPreviewGridDots(ctx, s().onSurfaceVariant)}
                 />
               </View>
               <View
@@ -210,7 +210,7 @@ export function PtiloDetailLivePreviewStage(props: PtiloDetailLivePreviewStagePr
                 <Canvas
                   width={14}
                   height={14}
-                  onDraw={(ctx) => drawPreviewDockIcon(ctx, s().onSurfaceVariant)}
+                  draw={(ctx) => drawPreviewDockIcon(ctx, s().onSurfaceVariant)}
                 />
               </View>
             </View>
@@ -258,7 +258,7 @@ export function PtiloDetailLivePreviewStage(props: PtiloDetailLivePreviewStagePr
               <Canvas
                 width={14}
                 height={14}
-                onDraw={(ctx) => drawPreviewMoreVert(ctx, s().onSurfaceVariant)}
+                draw={(ctx) => drawPreviewMoreVert(ctx, s().onSurfaceVariant)}
               />
             </View>
           </View>
