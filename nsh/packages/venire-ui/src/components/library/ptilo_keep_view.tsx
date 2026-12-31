@@ -5,7 +5,7 @@
  */
 
 import { Scroll, Text, TextInput, View } from "nsh";
-import { Button, Card, IconButton } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloFeedLayoutMode } from "../discover/ptilo_masonry_grid";
 import {
@@ -179,36 +179,16 @@ export function Tree__PtiloKeepViewState__buildContent(props: PtiloKeepViewProps
           </View>
         ) : null}
 
-        {KEEP_SORT_OPTIONS.map((opt) => {
-          const active = props.sortOrder === opt.value;
-          return (
-            <View
-              role="button"
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="保留排序方式">
+          {KEEP_SORT_OPTIONS.map((opt) => (
+            <ButtonGroupItem
+              label={opt.label}
               accessibilityLabel={opt.label}
+              selected={props.sortOrder === opt.value}
               onPress={() => props.onChangeSort(opt.value)}
-              style={{
-                paddingHorizontal: 10,
-                paddingVertical: 5,
-                borderRadius: 999,
-                backgroundColor: active
-                  ? colors.secondaryContainer
-                  : colors.surfaceContainerHigh,
-                borderWidth: 1,
-                borderColor: active ? colors.primary : colors.outlineVariant,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: active ? "700" : "500",
-                  color: active ? colors.onSecondaryContainer : colors.onSurfaceVariant,
-                }}
-              >
-                {opt.label}
-              </Text>
-            </View>
-          );
-        })}
+            />
+          ))}
+        </ButtonGroup>
 
         {props.onToggleSelectMode ? (
           <View

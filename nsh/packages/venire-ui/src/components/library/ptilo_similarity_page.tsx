@@ -1,6 +1,6 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_similarity_page.dart
 import { Image, Scroll, Text, View, signal } from "nsh";
-import { Badge, Button, Card, IconButton } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 
@@ -90,27 +90,23 @@ export function Tree__SimilarityState__tabs(props: {
     { value: "resolved", label: "已处理" },
   ];
   return (
-    <View
-      testID="similar-tabs"
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        minWidth: props.wide ? 320 : undefined,
-      }}
-    >
-      {options.map((opt) => (
-        <View style={{ flex: 1 }}>
-          <Button
+    <View testID="similar-tabs" style={{ minWidth: props.wide ? 320 : undefined }}>
+      <ButtonGroup
+        variant="connected"
+        size={props.wide ? "small" : "extraSmall"}
+        spacing={2}
+        accessibilityLabel="相似图审阅视图切换"
+      >
+        {options.map((opt) => (
+          <ButtonGroupItem
             testID={`similar-tab-${opt.value}`}
-            variant={props.mode === opt.value ? "filled" : "tonal"}
-            size={props.wide ? "medium" : "small"}
+            selected={props.mode === opt.value}
             disabled={props.locked}
             label={opt.label}
             onPress={() => props.onSelect?.(opt.value)}
           />
-        </View>
-      ))}
+        ))}
+      </ButtonGroup>
     </View>
   );
 }

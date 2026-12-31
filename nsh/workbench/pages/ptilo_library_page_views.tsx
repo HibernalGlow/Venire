@@ -4,7 +4,7 @@
  * Keeps `PtiloLibraryPage.tsx` strictly < 450 lines with zero API/export changes.
  */
 
-import { Scroll, Text, View } from "nsh";
+import { computed, List, Scroll, Text, View } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   Button,
@@ -458,6 +458,10 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     );
   };
 
+  const selectedSet = computed(() => new Set(selectedIds()));
+  const keptSet = computed(() => new Set(localKeptIds()));
+  const removedSet = computed(() => new Set(localRemovedBookmarkIds()));
+
   // Multi-column masonry grid builder (domain layout preserved — nsh-m3 has no Masonry container)
   const renderMasonryGrid = (
     items: readonly LibraryArtworkItem[],
@@ -542,37 +546,45 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
       });
     }
     for (const col of columns) col.sort((a, b) => a.offset - b.offset);
-    const selSet = new Set(selectedIds());
-    const keptSet = new Set(localKeptIds());
+    const renderCard = ({ art, index, height }: typeof columns[number][number]) => (
+      <LibraryArtworkCard
+        artwork={art}
+        index={index}
+        radius={cardRadius()}
+        heightOverride={height}
+        isSelected={selectedSet().has(art.id)}
+        isHighlighted={highlightedId() === art.id && !selecting()}
+        selecting={selecting()}
+        isKept={keptSet().has(art.id)}
+        isBookmarked={!removedSet().has(art.id)}
+        isCompact={isCompact()}
+        onPress={() => {
+          if (selecting()) toggleSelectId(art.id);
+          else {
+            highlightedId.set(art.id);
+            props.onOpenDetail?.(art);
+          }
+        }}
+        onToggleBookmark={() => toggleBookmarkItem(art)}
+        onRemoveKeep={opts?.allowRemoveKeep ? () => toggleKeepItem(art) : undefined}
+      />
+    );
 
     return (
       <View class="flex-row items-start" style={{ paddingHorizontal: padH(), paddingBottom: contentPadBottom(), gap }}>
         {columns.map((colItems) => (
-          <View style={{ flex: 1, minWidth: 0, overflow: "hidden", gap }}>
-            {colItems.map(({ art, index, height }) => (
-              <LibraryArtworkCard
-                artwork={art}
-                index={index}
-                radius={cardRadius()}
-                heightOverride={height}
-                isSelected={selSet.has(art.id)}
-                isHighlighted={highlightedId() === art.id && !selecting()}
-                selecting={selecting()}
-                isKept={keptSet.has(art.id)}
-                isBookmarked={!localRemovedBookmarkIds().includes(art.id)}
-                isCompact={isCompact()}
-                onPress={() => {
-                  if (selecting()) toggleSelectId(art.id);
-                  else {
-                    highlightedId.set(art.id);
-                    props.onOpenDetail?.(art);
-                  }
-                }}
-                onToggleBookmark={() => toggleBookmarkItem(art)}
-                onRemoveKeep={opts?.allowRemoveKeep ? () => toggleKeepItem(art) : undefined}
-              />
-            ))}
-          </View>
+          <List
+            viewport="parent"
+            each={colItems}
+            keyExtractor={(slot) => slot.art.id}
+            estimatedItemSize={colItems.length
+              ? Math.round(colItems.reduce((sum, slot) => sum + slot.height, 0) / colItems.length)
+              : baseWidth}
+            style={{ flex: 1, minWidth: 0 }}
+            contentStyle={{ gap }}
+          >
+            {(slot) => <View>{renderCard(slot())}</View>}
+          </List>
         ))}
       </View>
     );

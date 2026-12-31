@@ -3,7 +3,8 @@
  * Keeps `PtiloLibraryPage.tsx` concise and reuses `components/me/me_card_helpers.ts`.
  */
 
-import { Canvas, Image, Text, View } from "nsh";
+import { PtiloArtworkScrim } from "../../packages/venire-ui/src/components/cards/PtiloArtworkScrim";
+import { Image, Text, View } from "nsh";
 import { Badge, Card, Checkbox, Icon, IconButton, type MaterialShape } from "nsh-m3";
 import {
   BOOKMARK,
@@ -244,14 +245,10 @@ export function LibraryArtworkCard(props: {
             style={{ width: "100%", height: "100%", position: "absolute", top: 0, left: 0, objectFit: "cover" }}
           />
         ) : (
-          <Canvas
-            style={{ width: "100%", height: "100%", position: "absolute", top: 0, left: 0 }}
-            draw={(cx, sz) => {
-              const g = cx.createLinearGradient(0, 0, sz.width, sz.height);
-              g.addColorStop(0, tone[0]);
-              g.addColorStop(1, tone[1]);
-              cx.fillStyle = g;
-              cx.fillRect(0, 0, sz.width, sz.height);
+          <View
+            style={{
+              width: "100%", height: "100%", position: "absolute", top: 0, left: 0,
+              backgroundImage: `linear-gradient(to bottom right, ${tone[0]}, ${tone[1]})`,
             }}
           />
         )}
@@ -316,17 +313,7 @@ export function LibraryArtworkCard(props: {
             paddingHorizontal: props.isCompact ? 6 : 7,
           }}
         >
-          <Canvas
-            style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
-            draw={(cx, sz) => {
-              const g = cx.createLinearGradient(0, 0, 0, sz.height);
-              g.addColorStop(0, "rgba(0,0,0,0)");
-              g.addColorStop(0.45, "rgba(0,0,0,0.65)");
-              g.addColorStop(1, "rgba(0,0,0,0.90)");
-              cx.fillStyle = g;
-              cx.fillRect(0, 0, sz.width, sz.height);
-            }}
-          />
+          <PtiloArtworkScrim stops="rgba(0,0,0,0) 0%, rgba(0,0,0,0.65) 45%, rgba(0,0,0,0.90) 100%" />
           <Text class="text-[11.5px] font-bold truncate" style={{ color: "rgba(255,255,255,0.95)", marginBottom: 2 }}>
             {art.title}
           </Text>

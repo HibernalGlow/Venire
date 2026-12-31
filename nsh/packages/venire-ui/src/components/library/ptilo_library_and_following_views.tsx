@@ -5,7 +5,7 @@
  */
 
 import { Scroll, Text, TextInput, View } from "nsh";
-import { Button, IconButton } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type { PtiloFeedLayoutMode } from "../discover/ptilo_masonry_grid";
 import type { PtiloFeedArtworkItem } from "../discover/ptilo_artwork_feed";
@@ -177,36 +177,16 @@ export function Tree__PtiloLibraryViewState__buildContent(
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ flexDirection: "row", alignItems: "center", gap: 6 }}
       >
-        {sections.map((section) => {
-          const active = props.activeSection === section.id;
-          return (
-            <View
-              role="button"
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="图库分区切换">
+          {sections.map((section) => (
+            <ButtonGroupItem
+              label={section.label}
               accessibilityLabel={section.label}
+              selected={props.activeSection === section.id}
               onPress={() => props.onSelectSection(section.id)}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor: active
-                  ? colors.primaryContainer
-                  : colors.surfaceContainerHigh,
-                borderWidth: 1,
-                borderColor: active ? colors.primary : colors.outlineVariant,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: active ? "700" : "500",
-                  color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
-                }}
-              >
-                {section.label}
-              </Text>
-            </View>
-          );
-        })}
+            />
+          ))}
+        </ButtonGroup>
       </Scroll>
 
       <View
@@ -233,34 +213,16 @@ export function Tree__PtiloLibraryViewState__buildContent(
           />
         ) : null}
 
-        {SORT_OPTIONS.map((opt) => {
-          const active = props.sortOrder === opt.value;
-          return (
-            <View
-              role="button"
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="图库排序方式">
+          {SORT_OPTIONS.map((opt) => (
+            <ButtonGroupItem
+              label={opt.label}
               accessibilityLabel={opt.label}
+              selected={props.sortOrder === opt.value}
               onPress={() => props.onChangeSort(opt.value)}
-              style={{
-                paddingHorizontal: 10,
-                paddingVertical: 5,
-                borderRadius: 999,
-                backgroundColor: active
-                  ? colors.secondaryContainer
-                  : colors.surfaceContainerHigh,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: active ? "700" : "500",
-                  color: active ? colors.onSecondaryContainer : colors.onSurfaceVariant,
-                }}
-              >
-                {opt.label}
-              </Text>
-            </View>
-          );
-        })}
+            />
+          ))}
+        </ButtonGroup>
       </View>
 
       {props.selectMode ? (

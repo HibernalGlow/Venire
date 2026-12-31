@@ -1,6 +1,6 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_watch_later_view.dart
 import { Image, Scroll, Text, TextInput, View, signal } from "nsh";
-import { Badge, Button, Card, IconButton } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 
@@ -374,35 +374,32 @@ export function Tree__PtiloWatchLaterViewState__buildContent(
             style={{ flex: 1, fontSize: 13, color: c().onSurface }}
           />
         </View>
-        <View style={{ flexDirection: "row", gap: 4 }}>
-          <Button
-            variant={sortMode() === "recent" ? "tonal" : "text"}
-            size="small"
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="稍后再看排序">
+          <ButtonGroupItem
+            selected={sortMode() === "recent"}
             label="最新加入"
             onPress={() => {
               localSort.set("recent");
               props.onSortChange?.("recent");
             }}
           />
-          <Button
-            variant={sortMode() === "bookmarks" ? "tonal" : "text"}
-            size="small"
+          <ButtonGroupItem
+            selected={sortMode() === "bookmarks"}
             label="按热度"
             onPress={() => {
               localSort.set("bookmarks");
               props.onSortChange?.("bookmarks");
             }}
           />
-          <Button
-            variant={sortMode() === "artist" ? "tonal" : "text"}
-            size="small"
+          <ButtonGroupItem
+            selected={sortMode() === "artist"}
             label="按画师"
             onPress={() => {
               localSort.set("artist");
               props.onSortChange?.("artist");
             }}
           />
-        </View>
+        </ButtonGroup>
       </View>
 
       {confirmClearOpen() ? (
