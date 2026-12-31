@@ -6,7 +6,8 @@
  * - `RecommendPagingFooter`
  */
 
-import { Canvas, Image, Scroll, Text, View } from "nsh";
+import { PtiloArtworkScrim } from "../../packages/venire-ui/src/components/cards/PtiloArtworkScrim";
+import { Image, Scroll, Text, View } from "nsh";
 import { Button, Card, Icon, Shape } from "nsh-m3";
 import { VenireCoverTintedBentoCard } from "../../packages/venire-ui/src/components/expressive/VenireCoverTintedBentoCard";
 import {
@@ -109,22 +110,8 @@ export function RecommendRankingStrip(props: {
                   }}
                 />
               ) : null}
-              <Canvas
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  pointerEvents: "none",
-                }}
-                draw={(ctx, sz) => {
-                  const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
-                  grad.addColorStop(0.42, toRgba(props.palette.scrim, 0));
-                  grad.addColorStop(1.0, toRgba(props.palette.scrim, 0.82));
-                  ctx.fillStyle = grad;
-                  ctx.fillRect(0, 0, sz.width, sz.height);
-                }}
+              <PtiloArtworkScrim
+                stops={`${toRgba(props.palette.scrim, 0)} 42%, ${toRgba(props.palette.scrim, 0.82)} 100%`}
               />
               <View style={{ position: "absolute", top: 8, left: 8 }}>
                 <ExpressiveRankBadge rank={idx + 1} palette={props.palette} />
@@ -240,21 +227,10 @@ export function RecommendTrendingTagsTab(props: {
                     width: "100%",
                     height: "100%",
                     backgroundColor: palette().surfaceContainerHigh,
+                    backgroundImage: `linear-gradient(to bottom right, ${resolveTagSeedColor(tag.family, palette())}, ${palette().surfaceContainerLow})`,
                     overflow: "hidden",
                   }}
-                >
-                  <Canvas
-                    style={{ width: "100%", height: "100%" }}
-                    draw={(ctx, sz) => {
-                      const seed = resolveTagSeedColor(tag.family, palette());
-                      const grad = ctx.createLinearGradient(0, 0, sz.width, sz.height);
-                      grad.addColorStop(0, seed);
-                      grad.addColorStop(1, palette().surfaceContainerLow);
-                      ctx.fillStyle = grad;
-                      ctx.fillRect(0, 0, sz.width, sz.height);
-                    }}
-                  />
-                </View>
+                />
               )
             }
             onPress={() => props.onOpenTagSearch?.(tag.jp.replace(/^#/, ""))}

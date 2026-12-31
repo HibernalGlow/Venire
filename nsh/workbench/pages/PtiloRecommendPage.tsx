@@ -16,11 +16,10 @@
  * - NEVER introduces a second independent config store or touches old merged grid.
  */
 
-import { Scroll, signal, View } from "nsh";
+import { computed, Scroll, signal, View } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   PtiloMasonryGrid,
-  computePtiloAspectRatio,
   normalizePtiloFeedLayoutMode,
   resolvePtiloGridSpacing,
   resolvePtiloWaterfallColumns,
@@ -137,8 +136,9 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     props.liveTrendingTags && props.liveTrendingTags().length > 0
       ? props.liveTrendingTags()
       : trendingTags();
-  const isArtworkBookmarked = (id: string) =>
-    props.liveBookmarkedIds ? props.liveBookmarkedIds().includes(id) : bookmarkedIds().has(id);
+  const activeBookmarks = computed(() =>
+    props.liveBookmarkedIds ? new Set(props.liveBookmarkedIds()) : bookmarkedIds());
+  const isArtworkBookmarked = (id: string) => activeBookmarks().has(id);
 
   const feedView = () =>
     resolveRecommendFeedState({
@@ -296,11 +296,13 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     }
   };
 
-  const filteredWorks = () => {
+  const filteredWorks = computed(() => {
     const base = activeWorks();
     if (!r18Enabled()) return base;
-    return base.filter((w) => w.isR18 || base.every((x) => !x.isR18));
-  };
+    const matches = base.filter((work) => work.isR18);
+    return matches.length ? matches : base;
+  });
+  const emptyFeed = computed(() => filteredWorks().length === 0);
 
   const hasInlinePanels = () =>
     Boolean(activeError()) ||
@@ -335,6 +337,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
               palette={palette}
               dark={dark}
               isCompact={isCompact}
+              zoneConfig={() => props.store?.resolveTopBarConfigForPage("recommend")}
               activePageTab={activePageTab}
               layoutMode={layoutMode}
               showDensityPopover={showDensityPopover}
@@ -354,6 +357,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
               onRefresh={handleRefresh}
               onToggleFilterChips={() => showFilterChips.update((v) => !v)}
               onOpenSearch={props.onOpenSearch}
+              onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
               onToggleMoreMenu={() => showMoreMenu.update((v) => !v)}
               onToggleHistoryDrawer={() => showHistoryDrawer.update((v) => !v)}
             />
@@ -432,7 +436,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                 </View>
               ) : null}
 
-              {filteredWorks().length === 0 ? (
+              {emptyFeed() ? (
                 <RecommendEmptyOrLoadingFeed
                   palette={palette}
                   isLoading={isLoading}
@@ -445,6 +449,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                 />
               ) : (
                 <PtiloMasonryGrid<LivePtiloArtwork>
+                  itemKey={(art) => art.id}
                   testID="recommend-masonry-grid"
                   items={filteredWorks()}
                   viewportWidth={contentWidth()}
@@ -455,12 +460,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                   aspectMode={aspectMode()}
                   getItemSize={(art) => ({ width: art.width, height: art.height })}
                   renderItem={(art, geometry) => {
-                    const ratio = computePtiloAspectRatio({
-                      width: art.width,
-                      height: art.height,
-                      mode: aspectMode(),
-                    });
-                    const imgH = Math.round(geometry.width / ratio);
+                    const imgH = Math.round(geometry.width / geometry.aspectRatio);
                     return (
                       <RecommendArtworkCard
                         artwork={art}

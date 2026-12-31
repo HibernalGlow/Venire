@@ -6,7 +6,9 @@
   "resolve": {
     "alias": {
       "venire-ptilo-native": "./venire-ptilo-native.mock.ts",
-      "nsh-m3": "./nsh-m3.mock.tsx"
+      "venire-state-nshm": "./venire-state-nshm.mock.ts",
+      "nsh-m3": "./nsh-m3.mock.tsx",
+      "nsh-m3/icons/rounded": "./nsh-m3-icons-rounded.mock.ts"
     }
   }
 }

@@ -5,9 +5,10 @@
  * - `RecommendArtworkCard`
  */
 
+import { PtiloArtworkScrim } from "../../packages/venire-ui/src/components/cards/PtiloArtworkScrim";
 import { ConfiguredArtworkCard } from "../src/ConfiguredArtworkCard";
 import { BoardSettings } from "../src/SettingWidgets";
-import { Canvas, Image, Text, View } from "nsh";
+import { Image, Text, View } from "nsh";
 import { Badge, Card, Icon, Shape } from "nsh-m3";
 import type { PtiloCardInfoStyle } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import { PtiloBookmarkHeartButton } from "../../packages/venire-ui/src/components/cards";
@@ -266,6 +267,7 @@ export function RecommendArtworkCard(props: {
     .filter(Boolean)
     .join(", ");
 
+  const scrim = props.scrimColor ?? palette.scrim;
   const coverFrame = (
     <View
       accessibilityLabel={art.title}
@@ -307,24 +309,8 @@ export function RecommendArtworkCard(props: {
         ) : null}
 
         {infoStyle === "overlay" ? (
-          <Canvas
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              pointerEvents: "none",
-            }}
-            draw={(ctx, sz) => {
-              const scrim = props.scrimColor ?? palette.scrim;
-              const grad = ctx.createLinearGradient(0, 0, 0, sz.height);
-              grad.addColorStop(0.42, toRgba(scrim, 0));
-              grad.addColorStop(0.76, toRgba(scrim, 0.48));
-              grad.addColorStop(1.0, toRgba(scrim, 0.8));
-              ctx.fillStyle = grad;
-              ctx.fillRect(0, 0, sz.width, sz.height);
-            }}
+          <PtiloArtworkScrim
+            stops={`${toRgba(scrim, 0)} 42%, ${toRgba(scrim, 0.48)} 76%, ${toRgba(scrim, 0.8)} 100%`}
           />
         ) : null}
 

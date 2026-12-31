@@ -40,6 +40,12 @@ import {
   type SagePalette,
 } from "./ptilo_recommend_page_shared";
 import { HistoryBatchCard } from "./ptilo_recommend_page_cards";
+import type { PtiloTopBarZoneConfig } from "../../packages/site-shell/src/shell/ptilo_top_bar_config";
+import {
+  resolveTabLabelForTopBarMode,
+  TopBarConfiguredActions,
+  TopBarInlineSearchSlot,
+} from "../src/topBarZoneAdapter";
 
 export {
   RecommendEmptyOrLoadingFeed,
@@ -53,6 +59,7 @@ export function RecommendHeaderBar(props: {
   readonly palette: () => SagePalette;
   readonly dark: () => boolean;
   readonly isCompact: () => boolean;
+  readonly zoneConfig?: () => PtiloTopBarZoneConfig | null | undefined;
   readonly activePageTab: () => 0 | 1;
   readonly layoutMode: () => PtiloFeedLayoutMode;
   readonly showDensityPopover: () => boolean;
@@ -69,6 +76,7 @@ export function RecommendHeaderBar(props: {
   readonly onRefresh: () => void;
   readonly onToggleFilterChips: () => void;
   readonly onOpenSearch?: () => void;
+  readonly onOpenTopBarCustomizer?: () => void;
   readonly onToggleMoreMenu: () => void;
   readonly onToggleHistoryDrawer: () => void;
 }) {
@@ -78,10 +86,12 @@ export function RecommendHeaderBar(props: {
 
   const controlSize = () => (isCompact() ? 34 : 36);
 
+  const tabMode = () => props.zoneConfig?.()?.tabDisplayMode ?? "compact";
+
   const tabOptions = () => (
     <ButtonGroup testID="recommend-tab-group" variant="connected" size={controlSize()} spacing={2}>
       <ButtonGroupItem
-        label=""
+        label={resolveTabLabelForTopBarMode(tr("recommend.page_short_title"), props.activePageTab() === 0, tabMode(), true)}
         accessibilityLabel={props.activePageTab() === 0 ? `${tr("recommend.tab_content_a11y")}${tr("recommend.selected_suffix")}` : tr("recommend.switch_to_content_a11y")}
         accessibilityState={{ selected: props.activePageTab() === 0 }}
         selected={props.activePageTab() === 0}
@@ -95,7 +105,7 @@ export function RecommendHeaderBar(props: {
         onPress={() => props.onSelectTab(0)}
       />
       <ButtonGroupItem
-        label=""
+        label={resolveTabLabelForTopBarMode(tr("recommend.tab_tags_a11y"), props.activePageTab() === 1, tabMode(), true)}
         accessibilityLabel={props.activePageTab() === 1 ? `${tr("recommend.tab_tags_a11y")}${tr("recommend.selected_suffix")}` : tr("recommend.switch_to_tags_a11y")}
         accessibilityState={{ selected: props.activePageTab() === 1 }}
         selected={props.activePageTab() === 1}
@@ -112,109 +122,101 @@ export function RecommendHeaderBar(props: {
   );
 
   const actionGroup = () => (
-    <ButtonGroup testID="recommend-action-group" variant="connected" size={controlSize()} spacing={2}>
-      <IconButton
-        accessibilityLabel={
-          props.showDensityPopover()
-            ? tr("recommend.collapse_density_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") })
-            : tr("recommend.toggle_density_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") })
-        }
-        accessibilityState={{
-          expanded: props.showDensityPopover(),
-          selected: props.showDensityPopover(),
-        }}
-        variant={props.showDensityPopover() ? "filled" : "tonal"}
-        size={controlSize()}
-        selected={props.showDensityPopover()}
-        onPress={props.onToggleDensityPopover}
-      >
-        <VenireGlyph
-          name={props.layoutMode() === "stream" ? AppGlyphs.gridView : AppGlyphs.layoutList}
-          size={17}
-          color={() => (props.showDensityPopover() ? palette().onPrimary : palette().text)}
-        />
-      </IconButton>
-      <IconButton
-        accessibilityLabel={
-          props.r18Enabled() ? tr("recommend.r18_on_a11y") : tr("recommend.r18_off_a11y")
-        }
-        accessibilityState={{ selected: props.r18Enabled() }}
-        variant={props.r18Enabled() ? "filled" : "tonal"}
-        size={controlSize()}
-        selected={props.r18Enabled()}
-        onPress={props.onToggleR18}
-      >
-        <Text
-          style={{
-            fontSize: 10,
-            fontWeight: "800",
-            color: props.r18Enabled() ? palette().onPrimary : palette().text,
-          }}
-        >
-          {"18+"}
-        </Text>
-      </IconButton>
-      <IconButton
-        accessibilityLabel={props.isLoading() ? tr("recommend.refreshing_a11y") : tr("recommend.action_refresh_a11y")}
-        accessibilityState={{ busy: props.isLoading(), disabled: props.isLoading() }}
-        variant="tonal"
-        size={controlSize()}
-        loading={props.isLoading()}
-        onPress={props.onRefresh}
-      >
-        <Icon
-          source={M3_ICONS.refresh}
-          size={17}
-          color={props.isLoading() ? palette().textMuted : palette().text}
-        />
-      </IconButton>
-      {!isCompact() ? (
-        <IconButton
-          accessibilityLabel={
-            props.showFilterChips() ? tr("recommend.collapse_filter_a11y") : tr("recommend.action_filter_a11y")
-          }
-          accessibilityState={{
-            expanded: props.showFilterChips(),
-            selected: props.showFilterChips(),
-          }}
-          variant={props.showFilterChips() ? "filled" : "tonal"}
-          size={controlSize()}
-          selected={props.showFilterChips()}
-          onPress={props.onToggleFilterChips}
-        >
-          <VenireGlyph
-            name={AppGlyphs.filter}
-            size={17}
-            color={() => (props.showFilterChips() ? palette().onPrimary : palette().text)}
-          />
-        </IconButton>
-      ) : null}
-      <IconButton
-        accessibilityLabel={tr("recommend.search_a11y")}
-        variant="tonal"
-        size={controlSize()}
-        onPress={() => props.onOpenSearch?.()}
-      >
-        <Icon source={M3_ICONS.search} size={17} color={palette().text} />
-      </IconButton>
-      <IconButton
-        accessibilityLabel={props.showMoreMenu() ? tr("recommend.collapse_more_a11y") : tr("recommend.action_more_a11y")}
-        accessibilityState={{
-          expanded: props.showMoreMenu(),
-          selected: props.showMoreMenu(),
-        }}
-        variant={props.showMoreMenu() ? "filled" : "tonal"}
-        size={controlSize()}
-        selected={props.showMoreMenu()}
-        onPress={props.onToggleMoreMenu}
-      >
-        <VenireGlyph
-          name={AppGlyphs.more}
-          size={17}
-          color={() => (props.showMoreMenu() ? palette().onPrimary : palette().text)}
-        />
-      </IconButton>
-    </ButtonGroup>
+    <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
+      <TopBarInlineSearchSlot zoneConfig={props.zoneConfig} onOpenSearch={props.onOpenSearch} />
+      <TopBarConfiguredActions
+        testID="recommend-action-group"
+        zoneConfig={props.zoneConfig}
+        ruleSource="pageActions"
+        size={controlSize}
+        onOpenCustomize={props.onOpenTopBarCustomizer}
+        actions={[
+          {
+            id: "layout",
+            label: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry"),
+            accessibilityLabel: props.showDensityPopover()
+              ? tr("recommend.collapse_density_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") })
+              : tr("recommend.toggle_density_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") }),
+            selected: props.showDensityPopover(),
+            onPress: props.onToggleDensityPopover,
+            renderIcon: (sel) => (
+              <VenireGlyph
+                name={props.layoutMode() === "stream" ? AppGlyphs.gridView : AppGlyphs.layoutList}
+                size={17}
+                color={() => (sel ? palette().onPrimary : palette().text)}
+              />
+            ),
+          },
+          {
+            id: "r18",
+            label: "18+",
+            accessibilityLabel: props.r18Enabled() ? tr("recommend.r18_on_a11y") : tr("recommend.r18_off_a11y"),
+            selected: props.r18Enabled(),
+            onPress: props.onToggleR18,
+            renderIcon: (sel) => (
+              <Text style={{ fontSize: 10, fontWeight: "800", color: sel ? palette().onPrimary : palette().text }}>
+                {"18+"}
+              </Text>
+            ),
+          },
+          {
+            id: "refresh",
+            label: tr("recommend.action_refresh_a11y"),
+            accessibilityLabel: props.isLoading() ? tr("recommend.refreshing_a11y") : tr("recommend.action_refresh_a11y"),
+            loading: props.isLoading(),
+            onPress: props.onRefresh,
+            renderIcon: () => (
+              <Icon
+                source={M3_ICONS.refresh}
+                size={17}
+                color={props.isLoading() ? palette().textMuted : palette().text}
+              />
+            ),
+          },
+          ...(!isCompact()
+            ? [
+                {
+                  id: "filter",
+                  label: tr("recommend.action_filter_a11y"),
+                  accessibilityLabel: props.showFilterChips()
+                    ? tr("recommend.collapse_filter_a11y")
+                    : tr("recommend.action_filter_a11y"),
+                  selected: props.showFilterChips(),
+                  onPress: props.onToggleFilterChips,
+                  renderIcon: (sel: boolean) => (
+                    <VenireGlyph
+                      name={AppGlyphs.filter}
+                      size={17}
+                      color={() => (sel ? palette().onPrimary : palette().text)}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: "search",
+            label: tr("recommend.search_a11y"),
+            accessibilityLabel: tr("recommend.search_a11y"),
+            onPress: () => props.onOpenSearch?.(),
+            renderIcon: () => <Icon source={M3_ICONS.search} size={17} color={palette().text} />,
+          },
+          {
+            id: "history",
+            label: tr("recommend.batch_history"),
+            accessibilityLabel: props.showMoreMenu() ? tr("recommend.collapse_more_a11y") : tr("recommend.action_more_a11y"),
+            selected: props.showMoreMenu(),
+            onPress: props.onToggleMoreMenu,
+            renderIcon: (sel) => (
+              <VenireGlyph
+                name={AppGlyphs.more}
+                size={17}
+                color={() => (sel ? palette().onPrimary : palette().text)}
+              />
+            ),
+          },
+        ]}
+      />
+    </View>
   );
 
   return isCompact() ? (
@@ -403,16 +405,17 @@ export function RecommendInlinePanels(props: {
                 <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
                   {tr("recommend.info_density_label")}
                 </Text>
-                {(["overlay", "below", "minimal"] as const).map((style) => (
-                  <Chip
-                    variant="filter"
-                    accessibilityLabel={tr("recommend.info_density_a11y", { style: INFO_STYLE_LABELS[style] })}
-                    accessibilityState={{ selected: props.infoStyle() === style }}
-                    label={INFO_STYLE_LABELS[style]}
-                    selected={props.infoStyle() === style}
-                    onPress={() => props.onSetInfoStyle(style)}
-                  />
-                ))}
+                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                  {(["overlay", "below", "minimal"] as const).map((style) => (
+                    <ButtonGroupItem
+                      accessibilityLabel={tr("recommend.info_density_a11y", { style: INFO_STYLE_LABELS[style] })}
+                      accessibilityState={{ selected: props.infoStyle() === style }}
+                      label={INFO_STYLE_LABELS[style]}
+                      selected={props.infoStyle() === style}
+                      onPress={() => props.onSetInfoStyle(style)}
+                    />
+                  ))}
+                </ButtonGroup>
               </View>
 
               <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
@@ -426,16 +429,17 @@ export function RecommendInlinePanels(props: {
                   label={props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry")}
                   onPress={() => props.onSetLayoutMode(nextPtiloFeedLayoutMode(props.layoutMode()))}
                 />
-                {([-1, 0, 1] as const).map((off) => (
-                  <Chip
-                    variant="filter"
-                    accessibilityLabel={tr("recommend.col_density_a11y", { value: off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_density_add", { count: off }) : tr("recommend.col_density_sub", { count: Math.abs(off) }) })}
-                    accessibilityState={{ selected: props.densityOffset() === off }}
-                    label={off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_delta_pos", { count: off }) : tr("recommend.col_delta_neg", { count: off })}
-                    selected={props.densityOffset() === off}
-                    onPress={() => props.onSetDensityOffset(off)}
-                  />
-                ))}
+                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                  {([-1, 0, 1] as const).map((off) => (
+                    <ButtonGroupItem
+                      accessibilityLabel={tr("recommend.col_density_a11y", { value: off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_density_add", { count: off }) : tr("recommend.col_density_sub", { count: Math.abs(off) }) })}
+                      accessibilityState={{ selected: props.densityOffset() === off }}
+                      label={off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_delta_pos", { count: off }) : tr("recommend.col_delta_neg", { count: off })}
+                      selected={props.densityOffset() === off}
+                      onPress={() => props.onSetDensityOffset(off)}
+                    />
+                  ))}
+                </ButtonGroup>
               </View>
             </View>
 
@@ -443,16 +447,17 @@ export function RecommendInlinePanels(props: {
               <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
                 {tr("recommend.aspect_label")}
               </Text>
-              {(["masonry", "square", "portrait", "landscape"] as const).map((mode) => (
-                <Chip
-                  variant="filter"
-                  accessibilityLabel={tr("recommend.aspect_a11y", { mode: ASPECT_MODE_LABELS[mode] })}
-                  accessibilityState={{ selected: props.aspectMode() === mode }}
-                  label={ASPECT_MODE_LABELS[mode]}
-                  selected={props.aspectMode() === mode}
-                  onPress={() => props.onSetAspectMode(mode)}
-                />
-              ))}
+              <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                {(["masonry", "square", "portrait", "landscape"] as const).map((mode) => (
+                  <ButtonGroupItem
+                    accessibilityLabel={tr("recommend.aspect_a11y", { mode: ASPECT_MODE_LABELS[mode] })}
+                    accessibilityState={{ selected: props.aspectMode() === mode }}
+                    label={ASPECT_MODE_LABELS[mode]}
+                    selected={props.aspectMode() === mode}
+                    onPress={() => props.onSetAspectMode(mode)}
+                  />
+                ))}
+              </ButtonGroup>
             </View>
           </View>
         </Card>
@@ -469,16 +474,17 @@ export function RecommendInlinePanels(props: {
               gap: 6,
             }}
           >
-            {(["all", "illust", "novel"] as const).map((lens) => (
-              <Chip
-                variant="filter"
-                accessibilityLabel={tr("recommend.lens_label", { lens: LENS_LABELS[lens] })}
-                accessibilityState={{ selected: props.mediaLens() === lens }}
-                label={tr("recommend.lens_label", { lens: LENS_LABELS[lens] })}
-                selected={props.mediaLens() === lens}
-                onPress={() => props.onSelectMediaLens(lens)}
-              />
-            ))}
+            <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+              {(["all", "illust", "novel"] as const).map((lens) => (
+                <ButtonGroupItem
+                  accessibilityLabel={tr("recommend.lens_label", { lens: LENS_LABELS[lens] })}
+                  accessibilityState={{ selected: props.mediaLens() === lens }}
+                  label={tr("recommend.lens_label", { lens: LENS_LABELS[lens] })}
+                  selected={props.mediaLens() === lens}
+                  onPress={() => props.onSelectMediaLens(lens)}
+                />
+              ))}
+            </ButtonGroup>
             <Chip
               variant="assist"
               accessibilityLabel={tr("recommend.history_view_a11y")}

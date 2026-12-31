@@ -93,6 +93,7 @@ export interface PtiloRecommendPageProps {
   readonly onOpenQuickReview?: () => void;
   readonly onOpenSearch?: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onOpenTopBarCustomizer?: () => void;
   readonly onOpenR18?: () => void;
   readonly onLoadMore?: () => Promise<readonly LivePtiloArtwork[] | void> | void;
   readonly onRefresh?: () => Promise<readonly LivePtiloArtwork[] | void> | void;
