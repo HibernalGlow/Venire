@@ -371,6 +371,7 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
   const sc = scheme();
   const activeWorkspace = store.stringValue("navigation.activeWorkspace", "ptilo");
   const dockStyle = store.stringValue("navigation.dockStyle", "pill");
+  const hideDock = store.boolValue("navigation.bottomBarHideOnScroll", store.boolValue("navigation.autoHideBottomBar", true));
   const dockPin = stageTarget(binding => (
     <View {...binding} style={{ alignSelf: "center", padding: 8,
       flexDirection: dockStyle === "rail" ? "column" : "row", gap: 8, borderRadius: 22,
@@ -401,6 +402,7 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
       { id: "toolbar", title: "顶部自定义入口与布局", content: (
       <Card glyph="compass" title="顶部自定义入口与布局" accent={tc().primary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {renderA11yChip(Chip, { group: "顶栏布局", label: tr("settings.hide_title_on_scroll"), active: store.boolValue("navigation.topBarHideOnScroll", true), onPress: () => toggleBool("navigation.topBarHideOnScroll", true) })}
           {renderA11yChip(Chip, { group: "顶栏布局", label: "侧栏默认展开", active: store.boolValue("navigation.sidebarExpanded", false), onPress: () => toggleBool("navigation.sidebarExpanded", false) })}
           {renderA11yChip(Chip, { group: "顶栏布局", label: "分层图标", active: store.boolValue("navigation.layeredIcons", false), onPress: () => toggleBool("navigation.layeredIcons", false) })}
           {renderA11yChip(Chip, { group: "顶栏布局", label: "合并顶栏行", active: store.boolValue("navigation.mergeHeaderRows", true), onPress: () => toggleBool("navigation.mergeHeaderRows", true) })}
@@ -426,7 +428,7 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
       <Card glyph="devices" title="桌面端与移动端工作空间入口" accent={tc().primary}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {renderA11yChip(Chip, { group: "工作区入口", label: "显示工作区气泡", active: store.boolValue("navigation.showWorkspaceBubble", true), onPress: () => toggleBool("navigation.showWorkspaceBubble", true) })}
-          {renderA11yChip(Chip, { group: "工作区入口", label: "底栏自适应隐藏", active: store.boolValue("navigation.autoHideBottomBar", true), onPress: () => toggleBool("navigation.autoHideBottomBar", true) })}
+          {renderA11yChip(Chip, { group: "工作区入口", label: tr("settings.hide_dock_on_scroll"), active: hideDock, onPress: () => writeSetting("navigation.bottomBarHideOnScroll", !hideDock) })}
         </View>
       </Card>
       ) },

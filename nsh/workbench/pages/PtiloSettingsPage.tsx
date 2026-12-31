@@ -1,3 +1,4 @@
+import { SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { stageActions } from "../src/settingsStageActions";
 import { PinSettingMenu } from "../src/PinSettingMenu";
 import { SettingsStageEmblem, StageWorkspace, stageWorkspace } from "../../packages/venire-ui/src/components/settings/SettingsLiveScene";
@@ -10,7 +11,7 @@ import { SettingsBrandActions, SettingsHome, SettingsRail, SettingsSidebarOrder 
  * Expressive Bento live-stage layouts, and `FreyaSharedStore` (`~/.freya/`) single source of truth.
  */
 import { configureVenireLayoutSpring, useVenireMotion } from "../../packages/venire-ui/src/components/expressive/expressive_motion";
-import { accentColor, Scroll, signal, Text, View } from "nsh";
+import { accentColor, signal, Text, View } from "nsh";
 import { Badge, Button, ButtonGroup, ButtonGroupItem, Card as M3Card, Chip as M3Chip, IconButton, Slider } from "nsh-m3";
 import { VenireExpressiveThemeProvider, useVenireExpressiveTheme, type VenirePalettePreset } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
@@ -302,62 +303,64 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     const sc = scheme();
     return (
       <View style={{ flex: 1, backgroundColor: railBg(sc) }}>
-        <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, rowGap: 10 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
-            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-              {mobile && (props.onBack || props.onDismiss || props.onCancel || props.onBackPress) ? (
-                <View style={{ flexShrink: 0 }}>
-                  <IconButton
-                    testID="settings-home-back"
-                    accessibilityLabel="返回"
-                    variant="tonal"
-                    size="extraSmall"
-                    shape="round"
-                    onPress={() => {
-                      if (props.onBackPress?.()) return;
-                      props.onBack?.();
-                      props.onDismiss?.();
-                      props.onCancel?.();
-                    }}
-                  >
-                    <VenireGlyph name="arrowBack" size={15} color={() => sc.onSurface} />
+        <SiteTitle>
+          <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, rowGap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
+              <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+                {mobile && (props.onBack || props.onDismiss || props.onCancel || props.onBackPress) ? (
+                  <View style={{ flexShrink: 0 }}>
+                    <IconButton
+                      testID="settings-home-back"
+                      accessibilityLabel="返回"
+                      variant="tonal"
+                      size="extraSmall"
+                      shape="round"
+                      onPress={() => {
+                        if (props.onBackPress?.()) return;
+                        props.onBack?.();
+                        props.onDismiss?.();
+                        props.onCancel?.();
+                      }}
+                    >
+                      <VenireGlyph name="arrowBack" size={15} color={() => sc.onSurface} />
+                    </IconButton>
+                  </View>
+                ) : null}
+                <PtiloPageBadge pageId="settings" size={26} />
+                <Text testID="settings-home-title" style={{ flex: 1, minWidth: 0, fontSize: 28, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
+              </View>
+              {mobile ? <SettingsBrandActions account={props.account}
+                onOpenProfile={props.onOpenProfile} onOpenWorkspaces={props.onOpenWorkspaces}
+                onOpenTopBarCustomizer={props.onOpenTopBarCustomizer} /> : (
+                <View style={{ flexShrink: 0 }} accessibilityState={{ expanded: true }}>
+                  <IconButton testID="settings-bento-collapse" accessibilityLabel={tr("sidebar.collapse_rail")} variant="text" size="small" shape="round" onPress={collapse}>
+                    <VenireGlyph name="sidebar" size={20} color={() => sc.onSurfaceVariant} />
                   </IconButton>
                 </View>
-              ) : null}
-              <PtiloPageBadge pageId="settings" size={26} />
-              <Text testID="settings-home-title" style={{ flex: 1, minWidth: 0, fontSize: 28, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
+              )}
             </View>
-            {mobile ? <SettingsBrandActions account={props.account}
-              onOpenProfile={props.onOpenProfile} onOpenWorkspaces={props.onOpenWorkspaces}
-              onOpenTopBarCustomizer={props.onOpenTopBarCustomizer} /> : (
-              <View style={{ flexShrink: 0 }} accessibilityState={{ expanded: true }}>
-                <IconButton testID="settings-bento-collapse" accessibilityLabel={tr("sidebar.collapse_rail")} variant="text" size="small" shape="round" onPress={collapse}>
-                  <VenireGlyph name="sidebar" size={20} color={() => sc.onSurfaceVariant} />
-                </IconButton>
-              </View>
-            )}
+            <VenireSettingSearchBar
+              testID="settings-search-input"
+              query={searchQuery()}
+              hintText={tr("settings.search_hint")}
+              clearTooltip={tr("settings.search_clear")}
+              isDark={sc.isDark}
+              onChanged={searchQuery.set}
+              onSubmitted={() => {
+                const hit = searchHits()[0];
+                if (hit) selectSection(hit.categoryId);
+              }}
+            />
           </View>
-          <VenireSettingSearchBar
-            testID="settings-search-input"
-            query={searchQuery()}
-            hintText={tr("settings.search_hint")}
-            clearTooltip={tr("settings.search_clear")}
-            isDark={sc.isDark}
-            onChanged={searchQuery.set}
-            onSubmitted={() => {
-              const hit = searchHits()[0];
-              if (hit) selectSection(hit.categoryId);
-            }}
-          />
-        </View>
+        </SiteTitle>
         {searchQuery().trim() ? (
           <VenireSettingSearchResultsList testID="settings-search-results" hits={searchHits()}
             isDark={sc.isDark} emptyText={tr("settings.search_empty")}
             onSelectHit={hit => selectSection(hit.categoryId)} />
         ) : (
-          <Scroll class="flex-1" testID="settings-bento-home">
+          <SiteScroll class="flex-1" testID="settings-bento-home">
             <SettingsHome store={store} selected={selectedSection} mobile={mobile} select={selectSection} />
-          </Scroll>
+          </SiteScroll>
         )}
       </View>
     );
@@ -378,70 +381,72 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     const supportsPreview = spec.id !== "about" && spec.id !== "fushiMedia";
     return (
       <View style={{ flex: 1, backgroundColor: paneBg(sc) }}>
-        <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingTop: showBack ? 12 : 16, paddingBottom: 8, rowGap: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-            <View style={{ flex: 1, minWidth: 152, flexDirection: "row", alignItems: "center", columnGap: 10 }}>
-              {showBack ? (
-                <View style={{ flexShrink: 0 }}>
-                  <IconButton testID="settings-detail-back" accessibilityLabel="返回设置列表" variant="tonal" size="extraSmall" shape="round" onPress={() => showDetailOnCompact.set(false)}>
-                    <VenireGlyph name="arrowBack" size={16} color={() => sc.onSurface} />
-                  </IconButton>
+        <SiteTitle>
+          <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingTop: showBack ? 12 : 16, paddingBottom: 8, rowGap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 152, flexDirection: "row", alignItems: "center", columnGap: 10 }}>
+                {showBack ? (
+                  <View style={{ flexShrink: 0 }}>
+                    <IconButton testID="settings-detail-back" accessibilityLabel="返回设置列表" variant="tonal" size="extraSmall" shape="round" onPress={() => showDetailOnCompact.set(false)}>
+                      <VenireGlyph name="arrowBack" size={16} color={() => sc.onSurface} />
+                    </IconButton>
+                  </View>
+                ) : null}
+                <View style={{ flex: 1, minWidth: 0, rowGap: 1 }}>
+                  <Text style={{ fontSize: showBack ? 22 : 28, fontWeight: "800", color: sc.onSurface }}>{spec.headerTitle ?? spec.title}</Text>
+                  <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>{spec.id === "cards" ? tr("settings.cards_summary") : spec.subtitle}</Text>
                 </View>
-              ) : null}
-              <View style={{ flex: 1, minWidth: 0, rowGap: 1 }}>
-                <Text style={{ fontSize: showBack ? 22 : 28, fontWeight: "800", color: sc.onSurface }}>{spec.headerTitle ?? spec.title}</Text>
-                <Text style={{ fontSize: 11, color: sc.onSurfaceVariant }}>{spec.id === "cards" ? tr("settings.cards_summary") : spec.subtitle}</Text>
               </View>
             </View>
+            {supportsPreview ? <View class="flex-row flex-wrap gap-[8px] items-center justify-end" style={{ paddingTop: 12 }}>
+            {scene && vm !== "canvas" && !scene.editing() ? (
+              <Button variant="outlined" size="extraSmall" label={tr("board.edit")}
+                testID="settings-header-customize-layout" onPress={() => scene.editing.set(true)}
+                leadingIcon={<VenireGlyph name="sliders" size={14} color={() => sc.onSurfaceVariant} />} />
+            ) : null}
+            {scene && !scene.editing() ? <Button variant="outlined" size="extraSmall"
+              testID="settings-header-shape-morph" label={tr("settings.shuffle")}
+              onPress={() => scene.shapeSeed.update(seed => seed + 1)} /> : null}
+            <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel={tr("board.detail")}>
+              {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => {
+                const modeSelected = vm === m;
+                const modeLabel = tr("board." + m);
+                return (
+                  <ButtonGroupItem
+                    testID={`settings-view-mode-${m}`}
+                    label={modeLabel}
+                    accessibilityLabel={modeLabel}
+                    accessibilityState={{ selected: modeSelected }}
+                    selected={modeSelected}
+                    onPress={() => { if (!modeSelected) {
+                      if (m === "canvas") scene?.editing.set(false);
+                      writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m);
+                    } }}
+                  />
+                );
+              })}
+            </ButtonGroup>
+            </View> : null}
+            {lastWriteError() ? (
+              <View
+                testID="settings-write-error-banner"
+                accessibilityLabel={`设置写入失败：${lastWriteError()}，请重试或忽略`}
+                accessibilityState={{ expanded: true }}
+                style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8, backgroundColor: withAlpha(sc.error, sc.isDark ? 0.18 : 0.12), borderWidth: 1, borderColor: withAlpha(sc.error, sc.isDark ? 0.42 : 0.3), paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
+              >
+                <Text style={{ flex: 1, minWidth: 0, fontSize: 11, color: sc.error }}>{`写入失败：${lastWriteError()}，请重试或稍后再试。`}</Text>
+                <View style={{ flexShrink: 0 }}>
+                  <Button testID="settings-write-error-dismiss" label="知道了" accessibilityLabel="关闭写入失败提示" variant="text" size="extraSmall" onPress={() => lastWriteError.set(null)} />
+                </View>
+              </View>
+            ) : null}
           </View>
-          {supportsPreview ? <View class="flex-row flex-wrap gap-[8px] items-center justify-end" style={{ paddingTop: 12 }}>
-          {scene && vm !== "canvas" && !scene.editing() ? (
-            <Button variant="outlined" size="extraSmall" label={tr("board.edit")}
-              testID="settings-header-customize-layout" onPress={() => scene.editing.set(true)}
-              leadingIcon={<VenireGlyph name="sliders" size={14} color={() => sc.onSurfaceVariant} />} />
-          ) : null}
-          {scene && !scene.editing() ? <Button variant="outlined" size="extraSmall"
-            testID="settings-header-shape-morph" label={tr("settings.shuffle")}
-            onPress={() => scene.shapeSeed.update(seed => seed + 1)} /> : null}
-          <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel={tr("board.detail")}>
-            {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => {
-              const modeSelected = vm === m;
-              const modeLabel = tr("board." + m);
-              return (
-                <ButtonGroupItem
-                  testID={`settings-view-mode-${m}`}
-                  label={modeLabel}
-                  accessibilityLabel={modeLabel}
-                  accessibilityState={{ selected: modeSelected }}
-                  selected={modeSelected}
-                  onPress={() => { if (!modeSelected) {
-                    if (m === "canvas") scene?.editing.set(false);
-                    writeSetting(SETTINGS_STAGE_SHELL_STORE_KEYS.layoutViewMode.key, m);
-                  } }}
-                />
-              );
-            })}
-          </ButtonGroup>
-          </View> : null}
-          {lastWriteError() ? (
-            <View
-              testID="settings-write-error-banner"
-              accessibilityLabel={`设置写入失败：${lastWriteError()}，请重试或忽略`}
-              accessibilityState={{ expanded: true }}
-              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8, backgroundColor: withAlpha(sc.error, sc.isDark ? 0.18 : 0.12), borderWidth: 1, borderColor: withAlpha(sc.error, sc.isDark ? 0.42 : 0.3), paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
-            >
-              <Text style={{ flex: 1, minWidth: 0, fontSize: 11, color: sc.error }}>{`写入失败：${lastWriteError()}，请重试或稍后再试。`}</Text>
-              <View style={{ flexShrink: 0 }}>
-                <Button testID="settings-write-error-dismiss" label="知道了" accessibilityLabel="关闭写入失败提示" variant="text" size="extraSmall" onPress={() => lastWriteError.set(null)} />
-              </View>
-            </View>
-          ) : null}
-        </View>
-        <Scroll class="flex-1" testID="settings-detail-scroll">
+        </SiteTitle>
+        <SiteScroll class="flex-1" testID="settings-detail-scroll">
           <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingBottom: 24, rowGap: 10 }}>
             {renderDetailBody()}
           </View>
-        </Scroll>
+        </SiteScroll>
       </View>
     );
   };

@@ -1,3 +1,4 @@
+import { SiteScroll, SiteTitle } from "./src/MobileSiteChrome";
 import type { LivePtiloArtwork } from "./src/ptiloBackendCodec";
 import { PageTopBoard } from "./src/FreyaWidgetBoard";
 /**
@@ -6,7 +7,7 @@ import { PageTopBoard } from "./src/FreyaWidgetBoard";
  * Zero hardcoded mock presets, zero mock history, zero silent fallback to unrelated recommend feeds.
  */
 
-import { Scroll, signal, View } from "nsh";
+import { signal, View } from "nsh";
 import { type PtiloOverlayArtworkData } from "../packages/venire-ui/src/components/cards";
 import { useVenireExpressiveTheme } from "../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -518,40 +519,42 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     <View class="flex-1 flex-row relative" style={{ backgroundColor: rootBg() }}>
       {/* ============ MAIN SEARCH COLUMN ============ */}
       <View class="flex-1 flex-col overflow-hidden">
-        <SearchBoardHeader
-          compact={props.compact}
-          isDark={dark()}
-          headerMode={headerMode()}
-          source={currentSource()}
-          mediaPill={mediaPill()}
-          sortLabel={filters().sortLabel}
-          activeFilterCount={activeFilterCount()}
-          filterOpen={filterOpen()}
-          rootBg={rootBg()}
-          activePillBg={activePillBg()}
-          activePillText={activePillText()}
-          textPrimary={textPrimary()}
-          accentGreen={accentGreen()}
-          onPressBack={() => {
-            if (showResults() || headerMode() === "local") {
-              showResults.set(false);
-              headerMode.set("search");
-            } else if (props.onPressBack) {
-              props.onPressBack();
-            }
-          }}
-          zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("search")}
-          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
-          onToggleTheme={props.onToggleTheme}
-          onSwitchHeaderMode={switchHeaderMode}
-          onToggleFilter={() => filterOpen.update((v) => !v)}
-          onOpenFilter={() => filterOpen.set(true)}
-          onCycleSource={() => selectSource((sourceIdx() + 1) % SOURCE_OPTIONS.length)}
-          onSelectMediaPill={selectMediaPill}
-        />
+        <SiteTitle>
+          <SearchBoardHeader
+            compact={props.compact}
+            isDark={dark()}
+            headerMode={headerMode()}
+            source={currentSource()}
+            mediaPill={mediaPill()}
+            sortLabel={filters().sortLabel}
+            activeFilterCount={activeFilterCount()}
+            filterOpen={filterOpen()}
+            rootBg={rootBg()}
+            activePillBg={activePillBg()}
+            activePillText={activePillText()}
+            textPrimary={textPrimary()}
+            accentGreen={accentGreen()}
+            onPressBack={() => {
+              if (showResults() || headerMode() === "local") {
+                showResults.set(false);
+                headerMode.set("search");
+              } else if (props.onPressBack) {
+                props.onPressBack();
+              }
+            }}
+            zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("search")}
+            onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
+            onToggleTheme={props.onToggleTheme}
+            onSwitchHeaderMode={switchHeaderMode}
+            onToggleFilter={() => filterOpen.update((v) => !v)}
+            onOpenFilter={() => filterOpen.set(true)}
+            onCycleSource={() => selectSource((sourceIdx() + 1) % SOURCE_OPTIONS.length)}
+            onSelectMediaPill={selectMediaPill}
+          />
+        </SiteTitle>
 
         {/* Scrollable Content */}
-        <Scroll class="flex-1">
+        <SiteScroll class="flex-1">
           <PageTopBoard page="search" />
           <View class="px-[16px] pb-[28px] gap-[14px]">
             {showResults() || headerMode() === "local" ? (
@@ -712,7 +715,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
               />
             )}
           </View>
-        </Scroll>
+        </SiteScroll>
       </View>
 
       {!props.compact ? (

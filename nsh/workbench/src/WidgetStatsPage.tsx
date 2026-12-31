@@ -1,4 +1,5 @@
-import { cleanup, Scroll, signal, Text, View } from "nsh";
+import { SiteScroll } from "./MobileSiteChrome";
+import { cleanup, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive";
@@ -52,7 +53,7 @@ export function WidgetStatsPage(props: {
     }
   };
   void load(range());
-  return <Scroll class="flex-1">
+  return <SiteScroll class="flex-1">
     <View class="p-[16px] gap-[12px]">
       <View class="flex-row flex-wrap gap-[6px]">
         <Button size="small" variant="tonal" label={tr("board.me")} onPress={props.back} />
@@ -83,5 +84,5 @@ export function WidgetStatsPage(props: {
           }
         }} />
     </View>
-  </Scroll>;
+  </SiteScroll>;
 }

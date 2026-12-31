@@ -69,3 +69,24 @@ test("Masonry keeps Flutter insets when the workspace narrows independently of t
   await app.setViewport(320, 880);
   checkRow(20, 1);
 });
+
+for (const mode of ["artwork", "stream"]) {
+  test(`${mode} carousel reveals the same size image and opens the selected page`, async () => {
+    const app = await open("./FeedVirtualizationShowcase.tsx", { platform: "macos", width: 1100, height: 880 });
+    if (mode === "stream") await app.press("id:stream");
+    const id = `id:${mode}-carousel-illust:1`;
+    await app.waitFor(id + "-page-1");
+    const peek = app.layout(id + "-page-1")!;
+    const image = app.layout(id + "-image-1")!;
+    expect(image.width).toBeGreaterThan(peek.width * 3);
+    expect(Math.abs(image.x + image.width / 2 - peek.x - peek.width / 2)).toBeLessThan(1);
+    expect(image.height).toBe(peek.height);
+    await app.press(id + "-page-1");
+    await app.waitUntil(() => app.texts().includes("2/3P") &&
+      (app.layout(id + "-page-1")?.width ?? 0) > image.width - 1);
+    expect(app.texts()).not.toContain("illust:1@1");
+    expect(Math.abs(app.layout(id + "-image-1")!.width - image.width)).toBeLessThan(1);
+    await app.press(id + "-page-1");
+    expect(app.texts()).toContain("illust:1@1");
+  });
+}

@@ -1,3 +1,4 @@
+import { SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { PageTopBoard } from "../src/FreyaWidgetBoard";
 /**
  * PtiloLibraryPage — standalone NSH 0.11 page component for Ptilo's
@@ -19,7 +20,7 @@ import { PageTopBoard } from "../src/FreyaWidgetBoard";
  * and `./ptilo_library_page_views.tsx` ([V29-R178-HEL-SPLIT-PG-LIB]).
  */
 
-import { Scroll, signal, Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Card } from "nsh-m3";
 import {
   VenireExpressiveThemeProvider,
@@ -332,7 +333,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
       <View testID="ptilo-library-page" accessibilityLabel={tr("library.page_a11y", { title: activeMeta().headerTitle })} class="w-full h-full flex-row" style={{ backgroundColor: theme().colors.surface }}>
         {props.showStandaloneShell && !isCompact() ? renderLeftRail() : null}
         <View style={{ flex: 1, minWidth: 0, height: "100%" }}>
-          {renderHeader()}
+          <SiteTitle>{renderHeader()}</SiteTitle>
           {statusBanner().length > 0 ? (
             <Card
               variant="filled"
@@ -351,7 +352,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
               </View>
             </Card>
           ) : null}
-          <Scroll style={{ flex: 1 }}>
+          <SiteScroll style={{ flex: 1 }}>
           <PageTopBoard page="library" />
             {backendState() === "loading" ? renderBackendStateCard("loading") : backendState() === "error" ? renderBackendStateCard("error") : (
               <>
@@ -370,7 +371,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
                 {activeSection() === "cache" ? renderCacheSection() : null}
               </>
             )}
-          </Scroll>
+          </SiteScroll>
         </View>
       </View>
     </WorkspaceCardMetrics>

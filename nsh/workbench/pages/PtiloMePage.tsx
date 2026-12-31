@@ -1,3 +1,4 @@
+import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { Button } from "nsh-m3";
 /**
  * Standalone `PtiloMePage` component for NSH 0.11 (`nsh-m3@0.3.3`).
@@ -368,39 +369,36 @@ function PtiloMePageInner(props: PtiloMePageProps) {
   const historyPreviews = () => toPreviewItems(props.historyItems, s());
   const featuredBookmark = () => props.bookmarkItems?.[0];
 
-  return (
-    <View
-      testID="ptilo_me_page"
-      accessibilityLabel={`我的页面 ${isDark() ? "深色" : "浅色"} bottomInset:${contentPadBottom()}`}
-      class="flex-1 flex-col items-center"
-      style={{ flex: 1, width: "100%", height: "100%", backgroundColor: s().surface }}
-    >
+  const chrome = SiteChrome();
+  const title = () => (
+    <MePageTitleRow
+      isPhone={isPhone}
+      isLoading={isLoading}
+      s={s}
+      activeDownloads={activeDownloads}
+      downloadCount={downloadCount}
+      completedDownloads={completedDownloads}
+      failedDownloads={failedDownloads}
+      showBackButton={props.showBackButton}
+      onBack={props.onBack}
+      openDownloads={openDownloads}
+      openSettings={openSettings}
+      openTopBarCustomizer={props.onOpenTopBarCustomizer}
+    />
+  );
+  const body = () => (
       <View
         class="w-full flex-col"
         style={{
           minWidth: 0,
           maxWidth: isPhone() ? 390 : 880,
           paddingHorizontal: isPhone() ? 12 : 0,
-          paddingTop: contentPadTop(),
+          paddingTop: chrome ? 10 : contentPadTop(),
           paddingBottom: contentPadBottom(),
           gap: isPhone() ? 10 : 12,
         }}
       >
-        <MePageTitleRow
-          isPhone={isPhone}
-          isLoading={isLoading}
-          s={s}
-          activeDownloads={activeDownloads}
-          downloadCount={downloadCount}
-          completedDownloads={completedDownloads}
-          failedDownloads={failedDownloads}
-          showBackButton={props.showBackButton}
-          onBack={props.onBack}
-          openDownloads={openDownloads}
-          openSettings={openSettings}
-          openTopBarCustomizer={props.onOpenTopBarCustomizer}
-        />
-
+        {!chrome ? title() : null}
         <MeHeroSection
           isPhone={isPhone}
           isDark={isDark}
@@ -566,6 +564,20 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           />
         ) : null}
       </View>
+  );
+  return (
+    <View
+      testID="ptilo_me_page"
+      accessibilityLabel={`我的页面 ${isDark() ? "深色" : "浅色"} bottomInset:${contentPadBottom()}`}
+      class={chrome ? "flex-1 flex-col" : "flex-1 flex-col items-center"}
+      style={{ flex: 1, width: "100%", height: "100%", backgroundColor: s().surface }}
+    >
+      {chrome ? (
+        <>
+          <SiteTitle><View style={{ paddingHorizontal: 12, paddingTop: 10 }}>{title()}</View></SiteTitle>
+          <SiteScroll class="flex-1 w-full" contentStyle={{ alignItems: "center" }}>{body()}</SiteScroll>
+        </>
+      ) : body()}
     </View>
   );
 }
