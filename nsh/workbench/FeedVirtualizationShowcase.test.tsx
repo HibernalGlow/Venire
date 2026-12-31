@@ -37,3 +37,35 @@ test("Long feeds virtualize local covers and release the old page on navigation"
   expect(app.layout("id:following-grouped-artist-42")).not.toBeNull();
   expect(app.layout("id:following-card-illust:1000")).toBeNull();
 });
+
+test("Masonry keeps Flutter insets when the workspace narrows independently of the window", async () => {
+  const app = await open("./FeedVirtualizationShowcase.tsx", { platform: "macos", width: 1100, height: 880 });
+  // Check the actual covers. A correctly sized grid can still have overflowing children.
+  function checkRow(inset: number, columns: number) {
+    const page = app.layout("id:page")!;
+    const first = app.layout("label:cover-1")!;
+    const last = app.layout(`label:cover-${columns}`)!;
+    expect(first.x - page.x).toBe(inset);
+    expect(last.y).toBe(first.y);
+    expect(Math.abs(page.x + page.width - last.x - last.width - inset)).toBeLessThan(1);
+  }
+
+  checkRow(20, 4);
+  await app.press("id:rail");
+  checkRow(20, 4); // 64 collapsed
+  await app.press("id:rail");
+  checkRow(20, 3); // 220 expanded
+  await app.press("id:detail");
+  checkRow(20, 2);
+  await app.press("id:following");
+  checkRow(12, 2);
+  await app.press("id:detail");
+  checkRow(24, 3);
+  await app.press("id:rail");
+  checkRow(24, 4);
+  await app.press("id:recommend");
+  await app.setViewport(1280, 880);
+  checkRow(20, 5);
+  await app.setViewport(320, 880);
+  checkRow(20, 1);
+});
