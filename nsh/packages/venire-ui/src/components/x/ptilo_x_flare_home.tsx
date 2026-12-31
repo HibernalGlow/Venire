@@ -1,6 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_flare_home.dart
 import { Scroll, signal, Text, View, type JSX } from "nsh";
-import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, Chip, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   Tree__PtiloXFeedViews__buildFlarePostCard,
@@ -599,18 +599,18 @@ export function Tree__PtiloXFlareHome__buildUnifiedTopBar(
 
       {showTabs ? (
         <Scroll horizontal style={{ width: "100%" }}>
-          <View style={{ flexDirection: "row", columnGap: 6 }}>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
             {tabs.map((tab) => (
-              <Chip
+              <ButtonGroupItem
                 testID={`x_home_subtab_${tab.id}`}
-                variant="filter"
-                label={tab.title}
                 selected={props.selectedTabId === tab.id}
                 accessibilityLabel={`切换到 ${tab.title}`}
                 onPress={() => props.onSelectTab?.(tab.id)}
-              />
+              >
+                {tab.title}
+              </ButtonGroupItem>
             ))}
-          </View>
+          </ButtonGroup>
         </Scroll>
       ) : null}
     </View>
@@ -641,22 +641,22 @@ export function Tree__PtiloXFlareHome__buildMobileSectionSwitch(
       <View
         testID="x_mobile_section_switch"
         style={{
-          flexDirection: "row",
-          columnGap: 6,
           paddingHorizontal: 14,
           paddingBottom: 8,
         }}
       >
-        {options.map((opt) => (
-          <Chip
-            testID={`x_mobile_section_${opt.id}`}
-            variant="filter"
-            label={opt.label}
-            selected={active === opt.id}
-            accessibilityLabel={`切换到${opt.label}`}
-            onPress={() => props.onSelectSection?.(opt.id)}
-          />
-        ))}
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+          {options.map((opt) => (
+            <ButtonGroupItem
+              testID={`x_mobile_section_${opt.id}`}
+              selected={active === opt.id}
+              accessibilityLabel={`切换到${opt.label}`}
+              onPress={() => props.onSelectSection?.(opt.id)}
+            >
+              {opt.label}
+            </ButtonGroupItem>
+          ))}
+        </ButtonGroup>
       </View>
     </Scroll>
   );

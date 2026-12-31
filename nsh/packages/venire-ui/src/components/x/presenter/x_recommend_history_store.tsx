@@ -1,6 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/presenter/x_recommend_history_store.dart
 import { Scroll, signal, Text, View, type JSX } from "nsh";
-import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive/expressive_theme";
 
 export interface XRecommendHistoryPost {
@@ -335,18 +335,18 @@ export function Tree__XRecommendHistorySheetState_build(
       </View>
 
       {!selected ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
           {filters.map((f) => (
-            <Chip
-              variant="filter"
+            <ButtonGroupItem
               testID={`x_history_filter_${f.id}`}
-              label={f.label}
               selected={filter === f.id}
               accessibilityLabel={`筛选${f.label}批次`}
               onPress={() => setFilter(f.id)}
-            />
+            >
+              {f.label}
+            </ButtonGroupItem>
           ))}
-        </View>
+        </ButtonGroup>
       ) : null}
 
       <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />

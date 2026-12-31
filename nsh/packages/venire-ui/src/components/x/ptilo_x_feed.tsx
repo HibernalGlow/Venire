@@ -1,6 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_feed.dart
 import { Scroll, signal, Text, View, type JSX } from "nsh";
-import { Badge, Button, Card, Chip } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export type XFeedLayoutMode = "stream" | "masonry";
@@ -139,43 +139,67 @@ export function Tree__PtiloXFeedViews__buildViewModeBar(
         rowGap: 6,
       }}
     >
-      <Chip
-        testID="x_mode_stream_chip"
-        variant="filter"
-        label="信息流"
-        selected={mode() === "stream"}
-        accessibilityLabel="切换到信息流视图"
-        onPress={() => setMode("stream")}
-      />
-      <Chip
-        testID="x_mode_masonry_chip"
-        variant="filter"
-        label="瀑布流"
-        selected={mode() === "masonry"}
-        accessibilityLabel="切换到瀑布流视图"
-        onPress={() => setMode("masonry")}
-      />
-      {props.showLayoutButton && props.onOpenLayoutPopover ? (
-        <Button
-          testID="x_layout_density_btn"
-          variant="tonal"
-          size="extraSmall"
-          label="密度"
-          accessibilityLabel="打开形态与显示样式"
-          onPress={props.onOpenLayoutPopover}
-        />
-      ) : null}
-      {props.onRefresh ? (
-        <Button
-          testID="x_view_mode_refresh_btn"
-          variant="tonal"
-          size="extraSmall"
-          label={busy ? "刷新中…" : "刷新"}
-          accessibilityLabel="刷新时间线"
-          disabled={busy || !canRefresh}
-          onPress={props.onRefresh}
-        />
-      ) : null}
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+        <ButtonGroupItem
+          testID="x_mode_stream_chip"
+          selected={mode() === "stream"}
+          accessibilityLabel="切换到信息流视图"
+          onPress={() => setMode("stream")}
+        >
+          信息流
+        </ButtonGroupItem>
+        <ButtonGroupItem
+          testID="x_mode_masonry_chip"
+          selected={mode() === "masonry"}
+          accessibilityLabel="切换到瀑布流视图"
+          onPress={() => setMode("masonry")}
+        >
+          瀑布流
+        </ButtonGroupItem>
+      </ButtonGroup>
+      {props.showLayoutButton && props.onOpenLayoutPopover && props.onRefresh ? (
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+          <ButtonGroupItem
+            testID="x_layout_density_btn"
+            accessibilityLabel="打开形态与显示样式"
+            onPress={props.onOpenLayoutPopover}
+          >
+            密度
+          </ButtonGroupItem>
+          <ButtonGroupItem
+            testID="x_view_mode_refresh_btn"
+            accessibilityLabel="刷新时间线"
+            disabled={busy || !canRefresh}
+            onPress={props.onRefresh}
+          >
+            {busy ? "刷新中…" : "刷新"}
+          </ButtonGroupItem>
+        </ButtonGroup>
+      ) : (
+        <>
+          {props.showLayoutButton && props.onOpenLayoutPopover ? (
+            <Button
+              testID="x_layout_density_btn"
+              variant="tonal"
+              size="extraSmall"
+              label="密度"
+              accessibilityLabel="打开形态与显示样式"
+              onPress={props.onOpenLayoutPopover}
+            />
+          ) : null}
+          {props.onRefresh ? (
+            <Button
+              testID="x_view_mode_refresh_btn"
+              variant="tonal"
+              size="extraSmall"
+              label={busy ? "刷新中…" : "刷新"}
+              accessibilityLabel="刷新时间线"
+              disabled={busy || !canRefresh}
+              onPress={props.onRefresh}
+            />
+          ) : null}
+        </>
+      )}
     </View>
   );
 }
