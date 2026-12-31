@@ -18,7 +18,6 @@ pub mod search;
 pub mod storage;
 pub mod sync_ops;
 mod updates;
-mod wnacg;
 
 use std::ffi::{CStr, CString, c_char};
 use std::path::PathBuf;
@@ -300,14 +299,6 @@ impl BreezeFacade {
         if let Err(e) = ensure_runtime_loaded(&plugin_id).await {
             return err_json(e);
         }
-        let wnacg = plugin_id == wnacg::PLUGIN;
-        if wnacg && fn_path == "venire.readComments" {
-            return match wnacg::comments(&args_json).await {
-                Ok(page) => ok_json(page),
-                Err(err) => err_json(err),
-            };
-        }
-        let detail = wnacg && fn_path == "getComicDetail";
         match qjs::qjs_task_call(
             plugin_id,
             task_group_key,
@@ -320,10 +311,7 @@ impl BreezeFacade {
         .await
         {
             Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
-                Ok(mut val) => {
-                    if detail { wnacg::detail(&mut val); }
-                    ok_json(val)
-                },
+                Ok(val) => ok_json(val),
                 Err(_) => ok_json(Value::String(String::from_utf8_lossy(&bytes).into_owned())),
             },
             Err(e) => err_json(e),
