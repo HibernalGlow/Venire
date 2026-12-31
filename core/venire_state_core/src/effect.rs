@@ -61,6 +61,73 @@ pub enum HostOperation {
         artist_id: String,
         following: bool,
     },
+    PersistRossiPolicySettings {
+        show_restricted_sources: bool,
+        masked_keywords: Vec<String>,
+    },
+    PersistRossiSearchHistory {
+        plugin_id: String,
+        keyword: Option<String>,
+    },
+    PersistRossiFolderOp {
+        #[serde(rename = "folder_op")]
+        op: String,
+        sync_id: String,
+        name: Option<String>,
+        folder_type: Option<String>,
+    },
+    PersistRossiFolderLink {
+        comic_unique_key: String,
+        folder_sync_id: String,
+        linked: bool,
+    },
+    RunRossiLocalImport {
+        paths: Vec<String>,
+    },
+    RunRossiComicExport {
+        unique_key: String,
+        destination_path: String,
+        format: String,
+    },
+    PersistRossiComicMetadata {
+        unique_key: String,
+        title: String,
+        author: String,
+        tags: Vec<String>,
+    },
+    PersistRossiPluginState {
+        uuid: String,
+        enabled: bool,
+    },
+    InvalidateRossiPluginBytecode {
+        uuid: String,
+    },
+    PersistRossiPluginCookies {
+        plugin_id: String,
+        cookies_json: String,
+    },
+    ScheduleRossiDownload {
+        task_id: String,
+        source: String,
+        comic_id: String,
+        chapter_ids: Vec<String>,
+    },
+    DeleteRossiDownloadedComic {
+        source: String,
+        comic_id: String,
+    },
+    PersistRossiBookPreference {
+        unique_key: String,
+    },
+    RunRossiCloudSync {
+        mode: String,
+    },
+    RunRossiBackupExport {
+        destination_path: String,
+    },
+    RunRossiBackupRestore {
+        archive_path: String,
+    },
 }
 
 /// Acknowledgement returned by the Rust host handler (`Buffer` or async worker).
@@ -96,7 +163,13 @@ impl Operation for OpaqueShellOperation {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum ShellBridgeOperation {
-    NotifyToast { message: String },
+    NotifyToast {
+        message: String,
+    },
+    OpenPluginWebLogin {
+        plugin_id: String,
+        login_url: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

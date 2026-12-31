@@ -27,6 +27,12 @@ pub use domain::{
         AccountLibraryState, ArtworkMuteQuery, ContentSource, LibraryGuardEvent, LibraryGuardView,
     },
     novel_progress::{NovelProgressEntry, NovelProgressEvent, NovelProgressView},
+    rossi_download::{RossiDownloadEvent, RossiDownloadView},
+    rossi_plugins::{RossiPluginsEvent, RossiPluginsView},
+    rossi_policy::{RossiPolicyEvent, RossiPolicyView},
+    rossi_reader_session::{RossiReaderSessionEvent, RossiReaderSessionView},
+    rossi_shelf::{RossiShelfEvent, RossiShelfView},
+    rossi_sync_config::{RossiSyncConfigEvent, RossiSyncConfigView},
 };
 pub use effect::{
     HostAck, HostOperation, OpaqueHandleRef, OpaqueShellOperation, SerializedVenireEffect,

@@ -16,7 +16,66 @@ pub enum UpscalePhase {
     Failed,
 }
 
+/// Rossi CoreMLModelConfig. Each family currently has one fixed variant.
+/// Engine-qualified ids also identify cached pixels across engine switches.
+#[derive(Debug, Clone, Copy)]
+pub struct CoreMlVariant {
+    pub id: &'static str,
+    pub family: &'static str,
+    pub file: &'static str,
+    pub scale: u8,
+    pub block: usize,
+    pub shrink: usize,
+    pub crop: usize,
+}
+
+pub const COREML_VARIANTS: [CoreMlVariant; 3] = [
+    CoreMlVariant {
+        id: "coreml_waifu2x",
+        family: "waifu2x",
+        file: "waifu2x_photo_noise0_scale2x.mlmodel",
+        scale: 2,
+        block: 156,
+        shrink: 7,
+        crop: 0,
+    },
+    CoreMlVariant {
+        id: "coreml_realcugan",
+        family: "realcugan",
+        file: "RealCUGAN_2x_no-denoise_block156.mlpackage",
+        scale: 2,
+        block: 192,
+        shrink: 18,
+        crop: 0,
+    },
+    CoreMlVariant {
+        id: "coreml_realesrgan",
+        family: "realesrgan",
+        file: "RealESRGAN-x4plus.mlpackage",
+        scale: 4,
+        block: 256,
+        shrink: 16,
+        crop: 64,
+    },
+];
+
+pub fn coreml_variant(id: &str) -> Option<CoreMlVariant> {
+    COREML_VARIANTS.into_iter().find(|v| v.id == id)
+}
+
+pub fn coreml_selection(family: &str, file: &str) -> CoreMlVariant {
+    let mut variants = COREML_VARIANTS.into_iter().filter(|v| v.family == family);
+    variants
+        .clone()
+        .find(|v| v.file == file)
+        .or_else(|| variants.next())
+        .unwrap_or(COREML_VARIANTS[0])
+}
+
 pub fn model_scale(model_id: &str) -> u8 {
+    if let Some(model) = coreml_variant(model_id) {
+        return model.scale;
+    }
     match model_id {
         "mangajanai_2x" | "realesrgan_2x" => 2,
         _ => 4,
@@ -24,16 +83,17 @@ pub fn model_scale(model_id: &str) -> u8 {
 }
 
 pub fn is_supported_model(model_id: &str) -> bool {
-    matches!(
-        model_id,
-        "realcugan_4x"
-            | "realesrgan_anime6b"
-            | "realesrgan_x4plus"
-            | "realesr_general_v3"
-            | "nmkd_siax_4x"
-            | "mangajanai_2x"
-            | "mangajanai_4x"
-    )
+    coreml_variant(model_id).is_some()
+        || matches!(
+            model_id,
+            "realcugan_4x"
+                | "realesrgan_anime6b"
+                | "realesrgan_x4plus"
+                | "realesr_general_v3"
+                | "nmkd_siax_4x"
+                | "mangajanai_2x"
+                | "mangajanai_4x"
+        )
 }
 
 /// Lightweight UI-facing super-resolution & denoise telemetry.
@@ -136,6 +196,22 @@ pub struct Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn coreml_selection_obeys_family_and_actual_output_scale() {
+        for model in COREML_VARIANTS {
+            assert!(is_supported_model(model.id));
+            assert_eq!(model_scale(model.id), model.scale);
+            assert_eq!(coreml_selection(model.family, "stale").id, model.id);
+        }
+        assert_eq!(coreml_selection("", "").id, "coreml_waifu2x");
+        assert_eq!(
+            coreml_selection("realcugan", COREML_VARIANTS[0].file).scale,
+            2
+        );
+        assert_eq!(model_scale("coreml_realesrgan"), 4);
+        assert!(!is_supported_model("coreml_unknown"));
+    }
+
     #[test]
     fn comparison_is_a_bypass_and_cannot_report_stale_dimensions() {
         let mut s = UpscaleState {

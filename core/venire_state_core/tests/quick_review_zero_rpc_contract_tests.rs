@@ -628,6 +628,7 @@ fn qr_viewmodel_projection_stays_lightweight_and_forbids_transient_or_batch_leak
             "image_detail",
             "widget_boards",
             "artist_workspace",
+            "bubbles",
             "last_host_error",
             "active_opaque_surface_handle",
             "last_shell_ack",
