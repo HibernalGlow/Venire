@@ -414,7 +414,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
                 <Canvas
                   width={16}
                   height={16}
-                  onDraw={(ctx) => drawQuickStripGridDots(ctx, s().onSurfaceVariant)}
+                  draw={(ctx) => drawQuickStripGridDots(ctx, s().onSurfaceVariant)}
                 />
               </View>
             ) : null}
@@ -435,7 +435,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               <Canvas
                 width={16}
                 height={16}
-                onDraw={(ctx) => drawQuickStripDockRight(ctx, s().onSurfaceVariant)}
+                draw={(ctx) => drawQuickStripDockRight(ctx, s().onSurfaceVariant)}
               />
             </View>
           </View>
@@ -515,7 +515,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               <Canvas
                 width={16}
                 height={16}
-                onDraw={(ctx) => drawQuickStripMoreVert(ctx, s().onSurfaceVariant)}
+                draw={(ctx) => drawQuickStripMoreVert(ctx, s().onSurfaceVariant)}
               />
             )}
           </View>
