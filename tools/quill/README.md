@@ -9,7 +9,7 @@
     - C ABI：`venire_quill_create` / `venire_quill_bind` / `venire_quill_frame` / `venire_quill_next_target` / `venire_quill_command` / `venire_quill_drop` / `venire_quill_set_theme`。
     - 安全门禁：`MACOS_COMPONENT_REGISTERED` 原子布尔守卫；`nsh-platform-gpui 0.11.1` 下 JS `platform.name` 仍为 `"macos"`，必须通过 Rust 门禁防止在 `gpui` / `gpui-slim` 宿主误 `dlopen` 第二套 GPUI 运行时。
     - 指令 JSON：`{ "type": "tab", "tab": "chats|contacts|calls" }`、`{ "type": "navigate", "action": "<menu_id>" }`、`{ "type": "search", "query": "..." }`、`{ "type": "setTheme", "mode": "dark|light" }`。
-  - **`gpui` 后端**：规划走零 dylib 同进程 `NativeComponent`（需先对齐实际 GPUI 版本）。
+  - **`gpui` 后端**：两个桌面 GPUI 宿主启用 `with-quill` 时共用 [quill_component.rs](../../nsh/workbench/hosts/venire-gpui-host/src/quill_component.rs)，在同一进程挂载 Quill 并注册事件回调。
   - **回退模式（Mode 2）**：`libvenire_quill_view.dylib` 尚未构建或非 AppKit 宿主时，[QuillTelegramTabView.tsx](../../nsh/workbench/src/QuillTelegramTabView.tsx) 显示运行状态卡片并允许子进程拉起独立 Quill（通过 `QUILL_TDJSON_PATH` / `QUILL_DATA_ROOT` / `VENIRE_QUILL_IPC_SOCKET` 联动）。
 - **TDLib `1.8.73`（外置共享，不进安装包）**：
   - 存放路径：`~/.freya/shared/runtime/tdlib/1.8.73/libtdjson.dylib`（与 `.freya/shared/` 下 `dictionaries/`、`models/`、`resources/` 同级）。
@@ -29,6 +29,13 @@
 | `QUILL_DATA_ROOT` | 上游原仅在 `#[cfg(feature = "demo-capture")]` 开启；**已在 `HibernalGlow/quill:venire` 分支放开**（非测试构建生效） |
 | 媒体联动 IPC | **已在 `HibernalGlow/quill:venire` 分支新增 `src/ui/venire_ipc.rs`**，在 `open_media_viewer_at` 中向 `VENIRE_QUILL_IPC_SOCKET` 发送 `open_in_reader` JSON 行（失败或未配置时自动回退 Quill 内置查看器） |
 
+## 消息媒体操作（NSH-88 / NSH-105）
+
+- 内嵌聊天中，单击图片沿用 Reader。单击视频或媒体右上角的「详情」（窄图块显示信息图标）打开 Venire 详情并展开侧栏。相册从点中的原件开始，仅展示同组可用原件。未揭开的剧透、阅后即焚媒体和上传中的消息不提供该按钮。
+- 详情所需原件尚未就绪时，Quill 请求完整下载并提示进度。离开聊天、取消下载或改点其他媒体后，原请求不得再打开详情。封面和未完成的文件不能作为视频交接。
+- fork 中的 `history/venire_detail.rs` 复用 Quill 的媒体按钮，`media_viewer/venire.rs` 选择原件和相册，`play_intent.rs` 跟踪本次聊天的下载，`venire_ipc.rs` 通过进程内回调发送 `open_image_detail` 或 `open_in_reader`。独立进程 socket 仍使用 Reader。宿主沿用 `quillContract.ts`、`quillMedia.ts` 和 `AppWorkspacePages.tsx`。
+- 离线点击验证使用 fork 的 `--features demo-capture --bin quill` 构建。运行 `QUILL_DEMO_VENIRE=1 QUILL_DEMO_CAPTURE=/tmp/quill-album.png quill --screenshot-demo ready-albums /tmp`，以 `QUILL_DEMO_CLICK` 传入点击坐标。演示回调只记录事件类型、页码和测试文件标识。去掉 `QUILL_DEMO_VENIRE` 可检查独立版。
+
 ## 本机开发
 
 从 Venire 根目录执行，使用与 AppKit Skwir 相同的内盘缓存。
@@ -40,6 +47,6 @@ nm -gU "$CARGO_TARGET_DIR/debug/libvenire_quill_view.dylib" | grep _venire_quill
 task nsh NSH_TARGET=native
 ```
 
-调试版会查找该目录中的 dylib。发布包从 Contents/Frameworks 加载。AppKit 用 next_target(false) 让 Quill 管理自己的 Metal layer。两个 GPUI 宿主均注册 quill_stub，不加载此库。
+调试版会查找该目录中的 dylib。发布包从 Contents/Frameworks 加载。AppKit 用 next_target(false) 让 Quill 管理自己的 Metal layer。GPUI 宿主不加载此库，未启用 `with-quill` 时注册 quill_stub。
 
 桌面 Telegram 由 App.tsx 调用 buildQuillSidebarDestinations，AppWorkspacePages.tsx 只挂载 hideSidebar 的 QuillTelegramTabView。导航经 quillContract.ts、venire-quill-native 转至 Quill 的 src/ui/venire_embed.rs。独立客户端的 wait-phone 冒烟结果不能证明嵌入视图已显示。
