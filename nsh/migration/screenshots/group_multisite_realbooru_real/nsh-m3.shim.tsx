@@ -73,8 +73,27 @@ function resolveLabel(label?: string | (() => string)): string | undefined {
   return label;
 }
 
+export type MotionToken = string;
+export type LayoutSpringConfig = { stiffness: number; damping: number; mass: number };
+export type ColorOverrides = Record<string, string | { light?: string; dark?: string }>;
+export type ColorRole = string;
+export type ComponentDefaults = Record<string, unknown>;
+export type M3Theme = { cssVars: { light: Record<string, string>; dark: Record<string, string> }; [key: string]: any };
+export type SchemeVariant = string;
+export type Shapes = Record<string, unknown>;
+export type ThemeOptions = Record<string, any>;
+export type Typography = Record<string, unknown>;
+
 export function ThemeProvider(props: {
   appearance?: "dark" | "light";
+  seed?: any;
+  scheme?: any;
+  contrast?: any;
+  colors?: any;
+  shapes?: any;
+  typography?: any;
+  components?: any;
+  containerColor?: any;
   children?: JSX.Element;
   style?: any;
 }) {
@@ -175,8 +194,10 @@ export function Badge(props: {
 }
 
 export function Button(props: {
+  testID?: string;
   label?: string;
   variant?: string;
+  size?: string;
   accessibilityLabel?: string;
   onPress?: () => void;
   children?: JSX.Element;
@@ -184,6 +205,7 @@ export function Button(props: {
   const isText = props.variant === "text";
   return (
     <View
+      testID={props.testID}
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       onPress={props.onPress}
@@ -247,6 +269,8 @@ export function IconButton(props: {
 
 export function ButtonGroup(props: {
   testID?: string;
+  variant?: string;
+  size?: string;
   spacing?: number;
   children?: JSX.Element;
 }) {
@@ -262,6 +286,7 @@ export function ButtonGroup(props: {
 }
 
 export function ButtonGroupItem(props: {
+  testID?: string;
   label: string;
   accessibilityLabel?: string;
   leadingIcon?: JSX.Element;
@@ -270,6 +295,7 @@ export function ButtonGroupItem(props: {
 }) {
   return (
     <View
+      testID={props.testID}
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       onPress={props.onPress}
@@ -305,6 +331,8 @@ export function ButtonGroupItem(props: {
 
 export function Card(props: {
   testID?: string;
+  variant?: string;
+  radius?: number;
   containerColor?: string;
   style?: any;
   children?: JSX.Element;
@@ -313,7 +341,7 @@ export function Card(props: {
     <View
       testID={props.testID}
       style={{
-        borderRadius: 16,
+        borderRadius: props.radius ?? 16,
         backgroundColor: resolveRole(props.containerColor, DARK_COLORS.surfaceContainer),
         ...(props.style ?? {}),
       }}
@@ -324,6 +352,8 @@ export function Card(props: {
 }
 
 export function Chip(props: {
+  testID?: string;
+  variant?: string;
   label: string;
   accessibilityLabel?: string;
   selected?: boolean;
@@ -331,6 +361,7 @@ export function Chip(props: {
 }) {
   return (
     <View
+      testID={props.testID}
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       onPress={props.onPress}
@@ -365,7 +396,7 @@ export function Icon(props: {
 }) {
   const s = props.size ?? 16;
   const col = () => props.color ?? resolveRole("onSurface", DARK_COLORS.onSurface);
-  const glyphMap: Record<string, string> = {
+  const glyphMap: Record<string, Parameters<typeof VenireGlyph>[0]["name"]> = {
     sparkle: AppGlyphs.sparkle,
     tag: AppGlyphs.bookmark,
     refresh: AppGlyphs.refresh,
@@ -444,7 +475,8 @@ export const M3 = {
   radius: (_t: string, _e: number) => 12,
   elevation: (_l: any) => 0,
   motion: (_t: string) => ({ stiffness: 380, damping: 32, mass: 1 }),
-  theme: () => ({
+  layoutSpring: (_t?: string) => ({ stiffness: 380, damping: 32, mass: 1 }),
+  theme: (_opts?: any): any => ({
     cssVars: { light: LIGHT_COLORS, dark: DARK_COLORS },
   }),
 };
