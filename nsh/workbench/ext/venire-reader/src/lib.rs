@@ -125,6 +125,10 @@ pub(crate) fn core_lock() -> &'static Mutex<ReaderCore> {
 }
 
 fn send(command: Command) {
+    #[cfg(feature = "image-viewport")]
+    if core_lock().lock().unwrap_or_else(|e| e.into_inner()).image_command(command) {
+        return;
+    }
     if let Some(session) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         session.send(command);
     }
@@ -138,6 +142,15 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
         return Err("invalid_source_descriptor");
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    #[cfg(feature = "image-viewport")]
+    if let Source::BreezeComic { pages, .. } = &source.source {
+        if let Some(old) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            old.send(Command::Close);
+        }
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.open_images(id, pages, source.page.unwrap_or_default());
+        return Ok(id);
+    }
     let session = session::Session::new(id, source);
     let old = SESSION
         .lock()
@@ -263,6 +276,68 @@ impl Reader {
             let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
             core.rotate_quarters(quarters);
         }
+    }
+    /// Enable or disable book-level AI super-resolution.
+    pub fn set_upscale(enabled: bool) {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_upscale(enabled);
+    }
+    /// Temporarily force super-resolution even when source meets display size.
+    pub fn set_force_upscale(enabled: bool) {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_force_upscale(enabled);
+    }
+    /// Enable or disable AI image denoise.
+    pub fn set_denoise(enabled: bool) {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_denoise(enabled);
+    }
+    /// Toggle or hold original image comparison (bypasses upscale & overlays).
+    pub fn set_original_preview(enabled: bool) {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_original_preview(enabled);
+    }
+    /// Select active super-resolution model id.
+    pub fn set_upscale_model(model_id: String) {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_upscale_model(&model_id);
+    }
+    /// Toggle translation on the current page.
+    pub fn toggle_page_translation() {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.toggle_page_translation();
+    }
+    /// Explicitly show or hide current page translation.
+    pub fn set_translation_visible(visible: bool) {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_translation_visible(visible);
+    }
+    /// Set translation display mode: overlay or baked.
+    pub fn set_translation_display_mode(mode: String) {
+        if let Some(parsed) = translate::TranslateDisplayMode::parse(&mode) {
+            let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+            core.set_translation_display_mode(parsed);
+        }
+    }
+    /// Open or close the bilingual dialogue side panel.
+    pub fn set_bilingual_panel(open: bool) {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.set_bilingual_panel(open);
+    }
+    /// Start chapter pre-translation job.
+    pub fn start_chapter_pre_translate() {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.start_chapter_pre_translate();
+    }
+    /// Pause active chapter pre-translation job.
+    pub fn pause_chapter_pre_translate() {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.pause_chapter_pre_translate();
+    }
+    /// Stop chapter pre-translation job.
+    pub fn stop_chapter_pre_translate() {
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        core.stop_chapter_pre_translate();
     }
     /// Ask the reader to release optional caches.
     pub fn memory_pressure() {
@@ -523,6 +598,72 @@ impl Reader {
                     error: None,
                 }
             }
+            Ok(ReaderEvent::SetUpscale { enabled }) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.set_upscale(enabled);
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::SetForceUpscale { enabled }) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.set_force_upscale(enabled);
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::SetDenoise { enabled }) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.set_denoise(enabled);
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::SetOriginalPreview { enabled }) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.set_original_preview(enabled);
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::SetUpscaleModel { model_id }) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.set_upscale_model(&model_id);
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::SetTranslationVisible { visible }) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.set_translation_visible(visible);
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::TogglePageTranslation) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.toggle_page_translation();
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::SetTranslationDisplayMode { mode }) => match translate::TranslateDisplayMode::parse(&mode) {
+                Some(parsed) => {
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    let changed = core.set_translation_display_mode(parsed);
+                    ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+                }
+                None => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult { ok: false, changed: false, revision: core.revision(), session: core.session(), error: Some(format!("invalid_display_mode: {mode}")) }
+                }
+            },
+            Ok(ReaderEvent::SetBilingualPanel { open }) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.set_bilingual_panel(open);
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::StartChapterPreTranslate) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.start_chapter_pre_translate();
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::PauseChapterPreTranslate) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.pause_chapter_pre_translate();
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
+            Ok(ReaderEvent::StopChapterPreTranslate) => {
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let changed = core.stop_chapter_pre_translate();
+                ReaderDispatchResult { ok: true, changed, revision: core.revision(), session: core.session(), error: None }
+            }
             Ok(ReaderEvent::MemoryPressure) => {
                 send(Command::Pressure);
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -670,6 +811,7 @@ impl Reader {
 
 mod bindings;
 mod controls;
+pub mod enhance;
 mod gpu;
 pub mod math_core;
 pub mod reader_core;
@@ -677,4 +819,5 @@ mod session;
 #[cfg(test)]
 mod tests;
 mod trace;
+pub mod translate;
 mod viewport;

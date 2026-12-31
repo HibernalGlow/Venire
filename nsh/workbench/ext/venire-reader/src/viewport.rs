@@ -231,7 +231,17 @@ impl Viewport {
                 let size = layout::rotated_size(self.sizes[p], self.turn);
                 let mut view = ViewState::new(p, (width as u32).max(1), screen.height as u32);
                 view.zoom = zoom;
-                view.fit = self.fit.unwrap_or(Fit::Original);
+                let base_fit = self.fit.unwrap_or(Fit::Original);
+                // Progressive thumbnail -> original seamless replacement: while only
+                // the low-res preview texture is in cache, project it with Fit::Contain
+                // instead of tiny 1:1 physical pixels so swapping in the full-res
+                // original stays visually seamless without a stamp-to-full jump.
+                let is_preview = self.cache.get(&p).is_some_and(|c| c.preview);
+                view.fit = if is_preview && base_fit == Fit::Original {
+                    Fit::Contain
+                } else {
+                    base_fit
+                };
                 let mut rect = view.placement(size, pan);
                 // Layout uses physical pixels. Convert logical pan once, then
                 // snap the origin and keep every edge reachable without overscroll.
@@ -326,6 +336,13 @@ impl Viewport {
                     self.sizes = vec![(0, 0); count];
                     self.anchor = page;
                     self.op = s.startup.lock().unwrap().take();
+                    let source_page = self.source(page);
+                    f.emit(
+                        "pageChanged",
+                        json!({"session":s.id,"page":page,"sourcePage":source_page,"pageCount":count}),
+                    );
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    core.on_viewport_page(s.id, page, source_page, count);
                 }
                 Reply::Error { epoch, message } if s.current(epoch) => {
                     self.failed = true;
@@ -361,6 +378,16 @@ impl Viewport {
                         op.upload_start = Some(Instant::now());
                     }
                     self.sizes[view.page] = frame.source_size;
+                    if !preview {
+                        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                        core.on_viewport_source_size(
+                            s.id,
+                            frame.source_size.0,
+                            frame.source_size.1,
+                            f.width(),
+                            f.height(),
+                        );
+                    }
                     self.column = None;
                     self.uploading = Some(Upload {
                         view,

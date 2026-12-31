@@ -5,6 +5,8 @@
 //! validation, and `dispatch` / `subscribe` / `execute` / `get_view_model`
 //! contracts. Pixel buffers and archive bytes never enter this state layer.
 
+use crate::enhance::{UpscaleState, is_supported_model, model_scale};
+use crate::translate::{TranslateDisplayMode, TranslateState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -110,6 +112,8 @@ pub struct ReaderViewModel {
     pub source_page: usize,
     pub page_count: usize,
     pub order: Vec<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub image_pages: Vec<usize>,
     pub mode: ReaderMode,
     pub direction: ReaderDirection,
     pub fit: ReaderFit,
@@ -119,6 +123,10 @@ pub struct ReaderViewModel {
     pub slideshow_interval_ms: u32,
     pub slideshow_paused: bool,
     pub memory_pressure_count: u64,
+    #[serde(default)]
+    pub upscale: UpscaleState,
+    #[serde(default)]
+    pub translate: TranslateState,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,
 }
@@ -132,6 +140,7 @@ impl Default for ReaderViewModel {
             source_page: 0,
             page_count: 0,
             order: Vec::new(),
+            image_pages: Vec::new(),
             mode: ReaderMode::Paged,
             direction: ReaderDirection::Ltr,
             fit: ReaderFit::Original,
@@ -141,6 +150,8 @@ impl Default for ReaderViewModel {
             slideshow_interval_ms: 0,
             slideshow_paused: false,
             memory_pressure_count: 0,
+            upscale: UpscaleState::default(),
+            translate: TranslateState::default(),
             last_error: None,
         }
     }
@@ -197,6 +208,18 @@ pub enum ReaderEvent {
     SetSort { order: String },
     SetSlideshow { interval_ms: u32 },
     PauseSlideshow { paused: bool },
+    SetUpscale { enabled: bool },
+    SetForceUpscale { enabled: bool },
+    SetDenoise { enabled: bool },
+    SetOriginalPreview { enabled: bool },
+    SetUpscaleModel { model_id: String },
+    SetTranslationVisible { visible: bool },
+    TogglePageTranslation,
+    SetTranslationDisplayMode { mode: String },
+    SetBilingualPanel { open: bool },
+    StartChapterPreTranslate,
+    PauseChapterPreTranslate,
+    StopChapterPreTranslate,
     MemoryPressure,
     Close,
 }
@@ -215,6 +238,8 @@ pub enum ReaderFacadeCommand {
 pub struct ReaderCore {
     revision: u64,
     model: ReaderViewModel,
+    #[cfg(feature = "image-viewport")]
+    image_names: Vec<String>,
 }
 
 impl ReaderCore {
@@ -252,6 +277,8 @@ impl ReaderCore {
     }
 
     fn commit(&mut self, next: ReaderViewModel) -> bool {
+        #[cfg(feature = "image-viewport")]
+        let next = self.project_spread(next);
         if self.model == next {
             return false;
         }
@@ -261,6 +288,8 @@ impl ReaderCore {
     }
 
     pub fn on_session_opened(&mut self, session_id: u32) -> bool {
+        #[cfg(feature = "image-viewport")]
+        self.image_names.clear();
         let mut next = ReaderViewModel {
             session: session_id,
             load_state: ReaderLoadState::Loading,
@@ -278,6 +307,8 @@ impl ReaderCore {
     }
 
     pub fn on_closed(&mut self) -> bool {
+        #[cfg(feature = "image-viewport")]
+        self.image_names.clear();
         if self.model.session == 0 && self.model.load_state == ReaderLoadState::Idle {
             return false;
         }
@@ -440,6 +471,113 @@ impl ReaderCore {
         next.last_error = Some(message);
         self.commit(next)
     }
+
+    pub fn on_viewport_source_size(
+        &mut self,
+        session_id: u32,
+        src_w: u32,
+        src_h: u32,
+        dst_w: u32,
+        dst_h: u32,
+    ) -> bool {
+        if self.model.session != session_id {
+            return false;
+        }
+        let mut next = self.model.clone();
+        next.upscale.recompute_for_page(src_w, src_h, dst_w, dst_h);
+        self.commit(next)
+    }
+
+    pub fn set_upscale(&mut self, enabled: bool) -> bool {
+        let mut next = self.model.clone();
+        next.upscale.book_enabled = enabled;
+        if !enabled {
+            next.upscale.force_upscale = false;
+        }
+        let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
+        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        self.commit(next)
+    }
+
+    pub fn set_force_upscale(&mut self, enabled: bool) -> bool {
+        let mut next = self.model.clone();
+        next.upscale.force_upscale = enabled;
+        let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
+        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        self.commit(next)
+    }
+
+    pub fn set_denoise(&mut self, enabled: bool) -> bool {
+        let mut next = self.model.clone();
+        next.upscale.denoise_enabled = enabled;
+        let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
+        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        self.commit(next)
+    }
+
+    pub fn set_original_preview(&mut self, enabled: bool) -> bool {
+        let mut next = self.model.clone();
+        next.upscale.original_preview = enabled;
+        let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
+        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        next.translate.sync_original_preview(enabled);
+        self.commit(next)
+    }
+
+    pub fn set_upscale_model(&mut self, model_id: &str) -> bool {
+        if !is_supported_model(model_id) {
+            return false;
+        }
+        let mut next = self.model.clone();
+        next.upscale.model_id = model_id.to_string();
+        next.upscale.scale = model_scale(model_id);
+        let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
+        next.upscale.recompute_for_page(sw, sh, 0, 0);
+        self.commit(next)
+    }
+
+    pub fn set_translation_visible(&mut self, visible: bool) -> bool {
+        let mut next = self.model.clone();
+        let original_preview = next.upscale.original_preview;
+        next.translate.set_page_enabled(visible, original_preview);
+        self.commit(next)
+    }
+
+    pub fn toggle_page_translation(&mut self) -> bool {
+        let target = !self.model.translate.page_enabled;
+        self.set_translation_visible(target)
+    }
+
+    pub fn set_translation_display_mode(&mut self, mode: TranslateDisplayMode) -> bool {
+        let mut next = self.model.clone();
+        next.translate.display_mode = mode;
+        self.commit(next)
+    }
+
+    pub fn set_bilingual_panel(&mut self, open: bool) -> bool {
+        let mut next = self.model.clone();
+        next.translate.bilingual_open = open;
+        self.commit(next)
+    }
+
+    pub fn start_chapter_pre_translate(&mut self) -> bool {
+        let total = self.model.page_count.max(1);
+        let mut next = self.model.clone();
+        next.translate.start_chapter(total);
+        self.commit(next)
+    }
+
+    pub fn pause_chapter_pre_translate(&mut self) -> bool {
+        let mut next = self.model.clone();
+        next.translate.pause_chapter();
+        self.commit(next)
+    }
+
+    pub fn stop_chapter_pre_translate(&mut self) -> bool {
+        let mut next = self.model.clone();
+        next.translate.stop_chapter();
+        self.commit(next)
+    }
 }
 
 #[cfg(test)]
@@ -510,3 +648,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(feature = "image-viewport")]
+#[path = "image_viewport.rs"]
+mod image_viewport;

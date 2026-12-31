@@ -6,6 +6,10 @@ publish = false
 
 [workspace]
 
+[features]
+# GPUI currently skips NSH GpuView mounts. Use the same reader model with NSH Image.
+image-viewport = []
+
 [dependencies]
 anyhow = "1"
 bytemuck = "1"
