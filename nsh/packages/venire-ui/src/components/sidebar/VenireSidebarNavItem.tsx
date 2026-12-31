@@ -61,6 +61,7 @@ export const ENERGY_FAMILIES = {
 export type EnergyFamilyName = keyof typeof ENERGY_FAMILIES;
 
 export function VenireSidebarNavItem(props: {
+  testID?: string;
   glyph: VenireGlyphName;
   label: string;
   family: EnergyFamilyName;
@@ -78,6 +79,14 @@ export function VenireSidebarNavItem(props: {
   const fam = ENERGY_FAMILIES[props.family];
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
+
+  const selectionWash = () => {
+    const dark = props.isDark();
+    const start = rgbaColor(fam.topColor, dark ? 0.2 : 0.13);
+    const middle = rgbaColor(fam.highlightColor, dark ? 0.09 : 0.06);
+    const end = rgbaColor(palette().onSurface, 0.035);
+    return `linear-gradient(90deg, ${start} 0%, ${middle} 55%, ${end} 100%)`;
+  };
 
   const iconColor = () => {
     const p = palette();
@@ -102,6 +111,7 @@ export function VenireSidebarNavItem(props: {
     <View class="px-[12px] py-[2px]">
       <View
         role="button"
+        testID={props.testID}
         accessibilityLabel={props.label}
         accessibilityState={{ selected: props.selected() }}
         onPress={props.onPress}
@@ -113,115 +123,91 @@ export function VenireSidebarNavItem(props: {
         class={`relative h-[40px] flex-row items-center overflow-hidden min-w-0 ${isCalm() ? "rounded-[10px]" : "rounded-[14px]"}`}
       >
         {props.selected() ? (
-          <Canvas
-            class="absolute inset-0"
-            draw={(ctx: any, sz: { width: number; height: number }) => {
-              const w = sz.width;
-              const h = sz.height;
-              const dark = props.isDark();
-              const calm = isCalm();
-              const p = palette();
-
-              ctx.save();
-              ctx.beginPath();
-              ctx.roundRect(0, 0, w, h, calm ? 10 : 14);
-              ctx.clip();
-
-              if (calm) {
-                // M3E Expressive flat tonal secondaryContainer pill indicator
-                ctx.fillStyle = p.secondaryContainer;
-                ctx.fillRect(0, 0, w, h);
-              } else {
-                // Energy 3-stop selectionWash gradient
-                const grad = ctx.createLinearGradient(0, 0, w, 0);
-                grad.addColorStop(0, rgbaColor(fam.topColor, dark ? 0.2 : 0.13));
-                grad.addColorStop(0.55, rgbaColor(fam.highlightColor, dark ? 0.09 : 0.06));
-                grad.addColorStop(1, rgbaColor(p.onSurface, 0.035));
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, w, h);
-              }
-
-              // VenireNavigationHighlight (Background shapes + Overlap)
-              const lyr = props.layers?.();
-              if (lyr) {
-                const span = Math.min(w, h * 2.1);
-                const overlap = lyr.overlap ? 1.0 : 0.0;
-                const tint = calm ? p.primary : fam.midColor;
-                const rearTint = lerpColorCss(tint, p.onPrimary, 0.26);
-                const faceTint = tint;
-
-                const drawSil = (
-                  kind: typeof lyr.back,
-                  color: string,
-                  opacity: number,
-                  xFrac: number,
-                  yFrac: number,
-                  sw: number,
-                  sh: number,
-                  rot: number,
-                ) => {
-                  ctx.save();
-                  ctx.translate(w - span * xFrac, h * yFrac);
-                  ctx.rotate(rot);
-                  ctx.scale(sw, sh);
-                  ctx.translate(-0.5, -0.5);
-                  traceM3EShapePath(ctx, kind);
-                  ctx.fillStyle = rgbaColor(color, opacity);
-                  ctx.fill();
-                  ctx.restore();
-                };
-
-                drawSil(
-                  lyr.back,
-                  overlap > 0 ? rearTint : faceTint,
-                  0.25 - overlap * 0.09,
-                  0.24 + overlap * 0.14,
-                  0.73,
-                  span * 0.62,
-                  h * 1.06,
-                  -0.17,
-                );
-
-                if (overlap > 0) {
-                  drawSil(
-                    lyr.front,
-                    faceTint,
-                    0.21 * overlap,
-                    0.13,
-                    0.69,
-                    span * 0.54,
-                    h * 1.08,
-                    0.2,
-                  );
-                }
-              }
-
-              // Left selection indicator pill (_VenireSelectionIndicator)
-              const indTop = (h - 16) / 2;
-              if (calm) {
-                // Non-Energy: 3x16 full-rounded solid primary pill
-                ctx.fillStyle = p.primary;
-                ctx.beginPath();
-                ctx.roundRect(0, indTop, 3, 16, 1.5);
-                ctx.fill();
-              } else {
-                // Energy: 3.5x16 full-rounded vertical gradient [highlight, top] + ambient glow
-                ctx.save();
-                const pillGrad = ctx.createLinearGradient(0, indTop, 0, indTop + 16);
-                pillGrad.addColorStop(0, fam.highlightColor);
-                pillGrad.addColorStop(1, fam.topColor);
-                ctx.shadowColor = rgbaColor(fam.midColor, dark ? 0.76 : 0.52);
-                ctx.shadowBlur = 10;
-                ctx.fillStyle = pillGrad;
-                ctx.beginPath();
-                ctx.roundRect(0, indTop, 3.5, 16, 1.75);
-                ctx.fill();
-                ctx.restore();
-              }
-
-              ctx.restore();
+          <View
+            class="absolute inset-0 overflow-hidden"
+            style={{
+              pointerEvents: "none",
+              borderRadius: isCalm() ? 10 : 14,
+              backgroundColor: isCalm() ? palette().secondaryContainer : undefined,
+              backgroundImage: isCalm() ? undefined : selectionWash(),
             }}
-          />
+          >
+            {/* The silhouettes are anchored to the right and span at most 2.1 × 40 points.
+                Keep the canvas size stable while the rest of the rail expands. */}
+            {props.layers?.() ? (
+              <Canvas
+                style={{ position: "absolute", right: 0, top: 0, width: "100%", maxWidth: 84, height: 40 }}
+                draw={(ctx, { width: w, height: h }) => {
+                  const lyr = props.layers?.();
+                  if (!lyr) return;
+                  const p = palette();
+                  const calm = isCalm();
+                  const span = Math.min(w, h * 2.1);
+                  const overlap = lyr.overlap ? 1.0 : 0.0;
+                  const tint = calm ? p.primary : fam.midColor;
+                  const rearTint = lerpColorCss(tint, p.onPrimary, 0.26);
+                  const faceTint = tint;
+
+                  const drawSil = (
+                    kind: typeof lyr.back,
+                    color: string,
+                    opacity: number,
+                    xFrac: number,
+                    yFrac: number,
+                    sw: number,
+                    sh: number,
+                    rot: number,
+                  ) => {
+                    ctx.save();
+                    ctx.translate(w - span * xFrac, h * yFrac);
+                    ctx.rotate(rot);
+                    ctx.scale(sw, sh);
+                    ctx.translate(-0.5, -0.5);
+                    traceM3EShapePath(ctx, kind);
+                    ctx.fillStyle = rgbaColor(color, opacity);
+                    ctx.fill();
+                    ctx.restore();
+                  };
+
+                  drawSil(
+                    lyr.back,
+                    overlap > 0 ? rearTint : faceTint,
+                    0.25 - overlap * 0.09,
+                    0.24 + overlap * 0.14,
+                    0.73,
+                    span * 0.62,
+                    h * 1.06,
+                    -0.17,
+                  );
+
+                  if (overlap > 0) {
+                    drawSil(
+                      lyr.front,
+                      faceTint,
+                      0.21 * overlap,
+                      0.13,
+                      0.69,
+                      span * 0.54,
+                      h * 1.08,
+                      0.2,
+                    );
+                  }
+                }}
+              />
+            ) : null}
+            <View
+              style={{
+                position: "absolute", left: 0, top: 12, height: 16,
+                width: isCalm() ? 3 : 3.5,
+                borderRadius: isCalm() ? 1.5 : 1.75,
+                backgroundColor: isCalm() ? palette().primary : undefined,
+                backgroundImage: isCalm() ? undefined : `linear-gradient(180deg, ${fam.highlightColor}, ${fam.topColor})`,
+                boxShadow: isCalm() ? "none" : [
+                  { x: 0, y: 0, blur: 10, color: rgbaColor(fam.midColor, props.isDark() ? 0.76 : 0.52) },
+                ],
+              }}
+            />
+          </View>
         ) : null}
 
         <View

@@ -4,7 +4,7 @@
  *   `showVenireNavigationCustomizationDialog`, `VenireNavigationCustomizationDialog`)
  */
 
-import { signal, Text, View, type JSX } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Button, Chip, Divider, Icon, Switch, type MaterialShape } from "nsh-m3";
 import {
   VENIRE_EXPRESSIVE_SHAPES,
@@ -148,6 +148,7 @@ export interface VenireNavigationCustomizationDialogProps {
   ) => Promise<boolean> | boolean;
   readonly onDismiss?: () => void;
   readonly labels?: VenireNavigationCustomizationLabels;
+  readonly orderOnly?: boolean;
   readonly footer?: JSX.Element;
 }
 
@@ -163,14 +164,22 @@ export function VenireNavigationCustomizationDialog(
   const entriesById: Record<string, VenireNavigationEntrySpec> = {};
   for (const spec of props.availableEntries) entriesById[spec.id] = spec;
 
-  const [desktop, setDesktop] = signal<VenireNavigationLayoutDraft>(props.desktop);
-  const [mobile, setMobile] = signal<VenireNavigationLayoutDraft | null>(props.mobile ?? null);
-  const [activeTab, setActiveTab] = signal<"desktop" | "mobile">("desktop");
-  const [saving, setSaving] = signal(false);
-  const [saveFailed, setSaveFailed] = signal(false);
-  const [editingEntryId, setEditingEntryId] = signal<string | null>(null);
-  const [editingFront, setEditingFront] = signal(false);
-  const [pickerLayers, setPickerLayers] = signal<VenireNavigationLayers | null>(null);
+  const desktop = signal<VenireNavigationLayoutDraft>(props.desktop);
+  const setDesktop = desktop.set;
+  const mobile = signal<VenireNavigationLayoutDraft | null>(props.mobile ?? null);
+  const setMobile = mobile.set;
+  const activeTab = signal<"desktop" | "mobile">("desktop");
+  const setActiveTab = activeTab.set;
+  const saving = signal(false);
+  const setSaving = saving.set;
+  const saveFailed = signal(false);
+  const setSaveFailed = saveFailed.set;
+  const editingEntryId = signal<string | null>(null);
+  const setEditingEntryId = editingEntryId.set;
+  const editingFront = signal(false);
+  const setEditingFront = editingFront.set;
+  const pickerLayers = signal<VenireNavigationLayers | null>(null);
+  const setPickerLayers = pickerLayers.set;
 
   const currentDraft = () => (activeTab() === "desktop" ? desktop() : (mobile() ?? desktop()));
 
@@ -245,7 +254,7 @@ export function VenireNavigationCustomizationDialog(
                 </View>
               ) : spec?.glyph ? (
                 <Icon source={spec.glyph} size={18} color={theme().colors.onSurfaceVariant} />
-              ) : null}
+              ) : spec?.icon ?? null}
               <Text style={{ flex: 1, fontSize: 14, color: theme().colors.onSurface }}>
                 {spec?.label ?? id}
               </Text>
@@ -267,6 +276,7 @@ export function VenireNavigationCustomizationDialog(
               ) : null}
               <Button
                 variant="text"
+                testID={"nav-up-" + id}
                 label="上"
                 disabled={index === 0}
                 onPress={() => {
@@ -279,6 +289,7 @@ export function VenireNavigationCustomizationDialog(
               />
               <Button
                 variant="text"
+                testID={"nav-down-" + id}
                 label="下"
                 disabled={index >= ids.length - 1}
                 onPress={() => {
@@ -289,7 +300,7 @@ export function VenireNavigationCustomizationDialog(
                   );
                 }}
               />
-              <Button
+              {props.orderOnly ? null : <Button
                 variant="text"
                 label={labels.hide}
                 disabled={!canRemove}
@@ -307,7 +318,7 @@ export function VenireNavigationCustomizationDialog(
                     applyDraft(isDesktop, draft.copyWith({ actions: toggleVenireActionEntry(draft.actions, id) }));
                   }
                 }}
-              />
+              />}
             </View>
           );
         })}
@@ -323,6 +334,7 @@ export function VenireNavigationCustomizationDialog(
     <View
       style={{
         width: 440,
+        maxHeight: "100%",
         maxWidth: "100%",
         padding: 20,
         rowGap: 12,
@@ -340,7 +352,7 @@ export function VenireNavigationCustomizationDialog(
           <Switch
             checked={desktop().layeredIcons}
             disabled={saving()}
-            onChange={(value: boolean) => {
+            onChange={({ checked: value }) => {
               setDesktop(desktop().copyWith({ layeredIcons: value }));
               if (mobile()) setMobile(mobile()!.copyWith({ layeredIcons: value }));
               props.onChanged?.(desktop(), mobile());
@@ -365,7 +377,9 @@ export function VenireNavigationCustomizationDialog(
       <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.primary }}>
         {labels.mainSection}
       </Text>
-      {renderSection("main", currentDraft().main)}
+      {props.orderOnly ? <Scroll style={{ flexShrink: 1, minHeight: 0 }}>
+        {renderSection("main", currentDraft().main)}
+      </Scroll> : renderSection("main", currentDraft().main)}
       {hasActionEntries ? (
         <>
           <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.primary }}>
@@ -491,6 +505,7 @@ export function VenireNavigationCustomizationDialog(
       <View style={{ flexDirection: "row", justifyContent: "flex-end", columnGap: 8 }}>
         <Button
           variant="text"
+          testID="nav-order-reset"
           label={labels.reset}
           disabled={saving()}
           onPress={() => {
@@ -507,7 +522,7 @@ export function VenireNavigationCustomizationDialog(
               disabled={saving()}
               onPress={() => props.onDismiss?.()}
             />
-            <Button variant="filled" label={labels.save} disabled={saving()} onPress={handleSave} />
+            <Button testID="nav-order-save" variant="filled" label={labels.save} disabled={saving()} onPress={handleSave} />
           </>
         ) : (
           <Button variant="filled" label={labels.done} onPress={() => props.onDismiss?.()} />
@@ -527,7 +542,8 @@ export interface VenireNavigationCustomizationDialogHandle {
 export function showVenireNavigationCustomizationDialog(
   options: VenireNavigationCustomizationDialogProps,
 ): VenireNavigationCustomizationDialogHandle {
-  const [isOpen, setIsOpen] = signal(true);
+  const isOpen = signal(true);
+  const setIsOpen = isOpen.set;
   const close = () => {
     if (!isOpen()) return;
     setIsOpen(false);

@@ -6,7 +6,7 @@
  *   `VenireNavigationLayoutDraft`, `VenireNavigationLayout`, and all layout/mutation helpers)
  */
 
-import { Canvas, effect, signal, View, type JSX } from "nsh";
+import { Canvas, effect, signal, untracked, View, type JSX } from "nsh";
 import type { MaterialShape } from "nsh-m3";
 import {
   VENIRE_ENERGY_FAMILIES,
@@ -26,7 +26,7 @@ import { traceM3EShapePath, type M3EShapeKind } from "../icons/M3EShapes";
 // 1. VenireNavigationLayers (1:1 from `venire_navigation_layers.dart`)
 // ---------------------------------------------------------------------------
 
-function stableLayerSeed(id: string): number {
+export function stableLayerSeed(id: string): number {
   let hash = 17;
   for (let i = 0; i < id.length; i++) {
     hash = (Math.imul(hash, 31) + id.charCodeAt(i)) & 0x7fffffff;
@@ -225,7 +225,7 @@ export interface VenireNavigationLayerBuilderProps {
 
 /** One random draw per actual destination change; keeps last draw for inactive items. */
 export function VenireNavigationLayerBuilder(props: VenireNavigationLayerBuilderProps) {
-  const [draws, setDraws] = signal<Record<string, VenireNavigationLayers>>({});
+  const draws = signal<Record<string, VenireNavigationLayers>>({});
   let prevWorkspace = props.workspaceId;
   let prevActiveId = "";
 
@@ -233,7 +233,7 @@ export function VenireNavigationLayerBuilder(props: VenireNavigationLayerBuilder
     const ws = props.workspaceId;
     const active = props.activeId;
     const configuredMap = props.layers;
-    const nextDraws: Record<string, VenireNavigationLayers> = ws !== prevWorkspace ? {} : { ...draws() };
+    const nextDraws: Record<string, VenireNavigationLayers> = ws !== prevWorkspace ? {} : { ...untracked(draws) };
     if (ws !== prevWorkspace) {
       prevWorkspace = ws;
       prevActiveId = "";
@@ -248,7 +248,7 @@ export function VenireNavigationLayerBuilder(props: VenireNavigationLayerBuilder
         nextDraws[active] = (nextDraws[active] ?? cfg).shuffled(active);
       }
     }
-    setDraws(nextDraws);
+    draws.set(nextDraws);
   });
 
   const merged = () => {

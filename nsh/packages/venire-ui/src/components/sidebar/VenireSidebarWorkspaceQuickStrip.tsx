@@ -4,7 +4,7 @@
  * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -66,18 +66,13 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
                     }}
                   >
                     {isActive() ? (
-                      <Canvas
-                        class="absolute inset-0"
-                        draw={(ctx: any, sz: { width: number; height: number }) => {
-                          const dark = props.isDark();
-                          const r = sz.height / 2;
-                          ctx.beginPath();
-                          ctx.roundRect(0.5, 0.5, sz.width - 1, sz.height - 1, r);
-                          ctx.fillStyle = rgbaColor(accent, dark ? 0.24 : 0.14);
-                          ctx.fill();
-                          ctx.strokeStyle = rgbaColor(accent, dark ? 0.48 : 0.32);
-                          ctx.lineWidth = 1;
-                          ctx.stroke();
+                      <View
+                        class="absolute inset-0 rounded-full"
+                        style={{
+                          pointerEvents: "none",
+                          backgroundColor: rgbaColor(accent, props.isDark() ? 0.24 : 0.14),
+                          borderColor: rgbaColor(accent, props.isDark() ? 0.48 : 0.32),
+                          borderWidth: 1,
                         }}
                       />
                     ) : null}

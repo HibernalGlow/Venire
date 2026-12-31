@@ -11,6 +11,7 @@ import { hexToRgba, lerpColorHex, type VenireEnergyAccentFamily } from "./chrome
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   VenireNavigationLayers,
+  stableLayerSeed,
   traceMaterialShapeUnitPath,
 } from "./navigation_dock_parity_part2";
 

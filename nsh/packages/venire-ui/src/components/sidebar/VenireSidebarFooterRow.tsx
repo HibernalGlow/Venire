@@ -10,6 +10,8 @@ import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import { resolveSidebarPalette } from "./sidebar_theme";
 
 export function VenireSidebarFooterRow(props: {
+  testID?: string;
+  accessibilityLabel?: string;
   glyph: VenireGlyphName;
   label: string;
   progress: () => number;
@@ -37,7 +39,8 @@ export function VenireSidebarFooterRow(props: {
     <View class={padClass}>
       <View
         role="button"
-        accessibilityLabel={props.label}
+        testID={props.testID}
+        accessibilityLabel={props.accessibilityLabel ?? props.label}
         accessibilityState={
           props.accessibilityState?.() ??
           (props.focused?.() ? { selected: true } : undefined)

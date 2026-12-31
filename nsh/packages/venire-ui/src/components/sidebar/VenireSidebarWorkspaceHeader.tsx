@@ -3,7 +3,7 @@
  * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import { Icon } from "nsh-m3";
 import { STAR } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
@@ -39,6 +39,19 @@ export function VenireSidebarWorkspaceHeader(props: {
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showExpanded = () => labelOpacity() > 0.01;
   const accentColor = () => props.workspace().accentColor || palette().primary;
+  const headerStyle = () => {
+    const progress = props.progress();
+    const pal = palette();
+    const collapsed = alphaBlendRgb(accentColor(), props.isDark() ? 0.14 : 0.09, pal.paneBg);
+    const [r, g, b] = pal.borderRgbTuple;
+    return {
+      pointerEvents: "none" as const,
+      backgroundColor: lerpTupleToCss(collapsed, pal.headerFillExpanded, progress),
+      borderColor: `rgba(${r},${g},${b},${(0.4 + 0.6 * progress).toFixed(3)})`,
+      borderWidth: 1,
+      borderRadius: 14 + 4 * progress,
+    };
+  };
   const a11yLabel = () => {
     const ws = props.workspace();
     const parts = [ws.name];
@@ -51,6 +64,7 @@ export function VenireSidebarWorkspaceHeader(props: {
     <View class="px-[12px] pt-[4px] pb-[6px]">
       <View
         role="button"
+        testID="sidebar-workspace-switcher"
         accessibilityLabel={a11yLabel()}
         accessibilityState={{ expanded: showExpanded() }}
         onPress={props.onPress}
@@ -61,33 +75,7 @@ export function VenireSidebarWorkspaceHeader(props: {
         }}
         class="relative h-[48px] flex-row items-center overflow-hidden min-w-0"
       >
-        {/* Dynamic fill + border + superellipse radius via Canvas */}
-        <Canvas
-          class="absolute inset-0"
-          draw={(ctx: any, sz: { width: number; height: number }) => {
-            const p = props.progress();
-            const dark = props.isDark();
-            const pal = palette();
-            const r = 14 + (18 - 14) * p;
-            const collapsedRgb = alphaBlendRgb(
-              accentColor(),
-              dark ? 0.14 : 0.09,
-              pal.paneBg,
-            );
-            const fill = lerpTupleToCss(collapsedRgb, pal.headerFillExpanded, p);
-            const borderA = 0.4 + 0.6 * p;
-            const [br, bg, bb] = pal.borderRgbTuple;
-            const border = `rgba(${br},${bg},${bb},${borderA.toFixed(3)})`;
-
-            ctx.beginPath();
-            ctx.roundRect(0.5, 0.5, sz.width - 1, sz.height - 1, r);
-            ctx.fillStyle = fill;
-            ctx.fill();
-            ctx.strokeStyle = border;
-            ctx.lineWidth = 1;
-            ctx.stroke();
-          }}
-        />
+        <View class="absolute inset-0" style={headerStyle()} />
 
         <View
           class="flex-1 min-w-0 flex-row items-center pl-[4px] pr-[8px] overflow-hidden"

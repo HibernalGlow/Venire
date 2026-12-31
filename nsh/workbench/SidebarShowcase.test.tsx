@@ -360,3 +360,23 @@ test("V28-R61: SidebarShowcase dark/light/AMOLED/Energy palette contrast & no pu
     expect(ratio(palette.onSecondaryContainer, palette.secondaryContainer)).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test("Sidebar selection keeps the active row clickable without a full-width Canvas", async () => {
+  const app = await open("./SidebarShowcase.tsx", { platform: "macos", width: 220, height: 800 });
+  function checkSelection(label: string) {
+    expect(app.accessibility(`role:button[${label}]`)?.selected).toBe(true);
+    const pending = app.layoutTree();
+    while (pending.length) {
+      const node = pending.pop()!;
+      if (node.type === "canvas" && node.frame.height === 40) {
+        expect(node.frame.width).toBeLessThanOrEqual(84);
+      }
+      pending.push(...node.children);
+    }
+  }
+  checkSelection("发现");
+  await app.press("role:button[推荐]");
+  checkSelection("推荐");
+  await app.press("role:button[发现]");
+  checkSelection("发现");
+});

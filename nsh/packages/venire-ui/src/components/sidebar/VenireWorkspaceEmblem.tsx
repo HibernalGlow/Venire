@@ -24,9 +24,9 @@ export function VenireWorkspaceEmblem(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const size = props.size ?? 32;
-  const label = props.iconText.slice(0, 2).toUpperCase();
+  const label = () => props.iconText.slice(0, 2).toUpperCase();
   const fontSize = Math.max(11, Math.min(22, Math.round(size * 0.36)));
-  const shape = props.shapeKind ?? resolveWorkspaceShapeKind(props.id, props.index ?? 0);
+  const shape = () => props.shapeKind ?? resolveWorkspaceShapeKind(props.id, props.index ?? 0);
 
   const fillColor = () => {
     if (props.isActive()) return props.accentColor;
@@ -49,7 +49,7 @@ export function VenireWorkspaceEmblem(props: {
         draw={(ctx: any, sz: { width: number; height: number }) => {
           ctx.save();
           ctx.scale(sz.width, sz.height);
-          traceM3EShapePath(ctx, shape);
+          traceM3EShapePath(ctx, shape());
           ctx.fillStyle = fillColor();
           ctx.fill();
           ctx.restore();
@@ -59,7 +59,7 @@ export function VenireWorkspaceEmblem(props: {
         class={`font-extrabold text-[${fontSize}px]`}
         style={{ color: fgColor() }}
       >
-        {label}
+        {label()}
       </Text>
     </View>
   );

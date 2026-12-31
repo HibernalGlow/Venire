@@ -6,7 +6,7 @@
  * (critically-damped zero-overshoot springs) with strict `reducedMotion` degradation.
  */
 
-import { Scroll, Text, View } from "nsh";
+import { computed, Scroll, Text, View } from "nsh";
 import { VenireWindowChromeScope } from "../chrome/venire_window_chrome_parity";
 import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
@@ -102,6 +102,7 @@ export function resolveSidebarTransitionStyle(spec: VenireMotionSpec): VenireTra
 }
 
 export interface VenireSidebarDestinationSpec {
+  readonly testID?: string;
   readonly id: string;
   readonly label: string;
   readonly glyph: VenireGlyphName;
@@ -111,6 +112,12 @@ export interface VenireSidebarDestinationSpec {
 }
 
 export function VenireSidebar(props: {
+  compactWidth?: number;
+  expandedWidth?: number;
+  togglePlacement?: "top" | "bottom";
+  toggleTestID?: string;
+  customizeLabel?: string;
+  customizeTestID?: string;
   destinations: readonly VenireSidebarDestinationSpec[];
   selectedId: () => string;
   onSelect: (id: string) => void;
@@ -147,7 +154,7 @@ export function VenireSidebar(props: {
   const effectiveProgress = () =>
     resolveSidebarRailProgress(rawProgress(), props.expanded(), railSpec());
   const paneWidth = () =>
-    computeSidebarRailWidth(rawProgress(), props.expanded(), railSpec());
+    computeSidebarRailWidth(rawProgress(), props.expanded(), railSpec(), props.compactWidth, props.expandedWidth);
 
   const handleSelectNav = (id: string) => {
     configureVenireLayoutSpring("navTab", effectiveTier(), isReduced());
@@ -173,12 +180,31 @@ export function VenireSidebar(props: {
       props.workspaces.findIndex((w) => w.id === props.activeWorkspaceId()),
     );
 
-  const groups: { title: string; items: VenireSidebarDestinationSpec[] }[] = [];
-  for (const d of props.destinations) {
-    const existing = groups.find((g) => g.title === d.group);
-    if (existing) existing.items.push(d);
-    else groups.push({ title: d.group, items: [d] });
-  }
+  // The rail survives workspace changes. Track its destinations while mounted.
+  const groups = computed(() => {
+    const result: { title: string; items: VenireSidebarDestinationSpec[] }[] = [];
+    for (const d of props.destinations) {
+      const existing = result.find((g) => g.title === d.group);
+      if (existing) existing.items.push(d);
+      else result.push({ title: d.group, items: [d] });
+    }
+    return result;
+  });
+
+  const toggle = () => (
+    <VenireSidebarFooterRow
+      testID={props.toggleTestID ?? "sidebar-toggle-expand"}
+      glyph="sidebar"
+      label={effectiveProgress() >= 0.5 ? tr("common.collapse") : tr("common.expand")}
+      accessibilityLabel={effectiveProgress() >= 0.5 ? tr("sidebar.collapse_rail") : tr("sidebar.expand_rail")}
+      progress={effectiveProgress}
+      isDark={props.isDark}
+      themeMode={mode}
+      verticalPadding={false}
+      accessibilityState={() => ({ expanded: effectiveProgress() >= 0.5 })}
+      onPress={handleToggleExpand}
+    />
+  );
 
   return (
     <View
@@ -199,7 +225,8 @@ export function VenireSidebar(props: {
       }}
     >
       {/* Only a fused desktop title bar shares space with the sidebar header. */}
-      <View style={{ height: 4 + VenireWindowChromeScope.sidebarTrafficLightsAreaOf().height, flexShrink: 0 }} />
+      <View style={{ height: 4 + (props.togglePlacement === "top" ? 0 : VenireWindowChromeScope.sidebarTrafficLightsAreaOf().height), flexShrink: 0 }} />
+      {props.togglePlacement === "top" ? <View style={{ paddingBottom: 8 }}>{toggle()}</View> : null}
 
       {/* Workspace Header Card (guarded against empty workspaces) */}
       {props.workspaces.length > 0 ? (
@@ -216,7 +243,7 @@ export function VenireSidebar(props: {
       {/* Scrollable Destination List */}
       <Scroll class="flex-1">
         <View>
-          {groups.length === 0 ? (
+          {groups().length === 0 ? (
             effectiveProgress() >= 0.5 ? (
               <View class="px-[16px] py-[20px] items-center justify-center">
                 <Text
@@ -228,16 +255,17 @@ export function VenireSidebar(props: {
               </View>
             ) : null
           ) : (
-            groups.map((grp) => (
+            groups().map((grp) => (
               <View>
-                <VenireSidebarGroupHeader
+                {grp.title ? <VenireSidebarGroupHeader
                   title={grp.title}
                   progress={effectiveProgress}
                   isDark={props.isDark}
                   themeMode={mode}
-                />
+                /> : null}
                 {grp.items.map((item) => (
                   <VenireSidebarNavItem
+                    testID={item.testID ?? "sidebar-nav-" + item.id}
                     glyph={item.glyph}
                     label={item.label}
                     family={item.family}
@@ -264,7 +292,7 @@ export function VenireSidebar(props: {
       </Scroll>
 
       {/* Workspace Quick Switcher Strip */}
-      <VenireSidebarWorkspaceQuickStrip
+      {props.workspaces.length ? <VenireSidebarWorkspaceQuickStrip
         workspaces={props.workspaces}
         activeId={props.activeWorkspaceId}
         progress={effectiveProgress}
@@ -272,12 +300,13 @@ export function VenireSidebar(props: {
         themeMode={mode}
         onSelect={handleSelectWorkspace}
         onManage={props.onManageWorkspaces}
-      />
+      /> : null}
 
       {/* Customize Row */}
       <VenireSidebarFooterRow
         glyph="sliders"
-        label={tr("sidebar.dock_customize")}
+        testID={props.customizeTestID}
+        label={props.customizeLabel ?? tr("sidebar.dock_customize")}
         progress={effectiveProgress}
         isDark={props.isDark}
         themeMode={mode}
@@ -285,30 +314,7 @@ export function VenireSidebar(props: {
         onPress={() => props.onCustomize?.()}
       />
 
-      {/* 8px Toggle Gap (_kSidebarToggleGap) */}
-      <View class="h-[8px]" />
-
-      {/* Collapse/Expand Toggle Row */}
-      <View
-        testID="sidebar-toggle-expand"
-        accessibilityLabel={
-          effectiveProgress() >= 0.5
-            ? tr("sidebar.collapse_rail")
-            : tr("sidebar.expand_rail")
-        }
-        accessibilityState={{ expanded: effectiveProgress() >= 0.5 }}
-      >
-        <VenireSidebarFooterRow
-          glyph="sidebar"
-          label={effectiveProgress() >= 0.5 ? tr("common.collapse") : tr("common.expand")}
-          progress={effectiveProgress}
-          isDark={props.isDark}
-          themeMode={mode}
-          verticalPadding={false}
-          accessibilityState={() => ({ expanded: effectiveProgress() >= 0.5 })}
-          onPress={handleToggleExpand}
-        />
-      </View>
+      {props.togglePlacement !== "top" ? <View style={{ paddingTop: 8 }}>{toggle()}</View> : null}
 
       {/* Bottom vertical inset: 4px (_kSidebarVerticalInset) */}
       <View class="h-[4px]" />
