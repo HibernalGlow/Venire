@@ -30,7 +30,6 @@ import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/component
 
 export type DesktopSidebarPresentationState =
   | "hidden"
-  | "collapsedEdgePill"
   | "expandedPanel";
 
 /** Narrow docked threshold below which the header switches mode pills to compact icon-only. */
@@ -44,17 +43,13 @@ export const DETAIL_TAB_STYLE_CYCLE: readonly PtiloDetailTabStyle[] = [
   "labelOnly",
 ];
 
-/** Resolves whether the desktop detail sidebar renders expanded, collapsed edge pill, or hidden. */
+/** Resolves whether the desktop detail sidebar renders a panel or leaves the workspace at full width. */
 export function resolveDesktopSidebarPresentationState(params: {
   readonly hasArtwork: boolean;
   readonly isFloating: boolean;
   readonly expanded: boolean;
 }): DesktopSidebarPresentationState {
-  if (!params.hasArtwork) return "hidden";
-  if (params.isFloating) {
-    return params.expanded ? "expandedPanel" : "hidden";
-  }
-  return params.expanded ? "expandedPanel" : "collapsedEdgePill";
+  return params.hasArtwork && params.expanded ? "expandedPanel" : "hidden";
 }
 
 /** Resolves header density so `模块排序` and `关闭` never clip at 34% docked width. */
@@ -304,44 +299,6 @@ export function DesktopDetailModuleOrderSection(props: DesktopDetailModuleOrderS
         modules={props.modules}
         onChange={props.onChange}
         onReset={() => props.onReset([...DEFAULT_DETAIL_SIDEBAR_MODULES])}
-      />
-    </View>
-  );
-}
-
-export interface DesktopDetailCollapsedEdgePillProps {
-  readonly isLeft: boolean;
-  readonly dark: boolean;
-  readonly onExpand: () => void;
-}
-
-export function DesktopDetailCollapsedEdgePill(props: DesktopDetailCollapsedEdgePillProps) {
-  const theme = useVenireExpressiveTheme();
-  const c = () => theme().colors;
-
-  return (
-    <View
-      testID="desktop_detail_sidebar_collapsed_edge_pill"
-      accessibilityState={{ expanded: false }}
-      style={{
-        position: "absolute",
-        top: "50%",
-        left: props.isLeft ? 8 : undefined,
-        right: props.isLeft ? undefined : 8,
-        zIndex: 44,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: detailHexAlpha(c().outlineVariant, props.dark ? 0.48 : 0.36),
-        backgroundColor: c().surfaceContainerHigh,
-      }}
-    >
-      <Button
-        testID="desktop_detail_sidebar_expand_btn"
-        variant="tonal"
-        size="small"
-        accessibilityLabel={props.isLeft ? "展开左侧详情停靠栏" : "展开右侧详情停靠栏"}
-        label={props.isLeft ? "展开 ›" : "‹ 展开"}
-        onPress={props.onExpand}
       />
     </View>
   );

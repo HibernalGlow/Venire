@@ -81,7 +81,14 @@ function formatInitError(error: unknown): string {
 
 /** Only the overlay is removed on exit. The launching scroll view and detail
  * controls stay mounted and keep their native scroll position and focus. */
+// Visual stacking only. A reader covers the shell during progress restoration
+// and error handling too, before its native session has opened.
+const readerLayers = signal(0);
+export const readerLayerVisible = () => readerLayers() > 0;
+
 export function PtiloReaderHost(props: PtiloReaderHostProps) {
+  readerLayers.update(n => n + 1);
+  cleanup(() => readerLayers.update(n => n - 1));
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const progress = signal<ReturnType<typeof openReaderProgress> | null>(null);
@@ -284,10 +291,10 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       launch.mediaItems?.length ??
       (launch.source.kind === "local" ? 1 : launch.source.pages.length),
   );
-  const initialPage = Math.max(
-    0,
-    Math.min(totalPages - 1, progress.descriptor.page ?? launch.requested ?? 0),
-  );
+  // The local archive index is not available until Rust opens the book.
+  const requestedPage = Math.max(0, progress.descriptor.page ?? launch.requested ?? 0);
+  const initialPage = launch.source.kind === "local" && launch.count == null
+    ? requestedPage : Math.min(totalPages - 1, requestedPage);
   const currentPage = signal(initialPage);
   const checked = signal<{index:number; media:VenireMediaDescriptor | null} | null>(null);
   const retry = signal(0);

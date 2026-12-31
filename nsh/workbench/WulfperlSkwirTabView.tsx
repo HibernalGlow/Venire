@@ -1,3 +1,4 @@
+import { readerLayerVisible } from "./src/PtiloReaderHost";
 import { isSkwirVideoPath } from "./src/skwirOpenContract";
 /**
  * Embedded Wulfperl / Skwir sidebar tab inside Venire's NSH shell.
@@ -69,10 +70,10 @@ import {
 
 /** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
 const SkwirNativeView = nativeComponent<
-  { path?: string; theme?: Record<string, unknown> | string; locale?: string },
+  { suspended?: boolean; path?: string; theme?: Record<string, unknown> | string; locale?: string },
   { event: Record<string, unknown> }
 >("dev.venire/skwir", {
-  props: ["path", "theme", "locale"],
+  props: ["path", "theme", "locale", "suspended"],
   events: ["event"],
 });
 
@@ -127,6 +128,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const readerSession = new SkwirReaderSessionController();
   const activeSource = signal<WulfperlSourceInfo | null>(null);
   const launch = signal<SkwirReaderLaunchRequest | null>(null);
+  const suspended = () => !!launch() || readerLayerVisible();
   const newTagDraft = signal("");
   const tagEditFeedback = signal<string | null>(null);
 
@@ -408,6 +410,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
           nativeRef = node;
         }}
         testID="wulfperl-skwir-native"
+        suspended={suspended()}
         path={currentDir() || undefined}
         theme={skwirTheme()}
         locale={props.locale}
@@ -432,6 +435,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
               props.onLocationChanged?.(loc);
             },
             onOpen: (source, initialPageName, bookNavigationJson, mediaPaths) => {
+              if (suspended()) return;
               openReaderSource(source, {
                 origin: "native",
                 initialPageName,
@@ -496,6 +500,8 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
       style={{ backgroundColor: bg(), paddingTop: props.compact ? 36 : 0 }}
     >
+      <View class={props.compact ? "flex-1 flex-col" : "flex-1 flex-row"}
+        style={{pointerEvents: suspended() ? "none" : "auto"}}>
       {nativeAvailable && nativeMode() ? (
         renderNativePane()
       ) : (
@@ -537,6 +543,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
           />
         </>
       )}
+      </View>
       {launch() ? renderReaderView(launch()!) : null}
     </View>
   );

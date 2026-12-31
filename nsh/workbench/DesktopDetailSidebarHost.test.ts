@@ -7,11 +7,10 @@ import {
   resolveDesktopSidebarPresentationState,
 } from "./src/DesktopDetailSidebarHost";
 import {
-  DesktopDetailCollapsedEdgePill,
   DesktopDetailDockedHeader,
 } from "./src/DesktopDetailSidebarHostParts";
 
-test("resolveDesktopSidebarPresentationState collapses docked sidebar to edge pill", () => {
+test("resolveDesktopSidebarPresentationState fully hides collapsed sidebars", () => {
   expect(
     resolveDesktopSidebarPresentationState({
       hasArtwork: false,
@@ -34,7 +33,7 @@ test("resolveDesktopSidebarPresentationState collapses docked sidebar to edge pi
       isFloating: false,
       expanded: false,
     }),
-  ).toBe("collapsedEdgePill");
+  ).toBe("hidden");
 
   expect(
     resolveDesktopSidebarPresentationState({
@@ -101,15 +100,15 @@ test("resolveDesktopSidebarActiveWidth honors user drag width without orientatio
   ).toBe(280);
 });
 
-test("DesktopDetailSidebarHost suppresses mobile control dial overlay and wires resize/header/pill parts", () => {
+test("DesktopDetailSidebarHost suppresses mobile control dial overlay and wires resize/header parts", () => {
   const src = DesktopDetailSidebarHost.toString();
   expect(src).toContain("showMobileControlDial: false");
   expect(src).toContain("PtiloSidebarResizeHandle");
   expect(src).toContain("DesktopDetailDockedHeader");
-  expect(src).toContain("DesktopDetailCollapsedEdgePill");
+  expect(src).not.toContain("DesktopDetailCollapsedEdgePill");
 });
 
-test("DesktopDetailDockedHeader and DesktopDetailCollapsedEdgePill enforce anti-clip and re-expand contracts", () => {
+test("DesktopDetailDockedHeader prevents clipping", () => {
   const headerSrc = DesktopDetailDockedHeader.toString();
   expect(headerSrc).toContain("desktop_detail_docked_header");
   expect(headerSrc).toContain("desktop_detail_module_order_toggle");
@@ -117,8 +116,4 @@ test("DesktopDetailDockedHeader and DesktopDetailCollapsedEdgePill enforce anti-
   expect(headerSrc).toContain("flex-wrap");
   expect(headerSrc).toContain("flexShrink: 0");
   expect(headerSrc).toContain("iconOnlyModeSwitcher");
-
-  const pillSrc = DesktopDetailCollapsedEdgePill.toString();
-  expect(pillSrc).toContain("desktop_detail_sidebar_collapsed_edge_pill");
-  expect(pillSrc).toContain("desktop_detail_sidebar_expand_btn");
 });

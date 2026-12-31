@@ -47,7 +47,6 @@ import type { ComicChapterItem } from "../../packages/venire-ui/src/components/d
 import {
   DESKTOP_SIDEBAR_COMPACT_HEADER_WIDTH,
   DETAIL_TAB_STYLE_CYCLE,
-  DesktopDetailCollapsedEdgePill,
   DesktopDetailDockedHeader,
   DesktopDetailModuleOrderSection,
   DesktopDetailResponsiveBadgeRow,
@@ -724,15 +723,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
         >
           {renderPanelContent()}
         </View>
-      ) : presentationState() === "expandedPanel" ? (
-        renderPanelContent()
-      ) : (
-        <DesktopDetailCollapsedEdgePill
-          isLeft={effectiveMode() === "dockedLeft"}
-          dark={props.isDark()}
-          onExpand={props.onToggleExpanded}
-        />
-      )}
+      ) : renderPanelContent()}
     </>
   );
 }

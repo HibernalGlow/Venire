@@ -23,7 +23,8 @@ import {
   type VenireTransitionStyle,
 } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import type { VenireGlyphName } from "../icons/VenireGlyph";
+import { IconButton } from "nsh-m3";
+import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import { resolveSidebarPalette } from "./sidebar_theme";
 import type { VenireNavigationLayersSpec } from "./VenireNavigationMark";
 import { VenireSidebarFooterRow } from "./VenireSidebarFooterRow";
@@ -128,6 +129,8 @@ export function VenireSidebar(props: {
   expanded: () => boolean;
   progress?: () => number;
   onToggleExpand: () => void;
+  canRestoreDetail?: () => boolean;
+  onRestoreDetail?: () => void;
   onCustomize?: () => void;
   isDark: () => boolean;
   themeMode?: () => VenireThemeMode;
@@ -230,14 +233,24 @@ export function VenireSidebar(props: {
 
       {/* Workspace Header Card (guarded against empty workspaces) */}
       {props.workspaces.length > 0 ? (
-        <VenireSidebarWorkspaceHeader
-          workspace={activeWs}
-          workspaceIndex={activeWsIndex}
-          progress={effectiveProgress}
-          isDark={props.isDark}
-          themeMode={mode}
-          onPress={() => props.onManageWorkspaces?.()}
-        />
+        <View class={effectiveProgress() >= 0.8 ? "flex-row items-center" : "flex-col items-center"}>
+          <View class={effectiveProgress() >= 0.8 ? "flex-1 min-w-0" : "w-full"}>
+            <VenireSidebarWorkspaceHeader
+              workspace={activeWs}
+              workspaceIndex={activeWsIndex}
+              progress={effectiveProgress}
+              isDark={props.isDark}
+              themeMode={mode}
+              onPress={() => props.onManageWorkspaces?.()}
+            />
+          </View>
+          {props.canRestoreDetail?.() && props.onRestoreDetail ? (
+            <IconButton testID="desktop_detail_sidebar_expand_btn" variant="text" size="small"
+              accessibilityLabel={tr("detail.sidebar_expand")} onPress={props.onRestoreDetail}>
+              <VenireGlyph name="sidebar" size={20} color={() => palette().onSurfaceVariant} />
+            </IconButton>
+          ) : null}
+        </View>
       ) : null}
 
       {/* Scrollable Destination List */}
