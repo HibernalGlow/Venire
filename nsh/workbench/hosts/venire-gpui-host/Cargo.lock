@@ -4755,6 +4755,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "hmac-sha256"
+version = "1.1.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ad320b3b96fb2a455a0726d16efe0a5afdbd34b71dea5bc53b05ea057714d4e"
+
+[[package]]
 name = "html5ever"
 version = "0.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6272,6 +6278,12 @@ name = "lz4_flex"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3c60ef283d6bf3869b85affecc9245a1ea7ca0c428df9a4e201c2a8bf06d8c"
+
+[[package]]
+name = "lzma-rust2"
+version = "0.15.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e20f57f9918e5bd7bc58c22cdd70a6afc7375d4dd9683af5f2b34bd3d2bba619"
 
 [[package]]
 name = "lzma-rust2"
@@ -7947,6 +7959,31 @@ checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
 dependencies = [
  "futures-core",
  "pin-project-lite",
+]
+
+[[package]]
+name = "ort"
+version = "2.0.0-rc.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7de3af33d24a745ffb8fab904b13478438d1cd52868e6f17735ef6e1f8bf133"
+dependencies = [
+ "half",
+ "ndarray",
+ "ort-sys",
+ "smallvec",
+ "tracing",
+ "ureq",
+]
+
+[[package]]
+name = "ort-sys"
+version = "2.0.0-rc.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7b497d21a8b6fbb4b5a544f8fadb77e801a09ae0add9e411d31c6f89e3c1e90"
+dependencies = [
+ "hmac-sha256",
+ "lzma-rust2 0.15.8",
+ "ureq",
 ]
 
 [[package]]
@@ -9756,7 +9793,7 @@ dependencies = [
  "image",
  "jwalk",
  "log",
- "lzma-rust2",
+ "lzma-rust2 0.26.1",
  "rars",
  "rayon",
  "serde",
@@ -9774,7 +9811,11 @@ dependencies = [
  "anyhow",
  "dav1d",
  "fast_image_resize 5.5.0",
+ "half",
+ "image",
+ "log",
  "mp4parse",
+ "ort",
  "rayon",
  "rosier_backend",
  "wulfperl",
@@ -10356,7 +10397,7 @@ dependencies = [
  "crc32fast",
  "flate2",
  "js-sys",
- "lzma-rust2",
+ "lzma-rust2 0.26.1",
  "ppmd-rust",
  "wasm-bindgen",
 ]
@@ -12247,6 +12288,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "venire-bubbles-nshm"
+version = "0.1.0"
+dependencies = [
+ "nsh-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "venire-ptilo-native",
+ "venire_bubbles_core",
+ "venire_state_core",
+]
+
+[[package]]
 name = "venire-gpui-host"
 version = "0.1.0"
 dependencies = [
@@ -12262,6 +12316,7 @@ dependencies = [
  "quill-macos-view",
  "serde_json",
  "venire-breeze-native",
+ "venire-bubbles-nshm",
  "venire-novel-nshm",
  "venire-ptilo-native",
  "venire-reader",
@@ -12298,11 +12353,14 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "image",
  "nsh-core",
  "nsh-gpu",
  "rossi-reader-engine",
+ "rustix",
  "serde",
  "serde_json",
+ "tempfile",
  "url",
  "venire-breeze-native",
  "venire-ptilo-native",
@@ -12341,6 +12399,14 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "nsh-core",
+]
+
+[[package]]
+name = "venire_bubbles_core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -12386,6 +12452,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.27",
  "tokio",
+ "venire_bubbles_core",
 ]
 
 [[package]]

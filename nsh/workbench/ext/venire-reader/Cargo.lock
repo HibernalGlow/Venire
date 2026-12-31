@@ -7366,6 +7366,7 @@ dependencies = [
  "anyhow",
  "block2",
  "bytemuck",
+ "image",
  "nsh-core",
  "nsh-gpu",
  "nsh-platform-macos",
@@ -7374,6 +7375,7 @@ dependencies = [
  "objc2-foundation",
  "pollster",
  "rossi-reader-engine",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",
@@ -7383,6 +7385,14 @@ dependencies = [
  "venire_media_core",
  "venire_state_core",
  "wulfperl",
+]
+
+[[package]]
+name = "venire_bubbles_core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -7419,6 +7429,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.24",
  "tokio",
+ "venire_bubbles_core",
 ]
 
 [[package]]
