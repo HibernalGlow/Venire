@@ -62,6 +62,7 @@ export interface RossiNativeReaderProps {
   readonly viewportHeight?: number;
   readonly safeAreaTop?: number;
   readonly safeAreaBottom?: number;
+  readonly isMediaPage?: (index: number) => boolean;
   readonly resolveImage?: (src: string) => Promise<string>;
   readonly onJumpReady?: (jump: (index: number) => void) => void;
   readonly onPageChange?: (pageIndex: number) => void;
@@ -153,13 +154,18 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const ready = signal(false);
   let epoch = 0;
   function syncProjection() {
-    if (source.kind !== "breezeComic") return;
+    if (source.kind === "local") return;
     const view: Snapshot = JSON.parse(Reader.getViewModel()).data;
     const pages = view?.imagePages;
     if (!pages?.length || !session()?.owns(view.session)) return;
     native.set({...view, intervalMs: view.slideshowIntervalMs, paused: view.slideshowPaused});
     zoom.set(view.zoom);
     order.set(view.order);
+    if (props.isMediaPage?.(view.sourcePage)) {
+      ++epoch;
+      receivePage(view);
+      return;
+    }
     const same = pages.join(",") === spread().join(",");
     if (!same) {
       spread.set(pages);
@@ -167,7 +173,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
       loading.set(true);
       images.set([]);
       const ticket = ++epoch;
-      void Promise.all(pages.map(async index => {
+      void Promise.all(pages.filter(index => !props.isMediaPage?.(index)).map(async index => {
         const url = source.pages[index].src;
         const path = props.resolveImage ? await props.resolveImage(url) : url;
         if (!path) throw Error(readerLabel("failed"));

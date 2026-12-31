@@ -2,6 +2,7 @@ import type { RossiReaderFitMode, RossiReaderLayoutMode } from "./rossi_reader_c
 
 export type RossiSourceDescriptor = {
   readonly page?: number;
+  readonly mixedMedia?: boolean;
   readonly sourceId?: string;
 } & (
   | { readonly kind: "local"; readonly path: string; readonly initialPageName?: string }

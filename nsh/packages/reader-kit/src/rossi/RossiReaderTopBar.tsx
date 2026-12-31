@@ -1,5 +1,6 @@
-// Rossi-aligned separated floating island top bar (`ComicReadAppBar` + `reader_toolbar_rows_part.dart`
-// + `reader_upscale_status_chip.dart` + `reader_translate_toolbar_chip.dart`).
+// 1:1 Rossi MD3E separated floating island top bar (`ComicReadAppBar` + `reader_toolbar_rows_part.dart`
+// + `reader_toolbar_shell.dart` + `reading_mode_capsule.dart` + `reader_upscale_status_chip.dart`
+// + `reader_translate_toolbar_chip.dart`).
 // Reuses `nsh-m3 0.3.3` + `useVenireExpressiveTheme()` with zero hardcoded hex colors.
 
 import { Scroll, Text, View } from "nsh";
@@ -15,7 +16,10 @@ import {
 import {
   ARROW_BACK,
   AUTO_AWESOME,
+  CHEVRON_LEFT,
+  CHEVRON_RIGHT,
   CLOSE,
+  DASHBOARD,
   LAYERS,
   MORE_VERT,
   PLAY_ARROW,
@@ -100,11 +104,11 @@ export interface RossiReaderTopBarProps {
 }
 
 /**
- * Separated floating island top bar matching original Rossi's MD3E reader chrome:
- * - Row 1: `[Back Island]` + `[Title Capsule (title + subtitle only)]` + `[More + Settings Island]`
- * - Row 2 (centered): `[External Actions Island]` + `[Connected Tools + Layout + Upscale + Translate + Window Island]`
- * - Single-row at `>= 1320px` (or `>= 1560px` with external actions)
- * - Mutually exclusive expandable secondary panel (`layout`, `zoom`, `rotate`, `sort`, `slideshow`, `upscale`, `translate`)
+ * 1:1 Rossi MD3E separated floating island top bar:
+ * - Outer islands: `surfaceContainerLow` with `barRadius = 28` (`999` for circular Back island)
+ * - Inner controls: `44px`/`48px` tonal `surfaceContainerHigh` connected segments,
+ *   prominent `primaryContainer` shaped Settings button, pill toggle chips, and
+ *   borderless `surfaceContainerHigh`/`secondaryContainer` Upscale & Translate capsules.
  */
 export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
   registerReaderLabels();
@@ -114,6 +118,11 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
   const playing = () => (props.nativeSettings?.intervalMs ?? 0) > 0;
   const upscale = () => props.upscale ?? DEFAULT_READER_UPSCALE_STATE;
   const translate = () => props.translate ?? DEFAULT_READER_TRANSLATE_STATE;
+  const btnSize = () => (spec().isMobile ? 42 : 46);
+  const ctrlHeight = () => (spec().isMobile ? 40 : 44);
+  const showChipText = () => props.availableWidth >= 560;
+  const showChipBadge = () => props.availableWidth >= 680;
+  const isVertical = () => props.layoutMode === "vertical";
 
   const togglePanel = (panel: RossiReaderPanelId) => {
     props.onTogglePanel(props.activePanel === panel ? null : panel);
@@ -122,36 +131,42 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
   const upscaleActive = () =>
     upscale().bookEnabled || upscale().forceUpscale || upscale().denoiseEnabled;
 
-  const upscaleChipLabel = () => {
+  const upscaleText = () => {
     const u = upscale();
     if (u.originalPreview) return readerLabel("upscaleCompare");
-    if (u.phase === "applied" && (u.bookEnabled || u.forceUpscale)) {
-      return `${readerLabel("upscaleApplied")} ${u.scale}×`;
-    }
-    if (u.denoiseEnabled && !u.bookEnabled && !u.forceUpscale) {
-      return readerLabel("upscaleDenoise");
-    }
+    if (u.phase === "applied" && (u.bookEnabled || u.forceUpscale)) return readerLabel("upscaleApplied");
+    if (u.denoiseEnabled && !u.bookEnabled && !u.forceUpscale) return readerLabel("upscaleDenoise");
     if (u.phase === "skipped") return readerLabel("upscaleSkipped");
     return readerLabel("upscale");
+  };
+
+  const upscaleBadge = (): string | null => {
+    const u = upscale();
+    if (u.forceUpscale) return `${u.scale}×`;
+    if (u.phase === "applied" && u.bookEnabled) return `${u.scale}×`;
+    return null;
   };
 
   const translateActive = () =>
     translate().pageEnabled || translate().chapterPhase === "running";
 
-  const translateChipLabel = () => {
+  const translateText = () => {
+    const tr = translate();
+    if (tr.phase === "blocked_by_original_preview") return readerLabel("translateComparing");
+    return readerLabel("translate");
+  };
+
+  const translateBadge = (): string | null => {
     const tr = translate();
     if (tr.chapterPhase === "running" && tr.chapterTotal > 0) {
-      return `${readerLabel("translate")} ${tr.chapterDone}/${tr.chapterTotal}`;
-    }
-    if (tr.phase === "blocked_by_original_preview") {
-      return readerLabel("translateComparing");
+      return `${tr.chapterDone}/${tr.chapterTotal}`;
     }
     if (tr.pageEnabled) {
       return tr.displayMode === "overlay"
-        ? `${readerLabel("translate")}·${readerLabel("translateOverlay")}`
-        : `${readerLabel("translate")}·${readerLabel("translateBaked")}`;
+        ? readerLabel("translateOverlay")
+        : readerLabel("translateBaked");
     }
-    return readerLabel("translate");
+    return null;
   };
 
   const backIsland = () => (
@@ -159,75 +174,107 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
       testID="rossi-topbar-back-island"
       variant="filled"
       radius={999}
-      containerColor="surfaceContainerHigh"
+      containerColor="surfaceContainerLow"
     >
-      <View class="p-[2px]">
-        <IconButton
+      <View class="p-[4px]">
+        <View
           testID="rossi-reader-back-btn"
-          size="small"
+          role="button"
           accessibilityLabel={readerLabel("back")}
           onPress={props.onBack}
+          class="items-center justify-center"
+          style={{
+            width: btnSize(),
+            height: btnSize(),
+            borderRadius: 999,
+            backgroundColor: theme().colors.surfaceContainerHigh,
+          }}
         >
           <Icon source={ARROW_BACK} size={20} color="onSurface" />
-        </IconButton>
-      </View>
-    </Card>
-  );
-
-  // Original Rossi title capsule shows title + subtitle only (no embedded page-count badge).
-  const titleCapsule = () => (
-    <Card
-      testID="rossi-topbar-title-island"
-      variant="filled"
-      radius={999}
-      containerColor="surfaceContainerHigh"
-      style={{ flex: 1, minWidth: 0 }}
-    >
-      <View class="flex-row items-center gap-[8px] px-[14px] py-[6px]">
-        <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            class="text-[13px] font-semibold truncate"
-            style={{ color: theme().colors.onSurface }}
-          >
-            {props.title}
-          </Text>
-          {props.subtitle ? (
-            <Text
-              class="text-[11px] truncate"
-              style={{ color: theme().colors.onSurfaceVariant }}
-            >
-              {props.subtitle}
-            </Text>
-          ) : null}
         </View>
       </View>
     </Card>
   );
 
+  // Original Rossi title capsule: `surfaceContainerLow`, `barRadius = 28`, `minHeight = 56`, title + subtitle only.
+  const titleCapsule = () => (
+    <Card
+      testID="rossi-topbar-title-island"
+      variant="filled"
+      radius={28}
+      containerColor="surfaceContainerLow"
+      style={{ flex: 1, minWidth: 0 }}
+    >
+      <View
+        class="flex-col justify-center px-[16px] py-[4px]"
+        style={{ minHeight: btnSize() + 8 }}
+      >
+        <Text
+          class="text-[15px] font-semibold truncate"
+          style={{ color: theme().colors.onSurface }}
+        >
+          {props.title}
+        </Text>
+        {props.subtitle ? (
+          <Text
+            class="text-[11px] truncate"
+            style={{ color: theme().colors.onSurfaceVariant, marginTop: 1 }}
+          >
+            {props.subtitle}
+          </Text>
+        ) : null}
+      </View>
+    </Card>
+  );
+
+  // Prominent MD3E `VenireShapedButton` for Settings (`primaryContainer` + `onPrimaryContainer`)
+  const prominentSettingsButton = () => (
+    <View
+      testID="rossi-mobile-settings-btn"
+      role="button"
+      accessibilityLabel={readerLabel("settings")}
+      onPress={props.onOpenSettings ?? props.onOpenMore}
+      class="items-center justify-center"
+      style={{
+        width: btnSize(),
+        height: btnSize(),
+        borderRadius: 16,
+        backgroundColor: theme().colors.primaryContainer,
+      }}
+    >
+      <Icon source={SETTINGS} size={20} color="onPrimaryContainer" />
+    </View>
+  );
+
+  const moreOverflowButton = () => (
+    <View
+      testID="rossi-tool-more-btn"
+      role="button"
+      accessibilityLabel={readerLabel("more")}
+      onPress={props.onOpenMore ?? props.onOpenSettings}
+      class="items-center justify-center"
+      style={{
+        width: btnSize(),
+        height: btnSize(),
+        borderRadius: 24,
+        backgroundColor: theme().colors.surfaceContainerHigh,
+      }}
+    >
+      <Icon source={MORE_VERT} size={20} color="onSurfaceVariant" />
+    </View>
+  );
+
+  // Right island shown in 2-row mode: [More (tonal)] + [Settings (primaryContainer shaped)]
   const rightActionIsland = () => (
     <Card
       testID="rossi-topbar-right-island"
       variant="filled"
-      radius={999}
-      containerColor="surfaceContainerHigh"
+      radius={28}
+      containerColor="surfaceContainerLow"
     >
-      <View class="flex-row items-center gap-[2px] px-[4px] py-[2px]">
-        <IconButton
-          testID="rossi-tool-more-btn"
-          size="small"
-          accessibilityLabel={readerLabel("more")}
-          onPress={props.onOpenMore ?? props.onOpenSettings}
-        >
-          <Icon source={MORE_VERT} size={18} color="onSurface" />
-        </IconButton>
-        <IconButton
-          testID="rossi-mobile-settings-btn"
-          size="small"
-          accessibilityLabel={readerLabel("settings")}
-          onPress={props.onOpenSettings ?? props.onOpenMore}
-        >
-          <Icon source={SETTINGS} size={18} color="onSurface" />
-        </IconButton>
+      <View class="flex-row items-center gap-[4px] p-[4px]">
+        {moreOverflowButton()}
+        {prominentSettingsButton()}
       </View>
     </Card>
   );
@@ -237,10 +284,10 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
       <Card
         testID="rossi-topbar-external-island"
         variant="filled"
-        radius={999}
-        containerColor="surfaceContainerHigh"
+        radius={28}
+        containerColor="surfaceContainerLow"
       >
-        <View class="flex-row items-center gap-[4px] px-[6px] py-[2px]">
+        <View class="flex-row items-center gap-[4px] px-[6px] py-[4px]">
           {(props.externalActions ?? []).map((item) => (
             <Chip
               variant={item.active ? "filter" : "assist"}
@@ -253,126 +300,329 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
       </Card>
     ) : null;
 
-  const toolsIsland = () => (
+  // Rossi connected tonal icon group for the 3 primary panels (`kReaderPrimaryToolbarPanels = [zoom, rotate, layout]`)
+  const viewConnectedGroup = () => {
+    const items = [
+      { id: "zoom" as const, icon: TUNE, label: readerLabel("zoom"), testID: "rossi-tool-zoom-btn" },
+      { id: "rotate" as const, icon: RESTART_ALT, label: readerLabel("rotate"), testID: "rossi-tool-rotate-btn" },
+      { id: "layout" as const, icon: DASHBOARD, label: readerLabel("layout"), testID: "rossi-tool-layout-btn" },
+    ];
+    return (
+      <View class="flex-row items-center" style={{ gap: 2 }}>
+        {items.map((item, idx) => {
+          const isFirst = idx === 0;
+          const isLast = idx === items.length - 1;
+          const selected = props.activePanel === item.id;
+          return (
+            <View
+              testID={item.testID}
+              role="button"
+              accessibilityLabel={item.label}
+              onPress={() => togglePanel(item.id)}
+              class="items-center justify-center"
+              style={{
+                width: ctrlHeight(),
+                height: ctrlHeight(),
+                borderTopLeftRadius: selected ? 14 : isFirst ? 22 : 6,
+                borderBottomLeftRadius: selected ? 14 : isFirst ? 22 : 6,
+                borderTopRightRadius: selected ? 14 : isLast ? 22 : 6,
+                borderBottomRightRadius: selected ? 14 : isLast ? 22 : 6,
+                backgroundColor: selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
+              }}
+            >
+              <Icon
+                source={item.icon}
+                size={19}
+                color={selected ? "onSecondaryContainer" : "onSurfaceVariant"}
+              />
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
+  // Rossi `_buildLayoutGroup`: [ReadingModeCapsule (2-seg icon)] + [DoublePageToggle pill] + [ReadingDirectionToggle pill]
+  const layoutGroup = () => (
+    <View class="flex-row items-center gap-[4px]">
+      {/* ReadingModeCapsule: 2-segment icon-only tonal connected group (Webtoon | Paged) */}
+      <View class="flex-row items-center" style={{ gap: 2 }}>
+        <View
+          testID="rossi-mode-vertical-btn"
+          role="button"
+          accessibilityLabel={readerLabel("vertical")}
+          onPress={() => props.onLayoutModeChange("vertical")}
+          class="items-center justify-center"
+          style={{
+            width: ctrlHeight(),
+            height: ctrlHeight(),
+            borderTopLeftRadius: 22,
+            borderBottomLeftRadius: 22,
+            borderTopRightRadius: isVertical() ? 14 : 6,
+            borderBottomRightRadius: isVertical() ? 14 : 6,
+            backgroundColor: isVertical() ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
+          }}
+        >
+          <Icon
+            source={VIEW_AGENDA}
+            size={18}
+            color={isVertical() ? "onSecondaryContainer" : "onSurfaceVariant"}
+          />
+        </View>
+        <View
+          testID="rossi-mode-paged-btn"
+          role="button"
+          accessibilityLabel={readerLabel("paged")}
+          onPress={() => props.onLayoutModeChange("paged")}
+          class="items-center justify-center"
+          style={{
+            width: ctrlHeight(),
+            height: ctrlHeight(),
+            borderTopLeftRadius: !isVertical() ? 14 : 6,
+            borderBottomLeftRadius: !isVertical() ? 14 : 6,
+            borderTopRightRadius: 22,
+            borderBottomRightRadius: 22,
+            backgroundColor: !isVertical() ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
+          }}
+        >
+          <Icon
+            source={LAYERS}
+            size={18}
+            color={!isVertical() ? "onSecondaryContainer" : "onSurfaceVariant"}
+          />
+        </View>
+      </View>
+
+      {/* DoublePageToggle: Rossi `ReaderToolbarToggleChip` (outline when off, secondaryContainer fill when on) */}
+      {!spec().isMobile ? (
+        <View
+          testID="rossi-double-page-chip"
+          role="button"
+          accessibilityLabel={readerLabel("double")}
+          onPress={props.onToggleDoublePage}
+          class="flex-row items-center justify-center gap-[5px]"
+          style={{
+            height: ctrlHeight(),
+            paddingHorizontal: showChipText() ? 12 : 10,
+            borderRadius: 999,
+            borderWidth: props.doublePage ? 0 : 1,
+            borderColor: theme().colors.outline,
+            backgroundColor: props.doublePage ? theme().colors.secondaryContainer : theme().colors.surfaceContainerLow,
+          }}
+        >
+          <Icon
+            source={DASHBOARD}
+            size={17}
+            color={props.doublePage ? "onSecondaryContainer" : "onSurfaceVariant"}
+          />
+          {showChipText() ? (
+            <Text
+              class="text-[12px] font-semibold"
+              style={{ color: props.doublePage ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant }}
+            >
+              {props.doublePage ? readerLabel("double") : readerLabel("singlePage")}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* ReadingDirectionToggle: Rossi `ReaderToolbarToggleChip` (dimmed in vertical/webtoon mode) */}
+      {!spec().isMobile ? (
+        <View
+          testID="rossi-direction-chip"
+          role="button"
+          accessibilityLabel={props.rtl ? readerLabel("rtlDir") : readerLabel("ltrDir")}
+          onPress={isVertical() ? undefined : props.onToggleRtl}
+          class="flex-row items-center justify-center gap-[4px]"
+          style={{
+            height: ctrlHeight(),
+            paddingHorizontal: showChipText() ? 12 : 10,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: isVertical() ? theme().colors.outlineVariant : theme().colors.outline,
+            opacity: isVertical() ? 0.45 : 1,
+          }}
+        >
+          <Icon
+            source={props.rtl ? CHEVRON_LEFT : CHEVRON_RIGHT}
+            size={17}
+            color="onSurfaceVariant"
+          />
+          {showChipText() ? (
+            <Text
+              class="text-[12px] font-semibold"
+              style={{ color: theme().colors.onSurfaceVariant }}
+            >
+              {props.rtl ? readerLabel("rtlDir") : readerLabel("ltrDir")}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+
+  // Rossi `ReaderUpscaleStatusChip` (`VenireSwipeToggleCapsule`: borderless surfaceContainerHigh / secondaryContainer)
+  const upscaleCapsule = () => {
+    const active = upscaleActive() || props.activePanel === "upscale";
+    const badge = upscaleBadge();
+    return (
+      <View
+        testID="rossi-tool-upscale-chip"
+        role="button"
+        accessibilityLabel={readerLabel("upscale")}
+        onPress={() => togglePanel("upscale")}
+        class="flex-row items-center justify-center gap-[6px]"
+        style={{
+          height: ctrlHeight(),
+          minWidth: ctrlHeight(),
+          paddingHorizontal: showChipText() ? 12 : 10,
+          borderRadius: 999,
+          backgroundColor: active ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
+        }}
+      >
+        <Icon
+          source={AUTO_AWESOME}
+          size={17}
+          color={active ? "onSecondaryContainer" : "onSurfaceVariant"}
+        />
+        {showChipText() ? (
+          <View class="flex-row items-center gap-[5px]">
+            <Text
+              class="text-[12px] font-semibold"
+              style={{ color: active ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant }}
+            >
+              {upscaleText()}
+            </Text>
+            {showChipBadge() && badge ? (
+              <View
+                class="px-[5px] py-[1px]"
+                style={{
+                  borderRadius: 999,
+                  backgroundColor: active ? theme().colors.primaryContainer : theme().colors.surfaceContainerHighest,
+                }}
+              >
+                <Text
+                  class="text-[10px] font-bold"
+                  style={{ color: active ? theme().colors.onPrimaryContainer : theme().colors.onSurfaceVariant }}
+                >
+                  {badge}
+                </Text>
+              </View>
+            ) : null}
+            <Text
+              class="text-[10px]"
+              style={{ color: active ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant, opacity: 0.72 }}
+            >
+              ▾
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
+  // Rossi `ExpressiveTranslateToolbarChip` (`VenireSwipeToggleCapsule`: identical pill geometry)
+  const translateCapsule = () => {
+    const active = translateActive() || props.activePanel === "translate";
+    const badge = translateBadge();
+    return (
+      <View
+        testID="rossi-tool-translate-chip"
+        role="button"
+        accessibilityLabel={readerLabel("translate")}
+        onPress={() => togglePanel("translate")}
+        class="flex-row items-center justify-center gap-[6px]"
+        style={{
+          height: ctrlHeight(),
+          minWidth: ctrlHeight(),
+          paddingHorizontal: showChipText() ? 12 : 10,
+          borderRadius: 999,
+          backgroundColor: active ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
+        }}
+      >
+        <Icon
+          source={translate().pageEnabled && translate().displayMode === "overlay" ? LAYERS : TRANSLATE}
+          size={17}
+          color={active ? "onSecondaryContainer" : "onSurfaceVariant"}
+        />
+        {showChipText() ? (
+          <View class="flex-row items-center gap-[5px]">
+            <Text
+              class="text-[12px] font-semibold"
+              style={{ color: active ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant }}
+            >
+              {translateText()}
+            </Text>
+            {showChipBadge() && badge ? (
+              <View
+                class="px-[5px] py-[1px]"
+                style={{
+                  borderRadius: 999,
+                  backgroundColor: active ? theme().colors.primaryContainer : theme().colors.surfaceContainerHighest,
+                }}
+              >
+                <Text
+                  class="text-[10px] font-bold"
+                  style={{ color: active ? theme().colors.onPrimaryContainer : theme().colors.onSurfaceVariant }}
+                >
+                  {badge}
+                </Text>
+              </View>
+            ) : null}
+            <Text
+              class="text-[10px]"
+              style={{ color: active ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant, opacity: 0.72 }}
+            >
+              ▾
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
+  // Rossi `_buildWindowConnectedGroup`: Pin Top Bar tonal button
+  const windowGroup = () =>
+    props.onTogglePinTop ? (
+      <View
+        testID="rossi-tool-pin-top-btn"
+        role="button"
+        accessibilityLabel={readerLabel("pinTop")}
+        onPress={props.onTogglePinTop}
+        class="items-center justify-center"
+        style={{
+          width: ctrlHeight(),
+          height: ctrlHeight(),
+          borderRadius: props.topPinned ? 14 : 22,
+          backgroundColor: props.topPinned ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh,
+        }}
+      >
+        <Icon
+          source={PUSH_PIN}
+          size={18}
+          color={props.topPinned ? "onSecondaryContainer" : "onSurfaceVariant"}
+        />
+      </View>
+    ) : null;
+
+  const toolsIsland = (includeRightActions: boolean) => (
     <Card
       testID="rossi-topbar-tools-island"
       variant="filled"
-      radius={999}
-      containerColor="surfaceContainerHigh"
+      radius={28}
+      containerColor="surfaceContainerLow"
     >
-      <View class="flex-row items-center gap-[4px] px-[6px] py-[2px]">
-        <IconButton
-          testID="rossi-tool-zoom-btn"
-          size="small"
-          accessibilityLabel={readerLabel("zoom")}
-          selected={props.activePanel === "zoom"}
-          onPress={() => togglePanel("zoom")}
-        >
-          <Icon source={TUNE} size={18} color={props.activePanel === "zoom" ? "primary" : "onSurface"} />
-        </IconButton>
-        <IconButton
-          testID="rossi-tool-rotate-btn"
-          size="small"
-          accessibilityLabel={readerLabel("rotate")}
-          selected={props.activePanel === "rotate"}
-          onPress={() => togglePanel("rotate")}
-        >
-          <Icon source={RESTART_ALT} size={18} color={props.activePanel === "rotate" ? "primary" : "onSurface"} />
-        </IconButton>
-        <IconButton
-          testID="rossi-tool-layout-btn"
-          size="small"
-          accessibilityLabel={readerLabel("layout")}
-          selected={props.activePanel === "layout"}
-          onPress={() => togglePanel("layout")}
-        >
-          <Icon source={VIEW_AGENDA} size={18} color={props.activePanel === "layout" ? "primary" : "onSurface"} />
-        </IconButton>
-        <IconButton
-          testID="rossi-tool-sort-btn"
-          size="small"
-          accessibilityLabel={readerLabel("sort")}
-          disabled={!props.onSortOrderChange && !props.onSetSort}
-          selected={props.activePanel === "sort"}
-          onPress={() => togglePanel("sort")}
-        >
-          <Icon source={SORT} size={18} color={props.activePanel === "sort" ? "primary" : "onSurface"} />
-        </IconButton>
-        <IconButton
-          testID="rossi-tool-slideshow-btn"
-          size="small"
-          accessibilityLabel={readerLabel("slideshow")}
-          disabled={!props.onSetSlideshow || !props.onPauseSlideshow || props.totalPages < 2}
-          selected={props.activePanel === "slideshow" || playing()}
-          onPress={() => togglePanel("slideshow")}
-        >
-          <Icon source={PLAY_ARROW} size={18} color={props.activePanel === "slideshow" ? "primary" : "onSurface"} />
-        </IconButton>
-
-        {/* Rossi inline LayoutGroup capsule on desktop widths */}
-        {!spec().isMobile ? (
-          <ButtonGroup variant="connected" size="extraSmall">
-            <ButtonGroupItem
-              label={props.layoutMode === "vertical" ? readerLabel("vertical") : readerLabel("paged")}
-              selected={props.layoutMode === "vertical"}
-              onPress={() => props.onLayoutModeChange(props.layoutMode === "vertical" ? "paged" : "vertical")}
-            />
-            <ButtonGroupItem
-              label={readerLabel("double")}
-              selected={props.doublePage}
-              onPress={props.onToggleDoublePage}
-            />
-            <ButtonGroupItem
-              label={props.rtl ? "RTL" : "LTR"}
-              selected={props.rtl}
-              onPress={props.onToggleRtl}
-            />
-          </ButtonGroup>
-        ) : null}
-
-        {/* Rossi MD3E Super-Resolution Status Capsule */}
-        <Chip
-          testID="rossi-tool-upscale-chip"
-          variant={upscaleActive() || props.activePanel === "upscale" ? "filter" : "assist"}
-          selected={upscaleActive() || props.activePanel === "upscale"}
-          label={upscaleChipLabel()}
-          leadingIcon={
-            <Icon
-              source={AUTO_AWESOME}
-              size={16}
-              color={upscaleActive() || props.activePanel === "upscale" ? "primary" : "onSurfaceVariant"}
-            />
-          }
-          onPress={() => togglePanel("upscale")}
-        />
-
-        {/* Rossi MD3E Manga Translation Status Capsule */}
-        <Chip
-          testID="rossi-tool-translate-chip"
-          variant={translateActive() || props.activePanel === "translate" ? "filter" : "assist"}
-          selected={translateActive() || props.activePanel === "translate"}
-          label={translateChipLabel()}
-          leadingIcon={
-            <Icon
-              source={translate().pageEnabled && translate().displayMode === "overlay" ? LAYERS : TRANSLATE}
-              size={16}
-              color={translateActive() || props.activePanel === "translate" ? "primary" : "onSurfaceVariant"}
-            />
-          }
-          onPress={() => togglePanel("translate")}
-        />
-
-        {/* Rossi WindowGroup: Pin Top Bar */}
-        {props.onTogglePinTop ? (
-          <IconButton
-            testID="rossi-tool-pin-top-btn"
-            size="small"
-            accessibilityLabel={readerLabel("pinTop")}
-            selected={props.topPinned}
-            onPress={props.onTogglePinTop}
-          >
-            <Icon source={PUSH_PIN} size={17} color={props.topPinned ? "primary" : "onSurfaceVariant"} />
-          </IconButton>
+      <View class="flex-row items-center gap-[6px] px-[6px] py-[4px]">
+        {viewConnectedGroup()}
+        {layoutGroup()}
+        {upscaleCapsule()}
+        {translateCapsule()}
+        {windowGroup()}
+        {includeRightActions ? (
+          <View class="flex-row items-center gap-[4px]">
+            {moreOverflowButton()}
+            {prominentSettingsButton()}
+          </View>
         ) : null}
       </View>
     </Card>
@@ -383,304 +633,322 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
     const u = upscale();
     const tr = translate();
     return (
-      <Card
-        testID={`rossi-topbar-panel-${props.activePanel}`}
-        variant="filled"
-        radius={20}
-        containerColor="surfaceContainerHighest"
-        style={{ marginTop: 6 }}
-      >
-        <View class="flex-row items-center justify-between gap-[10px] px-[12px] py-[8px]">
-          <Scroll horizontal style={{ flex: 1, minWidth: 0 }}>
-            <View class="flex-row items-center gap-[8px]">
-              {props.activePanel === "layout" ? (
-                <View class="flex-row items-center gap-[8px]" style={{ flexWrap: "wrap" }}>
-                  <ButtonGroup variant="connected" size="extraSmall">
-                    <ButtonGroupItem
-                      label={readerLabel("paged")}
-                      selected={props.layoutMode === "paged"}
-                      onPress={() => props.onLayoutModeChange("paged")}
-                    />
-                    <ButtonGroupItem
-                      label={readerLabel("vertical")}
-                      selected={props.layoutMode === "vertical"}
-                      onPress={() => props.onLayoutModeChange("vertical")}
-                    />
-                  </ButtonGroup>
-                  <Chip
-                    variant="filter"
-                    selected={props.doublePage}
-                    label={readerLabel("double")}
-                    onPress={props.onToggleDoublePage}
-                  />
-                  <Chip
-                    variant="filter"
-                    selected={props.rtl}
-                    label="RTL"
-                    onPress={props.onToggleRtl}
-                  />
-                </View>
-              ) : null}
-
-              {props.activePanel === "zoom" ? (
-                <ButtonGroup variant="connected" size="extraSmall">
-                  <ButtonGroupItem
-                    label={readerLabel("original")}
-                    selected={props.fitMode === "original" && (props.zoom ?? 1) === 1}
-                    onPress={() => props.onFitModeChange("original")}
-                  />
-                  <ButtonGroupItem
-                    label={readerLabel("contain")}
-                    selected={props.fitMode === "contain"}
-                    onPress={() => props.onFitModeChange("contain")}
-                  />
-                  <ButtonGroupItem
-                    label={readerLabel("width")}
-                    selected={props.fitMode === "fit_width"}
-                    onPress={() => props.onFitModeChange("fit_width")}
-                  />
-                  <ButtonGroupItem
-                    label={readerLabel("height")}
-                    selected={props.fitMode === "fit_height"}
-                    onPress={() => props.onFitModeChange("fit_height")}
-                  />
-                </ButtonGroup>
-              ) : null}
-
-              {props.activePanel === "zoom" && props.onZoomTo ? (
-                <ButtonGroup variant="connected" size="extraSmall">
-                  {[2, 4].map((scale) => (
-                    <ButtonGroupItem
-                      label={`${scale}×`}
-                      selected={props.fitMode === "original" && props.zoom === scale}
-                      onPress={() => props.onZoomTo?.(scale)}
-                    />
-                  ))}
-                </ButtonGroup>
-              ) : null}
-
-              {props.activePanel === "rotate" ? (
-                <View class="flex-row items-center gap-[8px]">
-                  <Button
-                    variant="tonal"
-                    size="small"
-                    label={readerLabel("clockwise")}
-                    onPress={props.onRotateStep}
-                  />
-                  {props.rotationDeg != null ? <Chip variant="assist" label={`${props.rotationDeg}°`} /> : null}
-                  <Button
-                    variant="text"
-                    size="small"
-                    label={props.rotationDeg == null ? "−90°" : readerLabel("reset")}
-                    onPress={props.onResetRotation}
-                  />
-                </View>
-              ) : null}
-
-              {props.activePanel === "slideshow" && props.onSetSlideshow ? (
-                <View class="flex-row items-center gap-2">
-                  {playing() ? (
-                    <View class="flex-row items-center gap-1">
-                      <Button
-                        testID="rossi-slides-pause"
-                        size="small"
-                        variant="tonal"
-                        label={readerLabel(props.nativeSettings?.paused ? "resume" : "pause")}
-                        onPress={() => props.onPauseSlideshow?.(!props.nativeSettings?.paused)}
-                      />
-                      <Button
-                        testID="rossi-slides-stop"
-                        size="small"
-                        variant="text"
-                        label={readerLabel("stop")}
-                        onPress={() => props.onSetSlideshow?.(0)}
-                      />
-                    </View>
-                  ) : null}
-                  <ButtonGroup variant="connected" size="extraSmall">
-                    {[3, 5, 10].map((seconds) => (
+      <View class="w-full flex-row justify-center" style={{ marginTop: 6 }}>
+        <Card
+          testID={`rossi-topbar-panel-${props.activePanel}`}
+          variant="filled"
+          radius={28}
+          containerColor="surfaceContainerLow"
+        >
+          <View class="flex-row items-center justify-between gap-[10px] px-[12px] py-[8px]">
+            <Scroll horizontal style={{ minWidth: 0 }}>
+              <View class="flex-row items-center gap-[8px]">
+                {props.activePanel === "layout" ? (
+                  <View class="flex-row items-center gap-[8px]">
+                    <ButtonGroup variant="connected" size="extraSmall">
                       <ButtonGroupItem
-                        label={readerLabel("interval", { seconds })}
-                        selected={props.nativeSettings?.intervalMs === seconds * 1000}
-                        onPress={() => props.onSetSlideshow?.(seconds * 1000)}
+                        label={readerLabel("paged")}
+                        selected={props.layoutMode === "paged"}
+                        onPress={() => props.onLayoutModeChange("paged")}
                       />
-                    ))}
-                  </ButtonGroup>
-                </View>
-              ) : null}
-
-              {props.activePanel === "sort" && props.onSetSort ? (
-                <ButtonGroup variant="connected" size="extraSmall">
-                  <ButtonGroupItem
-                    label={readerLabel("sourceOrder")}
-                    selected={props.nativeSettings?.sort === "original"}
-                    onPress={() => props.onSetSort?.("original")}
-                  />
-                  <ButtonGroupItem
-                    label={readerLabel("ascending")}
-                    selected={props.nativeSettings?.sort === "name"}
-                    onPress={() => props.onSetSort?.("name")}
-                  />
-                  <ButtonGroupItem
-                    label={readerLabel("descending")}
-                    selected={props.nativeSettings?.sort === "name_desc"}
-                    onPress={() => props.onSetSort?.("name_desc")}
-                  />
-                  <ButtonGroupItem
-                    label={readerLabel("reverse")}
-                    selected={props.nativeSettings?.sort === "reverse"}
-                    onPress={() => props.onSetSort?.("reverse")}
-                  />
-                </ButtonGroup>
-              ) : props.activePanel === "sort" ? (
-                <ButtonGroup variant="connected" size="extraSmall">
-                  <ButtonGroupItem
-                    label={readerLabel("natural")}
-                    selected={props.sortOrder === "natural"}
-                    onPress={() => props.onSortOrderChange?.("natural")}
-                  />
-                  <ButtonGroupItem
-                    label={readerLabel("ascending")}
-                    selected={props.sortOrder === "name_asc"}
-                    onPress={() => props.onSortOrderChange?.("name_asc")}
-                  />
-                  <ButtonGroupItem
-                    label={readerLabel("descending")}
-                    selected={props.sortOrder === "name_desc"}
-                    onPress={() => props.onSortOrderChange?.("name_desc")}
-                  />
-                </ButtonGroup>
-              ) : null}
-
-              {props.activePanel === "upscale" ? (
-                <View class="flex-row items-center gap-[8px]">
-                  <Chip
-                    testID="rossi-upscale-book-toggle"
-                    variant="filter"
-                    selected={u.bookEnabled}
-                    label={readerLabel("upscaleBook")}
-                    onPress={props.onToggleUpscale ?? props.onToggleBypassEnhanced}
-                  />
-                  <Chip
-                    testID="rossi-upscale-force-toggle"
-                    variant="filter"
-                    selected={u.forceUpscale}
-                    label={readerLabel("upscaleForce")}
-                    onPress={props.onToggleForceUpscale}
-                  />
-                  <Chip
-                    testID="rossi-upscale-denoise-toggle"
-                    variant="filter"
-                    selected={u.denoiseEnabled}
-                    label={readerLabel("upscaleDenoise")}
-                    onPress={props.onToggleDenoise}
-                  />
-                  <Chip
-                    testID="rossi-upscale-compare-toggle"
-                    variant="filter"
-                    selected={u.originalPreview}
-                    label={readerLabel("upscaleCompare")}
-                    onPress={props.onToggleOriginalPreview}
-                  />
-                  <ButtonGroup variant="connected" size="extraSmall">
-                    {[
-                      { id: "realcugan_4x", label: "Real-CUGAN 4×" },
-                      { id: "realesrgan_anime6b", label: "Anime6B 4×" },
-                      { id: "mangajanai_4x", label: "MangaJaNai 4×" },
-                      { id: "mangajanai_2x", label: "MangaJaNai 2×" },
-                    ].map((m) => (
                       <ButtonGroupItem
-                        label={m.label}
-                        selected={u.modelId === m.id}
-                        onPress={() => props.onSelectUpscaleModel?.(m.id)}
+                        label={readerLabel("vertical")}
+                        selected={props.layoutMode === "vertical"}
+                        onPress={() => props.onLayoutModeChange("vertical")}
                       />
-                    ))}
-                  </ButtonGroup>
-                  {u.sourceWidth > 0 && u.sourceHeight > 0 ? (
+                    </ButtonGroup>
                     <Chip
-                      variant="assist"
-                      label={
-                        u.enhancedWidth > 0
-                          ? `${u.sourceWidth}×${u.sourceHeight} → ${u.enhancedWidth}×${u.enhancedHeight}`
-                          : `${u.sourceWidth}×${u.sourceHeight}`
-                      }
+                      variant="filter"
+                      selected={props.doublePage}
+                      label={readerLabel("double")}
+                      onPress={props.onToggleDoublePage}
                     />
-                  ) : null}
-                </View>
-              ) : null}
+                    <Chip
+                      variant="filter"
+                      selected={props.rtl}
+                      label={props.rtl ? readerLabel("rtlDir") : readerLabel("ltrDir")}
+                      onPress={props.onToggleRtl}
+                    />
+                    {props.onSetSort || props.onSortOrderChange ? (
+                      <Chip
+                        variant="assist"
+                        label={readerLabel("sort")}
+                        leadingIcon={<Icon source={SORT} size={15} color="onSurfaceVariant" />}
+                        onPress={() => togglePanel("sort")}
+                      />
+                    ) : null}
+                    {props.onSetSlideshow && props.totalPages >= 2 ? (
+                      <Chip
+                        variant={playing() ? "filter" : "assist"}
+                        selected={playing()}
+                        label={readerLabel("slideshow")}
+                        leadingIcon={<Icon source={PLAY_ARROW} size={15} color="onSurfaceVariant" />}
+                        onPress={() => togglePanel("slideshow")}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
 
-              {props.activePanel === "translate" ? (
-                <View class="flex-row items-center gap-[8px]">
-                  <Chip
-                    testID="rossi-translate-page-toggle"
-                    variant="filter"
-                    selected={tr.pageEnabled}
-                    label={readerLabel("translatePage")}
-                    onPress={props.onTogglePageTranslation}
-                  />
+                {props.activePanel === "zoom" ? (
                   <ButtonGroup variant="connected" size="extraSmall">
                     <ButtonGroupItem
-                      label={readerLabel("translateOverlay")}
-                      selected={tr.displayMode === "overlay"}
-                      onPress={() => props.onSetTranslationDisplayMode?.("overlay")}
+                      label={readerLabel("original")}
+                      selected={props.fitMode === "original" && (props.zoom ?? 1) === 1}
+                      onPress={() => props.onFitModeChange("original")}
                     />
                     <ButtonGroupItem
-                      label={readerLabel("translateBaked")}
-                      selected={tr.displayMode === "baked"}
-                      onPress={() => props.onSetTranslationDisplayMode?.("baked")}
+                      label={readerLabel("contain")}
+                      selected={props.fitMode === "contain"}
+                      onPress={() => props.onFitModeChange("contain")}
+                    />
+                    <ButtonGroupItem
+                      label={readerLabel("width")}
+                      selected={props.fitMode === "fit_width"}
+                      onPress={() => props.onFitModeChange("fit_width")}
+                    />
+                    <ButtonGroupItem
+                      label={readerLabel("height")}
+                      selected={props.fitMode === "fit_height"}
+                      onPress={() => props.onFitModeChange("fit_height")}
                     />
                   </ButtonGroup>
-                  <Chip
-                    testID="rossi-translate-bilingual-toggle"
-                    variant="filter"
-                    selected={tr.bilingualOpen}
-                    label={readerLabel("translateBilingual")}
-                    onPress={props.onToggleBilingualPanel}
-                  />
-                  {tr.chapterPhase === "running" ? (
-                    <View class="flex-row items-center gap-[4px]">
-                      <Button
-                        testID="rossi-translate-chapter-pause"
-                        variant="tonal"
-                        size="small"
-                        label={readerLabel("pause")}
-                        onPress={props.onPauseChapterPreTranslate}
+                ) : null}
+
+                {props.activePanel === "zoom" && props.onZoomTo ? (
+                  <ButtonGroup variant="connected" size="extraSmall">
+                    {[2, 4].map((scale) => (
+                      <ButtonGroupItem
+                        label={`${scale}×`}
+                        selected={props.fitMode === "original" && props.zoom === scale}
+                        onPress={() => props.onZoomTo?.(scale)}
                       />
-                      <Button
-                        testID="rossi-translate-chapter-stop"
-                        variant="text"
-                        size="small"
-                        label={readerLabel("stop")}
-                        onPress={props.onStopChapterPreTranslate}
-                      />
-                    </View>
-                  ) : (
+                    ))}
+                  </ButtonGroup>
+                ) : null}
+
+                {props.activePanel === "rotate" ? (
+                  <View class="flex-row items-center gap-[8px]">
                     <Button
-                      testID="rossi-translate-chapter-start"
                       variant="tonal"
                       size="small"
-                      label={
-                        tr.chapterPhase === "paused"
-                          ? `${readerLabel("resume")} (${tr.chapterDone}/${tr.chapterTotal})`
-                          : readerLabel("translateChapter")
-                      }
-                      onPress={props.onStartChapterPreTranslate}
+                      label={readerLabel("clockwise")}
+                      onPress={props.onRotateStep}
                     />
-                  )}
-                </View>
-              ) : null}
-            </View>
-          </Scroll>
-          <IconButton
-            testID="rossi-topbar-panel-close-btn"
-            size="small"
-            accessibilityLabel={readerLabel("closePanel")}
-            onPress={() => props.onTogglePanel(null)}
-          >
-            <Icon source={CLOSE} size={18} color="onSurfaceVariant" />
-          </IconButton>
-        </View>
-      </Card>
+                    {props.rotationDeg != null ? <Chip variant="assist" label={`${props.rotationDeg}°`} /> : null}
+                    <Button
+                      variant="text"
+                      size="small"
+                      label={props.rotationDeg == null ? "−90°" : readerLabel("reset")}
+                      onPress={props.onResetRotation}
+                    />
+                  </View>
+                ) : null}
+
+                {props.activePanel === "slideshow" && props.onSetSlideshow ? (
+                  <View class="flex-row items-center gap-2">
+                    {playing() ? (
+                      <View class="flex-row items-center gap-1">
+                        <Button
+                          testID="rossi-slides-pause"
+                          size="small"
+                          variant="tonal"
+                          label={readerLabel(props.nativeSettings?.paused ? "resume" : "pause")}
+                          onPress={() => props.onPauseSlideshow?.(!props.nativeSettings?.paused)}
+                        />
+                        <Button
+                          testID="rossi-slides-stop"
+                          size="small"
+                          variant="text"
+                          label={readerLabel("stop")}
+                          onPress={() => props.onSetSlideshow?.(0)}
+                        />
+                      </View>
+                    ) : null}
+                    <ButtonGroup variant="connected" size="extraSmall">
+                      {[3, 5, 10].map((seconds) => (
+                        <ButtonGroupItem
+                          label={readerLabel("interval", { seconds })}
+                          selected={props.nativeSettings?.intervalMs === seconds * 1000}
+                          onPress={() => props.onSetSlideshow?.(seconds * 1000)}
+                        />
+                      ))}
+                    </ButtonGroup>
+                  </View>
+                ) : null}
+
+                {props.activePanel === "sort" && props.onSetSort ? (
+                  <ButtonGroup variant="connected" size="extraSmall">
+                    <ButtonGroupItem
+                      label={readerLabel("sourceOrder")}
+                      selected={props.nativeSettings?.sort === "original"}
+                      onPress={() => props.onSetSort?.("original")}
+                    />
+                    <ButtonGroupItem
+                      label={readerLabel("ascending")}
+                      selected={props.nativeSettings?.sort === "name"}
+                      onPress={() => props.onSetSort?.("name")}
+                    />
+                    <ButtonGroupItem
+                      label={readerLabel("descending")}
+                      selected={props.nativeSettings?.sort === "name_desc"}
+                      onPress={() => props.onSetSort?.("name_desc")}
+                    />
+                    <ButtonGroupItem
+                      label={readerLabel("reverse")}
+                      selected={props.nativeSettings?.sort === "reverse"}
+                      onPress={() => props.onSetSort?.("reverse")}
+                    />
+                  </ButtonGroup>
+                ) : props.activePanel === "sort" ? (
+                  <ButtonGroup variant="connected" size="extraSmall">
+                    <ButtonGroupItem
+                      label={readerLabel("natural")}
+                      selected={props.sortOrder === "natural"}
+                      onPress={() => props.onSortOrderChange?.("natural")}
+                    />
+                    <ButtonGroupItem
+                      label={readerLabel("ascending")}
+                      selected={props.sortOrder === "name_asc"}
+                      onPress={() => props.onSortOrderChange?.("name_asc")}
+                    />
+                    <ButtonGroupItem
+                      label={readerLabel("descending")}
+                      selected={props.sortOrder === "name_desc"}
+                      onPress={() => props.onSortOrderChange?.("name_desc")}
+                    />
+                  </ButtonGroup>
+                ) : null}
+
+                {props.activePanel === "upscale" ? (
+                  <View class="flex-row items-center gap-[8px]">
+                    <Chip
+                      testID="rossi-upscale-book-toggle"
+                      variant="filter"
+                      selected={u.bookEnabled}
+                      label={readerLabel("upscaleBook")}
+                      onPress={props.onToggleUpscale ?? props.onToggleBypassEnhanced}
+                    />
+                    <Chip
+                      testID="rossi-upscale-force-toggle"
+                      variant="filter"
+                      selected={u.forceUpscale}
+                      label={readerLabel("upscaleForce")}
+                      onPress={props.onToggleForceUpscale}
+                    />
+                    <Chip
+                      testID="rossi-upscale-denoise-toggle"
+                      variant="filter"
+                      selected={u.denoiseEnabled}
+                      label={readerLabel("upscaleDenoise")}
+                      onPress={props.onToggleDenoise}
+                    />
+                    <Chip
+                      testID="rossi-upscale-compare-toggle"
+                      variant="filter"
+                      selected={u.originalPreview}
+                      label={readerLabel("upscaleCompare")}
+                      onPress={props.onToggleOriginalPreview}
+                    />
+                    <ButtonGroup variant="connected" size="extraSmall">
+                      {[
+                        { id: "realcugan_4x", label: "Real-CUGAN 4×" },
+                        { id: "realesrgan_anime6b", label: "Anime6B 4×" },
+                        { id: "mangajanai_4x", label: "MangaJaNai 4×" },
+                        { id: "mangajanai_2x", label: "MangaJaNai 2×" },
+                      ].map((m) => (
+                        <ButtonGroupItem
+                          label={m.label}
+                          selected={u.modelId === m.id}
+                          onPress={() => props.onSelectUpscaleModel?.(m.id)}
+                        />
+                      ))}
+                    </ButtonGroup>
+                    {u.sourceWidth > 0 && u.sourceHeight > 0 ? (
+                      <Chip
+                        variant="assist"
+                        label={
+                          u.enhancedWidth > 0
+                            ? `${u.sourceWidth}×${u.sourceHeight} → ${u.enhancedWidth}×${u.enhancedHeight}`
+                            : `${u.sourceWidth}×${u.sourceHeight}`
+                        }
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {props.activePanel === "translate" ? (
+                  <View class="flex-row items-center gap-[8px]">
+                    <Chip
+                      testID="rossi-translate-page-toggle"
+                      variant="filter"
+                      selected={tr.pageEnabled}
+                      label={readerLabel("translatePage")}
+                      onPress={props.onTogglePageTranslation}
+                    />
+                    <ButtonGroup variant="connected" size="extraSmall">
+                      <ButtonGroupItem
+                        label={readerLabel("translateOverlay")}
+                        selected={tr.displayMode === "overlay"}
+                        onPress={() => props.onSetTranslationDisplayMode?.("overlay")}
+                      />
+                      <ButtonGroupItem
+                        label={readerLabel("translateBaked")}
+                        selected={tr.displayMode === "baked"}
+                        onPress={() => props.onSetTranslationDisplayMode?.("baked")}
+                      />
+                    </ButtonGroup>
+                    <Chip
+                      testID="rossi-translate-bilingual-toggle"
+                      variant="filter"
+                      selected={tr.bilingualOpen}
+                      label={readerLabel("translateBilingual")}
+                      onPress={props.onToggleBilingualPanel}
+                    />
+                    {tr.chapterPhase === "running" ? (
+                      <View class="flex-row items-center gap-[4px]">
+                        <Button
+                          testID="rossi-translate-chapter-pause"
+                          variant="tonal"
+                          size="small"
+                          label={readerLabel("pause")}
+                          onPress={props.onPauseChapterPreTranslate}
+                        />
+                        <Button
+                          testID="rossi-translate-chapter-stop"
+                          variant="text"
+                          size="small"
+                          label={readerLabel("stop")}
+                          onPress={props.onStopChapterPreTranslate}
+                        />
+                      </View>
+                    ) : (
+                      <Button
+                        testID="rossi-translate-chapter-start"
+                        variant="tonal"
+                        size="small"
+                        label={
+                          tr.chapterPhase === "paused"
+                            ? `${readerLabel("resume")} (${tr.chapterDone}/${tr.chapterTotal})`
+                            : readerLabel("translateChapter")
+                        }
+                        onPress={props.onStartChapterPreTranslate}
+                      />
+                    )}
+                  </View>
+                ) : null}
+              </View>
+            </Scroll>
+            <IconButton
+              testID="rossi-topbar-panel-close-btn"
+              size="small"
+              accessibilityLabel={readerLabel("closePanel")}
+              onPress={() => props.onTogglePanel(null)}
+            >
+              <Icon source={CLOSE} size={18} color="onSurfaceVariant" />
+            </IconButton>
+          </View>
+        </Card>
+      </View>
     );
   };
 
@@ -699,11 +967,10 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
           {backIsland()}
           {titleCapsule()}
           {externalIsland()}
-          {toolsIsland()}
-          {rightActionIsland()}
+          {toolsIsland(true)}
         </View>
       ) : (
-        <View class="w-full flex-col gap-[6px]">
+        <View class="w-full flex-col" style={{ rowGap: spec().isMobile ? 6 : 8 }}>
           <View class="w-full flex-row items-center gap-[8px]">
             {backIsland()}
             {titleCapsule()}
@@ -714,7 +981,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
             <Scroll horizontal>
               <View class="flex-row items-center justify-center gap-[8px]">
                 {externalIsland()}
-                {toolsIsland()}
+                {toolsIsland(false)}
               </View>
             </Scroll>
           </View>
