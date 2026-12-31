@@ -3,7 +3,7 @@
 import { Button } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { effect, Image, Scroll, signal, Text, View, type ImageAsset, type ScrollRef } from "nsh";
-import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
+import { PtiloMediaCarousel } from "../carousel/PtiloMediaCarousel";
 import {
   PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
   type PtiloImageLoadFrameConfig,
@@ -378,27 +378,14 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
       <View class="relative w-full" style={{ height: p.height }}>
         {count > 1 ? (
           <>
-          <Carousel
+          <PtiloMediaCarousel
             testID="ptilo_detail_media_pager"
-            class="flex-1"
-            index={p.active()}
-            accessibilityLabel={tr("detail.page_of_total_a11y", {page: p.active()+1, total: count})}
-            onChange={(event) => select(event.index)}
-          >
-            <CarouselContent
-              class="flex-1"
-              style={{ paddingHorizontal: p.reader ? 0 : width() * 0.1 }}
-            >
-              {indices.map((i) => (
-                <CarouselItem
-                  class="w-full h-full"
-                  style={{ paddingHorizontal: p.reader ? 0 : 5 }}
-                >
-                  {tile(i)}
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-          </Carousel>
+            count={count}
+            active={p.active}
+            select={select}
+            layout={p.reader ? "full" : "centered"}
+            renderPage={tile}
+          />
           {tabs() ? (
             <View
               class="absolute top-[8px] left-[12px] right-[12px] rounded-full overflow-hidden"

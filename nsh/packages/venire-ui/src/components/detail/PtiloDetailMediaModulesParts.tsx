@@ -8,7 +8,8 @@
  * - `PtiloDetailArtworkShelf` (+ props)
  */
 
-import { Image, Scroll, Text, View } from "nsh";
+import { Image, Text, View } from "nsh";
+import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Card, Icon, LoadingIndicator } from "nsh-m3";
 import { LAYERS } from "nsh-m3/icons/rounded";
@@ -95,7 +96,7 @@ export function PtiloDetailCommentsList(props: PtiloDetailCommentsListProps) {
       props.onLoadMoreComments,
   );
 
-  if (hasInteractive) {
+  if (hasInteractive && !props.artwork.breezePluginId) {
     return (
       <PtiloDetailCommentsPane
         comments={props.commentsFloors ? props.commentsFloors() : toCommentFloors(props.artwork)}
@@ -122,7 +123,8 @@ export function PtiloDetailCommentsList(props: PtiloDetailCommentsListProps) {
 // Read the request signals in a reactive JSX expression. A rejected request
 // changes the load state without replacing the artwork.
 function renderCommentRows(props: PtiloDetailCommentsListProps) {
-  if (props.isCommentsLoading?.()) {
+  const existing = props.artwork.comments?.length ?? 0;
+  if (!existing && props.isCommentsLoading?.()) {
     return (
       <Card variant="outlined" style={{ padding: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
         <LoadingIndicator size={18} />
@@ -133,7 +135,7 @@ function renderCommentRows(props: PtiloDetailCommentsListProps) {
     );
   }
   const errText = props.commentsError?.();
-  if (errText) {
+  if (!existing && errText) {
     return (
       <Card variant="outlined" style={{ padding: 12, gap: 8, alignItems: "flex-start" }}>
         <Text
@@ -191,8 +193,19 @@ function renderCommentRows(props: PtiloDetailCommentsListProps) {
           <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().onSurfaceVariant, flexShrink: 1 }}>
             {c.text}
           </Text>
+          {c.replies?.map(reply => (
+            <Text class="pl-[12px] text-[12px] leading-[17px]" style={{color:props.scheme().onSurfaceVariant}}>
+              {reply.author + " · " + reply.text}
+            </Text>
+          ))}
         </Card>
       ))}
+      {props.artwork.breezeComments && props.hasMoreComments?.() ? (
+        <Button testID="detail-comments-more" size="small" variant="text"
+          disabled={props.isCommentsLoading?.()}
+          label={tr(errText ? "detail.retry_comments" : "detail.load_more_comments")}
+          onPress={errText ? props.onRetryComments : props.onLoadMoreComments} />
+      ) : null}
     </View>
   );
 }
@@ -245,9 +258,10 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
           {props.emptyLabel}
         </Text>
       ) : (
-        <Scroll horizontal={true} class="mt-[10px] w-full">
-          <View class="flex-row gap-[8px] pb-[2px]">
-            {props.items.map((item, idx) => (
+        <Carousel class="mt-[10px] w-full" style={{ height: 132 }} accessibilityLabel={props.title}>
+          <CarouselContent class="flex-1" style={{ gap: 8 }}>
+            {props.items.slice(0, 12).map((item, idx) => (
+              <CarouselItem style={{ width: 124 }}>
               <View
                 testID={`detail-shelf-item-${item.id}`}
                 accessibilityLabel={tr("detail.open_artwork_a11y", { title: item.title })}
@@ -293,9 +307,10 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
                   {item.artistName}
                 </Text>
               </View>
+              </CarouselItem>
             ))}
-          </View>
-        </Scroll>
+          </CarouselContent>
+        </Carousel>
       )}
     </VenireDetailBentoSurface>
   );

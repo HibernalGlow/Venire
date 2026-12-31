@@ -193,7 +193,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           displayMode={mode}
           selectedTags={props.selectedTags?.()}
           onDisplayModeChange={() => props.onToggleTranslate?.()}
-          onTapTag={(tag: ClassifiedDetailTag) => props.onToggleTag?.(tag.key)}
+          onTapTag={(tag: ClassifiedDetailTag) => props.onToggleTag?.(artwork.breezePluginId ? tag.name : tag.key)}
           onClearSelection={() => props.selectedTags?.().forEach(tag => props.onToggleTag?.(tag))}
           onCopyTag={props.onCopyTag}
           onBatchSearch={props.onBatchSearchTags}
@@ -203,6 +203,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
       );
     }
     case "comments":
+      if (artwork.breezePluginId && !artwork.breezeComments) return null;
       return (
         <VenireDetailBentoSurface
           variant="comments"

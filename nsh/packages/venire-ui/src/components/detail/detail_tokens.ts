@@ -499,6 +499,7 @@ export interface DetailStatItem {
 }
 
 export interface DetailCommentItem {
+  readonly replies?: readonly DetailCommentItem[];
   readonly id: string;
   readonly author: string;
   readonly timestamp: string;
@@ -547,6 +548,7 @@ export interface PtiloArtworkDetailData {
   readonly seriesId?: number;
   /** Optional Rossi / Breeze comic extensions (`NSH-93`). */
   readonly breezePluginId?: string;
+  readonly breezeComments?: boolean;
   readonly breezeMetadata?: {cover?: unknown; creator?: unknown; titleMeta?: unknown; metadata?: unknown};
   readonly comicId?: string;
   readonly chapters?: readonly import("./PtiloComicChaptersModule").ComicChapterItem[];
