@@ -21,6 +21,7 @@ with-wulfperl = ["dep:app_venire_wulfperl_native"]
 with-reader = ["dep:app_venire_reader"]
 with-state = ["dep:app_venire_state_nshm"]
 with-novel = ["dep:app_venire_novel_nshm"]
+with-quill = ["dep:app_quill_macos_view"]
 with-shot = ["nsh-platform-gpui/shot"]
 runtime-shaders = ["nsh-platform-gpui/runtime-shaders"]
 
@@ -47,15 +48,24 @@ app_venire_wulfperl_native = { package = "venire-wulfperl-native", path = "../..
 app_venire_reader = { package = "venire-reader", path = "../../ext/venire-reader", optional = true }
 app_venire_state_nshm = { package = "venire-state-nshm", path = "../../ext/venire-state-nshm", optional = true }
 app_venire_novel_nshm = { package = "venire-novel-nshm", path = "../../ext/venire-novel-nshm", optional = true }
+app_quill_macos_view = { package = "quill-macos-view", path = "../../../../../quill/crates/quill-macos-view", default-features = false, features = ["ui"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { package = "gpui-fast-platform", version = "0.1.25", default-features = false, features = ["wayland", "x11"] }
 
 [patch.crates-io]
+# Share Quill's single `gpui-fast` 0.1.25 + GPUI Kit 1.2.0 checkout with `venire-gpui-host`.
+gpui-fast = { path = "../../../../../quill/third_party/gpui-fast" }
+gpui-base = { path = "../../../../../quill/third_party/gpui-base" }
+gpui-component = { path = "../../../../../quill/third_party/gpui-component" }
 xdg-mime = { path = "../../../../../Wulfperl/vendor/skwir/vendor/xdg-mime" }
 syntect = { path = "../../../../../Wulfperl/vendor/skwir/vendor/syntect" }
 two-face = { path = "../../../../../Wulfperl/vendor/skwir/vendor/two-face" }
 jpeg-decoder = { path = "../../../../../Wulfperl/vendor/skwir/vendor/jpeg-decoder" }
-async-process = { git = "https://github.com/zed-industries/async-process.git", rev = "0b6d6713570af61806e1e5cb40e0f757cb93fd9d" }
-async-task = { git = "https://github.com/zed-industries/async-task.git", rev = "015845a19fc31752c02367567d3b8900a406f9da" }
 oo7 = { git = "https://github.com/zed-industries/oo7", rev = "731c1215edb6905876c6137ab300428c7b8d7c13" }
+
+[patch."https://github.com/skwir-org/skwir.git"]
+# Unify `vendor/rossi/rust/wulfperl`'s git skwir deps onto the local fork so only one `skwir-core` compiles.
+skwir-core = { path = "../../../../../Wulfperl/vendor/skwir/crates/core" }
+skwir-plugin-tagspaces = { path = "../../../../../Wulfperl/vendor/skwir/crates/plugins/tagspaces" }
+skwir-plugin-name-tags = { path = "../../../../../Wulfperl/vendor/skwir/crates/plugins/name-tags" }

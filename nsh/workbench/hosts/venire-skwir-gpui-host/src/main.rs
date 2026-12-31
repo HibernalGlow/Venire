@@ -6,6 +6,9 @@
 //! Zero `dlopen`, zero `libvenire_skwir_view.dylib`, zero `nsh-platform-macos`.
 
 mod skwir_component;
+#[cfg(feature = "with-quill")]
+#[path = "../../venire-gpui-host/src/quill_component.rs"]
+mod quill_component;
 
 use std::env;
 use std::path::PathBuf;
@@ -17,6 +20,7 @@ use nsh_platform_gpui::{
     open_app_window,
 };
 
+#[cfg(not(feature = "with-quill"))]
 mod quill_stub {
     use nsh_core::prelude::*;
 
@@ -109,6 +113,9 @@ fn build_ui_sets() -> Vec<Registry> {
     });
 
     sets.push(skwir_component::module_registry());
+    #[cfg(feature = "with-quill")]
+    sets.push(quill_component::module_registry());
+    #[cfg(not(feature = "with-quill"))]
     sets.push(quill_stub::registry());
     sets
 }
@@ -143,6 +150,11 @@ fn print_feature_summary() {
     if cfg!(feature = "with-novel") {
         enabled.push("with-novel");
     }
+    if cfg!(feature = "with-quill") {
+        enabled.push("with-quill");
+    } else {
+        enabled.push("quill-stub");
+    }
     println!("venire-skwir-gpui-host features: {}", enabled.join(", "));
 }
 
@@ -157,6 +169,8 @@ fn main() -> ExitCode {
 
     let components = Components::default();
     skwir_component::register_component(&components);
+    #[cfg(feature = "with-quill")]
+    quill_component::register_component(&components);
 
     let mut source = None;
     let mut options = AppOptions {
