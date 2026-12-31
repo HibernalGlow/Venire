@@ -74,11 +74,31 @@ vars:
   RELEASE_ENTRY: ''
   XCODE_DEVELOPER: /Applications/Xcode.app/Contents/Developer
   JDK21_HOME: /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+  RUST_TARGET_DIR:
+    sh: |
+      git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
+      mode_file="$git_dir/venire-rust-target-mode"
+      mode="${VENIRE_TARGET_MODE:-}"
+      if [ -z "$mode" ] && [ -f "$mode_file" ]; then
+        mode="$(tr -d '[:space:]' < "$mode_file")"
+      fi
+      case "${mode:-auto}" in
+        local|internal)
+          echo "{{.ROOT_DIR}}/nsh/workbench/target"
+          ;;
+        box|auto|*)
+          if [ -d /Volumes/BOX ] && [ -w /Volumes/BOX ]; then
+            echo "/Volumes/BOX/rossi-target"
+          else
+            echo "{{.ROOT_DIR}}/nsh/workbench/target"
+          fi
+          ;;
+      esac
 
 env:
   DEVELOPER_DIR: '{{.XCODE_DEVELOPER}}'
-  # 全仓 Rust 编译缓存统一放在内盘 nsh/workbench/target
-  CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
+  # 自动判断 BOX 盘是否挂载可写；未挂载时自动回退到内置盘（可用 task target:local|box|auto 切换）
+  CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
   # 与 Ptilo 共用 OpenJDK 21 与 APFS ~/.gradle 缓存
   JAVA_HOME: '{{.JDK21_HOME}}'
   GRADLE_USER_HOME: '{{.HOME}}/.gradle'
@@ -223,12 +243,64 @@ tasks:
     cmds:
       - python3 tools/nsh/site_preview.py --site "$UI_SITE" --size "$UI_SIZE" {{.CLI_ARGS}}
 
+  target:
+    desc: 查看当前 Rust target 目录模式（auto/box/local）与生效路径
+    silent: true
+    cmds:
+      - |
+        git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
+        mode_file="$git_dir/venire-rust-target-mode"
+        mode="auto"
+        [ -f "$mode_file" ] && mode="$(tr -d '[:space:]' < "$mode_file")"
+        box_state="未挂载/不可写"
+        if [ -d /Volumes/BOX ] && [ -w /Volumes/BOX ]; then
+          box_state="已挂载可写"
+        fi
+        echo "模式: $mode（BOX 盘: $box_state）"
+        echo "当前 CARGO_TARGET_DIR: {{.RUST_TARGET_DIR}}"
+        echo "切换命令: task target:auto | task target:box | task target:local"
+
+  target:auto:
+    desc: 切换 Rust target 为自动模式（BOX 挂载可写时用 BOX，拔掉后自动回退内置盘）
+    silent: true
+    cmds:
+      - |
+        git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
+        printf 'auto\n' > "$git_dir/venire-rust-target-mode"
+        if [ -d /Volumes/BOX ] && [ -w /Volumes/BOX ]; then
+          echo "✓ 已切换为 auto 模式 → /Volumes/BOX/rossi-target（拔掉 BOX 将自动回退内置盘）"
+        else
+          echo "✓ 已切换为 auto 模式 → {{.ROOT_DIR}}/nsh/workbench/target（插上 BOX 后将自动切回 BOX 盘）"
+        fi
+
+  target:box:
+    desc: 切换 Rust target 优先使用外接 BOX 盘（未挂载时仍自动回退内置盘）
+    silent: true
+    cmds:
+      - |
+        git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
+        printf 'box\n' > "$git_dir/venire-rust-target-mode"
+        if [ -d /Volumes/BOX ] && [ -w /Volumes/BOX ]; then
+          echo "✓ 已切换为 box 模式 → /Volumes/BOX/rossi-target"
+        else
+          echo "✓ 已切换为 box 模式（BOX 当前未挂载/不可写，暂回退到 {{.ROOT_DIR}}/nsh/workbench/target）"
+        fi
+
+  target:local:
+    desc: 切换 Rust target 强制使用内置盘（nsh/workbench/target）
+    silent: true
+    cmds:
+      - |
+        git_dir="$(git rev-parse --git-common-dir 2>/dev/null || echo .)"
+        printf 'local\n' > "$git_dir/venire-rust-target-mode"
+        echo "✓ 已切换为 local 模式 → {{.ROOT_DIR}}/nsh/workbench/target"
+
   dev:nsh:
     desc: 启动 Venire NSH 桌面版（默认 macOS 原生 AppKit，无 GPUI 宿主；NSH_BUILD_VIEWS=1 同时编 Skwir/Quill 视图库，NSH_TARGET 可选 gpui/web/tui）
     dir: nsh/workbench
     silent: true
     env:
-      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
+      CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
       RUSTUP_TOOLCHAIN: 'nightly'
       CARGO_INCREMENTAL: '1'
       RUSTFLAGS: '-Z share-generics=y'
@@ -378,8 +450,8 @@ tasks:
         fi
         feats="${NSH_HOST_FEATURES-with-app-all}"
         port="${NSH_PORT:-8791}"
-        host_target="{{.ROOT_DIR}}/nsh/workbench/target"
-        describe_target="{{.ROOT_DIR}}/nsh/workbench/target"
+        host_target="{{.RUST_TARGET_DIR}}"
+        describe_target="{{.RUST_TARGET_DIR}}"
         case "$feats" in
           "") profile="minimal" ;;
           "with-app-all") profile="slim" ;;
@@ -423,7 +495,7 @@ tasks:
           --app-id io.github.hibernalglow.venire
 
   dev:nsh:gpui-skwir:
-    desc: 启动同进程 NSH 0.11.1 + 内嵌 Skwir GPUI 宿主（Skwir、Quill、Rossi、小说；NSH_HOST_FEATURES 默认 with-full）
+    desc: 启动同进程 NSH 0.11.1 + 内嵌 Skwir GPUI 宿主（Skwir、Quill、Rossi、小说；按 profile 缓存二进制零重编切换；NSH_REBUILD=1 强制重编；NSH_HOST_FEATURES 默认 with-full）
     dir: nsh/workbench
     silent: true
     env:
@@ -438,21 +510,42 @@ tasks:
         fi
         feats="${NSH_HOST_FEATURES-with-full}"
         port="${NSH_PORT:-8792}"
-        host_target="{{.ROOT_DIR}}/nsh/workbench/target"
-        describe_target="{{.ROOT_DIR}}/nsh/workbench/target"
-        cflag=""
-        if [ "${CARGO_QUIET:-0}" = "1" ]; then
-          cflag="--quiet"
-        elif [ "${NSH_VERBOSE:-0}" = "1" ]; then
-          export CARGO_TERM_PROGRESS_WHEN=never
+        host_target="{{.RUST_TARGET_DIR}}"
+        describe_target="{{.RUST_TARGET_DIR}}"
+        case "$feats" in
+          "") profile="default" ;;
+          "with-full") profile="full" ;;
+          *) profile="$(printf '%s' "$feats" | tr ',/ ' '---')" ;;
+        esac
+        cached_dir="$host_target/profiles"
+        cached_bin="$cached_dir/venire-skwir-gpui-host-${profile}"
+        # 1) 按 profile 复用已编好的 host 二进制；宿主或 ext 胶水 Rust 有改动或 NSH_REBUILD=1 时才增量编译
+        need_build=0
+        if [ "${NSH_REBUILD:-0}" = "1" ] || [ ! -x "$cached_bin" ]; then
+          need_build=1
+        elif [ -n "$(find hosts/venire-skwir-gpui-host ext -maxdepth 4 -not -path '*/target/*' \( -name '*.rs' -o -name 'Cargo.toml' \) -newer "$cached_bin" 2>/dev/null | head -1)" ]; then
+          need_build=1
         fi
-        if [ -n "$feats" ]; then
-          CARGO_TARGET_DIR="$host_target" \
-            cargo build ${cflag:+$cflag} --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml --features "$feats"
+        if [ "$need_build" = "1" ]; then
+          cflag=""
+          if [ "${CARGO_QUIET:-0}" = "1" ]; then
+            cflag="--quiet"
+          elif [ "${NSH_VERBOSE:-0}" = "1" ]; then
+            export CARGO_TERM_PROGRESS_WHEN=never
+          fi
+          if [ -n "$feats" ]; then
+            CARGO_TARGET_DIR="$host_target" RUSTFLAGS="-Z share-generics=y" \
+              cargo build ${cflag:+$cflag} --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml --features "$feats"
+          else
+            CARGO_TARGET_DIR="$host_target" RUSTFLAGS="-Z share-generics=y" \
+              cargo build ${cflag:+$cflag} --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml
+          fi
+          mkdir -p "$cached_dir"
+          cp -c "$host_target/debug/venire-skwir-gpui-host" "$cached_bin" 2>/dev/null || cp "$host_target/debug/venire-skwir-gpui-host" "$cached_bin"
         else
-          CARGO_TARGET_DIR="$host_target" \
-            cargo build ${cflag:+$cflag} --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml
+          echo "✓ 复用缓存宿主: venire-skwir-gpui-host-${profile}（改了外部依赖 Rust 请加 NSH_REBUILD=1）"
         fi
+        # 2) 启动 dev server（不改变 RUSTFLAGS，避免触发 rust-describe 全量重编）
         if [ "${NSH_VERBOSE:-0}" = "1" ]; then
           CARGO_TARGET_DIR="$describe_target" CARGO_TERM_PROGRESS_WHEN=never \
             "{{.NSH}}" dev -v --server-only --port "$port" "{{.NSH_ENTRY}}" &
@@ -474,7 +567,8 @@ tasks:
             break
           fi
         done
-        "$host_target/debug/venire-skwir-gpui-host" \
+        # 3) 直接拉起对应 profile 的缓存二进制
+        "$cached_bin" \
           --dev-server "ws://127.0.0.1:${port}/ws" \
           --app-id io.github.hibernalglow.venire
 
@@ -482,7 +576,7 @@ tasks:
     desc: 运行 nsh/workbench 全部 NSH 无头测试
     dir: nsh/workbench
     env:
-      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
+      CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
       RUSTUP_TOOLCHAIN: 'nightly'
       CARGO_INCREMENTAL: '1'
       RUSTFLAGS: '-Z share-generics=y'
@@ -494,7 +588,7 @@ tasks:
     desc: 运行 nsh/workbench 类型检查（可传 NSH_ENTRY=xxx.tsx）
     dir: nsh/workbench
     env:
-      CARGO_TARGET_DIR: '{{.ROOT_DIR}}/nsh/workbench/target'
+      CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
       RUSTUP_TOOLCHAIN: 'nightly'
       CARGO_INCREMENTAL: '1'
       RUSTFLAGS: '-Z share-generics=y'
