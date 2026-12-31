@@ -186,10 +186,13 @@ impl TimelineBucketer {
 
     /// Incrementally appends [new_items] onto [existing_sections].
     ///
-    /// When `intra_sort == PreserveOrder` and the incoming page continues
-    /// monotonically from the tail section, merges into the tail section (and
-    /// its sub-groups) without rebuilding earlier sections. Otherwise falls
-    /// back to a full rebuild over `existing_items + new_items`.
+    /// Deduplicates incoming items whose `id` already exists in
+    /// [existing_items] or [existing_sections] so overlapping pagination
+    /// cursors never produce duplicate cards. When `intra_sort == PreserveOrder`
+    /// and the incoming page continues monotonically from the tail section,
+    /// merges into the tail section (and its sub-groups) without rebuilding
+    /// earlier sections. Otherwise falls back to a full rebuild over
+    /// deduplicated `existing_items + new_items`.
     pub fn append_page(
         existing_sections: &[TimelineSection],
         existing_items: &[TimelineItemInput],
@@ -202,7 +205,32 @@ impl TimelineBucketer {
             return existing_sections.to_vec();
         }
         if existing_sections.is_empty() {
-            return Self::build(new_items, config, now_ms, tz_offset_seconds);
+            let mut seen: HashSet<&str> = HashSet::with_capacity(new_items.len());
+            let unique: Vec<TimelineItemInput> = new_items
+                .iter()
+                .filter(|item| seen.insert(item.id.as_str()))
+                .cloned()
+                .collect();
+            return Self::build(&unique, config, now_ms, tz_offset_seconds);
+        }
+
+        let mut seen_ids: HashSet<&str> =
+            HashSet::with_capacity(existing_items.len() + new_items.len());
+        for item in existing_items {
+            seen_ids.insert(item.id.as_str());
+        }
+        for section in existing_sections {
+            for id in &section.item_ids {
+                seen_ids.insert(id.as_str());
+            }
+        }
+        let deduped_new: Vec<TimelineItemInput> = new_items
+            .iter()
+            .filter(|item| seen_ids.insert(item.id.as_str()))
+            .cloned()
+            .collect();
+        if deduped_new.is_empty() {
+            return existing_sections.to_vec();
         }
 
         let today = CivilDate::from_epoch_ms(now_ms, tz_offset_seconds);
@@ -210,16 +238,16 @@ impl TimelineBucketer {
             && config.granularity != TimelineGranularity::Burst
             && is_monotonic_continuation(
                 existing_sections,
-                new_items,
+                &deduped_new,
                 config,
                 today,
                 tz_offset_seconds,
             );
 
         if !can_fast_append {
-            let mut combined = Vec::with_capacity(existing_items.len() + new_items.len());
+            let mut combined = Vec::with_capacity(existing_items.len() + deduped_new.len());
             combined.extend_from_slice(existing_items);
-            combined.extend_from_slice(new_items);
+            combined.extend(deduped_new);
             return Self::build(&combined, config, now_ms, tz_offset_seconds);
         }
 
@@ -229,7 +257,7 @@ impl TimelineBucketer {
         let mut trailing_items: Vec<TimelineItemInput> = Vec::new();
         let mut still_in_tail = true;
 
-        for item in new_items {
+        for item in &deduped_new {
             let desc = describe_bucket(
                 item.timestamp_for(config.axis),
                 today,

@@ -5,6 +5,7 @@
 pub mod bucketer;
 pub mod calendar;
 pub mod config;
+pub mod query;
 
 pub use bucketer::{
     TimelineBucketKind, TimelineBucketer, TimelineItemInput, TimelineSection,
@@ -15,6 +16,11 @@ pub use config::{
     TimelineAxis, TimelineConfig, TimelineGranularity, TimelineIntraSort, TimelineOrder,
     TimelinePreset, TimelineScopeCapabilities, TimelineScopeConfigs, TimelineSubGroup,
     TimelineSubGroupLayout,
+};
+pub use query::{
+    TimelineArtistSummary, TimelineCursorAdvanceInput, TimelinePageMergeResult,
+    TimelinePaginationCursor, TimelineQueryEngine, TimelineQueryFilter, TimelineQueryItem,
+    TimelineQueryResult, TimelineQuerySort,
 };
 
 #[cfg(test)]

@@ -5,6 +5,7 @@ pub mod image_detail;
 pub mod library_guard;
 pub mod novel_progress;
 pub mod reader_transform;
+pub mod settings_activity;
 pub mod settings_schema;
 pub mod settings_search;
 pub mod undo_history;
