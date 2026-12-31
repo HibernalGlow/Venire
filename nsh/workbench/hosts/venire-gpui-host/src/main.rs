@@ -206,6 +206,8 @@ fn build_ui_sets() -> Vec<Registry> {
     #[cfg(not(feature = "with-state"))]
     sets.push(state_stub::registry());
 
+    sets.push(app_venire_bubbles_nshm::__nsh_native_module());
+
     #[cfg(feature = "with-novel")]
     sets.push({
         #[allow(unused_imports)]

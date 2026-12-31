@@ -489,6 +489,8 @@ export interface TopBarSharedStoreLike {
 }
 
 export function parseMobileBubblePlacement(raw: unknown): PtiloMobileBubblePlacement {
+  if (raw === "IN_TOP_BAR") return "inTopBar";
+  if (raw === "IN_BOTTOM_DOCK") return "inBottomDock";
   if (raw === "inTopBar" || raw === "inBottomDock" || raw === "floatingAboveDock") {
     return raw;
   }

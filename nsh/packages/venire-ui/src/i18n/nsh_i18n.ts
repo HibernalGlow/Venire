@@ -17,6 +17,7 @@ import {
   setLocale as setNshLocale,
   t as nshT,
 } from "nsh/i18n";
+import { BUBBLES_EN, BUBBLES_ZH } from "./dict_bubbles";
 import { DICT_CORE_EN, DICT_CORE_ZH_CN } from "./dict_core";
 import { DICT_ROSSI_EN, DICT_ROSSI_ZH_CN } from "./dict_rossi";
 import { DICT_DETAIL_EN, DICT_DETAIL_ZH_CN } from "./dict_detail";
@@ -65,6 +66,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
 > = {
   en: {
     ...DICT_CORE_EN,
+    ...BUBBLES_EN,
     ...DICT_DETAIL_EN,
     ...DICT_ROSSI_EN,
     ...DICT_DISCOVER_EN,
@@ -74,6 +76,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
   },
   "zh-CN": {
     ...DICT_CORE_ZH_CN,
+    ...BUBBLES_ZH,
     ...DICT_DETAIL_ZH_CN,
     ...DICT_ROSSI_ZH_CN,
     ...DICT_DISCOVER_ZH_CN,

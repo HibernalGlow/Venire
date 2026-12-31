@@ -12,6 +12,7 @@
  * accessibility degradation.
  */
 
+import { BubbleDragTarget } from "./BubbleDrag";
 import { Text, View } from "nsh";
 import {
   configureVenireLayoutSpring,
@@ -78,6 +79,7 @@ export interface VenireSidebarWorkspaceBubblesProps {
   readonly motionTier?: () => VenireMotionTier;
   /** Optional explicit accessibility `reducedMotion` override. */
   readonly reducedMotion?: () => boolean;
+  readonly onNavigate?: (step: -1 | 1) => void;
   readonly onSelectWorkspace: (workspaceId: string) => void;
   readonly onDismissWorkspace: (workspaceId: string) => void;
   /** Optional placeholder shown when items is empty (hidden by default). */
@@ -220,7 +222,10 @@ export function VenireSidebarWorkspaceBubbles(
       {/* Inline bubble entries with 6px vertical spacing */}
       <View class="flex-col gap-[6px]">
         {visibleItems.map((item) => (
+          <BubbleDragTarget item={item} edge="left">
           <VenireBubbleInlineEntry
+            onNavigate={props.onNavigate}
+            instanceOrdinal={item.ordinal ?? undefined}
             item={item}
             selected={() => props.activeWorkspaceId() === item.workspaceId}
             selectionProgress={
@@ -247,6 +252,7 @@ export function VenireSidebarWorkspaceBubbles(
               props.onDismissWorkspace(id);
             }}
           />
+          </BubbleDragTarget>
         ))}
       </View>
 

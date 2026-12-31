@@ -12,3 +12,6 @@ nsh-core = "0.11.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 venire_bubbles_core = { path = "../../../../core/venire_bubbles_core", default-features = false }
+venire_state_core = { path = "../../../../core/venire_state_core" }
+venire-ptilo-native = { path = "../venire-ptilo-native" }
+tokio = { version = "1", features = ["sync"] }

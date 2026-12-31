@@ -9,7 +9,7 @@
  * - Dormant opacity (`0.58`)
  */
 
-import { Canvas, View } from "nsh";
+import { Canvas, View, context, signal, Image, cleanup } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   getBubbleScheme,
@@ -111,9 +111,18 @@ function drawSearchGlyph(cx: any, centerX: number, centerY: number, iconSize: nu
   cx.restore();
 }
 
+export const BubbleImageResolver = context<((url: string) => Promise<string | null>) | null>(null);
+
 export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarProps) {
   const { item, size } = props;
   const expressive = useVenireExpressiveTheme();
+  const resolveImage = BubbleImageResolver();
+  const portrait = signal<string | null>(null);
+  if (item.avatarUrl && resolveImage && !item.dormant) {
+    let live = true;
+    cleanup(() => { live = false; });
+    void resolveImage(item.avatarUrl).then(uri => { if (live) portrait.set(uri); }, () => {});
+  }
   const opacity = item.dormant ? 0.58 : 1.0;
 
   const resolveScheme = (): VenireEnergyBubbleScheme =>
@@ -251,6 +260,10 @@ export function VenireWorkspaceBubbleAvatar(props: VenireWorkspaceBubbleAvatarPr
           }
         }}
       />
+      {portrait() ? <Image src={portrait()!} class="absolute object-cover" style={{
+        left: 2, top: 2, width: size - 4, height: size - 4,
+        borderRadius: item.kind === "artist" ? (props.selected() ? 12 : size / 2) : 9,
+      }} /> : null}
     </View>
   );
 }

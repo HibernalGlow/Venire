@@ -58,6 +58,7 @@ export interface AppRootBackHandlerOptions {
   readonly selectedNav: () => string;
   readonly onCloseTopCustomizer: () => void;
   readonly onCloseSwitcher: () => void;
+  readonly onBubbleBack?: () => boolean;
   readonly onCloseDetail: () => void;
   readonly onReturnRecommend: () => void;
 }
@@ -133,6 +134,7 @@ export function createAppRootBackHandler(
   options: AppRootBackHandlerOptions,
 ): () => boolean {
   return (): boolean => {
+    if (!options.topCustomizerOpen() && !options.switcherOpen() && options.onBubbleBack?.()) return true;
     const step: PredictiveBackStepResult = resolvePredictiveBackStep({
       modalOpen: options.topCustomizerOpen(),
       switcherOpen: options.switcherOpen(),

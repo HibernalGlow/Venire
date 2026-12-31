@@ -25,6 +25,12 @@
       "module": "venire-breeze-native"
     },
     {
+      "name": "venire-bubbles-nshm",
+      "version": "0.1.0",
+      "path": "ext/venire-bubbles-nshm",
+      "module": "venire-bubbles-nshm"
+    },
+    {
       "name": "venire-novel-nshm",
       "version": "0.1.0",
       "path": "ext/venire-novel-nshm",

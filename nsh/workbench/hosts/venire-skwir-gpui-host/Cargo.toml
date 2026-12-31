@@ -26,6 +26,7 @@ with-shot = ["nsh-platform-gpui/shot"]
 runtime-shaders = ["nsh-platform-gpui/runtime-shaders"]
 
 [dependencies]
+app_venire_bubbles_nshm = { package = "venire-bubbles-nshm", path = "../../ext/venire-bubbles-nshm" }
 image = { version = "0.25", default-features = false, optional = true }
 anyhow = "1"
 log = "0.4"

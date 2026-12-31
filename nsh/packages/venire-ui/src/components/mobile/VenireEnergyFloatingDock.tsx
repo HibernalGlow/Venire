@@ -100,10 +100,12 @@ export interface VenireEnergyFloatingDockProps {
   readonly onSelect: (id: string) => void;
   readonly isDark: () => boolean;
   /** Optional workspace switcher orb shown beside the floating pill dock. */
+  readonly bubbleSlot?: () => import("nsh").JSX.Element;
   readonly workspaceShort?: () => string;
   readonly workspaceAccent?: () => string;
   readonly onPressWorkspace?: () => void;
   readonly bottomInset?: number;
+  readonly hidden?: () => boolean;
   /** Optional native bottom safe-area inset (px or reactive getter). When > 0, overrides fixed `bottomInset`. */
   readonly safeAreaBottom?: number | (() => number);
   /** Optional explicit motion tier override (defaults to `VenireMotionScope`). */
@@ -168,6 +170,7 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
     props.isDark() ? FAMILY_ACCENT.blue.dark : FAMILY_ACCENT.blue.light;
   const orbShort = () => (props.workspaceShort ? props.workspaceShort() : "PT");
   const orbAccent = () => (props.workspaceAccent ? props.workspaceAccent() : defaultOrbAccent());
+  const hidden = () => props.hidden?.() ?? false;
   const bottomPad = () =>
     resolveMobileDockBottomOffset(
       props.safeAreaBottom,
@@ -177,7 +180,13 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
   return (
     <View
       class="absolute left-0 right-0 flex-row items-center justify-center px-[14px] gap-[8px]"
-      style={{ bottom: bottomPad() }}
+      accessibilityElementsHidden={hidden()}
+      style={{
+        bottom: bottomPad(), opacity: hidden() ? 0 : 1,
+        pointerEvents: hidden() ? "none" : "box-none",
+        transform: [{ translateY: hidden() ? bottomPad() + MOBILE_DOCK_OUTER_HEIGHT_PX : 0 }],
+        ...buildVenireTransitionStyle(tabMotionSpec(), "transform, opacity"),
+      }}
     >
       {/* Main 64px Floating Pill Navigation Dock */}
       <View
@@ -238,6 +247,7 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
         })}
       </View>
 
+      {props.bubbleSlot?.()}
       {/* Arc-style x M3E Floating Workspace Switcher Orb (VenireMobileWorkspaceDockButton) */}
       {props.onPressWorkspace ? (
         <View

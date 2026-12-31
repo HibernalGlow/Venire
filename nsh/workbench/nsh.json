@@ -25,6 +25,9 @@
     "venire-novel-nshm": {
       "path": "ext/venire-novel-nshm"
     },
+    "venire-bubbles-nshm": {
+      "path": "ext/venire-bubbles-nshm"
+    },
     "venire-state-nshm": {
       "path": "ext/venire-state-nshm"
     },

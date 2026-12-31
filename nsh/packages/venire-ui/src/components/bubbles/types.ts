@@ -25,7 +25,7 @@ export type SpecialPanelKind =
   | "localRanking"
   | "settings";
 
-export type BubbleBarVisualState = "collapsed" | "expanded";
+export type BubbleBarVisualState = "stashed" | "collapsed" | "expanded";
 
 export type BubbleThemeMode = "energy" | "calm_m3e";
 
@@ -41,6 +41,10 @@ export interface WorkspaceBubbleItem {
   readonly displayTitle: string;
   readonly kind: WorkspaceBubbleKind;
   readonly artistId?: string;
+  readonly avatarUrl?: string | null;
+  readonly ordinal?: number | null;
+  readonly route?: string | null;
+  readonly contentId?: number | null;
   readonly specialPanelKind?: SpecialPanelKind;
   readonly itemCount?: number;
   readonly progress?: number;

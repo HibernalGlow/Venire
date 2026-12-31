@@ -115,6 +115,21 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
+    /// Only send a new chrome projection when the primary viewport needs a repaint.
+    pub fn scroll_chrome(request_json: String) -> String {
+        use venire_state_core::domain::scroll_chrome::ScrollChromeRuntime;
+        static CHROME: OnceLock<Mutex<ScrollChromeRuntime>> = OnceLock::new();
+        let Ok(event) = serde_json::from_str(&request_json) else {
+            return String::new();
+        };
+        CHROME.get_or_init(Default::default)
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .dispatch(event)
+            .and_then(|snapshot| serde_json::to_string(&snapshot).ok())
+            .unwrap_or_default()
+    }
+
     /// Return only the inspector projection, atomically with the event.
     pub fn image_detail(request_json: String) -> String {
         let guard = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -850,4 +865,17 @@ fn image_detail_facade_round_trip() {
     assert_eq!(call(r#"{"op":"select","index":5}"#)["page"], 2);
     assert!(call(r#"{"op":"select"}"#)["error"].is_string());
     assert_eq!(call(r#"{"op":"close"}"#)["id"], "");
+}
+
+#[test]
+fn scroll_chrome_facade_publishes_only_visible_changes() {
+    let call = |event: &str| StateFacade::scroll_chrome(event.into());
+    let reset = call(r#"{"kind":"reset","top":false,"dock":true}"#);
+    assert!(reset.contains(r#""dock_hidden":false"#));
+    assert!(call("invalid").is_empty());
+    assert!(call(r#"{"kind":"scroll","offset":5,"extent":100}"#).is_empty());
+    let changed = call(r#"{"kind":"scroll","offset":16,"extent":100}"#);
+    assert!(changed.contains(r#""dock_hidden":true"#));
+    assert!(changed.contains(r#""top_hidden":false"#));
+    assert!(call(r#"{"kind":"scroll","offset":30,"extent":100}"#).is_empty());
 }
