@@ -77,7 +77,7 @@ pub fn wheel(raw: &str, patch: Option<(&str, bool)>) -> Result<Value, String> {
     if let Some((name, enabled)) = patch {
         if !matches!(
             name,
-            "secondRingEnabled" | "showSlotLabels" | "useTwitterEmojiFont"
+            "secondRingEnabled" | "showSlotLabels" | "useTwitterEmojiFont" | "hapticsEnabled"
         ) {
             return Err("Unsupported wheel option".into());
         }
@@ -90,6 +90,7 @@ pub fn wheel(raw: &str, patch: Option<(&str, bool)>) -> Result<Value, String> {
         "secondRingEnabled": second,
         "showSlotLabels": value["showSlotLabels"].as_bool().unwrap_or(true),
         "useTwitterEmojiFont": value["useTwitterEmojiFont"].as_bool().unwrap_or(true),
+        "hapticsEnabled": value["hapticsEnabled"].as_bool().unwrap_or(true),
         "slots": count("innerSlotIds") + if second { count("outerSlotIds") } else { 0 }
     }))
 }

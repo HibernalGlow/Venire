@@ -297,6 +297,28 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         self.router.view()
     }
 
+    /// Read a single launch descriptor on mount. Never include plugin action
+    /// payloads in global snapshots or send gallery data with focus changes.
+    pub fn rossi_page_route(&self, id: &str) -> Option<crate::domain::rossi_pages::Destination> {
+        self.coordinator.lock().expect("coordinator lock poisoned")
+            .validator_model.rossi_pages.route(id).cloned()
+    }
+
+    /// Read the reaction + rating + Keep state for one artwork or artist without
+    /// bloating the global `VenireViewModel` snapshot.
+    pub fn reaction_subject_state(
+        &self,
+        subject: crate::domain::reactions::ReactionSubject,
+        subject_key: &str,
+    ) -> crate::domain::reactions::SubjectReactionState {
+        self.coordinator
+            .lock()
+            .expect("coordinator lock poisoned")
+            .validator_model
+            .reactions
+            .subject_state(subject, subject_key)
+    }
+
     /// Validates and dispatches an event into Crux `EffectRouter`.
     ///
     /// - Returns `Err(StateError)` if the event violates domain invariants,

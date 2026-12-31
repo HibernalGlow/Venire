@@ -59,4 +59,10 @@ pub enum StateError {
 
     #[error("progress value must be finite (not NaN or infinity)")]
     NonFiniteProgress,
+
+    #[error("invalid argument: {message}")]
+    InvalidArgument { message: String },
+
+    #[error("{entity} '{id}' was not found")]
+    NotFound { entity: String, id: String },
 }

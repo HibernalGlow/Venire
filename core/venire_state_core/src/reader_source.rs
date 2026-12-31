@@ -107,9 +107,7 @@ pub fn step_breeze_chapter<'a>(
     if delta == 0 || chapter_ids.is_empty() {
         return None;
     }
-    let pos = chapter_ids
-        .iter()
-        .position(|id| id == current_chapter_id)?;
+    let pos = chapter_ids.iter().position(|id| id == current_chapter_id)?;
     let target = pos as isize + delta as isize;
     if target < 0 || target >= chapter_ids.len() as isize {
         return None;
@@ -130,6 +128,24 @@ pub fn resolve_image(
 pub fn resolve_image_with_scheme(
     src: &str,
     source_id: &str,
+    dispatch: impl FnMut(String, String) -> String,
+    custom_scheme: impl FnMut(&str, &str) -> Option<Result<PathBuf, String>>,
+) -> Result<PathBuf, String> {
+    resolve_page_image(
+        src,
+        source_id,
+        &BTreeMap::new(),
+        false,
+        dispatch,
+        custom_scheme,
+    )
+}
+
+pub fn resolve_page_image(
+    src: &str,
+    source_id: &str,
+    headers: &BTreeMap<String, String>,
+    thumbnail: bool,
     mut dispatch: impl FnMut(String, String) -> String,
     mut custom_scheme: impl FnMut(&str, &str) -> Option<Result<PathBuf, String>>,
 ) -> Result<PathBuf, String> {
@@ -146,16 +162,30 @@ pub fn resolve_image_with_scheme(
         return Err("Unsupported Reader image source".into());
     }
     let source = source_id.trim().to_ascii_lowercase();
-    if let Some(file) = downloaded_original(src, &source, &mut dispatch) {
+    if !thumbnail && let Some(file) = downloaded_original(src, &source, &mut dispatch) {
         return Ok(file);
     }
     let (method, args) = if source.is_empty() || source == "pixiv" {
         ("media.fetch_image", json!({"url":src}))
     } else {
-        (
-            "media.fetch_external_image",
-            json!({"url":src,"sourceId":source}),
-        )
+        let mut params = json!({"url":src,"sourceId":source});
+        // Credentials stay in Ptilo. Never forward auth/cookie fields from a descriptor.
+        let safe = headers
+            .iter()
+            .filter(|(k, v)| {
+                matches!(
+                    k.to_ascii_lowercase().as_str(),
+                    "referer" | "origin" | "user-agent" | "accept"
+                ) && !v.contains(['\r', '\n'])
+            })
+            .collect::<BTreeMap<_, _>>();
+        if !safe.is_empty() {
+            params["headers"] = json!(safe);
+        }
+        if thumbnail {
+            params["isThumbnail"] = json!(true);
+        }
+        ("media.fetch_external_image", params)
     };
     let response: Value = serde_json::from_str(&dispatch(method.into(), args.to_string()))
         .map_err(|_| "Invalid Ptilo media response")?;
@@ -172,6 +202,8 @@ pub enum ReaderProgressEvent {
     Open {
         key: String,
         requested: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        preview: Option<crate::reader_preview::DetailPreviewSelection>,
         count: Option<u32>,
         #[serde(default)]
         restored: Option<String>,
@@ -230,6 +262,7 @@ impl ReaderProgress {
             ReaderProgressEvent::Open {
                 key,
                 requested,
+                preview,
                 count,
                 restored,
             } => {
@@ -250,7 +283,12 @@ impl ReaderProgress {
                         ..Default::default()
                     });
                 book.count = count;
-                book.page = requested.unwrap_or(book.page);
+                // A mapped preview wins even at page zero. Covers, samples
+                // and multi-chapter feeds keep the normal resume target.
+                book.page = preview
+                    .and_then(|selection| selection.source_page(count?))
+                    .or(requested)
+                    .unwrap_or(book.page);
                 if let Some(n) = count {
                     book.page = book.page.min(n.saturating_sub(1));
                     book.bookmarks.retain(|p| *p < n);

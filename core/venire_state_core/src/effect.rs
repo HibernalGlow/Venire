@@ -128,6 +128,44 @@ pub enum HostOperation {
     RunRossiBackupRestore {
         archive_path: String,
     },
+    PersistReactionWheelConfig {
+        encoded_json: String,
+    },
+    PersistReactionAutoBookmark {
+        enabled: bool,
+    },
+    PersistReactionToggle {
+        subject: String,
+        subject_key: String,
+        emoji_id: String,
+        active: bool,
+        is_kept: bool,
+        auto_bookmark: bool,
+    },
+    PersistReactionRating {
+        subject: String,
+        subject_key: String,
+        rating_tenths: Option<u16>,
+        is_kept: bool,
+    },
+    PersistCustomReactionEmoji {
+        emoji_id: String,
+        glyph: String,
+        image_ref: String,
+        label: String,
+        group_key: String,
+        sort_order: i64,
+        equivalent_tag: Option<String>,
+    },
+    DeleteCustomReactionEmoji {
+        emoji_id: String,
+    },
+    ReorderReactionCatalog {
+        ordered_ids: Vec<String>,
+    },
+    UndoReaction {
+        token: String,
+    },
 }
 
 /// Acknowledgement returned by the Rust host handler (`Buffer` or async worker).

@@ -1,5 +1,5 @@
 use crate::domain::bubbles::{BubbleEvent, BubbleState, BubbleView};
-use crate::domain::image_detail::{ImageDetailEvent, ImageDetailView};
+use crate::domain::image_detail::{ImageDetailEvent, ImageDetailState, ImageDetailView};
 use crate::domain::widget_board::{BoardEvent, BoardViews, Boards};
 use crux_core::{App, Command, render::render};
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,9 @@ use crate::{
         download::{DownloadEvent, DownloadQueueState, DownloadQueueView},
         library_guard::{ArtworkMuteQuery, LibraryGuardEvent, LibraryGuardState, LibraryGuardView},
         novel_progress::{NovelProgressEvent, NovelProgressState, NovelProgressView},
+        reactions::{ReactionMutationEffect, ReactionsEvent, ReactionsState, ReactionsView},
         rossi_download::{RossiDownloadEvent, RossiDownloadState, RossiDownloadView},
+        rossi_pages::{Pages, PagesEvent, PagesView},
         rossi_plugins::{RossiPluginsEvent, RossiPluginsState, RossiPluginsView},
         rossi_policy::{RossiPolicyEvent, RossiPolicyState, RossiPolicyView},
         rossi_reader_session::{
@@ -40,8 +42,10 @@ pub enum VenireEvent {
     ArtistWorkspace(ArtistWorkspaceEvent),
     ImageDetail(ImageDetailEvent),
     WidgetBoard(BoardEvent),
+    Reactions(ReactionsEvent),
     RossiPolicy(RossiPolicyEvent),
     RossiShelf(RossiShelfEvent),
+    RossiPages(PagesEvent),
     RossiPlugins(RossiPluginsEvent),
     RossiDownload(RossiDownloadEvent),
     RossiReaderSession(RossiReaderSessionEvent),
@@ -93,10 +97,12 @@ pub struct VenireModel {
     pub novel_progress: NovelProgressState,
     pub reader_progress: crate::reader_source::ReaderProgress,
     pub artist_workspace: ArtistWorkspaceState,
-    pub image_detail: ImageDetailView,
+    pub image_detail: ImageDetailState,
     pub widget_boards: Boards,
+    pub reactions: ReactionsState,
     pub rossi_policy: RossiPolicyState,
     pub rossi_shelf: RossiShelfState,
+    pub rossi_pages: Pages,
     pub rossi_plugins: RossiPluginsState,
     pub rossi_download: RossiDownloadState,
     pub rossi_reader_session: RossiReaderSessionState,
@@ -144,9 +150,13 @@ pub struct VenireViewModel {
     #[serde(default)]
     pub widget_boards: BoardViews,
     #[serde(default)]
+    pub reactions: ReactionsView,
+    #[serde(default)]
     pub rossi_policy: RossiPolicyView,
     #[serde(default)]
     pub rossi_shelf: RossiShelfView,
+    #[serde(default)]
+    pub rossi_pages: PagesView,
     #[serde(default)]
     pub rossi_plugins: RossiPluginsView,
     #[serde(default)]
@@ -183,8 +193,10 @@ impl VenireApp {
                 Err(StateError::EmptyIdentifier { field: "artwork_id".into() }),
             VenireEvent::ImageDetail(_) => Ok(()),
             VenireEvent::WidgetBoard(ev) => model.widget_boards.validate(ev),
+            VenireEvent::Reactions(ev) => model.reactions.validate(ev),
             VenireEvent::RossiPolicy(ev) => model.rossi_policy.validate(ev),
             VenireEvent::RossiShelf(ev) => model.rossi_shelf.validate(ev),
+            VenireEvent::RossiPages(ev) => model.rossi_pages.validate(ev),
             VenireEvent::RossiPlugins(ev) => model.rossi_plugins.validate(ev),
             VenireEvent::RossiDownload(ev) => model.rossi_download.validate(ev),
             VenireEvent::RossiReaderSession(ev) => model.rossi_reader_session.validate(ev),
@@ -419,6 +431,85 @@ impl App for VenireApp {
                     Command::done()
                 }
             }
+            VenireEvent::Reactions(ev) => {
+                let active_account = model
+                    .account_sync
+                    .active_account_id
+                    .clone()
+                    .unwrap_or_else(|| "default".to_string());
+                match model.reactions.apply(ev) {
+                    Ok((true, effect)) => {
+                        model.bump_revision();
+                        let host_op = effect.map(|eff| match eff {
+                            ReactionMutationEffect::PersistWheelConfig { encoded_json } => {
+                                HostOperation::PersistReactionWheelConfig { encoded_json }
+                            }
+                            ReactionMutationEffect::PersistAutoBookmark { enabled } => {
+                                HostOperation::PersistReactionAutoBookmark { enabled }
+                            }
+                            ReactionMutationEffect::PersistReactionToggle {
+                                subject,
+                                subject_key,
+                                emoji_id,
+                                active,
+                                is_kept,
+                                auto_bookmark,
+                            } => HostOperation::PersistReactionToggle {
+                                subject: subject.as_str().to_string(),
+                                subject_key,
+                                emoji_id,
+                                active,
+                                is_kept,
+                                auto_bookmark,
+                            },
+                            ReactionMutationEffect::PersistReactionRating {
+                                subject,
+                                subject_key,
+                                rating_tenths,
+                                is_kept,
+                            } => HostOperation::PersistReactionRating {
+                                subject: subject.as_str().to_string(),
+                                subject_key,
+                                rating_tenths,
+                                is_kept,
+                            },
+                            ReactionMutationEffect::PersistKeepState { subject_key, kept } => {
+                                HostOperation::PersistKeepState {
+                                    account_id: active_account,
+                                    key: subject_key,
+                                    kept,
+                                }
+                            }
+                            ReactionMutationEffect::PersistCustomEmoji { emoji } => {
+                                HostOperation::PersistCustomReactionEmoji {
+                                    emoji_id: emoji.emoji_id,
+                                    glyph: emoji.glyph,
+                                    image_ref: emoji.image_ref,
+                                    label: emoji.label,
+                                    group_key: emoji.group_key,
+                                    sort_order: emoji.sort_order,
+                                    equivalent_tag: emoji.equivalent_tag,
+                                }
+                            }
+                            ReactionMutationEffect::DeleteCustomEmoji { emoji_id } => {
+                                HostOperation::DeleteCustomReactionEmoji { emoji_id }
+                            }
+                            ReactionMutationEffect::ReorderCatalog { ordered_ids } => {
+                                HostOperation::ReorderReactionCatalog { ordered_ids }
+                            }
+                            ReactionMutationEffect::UndoReaction { token } => {
+                                HostOperation::UndoReaction { token }
+                            }
+                        });
+                        if let Some(op) = host_op {
+                            emit_render_and_host(op)
+                        } else {
+                            render()
+                        }
+                    }
+                    Ok((false, _)) | Err(_) => Command::done(),
+                }
+            }
             VenireEvent::ReaderProgress(ev) => {
                 if model.reader_progress.apply(ev) {
                     model.bump_revision();
@@ -600,6 +691,14 @@ impl App for VenireApp {
                 }
             }
 
+            VenireEvent::RossiPages(ev) => {
+                if model.rossi_pages.apply(ev) {
+                    model.bump_revision();
+                    render()
+                } else {
+                    Command::done()
+                }
+            }
             VenireEvent::RossiPlugins(ev) => {
                 let shell_op = match &ev {
                     RossiPluginsEvent::RequestWebLogin {
@@ -815,10 +914,12 @@ impl App for VenireApp {
                 novel_progress: model.novel_progress.view(),
                 reader_progress: model.reader_progress.view(),
                 artist_workspace: model.artist_workspace.view(),
-                image_detail: model.image_detail.clone(),
+                image_detail: model.image_detail.view().clone(),
                 widget_boards: model.widget_boards.view(),
+                reactions: model.reactions.view(),
                 rossi_policy: model.rossi_policy.view(),
                 rossi_shelf: model.rossi_shelf.view(),
+                rossi_pages: model.rossi_pages.view(),
                 rossi_plugins: model.rossi_plugins.view(),
                 rossi_download: model.rossi_download.view(),
                 rossi_reader_session: model.rossi_reader_session.view(),

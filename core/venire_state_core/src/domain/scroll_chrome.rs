@@ -11,6 +11,14 @@ pub enum ScrollChromeEvent {
     Reset { top: bool, dock: bool },
     /// Absolute logical coordinates from the primary vertical viewport only.
     Scroll { offset: f64, extent: f64 },
+    /// Each detail column has its own native scroll origin.
+    DetailScroll {
+        previous: f64,
+        offset: f64,
+        extent: f64,
+    },
+    /// Vertical pose from DetailGesture, independent of list offsets and horizontal paging.
+    DetailExpansion { previous: f64, current: f64 },
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +39,24 @@ pub struct ScrollChromeModel {
 #[derive(Default)]
 pub struct ScrollChrome;
 
+fn scroll_visibility(previous: f64, offset: f64, extent: f64) -> Option<(f64, Option<bool>)> {
+    if !previous.is_finite() || !offset.is_finite() || !extent.is_finite() || extent < 0.0 {
+        return None;
+    }
+    // Clamp both samples to the current range so growing the viewport
+    // cannot be misinterpreted as a reverse swipe.
+    let current = offset.clamp(0.0, extent);
+    let delta = current - previous.clamp(0.0, extent);
+    let hidden = if current == 0.0 || delta < -10.0 {
+        Some(false)
+    } else if delta > 10.0 {
+        Some(true)
+    } else {
+        None
+    };
+    Some((current, hidden))
+}
+
 impl App for ScrollChrome {
     type Model = ScrollChromeModel;
     type ViewModel = Revisioned<ScrollChromeView>;
@@ -50,23 +76,39 @@ impl App for ScrollChrome {
                 false
             }
             ScrollChromeEvent::Scroll { offset, extent } => {
-                if !offset.is_finite() || !extent.is_finite() || extent < 0.0 {
+                let Some((current, hidden)) = scroll_visibility(model.offset, offset, extent)
+                else {
                     return Command::done();
-                }
-                // Clamp both samples to the current scroll range. A viewport
-                // growing as the bars hide must not count as a reverse swipe.
-                let current = offset.clamp(0.0, extent);
-                let delta = current - model.offset.min(extent);
+                };
                 model.offset = current;
-                // Ptilo _PhoneBottomDockScaffoldState._onScrollUpdate uses
-                // strict per-update thresholds, not accumulated distance.
-                if current == 0.0 || delta < -10.0 {
-                    false
-                } else if delta > 10.0 {
-                    true
-                } else {
+                let Some(hidden) = hidden else {
+                    return Command::done();
+                };
+                hidden
+            }
+            ScrollChromeEvent::DetailScroll {
+                previous,
+                offset,
+                extent,
+            } => {
+                // A layout pass can publish zero again when the cover folds.
+                if previous == offset || extent <= 0.0 {
                     return Command::done();
                 }
+                let Some((_, Some(hidden))) = scroll_visibility(previous, offset, extent) else {
+                    return Command::done();
+                };
+                hidden
+            }
+            ScrollChromeEvent::DetailExpansion { previous, current } => {
+                if !(0.0..=1.0).contains(&previous)
+                    || !(0.0..=1.0).contains(&current)
+                    || previous == current
+                {
+                    return Command::done();
+                }
+                // Direction and slop have already been resolved by DetailGesture.
+                current > previous
             }
         };
         let next = ScrollChromeView {

@@ -147,6 +147,7 @@ pub struct BubbleView {
     pub bar_state: BubbleBarVisualState,
     pub overflow_open: bool,
     pub detail_id: Option<String>,
+    pub detail_page: usize,
     pub live_workspace_count: usize,
     pub estimated_retained_cache_bytes: i64,
 }
@@ -177,6 +178,24 @@ fn invalid(reason: &str) -> StateError {
 }
 
 impl BubbleState {
+    // A site with its own page routes shares the shell engine without writing
+    // those routes to a Pixiv account's saved workspace.
+    pub(super) fn for_pages() -> Self {
+        Self {
+            persist: false,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn engine(&self) -> &BubbleEngine {
+        &self.engine
+    }
+
+    pub(super) fn page_meta(&mut self, id: &str, title: Option<String>, cover: Option<String>) {
+        self.engine
+            .update_workspace_meta(id, title, cover, None, None, None);
+    }
+
     pub fn validate(&self, event: &BubbleEvent) -> Result<(), StateError> {
         use BubbleEvent::*;
         let key = match event {
@@ -583,10 +602,18 @@ impl BubbleState {
                 ordinals.insert(item.workspace_id.clone(), *count);
             }
         }
-        let detail_id = self
-            .engine
-            .active_workspace()
-            .and_then(|w| w.local_detail_stack.last().cloned());
+        // A popped-out illustration is the root of its own workspace.
+        // Nested links pop normally; back at the root collapses the bubble.
+        let active = self.engine.active_workspace();
+        let root = active.filter(|w| {
+            w.custom_kind.as_deref() == Some("imageDetail") && w.local_detail_stack.is_empty()
+        });
+        let detail_id = active
+            .and_then(|w| w.local_detail_stack.last().cloned())
+            .or_else(|| root?.metadata.get("artworkId").cloned());
+        let detail_page = root
+            .and_then(|w| w.metadata.get("page")?.parse().ok())
+            .unwrap_or(0);
         let workspaces = s
             .workspaces()
             .iter()
@@ -661,6 +688,7 @@ impl BubbleState {
             bar_state: s.bar_state(),
             overflow_open: s.overflow_open(),
             detail_id,
+            detail_page,
             live_workspace_count: s.live_workspace_count(),
             estimated_retained_cache_bytes: s.estimated_retained_cache_bytes(),
         }

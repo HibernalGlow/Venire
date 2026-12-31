@@ -627,6 +627,8 @@ fn qr_viewmodel_projection_stays_lightweight_and_forbids_transient_or_batch_leak
             "reader_progress",
             "image_detail",
             "widget_boards",
+            "reactions",
+            "rossi_pages",
             "rossi_policy",
             "rossi_shelf",
             "rossi_plugins",

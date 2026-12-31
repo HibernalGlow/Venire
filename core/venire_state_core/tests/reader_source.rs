@@ -36,6 +36,43 @@ fn reader_facade_restores_by_key_and_rejects_stale_events() {
 }
 
 #[test]
+fn reader_open_resolves_a_detail_click_once_before_resume_and_preserves_bookmarks() {
+    let rt = VenireStateRuntime::buffered();
+    let send = |payload: Value| {
+        let event: VenireEvent = serde_json::from_value(json!({
+            "domain":"reader_progress", "payload":payload
+        }))
+        .unwrap();
+        rt.dispatch(event).unwrap();
+        rt.view().data.reader_progress
+    };
+    let click = |slot, chapters, covers, slots, declared| {
+        send(json!({
+            "action":"open", "key":"comic", "count":6, "requested":4,
+            "restored":json!({"key":"comic","page":5,"bookmarks":[1,5]}).to_string(),
+            "preview":{ "slot":slot,"chapters":chapters,"covers":covers,
+                "slots":slots,"declared":declared }
+        }))
+    };
+    let selected = click(3, 1, 1, 4, 6);
+    assert_eq!(selected.page, 2);
+    assert_eq!(selected.bookmarks, [1, 5]);
+    assert_eq!(click(3, 1, 0, 6, 0).page, 3);
+    assert_eq!(click(1, 1, 1, 7, 0).page, 0);
+    assert_eq!(click(0, 1, 0, 6, 0).page, 0);
+    assert_eq!(click(0, 1, 1, 7, 6).page, 4);
+    assert_eq!(click(3, 2, 0, 6, 6).page, 4);
+    assert_eq!(click(2, 1, 0, 3, 3).page, 4);
+    assert_eq!(click(3, 1, 1, 3, 6).page, 4);
+    assert_eq!(click(3, 1, 1, 4, 0).page, 4);
+    assert_eq!(click(3, 1, 1, 7, 6).page, 2);
+    send(json!({"action":"page","key":"comic","page":3}));
+    let resumed = send(json!({"action":"open","key":"comic","count":6}));
+    assert_eq!(resumed.page, 3);
+    assert_eq!(resumed.bookmarks, [1, 5]);
+}
+
+#[test]
 fn local_and_cached_paths_are_metadata_only() {
     let path = std::env::current_exe().unwrap();
     let uri = format!("file://{}", path.display());
@@ -233,4 +270,39 @@ fn breeze_scheme_validation_and_zero_copy_callback_routing() {
     assert_eq!(step_breeze_chapter(&chapters, "ch3", 1), None);
     assert_eq!(step_breeze_chapter(&chapters, "missing", 1), None);
     assert_eq!(step_breeze_chapter(&chapters, "ch2", 0), None);
+}
+
+#[test]
+fn provider_thumbnail_skips_download_scan_and_keeps_only_safe_headers() {
+    use venire_state_core::reader_source::resolve_page_image;
+    let path = std::env::current_exe().unwrap();
+    let headers = [
+        ("Referer", "https://site.invalid/"),
+        ("Authorization", "never"),
+        ("Cookie", "never"),
+        ("Origin", "invalid\r\nvalue"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .into();
+    let url = "https://cdn.invalid/preview";
+    let result = resolve_page_image(
+        url,
+        "Danbooru",
+        &headers,
+        true,
+        |method, raw| {
+            assert_eq!(method, "media.fetch_external_image");
+            assert_eq!(
+                serde_json::from_str::<Value>(&raw).unwrap(),
+                json!({
+                    "url":url, "sourceId":"danbooru", "isThumbnail":true,
+                    "headers":{"Referer":"https://site.invalid/"}
+                })
+            );
+            json!({"path":path}).to_string()
+        },
+        |_, _| None,
+    )
+    .unwrap();
+    assert_eq!(result, path);
 }

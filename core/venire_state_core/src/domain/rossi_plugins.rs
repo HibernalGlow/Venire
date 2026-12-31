@@ -7,6 +7,8 @@
 //! - `vendor/rossi/lib/page/comic_follow/cubit/search_subscription_detection.dart`
 //! - `vendor/rossi/lib/page/comic_list/scene_filter/plugin_list_filter_schema.dart`
 
+pub mod discover;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::cmp::Ordering;

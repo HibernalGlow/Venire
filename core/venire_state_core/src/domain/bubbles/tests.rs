@@ -38,6 +38,36 @@ fn restore_sparse_ids_and_preserve_extension_fields_without_leaking_them() {
 }
 
 #[test]
+fn image_bubble_keeps_its_root_below_links_and_after_collapse() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"openOrFocus","item":{"workspaceId":"image:42","kind":"custom",
+        "customKind":"imageDetail","displayTitle":"title","preferredWindowMode":"floating",
+        "metadata":{"artworkId":"illust:42","page":"3"}}}),
+    );
+    let view = || rt.view().data.bubbles;
+    assert_eq!(view().detail_id.as_deref(), Some("illust:42"));
+    assert_eq!(view().detail_page, 3);
+    send(
+        &rt,
+        json!({"op":"openLocalDetail","workspaceId":"image:42","workId":"illust:83"}),
+    );
+    assert_eq!(view().detail_id.as_deref(), Some("illust:83"));
+    assert_eq!(view().detail_page, 0);
+    send(&rt, json!({"op":"navigateBackInWorkspace"}));
+    assert_eq!(view().detail_page, 3);
+    send(&rt, json!({"op":"navigateBackInWorkspace"}));
+    assert!(view().selected_workspace_id.is_none());
+    send(
+        &rt,
+        json!({"op":"selectWorkspace","workspaceId":"image:42"}),
+    );
+    assert_eq!(view().detail_id.as_deref(), Some("illust:42"));
+    assert_eq!(view().detail_page, 3);
+}
+
+#[test]
 fn back_pops_one_layer_and_retains_search() {
     let rt = VenireStateRuntime::buffered();
     send(

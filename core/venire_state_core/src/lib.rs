@@ -11,6 +11,7 @@ pub mod app;
 pub mod domain;
 pub mod effect;
 pub mod reader_enhancement;
+pub mod reader_preview;
 pub mod reader_source;
 pub mod revision;
 pub mod runtime;
@@ -27,6 +28,12 @@ pub use domain::{
         AccountLibraryState, ArtworkMuteQuery, ContentSource, LibraryGuardEvent, LibraryGuardView,
     },
     novel_progress::{NovelProgressEntry, NovelProgressEvent, NovelProgressView},
+    reactions::{
+        ReactionEmoji, ReactionSubject, ReactionUndoEntry, ReactionWheelConfig, ReactionsEvent,
+        ReactionsState, ReactionsView, SubjectReactionState, WheelHitResult, WheelLayout,
+        WheelLayoutInput, WheelPoint, WheelRect, WheelSlotLayout, builtin_reaction_emojis,
+        compute_wheel_layout, hit_test_wheel,
+    },
     rossi_download::{RossiDownloadEvent, RossiDownloadView},
     rossi_plugins::{RossiPluginsEvent, RossiPluginsView},
     rossi_policy::{RossiPolicyEvent, RossiPolicyView},
