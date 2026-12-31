@@ -26,3 +26,23 @@ ordinal: 99000
 ## 超分接入范围
 
 当前页原图先显示，按阅读顺序预取相邻页。只有完整增强图可显示时才切换，原图对比保持位置并保留增强结果。翻页、切模型和关闭后旧结果不得覆盖当前页。模型缺失、超预算和推理失败时保留原图。上色另行验收。
+
+## 2026-12-31 超分管线与离屏验证
+
+- `vendor/rossi/rust/reader_engine` 的 `BookHandle::enhancement_input` 复用原图和 Rosier 预读字节。独立读取不改变视口 epoch。`super_resolution::enhance` 同 windcore 共享 `mimage_onnx/inference.rs` 及 `tiles.rs`，使用 Rossi 已安装的 ONNX 模型。可单独降噪，也可先 RealPLKSR 降噪再超分。
+- `venire-reader` 的 `pipeline.rs` 优先处理当前可见页，随后按 Rossi 的前后窗口和排序预处理。最多缓存 6 页，解码后像素预算为 192 MiB，低内存时为 64 MiB。图片宿主在后台预编码 PNG。原图对比只切换显示，换书、换模型和过期页通过会话及取消标记隔离。
+- 自动超分按实际绘制像素使用 Rossi 1.1 倍增益门槛。临时强制跳过增益检查，仍遵守 NSH 的 48 MP 输出上限。模型缺失时保留原图。全局开关、单书开关、基础模型和预取距离读取 Rossi 偏好，单书和模型变更写回。临时强制和原图对比只在当前会话生效。
+- 测试使用独立 FREYA_HOME 和模型副本。Reader 默认测试 38 项通过、6 项按条件跳过。其中 3 项实模测试另跑全部通过，覆盖 Real-CUGAN、RealPLKSR 串联、预取命中、旧任务取消和图片加载确认。开启 image-viewport 后，最终复跑 4 项通过，未重复耗时的降噪用例。独立状态测试 1 项通过，NSH 的 Nsh99ReaderProjection、Nsh61ReaderLayout 和 Nsh70AReaderOriginalContract 共 13 项通过。定向类型检查使用 Reader 原生注册表生成的声明。两个 GPUI 宿主以 with-reader 解析到 image-viewport 与 super-resolution。
+- macOS 离屏 GPU 在 demo.cbz 上逐像素检查原图对比、缩放复用和翻页返回。128×192 原图对应 512×768 增强图，增强纹理计数 1,572,864 字节，关闭超分后为 0。一次 debug 采样从打开到原图约 179 ms，到增强图约 3.96 s。多项后台构建同时运行，包含设备与模型初始化开销，不作为发布性能基准。纹理计数不含驱动、推理会话和临时上传缓冲。
+- 尚未做线上源、完整 GPUI 宿主和明暗主题实机截图对照。上色及独立平台引擎未纳入本次验收，保留 In Progress。
+
+## 2026-12-31 macOS 原生 Core ML 修正
+
+- 前一节的 4× 实测对应 ONNX。macOS 读取 Rossi 的 `realsr_apple_engine`、`realsr_coreml_family` 和 `realsr_coreml_variant`。NSH 在未选引擎时优先原生 waifu2x 2×，显式 `mimage_onnx` 仍有效。切换写回对应分支并保留另一引擎的模型偏好。模型缺失时保留原图，不自动下载或切换引擎。
+- `venire-reader/build.rs` 在 macOS 静态链接 Rossi 的 Swift ModelManager、CompiledModelCache 与 MultiArrayModel。工作台 Cargo 的 macOS 部署目标默认设为 12.0，与 Rossi 插件的 Swift 并发运行库要求一致。通过 `src/coreml.rs` 和 `src/coreml.swift` 在后台传递 RGBA，复用原模型目录与编译缓存。可选 RealPLKSR 降噪仍走 Rossi ONNX。
+- `vendor/rossi/packages/coreml_upscale/macos/Classes/MultiArrayModel.swift` 新增 `process(_:cancelled:)`。外层适配无法停止内部独立分块任务，因此在准备和预测分块时检查取消标记，排空已有缓冲后返回，原 Flutter 入口保持不变。切页、换模型与关闭沿用 Reader 管线的取消标记，离开管线或收到内存压力时释放驻留模型。
+- 2× 的 waifu2x 和 Real-CUGAN 使用独立模型标识。Real-ESRGAN x4plus 保留 4× 和输出裁边。48 MP 限制包含分块补边后的画布。
+- 无界面验证使用独立 `FREYA_HOME`、模型副本和空编译缓存。Swift 命令行按分块计数中途取消，接着跑完两个 2× 模型，检查上下颜色。1024×1536 合成图的一次取消与两次完整推理合计 3.83 s，进程峰值 RSS 185,237,504 字节。该数字不含 UI 宿主和独立显存统计。
+- 默认配置下，`reader_enhancement` 状态测试 2 项、Reader 定向回归 8 项、`coreml` 筛选 6 项均通过（分组有重叠）。单独复跑 ONNX 图片确认也通过。Reader 二进制直接链接系统 CoreML 和 Swift Concurrency，使用本次注册表声明的 Reader TSX 定向类型检查通过。
+- 预取复现方式为在 `nsh/workbench` 使用独立模型目录，执行 `cargo test --offline --locked --manifest-path ext/venire-reader/Cargo.toml --lib --target-dir target/reader-sr coreml_prefetch_switch_and_cancel -- --ignored --nocapture --test-threads=1`。5 次独立进程全部通过。128×192 样页输出 256×384，已有磁盘编译缓存时，从提交到拿到首张 waifu2x 像素中位约 149 ms，预取命中约 2.9 ms（2.4–3.3 ms，含 2 ms 轮询间隔）。只计 Reader 队列，未测屏幕呈现帧耗时。
+- `--no-default-features --features image-viewport` 复跑 12 项全部通过。仅使用纯 Rust 测试进程及独立 Swift 命令行，没有启动图形宿主。未验证实机切换观感、在线源、截图、显存或本机未安装的 Real-ESRGAN 4× 原生权重，保持 In Progress。

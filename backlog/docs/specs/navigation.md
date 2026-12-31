@@ -34,3 +34,14 @@ Ptilo 工作区 SHALL 提供一组固定的主导航 Tab，其集合与顺序 SH
 #### Scenario: 不同屏幕尺寸下的导航
 - **WHEN** 应用在桌面、平板或手机布局下显示主导航
 - **THEN** 系统 SHALL 按对应布局模式显示完整或精简的 Tab 集合，且所有 Tab SHALL 可达
+
+### Requirement: 紧凑布局随列表滚动收起导航
+Ptilo 与 Rossi 的紧凑布局 SHALL 分别读取 `navigation.topBarHideOnScroll` 和 `navigation.bottomBarHideOnScroll`，两项默认开启。缺少底栏设置时沿用旧的 `navigation.autoHideBottomBar` 偏好。
+
+#### Scenario: 上滑浏览与反向恢复
+- **WHEN** 主纵向列表单次向后浏览的偏移增量大于 10 个逻辑像素
+- **THEN** 系统 SHALL 收起启用隐藏的标题栏和底部 Dock，释放占位并保留安全区。反向增量大于 10 或回到顶部时 SHALL 恢复显示。横向滑动、回弹和仅由视口扩展引起的偏移修正不触发切换。
+
+#### Scenario: 切换主列表与输入
+- **WHEN** 用户切换工作区、标签或进入新的主列表
+- **THEN** 导航 SHALL 以展开状态开始。键盘出现时底栏继续避让输入法，详情与阅读器独立管理各自的工具栏。

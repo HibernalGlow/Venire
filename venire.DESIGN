@@ -321,6 +321,10 @@ components:
       morph:
         duration: "{tokens.motion.duration.navMorphTransition}"
         curve: "{tokens.motion.spring.default}"
+    compact_scroll:
+      behavior: "遵循 backlog/docs/specs/navigation.md 的紧凑布局滚动契约。标题栏向上折叠，底栏连同工作区入口向下滑出，同时释放列表空间，恢复时反向播放。"
+      motion: "{tokens.motion.roles.navTab}"
+      reduced_motion: "减少动效时取消空间过渡，关闭动效时立即切换。隐藏期间不参与点击和辅助功能导航。"
     source: flutter/packages/venire_design_system/lib/src/venire_floating_navigation.dart
 
   expressive_sheet:
