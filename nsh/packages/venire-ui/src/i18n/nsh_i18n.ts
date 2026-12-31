@@ -18,6 +18,7 @@ import {
   t as nshT,
 } from "nsh/i18n";
 import { DICT_CORE_EN, DICT_CORE_ZH_CN } from "./dict_core";
+import { DICT_ROSSI_EN, DICT_ROSSI_ZH_CN } from "./dict_rossi";
 import { DICT_DETAIL_EN, DICT_DETAIL_ZH_CN } from "./dict_detail";
 import { DICT_DISCOVER_EN, DICT_DISCOVER_ZH_CN } from "./dict_discover";
 import { DICT_INGEST_EN, DICT_INGEST_ZH_CN } from "./dict_ingest";
@@ -65,6 +66,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
   en: {
     ...DICT_CORE_EN,
     ...DICT_DETAIL_EN,
+    ...DICT_ROSSI_EN,
     ...DICT_DISCOVER_EN,
     ...DICT_RECOMMEND_EN,
     ...DICT_SETTINGS_EN,
@@ -73,6 +75,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
   "zh-CN": {
     ...DICT_CORE_ZH_CN,
     ...DICT_DETAIL_ZH_CN,
+    ...DICT_ROSSI_ZH_CN,
     ...DICT_DISCOVER_ZH_CN,
     ...DICT_RECOMMEND_ZH_CN,
     ...DICT_SETTINGS_ZH_CN,
@@ -142,6 +145,7 @@ export function registerVenireTranslations(force = false): void {
   if (registered && !force) return;
   addTranslations({
     en: { ...VENIRE_I18N_DICTIONARY.en },
+    zh: { ...VENIRE_I18N_DICTIONARY["zh-CN"] },
     "zh-CN": { ...VENIRE_I18N_DICTIONARY["zh-CN"] },
   });
   registered = true;
