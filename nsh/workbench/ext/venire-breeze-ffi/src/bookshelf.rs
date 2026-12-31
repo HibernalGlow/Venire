@@ -16,6 +16,8 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
     let opt_i64 = |k: &str| params.get(k).and_then(Value::as_i64);
 
     match op {
+        "rossi.preferences" => crate::rossi::preferences(handle),
+        "downloads.chapters" => crate::rossi::offline_chapters(handle, params),
         "sync.get" => crate::sync_ops::current_sync(handle),
         "offline.list" => crate::offline::list(),
         "favorites.list" => Ok(json!(favorites::list_active(handle)?)),
@@ -69,6 +71,7 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
 pub fn mutate(handle: i64, op: &str, payload: &Value) -> Result<Value> {
     let record = payload.get("record").unwrap_or(payload);
     match op {
+        "rossi.bindings" => crate::rossi::save_bindings(handle,record),
         "sync.save" => crate::sync_ops::save_sync(handle, record),
         "offline.change" => crate::offline::change(record),
         "reader.progress" | "reader.mark" => transaction(handle, |tx| {

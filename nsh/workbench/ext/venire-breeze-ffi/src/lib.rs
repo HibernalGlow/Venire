@@ -7,6 +7,7 @@ pub mod bookshelf;
 mod catalog;
 pub mod image_cache;
 mod offline;
+mod rossi;
 pub mod search;
 pub mod storage;
 pub mod sync_ops;
@@ -485,6 +486,9 @@ fn dispatch_internal(method: &str, params_json: &str) -> String {
         "init_storage" => {
             let reply = BreezeFacade::init_storage(params_json.to_owned());
             if let Ok(handle) = storage::handle() {
+                if let Err(err) = rossi::apply_network(handle) {
+                    return err_json(err);
+                }
                 sync_ops::schedule(handle);
             }
             reply

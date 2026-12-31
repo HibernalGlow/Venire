@@ -49,6 +49,13 @@ pub fn init_storage(
     downloads_dir: PathBuf,
     app_version: Option<&str>,
 ) -> Result<StorageState> {
+    if let Ok(existing) = current()
+        && existing.db_path == db_path
+        && existing.cache_dir == cache_dir
+        && existing.downloads_dir == downloads_dir
+    {
+        return Ok(existing);
+    }
     if let Some(parent) = db_path.parent() {
         std::fs::create_dir_all(parent)
             .with_context(|| format!("create db parent dir {}", parent.display()))?;
@@ -102,17 +109,9 @@ pub fn default_root_dir() -> Result<PathBuf> {
 }
 
 pub fn default_paths(base_dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
-    // Use the same v5 database as Rossi. Respect an existing standalone NSH
-    // database when there is no upstream database, without moving either file.
-    let upstream = base_dir.join("database").join("breeze_db.sqlite3");
-    let previous = base_dir.join("breeze.sqlite");
-    let database = if !upstream.exists() && previous.is_file() {
-        previous
-    } else {
-        upstream
-    };
+    // A legacy standalone NSH database must never shadow Rossi's store.
     (
-        database,
+        base_dir.join("database").join("breeze_db.sqlite3"),
         base_dir.join("cache").join("images"),
         base_dir.join("downloads"),
     )

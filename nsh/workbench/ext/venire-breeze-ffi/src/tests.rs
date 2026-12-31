@@ -146,7 +146,7 @@ fn shares_rossi_database_and_preserves_existing_nsh_only_installations() {
     assert_eq!(storage::default_paths(&root).0, canonical);
     let legacy = root.join("breeze.sqlite");
     std::fs::write(&legacy, b"legacy").unwrap();
-    assert_eq!(storage::default_paths(&root).0, legacy);
+    assert_eq!(storage::default_paths(&root).0, canonical);
     std::fs::create_dir_all(canonical.parent().unwrap()).unwrap();
     std::fs::write(&canonical, b"canonical").unwrap();
     assert_eq!(storage::default_paths(&root).0, canonical);
