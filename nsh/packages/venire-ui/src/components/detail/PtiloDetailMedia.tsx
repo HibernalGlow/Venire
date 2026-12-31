@@ -1,5 +1,6 @@
 // Rewritten NSH TSX media stage & thumbnail strip for `PtiloImageDetailPage`.
 // Source: ptilo_detail_illust_modes.dart:574 + venire_detail_media_view.dart + venire_detail_thumbnail_strip.dart:239
+import { Button } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { effect, Image, Scroll, signal, Text, View, type ImageAsset, type ScrollRef } from "nsh";
 import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
@@ -222,6 +223,12 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
     const isFailed = () => Boolean(p.failed?.(i));
     const hasImage = () => Boolean(p.image(i));
     const media = p.mediaAt?.(i);
+    if (media?.needsProbe) {
+      return <View class="relative flex-1 w-full items-center justify-center" onPress={() => isActive() ? p.open() : select(i)}>
+        {media.posterUrl ? <Image src={media.posterUrl} class="absolute inset-0" style={{objectFit:"contain"}}/> : null}
+        {isActive() && isFailed() ? <Button variant="tonal" label={tr("common.retry")} onPress={()=>p.retry?.(i)}/> : null}
+      </View>;
+    }
     if (media && (media.kind === "video" || media.kind === "ugoira")) {
       const posterFromImage = p.image(i);
       const enrichedMedia: VenireMediaDescriptor =
@@ -242,7 +249,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             onOpenReader={p.open}
             fillContainer={true}
             compact={p.height < 300}
-          /> : null}
+          /> : media.posterUrl ? <Image src={media.posterUrl} class="w-full h-full" style={{objectFit:"contain"}}/> : null}
         </View>
       );
     }

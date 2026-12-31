@@ -1,23 +1,10 @@
-/**
- * Unified all-site media classification & single-owner playback coordinator
- * shared by Detail (`PtiloDetailMedia`) and Reader (`PtiloReaderHost` / `RossiNativeReader`).
- *
- * Eliminates the classic Flutter bugs by construction:
- * 1. Exclusive Surface Ownership: only one surface (`"detail"` or `"reader"`)
- *    may mount/tick the active player for a given `mediaKey` at any instant.
- * 2. Bidirectional Handoff: Detail -> Reader -> Detail preserves exact
- *    `currentTimeSec`, `frameIndex`, `playing`, `rate`, `muted`, `volume`,
- *    and resolved Ugoira metadata.
- * 3. Generation Fencing: stale `onProgress` / timer callbacks from a surface
- *    that already yielded ownership are silently dropped.
- */
-
-import { signal, type Signal } from "nsh";
-
+// Immutable provider descriptors. Playback and lease state live in Rust.
 export type VenireMediaKind = "image" | "video" | "ugoira";
 export type MediaPlaybackOwner = "none" | "detail" | "reader";
 
 export interface VenireMediaDescriptor {
+  readonly postId?: string;
+  readonly needsProbe?: boolean;
   readonly headers?: Readonly<Record<string,string>>;
   readonly mediaKey: string;
   readonly kind: VenireMediaKind;
@@ -32,43 +19,6 @@ export interface VenireMediaDescriptor {
   readonly label?: string;
 }
 
-export interface MediaPlaybackPatch {
-  readonly playing?: boolean;
-  readonly currentTimeSec?: number;
-  readonly durationSec?: number;
-  readonly frameIndex?: number;
-  readonly frameCount?: number;
-  readonly rate?: number;
-  readonly muted?: boolean;
-  readonly volume?: number;
-  readonly repeat?: boolean;
-  readonly resolvedGifPath?: string;
-  readonly src?: string;
-  readonly posterUrl?: string;
-  readonly error?: string | null;
-}
-
-export interface MediaPlaybackSnapshot {
-  readonly mediaKey: string;
-  readonly kind: VenireMediaKind;
-  readonly src: string;
-  readonly posterUrl?: string;
-  readonly ugoiraIllustId?: number;
-  readonly owner: MediaPlaybackOwner;
-  readonly generation: number;
-  readonly playing: boolean;
-  readonly currentTimeSec: number;
-  readonly durationSec: number;
-  readonly frameIndex: number;
-  readonly frameCount: number;
-  readonly rate: number;
-  readonly muted: boolean;
-  readonly volume: number;
-  readonly repeat: boolean;
-  readonly resolvedGifPath?: string;
-  readonly error: string | null;
-}
-
 export interface MediaKindDetectionHints {
   readonly primaryFileType?: string | null;
   readonly mimeType?: string | null;
@@ -81,12 +31,12 @@ export interface MediaKindDetectionHints {
 const VIDEO_EXTENSION_RE =
   /\.(mp4|webm|mov|m4v|mkv|m3u8|ogv|avi|flv|ts|mpeg|mpg|3gp)(?:$|[?#])/i;
 
-const UGOIRA_HINT_RE = /\bugoira\b|ugoira\d+\.(?:zip|gif|webp)/i;
+const UGOIRA_HINT_RE = /ugoira\d*\.(?:zip|gif|webp)(?:$|[?#])/i;
 
 export function isVideoMediaUrl(url: string | null | undefined): boolean {
   const trimmed = (url ?? "").trim();
   if (!trimmed) return false;
-  return VIDEO_EXTENSION_RE.test(trimmed);
+  return VIDEO_EXTENSION_RE.test(trimmed.split(/[?#]/,1)[0]);
 }
 
 export function normalizeMediaSrc(raw: string | null | undefined): string {
@@ -102,7 +52,7 @@ export function normalizeMediaSrc(raw: string | null | undefined): string {
     return trimmed;
   }
   if (trimmed.startsWith("/")) {
-    return `file://${encodeURI(trimmed)}`;
+    return `file://${trimmed.split("/").map(encodeURIComponent).join("/")}`;
   }
   return trimmed;
 }
@@ -113,7 +63,7 @@ export function detectMediaKindFromUrl(
 ): VenireMediaKind {
   const trimmedUrl = (url ?? "").trim();
   const primaryType = (hints?.primaryFileType ?? "").trim().toLowerCase();
-  const mimeType = (hints?.mimeType ?? "").trim().toLowerCase();
+  const mimeType = (hints?.mimeType ?? "").split(";")[0].trim().toLowerCase();
   const siteKey = (hints?.siteKey ?? "").trim().toLowerCase();
 
   if (
@@ -130,6 +80,7 @@ export function detectMediaKindFromUrl(
   }
 
   if (
+    primaryType.startsWith("video/") ||
     primaryType === "video" ||
     primaryType === "mp4" ||
     primaryType === "webm" ||
@@ -137,10 +88,12 @@ export function detectMediaKindFromUrl(
     primaryType === "m4v" ||
     primaryType === "mkv" ||
     primaryType === "animation_video" ||
+    primaryType === "gif" ||
+    mimeType === "image/gif" ||
     mimeType.startsWith("video/") ||
     mimeType === "application/vnd.apple.mpegurl" ||
     mimeType === "application/x-mpegurl" ||
-    isVideoMediaUrl(trimmedUrl)
+    (/\.gif$/i.test(trimmedUrl.split(/[?#]/,1)[0]) || isVideoMediaUrl(trimmedUrl))
   ) {
     return "video";
   }
@@ -163,18 +116,16 @@ export function buildCanonicalMediaKey(input: {
     return `pixiv:ugoira:${Math.trunc(input.ugoiraIllustId)}`;
   }
   const normalized = normalizeMediaSrc(input.src);
-  if (normalized) {
-    return `${input.kind}:${normalized}`;
-  }
   if (input.fallbackId !== undefined && input.fallbackId !== null) {
     return `${input.kind}:id:${String(input.fallbackId)}`;
   }
-  return `${input.kind}:anonymous`;
+  return `${input.kind}:${normalized || "anonymous"}`;
 }
 
 export function createMediaDescriptor(input: {
   readonly src: string;
   readonly posterUrl?: string;
+  readonly headers?: Readonly<Record<string,string>>;
   readonly hints?: MediaKindDetectionHints;
   readonly fallbackId?: string | number | null;
   readonly durationSec?: number;
@@ -195,10 +146,16 @@ export function createMediaDescriptor(input: {
     kind,
     src: normalizedSrc,
     ugoiraIllustId,
-    fallbackId: input.fallbackId,
+    fallbackId: input.fallbackId == null ? undefined : `${input.hints?.siteKey ?? ""}:${input.fallbackId}`,
   });
   return {
     mediaKey,
+    headers: input.headers,
+    needsProbe: kind !== "ugoira" && /^https?:\/\//i.test(normalizedSrc) && (
+      /[?&](?:signature|sig|token|expires|x-amz-signature|x-goog-signature|policy)=/i.test(normalizedSrc) ||
+      (kind === "image" &&
+      !/^image\//i.test(input.hints?.mimeType ?? "") &&
+      !/\.(?:avif|heif|heic|webp|png|jpe?g|bmp|jxl|tiff?)$/i.test(normalizedSrc.split(/[?#]/,1)[0]))),
     kind,
     src: normalizedSrc,
     posterUrl: input.posterUrl ? normalizeMediaSrc(input.posterUrl) : undefined,
@@ -211,228 +168,3 @@ export function createMediaDescriptor(input: {
     label: input.label,
   };
 }
-
-function clampNonNegative(val: number | undefined, fallback: number): number {
-  if (typeof val !== "number" || !Number.isFinite(val)) return fallback;
-  return Math.max(0, val);
-}
-
-function clampRate(val: number | undefined, fallback: number): number {
-  if (typeof val !== "number" || !Number.isFinite(val) || val <= 0) return fallback;
-  return Math.max(0.25, Math.min(4, val));
-}
-
-function clampVolume(val: number | undefined, fallback: number): number {
-  if (typeof val !== "number" || !Number.isFinite(val)) return fallback;
-  return Math.max(0, Math.min(1, val));
-}
-
-function applyPatch(
-  prev: MediaPlaybackSnapshot,
-  patch?: MediaPlaybackPatch,
-): MediaPlaybackSnapshot {
-  if (!patch) return prev;
-  const durationSec = clampNonNegative(patch.durationSec, prev.durationSec);
-  let currentTimeSec = clampNonNegative(patch.currentTimeSec, prev.currentTimeSec);
-  if (durationSec > 0 && currentTimeSec > durationSec) {
-    currentTimeSec = durationSec;
-  }
-  const frameCount = Math.max(
-    0,
-    Math.floor(
-      typeof patch.frameCount === "number" && Number.isFinite(patch.frameCount)
-        ? patch.frameCount
-        : prev.frameCount,
-    ),
-  );
-  let frameIndex = Math.max(
-    0,
-    Math.floor(
-      typeof patch.frameIndex === "number" && Number.isFinite(patch.frameIndex)
-        ? patch.frameIndex
-        : prev.frameIndex,
-    ),
-  );
-  if (frameCount > 0 && frameIndex >= frameCount) {
-    frameIndex = frameCount - 1;
-  }
-  return {
-    ...prev,
-    src: patch.src !== undefined ? normalizeMediaSrc(patch.src) : prev.src,
-    posterUrl:
-      patch.posterUrl !== undefined
-        ? normalizeMediaSrc(patch.posterUrl)
-        : prev.posterUrl,
-    playing: patch.playing ?? prev.playing,
-    currentTimeSec,
-    durationSec,
-    frameIndex,
-    frameCount,
-    rate: clampRate(patch.rate, prev.rate),
-    muted: patch.muted ?? prev.muted,
-    volume: clampVolume(patch.volume, prev.volume),
-    repeat: patch.repeat ?? prev.repeat,
-    resolvedGifPath:
-      patch.resolvedGifPath !== undefined
-        ? patch.resolvedGifPath
-        : prev.resolvedGifPath,
-    error: patch.error !== undefined ? patch.error : prev.error,
-  };
-}
-
-export class MediaPlaybackCoordinator {
-  private readonly sessions = new Map<string, Signal<MediaPlaybackSnapshot>>();
-
-  ensureSession(
-    descriptor: VenireMediaDescriptor,
-    defaults?: MediaPlaybackPatch,
-  ): MediaPlaybackSnapshot {
-    const existing = this.sessions.get(descriptor.mediaKey);
-    if (existing) {
-      const current = existing();
-      const nextSrc = descriptor.src ? normalizeMediaSrc(descriptor.src) : current.src;
-      const nextPoster = descriptor.posterUrl
-        ? normalizeMediaSrc(descriptor.posterUrl)
-        : current.posterUrl;
-      const nextUgoiraId = descriptor.ugoiraIllustId ?? current.ugoiraIllustId;
-      if (
-        nextSrc !== current.src ||
-        nextPoster !== current.posterUrl ||
-        nextUgoiraId !== current.ugoiraIllustId ||
-        descriptor.kind !== current.kind
-      ) {
-        const updated: MediaPlaybackSnapshot = {
-          ...current,
-          kind: descriptor.kind,
-          src: nextSrc,
-          posterUrl: nextPoster,
-          ugoiraIllustId: nextUgoiraId,
-        };
-        existing.set(updated);
-        return updated;
-      }
-      return current;
-    }
-
-    const base: MediaPlaybackSnapshot = applyPatch(
-      {
-        mediaKey: descriptor.mediaKey,
-        kind: descriptor.kind,
-        src: normalizeMediaSrc(descriptor.src),
-        posterUrl: descriptor.posterUrl
-          ? normalizeMediaSrc(descriptor.posterUrl)
-          : undefined,
-        ugoiraIllustId: descriptor.ugoiraIllustId,
-        owner: "none",
-        generation: 0,
-        playing: true,
-        currentTimeSec: 0,
-        durationSec: clampNonNegative(descriptor.durationSec, 0),
-        frameIndex: 0,
-        frameCount: 0,
-        rate: 1,
-        muted: false,
-        volume: 1,
-        repeat: true,
-        resolvedGifPath: undefined,
-        error: null,
-      },
-      defaults,
-    );
-    const sig = signal<MediaPlaybackSnapshot>(base);
-    this.sessions.set(descriptor.mediaKey, sig);
-    return base;
-  }
-
-  getSignal(mediaKey: string): Signal<MediaPlaybackSnapshot> | null {
-    return this.sessions.get(mediaKey) ?? null;
-  }
-
-  snapshot(mediaKey: string): MediaPlaybackSnapshot | null {
-    const sig = this.sessions.get(mediaKey);
-    return sig ? sig() : null;
-  }
-
-  claimOwnership(
-    mediaKey: string,
-    owner: Exclude<MediaPlaybackOwner, "none">,
-    patch?: MediaPlaybackPatch,
-  ): MediaPlaybackSnapshot | null {
-    const sig = this.sessions.get(mediaKey);
-    if (!sig) return null;
-    const prev = sig();
-    const next: MediaPlaybackSnapshot = {
-      ...applyPatch(prev, patch),
-      owner,
-      generation: prev.generation + 1,
-    };
-    sig.set(next);
-    return next;
-  }
-
-  transferOwnership(
-    mediaKey: string,
-    fromOwner: MediaPlaybackOwner,
-    toOwner: MediaPlaybackOwner,
-    patch?: MediaPlaybackPatch,
-  ): MediaPlaybackSnapshot | null {
-    const sig = this.sessions.get(mediaKey);
-    if (!sig) return null;
-    const prev = sig();
-    // Apply progress patch if caller is the current owner or no owner is currently set.
-    const shouldApplyPatch =
-      patch !== undefined &&
-      (prev.owner === fromOwner || prev.owner === "none" || fromOwner === "none");
-    const patched = shouldApplyPatch ? applyPatch(prev, patch) : prev;
-    const next: MediaPlaybackSnapshot = {
-      ...patched,
-      owner: toOwner,
-      generation: prev.generation + 1,
-    };
-    sig.set(next);
-    return next;
-  }
-
-  updateProgress(
-    mediaKey: string,
-    owner: Exclude<MediaPlaybackOwner, "none">,
-    generation: number,
-    patch: MediaPlaybackPatch,
-  ): boolean {
-    const sig = this.sessions.get(mediaKey);
-    if (!sig) return false;
-    const prev = sig();
-    if (prev.owner !== owner || prev.generation !== generation) {
-      return false;
-    }
-    sig.set(applyPatch(prev, patch));
-    return true;
-  }
-
-  releaseOwnership(
-    mediaKey: string,
-    owner: Exclude<MediaPlaybackOwner, "none">,
-    patch?: MediaPlaybackPatch,
-    returnToOwner: MediaPlaybackOwner = "none",
-  ): MediaPlaybackSnapshot | null {
-    const sig = this.sessions.get(mediaKey);
-    if (!sig) return null;
-    const prev = sig();
-    if (prev.owner !== owner) {
-      return prev;
-    }
-    const next: MediaPlaybackSnapshot = {
-      ...applyPatch(prev, patch),
-      owner: returnToOwner,
-      generation: prev.generation + 1,
-    };
-    sig.set(next);
-    return next;
-  }
-
-  reset(): void {
-    this.sessions.clear();
-  }
-}
-
-export const sharedMediaPlaybackCoordinator = new MediaPlaybackCoordinator();

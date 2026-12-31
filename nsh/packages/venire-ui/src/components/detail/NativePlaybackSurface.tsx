@@ -27,6 +27,8 @@ export function coverDetailPlayback() {
 const Picture = nativeComponent<{ticket: number}, {}>("dev.venire/media", {props:["ticket"], events:[]});
 interface Projection {
   ready: boolean;
+  buffering: boolean;
+  repeat: boolean;
   playing: boolean;
   muted: boolean;
   rate: number;
@@ -38,6 +40,7 @@ const words = {
   enter: ["在阅读器中播放", "Open in Reader"], play:["播放","Play"], pause:["暂停","Pause"],
   mute:["静音","Mute"], sound:["取消静音","Unmute"], seek:["播放进度","Position"],
   retry:["重试","Retry"], error:["无法播放此媒体","Unable to play this media"],
+  loop:["循环","Loop"], once:["单次","Once"], buffering:["正在缓冲…","Buffering…"],
   preparing:["正在载入…","Loading…"],
 } as const;
 let registered = false;
@@ -65,6 +68,7 @@ export function NativePlaybackSurface(props: VenireUnifiedMediaSurfaceProps) {
   const revision = signal(0);
   effect(() => {
     revision();
+    if (!nativePlaybackAvailable()) { failed.set(true); return; }
     const media = props.media;
     const owner = props.surfaceRole;
     const resolve = props.resolveUgoira;
@@ -117,9 +121,9 @@ export function NativePlaybackSurface(props: VenireUnifiedMediaSurfaceProps) {
         {ticket() ? <Picture class="absolute inset-0" ticket={ticket()} /> : null}
         {!state()?.ready && props.media.posterUrl ?
           <Image class="absolute inset-0" src={props.media.posterUrl!} style={{objectFit:"contain"}} /> : null}
-        {!state()?.ready ? <Text class="rounded-full px-3 py-1 text-sm"
+        {!state()?.ready || state()?.buffering || error() ? <Text class="rounded-full px-3 py-1 text-sm"
           style={{color:scheme().onSurface,backgroundColor:scheme().surfaceContainerHigh}}>
-          {label(error()?"error":"preparing")}</Text> : null}
+          {label(error()?"error":state()?.ready?"buffering":"preparing")}</Text> : null}
       </View>
       {error() ? <Button variant="text" label={label("retry")}
         onPress={() => failed() ? revision.update(v=>v+1) : send("retry")} /> :
@@ -139,6 +143,8 @@ export function NativePlaybackSurface(props: VenireUnifiedMediaSurfaceProps) {
           </View>
           <Button variant="text" label={String(state()?.rate ?? 1)+"×"}
             onPress={()=>send("setRate",{rate:({0.5:1,1:1.5,1.5:2,2:0.5} as Record<number,number>)[state()?.rate??1]??1})}/>
+          {!props.compact ? <Button variant="text" label={label(state()?.repeat===false?"once":"loop")}
+            onPress={()=>send("setLoopFile",{enabled:state()?.repeat===false})}/> : null}
           {props.media.kind==="video" ? <IconButton variant="text"
             accessibilityLabel={label(state()?.muted?"sound":"mute")}
             onPress={()=>send("setMuted",{muted:!state()?.muted})}>
