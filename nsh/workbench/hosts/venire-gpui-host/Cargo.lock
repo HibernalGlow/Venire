@@ -12250,6 +12250,7 @@ dependencies = [
 name = "venire-gpui-host"
 version = "0.1.0"
 dependencies = [
+ "gpui-base",
  "log",
  "nsh-base",
  "nsh-core",
@@ -12258,6 +12259,7 @@ dependencies = [
  "nsh-m3",
  "nsh-platform-gpui",
  "quill-macos-view",
+ "serde_json",
  "venire-novel-nshm",
  "venire-ptilo-native",
  "venire-reader",

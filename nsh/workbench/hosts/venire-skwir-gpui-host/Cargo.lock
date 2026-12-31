@@ -14239,6 +14239,7 @@ name = "venire-skwir-gpui-host"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "gpui-base",
  "gpui-fast",
  "gpui-fast-platform",
  "log",
@@ -14254,6 +14255,7 @@ dependencies = [
  "skwir-core",
  "skwir-platform",
  "skwir-ui",
+ "venire-breeze-native",
  "venire-novel-nshm",
  "venire-ptilo-native",
  "venire-reader",
