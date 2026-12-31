@@ -136,6 +136,7 @@ jobs:
           set +o pipefail
           yes | sdkmanager \
             "platforms;android-35" \
+            "platforms;android-36" \
             "build-tools;35.0.0" \
             "ndk;27.2.12479018" \
             "cmake;3.22.1"
