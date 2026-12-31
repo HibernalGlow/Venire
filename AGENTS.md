@@ -25,6 +25,11 @@
   - **按领域模块化拆分**：`core/venire_state_core` 与各 `core/*` crate 按业务领域切片组织（如 `download`、`library_guard`、`account_sync` 等），每个切片独立维护 `Event` / `Model` / `Effect` / `ViewModel`、不变量与单元测试，禁止堆成单一上帝模块。统一采用单调递增 `revision: u64` 的不可变可序列化快照（`Revisioned<T>`），高频进度内置节流、生命周期终态立即透传，非法迁移保持错误原子性与 `revision` 不变。
   - **薄适配层与便于迁移**：Rust Core 只暴露一份稳定契约，各 UI 引擎仅通过可替换的薄适配层做「契约 ↔ 框架 API」翻译（Strangler Fig 渐进切流），确保未来更换任意 UI 引擎或切回 Flutter 均可零重写复用核心逻辑。
 - **NSH ↔ Rust 唯一主桥接规范（`nshm`）**：纯 `core/*` 保持零 NSH、零 FRB 依赖；NSH 主桥接统一采用官方 **NSH Native Module (`nshm`)**（暴露稳定 UI Facade，如 `dispatch()` / `subscribe()` / `get_view_model()` / `execute()`），由 NSH 从 Rust 自动生成 TSX 声明，并利用 Cargo Features / `targets` 按宿主与平台条件链接（如 Skwir）；逐步淘汰 `rpc_catalog.py`、`rpc_codegen.dart` 与临时 `*.gen.ts`。旧版 Flutter 仅通过独立 `*_frb` 薄适配层复用同一套 Core；Kotlin/CMP 经 UniFFI 接入，CLI 直接零 FFI 依赖。
+- **性能与 GPU 优化红线（严禁简单粗暴与无脑堆砌组件）**：除 Rust 后端核心外，前端渲染与 GPU 调用路径同样必须以性能为先，不能只求「能跑」或靠堆砌组件换取效果：
+  - **控制组件层级与过度绘制（Overdraw）**：严禁无脑嵌套容器、重复包装层或堆砌冗余组件；精简视图树深度，避免不必要的透明合成层、离屏渲染（offscreen pass）以及大面积实时模糊、阴影或滤镜叠加。
+  - **审慎调用 GPU 与着色器资源**：涉及 `CAMetalLayer`、Metal/GPUI 管线、自定义 Shader、视频帧与大图纹理时，优先零拷贝与管线/纹理复用，严格控制绘制区域、纹理分辨率与帧率预算；离屏或不可见区域及时暂停动画/着色器并释放 GPU 资源，禁止每帧重建缓冲区或纹理。
+  - **虚拟化、按需解码与最小粒度刷新**：大列表、图库与瀑布流必须使用视口虚拟化、缩略图按需解码与有界缓存回收；状态订阅、布局计算与重绘保持最小粒度，避免高频事件触发整页重排或全量重绘。
+  - **性能测试与基准验证**：涉及 GPU/着色器、渲染管线、大列表、动画或高频交互的改动，须尽量补齐可复现的性能测试或基准校验（如无界面基准、节点/分配次数检查、帧耗时与内存/显存占用观测）；受后台桌面隔离约束无法启动 GUI 采样时，先完成无界面基准与代码/树结构审计，并在汇报中明确未验证项。
 - **NSH 渲染目标与 Skwir 原生视图回退边界**：`task nsh`（等价于 `task dev:nsh`）默认 `NSH_TARGET` 为空，走 `nsh dev App.tsx`（macOS AppKit 原生渲染）；传 `NSH_TARGET=gpui` 切换为 `nsh run --target gpui App.tsx`。`nsh/workbench/ext/venire-skwir-native` 当前仅通过 `#[native_components(macos)]` 注册 `dev.venire/skwir`（`dlopen` + `NSView` / `CAMetalLayer`），`gpui` / `web` / `tui` 后端均不注册该原生组件。前端挂载前必须经 `canMountSkwirNativeView(platform, SkwirNative.available())` 校验运行后端（禁止仅凭 `SkwirNative.available()` 决定 `nativeMode`），确保 `gpui` 等非 AppKit 后端自动回退到跨平台 Skwir 浏览器面板。
 - **NSH 国际化（`nsh-i18n`）**：NSH 侧文案与多语言切换统一接入 **`nsh-i18n`**（与 `~/.freya/` 语言偏好一致，不改删 Flutter 原有 slang 词条）。
 - **迁移验收**：按 ADR-0006 覆盖后端、桥接与 UI 测试；仅当迁移账本硬校验及要求的真实截图通过时标为 `VERIFIED`，汇报使用实测 `VERIFIED / TOTAL`。
