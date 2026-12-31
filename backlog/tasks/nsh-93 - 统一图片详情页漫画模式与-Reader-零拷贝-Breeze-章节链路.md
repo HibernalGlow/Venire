@@ -45,5 +45,9 @@ workflow_history:
 - [x] #1 `venire_state_core` 与 `venire-reader` 测试通过，支持 `venire-breeze://` 协议回调与零拷贝解图。
 - [x] #2 `ReaderLaunch` 新增 `breezeComic` 类型并通过类型与契约测试。
 - [x] #3 `PtiloComicChaptersModule` 挂载至 `PtiloImageDetailPage`，零破坏既有 Pixiv/Booru 详情视图。
-- [ ] #4 真机/真实在线插件章节切页与续读回写验证通过（待非沙盒联网真机环境补验；本轮已完成 offline 协议/契约/无头 UI 全链路验证，未宣称 VERIFIED）。
+- [x] #4 macOS GPUI 真实在线插件章节切页与续读回写验证通过。
 <!-- AC:END -->
+
+## 2026-12-31 联调记录
+
+此前在 macOS GPUI 完整宿主和隔离测试目录中通过 WEBTOON 实际打开 319 话目录。第 1 话从 1/26 翻到 2/26，重开恢复 2/26。下一话从 1/47 翻到 2/47，关闭再打开回到 2/47。原库接入后另以 FFI 核对历史和离线文件，未重跑真实账号界面。

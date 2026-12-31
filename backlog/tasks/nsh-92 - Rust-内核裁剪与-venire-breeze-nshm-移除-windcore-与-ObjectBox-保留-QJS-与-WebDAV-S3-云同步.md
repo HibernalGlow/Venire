@@ -61,3 +61,7 @@ workflow_history:
 - `cargo test --manifest-path vendor/rossi/rust/breeze-core/Cargo.toml --no-default-features --features qjs-runtime,decode,db-core,breeze-sync --lib decode::segmentation::tests -- --test-threads=1` — 2 passed, covering APNG and animated WebP header sniffing.
 - `cargo test --manifest-path vendor/rossi/rust/rquickjs_playground/Cargo.toml --lib -- --test-threads=1` — 166 passed, 35 failed, 5 ignored. The suite is not green. Failures include localhost requests rejected by the runtime's private-network guard and response metadata assertions. After installing the existing `pnpm_demo/pnpm-lock.yaml` dependencies, the focused compatibility group passed 4/6 tests. Axios and Fetch cases still fail because localhost is rejected.
 - Targeted `rustfmt --check --edition 2024 --config skip_children=true` passed for changed Breeze/native Rust sources. Crate-wide `cargo fmt --check` still reports pre-existing formatting differences in `breeze-core/src/db/repos/reader.rs` and `breeze-core/src/db/schema.rs`.
+
+## 2026-12-31 联调记录
+
+Breeze FFI 测试配置编译通过。复用本次构建的依赖，以 rustc --test 运行 16 项测试，覆盖共享设备身份、跨进程同步锁、原库配置与下载。未重新验收上游 QJS 全套测试。

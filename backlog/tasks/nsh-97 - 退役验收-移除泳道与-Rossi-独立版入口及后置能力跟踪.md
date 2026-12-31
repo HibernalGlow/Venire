@@ -40,7 +40,11 @@ workflow_history:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 `NSH-93`、`NSH-94`、`NSH-95`、`NSH-96` 全部实机验证达标（含操作绑定 + 九宫格硬门槛）。
-- [ ] #2 确认无遗留用户数据未迁移且 WebDAV/S3 与上游 Breeze 互通验收通过。
+- [ ] #2 确认直接共用原库、旧下载和配置均能继续使用且 WebDAV/S3 与上游 Breeze 互通验收通过。
 - [ ] #3 移除 `venire_swimlane` 泳道壳、`module_rossi` 与 Rossi 独立 Flutter 壳入口（保留 `vendor/rossi/rust/{breeze-core, rquickjs_playground, wulfperl, reader_engine, rosier_backend, operation_binding_core}` 上游跟踪）。
 - [ ] #4 完成全量构建、回归测试及后置能力（OCR/超分/上色/libmpv）独立任务拆分。
 <!-- AC:END -->
+
+## 2026-12-31 联调记录
+
+保留独立版入口。原库存在找不到本地文件的下载记录，未删除或迁移。需继续核对下载资产、实机截图与真实云端互通。OCR、超分与上色、视频阅读分别在 NSH-98、NSH-99、NSH-100 跟踪。

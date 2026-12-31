@@ -15,7 +15,10 @@
 
 ## 2. 「合壳不分库」与侧栏拓扑
 
-- **数据隔离（ADR-0015 / ADR-0019）**：漫画业务表（`UnifiedComicFavorite`、`UnifiedComicHistory`、`UnifiedComicDownload`、`ComicFolder`、`ComicLink`、`ComicFollow`、`ComicReadPreference`、`ComicReadChapter`、`ComicChapterReadMark`、`PluginInfo`、`PluginScript`、`SearchBookmark`、`SearchSubscription`、`DownloadTask`、`PluginConfig`）继续落在 `~/.freya/projects/rossi/breeze.sqlite`（兼容 `schema_v3.sql` v5），由 `breeze-core::db` 读写，不强行并入 `ptilo.db`。
+- **数据隔离（ADR-0015 / ADR-0019）**：漫画业务表（`UnifiedComicFavorite`、`UnifiedComicHistory`、`UnifiedComicDownload`、`ComicFolder`、`ComicLink`、`ComicFollow`、`ComicReadPreference`、`ComicReadChapter`、`ComicChapterReadMark`、`PluginInfo`、`PluginScript`、`SearchBookmark`、`SearchSubscription`、`DownloadTask`、`PluginConfig`）继续落在 `~/.freya/projects/rossi/database/breeze_db.sqlite3`（兼容 `schema_v3.sql` v5），由 `breeze-core::db` 读写，不强行并入 `ptilo.db`。
+- **共用原库（2026-12-31）**。使用 `FREYA_HOME` 指定的根或默认 `~/.freya`。工作台直接打开上述 Rossi 主库，旧的 `breeze.sqlite` 不参与自动选择，也不复制、覆盖或删除。插件脚本和配置沿用原表，书架增删同步维护 `ComicLink` 和设备版本向量，续读以 `UnifiedComicHistory` 为准。
+- **配置与同步**。从 `UserSetting.globalSettingData` 读取发现、书架、搜索、网络、阅读和操作设置，单本覆盖来自 `ComicReadPreference.overridesJson`。保存绑定只更新绑定列表和对应时间戳。通过上游 `rust/src/freya_sync.rs` 复用 `config/sync` 的设备身份、跨进程锁和设置元数据。仅在首次没有共享身份时读取 `config/prefs.json` 里的旧设备 ID。
+- **离线阅读**。复用 `cache` 与 `downloads` 的哈希布局及 Freya 共享 Pixiv 原图。按 `UnifiedComicDownload.chapters` 核实文件，缺页时保留原始记录。新下载完成后发布到同一目录和同一张表，传输队列仅在任务进行中保留状态。
 - **桌面端 `VenireSidebar`（3 组 7–8 项）**：
   - 漫画浏览：`rossi:discover`（发现，默认首页）、`rossi:search`（搜索）、`rossi:updates`（追更）
   - 书架资产：`rossi:bookshelf`（书架：收藏文件夹/历史/离线/云收藏）、`wulfperl`（仅桌面且 `skwirEnabled` 时显示）
@@ -26,7 +29,7 @@
 
 `breeze-core` 的 `default` feature 保持全开，确保旧 `windcore`、`breeze-server` 与 `upstream/main` 完全兼容。为规避 NSH 生成工作区不继承子模块 `[patch.crates-io]` 以及与 NSH 内置 `quickjs-jit-sys` 的 C 符号冲突，沿用仓库既有 `venire-wulfperl-ffi` + `venire-wulfperl-native` 双 crate 隔离模式：
 
-- **`nsh/workbench/ext/venire-breeze-ffi/`**（`cdylib` + `rlib`，独立 `[workspace]` + `rquickjs-sys` git patch，零 `nsh-core`）：使用 `default-features = false, features = ["qjs-runtime", "decode", "db-core", "breeze-sync"]` 裁剪依赖 `breeze-core`，导出 C-ABI `venire_breeze_dispatch_json` / `venire_breeze_free_string`。
+- **`nsh/workbench/ext/venire-breeze-ffi/`**（`cdylib` + `rlib`，独立 `[workspace]` + `rquickjs-sys` git patch）：使用 `default-features = false, features = ["qjs-runtime", "decode", "db-core", "breeze-sync"]` 裁剪依赖 `breeze-core`，导出 C-ABI `venire_breeze_dispatch_json` / `venire_breeze_free_string`。
 - **`nsh/workbench/ext/venire-breeze-native/`**（仅依赖 `libc` + `nsh-core = "=0.11.1"`）：以 `dlopen(..., RTLD_LOCAL | RTLD_NOW)` 动态加载 `libvenire_breeze_ffi`，隔离 `quickjs-ng` 与 `quickjs-jit-sys` 符号，并向 TSX 暴露 `BreezeFacade`、向 `venire-reader` 暴露纯 Rust `resolve_picture_sync`。
 
 | Feature | 内容 | NSH 默认 | 依赖裁剪效果 |
