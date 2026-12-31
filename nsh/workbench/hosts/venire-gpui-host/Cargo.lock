@@ -7538,14 +7538,8 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e5d563b38d2b97209f8e861173de434bd0214cf020e3423a52624cd1d989f006"
 dependencies = [
- "block2 0.6.2",
  "objc2 0.6.5",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-video",
  "objc2-foundation 0.3.2",
- "objc2-image-io",
- "objc2-metal 0.3.2",
 ]
 
 [[package]]
@@ -7647,7 +7641,6 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32b0446e98cf4a784cc7a0177715ff317eeaa8463841c616cfc78aa4f953c4ea"
 dependencies = [
- "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-core-graphics",
 ]
@@ -8969,6 +8962,7 @@ dependencies = [
  "quill-calls-sys",
  "quill-flag-font",
  "quill-panic-guard",
+ "quill-thorvg",
  "quill-webview-protocol",
  "rand 0.10.5",
  "raw-window-handle",
@@ -9014,18 +9008,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "quill-flag-font"
-version = "0.1.0"
-
-[[package]]
-name = "quill-macos-view"
+name = "quill-embed"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "block2 0.6.2",
- "chrono",
- "core-foundation",
- "core-foundation-sys",
  "cosmic-text",
  "cpal",
  "directories",
@@ -9035,31 +9022,23 @@ dependencies = [
  "futures-channel",
  "gpui-base",
  "gpui-kit",
- "gpui_shared_string",
- "idna",
  "image",
  "inventory",
  "jxl-oxide",
  "libc",
  "libloading 0.9.1",
  "log",
- "lz4_flex",
  "moxcms",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-av-foundation",
- "objc2-core-bluetooth",
  "objc2-core-foundation",
  "objc2-core-graphics",
- "objc2-core-image 0.3.2",
  "objc2-core-location",
  "objc2-core-media",
  "objc2-core-video",
  "objc2-foundation 0.3.2",
  "objc2-image-io",
- "objc2-media-player",
- "objc2-screen-capture-kit",
- "objc2-user-notifications",
  "ogg",
  "opus-decoder",
  "qrcode",
@@ -9078,14 +9057,24 @@ dependencies = [
  "unicode-bidi",
  "unicode-properties",
  "unicode-segmentation",
- "ureq",
  "zeroize",
  "zip 9.10.1",
 ]
 
 [[package]]
+name = "quill-flag-font"
+version = "0.1.0"
+
+[[package]]
 name = "quill-panic-guard"
 version = "0.1.0"
+
+[[package]]
+name = "quill-thorvg"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
 
 [[package]]
 name = "quill-webview-protocol"
@@ -12313,7 +12302,7 @@ dependencies = [
  "nsh-engine",
  "nsh-m3",
  "nsh-platform-gpui",
- "quill-macos-view",
+ "quill-embed",
  "serde_json",
  "venire-breeze-native",
  "venire-bubbles-nshm",
@@ -12343,7 +12332,9 @@ dependencies = [
  "nsh-core",
  "serde",
  "serde_json",
+ "venire-breeze-native",
  "venire_source_core",
+ "venire_state_core",
  "venire_timeline_core",
 ]
 

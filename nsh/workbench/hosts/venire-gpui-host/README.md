@@ -11,6 +11,7 @@
 | --- | --- |
 | `default` (`with-m3`, `with-ptilo`, `with-wulfperl`) | 最轻宿主：仅含薄 `dlopen` 桥和 `nsh-m3`，不拉 `rossi-reader-engine`、`venire_state_core`、`venire_novel_core`、`nsh-platform-macos` |
 | `with-app-all` | 运行完整 `nsh/workbench/App.tsx`（额外启用 `with-reader`、`with-state`；仍禁用重型 NSH feature、`venire-novel-nshm` 与 `nsh-platform-macos`） |
+| `with-quill` | 按需内嵌 Quill（`task nsh NSH_TARGET=gpui-slim NSH_QUILL=1`）。默认及 `with-app-all`、`with-full` 使用 `quill_stub`。 |
 | `with-novel` | 额外链接 `venire-novel-nshm`（仅测试使用） |
 | `with-skwir-native` | 链接原版 `venire-skwir-native`（会拉入 `nsh-platform-macos`；默认使用零依赖 `skwir_stub`，固定返回 `available() = false`，杜绝误 `dlopen` 旧 dylib） |
 | `with-shot` | 启用 `nsh-platform-gpui/shot` 截图测试能力 |

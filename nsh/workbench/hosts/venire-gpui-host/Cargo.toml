@@ -15,7 +15,7 @@ path = "src/main.rs"
 default = ["with-m3", "with-ptilo", "with-wulfperl"]
 
 # 完整运行 nsh/workbench/App.tsx 所需扩展（仍裁剪掉 editor/math/plot/shader/term/highlight/rich-editor/emoji-picker/webview/updater/novel/nsh-platform-macos）
-with-app-all = ["with-m3", "with-ptilo", "with-wulfperl", "with-reader", "with-state", "with-quill"]
+with-app-all = ["with-m3", "with-ptilo", "with-wulfperl", "with-reader", "with-state"]
 
 # 含测试用 novel 模块与 legacy macOS AppKit skwir dylib 桥（仅在对照验证时开启）
 with-full = ["with-app-all", "with-novel", "with-skwir-native"]
@@ -27,7 +27,8 @@ with-reader = ["dep:app_venire_reader", "dep:image"]
 with-state = ["dep:app_venire_state_nshm"]
 with-novel = ["dep:app_venire_novel_nshm"]
 with-skwir-native = ["dep:app_venire_skwir_native"]
-with-quill = ["dep:app_quill_macos_view", "dep:gpui-base"]
+# Opt in separately, including for with-full. Otherwise use quill_stub.
+with-quill = ["dep:app_quill_embed", "dep:gpui-base"]
 with-shot = ["nsh-platform-gpui/shot"]
 runtime-shaders = ["nsh-platform-gpui/runtime-shaders"]
 
@@ -53,7 +54,7 @@ app_venire_state_nshm = { package = "venire-state-nshm", path = "../../ext/venir
 app_venire_novel_nshm = { package = "venire-novel-nshm", path = "../../ext/venire-novel-nshm", optional = true }
 app_venire_skwir_native = { package = "venire-skwir-native", path = "../../ext/venire-skwir-native", optional = true }
 gpui-base = { version = "=1.2.0", default-features = false, features = ["gpui-fast"], optional = true }
-app_quill_macos_view = { package = "quill-macos-view", path = "../../../../../quill/crates/quill-macos-view", default-features = false, features = ["ui"], optional = true }
+app_quill_embed = { package = "quill-embed", path = "../../../../../quill/crates/quill-embed", default-features = false, features = ["ui"], optional = true }
 
 [patch.crates-io]
 # Quill's GPUI Kit uses these source-compatible 1.2.0 patches with GPUI Fast.

@@ -14,7 +14,7 @@ use nsh_platform_gpui::{ComponentContext, Components, NativeComponent};
 use nsh_platform_gpui::gpui::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, Render, Window,
 };
-use app_quill_macos_view::{EmbeddedQuill, EventCallback};
+use app_quill_embed::{EmbeddedQuill, EventCallback};
 use serde_json::json;
 
 const COMPONENT_NAME: &str = "dev.venire/quill";

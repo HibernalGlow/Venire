@@ -39,9 +39,24 @@ fi
 CONTENTS="$APP_PATH/Contents"
 FRAMEWORKS="$CONTENTS/Frameworks"
 MACOS_DIR="$CONTENTS/MacOS"
-LICENSES_DST="$CONTENTS/Resources/licenses/skwir"
+RESOURCES_DIR="$CONTENTS/Resources"
+LICENSES_DST="$RESOURCES_DIR/licenses/skwir"
+ICON_SRC="${NSH_MACOS_ICON:-$REPO_ROOT/nsh/branding/macos/nsh_icon.icns}"
 
 mkdir -p "$FRAMEWORKS" "$MACOS_DIR" "$LICENSES_DST"
+
+if [[ -f "$ICON_SRC" ]]; then
+  echo "==> Embedding macOS app icon ($ICON_SRC) into Contents/Resources/nsh_icon.icns"
+  cp -f "$ICON_SRC" "$RESOURCES_DIR/nsh_icon.icns"
+  PLIST="$CONTENTS/Info.plist"
+  if [[ -f "$PLIST" ]] && [[ -x /usr/libexec/PlistBuddy ]]; then
+    if /usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$PLIST" >/dev/null 2>&1; then
+      /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile nsh_icon.icns" "$PLIST"
+    else
+      /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string nsh_icon.icns" "$PLIST"
+    fi
+  fi
+fi
 
 echo "==> Embedding libvenire_skwir_view.dylib into Contents/Frameworks"
 cp -f "$DYLIB_SRC" "$FRAMEWORKS/libvenire_skwir_view.dylib"

@@ -259,6 +259,11 @@ fn print_feature_summary() {
     if cfg!(feature = "with-novel") {
         enabled.push("with-novel");
     }
+    if cfg!(feature = "with-quill") {
+        enabled.push("with-quill");
+    } else {
+        enabled.push("quill-stub");
+    }
     if cfg!(feature = "with-skwir-native") {
         enabled.push("with-skwir-native");
     } else {

@@ -6630,16 +6630,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "libwebp-sys"
-version = "0.9.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54cd30df7c7165ce74a456e4ca9732c603e8dc5e60784558c1c6dc047f876733"
-dependencies = [
- "cc",
- "glob",
-]
-
-[[package]]
 name = "linebender_resource_handle"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6680,17 +6670,6 @@ name = "litrs"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
-
-[[package]]
-name = "local-adjust-core"
-version = "0.1.0"
-source = "git+https://github.com/HibernalGlow/Wulfperl.git?rev=2d118cf2892e62827286b87d1dd62088c47104da#2d118cf2892e62827286b87d1dd62088c47104da"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "rayon",
- "serde",
-]
 
 [[package]]
 name = "lock_api"
@@ -8093,14 +8072,8 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e5d563b38d2b97209f8e861173de434bd0214cf020e3423a52624cd1d989f006"
 dependencies = [
- "block2 0.6.2",
  "objc2 0.6.5",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-video",
  "objc2-foundation 0.3.2",
- "objc2-image-io",
- "objc2-metal 0.3.2",
 ]
 
 [[package]]
@@ -8202,7 +8175,6 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32b0446e98cf4a784cc7a0177715ff317eeaa8463841c616cfc78aa4f953c4ea"
 dependencies = [
- "objc2 0.6.5",
  "objc2-core-foundation",
  "objc2-core-graphics",
 ]
@@ -9630,6 +9602,7 @@ dependencies = [
  "quill-calls-sys",
  "quill-flag-font",
  "quill-panic-guard",
+ "quill-thorvg",
  "quill-webview-protocol",
  "rand 0.10.5",
  "raw-window-handle",
@@ -9675,18 +9648,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "quill-flag-font"
-version = "0.1.0"
-
-[[package]]
-name = "quill-macos-view"
+name = "quill-embed"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "block2 0.6.2",
- "chrono",
- "core-foundation 0.10.1",
- "core-foundation-sys",
  "cosmic-text",
  "cpal",
  "directories",
@@ -9696,31 +9662,23 @@ dependencies = [
  "futures-channel",
  "gpui-base",
  "gpui-kit",
- "gpui_shared_string",
- "idna",
  "image",
  "inventory",
  "jxl-oxide",
  "libc",
  "libloading 0.9.1",
  "log",
- "lz4_flex",
  "moxcms",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-av-foundation",
- "objc2-core-bluetooth",
  "objc2-core-foundation",
  "objc2-core-graphics",
- "objc2-core-image 0.3.2",
  "objc2-core-location",
  "objc2-core-media",
  "objc2-core-video",
  "objc2-foundation 0.3.2",
  "objc2-image-io",
- "objc2-media-player",
- "objc2-screen-capture-kit",
- "objc2-user-notifications",
  "ogg",
  "opus-decoder",
  "qrcode",
@@ -9739,14 +9697,24 @@ dependencies = [
  "unicode-bidi",
  "unicode-properties",
  "unicode-segmentation",
- "ureq",
  "zeroize",
  "zip 9.10.1",
 ]
 
 [[package]]
+name = "quill-flag-font"
+version = "0.1.0"
+
+[[package]]
 name = "quill-panic-guard"
 version = "0.1.0"
+
+[[package]]
+name = "quill-thorvg"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
 
 [[package]]
 name = "quill-webview-protocol"
@@ -10470,6 +10438,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rossi_ocr_core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "image",
+ "log",
+ "ndarray",
+ "ort",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "roxmltree"
 version = "0.21.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10498,15 +10479,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rsqlite-vfs"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
-dependencies = [
- "thiserror 2.0.27",
-]
-
-[[package]]
 name = "rusqlite"
 version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10515,10 +10487,8 @@ dependencies = [
  "bitflags 2.13.3",
  "fallible-iterator",
  "fallible-streaming-iterator",
- "hashlink",
  "libsqlite3-sys",
  "smallvec",
- "sqlite-wasm-rs",
 ]
 
 [[package]]
@@ -12594,16 +12564,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
 
 [[package]]
-name = "sqlite-wasm-rs"
-version = "0.6.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6cd504cecbfe7eef649988840f9a6cb768d11085efec138f8e99f160632d867"
-dependencies = [
- "cc",
- "rsqlite-vfs",
-]
-
-[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12755,12 +12715,10 @@ dependencies = [
  "symphonia-bundle-flac",
  "symphonia-bundle-mp3",
  "symphonia-codec-aac",
- "symphonia-codec-adpcm",
  "symphonia-codec-pcm",
  "symphonia-codec-vorbis",
  "symphonia-core",
  "symphonia-format-isomp4",
- "symphonia-format-mkv",
  "symphonia-format-ogg",
  "symphonia-format-riff",
  "symphonia-metadata",
@@ -12797,16 +12755,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4c263845aa86881416849c1729a54c7f55164f8b96111dba59de46849e73a790"
 dependencies = [
  "lazy_static",
- "log",
- "symphonia-core",
-]
-
-[[package]]
-name = "symphonia-codec-adpcm"
-version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2dddc50e2bbea4cfe027441eece77c46b9f319748605ab8f3443350129ddd07f"
-dependencies = [
  "log",
  "symphonia-core",
 ]
@@ -12852,19 +12800,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "243739585d11f81daf8dac8d9f3d18cc7898f6c09a259675fc364b382c30e0a5"
 dependencies = [
  "encoding_rs",
- "log",
- "symphonia-core",
- "symphonia-metadata",
- "symphonia-utils-xiph",
-]
-
-[[package]]
-name = "symphonia-format-mkv"
-version = "0.5.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "122d786d2c43a49beb6f397551b4a050d8229eaa54c7ddf9ee4b98899b8742d0"
-dependencies = [
- "lazy_static",
  "log",
  "symphonia-core",
  "symphonia-metadata",
@@ -13954,28 +13889,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "unrar"
-version = "0.5.8"
-source = "git+https://github.com/HibernalGlow/Wulfperl.git?rev=2d118cf2892e62827286b87d1dd62088c47104da#2d118cf2892e62827286b87d1dd62088c47104da"
-dependencies = [
- "bitflags 2.13.3",
- "regex",
- "unrar_sys",
- "widestring",
-]
-
-[[package]]
-name = "unrar_sys"
-version = "0.5.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b77675b883cfbe6bf41e6b7a5cd6008e0a83ba497de3d96e41a064bbeead765"
-dependencies = [
- "cc",
- "libc",
- "winapi",
-]
-
-[[package]]
 name = "unsynn"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14311,6 +14224,7 @@ dependencies = [
  "nsh-core",
  "nsh-gpu",
  "rossi-reader-engine",
+ "rossi_ocr_core",
  "rustix",
  "serde",
  "serde_json",
@@ -14339,7 +14253,7 @@ dependencies = [
  "nsh-engine",
  "nsh-m3",
  "nsh-platform-gpui",
- "quill-macos-view",
+ "quill-embed",
  "serde_json",
  "skwir",
  "skwir-core",
@@ -14765,16 +14679,6 @@ dependencies = [
  "phf_codegen 0.14.0",
  "string_cache 0.11.0",
  "string_cache_codegen 0.11.2",
-]
-
-[[package]]
-name = "webp"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c071456adef4aca59bf6a583c46b90ff5eb0b4f758fc347cea81290288f37ce1"
-dependencies = [
- "image",
- "libwebp-sys",
 ]
 
 [[package]]
@@ -15953,7 +15857,6 @@ dependencies = [
  "flate2",
  "image",
  "jxl",
- "local-adjust-core",
  "mp4parse",
  "ndarray",
  "operation_binding_core",
@@ -15961,18 +15864,11 @@ dependencies = [
  "rexif",
  "rosier_backend",
  "rossi-source-extract",
- "rusqlite",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "skwir-core",
  "skwir-plugin-name-tags",
  "skwir-plugin-tagspaces",
- "symphonia",
- "trash",
- "unicode-normalization",
- "unrar",
- "webp",
  "windows 0.58.0",
  "zip 8.6.0",
  "zune-core",

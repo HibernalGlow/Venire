@@ -32,5 +32,13 @@
       "path": "ext/venire-state-nshm"
     },
     "nsh-m3": "0.3.3"
+  },
+  "android": {
+    "permissions": [
+      "MANAGE_EXTERNAL_STORAGE",
+      { "name": "READ_EXTERNAL_STORAGE", "maxSdkVersion": 32 },
+      { "name": "WRITE_EXTERNAL_STORAGE", "maxSdkVersion": 29 },
+      "com.hibernalglow.freya.permission.SHARED_STORE"
+    ]
   }
 }

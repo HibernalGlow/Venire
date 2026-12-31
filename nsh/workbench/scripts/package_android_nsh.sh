@@ -147,6 +147,213 @@ zip -d "$WORK_APK" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/M
   zip -u -0 "$WORK_APK" "lib/$ANDROID_ABI/libptilo_uniffi.so"
 )
 
+ICON_RES_DIR="${NSH_ANDROID_ICON_RES:-$REPO_ROOT/nsh/branding/android/res}"
+AAPT2="${AAPT2:-${BUILD_TOOLS_DIR:+$BUILD_TOOLS_DIR/aapt2}}"
+if [[ "${SKIP_ANDROID_ICON:-0}" != "1" && -d "$ICON_RES_DIR" && -n "$AAPT2" && -x "$AAPT2" ]]; then
+  ANDROID_JAR="${ANDROID_JAR:-$(find "$SDK_ROOT/platforms" -mindepth 2 -maxdepth 2 -name 'android.jar' 2>/dev/null | sort -V | tail -n 1 || true)}"
+  if [[ -n "$ANDROID_JAR" && -f "$ANDROID_JAR" ]]; then
+    echo "==> Injecting Android launcher icons via aapt2 ($ICON_RES_DIR)"
+    ICON_STAGE="$STAGE_DIR/icon_patch"
+    mkdir -p "$ICON_STAGE"
+    "$AAPT2" dump xmltree "$WORK_APK" --file AndroidManifest.xml > "$ICON_STAGE/manifest.tree"
+    python3 - "$ICON_STAGE/manifest.tree" "$ICON_STAGE/AndroidManifest.xml" << 'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+tree_path, out_path = sys.argv[1], sys.argv[2]
+lines = open(tree_path, encoding="utf-8").read().splitlines()
+
+ns_map = {}
+root = None
+stack = []  # list of (indent, element)
+
+FLAG_MAPS = {
+    "android:protectionLevel": [
+        (0x00000002, "signature"),
+        (0x00000001, "dangerous"),
+        (0x00000004, "internal"),
+        (0x00000010, "privileged"),
+        (0x00000020, "development"),
+        (0x00000040, "appop"),
+        (0x00000080, "pre23"),
+        (0x00000100, "installer"),
+        (0x00000200, "verifier"),
+        (0x00000400, "preinstalled"),
+        (0x00000800, "setup"),
+        (0x00001000, "instant"),
+        (0x00002000, "runtime"),
+        (0x00004000, "oem"),
+        (0x00008000, "vendorPrivileged"),
+        (0x00010000, "textClassifier"),
+        (0x00020000, "wellbeing"),
+        (0x00040000, "documenter"),
+        (0x00080000, "configurator"),
+        (0x00100000, "incidentReportApprover"),
+        (0x00200000, "appPredictor"),
+        (0x00400000, "module"),
+        (0x00800000, "companion"),
+        (0x01000000, "retailDemo"),
+        (0x02000000, "recents"),
+        (0x04000000, "role"),
+        (0x08000000, "knownSigner"),
+    ],
+    "android:configChanges": [
+        (0x0001, "mcc"),
+        (0x0002, "mnc"),
+        (0x0004, "locale"),
+        (0x0008, "touchscreen"),
+        (0x0010, "keyboard"),
+        (0x0020, "keyboardHidden"),
+        (0x0040, "navigation"),
+        (0x0080, "orientation"),
+        (0x0100, "screenLayout"),
+        (0x0200, "uiMode"),
+        (0x0400, "screenSize"),
+        (0x0800, "smallestScreenSize"),
+        (0x1000, "density"),
+        (0x2000, "layoutDirection"),
+        (0x4000, "colorMode"),
+        (0x8000, "grammaticalGender"),
+        (0x08000000, "resourcesUnused"),
+        (0x10000000, "fontWeightAdjustment"),
+        (0x40000000, "fontScale"),
+        (0x80000000, "assetsPaths"),
+    ],
+}
+
+def decode_flags(attr: str, val: str) -> str:
+    if not val.startswith("0x"):
+        return val
+    num = int(val, 16)
+    if attr == "android:windowSoftInputMode":
+        parts = []
+        state = num & 0x0F
+        adjust = num & 0xF0
+        state_map = {1: "stateUnchanged", 2: "stateHidden", 3: "stateAlwaysHidden", 4: "stateVisible", 5: "stateAlwaysVisible"}
+        adjust_map = {0x10: "adjustResize", 0x20: "adjustPan", 0x30: "adjustNothing"}
+        if state in state_map:
+            parts.append(state_map[state])
+        if adjust in adjust_map:
+            parts.append(adjust_map[adjust])
+        return "|".join(parts) if parts else "stateUnspecified|adjustUnspecified"
+    if attr == "android:protectionLevel" and num == 0:
+        return "normal"
+    if attr in FLAG_MAPS:
+        parts = [name for bit, name in FLAG_MAPS[attr] if num & bit]
+        return "|".join(parts) if parts else val
+    return val
+
+def fmt_val(raw: str) -> str:
+    raw = raw.strip()
+    m_raw = re.search(r'\(Raw: "([^"]*)"\)\s*$', raw)
+    if m_raw:
+        return m_raw.group(1)
+    if raw.startswith('"') and raw.endswith('"'):
+        return raw[1:-1]
+    if raw == "@0x01030241":
+        return "@android:style/Theme.DeviceDefault.NoActionBar"
+    return raw
+
+for line in lines:
+    stripped = line.lstrip(" ")
+    indent = len(line) - len(stripped)
+    if stripped.startswith("N: "):
+        m = re.match(r"N:\s+(\w+)=([^\s]+)", stripped)
+        if m:
+            ns_map[m.group(1)] = m.group(2)
+            ET.register_namespace(m.group(1), m.group(2))
+        continue
+    if stripped.startswith("E: "):
+        m = re.match(r"E:\s+([^\s]+)", stripped)
+        if not m:
+            continue
+        tag = m.group(1)
+        el = ET.Element(tag)
+        if root is None:
+            root = el
+            for pfx, uri in ns_map.items():
+                el.set(f"xmlns:{pfx}", uri)
+            stack = [(indent, el)]
+        else:
+            while stack and indent <= stack[-1][0]:
+                stack.pop()
+            stack[-1][1].append(el)
+            stack.append((indent, el))
+        continue
+    if stripped.startswith("A: ") and stack:
+        m = re.match(r"A:\s+([^\(=]+)(?:\([^\)]+\))?=(.+)$", stripped)
+        if not m:
+            continue
+        attr_name = m.group(1).strip()
+        # Skip pseudo attributes emitted by aapt2 dump xmltree that aapt2 link re-adds automatically.
+        if attr_name in ("platformBuildVersionCode", "platformBuildVersionName"):
+            continue
+        val = fmt_val(m.group(2))
+        # Convert full namespace URI back to prefix for clean XML output.
+        for pfx, uri in ns_map.items():
+            prefix_uri = uri + ":"
+            if attr_name.startswith(prefix_uri):
+                attr_name = f"{pfx}:{attr_name[len(prefix_uri):]}"
+                break
+        if attr_name == "android:theme" and val.startswith("@0x"):
+            val = "@android:style/Theme.DeviceDefault.NoActionBar"
+        val = decode_flags(attr_name, val)
+        stack[-1][1].set(attr_name, val)
+
+if root is None:
+    raise SystemExit("failed to parse AndroidManifest.xml xmltree")
+
+# Remove uses-sdk if present so we can pass --min-sdk-version/--target-sdk-version cleanly to aapt2 link.
+uses_sdk = root.find("uses-sdk")
+min_sdk = target_sdk = None
+if uses_sdk is not None:
+    min_sdk = uses_sdk.attrib.get("android:minSdkVersion")
+    target_sdk = uses_sdk.attrib.get("android:targetSdkVersion")
+
+app = root.find("application")
+if app is None:
+    raise SystemExit("missing <application> in AndroidManifest.xml")
+app.set("android:icon", "@mipmap/ic_launcher")
+app.set("android:roundIcon", "@mipmap/ic_launcher")
+
+xml_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+open(out_path, "wb").write(xml_bytes)
+PY
+    "$AAPT2" compile --dir "$ICON_RES_DIR" -o "$ICON_STAGE/res.zip"
+    "$AAPT2" link \
+      -I "$ANDROID_JAR" \
+      --manifest "$ICON_STAGE/AndroidManifest.xml" \
+      -o "$ICON_STAGE/icon_patch.apk" \
+      "$ICON_STAGE/res.zip"
+    python3 - "$WORK_APK" "$ICON_STAGE/icon_patch.apk" << 'PY'
+import sys, zipfile
+target_apk, patch_apk = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(patch_apk, "r") as pz:
+    patch_entries = {
+        name: (pz.getinfo(name), pz.read(name))
+        for name in pz.namelist()
+        if name in ("AndroidManifest.xml", "resources.arsc") or name.startswith("res/")
+    }
+tmp_apk = target_apk + ".patched"
+with zipfile.ZipFile(target_apk, "r") as src, zipfile.ZipFile(tmp_apk, "w") as dst:
+    for info in src.infolist():
+        if info.filename in ("AndroidManifest.xml", "resources.arsc") or info.filename.startswith("res/"):
+            continue
+        dst.writestr(info, src.read(info.filename))
+    for name, (pinfo, data) in patch_entries.items():
+        zi = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+        zi.compress_type = zipfile.ZIP_STORED if name == "resources.arsc" or name.endswith(".png") else zipfile.ZIP_DEFLATED
+        zi.external_attr = pinfo.external_attr
+        dst.writestr(zi, data)
+import os
+os.replace(tmp_apk, target_apk)
+PY
+  else
+    echo "warning: android.jar not found under $SDK_ROOT/platforms; skipping Android icon injection" >&2
+  fi
+fi
+
 if command -v python3 >/dev/null 2>&1; then
   if python3 - "$WORK_APK" << 'PY'
 import sys, zipfile
