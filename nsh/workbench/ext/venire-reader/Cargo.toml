@@ -10,7 +10,7 @@ publish = false
 default = ["appkit-media"]
 appkit-media = ["dep:nsh-platform-macos", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2", "dep:block2"]
 # GPUI currently skips NSH GpuView mounts. Use the same reader model with NSH Image.
-image-viewport = []
+image-viewport = ["dep:tempfile"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 nsh-platform-macos = { version = "=0.11.1", optional = true }
@@ -34,6 +34,7 @@ venire_state_core = { path = "../../../../core/venire_state_core" }
 venire-ptilo-native = { path = "../venire-ptilo-native" }
 venire-breeze-native = { path = "../venire-breeze-native" }
 url = "2"
+tempfile = { version = "3", optional = true }
 
 [profile.dev]
 debug = 0

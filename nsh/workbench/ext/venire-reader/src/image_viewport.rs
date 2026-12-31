@@ -28,6 +28,17 @@ impl ReaderCore {
         self.on_viewport_load_state(id, ReaderLoadState::Ready, page, page, pages.len());
     }
 
+    #[cfg(feature = "image-viewport")]
+    pub(crate) fn local_pages(&mut self, id: u32, names: Vec<String>, requested: usize) -> bool {
+        if self.session() != id || names.is_empty() {
+            return false;
+        }
+        let count = names.len();
+        self.image_names = names;
+        let page = requested.min(count - 1);
+        self.on_viewport_load_state(id, ReaderLoadState::Ready, page, page, count)
+    }
+
     pub(super) fn project_spread(&self, mut next: ReaderViewModel) -> ReaderViewModel {
         if !self.image_names.is_empty() && next.page_count > 0 {
             next.image_pages = self

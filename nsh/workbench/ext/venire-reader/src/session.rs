@@ -212,7 +212,7 @@ struct Book {
     source_id: String,
 }
 
-fn path(src: &str) -> Result<PathBuf> {
+pub(super) fn path(src: &str) -> Result<PathBuf> {
     if src.starts_with("file:///") {
         url::Url::parse(src)?
             .to_file_path()

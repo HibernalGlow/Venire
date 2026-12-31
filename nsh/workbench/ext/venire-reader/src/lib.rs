@@ -149,6 +149,18 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
         return Err("invalid_source_descriptor");
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    #[cfg(feature = "image-viewport")]
+    {
+        local_viewport::clear();
+        if matches!(source.source, Source::Local { .. }) {
+            if let Some(old) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                old.send(Command::Close);
+            }
+            core_lock().lock().unwrap_or_else(|e| e.into_inner()).on_session_opened(id);
+            local_viewport::begin(id, source);
+            return Ok(id);
+        }
+    }
     #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
     if let Source::BreezeComic { pages, .. } | Source::Ptilo { pages, .. } = &source.source
         && (mixed
@@ -176,6 +188,8 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
 }
 
 fn close_internal() -> bool {
+    #[cfg(feature = "image-viewport")]
+    local_viewport::clear();
     let old = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(session) = old {
         session.send(Command::Close);
@@ -234,6 +248,18 @@ impl Reader {
     /// Open a local path or Ptilo page list. Returns a session ID or zero on invalid input.
     pub fn open(source_descriptor: JsonValue) -> u32 {
         open_internal(source_descriptor).unwrap_or(0)
+    }
+    pub async fn prepare_local(session: u32) -> bool {
+        #[cfg(feature = "image-viewport")]
+        return blocking(move || local_viewport::prepare(session)).await.unwrap_or(false);
+        #[cfg(not(feature = "image-viewport"))]
+        { session != 0 } // GPU worker prepares its own book.
+    }
+    pub async fn local_page_uri(session: u32, index: u32) -> String {
+        #[cfg(feature = "image-viewport")]
+        return blocking(move || local_viewport::uri(session, index as usize)).await.unwrap_or_default();
+        #[cfg(not(feature = "image-viewport"))]
+        { let _ = (session, index); String::new() }
     }
     /// Request a zero-based page in the active book.
     pub fn go_to(page: u32) {
@@ -919,10 +945,7 @@ impl Reader {
                 }
             }
             Ok(ReaderFacadeCommand::ResetForTest) => {
-                let old = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take();
-                if let Some(session) = old {
-                    session.send(Command::Close);
-                }
+                close_internal();
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
                 core.reset_for_test();
                 ReaderExecuteResult {
@@ -949,6 +972,8 @@ mod gpu;
 pub mod math_core;
 pub mod reader_core;
 mod session;
+#[cfg(feature = "image-viewport")]
+mod local_viewport;
 #[cfg(test)]
 mod tests;
 mod trace;
