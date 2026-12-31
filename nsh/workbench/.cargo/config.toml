@@ -24,3 +24,8 @@ codegen-units = 256
 [profile.test.package."*"]
 opt-level = 0
 debug = 0
+
+# Rossi's native Core ML adapter requires the system Swift Concurrency runtime.
+# Set the final host's deployment target too, including generated NSH binaries.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "12.0"
