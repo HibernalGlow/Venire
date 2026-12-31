@@ -11,6 +11,12 @@ import {
   resolveCachedImageUrl,
 } from "../src/ptiloBackend";
 import {
+  advanceTimelineCursor,
+  createInitialTimelineCursor,
+  evaluateTimelineQuery,
+  type TimelineQueryItem,
+} from "../src/ptiloTimelineClient";
+import {
   classifySearchError,
   formatSearchErrorMessage,
   resolveBackendUnavailableMessage,
@@ -164,13 +170,25 @@ export function sourceToProviderId(source: SearchSource): string {
   return SOURCE_CONFIG[source]?.providerId ?? "pixiv";
 }
 
+export function resolveBooruBookmarkCount(raw: Pick<RawBooruPost, "totalBookmarks" | "score">): number {
+  return Number(raw.totalBookmarks ?? raw.score ?? 0);
+}
+
+export function filterBooruPostsByMinBookmarks(
+  posts: readonly RawBooruPost[],
+  minBookmarks: number,
+): RawBooruPost[] {
+  if (minBookmarks <= 0) return posts.slice();
+  return posts.filter((p) => resolveBooruBookmarkCount(p) >= minBookmarks);
+}
+
 export function mapBooruPost(raw: RawBooruPost, source: SearchSource): PtiloOverlayArtworkData {
   const nativeId = String(raw.nativeId ?? raw.id ?? "").trim();
   const canonicalSource = normalizeBooruSourceKey(sourceToProviderId(source));
   const previewUrl = (raw.previewUrl ?? raw.sampleUrl ?? raw.fileUrl ?? "").trim();
   const tags = (raw.tags ?? []).slice(0, 6).map((name) => ({ name }));
   const authorName = (raw.authorName || raw.artist || raw.author || source).trim();
-  const bookmarkCount = Number(raw.totalBookmarks ?? raw.score ?? 0);
+  const bookmarkCount = resolveBooruBookmarkCount(raw);
   return {
     id: canonicalBooruArtworkId(canonicalSource, nativeId),
     title: (raw.title || tags[0]?.name || `${source} #${nativeId}`).trim(),
@@ -406,22 +424,48 @@ export async function executeWorksSearch(opts: {
     );
     const rawItems = extractRawList<RawIllustSummary>(data);
     const minBm = parseMinBookmarks(opts.filters.minBookmarks);
-    const filtered = minBm > 0
-      ? rawItems.filter((item) => Number(item.totalBookmarks ?? 0) >= minBm)
-      : rawItems;
-    const mapped = filtered.map(mapIllust);
+    const allMapped = rawItems.map(mapIllust);
+    const byId = new Map(allMapped.map((item) => [item.id, item]));
+    const queryItems: TimelineQueryItem[] = allMapped.map((item) => ({
+      id: item.id,
+      artistKey: item.artistName,
+      artistLabel: item.artistName,
+      sourceKey: "pixiv",
+      sourceLabel: "Pixiv",
+      popularity: item.bookmarkCount,
+      title: item.title,
+      tags: (item.tags ?? []).map((t) => t.name),
+      isAi: Boolean(item.isAi),
+      isNovel: false,
+    }));
+    const evalRes = evaluateTimelineQuery({
+      items: queryItems,
+      filter: minBm > 0 ? { minPopularity: minBm } : {},
+      sort: "preserveOrder",
+    });
+    const mapped = evalRes.matchedIds
+      .map((id) => byId.get(id))
+      .filter((item): item is PtiloOverlayArtworkData => Boolean(item));
     prefetchRemoteImages(
       mapped.map((m) => (typeof m.cover === "string" ? m.cover : "")),
       12,
     );
-    const nextCursor = normalizeCursor(data?.nextCursor);
-    const hasMore = Boolean(nextCursor) || rawItems.length >= limit;
+    const nextCursorRaw = normalizeCursor(data?.nextCursor);
+    const advanced = advanceTimelineCursor(
+      { ...createInitialTimelineCursor("pixiv"), offset, opaqueCursor: cursor },
+      {
+        incomingCount: mapped.length,
+        rawCount: rawItems.length,
+        nextCursor: nextCursorRaw,
+        pageSize: limit,
+      },
+    );
     return {
       items: mapped,
-      nextOffset: hasMore ? offset + rawItems.length : null,
+      nextOffset: advanced.hasMore ? (advanced.offset ?? offset + rawItems.length) : null,
       nextPage: null,
-      nextCursor,
-      hasMore,
+      nextCursor: advanced.opaqueCursor ?? null,
+      hasMore: advanced.hasMore,
       sourceMethod: "search.illustrations",
       smartRoute,
       note:
@@ -442,16 +486,41 @@ export async function executeWorksSearch(opts: {
   const data = await dispatchRpc<unknown>(method, params);
   const rawPosts = extractRawList<RawBooruPost>(data);
   const minBm = parseMinBookmarks(opts.filters.minBookmarks);
-  const filtered = minBm > 0
-    ? rawPosts.filter((p) => Number(p.score ?? 0) >= minBm)
-    : rawPosts;
-  const mapped = filtered.map((p) => mapBooruPost(p, opts.source));
-  const hasMore = rawPosts.length >= limit;
+  const allMapped = rawPosts.map((p) => mapBooruPost(p, opts.source));
+  const byId = new Map(allMapped.map((item) => [item.id, item]));
+  const queryItems: TimelineQueryItem[] = allMapped.map((item) => ({
+    id: item.id,
+    artistKey: item.artistName,
+    artistLabel: item.artistName,
+    sourceKey: sourceToProviderId(opts.source),
+    sourceLabel: opts.source,
+    popularity: item.bookmarkCount,
+    title: item.title,
+    tags: (item.tags ?? []).map((t) => t.name),
+    isAi: Boolean(item.isAi),
+    isNovel: false,
+  }));
+  const evalRes = evaluateTimelineQuery({
+    items: queryItems,
+    filter: minBm > 0 ? { minPopularity: minBm } : {},
+    sort: "preserveOrder",
+  });
+  const mapped = evalRes.matchedIds
+    .map((id) => byId.get(id))
+    .filter((item): item is PtiloOverlayArtworkData => Boolean(item));
+  const advanced = advanceTimelineCursor(
+    { ...createInitialTimelineCursor("booru"), page },
+    {
+      incomingCount: mapped.length,
+      rawCount: rawPosts.length,
+      pageSize: limit,
+    },
+  );
   return {
     items: mapped,
     nextOffset: null,
-    nextPage: hasMore ? page + 1 : null,
-    hasMore,
+    nextPage: advanced.hasMore ? (advanced.page ?? page + 1) : null,
+    hasMore: advanced.hasMore,
     sourceMethod: method,
     smartRoute,
   };

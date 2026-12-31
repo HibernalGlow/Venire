@@ -41,6 +41,13 @@ import {
   type SearchNovelResult,
   type SearchSource,
 } from "./search/searchBackend";
+import {
+  createInitialTimelineCursor,
+  mergeTimelinePage,
+  resetTimelineCursor,
+  type TimelinePaginationCursor,
+  type TimelineQueryItem,
+} from "./src/ptiloTimelineClient";
 import { SearchFilterDialog } from "./search/SearchFilterDialog";
 import { SearchResultsPane } from "./search/SearchResultsPane";
 import {
@@ -125,14 +132,15 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const historyLoading = signal(false);
   const historyError = signal<string | null>(null);
 
-  // Real search results & pagination state
+  // Real search results & Rust-Core unified pagination cursor state (`NSH-49`)
   const workResults = signal<readonly PtiloOverlayArtworkData[]>([]);
   const artistResults = signal<readonly SearchArtistResult[]>([]);
   const novelResults = signal<readonly SearchNovelResult[]>([]);
-  const nextOffset = signal<number | null>(null);
-  const nextPage = signal<number | null>(null);
-  const nextCursor = signal<string | null>(null);
-  const hasMore = signal(false);
+  const paginationCursor = signal<TimelinePaginationCursor>(createInitialTimelineCursor("pixiv", 0));
+  const nextOffset = () => paginationCursor().offset ?? null;
+  const nextPage = () => paginationCursor().page ?? null;
+  const nextCursor = () => paginationCursor().opaqueCursor ?? null;
+  const hasMore = () => paginationCursor().hasMore;
   const searchSourceMethod = signal<string>("");
   const searchNote = signal<string | null>(null);
   const searchError = signal<string | null>(null);
@@ -211,10 +219,65 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     }
   }
 
+  const toWorkQueryItems = (items: readonly PtiloOverlayArtworkData[]): TimelineQueryItem[] =>
+    items.map((item) => ({
+      id: item.id,
+      artistKey: item.artistName,
+      artistLabel: item.artistName,
+      popularity: item.bookmarkCount,
+      title: item.title,
+      tags: (item.tags ?? []).map((t) => t.name),
+      isAi: Boolean(item.isAi),
+      isNovel: false,
+    }));
+
+  const mergeWorkPageInRust = (
+    append: boolean,
+    sourceKind: string,
+    incoming: readonly PtiloOverlayArtworkData[],
+    meta: {
+      nextOffset: number | null;
+      nextPage: number | null;
+      nextCursor?: string | null;
+      hasMore: boolean;
+    },
+  ) => {
+    const existing = append ? workResults() : [];
+    const baseCursor = append
+      ? paginationCursor()
+      : resetTimelineCursor(paginationCursor(), sourceKind);
+    const merged = mergeTimelinePage({
+      existingItems: toWorkQueryItems(existing),
+      newItems: toWorkQueryItems(incoming),
+      cursor: baseCursor,
+      advance: {
+        rawCount: incoming.length,
+        nextOffset: meta.nextOffset,
+        nextPage: meta.nextPage,
+        nextCursor: meta.nextCursor ?? null,
+        hasMore: meta.hasMore,
+      },
+    });
+    const byId = new Map<string, PtiloOverlayArtworkData>();
+    for (const item of existing) byId.set(item.id, item);
+    for (const item of incoming) {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    }
+    const ordered = merged.mergedIds
+      .map((id) => byId.get(id))
+      .filter((item): item is PtiloOverlayArtworkData => Boolean(item));
+    workResults.set(ordered);
+    paginationCursor.set(merged.cursor);
+  };
+
   const runSearch = (queryText: string, append = false) => {
     if (append && (!hasMore() || loadingMore() || searching())) return;
     const trimmed = queryText.trim();
     const seq = ++searchSeq;
+    const mode = headerMode();
+    const source = currentSource();
+    const cat = categoryTab();
+    const sourceKind = mode === "local" ? "local_ranking" : source === "Pixiv" ? "pixiv" : "booru";
     if (!append) {
       queryDraft.set(trimmed);
       activeQuery.set(trimmed);
@@ -225,19 +288,13 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       workResults.set([]);
       artistResults.set([]);
       novelResults.set([]);
-      nextOffset.set(null);
-      nextPage.set(null);
-      nextCursor.set(null);
-      hasMore.set(false);
+      paginationCursor.set({ ...resetTimelineCursor(paginationCursor(), sourceKind), hasMore: false });
       searching.set(true);
     } else {
       searchError.set(null);
       loadingMore.set(true);
     }
 
-    const mode = headerMode();
-    const source = currentSource();
-    const cat = categoryTab();
     const avail = isBackendAvailable();
 
     const finish = () => {
@@ -271,11 +328,12 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       })
         .then((res) => {
           if (seq !== searchSeq) return;
-          workResults.set(append ? [...workResults(), ...res.items] : res.items);
-          nextOffset.set(res.nextOffset);
-          nextPage.set(null);
-          nextCursor.set(null);
-          hasMore.set(res.hasMore);
+          mergeWorkPageInRust(append, "local_ranking", res.items, {
+            nextOffset: res.nextOffset,
+            nextPage: null,
+            nextCursor: null,
+            hasMore: res.hasMore,
+          });
           searchSourceMethod.set(res.sourceMethod);
         })
         .catch((err) => {
@@ -301,9 +359,12 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
             return;
           }
           artistResults.set(append ? [...artistResults(), ...res.items] : res.items);
-          nextOffset.set(res.nextOffset);
-          nextCursor.set(res.nextCursor ?? null);
-          hasMore.set(res.hasMore);
+          paginationCursor.set({
+            ...paginationCursor(),
+            offset: res.nextOffset,
+            opaqueCursor: res.nextCursor ?? null,
+            hasMore: res.hasMore,
+          });
           searchSourceMethod.set("search.users");
           if (!append) refreshHistory(source);
         })
@@ -331,9 +392,12 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
             return;
           }
           novelResults.set(append ? [...novelResults(), ...res.items] : res.items);
-          nextOffset.set(res.nextOffset);
-          nextCursor.set(res.nextCursor ?? null);
-          hasMore.set(res.hasMore);
+          paginationCursor.set({
+            ...paginationCursor(),
+            offset: res.nextOffset,
+            opaqueCursor: res.nextCursor ?? null,
+            hasMore: res.hasMore,
+          });
           searchSourceMethod.set("search.novels");
           if (!append) refreshHistory(source);
         })
@@ -358,11 +422,12 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     })
       .then((res) => {
         if (seq !== searchSeq) return;
-        workResults.set(append ? [...workResults(), ...res.items] : res.items);
-        nextOffset.set(res.nextOffset);
-        nextPage.set(res.nextPage);
-        nextCursor.set(res.nextCursor ?? null);
-        hasMore.set(res.hasMore);
+        mergeWorkPageInRust(append, sourceKind, res.items, {
+          nextOffset: res.nextOffset,
+          nextPage: res.nextPage,
+          nextCursor: res.nextCursor ?? null,
+          hasMore: res.hasMore,
+        });
         searchSourceMethod.set(res.sourceMethod);
         searchNote.set(res.note ?? null);
         smartRouteHint.set(res.smartRoute ?? null);

@@ -41,9 +41,11 @@ import {
 import {
   buildBooruSearchParams,
   canonicalBooruArtworkId,
+  filterBooruPostsByMinBookmarks,
   isExternalRatingR18,
   mapBooruPost,
   normalizeBooruSourceKey,
+  resolveBooruBookmarkCount,
   SOURCE_OPTIONS,
   sourceToProviderId,
   type HistoryItem,
@@ -422,4 +424,18 @@ test("NSH-56 Slice2: Multi-site dialect normalization, Booru params, mapper & ze
   expect(tokenIds.includes("all_prisma")).toBe(true);
   expect(tokenIds.includes("konachan")).toBe(true);
   expect(SOURCE_OPTIONS.includes("Konachan")).toBe(true);
+
+  expect(resolveBooruBookmarkCount({ totalBookmarks: 120, score: 5 })).toBe(120);
+  expect(resolveBooruBookmarkCount({ score: 42 })).toBe(42);
+  expect(resolveBooruBookmarkCount({})).toBe(0);
+  const bmFiltered = filterBooruPostsByMinBookmarks(
+    [
+      { id: "1", totalBookmarks: 150, score: 10 },
+      { id: "2", totalBookmarks: 20, score: 900 },
+      { id: "3", score: 100 },
+    ],
+    100,
+  );
+  expect(bmFiltered.map((p) => p.id)).toEqual(["1", "3"]);
+  expect(filterBooruPostsByMinBookmarks([{ id: "1", score: 1 }], 0)).toHaveLength(1);
 });
