@@ -489,3 +489,196 @@ export function buildReaderDetailImagePayload(
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Original Rossi reader progress bar, RTL slider & jump-history contracts
+// References:
+// - `vendor/rossi/lib/page/comic_read/widgets/controls/slider.dart`
+// - `vendor/rossi/lib/page/comic_read/widgets/overlay/reader_progress_bar.dart`
+// - `vendor/rossi/lib/page/comic_read/widgets/overlay/page_count.dart`
+// ---------------------------------------------------------------------------
+
+export const ROSSI_SLIDER_DISCRETE_TICK_MAX = 36;
+export const ROSSI_EDGE_PROGRESS_BAR_HEIGHT = 3;
+export const ROSSI_JUMP_HISTORY_MAX_DEPTH = 20;
+
+export interface RossiJumpHistoryState {
+  readonly backStack: readonly number[];
+  readonly forwardStack: readonly number[];
+}
+
+export interface RossiJumpHistoryMark {
+  readonly pageIndex: number;
+  readonly kind: "back" | "forward";
+  readonly leftPercent: number;
+}
+
+/**
+ * Maps reading direction (`rtl` = 左开) to NSH layout direction so the progress
+ * slider, edge progress bar, and trailing controls mirror natively.
+ */
+export function resolveRossiProgressDirection(rtl: boolean): "rtl" | "ltr" {
+  return rtl ? "rtl" : "ltr";
+}
+
+/**
+ * Converts a 0-based page index into a 1-based slider value (`1..totalPages`)
+ * so M3 Slider `valueIndicator` displays human-readable page numbers.
+ */
+export function pageIndexToSliderValue(pageIndex: number, totalPages: number): number {
+  if (!Number.isFinite(totalPages) || totalPages <= 1) return 1;
+  return clampRossiPageIndex(pageIndex, totalPages) + 1;
+}
+
+/**
+ * Converts a 1-based slider value back into a clamped 0-based page index.
+ */
+export function sliderValueToPageIndex(sliderValue: number, totalPages: number): number {
+  if (!Number.isFinite(totalPages) || totalPages <= 1) return 0;
+  if (!Number.isFinite(sliderValue)) return 0;
+  return clampRossiPageIndex(Math.round(sliderValue) - 1, totalPages);
+}
+
+/**
+ * Normalized `[0, 1]` reading progress ratio used by the bottom edge progress
+ * bar and floating drag preview.
+ */
+export function computeRossiProgressRatio(pageIndex: number, totalPages: number): number {
+  if (!Number.isFinite(totalPages) || totalPages <= 0) return 0;
+  const total = Math.floor(totalPages);
+  if (total <= 1) return 1;
+  const clamped = clampRossiPageIndex(pageIndex, total);
+  return clamped / (total - 1);
+}
+
+/**
+ * Physical left-to-right percentage (`0..100`) for a page along the horizontal
+ * progress track. In RTL (左开), page 1 sits at `100%` (right) and the final
+ * page sits at `0%` (left).
+ */
+export function computeRossiTrackPositionPercent(
+  pageIndex: number,
+  totalPages: number,
+  rtl: boolean,
+): number {
+  const ratio = computeRossiProgressRatio(pageIndex, totalPages);
+  const raw = rtl ? (1 - ratio) * 100 : ratio * 100;
+  return Math.max(0, Math.min(100, Math.round(raw * 100) / 100));
+}
+
+/**
+ * Matches Rossi `slider.dart`: show discrete tick marks along the slider track
+ * when there are multiple pages and count stays within the readable threshold.
+ */
+export function shouldShowRossiSliderTicks(totalPages: number): boolean {
+  return Number.isFinite(totalPages) && totalPages > 1 && totalPages <= ROSSI_SLIDER_DISCRETE_TICK_MAX;
+}
+
+export function createRossiJumpHistory(): RossiJumpHistoryState {
+  return { backStack: [], forwardStack: [] };
+}
+
+/**
+ * Records a non-adjacent jump (`|toPage - fromPage| > 1`) into the back stack,
+ * clearing forward history and capping stack depth to `ROSSI_JUMP_HISTORY_MAX_DEPTH`.
+ */
+export function recordRossiJump(
+  history: RossiJumpHistoryState,
+  fromPage: number,
+  toPage: number,
+  totalPages: number,
+): RossiJumpHistoryState {
+  if (!Number.isFinite(totalPages) || totalPages <= 1) return history;
+  const from = clampRossiPageIndex(fromPage, totalPages);
+  const to = clampRossiPageIndex(toPage, totalPages);
+  if (Math.abs(to - from) <= 1) return history;
+  const last = history.backStack[history.backStack.length - 1];
+  const nextBack =
+    last === from
+      ? history.backStack
+      : [...history.backStack, from].slice(-ROSSI_JUMP_HISTORY_MAX_DEPTH);
+  return { backStack: nextBack, forwardStack: [] };
+}
+
+export function stepRossiJumpBack(
+  history: RossiJumpHistoryState,
+  currentPage: number,
+  totalPages: number,
+): { readonly history: RossiJumpHistoryState; readonly targetPage: number | null } {
+  if (history.backStack.length === 0 || !Number.isFinite(totalPages) || totalPages <= 1) {
+    return { history, targetPage: null };
+  }
+  const target = clampRossiPageIndex(history.backStack[history.backStack.length - 1], totalPages);
+  const current = clampRossiPageIndex(currentPage, totalPages);
+  const nextBack = history.backStack.slice(0, -1);
+  const lastForward = history.forwardStack[history.forwardStack.length - 1];
+  const nextForward =
+    lastForward === current
+      ? history.forwardStack
+      : [...history.forwardStack, current].slice(-ROSSI_JUMP_HISTORY_MAX_DEPTH);
+  return {
+    history: { backStack: nextBack, forwardStack: nextForward },
+    targetPage: target,
+  };
+}
+
+export function stepRossiJumpForward(
+  history: RossiJumpHistoryState,
+  currentPage: number,
+  totalPages: number,
+): { readonly history: RossiJumpHistoryState; readonly targetPage: number | null } {
+  if (history.forwardStack.length === 0 || !Number.isFinite(totalPages) || totalPages <= 1) {
+    return { history, targetPage: null };
+  }
+  const target = clampRossiPageIndex(history.forwardStack[history.forwardStack.length - 1], totalPages);
+  const current = clampRossiPageIndex(currentPage, totalPages);
+  const nextForward = history.forwardStack.slice(0, -1);
+  const lastBack = history.backStack[history.backStack.length - 1];
+  const nextBack =
+    lastBack === current
+      ? history.backStack
+      : [...history.backStack, current].slice(-ROSSI_JUMP_HISTORY_MAX_DEPTH);
+  return {
+    history: { backStack: nextBack, forwardStack: nextForward },
+    targetPage: target,
+  };
+}
+
+/**
+ * Projects unique jump-history positions onto the horizontal slider track,
+ * mirroring coordinates automatically when `rtl` (左开) is enabled.
+ */
+export function collectRossiJumpHistoryMarks(
+  history: RossiJumpHistoryState,
+  currentPage: number,
+  totalPages: number,
+  rtl: boolean,
+): readonly RossiJumpHistoryMark[] {
+  if (!Number.isFinite(totalPages) || totalPages <= 1) return [];
+  const current = clampRossiPageIndex(currentPage, totalPages);
+  const seen = new Set<number>([current]);
+  const marks: RossiJumpHistoryMark[] = [];
+
+  for (let i = history.backStack.length - 1; i >= 0; i--) {
+    const idx = clampRossiPageIndex(history.backStack[i], totalPages);
+    if (seen.has(idx)) continue;
+    seen.add(idx);
+    marks.push({
+      pageIndex: idx,
+      kind: "back",
+      leftPercent: computeRossiTrackPositionPercent(idx, totalPages, rtl),
+    });
+  }
+  for (let i = history.forwardStack.length - 1; i >= 0; i--) {
+    const idx = clampRossiPageIndex(history.forwardStack[i], totalPages);
+    if (seen.has(idx)) continue;
+    seen.add(idx);
+    marks.push({
+      pageIndex: idx,
+      kind: "forward",
+      leftPercent: computeRossiTrackPositionPercent(idx, totalPages, rtl),
+    });
+  }
+  return marks;
+}
+

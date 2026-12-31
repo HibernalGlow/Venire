@@ -13,6 +13,7 @@ import {
   type ReaderPosture,
 } from "../posture";
 import { RossiReaderBottomBar } from "./RossiReaderBottomBar";
+import { RossiReaderEdgeProgressBar, RossiReaderPageInfoBadge } from "./RossiReaderOverlayHud";
 import { RossiReaderSurface } from "./RossiReaderSurface";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
 import {
@@ -22,10 +23,15 @@ import {
   buildReaderDetailImagePayload,
   clampRossiPageIndex,
   computePrefetchWindow,
+  createRossiJumpHistory,
   isStalePrefetchResult,
   normalizeRossiRotationDeg,
+  recordRossiJump,
   selectNextPrefetchBatch,
+  stepRossiJumpBack,
+  stepRossiJumpForward,
   type RossiExternalActionItem,
+  type RossiJumpHistoryState,
   type RossiImageDetailPayload,
   type RossiPrefetchTask,
   type RossiReaderFitMode,
@@ -95,6 +101,7 @@ export function RossiReaderView(props: RossiReaderViewProps) {
   const rotationDeg = signal<number>(0);
   const showThumbnailStrip = signal<boolean>(true);
   const bypassEnhanced = signal<boolean>(false);
+  const jumpHistory = signal<RossiJumpHistoryState>(createRossiJumpHistory());
 
   const lruCache = props.lruCache ?? new RossiPageLruCache();
   const requestedKeys = new Set<string>();
@@ -163,12 +170,29 @@ export function RossiReaderView(props: RossiReaderViewProps) {
     props.onPrefetchRequest(batch, currentEpoch);
   };
 
-  const goToPage = (nextIndex: number) => {
+  const goToPage = (nextIndex: number, recordHistory: boolean = true) => {
     if (props.pages.length === 0) return;
     const clamped = clampRossiPageIndex(nextIndex, props.pages.length);
+    if (recordHistory) {
+      jumpHistory.update((h) => recordRossiJump(h, currentPage(), clamped, props.pages.length));
+    }
     currentPage.set(clamped);
     props.onPageChange?.(clamped);
     dispatchPrefetchFor(clamped);
+  };
+
+  const stepJumpBack = () => {
+    const res = stepRossiJumpBack(jumpHistory(), currentPage(), props.pages.length);
+    if (res.targetPage === null) return;
+    jumpHistory.set(res.history);
+    goToPage(res.targetPage, false);
+  };
+
+  const stepJumpForward = () => {
+    const res = stepRossiJumpForward(jumpHistory(), currentPage(), props.pages.length);
+    if (res.targetPage === null) return;
+    jumpHistory.set(res.history);
+    goToPage(res.targetPage, false);
   };
 
   const handleImageTapDetail = (payload: RossiImageDetailPayload) => {
@@ -271,6 +295,21 @@ export function RossiReaderView(props: RossiReaderViewProps) {
         }}
       />
 
+      <RossiReaderPageInfoBadge
+        currentPage={currentPage()}
+        totalPages={props.pages.length}
+        rtl={rtl()}
+        vertical={layoutMode() === "vertical"}
+        visible={!chromeVis().bottomBar}
+        safeAreaBottom={props.safeAreaBottom}
+      />
+
+      <RossiReaderEdgeProgressBar
+        currentPage={currentPage()}
+        totalPages={props.pages.length}
+        rtl={rtl()}
+      />
+
       {chromeVis().bottomBar ? (
         <RossiReaderBottomBar
           pages={props.pages}
@@ -281,7 +320,10 @@ export function RossiReaderView(props: RossiReaderViewProps) {
           hasExternalActions={(props.externalActions?.length ?? 0) > 0}
           bookmarked={currentBookmarked()}
           safeAreaBottom={props.safeAreaBottom}
-          onPageChange={goToPage}
+          jumpHistory={jumpHistory()}
+          onJumpHistoryBack={stepJumpBack}
+          onJumpHistoryForward={stepJumpForward}
+          onPageChange={(idx) => goToPage(idx, true)}
           onToggleRtl={() => rtl.update((v) => !v)}
           onToggleThumbnailStrip={() => showThumbnailStrip.update((v) => !v)}
           onToggleBookmark={

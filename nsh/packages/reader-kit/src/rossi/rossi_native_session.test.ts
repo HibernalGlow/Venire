@@ -1,3 +1,4 @@
+import { fitPreference, layoutPreference, readerPreferenceWriter } from "./rossi_reader_preferences";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -79,7 +80,7 @@ test("turns and view intents are forwarded without calculating spreads or prefet
     ["goTo", 0], ["fit", "original"], ["rotate", 90], ["zoom", 4], "close"]);
 });
 
-test("explicit fit clears previous zoom, reset and reopen always request actual pixels", () => {
+test("explicit fit clears previous zoom, reset and unconfigured reopen request actual pixels", () => {
   const { facade, calls } = bridge();
   const first = openReaderSession(facade, local)!;
   first.run(r => applyReaderScale(r, "original", 4));
@@ -132,7 +133,8 @@ test("all Rossi Reader Dart files have ledger entries and resolvable symbols", (
 test("NSH-84 renderer registration, animated props and event names match the TSX bridge", () => {
   const native = resolve(import.meta.dir, "../../../../workbench/ext/venire-reader/src");
   const rust = readFileSync(join(native, "lib.rs"), "utf8");
-  const renderer = readFileSync(join(native, "viewport.rs"), "utf8");
+  const renderer = ["viewport.rs", "sr_gpu.rs"]
+    .map(file => readFileSync(join(native, file), "utf8")).join("\n");
   const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
   const name = rust.match(/gpu_renderer\(\s*"([^"]+)"/)?.[1];
   expect(name).toBe("venire-reader/viewport");
@@ -149,8 +151,13 @@ test("NSH-84 renderer registration, animated props and event names match the TSX
     }
   }
   expect(tsx).toContain("pinchScale={pinch}");
+  expect(tsx).toContain("transitionMs={turnDuration()}");
+  expect(tsx).toContain("preferences?.noAnimation || reduceMotion() ? 0 : mediaMotion().durationMs");
+  expect(tsx).toContain("<Each of={layers()}>");
+  expect(tsx).toContain("onLoad={e => { pixels.set(e.size); settleImage(item(), true); }}");
   expect(tsx).not.toMatch(/on(PanMove|Pinch|Scroll)=/);
-  expect(tsx).toContain("onWheel={e => { dispatchInput(wheelEventToInputDescriptor(e, preferences?.invertWheelDirection)); }}");
+  expect(tsx).toMatch(/onWheel=\{e => \{[^}]*dispatchWheel\(e, handle.session, bridge, activeBindings\(\)/);
+  expect(tsx).toContain("readActiveWheelPaging(), bindingHandlers");
   const bar = readFileSync(join(import.meta.dir, "RossiReaderBottomBar.tsx"), "utf8");
   expect(bar).toMatch(/onChange=\{[^}]*preview\.set\([^}]*\}/);
   expect(bar).toMatch(/onChangeEnd=\{[^}]*props\.onPageChange\(/);
@@ -237,7 +244,7 @@ test("rossi-42 session close is idempotent and dismiss follows popup -> panel ->
   expect(tsx).toMatch(/let closing = false;/);
   expect(tsx).toMatch(/const close = \(\) => \{\s*if \(closing\) return;\s*closing = true;\s*session\(\)\?\.dispose\(\);\s*props\.onClose\(\);\s*\};/);
   expect(tsx).toMatch(
-    /const dismiss = \(\) => \{\s*if \(nineGridPreview\(\)\) nineGridPreview\.set\(false\);\s*else if \(radialOpen\(\)\) radialOpen\.set\(false\);\s*else if \(popup\(\)\) popup\.set\(null\);\s*else if \(panel\(\)\) panel\.set\(null\);\s*else if \(loupe\(\)\) loupe\.set\(false\);\s*else close\(\);\s*\};/,
+    /const dismiss = \(\) => \{\s*if \(nineGridPreview\(\)\) nineGridPreview\.set\(false\);\s*else if \(radialOpen\(\)\) radialOpen\.set\(false\);\s*else if \(popup\(\)\) popup\.set\(null\);\s*else if \(panel\(\)\) panel\.set\(null\);\s*else if \(loupe\(\)\) \{ loupe\.set\(false\); save\(\{magnifierEnabled: false\}\); \}\s*else close\(\);\s*\};/,
   );
   expect(tsx).toContain('keymap.bind("escape", dismiss);');
   expect(tsx).toContain("onBack={close}");
@@ -252,8 +259,8 @@ test("rossi-50 reading direction syncs top/bottom bars and ignores stale session
   expect(calls).toEqual([local, ...original, ["direction", "rtl"], ["direction", "ltr"], "close"]);
 
   const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
-  expect(tsx).toContain('const directionLabel = () => native()?.direction ?? "ltr";');
-  expect(tsx).toMatch(/const toggleDirection = \(\) => session\(\)\?\.run\(r => \{\s*const direction = directionLabel\(\) === "ltr" \? "rtl" : "ltr";\s*r\.setDirection\(direction\);\s*\}\);/);
+  expect(tsx).toContain('const directionLabel = () => native()?.direction ?? preferredDirection(preferences);');
+  expect(tsx).toMatch(/const toggleDirection = \(\) => session\(\)\?\.run\(r => \{\s*if \(layoutLabel\(\) === "vertical"\) return;\s*const direction = directionLabel\(\) === "ltr" \? "rtl" : "ltr";\s*r\.setDirection\(direction\);\s*save\(\{readMode: direction === "rtl" \? 2 : 1\}\);\s*\}\);/);
   expect(tsx).toMatch(/onSettingsChanged=\{e => \{\s*if \(!session\(\)\?\.owns\(e\.session\)\) return;\s*native\.set\(e\);\s*zoom\.set\(e\.zoom\);\s*\}\}/);
   expect(tsx.split('rtl={directionLabel() === "rtl"}').length - 1).toBe(2);
   expect(tsx.split("onToggleRtl={toggleDirection}").length - 1).toBe(2);
@@ -269,8 +276,8 @@ test("rossi-49 layout mode and double-page toggle reset transforms and forward m
   expect(calls).toEqual([local, ...original, ["mode", "vertical"], ["mode", "double"], ["mode", "paged"], "close"]);
 
   const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
-  expect(tsx).toContain('const layoutLabel = () => native()?.mode ?? "paged";');
-  expect(tsx).toMatch(/const selectLayout = \(mode: RossiReaderLayoutMode \| "double"\) => session\(\)\?\.run\(r => \{\s*reset\(\);\s*r\.setMode\(mode\);\s*\}\);/);
+  expect(tsx).toContain('const layoutLabel = () => native()?.mode ?? preferredMode(preferences);');
+  expect(tsx).toMatch(/const selectLayout = \(mode: RossiReaderLayoutMode \| "double"\) => session\(\)\?\.run\(r => \{\s*reset\(\);\s*r\.setMode\(mode\);\s*save\(layoutPreference\(mode, directionLabel\(\)\)\);\s*\}\);/);
   expect(tsx).toContain('layoutMode={layoutLabel() === "vertical" ? "vertical" : "paged"}');
   expect(tsx).toContain('doublePage={layoutLabel() === "double"}');
   expect(tsx).toContain("onLayoutModeChange={selectLayout}");
@@ -310,11 +317,12 @@ test("rossi-47 scale, fit modes, mod+0 reset and scaleText contract stay aligned
   ]);
 
   const tsx = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
-  expect(tsx).toContain('const fitLabel = () => native()?.fit ?? "original";');
-  expect(tsx).toContain('if (layoutLabel() === "vertical") r.setMode("paged");');
+  expect(tsx).toContain('const fitLabel = () => native()?.fit ?? preferences.readerFitMode ?? "original";');
+  expect(tsx).toContain('if (mode === "vertical") r.setMode("paged");');
   expect(tsx).toContain("applyReaderScale(r, fit, scale);");
+  expect(tsx).toContain("if (scale === undefined) save(fitPreference(fit, mode, directionLabel(), preferences));");
   expect(tsx).toContain('const zoomTo = (scale: number) => selectScale("original", scale);');
-  expect(tsx).toContain('keymap.bind("mod+0", () => zoomTo(1));');
+  expect(tsx).toContain('keymap.bind("mod+0", () => selectScale("original"));');
   expect(tsx).toContain("zoom={zoom() * pinchLabel()}");
   expect(tsx).toContain('fitMode={layoutLabel() === "vertical" ? "fit_width" : fitLabel()}');
   expect(tsx).toContain("subtitle={scaleText()}");
@@ -333,4 +341,83 @@ test("Rossi wheel inversion applies to the dominant axis and preserves modifiers
   expect(wheelEventToInputDescriptor(event, true)).toMatchObject({ direction: "up", shift: true });
   expect(wheelEventToInputDescriptor({delta:{x:-4}}, true)).toMatchObject({ direction: "right" });
   expect(wheelEventToInputDescriptor({}, true)).toBeNull();
+});
+
+test("GPUI archive handles reach the native page and its load acknowledgement promotes the spread", async () => {
+  const host = resolve(import.meta.dir, "../../../../workbench/hosts");
+  const reader = readFileSync(join(import.meta.dir, "RossiNativeReader.tsx"), "utf8");
+  const component = readFileSync(join(host, "archive_component.rs"), "utf8");
+  for (const name of ["venire-skwir-gpui-host", "venire-gpui-host"]) {
+    expect(readFileSync(join(host, name, "src/main.rs"), "utf8")).toContain("media_component::register");
+  }
+  expect(readFileSync(join(host, "media_component.rs"), "utf8")).toContain("archive_component::register");
+  for (const marker of ["dev.venire/archive-page", "venire-page://", '"settled"']) {
+    expect(reader).toContain(marker);
+    expect(component).toContain(marker);
+  }
+  expect(component).toContain("local_viewport::request_frame(");
+  expect(reader).toContain("Reader.imagePageUri(view.session, index)");
+  expect(reader).not.toContain('source.kind === "local" && item().src.startsWith("venire-page://")');
+  expect(reader).toContain("onSettled={ok => settleImage(item(), ok)}");
+  const { createImageBuffer } = await import("./rossi_image_buffer");
+  let front = "";
+  let commits = 0;
+  let first!: import("./rossi_image_buffer").PageImage;
+  const uri = async (index: number) => "venire-page://9/" + index;
+  const buffer = createImageBuffer(layers => {
+    first = layers[0].items[0];
+    front = first.src;
+  }, () => ++commits, () => { throw new Error("unexpected decode failure"); });
+  await buffer.request([0], uri, () => true);
+  expect(front).toBe("venire-page://9/0");
+  expect(commits).toBe(0);
+  buffer.settled(first, true);
+  expect(commits).toBe(1);
+});
+
+test("local, Pixiv and Breeze restore the selected mode before first projection", () => {
+  const sources: RossiSourceDescriptor[] = [local,
+    {kind:"ptilo", artworkId:"42", pages:[{src:"p"}]},
+    {kind:"breezeComic", pluginId:"p", comicId:"b", chapterId:"ch", pages:[{src:"p"}]},
+  ];
+  for (const source of sources) {
+    const {facade, calls} = bridge();
+    const handle = openReaderSession(facade, source, () => calls.push("project"),
+      {readerFitMode:"contain", readMode:2, doublePageMode:true, slideshowIntervalMs:5000})!;
+    expect(calls).toEqual([source, ["direction", "rtl"], ["mode", "double"], ["fit", "contain"], ["zoom", 1]]);
+    handle.dispose();
+  }
+});
+
+test("explicit fit exits vertical permanently, manual zoom does not write or change the next open", () => {
+  const {facade, calls} = bridge();
+  const writes: unknown[] = [];
+  const {save, preferences} = readerPreferenceWriter({...layoutPreference("vertical", "ltr"), doublePageMode:true},
+    patch => { writes.push(patch); return true; }, failed => expect(failed).toBe(false));
+  const first = openReaderSession(facade, local, undefined, preferences)!;
+  expect(calls[2]).toEqual(["mode", "vertical"]);
+  save(fitPreference("fit_height", "vertical", "ltr", preferences));
+  first.run(r => applyReaderScale(r, "original", 4));
+  first.dispose();
+  openReaderSession(facade, local, undefined, preferences)!.dispose();
+  expect(writes).toEqual([{readMode:1, doublePageMode:false, readerFitMode:"fit_height"}]);
+  expect(calls.slice(-6)).toEqual([local, ["direction","ltr"], ["mode","paged"], ["fit","fit_height"], ["zoom",1], "close"]);
+});
+
+test("failed menu and toolbar writes never flip the saved switch, successful retries clear the error", () => {
+  let value = true;
+  const signal = Object.assign(() => value, {set: (v:boolean) => {value = v;}});
+  const errors: boolean[] = [];
+  let attempt = 0;
+  const writer = readerPreferenceWriter({showThumbnailStrip:true}, patch => {
+    expect(patch).toEqual({showThumbnailStrip:false});
+    if (++attempt === 1) throw Error("offline");
+    return attempt === 3;
+  }, failed => errors.push(failed));
+  for (const expected of [true,true,false]) {
+    writer.toggle("showThumbnailStrip", signal);
+    expect(value).toBe(expected);
+    expect(writer.preferences.showThumbnailStrip).toBe(expected);
+  }
+  expect(errors).toEqual([true,true,false]);
 });

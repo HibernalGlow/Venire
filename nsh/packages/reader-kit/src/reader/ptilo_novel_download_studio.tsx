@@ -1,6 +1,7 @@
 // vendor/ptilo/flutter/lib/features/reader/ptilo_novel_download_studio.dart
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-READER-APP-R44]).
 
+import { tr } from "../../../venire-ui/src/i18n/nsh_i18n";
 import { Scroll, signal, Text, View } from "nsh";
 import {
   Button,
@@ -28,6 +29,14 @@ export interface PtiloNovelMergeEntry {
 export interface PtiloNovelDownloadStudioProps {
   /** Sheet title; defaults to「小说批量合并下载」. */
   title?: string;
+  busy?: boolean;
+  viewport?: {
+    count:number; total:number; page:number; pages:number; ascending:boolean;
+    onPage:(page:number)=>void;
+    onSort:()=>void;
+    onSelectAll:(selected:boolean)=>void;
+    onToggle:(id:string)=>void;
+  };
   /** Subtitle summary shown under title. */
   subtitle?: string;
   /** Optional status banner text (success / warning / error). */
@@ -49,6 +58,7 @@ export interface PtiloNovelDownloadStudioProps {
   /** Callback invoked when starting batch merge download. */
   onStartMerge?: (opts: {
     ids: string[];
+    format: string;
     mode: NovelMergeMode;
     skipFailed: boolean;
     outputTitle: string;
@@ -63,6 +73,7 @@ export function Tree__NovelDownloadStudioState_build(
   props: PtiloNovelDownloadStudioProps = {},
 ) {
   const theme = useVenireExpressiveTheme();
+  const format = signal("epub");
   const mode = signal<NovelMergeMode>(props.initialMergeMode ?? "single");
   const skipFailed = signal<boolean>(props.initialSkipFailed ?? true);
   const outputTitle = signal("");
@@ -72,11 +83,12 @@ export function Tree__NovelDownloadStudioState_build(
   );
 
   const entries = () => props.entries ?? [];
-  const selectedCount = () => selectedIds().length;
+  const selectedCount = () => props.viewport?.count ?? selectedIds().length;
   const allSelected = () =>
-    entries().length > 0 && selectedIds().length === entries().length;
+    entries().length > 0 && selectedCount() === (props.viewport?.total ?? entries().length);
 
   const toggleId = (id: string) => {
+    if (props.viewport) return props.viewport.onToggle(id);
     const cur = selectedIds();
     if (cur.includes(id)) {
       selectedIds.set(cur.filter((item) => item !== id));
@@ -86,6 +98,7 @@ export function Tree__NovelDownloadStudioState_build(
   };
 
   const toggleSelectAll = () => {
+    if (props.viewport) return props.viewport.onSelectAll(!allSelected());
     if (allSelected()) {
       selectedIds.set([]);
     } else {
@@ -96,7 +109,7 @@ export function Tree__NovelDownloadStudioState_build(
   return (
     <View
       testID="ptilo-novel-download-studio"
-      accessibilityLabel={`小说合并下载工作台 ${props.title ?? ""}`}
+      accessibilityLabel={props.title ?? tr("downloads.novelMerge")}
       class="w-full h-full flex-col"
       style={{ backgroundColor: theme().colors.surface }}
     >
@@ -110,13 +123,13 @@ export function Tree__NovelDownloadStudioState_build(
             class="text-[16px] font-bold truncate"
             style={{ color: theme().colors.onSurface }}
           >
-            {props.title ?? "小说批量合并下载"}
+            {props.title ?? tr("downloads.novelMerge")}
           </Text>
           <Text
             class="text-[12px] truncate"
             style={{ color: theme().colors.onSurfaceVariant }}
           >
-            {props.subtitle ?? `已选 ${selectedCount()} / ${entries().length} 篇`}
+            {props.subtitle ?? tr("downloads.selection",{count:selectedCount(),total:props.viewport?.total ?? entries().length})}
           </Text>
         </View>
         <View class="flex-row items-center gap-[4px]">
@@ -124,19 +137,17 @@ export function Tree__NovelDownloadStudioState_build(
             <IconButton
               testID="novel-studio-refresh-btn"
               size="small"
-              tooltip="刷新列表"
-              icon={<Icon source={REFRESH} size={18} color="onSurfaceVariant" />}
+              accessibilityLabel={tr("downloads.refresh")}
               onPress={props.onRefresh}
-            />
+            ><Icon source={REFRESH} size={18} color="onSurfaceVariant" /></IconButton>
           ) : null}
           {props.onClose ? (
             <IconButton
               testID="novel-studio-close-btn"
               size="small"
-              tooltip="关闭"
-              icon={<Icon source={CLOSE} size={18} color="onSurfaceVariant" />}
+              accessibilityLabel={tr("downloads.dismiss")}
               onPress={props.onClose}
-            />
+            ><Icon source={CLOSE} size={18} color="onSurfaceVariant" /></IconButton>
           ) : null}
         </View>
       </View>
@@ -165,38 +176,43 @@ export function Tree__NovelDownloadStudioState_build(
             <Chip
               variant="filter"
               selected={mode() === "single"}
-              label="合并为单本"
+              label={tr("downloads.oneBook")}
               onPress={() => mode.set("single")}
             />
-            <Chip
+            {!props.viewport ? <Chip
               variant="filter"
               selected={mode() === "perSeries"}
-              label="按系列各自合并"
+              label={tr("downloads.bySeries")}
               onPress={() => mode.set("perSeries")}
-            />
+            /> : null}
             <Chip
               variant="filter"
               selected={mode() === "separate"}
-              label="逐篇独立导出"
+              label={tr("downloads.individually")}
               onPress={() => mode.set("separate")}
             />
             <Chip
               variant="filter"
               selected={skipFailed()}
-              label="跳过失败章节"
+              label={tr("downloads.skipFailed")}
               onPress={() => skipFailed.update((v) => !v)}
             />
           </View>
 
-          {/* Optional output filename & folder */}
+          <View class="flex-row flex-wrap gap-[6px]">
+            {["epub","txt","md","html"].map(value=><Chip variant="filter" selected={format()===value}
+              label={value.toUpperCase()} onPress={()=>format.set(value)}/>)}
+            {props.viewport ? <Chip variant="filter" selected={props.viewport.ascending}
+              label={tr("downloads.byId")} onPress={props.viewport.onSort}/> : null}
+          </View>
           <TextField
             value={outputTitle()}
-            placeholder="输出书名（可选，留空自动生成）"
+            placeholder={tr("downloads.bookTitle")}
             onChange={(e) => outputTitle.set(e.value)}
           />
           <TextField
             value={outputFolder()}
-            placeholder="输出目录（可选，默认下载目录）"
+            placeholder={tr("downloads.outputFolder")}
             onChange={(e) => outputFolder.set(e.value)}
           />
 
@@ -206,24 +222,32 @@ export function Tree__NovelDownloadStudioState_build(
               <Button
                 variant="text"
                 size="small"
-                label={allSelected() ? "取消全选" : "全选"}
+                label={tr(allSelected() ? "downloads.deselect" : "downloads.selectAll")}
                 onPress={toggleSelectAll}
               />
               <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                {`已勾选 ${selectedCount()} 项`}
+                {tr("downloads.selection",{count:selectedCount(),total:props.viewport?.total ?? entries().length})}
               </Text>
             </View>
           ) : null}
 
-          {/* Entry list */}
+          {props.viewport && props.viewport.pages > 1 ? (
+            <View class="flex-row items-center justify-between">
+              <Button size="small" variant="text" label={tr("downloads.previous")} disabled={!props.viewport.page}
+                onPress={()=>props.viewport!.onPage(props.viewport!.page-1)}/>
+              <Text style={{color:theme().colors.onSurface}}>{props.viewport.page+1} / {props.viewport.pages}</Text>
+              <Button size="small" variant="text" label={tr("downloads.next")} disabled={props.viewport.page+1>=props.viewport.pages}
+                onPress={()=>props.viewport!.onPage(props.viewport!.page+1)}/>
+            </View>
+          ) : null}
           {entries().length === 0 ? (
             <Card variant="outlined" radius={16} containerColor="surfaceContainerLow">
               <View class="p-[20px] items-center gap-[6px]">
                 <Text class="text-[13px]" style={{ color: theme().colors.onSurfaceVariant }}>
-                  {props.emptyMessage ?? "暂无待合并的小说条目"}
+                  {props.busy ? tr("downloads.loading") : props.emptyMessage ?? tr("downloads.noNovels")}
                 </Text>
                 {props.onRefresh ? (
-                  <Button variant="tonal" size="small" label="重新拉取" onPress={props.onRefresh} />
+                  <Button variant="tonal" size="small" label={tr("downloads.refresh")} onPress={props.onRefresh} />
                 ) : null}
               </View>
             </Card>
@@ -231,7 +255,7 @@ export function Tree__NovelDownloadStudioState_build(
             <View class="flex-col gap-[6px]">
               {entries().map((item, idx) => (
                 <Card
-                  key={`${item.id}_${idx}`}
+                  testID={"novel-entry-"+item.id}
                   variant="outlined"
                   radius={14}
                   containerColor="surfaceContainerLow"
@@ -242,7 +266,7 @@ export function Tree__NovelDownloadStudioState_build(
                     onPress={() => toggleId(item.id)}
                   >
                     <Checkbox
-                      checked={selectedIds().includes(item.id)}
+                      checked={props.viewport ? !!item.selected : selectedIds().includes(item.id)}
                       onChange={() => toggleId(item.id)}
                     />
                     <Text
@@ -263,8 +287,8 @@ export function Tree__NovelDownloadStudioState_build(
                         style={{ color: theme().colors.onSurfaceVariant }}
                       >
                         {item.seriesName
-                          ? `${item.seriesName} · ${item.chapterCount ?? 1} 章`
-                          : `${item.chapterCount ?? 1} 章`}
+                          ? item.seriesName
+                          : "#"+item.id}
                       </Text>
                     </View>
                   </View>
@@ -285,18 +309,18 @@ export function Tree__NovelDownloadStudioState_build(
         }}
       >
         {props.onClose ? (
-          <Button variant="text" size="small" label="取消" onPress={props.onClose} />
+          <Button variant="text" size="small" label={tr("downloads.cancel")} onPress={props.onClose} />
         ) : null}
         <Button
           testID="novel-studio-start-merge-btn"
           variant="filled"
           size="small"
-          disabled={selectedCount() === 0}
-          label={`开始导出 (${selectedCount()})`}
+          loading={props.busy} disabled={props.busy || selectedCount() === 0}
+          label={tr("downloads.export",{count:selectedCount()})}
           leadingIcon={<Icon source={DOWNLOAD} size={16} color="onPrimary" />}
           onPress={() =>
             props.onStartMerge?.({
-              ids: selectedIds(),
+              ids: selectedIds(), format:format(),
               mode: mode(),
               skipFailed: skipFailed(),
               outputTitle: outputTitle().trim(),

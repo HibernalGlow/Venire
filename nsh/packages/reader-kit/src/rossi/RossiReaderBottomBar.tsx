@@ -2,7 +2,7 @@
 // + `reader_bottom_toolbar.dart` + `controls/slider.dart` + `bottom_thumbnail_strip.dart`).
 // Reuses `nsh-m3 0.3.3` + `useVenireExpressiveTheme()` with zero hardcoded hex colors.
 
-import { Image, List, Text, View, signal, effect, type ListRef } from "nsh";
+import { createAnimatedValue, List, Text, View, signal, effect, type ListRef } from "nsh";
 import {
   ButtonGroup,
   Card,
@@ -13,6 +13,8 @@ import {
 } from "nsh-m3";
 import {
   BOOKMARK,
+  CHEVRON_LEFT,
+  CHEVRON_RIGHT,
   DASHBOARD,
   LAYERS,
   MORE_VERT,
@@ -22,11 +24,25 @@ import {
   SETTINGS,
 } from "nsh-m3/icons/rounded";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
+import { detailHexAlpha } from "../../../venire-ui/src/components/detail/detail_tokens";
+import { RossiPageBadge, RossiPageThumbnail } from "./RossiPageThumbnail";
+import type { PreviewRequests } from "./rossi_preview_requests";
 import { readerThumbs } from "./rossi_native_session";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import {
+  VenireSuperellipseButton,
+  superellipseConnectedCorners,
+} from "../../../venire-ui/src/components/expressive/VenireSuperellipseButtons";
+import {
   ROSSI_BOTTOM_BAR_OUTER_MARGIN,
+  collectRossiJumpHistoryMarks,
+  computeRossiTrackPositionPercent,
+  pageIndexToSliderValue,
   resolveRossiBottomBarLayout,
+  resolveRossiProgressDirection,
+  shouldShowRossiSliderTicks,
+  sliderValueToPageIndex,
+  type RossiJumpHistoryState,
 } from "./rossi_reader_contract";
 
 const sliderNumber = (value: SliderValue): number =>
@@ -35,6 +51,9 @@ const sliderNumber = (value: SliderValue): number =>
 export interface RossiReaderBottomBarProps {
   readonly pages: readonly { src?: string; thumbnailUrl?: string }[];
   readonly nativePageCount?: number;
+  readonly previewSession?: number;
+  readonly requestPreview?: PreviewRequests;
+  readonly releaseStrip?: (expanded: boolean, dx: number, dy: number, vy: number) => string;
   readonly order?: readonly number[];
   readonly onNext?: () => void;
   readonly onPrevious?: () => void;
@@ -42,10 +61,16 @@ export interface RossiReaderBottomBarProps {
   readonly viewportWidth: number;
   readonly rtl: boolean;
   readonly showThumbnailStrip?: boolean;
+  readonly saveFailed?: boolean;
+  readonly thumbnailStripOriginalAspectRatio?: boolean;
   readonly bottomPinned?: boolean;
   readonly hasExternalActions?: boolean;
   readonly bookmarked?: boolean;
   readonly safeAreaBottom?: number;
+  readonly jumpHistory?: RossiJumpHistoryState;
+  readonly onJumpHistoryBack?: () => void;
+  readonly onJumpHistoryForward?: () => void;
+  readonly onSliderRollingChange?: (rolling: boolean) => void;
   readonly onPageChange: (index: number) => void;
   readonly onToggleRtl?: () => void;
   readonly onToggleThumbnailStrip?: () => void;
@@ -61,8 +86,9 @@ export interface RossiReaderBottomBarProps {
  * - Upper tier: centered compact `ReaderBottomToolbar` pill (`surfaceContainerLow`, `radius: 28`, `padding: 4`):
  *   prominent `primaryContainer` shaped Settings button (`48×48` / `44×44`) + icon-only tonal connected group.
  * - Lower tier (`12dp` desktop / `8dp` compact gap, shown when `total > 1 || stripVisible`):
- *   `surfaceContainerLow` (`radius: 28`, `height: 52`/`46`) Slider pill with clickable `secondaryContainer`
- *   page-counter chip (`[grid icon] 1 / N`), fusing seamlessly with `BottomThumbnailStrip` + hairline divider.
+ *   `surfaceContainerLow` (`radius: 28`, `height: 52`/`46`) RTL-aware Slider pill with 1-based page indicator,
+ *   stepped discrete ticks, jump-history marks & back/forward controls, floating drag preview, and clickable
+ *   `secondaryContainer` page-counter chip (`[grid icon] 1 / N`), fusing seamlessly with `BottomThumbnailStrip`.
  */
 export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
   registerReaderLabels();
@@ -77,8 +103,33 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
   const showProgressTier = () => total() > 1 || stripVisible();
   const btnSize = () => spec().buttonSize;
   const thumbTileWidth = () => (spec().isCompact ? 60 : 72);
+  const sliderDirection = () => resolveRossiProgressDirection(props.rtl);
+  const hasJumpBack = () => (props.jumpHistory?.backStack.length ?? 0) > 0 && Boolean(props.onJumpHistoryBack);
+  const hasJumpForward = () =>
+    (props.jumpHistory?.forwardStack.length ?? 0) > 0 && Boolean(props.onJumpHistoryForward);
+  const jumpMarks = () =>
+    props.jumpHistory
+      ? collectRossiJumpHistoryMarks(props.jumpHistory, props.currentPage, total(), props.rtl)
+      : [];
+  const dragY = createAnimatedValue(0);
+  const previewThumb = () => {
+    const idx = preview();
+    if (idx === null || idx < 0 || idx >= total()) return undefined;
+    const thumbs = readerThumbs(total(), props.order ?? [], props.pages, props.nativePageCount != null);
+    return thumbs.at(idx);
+  };
+  const previewThumbUrl = () => previewThumb()?.thumbnailUrl;
+  const hasPreview = () => Boolean(props.requestPreview || previewThumbUrl());
+  const previewAnchorPercent = () => {
+    const idx = preview();
+    if (idx === null) return 50;
+    const raw = computeRossiTrackPositionPercent(idx, total(), props.rtl);
+    return Math.max(12, Math.min(88, raw));
+  };
 
   effect(() => {
+    const isRtl = props.rtl;
+    void isRtl;
     if (stripVisible() && props.currentPage >= 0 && props.currentPage < total()) {
       scrolledAway.set(false);
       strip()?.scrollToIndex({ index: props.currentPage, animated: false, viewPosition: 0.5 });
@@ -156,6 +207,65 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
         rowGap: spec().isCompact ? 8 : 12,
       }}
     >
+      {/* Floating drag preview card matching Rossi `controls/slider.dart` (`_FloatingThumbnailPreview`) */}
+      {preview() !== null && total() > 1 ? (
+        <View
+          testID="rossi-slider-drag-preview"
+          class="w-full relative"
+          style={{
+            maxWidth: spec().maxWidth,
+            height: hasPreview() ? 132 : 34,
+            pointerEvents: "none",
+          }}
+        >
+          <View
+            class="absolute bottom-0 items-center"
+            style={{
+              left: `${previewAnchorPercent()}%`,
+              transform: [{ translateX: hasPreview() ? -46 : -36 }],
+            }}
+          >
+            <Card
+              variant="filled"
+              radius={14}
+              containerColor="surfaceContainerHighest"
+            >
+              <View
+                class="flex-col items-center gap-[4px]"
+                style={{
+                  padding: hasPreview() ? 5 : 6,
+                  minWidth: hasPreview() ? 92 : 72,
+                  borderWidth: 1,
+                  borderColor: theme().colors.outlineVariant,
+                  borderRadius: 14,
+                }}
+              >
+                {hasPreview() ? (
+                  <View
+                    style={{
+                      width: 80,
+                      height: 100,
+                      borderRadius: 9,
+                      overflow: "hidden",
+                      backgroundColor: theme().colors.surfaceContainerLowest,
+                    }}
+                  >
+                    <RossiPageThumbnail session={props.previewSession} request={props.requestPreview}
+                      sourcePage={previewThumb()?.sourcePage ?? 0} fallback={previewThumbUrl()} delay={75} />
+                  </View>
+                ) : null}
+                <Text
+                  class="text-[11px] font-semibold"
+                  style={{ color: theme().colors.onSurface }}
+                >
+                  {`${preview()! + 1} / ${total()}`}
+                </Text>
+              </View>
+            </Card>
+          </View>
+        </View>
+      ) : null}
+
       {/* Upper tier: centered compact floating ReaderBottomToolbar pill */}
       <Card
         testID="rossi-bottombar-toolbar-pill"
@@ -217,6 +327,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
         </View>
       </Card>
 
+      {props.saveFailed ? <Text class="text-center" style={{color: theme().colors.error}}>{readerLabel("saveFailed")}</Text> : null}
       {/* Lower tier: standalone Slider pill (`surfaceContainerLow`, fuses with BottomThumbnailStrip when ON) */}
       {showProgressTier() ? (
         <Card
@@ -226,7 +337,16 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
           containerColor="surfaceContainerLow"
           style={{ width: "100%", maxWidth: spec().maxWidth }}
         >
-          <View class="w-full flex-col">
+          <View class="w-full flex-col" testID="rossi-progress-gestures"
+            pan={props.releaseStrip ? {y: dragY} : undefined}
+            panActivation={{activeOffsetY: 10, failOffsetX: 10}}
+            onPanEnd={e => {
+              dragY.set(0);
+              if (e.cancelled) return;
+              const action = props.releaseStrip?.(stripVisible(), e.translation.x, e.translation.y, e.velocity.y);
+              if (action === "overview") props.onOpenOverview?.();
+              if (action === "toggle") props.onToggleThumbnailStrip?.();
+            }}>
             {/* Filmstrip thumbnail bar (`bottom_thumbnail_strip.dart`: 72dp desktop / 60dp compact, 7dp spacing, shape morph + bottom pill badge + back-to-current pill) */}
             {stripVisible() && total() > 0 ? (
               <View class="w-full flex-col">
@@ -262,7 +382,13 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                   >
                     {(page, index) => {
                       const isActive = () => index() === props.currentPage;
-                      const thumbSrc = () => page().thumbnailUrl;
+                      const ratio = signal<number | undefined>(undefined);
+                      const tileWidth = () => {
+                        const r = ratio();
+                        if (!props.thumbnailStripOriginalAspectRatio || !r) return thumbTileWidth();
+                        const max = Math.max(72, Math.min(props.viewportWidth, spec().maxWidth) * 0.85);
+                        return Math.min(max, Math.max(40, (spec().fusedStripHeight - 6) * r));
+                      };
                       return (
                         <View
                           testID={`rossi-thumb-${index()}`}
@@ -274,66 +400,24 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                           }}
                           class="relative items-center justify-center"
                           style={{
-                            width: thumbTileWidth(),
+                            width: tileWidth(),
                             height: spec().fusedStripHeight - 6,
                             borderRadius: isActive() ? 16 : 10,
                             borderWidth: isActive() ? 2.2 : 1,
                             borderColor: isActive()
                               ? theme().colors.primary
-                              : theme().colors.outlineVariant,
+                              : detailHexAlpha(theme().colors.outlineVariant, 0.35),
                             backgroundColor: isActive()
                               ? theme().colors.primaryContainer
                               : theme().colors.surfaceContainerLowest,
                             overflow: "hidden",
                           }}
                         >
-                          {thumbSrc() ? (
-                            <Image
-                              src={thumbSrc()!}
-                              class="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Text
-                              class="text-[11px] font-semibold"
-                              style={{
-                                color: isActive()
-                                  ? theme().colors.onPrimaryContainer
-                                  : theme().colors.onSurfaceVariant,
-                              }}
-                            >
-                              {`${index() + 1}`}
-                            </Text>
-                          )}
-                          {/* Original Rossi `BottomThumbnailStrip` bottom-centered page number pill */}
-                          <View
-                            class="absolute left-[4px] right-[4px] bottom-[4px] items-center"
-                            style={{ pointerEvents: "none" }}
-                          >
-                            <View
-                              style={{
-                                paddingHorizontal: 6,
-                                paddingVertical: 1.5,
-                                borderRadius: 999,
-                                backgroundColor: isActive()
-                                  ? theme().colors.primary
-                                  : theme().colors.surfaceContainerLowest,
-                                opacity: isActive() ? 1 : 0.86,
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 10,
-                                  lineHeight: 12,
-                                  fontWeight: isActive() ? "700" : "500",
-                                  color: isActive()
-                                    ? theme().colors.onPrimary
-                                    : theme().colors.onSurface,
-                                }}
-                              >
-                                {`${index() + 1}`}
-                              </Text>
-                            </View>
-                          </View>
+                          <RossiPageThumbnail session={props.previewSession} request={props.requestPreview}
+                            contain={props.thumbnailStripOriginalAspectRatio}
+                            onRatio={value => ratio.set(value)}
+                            sourcePage={page().sourcePage} fallback={page().thumbnailUrl} />
+                          <RossiPageBadge active={isActive()} number={index() + 1} />
                         </View>
                       );
                     }}
@@ -347,8 +431,10 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                         scrolledAway.set(false);
                         strip()?.scrollToIndex({ index: props.currentPage, animated: true, viewPosition: 0.5 });
                       }}
-                      class="absolute right-[10px] bottom-[8px] flex-row items-center gap-[4px] px-[10px] py-[5px]"
+                      class="absolute bottom-[8px] flex-row items-center gap-[4px] px-[10px] py-[5px]"
                       style={{
+                        left: props.rtl ? 10 : undefined,
+                        right: props.rtl ? undefined : 10,
                         borderRadius: 999,
                         backgroundColor: theme().colors.primaryContainer,
                       }}
@@ -375,28 +461,98 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
               </View>
             ) : null}
 
-            {/* Progress slider row (`controls/slider.dart`: track + clickable secondaryContainer page counter pill) */}
+            {/* Progress slider row (`controls/slider.dart`: RTL-mirrored track + jump-history marks + counter pill) */}
             <View
               class="w-full flex-row items-center gap-[8px] px-[10px]"
               style={{ height: spec().isCompact ? 46 : 52 }}
             >
-              <View style={{ flex: 1, minWidth: 0 }}>
+              {hasJumpBack() || hasJumpForward() ? (
+                <View testID="rossi-slider-history-controls" class="flex-row items-center" style={{ gap: 2 }}>
+                  <View
+                    testID="rossi-slider-history-back"
+                    role="button"
+                    accessibilityLabel={readerLabel("historyBack")}
+                    onPress={hasJumpBack() ? props.onJumpHistoryBack : undefined}
+                    class="items-center justify-center"
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      backgroundColor: theme().colors.surfaceContainerHigh,
+                      opacity: hasJumpBack() ? 1 : 0.38,
+                    }}
+                  >
+                    <Icon source={CHEVRON_LEFT} size={16} color="onSurfaceVariant" />
+                  </View>
+                  <View
+                    testID="rossi-slider-history-forward"
+                    role="button"
+                    accessibilityLabel={readerLabel("historyForward")}
+                    onPress={hasJumpForward() ? props.onJumpHistoryForward : undefined}
+                    class="items-center justify-center"
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      backgroundColor: theme().colors.surfaceContainerHigh,
+                      opacity: hasJumpForward() ? 1 : 0.38,
+                    }}
+                  >
+                    <Icon source={CHEVRON_RIGHT} size={16} color="onSurfaceVariant" />
+                  </View>
+                </View>
+              ) : null}
+
+              <View
+                testID="rossi-bottombar-slider-track"
+                class="relative justify-center"
+                style={{ flex: 1, minWidth: 0, direction: sliderDirection() }}
+              >
                 <Slider
-                  value={preview() ?? (total() > 1 ? props.currentPage : 0)}
+                  value={pageIndexToSliderValue(preview() ?? props.currentPage, total())}
                   disabled={total() <= 1}
-                  min={0}
-                  max={Math.max(1, total() - 1)}
+                  min={1}
+                  max={Math.max(2, total())}
                   step={1}
                   size="small"
+                  ticks={shouldShowRossiSliderTicks(total())}
                   valueIndicator
                   accessibilityLabel={readerLabel("progress", { page: props.currentPage + 1, total: total() })}
-                  onChange={(e) => preview.set(sliderNumber(e.value))}
+                  onChange={(e) => {
+                    if (preview() === null) props.onSliderRollingChange?.(true);
+                    preview.set(sliderValueToPageIndex(sliderNumber(e.value), total()));
+                  }}
                   onChangeEnd={(e) => {
+                    const target = sliderValueToPageIndex(sliderNumber(e.value), total());
                     preview.set(null);
-                    props.onPageChange(sliderNumber(e.value));
+                    props.onSliderRollingChange?.(false);
+                    props.onPageChange(target);
                   }}
                 />
+                {jumpMarks().length > 0 ? (
+                  <View
+                    testID="rossi-slider-jump-marks"
+                    class="absolute inset-x-[8px] bottom-[2px]"
+                    style={{ height: 4, pointerEvents: "none" }}
+                  >
+                    {jumpMarks().map((mark) => (
+                      <View
+                        style={{
+                          position: "absolute",
+                          left: `${mark.leftPercent}%`,
+                          width: 4,
+                          height: 4,
+                          borderRadius: 999,
+                          transform: [{ translateX: -2 }],
+                          backgroundColor:
+                            mark.kind === "back" ? theme().colors.primary : theme().colors.outline,
+                        }}
+                      />
+                    ))}
+                  </View>
+                ) : null}
               </View>
+
               <View
                 testID="rossi-bottombar-counter"
                 role="button"
@@ -404,7 +560,7 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                 onPress={props.onOpenOverview}
                 class="flex-row items-center justify-center gap-[5px] px-[10px] py-[6px]"
                 style={{
-                  minHeight: 34,
+                  minHeight: 40,
                   borderRadius: 18,
                   backgroundColor: theme().colors.secondaryContainer,
                 }}

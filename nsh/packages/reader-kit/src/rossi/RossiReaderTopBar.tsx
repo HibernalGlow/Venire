@@ -31,7 +31,14 @@ import {
   TUNE,
   VIEW_AGENDA,
 } from "nsh-m3/icons/rounded";
-import { RossiUpscaleModels } from "./RossiUpscaleModels";
+import {
+  RossiTranslatePopover,
+  type TranslatePreprocessStage,
+} from "./RossiTranslatePopover";
+import {
+  RossiUpscalePopover,
+  type UpscaleResolutionThreshold,
+} from "./RossiUpscalePopover";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
 import {
   DEFAULT_READER_TRANSLATE_STATE,
@@ -71,6 +78,7 @@ export interface RossiReaderTopBarProps {
   readonly translate?: ReaderTranslateState;
   readonly topPinned?: boolean;
   readonly onSetSort?: (order: ReaderSort) => void;
+  readonly slideshowIntervalMs?: number;
   readonly onSetSlideshow?: (ms: number) => void;
   readonly onPauseSlideshow?: (paused: boolean) => void;
   readonly activePanel: RossiReaderPanelId | null;
@@ -93,9 +101,21 @@ export interface RossiReaderTopBarProps {
   readonly onToggleDenoise?: () => void;
   readonly onToggleOriginalPreview?: () => void;
   readonly onSelectUpscaleModel?: (modelId: string) => void;
+  readonly upscaleAutoEnabled?: boolean;
+  readonly upscaleResolutionThreshold?: UpscaleResolutionThreshold;
+  readonly upscaleConditionalEnabled?: boolean;
+  readonly onSetUpscaleAuto?: (enabled: boolean) => void;
+  readonly onSetUpscaleThreshold?: (threshold: UpscaleResolutionThreshold) => void;
+  readonly onSetUpscaleConditional?: (enabled: boolean) => void;
   readonly onTogglePageTranslation?: () => void;
   readonly onSetTranslationDisplayMode?: (mode: TranslateDisplayMode) => void;
   readonly onToggleBilingualPanel?: () => void;
+  readonly translatePreprocessStage?: TranslatePreprocessStage;
+  readonly translateAutoPage?: boolean;
+  readonly translateSkipInpaint?: boolean;
+  readonly onSetTranslatePreprocessStage?: (stage: TranslatePreprocessStage) => void;
+  readonly onSetTranslateAutoPage?: (enabled: boolean) => void;
+  readonly onSetTranslateSkipInpaint?: (enabled: boolean) => void;
   readonly onStartChapterPreTranslate?: () => void;
   readonly onPauseChapterPreTranslate?: () => void;
   readonly onStopChapterPreTranslate?: () => void;
@@ -607,6 +627,17 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
       </View>
     ) : null;
 
+  const groupDivider = () => (
+    <View
+      style={{
+        width: 1,
+        height: 22,
+        marginHorizontal: 2,
+        backgroundColor: theme().colors.outlineVariant,
+      }}
+    />
+  );
+
   const toolsIsland = (includeRightActions: boolean) => (
     <Card
       testID="rossi-topbar-tools-island"
@@ -614,14 +645,20 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
       radius={28}
       containerColor="surfaceContainerLow"
     >
-      <View class="flex-row items-center gap-[6px] px-[6px] py-[4px]">
+      <View class="flex-row items-center gap-[8px] px-[8px] py-[4px]">
         {viewConnectedGroup()}
+        {groupDivider()}
         {layoutGroup()}
-        {upscaleCapsule()}
-        {translateCapsule()}
+        {groupDivider()}
+        <View class="flex-row items-center gap-[6px]">
+          {upscaleCapsule()}
+          {translateCapsule()}
+        </View>
+        {windowGroup() ? groupDivider() : null}
         {windowGroup()}
         {includeRightActions ? (
           <View class="flex-row items-center gap-[4px]">
+            {groupDivider()}
             {moreOverflowButton()}
             {prominentSettingsButton()}
           </View>
@@ -632,8 +669,52 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
 
   const secondaryPanel = () => {
     if (!props.activePanel) return null;
-    const u = upscale();
-    const tr = translate();
+    if (props.activePanel === "upscale") {
+      return (
+        <View class="w-full flex-row justify-end" style={{ marginTop: 6 }}>
+          <RossiUpscalePopover
+            upscale={upscale()}
+            autoUpscaleEnabled={props.upscaleAutoEnabled}
+            resolutionThreshold={props.upscaleResolutionThreshold}
+            conditionalUpscaleEnabled={props.upscaleConditionalEnabled}
+            onSetAutoUpscale={props.onSetUpscaleAuto}
+            onSetResolutionThreshold={props.onSetUpscaleThreshold}
+            onSetConditionalUpscale={props.onSetUpscaleConditional}
+            onClose={() => props.onTogglePanel(null)}
+            onToggleUpscale={props.onToggleUpscale ?? props.onToggleBypassEnhanced}
+            onToggleForceUpscale={props.onToggleForceUpscale}
+            onToggleDenoise={props.onToggleDenoise}
+            onToggleOriginalPreview={props.onToggleOriginalPreview}
+            onSelectModel={props.onSelectUpscaleModel}
+            onOpenFullSettings={props.onOpenSettings}
+          />
+        </View>
+      );
+    }
+    if (props.activePanel === "translate") {
+      return (
+        <View class="w-full flex-row justify-end" style={{ marginTop: 6 }}>
+          <RossiTranslatePopover
+            translate={translate()}
+            currentPage={props.currentPage}
+            totalPages={props.totalPages}
+            preprocessStage={props.translatePreprocessStage}
+            autoTranslateEnabled={props.translateAutoPage}
+            skipInpaintEnabled={props.translateSkipInpaint}
+            onSetPreprocessStage={props.onSetTranslatePreprocessStage}
+            onSetAutoTranslate={props.onSetTranslateAutoPage}
+            onSetSkipInpaint={props.onSetTranslateSkipInpaint}
+            onClose={() => props.onTogglePanel(null)}
+            onTogglePageTranslation={props.onTogglePageTranslation}
+            onSetDisplayMode={props.onSetTranslationDisplayMode}
+            onToggleBilingualPanel={props.onToggleBilingualPanel}
+            onStartChapterPreTranslate={props.onStartChapterPreTranslate}
+            onPauseChapterPreTranslate={props.onPauseChapterPreTranslate}
+            onStopChapterPreTranslate={props.onStopChapterPreTranslate}
+          />
+        </View>
+      );
+    }
     return (
       <View class="w-full flex-row justify-center" style={{ marginTop: 6 }}>
         <Card
@@ -641,9 +722,10 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
           variant="filled"
           radius={28}
           containerColor="surfaceContainerLow"
+          style={{ maxWidth: "100%" }}
         >
           <View class="flex-row items-center justify-between gap-[10px] px-[12px] py-[8px]">
-            <Scroll horizontal style={{ minWidth: 0 }}>
+            <Scroll horizontal style={{ flex: 1, minWidth: 0 }}>
               <View class="flex-row items-center gap-[8px]">
                 {props.activePanel === "layout" ? (
                   <View class="flex-row items-center gap-[8px]">
@@ -770,7 +852,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                       {[3, 5, 10].map((seconds) => (
                         <ButtonGroupItem
                           label={readerLabel("interval", { seconds })}
-                          selected={props.nativeSettings?.intervalMs === seconds * 1000}
+                          selected={(props.nativeSettings?.intervalMs || props.slideshowIntervalMs) === seconds * 1000}
                           onPress={() => props.onSetSlideshow?.(seconds * 1000)}
                         />
                       ))}
@@ -821,113 +903,6 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
                   </ButtonGroup>
                 ) : null}
 
-                {props.activePanel === "upscale" ? (
-                  <View class="flex-row items-center gap-[8px]">
-                    <Chip
-                      testID="rossi-upscale-book-toggle"
-                      variant="filter"
-                      selected={u.bookEnabled}
-                      label={readerLabel("upscaleBook")}
-                      onPress={props.onToggleUpscale ?? props.onToggleBypassEnhanced}
-                    />
-                    <Chip
-                      testID="rossi-upscale-force-toggle"
-                      variant="filter"
-                      selected={u.forceUpscale}
-                      label={readerLabel("upscaleForce")}
-                      onPress={props.onToggleForceUpscale}
-                    />
-                    <Chip
-                      testID="rossi-upscale-denoise-toggle"
-                      variant="filter"
-                      selected={u.denoiseEnabled}
-                      label={readerLabel("upscaleDenoise")}
-                      onPress={props.onToggleDenoise}
-                    />
-                    <Chip
-                      testID="rossi-upscale-compare-toggle"
-                      variant="filter"
-                      selected={u.originalPreview}
-                      label={readerLabel("upscaleCompare")}
-                      onPress={props.onToggleOriginalPreview}
-                    />
-                    <RossiUpscaleModels selected={u.modelId} onSelect={props.onSelectUpscaleModel} />
-                    {u.phase === "failed" ? <Text class="text-sm text-on-surface">{readerLabel(
-                      u.error?.includes("model missing") ? "upscaleMissing" : "upscaleFallback"
-                    )}</Text> : null}
-                    {u.sourceWidth > 0 && u.sourceHeight > 0 ? (
-                      <Chip
-                        variant="assist"
-                        label={
-                          u.enhancedWidth > 0
-                            ? `${u.sourceWidth}×${u.sourceHeight} → ${u.enhancedWidth}×${u.enhancedHeight}`
-                            : `${u.sourceWidth}×${u.sourceHeight}`
-                        }
-                      />
-                    ) : null}
-                  </View>
-                ) : null}
-
-                {props.activePanel === "translate" ? (
-                  <View class="flex-row items-center gap-[8px]">
-                    <Chip
-                      testID="rossi-translate-page-toggle"
-                      variant="filter"
-                      selected={tr.pageEnabled}
-                      label={readerLabel("translatePage")}
-                      onPress={props.onTogglePageTranslation}
-                    />
-                    <ButtonGroup variant="connected" size="extraSmall">
-                      <ButtonGroupItem
-                        label={readerLabel("translateOverlay")}
-                        selected={tr.displayMode === "overlay"}
-                        onPress={() => props.onSetTranslationDisplayMode?.("overlay")}
-                      />
-                      <ButtonGroupItem
-                        label={readerLabel("translateBaked")}
-                        selected={tr.displayMode === "baked"}
-                        onPress={() => props.onSetTranslationDisplayMode?.("baked")}
-                      />
-                    </ButtonGroup>
-                    <Chip
-                      testID="rossi-translate-bilingual-toggle"
-                      variant="filter"
-                      selected={tr.bilingualOpen}
-                      label={readerLabel("translateBilingual")}
-                      onPress={props.onToggleBilingualPanel}
-                    />
-                    {tr.chapterPhase === "running" ? (
-                      <View class="flex-row items-center gap-[4px]">
-                        <Button
-                          testID="rossi-translate-chapter-pause"
-                          variant="tonal"
-                          size="small"
-                          label={readerLabel("pause")}
-                          onPress={props.onPauseChapterPreTranslate}
-                        />
-                        <Button
-                          testID="rossi-translate-chapter-stop"
-                          variant="text"
-                          size="small"
-                          label={readerLabel("stop")}
-                          onPress={props.onStopChapterPreTranslate}
-                        />
-                      </View>
-                    ) : (
-                      <Button
-                        testID="rossi-translate-chapter-start"
-                        variant="tonal"
-                        size="small"
-                        label={
-                          tr.chapterPhase === "paused"
-                            ? `${readerLabel("resume")} (${tr.chapterDone}/${tr.chapterTotal})`
-                            : readerLabel("translateChapter")
-                        }
-                        onPress={props.onStartChapterPreTranslate}
-                      />
-                    )}
-                  </View>
-                ) : null}
               </View>
             </Scroll>
             <IconButton

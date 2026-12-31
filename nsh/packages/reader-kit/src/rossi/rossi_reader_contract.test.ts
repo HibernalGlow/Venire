@@ -1,20 +1,34 @@
 import { describe, expect, test } from "bun:test";
 import {
+  ROSSI_EDGE_PROGRESS_BAR_HEIGHT,
+  ROSSI_JUMP_HISTORY_MAX_DEPTH,
   ROSSI_PREFETCH_BACKWARD_WINDOW,
   ROSSI_PREFETCH_FORWARD_WINDOW,
   ROSSI_PREFETCH_MAX_ONLINE_CONCURRENCY,
+  ROSSI_SLIDER_DISCRETE_TICK_MAX,
   buildReaderDetailImagePayload,
   clampRossiPageIndex,
   clampRossiZoom,
+  collectRossiJumpHistoryMarks,
   computePrefetchWindow,
+  computeRossiProgressRatio,
+  computeRossiTrackPositionPercent,
   computeVirtualizedViewport,
+  createRossiJumpHistory,
   isStalePrefetchResult,
   normalizeRossiRotationDeg,
+  pageIndexToSliderValue,
+  recordRossiJump,
   resolveRossiBottomBarLayout,
   resolveRossiBottomBarMaxWidth,
+  resolveRossiProgressDirection,
   resolveRossiTopBarLayout,
   resolveVisibleSpreadIndices,
   selectNextPrefetchBatch,
+  shouldShowRossiSliderTicks,
+  sliderValueToPageIndex,
+  stepRossiJumpBack,
+  stepRossiJumpForward,
   updateZoomPanIsolated,
   type RossiReaderIsolatedState,
   type RossiReaderPageMeta,
@@ -206,5 +220,87 @@ describe("zoom/pan isolation and image detail payload", () => {
       panY: 18,
       rotationDeg: 90,
     });
+  });
+});
+
+describe("Rossi original progress bar RTL mirroring, 1-based slider & jump history", () => {
+  test("maps reading direction to RTL/LTR layout direction and mirrors track percentage", () => {
+    expect(ROSSI_EDGE_PROGRESS_BAR_HEIGHT).toBe(3);
+    expect(resolveRossiProgressDirection(false)).toBe("ltr");
+    expect(resolveRossiProgressDirection(true)).toBe("rtl");
+
+    // LTR (右开): page 1 at 0% (left), last page at 100% (right)
+    expect(computeRossiProgressRatio(0, 11)).toBe(0);
+    expect(computeRossiProgressRatio(5, 11)).toBe(0.5);
+    expect(computeRossiProgressRatio(10, 11)).toBe(1);
+    expect(computeRossiTrackPositionPercent(0, 11, false)).toBe(0);
+    expect(computeRossiTrackPositionPercent(5, 11, false)).toBe(50);
+    expect(computeRossiTrackPositionPercent(10, 11, false)).toBe(100);
+
+    // RTL (左开): page 1 at 100% (right), last page at 0% (left)
+    expect(computeRossiTrackPositionPercent(0, 11, true)).toBe(100);
+    expect(computeRossiTrackPositionPercent(5, 11, true)).toBe(50);
+    expect(computeRossiTrackPositionPercent(10, 11, true)).toBe(0);
+    expect(computeRossiProgressRatio(0, 1)).toBe(1);
+    expect(computeRossiProgressRatio(0, 0)).toBe(0);
+  });
+
+  test("converts 0-based page index to 1-based slider value and ticks threshold", () => {
+    expect(pageIndexToSliderValue(0, 20)).toBe(1);
+    expect(pageIndexToSliderValue(19, 20)).toBe(20);
+    expect(pageIndexToSliderValue(99, 20)).toBe(20);
+    expect(pageIndexToSliderValue(0, 1)).toBe(1);
+
+    expect(sliderValueToPageIndex(1, 20)).toBe(0);
+    expect(sliderValueToPageIndex(20, 20)).toBe(19);
+    expect(sliderValueToPageIndex(-5, 20)).toBe(0);
+    expect(sliderValueToPageIndex(200, 20)).toBe(19);
+
+    expect(ROSSI_SLIDER_DISCRETE_TICK_MAX).toBe(36);
+    expect(shouldShowRossiSliderTicks(0)).toBe(false);
+    expect(shouldShowRossiSliderTicks(1)).toBe(false);
+    expect(shouldShowRossiSliderTicks(2)).toBe(true);
+    expect(shouldShowRossiSliderTicks(36)).toBe(true);
+    expect(shouldShowRossiSliderTicks(37)).toBe(false);
+  });
+
+  test("records non-adjacent jumps, steps back/forward, caps depth, and mirrors RTL marks", () => {
+    let history = createRossiJumpHistory();
+    // Adjacent ±1 page turns do not pollute jump history
+    history = recordRossiJump(history, 0, 1, 50);
+    expect(history.backStack).toEqual([]);
+
+    // Non-adjacent jumps record source positions
+    history = recordRossiJump(history, 1, 20, 50);
+    history = recordRossiJump(history, 20, 40, 50);
+    expect(history.backStack).toEqual([1, 20]);
+    expect(history.forwardStack).toEqual([]);
+
+    // Step back pushes current page to forward stack
+    const back1 = stepRossiJumpBack(history, 40, 50);
+    expect(back1.targetPage).toBe(20);
+    expect(back1.history.backStack).toEqual([1]);
+    expect(back1.history.forwardStack).toEqual([40]);
+
+    // Marks mirror between LTR and RTL
+    const ltrMarks = collectRossiJumpHistoryMarks(back1.history, 20, 50, false);
+    const rtlMarks = collectRossiJumpHistoryMarks(back1.history, 20, 50, true);
+    expect(ltrMarks.length).toBe(2);
+    expect(rtlMarks.length).toBe(2);
+    expect(ltrMarks[0].leftPercent + rtlMarks[0].leftPercent).toBeCloseTo(100, 1);
+    expect(ltrMarks[1].leftPercent + rtlMarks[1].leftPercent).toBeCloseTo(100, 1);
+
+    // Step forward returns to 40
+    const fwd1 = stepRossiJumpForward(back1.history, 20, 50);
+    expect(fwd1.targetPage).toBe(40);
+    expect(fwd1.history.backStack).toEqual([1, 20]);
+    expect(fwd1.history.forwardStack).toEqual([]);
+
+    // Depth cap enforced
+    let deep = createRossiJumpHistory();
+    for (let i = 0; i < ROSSI_JUMP_HISTORY_MAX_DEPTH + 10; i++) {
+      deep = recordRossiJump(deep, i, i + 5, 100);
+    }
+    expect(deep.backStack.length).toBe(ROSSI_JUMP_HISTORY_MAX_DEPTH);
   });
 });

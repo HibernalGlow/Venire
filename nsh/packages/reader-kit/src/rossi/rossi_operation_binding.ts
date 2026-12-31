@@ -8,6 +8,8 @@
  * Pure TypeScript: zero DOM, zero `node:*`, zero reactive signals.
  */
 
+import type { WheelPaging, WheelPagingControls } from "./rossi_wheel";
+
 export const NINE_GRID_AREAS = [
   "top-left",
   "top-center",
@@ -97,6 +99,7 @@ export interface RadialSlotLayout {
 }
 
 export interface OperationBindingBridge {
+  acceptWheelPage?(session: number, delta: number, lines: boolean, threshold: number, intervalMs: number, reverseMs: number): boolean;
   actionCatalog(): string;
   defaultConfig(): string;
   presetBindings(presetId: string): string;
@@ -123,6 +126,7 @@ export interface ResolvedBindingMatch {
 }
 
 export interface ReaderBindingActionHandlers {
+  readonly onBack?: () => void;
   readonly onNextPage: () => void;
   readonly onPrevPage: () => void;
   readonly onFirstPage?: () => void;
@@ -151,6 +155,7 @@ export interface StoredOperationBindingBundle {
   readonly version: number;
   readonly bindings: readonly OperationBindingEntry[];
   readonly radialConfig?: unknown;
+  readonly wheelPaging?: WheelPagingControls;
 }
 
 export function resolveOperationBindingBridge(
@@ -170,6 +175,9 @@ export function resolveOperationBindingBridge(
   if (typeof mod.resolve_input === "function") {
     const m = mod as Record<string, (...args: unknown[]) => string>;
     return {
+      acceptWheelPage: (session, delta, lines, threshold, interval, reverse) =>
+        typeof mod.accept_wheel_page === "function" &&
+        mod.accept_wheel_page(session, delta, lines, threshold, interval, reverse) === true,
       actionCatalog: () => m.action_catalog(),
       defaultConfig: () => m.default_config(),
       presetBindings: (presetId) => m.preset_bindings(presetId),
@@ -184,8 +192,13 @@ export function resolveOperationBindingBridge(
   return null;
 }
 
-export function publishActiveBindings(bindings: readonly OperationBindingEntry[]): void {
+export function publishActiveBindings(bindings: readonly OperationBindingEntry[], wheelPaging?: WheelPaging): void {
   (globalThis as Record<string, unknown>).__VENIRE_ACTIVE_BINDINGS__ = bindings;
+  (globalThis as Record<string, unknown>).__VENIRE_ACTIVE_WHEEL_PAGING__ = wheelPaging;
+}
+
+export function readActiveWheelPaging(): WheelPaging | undefined {
+  return (globalThis as Record<string, unknown>).__VENIRE_ACTIVE_WHEEL_PAGING__ as WheelPaging | undefined;
 }
 
 export function readActiveBindings(): readonly OperationBindingEntry[] {
@@ -272,6 +285,7 @@ export const DEFAULT_NINE_GRID_LABELS: Readonly<Record<NineGridArea, string>> = 
 };
 
 export const ACTION_LABEL_FALLBACK: Readonly<Record<string, string>> = {
+  "reader.back": "返回浏览",
   "reader.page-left": "向左翻页（随方向）",
   "reader.page-right": "向右翻页（随方向）",
   "reader.next-page": "下一页",
@@ -461,6 +475,10 @@ export function dispatchResolvedAction(
     return true;
   }
   switch (match.action) {
+    case "reader.back":
+      if (!handlers.onBack) return false;
+      handlers.onBack();
+      return true;
     case "reader.next-page":
       handlers.onNextPage();
       return true;

@@ -1,4 +1,16 @@
+import type { WheelPaging } from "./rossi_wheel";
 import type { RossiReaderFitMode, RossiReaderLayoutMode } from "./rossi_reader_contract";
+import { preferredDirection, preferredMode, type ReaderPreferencePatch } from "./rossi_reader_preferences";
+
+export interface RossiReaderPreferences extends ReaderPreferencePatch {
+  readonly bindingsJson?: string;
+  readonly radialJson?: string;
+  readonly bindingsRuntime?: boolean;
+  readonly thumbnailStripOriginalAspectRatio?: boolean;
+  readonly noAnimation?: boolean;
+  readonly invertWheelDirection?: boolean;
+  readonly wheelPaging?: WheelPaging;
+}
 
 export type RossiSourceDescriptor = {
   readonly page?: number;
@@ -9,14 +21,14 @@ export type RossiSourceDescriptor = {
   | {
       readonly kind: "ptilo";
       readonly artworkId: string;
-      readonly pages: readonly { readonly src: string; readonly thumbnailUrl?: string }[];
+      readonly pages: readonly { readonly src: string; readonly headers?: Readonly<Record<string,string>>; readonly thumbnailUrl?: string }[];
     }
   | {
       readonly kind: "breezeComic";
       readonly pluginId: string;
       readonly comicId: string;
       readonly chapterId: string;
-      readonly pages: readonly { readonly src: string; readonly thumbnailUrl?: string }[];
+      readonly pages: readonly { readonly src: string; readonly headers?: Readonly<Record<string,string>>; readonly thumbnailUrl?: string }[];
     }
 );
 
@@ -186,12 +198,16 @@ export function applyReaderScale(
   reader.zoomTo(zoom);
 }
 
-export function openReaderSession<T extends RossiReaderFacade>(facade: T, source: RossiSourceDescriptor, afterCommand?: () => void) {
+export function openReaderSession<T extends RossiReaderFacade>(facade: T, source: RossiSourceDescriptor, afterCommand?: () => void, prefs?: RossiReaderPreferences) {
   const session = facade.open(source);
   if (!Number.isSafeInteger(session) || session <= 0) return null;
   active = session;
   try {
-    applyReaderScale(facade);
+    if (prefs?.readMode != null || prefs?.doublePageMode) {
+      facade.setDirection(preferredDirection(prefs));
+      facade.setMode(preferredMode(prefs));
+    }
+    applyReaderScale(facade, prefs?.readerFitMode ?? "original");
   } catch (error) {
     active = undefined;
     facade.close();
@@ -223,3 +239,15 @@ export function openReaderSession<T extends RossiReaderFacade>(facade: T, source
     },
   };
 }
+
+export type ReaderViewportProps = {
+  session: number;
+  panX: number;
+  panY: number;
+  pinchScale: number;
+  scrollY: number;
+  loupeX: number;
+  loupeY: number;
+  loupeSize: number;
+  transitionMs: number;
+};

@@ -15,10 +15,22 @@ import {
 const ROSSI_DIR = import.meta.dir;
 const topBarSrc = readFileSync(join(ROSSI_DIR, "RossiReaderTopBar.tsx"), "utf8");
 const bottomBarSrc = readFileSync(join(ROSSI_DIR, "RossiReaderBottomBar.tsx"), "utf8");
+const overlayHudSrc = readFileSync(join(ROSSI_DIR, "RossiReaderOverlayHud.tsx"), "utf8");
+const upscalePopoverSrc = readFileSync(join(ROSSI_DIR, "RossiUpscalePopover.tsx"), "utf8");
+const translatePopoverSrc = readFileSync(join(ROSSI_DIR, "RossiTranslatePopover.tsx"), "utf8");
+const settingsPopoverSrc = readFileSync(join(ROSSI_DIR, "RossiReaderSettingsPopover.tsx"), "utf8");
 
 const TARGET_FILES: readonly { name: string; src: string }[] = [
   { name: "RossiReaderTopBar.tsx", src: topBarSrc },
   { name: "RossiReaderBottomBar.tsx", src: bottomBarSrc },
+];
+
+const COLOR_AUDIT_FILES: readonly { name: string; src: string }[] = [
+  ...TARGET_FILES,
+  { name: "RossiReaderOverlayHud.tsx", src: overlayHudSrc },
+  { name: "RossiUpscalePopover.tsx", src: upscalePopoverSrc },
+  { name: "RossiTranslatePopover.tsx", src: translatePopoverSrc },
+  { name: "RossiReaderSettingsPopover.tsx", src: settingsPopoverSrc },
 ];
 
 const ALLOWED_CONTAINER_ROLES = new Set([
@@ -41,6 +53,7 @@ const ALLOWED_ICON_COLOR_ROLES = new Set([
 ]);
 
 const ALLOWED_THEME_COLOR_ACCESS = new Set([
+  "error",
   "onSurface",
   "onSurfaceVariant",
   "primary",
@@ -93,21 +106,21 @@ function maxChannelSpread(hex: string): number {
 }
 
 describe("Rossi reader bars zero hardcoded pure-black / old-green audit", () => {
-  test("neither bar contains hex colors, rgb/rgba/hsl functions, or 0xFF literals", () => {
+  test("neither bar nor overlay HUD contains hex colors, rgb/rgba/hsl functions, or 0xFF literals", () => {
     const colorLiteralPattern =
       /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(|0x[0-9a-fA-F]{6,8}\b/g;
 
-    for (const file of TARGET_FILES) {
+    for (const file of COLOR_AUDIT_FILES) {
       const matches = file.src.match(colorLiteralPattern) ?? [];
       expect(matches, `${file.name} leaked color literals`).toEqual([]);
     }
   });
 
-  test("neither bar contains pure-black, pure-white, or old-green utility/named colors", () => {
+  test("neither bar nor overlay HUD contains pure-black, pure-white, or old-green utility/named colors", () => {
     const forbiddenPattern =
       /\b(?:bg-black|text-black|border-black|bg-white|text-white|border-white|bg-green|text-green|border-green)\b|["'](?:black|white|green)["']|5D7A44|3F552F|2E4121|4A6535|1B3704|314E19|ACD28B/gi;
 
-    for (const file of TARGET_FILES) {
+    for (const file of COLOR_AUDIT_FILES) {
       const matches = file.src.match(forbiddenPattern) ?? [];
       expect(matches, `${file.name} leaked forbidden color token`).toEqual([]);
     }
@@ -181,7 +194,9 @@ describe("Rossi reader bars semantic color role contract", () => {
     expect(bottomBarSrc).toContain("theme().colors.primaryContainer");
     expect(bottomBarSrc).toContain("theme().colors.surfaceContainerLowest");
     expect(bottomBarSrc).toContain("theme().colors.onPrimaryContainer");
-    expect(bottomBarSrc).toContain("theme().colors.onSurfaceVariant");
+    expect(bottomBarSrc).toContain("<RossiPageThumbnail");
+    const thumbnail = readFileSync(join(ROSSI_DIR, "RossiPageThumbnail.tsx"), "utf8");
+    expect(thumbnail).toContain('color="onSurfaceVariant"');
     expect(bottomBarSrc).toContain("Math.max(10, props.safeAreaBottom ?? 0)");
   });
 });
@@ -265,17 +280,21 @@ describe("Rossi bars responsive layout contract regression", () => {
 });
 
 describe("RossiNativeReader chrome visibility & pin contract (rossi-32)", () => {
-  test("toggle clears popup/panel while top/bottom visibility respects pin flags and motion timing", () => {
+  test("toggle clears popup/panel while top/bottom visibility respects pin & hover-reveal flags and motion timing", () => {
     const readerSrc = readFileSync(join(ROSSI_DIR, "RossiNativeReader.tsx"), "utf8");
     expect(readerSrc).toContain("const showTop = () => visible() || topPinned();");
     expect(readerSrc).toContain("const showBottom = () => visible() || bottomPinned();");
+    expect(readerSrc).toContain("const topRevealed = () => showTop() || topHovered();");
+    expect(readerSrc).toContain("const bottomRevealed = () => showBottom() || bottomHovered();");
     expect(readerSrc).toMatch(/const toggle = \(\) => \{\s*popup\.set\(null\);\s*panel\.set\(null\);\s*visible\.update\(v => !v\);\s*\};/);
-    expect(readerSrc).toContain('testID="rossi-pin-top"');
-    expect(readerSrc).toContain('testID="rossi-pin-bottom"');
-    expect(readerSrc).toContain("opacity: showTop() ? 1 : 0");
-    expect(readerSrc).toContain('pointerEvents: showTop() ? "auto" : "none"');
-    expect(readerSrc).toContain("opacity: showBottom() ? 1 : 0");
-    expect(readerSrc).toContain('pointerEvents: showBottom() ? "auto" : "none"');
+    expect(settingsPopoverSrc).toContain('testID="rossi-pin-top"');
+    expect(settingsPopoverSrc).toContain('testID="rossi-pin-bottom"');
+    expect(readerSrc).toContain("onToggleTopPin={toggleTop}");
+    expect(readerSrc).toContain("onToggleBottomPin={toggleBottom}");
+    expect(readerSrc).toContain("opacity: topRevealed() ? 1 : 0");
+    expect(readerSrc).toContain('pointerEvents: topRevealed() ? "auto" : "none"');
+    expect(readerSrc).toContain("opacity: bottomRevealed() ? 1 : 0");
+    expect(readerSrc).toContain('pointerEvents: bottomRevealed() ? "auto" : "none"');
     expect(readerSrc).toContain("transitionDuration: reduceMotion() ? 110 : 190");
   });
 });
@@ -291,9 +310,72 @@ describe("RossiNativeReader title trim fallback & thumbnail toggle contract (ros
 
   test("rossi-60 wires rossi-toggle-thumbs chip and bottom bar toggle to shared toggleThumbnails handler", () => {
     const readerSrc = readFileSync(join(ROSSI_DIR, "RossiNativeReader.tsx"), "utf8");
-    expect(readerSrc).toContain("const toggleThumbnails = () => thumbnails.update(v => !v);");
-    expect(readerSrc).toContain('testID="rossi-toggle-thumbs"');
-    expect(readerSrc).toContain("onPress={toggleThumbnails}");
+    expect(readerSrc).toContain("preferences.showThumbnailStrip ?? true");
+    expect(readerSrc).toContain('const toggleThumbnails = () => flip("showThumbnailStrip", thumbnails);');
+    expect(readerSrc).toContain('readerPreferenceWriter(props.rossiPreferences, props.onSavePreferences');
+    expect(settingsPopoverSrc).toContain('testID="rossi-toggle-thumbs"');
+    expect(readerSrc).toContain("onToggleThumbnails={toggleThumbnails}");
     expect(readerSrc).toContain("onToggleThumbnailStrip={toggleThumbnails}");
+  });
+});
+
+describe("Rossi original progress bar RTL direction & overlay HUD contract", () => {
+  test("bottom bar slider follows reading direction, uses 1-based range, discrete ticks, drag preview & jump marks", () => {
+    expect(bottomBarSrc).toContain("resolveRossiProgressDirection(props.rtl)");
+    expect(bottomBarSrc).toContain("direction: sliderDirection()");
+    expect(bottomBarSrc).toContain("min={1}");
+    expect(bottomBarSrc).toContain("ticks={shouldShowRossiSliderTicks(total())}");
+    expect(bottomBarSrc).toContain('testID="rossi-slider-drag-preview"');
+    expect(bottomBarSrc).toContain('testID="rossi-slider-history-back"');
+    expect(bottomBarSrc).toContain('testID="rossi-slider-history-forward"');
+    expect(bottomBarSrc).toContain('testID="rossi-slider-jump-marks"');
+    expect(bottomBarSrc).toContain("left: props.rtl ? 10 : undefined");
+  });
+
+  test("overlay HUD mirrors 3px edge progress bar, page badge, slideshow pill & pre-translate pill", () => {
+    expect(overlayHudSrc).toContain("useVenireExpressiveTheme");
+    expect(overlayHudSrc).toContain('testID="rossi-edge-progress-bar"');
+    expect(overlayHudSrc).toContain('justifyContent: props.rtl ? "flex-end" : "flex-start"');
+    expect(overlayHudSrc).toContain('testID="rossi-page-info-badge"');
+    expect(overlayHudSrc).toContain("left: props.rtl ? 12 : undefined");
+    expect(overlayHudSrc).toContain('testID="rossi-slideshow-progress"');
+    expect(overlayHudSrc).toContain('testID="rossi-pre-translate-progress"');
+  });
+});
+
+describe("Rossi upscale & translate Bento popover contract", () => {
+  test("top bar mounts RossiUpscalePopover and RossiTranslatePopover instead of flat chip rows", () => {
+    expect(topBarSrc).toContain("<RossiUpscalePopover");
+    expect(topBarSrc).toContain("<RossiTranslatePopover");
+    expect(topBarSrc).not.toContain("rossi-upscale-book-toggle");
+    expect(topBarSrc).not.toContain("rossi-translate-page-toggle");
+  });
+
+  test("upscale popover replicates Bento cards, M3 Switch, threshold group & telemetry", () => {
+    expect(upscalePopoverSrc).toContain("useVenireExpressiveTheme");
+    expect(upscalePopoverSrc).toContain("Switch");
+    expect(upscalePopoverSrc).toContain("ButtonGroup");
+    expect(upscalePopoverSrc).toContain("Card");
+    expect(upscalePopoverSrc).toContain('testID="rossi-topbar-panel-upscale"');
+    expect(upscalePopoverSrc).toContain('testID="rossi-upscale-book-toggle"');
+    expect(upscalePopoverSrc).toContain('testID="rossi-upscale-force-toggle"');
+    expect(upscalePopoverSrc).toContain('testID="rossi-upscale-denoise-toggle"');
+    expect(upscalePopoverSrc).toContain('testID="rossi-upscale-compare-toggle"');
+    expect(upscalePopoverSrc).toContain("reader-force-upscale-card");
+    expect(upscalePopoverSrc).toContain("reader-quick-auto-upscale-switch");
+  });
+
+  test("translate popover replicates Bento cards, stage pills, LinearProgressIndicator & page strip", () => {
+    expect(translatePopoverSrc).toContain("useVenireExpressiveTheme");
+    expect(translatePopoverSrc).toContain("Switch");
+    expect(translatePopoverSrc).toContain("ButtonGroup");
+    expect(translatePopoverSrc).toContain("Card");
+    expect(translatePopoverSrc).toContain("LinearProgressIndicator");
+    expect(translatePopoverSrc).toContain('testID="rossi-topbar-panel-translate"');
+    expect(translatePopoverSrc).toContain('testID="rossi-translate-page-toggle"');
+    expect(translatePopoverSrc).toContain('testID="rossi-translate-bilingual-toggle"');
+    expect(translatePopoverSrc).toContain('testID="rossi-translate-chapter-start"');
+    expect(translatePopoverSrc).toContain('testID="rossi-translate-chapter-pause"');
+    expect(translatePopoverSrc).toContain('testID="rossi-translate-chapter-stop"');
   });
 });
