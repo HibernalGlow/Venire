@@ -127,11 +127,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set +o pipefail
           yes | sdkmanager \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;27.2.12479018" \
             "cmake;3.22.1"
+          SDK_RC=${PIPESTATUS[1]}
+          set -o pipefail
+          if [ "$SDK_RC" -ne 0 ]; then
+            echo "::error::sdkmanager failed with exit code $SDK_RC"
+            exit "$SDK_RC"
+          fi
           ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           NDK_PATH="$ANDROID_HOME/ndk/27.2.12479018"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
@@ -164,7 +171,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | sh -s -- --version "${NSH_VERSION_TARGET}"
+          curl -fsSL https://nsh.dev/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$HOME/.nsh/bin:$PATH"
