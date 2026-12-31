@@ -91,3 +91,32 @@ fn resize_bounce_and_invalid_samples_are_not_swipes() {
     );
     assert_eq!(rt.dispatch(at(105.)).unwrap().revision, 2);
 }
+
+#[test]
+fn continuous_scroll_only_publishes_two_transitions() {
+    const STEPS: u32 = 10_000;
+    let mut rt = ScrollChromeRuntime::default();
+    rt.dispatch(Reset {
+        top: true,
+        dock: true,
+    });
+    let start = std::time::Instant::now();
+    let mut changes = 0;
+    for step in (1..=STEPS).chain((0..STEPS).rev()) {
+        if let Some(snapshot) = rt.dispatch(Scroll {
+            offset: f64::from(step) * 12.,
+            extent: f64::from(STEPS) * 12.,
+        }) {
+            changes += 1;
+            assert_eq!(snapshot.revision, changes);
+            assert_eq!(snapshot.data.top_hidden, changes == 1);
+            assert_eq!(snapshot.data.dock_hidden, changes == 1);
+        }
+    }
+    eprintln!(
+        "{} events in {:?}, {changes} renders",
+        STEPS * 2,
+        start.elapsed()
+    );
+    assert_eq!(changes, 2);
+}

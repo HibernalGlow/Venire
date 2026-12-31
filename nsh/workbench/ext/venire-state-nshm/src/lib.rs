@@ -11,12 +11,14 @@
 //! - Projects only lightweight `Revisioned<VenireViewModel>` (never full artwork
 //!   waterfalls or UI transients like hover/popover/scroll/draft_input).
 
+mod scroll_chrome;
 mod widget_board;
 
 use std::sync::{Mutex, OnceLock};
 
 use nsh_core::prelude::*;
 use serde::{Deserialize, Serialize};
+use venire_state_core::domain::scroll_chrome::ScrollChromeEvent;
 
 pub use venire_state_core::{
     AccountLibraryState, AccountProfile, AccountSyncEvent, AccountSyncView, ActiveArtistSummary,
@@ -115,19 +117,25 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
-    /// Only send a new chrome projection when the primary viewport needs a repaint.
-    pub fn scroll_chrome(request_json: String) -> String {
-        use venire_state_core::domain::scroll_chrome::ScrollChromeRuntime;
-        static CHROME: OnceLock<Mutex<ScrollChromeRuntime>> = OnceLock::new();
-        let Ok(event) = serde_json::from_str(&request_json) else {
-            return String::new();
-        };
-        CHROME.get_or_init(Default::default)
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .dispatch(event)
-            .and_then(|snapshot| serde_json::to_string(&snapshot).ok())
-            .unwrap_or_default()
+    /// Allocate an independent navigation projection for one mounted shell.
+    pub fn scroll_chrome_create() -> u64 {
+        scroll_chrome::create()
+    }
+
+    /// Release this shell. Late samples for this handle are ignored.
+    pub fn scroll_chrome_dispose(handle: u64) {
+        scroll_chrome::dispose(handle);
+    }
+
+    /// Reveal both bars and apply the auto-hide preferences of the current page.
+    pub fn scroll_chrome_reset(handle: u64, top: bool, dock: bool) -> String {
+        scroll_chrome::dispatch(handle, ScrollChromeEvent::Reset { top, dock })
+    }
+
+    /// Numeric samples avoid JSON encoding and parsing on every scroll tick.
+    /// Empty means the current projection remains valid.
+    pub fn scroll_chrome(handle: u64, offset: f64, extent: f64) -> String {
+        scroll_chrome::dispatch(handle, ScrollChromeEvent::Scroll { offset, extent })
     }
 
     /// Return only the inspector projection, atomically with the event.
@@ -836,6 +844,7 @@ mod tests {
             BTreeSet::from([
                 "account_sync",
                 "library_guard",
+                "bubbles",
                 "downloads",
                 "novel_progress",
                 "reader_progress",
@@ -865,17 +874,4 @@ fn image_detail_facade_round_trip() {
     assert_eq!(call(r#"{"op":"select","index":5}"#)["page"], 2);
     assert!(call(r#"{"op":"select"}"#)["error"].is_string());
     assert_eq!(call(r#"{"op":"close"}"#)["id"], "");
-}
-
-#[test]
-fn scroll_chrome_facade_publishes_only_visible_changes() {
-    let call = |event: &str| StateFacade::scroll_chrome(event.into());
-    let reset = call(r#"{"kind":"reset","top":false,"dock":true}"#);
-    assert!(reset.contains(r#""dock_hidden":false"#));
-    assert!(call("invalid").is_empty());
-    assert!(call(r#"{"kind":"scroll","offset":5,"extent":100}"#).is_empty());
-    let changed = call(r#"{"kind":"scroll","offset":16,"extent":100}"#);
-    assert!(changed.contains(r#""dock_hidden":true"#));
-    assert!(changed.contains(r#""top_hidden":false"#));
-    assert!(call(r#"{"kind":"scroll","offset":30,"extent":100}"#).is_empty());
 }
