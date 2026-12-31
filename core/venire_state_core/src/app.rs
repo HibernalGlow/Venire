@@ -11,6 +11,14 @@ use crate::{
         download::{DownloadEvent, DownloadQueueState, DownloadQueueView},
         library_guard::{ArtworkMuteQuery, LibraryGuardEvent, LibraryGuardState, LibraryGuardView},
         novel_progress::{NovelProgressEvent, NovelProgressState, NovelProgressView},
+        rossi_download::{RossiDownloadEvent, RossiDownloadState, RossiDownloadView},
+        rossi_plugins::{RossiPluginsEvent, RossiPluginsState, RossiPluginsView},
+        rossi_policy::{RossiPolicyEvent, RossiPolicyState, RossiPolicyView},
+        rossi_reader_session::{
+            RossiReaderSessionEvent, RossiReaderSessionState, RossiReaderSessionView,
+        },
+        rossi_shelf::{RossiShelfEvent, RossiShelfState, RossiShelfView},
+        rossi_sync_config::{RossiSyncConfigEvent, RossiSyncConfigState, RossiSyncConfigView},
     },
     effect::{
         HostAck, HostOperation, OpaqueHandleRef, OpaqueShellOperation, ShellBridgeAck,
@@ -32,6 +40,12 @@ pub enum VenireEvent {
     ArtistWorkspace(ArtistWorkspaceEvent),
     ImageDetail(ImageDetailEvent),
     WidgetBoard(BoardEvent),
+    RossiPolicy(RossiPolicyEvent),
+    RossiShelf(RossiShelfEvent),
+    RossiPlugins(RossiPluginsEvent),
+    RossiDownload(RossiDownloadEvent),
+    RossiReaderSession(RossiReaderSessionEvent),
+    RossiSyncConfig(RossiSyncConfigEvent),
     /// Requests an opaque native surface handle via the `Parked` route.
     RequestOpaqueSurface {
         surface_key: String,
@@ -63,6 +77,7 @@ impl VenireEvent {
         matches!(
             self,
             VenireEvent::Download(DownloadEvent::UpdateProgress { .. })
+                | VenireEvent::RossiDownload(RossiDownloadEvent::UpdateProgress { .. })
         )
     }
 }
@@ -80,6 +95,12 @@ pub struct VenireModel {
     pub artist_workspace: ArtistWorkspaceState,
     pub image_detail: ImageDetailView,
     pub widget_boards: Boards,
+    pub rossi_policy: RossiPolicyState,
+    pub rossi_shelf: RossiShelfState,
+    pub rossi_plugins: RossiPluginsState,
+    pub rossi_download: RossiDownloadState,
+    pub rossi_reader_session: RossiReaderSessionState,
+    pub rossi_sync_config: RossiSyncConfigState,
     pub last_host_error: Option<String>,
     pub active_opaque_surface: Option<(String, u64)>,
     pub last_shell_ack: Option<ShellBridgeAck>,
@@ -122,6 +143,18 @@ pub struct VenireViewModel {
     pub image_detail: ImageDetailView,
     #[serde(default)]
     pub widget_boards: BoardViews,
+    #[serde(default)]
+    pub rossi_policy: RossiPolicyView,
+    #[serde(default)]
+    pub rossi_shelf: RossiShelfView,
+    #[serde(default)]
+    pub rossi_plugins: RossiPluginsView,
+    #[serde(default)]
+    pub rossi_download: RossiDownloadView,
+    #[serde(default)]
+    pub rossi_reader_session: RossiReaderSessionView,
+    #[serde(default)]
+    pub rossi_sync_config: RossiSyncConfigView,
     pub last_host_error: Option<String>,
     pub active_opaque_surface_handle: Option<u64>,
     pub last_shell_ack: Option<ShellBridgeAck>,
@@ -150,6 +183,12 @@ impl VenireApp {
                 Err(StateError::EmptyIdentifier { field: "artwork_id".into() }),
             VenireEvent::ImageDetail(_) => Ok(()),
             VenireEvent::WidgetBoard(ev) => model.widget_boards.validate(ev),
+            VenireEvent::RossiPolicy(ev) => model.rossi_policy.validate(ev),
+            VenireEvent::RossiShelf(ev) => model.rossi_shelf.validate(ev),
+            VenireEvent::RossiPlugins(ev) => model.rossi_plugins.validate(ev),
+            VenireEvent::RossiDownload(ev) => model.rossi_download.validate(ev),
+            VenireEvent::RossiReaderSession(ev) => model.rossi_reader_session.validate(ev),
+            VenireEvent::RossiSyncConfig(ev) => model.rossi_sync_config.validate(ev),
             VenireEvent::RequestOpaqueSurface { surface_key } => {
                 if surface_key.trim().is_empty() {
                     Err(StateError::EmptyIdentifier {
@@ -439,6 +478,264 @@ impl App for VenireApp {
                 }
             }
 
+            VenireEvent::RossiPolicy(ev) => {
+                let host_op = match &ev {
+                    RossiPolicyEvent::RecordSearchHistory { plugin_id, keyword } => {
+                        Some(HostOperation::PersistRossiSearchHistory {
+                            plugin_id: plugin_id.trim().to_string(),
+                            keyword: Some(keyword.trim().to_string()),
+                        })
+                    }
+                    RossiPolicyEvent::ClearSearchHistory { plugin_id } => {
+                        Some(HostOperation::PersistRossiSearchHistory {
+                            plugin_id: plugin_id.trim().to_string(),
+                            keyword: None,
+                        })
+                    }
+                    _ => None,
+                };
+                let persist_policy = matches!(
+                    ev,
+                    RossiPolicyEvent::SetShowRestrictedSources { .. }
+                        | RossiPolicyEvent::SetMaskedKeywords { .. }
+                );
+                if model.rossi_policy.apply(ev) {
+                    model.bump_revision();
+                    if let Some(op) = host_op {
+                        emit_render_and_host(op)
+                    } else if persist_policy {
+                        emit_render_and_host(HostOperation::PersistRossiPolicySettings {
+                            show_restricted_sources: model.rossi_policy.show_restricted_sources,
+                            masked_keywords: model.rossi_policy.masked_keywords.clone(),
+                        })
+                    } else {
+                        render()
+                    }
+                } else {
+                    Command::done()
+                }
+            }
+
+            VenireEvent::RossiShelf(ev) => {
+                let host_op = match &ev {
+                    RossiShelfEvent::CreateFolder {
+                        sync_id,
+                        name,
+                        folder_type,
+                    } => Some(HostOperation::PersistRossiFolderOp {
+                        op: "create".into(),
+                        sync_id: sync_id.trim().to_string(),
+                        name: Some(name.trim().to_string()),
+                        folder_type: Some(folder_type.trim().to_string()),
+                    }),
+                    RossiShelfEvent::RenameFolder { sync_id, name } => {
+                        Some(HostOperation::PersistRossiFolderOp {
+                            op: "rename".into(),
+                            sync_id: sync_id.trim().to_string(),
+                            name: Some(name.trim().to_string()),
+                            folder_type: None,
+                        })
+                    }
+                    RossiShelfEvent::DeleteFolder { sync_id } => {
+                        Some(HostOperation::PersistRossiFolderOp {
+                            op: "delete".into(),
+                            sync_id: sync_id.trim().to_string(),
+                            name: None,
+                            folder_type: None,
+                        })
+                    }
+                    RossiShelfEvent::LinkComicToFolder {
+                        comic_unique_key,
+                        folder_sync_id,
+                        ..
+                    } => Some(HostOperation::PersistRossiFolderLink {
+                        comic_unique_key: comic_unique_key.trim().to_string(),
+                        folder_sync_id: folder_sync_id.trim().to_string(),
+                        linked: true,
+                    }),
+                    RossiShelfEvent::UnlinkComicFromFolder {
+                        comic_unique_key,
+                        folder_sync_id,
+                    } => Some(HostOperation::PersistRossiFolderLink {
+                        comic_unique_key: comic_unique_key.trim().to_string(),
+                        folder_sync_id: folder_sync_id.trim().to_string(),
+                        linked: false,
+                    }),
+                    RossiShelfEvent::RequestLocalImport { paths } => {
+                        Some(HostOperation::RunRossiLocalImport {
+                            paths: paths.clone(),
+                        })
+                    }
+                    RossiShelfEvent::RequestComicExport {
+                        unique_key,
+                        destination_path,
+                        format,
+                    } => Some(HostOperation::RunRossiComicExport {
+                        unique_key: unique_key.trim().to_string(),
+                        destination_path: destination_path.trim().to_string(),
+                        format: format.trim().to_string(),
+                    }),
+                    RossiShelfEvent::SaveComicMetadataEdit {
+                        unique_key,
+                        title,
+                        author,
+                        tags,
+                    } => Some(HostOperation::PersistRossiComicMetadata {
+                        unique_key: unique_key.trim().to_string(),
+                        title: title.trim().to_string(),
+                        author: author.trim().to_string(),
+                        tags: tags.clone(),
+                    }),
+                    _ => None,
+                };
+                if model.rossi_shelf.apply(ev) {
+                    model.bump_revision();
+                    if let Some(op) = host_op {
+                        emit_render_and_host(op)
+                    } else {
+                        render()
+                    }
+                } else {
+                    Command::done()
+                }
+            }
+
+            VenireEvent::RossiPlugins(ev) => {
+                let shell_op = match &ev {
+                    RossiPluginsEvent::RequestWebLogin {
+                        plugin_id,
+                        login_url,
+                    } => Some(ShellBridgeOperation::OpenPluginWebLogin {
+                        plugin_id: plugin_id.trim().to_string(),
+                        login_url: login_url.trim().to_string(),
+                    }),
+                    _ => None,
+                };
+                let host_op = match &ev {
+                    RossiPluginsEvent::SetPluginEnabled { uuid, enabled } => {
+                        Some(HostOperation::PersistRossiPluginState {
+                            uuid: uuid.trim().to_string(),
+                            enabled: *enabled,
+                        })
+                    }
+                    RossiPluginsEvent::InvalidateBytecodeCache { uuid } => {
+                        Some(HostOperation::InvalidateRossiPluginBytecode {
+                            uuid: uuid.trim().to_string(),
+                        })
+                    }
+                    RossiPluginsEvent::CompleteWebLogin {
+                        plugin_id,
+                        cookies_json,
+                    } => Some(HostOperation::PersistRossiPluginCookies {
+                        plugin_id: plugin_id.trim().to_string(),
+                        cookies_json: cookies_json.clone(),
+                    }),
+                    _ => None,
+                };
+                if model.rossi_plugins.apply(ev) {
+                    model.bump_revision();
+                    if let Some(op) = shell_op {
+                        Command::all([
+                            render(),
+                            Command::request_from_shell(op)
+                                .then_send(|ack| VenireEvent::ShellBridgeAck { ack }),
+                        ])
+                    } else if let Some(op) = host_op {
+                        emit_render_and_host(op)
+                    } else {
+                        render()
+                    }
+                } else {
+                    Command::done()
+                }
+            }
+
+            VenireEvent::RossiDownload(ev) => {
+                let host_op = match &ev {
+                    RossiDownloadEvent::Enqueue {
+                        task_id,
+                        source,
+                        comic_id,
+                        chapter_ids,
+                        ..
+                    } => Some(HostOperation::ScheduleRossiDownload {
+                        task_id: task_id.trim().to_string(),
+                        source: source.trim().to_string(),
+                        comic_id: comic_id.trim().to_string(),
+                        chapter_ids: chapter_ids.clone(),
+                    }),
+                    RossiDownloadEvent::DeleteDownloadedComic { source, comic_id } => {
+                        Some(HostOperation::DeleteRossiDownloadedComic {
+                            source: source.trim().to_string(),
+                            comic_id: comic_id.trim().to_string(),
+                        })
+                    }
+                    _ => None,
+                };
+                if model.rossi_download.apply(ev) {
+                    model.bump_revision();
+                    if let Some(op) = host_op {
+                        emit_render_and_host(op)
+                    } else {
+                        render()
+                    }
+                } else {
+                    Command::done()
+                }
+            }
+
+            VenireEvent::RossiReaderSession(ev) => {
+                let host_op = match &ev {
+                    RossiReaderSessionEvent::SetBookPreferenceOverride { unique_key, .. } => {
+                        Some(HostOperation::PersistRossiBookPreference {
+                            unique_key: unique_key.trim().to_string(),
+                        })
+                    }
+                    _ => None,
+                };
+                if model.rossi_reader_session.apply(ev) {
+                    model.bump_revision();
+                    if let Some(op) = host_op {
+                        emit_render_and_host(op)
+                    } else {
+                        render()
+                    }
+                } else {
+                    Command::done()
+                }
+            }
+
+            VenireEvent::RossiSyncConfig(ev) => {
+                let host_op = match &ev {
+                    RossiSyncConfigEvent::TriggerCloudSync { mode } => {
+                        Some(HostOperation::RunRossiCloudSync {
+                            mode: mode.trim().to_string(),
+                        })
+                    }
+                    RossiSyncConfigEvent::RequestBackupExport { destination_path } => {
+                        Some(HostOperation::RunRossiBackupExport {
+                            destination_path: destination_path.trim().to_string(),
+                        })
+                    }
+                    RossiSyncConfigEvent::RequestBackupRestore { archive_path } => {
+                        Some(HostOperation::RunRossiBackupRestore {
+                            archive_path: archive_path.trim().to_string(),
+                        })
+                    }
+                    _ => None,
+                };
+                if model.rossi_sync_config.apply(ev) {
+                    model.bump_revision();
+                    if let Some(op) = host_op {
+                        emit_render_and_host(op)
+                    } else {
+                        render()
+                    }
+                } else {
+                    Command::done()
+                }
+            }
+
             VenireEvent::HostAck { operation, ack } => match ack {
                 HostAck::Ok => {
                     if model.last_host_error.is_some() {
@@ -520,6 +817,12 @@ impl App for VenireApp {
                 artist_workspace: model.artist_workspace.view(),
                 image_detail: model.image_detail.clone(),
                 widget_boards: model.widget_boards.view(),
+                rossi_policy: model.rossi_policy.view(),
+                rossi_shelf: model.rossi_shelf.view(),
+                rossi_plugins: model.rossi_plugins.view(),
+                rossi_download: model.rossi_download.view(),
+                rossi_reader_session: model.rossi_reader_session.view(),
+                rossi_sync_config: model.rossi_sync_config.view(),
                 last_host_error: model.last_host_error.clone(),
                 active_opaque_surface_handle: model
                     .active_opaque_surface
