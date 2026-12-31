@@ -34,7 +34,7 @@ describe("Rossi aggregator site contract (NSH-95)", () => {
     expect(isHiddenLegacyBreezeWorkspace("ptilo")).toBe(false);
   });
 
-  test("desktop sidebar has 3 groups with Discover, Search, Updates, Bookshelf, Wulfperl, Plugins, Downloads, Settings", () => {
+  test("desktop sidebar has 3 groups with Discover, Search, Updates, Bookshelf, Skwir, Plugins, Downloads, Settings", () => {
     const withWulfperl = buildRossiSidebarDestinations(true);
     expect(withWulfperl.map((d) => d.id)).toEqual([
       "rossi:discover",
@@ -46,13 +46,16 @@ describe("Rossi aggregator site contract (NSH-95)", () => {
       "downloads",
       "settings",
     ]);
+    expect(withWulfperl.find((d) => d.id === "wulfperl")?.label).toBe("Skwir");
     const withoutWulfperl = buildRossiSidebarDestinations(false);
     expect(withoutWulfperl.some((d) => d.id === "wulfperl")).toBe(false);
     expect(isRossiNavId(ROSSI_DEFAULT_TAB)).toBe(true);
     expect(normalizeRossiNavId("unknown")).toBe(ROSSI_DEFAULT_TAB);
+    expect(normalizeRossiNavId("wulfperl", true)).toBe("wulfperl");
+    expect(normalizeRossiNavId("wulfperl", false)).toBe(ROSSI_DEFAULT_TAB);
   });
 
-  test("mobile dock keeps 5 core slots", () => {
+  test("mobile dock keeps 5 core slots and exposes Skwir when enabled", () => {
     const tabs = buildRossiMobileDockTabs();
     expect(tabs.map((t) => t.id)).toEqual([
       "rossi:discover",
@@ -61,6 +64,15 @@ describe("Rossi aggregator site contract (NSH-95)", () => {
       "rossi:updates",
       "rossi:plugins",
     ]);
+    const withSkwir = buildRossiMobileDockTabs(true);
+    expect(withSkwir.map((t) => t.id)).toEqual([
+      "rossi:discover",
+      "rossi:bookshelf",
+      "wulfperl",
+      "rossi:search",
+      "rossi:updates",
+    ]);
+    expect(withSkwir.find((t) => t.id === "wulfperl")?.label).toBe("Skwir");
   });
 });
 

@@ -54,7 +54,7 @@ export function buildRossiSidebarDestinations(
     { id: "rossi:bookshelf", label: "书架", glyph: "bookmark", group: "书架资产", family: "violet" },
   ];
   if (includeWulfperl) {
-    list.push({ id: "wulfperl", label: "Wulfperl", glyph: "folder", group: "书架资产", family: "green" });
+    list.push({ id: "wulfperl", label: "Skwir", glyph: "folder", group: "书架资产", family: "green" });
   }
   list.push(
     { id: "rossi:plugins", label: "插件", glyph: "layers", group: "插件与工具", family: "blue" },
@@ -66,8 +66,22 @@ export function buildRossiSidebarDestinations(
 
 /**
  * Mobile `VenireEnergyFloatingDock` tabs (5 slots) when `rossi` is active.
+ * When `includeWulfperl` is enabled (desktop narrow/portrait mode), replaces the
+ * `rossi:plugins` slot with `wulfperl` (`Skwir`) while keeping Plugins reachable
+ * from Discover & Bookshelf headers within the 5-slot dock budget.
  */
-export function buildRossiMobileDockTabs(): readonly VenireMobileDockDestination[] {
+export function buildRossiMobileDockTabs(
+  includeWulfperl = false,
+): readonly VenireMobileDockDestination[] {
+  if (includeWulfperl) {
+    return [
+      { id: "rossi:discover", label: "发现", glyph: "apps", family: "red" },
+      { id: "rossi:bookshelf", label: "书架", glyph: "bookmark", family: "violet" },
+      { id: "wulfperl", label: "Skwir", glyph: "folder", family: "green" },
+      { id: "rossi:search", label: "搜索", glyph: "search", family: "yellow" },
+      { id: "rossi:updates", label: "追更", glyph: "clock", family: "blue" },
+    ];
+  }
   return [
     { id: "rossi:discover", label: "发现", glyph: "apps", family: "red" },
     { id: "rossi:bookshelf", label: "书架", glyph: "bookmark", family: "violet" },
@@ -77,15 +91,20 @@ export function buildRossiMobileDockTabs(): readonly VenireMobileDockDestination
   ];
 }
 
-export function normalizeRossiNavId(raw: string | null | undefined): string {
+export function normalizeRossiNavId(
+  raw: string | null | undefined,
+  allowWulfperl = true,
+): string {
   const id = (raw ?? "").trim();
+  if (id === "wulfperl") {
+    return allowWulfperl ? "wulfperl" : ROSSI_DEFAULT_TAB;
+  }
   if (
     id === "rossi:discover" ||
     id === "rossi:search" ||
     id === "rossi:updates" ||
     id === "rossi:bookshelf" ||
     id === "rossi:plugins" ||
-    id === "wulfperl" ||
     id === "downloads" ||
     id === "settings"
   ) {

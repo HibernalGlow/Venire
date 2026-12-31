@@ -13,12 +13,16 @@
 
 import { signal } from "nsh";
 import { StateFacade } from "venire-state-nshm";
+import { registerRossiStateFacade } from "./rossiCruxBridge";
+
+registerRossiStateFacade(StateFacade as unknown as StateFacadePort);
 
 export interface StateFacadePort {
   dispatch(eventJson: string): string;
   subscribe(sinceRevision: number): string;
   getViewModel(): string;
   execute(commandJson: string): Promise<string>;
+  rossiQuery?(requestJson: string): string;
 }
 
 export interface VenireAccountProfile {
@@ -187,6 +191,16 @@ export type VenireStateEvent =
             readonly following: boolean;
           }
         | Record<string, unknown>;
+    }
+  | {
+      readonly domain:
+        | "rossi_policy"
+        | "rossi_shelf"
+        | "rossi_plugins"
+        | "rossi_download"
+        | "rossi_reader_session"
+        | "rossi_sync_config";
+      readonly payload: Record<string, unknown>;
     };
 
 export type VenireStateCommand =
@@ -442,6 +456,19 @@ export function createVenireStateBridge(facade: StateFacadePort = StateFacade) {
       payload: { type: "set_follow", source_id: sourceId, artist_id: artistId, following },
     });
 
+  const rossiQuery = <T = unknown>(request: Record<string, unknown>): T | null => {
+    if (!facade.rossiQuery) return null;
+    try {
+      const parsed = parseJsonSafe<T & { error?: string }>(facade.rossiQuery(JSON.stringify(request)));
+      if (!parsed || (typeof parsed === "object" && "error" in parsed && typeof parsed.error === "string")) {
+        return null;
+      }
+      return parsed as T;
+    } catch {
+      return null;
+    }
+  };
+
   const resetForTest = () => execute({ kind: "reset_for_test" });
 
   return {
@@ -466,6 +493,7 @@ export function createVenireStateBridge(facade: StateFacadePort = StateFacade) {
     sync,
     dispatch,
     execute,
+    rossiQuery,
     registerAccount,
     switchAccount,
     removeAccount,
