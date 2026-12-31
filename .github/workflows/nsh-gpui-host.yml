@@ -58,6 +58,15 @@ jobs:
           lfs: false
           submodules: false
 
+      - name: Init vendor/rossi submodule
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth 1 vendor/rossi
+          test -f vendor/rossi/rust/reader_engine/Cargo.toml \
+            || { echo "::error::vendor/rossi/rust/reader_engine/Cargo.toml 缺失"; exit 1; }
+          echo "✅ vendor/rossi 就位：$(git -C vendor/rossi rev-parse --short HEAD)"
+
       - name: Compute custom host dependency Lock Hash
         id: host_hash
         shell: bash
