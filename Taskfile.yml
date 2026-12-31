@@ -213,6 +213,16 @@ tasks:
           gpui|web|tui) NSH_VERBOSE="$verbose" CARGO_QUIET="$quiet" task dev:nsh NSH_TARGET="$NSH_TARGET" NSH_ENTRY="{{.NSH_ENTRY}}" ;;
         esac
 
+  nsh:ui:
+    desc: 快速查看站点竖屏 UI（SITE=ptilo|rossi|live，SIZE=390x844，追加 -- --build-only 只编译）
+    silent: true
+    env:
+      NSH_BIN: '{{.NSH}}'
+      UI_SITE: '{{.SITE | default "ptilo"}}'
+      UI_SIZE: '{{.SIZE | default "390x844"}}'
+    cmds:
+      - python3 tools/nsh/site_preview.py --site "$UI_SITE" --size "$UI_SIZE" {{.CLI_ARGS}}
+
   dev:nsh:
     desc: 启动 Venire NSH 桌面版（默认 macOS 原生 AppKit，无 GPUI 宿主；NSH_BUILD_VIEWS=1 同时编 Skwir/Quill 视图库，NSH_TARGET 可选 gpui/web/tui）
     dir: nsh/workbench
