@@ -71,6 +71,8 @@ export interface PtiloSearchBoardViewProps {
   artworks: () => readonly PtiloOverlayArtworkData[];
   bookmarkedIds: () => readonly string[];
   onToggleBookmark: (id: string) => void;
+  onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
+  onOpenNovel?: (workspaceId: string, title: string) => void;
   onOpenDetail: (id: string, item?:LivePtiloArtwork) => void;
   onSearchRemote?: (opts: {
     query: string;
@@ -604,6 +606,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 onLoadMore={() => runSearch(activeQuery(), true)}
                 activeFilterCount={activeFilterCount()}
                 onResetFilters={resetFilters}
+                onOpenArtist={props.onOpenArtist} onOpenNovel={props.onOpenNovel}
                 onOpenDetail={openResult}
                 onPreview={(id) => previewArtworkId.set(id)}
                 onToggleBookmark={props.onToggleBookmark}

@@ -3,7 +3,7 @@
  * Zero mock items and zero silent fallback to unrelated recommend feeds.
  */
 
-import { Text, View } from "nsh";
+import { List, signal, Text, View } from "nsh";
 import { Button, Card, CircularProgressIndicator, Divider, SearchBar, Shape } from "nsh-m3";
 import {
   PtiloOverlayArtworkCard,
@@ -67,6 +67,8 @@ export interface SearchResultsPaneProps {
   /** Number of currently active non-default search filters (for empty-state guidance). */
   activeFilterCount?: number;
   onResetFilters?: () => void;
+  onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
+  onOpenNovel?: (workspaceId: string, title: string) => void;
   onOpenDetail: (id: string) => void;
   onPreview: (id: string) => void;
   onToggleBookmark: (id: string) => void;
@@ -74,6 +76,8 @@ export interface SearchResultsPaneProps {
 
 export function SearchResultsPane(props: SearchResultsPaneProps) {
   const c = () => props.colors;
+  const width = signal(0);
+  const columns = () => props.compact ? 2 : Math.max(1, Math.floor((width() + 12) / 222));
   const loadMoreGuard = createLoadMoreThrottleGuard(props.loadMoreThrottleMs);
 
   const currentItemCount = () => {
@@ -318,8 +322,10 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
         props.artistResults.length === 0 ? (
           renderEmptyState("暂无匹配画师结果", "尝试缩短关键词、切换图源或清空筛选条件。")
         ) : (
-          <View class="flex-col gap-[8px]">
-            {props.artistResults.map((u) => (
+          <List viewport="parent" each={props.artistResults} keyExtractor={row => String(row.id)}
+            estimatedItemSize={72} contentClass="gap-[8px]">
+            {u => (
+              <View role="button" onPress={() => props.onOpenArtist?.(u().id, u().name, u().avatarUrl)}>
               <Card
                 variant="outlined"
                 style={{
@@ -339,31 +345,34 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
                     class="text-[13.5px] font-bold"
                     style={{ color: c().textPrimary, textOverflow: "ellipsis" }}
                   >
-                    {u.name || `画师 #${u.id}`}
+                    {u().name || `画师 #${u().id}`}
                   </Text>
                   <Text
                     class="text-[11.5px]"
                     style={{ color: c().textSecondary, textOverflow: "ellipsis" }}
                   >
-                    @{u.account || u.id} · ID {u.id}
+                    @{u().account || u().id} · ID {u().id}
                   </Text>
                 </View>
                 <Text
                   class="text-[11.5px] font-semibold"
                   style={{ color: c().accentGreen, flexShrink: 0 }}
                 >
-                  {u.isFollowed ? "已关注" : "未关注"}
+                  {u().isFollowed ? "已关注" : "未关注"}
                 </Text>
               </Card>
-            ))}
-          </View>
+              </View>
+            )}
+          </List>
         )
       ) : props.categoryTab === "novel" && props.headerMode === "search" ? (
         props.novelResults.length === 0 ? (
           renderEmptyState("暂无匹配小说结果", "尝试调整标签关键词或刷新重新检索。")
         ) : (
-          <View class="flex-col gap-[8px]">
-            {props.novelResults.map((n) => (
+          <List viewport="parent" each={props.novelResults} keyExtractor={row => String(row.id)}
+            estimatedItemSize={104} contentClass="gap-[8px]">
+            {n => (
+              <View role="button" onPress={() => props.onOpenNovel?.("novel:" + n().id, n().title)}>
               <Card
                 variant="outlined"
                 style={{
@@ -379,22 +388,23 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
                   class="text-[13.5px] font-bold"
                   style={{ color: c().textPrimary, textOverflow: "ellipsis" }}
                 >
-                  {n.title}
+                  {n().title}
                 </Text>
                 <Text
                   class="text-[11.5px]"
                   style={{ color: c().textSecondary, textOverflow: "ellipsis" }}
                 >
-                  {n.authorName} · {n.textLength} 字 · 收藏 {n.totalBookmarks}
+                  {n().authorName} · {n().textLength} 字 · 收藏 {n().totalBookmarks}
                 </Text>
-                {n.caption ? (
+                {n().caption ? (
                   <Text class="text-[11.5px]" style={{ color: c().textMuted }}>
-                    {n.caption.slice(0, 120)}
+                    {n().caption.slice(0, 120)}
                   </Text>
                 ) : null}
               </Card>
-            ))}
-          </View>
+              </View>
+            )}
+          </List>
         )
       ) : props.workResults.length === 0 ? (
         (() => {
@@ -420,22 +430,30 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
           );
         })()
       ) : (
-        <View class="flex-row flex-wrap gap-[12px]">
-          {props.workResults.map((art) => (
+        <List viewport="parent" each={props.workResults} keyExtractor={row => row.id}
+          onLayout={e => { if (e.bounds.size.width > 0) width.set(e.bounds.size.width); }}
+          numColumns={columns()} contentClass="gap-[12px]" estimatedItemSize={props.compact ? props.mobileCardHeight() : 270}>
+          {art => (
             <PtiloOverlayArtworkCard
-              artwork={art}
+              artwork={art()}
               width={props.compact ? props.mobileCardWidth() : 210}
               height={props.compact ? props.mobileCardHeight() : 270}
               isDark={props.isDark}
-              bookmarked={() => props.bookmarkedIds().includes(art.id)}
-              onToggleBookmark={() => props.onToggleBookmark(art.id)}
+              bookmarked={() => props.bookmarkedIds().includes(art().id)}
+              onToggleBookmark={() => props.onToggleBookmark(art().id)}
+              onOpenArtist={() => {
+                const work = art();
+                if ("authorId" in work && typeof work.authorId === "number" && work.authorId > 0) {
+                  props.onOpenArtist?.(work.authorId, work.artistName);
+                }
+              }}
               onOpenDetail={() => {
-                props.onPreview(art.id);
-                if (props.compact) props.onOpenDetail(art.id);
+                props.onPreview(art().id);
+                if (props.compact) props.onOpenDetail(art().id);
               }}
             />
-          ))}
-        </View>
+          )}
+        </List>
       )}
 
       {paginationMode() === "load_more" || paginationMode() === "loading_more" ? (
