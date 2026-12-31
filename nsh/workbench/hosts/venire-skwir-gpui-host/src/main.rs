@@ -1,6 +1,6 @@
 //! Same-process NSH 0.11.1 + Skwir GPUI desktop host for Venire.
 //!
-//! Shares a single GPUI instance between `nsh-platform-gpui` (vendored in
+//! Shares a single `gpui-fast` instance between `nsh-platform-gpui` (vendored in
 //! `Wulfperl/embed/vendor/nsh-platform-gpui`, upgraded to 0.11.1) and
 //! `skwir-ui::embed`, registering `dev.venire/skwir` as a `NativeComponent`.
 //! Zero `dlopen`, zero `libvenire_skwir_view.dylib`, zero `nsh-platform-macos`.
@@ -116,7 +116,7 @@ fn build_ui_sets() -> Vec<Registry> {
 fn print_feature_summary() {
     let mut enabled = vec![
         "nsh-base(minimal)",
-        "nsh-platform-gpui(0.11.1+zed-gpui)",
+        "nsh-platform-gpui(0.11.1+gpui-fast)",
         "dev",
         "js",
         "net",

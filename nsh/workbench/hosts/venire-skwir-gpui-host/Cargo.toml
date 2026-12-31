@@ -32,10 +32,10 @@ nsh-core = "=0.11.1"
 nsh-base = { version = "=0.11.1", default-features = false }
 nsh-dev = "=0.11.1"
 nsh-engine = { version = "=0.11.1", default-features = false, features = ["js"] }
-# Same-process NSH 0.11.1 + Skwir GPUI backend (single GPUI instance, zero dylib).
+# Same-process NSH 0.11.1 + Skwir GPUI Fast backend (single gpui-fast instance, zero dylib).
 nsh-platform-gpui = { path = "../../../../../Wulfperl/embed/vendor/nsh-platform-gpui", default-features = false, features = ["dev", "js", "net", "runtime-shaders", "svg", "websocket"] }
-gpui = { path = "../../../../../Wulfperl/vendor/skwir/vendor/zed/crates/gpui" }
-gpui_platform = { path = "../../../../../Wulfperl/vendor/skwir/vendor/zed/crates/gpui_platform", features = ["wayland", "x11", "font-kit"] }
+gpui = { package = "gpui-fast", version = "0.1.25", default-features = false, features = ["font-kit"] }
+gpui_platform = { package = "gpui-fast-platform", version = "0.1.25", default-features = false, features = ["font-kit", "runtime_shaders"] }
 skwir = { path = "../../../../../Wulfperl/vendor/skwir/crates/skwir" }
 skwir-core = { path = "../../../../../Wulfperl/vendor/skwir/crates/core" }
 skwir-platform = { path = "../../../../../Wulfperl/vendor/skwir/crates/platform" }
@@ -47,6 +47,9 @@ app_venire_wulfperl_native = { package = "venire-wulfperl-native", path = "../..
 app_venire_reader = { package = "venire-reader", path = "../../ext/venire-reader", optional = true }
 app_venire_state_nshm = { package = "venire-state-nshm", path = "../../ext/venire-state-nshm", optional = true }
 app_venire_novel_nshm = { package = "venire-novel-nshm", path = "../../ext/venire-novel-nshm", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { package = "gpui-fast-platform", version = "0.1.25", default-features = false, features = ["wayland", "x11"] }
 
 [patch.crates-io]
 xdg-mime = { path = "../../../../../Wulfperl/vendor/skwir/vendor/xdg-mime" }

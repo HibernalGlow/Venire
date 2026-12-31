@@ -12,6 +12,7 @@ use nsh_core::prelude::*;
 
 mod facades;
 mod prisma_facade;
+mod timeline_facade;
 
 type DispatchJsonFn = unsafe extern "C" fn(*const c_char, *const c_char) -> *mut c_char;
 type FreeStringFn = unsafe extern "C" fn(*mut c_char);
@@ -177,6 +178,7 @@ fn native(registry: &mut Registry) {
     registry.module::<facades::PtiloSyncFacade>();
     registry.module::<facades::PtiloSystemFacade>();
     registry.module::<prisma_facade::PtiloPrismaFacade>();
+    registry.module::<timeline_facade::PtiloTimelineFacade>();
 }
 
 /// Bridge to Venire's original `ptilo-engine` Rust backend (`libptilo_uniffi.dylib`).

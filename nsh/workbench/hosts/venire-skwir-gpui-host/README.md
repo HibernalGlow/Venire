@@ -1,6 +1,6 @@
 # `venire-skwir-gpui-host`
 
-同进程 **NSH `0.11.1` + Skwir GPUI** 桌面宿主：共享同一份 GPUI 实例（来自 `Wulfperl/vendor/skwir/vendor/zed/crates/gpui{,_platform}` 与已升级到 `0.11.1` 的 `Wulfperl/embed/vendor/nsh-platform-gpui`），将完整的 `skwir-ui::embed::mount_embedded_shell` 注册为 `NativeComponent("dev.venire/skwir")`。
+同进程 **NSH `0.11.1` + Skwir GPUI Fast** 桌面宿主：共享同一份 `gpui-fast` (`0.1.25`) 实例（与 `Wulfperl/embed/vendor/nsh-platform-gpui` 和 `Wulfperl/vendor/skwir` 一致，不再引入 Zed 源仓 `gpui`），将完整的 `skwir-ui::embed::mount_embedded_shell` 注册为 `NativeComponent("dev.venire/skwir")`。
 
 - **零 `dlopen` / 零 `libvenire_skwir_view.dylib` / 零 `nsh-platform-macos`**
 - **与 `WulfperlSkwirTabView.tsx` 零改动对接**：`SkwirNative.available()` 返回 `true`、`dylib_path()` 返回 `""`，复用现有 `dev.venire/skwir` prop / command / event 契约。
