@@ -75,7 +75,9 @@ export function resolveSettingsMobileAuthMeta(
       title: options?.accountLabel?.trim() || "已验证账号",
       description:
         options?.accountSubLabel?.trim() ||
-        (isAndroid ? "已绑定当前应用私有沙盒内的 Freya 凭证" : "已连接本地 ~/.freya/ 登录态"),
+        (isAndroid
+          ? "已连接移动端 Freya 目录（/storage/emulated/0/.freya 或应用私有沙盒）"
+          : "已连接本地 ~/.freya/ 登录态"),
       primaryActionLabel: "管理账号",
       showsImportAction: false,
       showsAccountIdentity: true,
@@ -86,7 +88,7 @@ export function resolveSettingsMobileAuthMeta(
     chipLabel: "未登录",
     title: "尚未登录账号",
     description: isAndroid
-      ? "Android 沙盒不与桌面端共享 ~/.freya/，请重新登录或通过 SAF / JSON 凭证包导入。"
+      ? "授权「所有文件访问权限」可读写 /storage/emulated/0/.freya 共享目录（与 Rossi / Ptilo 互通），或直接登录 / 导入凭证包。"
       : "当前未检测到活跃账号，请登录或同步桌面端 ~/.freya/ 凭证。",
     primaryActionLabel: "立即登录",
     showsImportAction: true,

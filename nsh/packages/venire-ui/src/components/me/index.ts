@@ -21,6 +21,7 @@ export {
   PtiloMeAccountHeader,
   type PtiloMeAccountHeaderProps,
   type PtiloMeAccountProfile,
+  type PtiloMeFreyaStorageMode,
 } from "./PtiloMeAccountHeader";
 
 export {

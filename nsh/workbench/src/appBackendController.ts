@@ -12,6 +12,7 @@ import {
   fetchAuxiliaryRecommendations,
   fetchFeed,
   fetchTrendingTags,
+  getAndroidBackendPathStatus,
   getBackendStatus,
   prefetchRemoteImages,
   resolveCachedImageUrl,
@@ -41,6 +42,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const externalDetailArtwork = signal<LivePtiloArtwork | null>(null);
   const trendingTags = signal<readonly LiveTrendingTag[]>([]);
   const backendReady = signal(false);
+  const androidStorageMode = signal<"shared_authorized" | "private_sandbox" | "uninitialized">("uninitialized");
   const activeAccountId = signal(0);
   const activeAccount = signal<AuthAccountSummary | null>(null);
   const authAuthenticated = signal(false);
@@ -260,6 +262,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const bootOriginalRustBackend = () => {
     if (booted) return;
     booted = true;
+    const androidPaths = getAndroidBackendPathStatus();
+    androidStorageMode.set(androidPaths.storageMode);
     if (!getBackendStatus().available) {
       backendReady.set(false);
       activeAccount.set(null);
@@ -467,6 +471,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     artworks,
     trendingTags,
     backendReady,
+    androidStorageMode,
     activeAccountId,
     activeAccount,
     authAuthenticated,

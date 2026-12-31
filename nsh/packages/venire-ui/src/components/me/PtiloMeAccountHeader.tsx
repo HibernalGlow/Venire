@@ -46,15 +46,22 @@ export interface PtiloMeAccountProfile {
   readonly avatarInitial?: string;
 }
 
+export type PtiloMeFreyaStorageMode =
+  | "shared_authorized"
+  | "private_sandbox"
+  | "uninitialized";
+
 export interface PtiloMeAccountHeaderProps {
   readonly profile: PtiloMeAccountProfile;
   readonly isPhone?: () => boolean;
   readonly isDark: () => boolean;
   readonly palette?: () => MeThemePalette;
+  /** Android Freya storage mode; when `"shared_authorized"`, mobile shares `/storage/emulated/0/.freya`. */
+  readonly freyaStorageMode?: () => PtiloMeFreyaStorageMode;
   readonly onOpenAuth?: () => void;
   readonly onOpenProfile?: () => void;
   readonly onOpenSettings?: () => void;
-  /** Optional compliant Freya credential import / SAF authorization entry. */
+  /** Optional compliant Freya credential import / shared directory authorization entry. */
   readonly onImportCredentials?: () => void;
 }
 
@@ -132,6 +139,8 @@ export function resolveMeAccountHeaderScheme(
 export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
   const isPhone = () => (props.isPhone ? props.isPhone() : false);
   const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const freyaStorageMode = (): PtiloMeFreyaStorageMode =>
+    props.freyaStorageMode ? props.freyaStorageMode() : "uninitialized";
   let expressiveThemeAccessor: (() => VenireExpressiveThemeState) | null = null;
   try {
     expressiveThemeAccessor = useVenireExpressiveTheme();
@@ -183,9 +192,12 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
           ? `UID ${p.userId}`
           : "Pixiv 用户";
     }
-    return isPhone()
-      ? "移动端沙盒不共享 ~/.freya/，请登录或导入凭证包"
-      : "登录后可同步云端收藏、历史与下载队列 · 与桌面端 CLI 共享多账号登录态";
+    if (isPhone()) {
+      return freyaStorageMode() === "shared_authorized"
+        ? "登录后可同步云端收藏、历史与下载队列 · 已连接 /storage/emulated/0/.freya"
+        : "登录后可同步云端收藏、历史与下载队列 · 授权存储权限可互通 /storage/emulated/0/.freya";
+    }
+    return "登录后可同步云端收藏、历史与下载队列 · 与桌面端 CLI 共享多账号登录态";
   };
 
   const initials =
@@ -204,7 +216,9 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
   const showImportGuide = () =>
     Boolean(
       props.onImportCredentials ||
-        (isPhone() && authState() !== "authenticated"),
+        (isPhone() &&
+          authState() !== "authenticated" &&
+          freyaStorageMode() !== "shared_authorized"),
     );
 
   return (
@@ -384,8 +398,8 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
                 style={{ color: scheme().onSurfaceVariant, minWidth: 0 }}
               >
                 {authState() === "backendUninitialized"
-                  ? "未检测到可用后端：请确认应用私有 filesDir 已初始化后重试"
-                  : "可通过用户授权的 SAF 目录或 JSON 凭证包导入 Freya 登录态"}
+                  ? "未检测到可用后端：请确认应用数据目录已初始化后重试"
+                  : "授予「所有文件访问权限」可读写 /storage/emulated/0/.freya 共享目录，与 Rossi / Ptilo 互通登录态与配置"}
               </Text>
             </View>
             {props.onImportCredentials ? (
@@ -394,8 +408,8 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
                   testID="me-header-import-credentials"
                   variant="outlined"
                   size="extraSmall"
-                  label="导入凭证"
-                  accessibilityLabel="导入 Freya 凭证包"
+                  label="前往设置"
+                  accessibilityLabel="前往设置配置 Freya 共享目录或登录凭证"
                   onPress={props.onImportCredentials}
                 />
               </View>

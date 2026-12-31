@@ -13,6 +13,7 @@ export * from "./VenireExpressiveAvatar";
 export * from "./VenireSettingsToggleList";
 export * from "./VenireFloatingDock";
 export * from "./VenireSuperellipse";
+export * from "./VenireSuperellipseButtons";
 export * from "./VenireSurfaceTint";
 export * from "./VenireCoverTintedBentoCard";
 

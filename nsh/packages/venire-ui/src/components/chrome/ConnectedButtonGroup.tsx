@@ -33,6 +33,10 @@ import {
   LAYERS as VIEW_AGENDA,
 } from "nsh-m3/icons/rounded";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+import {
+  VENIRE_SHAPE_TOKENS,
+  VenireSuperellipseSurface,
+} from "../expressive/VenireSuperellipse";
 
 export type ConnectedButtonPosition = "single" | "leading" | "middle" | "trailing";
 export type ConnectedButtonDirection = "horizontal" | "vertical";
@@ -318,8 +322,9 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
     const m3Variant =
       style() === "filled" ? "filled" : style() === "outlined" ? "outlined" : "tonal";
     return (
-      <View
+      <VenireSuperellipseSurface
         testID={props.testID ?? "connected-button-group"}
+        radius={outerCorner() >= 999 ? VENIRE_SHAPE_TOKENS.extraLarge : outerCorner()}
         style={{
           flexDirection: "column",
           alignItems: "stretch",
@@ -401,19 +406,23 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
           );
         })() : null}
         {renderOverflowMenu()}
-      </View>
+      </VenireSuperellipseSurface>
     );
   }
 
   // Horizontal connected group delegated natively to `nsh-m3` `<ButtonGroup variant="connected">`.
   return (
     <View style={{ rowGap: 6, minWidth: 0 }}>
-      <ButtonGroup
-        testID={props.testID ?? "connected-button-group"}
-        variant="connected"
-        size={props.height ?? M3_SIZE_MAP[sizeKey()]}
-        spacing={spacing()}
+      <VenireSuperellipseSurface
+        radius={outerCorner() >= 999 ? VENIRE_SHAPE_TOKENS.extraLarge : outerCorner()}
+        style={{ minWidth: 0 }}
       >
+        <ButtonGroup
+          testID={props.testID ?? "connected-button-group"}
+          variant="connected"
+          size={props.height ?? M3_SIZE_MAP[sizeKey()]}
+          spacing={spacing()}
+        >
         <>
           {visibleItems().map((item) => {
             const enabled = item.enabled !== false;
@@ -455,7 +464,8 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
             />
           ) : null}
         </>
-      </ButtonGroup>
+        </ButtonGroup>
+      </VenireSuperellipseSurface>
       {renderOverflowMenu()}
     </View>
   );

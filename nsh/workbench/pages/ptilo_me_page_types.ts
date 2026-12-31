@@ -10,6 +10,7 @@ import type {
   MeWidgetPlacement,
   PtiloDownloadTaskSummary,
   PtiloMeAccountProfile,
+  PtiloMeFreyaStorageMode,
 } from "../../packages/venire-ui/src/components/me";
 import type { VenireDownloadQueueView } from "../../packages/venire-ui/src/components/me/download_queue_adapter";
 import type { MeLibraryPreviewItem } from "../../packages/venire-ui/src/components/me/PtiloMeContentWidgets";
@@ -92,6 +93,8 @@ export interface PtiloMePageProps {
   readonly authSessionExpired?: boolean;
   /** Optional flag indicating whether the native Rust backend is initialized. */
   readonly backendReady?: boolean;
+  /** Optional Android Freya storage mode (`shared_authorized` / `private_sandbox` / `uninitialized`). */
+  readonly freyaStorageMode?: () => PtiloMeFreyaStorageMode;
   /** Optional explicit profile (overrides `activeAccount`). */
   readonly profile?: PtiloMeAccountProfile;
   /** Optional live artwork items from `App.tsx` to populate library previews. */
@@ -132,6 +135,7 @@ export interface PtiloMePageProps {
   readonly onOpenLibrarySection?: (section: number) => void;
   readonly onOpenDetail?: (item: MeLibraryPreviewItem) => void;
   readonly onOpenAuth?: () => void;
+  readonly onImportCredentials?: () => void;
   readonly onOpenProfile?: () => void;
   readonly onOpenRecommendHistory?: () => void;
   readonly onOpenSimilarity?: () => void;

@@ -305,35 +305,41 @@ export function VenireTactileDockCluster(props: VenireTactileDockClusterProps) {
           </View>
         ) : null}
 
-        <ButtonGroup variant="standard" spacing={4} size="small">
-          <>
-            {props.leadingAction ? (
+        <VenireSuperellipseSurface
+          radius={VENIRE_SHAPE_TOKENS.extraLarge}
+          fillColor={colors().surfaceContainerLow}
+          style={{ padding: 2 }}
+        >
+          <ButtonGroup variant="connected" spacing={2} size="small">
+            <>
+              {props.leadingAction ? (
+                <TactilePieceIconButton
+                  action={props.leadingAction}
+                  size={36}
+                  shape="round"
+                  variant="text"
+                  radius={18}
+                />
+              ) : null}
               <TactilePieceIconButton
-                action={props.leadingAction}
-                size={36}
-                shape="round"
-                variant="text"
-                radius={18}
-              />
-            ) : null}
-            <TactilePieceIconButton
-              action={props.primaryAction}
-              size={38}
-              shape="square"
-              variant="tonal"
-              radius={VENIRE_SHAPE_TOKENS.medium}
-            />
-            {props.trailingAction ? (
-              <TactilePieceIconButton
-                action={props.trailingAction}
-                size={36}
+                action={props.primaryAction}
+                size={38}
                 shape="square"
-                variant="text"
+                variant="tonal"
                 radius={VENIRE_SHAPE_TOKENS.medium}
               />
-            ) : null}
-          </>
-        </ButtonGroup>
+              {props.trailingAction ? (
+                <TactilePieceIconButton
+                  action={props.trailingAction}
+                  size={36}
+                  shape="square"
+                  variant="text"
+                  radius={VENIRE_SHAPE_TOKENS.medium}
+                />
+              ) : null}
+            </>
+          </ButtonGroup>
+        </VenireSuperellipseSurface>
       </View>
     </VenireSuperellipseSurface>
   );

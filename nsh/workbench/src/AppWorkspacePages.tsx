@@ -66,6 +66,7 @@ export interface AppWorkspacePagesProps {
   followedArtists: () => readonly string[];
   bubbleCount: () => number;
   backendReady: () => boolean;
+  androidStorageMode?: () => "shared_authorized" | "private_sandbox" | "uninitialized";
   feedLoading?: () => boolean;
   feedError?: () => string | null;
   mobileCardWidth: () => number;
@@ -321,6 +322,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           authAuthenticated={props.authAuthenticated ? props.authAuthenticated() : undefined}
           authSessionExpired={props.authSessionExpired ? props.authSessionExpired() : undefined}
           backendReady={props.backendReady()}
+          freyaStorageMode={props.androidStorageMode}
           bookmarkItems={props.artworks().filter((a) => props.bookmarkedIds().includes(a.id))}
           historyItems={props.artworks().slice(0, 8)}
           bookmarkCount={props.bookmarkedIds().length}
@@ -335,6 +337,8 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onRefreshDownloads={refreshDownloadQueue}
           onRetryAllFailedDownloads={retryFailedDownloads}
           onNavigateTab={(tab) => props.onSelectNav(tab)}
+          onOpenAuth={() => openPanel("settings")}
+          onImportCredentials={() => openPanel("settings")}
           onOpenDetail={(item) => props.onOpenDetail(item.id)}
           onOpenLibrarySection={() => props.onSelectNav("library")}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}

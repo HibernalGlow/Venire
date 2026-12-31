@@ -398,6 +398,7 @@ export function App() {
     followedArtists: backend.followedArtists,
     bubbleCount: bubbleShell.count,
     backendReady: backend.backendReady,
+    androidStorageMode: backend.androidStorageMode,
     feedLoading: backend.feedLoading,
     feedError: backend.feedError,
     mobileCardWidth,

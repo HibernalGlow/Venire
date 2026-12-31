@@ -232,7 +232,9 @@ export function MeHeroSection(h: MeHeroSectionProps) {
           isPhone={() => true}
           isDark={isDark}
           palette={pal}
+          freyaStorageMode={props.freyaStorageMode}
           onOpenAuth={props.onOpenAuth}
+          onImportCredentials={props.onImportCredentials}
           onOpenProfile={props.onOpenProfile}
           onOpenSettings={openSettings}
         />
@@ -286,7 +288,9 @@ export function MeHeroSection(h: MeHeroSectionProps) {
           isPhone={() => false}
           isDark={isDark}
           palette={pal}
+          freyaStorageMode={props.freyaStorageMode}
           onOpenAuth={props.onOpenAuth}
+          onImportCredentials={props.onImportCredentials}
           onOpenProfile={props.onOpenProfile}
           onOpenSettings={openSettings}
         />
