@@ -9,7 +9,7 @@
  */
 
 import { Image, Text, View } from "nsh";
-import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
+import { VenireExpressiveCarousel } from "../carousel/VenireExpressiveCarousel";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Card, Icon, LoadingIndicator } from "nsh-m3";
 import { LAYERS } from "nsh-m3/icons/rounded";
@@ -258,59 +258,59 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
           {props.emptyLabel}
         </Text>
       ) : (
-        <Carousel class="mt-[10px] w-full" style={{ height: 132 }} accessibilityLabel={props.title}>
-          <CarouselContent class="flex-1" style={{ gap: 8 }}>
-            {props.items.slice(0, 12).map((item, idx) => (
-              <CarouselItem style={{ width: 124 }}>
-              <View
-                testID={`detail-shelf-item-${item.id}`}
-                accessibilityLabel={tr("detail.open_artwork_a11y", { title: item.title })}
-                accessibilityState={{ disabled: false }}
-                onPress={() => props.onOpenArtwork?.(item)}
-                style={{ cursor: "pointer", width: 124, gap: 4, flexShrink: 0 }}
-              >
+        <View class="mt-[10px] w-full" style={{ height: 132 }} accessibilityLabel={props.title}>
+          <VenireExpressiveCarousel layout="uncontained" embedded itemExtent={124} radius={12}
+            count={Math.min(props.items.length, 12)} renderPage={idx => {
+              const item = props.items[idx];
+              return (
                 <View
-                  class="w-full overflow-hidden rounded-[12px] items-center justify-center relative"
-                  style={{
-                    height: 92,
-                    backgroundColor: item.tintHex ?? tints()[idx % tints().length],
-                    borderWidth: 1,
-                    borderColor: detailHexAlpha(props.scheme().outlineVariant, 0.25),
-                  }}
+                  testID={`detail-shelf-item-${item.id}`}
+                  accessibilityLabel={tr("detail.open_artwork_a11y", { title: item.title })}
+                  accessibilityState={{ disabled: false }}
+                  onPress={() => props.onOpenArtwork?.(item)}
+                  style={{ cursor: "pointer", width: 124, gap: 4, flexShrink: 0 }}
                 >
-                  {item.coverUrl ? (
-                    <Image src={item.coverUrl} class="w-full h-full object-cover" />
-                  ) : (
-                    <Icon source={LAYERS} size={20} color={props.scheme().onSurfaceVariant} />
-                  )}
-                  {item.pageCount && item.pageCount > 1 ? (
-                    <View
-                      class="absolute right-[4px] top-[4px] px-[5px] py-[1px] rounded-full"
-                      style={{ backgroundColor: detailHexAlpha(props.scheme().surfaceContainerHighest, 0.88) }}
-                    >
-                      <Text class="text-[10px] font-bold" style={{ color: props.scheme().onSurface }}>
-                        {`${item.pageCount}P`}
-                      </Text>
-                    </View>
-                  ) : null}
+                  <View
+                    class="w-full overflow-hidden rounded-[12px] items-center justify-center relative"
+                    style={{
+                      height: 92,
+                      backgroundColor: item.tintHex ?? tints()[idx % tints().length],
+                      borderWidth: 1,
+                      borderColor: detailHexAlpha(props.scheme().outlineVariant, 0.25),
+                    }}
+                  >
+                    {item.coverUrl ? (
+                      <Image src={item.coverUrl} class="w-full h-full object-cover" />
+                    ) : (
+                      <Icon source={LAYERS} size={20} color={props.scheme().onSurfaceVariant} />
+                    )}
+                    {item.pageCount && item.pageCount > 1 ? (
+                      <View
+                        class="absolute right-[4px] top-[4px] px-[5px] py-[1px] rounded-full"
+                        style={{ backgroundColor: detailHexAlpha(props.scheme().surfaceContainerHighest, 0.88) }}
+                      >
+                        <Text class="text-[10px] font-bold" style={{ color: props.scheme().onSurface }}>
+                          {`${item.pageCount}P`}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text
+                    class="text-[11px] leading-[15px] font-semibold"
+                    style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}
+                  >
+                    {item.title}
+                  </Text>
+                  <Text
+                    class="text-[10px] leading-[13px]"
+                    style={{ color: props.scheme().onSurfaceVariant, textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}
+                  >
+                    {item.artistName}
+                  </Text>
                 </View>
-                <Text
-                  class="text-[11px] leading-[15px] font-semibold"
-                  style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}
-                >
-                  {item.title}
-                </Text>
-                <Text
-                  class="text-[10px] leading-[13px]"
-                  style={{ color: props.scheme().onSurfaceVariant, textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}
-                >
-                  {item.artistName}
-                </Text>
-              </View>
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-        </Carousel>
+              );
+            }} />
+        </View>
       )}
     </VenireDetailBentoSurface>
   );

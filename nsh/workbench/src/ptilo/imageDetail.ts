@@ -13,8 +13,8 @@ type Navigation = { page: number; tags: readonly string[]; preload: readonly num
 type Event = {op: "open"; id: string; count: number} | {op: "resize"; count: number}
   | {op: "select"; index: number} | {op: "toggle_tag"; tag: string} | {op: "close"};
 
-function dispatch(event: Event): Navigation {
-  const view = JSON.parse(StateFacade.imageDetail(JSON.stringify(event)));
+function dispatchNavigation(event: Event, send: (raw: string) => string): Navigation {
+  const view = JSON.parse(send(JSON.stringify(event)));
   if (!Number.isInteger(view.page) || !Array.isArray(view.tags) || !Array.isArray(view.preload)) {
     throw new Error(view.error ?? "Invalid image_detail projection");
   }
@@ -37,7 +37,8 @@ type Page = { url?: string | ImageAsset; state: Load };
 type Shelf = "artistWorks" | "relatedWorks";
 type Client = Pick<typeof native, "image" | "detail" | "comments"> & Partial<Pick<typeof native, "shelf" | "download">>;
 
-export function createImageDetail(client: Client = native) {
+export function createImageDetail(client: Client = native, send: (raw: string) => string = raw => StateFacade.imageDetail(raw)) {
+  const dispatch = (event: Event) => dispatchNavigation(event, send);
   const art = signal<LivePtiloArtwork | null>(null);
   const data = signal<PtiloArtworkDetailData | null>(null);
   const navigation = signal<Navigation>({page: 0, preload: [], tags: []});

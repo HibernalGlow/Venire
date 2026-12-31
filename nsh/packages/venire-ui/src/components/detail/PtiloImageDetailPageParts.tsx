@@ -89,6 +89,7 @@ export interface PtiloImageDetailPageProps {
   readonly onToggleKeep?: () => void;
   readonly onToggleWatchLater?: () => void;
   readonly onOpenSeries?: () => void;
+  readonly onOpenBubbleArtist?: () => void;
   readonly onOpenPixivArtist?: () => void;
   readonly onOpenInBrowser?: () => void;
   readonly onToggleTranslate?: () => void;

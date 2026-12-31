@@ -16,6 +16,9 @@ const MOCK_ART: LivePtiloArtwork = {
   artistAccentHex: "#3186FF",
   sourceLabel: "Pixiv",
   pageCount: 2,
+  pagePreviewUrls: [],
+  previewUrl: "",
+  cover: "",
   pageUrls: ["https://example.invalid/p0.jpg", "https://example.invalid/p1.jpg"],
   tags: [],
   views: 100,
@@ -375,4 +378,18 @@ test("inspector keeps page holes, enriches both shelves and retries downloads wi
   expect(session.tags()).toEqual([]);
   expect(session.linkedArtwork("relatedWorks")).toBeUndefined();
   expect(session.download()).toBe("idle");
+});
+
+test("Opening a feed preview keeps its selected page when the detail response arrives", async () => {
+  const session = createImageDetail({
+    detail: async art => ({ data: buildBaseDetailData(art), slots: [...art.pageUrls] }),
+    comments: async () => [],
+    image: async url => "cached:" + url,
+  });
+  session.open(MOCK_ART, true, undefined, 1);
+  expect(session.page()).toBe(1);
+  await flush();
+  expect(session.page()).toBe(1);
+  expect(session.image(1)).toBe("cached:" + MOCK_ART.pageUrls[1]);
+  session.close();
 });

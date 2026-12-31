@@ -38,8 +38,8 @@ export function PtiloDetailSpatialLayout(props: {
     : size().width >= 680;
   const mediaHeight = () => {
     const { height } = size();
-    const width = side() ? size().width - geometry().sidePanelRect.width - geometry().leftWingPanelRect.width : size().width;
-    const strip = props.count > 1 && width < 640 ? 66 : 0;
+    // The thumbnail strip remains below the frame even when wide tabs appear.
+    const strip = props.count > 1 ? 66 : 0;
     const available = height - strip;
     if (side()) return Math.max(96, available - 12);
     const target = props.immersive() ? available - 84

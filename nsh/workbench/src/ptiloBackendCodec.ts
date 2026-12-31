@@ -41,10 +41,19 @@ export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
 export function artworkPreviewCovers(art: LivePtiloArtwork): readonly (string | ImageAsset)[] {
   const previews = art.pagePreviewUrls ?? [];
   const pages = art.pageUrls ?? [];
-  if (art.isAnimatedGif || art.mediaKind === "video") return [art.cover];
-  return Array.from({ length: Math.max(previews.length, pages.length, 1) }, (_, i) =>
-    i === 0 ? art.cover || previews[0] || pages[0] : previews[i] ||
-      (art.mediaItems?.[i]?.kind === "video" ? art.mediaItems[i].posterUrl : pages[i]) || "");
+  const cover = typeof art.cover === "string" ? art.cover : art.previewUrl || art.cover;
+  if (art.isAnimatedGif || art.mediaKind === "video" || art.mediaKind === "ugoira") return [cover];
+  const result: (string | ImageAsset)[] = [cover || previews[0] || pages[0]];
+  const count = Math.min(200, Math.max(previews.length, pages.length));
+  for (let i = 1; i < count; i++) {
+    const item = art.mediaItems?.[i];
+    const src = previews[i]?.trim() || item?.posterUrl ||
+      (item && (item.kind !== "image" || item.needsProbe) ? undefined : pages[i]?.trim());
+    // Keep the preview index aligned with the original even on mixed media.
+    if (!src) break;
+    result.push(src);
+  }
+  return result;
 }
 
 export interface LiveTrendingTag {

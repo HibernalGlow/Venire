@@ -48,6 +48,7 @@ export interface VenireDetailIdentityActionCardProps {
   readonly onToggleKeep?: () => void;
   readonly onToggleWatchLater?: () => void;
   readonly onOpenSeries?: () => void;
+  readonly onOpenBubbleArtist?: () => void;
   readonly onOpenPixivArtist?: () => void;
   readonly onOpenInBrowser?: () => void;
   readonly onToggleTranslate?: () => void;
@@ -132,7 +133,7 @@ export function VenireDetailIdentityActionCard(
         </Text>
         <View
           accessibilityLabel={tr("detail.artist_label", {name: props.artistName})}
-          onPress={props.onOpenPixivArtist}
+          onPress={props.onOpenBubbleArtist ?? props.onOpenPixivArtist}
           class="flex-row items-center gap-[6px] pr-[8px] pl-[4px] py-[4px] rounded-full"
           style={{backgroundColor: scheme().surfaceContainer, maxWidth: "100%"}}>
           <View class="w-[26px] h-[26px] rounded-full items-center justify-center"

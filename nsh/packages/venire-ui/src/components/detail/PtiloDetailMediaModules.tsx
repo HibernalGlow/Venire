@@ -106,6 +106,7 @@ export interface PtiloDetailModuleCardProps {
   readonly onToggleKeep?: () => void;
   readonly onToggleWatchLater?: () => void;
   readonly onOpenSeries?: () => void;
+  readonly onOpenBubbleArtist?: () => void;
   readonly onOpenPixivArtist?: () => void;
   readonly onOpenInBrowser?: () => void;
   readonly onToggleTranslate?: () => void;
@@ -148,6 +149,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           onToggleKeep={props.onToggleKeep}
           onToggleWatchLater={props.onToggleWatchLater}
           onOpenSeries={props.onOpenSeries}
+          onOpenBubbleArtist={props.onOpenBubbleArtist}
           onOpenPixivArtist={props.onOpenPixivArtist}
           onOpenInBrowser={props.onOpenInBrowser}
           onToggleTranslate={props.onToggleTranslate}
@@ -188,7 +190,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
         <PtiloDetailTagGroups
           title={tr("detail.tags")}
           tags={toTagGroupInputs(artwork)}
-          favoriteTags={props.favoriteTags}
+          favoriteTags={artwork.breezePluginId ? artwork.tags.filter(t => t.tone === "favorite").map(t => t.label) : props.favoriteTags}
           mutedTags={props.mutedTags}
           displayMode={mode}
           selectedTags={props.selectedTags?.()}
@@ -392,6 +394,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
     <View class="relative">
       <PtiloDetailMedia
         count={artwork.pageCount}
+        resolution={props.artwork.resolution}
         height={height()}
         active={props.safePageIndex}
         image={image}

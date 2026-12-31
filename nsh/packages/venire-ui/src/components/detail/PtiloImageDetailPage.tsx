@@ -394,6 +394,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onToggleKeep={props.onToggleKeep}
           onToggleWatchLater={props.onToggleWatchLater}
           onOpenSeries={props.onOpenSeries}
+          onOpenBubbleArtist={props.onOpenBubbleArtist}
           onOpenPixivArtist={props.onOpenPixivArtist}
           onOpenInBrowser={props.onOpenInBrowser}
           onToggleTranslate={props.onToggleTranslate}
