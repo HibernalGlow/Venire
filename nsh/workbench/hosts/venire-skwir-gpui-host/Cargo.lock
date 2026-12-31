@@ -14295,7 +14295,9 @@ dependencies = [
  "nsh-core",
  "serde",
  "serde_json",
+ "venire-breeze-native",
  "venire_source_core",
+ "venire_state_core",
  "venire_timeline_core",
 ]
 

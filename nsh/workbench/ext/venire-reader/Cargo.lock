@@ -7355,7 +7355,9 @@ dependencies = [
  "nsh-core",
  "serde",
  "serde_json",
+ "venire-breeze-native",
  "venire_source_core",
+ "venire_state_core",
  "venire_timeline_core",
 ]
 
@@ -7364,6 +7366,7 @@ name = "venire-reader"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "block2",
  "bytemuck",
  "image",
@@ -7379,12 +7382,14 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
  "url",
  "venire-breeze-native",
  "venire-ptilo-native",
  "venire_media_core",
  "venire_state_core",
  "wulfperl",
+ "xxhash-rust",
 ]
 
 [[package]]

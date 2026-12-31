@@ -1671,6 +1671,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
+name = "venire-breeze-native"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "nsh-core",
+]
+
+[[package]]
 name = "venire-bubbles-nshm"
 version = "0.1.0"
 dependencies = [
@@ -1691,7 +1699,9 @@ dependencies = [
  "nsh-core",
  "serde",
  "serde_json",
+ "venire-breeze-native",
  "venire_source_core",
+ "venire_state_core",
  "venire_timeline_core",
 ]
 
